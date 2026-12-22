@@ -148,8 +148,10 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Отписаться",
   "SubscriberIssue.reason": "Вы получили это письмо, потому что подписались на {host}.",
   "SubscriberIssue.readPost": "Читать пост",
+  "SubscriberIssue.inShort": "Коротко",
   "WeeklyDigestMail.subject": "Ваша неделя в группах",
-  "WeeklyDigestMail.intro": "Вот что сделали другие в ваших группах на {host} с прошлой сводки.",
+  "WeeklyDigestMail.intro":
+    "Вот что сделали другие участники в ваших группах на {host} с прошлой сводки.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} новая заметка",
@@ -170,13 +172,13 @@ export default {
     "other": "{count} человека присоединились",
   },
   "WeeklyDigestMail.more": {
-    "one": "И изменения ещё в {count} группе.",
-    "few": "И изменения ещё в {count} группах.",
-    "many": "И изменения ещё в {count} группах.",
-    "other": "И изменения ещё в {count} группы.",
+    "one": "Есть изменения ещё в {count} группе.",
+    "few": "Есть изменения ещё в {count} группах.",
+    "many": "Есть изменения ещё в {count} группах.",
+    "other": "Есть изменения ещё в {count} группы.",
   },
-  "WeeklyDigestMail.allGroups": "Все ваши группы",
+  "WeeklyDigestMail.allGroups": "Открыть все группы",
   "WeeklyDigestMail.why":
-    "Вы получаете это письмо, потому что включили еженедельную сводку. Выключить её можно в один клик:",
-  "WeeklyDigestMail.unsubscribe": "Выключить еженедельную сводку",
+    "Вы получаете это письмо, потому что включили недельную сводку. Выключить её можно в один клик:",
+  "WeeklyDigestMail.unsubscribe": "Выключить недельную сводку",
 } satisfies Catalog

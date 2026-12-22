@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 /**
- * Every date and time the apps and `libs/ui` show goes through the one formatter (#163): ts-libs
+ * Every date and time the apps and `libs/ui` show goes through the one formatter: ts-libs
  * `createFormatters` (`@spy4x/time/format`), handed to the screens by preact-components'
  * `FormatContext` (`@spy4x/preact-ui/format`). It follows the person's region format, time zone and
  * clock. A direct `toLocaleString()`, `toLocaleDateString()`, `toLocaleTimeString()` or
@@ -58,5 +58,8 @@ Deno.test(`no screen formats a date or a time on its own`, async () => {
   // An empty walk would pass silently, so require files the apps cannot lose.
   expect(seen).toContain(`apps/spa/src/app.tsx`)
   expect(seen).toContain(`libs/ui/notes-screen.tsx`)
-  expect(found).toEqual([])
+  expect(
+    found,
+    `Every date and time a screen shows goes through the one formatter, which follows the person's settings (tests/no-direct-date-format.test.ts); format each call below with useFormat() from @spy4x/preact-ui/format.`,
+  ).toEqual([])
 })

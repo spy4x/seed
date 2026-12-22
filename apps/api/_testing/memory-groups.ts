@@ -171,11 +171,18 @@ export class MemoryGroupRepository implements GroupRepository {
     )
   }
 
+  listOwnedIds(userId: number): Promise<string[]> {
+    return Promise.resolve(
+      this.#access(userId, false)?.role === GroupRole.OWNER ? [this.groupId] : [],
+    )
+  }
+
   #member(userId: number, actorId: number): GroupMemberSummary {
     return {
       userId,
       name: `Member ${userId}`,
       email: null,
+      guest: false,
       role: this.roles[userId],
       joinedAt: AT,
       isYou: userId === actorId,
@@ -251,8 +258,9 @@ export class MemoryGroupRepository implements GroupRepository {
   listForUser(_userId: number, _page: GroupListPage): Promise<GroupListResult> {
     throw new Error("Not used")
   }
-  getSummaryForMember(): Promise<GroupSummary | null> {
-    throw new Error("Not used")
+  getSummaryForMember(_groupId: string, userId: number): Promise<GroupSummary | null> {
+    const access = this.#access(userId, false)
+    return Promise.resolve(access && this.#summary(access.role))
   }
   listMemberUserIds(): Promise<number[]> {
     throw new Error("Not used")

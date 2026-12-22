@@ -43,6 +43,8 @@ import {
 import { createWebsiteStats } from "../../services/website-stats.ts"
 import { createAdminBlogImageRoutes, createAdminBlogImages } from "./blog-images.ts"
 import { createAdminSharingRoutes } from "./blog-sharing.ts"
+import { createBlogVideoApprovalRoutes } from "./blog-video-approval.ts"
+import { createBlogVideoApproval } from "../../services/blog-video-approval.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
@@ -357,12 +359,26 @@ export function blogNewsletterEnabled(setup: SubscribersSetup | null): boolean {
 }
 
 /**
- * The blog module: posts, publishing, the newsletter send and the sharing channels. The checklist
+ * The blog module: posts, publishing, the newsletter send, the sharing channels and the approval
+ * of a post's video. The checklist
  * reads Umami through a Stats reader of its own, with its own five-minute copy.
  */
 export const blogAdminModule: AdminApiModule = {
   id: `blog`,
-  routes: ({ sql, subscribers, limit, now, siteUrl, websiteStats, linkedinExpiresAt, files }) => {
+  routes: (
+    {
+      db,
+      sql,
+      files,
+      subscribers,
+      limit,
+      now,
+      siteUrl,
+      websiteStats,
+      linkedinExpiresAt,
+      autoPostMissingKeys,
+    },
+  ) => {
     const sharing = new PostgresSharingRepository(sql)
     const stats = createWebsiteStats({
       setup: websiteStats.setup,
@@ -385,6 +401,13 @@ export const blogAdminModule: AdminApiModule = {
         siteUrl,
         pathVisits: (path, since) => stats.pathVisits(path, since),
         linkedinExpiresAt: linkedinExpiresAt ?? null,
+        autoPostMissingKeys: autoPostMissingKeys ?? {},
+      }),
+    ).route(
+      `/`,
+      createBlogVideoApprovalRoutes({
+        limit,
+        approval: createBlogVideoApproval({ db, sql, files }),
       }),
     ).route(`/`, createAdminBlogImageRoutes({ limit, images: createAdminBlogImages(sql, files) }))
   },

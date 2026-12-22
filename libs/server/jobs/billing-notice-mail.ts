@@ -33,6 +33,8 @@ export interface BillingNoticeMailDeps {
   graceDays?: number
   /** `BILLING_TRIAL_REQUIRES_CARD`: whether a trial was started with a card. Unset: it was. */
   trialRequiresCard?: boolean
+  /** The plan catalog that names the subscription's plan, `PLANS` unless a test passes its own. */
+  plans?: readonly Plan[]
 }
 
 interface OwnerRow extends postgres.Row {
@@ -95,6 +97,7 @@ export function billingNoticeMailJob(
     now = () => new Date(),
     graceDays = 0,
     trialRequiresCard = true,
+    plans,
   }: BillingNoticeMailDeps,
 ): JobHandler {
   const billing = new PostgresBillingRepository(sql)
@@ -123,9 +126,10 @@ export function billingNoticeMailJob(
       planId: subscription.planId,
       at: accessEndsAt(subscription) ?? new Date(runAt),
       link: new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
-      planKeptUntil: planKeptUntil(subscription, judgedAt, graceDays),
+      planKeptUntil: planKeptUntil(subscription, judgedAt, graceDays, plans),
       trialHasCard: trialRequiresCard,
       reader: await readMailReader(sql, owner.userId),
+      plans,
     }))
     if (!result.ok) {
       log("error: a billing notice mail was not sent and will be retried")
@@ -202,8 +206,9 @@ function planKeptUntil(
   subscription: StoredSubscription,
   at: Date,
   graceDays: number,
+  plans: readonly Plan[] | undefined,
 ): Date | null {
-  if (effectivePlanId(subscription, at, graceDays) === FREE_PLAN_ID) return null
+  if (effectivePlanId(subscription, at, graceDays, plans) === FREE_PLAN_ID) return null
   const ends = [graceEndsAt(subscription, graceDays), accessEndsAt(subscription)]
     .filter((date): date is Date => date !== null)
   return ends.length === 0 ? null : new Date(Math.min(...ends.map((date) => date.getTime())))

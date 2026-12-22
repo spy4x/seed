@@ -6,12 +6,12 @@ title: "如何实现一个离线也能用的 Ctrl+K 命令面板"
 seoTitle: "Ctrl+K 命令面板怎么实现：容错搜索，离线也能用"
 description: "Ctrl+K 命令面板应该能操作整个应用，容忍拼写错误和切错的键盘布局，断网也照常工作。下面讲 Seed 如何用一份命令列表实现它。"
 tldr:
-  - "命令面板应该能操作应用，而不只是搜索。页面、创建操作和设置都是命令，按下 Enter 设置立即生效。"
+  - "命令面板应该能操作整个应用。页面、创建操作和设置都是命令，按下 Enter 设置立即生效。"
   - "匹配词首，每个词允许一处拼写错误，再按另一种键盘布局读一遍查询。于是 “notse” 能找到 Notes，“ntvf” 能找到 Theme。"
   - "永远不要停在 “No results”。提议创建输入的内容，服务器连不上时搜索设备上的副本，需要联网的命令变灰显示。"
   - "让它保持为一份纯列表：输入应用状态，输出命令。快捷键来自应用唯一的快捷键列表，所以面板和快捷键对话框永远一致。"
 topic: 深入解析
-intro: "Seed 的 Ctrl+K 命令面板能操作整个应用，能透过拼写错误和切错的键盘布局找到东西，断网也照常工作。下面讲它能做什么，以及构建它的那一个文件。"
+intro: "Seed 的 Ctrl+K 命令面板能操作整个应用，能透过拼写错误和切错的键盘布局找到东西，断网也照常工作。这一切都来自同一个文件。"
 relatedFeature: shortcuts
 coverAlt: "一个空白的紫色键帽在桌上发光，旁边是一根拔掉的线缆，四张纸卡从键帽上升起，上面分别画着月亮、太阳、一页纸和一座房子。"
 author: Anton Shubin
@@ -22,8 +22,6 @@ newsletter: true
 
 要实现一个离线也能用、让人一直愿意用的 Ctrl+K 命令面板，就让它做到三件事。第一，它能操作应用：每个页面、每个 “New…” 和每项设置都是一条命令。第二，它容忍人们真实的打字方式：拼错、只打半个词、键盘布局切错。第三，它从不把你带进死胡同：什么都没匹配上时，它提议创建你输入的东西；没有网络时，它搜索你设备上的副本。在 Seed 里，这一切都来自一个文件里的一份命令列表。
 
-这篇文章写给正在给自己的 Web 应用加 Ctrl+K 的开发者。我先展示面板能做什么，再讲构建它的那个文件，配真实代码。
-
 ![Seed 的命令面板，搜索框里输入了 “ntvf”。第一行高亮，位于 Commands（命令）标题下，是 Theme，第二行显示它所属的区 Settings，旁边显示当前值 “System”。](/shots/palette-dark-800.webp)
 
 ## 除了搜索，Ctrl+K 还应该做什么？
@@ -32,10 +30,10 @@ newsletter: true
 
 只输入一个 `>`，它会列出应用能做的一切，分在五个标题下：This page（本页）、Go to（前往）、Create、Settings（设置）和 Account（账号）。输入别的内容时，匹配到的命令共用一个 Commands（命令）标题，每一行注明它所属的区，Create 排在它们下面。有几个决定被证明是值得的（文中的例子用的都是英文界面的应用）：
 
-- **设置立即生效。** 输入 `light`，按 Enter：页面变亮，面板保持打开。输入 `dark`，Enter，又回来了。不用跑去设置页看自己喜不喜欢。
-- **快捷键就在命令旁边。** New note 那一行显示它的快捷键 N。由两个键组成的快捷键，比如先按 G 再按 N 打开 Notes 页面，列在 Keyboard shortcuts 对话框里，而这个对话框读取的是同一份命令列表。速查表是内置的。
-- **`>` 表示只看命令。** 查询以 `>` 开头，接着往下输入，笔记和群组就不会挡路。
-- **Enter 会等答案。** 面板对每次查询只给一个答案，笔记也包含在内。服务器还没回复你就按了 Enter，它会等，所以你永远不会打开半秒前碰巧排在第一的那一行。
+- 设置立即生效。输入 `light`，按 Enter：页面变亮，面板保持打开。输入 `dark`，Enter，又回来了。想看看喜不喜欢，用不着跑去设置页。
+- 有快捷键的命令会在自己那一行显示它，比如 New note 显示 N。由两个键组成的快捷键，比如先按 G 再按 N 打开 Notes 页面，列在 Keyboard shortcuts 对话框里，而这个对话框读取的是同一份命令列表。速查表是内置的。
+- 以 `>` 开头的查询只找命令，笔记和群组就不会挡路。
+- Enter 会等结果出来。面板对每次查询只给一个答案，笔记也包含在内。服务器还没回复你就按了 Enter，它会等，所以你永远不会打开半秒前碰巧排在第一的那一行。
 
 只能找笔记的搜索框只是半个命令面板。另一半，才是人们愿意把手留在键盘上的原因。
 
@@ -56,7 +54,7 @@ newsletter: true
 
 常见的替代方案是模糊匹配器，就是那种只要字母按顺序出现就算匹配的。它更适合文件选择器，在那里 `gtn` 应该找到 `go-to-notes.ts`。但对命令列表来说它太宽松了：几个字母就能匹配到和你本意毫不相干的行，而且它仍然不知道 `ntvf` 是一个词。词首加一处拼写错误更严格，正适合人起的短名称。
 
-每个词一处拼写错误是上限。一个词里有两处错误就什么也找不到：匹配器毕竟不会读心。匹配器放在一个 MIT 许可的共享库 [`@spy4x/platform`](https://jsr.io/@spy4x/platform) 里，不用 Seed 的其他部分也能单独引入。它对每条命令的名称只预处理一次，所以每次按键只需付出排序的开销。
+每个词一处拼写错误是上限。一个词里有两处错误就什么也找不到，这我能接受：错到第二处，它就只是在瞎猜了。匹配器放在一个 MIT 许可的共享库 [`@spy4x/platform`](https://jsr.io/@spy4x/platform) 里，不用 Seed 的其他部分也能单独引入。它对每条命令的名称只预处理一次，所以每次按键只需付出排序的开销。
 
 ## 什么都没匹配上时它显示什么？
 
@@ -64,7 +62,7 @@ newsletter: true
 
 输入 `Palette demo`。没有东西叫这个名字，于是 Create 区提议 `New note: “Palette demo”`。按 Enter 打开新建笔记表单，标题已经填好。按 Ctrl+Enter 则跳过表单：笔记直接创建并打开。
 
-这些行是根据查询生成的，从不拿去和查询匹配，所以任何文本都能得到它们：
+这些行直接由查询本身生成，所以任何文本都能得到它们：
 
 ```ts
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
@@ -86,9 +84,11 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
 
 ## 它怎样在离线时继续工作？
 
-没有网络时会出两种问题：搜索没人可问，有些命令没人来执行。面板分别处理。
+没有网络时，搜索没人可问，有些命令也没人来执行。面板分别处理。
 
-**搜索回退到设备上。** Seed 的应用本来就在浏览器的本地数据库里保存一份你的笔记副本（也就是[离线优先那一层](/blog/offline-first-preact-signals-local-database-sync)（英文））。面板先问服务器，服务器连不上时就改为搜索那份副本：
+### 搜索改用设备上的副本
+
+Seed 的应用本来就在浏览器的本地数据库里保存一份你的笔记副本（也就是[离线优先那一层](/blog/offline-first-preact-signals-local-database-sync)（英文））。面板先问服务器，服务器连不上时就改为搜索那份副本：
 
 ```ts
 return async (query, signal) => {
@@ -105,15 +105,17 @@ return async (query, signal) => {
 }
 ```
 
-这就是 [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts)。其中有三个细节很重要：
+这就是 [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts)。回退前后还有这些细节：
 
 - 标题会变成 “Notes on this device”（本设备上的笔记），让你知道答案可能比服务器上的旧。
-- 只有服务器不可达才会触发回退。拒绝，比如触发了频率限制，会显示为错误。把它藏在本地结果后面，等于礼貌地撒谎。
+- 只有服务器不可达才会触发回退。拒绝，比如触发了频率限制，会显示为错误。把它藏在本地结果后面，就是在粉饰太平。
 - 设备上可能还留着你已经退出的群组的笔记。搜索只在你当前所属的群组里查找。
 
 本地搜索是设备上的一个小索引，和命令的匹配器是两套不同的引擎，但它容忍同样的输入错误。在演示站里断开网络，输入两个 l 的 `pallette`，照样能找到你在上文用 Ctrl+Enter 创建的 “Palette demo” 这条笔记。`зфдуееу` 也一样，那是同一个词在俄文布局下打出来的样子。
 
-**需要服务器的命令留在列表里。** 离线时，“New group” 或 “Delete my account” 本可以悄悄从列表里消失。那样你会怀疑这个功能到底存不存在。所以它们留在原处，变灰显示，旁边写着 “Needs a connection”（需要联网）：
+### 需要服务器的命令变灰，但留在列表里
+
+离线时，“New group” 或 “Delete my account” 本可以悄悄从列表里消失。那样你会怀疑这个功能到底存不存在。所以它们留在原处，变灰显示，旁边写着 “Needs a connection”（需要联网）：
 
 ```ts
 const SERVER_ONLY = new Set(
@@ -139,7 +141,7 @@ function needsServer(context: PaletteContext, option: PaletteOption): PaletteOpt
 
 New note 和 New tag 不在这份名单里。它们离线也能用：写入在队列里等着，网络恢复后再发出去。
 
-## 它是怎么构建的？一份命令列表
+## 为什么把所有命令放进一份纯列表？
 
 整个注册表就是 [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts)。它是一个纯函数：输入应用状态（你是谁、在哪个群组、是否在线），输出一份选项列表。没有 store，没有 `fetch`，没有路由。一条命令就是一个条目：
 
@@ -172,7 +174,7 @@ function kbdOf(shortcuts: readonly ShortcutRow[], key: string): string | undefin
 
 ## 产品怎样加入自己的记录？
 
-Seed 是一个起步模板，所以面板得能找到我从没听说过的东西：你的发票、联系人、项目。产品以记录的形式把它们交给面板：
+Seed 是一个起步模板，所以面板得能找到我从没听说过的东西，比如你的发票或联系人。产品以记录的形式把它们交给面板：
 
 ```ts
 export interface PaletteRecord {

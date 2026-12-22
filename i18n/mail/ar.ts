@@ -148,6 +148,7 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "إلغاء الاشتراك",
   "SubscriberIssue.reason": "وصلتك هذه الرسالة لأنك اشتركت في أخبار {host}.",
   "SubscriberIssue.readPost": "اقرأ المقال",
+  "SubscriberIssue.inShort": "باختصار",
   "WeeklyDigestMail.subject": "أسبوعك في مجموعاتك",
   "WeeklyDigestMail.intro": "إليك ما فعله الآخرون في مجموعاتك على {host} منذ ملخّصك الأخير.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",

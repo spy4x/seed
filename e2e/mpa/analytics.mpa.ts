@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 import { expect, type Page, test } from "@playwright/test"
 import { watchCspViolations } from "../fixtures/csp.ts"
 
@@ -60,6 +61,19 @@ test("counts the shared header's GitHub and Pricing links as clicked in the head
   ])
 })
 
+test("counts the header's and the footer's For founders links as the founders page, from nav and footer", async ({ page }) => {
+  await page.goto("/")
+  await stayOnPage(page, "click")
+  await page.getByRole("navigation", { name: "Main navigation" }).first()
+    .getByRole("link", { name: "For founders" }).click()
+  await page.getByRole("contentinfo").getByRole("link", { name: "For founders" }).click()
+
+  expect(await events(page)).toEqual([
+    { name: "founders-page", data: { from: "nav" } },
+    { name: "founders-page", data: { from: "footer" } },
+  ])
+})
+
 test("counts a demo plan chosen on the features page, with the plan", async ({ page }) => {
   await page.goto("/features#billing")
   await stayOnPage(page, "submit")
@@ -75,6 +89,17 @@ test("counts the 404 page once it has loaded", async ({ page }) => {
   await expect.poll(() => events(page)).toEqual([
     { name: "not-found", data: { path: "/no-such-page" } },
   ])
+})
+
+test("does not count the 404 page again on a reload", async ({ page }) => {
+  await page.goto("/no-such-page")
+  await expect.poll(() => events(page)).toEqual([
+    { name: "not-found", data: { path: "/no-such-page" } },
+  ])
+
+  await page.reload()
+
+  expect(await events(page)).toEqual([])
 })
 
 test("counts the admin video's first play, each quarter once, and its end", async ({ page }) => {

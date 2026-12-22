@@ -9,7 +9,7 @@ import { createListCrypto } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { FAKE_COUNTS } from "../../apps/worker/demo/fake-data.ts"
-import { seedDemo } from "../../apps/worker/demo/seed.ts"
+import { createAdmin, seedDemo } from "../../apps/worker/demo/seed.ts"
 import { KEPT_TABLES, wipeDatabase } from "../../apps/worker/demo/wipe.ts"
 import { readSeedPosts, upsertSeedPosts } from "@server/blog/seed-posts.ts"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
@@ -25,7 +25,9 @@ import {
   DAY,
   DEV_OPTIONS,
   drainJobs,
+  fakeFiles,
   OPTIONS,
+  PASSWORD,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
@@ -41,12 +43,12 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // The website's real posts, loaded from their files.
     const seedPosts = await readSeedPosts(denoFileSystem)
     await upsertSeedPosts(sql, seedPosts)
-    // A live post moved with "Change URL": its old address is the website's too (#418).
+    // A live post moved with "Change URL": its old address is the website's too.
     await sql`
       UPDATE blog_posts SET slug = slug || '-moved'
       WHERE id = (SELECT id FROM blog_posts WHERE published_at IS NOT NULL ORDER BY id LIMIT 1)
     `
-    // An operator's earlier version of a post, which History brings back (#418).
+    // An operator's earlier version of a post, which History brings back.
     await sql`
       INSERT INTO blog_post_revisions (
         id, post_id, slug, title, description, body_md, language, saved_by_id, saved_by_name
@@ -54,7 +56,7 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       SELECT ${uuidV7()}, id, slug, title, description, body_md, language, ${before}, 'Maya Chen'
       FROM blog_posts ORDER BY id LIMIT 1
     `
-    // A post's draft video and a Short upload in progress (#1130): the website's, not demo data.
+    // A post's draft video and a Short upload in progress: the website's, not demo data.
     await sql`
       INSERT INTO post_videos (id, post_id, kind, file_key, content_type, size)
       SELECT ${uuidV7()}, id, 1, 'blog/videos/' || id || '/v.mp4', 'video/mp4', 1000
@@ -71,6 +73,12 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // Where the posts were shared, seeded twice: the second run adds nothing.
     await seedSampleSharing(sql)
     await seedSampleSharing(sql)
+    // Where that video was sent: the website's too.
+    await sql`
+      INSERT INTO post_video_sends (id, video_id, channel_id, cut_version, status)
+      SELECT ${uuidV7()}, v.id, c.id, 1, 3
+      FROM post_videos v, blog_channels c ORDER BY c.id LIMIT 1
+    `
     // A website reader who left: the seed writes no unsubscribes, so this is the kept row.
     await websiteReader(sql, `left@seed.test`, { leaves: true })
     // A visitor's sample groups, whose files' objects the wipe queues for deletion.
@@ -78,14 +86,14 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     await drainJobs(sql)
     const keys = await sql<{ objectKey: string }[]>`SELECT object_key FROM note_attachments`
     expect(keys.length).toBeGreaterThan(0)
-    // A profile picture's object is queued too (#228); the seed gives nobody one.
+    // A profile picture's object is queued too; the seed gives nobody one.
     const picture = uuidV7()
     await sql`
       UPDATE users SET picture_id = ${picture}, picture_type = 'image/webp', picture_state = 2
       WHERE id = (SELECT min(id) FROM users)
     `
     keys.push({ objectKey: `pictures/${picture}` })
-    // And its processed width (#464).
+    // And its processed width.
     await sql`
       INSERT INTO images (id, object_key, processed_at) VALUES (${picture}, ${`pictures/${picture}`}, now())
     `
@@ -96,6 +104,13 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     keys.push({ objectKey: `pictures/${picture}/480.webp` })
     // An image a post's body shows (#418) stays, with its width, and nothing of it is queued.
     const blogImage = await insertBlogImage(sql)
+    // A picture with no images row, as one not yet processed: only the user's own row names it.
+    const unprocessed = uuidV7()
+    await sql`
+      UPDATE users SET picture_id = ${unprocessed}, picture_type = 'image/webp', picture_state = 2
+      WHERE id = (SELECT max(id) FROM users)
+    `
+    keys.push({ objectKey: `pictures/${unprocessed}` })
 
     const wiped = await wipeDatabase(sql)
     const queued = await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`
@@ -254,5 +269,65 @@ Deno.test("the reset gives a blog image the worker had not finished its widths j
       WHERE aggregate_id = ${id} AND processed_at IS NULL
     `
     expect(jobs.map((job) => job.kind)).toEqual([IMAGE_WIDTHS_JOB])
+  })
+})
+
+Deno.test("a fresh schema holds no account, so the reset may wipe it (#1727)", async () => {
+  await withSchema(async (sql) => {
+    expect(await sql`SELECT 1 FROM users`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM auth_users`).toHaveLength(0)
+  })
+})
+
+Deno.test("the reset refuses to wipe a database with a real account and no fake person (#1727)", async () => {
+  await withSchema(async (sql) => {
+    const id = await signUpVisitor(sql, "owner@seed.test")
+    const before = await count(sql)
+
+    await expect(resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)).rejects
+      .toThrow("Refusing to wipe the database")
+
+    expect(await sql`SELECT 1 FROM users WHERE id = ${id}`).toHaveLength(1)
+    expect(await count(sql)).toEqual(before)
+  })
+})
+
+Deno.test("the development administrator is no demo marker: the reset refuses (#1727)", async () => {
+  await withSchema(async (sql) => {
+    const db = new AppDbBase({ sql })
+    await createAdmin(db, sql, OPTIONS.pepper, PASSWORD)
+    const id = await signUpVisitor(sql, "owner@seed.test")
+
+    await expect(resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)).rejects
+      .toThrow("Refusing to wipe the database")
+
+    expect(await sql`SELECT 1 FROM users WHERE id = ${id}`).toHaveLength(1)
+  })
+})
+
+Deno.test("an existing demo with a real visitor resets again (#1727)", async () => {
+  await withSchema(async (sql) => {
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
+    const id = await signUpVisitor(sql, "visitor@seed.test")
+
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
+
+    expect(await sql`SELECT 1 FROM users WHERE id = ${id}`).toHaveLength(0)
+  })
+})
+
+Deno.test("the reset gives the demo post one video and one Short, and a second reset keeps the same two rows", async () => {
+  await withSchema(async (sql) => {
+    await upsertSeedPosts(sql, await readSeedPosts(denoFileSystem))
+    const files = fakeFiles()
+    const options = { subscribers: SUBSCRIBERS, admins: null, files, fs: denoFileSystem }
+
+    await resetDemo(sql, options, DAY)
+    const first = await sql`SELECT id, kind, file_key FROM post_videos ORDER BY kind`
+    expect(first).toHaveLength(2)
+
+    await resetDemo(sql, options, DAY)
+    expect(await sql`SELECT id, kind, file_key FROM post_videos ORDER BY kind`).toEqual(first)
+    expect(files.stored.size).toBe(2)
   })
 })

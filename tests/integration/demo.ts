@@ -20,7 +20,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * seed's options, and readers of what it wrote. The tests are in four files because the tests of
  * one file run one after another, and these are the slowest of the folder.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

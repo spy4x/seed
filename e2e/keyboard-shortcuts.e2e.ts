@@ -157,9 +157,10 @@ test.describe("keyboard shortcuts", () => {
       await press(page, "?")
       const list = page.getByRole("dialog", { name: "Keyboard shortcuts" })
       await expect(list.getByRole("heading", { name: "Palette commands" })).toBeVisible()
-      // Sign out has no keys: its row names it, then the words that find it.
+      // Sign out has no keys: its row names it, a period only a screen reader hears, then the
+      // words that find it.
       const signOut = list.locator("dt", { hasText: "log out, logout, sign off" })
-      await expect(signOut).toHaveText("Sign outlog out, logout, sign off, выйти, выход")
+      await expect(signOut).toHaveText("Sign out.log out, logout, sign off, выйти, выход")
       // Nothing scrolls sideways: the long lines of words wrap.
       const sideways = await list.evaluate((dialog) =>
         [dialog, ...dialog.querySelectorAll("dl")].some((box) => box.scrollWidth > box.clientWidth)

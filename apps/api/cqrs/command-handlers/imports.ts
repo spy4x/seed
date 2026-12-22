@@ -1,4 +1,5 @@
 import {
+  ImportCancelCommand,
   ImportCommitCommand,
   ImportCreateCommand,
   ImportOptionsCommand,
@@ -6,6 +7,7 @@ import {
 } from "@domain/imports"
 import type { CommandHandler } from "@spy4x/platform/cqrs"
 import {
+  createImportCancelHandler,
   createImportCommitHandler,
   createImportCreateHandler,
   createImportOptionsHandler,
@@ -25,5 +27,9 @@ export const importOptionsHandler: CommandHandler<ImportOptionsCommand> =
   createImportOptionsHandler(importDependencies)
 
 export const importUndoHandler: CommandHandler<ImportUndoCommand> = createImportUndoHandler(
+  importDependencies,
+)
+
+export const importCancelHandler: CommandHandler<ImportCancelCommand> = createImportCancelHandler(
   importDependencies,
 )

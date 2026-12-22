@@ -52,6 +52,7 @@ const CATALOG: AdminCatalogResponse = {
   items: [],
   sources: [],
   tracking: false,
+  posts: false,
 }
 
 /** A saved item with one ready photo, which stays on screen whatever the switch says. */

@@ -1,7 +1,8 @@
 import { type ArkErrors, type } from "arktype"
 import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
-import { canRead, type GroupColor, GroupError, GroupRole, type GroupSummary } from "./+lib.ts"
+import { type GroupColor, GroupError, GroupRole, type GroupSummary } from "./group.ts"
+import { canRead } from "./permissions.ts"
 import type { MoveAllAllowances } from "./move-all.ts"
 
 /**

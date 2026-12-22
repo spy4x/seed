@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useRef, useState } from "preact/hooks"
 import { Avatar } from "@spy4x/preact-ui/avatar"
+import { Badge } from "@spy4x/preact-ui/badge"
 import { Card } from "@spy4x/preact-ui/card"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -12,6 +13,7 @@ import { roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
@@ -39,6 +41,8 @@ export interface GroupMemberRow {
    * sends it only to the owner and admins, so for anyone else the row shows nothing.
    */
   lastSeenAt?: string | null
+  /** Whether they have no sign-in method yet: the row shows a "Guest" badge. */
+  guest?: boolean
   /** When they joined, as an ISO string. */
   joinedAt: string
   /** Whether this member is the person looking at the page. */
@@ -64,7 +68,7 @@ export function memberLabel(
 /** A member change that was refused, shown under that member's row. */
 export interface MemberError {
   userId: number
-  message: string
+  message: Message
   /** The group's plan refused the change: shown as an upgrade prompt in place of `message`. */
   plan?: PlanRefusal | null
 }
@@ -81,7 +85,7 @@ export interface GroupMembersSectionProps {
    */
   memberCount?: number | null
   /** Why the members could not be read, or `null`. */
-  error?: string | null
+  error?: Message | null
   /** The member whose role change or removal is in flight, or `null`. */
   pendingUserId?: number | null
   /** The last refused change, shown under its member's row, or `null`. */
@@ -151,7 +155,7 @@ export function GroupMembersSection(
         {action}
       </div>
       {error
-        ? <ErrorState message={error} />
+        ? <ErrorState message={messageText(t, error)} />
         : members === null
         ? (
           <p class="text-sm text-muted" data-e2e="group-members-loading">
@@ -168,7 +172,9 @@ export function GroupMembersSection(
                   actorRole={actorRole}
                   member={member}
                   pending={pendingUserId === member.userId}
-                  error={memberError?.userId === member.userId ? memberError.message : null}
+                  error={memberError?.userId === member.userId
+                    ? messageText(t, memberError.message)
+                    : null}
                   refusal={memberError?.userId === member.userId ? memberError.plan ?? null : null}
                   navigate={navigate}
                   onRoleChange={onRoleChange}
@@ -230,6 +236,11 @@ function MemberItem(
             </span>
             {member.isYou && (
               <span class="shrink-0 text-xs text-muted">{t.t(`GroupMembers.you`)}</span>
+            )}
+            {member.guest && (
+              <span class="shrink-0" data-e2e="group-member-guest">
+                <Badge text={t.t(`GroupMembers.guest`)} tone="neutral" variant="outline" />
+              </span>
             )}
           </span>
           {member.name.trim() && member.email && (

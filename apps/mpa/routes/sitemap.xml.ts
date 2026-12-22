@@ -12,12 +12,12 @@ import { localePath, SITE_LANGUAGES } from "../languages.ts"
  * `/de/pricing`, …), except one that is English at every address: the legal pages and the API
  * reference, the docs and the changelog are listed at their English address only; every other page
  * names its language versions (`hreflang`), as its own head does. The newsletter page is left out while
- * subscriptions are off, and the API reference while the notes are off. The blog's index in each language with a live post follows, then each
+ * subscriptions are off, and the API reference while it has no content (`apiDocsOn`). The blog's index in each language with a live post follows, then each
  * post at its own language's address, with the day it was published or last significantly
  * updated; with no live post, or while the API cannot answer, the blog is left out. The catalog's
  * page, each category's and each item's follow, in every language both the site and the catalog
  * keep, each item with its cover photo; while the catalog is off, has no published item, or the
- * API cannot answer, the catalog is left out. The admin panel video has its own sitemap, `/video-sitemap.xml`.
+ * API cannot answer, the catalog is left out. The home and admin panel videos have their own sitemap, `/video-sitemap.xml`.
  */
 export const handler = define.handlers({
   async GET(ctx) {

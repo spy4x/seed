@@ -1,7 +1,5 @@
 # Start a product: what belongs to Seed's own website
 
-> Also on the website: [seedsaas.com/docs/start-a-product](https://seedsaas.com/docs/start-a-product).
-
 This page lists what a new product removes or replaces, because it describes Seed, its competitors
 or its author's paid work.
 
@@ -37,7 +35,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Delete  | His prices and MVP offer          | `hire.ts`, and its uses (below)                               |
 | Delete  | The `/mvp` redirect               | `routes/mvp.ts`, `e2e/mpa/mvp.mpa.ts`                         |
 | Delete  | The page for founders and its photo | `[[lang]]/for-founders.tsx`, `static/anton/`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the `founders` card (`OG_IMAGES` in `site.tsx`, `screenshots/og-cards.ts`, `static/og/founders.png`), `ForFounders.*` keys in `i18n/site/`, `e2e/mpa/founders.mpa.ts` |
-| Delete  | The "Runs on Seed" band           | `components/built-on-seed.tsx`, `BuiltOnSeed.*` keys          |
+| Delete  | The "Built with Seed" band and page | `built-with.ts`, `components/built-on-seed.tsx`, `[[lang]]/built-with.tsx`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the footer link in `footerGroups` (`site.tsx`), `static/shots/pursekin-overview-*`, `BuiltOnSeed.*`, `BuiltWith.*` and `SiteFooter.builtWith` keys, `e2e/mpa/built-with.mpa.ts` |
 | Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js` |
 | Replace | The author and his company in structured data | `PERSON_JSON_LD` in `site.tsx`                 |
 | Replace | The "Who builds Seed" band and its photo | `WhoBuilds` in `routes/index.tsx` (it draws `static/anton/photo-64.webp`), `HomeWho.*` keys |
@@ -53,12 +51,12 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 | Do      | What                                   | Where                                                    |
 | ------- | -------------------------------------- | -------------------------------------------------------- |
-| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts` |
+| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts`, `compare-posts.test.ts` |
 | Delete  | `/saas-launch-checklist`, with its footer link and privacy line | `[[lang]]/saas-launch-checklist.tsx`, `launch-checklist.ts`, `islands/launch-checklist.tsx`, `islands/checklist-actions.tsx`, `LaunchChecklist*` keys in `i18n/site/` |
 | Delete  | Seed's blog posts, except `README.md`  | `libs/server/blog/seed-posts/`                           |
-| Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts` and `screenshots/blog-og.html` |
+| Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts`, `screenshots/blog-og-card.ts` and `screenshots/blog-og.html`, tested by `e2e/mpa/og-card.mpa.ts` |
 | Replace | Home, features, admin and pricing copy | `routes/index.tsx`, `[[lang]]/features.tsx`, `[[lang]]/admin.tsx`, `[[lang]]/pricing.tsx` |
-| Rewrite | Every feature and feature page         | `features-data.tsx`, `[[lang]]/features/[slug].tsx`      |
+| Rewrite | Every feature and feature page         | `features-data.tsx`, `feature-tiers.tsx`, `[[lang]]/features/[slug].tsx`      |
 | Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `admin-modules.test.ts`   |
 | Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
 | Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
@@ -66,10 +64,11 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Set     | The licence line of `llms.txt`         | "Source code" in `routes/llms.txt.ts`                    |
 | Replace | The privacy policy and terms           | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`             |
 | Set     | Name, icon and repository              | `SITE_NAME`, `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
+| Set     | App Store and Google Play links, once listed | `STORE_LINKS` in `brand.ts`; `/app` shows them    |
 | Set     | The product's name in the translators' guide | "Seed" in `i18n/TRANSLATING.md`: its opening lines and "Terms kept in English" |
 | Replace | The newsletter's voice                 | Four keys in `i18n/site/` (below)                        |
 | Replace | Open Graph images                      | `static/og/`, drawn by `screenshots/og.html`             |
-| Replace | Browser frames titled `app.seedsaas.com/…` | `routes/index.tsx`, `features-data.tsx`, `components/features-visuals.tsx` |
+| Replace | Browser frames titled `app.seedsaas.com/…` | `routes/index.tsx`, `feature-tiers.tsx`, `components/features-visuals.tsx` |
 
 `i18n/site/` is at the repository's root, not under `apps/mpa/`: one file per language.
 
@@ -89,11 +88,12 @@ sit under billing on `/features` (`FeatureDemoPlans`), as an example. A product 
 it removes `<FeatureDemoPlans />` and its `billing` line from `[[lang]]/features.tsx` and puts
 `<PricingDemoPlans />` (`components/pricing-demo-plans.tsx`) after `<PricingWays />` in
 `[[lang]]/pricing.tsx`. The table reads the plans from `libs/domain/billing`; point the
-`FeatureBilling.catalog` link in `features-data.tsx` back at `/pricing`.
+`FeatureBilling.catalog` link in `feature-tiers.tsx` back at `/pricing`, and reword that message
+in every language so it names the pricing page instead of "the plans table below".
 
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
-The Lighthouse run measures a fixture post of its own (`lighthouse/posts/`), so the post it reads
+The Lighthouse run measures fixture posts of its own (`lighthouse/posts/`), so the posts it reads
 needs no change.
 
 **The Lighthouse pages.** `lighthouse/lighthouserc.json` measures Seed's own addresses besides the
@@ -105,11 +105,12 @@ shared ones. Delete those of pages the product deleted, and point the rest at th
   slugs from `features-data.tsx`;
 - `/docs/get-started` and `/docs/capacity`: Seed's own guides. Replace them with guides from the
   product's `docs-list.ts`;
-- `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404, so
-  delete it.
+- `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404,
+  so delete it until the product documents its own token routes
+  ([Adding routes for a product](token-api.md#adding-routes-for-a-product)).
 
 A pull request measures only `QUICK_PATHS` in `lighthouse/quick.ts` (the home page, `/pricing`,
-the fixture blog post and `/docs`); each must stay in `lighthouserc.json`, or the check fails.
+the fixture blog post, `/docs` and `/app`); each must stay in `lighthouserc.json`, or the check fails.
 
 **Keep `/changelog` and `/docs`.** They read the product's own history and guides. In
 `changelog-overrides.ts`, set `CHANGELOG_START` to the full hash of the commit that copied Seed
@@ -119,29 +120,28 @@ list `apps/mpa/changelog-overrides.ts` in `.seed/skip`, so Seed's later wording 
 Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
-nothing else: each guide's import, file, address and line on the index, in groups;
-`DOCS_SITE_ORIGIN`, the address the guides' pointer lines name; and `DOCS_INDEX`, the index's title,
-description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
+nothing else: each guide's import, file, address and line on the index, in groups; and
+`DOCS_INDEX`, the index's title, description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
 index page and the tests read everything from that list and stay Seed's, so the product keeps
 taking their fixes.
 
 1. Write the product's guides. They may live in a folder of their own, such as
    `docs/<product>/install.md`; a relative link resolves from the guide's folder, and a link to
    another listed guide opens its page.
-2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and `DOCS_INDEX`, and list
+2. Replace `docs-list.ts` with the product's guides and its own `DOCS_INDEX`, and list
    `apps/mpa/docs-list.ts` in `.seed/skip`.
-3. Start each guide with its pointer line (`pointerLine` in `docs-site.ts`).
-4. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
+3. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
    `/infra/deploy/include.txt` with the product's files; keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
-   since rsync skips a file whose folder it was not told to enter. A sync that changes these two
+   since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
+   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes these two
    lists may conflict; keep the product's lines.
-5. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
+4. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
    step's `path` list next to `docs/*.md`, so a pull request that changes a guide measures the
    site.
 
-`apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
-its pointer line and its lines in both deploy lists.
+`apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import
+and its lines in both deploy lists.
 
 **The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription` and
 `NewsletterOff.lead`. Replace the Releases on GitHub button too. Their uses in `subscribers.tsx`
@@ -217,7 +217,9 @@ The pictures carry no mark. Replace each with the product's own, at the same siz
 
 **The brand colour.** Seed's purple, hue 305°, is `--color-primary` and `--color-accent` in
 `libs/ui/brand.css`, which the app, the admin app and the website all load. Set the product's own
-there.
+there, and its hex value as `MAIL_ACCENT` in `libs/server/jobs/subscriber-issue.ts`: mail clients
+read no `oklch()`, and the newsletter's buttons take it. The newsletter's header shows
+`PRODUCT_NAME` and the app's `favicon-96x96.png`.
 
 ## Settings
 
@@ -255,14 +257,15 @@ links it. The tables and migrations stay, as the catalog's do. Unset or anything
 
 Set `SPA_NOTES=false` with it, for the app's screens: the rail, the palette and the keyboard
 shortcuts then offer no notes, `/notes` shows the not-found page, sign-in and an
-accepted invitation open the overview, and the overview shows no note widgets. The tags stay:
-`/tags`, the account menu's Tags, the palette's Tags and New tag, `g t`, and the tags' device copy
-and queue, so a tag made offline is sent later; the tags page and the tag editor show no note
-counts, and a tag's delete confirmation names no notes. A group's empty
-Activity tab does not mention notes. A new account's
+accepted invitation open the overview, the overview shows no note widgets, and the API token
+screens show no link to the website's API reference, which answers 404 then. The tags stay:
+`/tags`, the rail's Tags (in Notes' place, out of the account menu), the palette's Tags and New
+tag, `g t`, and the tags' device copy and queue, so a tag made offline is sent later; the tags
+page and the tag editor show no note counts, and a tag's delete confirmation names no notes. A
+group's empty Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
-plans in `libs/domain/billing/+lib.ts` still list notes and files (`features`, `limits`), and the
+plans in `libs/domain/billing/plans.ts` still list notes and files (`features`, `limits`), and the
 website's plans table shows them: write your own. The personal API tokens stay, as their API does:
 the profile, the palette and `/tokens/new` still offer them. The notes import is hidden:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the
@@ -284,9 +287,10 @@ deno task operator:create <address>
   a file of its own, such as `LICENSES/MIT-seed.txt`. It also changes "under the MIT licence" in
   the licence line of `routes/llms.txt.ts` (above).
 - **Delete** `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
-  `AGENTS.md` and `CLAUDE.md` that name it. List it in `.seed/skip`, as
+  `AGENTS.md` and `CLAUDE.md` that name it. List it and `CLAUDE.md` in `.seed/skip`, as
   [step 3](products.md#start-a-product) says.
-- **Keep** `AGENTS.md`, and add the product's own rules to it.
+- **Keep** `AGENTS.md`, and write the product's own rules in a section of their own at its end, so
+  each sync still brings Seed's changes to the rest of the file.
 
 ## Next
 

@@ -26,8 +26,9 @@
 # enabled for the tag event).
 #
 # The three product images start from the base image, and kaniko can only start from an image in a
-# registry, so `publish-base` runs first and the others pull the base from Docker Hub. The images
-# are therefore public, as the base must be readable without a login.
+# registry, so `publish-base` runs first and the others pull the base from Docker Hub. The base is
+# therefore public, as it must be readable without a login; it holds no source. The other images
+# are pushed with the token and may be private.
 #
 # Every runtime variable is written `$$`, so Woodpecker leaves it for the shell. Images are pinned
 # by digest, so a moved tag cannot change what runs next to the token.
@@ -92,10 +93,9 @@ steps:
     # /changelog and its docs' dates: the MPA image is built without .git. It runs repository code
     # (deno task changelog), so it holds no secret, like the build steps. The clone is shallow; the
     # task fetches the rest of the history and fails rather than write an empty changelog.
-    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     depends_on: [guard]
     commands:
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
       - deno task changelog
 
   build-base:

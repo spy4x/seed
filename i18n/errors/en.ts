@@ -11,6 +11,7 @@ export default {
   "Code.unauthorized": "Sign in to continue.",
   "Field.after": "Use a date after {rule}.",
   "Field.before": "Use a date before {rule}.",
+  "Field.botCheck": "Confirm you are a person, then try again.",
   "Field.categorySlugTaken": "Another category uses this address. Pick a different one.",
   "Field.channelAddress": "Add an address.",
   "Field.channelHttps": "Start the link with https://.",
@@ -102,12 +103,13 @@ export default {
   "ImportPlace.tagsEntry": "Tag {index}",
   "ImportProblem.line": "{place}: {problem}",
   "ImportProblem.lineField": "{place}, “{field}”: {problem}",
-  "Reason.ADDRESS_NOT_PROVEN": "Confirm your email in your profile first.",
+  "Reason.ADDRESS_NOT_PROVEN": "Verify your email in your profile first.",
   "Reason.ALREADY_MEMBER": "You're already a member of this group.",
   "Reason.ALREADY_SUBSCRIBED": "This group already has a subscription.",
   "Reason.ATTACHMENT_NOT_FOUND": "This file no longer exists.",
   "Reason.AUTH_REQUIRED": "Your session has ended. Sign in again.",
   "Reason.BILLING_DISABLED": "Billing is turned off.",
+  "Reason.BOT_CHECK_UNAVAILABLE": "We can't check this request right now. Try again in a minute.",
   "Reason.CATEGORY_NOT_EMPTY": "This category still has items. Move or delete them first.",
   "Reason.CATEGORY_NOT_FOUND": "This category no longer exists. Pick another one.",
   "Reason.CATEGORY_REQUIRED":
@@ -115,8 +117,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "This channel no longer exists.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
-  "Reason.DEMO_REFUSED":
-    "Not available in the public demo: this would change the real website or email real people.",
+  "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
   "Reason.FILE_MISSING": "No file came through. Choose a file and try again.",
   "Reason.FILE_TOO_LARGE": "This file is too large.",
@@ -132,6 +133,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Something went wrong sending this. Reload the page and try again.",
   "Reason.ID_ALREADY_EXISTS": "This already exists. Reload the page and try again.",
+  "Reason.IMPORT_BUSY": "We're still working on this import. Try again in a moment.",
   "Reason.IMPORT_REFUSED": "We can't import this file. Nothing was changed.",
   "Reason.INTERNAL_ERROR": "Something went wrong on our side. Try again.",
   "Reason.INVALID_CURSOR": "The list changed. Reload the page.",
@@ -146,11 +148,14 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "This invitation is for a different email. Sign in with the account that uses it.",
   "Reason.ITEM_NOT_FOUND": "This item no longer exists.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "You already own as many groups as the Free plan allows. Upgrade one of them or delete one to make another.",
   "Reason.LAST_GROUP": "You need at least one group. Create another one first.",
   "Reason.LAST_OWNER": "A group needs an owner. Transfer ownership to another member first.",
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
   "Reason.MEMBER_NOT_FOUND": "This person isn't a member of the group.",
   "Reason.MFA_REQUIRED": "Enter your one-time code first.",
+  "Reason.VIEW_ONLY": "You are viewing this account as its owner, so you cannot change it.",
   "Reason.HAS_SHARES": "This channel has shares, so you can only archive it.",
   "Reason.NAME_MISMATCH": "That's not the group's name. Type it exactly as shown.",
   "Reason.NAME_TAKEN": "Another channel already uses this name.",
@@ -180,9 +185,12 @@ export default {
   "Reason.POST_NOT_FOUND": "This post no longer exists.",
   "Reason.REVISION_NOT_FOUND": "This earlier version no longer exists.",
   "Reason.PROVIDER_ERROR": "The payment provider didn't respond. Try again.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Sign in again with one of your sign-in methods, then transfer within a few minutes.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "We couldn't verify where this request came from. Reload the page and try again.",
   "Reason.ROLE_INSUFFICIENT": "Your role in this group doesn't allow this.",
+  "Reason.ROLE_TOO_HIGH": "A token's role can't be higher than your own.",
   "Reason.SAME_GROUP": "This is already in that group.",
   "Reason.SEARCH_RATE_LIMITED": "Too many searches. Wait a minute and try again.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirm that each new member adds to the group's bill.",
@@ -194,7 +202,6 @@ export default {
   "Reason.SLUG_TAKEN": "This address is taken. Pick a different one.",
   "Reason.SLUG_UNCHANGED": "That's already the address.",
   "Reason.SOURCE_NOT_FOUND": "This source no longer exists.",
-  "Reason.SUBSCRIPTION_RENEWS": "Cancel the group's subscription before you transfer it.",
   "Reason.TAG_LIMIT_REACHED": "This group can't have any more tags. Delete one first.",
   "Reason.TAG_NAME_TAKEN": "A tag with this name already exists.",
   "Reason.TAG_NOT_FOUND": "This tag no longer exists.",
@@ -210,6 +217,9 @@ export default {
   "Reason.FILES_OFF":
     "Files aren't set up on this server, so nothing can be uploaded or downloaded.",
   "Reason.TRACKING_OFF": "Tracking links need the website's address.",
+  "Reason.AI_OFF": "Writing posts needs a language model, and none is set up on this server.",
+  "Reason.AI_BUDGET_SPENT": "This month's tokens for writing posts are spent. Try again later.",
+  "Reason.AI_FAILED": "The model didn't write the post. Try again later.",
   "Reason.UNKNOWN_PLAN": "This plan doesn't exist.",
   "Reason.UPLOADS_PENDING": "Wait for the current uploads to finish first.",
   "Reason.UPLOAD_BUDGET": "You've reached the hourly upload limit. Try again later.",
@@ -217,6 +227,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Another channel already uses this source tag.",
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
+  "Reason.VIDEO_ALREADY_SENT": "A channel already sent this video, so it can't be withdrawn.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "A new cut arrived since you watched this one. Watch the new cut, then approve it.",
+  "Reason.VIDEO_NOT_APPROVED": "This video is a draft, so there is no approval to withdraw.",
   "Reason.VIDEO_NOT_DRAFT":
     "This video is approved or published. Upload a new cut to change its text.",
   "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",

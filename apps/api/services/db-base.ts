@@ -1,31 +1,9 @@
-import type postgres from "postgres"
-import type { AttachmentUploadBudget } from "@domain/attachments"
 import type { GroupChangesReader } from "@domain/groups"
-import {
-  anyPicture,
-  readablePicture,
-  setUserPicture,
-  type StoredPicture,
-} from "@server/auth/profile-pictures.ts"
-import { type LedgerUpload, reserveUpload, settleUpload } from "@server/files/upload-ledger.ts"
 import { DbServiceBase, type RowCache, type Sql } from "@spy4x/server/db"
 import type { AuthSessionRecord, AuthStore } from "@spy4x/server/auth"
 import { createPostgresAuthStore, createPostgresSessionStore } from "@spy4x/server/auth/postgres"
-import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import type { SessionStore } from "@spy4x/server/sign-in"
-import {
-  type AccountDeletionBlocker,
-  type AdminAuditFilter,
-  type AdminUserFilter,
-  type AuthAuditBase,
-  type OnboardingMark,
-  type OnboardingStatus,
-  type PreferencesDevice,
-  type User,
-  type UserBase,
-  UserMFAStatus,
-  type UserRole,
-} from "@domain/identity"
+import { type User, type UserBase, UserMFAStatus } from "@domain/identity"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { PostgresNotificationRepository } from "@server/notifications/postgres-notification-repository.ts"
@@ -41,158 +19,72 @@ import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { notePortable } from "@server/notes/note-portable.ts"
 import { tagPortable } from "@server/tags/tag-portable.ts"
+import { importMovable } from "@server/imports/import-movable.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
 import { tagMovable } from "@server/tags/tag-movable.ts"
 import { PostgresTagRepository } from "@server/tags/postgres-tag-repository.ts"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import type { AttachmentKind } from "@server/attachments/kind.ts"
-import { attachmentKinds } from "@server/attachments/registry.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { PostgresNoteOverview } from "@server/notes/note-overview.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
-import { signUpRequests } from "@server/auth/sign-up-requests.ts"
-import { signInCodeRequests } from "@server/auth/sign-in-codes.ts"
-import { enqueueSignInCodeMail } from "@server/jobs/sign-in-code-mail.ts"
-import { passwordResetRequests } from "@server/auth/password-reset.ts"
-import { enqueueSignUpCodeMail } from "@server/jobs/sign-up-code-mail.ts"
-import {
-  accountDeletionBlockers,
-  cancelAccountDeletion,
-  isAccountDeletionWaiting,
-  lockAccountForDeletion,
-  recordAccountDeletion,
-} from "@server/auth/account-deletion.ts"
-import {
-  scheduleAccountDeletionJobs,
-  scheduleAccountRestoredMail,
-} from "@server/jobs/account-deletion.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
+import { requestTrace } from "./request-trace.ts"
 import {
   scheduleSignInMethodMail,
   type SignInMethodChange,
 } from "@server/jobs/sign-in-method-mail.ts"
 import { touchUserSeen } from "@server/auth/sessions.ts"
-import {
-  createGuestIdentity,
-  deleteGuest,
-  dropGuestSwitch,
-  findGuestSwitch,
-  guestHoldings,
-  guestStats,
-  type GuestSwitch,
-  isGuestUser,
-  keepGuest,
-  moveGuestGroups,
-  recordGuestEvent,
-  remindGuest,
-  renewGuestSession,
-  saveGuestSwitch,
-} from "@server/auth/guests.ts"
-import type { GuestEventKind, GuestReminderKind } from "@domain/identity"
-import {
-  findPasskey,
-  insertPasskey,
-  listPasskeys,
-  type NewPasskey,
-  passkeyDescriptors,
-  type PasskeySummary,
-  recordPasskeyUse,
-  renamePasskey,
-  type StoredPasskey,
-} from "@server/auth/passkeys.ts"
-import { markOnboarding, readOnboarding } from "@server/auth/onboarding.ts"
-import { preferencesStore, recordFirstDevice } from "@server/auth/preferences.ts"
-import { readWeeklyDigest, saveWeeklyDigest } from "@server/notifications/weekly-digest.ts"
-import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
+import { type ViewAsRows, viewAsRows } from "@server/auth/view-as.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
+import { type OperatorTokenRows, operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { type PostVideoRows, postVideoRows } from "@server/blog/post-videos.ts"
-import {
-  enqueuePasswordResetCodeMail,
-  enqueuePasswordResetMail,
-} from "@server/jobs/password-reset-mail.ts"
-import {
-  exportAdminUsers,
-  isUserBlocked,
-  listAdminUsers,
-  lockAdminTarget,
-  readAdminUser,
-  readAdminUserParts,
-  readPasswordResetAddress,
-  setUserBlocked,
-  setUserRole,
-  setUserRoleByAddress,
-} from "@server/auth/admin-users.ts"
-import { readAdminStats } from "@server/auth/admin-stats.ts"
+import { type PostVideoSendRows, postVideoSendRows } from "@server/blog/post-video-sends.ts"
 import { type TelegramLinks, telegramLinks } from "@server/auth/telegram.ts"
 import {
-  movePushTokensToSession,
-  removeAllPushTokensOf,
-  removePushTokensOfKey,
-  removePushTokensOfOtherSessions,
-  removePushTokensOfSession,
-} from "./push-token-store.ts"
-import { adminGroupRows } from "@server/groups/admin-groups.ts"
+  accountDeletionAccess,
+  authAuditAccess,
+  guestsAccess,
+  lockPasswordKeyRow,
+  lockUserRow,
+  onboardingAccess,
+  passkeysAccess,
+  passwordResetAccess,
+  picturesAccess,
+  preferencesAccess,
+  pushTokensAccess,
+  signInCodeAccess,
+  signUpRequestAccess,
+  type UserTotp,
+  userTotpAccess,
+  weeklyDigestAccess,
+} from "./db-account.ts"
 import {
-  listAdminApiTokens,
-  listAdminUserApiTokens,
-  readApiTokenOwner,
-} from "@server/api-tokens/admin-api-tokens.ts"
-import {
-  listAdminNotifications,
-  listAdminPushDevices,
-  removeAdminPushDevice,
-} from "@server/notifications/admin-api-tokens.ts"
-import type { AdminApiTokenFilter } from "@domain/api-tokens"
-import {
-  type AdminAuditPageKey,
-  listAdminAudit,
-  listAdminAuditOperators,
-  recordAuditExport,
-} from "@server/auth/admin-audit.ts"
-import {
-  readDatabaseFacts,
-  readLastBackup,
-  readMigrations,
-  readQueueCounts,
-} from "@server/jobs/admin-system.ts"
-import {
-  type AdminJobMatch,
-  cancelJob,
-  listJobs,
-  readJob,
-  readJobGroup,
-  readJobPhotos,
-  readJobUser,
-  readRepeatingRuns,
-  retryFailedJobs,
-  retryJob,
-  runJobNow,
-  runRepeatingNow,
-} from "@server/jobs/admin-jobs.ts"
-import type { AdminJobFilter } from "@domain/identity"
+  adminApiTokensAccess,
+  adminAuditAccess,
+  adminGroupsAccess,
+  adminJobsAccess,
+  adminSystemAccess,
+  adminUsersAccess,
+} from "./db-admin.ts"
 
-/** A user's authenticator-app enrolment, one row of `user_totp`. */
-export interface UserTotp {
-  userId: number
-  /** Base32 secret from `generateTotpSecret`. */
-  secret: string
-  /** `null` while enrolment is not finished. */
-  confirmedAt: Date | null
-  /** Time step of the last accepted code, or `null` when none was accepted yet. */
-  lastAcceptedStep: number | null
-}
+export type { UserTotp }
 
 /**
  * The aggregates "move all of a group's data" moves, in the order it moves them. A new aggregate
  * joins here (`docs/aggregate-lifecycle.md`, "Make it movable"): put one that other aggregates
  * point at before the ones that point at it.
  */
-export const MOVABLE_AGGREGATES: readonly MovableAggregate[] = [tagMovable, noteMovable]
+export const MOVABLE_AGGREGATES: readonly MovableAggregate[] = [
+  tagMovable,
+  noteMovable,
+  importMovable,
+]
 
 /**
  * The aggregates a group's export file holds, in the order an import writes them. A new aggregate
@@ -259,6 +151,9 @@ export interface AppDbBaseOptions {
  * `apps/api/services/db.ts` uses for `db.group`, `db.user` and the sign-in stores, instead of a
  * lookalike copy that only guards itself: a copy caught nothing when a reviewer cached `group` in
  * the real `DbService` and left the test's own `TestDb` untouched.
+ *
+ * Account/sign-in table accessors live in `db-account.ts` and operator-area accessors in
+ * `db-admin.ts`; every getter here builds them fresh per access from `this.sql`.
  */
 export class AppDbBase extends DbServiceBase {
   /**
@@ -302,20 +197,7 @@ export class AppDbBase extends DbServiceBase {
    * transaction removes them inside it.
    */
   get pushTokens() {
-    const sql = this.sql
-    return {
-      removeAllOf: (userId: number): Promise<void> => removeAllPushTokensOf(sql, userId),
-      /** Every subscription but the ones session `keep` stored. */
-      removeAllBut: (userId: number, keep: number): Promise<void> =>
-        removePushTokensOfOtherSessions(sql, userId, keep),
-      removeOfSession: (userId: number, sessionId: number): Promise<void> =>
-        removePushTokensOfSession(sql, userId, sessionId),
-      moveToSession: (userId: number, from: number, to: number): Promise<void> =>
-        movePushTokensToSession(sql, userId, from, to),
-      /** The ones stored by the sessions key `keyId` signed in, before the key is deleted. */
-      removeOfKey: (userId: number, keyId: number): Promise<void> =>
-        removePushTokensOfKey(sql, userId, keyId),
-    }
+    return pushTokensAccess(this.sql)
   }
 
   /** The read side of a group's activity log. Built per access, like `group`. */
@@ -338,7 +220,8 @@ export class AppDbBase extends DbServiceBase {
     const { sql } = this
     const changes = changesAggregatesOf(this.notes)
     return {
-      read: (groupId, after) => readGroupChanges(sql, changes, groupId, after),
+      read: (groupId, after, window) =>
+        readGroupChanges(sql, changes, groupId, after, undefined, window),
     }
   }
 
@@ -384,7 +267,7 @@ export class AppDbBase extends DbServiceBase {
   /**
    * The `@spy4x/server` auth store over `auth_users` and `auth_keys`. Built per access, like
    * `group`, so inside `begin()` it writes through the transaction: given a transaction handle, the
-   * store runs its multi-statement writes in a savepoint of it (spy4x/ts-libs#161).
+   * store runs its multi-statement writes in a savepoint of it.
    */
   get authStore(): AuthStore {
     return createPostgresAuthStore(this.sql)
@@ -412,6 +295,14 @@ export class AppDbBase extends DbServiceBase {
   }
 
   /**
+   * The "view as" sessions of operators (`@server/auth/view-as.ts`). Built per access, like
+   * `group`, so a view's row shares the transaction that creates its session.
+   */
+  get viewAs(): ViewAsRows {
+    return viewAsRows(this.sql)
+  }
+
+  /**
    * Personal API tokens (`@server/api-tokens/api-tokens.ts`). Built per access, like `group`, so
    * inside `begin()` a create and its audit row share the transaction.
    */
@@ -427,9 +318,25 @@ export class AppDbBase extends DbServiceBase {
     return blogUploadTokenRows(this.sql)
   }
 
+  /**
+   * Operator tokens (`@server/api-tokens/operator-tokens.ts`). Built per access, like
+   * `blogUploadTokens`, so a password change revokes them in its own transaction.
+   */
+  get operatorTokens(): OperatorTokenRows {
+    return operatorTokenRows(this.sql)
+  }
+
   /** A blog post's video and Short and their uploads (`@server/blog/post-videos.ts`). */
   get postVideos(): PostVideoRows {
     return postVideoRows(this.sql)
+  }
+
+  /**
+   * A video's approval and its sends (`@server/blog/post-video-sends.ts`). Its writes lock rows,
+   * so call them inside `begin()`.
+   */
+  get postVideoSends(): PostVideoSendRows {
+    return postVideoSendRows(this.sql)
   }
 
   /**
@@ -440,8 +347,14 @@ export class AppDbBase extends DbServiceBase {
     const sql = this.sql
     return {
       /** Queues the worker job that mails the owner of token `tokenId`. */
-      queue: (tokenId: string): Promise<void> => enqueueApiTokenCreatedMail(sql, tokenId),
+      queue: (tokenId: string): Promise<void> =>
+        enqueueApiTokenCreatedMail(sql, tokenId, requestTrace()),
     }
+  }
+
+  /** The passkey part of `passkey` keys. Built per access, like `group`. */
+  get passkeys() {
+    return passkeysAccess(this.sql)
   }
 
   /**
@@ -449,21 +362,6 @@ export class AppDbBase extends DbServiceBase {
    * (`@server/jobs/sign-in-method-mail.ts`). Built per access, like `group`: `queue` belongs inside
    * the change's `begin()`, beside its audit row.
    */
-  /** The passkey part of `passkey` keys. Built per access, like `group`. */
-  get passkeys() {
-    const sql = this.sql
-    return {
-      insert: (passkey: NewPasskey): Promise<void> => insertPasskey(sql, passkey),
-      list: (userId: number): Promise<PasskeySummary[]> => listPasskeys(sql, userId),
-      descriptors: (userId: number) => passkeyDescriptors(sql, userId),
-      find: (credentialId: string): Promise<StoredPasskey | null> => findPasskey(sql, credentialId),
-      recordUse: (keyId: number, use: { counter: number; backedUp: boolean }): Promise<void> =>
-        recordPasskeyUse(sql, keyId, use),
-      rename: (userId: number, keyId: number, name: string): Promise<string | null> =>
-        renamePasskey(sql, userId, keyId, name),
-    }
-  }
-
   get signInMethodMail() {
     const sql = this.sql
     return {
@@ -478,8 +376,8 @@ export class AppDbBase extends DbServiceBase {
    * password reset all take it, so a create cannot commit a token made with the old
    * password after the change revoked the others. Inside `begin()` only.
    */
-  async lockUser(userId: number): Promise<void> {
-    await this.sql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`
+  lockUser(userId: number): Promise<void> {
+    return lockUserRow(this.sql, userId)
   }
 
   /**
@@ -487,20 +385,8 @@ export class AppDbBase extends DbServiceBase {
    * address. A password reset and an address move both take this lock first, so one waits for the
    * other and neither copies a password hash the other is replacing. Inside `begin()` only.
    */
-  async lockPasswordKey(where: { userId: number } | { subject: string }): Promise<void> {
-    if ("userId" in where) {
-      await this.sql`
-        SELECT 1 FROM auth_keys
-        WHERE method = ${PASSWORD_METHOD} AND user_id = ${where.userId}
-        FOR UPDATE
-      `
-    } else {
-      await this.sql`
-        SELECT 1 FROM auth_keys
-        WHERE method = ${PASSWORD_METHOD} AND subject = ${where.subject}
-        FOR UPDATE
-      `
-    }
+  lockPasswordKey(where: { userId: number } | { subject: string }): Promise<void> {
+    return lockPasswordKeyRow(this.sql, where)
   }
 
   /**
@@ -508,26 +394,12 @@ export class AppDbBase extends DbServiceBase {
    * transaction of the action it records, so the action and its row are kept or undone together.
    */
   get authAudit() {
-    const sql = this.sql
-    return {
-      /**
-       * Writes one row. The client sends the IP and the user agent, so both are cut to their
-       * column width: a long header must never fail the action the row records.
-       */
-      insert: async (row: AuthAuditBase): Promise<void> => {
-        const ip = row.ip?.slice(0, 45) ?? null
-        const userAgent = row.userAgent?.slice(0, 300) ?? null
-        await sql`
-          INSERT INTO auth_audits (user_id, event_type, identifier, ip, user_agent)
-          VALUES (${row.userId}, ${row.eventType}, ${row.identifier}, ${ip}, ${userAgent})
-        `
-      },
-    }
+    return authAuditAccess(this.sql)
   }
 
   /**
-   * Queues the starter data a new account is owed (`@server/jobs/starter-data.ts`). Built per
-   * access, like `group`: `queue` belongs inside the sign-up's `begin()`.
+   * Queues and checks the starter data a new account is owed (`@server/jobs/starter-data.ts`).
+   * Built per access, like `group`: `queue` belongs inside the sign-up's `begin()`.
    */
   get starterData() {
     const sql = this.sql
@@ -537,6 +409,13 @@ export class AppDbBase extends DbServiceBase {
        * notes on or off: the job reads `NOTES` itself and skips only the welcome note.
        */
       queue: (userId: number): Promise<void> => scheduleStarterData(sql, userId),
+      /** Whether `userId` has a starter-data request the worker has not finished yet. */
+      pending: async (userId: number): Promise<boolean> => {
+        const rows = await sql`
+          SELECT 1 FROM starter_data_requests WHERE user_id = ${userId} AND done_at IS NULL LIMIT 1
+        `
+        return rows.length > 0
+      },
     }
   }
 
@@ -545,26 +424,7 @@ export class AppDbBase extends DbServiceBase {
    * `group`: `lock`, `request` and `cancel` belong inside `begin()`.
    */
   get accountDeletion() {
-    const sql = this.sql
-    return {
-      /** The groups that stop the user from deleting their account. */
-      blockers: (userId: number): Promise<AccountDeletionBlocker[]> =>
-        accountDeletionBlockers(sql, userId),
-      /** Locks the live user row and their groups; `false` when the user is not live. */
-      lock: (userId: number): Promise<boolean> => lockAccountForDeletion(sql, userId),
-      /** Writes the waiting request and queues its mail and its delete for good. */
-      request: async (userId: number) => {
-        const request = await recordAccountDeletion(sql, userId)
-        await scheduleAccountDeletionJobs(sql, request)
-        return request
-      },
-      /** Removes the waiting request; `true` when there was one. */
-      cancel: (userId: number): Promise<boolean> => cancelAccountDeletion(sql, userId),
-      /** `true` while the user has a request waiting. */
-      waiting: (userId: number): Promise<boolean> => isAccountDeletionWaiting(sql, userId),
-      /** Records that a sign-in restored the account and queues the mail that says so. */
-      restored: (userId: number): Promise<void> => scheduleAccountRestoredMail(sql, userId),
-    }
+    return accountDeletionAccess(this.sql)
   }
 
   /**
@@ -573,37 +433,7 @@ export class AppDbBase extends DbServiceBase {
    * whose `guestSince` the profile shows.
    */
   get guests() {
-    const sql = this.sql
-    const cache = this.userCache
-    const transaction = () => {
-      if (!("savepoint" in sql)) throw new Error("A guest change must run inside begin()")
-      return sql as unknown as postgres.TransactionSql
-    }
-    return {
-      createIdentity: () => createGuestIdentity(sql),
-      isGuest: (userId: number) => isGuestUser(sql, userId),
-      event: (kind: GuestEventKind) => recordGuestEvent(sql, kind),
-      keep: async (userId: number): Promise<boolean> => {
-        const kept = await keepGuest(sql, userId)
-        if (kept) await cache.delete(userId)
-        return kept
-      },
-      renew: (userId: number, sessionId: number, now?: Date) =>
-        renewGuestSession(sql, userId, sessionId, now),
-      remind: (userId: number, kind: GuestReminderKind) => remindGuest(sql, userId, kind),
-      holdings: (userId: number) => guestHoldings(sql, userId),
-      saveSwitch: (userId: number, sw: GuestSwitch) => saveGuestSwitch(sql, userId, sw),
-      findSwitch: (userId: number) => findGuestSwitch(sql, userId),
-      dropSwitch: (userId: number) => dropGuestSwitch(sql, userId),
-      moveGroups: (guestId: number, targetId: number) =>
-        moveGuestGroups(transaction(), guestId, targetId),
-      delete: async (userId: number): Promise<boolean> => {
-        const deleted = await deleteGuest(transaction(), userId)
-        if (deleted) await cache.delete(userId)
-        return deleted
-      },
-      stats: (since?: Date) => guestStats(sql, since),
-    }
+    return guestsAccess(this.sql, this.userCache)
   }
 
   /**
@@ -611,14 +441,7 @@ export class AppDbBase extends DbServiceBase {
    * `group`.
    */
   get onboarding() {
-    const sql = this.sql
-    return {
-      /** What the person has done so far and what they closed, or `null` for no such person. */
-      read: (userId: number): Promise<OnboardingStatus | null> => readOnboarding(sql, userId),
-      /** Records that the person closed the checklist or ended the tour. */
-      mark: (userId: number, mark: OnboardingMark): Promise<void> =>
-        markOnboarding(sql, userId, mark),
-    }
+    return onboardingAccess(this.sql)
   }
 
   /**
@@ -626,24 +449,12 @@ export class AppDbBase extends DbServiceBase {
    * `group`.
    */
   get preferences() {
-    const sql = this.sql
-    return {
-      /** The versioned record, keyed by the person's id; the write is a compare-and-set. */
-      store: preferencesStore(sql),
-      /** Keeps the first device's zone and region format: the ones the person signed up with. */
-      recordFirstDevice: (userId: number, device: PreferencesDevice): Promise<void> =>
-        recordFirstDevice(sql, userId, device),
-    }
+    return preferencesAccess(this.sql)
   }
 
   /** A person's weekly digest setting (`@server/notifications/weekly-digest.ts`). Built per access. */
   get weeklyDigest() {
-    const sql = this.sql
-    return {
-      read: (userId: number): Promise<WeeklyDigestState> => readWeeklyDigest(sql, userId),
-      save: (userId: number, setting: WeeklyDigestSetting): Promise<WeeklyDigestState> =>
-        saveWeeklyDigest(sql, userId, setting),
-    }
+    return weeklyDigestAccess(this.sql)
   }
 
   /**
@@ -653,27 +464,7 @@ export class AppDbBase extends DbServiceBase {
    * cached `users` row, which the session and the profile show.
    */
   get pictures() {
-    const sql = this.sql
-    const cache = this.userCache
-    return {
-      reserve: (upload: LedgerUpload, budget: AttachmentUploadBudget) =>
-        reserveUpload(sql, upload, budget),
-      claim: (id: string, userId: number) => settleUpload(sql, id, userId, `picture`),
-      /** Forgets a queued deletion once its object is gone. */
-      forgetDeletion: async (objectKey: string): Promise<void> => {
-        await sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`
-      },
-      release: async (id: string, userId: number): Promise<void> => {
-        await settleUpload(sql, id, userId, `picture`)
-      },
-      set: async (userId: number, picture: StoredPicture | null) => {
-        const result = await setUserPicture(sql, userId, picture)
-        if (result) await cache.delete(userId)
-        return result
-      },
-      readable: (pictureId: string, viewerId: number) => readablePicture(sql, pictureId, viewerId),
-      any: (pictureId: string) => anyPicture(sql, pictureId),
-    }
+    return picturesAccess(this.sql, this.userCache)
   }
 
   /**
@@ -681,41 +472,7 @@ export class AppDbBase extends DbServiceBase {
    * like `group`: `lockTarget`, `setBlocked` and the audit row of an action share its `begin()`.
    */
   get admin() {
-    const sql = this.sql
-    return {
-      /** One page of the people who are not deleted, newest first, and how many match in all. */
-      list: (filter: AdminUserFilter, pageSize: number) => listAdminUsers(sql, filter, pageSize),
-      /** The person as the list shows them, or `null` when there is no live one. */
-      find: (userId: number) => readAdminUser(sql, userId),
-      /** How the person signs in, their groups and their newest audit rows. */
-      parts: (userId: number) => readAdminUserParts(sql, userId),
-      /** Locks the live person and reads their role and block. Inside `begin()` only. */
-      lockTarget: (userId: number) => lockAdminTarget(sql, userId),
-      /** Blocks the person as of `at`, or unblocks them with `null`. */
-      setBlocked: (userId: number, at: Date | null) => setUserBlocked(sql, userId, at),
-      /** Whether the person is blocked, deleted or not. */
-      isBlocked: (userId: number) => isUserBlocked(sql, userId),
-      /**
-       * Gives the person who signs in with `address` the role, with an audit row naming `actor`,
-       * and answers their id and former role, or `null`. Outside `begin()`: it opens its own.
-       */
-      setRoleByAddress: (address: string, role: UserRole, actor: string) =>
-        setUserRoleByAddress(sql, address, role, actor),
-      /** Gives the live person `userId` the role. Inside the action's `begin()`. */
-      setRole: (userId: number, role: UserRole) => setUserRole(sql, userId, role),
-      /** The address a reset mail for `userId` goes to, or `null` when none can reach them. */
-      resetAddress: (userId: number) => readPasswordResetAddress(sql, userId),
-      /**
-       * Queues an operator's reset mail to `email`, in the caller's transaction: it tells the
-       * person to ask for a code on the "Forgot password" page.
-       */
-      queuePasswordReset: (email: string) => enqueuePasswordResetMail(sql, email),
-      /** Every person `filter` matches, `batchSize` rows at a time, for the CSV export. */
-      export: (filter: AdminUserFilter, batchSize: number) =>
-        exportAdminUsers(sql, filter, batchSize),
-      /** The dashboard's counts and 30-day series as of `now`. */
-      stats: (now: Date) => readAdminStats(sql, now),
-    }
+    return adminUsersAccess(this.sql)
   }
 
   /**
@@ -727,8 +484,8 @@ export class AppDbBase extends DbServiceBase {
   }
 
   /** The operator area's group reads and actions (`@server/groups/admin-groups.ts`). */
-  get adminGroups(): ReturnType<typeof adminGroupRows> {
-    return adminGroupRows(this.sql, attachmentKinds(this.notes))
+  get adminGroups() {
+    return adminGroupsAccess(this.sql, this.notes)
   }
 
   /**
@@ -749,12 +506,7 @@ export class AppDbBase extends DbServiceBase {
    * like `group`, so a transaction's copy writes inside the transaction.
    */
   get signUpRequest() {
-    const sql = this.sql
-    return {
-      ...signUpRequests(sql),
-      /** Queues a code mail to the address of the waiting sign-up `id`. */
-      queueCode: (id: string): Promise<void> => enqueueSignUpCodeMail(sql, id),
-    }
+    return signUpRequestAccess(this.sql)
   }
 
   /**
@@ -762,12 +514,7 @@ export class AppDbBase extends DbServiceBase {
    * `group`, so a transaction's copy writes inside the transaction.
    */
   get signInCode() {
-    const sql = this.sql
-    return {
-      ...signInCodeRequests(sql),
-      /** Queues a new code mail for the request `id`. */
-      queueCode: (id: string): Promise<void> => enqueueSignInCodeMail(sql, id),
-    }
+    return signInCodeAccess(this.sql)
   }
 
   /**
@@ -775,12 +522,7 @@ export class AppDbBase extends DbServiceBase {
    * access, like `group`, so a transaction's copy writes inside the transaction.
    */
   get passwordReset() {
-    const sql = this.sql
-    return {
-      ...passwordResetRequests(sql),
-      /** Queues a new code mail for the reset request `id`. */
-      queueCode: (id: string): Promise<void> => enqueuePasswordResetCodeMail(sql, id),
-    }
+    return passwordResetAccess(this.sql)
   }
 
   get user() {
@@ -824,84 +566,17 @@ export class AppDbBase extends DbServiceBase {
   }
 
   get userTotp() {
-    const sql = this.sql
-    const columns = () =>
-      sql`
-        user_id AS "userId", secret, confirmed_at AS "confirmedAt",
-        last_accepted_step AS "lastAcceptedStep"
-      `
-    return {
-      find: async (userId: number): Promise<UserTotp | null> =>
-        (await sql<UserTotp[]>`SELECT ${columns()} FROM user_totp WHERE user_id = ${userId}`)[0] ??
-          null,
-      /** Starts (or restarts) an unfinished enrolment. Never touches a confirmed one. */
-      savePending: async (userId: number, secret: string): Promise<boolean> =>
-        (await sql`
-          INSERT INTO user_totp (user_id, secret) VALUES (${userId}, ${secret})
-          ON CONFLICT (user_id) DO UPDATE
-            SET secret = EXCLUDED.secret, last_accepted_step = NULL, updated_at = NOW()
-            WHERE user_totp.confirmed_at IS NULL
-          RETURNING user_id
-        `).length === 1,
-      /**
-       * Finishes enrolment with the step of the code that proved it. Conditional, so a step that
-       * is not later than the last accepted one changes nothing.
-       */
-      confirm: async (userId: number, step: number): Promise<boolean> =>
-        (await sql`
-          UPDATE user_totp
-          SET confirmed_at = NOW(), last_accepted_step = ${step}, updated_at = NOW()
-          WHERE user_id = ${userId} AND confirmed_at IS NULL
-            AND (last_accepted_step IS NULL OR last_accepted_step < ${step})
-          RETURNING user_id
-        `).length === 1,
-      /**
-       * Records the step of an accepted code on a confirmed enrolment. Conditional, so of two
-       * requests carrying the same code only one succeeds.
-       */
-      acceptStep: async (userId: number, step: number): Promise<boolean> =>
-        (await sql`
-          UPDATE user_totp SET last_accepted_step = ${step}, updated_at = NOW()
-          WHERE user_id = ${userId} AND confirmed_at IS NOT NULL
-            AND (last_accepted_step IS NULL OR last_accepted_step < ${step})
-          RETURNING user_id
-        `).length === 1,
-      /** Removes the enrolment, finished or not. */
-      remove: async (userId: number): Promise<void> => {
-        await sql`DELETE FROM user_totp WHERE user_id = ${userId}`
-      },
-      deleteConfirmed: async (userId: number): Promise<boolean> =>
-        (await sql`
-          DELETE FROM user_totp WHERE user_id = ${userId} AND confirmed_at IS NOT NULL
-          RETURNING user_id
-        `).length === 1,
-    }
+    return userTotpAccess(this.sql)
   }
 
   /** The operator area's audit log (`@server/auth/admin-audit.ts`). Built per access. */
   get adminAudit() {
-    const sql = this.sql
-    return {
-      /** Up to `limit` entries after `after` that match `filter`, newest first, and the next key. */
-      list: (filter: AdminAuditFilter, limit: number, after: AdminAuditPageKey | null) =>
-        listAdminAudit(sql, filter, limit, after),
-      /** Everyone with the operator role or above, for the operator filter. */
-      operators: () => listAdminAuditOperators(sql),
-      /** Records that the operator downloaded `rows` entries as a file. */
-      recordExport: (operatorId: number, rows: number, requestId: string | null) =>
-        recordAuditExport(sql, operatorId, rows, requestId),
-    }
+    return adminAuditAccess(this.sql)
   }
 
   /** The operator area's System page (`@server/jobs/admin-system.ts`). */
   get adminSystem() {
-    const sql = this.sql
-    return {
-      database: () => readDatabaseFacts(sql),
-      queue: () => readQueueCounts(sql),
-      lastBackup: () => readLastBackup(sql),
-      migrations: () => readMigrations(sql),
-    }
+    return adminSystemAccess(this.sql)
   }
 
   /**
@@ -909,27 +584,7 @@ export class AppDbBase extends DbServiceBase {
    * `group`: each action belongs inside `begin()`, beside its audit row.
    */
   get adminJobs() {
-    const sql = this.sql
-    return {
-      list: (filter: AdminJobFilter, match: AdminJobMatch | null) => listJobs(sql, filter, match),
-      job: (id: string) => readJob(sql, id),
-      user: (table: string, aggregateId: string) => readJobUser(sql, table, aggregateId),
-      group: (groupId: string) => readJobGroup(sql, groupId),
-      photos: (imageIds: readonly string[], languages: readonly string[]) =>
-        readJobPhotos(sql, imageIds, languages),
-      repeating: (kinds: readonly string[]) => readRepeatingRuns(sql, kinds),
-      /** Inside `begin()` only, as every action below. */
-      retry: (id: string, operatorId: number, requestId: string | null) =>
-        retryJob(sql, id, operatorId, requestId),
-      retryAll: (operatorId: number, requestId: string | null, limit: number) =>
-        retryFailedJobs(sql, operatorId, requestId, limit),
-      runNow: (id: string, operatorId: number, requestId: string | null) =>
-        runJobNow(sql, id, operatorId, requestId),
-      runRepeatingNow: (kind: string, operatorId: number, requestId: string | null) =>
-        runRepeatingNow(sql, kind, operatorId, requestId),
-      cancel: (id: string, operatorId: number, requestId: string | null) =>
-        cancelJob(sql, id, operatorId, requestId),
-    }
+    return adminJobsAccess(this.sql)
   }
 
   /**
@@ -937,23 +592,6 @@ export class AppDbBase extends DbServiceBase {
    * access, like `group`, so inside `begin()` a remove and its audit row share the transaction.
    */
   get adminApiTokens() {
-    const sql = this.sql
-    return {
-      /** One page of every live person's tokens in the filter's state, with the counts. */
-      list: (filter: AdminApiTokenFilter, pageSize: number, now: Date) =>
-        listAdminApiTokens(sql, filter, pageSize, now),
-      /** The person's newest tokens, revoked and expired ones among them. */
-      listForUser: (userId: number, limit: number, now: Date) =>
-        listAdminUserApiTokens(sql, userId, limit, now),
-      /** Whose the token is, or `null` when there is no such token. */
-      owner: (tokenId: string) => readApiTokenOwner(sql, tokenId),
-      /** The person's live push devices, without what can push to them. */
-      devices: (userId: number) => listAdminPushDevices(sql, userId),
-      /** Removes the person's device and answers the devices left, or `null` for no such device. */
-      removeDevice: (userId: number, deviceRowId: number) =>
-        removeAdminPushDevice(sql, userId, deviceRowId),
-      /** The person's newest notifications, kind and read state only, and their counts. */
-      notifications: (userId: number, limit: number) => listAdminNotifications(sql, userId, limit),
-    }
+    return adminApiTokensAccess(this.sql)
   }
 }

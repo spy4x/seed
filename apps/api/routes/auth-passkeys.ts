@@ -75,7 +75,7 @@ export function createPasskeyRoute(
   return new Hono<APIContext>()
     // The options the passkey picker and the autofill start from. Public, as the sign-in page.
     .post(`/passkeys/sign-in/options`, mutationGuards.anonymous, rateLimits.normal, async (c) => {
-      return off(c) ?? c.json(await passkeys.signInOptions())
+      return off(c) ?? c.json(await passkeys.signInOptions(c))
     })
     // An account is entered here: the strict budget, as a password sign-in.
     .post(`/passkeys/sign-in`, mutationGuards.anonymous, rateLimits.strictByIp, async (c) => {
@@ -89,7 +89,7 @@ export function createPasskeyRoute(
       mutationGuards.signedIn,
       rateLimits.normal,
       async (c) => {
-        return off(c) ?? c.json(await passkeys.signInOptions(c.get("auth")!))
+        return off(c) ?? c.json(await passkeys.signInOptions(c, c.get("auth")!))
       },
     )
     .post(
