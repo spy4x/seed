@@ -2720,6 +2720,7 @@ export default {
   "AdminBlogHistory.restore": "استعادة هذا الإصدار",
   "AdminBlogHistory.empty": "لا إصدارات سابقة بعد. كل حفظ يحتفظ بإصدار.",
   "AdminBlogHistory.restored": "تمت استعادة الإصدار السابق. احفظ للإبقاء عليه.",
+  "AdminBlogHistory.current": "الحالي",
   "AdminUsers.anyStatus": "أي حالة",
   "AdminUsers.anyAccount": "أي حساب",
   "AdminUsers.anyRole": "أي دور",

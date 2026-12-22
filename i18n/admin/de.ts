@@ -2481,6 +2481,7 @@ export default {
   "AdminBlogHistory.restore": "Diese Version wiederherstellen",
   "AdminBlogHistory.empty": "Noch keine früheren Versionen. Jedes Speichern behält eine.",
   "AdminBlogHistory.restored": "Frühere Version wiederhergestellt. Speichern, um sie zu behalten.",
+  "AdminBlogHistory.current": "Aktuell",
   "AdminUsers.anyStatus": "Alle Status",
   "AdminUsers.anyAccount": "Alle Konten",
   "AdminUsers.anyRole": "Alle Rollen",
