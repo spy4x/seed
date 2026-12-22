@@ -23,7 +23,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's Jobs module (#394) against a real Postgres with every migration applied: the
+ * The operator area's Jobs module against a real Postgres with every migration applied: the
  * state each row reads as, the list's counts and search, and run again, run now and cancel with
  * their guards and audit rows.
  *

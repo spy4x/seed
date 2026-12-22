@@ -1,9 +1,9 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { stub } from "@std/testing/mock"
 import postgres from "postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
+import { createLogger } from "@spy4x/platform/universal/logger"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { BlogPostFields } from "@domain/blog"
 import { type BlogActor, PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
@@ -13,7 +13,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Seed's own post files against a real Postgres with every migration applied, after an operator
- * changed a post's address in the admin panel (#758).
+ * changed a post's address in the admin panel.
  *
  * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
@@ -169,18 +169,17 @@ Deno.test(`seed posts: a new file at the old slug of an operator's own moved pos
   })
 })
 
-/** Loads `files` while recording each `console.warn` line, and answers both. */
+/** Loads `files` while recording each `warn` line of its logger, and answers both. */
 async function loadLogged(
   sql: postgres.Sql,
   files: SeedPost[],
 ): Promise<{ written: number; warnings: string[] }> {
-  const warn = stub(console, `warn`)
-  try {
-    const written = await upsertSeedPosts(sql, files)
-    return { written, warnings: warn.calls.map(({ args }) => args.join(` `)) }
-  } finally {
-    warn.restore()
-  }
+  const warnings: string[] = []
+  const log = createLogger({
+    write: (line, level) => void (level === `warn` && warnings.push(line)),
+  })
+  const written = await upsertSeedPosts(sql, files, new Date(), log)
+  return { written, warnings }
 }
 
 /** Creates an operator's own published post at `slug`, and answers its id. */

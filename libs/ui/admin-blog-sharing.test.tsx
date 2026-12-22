@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
+import { buttonClasses } from "@spy4x/preact-ui/button"
 import type {
   AdminBlogShareRow,
   AdminBlogSharingResponse,
@@ -410,6 +411,47 @@ describe("the sharing checklist", () => {
     expect(focusedChannel()).toBe(REDDIT.id)
   })
 
+  it("takes a row key after g and a key that starts no Go to sequence", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    await press(document.body, "g")
+    await press(document.body, "z")
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
+  it("leaves a row key that follows G with Caps Lock on to the shell's Go to sequence", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    await press(document.body, "G")
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(REDDIT.id)
+  })
+
+  it("takes a row key after a g typed in a text field", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    await press(find("[data-e2e=blog-share-link]", rowFor(REDDIT)), "g")
+    rowFor(REDDIT).focus()
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
+  it("takes a row key that comes more than a second after g", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    const realNow = Date.now
+    let now = realNow()
+    Date.now = () => now
+    try {
+      await press(document.body, "g")
+      now += 1001
+      await press(document.body, "j")
+    } finally {
+      Date.now = realNow
+    }
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
   it("moves focus to the row Undo puts back, opening its folded group", async () => {
     await mount(<AdminBlogSharingScreen {...props([])} />)
     await mount(<AdminBlogSharingScreen {...props([], { pending: DEVTO.id })} />)
@@ -696,6 +738,36 @@ describe("the sharing checklist", () => {
       .filter((control) => control.className.includes("bg-primary-fill"))
       .map((control) => control.getAttribute("data-e2e"))
     expect(primary).toEqual(["blog-share-retry"])
+  })
+
+  it("makes only the first failed automatic row's Try again accent-filled", async () => {
+    const failedRow = (id: string, name: string) => {
+      const channel = channelOf(`0195f0b4-3c1e-7a00-8000-0000000000${id}`, {
+        name,
+        kind: "telegram",
+        autoPost: true,
+      })
+      const share = shareOf(channel.id, {
+        status: "todo",
+        sharedAt: null,
+        automatic: true,
+        error: "x",
+      })
+      return rowOf(channel, "todo", { text: "Seed is out", share })
+    }
+    const [first, second] = [failedRow("21", "Alpha"), failedRow("22", "Bravo")]
+    const idle = { ...failedRow("23", "Charlie"), share: null }
+    await mount(
+      <AdminBlogSharingScreen {...props([], { sharing: sharingOf([first, second, idle]) })} />,
+    )
+    // Compare with the library variants without pinning any colour or sizing utility.
+    const secondary = new Set(buttonClasses("secondary").split(" "))
+    const accent = buttonClasses("primary").split(" ").filter((name) => !secondary.has(name))
+    const emphasised = [first, second, idle].filter(({ channel }) => {
+      const retry = find("[data-e2e=blog-share-retry]", rowFor(channel))
+      return accent.some((name) => retry.classList.contains(name))
+    })
+    expect(emphasised.map((row) => row.channel.id)).toEqual([first.channel.id])
   })
 
   it("puts each folded group's heading in an h2 inside its summary", async () => {

@@ -220,7 +220,8 @@ export class AppDbBase extends DbServiceBase {
     const { sql } = this
     const changes = changesAggregatesOf(this.notes)
     return {
-      read: (groupId, after) => readGroupChanges(sql, changes, groupId, after),
+      read: (groupId, after, window) =>
+        readGroupChanges(sql, changes, groupId, after, undefined, window),
     }
   }
 

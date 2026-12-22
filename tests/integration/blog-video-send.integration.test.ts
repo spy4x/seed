@@ -28,7 +28,7 @@ import { createBlogVideoApproval } from "../../apps/api/services/blog-video-appr
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * A post's video approval and its sends (#1194) against a real Postgres: what approve, withdraw
+ * A post's video approval and its sends against a real Postgres: what approve, withdraw
  * and a new cut write, and what the `blog.video-send` job sends, with a fake sender that counts
  * its calls. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it
  * fails when they are missing rather than skipping.
