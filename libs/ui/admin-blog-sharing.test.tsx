@@ -310,6 +310,21 @@ describe("the sharing checklist", () => {
       .toContain("Couldn't read numbers from Dev.to yet.")
   })
 
+  it("copies the whole draft with t without expanding it", async () => {
+    const copied: string[] = []
+    await mount(<AdminBlogSharingScreen {...props([])} copy={(text) => void copied.push(text)} />)
+    const row = rowFor(REDDIT)
+    const toggle = find("button[aria-expanded][aria-controls]", row)
+    row.focus()
+    await press(document.body, "t")
+    expect(copied).toEqual([ROWS[0].text])
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    await clickOn(toggle)
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)?.textContent)
+      .toContain(ROWS[0].text)
+  })
+
   it("marks a row posted with the pasted link on Enter", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogSharingScreen {...props(calls)} />)
@@ -327,6 +342,9 @@ describe("the sharing checklist", () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogSharingScreen {...props(calls)} />)
     const field = find<HTMLInputElement>("[data-e2e=blog-share-link]", rowFor(REDDIT))
+    const hint = document.getElementById(field.getAttribute("aria-describedby")!)!
+    const mark = find("[data-e2e=blog-share-mark-posted]", rowFor(REDDIT))
+    expect(hint.compareDocumentPosition(mark)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING)
     await submit(field)
     expect(calls).toEqual([])
     const described = (field.getAttribute("aria-describedby") ?? "").split(" ")
