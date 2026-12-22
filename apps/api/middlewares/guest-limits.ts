@@ -49,7 +49,7 @@ export const GUEST_LIMITED_PATHS: Record<GuestLimitedAction, readonly string[]> 
   push: ["/push"],
   "api-token": ["/tokens"],
   upload: ["/groups/import", "/groups/import/check", "/groups/:groupId/imports"],
-  billing: ["/groups/:groupId/billing/checkout"],
+  billing: ["/groups/:groupId/billing/checkout", "/groups/:groupId/billing/purchase"],
   telegram: ["/telegram/code"],
   comment: ["/blog/posts/:slug/comments"],
 }

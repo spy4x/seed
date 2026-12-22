@@ -36,8 +36,8 @@
 #     the end. Every run therefore builds from the start, which takes a minute or two.
 # Left unset, the specs that start the app with no network (`OFFLINE_SPECS` of
 # `e2e-local-plan.ts`) get the built SPA and every other spec the dev server
-# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two passes when
-# it needs both: the dev server first, then the built SPA in its place.
+# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two
+# passes when it needs both: the dev server first, then the built SPA in its place.
 #   deno task e2e:local                                            two passes: every spec
 #   deno task e2e:local e2e/notes.e2e.ts                           one pass, dev server
 #   deno task e2e:local e2e/offline.e2e.ts e2e/local-data.e2e.ts   one pass, built SPA
@@ -54,18 +54,20 @@
 # The API, the worker and Playwright get the variables of this shell: the API mounts no note route,
 # and the specs' warm-up (`e2e/fixtures/stack.ts`) writes no note and opens no notes screen.
 # `SPA_NOTES` and the other variables of `apps/spa/public-env.allow` reach the SPA's `/config.json`
-# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the dev
-# server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only then;
-# other specs expect the notes on.
+# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the
+# dev server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only
+# then; other specs expect the notes on.
 #   NOTES=false SPA_NOTES=false deno task e2e:local e2e/notes-off.e2e.ts
-# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it (docs/files.md).
+# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it
+# (docs/files.md).
 #
-# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away afterwards and
-# has no container tool. Two variables stand in for the containers there:
+# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away
+# afterwards and has no container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
-#     script waits for both, connects to `DB_NAME`, drops and creates its own database
-#     `template_e2e_app` there and runs the stack against that. The default, `containers`, starts
+#     script waits for both, connects to `DB_NAME`, creates its own database
+#     `template_e2e_app_<id>` there, runs the stack against that and drops it at the end, also
+#     when the run fails or is stopped. The default, `containers`, starts
 #     the two containers described above.
 #   - `E2E_BUILT=nginx`: the built SPA is served by the nginx installed on this machine instead
 #     of the image, on port 8080, as `e2e/spa/run.sh` does with `SPA_SERVER=nginx`. It builds the
@@ -75,8 +77,9 @@
 #
 # Needs: Deno, a container tool, `curl`, `openssl`, and the Chromium of the pinned Playwright
 # (`deno task e2e:browser`). `E2E_CHROMIUM` names another Chromium
-# binary to use instead. `E2E_LOCAL_TIMEOUT` is the deadline of one Playwright pass in seconds
-# (1500 by default).
+# binary to use instead. `E2E_LOCAL_TIMEOUT` is the deadline in seconds of the first Playwright
+# pass, or of the only one (1500 by default). `E2E_OFFLINE_TIMEOUT` is the deadline of the second
+# of two passes, the offline one (300 by default).
 #
 # Under a process cap, allow 3000 tasks: the cap counts threads, and Chromium with several
 # Playwright workers passes 500.
@@ -150,6 +153,9 @@ SCRATCH=$(mktemp -d)
 PIDS=()
 CONTAINERS=()
 BUILT=0
+# The database this run made on a Postgres that was already running, and the one it connected to.
+STACK_DB=
+ADMIN_DB_NAME=
 
 # Stops a process this script started, with its children: each is started with `setsid`, so it
 # leads a process group. A server may not exit on SIGTERM while it has open connections, so the
@@ -180,6 +186,10 @@ cleanup() {
     timeout 120 "$CONTAINER" image prune --all --force --filter "label=$IMAGE_LABEL" >/dev/null 2>&1
   fi
   find "$COPY_DIR" -delete 2>/dev/null
+  if [ -n "$STACK_DB" ]; then
+    DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
+      drop "$STACK_DB" >/dev/null 2>&1
+  fi
   find "$SCRATCH" -delete
 }
 trap cleanup EXIT
@@ -274,26 +284,11 @@ else
       }
     ' "$address" || { log "$address did not accept connections within 90 s"; exit 1; }
   done
-  # A fresh database of its own. Dropped first, so a rerun starts empty instead of failing on
-  # "already exists" or inheriting rows from the last run. `DB_NAME` is only the database to
-  # connect to; it must exist.
-  E2E_DB_NAME=template_e2e_app
-  timeout 120 deno eval '
-    import postgres from "postgres"
-    const name = Deno.args[0]
-    const sql = postgres({
-      host: Deno.env.get("DB_HOST"),
-      port: Number(Deno.env.get("DB_PORT")),
-      user: Deno.env.get("DB_USER"),
-      password: Deno.env.get("DB_PASS"),
-      database: Deno.env.get("DB_NAME"),
-      max: 1,
-    })
-    await sql.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
-    await sql.unsafe(`CREATE DATABASE ${name}`)
-    await sql.end()
-  ' "$E2E_DB_NAME"
-  export DB_NAME=$E2E_DB_NAME
+  # A fresh database of its own, named after this run and dropped by `cleanup`, so two runs on one
+  # Postgres never meet. `DB_NAME` is only the database to connect to; it must exist.
+  ADMIN_DB_NAME=$DB_NAME
+  STACK_DB=$(timeout 120 deno run --allow-net --allow-env tests/stack-database.ts create template_e2e_app)
+  export DB_NAME=$STACK_DB
 fi
 
 # After the containers start: an engine that listens on the ports it publishes holds them by now.
@@ -308,7 +303,6 @@ export DOMAIN="app.localhost:$FRONT_PORT"
 # The operator area answers only on this host, port included, as on DOMAIN.
 export ADMIN_DOMAIN="admin.localhost:$ADMIN_FRONT_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export AUTH_COOKIE_SECRET AUTH_PEPPER
 # The file store's settings (docs/files.md). The API talks to the store in memory; the browser
 # reaches it through the proxy on the app's origin, as on a deploy. The worker gets a store that
@@ -493,6 +487,8 @@ getent hosts app.localhost >/dev/null 2>&1 ||
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.
 mkdir -p "$COPY_DIR"
 cp -r e2e/fixtures "$COPY_DIR/fixtures"
+# The copy sits two folders deeper, so a fixture's import of a repository module follows.
+sed -i -e 's#from "\.\./\.\./#from "../../../../#' "$COPY_DIR"/fixtures/*.ts*
 LAUNCH=""
 [ -n "${E2E_CHROMIUM:-}" ] && LAUNCH="launchOptions: { executablePath: \"$E2E_CHROMIUM\" },"
 cat >"$COPY_DIR/playwright.config.ts" <<CONFIG
@@ -558,10 +554,12 @@ for i in "${!PASS_SERVER[@]}"; do
   [ -z "${PASS_ARGS[i]}" ] || mapfile -t ARGS <<<"${PASS_ARGS[i]%$'\n'}"
   REPORT="$ROOT/e2e/report"
   [ "$i" = 0 ] || REPORT="$ROOT/e2e/report/offline"
+  DEADLINE=${E2E_LOCAL_TIMEOUT:-1500}
+  [ "$i" = 0 ] || DEADLINE=${E2E_OFFLINE_TIMEOUT:-300}
   # In the background, so a signal reaches the traps above while Playwright runs.
   log "pass $((i + 1)) of $PASSES: running Playwright at http://app.localhost:$FRONT_PORT ($server)"
   PLAYWRIGHT_HTML_OUTPUT_DIR="$REPORT" setsid \
-    timeout --kill-after=10 "${E2E_LOCAL_TIMEOUT:-1500}" \
+    timeout --kill-after=10 "$DEADLINE" \
     deno run -A --node-modules-dir npm:playwright@1.57.0 test \
     --config="$COPY_DIR/playwright.config.ts" "${ARGS[@]}" > >(tee "$SCRATCH/pass-$i.log") 2>&1 &
   PIDS+=($!)
@@ -572,7 +570,7 @@ for i in "${!PASS_SERVER[@]}"; do
   COUNTS=$(counts "$SCRATCH/pass-$i.log" || true)
   SHOWN=$PASS_STATUS
   if [ "$PASS_STATUS" = 124 ]; then
-    COUNTS="did not finish within ${E2E_LOCAL_TIMEOUT:-1500} s${COUNTS:+, $COUNTS}"
+    COUNTS="did not finish within $DEADLINE s${COUNTS:+, $COUNTS}"
   elif [ "$PASS_STATUS" != 0 ] && grep -q "Error: No tests found" "$SCRATCH/pass-$i.log"; then
     # Playwright's own error and exit code, whatever the reporter.
     COUNTS="no test found"

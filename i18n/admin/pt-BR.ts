@@ -229,6 +229,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Token de operador criado",
   "AdminAuditEvent.operatorTokenRevoked": "Token de operador revogado",
   "AdminAuditEvent.operatorTokenRefused": "Token de operador recusado",
+  "AdminAuditEvent.operatorTokenMcpCall": "Um agente usou uma ferramenta com um token de operador",
   "AdminAuditEvent.pictureChanged": "Foto de perfil alterada",
   "AdminAuditEvent.pictureRemovedByPerson": "Foto de perfil removida",
   "AdminAuditEvent.signedInWithLink": "Entrou com um link por e-mail",
@@ -591,9 +592,7 @@ export default {
   "AdminBlogChannels.none": "Nenhum canal de divulgação ainda",
   "AdminBlogChannels.noneHint":
     "Adicione os lugares onde você divulga seus posts, como o Dev.to, um subreddit ou uma newsletter. Depois, cada post mostra esses canais em uma checklist.",
-  "AdminBlogChannels.noArchived": "Nenhum canal arquivado",
-  "AdminBlogChannels.noArchivedHint":
-    "Quando você arquiva um canal, ele vem para cá, com seus links e resultados.",
+  "AdminBlogChannels.archived": "Arquivado",
   "AdminBlogChannels.newTitle": "Novo canal",
   "AdminBlogChannels.editTitle": "Editar canal",
   "AdminBlogChannels.backToChannels": "Voltar aos canais de divulgação",
@@ -709,6 +708,8 @@ export default {
   "AdminBlogSharing.skip": "Pular…",
   "AdminBlogSharing.skipRest": "Pular os demais",
   "AdminBlogSharing.textFor": "Texto para {channel}",
+  "AdminBlogSharing.noDomain":
+    "O texto para compartilhar precisa do endereço do site. Defina MPA_DOMAIN no arquivo env do servidor e faça o deploy.",
   "AdminBlogSharing.noText": "Não há texto pronto para este tipo. Use a abertura do post.",
   "AdminBlogSharing.skipTitle": "Pular {channel} neste post?",
   "AdminBlogSharing.reason": "Motivo (opcional)",
@@ -1856,7 +1857,7 @@ export default {
     "Os membros de <group>{group}</group> deixam de ver o arquivo. A nota continua, e a atividade do grupo mostra que o suporte o removeu.",
   "AdminGroup.transferTitle": "Passar {group} para outro dono",
   "AdminGroup.transferText":
-    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador. Se a assinatura ainda renova, o dono atual precisa cancelá-la antes.",
+    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador.",
   "AdminGroup.transferSubmit": "Passar",
   "AdminGroup.transferring": "Passando…",
   "AdminGroup.close": "Fechar",
@@ -2534,6 +2535,7 @@ export default {
   "AdminBlogHistory.restore": "Restaurar esta versão",
   "AdminBlogHistory.empty": "Ainda não há versões anteriores. Cada salvamento guarda uma.",
   "AdminBlogHistory.restored": "Versão anterior restaurada. Salve para mantê-la.",
+  "AdminBlogHistory.current": "Atual",
   "AdminUsers.anyStatus": "Qualquer situação",
   "AdminUsers.anyAccount": "Qualquer conta",
   "AdminUsers.anyRole": "Qualquer função",

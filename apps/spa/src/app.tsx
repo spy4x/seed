@@ -29,6 +29,7 @@ import { useSiteText } from "@ui/site-text.ts"
 import { profileStore } from "./state/profile.ts"
 import { membersStore } from "./state/members.ts"
 import { importsStore } from "./state/imports.ts"
+import { overviewStore } from "./state/overview.ts"
 import { createChangeCheck, createPull } from "./state/pull.ts"
 import { emailStore } from "./state/email.ts"
 import {
@@ -36,6 +37,7 @@ import {
   flushOutbox,
   forgetModules,
   notesOn,
+  pullCopy,
   recallUser,
   rememberUser,
   startModules,
@@ -378,11 +380,13 @@ export function App() {
       preferencesState.reset()
       newNoteStore.reset()
       importsStore.reset()
+      overviewStore.reset()
       return
     }
     // The REST read is the pull: it runs at start-up, after every reconnect and for every push
     // that is news, so a missed frame costs one read and never leaves the list wrong. A note
-    // change moves its group's sequence, so the open group's notes are read again too.
+    // change moves its group's sequence, so the open group's notes are read again too, and the
+    // device copy of every other group follows in the background.
     const reads = {
       userId,
       flushOutbox,
@@ -396,6 +400,7 @@ export function App() {
       notifications: notificationsStore,
       onboarding: onboardingStore,
       preferences: preferencesState,
+      copies: { pull: pullCopy },
     }
     selectionStore.start(userId)
     // The banner asks for a code while the address waits for one.

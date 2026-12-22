@@ -13,7 +13,7 @@ import {
 import { auditRows, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
- * The operator actions on a member waiting for deletion (#1697) against a real Postgres built from
+ * The operator actions on a member waiting for deletion against a real Postgres built from
  * schema.sql: removing them and transferring their group, with the same rank, last-group and
  * not-found refusals as for any member.
  *

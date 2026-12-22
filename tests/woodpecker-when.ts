@@ -8,6 +8,7 @@ import { globToRegExp } from "@std/path"
 type PathCondition = string | string[] | {
   include?: string | string[]
   exclude?: string | string[]
+  on_empty?: boolean
 }
 
 /** One condition of a Woodpecker `when`. */
@@ -42,8 +43,8 @@ export const list = <T>(value: T | T[] | undefined): T[] =>
  * crosses folders and `*` does not.
  */
 function pathHolds(path: PathCondition | undefined, changed: string[]): boolean {
-  if (changed.length === 0) return true
   const form = typeof path === `object` && !Array.isArray(path) ? path : { include: path }
+  if (changed.length === 0) return form.on_empty ?? true
   const matcher = (patterns: string[]) => {
     const globs = patterns.map((pattern) => globToRegExp(pattern, { globstar: true }))
     return (file: string) => globs.some((glob) => glob.test(file))
@@ -57,7 +58,8 @@ function pathHolds(path: PathCondition | undefined, changed: string[]): boolean 
 /**
  * Whether `step` runs for `event` on `branch` when the commit or pull request changes the files
  * `changed`. A step without `when` runs for every event, and a condition without `branch` holds on
- * every branch. Branch patterns are compared as plain names: this pipeline uses no glob. As in
+ * every branch, and on a `tag` event whatever its `branch` (Woodpecker 3.20.1 skips the branch
+ * check there). Branch patterns are compared as plain names: this pipeline uses no glob. As in
  * Woodpecker, `path` counts on a pull request (with its title edits) and a push only, never on a
  * tag or a cron run. `evaluate` is not read: its tests compare the expressions themselves.
  */
@@ -74,7 +76,7 @@ export function runsFor(
     const branches = list(condition.branch)
     const pathCounts = [`pull_request`, `pull_request_metadata`, `push`].includes(event)
     return (events.length === 0 || events.includes(event)) &&
-      (branches.length === 0 || branches.includes(branch)) &&
+      (event === `tag` || branches.length === 0 || branches.includes(branch)) &&
       (!pathCounts || pathHolds(condition.path, changed))
   })
 }

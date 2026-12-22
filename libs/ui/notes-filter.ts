@@ -1,4 +1,4 @@
-import { matchEntry } from "@spy4x/platform/universal/text"
+import { indexEntryMatches } from "@spy4x/platform/universal/text"
 import type { SortDirection } from "@spy4x/preact-ui/filter-bar"
 
 /** What the notes list is ordered by: the last change (the default), creation, or the title. */
@@ -91,6 +91,24 @@ function time(at: string | undefined): number | null {
 
 const TITLE_ORDER = new Intl.Collator(undefined, { sensitivity: "base", numeric: true })
 
+/** The notes of one group that match a query: see {@link noteSearch}. */
+export type NoteSearch<N> = (query: string) => ReadonlySet<N>
+
+/**
+ * The returned search builds its index on the first call and reuses it on later calls.
+ * Keep one search while the notes stay the same. {@link filterNotes} skips it for blank queries.
+ */
+export function noteSearch<N extends FilterableNote>(notes: readonly N[]): NoteSearch<N> {
+  let index: ((query: string) => { note: N }[]) | undefined
+  return (query) => {
+    index ??= indexEntryMatches(notes.map((note) => {
+      const label = note.title
+      return { label, aliases: [`${label} ${note.body}`], note }
+    }))
+    return new Set(index(query).map((entry) => entry.note))
+  }
+}
+
 /**
  * The notes the list shows: those that pass every filter, in the chosen order. It reads only the
  * notes it is given, so it works the same on the device's copy offline.
@@ -101,16 +119,23 @@ const TITLE_ORDER = new Intl.Collator(undefined, { sensitivity: "base", numeric:
  *
  * @param notes The group's notes.
  * @param filters What to keep and how to order it.
- * @param context `youId`, the person's own id for "Created by me"; `knownTagIds`, the group's tags.
+ * @param context `youId`, the person's own id for "Created by me"; `knownTagIds`, the group's tags;
+ *   `search`, the search over `notes` to reuse between calls (one is built when it is left out).
  * @returns A new array; `notes` is left as it was.
  */
 export function filterNotes<N extends FilterableNote>(
   notes: readonly N[],
   filters: NoteFilters,
-  context: { youId: string | null; knownTagIds: readonly string[] },
+  context: {
+    youId: string | null
+    knownTagIds: readonly string[]
+    search?: NoteSearch<N>
+  },
 ): N[] {
-  const tagIds = filters.tagIds.filter((id) => context.knownTagIds.includes(id))
+  const known = new Set(context.knownTagIds)
+  const tagIds = filters.tagIds.filter((id) => known.has(id))
   const query = filters.q.trim()
+  const found = query === "" ? null : (context.search ?? noteSearch(notes))(query)
   const kept = notes.filter((note) => {
     if (tagIds.length > 0) {
       const has = (id: string) => note.tagIds?.includes(id) ?? false
@@ -118,9 +143,7 @@ export function filterNotes<N extends FilterableNote>(
     }
     if (filters.author !== null && note.authorId !== filters.author) return false
     if (filters.mine && (context.youId === null || note.authorId !== context.youId)) return false
-    if (query === "") return true
-    return matchEntry(query, { label: note.title, aliases: [`${note.title} ${note.body}`] }) !==
-      null
+    return found === null || found.has(note)
   })
   const sign = filters.direction === "asc" ? 1 : -1
   // Undated notes go last whichever way the dates run.

@@ -38,8 +38,8 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    `notifyGroupChange` (`apps/api/services/realtime.ts`) sends a `change.hint` with the sequence to
    every member's open socket.
 9. **Pull.** The other tab's socket module (`apps/spa/src/realtime/index.ts`) takes the hint and
-   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again. A lost hint costs nothing: the next
-   reconnect or check reads the same way.
+   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again. A lost hint
+   costs nothing: the next reconnect or check reads the same way.
 
 ## How a profile or push call travels
 
@@ -59,9 +59,9 @@ password change or first password that signs the others out, turning on two-fact
 change, an administrator's block or sign-out, a reset (every subscription), unlinking a sign-in
 method (the subscriptions of the sessions that method signed in, found before its key is deleted,
 #572), signing out on this browser (#1700), and a sign-in by password, link, provider or passkey
-that replaces this browser's earlier session of another person. Account deletion removes none. A step that gives this
-device a new session of the same person (a password change, an address move, signing in again over
-its own session) moves its subscription to it.
+that replaces this browser's earlier session of another person. Account deletion removes none. A
+step that gives this device a new session of the same person (a password change, an address move,
+signing in again over its own session) moves its subscription to it.
 
 ## How a group call travels
 
@@ -102,8 +102,8 @@ its own session) moves its subscription to it.
    (a `createCounter` from `@spy4x/platform/universal/metrics`). Register listeners with `subscribe`
    (not `eventBus.on`) so the name is known, and mark each best-effort or durable in
    `apps/api/cqrs/+init.ts`. Nothing exports the counter yet (`renderPrometheus` prints it). Once
-   the API serves it, add a scrape job to `infra/configs/vmagent.yml` and `infra/configs/vmagent.shared-host.yml`,
-   and a rule to
+   the API serves it, add a scrape job to `infra/configs/vmagent.yml` and
+   `infra/configs/vmagent.shared-host.yml`, and a rule to
    `infra/configs/alerts.yml` (docs/stack.md, "Monitoring"). An outbox row has no payload, so a
    listener that needs the event's data cannot be durable until it has one. An audit record is
    therefore never a listener: sign-up, sign-in, sign-out and the profile change write their
@@ -142,10 +142,10 @@ its own session) moves its subscription to it.
    its notes stay. The server refuses it with `LAST_GROUP` (409) when it is the actor's last active
    group, and the settings page then shows the button disabled with the reason. A member whose only
    group it was gets a new group named "Personal" in their language, in the same transaction.
-   Every read of groups filters `deleted_at`, so the selection falls back to the oldest remaining group at read time;
-   nothing has to clear a stored choice. The delete is an access change: it raises the group's
-   `authorization_revision` and names every member on the `group_access_lost` channel at its
-   commit, so each member's socket gets the delete's hint and their pages read again.
+   Every read of groups filters `deleted_at`, so the selection falls back to the oldest remaining
+   group at read time; nothing has to clear a stored choice. The delete is an access change: it
+   raises the group's `authorization_revision` and names every member on the `group_access_lost`
+   channel at its commit, so each member's socket gets the delete's hint and their pages read again.
    `listMemberUserIds` leaves a deleted group out, so no later hint for it reaches anyone. The
    restore raises the revision too. The owner restores it from the "Deleted groups" section of
    `/groups` (`POST /api/groups/:id/restore`, `group.restore`, `POST /groups/:id/restore`; the list
@@ -154,8 +154,9 @@ its own session) moves its subscription to it.
    groups past that for good, with their notes and members, so a group may live up to a day longer
    than 30 days but can no longer be restored. The settings page of a deleted group is a 404.
 10. **There is no group kind.** Every group is an ordinary one; sign-up makes one named
-    "Personal" in the person's language (`createFirst`, `ensureFirst`), and the create body is `{ id, name }`. Migration
-    `2026_10_07_0001_group_kind_removed.sql` dropped `groups.kind` and rewrote no row.
+    "Personal" in the person's language (`createFirst`, `ensureFirst`), and the create body is
+    `{ id, name }`. Migration `2026_10_07_0001_group_kind_removed.sql` dropped `groups.kind` and
+    rewrote no row.
 
     **Audit.** Rename, delete and restore each write an `audit_events` row (kind `group.renamed`,
     `group.deleted`, `group.restored`, with the actor and request id) in the same transaction as
@@ -192,10 +193,10 @@ its own session) moves its subscription to it.
    through the outbox like any change.
 
 The member whose only group was deleted gets a new group named "Personal" in their language,
-in the same transaction, at revision 1, and its creation hint reaches them. The purge removes groups whose members lost
-access at the delete, 30 days before; it bumps nothing and names nobody. A demoted member who may
-still read the group has not lost access: they keep its hints, and every request is checked against
-their new role.
+in the same transaction, at revision 1, and its creation hint reaches them. The purge removes groups
+whose members lost access at the delete, 30 days before; it bumps nothing and names nobody. A
+demoted member who may still read the group has not lost access: they keep its hints, and every
+request is checked against their new role.
 
 **Decision: keep the socket, stop hinting.** ADR 002 allows closing a socket that is no longer
 entitled. A socket here belongs to a person, not to a group: it serves their other groups, their
@@ -214,10 +215,11 @@ Member removal, role changes and leaving call `recordAccessChange` in their
 transaction, with the removed member in its list of users who lost access (a demoted member keeps
 access). Note writes and rename read the actor's role again inside their own transaction with
 `lockActorRole` (`libs/server/groups/group-change-log.ts`): it locks the group row, then the
-membership `FOR SHARE`, so a write racing a removal or demotion waits for it and is then refused. The member commands lock the group row too, then the memberships of the actor
-and the target with `lockMemberRoles` (`FOR UPDATE`), and check the rule on those rows. Keep the
-group row first in both: the other order deadlocks a write against a member change (the "lock order"
-tests in `tests/integration/group-write-race.integration.test.ts`). `recordAccessChange` and
+membership `FOR SHARE`, so a write racing a removal or demotion waits for it and is then refused.
+The member commands lock the group row too, then the memberships of the actor and the target with
+`lockMemberRoles` (`FOR UPDATE`), and check the rule on those rows. Keep the group row first in
+both: the other order deadlocks a write against a member change (the "lock order" tests in
+`tests/integration/group-write-race.integration.test.ts`). `recordAccessChange` and
 `recordGroupChange` take a transaction, never the pool. Members' sign-in addresses go only to the
 owner and admins (`canSeeMemberEmails`); other members get no `email` field.
 
@@ -234,10 +236,10 @@ per address per hour, and previews and answers per IP (`invitation-rate-limits.t
 removed or leaves loses every pending invitation they made, and one who is demoted loses those above
 what they may now invite with, in the same transaction (`revokeInvitationsOf`).
 `group_invitation_acceptances` records who accepted each invitation, so a removed member cannot
-rejoin through the invitation link they used. On a plan without `memberRoles` an invitation adds a viewer
-only, on create and on accept; the role picker says so. Invitations are the only way into a group
-through the product. The nightly cleanup deletes invitations that have been dead (expired, revoked,
-declined or used up) for over 30 days.
+rejoin through the invitation link they used. On a plan without `memberRoles` an invitation adds a
+viewer only, on create and on accept; the role picker says so. Invitations are the only way into a
+group through the product. The nightly cleanup deletes invitations that have been dead (expired,
+revoked, declined or used up) for over 30 days.
 
 Ownership transfer: `POST /api/groups/:id/transfer` takes `{ userId, name,
 password }`, over HTTP only, never the socket, so the password does not cross a long-lived channel.
@@ -246,9 +248,9 @@ typed name, then the password, so a refused request spends no password check. On
 demotes the old owner to admin before it promotes the new one: the partial unique index
 `group_members_one_owner_key` allows one owner row per group and cannot be deferred. The old owner's
 admin links are revoked, and their viewer and editor links stay; the new owner's links stay. The new
-owner gets a web push. A subscription that still renews refuses the transfer
-(`SUBSCRIPTION_RENEWS`); after it, the old owner's billing customer is handed over and the new owner
-checks out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
+owner gets a web push. The old owner's billing customer is handed over, a subscription that still
+renews gets its cancel at the end of its paid period queued for the worker, and the new owner checks
+out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
 
 Moving all of a group's data: `POST /api/groups/:id/move-all` takes `{
 toGroupId }`, and the socket command `group.moveAll` takes `{ groupId, toGroupId }`. One transaction

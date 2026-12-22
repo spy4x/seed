@@ -847,6 +847,20 @@ export default {
     "many": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
     "other": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
   },
+  "GroupBillingPanel.yearlyOffer": "Ou {price} par an, soit {amount} de moins.",
+  "GroupBillingPanel.yearlyOfferMember": "Ou {price} par membre et par an, soit {amount} de moins.",
+  "GroupBillingPanel.continueToPaymentYear": "Passer au paiement annuel",
+  "GroupBillingPanel.upgradeYear": "Passer à {plan} en annuel",
+  "GroupBillingPanel.renewsYear":
+    "{amount} aujourd’hui, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one":
+      "Gratuit pendant {count} jour, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "many":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "other":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",
   "HomeView.opening": "Ouverture de l’app…",

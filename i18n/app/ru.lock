@@ -366,6 +366,7 @@ GroupBillingPanel.changeCard	012f7761336675bd
 GroupBillingPanel.checkoutUnreachable	b860aa2e17a7bf0d
 GroupBillingPanel.confirming	345a47fcca17ceff
 GroupBillingPanel.continueToPayment	efadf3732e559f89
+GroupBillingPanel.continueToPaymentYear	d088de8c6665762f
 GroupBillingPanel.description	a162ca2fd3d18908
 GroupBillingPanel.ending	f9873eb71982d485
 GroupBillingPanel.endingNoDate	a7d9a89cfd62edf4
@@ -405,6 +406,8 @@ GroupBillingPanel.priceForGroupYear	d19c8fb75e4ebdd6
 GroupBillingPanel.priceYear	985947f1ceed30f8
 GroupBillingPanel.refund	56a6e9c5cd0fe981
 GroupBillingPanel.renew	5b564350d8c0b3d5
+GroupBillingPanel.renewsYear	0b5d59988a5e1930
+GroupBillingPanel.renewsYearTrial	ca0f40fb68db2c9f
 GroupBillingPanel.saving	4804476bcec551be
 GroupBillingPanel.seats	a6b5fa8b5c7f4608
 GroupBillingPanel.seatsYear	083a1979b25fe8d7
@@ -428,10 +431,13 @@ GroupBillingPanel.unitYear	54526b8b3d996950
 GroupBillingPanel.unreadable	aa426c78c5d98326
 GroupBillingPanel.unsafePage	9a88f1308ff29e9b
 GroupBillingPanel.upgrade	fcc19175c100f41f
+GroupBillingPanel.upgradeYear	39cdae1b6d28d9e6
 GroupBillingPanel.viewInvoices	ab4af0587ee6959d
 GroupBillingPanel.wholeGroup	392dc35ff24e0219
 GroupBillingPanel.wholeGroupNoCap	ddb3a2cf1ae9715f
 GroupBillingPanel.yearly	6e69b59ed34d42ef
+GroupBillingPanel.yearlyOffer	e78a3e4e9d070e33
+GroupBillingPanel.yearlyOfferMember	2049818afbf5b841
 GroupBillingView.paid	77c88457d5faedaf
 GroupBillingView.paidText	e78e84a6a68a97d5
 GroupBillingView.trialStarted	3951efd0fb9fbb42

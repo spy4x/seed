@@ -24,6 +24,8 @@ const SHARED = [
   "BILLING_TRIAL_REQUIRES_CARD",
   "BILLING_PROMOTION_CODES",
   "BILLING_TAX",
+  "STRIPE_PRICE_CREDITS",
+  "BILLING_MANAGED_PAYMENTS",
 ]
 
 async function environmentOf(service: string): Promise<string[]> {

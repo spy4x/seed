@@ -233,6 +233,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Создан токен оператора",
   "AdminAuditEvent.operatorTokenRevoked": "Токен оператора отозван",
   "AdminAuditEvent.operatorTokenRefused": "Токен оператора отклонён",
+  "AdminAuditEvent.operatorTokenMcpCall": "Агент воспользовался инструментом по токену оператора",
   "AdminAuditEvent.pictureChanged": "Изменено фото профиля",
   "AdminAuditEvent.pictureRemovedByPerson": "Фото профиля убрано",
   "AdminAuditEvent.signedInWithLink": "Вход по ссылке из письма",
@@ -600,9 +601,7 @@ export default {
   "AdminBlogChannels.none": "Каналов продвижения пока нет",
   "AdminBlogChannels.noneHint":
     "Добавьте места, где вы делитесь постами: например, Dev.to, сабреддит или рассылку. Тогда у каждого поста появится чек-лист с ними.",
-  "AdminBlogChannels.noArchived": "В архиве нет каналов",
-  "AdminBlogChannels.noArchivedHint":
-    "Сюда попадают каналы, которые вы убрали в архив, вместе с их ссылками и результатами.",
+  "AdminBlogChannels.archived": "В архиве",
   "AdminBlogChannels.newTitle": "Новый канал",
   "AdminBlogChannels.editTitle": "Изменить канал",
   "AdminBlogChannels.backToChannels": "Назад к каналам продвижения",
@@ -718,6 +717,8 @@ export default {
   "AdminBlogSharing.skip": "Пропустить…",
   "AdminBlogSharing.skipRest": "Пропустить остальные",
   "AdminBlogSharing.textFor": "Текст для {channel}",
+  "AdminBlogSharing.noDomain":
+    "Для текста публикации нужен адрес сайта. Укажите MPA_DOMAIN в env-файле сервера и выполните деплой.",
   "AdminBlogSharing.noText": "Для этого типа нет готового текста. Возьмите вступление поста.",
   "AdminBlogSharing.skipTitle": "Пропустить {channel} для этого поста?",
   "AdminBlogSharing.reason": "Причина (необязательно)",
@@ -1909,7 +1910,7 @@ export default {
     "Участники группы <group>{group}</group> больше его не увидят. Заметка останется, а в событиях группы будет видно, что файл убрала поддержка.",
   "AdminGroup.transferTitle": "Передать группу {group}",
   "AdminGroup.transferText":
-    "Выбранный участник станет владельцем и получит уведомление. <name>{name}</name> останется в группе администратором. Если подписка ещё продлевается, владелец сначала должен её отменить.",
+    "Выбранный участник станет владельцем и получит уведомление. <name>{name}</name> останется в группе администратором.",
   "AdminGroup.transferSubmit": "Передать",
   "AdminGroup.transferring": "Передаём…",
   "AdminGroup.close": "Закрыть",
@@ -2617,6 +2618,7 @@ export default {
   "AdminBlogHistory.restore": "Восстановить эту версию",
   "AdminBlogHistory.empty": "Прошлых версий пока нет. Каждое сохранение оставляет одну.",
   "AdminBlogHistory.restored": "Прошлая версия восстановлена. Сохраните, чтобы её оставить.",
+  "AdminBlogHistory.current": "Текущая",
   "AdminUsers.anyStatus": "Любой статус",
   "AdminUsers.anyAccount": "Любой аккаунт",
   "AdminUsers.anyRole": "Любая роль",

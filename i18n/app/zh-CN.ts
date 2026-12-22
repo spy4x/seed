@@ -653,6 +653,14 @@ export default {
   "GroupBillingPanel.refund": {
     "other": "改变主意了？{count} 天内申请即可全额退款。",
   },
+  "GroupBillingPanel.yearlyOffer": "或按年付款每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.yearlyOfferMember": "或按年付款每位成员每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.continueToPaymentYear": "继续按年付款",
+  "GroupBillingPanel.upgradeYear": "按年升级到 {plan}",
+  "GroupBillingPanel.renewsYear": "今天支付 {amount}，之后每年支付 {amount}，直到你取消。",
+  "GroupBillingPanel.renewsYearTrial": {
+    "other": "免费试用 {count} 天，之后每年支付 {amount}，直到你取消。",
+  },
   "GroupBillingPanel.joinInstead": "想加入别人的群组？请向该群组的所有者索取邀请链接，无需付款。",
   "HomeView.opening": "正在打开应用…",
   "GroupBillingView.trialStarted": {

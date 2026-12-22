@@ -226,6 +226,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Operator-Token erstellt",
   "AdminAuditEvent.operatorTokenRevoked": "Operator-Token widerrufen",
   "AdminAuditEvent.operatorTokenRefused": "Operator-Token abgewiesen",
+  "AdminAuditEvent.operatorTokenMcpCall": "Agent hat ein Tool mit einem Operator-Token genutzt",
   "AdminAuditEvent.pictureChanged": "Profilbild geändert",
   "AdminAuditEvent.pictureRemovedByPerson": "Profilbild entfernt",
   "AdminAuditEvent.signedInWithLink": "Per E-Mail-Link angemeldet",
@@ -585,9 +586,7 @@ export default {
   "AdminBlogChannels.none": "Noch keine Kanäle zum Teilen",
   "AdminBlogChannels.noneHint":
     "Füge die Orte hinzu, an denen du Beiträge teilst, etwa Dev.to, ein Subreddit oder einen Newsletter. Jeder Beitrag zeigt sie dann als Checkliste.",
-  "AdminBlogChannels.noArchived": "Keine archivierten Kanäle",
-  "AdminBlogChannels.noArchivedHint":
-    "Ein Kanal, den du archivierst, landet hier, mit seinen Links und Ergebnissen.",
+  "AdminBlogChannels.archived": "Archiviert",
   "AdminBlogChannels.newTitle": "Neuer Kanal",
   "AdminBlogChannels.editTitle": "Kanal bearbeiten",
   "AdminBlogChannels.backToChannels": "Zurück zu den Kanälen zum Teilen",
@@ -703,6 +702,8 @@ export default {
   "AdminBlogSharing.skip": "Überspringen …",
   "AdminBlogSharing.skipRest": "Rest überspringen",
   "AdminBlogSharing.textFor": "Text für {channel}",
+  "AdminBlogSharing.noDomain":
+    "Der Text zum Teilen braucht die Adresse der Website. Setze MPA_DOMAIN in der env-Datei des Servers und deploye neu.",
   "AdminBlogSharing.noText":
     "Für diesen Typ gibt es keinen fertigen Text. Nimm die Einleitung des Beitrags.",
   "AdminBlogSharing.skipTitle": "{channel} für diesen Beitrag überspringen?",
@@ -1824,7 +1825,7 @@ export default {
     "Die Mitglieder von <group>{group}</group> sehen sie dann nicht mehr. Die Notiz bleibt, und die Aktivität der Gruppe zeigt, dass der Support sie entfernt hat.",
   "AdminGroup.transferTitle": "{group} übertragen",
   "AdminGroup.transferText":
-    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe. Verlängert sich das Abo noch, muss der jetzige Inhaber es zuerst kündigen.",
+    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe.",
   "AdminGroup.transferSubmit": "Übertragen",
   "AdminGroup.transferring": "Wird übertragen …",
   "AdminGroup.close": "Schließen",
@@ -2481,6 +2482,7 @@ export default {
   "AdminBlogHistory.restore": "Diese Version wiederherstellen",
   "AdminBlogHistory.empty": "Noch keine früheren Versionen. Jedes Speichern behält eine.",
   "AdminBlogHistory.restored": "Frühere Version wiederhergestellt. Speichern, um sie zu behalten.",
+  "AdminBlogHistory.current": "Aktuell",
   "AdminUsers.anyStatus": "Alle Status",
   "AdminUsers.anyAccount": "Alle Konten",
   "AdminUsers.anyRole": "Alle Rollen",

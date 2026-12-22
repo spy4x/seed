@@ -20,7 +20,12 @@ import {
   weekdayLabels,
 } from "@spy4x/time/locale"
 import { zoneCity, zoneLabel, zoneOffsetLabel } from "@spy4x/time/tz"
-import type { AdminUserPreferences, Preferences, ThemePreference } from "@domain/identity"
+import {
+  type AdminUserPreferences,
+  intlLanguageTag,
+  type Preferences,
+  type ThemePreference,
+} from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -535,13 +540,12 @@ export function AdminPreferencesGroup(
 
 /**
  * A language's name for a reader of `inLanguage`: `ru` is "Russian" on an English page; `null` when
- * `Intl` cannot read the tag. `zh-CN` is named by its script, "Simplified Chinese", as the website
- * names it, not "Chinese (China)".
+ * `Intl` cannot read the tag.
  */
 export function languageNameIn(language: string, inLanguage: string): string | null {
   try {
-    const tag = language === `zh-CN` ? `zh-Hans` : language
-    const name = new Intl.DisplayNames([inLanguage], { type: `language` }).of(tag) ?? language
+    const name = new Intl.DisplayNames([inLanguage], { type: `language` })
+      .of(intlLanguageTag(language)) ?? language
     return name.charAt(0).toLocaleUpperCase(inLanguage) + name.slice(1)
   } catch {
     return null

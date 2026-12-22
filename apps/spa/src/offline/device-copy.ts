@@ -14,9 +14,9 @@ import type { TagsCache } from "./tags-cache.ts"
 
 /**
  * The device's copy of each group's notes and tags, kept by the changes pull of
- * `@spy4x/realtime/changes` (`docs/offline-data.md`, "Notes and tags: the changes pull"). One database per user
- * holds every group's rows and the sequence they are complete through, written together, so a
- * read after a pull asks the server only for what changed since the last one.
+ * `@spy4x/realtime/changes` (`docs/offline-data.md`, "Notes and tags: the changes pull"). One
+ * database per user holds every group's rows and the sequence they are complete through, written
+ * together, so a read after a pull asks the server only for what changed since the last one.
  */
 
 /** The rows the pull keeps, by the kind names the server sends (`group.changes`). */
@@ -69,8 +69,11 @@ export interface DeviceCopy {
 /** What {@link deviceCopy} is built from. */
 export interface DeviceCopyOptions {
   copy: ChangesCopy<ChangesRows>
-  /** Asks the server for `group.changes` after `after`; a refusal rejects. */
-  fetch: (groupId: string, after: number) => Promise<unknown>
+  /**
+   * Asks the server for `group.changes` after `after`; a refusal rejects. `full` is true on every
+   * page of a full read, the one a window of notes applies to.
+   */
+  fetch: (groupId: string, after: number, options: { full: boolean }) => Promise<unknown>
   /** One pull at a time across the tabs that share the copy. */
   lock?: OutboxLock
 }
@@ -104,7 +107,7 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
     for (const other of known) if (other !== row.groupId) await remove(kind, row.id, other)
     known.add(row.groupId)
     const through = await copy.cursor(row.groupId) ?? 0
-    const held = (await copy.read(kind, row.groupId)).find((existing) => existing.id === row.id)
+    const held = await copy.get!(kind, row.groupId, row.id)
     if (held && held.version > row.version) return
     await copy.apply(row.groupId, {
       upserts: { ...NO_ROWS, [kind]: [row] },

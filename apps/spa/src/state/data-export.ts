@@ -46,8 +46,8 @@ export function createDataExportStore(dependencies: DataExportDependencies = dat
   const error = signal<DataExportError | null>(null)
 
   async function load(): Promise<void> {
-    const result = await dependencies.latest()
-    current.value = result.ok ? result.export : (current.value ?? null)
+    const result = await dependencies.latest().catch(() => null)
+    current.value = result?.ok ? result.export : (current.value ?? null)
   }
 
   async function request(): Promise<void> {

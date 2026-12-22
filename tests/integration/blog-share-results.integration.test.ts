@@ -384,3 +384,46 @@ Deno.test(`share results: a new link from the operator drops the old link's fail
     expect(await failed()).toBeNull()
   })
 })
+
+Deno.test(`share results: a read that ends after the operator changed the copy writes nothing to it`, async () => {
+  await withSchema(async (sql) => {
+    const changes = {
+      "the link changed": (id: string) =>
+        sql`UPDATE blog_post_shares SET url = 'https://news.ycombinator.com/item?id=2' WHERE id = ${id}`,
+      "the status left posted": (id: string) =>
+        sql`UPDATE blog_post_shares SET status = 'todo' WHERE id = ${id}`,
+    }
+    const reads = {
+      "succeeds": ok({ score: 5 }),
+      "fails": { success: false, output: null, error: `refused` } as ShareRead,
+    }
+    let count = 0
+    for (const [change, mutate] of Object.entries(changes)) {
+      for (const [read, outcome] of Object.entries(reads)) {
+        const failing = read === `fails`
+        const n = ++count
+        const post = await livePost(sql, `mid-${n}`)
+        const hn = await channel(sql, `hackernews`, `hn${n}`)
+        const id = await share(sql, post, hn)
+        if (!failing) {
+          await sql`
+            UPDATE blog_post_shares SET read_error = 'old', read_failed_at = ${ago(30 * DAY)}
+            WHERE id = ${id}
+          `
+        }
+        const readers = {
+          hackernews: async () => {
+            await mutate(id)
+            return outcome
+          },
+        }
+        await run(sql, { siteUrl: null, missing: {}, readers })
+        const [row] = await sql`SELECT read_error FROM blog_post_shares WHERE id = ${id}`
+        const label = `a read that ${read} while ${change}`
+        expect(row.readError, label).toBe(failing ? null : `old`)
+        const results = await sql`SELECT id FROM blog_share_results WHERE share_id = ${id}`
+        expect(results.length, label).toBe(0)
+      }
+    }
+  })
+})
