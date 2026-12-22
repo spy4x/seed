@@ -107,7 +107,7 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
     for (const other of known) if (other !== row.groupId) await remove(kind, row.id, other)
     known.add(row.groupId)
     const through = await copy.cursor(row.groupId) ?? 0
-    const held = (await copy.read(kind, row.groupId)).find((existing) => existing.id === row.id)
+    const held = await copy.get!(kind, row.groupId, row.id)
     if (held && held.version > row.version) return
     await copy.apply(row.groupId, {
       upserts: { ...NO_ROWS, [kind]: [row] },
