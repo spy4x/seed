@@ -39,7 +39,7 @@
 # `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
 # start from the base it pushes to the `registry` service, so they form the second stage. A release
 # tag runs none of the images: release.yml builds them.
-# `android`, which installs packages of its own, comes after `check`, in a stage of its own.
+# `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
 
@@ -242,7 +242,22 @@ steps:
     # own pg_dump, in databases it creates and drops. The image has no restic; Debian's package is
     # of the same 0.18 line as the one in the backup image (infra/backup/Dockerfile).
     image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
-    when: *stack_when
+    when:
+      - event: pull_request
+        path: &backup_paths
+          include:
+            - infra/backup/**
+            - infra/postgres/**
+            - libs/server/db/**
+            - infra/scripts/db-*.ts
+            - infra/compose/**
+            - infra/envs/**
+            - .woodpecker/ci.yml
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *backup_paths
+      - event: cron
+      - event: tag
     environment:
       PGHOST: postgres
       PGUSER: tester
@@ -256,7 +271,19 @@ steps:
     # The unit tests of the alert rules (infra/configs/alerts.test.yml), run by vmalert-tool of the
     # vmalert version in infra/compose/compose.shared.yml.
     image: victoriametrics/vmalert-tool:v1.146.0@sha256:4360dc66ac7e758d15a9704a3ab2348f8f3f47bbc0798642985d7945973a34ff
-    when: *stack_when
+    when:
+      - event: pull_request
+        path: &alert_paths
+          include:
+            - infra/configs/**
+            - infra/compose/**
+            - infra/envs/**
+            - .woodpecker/ci.yml
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *alert_paths
+      - event: cron
+      - event: tag
     commands:
       - /vmalert-tool-prod unittest --files=infra/configs/alerts.test.yml
     depends_on: [install]
@@ -445,7 +472,7 @@ steps:
     depends_on: [image-base]
 
   android:
-    # Builds the Android app's debug APK with `deno task android:build` (docs/android.md, #202),
+    # Builds the Android app's debug APK with the commands from android:build (docs/android.md),
     # in the Android SDK image the doc's `docker run` line uses (JDK 21, build-tools 36). The image
     # has no Deno, so the step fetches the release zip, checks its SHA-256 as `runtimes` does, and
     # unpacks it with the JDK's `jar`, since the image has no unzip. Nothing is signed or kept.
@@ -470,34 +497,24 @@ steps:
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
           echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /tmp/deno.zip" | sha256sum -c -
           (cd /usr/local/bin && jar xf /tmp/deno.zip && chmod +x deno)
-      - deno task android:build
-    # After every step that reads the shared checkout: the build writes Gradle output and
-    # Capacitor's packages into it, and a file that appears or vanishes mid-read failed `check`'s
-    # comment test and the images' `COPY . .`. Each dependency is optional because a pull request
-    # may skip it, and Woodpecker drops an optional dependency on a skipped step.
-    depends_on:
-      - name: check
-        optional: true
-      - name: secrets
-        optional: true
-      - name: image-node
-        optional: true
-      - name: image-bun
-        optional: true
-      - name: image-mpa-node
-        optional: true
-      - name: image-mpa-bun
-        optional: true
-      - name: image-base
-        optional: true
-      - name: image-api
-        optional: true
-      - name: image-spa
-        optional: true
-      - name: image-mpa
-        optional: true
-      - name: image-admin
-        optional: true
+      # Only the Android tree is needed. Reject symlinks before installing so no generated
+      # file can land back in the checkout while check walks it.
+      - |
+          set -eu
+          build=$(mktemp -d /tmp/android.XXXXXXXX)
+          trap 'find "$build" -delete' EXIT
+          mkdir "$build/apps"
+          cp -R apps/android "$build/apps/"
+          cd "$build"
+          links=$(find apps -type l -print -quit)
+          test -z "$links"
+          cd apps/android
+          deno install --frozen
+          deno run -A npm:@capacitor/cli@8.6.3 sync android
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          echo 'APK: apps/android/android/app/build/outputs/apk/debug/app-debug.apk'
+    depends_on: [install]
 
   video:
     # Runs `deno task video:cut` end to end on a generated clip (`deno task video:test`,

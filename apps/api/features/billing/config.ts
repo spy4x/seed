@@ -45,13 +45,17 @@ export function billingSettingsOf(
   }
 }
 
-/** The plan a group is on at this moment, its gift included, for the command bus's plan check. */
+/**
+ * The plan a group is on at this moment, its gift included, for the command bus's plan check.
+ * `plans` is the catalog, `PLANS` unless a test passes its own.
+ */
 export function createPlanOf(
   billing: Pick<BillingRepository, "get" | "giftOf">,
   setup: Pick<BillingSetup, "graceDays">,
+  plans?: readonly Plan[],
 ): (groupId: string) => Promise<string> {
   const { graceDays, now } = planClockOf(setup)
-  return (groupId) => groupPlanId(billing, groupId, now(), graceDays)
+  return (groupId) => groupPlanId(billing, groupId, now(), graceDays, plans)
 }
 
 /**

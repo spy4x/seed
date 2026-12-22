@@ -1,5 +1,12 @@
 import type { JSX } from "preact"
-import { FREE_PLAN_ID, type Plan, PLANS, PRO_PLAN_ID, yearlySavingOf } from "@domain/billing"
+import {
+  FREE_PLAN_ID,
+  isGroupPlan,
+  type Plan,
+  PLANS,
+  PRO_PLAN_ID,
+  yearlySavingOf,
+} from "@domain/billing"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { BillingInterval, type PricingPlan, PricingTable } from "@spy4x/preact-ui/billing"
@@ -32,13 +39,15 @@ const PLAN_TEXT: Readonly<Record<string, { description: string; features: readon
 
 /**
  * The demo app's plans, read from its catalog (`catalog`, `PLANS` unless a test passes another): a
- * product that changes `PLANS` changes this list. A plan with a trial says so first. A plan sold
- * yearly too gets a second entry, `<id>-yearly`, which turns on the table's own Monthly/Yearly
- * toggle; a free plan then carries no interval, so it shows under both.
+ * product that changes `PLANS` changes this list. Only group plans are listed: a plan a person pays
+ * for is not sold yet. A plan with a trial says so first. A plan sold yearly too gets a second
+ * entry, `<id>-yearly`, which turns on the table's own Monthly/Yearly toggle; a free plan then
+ * carries no interval, so it shows under both.
  */
 export function demoPlans(t: Translator<string>, catalog: readonly Plan[] = PLANS): PricingPlan[] {
-  const toggled = catalog.some((plan) => plan.yearlyAmount !== null)
-  return catalog.flatMap((plan) => {
+  const plans = catalog.filter(isGroupPlan)
+  const toggled = plans.some((plan) => plan.yearlyAmount !== null)
+  return plans.flatMap((plan) => {
     const text = PLAN_TEXT[plan.id]
     const features = text && text.features.length === plan.features.length
       ? text.features.map((key) => t.t(key))
@@ -70,7 +79,7 @@ export function demoPlans(t: Translator<string>, catalog: readonly Plan[] = PLAN
  * page's markup, so a reader and a search engine see them without touching the toggle.
  */
 export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PLANS): string[] {
-  return catalog.flatMap((plan) => {
+  return catalog.filter(isGroupPlan).flatMap((plan) => {
     const saving = yearlySavingOf(plan)
     if (plan.yearlyAmount === null || saving === 0) return []
     const money = (amount: number) =>
