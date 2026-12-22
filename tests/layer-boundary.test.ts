@@ -1,4 +1,5 @@
 /// <reference lib="deno.ns" />
+/// <reference lib="deno.unstable" />
 /**
  * Holds the layers to the order the code is meant to have, so they stop merging one import at a
  * time. `libs/ui` has its own test (`tests/ui-boundary.test.ts`); this one covers the rest:
@@ -10,7 +11,7 @@
  * - An app imports no other app. The files at the root of `apps/` (`healthcheck.ts`) belong to no
  *   app: every app may import them, and they may import no app.
  *
- * It scans the import lines of every `.ts` and `.tsx` file under `libs/` and `apps/`, tests
+ * It parses the imports of every `.ts` and `.tsx` file under `libs/` and `apps/`, tests
  * included, so a new file is checked without being listed. It does not use
  * `@spy4x/preact-system/boundary`: that rule says "a screen must not import from an app" and cannot
  * tell an app's own folder from another app's, and the layer rules need the relative path resolved
@@ -114,15 +115,43 @@ interface Breach {
   rule: string
 }
 
-const IMPORT_PATTERNS = [
-  /^(?:import|export)\s[^;"']*?\bfrom\s+["']([^"']+)["']/gm,
-  /^import\s+["']([^"']+)["']/gm,
-  // A backtick specifier counts too, unless it interpolates (`${`), which no scanner can resolve.
-  /\bimport\(\s*["'`]([^"'`$]+)["'`]\s*\)/g,
-]
-
-function specifiersOf(source: string): string[] {
-  return IMPORT_PATTERNS.flatMap((pattern) => [...source.matchAll(pattern)].map((m) => m[1]))
+/** Collect literal module paths from syntax nodes so comments and strings cannot add imports. */
+function specifiersOf(file: string, source: string): string[] {
+  const found: string[] = []
+  const plugin: Deno.lint.Plugin = {
+    name: `layers`,
+    rules: {
+      imports: {
+        create: () => ({
+          ImportDeclaration({ source }) {
+            found.push(source.value)
+          },
+          ExportAllDeclaration({ source }) {
+            found.push(source.value)
+          },
+          ExportNamedDeclaration({ source }) {
+            if (source) found.push(source.value)
+          },
+          ImportExpression({ source }) {
+            if (source.type === `Literal` && typeof source.value === `string`) {
+              found.push(source.value)
+            }
+            if (source.type === `TemplateLiteral` && !source.expressions.length) {
+              found.push(source.quasis[0].cooked)
+            }
+          },
+          TSImportType({ argument }) {
+            if (
+              argument.type === `TSLiteralType` && argument.literal.type === `Literal` &&
+              typeof argument.literal.value === `string`
+            ) found.push(argument.literal.value)
+          },
+        }),
+      },
+    },
+  }
+  Deno.lint.runPlugin(plugin, file, source)
+  return found
 }
 
 /** The repository path a local specifier points into, or `undefined` for a package. */
@@ -167,7 +196,7 @@ function ruleFor(file: string, specifier: string): string | undefined {
 
 /** Every import of `source`, the module at `file`, that breaks a layer rule. */
 export function breachesIn(file: string, source: string): Breach[] {
-  return specifiersOf(source).flatMap((specifier) => {
+  return specifiersOf(file, source).flatMap((specifier) => {
     const rule = ruleFor(file, specifier)
     return rule ? [{ file, specifier, rule }] : []
   })
@@ -279,6 +308,53 @@ Deno.test(`a breach is found in a re-export, dynamic imports and a multi-line im
     `export { a } from "@ui/a.ts"\nconst b = await import("@ui/b.ts")\nimport {\n  c,\n} from "@ui/c.ts"\nconst d = await import(\`@ui/d.ts\`)`
   const found = breachesIn(`libs/server/x.ts`, source).map((b) => b.specifier).sort()
   expect(found).toEqual([`@ui/a.ts`, `@ui/b.ts`, `@ui/c.ts`, `@ui/d.ts`])
+})
+
+Deno.test(`a local export and computed import paths name no fixed dependency`, () => {
+  const source = `export const name = "brand"
+await import(name)
+await import(\`@ui/\${name}.ts\`)`
+  expect(breachesIn(`libs/server/x.ts`, source)).toEqual([])
+})
+
+Deno.test(`a parse error fails the scan instead of passing the file`, () => {
+  expect(() => breachesIn(`libs/server/x.ts`, `import {`)).toThrow()
+})
+
+Deno.test(`type imports and wildcard re-exports both count as dependencies`, () => {
+  const source = `type A = import("@ui/a.ts").A\nexport * from "@ui/b.ts"`
+  expect(breachesIn(`libs/server/x.ts`, source).map((b) => b.specifier)).toEqual([
+    `@ui/a.ts`,
+    `@ui/b.ts`,
+  ])
+})
+
+Deno.test(`dynamic imports with a trailing comma or options each count as a breach`, () => {
+  const source = `
+    await import("@ui/a.ts",)
+    await import("@ui/a.ts", { with: { type: "json" } })
+  `
+  expect(breachesIn(`libs/server/x.ts`, source).map((b) => b.specifier)).toEqual([
+    `@ui/a.ts`,
+    `@ui/a.ts`,
+  ])
+})
+
+Deno.test(`empty files and block comments contain no dependencies`, () => {
+  expect(breachesIn(`libs/server/x.ts`, ``)).toEqual([])
+  const source = `/*
+import "@ui/a.ts"
+await import("@ui/b.ts")
+*/`
+  expect(breachesIn(`libs/server/x.ts`, source)).toEqual([])
+})
+
+Deno.test(`a quoted glob or URL leaves real imports visible alongside comments`, () => {
+  const source = `const glob = "src/*.ts"
+const url = 'https://example.com/*'
+import "@ui/real.ts"
+/* await import("@ui/comment.ts") */`
+  expect(breachesIn(`libs/server/x.ts`, source).map((b) => b.specifier)).toEqual([`@ui/real.ts`])
 })
 
 Deno.test(`a breach on the exception list passes`, () => {
