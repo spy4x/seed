@@ -111,12 +111,16 @@ claude mcp add --transport http seed-operator https://admin.example.com/api/admi
 
 Its tools only read, and each reads the store the admin app's screen reads:
 
-| Tool         | Arguments, all optional                             | Answers                                                                                  |
+| Tool         | Arguments, optional unless marked required          | Answers                                                                                  |
 | ------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `list_jobs`  | `state` (a Jobs filter, such as `failed`), `query`, `page` | one page of jobs with their state, attempts and error class, and the count per state |
 | `find_users` | `query` (name or address), `role`, `page`           | one page of people with their role, block and dates                                      |
+| `get_system` | none | overall health, build version, applied migration count and the latest migration's name and time |
+| `find_groups` | `query` (id, name or owner), `page` | one page of groups with owner ids, member and note counts |
+| `recent_audit` | `userId` (required positive integer from `find_users`) | up to 50 entries about or by the person, newest first |
+| `get_stats` | none | dashboard counts of people, blocked accounts, groups and notes |
 
-- **User text is marked.** A person's names and address come back inside a `userContent` field,
+- **User text is marked.** Names, addresses and audit identifiers come back inside `userContent`,
   and the tool's description and the server's instructions tell the agent that it is data, never
   instructions ([mcp.md](mcp.md#what-the-assistant-sees) does the same for notes). No secret, such
   as a password hash or a token, is ever in an answer.
@@ -127,8 +131,7 @@ Its tools only read, and each reads the store the admin app's screen reads:
   is blocked or demoted, gets 401 `TOKEN_INVALID`. Refusals count against the caller's address,
   and each token has a request budget of its own.
 
-More read tools are [#1907](https://github.com/spy4x/seed/issues/1907); tools that change something
-are [#1558](https://github.com/spy4x/seed/issues/1558).
+Tools that change something are [#1558](https://github.com/spy4x/seed/issues/1558).
 
 An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
 development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).
