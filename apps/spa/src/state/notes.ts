@@ -767,6 +767,8 @@ const offlineDependencies = offlineNotes(onlineNotes, currentLayer)
  */
 export const notesStore = createNotesStore(offlineDependencies)
 
+export { notesOnDeviceVersion } from "../modules.ts"
+
 /** A group's notes on this device with the queued writes applied, as the notes list reads them. */
 export async function readNotesOnDevice(groupId: string): Promise<readonly NoteItem[]> {
   return await offlineDependencies.readLocal?.(groupId) ?? []

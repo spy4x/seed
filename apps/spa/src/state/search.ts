@@ -27,6 +27,12 @@ export interface NoteSearchSources {
   loadedNotes(groupId: string): readonly NoteItem[] | null
   /** A group's notes saved on this device; empty when nothing is saved or the copy is off. */
   deviceNotes(groupId: string): Promise<readonly NoteItem[]>
+  /**
+   * A number that changes whenever the notes saved on this device, or the writes queued for them,
+   * may have changed, including by another tab. While it stays the same the search reuses its
+   * index and reads no group.
+   */
+  deviceVersion(): number
 }
 
 /**
@@ -39,7 +45,7 @@ export interface NoteSearchSources {
 export function createNoteSearch(
   sources: NoteSearchSources,
 ): (query: string, signal: AbortSignal) => Promise<SearchNotesAnswer> {
-  const indexOf = noteIndex()
+  const indexOf = noteIndex(sources)
   return async (query, signal) => {
     if (query === "") return { notes: await recentNotes(sources), onDevice: !sources.canCall() }
     if (sources.canCall()) {
@@ -50,7 +56,7 @@ export function createNoteSearch(
         if (signal.aborted || !(isUnreachable(error) || isProxyAnswer(error))) throw error
       }
     }
-    return { notes: await notesOnDevice(sources, indexOf, query), onDevice: true }
+    return { notes: await notesOnDevice(indexOf, query), onDevice: true }
   }
 }
 
@@ -70,13 +76,11 @@ async function recentNotes(sources: NoteSearchSources): Promise<SearchNote[]> {
  * text around the match; one matched by its title shows the start of its body.
  */
 async function notesOnDevice(
-  sources: NoteSearchSources,
-  indexOf: (notes: readonly NoteItem[]) => SearchIndex<NoteEntry>,
+  indexOf: () => Promise<SearchIndex<NoteEntry>>,
   query: string,
 ): Promise<SearchNote[]> {
-  const saved = (await Promise.all(sources.groupIds().map((id) => readDevice(sources, id)))).flat()
   const words = Array.from(query).slice(0, NOTE_SEARCH_MAX_LENGTH).join(``)
-  const { hits } = indexOf(saved).search(words, { limit: NOTE_SEARCH_LIMIT })
+  const { hits } = (await indexOf()).search(words, { limit: NOTE_SEARCH_LIMIT })
   return hits.map(({ entry, snippet }) => ({
     ...fromDevice(entry.note),
     ...(snippet && { snippet: snippet.map((part) => part.text).join(``) }),
@@ -89,23 +93,47 @@ interface NoteEntry extends SearchEntry {
 }
 
 /**
- * The index of the saved notes, kept between queries and built again only when a note's text,
- * group or date changes or the set of notes does: building it costs more than searching it.
+ * The index of the saved notes, kept between queries: building it, and reading every group, costs
+ * more than searching it. It is reused while the device's version and the person's groups are the
+ * same, without reading the device, and the read in flight is shared by queries that start
+ * meanwhile. The version is taken before the read, so a change during it makes the next query read
+ * again. An index built while a group's read failed answers that query and is not kept.
  */
-function noteIndex(): (notes: readonly NoteItem[]) => SearchIndex<NoteEntry> {
-  let built: { key: string; index: SearchIndex<NoteEntry> } | undefined
-  return (notes) => {
-    const key = JSON.stringify(notes.map((n) => [n.id, n.groupId, n.updatedAt, n.title, n.body]))
-    if (built?.key !== key) {
-      const entries = newestFirst(notes).map((note) => ({
-        label: note.title,
-        text: note.body,
-        note,
-      }))
-      built = { key, index: createIndex(entries) }
+function noteIndex(sources: NoteSearchSources): () => Promise<SearchIndex<NoteEntry>> {
+  let built: { signature: string; index: Promise<SearchIndex<NoteEntry>> } | undefined
+  return () => {
+    const groupIds = sources.groupIds()
+    const signature = `${sources.deviceVersion()}:${groupIds.join(`,`)}`
+    if (built?.signature === signature) return built.index
+    const reads = Promise.allSettled(groupIds.map((id) => readGroup(sources, id)))
+    const next = {
+      signature,
+      index: reads.then((results) => {
+        const saved = results.flatMap((read) => read.status === `fulfilled` ? read.value : [])
+        return createIndex(
+          newestFirst(saved).map((note) => ({
+            label: note.title,
+            text: note.body,
+            note,
+          })),
+        )
+      }),
     }
-    return built.index
+    built = next
+    void reads.then((results) => {
+      if (results.some((read) => read.status === `rejected`) && built === next) built = undefined
+    })
+    return next.index
   }
+}
+
+/** A group's saved notes; rejects when the device cannot read them. */
+async function readGroup(
+  sources: NoteSearchSources,
+  groupId: string,
+): Promise<readonly NoteItem[]> {
+  // A copy holds only the group it is saved under; a note moved since is dropped.
+  return (await sources.deviceNotes(groupId)).filter((note) => note.groupId === groupId)
 }
 
 /** A group's saved notes, or none when the device cannot read them. */
@@ -114,8 +142,7 @@ async function readDevice(
   groupId: string,
 ): Promise<readonly NoteItem[]> {
   try {
-    // A copy holds only the group it is saved under; a note moved since is dropped.
-    return (await sources.deviceNotes(groupId)).filter((note) => note.groupId === groupId)
+    return await readGroup(sources, groupId)
   } catch {
     return []
   }

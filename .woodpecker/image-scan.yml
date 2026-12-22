@@ -1,0 +1,103 @@
+# The weekly image scan (#1615, a step of #495): new CVEs land in the OS packages of the images
+# while the code stays the same, so this run builds the images, scans them with osv-scanner and
+# runs `deno audit`. It fails on a high or critical CVE that a newer package version fixes
+# (infra/scripts/osv-gate.ts). It runs only on the `image-scan` cron, Sunday 04:00 UTC, after the
+# nightly run is over; no pull request or push starts it. Creating the cron:
+# docs/woodpecker-ci-setup.md, "The weekly image scan".
+#
+# Images built here, with kaniko as in ci.yml (`--no-push`, no secret, no volume, not privileged):
+# the base (Dockerfile.base) and the four that start from no base image (api and mpa on Node and
+# on Bun). The api and mpa images add only app files to the base, so its OS packages are theirs,
+# and `deno audit` covers their JS dependencies. The spa and admin images start from nginx, which
+# kaniko cannot build from without a registry, so crane pulls that image as a tarball, as
+# release.yml does.
+
+when:
+  - event: cron
+    cron: image-scan
+
+variables:
+  - &kaniko
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    depends_on: []
+  - &deno
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+
+steps:
+  build-base:
+    <<: *kaniko
+    commands:
+      - mkdir -p image-scan
+      - executor --context "$$PWD" --dockerfile Dockerfile.base --no-push
+        --destination image-scan/base:weekly --tar-path "$$PWD/image-scan/base.tar" --registry-mirror mirror.gcr.io
+
+  build-api-node:
+    <<: *kaniko
+    commands:
+      - mkdir -p image-scan
+      - executor --context "$$PWD" --dockerfile apps/api/dockerfile.node --no-push
+        --destination image-scan/api-node:weekly --tar-path "$$PWD/image-scan/api-node.tar" --registry-mirror mirror.gcr.io
+
+  build-api-bun:
+    <<: *kaniko
+    commands:
+      - mkdir -p image-scan
+      - executor --context "$$PWD" --dockerfile apps/api/dockerfile.bun --no-push
+        --destination image-scan/api-bun:weekly --tar-path "$$PWD/image-scan/api-bun.tar" --registry-mirror mirror.gcr.io
+
+  build-mpa-node:
+    <<: *kaniko
+    commands:
+      - mkdir -p image-scan
+      - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.node --no-push
+        --destination image-scan/mpa-node:weekly --tar-path "$$PWD/image-scan/mpa-node.tar" --registry-mirror mirror.gcr.io
+
+  build-mpa-bun:
+    <<: *kaniko
+    commands:
+      - mkdir -p image-scan
+      - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.bun --no-push
+        --destination image-scan/mpa-bun:weekly --tar-path "$$PWD/image-scan/mpa-bun.tar" --registry-mirror mirror.gcr.io
+
+  pull-nginx:
+    # The image apps/spa/dockerfile.prod and apps/admin/dockerfile.prod end on. crane v0.22.1, as
+    # in release.yml: its `debug` build, pinned by digest, whose shell is /busybox/sh.
+    image: gcr.io/go-containerregistry/crane:debug@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
+    entrypoint: ["/busybox/sh", "-c", "echo $$CI_SCRIPT | /busybox/base64 -d | /busybox/sh -e"]
+    depends_on: []
+    commands:
+      - mkdir -p image-scan
+      - crane pull docker.io/nginxinc/nginx-unprivileged:stable-alpine image-scan/nginx.tar
+
+  scan:
+    # osv-scanner v2.8.0, which is the image's entrypoint, not on the PATH. It exits 1 when it finds a vulnerability, which is not a failure here:
+    # the gate below decides. Any other exit code (a scan that broke) fails the step.
+    image: ghcr.io/google/osv-scanner:v2.8.0@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e
+    depends_on: [
+      build-base,
+      build-api-node,
+      build-api-bun,
+      build-mpa-node,
+      build-mpa-bun,
+      pull-nginx,
+    ]
+    commands:
+      - |
+          for tar in image-scan/*.tar; do
+            /osv-scanner scan image --archive --format json --output-file "$${tar%.tar}.json" "$$tar" ||
+              [ $$? -eq 1 ]
+          done
+
+  gate:
+    <<: *deno
+    depends_on: [scan]
+    commands:
+      - deno cache --frozen infra/scripts/osv-gate.ts || { sleep 10; deno cache --frozen infra/scripts/osv-gate.ts; } || { sleep 30; deno cache --frozen infra/scripts/osv-gate.ts; }
+      - deno run --frozen --allow-read infra/scripts/osv-gate.ts image-scan/*.json
+
+  audit:
+    # As `audit` in ci.yml, whose comment says why it is retried.
+    <<: *deno
+    depends_on: []
+    commands:
+      - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }

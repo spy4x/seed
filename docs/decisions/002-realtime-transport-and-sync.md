@@ -138,7 +138,8 @@ cursor and a tombstone for each row that left the group, in pages that never spl
 IndexedDB transaction and bootstraps by the same call from `0`, page by page, so the bootstrap
 endpoint above is this one. The wire and the device side are `@spy4x/realtime/changes`; Seed keeps
 the SQL. [offline-data.md](../offline-data.md#notes-and-tags-the-changes-pull) has the details:
-tombstones, their 90-day window, and what a refusal does. Other lists still read in full.
+tombstones, their 90-day window, what a refusal does, and the optional `window` of newest notes.
+Other lists still read in full.
 
 ## Consequences
 

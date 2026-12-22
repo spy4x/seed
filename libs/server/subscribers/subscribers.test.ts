@@ -1,7 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { encodeBase64Url } from "@std/encoding"
-import { sha256Hex } from "@spy4x/platform/tokens"
+import { createSubscriptionCrypto } from "@spy4x/server/subscribers"
+import { deriveSecret, sha256Hex } from "@spy4x/platform/tokens"
 import {
   createFormTickets,
   createListCrypto,
@@ -143,6 +144,21 @@ describe("subscriber setup", () => {
     // A confirm link is short-lived and is checked with the current secret only.
     const confirm = await before.confirmToken(`ada@example.com`)
     expect(await after.verifyConfirmToken(confirm)).toEqual({ ok: false, reason: `invalid` })
+  })
+
+  it("keeps the list keys it derived before it used the library's list crypto", async () => {
+    // The derivation Seed held before: links and keys already mailed or stored must still match.
+    const label = `subscribers:list:news`
+    const earlier = createSubscriptionCrypto({
+      secret: await deriveSecret(SECRET, label),
+      previousSecrets: [await deriveSecret(OLD_SECRET, label)],
+    })
+    const crypto = await createListCrypto({ secret: SECRET, previousSecrets: [OLD_SECRET] }, `news`)
+
+    expect(await crypto.subscriberKey(`ada@example.com`))
+      .toBe(await earlier.subscriberKey(`ada@example.com`))
+    expect((await crypto.verifyConfirmToken(await earlier.confirmToken(`ada@example.com`))).ok)
+      .toBe(true)
   })
 
   it("a confirm token for one list does not verify for another", async () => {

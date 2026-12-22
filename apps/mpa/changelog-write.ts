@@ -17,7 +17,7 @@
  *
  * @module
  */
-import { fromFileUrl } from "@std/path"
+import { fromFileUrl, join } from "@std/path"
 import { CHANGELOG_START } from "./changelog-overrides.ts"
 import { type ChangelogData, type ChangelogEntry, parseSubject } from "./changelog.ts"
 import { PUBLISHED_GUIDES } from "./docs-site.ts"
@@ -28,10 +28,19 @@ export type Git = (args: string[]) => Promise<string>
 const ROOT = fromFileUrl(new URL(`../../`, import.meta.url))
 const OUTPUT = fromFileUrl(new URL(`./changelog.json`, import.meta.url))
 
-/** `git` run for real, in the repository at `cwd`. */
+/**
+ * `git` run for real, in the repository at `cwd`. A git hook exports `GIT_DIR`, which would make
+ * git read another repository, so the flags name this one; they win over the environment. The
+ * environment is otherwise kept, as CI's global git config and `fetch` credentials need it.
+ */
 export function gitAt(cwd: string): Git {
+  const where = [`--git-dir=${join(cwd, `.git`)}`, `--work-tree=${join(cwd)}`]
   return async (args) => {
-    const output = await new Deno.Command(`git`, { args, cwd, stderr: `piped` }).output()
+    const output = await new Deno.Command(`git`, {
+      args: [...where, ...args],
+      cwd,
+      stderr: `piped`,
+    }).output()
     if (!output.success) {
       throw new Error(
         `git ${args.join(` `)} failed: ${new TextDecoder().decode(output.stderr).trim()}`,

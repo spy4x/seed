@@ -19,7 +19,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { notified, subscribeNewest } from "./push-rows.ts"
 
 /**
- * Proving an address with a code (#140), through the exact `createSignIn` and `AppDbBase` the API
+ * Proving an address with a code, through the exact `createSignIn` and `AppDbBase` the API
  * runs, on a schema built from every migration. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
  * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
