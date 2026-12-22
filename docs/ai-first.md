@@ -184,8 +184,7 @@ repository, Seed or not.
 
 Most valuable first:
 
-1. Operate Seed by an agent: the operator MCP server's other read tools
-   ([#1907](https://github.com/spy4x/seed/issues/1907)) and mail resend
+1. Operate Seed by an agent: the operator MCP server's mail resend
    ([#2446](https://github.com/spy4x/seed/issues/2446)), through the admin app's own checks and
    audit.
 2. [#1554](https://github.com/spy4x/seed/issues/1554) Worker and job logs that carry the request
