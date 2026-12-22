@@ -17,10 +17,12 @@ import {
   canRename,
   canTransfer,
   canWrite,
+  CHANGES_WINDOW_MAX,
   GROUP_EMOJI_MAX,
   GroupError,
   GroupRole,
   groupTimeZone,
+  parseChangesWindowParam,
   parseCreateGroupRequest,
   parseGroupChangesRequest,
   parseGroupColor,
@@ -564,6 +566,33 @@ describe("a group request's shape and limits", () => {
     }
     for (const after of [0, Number.MAX_SAFE_INTEGER]) {
       expect(parseGroupChangesRequest({ groupId, after })).toEqual({ groupId, after })
+    }
+  })
+
+  it("reads `window` as an optional integer from 1 to the cap", () => {
+    expect(CHANGES_WINDOW_MAX).toBe(100_000)
+    expect(parseGroupChangesRequest({ groupId, after: 0 })).toEqual({ groupId, after: 0 })
+    for (const window of [1, CHANGES_WINDOW_MAX]) {
+      expect(parseGroupChangesRequest({ groupId, after: 0, window })).toEqual({
+        groupId,
+        after: 0,
+        window,
+      })
+    }
+    for (const window of [0, CHANGES_WINDOW_MAX + 1, 1.5, "5", -1, null, NaN]) {
+      expect(failureOf(() => parseGroupChangesRequest({ groupId, after: 0, window })).message)
+        .toBe(`window must be an integer from 1 to ${CHANGES_WINDOW_MAX}`)
+    }
+    expect(codeOf(() => parseGroupChangesRequest({ groupId, after: 0, other: 1 })))
+      .toBe("INVALID_REQUEST")
+  })
+
+  it("reads the `window` query as absent or digits in range", () => {
+    expect(parseChangesWindowParam(undefined)).toBeUndefined()
+    expect(parseChangesWindowParam("1")).toBe(1)
+    expect(parseChangesWindowParam(String(CHANGES_WINDOW_MAX))).toBe(CHANGES_WINDOW_MAX)
+    for (const text of ["", "0", "01", "-1", "1.5", "1e3", "abc", String(CHANGES_WINDOW_MAX + 1)]) {
+      expect(codeOf(() => parseChangesWindowParam(text))).toBe("INVALID_REQUEST")
     }
   })
 

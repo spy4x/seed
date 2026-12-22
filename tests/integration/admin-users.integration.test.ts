@@ -31,7 +31,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { blockAfterFirstCheck } from "./late-block.ts"
 
 /**
- * The operator area (#146) against a real Postgres with every migration applied: the user list's
+ * The operator area against a real Postgres with every migration applied: the user list's
  * search and filters, the role script's lookup, and a block that ends the person's sessions,
  * refuses their password and their API tokens, and writes its audit row.
  *

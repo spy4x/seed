@@ -209,10 +209,42 @@ describe("the catalog page", () => {
     const dots = content.match(/<li\s*><span aria-hidden="true"[\s\S]*?<\/li>/g) ?? []
     const black = dots.find((dot) => dot.includes(`fill="#111111"`))
     const brown = dots.find((dot) => dot.includes(`fill="#7a5230"`))
-    expect(black).toContain(`opacity-40`)
+    // Only the fill fades: dimming the whole dot would fade its outline against a dark canvas too.
+    expect(black).toContain(`fill-opacity="0.4"`)
+    expect(black).not.toContain(`opacity-40`)
     expect(black).toContain(`<span class="sr-only">Black, sold out</span>`)
-    expect(brown).not.toContain(`opacity-40`)
+    expect(brown).not.toContain(`opacity`)
     expect(brown).toContain(`<span class="sr-only">Brown</span>`)
+  })
+
+  it("joins a sold-out colour's hidden label with the page language's comma", async () => {
+    const [jacket, shirt] = CATALOG.items
+    const arabic = {
+      ...CATALOG,
+      settings: { ...CATALOG.settings, languages: [`en`, `ar`] },
+      items: [{
+        ...jacket,
+        colours: [jacket.colours[0], { ...jacket.colours[1], soldOut: true }],
+      }, shirt],
+    }
+    const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
+    const content = main((await catalogSite(answers).get(`/ar/catalog`)).body)
+
+    expect(content).toMatch(/<span class="sr-only">Black، \S+<\/span>/)
+    expect(content).not.toContain(`Black, `)
+  })
+
+  it("joins the item page's hidden labels and status line with the page language's comma", async () => {
+    const arabic = { ...CATALOG, settings: { ...CATALOG.settings, languages: [`en`, `ar`] } }
+    const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
+    const { body } = await catalogSite(answers).get(
+      `/ar/jackets/zip-jacket?colour=${BLACK}&size=${MEDIUM}`,
+    )
+    const content = main(body)
+
+    expect(content).toMatch(/<span class="sr-only">، \S+<\/span>/)
+    expect(content).not.toContain(`<span class="sr-only">, `)
+    expect(textOf(content)).toContain(`Black، M`)
   })
 
   it("publishes an ItemList of every item's page and a BreadcrumbList", async () => {
@@ -352,7 +384,9 @@ describe("an item page", () => {
     expect(others).toHaveLength(2)
     // The colour chip draws its swatch as an SVG too: a check is one SVG more than that.
     const [colour, size] = picked
-    expect(colour).toContain(`bg-selected-soft`)
+    // Light mode needs a deeper fill than `selected-soft`, which is 1.06:1 against the canvas.
+    expect(colour).toContain(`border-primary bg-accent-200 `)
+    expect(colour).toContain(`dark:bg-selected-soft`)
     expect(icons(colour)).toBe(2)
     expect(size).toContain(`bg-selected-soft`)
     expect(icons(size)).toBe(1)

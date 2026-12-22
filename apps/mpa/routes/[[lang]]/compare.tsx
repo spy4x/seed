@@ -103,6 +103,8 @@ function Table(): JSX.Element {
           caption={t.t(`Compare.caption`, { date: checkedOn })}
           products={PRODUCTS}
           rows={tableRows(site)}
+          method={t.t(`Compare.method`)}
+          fit={t.t(`Compare.fit`)}
         />
         <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
           <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>

@@ -750,6 +750,15 @@ export default {
     "one": "Changed your mind? Ask within {count} day for a full refund.",
     "other": "Changed your mind? Ask within {count} days for a full refund.",
   },
+  "GroupBillingPanel.yearlyOffer": "Or {price} a year, {amount} less.",
+  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less.",
+  "GroupBillingPanel.continueToPaymentYear": "Continue to yearly payment",
+  "GroupBillingPanel.upgradeYear": "Upgrade to {plan} yearly",
+  "GroupBillingPanel.renewsYear": "{amount} today, then {amount} every year until you cancel.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "Free for {count} day, then {amount} every year until you cancel.",
+    "other": "Free for {count} days, then {amount} every year until you cancel.",
+  },
   "GroupBillingPanel.joinInstead":
     "Joining someone else's group? Ask its owner for an invitation link instead of paying.",
   "HomeView.opening": "Opening the app…",

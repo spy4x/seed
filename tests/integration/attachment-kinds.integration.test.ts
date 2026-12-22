@@ -46,7 +46,7 @@ import { team, withSchema } from "./group-team.ts"
 import { applyMigrations, migrationNames } from "./migrations.ts"
 
 /**
- * Attachments on two kinds of record against Postgres (#1180): the notes' kind and a second kind
+ * Attachments on two kinds of record against Postgres: the notes' kind and a second kind
  * this test adds the way a product would, with its own record table, attachment table and the
  * shared deletion trigger. One step per state of the issue's table. Needs `DB_HOST`, `DB_USER`,
  * `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather

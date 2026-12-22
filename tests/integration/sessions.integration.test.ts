@@ -15,7 +15,7 @@ import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Signed-in devices (#151) against a real Postgres: what a session remembers about its device, the
+ * Signed-in devices against a real Postgres: what a session remembers about its device, the
  * list, ending one session or all the others, and a password change that keeps or ends them.
  * Ending a session must leave nothing the realtime hub could keep a socket open on:
  * `entitledSession` is what the hub asks.
