@@ -138,6 +138,10 @@ function shareOf(channelId: string, overrides: Partial<BlogShare>): BlogShare {
   }
 }
 
+function automaticFailure(channelId: string, error: string): BlogShare {
+  return shareOf(channelId, { status: "todo", sharedAt: null, automatic: true, error })
+}
+
 function rowOf(
   channel: BlogChannel,
   state: AdminBlogShareRow["state"],
@@ -616,12 +620,7 @@ describe("the sharing checklist", () => {
   it("says why the automatic post failed and tries again through its callback", async () => {
     const calls: unknown[][] = []
     const auto = { ...TELEGRAM, autoPost: true }
-    const failed = shareOf(auto.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "Telegram answered 400: chat not found",
-    })
+    const failed = automaticFailure(auto.id, "Telegram answered 400: chat not found")
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: failed })]
     await mount(<AdminBlogSharingScreen {...props(calls, { sharing: sharingOf(rows) })} />)
     expect(find("[data-e2e=blog-share-failed]", rowFor(auto)).textContent)
@@ -632,12 +631,7 @@ describe("the sharing checklist", () => {
 
   it("names only the env key the server lacks on a row waiting for keys, and says to press Try again", async () => {
     const auto = { ...TELEGRAM, autoPost: true }
-    const waiting = shareOf(auto.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "key-missing",
-    })
+    const waiting = automaticFailure(auto.id, "key-missing")
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: waiting })]
     const sharing = { ...sharingOf(rows), autoPostMissingKeys: { telegram: ["MPA_DOMAIN"] } }
     await mount(<AdminBlogSharingScreen {...props([], { sharing })} />)
@@ -650,12 +644,7 @@ describe("the sharing checklist", () => {
 
   it("names all of the kind's keys on a row waiting for keys the server no longer lacks", async () => {
     const auto = { ...TELEGRAM, autoPost: true }
-    const waiting = shareOf(auto.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "key-missing",
-    })
+    const waiting = automaticFailure(auto.id, "key-missing")
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: waiting })]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     expect(find("[data-e2e=blog-share-key-missing]", rowFor(auto)).textContent)
@@ -676,12 +665,7 @@ describe("the sharing checklist", () => {
       address: "https://www.linkedin.com/in/seed",
       autoPost: true,
     })
-    const stopped = shareOf(linkedin.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "sign-in-expired",
-    })
+    const stopped = automaticFailure(linkedin.id, "sign-in-expired")
     const rows = [rowOf(linkedin, "todo", { text: "Seed is out", share: stopped })]
     const sharing = { ...sharingOf(rows), linkedinExpiresAt: "2026-10-30T00:00:00.000Z" }
     await mount(<AdminBlogSharingScreen {...props([], { sharing, now: Date.parse(NOW) })} />)
@@ -754,12 +738,7 @@ describe("the sharing checklist", () => {
 
   it("makes Try again the row's emphasised action on a failed automatic row", async () => {
     const auto = { ...TELEGRAM, autoPost: true }
-    const failed = shareOf(auto.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "Telegram answered 400: chat not found",
-    })
+    const failed = automaticFailure(auto.id, "Telegram answered 400: chat not found")
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: failed })]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     const primary = [...rowFor(auto).querySelectorAll("button, a")]
@@ -775,12 +754,7 @@ describe("the sharing checklist", () => {
         kind: "telegram",
         autoPost: true,
       })
-      const share = shareOf(channel.id, {
-        status: "todo",
-        sharedAt: null,
-        automatic: true,
-        error: "x",
-      })
+      const share = automaticFailure(channel.id, "x")
       return rowOf(channel, "todo", { text: "Seed is out", share })
     }
     const [first, second] = [failedRow("21", "Alpha"), failedRow("22", "Bravo")]
