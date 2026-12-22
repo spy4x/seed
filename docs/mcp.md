@@ -5,6 +5,9 @@ through the app's MCP endpoint. MCP (Model Context Protocol) is the standard way
 an app's tools. The assistant signs in with a personal API token, so it can do what the token can
 do and nothing more.
 
+An operator's agent connects to the operator area's own server with an operator token instead:
+[Connect an agent](operator-access.md#connect-an-agent).
+
 Sign-in with OAuth, which claude.ai and the Claude apps need to connect without a token, is coming
 in [#1392](https://github.com/spy4x/seed/issues/1392).
 

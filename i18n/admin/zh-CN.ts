@@ -215,6 +215,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "创建了运营人员令牌",
   "AdminAuditEvent.operatorTokenRevoked": "撤销了运营人员令牌",
   "AdminAuditEvent.operatorTokenRefused": "运营人员令牌被拒绝",
+  "AdminAuditEvent.operatorTokenMcpCall": "代理使用运营人员令牌调用了工具",
   "AdminAuditEvent.pictureChanged": "更换了头像",
   "AdminAuditEvent.pictureRemovedByPerson": "移除了头像",
   "AdminAuditEvent.signedInWithLink": "通过邮件链接登录",
