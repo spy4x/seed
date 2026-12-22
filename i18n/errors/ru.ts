@@ -245,6 +245,7 @@ export default {
   "Reason.AI_BUDGET_SPENT": "Токены этого месяца на посты закончились. Попробуйте позже.",
   "Reason.AI_FAILED": "Модель не написала пост. Попробуйте позже.",
   "Reason.UNKNOWN_PLAN": "Такого тарифа нет.",
+  "Reason.UNKNOWN_PRODUCT": "Такого товара нет.",
   "Reason.UPLOADS_PENDING": "Сначала дождитесь, пока загрузятся текущие файлы.",
   "Reason.UPLOAD_BUDGET": "Вы исчерпали лимит загрузок на этот час. Попробуйте позже.",
   "Reason.UPLOAD_NOT_FOUND": "Этой загрузки больше нет.",

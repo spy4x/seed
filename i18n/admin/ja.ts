@@ -221,6 +221,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "オペレーター用トークンを作成",
   "AdminAuditEvent.operatorTokenRevoked": "オペレーター用トークンを取り消し",
   "AdminAuditEvent.operatorTokenRefused": "オペレーター用トークンを拒否",
+  "AdminAuditEvent.operatorTokenMcpCall": "エージェントがオペレーター用トークンでツールを使用",
   "AdminAuditEvent.pictureChanged": "プロフィール写真を変更",
   "AdminAuditEvent.pictureRemovedByPerson": "プロフィール写真を削除",
   "AdminAuditEvent.signedInWithLink": "メールのリンクでログイン",
@@ -672,6 +673,8 @@ export default {
   "AdminBlogSharing.skip": "スキップ…",
   "AdminBlogSharing.skipRest": "残りをスキップ",
   "AdminBlogSharing.textFor": "{channel}用のテキスト",
+  "AdminBlogSharing.noDomain":
+    "共有用の文章にはサイトのアドレスが必要です。サーバーのenvファイルにMPA_DOMAINを設定して、デプロイしてください。",
   "AdminBlogSharing.noText":
     "この種類には用意されたテキストがありません。記事の導入文を使ってください。",
   "AdminBlogSharing.skipTitle": "この記事では{channel}をスキップしますか？",
@@ -2352,6 +2355,7 @@ export default {
   "AdminBlogHistory.restore": "このバージョンを復元",
   "AdminBlogHistory.empty": "以前のバージョンはまだありません。保存するたびに1つ残ります。",
   "AdminBlogHistory.restored": "以前のバージョンを復元しました。保存すると反映されます。",
+  "AdminBlogHistory.current": "現在",
   "AdminUsers.anyStatus": "すべてのステータス",
   "AdminUsers.anyAccount": "すべてのアカウント",
   "AdminUsers.anyRole": "すべてのロール",

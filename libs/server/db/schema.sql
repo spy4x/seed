@@ -555,7 +555,7 @@ CREATE TABLE billing_events (
     id VARCHAR(255) PRIMARY KEY,
     event_type INT2 NOT NULL,
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 5)
+    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 6)
 );
 
 -- Invitations to a group. See the migration for the why.
@@ -1659,6 +1659,9 @@ CREATE TABLE post_videos (
     -- #1195: what `video:cut` knows about the long video's cut; see migration
     -- 2027_01_07_0001_post_video_review.sql.
     review JSONB,
+    -- #1809: the long video's thumbnail candidates, name to object key; see migration
+    -- 2027_01_22_0002_post_video_thumbnail_candidates.sql.
+    thumbnail_candidates JSONB,
     CONSTRAINT post_videos_post_kind_key UNIQUE (post_id, kind),
     CONSTRAINT post_videos_kind_check CHECK (kind IN (1, 2)),
     CONSTRAINT post_videos_status_check CHECK (status IN (1, 2, 3)),
@@ -1666,6 +1669,8 @@ CREATE TABLE post_videos (
     CONSTRAINT post_videos_size_check CHECK (size > 0),
     CONSTRAINT post_videos_cut_version_check CHECK (cut_version >= 1),
     CONSTRAINT post_videos_review_check CHECK (review IS NULL OR kind = 1),
+    CONSTRAINT post_videos_thumbnail_candidates_check
+        CHECK (thumbnail_candidates IS NULL OR kind = 1),
     -- A draft has no approval; an approved or published cut has one.
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );
@@ -1679,6 +1684,8 @@ BEGIN
         INSERT INTO file_deletions (object_key)
         SELECT key FROM unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
         WHERE key IS NOT NULL
+        UNION
+        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
         ON CONFLICT DO NOTHING;
         RETURN OLD;
     END IF;
@@ -1688,13 +1695,17 @@ BEGIN
         ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]
     ) AS keys (old_key, new_key)
     WHERE old_key IS NOT NULL AND old_key IS DISTINCT FROM new_key
+    UNION
+    SELECT before.value FROM jsonb_each_text(OLD.thumbnail_candidates) AS before
+    WHERE before.value NOT IN (SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates))
     ON CONFLICT DO NOTHING;
     RETURN NEW;
 END;
 $$;
 
 CREATE TRIGGER post_videos_queue_deletion
-    AFTER DELETE OR UPDATE OF file_key, captions_key, thumbnail_key ON post_videos
+    AFTER DELETE OR UPDATE OF file_key, captions_key, thumbnail_key, thumbnail_candidates
+    ON post_videos
     FOR EACH ROW EXECUTE FUNCTION queue_post_video_deletion();
 
 -- The multipart upload in progress for a post's video or Short, at most one per post and kind: a
@@ -1949,6 +1960,25 @@ $$;
 CREATE TRIGGER view_as_sessions_ended
     AFTER DELETE ON view_as_sessions
     FOR EACH ROW EXECUTE FUNCTION write_view_as_ended();
+
+-- #584: one row per paid one-time checkout, unique by its checkout id. See migration
+-- 2027_01_23_0001_billing_purchases.sql.
+CREATE TABLE billing_purchases (
+    id UUID PRIMARY KEY,
+    group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    checkout_id TEXT NOT NULL UNIQUE,
+    product_id TEXT NOT NULL,
+    quantity INT NOT NULL CHECK (quantity > 0),
+    customer_id TEXT,
+    payment_id TEXT,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    decimals SMALLINT NOT NULL,
+    purchased_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE INDEX idx_billing_purchases_group_id ON billing_purchases (group_id);
 
 -- Feedback a signed-in person sends from the app ("Send feedback", the `f` key). `message`
 -- is stored trimmed; `rating` (1 to 5) and the consent to quote it on the website are optional.

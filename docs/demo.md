@@ -126,11 +126,12 @@ adds no table, so the wipe and the seed are unchanged.
 
 In development, `deno task db:seed` adds `admin@example.com`, an administrator, so the admin app
 can be tried locally, with what an operator did over the weeks (blocks, a reset mail, a refund,
-time given, Pro given free to a group whose plan ended, exports) and a finished backup, so the System page shows a healthy server. The
-development billing provider answers a customer's last payment from the seeded subscription
-(`libs/server/billing/fake-payments.ts`): nothing for a trial, every seat's price at the start of
-the period, and refunded once the operator's refund is on record. The public demo gets
-neither: it has no operator history, and its server's own backup service records the backups.
+time given, Pro given free to a group whose plan ended, exports) and a finished backup, so the
+System page shows a healthy server. The development billing provider answers a customer's last
+payment from the seeded subscription (`libs/server/billing/fake-payments.ts`): nothing for a trial,
+every seat's price at the start of the period, and refunded once the operator's refund is on record.
+The public demo gets neither: it has no operator history, and its server's own backup service
+records the backups.
 
 ## When the database changes
 
@@ -175,11 +176,12 @@ updates the demo in the same PR:
   upload token without a foreign key. The upload tokens themselves (`blog_upload_tokens`) belong
   to operators and are wiped with them, so a script's token stops working after the night. The
   demo seeds no token. It gives one post, "Seed is out: a tour of the free SaaS starter, screen
-  by screen" (`welcome-to-the-seed-blog`), a video and a Short (`apps/worker/demo/videos.ts`), as drafts, from `demo-video.mp4` and
-  `demo-short.mp4` in `libs/server/blog/seed-posts/videos/` (its `README.md` says how they were
-  made). The reset stores both in the file store, so without one (`FILES` off) the demo has no
-  video and the screen shows its empty state. A kind that already has a cut, such as one an
-  operator sent or approved, is left alone; a missing one is added at the next reset.
+  by screen" (`welcome-to-the-seed-blog`), a video and a Short (`apps/worker/demo/videos.ts`), as
+  drafts, from `demo-video.mp4` and `demo-short.mp4` in `libs/server/blog/seed-posts/videos/` (its
+  `README.md` says how they were made). The reset stores both in the file store, so without one
+  (`FILES` off) the demo has no video and the screen shows its empty state. A kind that already has
+  a cut, such as one an operator sent or approved, is left alone; a missing one is added at the next
+  reset.
 - **The contact links survive the wipe** for the same reason: `contact_links` holds the
   website's real contact channels, and the demo seeds none. `deno task db:seed` in development
   adds three sample links (`libs/server/contact-links/sample-links.ts`).

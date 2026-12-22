@@ -62,8 +62,8 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    was removed, a common-word search in a 1,000-note group took 1.4 to 3.3 s until the tables were
    vacuumed. The generator vacuums after `--remove`; the app's own group deletion does not.
 5. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
-   From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and XL back
-   to the S and M pattern; the parallel reads were not measured again.
+   From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and
+   XL back to the S and M pattern; the parallel reads were not measured again.
 
 ## Results, 2026-10-31
 
@@ -208,8 +208,9 @@ Subquery Scan on notes  (actual time=11.511..12.340 rows=20.00 loops=1)
 Execution Time: 12.864 ms
 ```
 
-The same plan as at L, and the same cost: the search reads 6,486 notes to find 2,000 of the 309,000 matches,
-whatever the size of the group. "budget invoice" does the same in 21.3 ms (18,050 notes read).
+The same plan as at L, and the same cost: the search reads 6,486 notes to find 2,000 of the
+309,000 matches, whatever the size of the group. "budget invoice" does the same in 21.3 ms
+(18,050 notes read).
 "zeppelin" uses the new index (`idx_notes_group_search_vector_active`), finds its 1,000 notes in
 11.9 ms and ranks all of them.
 

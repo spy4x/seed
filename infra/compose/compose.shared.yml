@@ -973,6 +973,9 @@ services:
       # The port the API listens on (apps/api/+main.ts), which apps/healthcheck.ts probes, Traefik
       # sends to and the website calls. Every use here has the API's own default, 8000.
       - API_PORT=${API_PORT:-8000}
+      # Traefik and the website reach the API over the container network.
+      # The healthcheck uses loopback inside this container.
+      - API_HOST=0.0.0.0
       - HEALTHCHECK_PORT=${API_PORT:-8000}
       - DENO_LOG=${DENO_LOG}
       # The API is on the shared `proxy` network too, where a plain service name such as `db` is
@@ -1015,6 +1018,8 @@ services:
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
       - BILLING_TAX=${BILLING_TAX:-}
+      - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
+      - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
       # Catalog. Unset → off; see docs/catalog.md.
       - CATALOG=${CATALOG:-}
       - CATALOG_CURRENCY=${CATALOG_CURRENCY:-}
@@ -1191,6 +1196,8 @@ services:
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
       - BILLING_TAX=${BILLING_TAX:-}
+      - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
+      - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}

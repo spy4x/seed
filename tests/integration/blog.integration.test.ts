@@ -59,7 +59,7 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The blog (#395) against a real Postgres with every migration applied: the admin writes and
+ * The blog against a real Postgres with every migration applied: the admin writes and
  * their audit rows, version and slug checks, two operators at once, the public reads that never
  * show a draft or a scheduled post, and the `blog.publish` job that publishes at the time and
  * queues the newsletter issue once ever.
@@ -1343,7 +1343,7 @@ Deno.test(`blog: the admin reads the confirmed subscribers of every list, in eac
     await sql`INSERT INTO subscribers (list_id, email, key, subscribed_at, language)
       VALUES ('news', 'cat@example.com', 'k3', now(), 'de'), ('news', 'dan@example.com', 'k4', now(), 'en')`
 
-    // One with no language counts as the main language's, as the issue's send does (#527).
+    // One with no language counts as the main language's, as the issue's send does.
     expect(await createAdminBlog(sql).confirmedSubscribers()).toEqual([
       { list: `news`, byLanguage: { en: 2, de: 1 } },
     ])
@@ -1679,7 +1679,7 @@ async function crosspostOf(sql: postgres.Sql, id: string) {
   return row
 }
 
-/** A Dev.to channel with "Post automatically" on, which a cross-post needs (#839). */
+/** A Dev.to channel with "Post automatically" on, which a cross-post needs. */
 async function devtoChannel(sql: postgres.Sql, autoPost = true): Promise<void> {
   await sql`
     INSERT INTO blog_channels (id, name, kind, address, utm_source, languages, auto_post)

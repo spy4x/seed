@@ -120,7 +120,11 @@ A passkey made on the website then signs in inside the app, once the site names 
      comma-separated, as printed (`AB:CD:…`). Each key gives a different one. The app signing key
      and the upload key are on Play Console's app signing page, under App integrity.
      The debug key, for a test APK:
-     `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
+
+     ```sh
+     keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey \
+       -storepass android
+     ```
 2. Deploy. The API refuses to start when only one of the two is set or a value is malformed, and
    says which.
 3. Open `https://<DOMAIN>/.well-known/assetlinks.json`: it lists the app id and the fingerprints.
@@ -177,4 +181,6 @@ intent filter's host change with the product (the table in
 
 - [Start a product](start-a-product.md): everything else a product renames.
 - [CI setup](woodpecker-ci-setup.md): the `android` step among the others.
-- [How to turn your web app into Android and iOS apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the hosted SPA, and what the stores may say.
+- [How to turn your web app into Android and iOS
+  apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the
+  hosted SPA, and what the stores may say.
