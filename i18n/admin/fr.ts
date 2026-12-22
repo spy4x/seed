@@ -230,6 +230,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Jeton d’opérateur créé",
   "AdminAuditEvent.operatorTokenRevoked": "Jeton d’opérateur révoqué",
   "AdminAuditEvent.operatorTokenRefused": "Jeton d’opérateur refusé",
+  "AdminAuditEvent.operatorTokenMcpCall": "Un agent a utilisé un outil avec un jeton d’opérateur",
   "AdminAuditEvent.pictureChanged": "Photo de profil modifiée",
   "AdminAuditEvent.pictureRemovedByPerson": "Photo de profil retirée",
   "AdminAuditEvent.signedInWithLink": "Connexion par lien e-mail",
@@ -2571,6 +2572,7 @@ export default {
   "AdminBlogHistory.empty":
     "Aucune version précédente pour l’instant. Chaque enregistrement en garde une.",
   "AdminBlogHistory.restored": "Version précédente restaurée. Enregistrez pour la garder.",
+  "AdminBlogHistory.current": "Actuelle",
   "AdminUsers.anyStatus": "Tous les statuts",
   "AdminUsers.anyAccount": "Tous les comptes",
   "AdminUsers.anyRole": "Tous les rôles",
