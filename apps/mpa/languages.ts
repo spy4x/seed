@@ -11,7 +11,7 @@
  * @module
  */
 import { type Catalog, createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
-import { DEFAULT_LANGUAGE, type Language, LANGUAGES } from "@domain/identity"
+import { DEFAULT_LANGUAGE, intlLanguageTag, type Language, LANGUAGES } from "@domain/identity"
 import uiEn from "@spy4x/preact-ui/i18n/en"
 import uiRu from "@spy4x/preact-ui/i18n/ru"
 import uiEs from "@spy4x/preact-ui/i18n/es"
@@ -196,11 +196,10 @@ export function listSeparator(language: Language): string {
 
 /**
  * Every served language by its name in `language`, as one list: "English, Russian, Spanish, German,
- * Brazilian Portuguese, Arabic, French, Japanese and Simplified Chinese" in English. `zh-CN` is named
- * by its script, as readers know it, not as "Chinese (China)".
+ * Brazilian Portuguese, Arabic, French, Japanese and Simplified Chinese" in English.
  */
 export function languageList(language: Language): string {
   const names = new Intl.DisplayNames([language], { type: `language` })
   return new Intl.ListFormat(language, { type: `conjunction` })
-    .format(SITE_LANGUAGES.map((tag) => names.of(tag === `zh-CN` ? `zh-Hans` : tag) ?? tag))
+    .format(SITE_LANGUAGES.map((tag) => names.of(intlLanguageTag(tag)) ?? tag))
 }
