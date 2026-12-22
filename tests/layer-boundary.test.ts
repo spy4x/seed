@@ -173,7 +173,7 @@ function ruleFor(file: string, specifier: string): string | undefined {
     return `a library must not import an app`
   }
   if (under(file, `libs/domain`)) {
-    if (/^@spy4x\/(server|realtime)(\/|$)/.test(specifier)) {
+    if (/^(jsr:)?@spy4x\/(server|realtime)(-\d+\.\d+\.\d+)?(@|\/|$)/.test(specifier)) {
       return `the domain must not import the server or realtime packages`
     }
     if (under(target, `libs/server`) || under(target, `libs/ui`)) {
@@ -241,6 +241,18 @@ Deno.test(`a domain file importing the server or realtime packages is a breach`,
   expect(breached(`libs/domain/x.ts`, ...specifiers)).toEqual(specifiers)
 })
 
+Deno.test(`the domain ban covers versioned aliases and direct JSR imports`, () => {
+  const specifiers = [
+    `@spy4x/realtime-1.91.0/protocol`,
+    `jsr:@spy4x/server@1.150.0/sign-in`,
+    `jsr:@spy4x/realtime@^1`,
+    `jsr:@spy4x/server`,
+    `jsr:@spy4x/realtime/changes`,
+  ]
+  expect(breached(`libs/domain/x.ts`, ...specifiers)).toEqual(specifiers)
+  expect(breached(`libs/server/x.ts`, ...specifiers)).toEqual([])
+})
+
 Deno.test(`a domain file importing a server, screen or app alias is a breach`, () => {
   const specifiers = [`@server/jobs/a.ts`, `@ui/brand.ts`, `@api/services/a.ts`, `@spa/state/a.ts`]
   expect(breached(`libs/domain/x.ts`, ...specifiers)).toEqual(specifiers)
@@ -257,6 +269,8 @@ Deno.test(`a domain file may import its own folders and the shared packages`, ()
     `./y.ts`,
     `../notes/a.ts`,
     `@spy4x/platform/x`,
+    `@spy4x/realtime-tools`,
+    `jsr:@spy4x/serverless@1`,
     `@std/path`,
     `arktype`,
   ]
