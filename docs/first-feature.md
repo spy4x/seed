@@ -59,9 +59,9 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
 ## 4. The handlers
 
 1. Copy `apps/api/features/notes/handlers.ts` to `apps/api/features/projects/`.
-2. Copy `apps/api/cqrs/note-dependencies.ts` and the note files under `cqrs/command-handlers/` and
-   `cqrs/query-handlers/`.
-3. Register the handlers in `apps/api/cqrs/+init.ts`.
+2. Copy `apps/api/cqrs/note-dependencies.ts`.
+3. Register the handlers in `apps/api/cqrs/+init.ts`, one line each:
+   `commandBus.register(NoteCreateCommand, createNoteCreateHandler(noteDependencies))`.
 
 ## 5. The operations and the list route
 
