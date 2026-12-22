@@ -81,8 +81,10 @@ Deno.test("every file the website and the Lighthouse run load matches an entry o
 Deno.test("every entry of the Lighthouse path list is the only match of a file the website loads", async () => {
   const entries = await lighthousePaths()
   const needed = [...await websiteFiles(await tracked()), ...BUILD_FILES]
-  const unneeded = entries.filter((entry) =>
-    !needed.some((file) => !entries.some((other) => other !== entry && matches(other, file)))
+  const unneeded = entries.filter((entry, index) =>
+    !needed.some((file) =>
+      matches(entry, file) && !entries.some((other, i) => i !== index && matches(other, file))
+    )
   )
   expect(
     unneeded,
