@@ -375,6 +375,7 @@ const scopedTokenOptions = {
 const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 const blogUploadTokens = createBlogUploadTokens(scopedTokenOptions)
 const operatorTokens = createOperatorTokens(scopedTokenOptions)
+const { resetByAddress } = rateLimits
 // Mounted before the operator area, so these routes answer first and its session gate never runs
 // for them: they take an upload token only. Every other `/admin/blog` path falls through to it.
 app.route(
@@ -400,11 +401,7 @@ app.route(
     audit: (...row) => db.operatorTokens.audit(...row),
     isPublicDemoAdmin,
     jobs: operatorJobs(db),
-    users: createAdmin({
-      db,
-      pageSize: ADMIN_USERS_PAGE_SIZE,
-      resetByAddress: rateLimits.resetByAddress,
-    }),
+    users: createAdmin({ db, pageSize: ADMIN_USERS_PAGE_SIZE, resetByAddress }),
     ...mcpOptions,
   }),
 )
@@ -423,7 +420,7 @@ app.route(
       autoPostMissingKeys: missingAutoPostKeys(processEnv),
       limit: rateLimits.normal,
       thumbnailLimit: rateLimits.thumbnail,
-      resetByAddress: rateLimits.resetByAddress,
+      resetByAddress,
       emit,
       now: () => new Date(),
       cursorSecret: config.authCookieSecret,
