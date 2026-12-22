@@ -102,7 +102,7 @@ export function noteSearch<N extends FilterableNote>(notes: readonly N[]): NoteS
   let index: SearchIndex<SearchEntry & { note: N }> | undefined
   return (query) => {
     index ??= createIndex(notes.map((note) => ({ label: note.title, text: note.body, note })))
-    return new Set(index.search(query, { marks: false }).hits.map((hit) => hit.entry.note))
+    return new Set(index.search(query).hits.map((hit) => hit.entry.note))
   }
 }
 
