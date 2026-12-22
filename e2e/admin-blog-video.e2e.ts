@@ -16,8 +16,20 @@ const adminBase = "http://admin.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
-/** The smallest MP4 the store takes: an `ftyp` box (tests/files/garage.test.ts). */
-const MP4 = Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])
+/**
+ * A 734-byte WebM that plays: two seconds of a blue 16 x 16 frame, made with ffmpeg and libvpx-vp9.
+ * It is WebM because the browser Playwright drives has no H.264.
+ */
+const WEBM = Buffer.from(
+  `GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAKuEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEiTbuMU6uEHFO7a1OsggKG7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRMYXZmV0GETGF2ZkSJiECfQAAAAAAAFlSua9euAQAAAAAAAE7XgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSIgQCGhVZfVlA5g4EBI+ODhAvrwgDgkLCBELqBEJqBAlWwhFW5gQFV7oEA7AEAAAAAAAACAAASVMNn1HNz0WPAi2PFiAAAAAAAAAABZ8icRaOHRU5DT0RFUkSHj0xhdmMgbGlidnB4LXZwOWfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDIuMDAwMDAwMDAwAB9DtnVBBeeBAKOrgQAAgIJJg0IAAPAA9gA4JBwYQgAAMGAAABC///w6xP////+frH///22QAKOTgQDIAIYAQJKcAElAAAMgAABCQKOTgQGQAIYAQJKcAErAAAMgAABCQKOTgQJYAIYAQJKcAEnAAAMgAABCQKOTgQMgAIYAQJKcAEigAAMgAABCQKOrgQPogIJJg0IAAPAA9gA4JBwYQgAAMGAAABC///w6xP////+frH///22QAKOTgQSwAIYAQJKcAEeAAAMgAABCQKOTgQV4AIYAQJKcAEbgAAMgAABCQKOTgQZAAIYAQJKcAEZAAAMgAABCQKOTgQcIAIYAQJKcAEXAAAMgAABCQBxTu2uju4+zgQC3iveBAfGCAXvwgQO7kLOCA+i3iveBAfGCAXvwgYQ=`,
+  `base64`,
+)
+
+/** A 1 x 1 PNG. */
+const PNG = Buffer.from(
+  `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`,
+  `base64`,
+)
 
 async function cleanup(request: APIRequestContext, email: string) {
   const response = await request.post(`${appBase}/api/test/cleanup-user`, {
@@ -53,7 +65,7 @@ async function callAdmin(
   }, { method, route, body, secret })
 }
 
-/** Sends a one-part MP4 cut to `postId` with a new upload token, as `video:send` would. */
+/** Sends a one-part WebM cut to `postId` with a new upload token, as `video:send` would. */
 async function sendCut(page: Page, request: APIRequestContext, postId: string) {
   const token = await callAdmin(page, `POST`, `/api/admin/blog/upload-tokens`, {
     name: `Studio ${uuidV7().slice(-6)}`,
@@ -67,7 +79,7 @@ async function sendCut(page: Page, request: APIRequestContext, postId: string) {
     page,
     `POST`,
     uploads,
-    { contentType: `video/mp4`, size: MP4.length },
+    { contentType: `video/webm`, size: WEBM.length },
     secret,
   )
   expect(started.status, JSON.stringify(started.json)).toBe(201)
@@ -77,7 +89,7 @@ async function sendCut(page: Page, request: APIRequestContext, postId: string) {
   const missing = parts.json.missing as { partNumber: number; url: string }[]
   expect(missing).toHaveLength(1)
   // The signed URL names the store's public host on app.localhost, which Node resolves.
-  const put = await request.put(missing[0].url, { data: MP4 })
+  const put = await request.put(missing[0].url, { data: WEBM })
   expect(put.ok(), await put.text()).toBe(true)
   const done = await callAdmin(page, `POST`, `${uploads}/${uploadId}/complete`, {}, secret)
   expect(done.status, JSON.stringify(done.json)).toBe(200)
@@ -145,11 +157,59 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     )
 
     await sendCut(ops, request, postId)
+    const ranged = ops.waitForResponse((response) =>
+      response.url().includes(`/videos/video/file?v=1`) && response.status() === 206
+    )
     await ops.reload()
     const status = ops.locator("[data-e2e=admin-blog-video-status]")
     await expect(status).toContainText("Draft")
     await expect(status).toContainText("Cut 1")
+
+    // The operator watches the cut before approving it: the store answers a range, and the
+    // player loads its length and seeks.
+    const range = (await ranged).headers()["content-range"]
+    expect(range).toBe(`bytes 0-${WEBM.length - 1}/${WEBM.length}`)
+    const player = ops.locator("[data-e2e=admin-blog-video-player]")
+    await expect(player).toHaveAttribute("aria-label", "Video, Cut 1")
+    await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.duration)).toBe(2)
+    await player.evaluate((video: HTMLVideoElement) =>
+      new Promise<void>((resolve) => {
+        video.addEventListener(`seeked`, () => resolve(), { once: true })
+        video.currentTime = 1
+      })
+    )
+    expect(await player.evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(1)
     await expectNoAxeViolations(ops)
+
+    // Captions and a thumbnail are stored and shown as added; a file of the wrong kind shows the
+    // server's refusal next to its row, and the other row keeps its state.
+    const captionsState = ops.locator("[data-e2e=admin-blog-video-captions-state]")
+    const thumbnailState = ops.locator("[data-e2e=admin-blog-video-thumbnail-state]")
+    const captionsError = ops.locator("[data-e2e=admin-blog-video-captions-error]")
+    await expect(captionsState).toHaveText("Missing")
+    await expect(thumbnailState).toHaveText("Missing")
+    await ops.locator("#blog-video-captions-input").setInputFiles({
+      name: "talk.srt",
+      mimeType: "application/x-subrip",
+      buffer: Buffer.from("1\n00:00:00,000 --> 00:00:01,000\nHi\n"),
+    })
+    await expect(captionsError).toHaveText(/\S/)
+    await expect(captionsState).toHaveText("Missing")
+    await ops.locator("#blog-video-captions-input").setInputFiles({
+      name: "talk.vtt",
+      mimeType: "text/vtt",
+      buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n"),
+    })
+    await expect(captionsState).toHaveText("Added")
+    await expect(captionsError).toHaveText("")
+    await expect(ops.locator("[data-e2e=toasts]")).toContainText("Captions saved.")
+    await ops.locator("#blog-video-thumbnail-input").setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    })
+    await expect(thumbnailState).toHaveText("Added")
+    await expect(ops.locator("#blog-video-captions")).toHaveText("Replace captions")
 
     // The title is editable while the cut is a draft; approve saves it, then approves.
     const title = `Cut title ${uuidV7().slice(-6)}`
@@ -160,6 +220,20 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     await expect(status).toBeFocused()
     await expect(ops.locator("[data-e2e=admin-blog-video-facts]")).toContainText(title)
     await expect(ops.locator("[data-e2e=admin-blog-video-approve]")).toHaveCount(0)
+
+    // Replacing a file of an approved cut makes it a draft again, which needs a new approval.
+    await expect(ops.locator("[data-e2e=admin-blog-video-assets]")).toContainText(
+      "needs a new approval",
+    )
+    await ops.locator("#blog-video-thumbnail-input").setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    })
+    await expect(status).toContainText("Draft")
+    await expect(ops.locator("[data-e2e=admin-blog-video-title-field]")).toHaveValue(title)
+    await ops.locator("[data-e2e=admin-blog-video-approve]").click()
+    await expect(status).toContainText("Approved")
 
     // On a phone's width nothing overflows, and Withdraw sits in "More actions".
     await ops.setViewportSize({ width: 390, height: 800 })

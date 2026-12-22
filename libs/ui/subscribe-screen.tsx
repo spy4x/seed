@@ -1,4 +1,4 @@
-import type { JSX, Ref } from "preact"
+import type { ComponentChildren, JSX, Ref } from "preact"
 import { Button } from "@spy4x/preact-ui/button"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
@@ -37,7 +37,7 @@ const samePath: LocalizePath = (path) => path
  * through `statusRef` when the card replaces a form on the same page, and through `autofocus` when
  * the server draws it as the page's result, so a screen reader reads the outcome either way. `class` is only for the subscribe page, which the website places in a wide column.
  */
-function Outcome(
+export function Outcome(
   { title, text, link, navigate, statusRef, e2e, class: className }: {
     title: string
     text: string
@@ -77,7 +77,9 @@ function Outcome(
 const SUBSCRIBE_WIDTH = "max-w-md"
 
 /** An error under a form that the API tied to no field. It takes focus when it appears. */
-function FormError({ error, e2e }: { error: string | null; e2e: string }): JSX.Element | null {
+export function FormError(
+  { error, e2e }: { error: string | null; e2e: string },
+): JSX.Element | null {
   const message = useFocusOnError<HTMLParagraphElement>(error)
   if (!error) return null
   return (
@@ -113,6 +115,11 @@ export interface SubscribeFormProps {
    * for a form opened at least a moment before. Left out when the page could not get one.
    */
   ticket?: string
+  /**
+   * The bot check (docs/bot-check.md), drawn before the submit button: the app's `Turnstile`, or
+   * the website's `turnstileField`. Left out, no widget.
+   */
+  botCheck?: ComponentChildren
 }
 
 /**
@@ -132,6 +139,7 @@ export function SubscribeForm(
     localize = samePath,
     language,
     ticket,
+    botCheck,
   }: SubscribeFormProps,
 ): JSX.Element {
   const { t } = useSiteText()
@@ -176,6 +184,7 @@ export function SubscribeForm(
               required
             />
           </Field>
+          {botCheck}
           <Button
             type="submit"
             data-e2e="subscribe-submit"

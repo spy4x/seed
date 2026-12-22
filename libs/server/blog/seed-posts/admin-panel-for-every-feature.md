@@ -11,7 +11,7 @@ tldr:
   - Operators see account facts and counts. The text of people's notes stays out of the panel.
 topic: Deep dive
 intro: "Every feature I add to Seed gets its admin screen in the same change, on a host of its own. Only operators get in, and two tests keep the panel from drifting behind the product."
-cover: covers/admin-panel-for-every-feature.webp
+cover: covers/admin-panel-for-every-feature.svg
 coverAlt: "A row of potted violet plants on a shelf, each with its own round gauge on the control desk in front of it."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

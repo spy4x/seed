@@ -197,6 +197,19 @@ const editorDefaults: NoteEditorScreenProps = {
 }
 
 describe("TagsScreen", () => {
+  it("draws a skeleton with a status line, not an empty-state card, while the tags load", async () => {
+    await mount(<TagsScreen {...tagsDefaults} tags={[]} loading />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading tags…")
+    expect([...document.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([])
+    expect(count("[data-e2e=tag-new-empty]")).toBe(0)
+
+    await rerender(<TagsScreen {...tagsDefaults} tags={[]} />)
+    expect(count("[data-e2e=list-loading]")).toBe(0)
+    expect(find("h2").textContent).toBe("No tags yet")
+    expect(count("[data-e2e=tag-new-empty]")).toBe(1)
+  })
+
   it("draws its intro right under the page header, while loading and with the tags", async () => {
     const intro = <section data-e2e="intro" />
     await mount(<div />)

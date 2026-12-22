@@ -1,0 +1,246 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600"
+  height="900" viewBox="0 0 1600 900">
+  <defs>
+    <radialGradient id="paper" cx=".4" cy=".34" r=".82">
+      <stop stop-color="#f3f0f6" />
+      <stop offset="1" stop-color="#dcd7e5" />
+    </radialGradient>
+    <linearGradient id="iron">
+      <stop stop-color="#524d59" />
+      <stop offset=".23" stop-color="#716c76" />
+      <stop offset=".55" stop-color="#494350" />
+      <stop offset="1" stop-color="#292532" />
+    </linearGradient>
+    <linearGradient id="enamel">
+      <stop stop-color="#59168B" />
+      <stop offset=".28" stop-color="#8346b0" />
+      <stop offset=".68" stop-color="#59168B" />
+      <stop offset="1" stop-color="#391456" />
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#9586a6" />
+      <stop offset=".25" stop-color="#e4daef" />
+      <stop offset=".62" stop-color="#c5b2d9" />
+      <stop offset="1" stop-color="#8c779f" />
+    </linearGradient>
+    <linearGradient id="bowl" x2=".15" y2="1">
+      <stop stop-color="#a396b3" />
+      <stop offset=".6" stop-color="#e2d9ec" />
+      <stop offset="1" stop-color="#faf6ff" />
+    </linearGradient>
+    <linearGradient id="lid" x1=".55" y1="0" x2=".45" y2="1">
+      <stop stop-color="#a09893" />
+      <stop offset=".22" stop-color="#dad4cd" />
+      <stop offset=".55" stop-color="#c6bfb9" />
+      <stop offset="1" stop-color="#918985" />
+    </linearGradient>
+    <linearGradient id="linen" x2=".9" y2=".4">
+      <stop stop-color="#fffdf6" />
+      <stop offset=".74" stop-color="#f2ede7" />
+      <stop offset="1" stop-color="#ded6d0" />
+    </linearGradient>
+    <linearGradient id="plum" x2=".92" y2=".5">
+      <stop stop-color="#8949b7" />
+      <stop offset=".65" stop-color="#59168B" />
+      <stop offset="1" stop-color="#45116c" />
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-150%" width="200%" height="400%">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+    <filter id="contact" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
+    <g id="pan">
+      <path d="M0-304V-52" stroke="#93899f" stroke-width="4" />
+      <path d="M-192 0C-180 98 177 105 192 0Z" fill="url(#enamel)" />
+      <path d="M-181 22C-128 85 133 86 181 22C131 72-122 74-181 22" fill="#38144d" opacity=".5" />
+      <path d="M-194 0v9a194 54 0 0 0 388 0V0" fill="url(#rim)" />
+      <ellipse rx="194" ry="54" fill="#faf7ff" />
+      <ellipse rx="184" ry="48" fill="url(#bowl)" />
+      <ellipse cy="2" rx="160" ry="38" fill="#dacde6" />
+      <ellipse cx="6" cy="6" rx="132" ry="30" fill="#513268" opacity=".29" filter="url(#contact)" />
+    </g>
+    <g id="cords">
+      <path d="M-184 15L-4-296Q0-303 4-296L184 15" fill="none" stroke="#4d4656" stroke-width="5"
+        stroke-linejoin="round" />
+      <path d="M-185 14L-5-297M3-295L183 14" stroke="#a69eab" fill="none" stroke-width="1.6" />
+      <g fill="#423a4c">
+        <circle cx="-184" cy="15" r="7" />
+        <circle cx="184" cy="15" r="7" />
+      </g>
+      <path d="M0-323v11a8 8 0 1 0 0 16a8 8 0 1 0 0-16" stroke="#3d3446" stroke-width="5"
+        fill="none" />
+      <circle cy="-323" r="16" fill="#39323f" />
+      <circle cy="-325" r="13" fill="#756d7d" />
+      <circle cy="-324" r="8" fill="#d8cbe6" />
+      <circle cy="-324" r="4" fill="#59168B" />
+    </g>
+    <g id="strap">
+      <path d="M0 0v-7c0-48 35-76 65-52l16 4C50-84 16-51 16-4v7Z" fill="url(#iron)" />
+      <path d="M2-6c0-44 28-75 56-58" stroke="#908b91" stroke-width="2" fill="none" />
+      <path d="M0 5l16 3v79L0 84Z" fill="#514c54" />
+      <path d="M2 6v75" stroke="#787279" stroke-width="2" />
+      <g fill="#d2cbc6">
+        <circle cx="8" cy="-12" r="2.6" />
+        <circle cx="8" cy="16" r="2.6" />
+        <circle cx="8" cy="74" r="2.6" />
+      </g>
+    </g>
+    <g id="seed">
+      <path d="M-10 2Q-6-7 6-5C15-2 10 7 3 7Q-4 7-10 2" fill="#4d365d" />
+      <path d="M-10 2Q-4-9 6-6C12-3 7 3 3 3Q-3 5-10 2" fill="#9074a7" />
+      <path d="M-7 1Q0-4 6-4" stroke="#cbb5de" stroke-width="1.5" fill="none" />
+    </g>
+    <g id="mouth">
+      <path d="M-56 0Q0-20 56 0Q8 35-56 0" fill="#36243f" />
+      <use xlink:href="#seed" transform="translate(-35 1) rotate(23)" />
+      <use xlink:href="#seed" transform="translate(-17 -3) rotate(42)" />
+      <use xlink:href="#seed" transform="translate(-3 5) rotate(-38)" />
+      <use xlink:href="#seed" transform="translate(9 -3) rotate(-18)" />
+      <use xlink:href="#seed" transform="translate(25 4) rotate(50)" />
+      <use xlink:href="#seed" transform="translate(38 1) rotate(-30)" />
+      <use xlink:href="#seed" transform="translate(-19 8) rotate(-8)" />
+      <use xlink:href="#seed" transform="translate(9 11) rotate(16)" />
+    </g>
+  </defs>
+
+  <path fill="url(#paper)" d="M0 0h1600v900H0z" />
+  <g transform="translate(144 108) scale(.76)">
+    <g fill="#4c3266" filter="url(#soft)">
+      <ellipse cx="572" cy="702" rx="178" ry="21" opacity=".15" />
+      <ellipse cx="1210" cy="702" rx="178" ry="21" opacity=".15" />
+      <ellipse cx="900" cy="735" rx="159" ry="25" opacity=".24" />
+    </g>
+    <g transform="translate(864 0)">
+      <!-- Turned foot and tapered column -->
+      <ellipse cy="735" rx="137" ry="28" fill="#43374c" opacity=".32" filter="url(#contact)" />
+      <path d="M-138 706v15a138 37 0 0 0 276 0v-15" fill="url(#iron)" />
+      <ellipse cy="706" rx="138" ry="37" fill="#93899d" />
+      <path d="M-130 705Q-130 696-112 685H112Q130 696 130 705A130 34 0 0 1-130 705"
+        fill="url(#enamel)" />
+      <ellipse cy="687" rx="114" ry="30" fill="#9060b4" />
+      <ellipse cy="690" rx="103" ry="25" fill="#74359f" />
+      <ellipse cy="686" rx="76" ry="20" fill="#4a1a70" />
+      <path d="M-67 681Q-34 658-30 600H30Q34 658 67 681A67 18 0 0 1-67 681" fill="url(#iron)" />
+      <path d="M-34 603L-19 220H19L34 603A34 10 0 0 1-34 603" fill="url(#enamel)" />
+      <path d="M-14 575L-9 274L-4 575Z" fill="#c69ce1" opacity=".42" />
+      <path d="M-38 589v15a38 10 0 0 0 76 0v-15" fill="url(#rim)" />
+      <ellipse cy="589" rx="38" ry="10" fill="#d8c7e8" />
+      <ellipse cy="588" rx="33" ry="8" fill="#59168B" />
+      <path d="M-35 611q35 10 70 0" fill="none" stroke="#211b2b" stroke-width="4" />
+      <path d="M-16 199L-9 161Q0 137 9 161L16 199" fill="url(#iron)" />
+      <circle cy="159" r="12" fill="url(#enamel)" />
+      <!-- Curved beam -->
+      <path
+        d="M-319 246C-185 249-104 200 0 197C104 200 185 249 319 246V266C184 272 98 236 0 247C-98 236-184 272-319 266Z"
+        fill="#322c3a" />
+      <path
+        d="M-319 242C-185 245-104 196 0 193C104 196 185 245 319 242V258C184 264 98 228 0 239C-98 228-184 264-319 258Z"
+        fill="#58515e" />
+      <path d="M-319 243C-185 246-104 197 0 194C104 197 185 246 319 243" stroke="#8e8696"
+        stroke-width="4" fill="none" />
+      <circle cy="221" r="49" fill="#302938" />
+      <circle cy="215" r="47" fill="url(#rim)" />
+      <circle cy="216" r="39" fill="#3b204c" />
+      <circle cy="219" r="36" fill="#59168B" />
+      <circle cy="220" r="25" fill="#7835a7" />
+      <circle cy="222" r="15" fill="#38144f" />
+      <circle cy="218" r="14" fill="url(#rim)" />
+      <circle cy="218" r="8" fill="#eee5f4" />
+    </g>
+
+    <g transform="translate(545 580)">
+      <use xlink:href="#pan" />
+      <!-- Chest with curved staves, metal straps and hinged clasp -->
+      <path d="M-115-103L53-70L121-105V-25L53 12L-115-21Z" fill="#433b43" opacity=".5"
+        filter="url(#contact)" />
+      <path d="M-115-109L53-76V9L-115-24Z" fill="#a59d98" />
+      <path d="M53-76L121-111V-27L53 9Z" fill="#746c6b" />
+      <path d="M-115-82L53-49L121-84M-115-55L53-22L121-57" fill="none" stroke="#524a4b"
+        stroke-width="2.2" />
+      <path d="M-115-79L53-46M-115-52L53-19" fill="none" stroke="#cbc3bd" stroke-width="2" />
+      <path d="M-116-109v-7C-116-162-86-197-48-171L120-138L53-76Z" fill="url(#lid)" />
+      <path d="M-108-152L60-119M-90-174L78-141M-115-131L53-98" fill="none" stroke="#857c7a"
+        stroke-width="2" />
+      <path d="M-106-155L62-122M-91-172L77-139" fill="none" stroke="#e9e4dd" stroke-width="2" />
+      <path d="M52-76v-7C52-129 83-162 111-145Q124-137 124-112Z" fill="#47414a" />
+      <path d="M61-87C61-126 87-149 105-138Q115-132 115-115Z" fill="#8b827f" />
+      <path d="M67-105L115-130M81-128L103-139" fill="none" stroke="#6c6463" stroke-width="2" />
+      <path d="M-118-115L53-82L125-118V-106L53-69L-118-102ZM-117-32L53 1L123-36V-25L53 12L-117-21Z"
+        fill="#39343e" />
+      <path d="M-117-115L53-82L123-117" fill="none" stroke="#77717b" stroke-width="3" />
+      <use xlink:href="#strap" x="-105" y="-107" />
+      <use xlink:href="#strap" x="25" y="-81" />
+      <path d="M55-70V2M113-100v69" stroke="#453e46" stroke-width="8" />
+      <path d="M-49-115L-13-108V-70Q-30-52-49-77Z" fill="#49414e" />
+      <path d="M-45-111L-17-105V-78L-45-83Z" fill="#746e75" />
+      <path d="M-44-66v-12c0-24 28-19 28 4v14" stroke="#302737" stroke-width="11" fill="none" />
+      <path d="M-45-68v-12c0-21 27-17 27 6v15" stroke="#eee6da" stroke-width="7" fill="none" />
+      <g transform="matrix(1 .19 0 1 -32 -67)">
+        <rect x="-22" y="-3" width="52" height="43" rx="7" fill="#381450" />
+        <rect x="-25" y="0" width="50" height="43" rx="7" fill="url(#plum)" />
+        <path d="M-22 4H19" stroke="#aa78cd" stroke-width="2" />
+        <path d="M-3 21a6 6 0 1 1 6 0l2 10H-5Z" fill="#eee4f6" />
+      </g>
+      <!-- Cord through the tag eyelet -->
+      <path d="M91-90c18-26 24-2 12 8L86-72" fill="none" stroke="#342e38" stroke-width="7"
+        stroke-linecap="round" />
+      <g transform="translate(87 -66) rotate(24)">
+        <path d="M-11 0H11L28 18V79H-28V18Z" fill="#433346" opacity=".35" filter="url(#contact)" />
+        <path d="M-11 0H11L28 18V79H-28V18Z" fill="#bab1ac" />
+        <path d="M-11-2H11L27 15V76H-28V15Z" fill="url(#linen)" />
+        <circle cy="12" r="7" fill="#b3a69e" />
+        <circle cy="12" r="4" fill="#4e4350" />
+      </g>
+      <path d="M82-56C65-65 80-94 99-96C113-97 94-61 82-56" fill="none" stroke="#e5d8c7"
+        stroke-width="3.5" />
+      <use xlink:href="#cords" />
+    </g>
+
+    <g transform="translate(1183 580)">
+      <use xlink:href="#pan" />
+      <!-- Unfolded paper seed envelopes -->
+      <g transform="translate(-66 -173) rotate(-10)">
+        <path d="M-56 0L-64-33L-52-43H43L54-35L56 0Z" fill="#c6b0d9" />
+        <path d="M-56 0L-53-31H48L56 0Z" fill="#9671b1" />
+        <use xlink:href="#mouth" />
+        <path d="M-56 0Q1 28 56 0L53 159L-53 166Z" fill="url(#plum)" />
+        <path d="M-56 0Q-2 26 56 0M-52 155L51 149" stroke="#bd97d9" stroke-width="2" fill="none" />
+        <path d="M-56 0L-44 20L-53 166Z" fill="#ad7bcf" />
+        <path d="M56 0L40 48L53 159Z" fill="#38134e" />
+        <path d="M-3 140Q10 98-10 51M2 107Q9 81 29 67M0 93L-27 77" stroke="#e9d6fb" stroke-width="3"
+          fill="none" />
+        <path d="M-5 69Q-38 56-19 29Q7 41-5 69M6 94Q6 62 36 57Q35 87 6 94" fill="#eee1f8" />
+        <path d="M0 96Q-30 100-36 69Q-7 70 0 96M0 125Q5 96 32 97Q32 120 0 125" fill="#bd96da" />
+      </g>
+      <g transform="translate(66 -151) rotate(11)">
+        <path d="M-56 0L-54-27L-43-38H48L61-27L56 0Z" fill="#fdfaf3" />
+        <path d="M-56 0L-47-26H54L56 0Z" fill="#c9bfb9" />
+        <use xlink:href="#mouth" />
+        <path d="M-56 0Q0 28 56 0L58 143L-51 163Z" fill="url(#linen)" />
+        <path d="M-56 0L-44 28L-51 163Z" fill="#cdc2bd" />
+        <path d="M56 0L46 27L58 143Z" fill="#a79c9b" />
+        <path d="M-55 1Q0 28 55 1" fill="none" stroke="#fffdf9" stroke-width="3" />
+        <path d="M-51 152L57 132V143L-51 163Z" fill="#d7cfc9" />
+        <path d="M-50 151L56 132" stroke="#b0a6a4" stroke-width="2" />
+        <path d="M-10 129Q-9 80 16 47M-4 99L-24 78M-7 111L22 87" stroke="#59168B" stroke-width="3"
+          fill="none" />
+        <path d="M5 68Q-3 39 28 28Q33 55 5 68M-6 112Q4 78 34 83Q25 109-6 112" fill="#59168B" />
+        <path d="M-5 100Q-35 93-31 62Q-4 68-5 100" fill="#965cbf" />
+        <path d="M9 58L22 39M-1 106L23 90M-9 93L-25 72" fill="none" stroke="#c29ddd"
+          stroke-width="1.5" />
+      </g>
+      <g fill="#57376f" opacity=".23">
+        <ellipse cx="-34" cy="25" rx="46" ry="9" filter="url(#contact)" />
+        <ellipse cx="42" cy="34" rx="22" ry="6" filter="url(#contact)" />
+      </g>
+      <use xlink:href="#seed" transform="translate(-85 9) rotate(19)" />
+      <use xlink:href="#seed" transform="translate(-56 17) rotate(-23)" />
+      <use xlink:href="#seed" transform="translate(-37 28) rotate(13)" />
+      <use xlink:href="#seed" transform="translate(-24 12) rotate(-40)" />
+      <use xlink:href="#seed" transform="translate(2 24) rotate(28)" />
+      <use xlink:href="#seed" transform="translate(43 31) rotate(-14)" />
+      <use xlink:href="#cords" />
+    </g>
+  </g>
+</svg>

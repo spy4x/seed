@@ -1,7 +1,5 @@
 # Attachments and profile pictures
 
-> Also on the website: [seedsaas.com/docs/attachments-and-pictures](https://seedsaas.com/docs/attachments-and-pictures).
-
 This page explains the two features Seed builds on the file store: files kept on a record, such as
 a note, and a person's picture in place of their initials.
 
@@ -77,7 +75,8 @@ another record. It then stops counting as waiting at once.
   uploader: `created_by_user_id` becomes null.
 - Removing an attachment deletes its file at once when the store answers.
 - The worker's nightly clean-up deletes every queued file. It also forgets uploads signed more than
-  a day ago and deletes staging files older than a day.
+  a day ago and deletes staging files older than a day. Where it lives:
+  [Files and identity reference](files-reference.md).
 
 ### Downloads and exports
 
@@ -94,8 +93,8 @@ searches and pages them. An operator can open, download or remove a file, and ea
 is audited ([admin-modules.md](admin-modules.md)).
 
 The bytes go through the admin API with `nosniff`. Only a JPEG, PNG, WebP or GIF is shown in place;
-any other file is saved. The route's sandbox policy is replaced by the app's own until
-[spy4x/ts-libs#772](https://github.com/spy4x/ts-libs/issues/772) is released.
+any other file is saved. The route sends its own policy, `sandbox; default-src 'none'`, which the
+app-wide headers keep.
 
 ### Add attachments to a record kind
 
@@ -205,7 +204,9 @@ Every avatar's `src` is `/api/pictures/<id>`.
 - A picture kept before processing existed is served as stored.
 
 The admin app may not load the store's host (its `img-src` is `'self'`). So its avatars use
-`/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`.
+`/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`. The state
+column, its channel, the audit codes and the routes are in [Files and identity
+reference](files-reference.md).
 
 ### While it is prepared
 

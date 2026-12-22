@@ -12,7 +12,7 @@ tldr:
 topic: Guides
 intro: "Every SaaS has to let people leave and take their data with them. The easy version deletes a row and dumps a table. Here is the version that does not destroy a team's shared work or keep charging a card, with Seed's tested code as the worked example."
 relatedFeature: sign-in
-cover: covers/account-deletion-and-data-export-gdpr.webp
+cover: covers/account-deletion-and-data-export-gdpr.svg
 coverAlt: "A raised bed of violet plants with one patch of fresh soil where a plant was lifted out, and a sealed violet crate with a leaf on its lid beside it."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

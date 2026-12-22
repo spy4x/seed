@@ -4,10 +4,10 @@ import {
   type AdminDailyCount,
   type AdminStatChange,
   EMAIL_INPUT_MAX_LENGTH,
-  honeypotSchema,
   isLanguage,
   type Language,
   LANGUAGES,
+  publicMailFormSchema,
 } from "@domain/identity"
 
 /**
@@ -42,15 +42,16 @@ export const SUBSCRIBE_TICKET_MAX_LENGTH = 512
 
 /**
  * The body of a subscribe request: the address to confirm, the list to join, the page's language,
- * the form's signed ticket, and the empty honeypot field every form renders. The ticket is
- * optional here so a body without one gets the same 202 as any other, not an answer that names it.
+ * the form's signed ticket, the empty honeypot field every form renders, and the bot check's token
+ * while it is on. The ticket is optional here so a body without one gets the same 202 as any other,
+ * not an answer that names it.
  */
 export const subscribeSchema = type({
   email: `string <= ${EMAIL_INPUT_MAX_LENGTH}`,
   list: `string <= 64`,
   "ticket?": `string <= ${SUBSCRIBE_TICKET_MAX_LENGTH}`,
   ...pageLanguage,
-}).and(honeypotSchema)
+}).and(publicMailFormSchema)
 export type Subscribe = typeof subscribeSchema.infer
 
 /** The fields of the unsubscribe form: the list and the token from the unsubscribe link. */

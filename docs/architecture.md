@@ -41,7 +41,10 @@ write is versioned and idempotent ([ADR 002](decisions/002-realtime-transport-an
 | Valkey   | Rate limits, passkey and sign-in-provider flows, the operation budget, the API cache |
 | Garage   | Uploaded files, an S3 store, with the `files` profile                                |
 
-A migration only adds. One that rewrites rows is idempotent and safe to rerun during a rollout.
+A migration that drops a table or a column ships only once no deployed code reads it, so the code
+that stopped reading it deployed first: the migration runs while the previous API still serves, and
+a rollback past it does not bring the data back. One that rewrites rows is idempotent and safe to
+rerun during a rollout.
 
 ## The libraries
 

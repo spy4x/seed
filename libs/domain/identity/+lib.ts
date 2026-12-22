@@ -1,5 +1,6 @@
 export * from "./user.ts"
 export * from "./auth.ts"
+export * from "./bot-check.ts"
 export * from "./oauth.ts"
 export * from "./auth-audit.ts"
 export * from "./admin-users.ts"

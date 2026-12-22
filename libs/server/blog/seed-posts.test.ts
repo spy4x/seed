@@ -27,7 +27,7 @@ function file(slug = `hello`, extra: string[] = [], omit: string[] = []): [strin
     `  - One.`,
     `  - Two.`,
     `intro: The sentences that open the newsletter.`,
-    ...(translation ? [] : [`cover: covers/${slug}.webp`]),
+    ...(translation ? [] : [`cover: covers/${slug}.svg`]),
     `coverAlt: A seedling in a pot.`,
     `author: Anton Shubin`,
     `publishAt: 2026-11-01T09:00:00Z`,
@@ -108,7 +108,7 @@ describe(`Seed's post files`, () => {
         coverUrl: null,
         relatedFeature: null,
       },
-      coverFile: `hello.webp`,
+      coverFile: `hello.svg`,
       author: `Anton Shubin`,
       publishAt: new Date(`2026-11-01T09:00:00Z`),
       newsletter: false,
@@ -196,15 +196,18 @@ describe(`Seed's post files`, () => {
     )
   })
 
-  it(`requires a WebP cover in covers/ of an original, and refuses one on a translation (#733)`, () => {
+  it(`requires an SVG or WebP cover in covers/ of an original, and refuses one on a translation (#733)`, () => {
     expect(() => parseSeedPost(...file(`hello`, [], [`cover`]))).toThrow(
       `hello.md: cover: every post has one`,
     )
+    // A product keeps its WebP covers until it redraws them.
+    expect(parseSeedPost(...file(`hello`, [`cover: covers/hello.webp`], [`cover`])).coverFile)
+      .toBe(`hello.webp`)
     for (
-      const cover of [`covers/hello.png`, `hello.webp`, `covers/../hello.webp`, `/covers/a.webp`]
+      const cover of [`covers/hello.png`, `hello.svg`, `covers/../hello.svg`, `/covers/a.svg`]
     ) {
       expect(() => parseSeedPost(...file(`hello`, [`cover: ${cover}`], [`cover`]))).toThrow(
-        `hello.md: cover: a WebP file in covers/`,
+        `hello.md: cover: an SVG or WebP file in covers/`,
       )
     }
     const translated = file(`hallo`, [
@@ -224,18 +227,20 @@ describe(`Seed's post files`, () => {
     ]
     const posts = await readSeedPosts(folder(files), `/posts`)
     expect(posts.map(({ file, coverFile, devto }) => ({ file, coverFile, devto }))).toEqual([
-      { file: `hallo.md`, coverFile: `hello.webp`, devto: false },
-      { file: `hello.md`, coverFile: `hello.webp`, devto: true },
+      { file: `hallo.md`, coverFile: `hello.svg`, devto: false },
+      { file: `hello.md`, coverFile: `hello.svg`, devto: true },
     ])
     expect(parseSeedPost(...file()).devto).toBe(false)
   })
 
-  it(`has all three widths of every post's cover in covers/ (#733)`, async () => {
+  it(`has every post's cover in covers/, and all three widths of a WebP one (#733)`, async () => {
     const posts = await readSeedPosts(denoFileSystem)
     const files = new Set((await denoFileSystem.readDir(SEED_COVERS_DIR)).map(({ name }) => name))
     const missing = posts.filter((post) => post.translationOf === null)
       .flatMap(({ coverFile }) =>
-        [``, `-960`, `-640`].map((width) => coverFile!.replace(/\.webp$/, `${width}.webp`))
+        coverFile!.endsWith(`.webp`)
+          ? [``, `-960`, `-640`].map((width) => coverFile!.replace(/\.webp$/, `${width}.webp`))
+          : [coverFile!]
       )
       .filter((name) => !files.has(name))
     expect(posts.length).toBeGreaterThan(0)

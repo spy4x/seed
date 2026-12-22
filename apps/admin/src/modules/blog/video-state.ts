@@ -1,7 +1,9 @@
 import { signal } from "@preact/signals"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import {
+  POST_VIDEO_ASSETS,
   POST_VIDEO_KIND_NAMES,
+  type PostVideoAsset,
   type PostVideoDetail,
   PostVideoKind,
   PostVideoStatus,
@@ -30,6 +32,8 @@ export interface VideoPageState {
   loadError: string | null
   errors: AdminBlogVideoErrors
   pending: AdminBlogVideoAction | null
+  /** Why the last upload of each asset was refused. */
+  assetErrors: Partial<Record<PostVideoAsset, string>>
   /** Why the withdraw dialog's last confirm was refused. */
   withdrawError: string | null
 }
@@ -48,11 +52,25 @@ const EMPTY: VideoPageState = {
   loadError: null,
   errors: {},
   pending: null,
+  assetErrors: {},
   withdrawError: null,
 }
 
 /** The reasons that mean the cut on screen is not the one stored any more. */
 const STALE = new Set([`VIDEO_CUT_CHANGED`, `VIDEO_NOT_DRAFT`, `VIDEO_NOT_APPROVED`])
+
+/** The same, for an upload: the cut was sent, or is gone. */
+const STALE_UPLOAD = new Set([`VIDEO_ALREADY_SENT`, `VIDEO_NOT_FOUND`])
+
+/**
+ * The type the server is told: the file's own when it is one the asset takes; for captions, a
+ * `.vtt` name stands in for the empty type some systems give; else the file's, for the server to
+ * refuse.
+ */
+function assetType(asset: PostVideoAsset, file: File): string {
+  if (POST_VIDEO_ASSETS[asset].types.includes(file.type)) return file.type
+  return asset === `captions` && file.name.toLowerCase().endsWith(`.vtt`) ? `text/vtt` : file.type
+}
 
 const cutOf = (video: PostVideoDetail) => `${video.id}:${video.cutVersion}:${video.status}`
 
@@ -193,6 +211,9 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
   return {
     page,
 
+    /** The address of the file of the post's cut of `kind`, which the screen's player loads. */
+    fileUrl: (kind: PostVideoKind): string => `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/file`,
+
     /** Reads post `postId`'s cuts and the post; a new post starts with nothing shown. */
     async load(postId: string): Promise<void> {
       if (page.value.postId !== postId) {
@@ -277,6 +298,39 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
       }
       replace(result.data.video)
       return done(`AdminBlogVideo.doneWithdrawn`)
+    },
+
+    /**
+     * Stores `file` as `kind`'s captions or thumbnail, then reads the cuts again: replacing a file
+     * of an approved cut makes it a draft and withdraws its queued sends. The server says what is
+     * wrong with a file, and its message shows next to the asset's row. Answers whether it went
+     * through.
+     */
+    async upload(kind: PostVideoKind, asset: PostVideoAsset, file: File): Promise<boolean> {
+      if (page.value.pending !== null || !videoOf(kind)) return false
+      const { [asset]: _, ...assetErrors } = page.value.assetErrors
+      page.value = { ...page.value, assetErrors, pending: asset }
+      const path = `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/${asset}`
+      const result = await attempt(() =>
+        request<{ video: PostVideoDetail }>(path, {
+          method: `PUT`,
+          headers: { "content-type": assetType(asset, file) },
+          body: file,
+        })
+      )
+      if (!result.ok) {
+        if (STALE_UPLOAD.has(result.error.reason ?? ``)) await readVideos()
+        page.value = {
+          ...page.value,
+          assetErrors: { ...page.value.assetErrors, [asset]: result.error.message },
+          pending: null,
+        }
+        return false
+      }
+      await readVideos()
+      return done(
+        asset === `captions` ? `AdminBlogVideo.doneCaptions` : `AdminBlogVideo.doneThumbnail`,
+      )
     },
 
     /** Forgets the dialog's refusal when it closes. */

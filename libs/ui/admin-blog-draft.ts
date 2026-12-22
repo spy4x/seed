@@ -1,4 +1,4 @@
-import { asciiSlug } from "@spy4x/platform/universal/text"
+import { asciiSlug, countWords } from "@spy4x/platform/universal/text"
 import { textDirection, type Translator } from "@spy4x/platform/universal/i18n"
 import {
   BLOG_DESCRIPTION_MAX_LENGTH,
@@ -162,13 +162,27 @@ export function followTitle(previous: BlogDraft, next: BlogDraft, locked: boolea
   return { ...next, slug: blogSlugFromTitle(next.title) }
 }
 
-/** How many words the Markdown has, counted as `readingMinutes` counts them. */
-export function blogWordCount(markdown: string): number {
-  return markdown.match(/\S+/g)?.length ?? 0
+/**
+ * The Markdown's length, counted as `readingMinutes` counts it: each Han, Hiragana or
+ * Katakana character is one, and so is each other word. The unit is `characters`
+ * when those characters outnumber the words, else `words`.
+ */
+export function blogWordCount(markdown: string): { count: number; unit: `words` | `characters` } {
+  const { words, cjkCharacters } = countWords(markdown)
+  return { count: words + cjkCharacters, unit: cjkCharacters > words ? `characters` : `words` }
 }
 
 /** The catalog keys of the editor's own messages start with this; any other message is the API's. */
 const OWN_MESSAGE = `AdminBlogEditor.`
+
+/** Why {@link isHttpsUrl} refused a link: a user name or password in an https link, else not https. */
+function linkError(link: string): string {
+  if (!URL.canParse(link)) return `AdminBlogEditor.httpsCover`
+  const { protocol, username, password } = new URL(link)
+  return protocol === `https:` && (username !== `` || password !== ``)
+    ? `AdminBlogEditor.linkCredentials`
+    : `AdminBlogEditor.httpsCover`
+}
 
 /**
  * The messages the editor shows before it sends anything, as catalog keys: the state that holds
@@ -186,12 +200,12 @@ export function blogDraftErrors(draft: BlogDraft, publishing = false): BlogFormE
     errors.description = `AdminBlogEditor.descriptionTooLong`
   }
   const cover = draft.coverUrl.trim()
-  if (cover !== `` && !isHttpsUrl(cover)) errors.coverUrl = `AdminBlogEditor.httpsCover`
+  if (cover !== `` && !isHttpsUrl(cover)) errors.coverUrl = linkError(cover)
   if (cover !== `` && draft.coverAlt.trim() === ``) {
     errors.coverAlt = `AdminBlogEditor.describeCover`
   }
   const author = draft.authorUrl.trim()
-  if (author !== `` && !isHttpsUrl(author)) errors.authorUrl = `AdminBlogEditor.httpsCover`
+  if (author !== `` && !isHttpsUrl(author)) errors.authorUrl = linkError(author)
   if (publishing && draft.bodyMd.trim() === ``) errors.bodyMd = `AdminBlogEditor.emptyPost`
   return errors
 }

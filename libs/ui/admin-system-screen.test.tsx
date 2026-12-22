@@ -113,6 +113,7 @@ const snapshot: AdminSystemSnapshot = {
     startedAt: "2026-10-16T08:00:00.000Z",
   },
   signUp: "open",
+  botCheck: false,
 }
 
 function props(
@@ -189,6 +190,17 @@ describe("system screen", () => {
       expect(row.getAttribute("data-sign-up")).toBe(signUp)
       expect(row.textContent).toBe(words)
       expect(find("[data-e2e=admin-system-build]").textContent).toContain("Sign-up")
+    })
+  }
+
+  for (const [botCheck, words] of [[true, "On"], [false, "Off"]] as const) {
+    it(`shows the bot check as "${words}" on a server whose Turnstile keys are ${botCheck ? "set" : "unset"}`, async () => {
+      await mount(<AdminSystemScreen {...props([], { snapshot: { ...snapshot, botCheck } })} />)
+
+      const row = find("[data-e2e=admin-system-bot-check]")
+      expect(row.getAttribute("data-bot-check")).toBe(String(botCheck))
+      expect(row.textContent).toBe(words)
+      expect(find("[data-e2e=admin-system-build]").textContent).toContain("Bot check")
     })
   }
 

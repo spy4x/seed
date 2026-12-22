@@ -2,11 +2,11 @@ import type { APIRequestContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, SIGNED_IN_LANDING, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
-import { lastMail, nextCode, signUpWithCode } from "./fixtures/sign-up.ts"
+import { CODE_SUBJECTS, lastMail, nextCode, signUpWithCode } from "./fixtures/sign-up.ts"
 
 const apiBase = "http://app.localhost"
 const password = "Passw0rd!"
-const CODE_SUBJECT = "Your code to confirm your email"
+const CODE_SUBJECT = CODE_SUBJECTS.en
 
 async function cleanup(request: APIRequestContext, email: string, soft = false): Promise<void> {
   const response = await request.post(`${apiBase}/api/test/cleanup-user`, {

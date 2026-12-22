@@ -1,3 +1,4 @@
+import { effect } from "@preact/signals"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
@@ -468,6 +469,42 @@ describe("groups store", () => {
     expect(store.zoneChangedElsewhere("a")).toBe("Asia/Tokyo")
   })
 
+  it("lets a zone picked and then put back to the saved one follow someone else's change", async () => {
+    const at = (zone: string, sequence: string) => ({
+      groups: [{ ...item("a", sequence), timeZone: zone }],
+      nextCursor: null,
+    })
+    const { store } = harness({
+      pages: [at("Europe/Berlin", "1"), at("Asia/Tokyo", "2"), at("Asia/Bangkok", "3")],
+    })
+    await store.refresh()
+    store.edit("a", { ...store.draft("a"), name: "Typed" })
+    await store.refresh()
+    store.edit("a", { ...store.draft("a"), timeZone: "Europe/Lisbon" })
+    store.edit("a", { ...store.draft("a"), timeZone: "Asia/Tokyo" })
+
+    await store.refresh()
+
+    expect(store.draft("a").timeZone).toBe("Asia/Bangkok")
+    expect(store.zoneChangedElsewhere("a")).toBeNull()
+  })
+
+  it("keeps a zone that differs from the saved one when someone else changes it", async () => {
+    const at = (zone: string, sequence: string) => ({
+      groups: [{ ...item("a", sequence), timeZone: zone }],
+      nextCursor: null,
+    })
+    const { store } = harness({ pages: [at("Europe/Berlin", "1"), at("Asia/Tokyo", "2")] })
+    await store.refresh()
+    store.edit("a", { ...store.draft("a"), timeZone: "Europe/Lisbon" })
+    store.edit("a", { ...store.draft("a"), name: "Typed" })
+
+    await store.refresh()
+
+    expect(store.draft("a").timeZone).toBe("Europe/Lisbon")
+    expect(store.zoneChangedElsewhere("a")).toBe("Asia/Tokyo")
+  })
+
   it("refuses an unknown zone before sending, under the zone field", async () => {
     const { store, created } = harness({})
     store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Trip", timeZone: "Mars/Olympus" })
@@ -663,6 +700,25 @@ describe("groups store", () => {
 
     expect(store.deleted.value).toEqual([])
     expect(store.groups.value.map((group) => group.id)).toEqual(["b", "a"])
+  })
+
+  it("ends the restore in the same update that takes its row out, so focus can reach the next row", async () => {
+    const { store } = harness({
+      fetchDeleted: () => Promise.resolve({ groups: [deleted("b"), deleted("c")] }),
+      restore: ({ groupId }) => Promise.resolve({ group: item(groupId, "10") }),
+    })
+    await store.refresh()
+    // What a render sees when the deleted list changes: the other rows' Restore buttons are
+    // disabled while a restore still runs, and the focus hook could not move to them.
+    const seen: string[] = []
+    const stop = effect(() => {
+      const ids = store.deleted.value.map((group) => group.id).join()
+      seen.push(`${ids}:${store.working.peek()?.groupId ?? `none`}`)
+    })
+    await store.restore("b")
+    stop()
+
+    expect(seen).toEqual([`b,c:none`, `c:none`])
   })
 
   it("reads the deleted groups with every list read, and keeps them when that read fails", async () => {

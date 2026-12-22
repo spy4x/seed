@@ -474,7 +474,7 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
     </>
   )
 
-  const words = blogWordCount(value.bodyMd)
+  const length = blogWordCount(value.bodyMd)
   return (
     <>
       <ScreenForm pending={saving} onSubmit={save}>
@@ -590,12 +590,14 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                   ]}
                 />
                 <BlogProblemsPanel problems={props.problems} onSelect={goTo} />
-                {words > 0 && (
+                {length.count > 0 && (
                   <p class="text-sm text-muted" data-e2e="admin-blog-words">
-                    {t.t(`AdminBlogEditor.wordsRead`, {
-                      count: words,
-                      minutes: readingMinutes(value.bodyMd),
-                    })}
+                    {t.t(
+                      length.unit === `words`
+                        ? `AdminBlogEditor.wordsRead`
+                        : `AdminBlogEditor.charactersRead`,
+                      { count: length.count, minutes: readingMinutes(value.bodyMd) },
+                    )}
                   </p>
                 )}
               </Stack>

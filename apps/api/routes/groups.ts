@@ -28,6 +28,7 @@ import {
   type GroupSummary,
   GroupTransferCommand,
   GroupUpdateDetailsCommand,
+  parseChangesWindowParam,
   parseCreateGroupRequest,
   parseGroupDetailsBody,
   parseGroupId,
@@ -44,6 +45,7 @@ import { changesAfterSchema, type ChangesAnswer } from "@spy4x/realtime/changes"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import { APIContext } from "../_types.ts"
+import type { AppAuthState } from "../services/sign-in.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import { parseListLimit } from "@api/services/list-limit.ts"
@@ -72,6 +74,11 @@ export interface GroupsRouteDependencies {
    * change spends, so the two together cannot be used to guess the password faster.
    */
   passwordLimit: MiddlewareHandler<APIContext>
+  /**
+   * Whether the request's session started with a sign-in a moment ago, which confirms a transfer
+   * for an owner with no password.
+   */
+  confirmedByProvider(state: AppAuthState): Promise<boolean>
   cursor: {
     encode(userId: number, pageKey: GroupListPageKey): Promise<string>
     decode(cursor: string, expectedUserId: number): Promise<GroupListPageKey>
@@ -206,9 +213,10 @@ export function createGroupsRoute(dependencies: GroupsRouteDependencies): Hono<A
       if (after instanceof type.errors) {
         throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
       }
+      const window = parseChangesWindowParam(c.req.query("window"))
       return c.json(
         await dependencies.changes(
-          new GroupChangesQuery({ actor: actorFromAuth(c.get("auth")!), groupId, after }),
+          new GroupChangesQuery({ actor: actorFromAuth(c.get("auth")!), groupId, after, window }),
         ),
       )
     })
@@ -272,18 +280,21 @@ export function createGroupsRoute(dependencies: GroupsRouteDependencies): Hono<A
         ),
       )
     })
-    // HTTP only, never the socket: the password travels in this one request and is not kept.
+    // HTTP only, never the socket: the password travels in this one request and is not kept, and
+    // the provider proof is read from this request's own session.
     .post("/:groupId/transfer", requireSameOrigin, dependencies.passwordLimit, async (c) => {
       const groupId = parseGroupId(c.req.param("groupId"))
       const { userId, name, password } = parseTransferBody(await readJsonBody(c))
+      const auth = c.get("auth")!
       return c.json(
         await dependencies.transfer(
           new GroupTransferCommand({
-            actor: actorFromAuth(c.get("auth")!),
+            actor: actorFromAuth(auth),
             groupId,
             userId,
             name,
             password,
+            providerProof: await dependencies.confirmedByProvider(auth),
             requestId: c.get("requestId"),
           }),
         ),

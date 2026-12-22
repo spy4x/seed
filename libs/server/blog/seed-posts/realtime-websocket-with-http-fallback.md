@@ -12,7 +12,7 @@ tldr:
 topic: Deep dive
 intro: "Every screen in Seed updates live over a WebSocket, yet the app stays correct with the socket gone. Correctness lives in one pull over plain HTTP, and tests hold the app to that."
 relatedFeature: realtime
-cover: covers/realtime-websocket-with-http-fallback.webp
+cover: covers/realtime-websocket-with-http-fallback.svg
 coverAlt: "Two rocky islands joined by a bright bridge, with a small ferry waiting on the water below as a second way across."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

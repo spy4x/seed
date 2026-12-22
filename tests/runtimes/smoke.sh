@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the API, the worker and the website on each runtime in turn (Deno, Node, Bun) and checks
-# that they work (#623): the API answers and opens a WebSocket for a guest, the worker starts, and
+# that they work: the API answers and opens a WebSocket for a guest, the worker starts, and
 # the website renders its home page with its stylesheet and serves a video by byte range
 # (tests/runtimes/check.ts). CI runs this script (.woodpecker/ci.yml, step `runtimes`); run it the
 # same way on a machine, from the repository root.
@@ -21,9 +21,12 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   trap 'find "$COPY" -delete' EXIT INT TERM
   git ls-files -z --cached --others --exclude-standard |
     tar --null --ignore-failed-read -T - -cf - | tar -xf - -C "$COPY"
+  # The checkout's node_modules go in whole (not hard-linked or linked: the builds may write inside
+  # them, and other steps read the checkout's), so the install below extracts no npm package again.
+  if [ -d node_modules ]; then cp -a node_modules "$COPY"/; fi
   cd "$COPY"
-  # The copy has no node_modules, so this downloads every npm package again. A dropped connection
-  # failed two nightly runs in a row, so it gets three tries.
+  # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
+  # connection failed two nightly runs in a row, so it gets three tries.
   for try in 1 2 3; do
     deno install --frozen && break
     [ "$try" = 3 ] && exit 1
@@ -38,7 +41,8 @@ RUNTIMES=${RUNTIMES:-deno node bun}
 API_PORT=${API_PORT:-8000}
 MPA_PORT=${MPA_PORT:-8001}
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there.
 if [ -e vapid.json ]; then
   echo "vapid.json exists in the repository root; move it away first"
@@ -87,7 +91,6 @@ export ENV=dev
 export DOMAIN="127.0.0.1:8080"
 export MPA_DOMAIN="127.0.0.1:$MPA_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export RATE_LIMITER_WINDOW_MS=60000 RATE_LIMITER_STRICT_LIMIT=1000 RATE_LIMITER_LIMIT=5000
 export RATE_LIMITER_OTP_WINDOW_MS=900000 RATE_LIMITER_OTP_LIMIT=1000
 export API_URL="http://127.0.0.1:$API_PORT"
@@ -146,6 +149,8 @@ for runtime in $RUNTIMES; do
     { tail -n 40 "$SCRATCH/api.log"; exit 1; }
   echo "API: health, guest and WebSocket"
 
+  # Clear the previous marker before polling can race the background worker's redirection.
+  : >"$SCRATCH/worker.log"
   "${worker[@]}" >"$SCRATCH/worker.log" 2>&1 &
   PIDS+=($!)
   for _ in $(seq 1 120); do

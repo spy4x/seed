@@ -7,6 +7,7 @@ import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { When } from "@spy4x/preact-ui/format"
 import { Stack } from "@spy4x/preact-ui/layout"
+import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { IconPlus } from "@spy4x/preact-icons"
 import { NOTE_IMPORT_KIND, NOTE_RESTORE_DAYS } from "@domain/notes"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
@@ -145,14 +146,15 @@ export function NoGroup(
   { loading, navigate }: { loading: boolean; navigate?: Navigate },
 ): JSX.Element {
   const t = useAppText()
+  if (loading) return <ListLoading label={t.t(`NoGroup.loading`)} />
   return (
     <ListEmpty
-      title={loading ? t.t(`NoGroup.loading`) : t.t(`NoGroup.title`)}
-      action={!loading && (
+      title={t.t(`NoGroup.title`)}
+      action={
         <Button href={SCREEN_PATHS.groups} navigate={navigate} variant="outline">
           {t.t(`NoGroup.back`)}
         </Button>
-      )}
+      }
     />
   )
 }
@@ -461,24 +463,22 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           : <ErrorState message={messageText(t, props.restoreError?.form)} />}
         {deletedMode
           ? deletedNotes.length === 0
-            ? (
-              <ListEmpty
-                title={props.deletedLoading
-                  ? t.t(`Notes.deletedLoading`)
-                  : t.t(`Notes.deletedEmpty`)}
-              />
-            )
+            ? props.deletedLoading
+              ? <ListLoading label={t.t(`Notes.deletedLoading`)} />
+              : <ListEmpty title={t.t(`Notes.deletedEmpty`)} />
             : deletedList
           : allNotes.length > 0 && notes.length === 0
           ? emptyList
+          : notes.length === 0 && loading
+          ? <ListLoading label={t.t(`Notes.loading`)} />
           : notes.length === 0
           ? (
             <ListEmpty
-              title={loading ? t.t(`Notes.loading`) : t.t(`Notes.empty`)}
-              description={loading || !group.canWrite
-                ? undefined
-                : t.t(`Notes.emptyHint`, { group: isolate(group.name) })}
-              action={!loading && group.canWrite && (
+              title={t.t(`Notes.empty`)}
+              description={group.canWrite
+                ? t.t(`Notes.emptyHint`, { group: isolate(group.name) })
+                : undefined}
+              action={group.canWrite && (
                 <Button
                   href={NOTE_PATHS.new}
                   navigate={navigate}
@@ -561,8 +561,41 @@ export function ListCard(
   )
 }
 
+/** How long a read may take before the page says it is loading, so a fast one never flickers. */
+const LOADING_DELAY_MS = 300
+
+/** `true` once `active` has held for `LOADING_DELAY_MS`; `false` again as soon as it ends. */
+export function useWaited(active: boolean): boolean {
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    if (!active) return setWaited(false)
+    const timer = setTimeout(() => setWaited(true), LOADING_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [active])
+  return waited
+}
+
 /**
- * What a list shows while it has no rows (loading, empty, or filtered to nothing): `EmptyState`
+ * What a list shows while its rows are read: nothing for the first 300 ms, so a fast read never
+ * flashes, then a skeleton and one polite status line for a screen reader, which the skeleton hides
+ * itself from. The status element is there from the start, empty, and filled later: a screen reader
+ * announces text put into a live region that was already mounted, not one that appears with its
+ * text. A card that says "Loading…" reads as an empty list.
+ */
+export function ListLoading(
+  { label, rows }: { label: string; rows?: number },
+): JSX.Element {
+  const waited = useWaited(true)
+  return (
+    <div data-e2e="list-loading">
+      <p role="status" class="sr-only">{waited ? label : ``}</p>
+      {waited && <LoadingSkeleton rows={rows} />}
+    </div>
+  )
+}
+
+/**
+ * What a list shows while it has no rows (empty, or filtered to nothing): `EmptyState`
  * inside the list's own card, without its dashed border, so it reads as part of the page.
  */
 export function ListEmpty(

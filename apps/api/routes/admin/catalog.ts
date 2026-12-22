@@ -46,6 +46,7 @@ import {
   PostgresCatalog,
   type StoredTrackingLink,
 } from "@server/catalog/postgres-catalog.ts"
+import { logger } from "../../services/log.ts"
 import {
   createUmamiLinks,
   newLinkCode,
@@ -60,6 +61,11 @@ import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
+import {
+  type CatalogPostWriter,
+  createCatalogAiMeter,
+  createCatalogPostWriter,
+} from "./catalog-posts.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 
 /** The largest JSON body a catalog route takes: an item with every colour and size it may have. */
@@ -73,7 +79,9 @@ export interface AdminCatalogService {
   settings: CatalogSettings
   /** Whether items get tracking links: the website's address is set. */
   tracking: boolean
-  read(): Promise<Omit<AdminCatalogResponse, `settings` | `tracking`>>
+  /** Whether post texts can be written: the model's key is set. */
+  posts: boolean
+  read(): Promise<Omit<AdminCatalogResponse, `settings` | `tracking` | `posts`>>
   getItem(id: string): Promise<CatalogItem | null>
   /** The item's tracking links, one per source that has one. */
   itemLinks(itemId: string): Promise<CatalogTrackingLink[]>
@@ -87,6 +95,11 @@ export interface AdminCatalogService {
     sourceId: string,
     actor: CatalogActor,
   ): Promise<CatalogTrackingLink | null>
+  /**
+   * The model's post text for the item in the source. Throws `ITEM_NOT_FOUND`, `SOURCE_NOT_FOUND`,
+   * `AI_BUDGET_SPENT` or `AI_FAILED`; called only while {@link posts} is on.
+   */
+  writePost(itemId: string, sourceId: string): Promise<string>
   createItem(id: string, fields: CatalogItemFields, actor: CatalogActor): Promise<CatalogItem>
   updateItem(
     id: string,
@@ -190,8 +203,12 @@ async function readBody<T>(
 }
 
 /** The status a refusal answers with. */
-function statusOf(error: CatalogError): 400 | 404 | 409 | 413 | 415 {
+function statusOf(error: CatalogError): 400 | 404 | 409 | 413 | 415 | 429 | 502 {
   switch (error.code) {
+    case `AI_BUDGET_SPENT`:
+      return 429
+    case `AI_FAILED`:
+      return 502
     case `ITEM_NOT_FOUND`:
     case `PHOTO_NOT_FOUND`:
     case `SOURCE_NOT_FOUND`:
@@ -253,6 +270,10 @@ const TOO_LARGE = `A photo can be up to ${CATALOG_PHOTO_MAX_BYTES / 1024 / 1024}
  *   `/sources/:id/delete` work as the categories' do.
  * - `POST /catalog/items/:id/links` takes `{ sourceId }` and answers the item's link for that
  *   source, made the first time. 409 `TRACKING_OFF` while the website's address is unset.
+ * - `POST /catalog/items/:id/posts` takes `{ sourceId }` and answers `{ text }`, a post for the
+ *   item in that source's tone, written by the model (`catalog-posts.ts`). 409 `AI_OFF` while
+ *   `CATALOG_AI_API_KEY` is unset, 429 `AI_BUDGET_SPENT` once the 30-day token cap is spent (both
+ *   send nothing), 502 `AI_FAILED` when the model fails.
  *
  * A refusal answers the API's error shape, with `field` when it is about one field and
  * `currentVersion` on a version conflict.
@@ -303,6 +324,7 @@ export function createAdminCatalogRoutes(
       const answer: AdminCatalogResponse = {
         settings: catalog.settings,
         tracking: catalog.tracking,
+        posts: catalog.posts,
         ...await catalog.read(),
       }
       return c.json(answer)
@@ -327,6 +349,17 @@ export function createAdminCatalogRoutes(
         throw new CatalogError(`SOURCE_NOT_FOUND`, `This item or source does not exist any more.`)
       }
       return c.json({ link })
+    })
+    .post(`/catalog/items/:id/posts`, limit, async (c) => {
+      const id = itemId(c)
+      const { sourceId } = await readBody(c, catalogTrackingLinkSchema)
+      if (!catalog.posts) {
+        throw new CatalogError(
+          `AI_OFF`,
+          `Writing posts needs a language model. Set CATALOG_AI_API_KEY and deploy.`,
+        )
+      }
+      return c.json({ text: await catalog.writePost(id, sourceId.toLowerCase()) })
     })
     .post(`/catalog/items`, limit, async (c) => {
       const { id, ...input } = await readBody(c, catalogItemCreateSchema)
@@ -468,12 +501,15 @@ export interface AdminCatalogSetup {
   umami?: UmamiLinks | null
   /** A new link's id; UUID v7. */
   newId?: () => string
+  /** The model's writer of post texts, or `null` while its key is unset. */
+  writer?: CatalogPostWriter | null
 }
 
 /** The service over the app's database and file store. */
 export function createAdminCatalog(
   sql: postgres.Sql,
-  { settings, files, tracking = null, umami = null, newId = uuidV7 }: AdminCatalogSetup,
+  { settings, files, tracking = null, umami = null, newId = uuidV7, writer = null }:
+    AdminCatalogSetup,
 ): AdminCatalogService {
   const repository = new PostgresCatalog(sql)
   const toLink = (site: string, link: StoredTrackingLink): CatalogTrackingLink => ({
@@ -484,6 +520,7 @@ export function createAdminCatalog(
   return {
     settings,
     tracking: tracking !== null,
+    posts: writer !== null,
     read: async () => ({
       categories: await repository.listCategories(),
       items: await repository.listItems(),
@@ -515,6 +552,13 @@ export function createAdminCatalog(
         if (counted) await repository.markUmamiLinked(link.id)
       }
       return toLink(tracking.siteUrl, link)
+    },
+    async writePost(itemId, sourceId) {
+      const item = await repository.getItem(itemId)
+      if (!item) throw new CatalogError(`ITEM_NOT_FOUND`, `This item does not exist.`)
+      const source = (await repository.listSources()).find((source) => source.id === sourceId)
+      if (!source) throw new CatalogError(`SOURCE_NOT_FOUND`, `This source does not exist.`)
+      return await writer!(item, source)
     },
     createItem: (id, fields, actor) => repository.createItem(id, fields, actor),
     updateItem: (id, version, fields, actor) => repository.updateItem(id, version, fields, actor),
@@ -581,7 +625,16 @@ export const catalogAdminModule: AdminApiModule = {
         settings: catalog.settings,
         files,
         tracking: catalog.tracking ?? null,
-        umami: catalog.tracking?.umami ? createUmamiLinks(catalog.tracking.umami) : null,
+        umami: catalog.tracking?.umami
+          ? createUmamiLinks(catalog.tracking.umami, { log: logger })
+          : null,
+        writer: catalog.ai
+          ? createCatalogPostWriter({
+            ai: catalog.ai,
+            settings: catalog.settings,
+            meter: createCatalogAiMeter(sql, catalog.ai),
+          })
+          : null,
       }),
     }),
 }

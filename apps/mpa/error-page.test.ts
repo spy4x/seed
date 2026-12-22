@@ -60,6 +60,28 @@ describe(`pathWords`, () => {
     expect(pathWords(`/--/%21%21/`)).toBe(``)
     expect(pathWords(`/%E0%A4%A`)).toBe(`E0 A4 A`)
   })
+
+  it(`keeps an accent typed as a combining mark inside its word, in NFC`, () => {
+    expect(pathWords(`/cafe%CC%81`)).toBe(`caf\u00e9`)
+    expect(pathWords(`/caf%C3%A9`)).toBe(`caf\u00e9`)
+  })
+
+  it(`keeps an Arabic word with its vowel marks as one word`, () => {
+    const word = `مَرْحَبًا`
+    expect(pathWords(`/${encodeURIComponent(word)}`)).toBe(word)
+  })
+
+  it(`gives nothing for an address of a lone combining mark`, () => {
+    expect(pathWords(`/%CC%81`)).toBe(``)
+  })
+
+  it(`drops a leading default-language segment only`, () => {
+    expect(pathWords(`/en/pricng`)).toBe(`pricng`)
+    expect(pathWords(`/en`)).toBe(``)
+    expect(pathWords(`/en/`)).toBe(``)
+    expect(pathWords(`/english-guide`)).toBe(`english guide`)
+    expect(pathWords(`/docs/en/x`)).toBe(`docs en x`)
+  })
 })
 
 describe(`the 404 page`, () => {
@@ -83,6 +105,14 @@ describe(`the 404 page`, () => {
     expect(body).toContain(`Quizás buscabas`)
     expect(suggestions(body)[0]).toBe(`/es/pricing`)
     expect(searchLink(body)).toBe(`/es/search?q=pricng`)
+  })
+
+  it(`suggests Pricing for /en/pricng and searches its words without the en prefix`, async () => {
+    const { status, body } = await get(`/en/pricng`)
+
+    expect(status).toBe(404)
+    expect(suggestions(body)[0]).toBe(`/pricing`)
+    expect(searchLink(body)).toBe(`/search?q=pricng`)
   })
 
   it(`leaves the list out when nothing matches, and still offers the search`, async () => {

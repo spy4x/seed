@@ -8,6 +8,7 @@
  *
  * @module
  */
+import { logger } from "./log.ts"
 import type { Context } from "hono"
 import { generateTotpSecret, totpEnrolment, verifyTotp } from "@spy4x/server/sign-in"
 import type { AuthKey } from "@spy4x/server/auth"
@@ -112,7 +113,7 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
           return true
         })
       } catch (error) {
-        console.error(error)
+        logger.error(`cannot confirm a second factor`, { error })
         return false
       }
     },
@@ -144,7 +145,7 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
           return true
         })
       } catch (error) {
-        console.error(error)
+        logger.error(`cannot disconnect the second factor`, { error })
         return false
       }
     },

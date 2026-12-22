@@ -1,5 +1,5 @@
 import { Fragment, type JSX } from "preact"
-import { useEffect } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
 import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
@@ -69,7 +69,7 @@ export function EmailBanner(
           size="sm"
           class={TOUCH_TARGET}
         >
-          {t.t(`EmailScreen.enterCode`)}
+          {t.t(`EmailScreen.verify`)}
         </Button>
       }
     >
@@ -179,6 +179,13 @@ export function EmailDialog(
     onStepChange(null)
     onClose?.()
   }
+  // The screen may unmount with the dialog open (another section opens): that closes it too, so
+  // the password typed here does not wait for the next opening.
+  const open = useRef({ step, onClose })
+  open.current = { step, onClose }
+  useEffect(() => () => {
+    if (open.current.step !== null) open.current.onClose?.()
+  }, [])
   // A request that went through moves the dialog on to the code; a code that went through closes
   // it. Focus then lands in the code field, or goes back to the button that opened the dialog.
   useSucceeded(pending.change, Boolean(errors.change), () => {
@@ -199,7 +206,7 @@ export function EmailDialog(
   const providerNames = providerProof ? proofMethods(providerProof, t) : ``
   const title = t.t(
     step === "code"
-      ? `EmailScreen.enterCode`
+      ? `OnboardingCard.emailTitle`
       : hasEmail
       ? `EmailScreen.changeTitle`
       : `EmailScreen.addTitle`,
@@ -260,7 +267,7 @@ export function EmailDialog(
                     busy={pending.verify}
                     busyLabel={t.t(`SignUpCodeScreen.checking`)}
                   >
-                    {t.t(`EmailScreen.confirm`)}
+                    {t.t(`EmailScreen.verify`)}
                   </Button>
                 </DialogActions>
               </Stack>

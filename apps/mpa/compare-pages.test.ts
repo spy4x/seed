@@ -6,7 +6,14 @@ import Layout from "./routes/_layout.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
 import { handler as comparePageHandler } from "./routes/[[lang]]/compare/[slug].tsx"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
-import { ALTERNATIVES_POSTS, CHECKED_ON, COMPARE_PAGES, comparePageHead } from "./compare-data.tsx"
+import {
+  ALTERNATIVES_POSTS,
+  CHECKED_ON,
+  COMPARE_PAGES,
+  comparePageHead,
+  GUIDE_POSTS,
+  PRODUCTS,
+} from "./compare-data.tsx"
 import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
@@ -21,6 +28,13 @@ const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
 } as Deno.ServeHandlerInfo<Deno.NetAddr>
+
+/** The starters with a page and no column on /compare: slug and name. */
+const MORE_STARTERS = [
+  [`create-t3-app`, `create-t3-app`],
+  [`bullet-train`, `Bullet Train`],
+  [`ixartz-saas-boilerplate`, `ixartz SaaS Boilerplate`],
+] as const
 
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
@@ -51,7 +65,8 @@ function comparisonTable(html: string) {
   const body = table.match(/<tbody\b[\s\S]*?<\/tbody>/)?.[0] ?? ""
   const headers = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)]
     .slice(1)
-    .map((match) => textOf(match[1].replace(/<span\b[\s\S]*?<\/span>/g, "")))
+    // Drops the "Ours" note; a dense table wraps each name in a span of its own.
+    .map((match) => textOf(match[1].replace(/<span\b[^>]*\btext-xs\b[\s\S]*?<\/span>/g, "")))
   const rows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) => {
     const th = row.match(/<th\b[^>]*>([\s\S]*?)<\/th>/)?.[1] ?? ""
     return {
@@ -87,7 +102,7 @@ describe("the page of Seed against one alternative", () => {
 
   it("shows on each page the values /compare shows for Seed and that product, row by row", async () => {
     const full = comparisonTable((await get(`/compare`)).html)
-    for (const page of COMPARE_PAGES) {
+    for (const page of COMPARE_PAGES.filter(({ product }) => full.headers.includes(product))) {
       const { status, html } = await get(`/compare/${page.slug}`)
       const column = full.headers.indexOf(page.product)
       const own = comparisonTable(html)
@@ -98,6 +113,128 @@ describe("the page of Seed against one alternative", () => {
         full.rows.map(({ capability, values }) => [capability, [values[0], values[column]]]),
       )
     }
+  })
+
+  it("answers each page of a starter with no column on /compare in every language, with Seed and the product as the two columns", async () => {
+    const full = comparisonTable((await get(`/compare`)).html)
+    for (const [slug, product] of MORE_STARTERS) {
+      for (const language of SITE_LANGUAGES) {
+        const { status, html } = await get(localePath(language, `/compare/${slug}`))
+        const h1 = textOf(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? ``)
+        const own = comparisonTable(html)
+
+        expect(status, `${language} ${slug}`).toBe(200)
+        expect(h1, `${language} ${slug}`).toContain(product)
+        expect(own.headers, `${language} ${slug}`).toEqual([`Seed`, product])
+        expect(own.rows.length, `${language} ${slug}`).toBe(full.rows.length)
+      }
+    }
+  })
+
+  it("keeps the /compare table at Seed and the five starters it had, none of the new ones as a column", async () => {
+    const { headers, rows } = comparisonTable((await get(`/compare`)).html)
+
+    expect(headers).toEqual([
+      `Seed`,
+      `ShipFast`,
+      `Supastarter`,
+      `Makerkit`,
+      `Next.js SaaS Starter`,
+      `Open SaaS`,
+    ])
+    for (const { values } of rows) expect(values.length).toBe(headers.length)
+  })
+
+  it("shows the note that explains the page's product, and /compare the one for its own columns", async () => {
+    const ops = `Monitoring and backups`
+
+    expect(await noteOf(`/compare/ixartz-saas-boilerplate`, ops)).toBe(
+      `ixartz SaaS Boilerplate: Sentry and Checkly, no backups listed`,
+    )
+    expect(await noteOf(`/compare/makerkit`, ops)).toBe(`Makerkit: Sentry, no backups listed`)
+    expect(await noteOf(`/compare/supastarter`, ops)).toBe(
+      `Supastarter: Sentry, no backups listed`,
+    )
+    expect(await noteOf(`/compare`, ops)).toBe(
+      `Supastarter: Sentry, no backups listed. Makerkit: Sentry, no backups listed`,
+    )
+  })
+
+  it("joins every note that explains a shown product: none, one or several", async () => {
+    const uploads = `File uploads`
+    const seed = `Seed: images and PDFs on notes, profile pictures`
+
+    expect(await noteOf(`/compare`, uploads)).toBe(`${seed}. Makerkit: Supabase kit only`)
+    expect(await noteOf(`/compare/makerkit`, uploads)).toBe(
+      `${seed}. Makerkit: Supabase kit only`,
+    )
+    expect(await noteOf(`/compare/shipfast`, uploads)).toBe(seed)
+    expect(await noteOf(`/compare/shipfast`, `Password sign-in`)).toBe(``)
+    expect(await noteOf(`/ja/compare/shipfast`, `ファイルアップロード`)).toBe(
+      `Seed：メモの画像とPDF、プロフィール写真`,
+    )
+  })
+
+  it("names no starter but Seed and the page's own on its table, method, fit and notes", async () => {
+    const starters = new Set([...PRODUCTS, ...COMPARE_PAGES.map(({ product }) => product)])
+    for (const { slug, product } of COMPARE_PAGES) {
+      const { html } = await get(`/compare/${slug}`)
+      const section = textOf(
+        html.slice(html.indexOf(`id="table"`), html.indexOf(`id="alternatives"`)),
+      )
+
+      for (const other of starters) {
+        if (other === `Seed` || other === product) continue
+        expect(section, `${slug} names ${other}`).not.toContain(other)
+      }
+    }
+  })
+
+  it("points each page's method note at a heading that page has", async () => {
+    for (const { slug } of COMPARE_PAGES) {
+      const { html } = await get(`/compare/${slug}`)
+      const heading = html.match(/linked under &quot;(.+?)&quot;/)?.[1]
+      const headings = [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => textOf(m[1]))
+
+      expect(heading, slug).toBeDefined()
+      expect(headings, slug).toContain(heading!)
+    }
+  })
+
+  it("caps a page's table at the notes' width and leaves /compare's table full width", async () => {
+    const wrapper = (html: string) =>
+      html.match(/<div class="([^"]*)"><p [^>]*data-e2e="comparison-title"/)?.[1]
+
+    expect(wrapper((await get(`/compare/shipfast`)).html)).toContain(`max-w-3xl`)
+    expect(wrapper((await get(`/compare`)).html)).not.toContain(`max-w-3xl`)
+  })
+
+  it("keeps the Next.js SaaS Starter and Open SaaS star counts on /compare, off a page's fit", async () => {
+    expect((await get(`/compare`)).html).toContain(`16,000 GitHub stars`)
+    expect((await get(`/compare/shipfast`)).html).not.toContain(`16,000`)
+  })
+
+  it("dates a new page by the day it was read, and the pages checked before and /compare by CHECKED_ON", async () => {
+    const dateModified = async (path: string) =>
+      jsonLdGraph((await get(path)).html).find((entity) => entity[`@type`] === `WebPage`)
+        ?.dateModified
+
+    expect(await dateModified(`/compare/create-t3-app`)).toBe(`2026-12-16`)
+    expect(await dateModified(`/compare/shipfast`)).toBe(CHECKED_ON)
+    expect(await dateModified(`/compare`)).toBe(CHECKED_ON)
+    const page = (await get(`/compare/create-t3-app`)).html
+    expect(page).toContain(`datetime="2026-12-16"`)
+    expect(textOf(page.match(/<caption\b[\s\S]*?<\/caption>/)?.[0] ?? ``)).toContain(`16 Dec 2026`)
+    expect((await get(`/compare/shipfast`)).html).toContain(`datetime="${CHECKED_ON}"`)
+  })
+
+  it("shows the day a new starter's pages were read on its card, and the old day on the older cards", async () => {
+    const { html } = await get(`/compare`)
+    const card = (id: string) =>
+      textOf(html.match(new RegExp(`<article id="${id}"[\\s\\S]*?</article>`))?.[0] ?? ``)
+
+    expect(card(`bullet-train`)).toContain(`Pages read on 16 Dec 2026`)
+    expect(card(`shipfast`)).toContain(`Pages read on 16 Oct 2026`)
   })
 
   it("answers /compare/build-it-yourself with a 404, as it has no column to set beside Seed's", async () => {
@@ -210,6 +347,19 @@ describe("the page of Seed against one alternative", () => {
     }
   })
 
+  it("links /compare to each guide post at its address in the page's language", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, `/compare`)
+      const { html } = await get(path)
+      const links = [...html.matchAll(/<a href="([^"]+)"[^>]*data-e2e="compare-guide-post"/g)]
+        .map((match) => match[1])
+
+      expect(links, path).toEqual(
+        GUIDE_POSTS.map(({ slugs }) => localePath(language, `/blog/${slugs[language]}`)),
+      )
+    }
+  })
+
   it("lists every page in the sitemap in every language", async () => {
     const xml = await (await handler(new Request(`${site}/sitemap.xml`), info)).text()
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
@@ -219,5 +369,14 @@ describe("the page of Seed against one alternative", () => {
         expect(locs).toContain(`${site}${localePath(language, `/compare/${slug}`)}`)
       }
     }
+  })
+
+  it("dates a page in the sitemap by the day it was read", async () => {
+    const xml = await (await handler(new Request(`${site}/sitemap.xml`), info)).text()
+    const lastmod = (path: string) =>
+      xml.match(new RegExp(`<loc>${site}${path}</loc>\\s*<lastmod>([^<]+)</lastmod>`))?.[1]
+
+    expect(lastmod(`/compare/create-t3-app`)).toContain(`2026-12-16`)
+    expect(lastmod(`/compare/shipfast`)).toContain(CHECKED_ON)
   })
 })

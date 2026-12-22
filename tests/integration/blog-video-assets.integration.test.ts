@@ -21,7 +21,7 @@ import { createBlogVideoApproval } from "../../apps/api/services/blog-video-appr
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * A cut's captions and thumbnail (#1763) against a real Postgres: which cut states take a new
+ * A cut's captions and thumbnail against a real Postgres: which cut states take a new
  * file, what a replace does to an approval, which stored objects are kept, queued for deletion or
  * deleted, and that the `blog.video-send` job hands the kept keys to the sender. The file store is
  * an in-memory fake. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in
@@ -67,6 +67,7 @@ function fakeFiles() {
     deleted,
     put: (key: string, bytes: Uint8Array) => (stored.set(key, bytes), Promise.resolve()),
     delete: (key: string) => (stored.delete(key), deleted.push(key), Promise.resolve()),
+    readRange: () => Promise.resolve(null),
   }
 }
 

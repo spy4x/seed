@@ -102,7 +102,7 @@ export const SITE_PAGES: readonly SitePage[] = [
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/compare`, compareHead, CHECKED_ON),
   ...COMPARE_PAGES.map((page) =>
-    sitePage(comparePath(page.slug), (t) => comparePageHead(t, page), CHECKED_ON)
+    sitePage(comparePath(page.slug), (t) => comparePageHead(t, page), page.checkedOn)
   ),
   sitePage(`/pricing`, pricingHead, PRICING_UPDATED),
   // Seed's own site: see docs/start-a-product.md

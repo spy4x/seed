@@ -24,10 +24,11 @@ pagamentos e painel. Em 3 de novembro de 2026, Seed, Open SaaS, o Next.js SaaS S
 ixartz SaaS Boilerplate, Apptension SaaS Boilerplate, BoxyHQ SaaS Starter Kit e Makerkit Lite estão
 sob licença MIT ou Apache-2.0. A diferença está no que cada um deixa de fora.
 
-Eu desenvolvo o Seed, então não sou neutro. Cada informação sobre outro projeto tem o link da
-página onde li, em 3 de novembro de 2026, e quando outro template serve melhor para você, eu falo.
+## Sete boilerplates gratuitos lado a lado
 
-## Quais boilerplates SaaS gratuitos existem?
+Eu desenvolvo o Seed, então leia a tabela sabendo que não sou neutro. Cada informação sobre outro
+projeto tem o link da página onde li, em 3 de novembro de 2026, e quando outro template serve melhor
+para você, eu falo.
 
 | Template                           | Licença    | Stack                        | Equipes e papéis                    | Pagamentos                     | Onde roda                                          |
 | ---------------------------------- | ---------- | ---------------------------- | ----------------------------------- | ------------------------------ | -------------------------------------------------- |
@@ -39,57 +40,70 @@ página onde li, em 3 de novembro de 2026, e quando outro template serve melhor 
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Equipes com papéis                  | Assinaturas Stripe por equipe  | Botões de Vercel, Heroku e DigitalOcean            |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | Não no Lite                         | Não no Lite                    | Qualquer host com Next.js                          |
 
-"Não citados" significa que a página do projeto não menciona. Não prova que falta, mas também não
-conte com isso.
+"Não citados" significa que a página do projeto não menciona. Pode até estar em algum canto do
+código, mas você não vai ver isso anunciado.
 
 ## Dá para cobrar assinatura no Brasil com esses templates?
 
 Dá, com uma ressalva que os reviews em inglês não contam. O Stripe [atende o Brasil][stripe-global],
-e quase todos os kits da tabela cobram via Stripe. Mas, segundo a
-[documentação do Pix no Stripe][pix] (lida em 3 de novembro de 2026), contas no Brasil aceitam Pix
-só em pagamentos avulsos: o Pix Automático, que é o Pix recorrente, não está disponível para
-empresas sediadas no Brasil. Então:
+e quase todos os kits da tabela cobram via Stripe.
 
-- **Assinatura mensal** de empresa brasileira via Stripe, hoje, é no cartão ou no boleto: a
-  [documentação do boleto no Stripe][boleto] (lida em 3 de novembro de 2026) diz que ele funciona
-  com assinaturas, para contas no Brasil. Isso vale para o Seed e para qualquer outro kit que use
-  Stripe Billing.
-- **Empresa fora do Brasil** vendendo para brasileiros pode usar o Pix Automático pelo Stripe, mas o
-  cliente paga IOF de 3,5% em compra internacional, diz a mesma página.
-- **Gateway nacional** (Asaas, Pagar.me, Mercado Pago) significa trocar o Stripe por outro
-  integrador. No Seed o código de cobrança fica concentrado no módulo billing, descrito em
-  [docs/billing.md][billing], mas a troca ainda é trabalho de dias.
+Mas, segundo a [documentação do Pix no Stripe][pix] (lida em 3 de novembro de 2026), contas no
+Brasil aceitam Pix só em pagamentos avulsos. O Pix Automático, que é o Pix recorrente, não está
+disponível para empresas sediadas no Brasil.
+
+Para uma empresa brasileira, assinatura mensal via Stripe hoje é no cartão ou no boleto. A
+[documentação do boleto no Stripe][boleto] (lida em 3 de novembro de 2026) diz que ele funciona com
+assinaturas, para contas no Brasil. Isso vale para o Seed e para qualquer outro kit que use Stripe
+Billing.
+
+Uma empresa fora do Brasil vendendo para brasileiros pode usar o Pix Automático pelo Stripe, mas o
+cliente paga IOF de 3,5% em compra internacional, diz a mesma página.
+
+Um gateway nacional (Asaas, Pagar.me, Mercado Pago) significa trocar o Stripe por outro integrador.
+No Seed o código de cobrança fica concentrado no módulo billing, descrito em
+[docs/billing.md][billing], mas a troca ainda é trabalho de dias.
 
 Sobre a LGPD: kits que rodam no seu servidor (Seed, Open SaaS com deploy manual, BoxyHQ com Docker)
 deixam você escolher onde ficam os dados. O ixartz guarda as contas dos usuários no Clerk, um
 serviço hospedado; vale colocar isso no seu mapeamento de dados.
 
-## Quando outro template é a melhor escolha?
+## Quando outro template serve melhor
 
-- **Open SaaS**, se você vende para pessoas físicas e quer Polar ou Lemon Squeezy além do Stripe.
-  O preço é adotar o framework Wasp.
-- **Next.js SaaS Starter**, se você quer uma base pequena em Next.js, para ler numa tarde.
-- **Apptension**, se o time é de Python e Django: login com segundo fator, passkeys, SSO, três
+- Open SaaS, se você vende para pessoas físicas e quer Polar ou Lemon Squeezy além do Stripe. O
+  preço é adotar o framework Wasp.
+- Next.js SaaS Starter, se você quer uma base pequena em Next.js, para ler numa tarde.
+- Apptension, se o time é de Python e Django. Vem com login com segundo fator, passkeys, SSO, três
   papéis, Stripe e admin.
-- **BoxyHQ**, se você vende para empresas grandes que exigem SAML SSO e SCIM no primeiro dia.
-  Também traz assinaturas Stripe por equipe.
+- BoxyHQ, se você vende para empresas grandes que exigem SAML SSO e SCIM no primeiro dia. Também
+  traz assinaturas Stripe por equipe.
 
-## O que o Seed traz?
+## O Seed é para equipes que pagam, no seu servidor
 
-O Seed é para um produto pago por equipes, num servidor que você controla. No `main` hoje: login
-com senha, passkeys, Google, GitHub e link por e-mail, segundo fator por app autenticador, grupos
-com quatro papéis e convites, cobrança por membro no Stripe com plano grátis e 14 dias de teste,
-painel admin em domínio próprio, armazenamento de arquivos, notificações no app, por web push e no
-Telegram, app que funciona offline e nove idiomas, português do Brasil incluído.
+No `main` hoje, você entra com senha, passkey, Google, GitHub ou link por e-mail, e um app
+autenticador serve de segundo fator. As pessoas trabalham em grupos com quatro papéis e se convidam.
 
-Os limites, sem rodeio: só Stripe, ferramentas e testes em Deno (os servidores também rodam em
-[Node e Bun][runtime]), nada de serverless, e um mantenedor só, que sou eu.
+O Stripe cobra por membro do grupo, com plano grátis e 14 dias de teste.
 
-## Por onde começar?
+O painel admin fica num domínio próprio. Tem também armazenamento de arquivos, um app que funciona
+offline e notificações no app, por web push e no Telegram.
+
+A interface está em nove idiomas, português do Brasil incluído.
+
+O que o Seed não faz:
+
+- Só cobra pelo Stripe.
+- As ferramentas e os testes pedem Deno, embora os servidores também rodem em
+  [Node e Bun][runtime].
+- Precisa de um servidor. Não roda em serverless.
+- Tem um mantenedor só, que sou eu.
+
+## Quem paga escolhe o template
 
 Responda duas perguntas: quem paga, uma pessoa ou uma equipe, e como você vai receber, cartão ou
-boleto via Stripe, ou outro gateway. A tabela cai para uma ou duas opções. Se for "equipes e Stripe", abra a
-[demo](https://app.seedsaas.com) em português, veja a
+boleto via Stripe, ou outro gateway. A tabela cai para uma ou duas opções.
+
+Se for "equipes e Stripe", abra a [demo](https://app.seedsaas.com) em português, veja a
 [comparação com kits pagos](/pt-BR/compare) e comece pelo [repositório][seed].
 
 [seed]: https://github.com/spy4x/seed

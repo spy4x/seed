@@ -113,7 +113,7 @@ function bareType(contentType: string): string {
 
 /**
  * A stored file's bytes on the admin host: its confirmed type, never sniffed. It sets the store's
- * sandbox policy, but the app-wide `securityHeaders` replaces it for now (spy4x/ts-libs#772); a
+ * sandbox policy, `sandbox; default-src 'none'`, which the app-wide `securityHeaders` keeps; a
  * file that is markup is never shown in place, only saved.
  */
 function fileBody(
@@ -166,13 +166,13 @@ const REFUSALS: Record<
     status: 409,
     error: `This is the person's only group, and everyone keeps at least one.`,
   },
-  [AdminGroupActOutcome.SubscriptionRenews]: {
-    status: 409,
-    error: `The group's subscription still renews. Its owner cancels it before a transfer.`,
-  },
   [AdminGroupActOutcome.RecipientBlocked]: {
     status: 409,
     error: `This member is blocked. Unblock them before handing the group over.`,
+  },
+  [AdminGroupActOutcome.NoAccess]: {
+    status: 403,
+    error: `Your account can no longer act in the operator area. Sign in again.`,
   },
 }
 
@@ -210,7 +210,7 @@ function operatorOf(c: Context<APIContext>): AdminGroupOperator {
  *   operator before it answers, and answers 403 unless `Sec-Fetch-Site` is `same-origin`, since a
  *   GET that writes the operator's audit row must not be one another site can start. A file is
  *   found only through its own group's path. Every answer carries the confirmed type and `nosniff`;
- *   its sandbox policy is replaced by the app's own for now (spy4x/ts-libs#772).
+ *   its own `sandbox; default-src 'none'` policy is kept by the app-wide headers.
  * - `GET /groups/:id/widgets/:widgetId?from=&to=&timeZone=` is one overview widget's data in the
  *   default layout, the same counts a member's overview shows. Never a member's layout.
  */
@@ -267,21 +267,21 @@ export function createAdminGroupsRoutes(
     app.get(`/groups/:id/widgets/:widgetId`, limit, async (c) => {
       const groupId = c.req.param(`id`)
       if (!isUuid(groupId)) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
-      let request: NoteWidgetRequest
+      let data
       try {
-        request = parseNoteWidgetRequest({
+        const request = parseNoteWidgetRequest({
           groupId,
           from: c.req.query(`from`),
           to: c.req.query(`to`),
           timeZone: c.req.query(`timeZone`),
         })
+        data = await groups.widget(groupId, c.req.param(`widgetId`), request)
       } catch (error) {
         if (error instanceof NoteError) {
           return errorResponse(c, `bad_request`, { message: error.message })
         }
         throw error
       }
-      const data = await groups.widget(groupId, c.req.param(`widgetId`), request)
       if (data === null) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
       return c.json(data)
     })

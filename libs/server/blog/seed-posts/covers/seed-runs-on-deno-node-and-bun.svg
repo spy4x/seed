@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x2=".36" y2="1">
+      <stop stop-color="#eeebf3" />
+      <stop offset="1" stop-color="#ddd8e7" />
+    </linearGradient>
+    <linearGradient id="hill" x1=".25" y1=".1" x2=".83" y2=".8">
+      <stop stop-color="#e0d5ee" />
+      <stop offset=".54" stop-color="#cdbadd" />
+      <stop offset="1" stop-color="#ac95c4" />
+    </linearGradient>
+    <linearGradient id="clay">
+      <stop stop-color="#e5dfd9" />
+      <stop offset=".22" stop-color="#faf6ed" />
+      <stop offset=".49" stop-color="#eee9e3" />
+      <stop offset=".76" stop-color="#cfc7c4" />
+      <stop offset="1" stop-color="#a39aa4" />
+    </linearGradient>
+    <linearGradient id="leaf" x2=".9" y2=".55">
+      <stop stop-color="#ae73d5" />
+      <stop offset="1" stop-color="#59168B" />
+    </linearGradient>
+    <linearGradient id="blade" x1="1" y1="0" x2=".12" y2=".85">
+      <stop stop-color="#9954c9" />
+      <stop offset="1" stop-color="#59168B" />
+    </linearGradient>
+    <linearGradient id="wood" x2=".25" y2="1">
+      <stop stop-color="#dfd3c5" />
+      <stop offset="1" stop-color="#baab9e" />
+    </linearGradient>
+    <filter id="haze" x="-40%" y="-80%" width="180%" height="260%">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <filter id="soft" x="-25%" y="-50%" width="150%" height="200%">
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
+    <pattern id="shingle" width="89" height="48" patternUnits="userSpaceOnUse"
+      patternTransform="rotate(12)">
+      <path fill="#a49aa0"
+        d="m2 9 4-5 9 2 2 4-8 3zm32 25 8-5 8 3-1 4-11 2zm28-16 5-6 11 1 3 5-12 3z" />
+      <path fill="#f7f2e9"
+        d="m24 17 6-6 10 1 3 5-9 4zm27 6 6-2 4 4-7 2zm16 14 4-6 10-1 5 6-8 4zM5 28l8-5 7 3-3 4-10 1z" />
+      <path fill="#817682" d="m44 6 4-3 6 3-5 2zM9 41l6-5 10 3-5 4zm66-16 4-2 4 3-5 1z" />
+      <path fill="#b9ada9" d="m21 25 8-3 4 4-3 4-9-1zM55 40l6-5 5 4-3 4-8 1zM25 4l7-3 6 3-8 3z" />
+      <path fill="#eee7de" d="m3 8 4-4 8 2-5 3zm32 25 7-4 7 3-8 2zm29-16 4-5 9 1-5 4z" />
+    </pattern>
+    <g id="tuft">
+      <path fill="#71528e" opacity=".22" d="M0 0Q20-4 43 4 16 7 0 0" />
+      <path fill="#8155a3" d="M0 0Q-17-4-24-24-5-18 0 0" />
+      <path fill="#9b73bc" d="M0 0Q-12-26 2-43 10-20 0 0" />
+      <path fill="#684183" d="M0 0Q4-21 24-25 17-5 0 0" />
+    </g>
+    <g id="rock">
+      <ellipse cx="9" cy="1" rx="26" ry="5" fill="#594269" opacity=".23" />
+      <path fill="#897d91" d="m-19-3 8-11 14-4 13 6 5 11-11 4-21-1z" />
+      <path fill="#b3a9b6" d="m-19-3 8-11 14-4 1 8-7 11-8 1z" />
+      <path fill="#e2dce0" d="m-11-14 14-4 13 6-12 2z" />
+    </g>
+  </defs>
+
+  <path fill="url(#sky)" d="M0 0h1600v900H0z" />
+  <ellipse cx="864" cy="674" rx="544" ry="95" fill="#58406e" opacity=".19" filter="url(#haze)" />
+  <path fill="#9983b0"
+    d="M265 614C323 558 441 559 563 480S813 373 937 388C1091 406 1120 473 1268 528S1469 647 1354 700C1178 783 901 768 692 749S166 710 265 614Z" />
+  <path fill="url(#hill)"
+    d="M265 609C323 553 441 554 563 475S813 368 937 383C1091 401 1120 468 1268 523S1469 642 1354 695C1178 778 901 763 692 744S166 705 265 609Z" />
+  <path fill="#9376ac" opacity=".22"
+    d="M946 384C1091 401 1120 468 1268 523S1469 642 1354 695C1259 740 1130 755 1011 755 1177 722 1272 655 1182 575 1084 488 1080 431 946 384Z" />
+  <path fill="#f8f3fe" opacity=".25"
+    d="M265 609C323 553 441 554 563 475S813 368 937 383C747 374 697 454 568 513 453 566 324 561 265 609Z" />
+  <g fill="none" stroke="#f9f5ff" stroke-width="2" opacity=".32" stroke-linecap="round">
+    <path d="M419 559Q515 538 601 482T780 401M561 526q63-24 111-60" />
+    <path d="M423 689q146 30 287-40 60-30 90-89M524 699q94 0 187-42" />
+    <path d="M975 553q5 57 75 105t59 81M1002 594q15 23 43 41M1200 509q130 50 159 90" />
+  </g>
+
+  <!-- Pale gravel winding around the east slope -->
+  <defs>
+    <path id="trail"
+      d="M974 449C1021 451 1097 467 1124 494 1151 521 1116 543 1143 567 1185 604 1331 592 1413 636 1413 663 1370 691 1311 712 1267 657 1118 673 1057 606 1012 557 1090 519 1061 494 1041 477 998 467 957 464Z" />
+  </defs>
+  <use href="#trail" fill="#d8cec9" />
+  <use href="#trail" fill="url(#shingle)" />
+  <g fill="#887993">
+    <path
+      d="m1065 489 6-3 6 3-5 3zm-8 39 7-5 5 6-8 2zm77 55 11-4 7 6-10 5zm100 29 12-7 10 6-3 6-14 1zm-117 4 7-7 16 4-3 7-17 1zm175 64 8-7 13 3 2 7-15 3zm69-34 13-6 11 7-6 6-15-1z" />
+    <path
+      d="m1040 611 7-4 6 5-5 3zm112-62 5-4 6 4-7 3zm-14-36 7-3 5 4-8 2zm87 78 6-3 7 4-6 3zm-57 80 8-4 9 5-8 3zm103 33 10-5 10 7-12 3z" />
+  </g>
+  <g fill="#fcf8ef">
+    <path
+      d="m1078 581 6-7 13 1 4 7-14 4zm32-42 7-5 9 4-3 5-10 1zm44 87 10-8 15 4 4 5-13 6zm83 24 14-6 13 5-3 7-19 1zm65-20 10-5 15 4 3 7-18 2zm35 48 7-9 16 1 5 7-11 6z" />
+  </g>
+
+  <!-- Cut limestone treads -->
+  <defs>
+    <g id="stones">
+      <path d="M743 450 774 439 809 441 817 450 795 459 756 459Z" />
+      <path d="m666 471 26-15 32-2 20 8-3 11-40 9-29-2z" />
+      <path d="m617 498 17-16 30 1 28 12-7 12-39 7-28-7z" />
+      <path d="m578 529 19-12 33 1 32 14-5 12-32 8-45-9z" />
+      <path d="m507 557 29-14 33 4 27 18-8 13-46 5-34-14z" />
+      <path d="m407 579 37-10 40 6 22 23-16 13-53 2-30-18z" />
+      <path d="m321 619 25-20 36 1 34 22-4 18-35 12-49-11z" />
+      <path d="m275 666 28-18 38 9 29 20-4 13-22 6-44-13z" />
+    </g>
+  </defs>
+  <use href="#stones" transform="translate(9 12)" fill="#654e75" opacity=".32"
+    filter="url(#soft)" />
+  <use href="#stones" y="8" fill="#968a93" stroke="#968a93" stroke-width="4"
+    stroke-linejoin="round" />
+  <use href="#stones" y="4" fill="#b1a6a7" stroke="#b1a6a7" stroke-width="4"
+    stroke-linejoin="round" />
+  <use href="#stones" fill="#f3efe9" stroke="#faf7f1" stroke-width="4" stroke-linejoin="round" />
+  <path fill="#dcd5d2"
+    d="m326 620 20-17 13 1-12 5zm84-39 34-9 19 4-21-1zm130-4 31-2 14-6-2 6zm48-47 12-10 22 2-17 1zm52-43 16-1 12 5zM300 654l24 3 12 8z" />
+
+  <!-- Timber sleepers -->
+  <defs>
+    <g id="boards" stroke-linejoin="round" stroke-width="4">
+      <path d="m852 482 80-2 4 11-84 3z" />
+      <path d="m847 503 90-3 1 14-96 5z" />
+      <path d="m832 526 100 1-6 17-104-2z" />
+      <path d="m808 550 110 5-10 20-116-6z" />
+      <path d="m781 579 121 9-10 23-128-10z" />
+      <path d="m756 615 135 9-4 26-143-9z" />
+      <path d="m741 657 148 6 5 30-155-5z" />
+      <path d="m741 705 158 4 11 35-166-3z" />
+    </g>
+  </defs>
+  <use href="#boards" x="10" y="13" fill="#5c4468" opacity=".4" filter="url(#soft)" />
+  <use href="#boards" y="9" fill="#73656a" stroke="#73656a" />
+  <use href="#boards" y="5" fill="#938179" stroke="#938179" />
+  <use href="#boards" fill="url(#wood)" stroke="#d8cabb" />
+  <g stroke="#89776f" fill="none" stroke-width="1.6" opacity=".65" stroke-linecap="round">
+    <path d="m867 487 38-2m-48 25q26 1 49-4l20 1m-88 26 32 1q17-3 42 3" />
+    <path d="M812 558q24 4 43 1t48 6m-95-1 26 1m-53 22q47 7 62 5t43 4m-105-2 37 4m34 2 14 1" />
+    <path d="M756 631q28 3 52 2t42 6l28 1m-110-18 20 2m45 6q15-3 32 2" />
+    <path d="M748 666q52 1 67 5t62 1m-130 7 31 1q25-5 38 0t67 5m-56-6q13-5 30 1-16 3-30-1z" />
+    <path
+      d="M750 713q31 0 49 5t58 1l35 1m-139 8 15-1q25-8 49 0t81 4m-112 3 23 1m-29-7q11-5 23 1-14 3-23-1z" />
+  </g>
+  <g fill="#695c60" stroke="#ecdfd4" stroke-width="1">
+    <defs>
+      <ellipse id="pin" rx="3.4" ry="2.4" />
+    </defs>
+    <use href="#pin" x="759" y="720" />
+    <use href="#pin" x="886" y="724" />
+    <use href="#pin" x="755" y="672" />
+    <use href="#pin" x="876" y="678" />
+    <use href="#pin" x="765" y="628" />
+    <use href="#pin" x="874" y="636" />
+    <use href="#pin" x="789" y="590" />
+    <use href="#pin" x="881" y="599" />
+    <use href="#pin" x="816" y="560" />
+    <use href="#pin" x="897" y="565" />
+    <use href="#pin" x="840" y="534" />
+    <use href="#pin" x="913" y="536" />
+  </g>
+
+  <use href="#tuft" transform="translate(500 536) scale(.72)" />
+  <use href="#rock" transform="translate(483 539) scale(.54)" />
+  <use href="#tuft" transform="translate(655 444) scale(.58)" />
+  <use href="#rock" transform="translate(671 446) scale(.4)" />
+  <use href="#tuft" transform="translate(731 539) scale(.8)" />
+  <use href="#rock" transform="translate(714 545) scale(.72)" />
+  <use href="#rock" transform="translate(740 550) scale(.34)" />
+  <use href="#tuft" transform="translate(552 661) scale(1.08)" />
+  <use href="#rock" transform="translate(524 668) scale(1.18)" />
+  <use href="#rock" transform="translate(556 674) scale(.52)" />
+  <use href="#rock" transform="translate(609 626) scale(.38)" />
+  <use href="#tuft" transform="translate(1016 643) scale(.94)" />
+  <use href="#rock" transform="translate(996 648) scale(.66)" />
+  <use href="#tuft" transform="translate(1189 538) scale(.72)" />
+  <use href="#rock" transform="translate(1208 544) scale(.86)" />
+  <use href="#rock" transform="translate(1236 548) scale(.39)" />
+  <use href="#rock" transform="translate(1152 711) scale(.54)" />
+  <use href="#rock" transform="translate(1174 706) scale(.27)" />
+  <path fill="none" stroke="#9073a8" stroke-width="3" stroke-linecap="round" opacity=".68"
+    d="m443 652-6-6m7 5 4-10m137-43-3-6m4 5 5-5m74 87-5-9m7 8 5-12m-46 29 4-5m117-203-3-7m5 5 5-6m225 51-3-7m5 6 5-9m72 180-6-8m8 8 5-10m209-119-3-7m6 7 5-8" />
+
+  <!-- Porcelain and dark earth -->
+  <ellipse cx="939" cy="450" rx="120" ry="27" fill="#54366e" opacity=".24" filter="url(#soft)" />
+  <ellipse cx="901" cy="449" rx="77" ry="19" fill="#49305e" opacity=".39" filter="url(#soft)" />
+  <path fill="url(#clay)" d="M810 350H990L974 440C969 476 838 476 828 440Z" />
+  <path fill="#726471" opacity=".22" d="M810 352H990L986 378C958 407 840 402 817 378Z" />
+  <path fill="url(#clay)" d="M800 335H1000V358C1000 396 800 396 800 358Z" />
+  <ellipse cx="900" cy="335" rx="100" ry="30" fill="#fffbf3" />
+  <ellipse cx="900" cy="335" rx="87" ry="23" fill="#958894" />
+  <path fill="#423842" d="M816 341C834 313 963 313 984 341 963 364 836 364 816 341Z" />
+  <path fill="#685860"
+    d="m840 337 11-5 11 4-8 4zm74-8 10-3 6 5-12 2zm25 15 6-5 12 2-4 4zm-60 4 8-5 8 4-6 3z" />
+  <path fill="#a59893"
+    d="m865 331 6-2 4 3-8 1zm52 17 7-3 6 3-7 2zm-67-3 5-2 5 3-6 1zm106-11 5-1 3 3-6 1z" />
+
+  <!-- Two folded leaves and a new shoot -->
+  <path fill="#4c1576"
+    d="M894 340C894 289 879 262 834 241L838 234Q881 250 897 282 912 231 966 200L970 208C920 244 905 277 906 340Q901 345 894 340Z" />
+  <path fill="url(#leaf)" d="M871 260C816 276 738 254 695 173 771 156 859 170 871 260Z" />
+  <path fill="#59168B" d="M695 173Q795 192 871 260C808 277 739 248 695 173Z" />
+  <path fill="#461169" d="M722 190Q823 230 871 260C804 241 760 215 722 190Z" opacity=".44" />
+  <path fill="url(#blade)" d="M916 246C910 153 1009 125 1110 128 1085 215 1010 268 916 246Z" />
+  <path fill="#52137e" d="M916 246C961 201 1022 158 1110 128 1085 215 1010 268 916 246Z" />
+  <path fill="#6c259e" d="M916 246Q1023 227 1094 153C1056 224 988 263 916 246Z" />
+  <path fill="#b888da" d="M895 239C854 204 864 158 893 124 919 157 930 197 895 239Z" />
+  <path fill="#8041ae" d="M893 124Q881 184 895 239C929 198 918 156 893 124Z" />
+  <path fill="#632293" d="M893 222Q893 258 896 287L902 272Q897 242 897 218Z" />
+  <g fill="none" stroke="#d5a9ec" stroke-linecap="round">
+    <path stroke-width="2.5" d="M857 248Q797 196 710 177M929 234Q992 171 1095 134" />
+    <path opacity=".64" stroke-width="1.8"
+      d="M818 220q-12-21-38-35m10 20-35 4m212-8q13-29 40-44m-19 30 49-3m-87 31q23 1 48-6" />
+  </g>
+</svg>

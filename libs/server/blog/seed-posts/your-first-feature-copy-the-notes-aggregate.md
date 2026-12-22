@@ -11,7 +11,7 @@ tldr:
   - Every write takes a version and an idempotency key, so nothing is overwritten or done twice.
 topic: Guides
 intro: "The quickest way to learn Seed is to add a feature to it. Copy the notes aggregate layer by layer, from the database to the admin screen, and rename it to yours."
-cover: covers/your-first-feature-copy-the-notes-aggregate.webp
+cover: covers/your-first-feature-copy-the-notes-aggregate.svg
 coverAlt: "A stack of translucent violet and grey layers beside a copy of it being built, one more layer hovering into place."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -87,6 +87,9 @@ One per command and query: read the actor's role, run the rule, call the reposit
 
 List the operations once. The socket and `POST /api/call/<name>` both serve that list. A new
 aggregate writes only a list route, with no REST route per command.
+
+To let Claude read tasks, [add an MCP tool for your feature](/blog/add-mcp-server-to-your-app)
+that calls the same query handler.
 
 ### 6. Screens, in `libs/ui/`
 

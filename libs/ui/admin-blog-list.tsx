@@ -32,6 +32,7 @@ export const ADMIN_BLOG_PATHS = {
   create: `/blog/new`,
   post: (id: string) => `/blog/${encodeURIComponent(id)}`,
   channels: `/blog/channels`,
+  comments: `/blog/comments`,
 } as const
 
 /**
@@ -108,7 +109,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
     asked.current = true
     onFilter(next)
   }
-  const filtered = filter.query !== `` || filter.status !== null || filter.sharing === true
+  // What the bar's Clear would clear: the menu and the toggle, never the search.
+  const filtered = filter.status !== null || filter.sharing === true
   // Sharing shows once a channel exists: before that there is nothing to share a post on.
   const sharing = list?.sharing && list.sharing.activeChannels > 0 ? list.sharing : null
   // No post at all: the counts follow the search, so only an empty search says so.
@@ -132,13 +134,22 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
         action={newPost}
         menuDataE2E="admin-blog-list-menu"
         menu={
-          <DropdownItem
-            href={ADMIN_BLOG_PATHS.channels}
-            navigate={navigate}
-            dataE2E="admin-blog-channels"
-          >
-            {t.t(`AdminBlog.channels`)}
-          </DropdownItem>
+          <>
+            <DropdownItem
+              href={ADMIN_BLOG_PATHS.channels}
+              navigate={navigate}
+              dataE2E="admin-blog-channels"
+            >
+              {t.t(`AdminBlog.channels`)}
+            </DropdownItem>
+            <DropdownItem
+              href={ADMIN_BLOG_PATHS.comments}
+              navigate={navigate}
+              dataE2E="admin-blog-comments"
+            >
+              {t.t(`AdminBlog.comments`)}
+            </DropdownItem>
+          </>
         }
       />
       {none
@@ -271,7 +282,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                             <Button
                               variant="ghost"
                               data-e2e="admin-blog-clear"
-                              onClick={() => change(ADMIN_BLOG_NO_FILTER)}
+                              onClick={() =>
+                                change({ ...ADMIN_BLOG_NO_FILTER, query: filter.query })}
                             >
                               {t.t(`AdminBlog.clear`)}
                             </Button>

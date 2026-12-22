@@ -124,7 +124,9 @@ export function createInvitationCreateHandler(
     }
     const email = data.email === null ? null : normalizeEmail(data.email)
     if (data.email !== null && email === null) {
-      throw new GroupError("INVALID_REQUEST", "The e-mail address is invalid")
+      throw new GroupError("INVALID_REQUEST", "The e-mail address is invalid", {
+        email: { code: "email" },
+      })
     }
     if (!(await addressProven(data.actor.userId))) {
       throw new InvitationError("ADDRESS_NOT_PROVEN", INVITE_NEEDS_PROVEN_EMAIL)

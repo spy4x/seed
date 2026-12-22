@@ -7,13 +7,16 @@ import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Stack } from "@spy4x/preact-ui/layout"
+import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
 import { GroupMark } from "./group-appearance.tsx"
+import { ListLoading } from "./notes-screen.tsx"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
@@ -125,6 +128,19 @@ export function GroupsScreen(
     restoreMessage.current?.focus()
   }, [restoreError])
 
+  // After a restore the row leaves the deleted list, and focus goes to the next deleted row. With
+  // none left the whole disclosure goes, so focus goes to the restored group's own row link.
+  const groupList = useRef<HTMLUListElement>(null)
+  const deletedList = useRef<HTMLUListElement>(null)
+  const restored = useRef(restoringId)
+  restored.current = restoringId ?? restored.current
+  useFocusAfterRemoval(deletedList, deleted.map((group) => group.id), restoringId, {
+    fallback: () =>
+      groupList.current?.querySelector<HTMLElement>(
+        `[data-e2e="group-${restored.current}"] [data-e2e=group-open]`,
+      ),
+  })
+
   // A failed read with nothing to show is not "no groups": the page says so and offers a retry,
   // and "New group" waits until the list is known.
   const readFailed = groups.length === 0 && loadError !== null
@@ -169,25 +185,28 @@ export function GroupsScreen(
             </Button>
           </div>
         )
+        : groups.length === 0 && loading
+        ? <ListLoading label={t.t(`Groups.loading`)} />
         : groups.length === 0
         ? (
           <Card>
             <EmptyState
               headingLevel={2}
               inset
-              title={loading ? t.t(`Groups.loading`) : t.t(`Groups.empty`)}
-              description={loading ? undefined : error ?? t.t(`Groups.emptyHint`)}
-              action={!loading && (
+              title={t.t(`Groups.empty`)}
+              description={error ?? t.t(`Groups.emptyHint`)}
+              action={
                 <Button href={NEW_GROUP_PATH} navigate={navigate} data-e2e="group-new-empty">
                   {t.t(`Groups.new`)}
                 </Button>
-              )}
+              }
             />
           </Card>
         )
         : (
           <Card>
             <ul
+              ref={groupList}
               class="divide-y divide-subtle"
               data-e2e="group-list"
               aria-label={t.t(`Groups.listLabel`)}
@@ -223,7 +242,7 @@ export function GroupsScreen(
             </div>
             {deleted.length > 0 && (
               <Card>
-                <ul class="divide-y divide-subtle" data-e2e="deleted-group-list">
+                <ul ref={deletedList} class="divide-y divide-subtle" data-e2e="deleted-group-list">
                   {deleted.map((group) => (
                     <li
                       key={group.id}
@@ -335,6 +354,6 @@ function GroupItem(
 
 /** When a group deleted at `deletedAt` stops being restorable, as an ISO string (UTC). */
 function restorableUntil(deletedAt: string): string {
-  return new Date(new Date(deletedAt).getTime() + GROUP_RESTORE_DAYS * 24 * 60 * 60_000)
+  return new Date(new Date(deletedAt).getTime() + GROUP_RESTORE_DAYS * ONE_DAY_IN_MILLISECONDS)
     .toISOString()
 }

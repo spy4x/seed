@@ -19,11 +19,12 @@ import {
 } from "@server/billing/billing-gifts.ts"
 import { giftEndingMailJob, giftEndingsJob } from "@server/jobs/billing-notice-mail.ts"
 import type { JobHandler } from "@server/jobs/jobs.ts"
-import { insertUser, planStamps, team, withSchema } from "./group-team.ts"
+import { UserRole } from "@domain/identity"
+import { insertUser, operatorUser, planStamps, team, withSchema } from "./group-team.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
 /**
- * The daily gift endings job (#1319) against a real Postgres built from schema.sql: the mail seven
+ * The daily gift endings job against a real Postgres built from schema.sql: the mail seven
  * days before a gift ends, queued once per gift, and the one "gift expired" audit row on the
  * owner's trail when the end date passes, whichever path closes the gift.
  *
@@ -274,13 +275,14 @@ Deno.test(`gift endings: a new gift closes an expired one with its audit row, an
   await withSchema(async (sql) => {
     const { groupId, owner } = await team(sql)
     const old = await gift(sql, groupId, -DAY)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     const idempotencyKey = uuidV7()
     await claimAdminBillingAction(sql, {
       idempotencyKey,
       action: `gift`,
       groupId,
       operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
     })
     const { sequence } = await planStamps(sql, groupId)
 
@@ -289,6 +291,7 @@ Deno.test(`gift endings: a new gift closes an expired one with its audit row, an
         idempotencyKey,
         groupId,
         operatorId: operator,
+        minRole: UserRole.SUPERVISOR,
         now: NOW,
         ip: null,
         userAgent: null,
@@ -342,19 +345,21 @@ Deno.test(`gift endings: an operator's end before the end date writes no expiry 
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
     await gift(sql, groupId, 3 * DAY)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     const idempotencyKey = uuidV7()
     await claimAdminBillingAction(sql, {
       idempotencyKey,
       action: `end_gift`,
       groupId,
       operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
     })
     expect(
       await endBillingGift(sql, {
         idempotencyKey,
         groupId,
         operatorId: operator,
+        minRole: UserRole.SUPERVISOR,
         now: NOW,
         ip: null,
         userAgent: null,

@@ -15,7 +15,10 @@ Deno.test("assetlinks.json answers the app's statement as JSON when the Android 
   expect(response.status).toBe(200)
   expect(response.headers.get(`content-type`)).toMatch(/^application\/json/)
   expect(await response.json()).toEqual([{
-    relation: [`delegate_permission/common.get_login_creds`],
+    relation: [
+      `delegate_permission/common.get_login_creds`,
+      `delegate_permission/common.handle_all_urls`,
+    ],
     target: {
       namespace: `android_app`,
       package_name: `com.example.app`,

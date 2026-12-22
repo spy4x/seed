@@ -384,11 +384,13 @@ export interface AutoPostSetup {
 
 /**
  * A post's cover as an absolute address: its file on the website, else its own address, else
- * `null`.
+ * `null`. An SVG cover file gives the post's JPEG link-preview card instead, since mail apps and
+ * Telegram photos cannot show SVG.
  */
 export function blogCoverUrl(
-  post: { coverFile: string | null; coverUrl: string | null },
+  post: { slug: string; coverFile: string | null; coverUrl: string | null },
   siteUrl: string,
 ): string | null {
+  if (post.coverFile?.endsWith(`.svg`)) return `${siteUrl}/blog/og/${post.slug}.jpg`
   return post.coverFile ? `${siteUrl}/blog/covers/${post.coverFile}` : post.coverUrl
 }
