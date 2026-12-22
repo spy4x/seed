@@ -299,6 +299,7 @@ function PostBody(
               </p>
             )}
           </header>
+          <TldrBox items={post.tldr} />
           {cover && (
             <img
               src={cover.src}
@@ -319,7 +320,6 @@ function PostBody(
               <OnThisPage links={links} openFrom="xl" />
             </div>
           )}
-          <TldrBox items={post.tldr} />
           <PostSegments
             parts={parts}
             language={post.language}

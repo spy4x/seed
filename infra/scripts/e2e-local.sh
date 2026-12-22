@@ -75,8 +75,9 @@
 #
 # Needs: Deno, a container tool, `curl`, `openssl`, and the Chromium of the pinned Playwright
 # (`deno task e2e:browser`). `E2E_CHROMIUM` names another Chromium
-# binary to use instead. `E2E_LOCAL_TIMEOUT` is the deadline of one Playwright pass in seconds
-# (1500 by default).
+# binary to use instead. `E2E_LOCAL_TIMEOUT` is the deadline in seconds of the first Playwright
+# pass, or of the only one (1500 by default). `E2E_OFFLINE_TIMEOUT` is the deadline of the second
+# of two passes, the offline one (300 by default).
 #
 # Under a process cap, allow 3000 tasks: the cap counts threads, and Chromium with several
 # Playwright workers passes 500.
@@ -308,7 +309,6 @@ export DOMAIN="app.localhost:$FRONT_PORT"
 # The operator area answers only on this host, port included, as on DOMAIN.
 export ADMIN_DOMAIN="admin.localhost:$ADMIN_FRONT_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export AUTH_COOKIE_SECRET AUTH_PEPPER
 # The file store's settings (docs/files.md). The API talks to the store in memory; the browser
 # reaches it through the proxy on the app's origin, as on a deploy. The worker gets a store that
@@ -493,6 +493,8 @@ getent hosts app.localhost >/dev/null 2>&1 ||
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.
 mkdir -p "$COPY_DIR"
 cp -r e2e/fixtures "$COPY_DIR/fixtures"
+# The copy sits two folders deeper, so a fixture's import of a repository module follows.
+sed -i -e 's#from "\.\./\.\./#from "../../../../#' "$COPY_DIR"/fixtures/*.ts*
 LAUNCH=""
 [ -n "${E2E_CHROMIUM:-}" ] && LAUNCH="launchOptions: { executablePath: \"$E2E_CHROMIUM\" },"
 cat >"$COPY_DIR/playwright.config.ts" <<CONFIG
@@ -558,10 +560,12 @@ for i in "${!PASS_SERVER[@]}"; do
   [ -z "${PASS_ARGS[i]}" ] || mapfile -t ARGS <<<"${PASS_ARGS[i]%$'\n'}"
   REPORT="$ROOT/e2e/report"
   [ "$i" = 0 ] || REPORT="$ROOT/e2e/report/offline"
+  DEADLINE=${E2E_LOCAL_TIMEOUT:-1500}
+  [ "$i" = 0 ] || DEADLINE=${E2E_OFFLINE_TIMEOUT:-300}
   # In the background, so a signal reaches the traps above while Playwright runs.
   log "pass $((i + 1)) of $PASSES: running Playwright at http://app.localhost:$FRONT_PORT ($server)"
   PLAYWRIGHT_HTML_OUTPUT_DIR="$REPORT" setsid \
-    timeout --kill-after=10 "${E2E_LOCAL_TIMEOUT:-1500}" \
+    timeout --kill-after=10 "$DEADLINE" \
     deno run -A --node-modules-dir npm:playwright@1.57.0 test \
     --config="$COPY_DIR/playwright.config.ts" "${ARGS[@]}" > >(tee "$SCRATCH/pass-$i.log") 2>&1 &
   PIDS+=($!)
@@ -572,7 +576,7 @@ for i in "${!PASS_SERVER[@]}"; do
   COUNTS=$(counts "$SCRATCH/pass-$i.log" || true)
   SHOWN=$PASS_STATUS
   if [ "$PASS_STATUS" = 124 ]; then
-    COUNTS="did not finish within ${E2E_LOCAL_TIMEOUT:-1500} s${COUNTS:+, $COUNTS}"
+    COUNTS="did not finish within $DEADLINE s${COUNTS:+, $COUNTS}"
   elif [ "$PASS_STATUS" != 0 ] && grep -q "Error: No tests found" "$SCRATCH/pass-$i.log"; then
     # Playwright's own error and exit code, whatever the reporter.
     COUNTS="no test found"

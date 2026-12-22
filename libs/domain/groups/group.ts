@@ -58,7 +58,6 @@ export type GroupErrorCode =
   | "PROVIDER_PROOF_REQUIRED"
   | "ROLE_INSUFFICIENT"
   | "SAME_GROUP"
-  | "SUBSCRIPTION_RENEWS"
   | "USER_NOT_ACTIVE"
 
 export class GroupError extends Error {

@@ -55,7 +55,7 @@ import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Sign-in with Google and GitHub (#141) and the question before a provider signs anyone up (#142),
+ * Sign-in with Google and GitHub and the question before a provider signs anyone up,
  * through the real routes and sign-in against a real Postgres. The provider is a fake `fetch`: it
  * answers the token and profile requests from a table, and any other request fails the test, so
  * nothing here reaches the network.
@@ -192,7 +192,7 @@ function buildApp(
       appHandOff: memoryAppHandOff(),
     }),
   )
-  // "Try it now" (#224): a guest account signed in on the browser that asks.
+  // "Try it now": a guest account signed in on the browser that asks.
   app.post("/guest", async (c) => {
     const started = await signIn.guests.start(c, c.get("auth"))
     return c.json({ userId: "signedIn" in started ? started.signedIn.user.id : null })

@@ -39,7 +39,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { blockAfterFirstCheck } from "./late-block.ts"
 
 /**
- * Passkeys (#222) through the real routes and sign-in against a real Postgres: adding one, signing
+ * Passkeys through the real routes and sign-in against a real Postgres: adding one, signing
  * in with it, renaming and removing it, and the refusals around each. The passkeys are made in
  * software (`soft-authenticator.ts`), so every check of `@spy4x/server/webauthn` runs. The KV is a
  * map whose `take` gets and deletes in one step, as Valkey's does.
@@ -707,6 +707,20 @@ Deno.test("an added passkey stores that it is backup eligible", async () => {
     const { keyId } = await (await addPasskey(ada.visitor, new SoftPasskey(ORIGIN))).json()
 
     expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: true })
+  })
+})
+
+Deno.test("an added device-bound passkey stores that it is not backup eligible and signs in", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    passkey.synced = false
+    const { keyId } = await (await addPasskey(ada.visitor, passkey)).json()
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: false, backedUp: false })
+
+    expect((await passkeySignIn(browser(app), passkey)).status).toBe(200)
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: false, backedUp: false })
   })
 })
 

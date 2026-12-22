@@ -388,6 +388,29 @@ describe("realtime socket revocation", () => {
     h.realtime.shutdown()
   })
 
+  it("starts no second sweep while the last one still runs", async () => {
+    const reads: Array<() => void> = []
+    const h = harness({
+      entitledSession: (id) =>
+        new Promise((resolve) => reads.push(() => resolve(h.sessions.get(id)!))),
+    })
+    connect(h, 1)
+    const stop = h.realtime.startRevalidation(15_000)
+
+    await h.clock.advance(45_000)
+    await drainMicrotasks()
+    expect(reads).toHaveLength(1)
+
+    reads[0]()
+    await drainMicrotasks()
+    await h.clock.advance(15_000)
+    await drainMicrotasks()
+    expect(reads).toHaveLength(2)
+
+    stop()
+    h.realtime.shutdown()
+  })
+
   it("keeps a socket open when its session cannot be read, and logs why", async () => {
     const h = harness({ entitledSession: () => Promise.reject(new Error("db down")) })
     const socket = connect(h, 1)
