@@ -63,9 +63,9 @@ language, else the oldest, becomes the original, and the others translate it (#5
 published post's language moves its address; the editor says where, and the old address
 redirects there.
 
-A post lives at its own language's address: `/blog/<slug>` in the main language, `/<language>/blog/<slug>`
-in any other (`blogPostPath`). Its address in another language answers 301 to that one. Slugs are
-unique across languages.
+A post lives at its own language's address: `/blog/<slug>` in the main language,
+`/<language>/blog/<slug>` in any other (`blogPostPath`). Its address in another language answers 301
+to that one. Slugs are unique across languages.
 
 ## Old addresses
 
@@ -137,12 +137,13 @@ label and the footer come from the mail catalog in that language, so nobody gets
 language they did not sign up in. The publish dialog counts only those subscribers and names the
 language; with none, it offers no email (#530). An issue
 queued with `subscribers:send` in the worker container
-([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole list.
+([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole
+list.
 
 A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
-confirmed subscribers of its language at that moment) in the same transaction that queues the issue, and never
-queues one for a post where it is set: not on a retried job, not after unpublishing and publishing
-again, not when two runs race (the post is locked). The send itself is the newsletter's
+confirmed subscribers of its language at that moment) in the same transaction that queues the issue,
+and never queues one for a post where it is set: not on a retried job, not after unpublishing and
+publishing again, not when two runs race (the post is locked). The send itself is the newsletter's
 `subscribers.send-issue` job, whose send log mails each address at most once.
 
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
@@ -363,8 +364,8 @@ website does not show them yet.
   type and size, `status` (draft, approved, published) and `cut_version`. `post_video_uploads`
   holds the one upload in progress per post and kind. `blog_upload_tokens` holds the tokens, as
   hashes. Deleting a post deletes its rows and queues their files for deletion; so does a new cut
-  for the file it replaces. The demo's nightly wipe keeps the videos and the uploads, like the posts,
-  and empties the tokens with the operators who made them.
+  for the file it replaces. The demo's nightly wipe keeps the videos and the uploads, like the
+  posts, and empties the tokens with the operators who made them.
 - **The caps.** A video is at most 2 GiB and a Short at most 512 MiB, `video/mp4` or `video/webm`.
   The store checks the size and the first bytes once the parts are joined; a file that fails is
   deleted.
@@ -397,8 +398,8 @@ never a secret or a hash), `POST` with `{ "name", "expiresInDays", "password" }`
 
 ### Uploading a cut
 
-`deno task video:send <slug> <folder>` does this for you ([docs/video.md](video.md#sending-the-cut)).
-By hand, with `KIND` set to `video` or `short`:
+`deno task video:send <slug> <folder>` does this for you
+([docs/video.md](video.md#sending-the-cut)). By hand, with `KIND` set to `video` or `short`:
 
 ```sh
 API="https://admin.example.com/api/admin/blog/posts/<post-id>/videos/$KIND/uploads"
@@ -437,7 +438,10 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   60,000 words, and every range must lie inside the recording (400 `INVALID_REQUEST` with the
   field otherwise). The Short has none (400 `INVALID_REQUEST`); a post with no cut answers 404
   `VIDEO_NOT_FOUND`; a `cutVersion` that is not the current cut answers 409 `VIDEO_CUT_CHANGED`.
-  Sending it again overwrites it, and a new cut clears it. The limits are in `libs/domain/blog/videos.ts`.
+  Sending it again overwrites it, and a new cut clears it. The limits are in
+  `libs/domain/blog/videos.ts`.
+  Only operator video details include `review`. It is `null` for a Short or a cut without a review.
+  Upload-token summaries omit the field.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
   `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
   1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
@@ -456,7 +460,7 @@ them. `:kind` is `video` or `short`.
 
 | Route                                       | What                                                                                                                   |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, publish time and sends.                                                |
+| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, publish time and sends.                                        |
 | `GET /blog/posts/:id/videos/:kind/file`     | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
 | `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
 | `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
@@ -515,10 +519,10 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
-([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
-([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
-and a Short ([demo.md](demo.md)).
+Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the
+post page ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on
+this page ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has
+a video and a Short ([demo.md](demo.md)).
 
 ## On the public website
 

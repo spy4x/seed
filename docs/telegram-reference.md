@@ -14,8 +14,8 @@ in [Telegram bot](telegram.md).
 | Lifetime   | `TELEGRAM_LINK_MINUTES` (10 minutes), and it works once.                            |
 | Carried by | `t.me/<bot>?start=<code>`, whose parameter takes 64 characters at most.             |
 
-Code: `libs/server/auth/telegram.ts`. A code sent to the bot only names the account. The link needs a
-"Link" press from the same Telegram user.
+Code: `libs/server/auth/telegram.ts`. A code sent to the bot only names the account. The link needs
+a "Link" press from the same Telegram user.
 
 ## The link
 

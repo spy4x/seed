@@ -34,7 +34,7 @@ export interface BlogVideoApprovalRouteDependencies {
  * The operator's routes of a post's video and Short (docs/blog.md, "Approval"), mounted inside
  * the operator area, behind its session gate: an upload token opens none of them.
  *
- * - `GET /blog/posts/:id/videos` → `{ videos }`: each cut with its text, publish time and sends.
+ * - `GET /blog/posts/:id/videos` → `{ videos }`: each cut with its text, review, publish time and sends.
  * - `PUT /blog/posts/:id/videos/:kind` writes a draft's `{ title, description, chapters,
  *   publishAt? }` → `{ video }`; an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
  * - `GET …/:kind/file` answers the cut's bytes for the screen's player: 206 with `Content-Range`

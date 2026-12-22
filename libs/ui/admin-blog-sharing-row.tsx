@@ -222,7 +222,12 @@ export function ShareRow(
               </div>
             )
             : !automatic && !row.submitUrl && (
-              <p class="text-sm text-muted">{t.t(`AdminBlogSharing.noText`)}</p>
+              <p class="text-sm text-muted">
+                {/* The API returns a relative post link only when MPA_DOMAIN is unset. */}
+                {row.link.startsWith(`/`)
+                  ? t.t(`AdminBlogSharing.noDomain`)
+                  : t.t(`AdminBlogSharing.noText`)}
+              </p>
             )}
           <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {row.submitUrl && (
