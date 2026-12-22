@@ -35,8 +35,8 @@ The webhook keeps these rules:
   `billing.duplicate-subscription` cancels it at once and refunds its newest payment in full (a
   trial with no payment is only cancelled). The row shows when each step was done and the refund's
   id. A job the worker gave up on leaves its step's column empty: cancel or refund that
-  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no longer held for good, so the
-  new owner's takes over as usual.
+  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no
+  longer held for good, so the new owner's takes over as usual.
 - A transfer of ownership of a group whose subscription still renews queues the worker's job
   `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
   It retries with backoff while Stripe fails, and leaves alone a subscription that has ended, is

@@ -542,7 +542,7 @@
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.150.0",
     "@spy4x/email": "jsr:@spy4x/email@1.154.0",
     "@spy4x/net": "jsr:@spy4x/net@1.154.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.149.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.150.0",
     // preact-components 18.2.0 imports these as caret ranges (^1.126.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
@@ -596,7 +596,7 @@
     "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@18.2.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.149.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.154.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)

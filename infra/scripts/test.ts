@@ -139,7 +139,14 @@ export const GROUPS: TestGroup[] = [
       `tests/ci-images.test.ts`,
     ],
   },
-  { flags: [], paths: [`tests/ci-stage-install.test.ts`, `tests/load/group-plan.test.ts`] },
+  {
+    flags: [],
+    paths: [
+      `tests/ci-stage-install.test.ts`,
+      `tests/stack-database.test.ts`,
+      `tests/load/group-plan.test.ts`,
+    ],
+  },
   {
     flags: [
       `--allow-read=infra/compose,infra/configs,infra/backup`,
@@ -180,6 +187,10 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
     paths: [`infra/scripts/heavy.test.ts`],
+  },
+  {
+    flags: [`--allow-read=docs/deploy.md,tests`, `--allow-write=tests`, `--allow-run=sh`],
+    paths: [`tests/deploy-keys.test.ts`],
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
