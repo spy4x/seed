@@ -154,9 +154,11 @@ function specifiersOf(file: string, source: string): string[] {
   return found
 }
 
+const repoPath = (path: string) => path.replaceAll(`\\`, `/`)
+
 /** The repository path a local specifier points into, or `undefined` for a package. */
 function targetOf(file: string, specifier: string): string | undefined {
-  if (specifier.startsWith(`.`)) return join(dirname(file), specifier)
+  if (specifier.startsWith(`.`)) return repoPath(join(dirname(file), specifier))
   const alias = ALIASES.find(([prefix]) => specifier.startsWith(prefix))
   return alias && alias[1] + specifier.slice(alias[0].length)
 }
@@ -220,7 +222,7 @@ export async function sourceFiles(root: URL, folder: string, requiredFile: strin
     includeDirs: false,
     skip: SKIPPED_PATHS,
   })
-  for await (const entry of entries) files.push(relative(rootPath, entry.path))
+  for await (const entry of entries) files.push(repoPath(relative(rootPath, entry.path)))
   if (!files.includes(requiredFile)) {
     throw new Error(`The walk of ${folder} missed ${requiredFile}.`)
   }
@@ -235,6 +237,14 @@ const imports = (...specifiers: string[]) =>
 /** The specifiers of `file` that break a rule. */
 const breached = (file: string, ...specifiers: string[]) =>
   breachesIn(file, imports(...specifiers)).map((b) => b.specifier)
+
+Deno.test(`Windows and POSIX paths identify the same domain file and forbidden imports`, () => {
+  for (const path of [`libs\\domain\\x.ts`, `libs/domain/x.ts`]) {
+    const file = repoPath(path)
+    expect(file).toBe(`libs/domain/x.ts`)
+    expect(breached(file, `../server/a.ts`, `./y.ts`)).toEqual([`../server/a.ts`])
+  }
+})
 
 Deno.test(`a domain file importing the server or realtime packages is a breach`, () => {
   const specifiers = [`@spy4x/server/sign-in`, `@spy4x/realtime`, `@spy4x/realtime/changes`]
