@@ -382,6 +382,18 @@ describe("ForgotPasswordScreen in the browser", () => {
       .toContain("Enter a valid e-mail address")
     expect(focused()).toBe("forgot-password-email")
   })
+
+  it("keeps focus where it is when the address changes without an error", async () => {
+    await mount(<ForgotPasswordScreen {...forgotDefaults} />)
+    await act(() => Promise.resolve())
+    find("[data-e2e=forgot-password-submit]").focus()
+
+    await rerender(
+      <ForgotPasswordScreen {...forgotDefaults} email="ada@example.com" error={null} />,
+    )
+
+    expect(focused()).toBe("forgot-password-submit")
+  })
 })
 
 const resetDefaults: ResetPasswordScreenProps = {

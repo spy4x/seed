@@ -51,11 +51,15 @@ export const GROUPS: TestGroup[] = [
       `apps/admin/src`,
       `apps/worker`,
       `apps/healthcheck.test.ts`,
-      `bench`,
       `libs`,
       `e2e/fixtures`,
     ],
     ignore: TIMING_SENSITIVE,
+  },
+  // Starts processes and stops them with `Deno.kill`.
+  {
+    flags: [...APP_FLAGS, `--allow-write`, `--allow-run`],
+    paths: [`bench`],
   },
   { flags: APP_FLAGS, paths: TIMING_SENSITIVE, serial: true },
   // Fresh reads its build id from DENO_DEPLOYMENT_ID, GITHUB_SHA or CI_COMMIT_SHA when it loads.
@@ -78,7 +82,7 @@ export const GROUPS: TestGroup[] = [
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
-      `.woodpecker/release.yml,.woodpecker/deploy.yml.example`,
+      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
     ],
     paths: [
       `tests/api-error-shape.test.ts`,
@@ -117,6 +121,7 @@ export const GROUPS: TestGroup[] = [
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
       `tests/test-catalog-boundary.test.ts`,
+      `tests/ui-arrows.test.ts`,
       `tests/ui-boundary.test.ts`,
     ],
   },
@@ -134,7 +139,14 @@ export const GROUPS: TestGroup[] = [
       `tests/ci-images.test.ts`,
     ],
   },
-  { flags: [], paths: [`tests/ci-stage-install.test.ts`, `tests/load/group-plan.test.ts`] },
+  {
+    flags: [],
+    paths: [
+      `tests/ci-stage-install.test.ts`,
+      `tests/stack-database.test.ts`,
+      `tests/load/group-plan.test.ts`,
+    ],
+  },
   {
     flags: [
       `--allow-read=infra/compose,infra/configs,infra/backup`,
@@ -145,7 +157,6 @@ export const GROUPS: TestGroup[] = [
       `tests/monitoring-alerts.test.ts`,
     ],
   },
-  // infra/scripts is left out of the other tools (deno.jsonc "exclude"); its tests run here.
   {
     flags: [
       `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
@@ -183,7 +194,11 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
-    paths: [`tests/db-reset-main.test.ts`, `tests/worker-demo-admins.test.ts`],
+    paths: [
+      `tests/check-types.test.ts`,
+      `tests/db-reset-main.test.ts`,
+      `tests/worker-demo-admins.test.ts`,
+    ],
   },
   {
     flags: [
@@ -200,6 +215,11 @@ export const GROUPS: TestGroup[] = [
       `--allow-run=sh`,
     ],
     paths: [`tests/spa-sourcemaps.test.ts`],
+  },
+  // `deno info` modules and `git ls-files` run as child processes, which no grant sandboxes.
+  {
+    flags: [`--allow-read=.`, `--allow-run=deno,git`],
+    paths: [`tests/ci-lighthouse-paths.test.ts`],
   },
   // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
   {

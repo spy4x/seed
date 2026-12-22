@@ -16,19 +16,19 @@
  * run on `main`, where a red run is seen but blocks nobody and no push cancels it.
  * `docs/browser-tests.md` and `docs/woodpecker-ci-setup.md` name the specs of the set. Lighthouse
  * measures in a stage of its own, with no other step of its workflow beside it. A pull request
- * runs it only when it changes a file the website is built from (#821); the nightly run and a tag
+ * runs it only when it changes a file the website is built from; the nightly run and a tag
  * always run it, and the e2e steps run whether it ran or not. A pull request runs the smoke set
  * beside `browser`, on a Valkey service of its own, and Lighthouse after both. A pull request measures only the
- * quick pages (#876). A pull request builds the four images only when it changes what decides
+ * quick pages. A pull request builds the four images only when it changes what decides
  * whether an image builds: the four Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and
  * the workflow. A source change that breaks a bundle is caught by the push to `main`, which, like
  * a tag, always builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
  * request titled `[WIP]` runs only `install`, `check` and `secrets` (`.woodpecker/wip.yml`, copies
  * of ci.yml's), and removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps
- * as a pull request (#1058), in both workflows. A release waits for both
+ * as a pull request, in both workflows. A release waits for both
  * (`.woodpecker/release.yml`). In ci.yml, `install` writes node_modules first; `check` and the
  * stack's steps then run at once in one stage, so `integration` never waits for `check`, and no two
- * steps of a stage install into the shared checkout (#1179).
+ * steps of a stage install into the shared checkout.
  */
 
 import { expect } from "@std/expect"
@@ -137,6 +137,12 @@ Deno.test("a step runs for an event when it has no condition or one condition na
   expect(runsFor({ when: [{ event: "tag" }, { event: "pull_request" }] }, "pull_request", "x"))
     .toBe(true)
   expect(runsFor({ when: [{ event: "tag" }] }, "pull_request", "main")).toBe(false)
+})
+
+Deno.test("a tag runs a step whatever the condition's branch, as in Woodpecker 3.20.1", () => {
+  const step = { when: { event: "tag", branch: "main" } }
+  expect(runsFor(step, "tag", "x")).toBe(true)
+  expect(runsFor(step, "push", "x")).toBe(false)
 })
 
 Deno.test("a command counts only as a whole line, and a step that ignores its failure blocks nothing", () => {
@@ -456,7 +462,7 @@ const CI_RUNS: [string, string[]][] = [
 ]
 
 Deno.test("integration runs in the same stage as check, not after it, on every event that runs it", async () => {
-  // `check` takes minutes, and `integration` needs nothing it makes (#1179).
+  // `check` takes minutes, and `integration` needs nothing it makes.
   const ci = await workflow()
   let compared = 0
   for (const [event, changed] of CI_RUNS) {
@@ -740,7 +746,7 @@ Deno.test("a release waits for both CI workflows, and a deploy on a push for ci 
 
 Deno.test("no CI Valkey saves a snapshot, since the services share the checkout folder", async () => {
   // Two Valkeys saving at once in one folder collide on the same temporary file name, and the
-  // loser refuses every write until its next save: the warm-up's cleanup then answered 500 (#1270).
+  // loser refuses every write until its next save: the warm-up's cleanup then answered 500.
   for (const path of [CI, BROWSER]) {
     const services = (await workflow(path)).services ?? {}
     const valkeys = Object.entries(services).filter(([name]) => name.startsWith(`valkey`))

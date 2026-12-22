@@ -6,7 +6,7 @@
  * `@spy4x/preact-system/boundary`; this repository adds its app aliases and the `apps` folder.
  *
  * The apps themselves may hold state and call the API, so only the name rule runs over them: every
- * app draws the library's `AppShell` (through `libs/ui`), never `RailShell` on its own (#516).
+ * app draws the library's `AppShell` (through `libs/ui`), never `RailShell` on its own.
  */
 
 import { relative } from "@std/path"

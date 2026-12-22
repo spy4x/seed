@@ -371,10 +371,10 @@ const ESBUILD_FETCH = `deno bundle --platform deno -o /tmp/esbuild-fetch.js apps
 const RETRIED_ESBUILD_FETCH =
   `RUN ${ESBUILD_FETCH} || { sleep 10; ${ESBUILD_FETCH}; } || { sleep 30; ${ESBUILD_FETCH}; }`
 
-/** The images of the API on Node and Bun (#748). */
+/** The images of the API on Node and Bun. */
 const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.bun"]
 
-/** The images of the website on Node and Bun (#623). */
+/** The images of the website on Node and Bun. */
 const WEBSITE_NODE_BUN_DOCKERFILES = ["apps/mpa/dockerfile.node", "apps/mpa/dockerfile.bun"]
 
 /** The image of every `FROM` that is not pinned by a digest; an earlier stage is no image. */
@@ -603,7 +603,7 @@ Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
  * The sources the last stage copies from an earlier one that nginx may be unable to read: each
  * `COPY --from` without `--chmod` whose source no `chmod -R a+rX` of a `RUN` names. nginx runs as
  * another user than the owner, so a file the checkout made under umask 077 stays unreadable to it
- * unless the build opens it up (#1221). A source is named as the build stage sees it, under `/app`.
+ * unless the build opens it up. A source is named as the build stage sees it, under `/app`.
  */
 export function unreadableCopies(dockerfile: string): string[] {
   const lines = instructions(dockerfile)
