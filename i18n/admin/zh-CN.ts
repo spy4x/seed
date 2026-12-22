@@ -647,6 +647,8 @@ export default {
   "AdminBlogSharing.skip": "跳过…",
   "AdminBlogSharing.skipRest": "跳过其余渠道",
   "AdminBlogSharing.textFor": "{channel}的文案",
+  "AdminBlogSharing.noDomain":
+    "生成分享文案需要网站地址。请在服务器的 env 文件中设置 MPA_DOMAIN 并重新部署。",
   "AdminBlogSharing.noText": "这个类型没有现成的文案，请使用文章的导语。",
   "AdminBlogSharing.skipTitle": "这篇文章不分享到{channel}？",
   "AdminBlogSharing.reason": "原因（选填）",

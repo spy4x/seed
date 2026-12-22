@@ -707,6 +707,8 @@ export default {
   "AdminBlogSharing.skip": "Pular…",
   "AdminBlogSharing.skipRest": "Pular os demais",
   "AdminBlogSharing.textFor": "Texto para {channel}",
+  "AdminBlogSharing.noDomain":
+    "O texto para compartilhar precisa do endereço do site. Defina MPA_DOMAIN no arquivo env do servidor e faça o deploy.",
   "AdminBlogSharing.noText": "Não há texto pronto para este tipo. Use a abertura do post.",
   "AdminBlogSharing.skipTitle": "Pular {channel} neste post?",
   "AdminBlogSharing.reason": "Motivo (opcional)",

@@ -701,6 +701,8 @@ export default {
   "AdminBlogSharing.skip": "Überspringen …",
   "AdminBlogSharing.skipRest": "Rest überspringen",
   "AdminBlogSharing.textFor": "Text für {channel}",
+  "AdminBlogSharing.noDomain":
+    "Der Text zum Teilen braucht die Adresse der Website. Setze MPA_DOMAIN in der env-Datei des Servers und deploye neu.",
   "AdminBlogSharing.noText":
     "Für diesen Typ gibt es keinen fertigen Text. Nimm die Einleitung des Beitrags.",
   "AdminBlogSharing.skipTitle": "{channel} für diesen Beitrag überspringen?",

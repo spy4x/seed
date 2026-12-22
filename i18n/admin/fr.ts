@@ -716,6 +716,8 @@ export default {
   "AdminBlogSharing.skip": "Ignorer…",
   "AdminBlogSharing.skipRest": "Ignorer le reste",
   "AdminBlogSharing.textFor": "Texte pour {channel}",
+  "AdminBlogSharing.noDomain":
+    "Le texte à partager nécessite l’adresse du site. Définissez MPA_DOMAIN dans le fichier env du serveur et déployez.",
   "AdminBlogSharing.noText":
     "Pas de texte tout prêt pour ce type. Utilisez le chapeau de l’article.",
   "AdminBlogSharing.skipTitle": "Ignorer {channel} pour cet article ?",

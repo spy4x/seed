@@ -710,6 +710,8 @@ export default {
   "AdminBlogSharing.skip": "Omitir…",
   "AdminBlogSharing.skipRest": "Omitir el resto",
   "AdminBlogSharing.textFor": "Texto para {channel}",
+  "AdminBlogSharing.noDomain":
+    "El texto para compartir necesita la dirección del sitio web. Define MPA_DOMAIN en el archivo env del servidor y despliega.",
   "AdminBlogSharing.noText":
     "No hay texto preparado para este tipo. Usa la entradilla de la entrada.",
   "AdminBlogSharing.skipTitle": "¿Omitir {channel} en esta entrada?",

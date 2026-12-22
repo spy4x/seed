@@ -678,6 +678,8 @@ export default {
   "AdminBlogSharing.skip": "Skip…",
   "AdminBlogSharing.skipRest": "Skip the rest",
   "AdminBlogSharing.textFor": "Text for {channel}",
+  "AdminBlogSharing.noDomain":
+    "Sharing text needs the website's address. Set MPA_DOMAIN in the server's env file and deploy.",
   "AdminBlogSharing.noText": "No ready-made text for this type. Use the post's intro.",
   "AdminBlogSharing.skipTitle": "Skip {channel} for this post?",
   "AdminBlogSharing.reason": "Reason (optional)",
