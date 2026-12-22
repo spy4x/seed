@@ -1,16 +1,47 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 
-Deno.test("only deploy merges SSH keys, once, and setup stops on a wrong uid or read error", async () => {
+// Only this reviewed literal may reach sh. Markdown is data.
+const setup =
+  `{ id deploy >/dev/null 2>&1 || adduser --uid 1000 --disabled-password --gecos '' deploy; } &&
+   { [ "$(id -u deploy)" = 1000 ] ||
+       { echo "deploy has uid $(id -u deploy), expected 1000" >&2; false; }; } &&
+   runuser -u deploy -- sh -c '
+     set -e
+     umask 077
+     mkdir -p "$HOME/.ssh"
+     cd "$HOME/.ssh"
+     chmod 700 .
+     touch authorized_keys
+     chmod 600 authorized_keys
+     last=$(tail -c1 authorized_keys)
+     [ -z "$last" ] || echo >> authorized_keys
+     { grep -vxFf authorized_keys || [ $? -eq 1 ]; } >> authorized_keys
+   ' < ~/.ssh/authorized_keys &&`
+
+function assertReviewedSetup(guide: string) {
+  const start = guide.indexOf("{ id deploy")
+  if (start < 0 || !guide.startsWith(`${setup}\n   usermod -aG docker deploy`, start)) {
+    throw new Error("Review the deploy setup in docs/deploy.md and sync tests/deploy-keys.test.ts")
+  }
+}
+
+Deno.test("reject a changed or missing deploy setup before starting the shell", async () => {
   const guide = await Deno.readTextFile("docs/deploy.md")
-  const setup = guide.match(/\{ id deploy[^]*?(?=usermod -aG docker deploy)/)?.[0]
-  if (!setup) throw new Error("Could not find the deploy user setup in docs/deploy.md")
+  expect(() => assertReviewedSetup(guide.replace("runuser -u deploy", "true && runuser -u deploy")))
+    .toThrow("docs/deploy.md")
+  expect(() => assertReviewedSetup("")).toThrow("docs/deploy.md")
+})
+
+Deno.test("only deploy merges SSH keys, once, and setup stops on a wrong uid or read error", async () => {
+  assertReviewedSetup(await Deno.readTextFile("docs/deploy.md"))
   const dir = await Deno.makeTempDir({ dir: "tests" })
   try {
     // Only the simulated deploy shell sees the destination as its home.
     const run = (uid = 1000) =>
       new Deno.Command("sh", {
         cwd: dir,
+        clearEnv: true,
         args: [
           "-c",
           `
