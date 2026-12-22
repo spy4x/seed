@@ -387,3 +387,54 @@ describe("an answer that arrives after the sign-out", () => {
     expect((await notesOf(7)).map((n) => n.id)).toEqual(["fresh"])
   })
 })
+
+describe("the window of notes a device keeps", () => {
+  const globals = globalThis as { document?: unknown }
+  beforeEach(() => {
+    globals.document = {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+  })
+  afterEach(async () => {
+    await stopOffline()
+    delete globals.document
+  })
+
+  /** Starts the layer with a window, answers each `group.changes` call in turn, records its payload. */
+  function windowed(window: number | undefined, answers: unknown[]) {
+    const payloads: unknown[] = []
+    const query = (_name: string, payload: unknown) => {
+      payloads.push(payload)
+      return Promise.resolve(answers.shift())
+    }
+    const layer = startOffline(
+      7,
+      { calls: { command: () => settleNever(), query }, canSend: () => true },
+      browser().storage,
+      window,
+    )
+    return { layer, payloads }
+  }
+
+  it("sends the window on a full read only, and the plain request on a later pull", async () => {
+    const { layer, payloads } = windowed(500, [changes(0, 3), changes(3, 4)])
+
+    await layer.copy.pull(groupId)
+    await layer.copy.pull(groupId)
+
+    expect(payloads).toEqual([{ groupId, after: 0, window: 500 }, { groupId, after: 3 }])
+  })
+
+  it("sends exactly the group and cursor when no window is set, or it is 0", async () => {
+    for (const window of [undefined, 0]) {
+      const { layer, payloads } = windowed(window, [changes(0, 3)])
+
+      await layer.copy.pull(groupId)
+      await stopOffline({ forget: true })
+
+      expect(payloads).toEqual([{ groupId, after: 0 }])
+    }
+  })
+})

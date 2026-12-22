@@ -415,6 +415,33 @@ describe("a blog post", () => {
     expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
   })
 
+  it("edges a body picture in dark mode, as its text chunk is the body's Prose child (#807)", async () => {
+    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(css).toMatch(
+      /\.dark \[data-e2e="blog-post-body"\] > \.pc-prose img \{\s*border: 1px solid var\(--color-border-subtle\);/,
+    )
+    expect(body).toMatch(/data-e2e="blog-post-body"><div class="pc-prose[ "]/)
+  })
+
+  it("puts In short before the cover, so a phone shows it on the first screen (#807)", async () => {
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+    const inShort = body.search(/>\s*In short\s*</)
+    const cover = body.indexOf(`data-e2e="blog-post-cover"`)
+
+    expect(inShort).toBeGreaterThan(0)
+    expect(cover).toBeGreaterThan(inShort)
+  })
+
+  it("still draws the cover of a post with no key points, and no In short box", async () => {
+    const post = { ...FULL, tldr: [] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toContain(`data-e2e="blog-post-cover"`)
+    expect(body).not.toMatch(/>\s*In short\s*</)
+  })
+
   it("loads the code-copy island for a real pre block but not for a preview tag", async () => {
     const withCode = {
       ...FULL,

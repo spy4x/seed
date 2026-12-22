@@ -14,8 +14,7 @@ describe(`the Lighthouse run's blog`, () => {
     const measured = (JSON.parse(await read(`./lighthouserc.json`)).ci.collect.url as string[])
       .map((url) => new URL(url).pathname)
       .filter((path) => path.startsWith(`/blog/`))
-    expect(measured).toHaveLength(1)
-    expect(measured).toEqual(posts.map((post) => `/blog/${post.fields.slug}`))
+    expect([...measured].sort()).toEqual(posts.map((post) => `/blog/${post.fields.slug}`).sort())
     for (const post of posts) {
       expect(post.publishAt.getTime()).toBeLessThanOrEqual(Date.now())
       expect(post.fields.bodyMd).toMatch(/^## /m)
@@ -23,6 +22,16 @@ describe(`the Lighthouse run's blog`, () => {
       expect(post.fields.bodyMd).toMatch(/^\| .+ \|$/m)
       expect(post.fields.bodyMd).toMatch(/\]\(https:\/\//)
     }
+  })
+
+  it(`measures a fixture post with an interactive figure, so island hydration is measured`, async () => {
+    const figures = (await Array.fromAsync(
+      Deno.readDir(fromFileUrl(new URL(`../islands/post/`, import.meta.url))),
+    )).map((file) => file.name.replace(/\.tsx$/, ``))
+    const tags = (await fixtures()).flatMap((post) =>
+      [...post.fields.bodyMd.matchAll(/^<(\w+)[^>]*\/>$/gm)].map((match) => match[1])
+    )
+    expect(tags.filter((tag) => figures.includes(tag)).length).toBeGreaterThan(0)
   })
 
   it(`lets the blog API read only its fixture folder, never Seed's posts`, async () => {

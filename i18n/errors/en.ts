@@ -202,7 +202,6 @@ export default {
   "Reason.SLUG_TAKEN": "This address is taken. Pick a different one.",
   "Reason.SLUG_UNCHANGED": "That's already the address.",
   "Reason.SOURCE_NOT_FOUND": "This source no longer exists.",
-  "Reason.SUBSCRIPTION_RENEWS": "Cancel the group's subscription before you transfer it.",
   "Reason.TAG_LIMIT_REACHED": "This group can't have any more tags. Delete one first.",
   "Reason.TAG_NAME_TAKEN": "A tag with this name already exists.",
   "Reason.TAG_NOT_FOUND": "This tag no longer exists.",

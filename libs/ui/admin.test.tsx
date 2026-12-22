@@ -429,6 +429,28 @@ describe("the admin user list", () => {
     expect(has(".border-dashed")).toBe(false)
   })
 
+  it("clears the filters from the empty state as the bar does, keeping the search, and only while one is set", async () => {
+    const calls: unknown[][] = []
+    const none = { users: [], total: 0, page: 1, pageSize: 25 }
+    await mount(
+      <AdminUsersScreen
+        {...listProps(calls, { list: none, filter: { ...ADMIN_NO_FILTER, query: "zed" } })}
+      />,
+    )
+    expect(has("[data-e2e=admin-users-clear]")).toBe(false)
+
+    const filter: AdminUserFilter = {
+      ...ADMIN_NO_FILTER,
+      query: "zed",
+      role: UserRole.OPERATOR,
+      account: "full",
+      page: 2,
+    }
+    await mount(<AdminUsersScreen {...listProps(calls, { list: none, filter })} />)
+    await click("[data-e2e=admin-users-clear]")
+    expect(calls).toEqual([["search", { ...ADMIN_NO_FILTER, query: "zed", page: 1 }]])
+  })
+
   it("shows a loading state until the list comes, and the API's message when it fails", async () => {
     await mount(<AdminUsersScreen {...listProps([], { list: null })} />)
     expect(has("[role=status][aria-label='Loading people']")).toBe(true)

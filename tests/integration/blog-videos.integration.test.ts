@@ -13,7 +13,7 @@ import { postVideoRows } from "@server/blog/post-videos.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Blog upload tokens and post videos (#1130) against a real Postgres: what the token rows keep and
+ * Blog upload tokens and post videos against a real Postgres: what the token rows keep and
  * audit, who a token still acts for, and how a finished upload replaces a post's cut. Needs
  * `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they
  * are missing rather than skipping.

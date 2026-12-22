@@ -24,7 +24,6 @@ export default {
   "SiteFooter.quickStart": "Quick start",
   "SiteFooter.docs": "Docs",
   "SiteFooter.changelog": "Changelog",
-  "SiteFooter.status": "What works today",
   "SiteFooter.company": "Company",
   "SiteFooter.hire": "For founders",
   "SiteFooter.about": "About Anton",
@@ -148,7 +147,7 @@ export default {
   "HomeStatus.groups": "Groups with members, roles, invitations and ownership transfer",
   "HomeStatus.export":
     "Exporting a group to a file, importing one as a new group, and importing notes from a CSV",
-  "HomeStatus.attachments": "Images and PDFs attached to notes, within each plan's room",
+  "HomeStatus.attachments": "Images and PDFs attached to notes, up to each plan's storage limit",
   "HomeStatus.billing": "Per-member billing with trials, through Stripe",
   "HomeStatus.account":
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
@@ -184,12 +183,12 @@ export default {
     "Yes. I run two of my own products on it, Pursekin and Issuemill, and every change is tested before and after it goes in. A few parts are not built yet: <status>see the list</status>.",
   "HomeFaq.buildQuestion": "I'm not a developer. Can you build it for me?",
   "HomeFaq.buildAnswer":
-    "Yes. I build products on Seed from {price}, with everything in your name. <link>See what you get</link>",
+    "Yes. I build products on Seed from {price}, with everything in your name. <link>See what you get</link>.",
   "HomeHero.title": "Everything your app needs before its first feature",
   "HomeHero.lead":
     "Seed is the free SaaS starter that real products run on. Sign-up, payments, groups and an admin panel already work, so you build only the part that makes your product yours.",
   "HomeHero.founders":
-    "Not a developer? I build products on Seed for founders. <link>See what you get and what it costs</link>",
+    "Not a developer? I build products on Seed for founders. <link>See what you get and what it costs</link>.",
   "HomeHero.stack": "MIT licence · Deno, Node or Bun · one server with Docker Compose",
   "HomeHero.github": "View on GitHub",
   "HomeHero.demoTitle": "Seed in one minute, from git clone to the admin panel",
@@ -206,7 +205,7 @@ export default {
   "HomeFeatures.signInAlt":
     "The security page of a profile: the password, an Add a passkey button, two-factor sign-in turned on, and the top of the list of signed-in devices.",
   "HomeFeatures.signInText":
-    "People sign up with email, Google, GitHub or a passkey. They can add a second step with an authenticator app and sign out any device.",
+    "People sign in with email, Google, GitHub or a passkey. They can add a second step with an authenticator app and sign out any device.",
   "HomeFeatures.billingTitle": "Payments",
   "HomeFeatures.billingLink": "How billing works",
   "HomeFeatures.billingText":
@@ -229,7 +228,7 @@ export default {
     "This site is the example: a home page, pricing, legal pages and a newsletter, in nine languages.",
   "HomeFeatures.all": "All features, with screenshots and status",
   "HomeServer.text":
-    "Seed runs on any Linux server you rent. Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Several products can share one server. Nothing bills you per request, so a traffic spike costs you nothing extra.",
+    "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Nothing bills you per request, so a traffic spike costs you nothing extra.",
   "HomeServer.skip":
     "Skip Seed if you want serverless functions or Vercel: it is built for a server you control.",
   "HomeQuickStart.agent": "Or ask your AI agent: <prompt></prompt>.",
@@ -412,7 +411,7 @@ export default {
   "TwoPaths.selfTitle": "Build it yourself",
   "TwoPaths.selfText": "Free under the MIT licence, with every feature.",
   "TwoPaths.tests": {
-    "one": "{count} test file, all run in CI",
+    "one": "{count} test file, run in CI",
     "other": "{count} test files, all run in CI",
   },
   "TwoPaths.hireTitle": "Have me build it",
@@ -676,7 +675,8 @@ export default {
     "This site: fast, server-rendered and usable with JavaScript turned off, with pricing, legal pages, a blog and a newsletter.",
   "FeatureWebsite.fact1":
     "Preact rendered on the server, built with Vite; every action a real link or form",
-  "FeatureWebsite.fact2": "Pricing read from the app's plan catalog",
+  "FeatureWebsite.fact2":
+    "A plans table read from the app's plan catalog, ready for your pricing page",
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
@@ -724,7 +724,7 @@ export default {
   "FeaturePush.alt":
     "The notifications page: three unread notices about a new group owner, a role change and an invitation, each row opening what it is about.",
   "FeatureBilling.catalog":
-    "Plans live in one catalog file; <pricing>the pricing page</pricing> reads it",
+    "Plans live in one catalog file; <pricing>the plans table below</pricing> is drawn from it",
   "Features.title": "Seed features: auth, groups, billing, offline, admin",
   "Features.description":
     "What Seed ships: 2FA and social sign-in, groups with roles, per-member Stripe billing, realtime, an offline app, an admin area, monitoring and backups.",
@@ -888,8 +888,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Background jobs",
   "CompareRow.uploads": "File uploads",
-  "CompareRow.uploadsNote":
-    "Seed: images and PDFs on notes, profile pictures. Makerkit: Supabase kit only",
+  "CompareRow.uploadsNoteSeed": "Seed: images and PDFs on notes, profile pictures",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: Supabase kit only",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit log",
   "CompareRow.realtime": "Realtime updates",
@@ -898,7 +898,9 @@ export default {
   "CompareRow.offline": "Offline app",
   "CompareRow.offlineNote": "Queues writes made offline",
   "CompareRow.ops": "Monitoring and backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, no backups listed",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, no backups listed",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, no backups listed",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry and Checkly, no backups listed",
   "CompareAlt.shipfastPrice": "$199 or $249 one-time; $299 with CodeFast",
   "CompareAlt.shipfastLicence": "Paid; you may not redistribute the boilerplate",
@@ -1020,6 +1022,10 @@ export default {
   "ComparePage.lead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people; here it is row by row against {product}, with a source for every claim.",
   "ComparePage.caption": "Capabilities of Seed and {product}, checked on {date}",
+  "ComparePage.method":
+    "I read each product's sales page, pricing page, licence and public docs or README. Seed's column follows its README and code. I did not buy the paid kits, so their rows say what they publish, not what I ran. Every page read is linked under \"{heading}\".",
+  "ComparePage.fit":
+    "Seed is not for you if you want to deploy to Vercel or serverless functions, if you work in Next.js and React and want to stay there, or if you need a payment provider other than Stripe this month. It is also a young project with one maintainer and no community forum yet. Seed is for you if you build a product for groups of people, want sign-in, roles, per-member billing and operations settled before your first feature, and want to control the server and own the code outright.",
   "ComparePage.factsTitle": "When {product} fits better",
   "ComparePage.factsLead":
     "If it fits you better, use it. Its price, licence, stack and hosting, with the pages they come from.",

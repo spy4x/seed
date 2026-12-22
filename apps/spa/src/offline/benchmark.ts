@@ -11,6 +11,7 @@ function timedCopy(
   return {
     cursor: (groupId) => copy.cursor(groupId),
     read: (kind, groupId) => copy.read(kind, groupId),
+    get: (kind, groupId, id) => copy.get!(kind, groupId, id),
     apply: (...args) => copy.apply(...args),
     async replace(...args) {
       const start = performance.now()

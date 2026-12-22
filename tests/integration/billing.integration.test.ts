@@ -17,14 +17,18 @@ import {
   effectivePlanId,
   findPlan,
   FREE_PLAN_ID,
+  type Plan,
   PRO_PLAN_ID,
 } from "@domain/billing"
 import { GroupError, GroupRole } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
-import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
+import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -454,6 +458,36 @@ Deno.test("billing events against Postgres", async (t) => {
         expect(effectivePlanId(stored, new Date(failedAt.getTime() + 8 * DAY), 7))
           .toBe(FREE_PLAN_ID)
         expect(await planChanges(sql, groupId)).toHaveLength(2)
+
+        // Another failed charge an hour later, then a cancellation sent twice: one mail each.
+        const later = {
+          type: BillingEventType.SubscriptionUpdated as const,
+          reference: groupId,
+          customerId: "cus_unknown_4",
+          status: SubscriptionStatus.PastDue,
+          price: UNKNOWN_PRICE,
+        }
+        const HOUR = 60 * 60_000
+        await billing.applyEvent(
+          event({ ...later, id: "evt_unknown_due_3", at: new Date(failedAt.getTime() + HOUR) }),
+        )
+        const ending = event({
+          ...later,
+          id: "evt_unknown_due_4",
+          at: new Date(failedAt.getTime() + 2 * HOUR),
+          cancelAtPeriodEnd: true,
+        })
+        await billing.applyEvent(ending)
+        await billing.applyEvent(ending)
+        const mails = await sql<{ eventKind: string }[]>`
+          SELECT event_kind FROM outbox_events
+          WHERE aggregate_id = ${groupId} AND aggregate_type = ${JOB_AGGREGATE}
+          ORDER BY available_at
+        `
+        expect(mails.map((mail) => mail.eventKind)).toEqual([
+          BILLING_NOTICE_JOBS[BillingNoticeKind.PaymentFailed],
+          BILLING_NOTICE_JOBS[BillingNoticeKind.PlanEnding],
+        ])
       },
     )
 
@@ -1392,6 +1426,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         cancelAtPeriodEnd?: boolean
         trialEnd?: Date
         currentPeriodEnd?: Date
+        price?: { priceId: string; planId: string; period: BillingPeriod }
       },
     ) =>
       billing.applyEvent(
@@ -1441,18 +1476,18 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           WHERE aggregate_type = ${JOB_AGGREGATE}
         `
         const sender = recordingSender()
-        const logged: string[] = []
-        const processor = createOutboxProcessor(
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(
           sql,
           {
             store: createPostgresAuthStore(sql),
             sender,
             brand: { webAppUrl: "http://app.localhost" },
-            log: (line) => logged.push(line),
+            log: () => {},
           },
-          null,
-          null,
-          7,
+          log,
+          undefined,
+          { graceDays: 7 },
         )
 
         const result = await processor.drainOnce()
@@ -1481,8 +1516,11 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         )
         expect(sender.sent.find((mail) => mail.to === "trial@example.com")?.text)
           .toContain(`http://app.localhost/groups/${trial.groupId}`)
-        expect(logged).toEqual([
-          "warn: a billing notice was not sent: the group's owner has no proven address",
+        expect(lines).toEqual([
+          expect.objectContaining({
+            level: "warn",
+            msg: "a billing notice was not sent: the group's owner has no proven address",
+          }),
         ])
       },
     )
@@ -1567,6 +1605,36 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         expect(failed?.text).toContain(
           `You keep the plan until ${longDate(periodEnd.getTime())} while`,
         )
+      },
+    )
+
+    await t.step(
+      "keeps a failed payment's plan only when the catalog it is given sells it, which is PLANS unless a test passes its own",
+      async () => {
+        const { groupId } = await seedOwnerWithAddress(sql, "team@example.com")
+        const price = { priceId: "price_team", planId: "team", period: BillingPeriod.Monthly }
+        await apply(groupId, { status: SubscriptionStatus.Active, price })
+        await apply(groupId, { status: SubscriptionStatus.PastDue, price })
+        const sender = recordingSender()
+        const notice = (plans?: readonly Plan[]) =>
+          billingNoticeMailJob(BillingNoticeKind.PaymentFailed, {
+            sql,
+            sender,
+            brand: { webAppUrl: "http://app.localhost" },
+            log: () => {},
+            graceDays: 7,
+            plans,
+          })(
+            { aggregateId: groupId, aggregateVersion: String(Date.now()) } as Parameters<
+              JobHandler
+            >[0],
+          )
+
+        await notice()
+        await notice([...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }])
+
+        expect(sender.sent.map((mail) => mail.text?.includes("You keep the plan until")))
+          .toEqual([false, true])
       },
     )
   })

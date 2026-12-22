@@ -20,7 +20,7 @@ import { memoryAppHandOff } from "./app-hand-off.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Google sign-in started in the Android app (#1420): the provider's pages run in the phone's
+ * Google sign-in started in the Android app: the provider's pages run in the phone's
  * browser (a Custom Tab), the callback hands the cookies to the app through a code on the app link,
  * and the app redeems the code with its PKCE verifier. Real routes and sign-in against a real
  * Postgres; Google is a fake `fetch`, and the hand-off store keeps its codes in memory.
