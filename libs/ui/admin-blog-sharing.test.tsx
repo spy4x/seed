@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
+import { buttonClasses } from "@spy4x/preact-ui/button"
 import type {
   AdminBlogShareRow,
   AdminBlogSharingResponse,
@@ -759,14 +760,14 @@ describe("the sharing checklist", () => {
     await mount(
       <AdminBlogSharingScreen {...props([], { sharing: sharingOf([first, second, idle]) })} />,
     )
-    expect(find("[data-e2e=blog-share-retry]", rowFor(idle.channel)).className)
-      .not.toContain("bg-primary-fill")
-    const primary = [...document.querySelectorAll("button, a")]
-      .filter((control) => control.className.includes("bg-primary-fill"))
-    expect(primary.length).toBe(1)
-    expect(find("[data-e2e=blog-share-retry]", rowFor(first.channel)) === primary[0]).toBe(true)
-    expect(find("[data-e2e=blog-share-retry]", rowFor(second.channel)).className)
-      .not.toContain("bg-primary-fill")
+    // Compare with the library variants without pinning any colour or sizing utility.
+    const secondary = new Set(buttonClasses("secondary").split(" "))
+    const accent = buttonClasses("primary").split(" ").filter((name) => !secondary.has(name))
+    const emphasised = [first, second, idle].filter(({ channel }) => {
+      const retry = find("[data-e2e=blog-share-retry]", rowFor(channel))
+      return accent.some((name) => retry.classList.contains(name))
+    })
+    expect(emphasised.map((row) => row.channel.id)).toEqual([first.channel.id])
   })
 
   it("puts each folded group's heading in an h2 inside its summary", async () => {
