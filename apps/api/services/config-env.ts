@@ -13,7 +13,6 @@ export const envSchema = type({
   AUTH_COOKIE_SECRET: "string > 0",
   AUTH_PEPPER: "string > 0",
   DEV_EMAIL: "string > 0",
-  TIMEZONE: "string > 0",
   RATE_LIMITER_WINDOW_MS: "string.integer.parse",
   RATE_LIMITER_STRICT_LIMIT: "string.integer.parse",
   RATE_LIMITER_LIMIT: "string.integer.parse",
@@ -24,7 +23,8 @@ export const envSchema = type({
   "ADMIN_DOMAIN?": "string",
   /**
    * The proxies allowed to name the client in `X-Real-IP`, comma-separated: container names or IP
-   * addresses. Unset or empty: this machine's loopback only (`DEFAULT_PROXY_HOSTS`).
+   * addresses. Unset or empty: this machine's loopback only (`DEFAULT_PROXY_HOSTS`). Both sides are
+   * normalized, so with `API_HOST=::` on Node the peer `::ffff:172.18.0.2` matches `172.18.0.2`.
    */
   "PROXY_HOSTS?": "string",
   /** The release tag and commit the image was built from (`apps/api/dockerfile`); empty locally. */
@@ -131,7 +131,7 @@ export function readApiEnv(reader: EnvReader = systemEnv) {
 
 /**
  * Whether the SPA runs (docs/apps.md, "Without the SPA"): on unless `SPA=false`, which closes
- * every account route but sign-out on every host but the admin host, sign-up among them.
+ * every account route but sign-out, and the token API, on every host but the admin host.
  */
 export function isSpaOn(env: { SPA?: string }): boolean {
   return env.SPA !== "false"

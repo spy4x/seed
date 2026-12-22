@@ -1,7 +1,5 @@
 # Every task
 
-> Also on the website: [seedsaas.com/docs/development](https://seedsaas.com/docs/development).
-
 Every `deno task` of the repository root, what it does, and where it is explained. The tasks
 themselves are in [`deno.jsonc`](../deno.jsonc).
 
@@ -16,7 +14,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `dev`                        | Starts Traefik unless one runs, then builds and starts the whole development stack              |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
-| `proxy:start`                | Starts Traefik on its own. It calls Docker, even under Podman                                   |
+| `proxy:start`                | Starts Traefik on its own, with the engine `CONTAINER_PROVIDER` names                           |
 | `proxy:stop`                 | Stops Traefik                                                                                   |
 | `vapid-key:create`           | Writes new web push keys to `infra/configs/vapid.json`                                          |
 | **Database**                 |                                                                                                 |
@@ -32,9 +30,10 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `fix-n-check`                | `fix`, then `check`                                                                             |
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
 | `fmt:check`, `fmt:fix`       | Check the format, or format                                                                     |
-| `ts:check`                   | Type check                                                                                      |
+| `ts:check`                   | Type check, including tests, scripts, benchmarks and translations                              |
 | `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
+| `test:runtime`               | Unit tests without type checking, paired with `ts:check` in `check:all`                         |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
@@ -90,11 +89,21 @@ once, and a limiter that finds no slot in time exits 75.
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
-groups and their permissions are in `infra/scripts/test.ts`. A full run fails at once, naming the
-file, when a test file is in no group, so a new test never skips silently. On a Woodpecker pull
+groups and their permissions are in `infra/scripts/test.ts`. Source scans in `tests/` share one
+process and the union of their read paths. Scans that need the whole checkout, tests eligible for
+`--related` and tests without permissions each have a separate group. A full run fails at once and
+names each test file in no group, so a new test never skips silently. On a Woodpecker pull
 request, `deno task test` and `deno task test:integration` run only the test files a change can
 affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without Woodpecker's
-variables, runs them all.
+variables, runs them all by default.
+
+For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
+Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
+test paths still run as given. Groups with broad read or process permissions always run in full.
+Selection falls back to all tests on a clean checkout, a failed Git status read, deletions,
+conflicts, non-TypeScript files and any change that triggers a full pull request run. Unit test
+discovery still requires `git ls-files`. Committed edits are outside the local selection.
+The push hook and CI keep their usual checks.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
 shares, so run it once. The hook picks one of three checks from the files the push changes against
@@ -141,6 +150,28 @@ the preferences spec five times.
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.
+
+## Profiling integration tests
+
+Use a successful full nightly run. Save the integration step's plain text output as
+`integration.log` without timestamps or colour codes. Rank files and individual tests together
+by reported milliseconds (test rows include `=>`):
+
+```sh
+awk -F ' \\.\\.\\. ' '/^\.\/.* => .* \.\.\. ok \([0-9]+m?s\)$/ && NF == 2 {
+  split($1, parts, " => ")
+  t = $2
+  gsub(/[^0-9]/, "", t)
+  ms = t * ($2 ~ /ms/ ? 1 : 1000)
+  print ms, $1
+  total[parts[1]] += ms
+}
+END { for (file in total) print total[file], file }' integration.log | sort -rn
+```
+
+Check that the test row count matches Deno's passed count. Nested steps have an extra ` ... `
+separator and their parent already includes their time. These sums use rounded durations and
+exclude work outside tests. The four workers overlap, so use Deno's summary for elapsed time.
 
 ## Trying a library change before its release
 

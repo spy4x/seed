@@ -197,6 +197,19 @@ const editorDefaults: NoteEditorScreenProps = {
 }
 
 describe("TagsScreen", () => {
+  it("draws a skeleton with a status line, not an empty-state card, while the tags load", async () => {
+    await mount(<TagsScreen {...tagsDefaults} tags={[]} loading />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading tags…")
+    expect([...document.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([])
+    expect(count("[data-e2e=tag-new-empty]")).toBe(0)
+
+    await rerender(<TagsScreen {...tagsDefaults} tags={[]} />)
+    expect(count("[data-e2e=list-loading]")).toBe(0)
+    expect(find("h2").textContent).toBe("No tags yet")
+    expect(count("[data-e2e=tag-new-empty]")).toBe(1)
+  })
+
   it("draws its intro right under the page header, while loading and with the tags", async () => {
     const intro = <section data-e2e="intro" />
     await mount(<div />)
@@ -811,6 +824,25 @@ describe("NotesScreen tags", () => {
     expect(items.map((item) => item.textContent)).toEqual(["Urgent1", "Home2"])
     await clickOn(items[0])
     expect(change.calls.map(([filters]) => filters.tagIds)).toEqual([[urgent.id]])
+  })
+
+  it("counts a note once for a tag it lists twice, and shows 0 for a tag no note carries", async () => {
+    const twice = { ...trip, tagIds: [home.id, home.id] }
+    const unused = { id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d112003", name: "Spare", color: "#1d4ed8" }
+    await mount(
+      <NotesScreen {...notesDefaults} notes={[twice, plan]} tags={[urgent, home, unused]} />,
+    )
+    await click("[data-e2e=filter-tags]")
+    const items = [...document.querySelectorAll("[role=menuitemcheckbox]")]
+    expect(items.map((item) => item.textContent)).toEqual(["Urgent0", "Home1", "Spare0"])
+  })
+
+  it("draws a row's tags in the tags' order, each once, and drops ids of deleted tags", async () => {
+    const mixed = { ...trip, tagIds: [home.id, "gone", urgent.id, home.id] }
+    await mount(<NotesScreen {...notesDefaults} notes={[mixed]} />)
+    const names = [...document.querySelectorAll(`${row(mixed)} [data-e2e=note-tag]`)]
+      .map((tag) => tag.textContent)
+    expect(names).toEqual(["Urgent", "Home"])
   })
 
   it("switches the Tags menu between any and all of the chosen tags", async () => {

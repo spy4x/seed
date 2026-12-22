@@ -8,6 +8,9 @@ website's `/admin` page.
 - Album: Library Music Vol. 1 (2017)
 - Source:
   https://freemusicarchive.org/music/Rafael_Archangel/Library_Music_Vol1/Rafael_Archangel_-_Library_Music_Vol1_-_07_Calm_Down
+- Archived copy of the source page, kept because Wikimedia Commons marks its file "License review
+  needed":
+  https://web.archive.org/web/20261215122820/https://freemusicarchive.org/music/Rafael_Archangel/Library_Music_Vol1/Rafael_Archangel_-_Library_Music_Vol1_-_07_Calm_Down/
 - Copy downloaded from Wikimedia Commons:
   https://commons.wikimedia.org/wiki/File:Rafael_Archangel_-_07_-_Calm_Down.ogg
 - Licence: CC0 1.0 Universal, a public domain dedication

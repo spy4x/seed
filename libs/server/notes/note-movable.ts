@@ -1,5 +1,5 @@
 import type { MovableAggregate } from "@server/groups/movable.ts"
-import { moveNoteRows } from "./postgres-note-repository.ts"
+import { moveNoteRows } from "./note-rows.ts"
 
 /**
  * Notes in "move all of a group's data": every live note of the source moves to the target through

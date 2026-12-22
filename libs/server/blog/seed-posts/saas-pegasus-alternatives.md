@@ -11,7 +11,7 @@ tldr:
   - Keep Pegasus if your team writes Python or you want its AI chat and agent features.
 topic: Questions
 intro: "SaaS Pegasus is a fine Django starter, and it costs $449 or more. If you would rather pay nothing, here are the free paths in Python and in TypeScript, and what each one leaves out."
-cover: covers/saas-pegasus-alternatives.webp
+cover: covers/saas-pegasus-alternatives.svg
 coverAlt: "A balance scale holding a locked treasure chest with a blank price tag on one side and two open seed packets on the other."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

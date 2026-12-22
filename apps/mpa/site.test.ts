@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { App } from "@spy4x/preact-server"
+import { App, asset } from "@spy4x/preact-server"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { formatMoney } from "@spy4x/platform/universal/money"
@@ -32,8 +32,9 @@ import { handler as theme } from "./routes/theme.js.ts"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as videoSitemap } from "./routes/video-sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
+import { handler as llmsFull } from "./routes/llms-full.txt.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
-import { pageMiddleware } from "./middleware.ts"
+import { languageMiddleware, pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
 import { BOOK_CALL_URL, HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "./hire.ts"
 import ForFounders, { FOR_FOUNDERS_HEAD } from "./routes/[[lang]]/for-founders.tsx"
@@ -111,20 +112,13 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .get("/sitemap.xml", sitemap.GET!)
     .get("/video-sitemap.xml", videoSitemap.GET!)
     .get("/llms.txt", llms.GET!)
+    .get("/llms-full.txt", llmsFull.GET!)
     .get("/unsubscribe", unsubscribe.GET!)
+    // Last, so every page above matches first and an unknown first segment reaches the guard.
+    .route("/:lang", { component: view(Home) }, { middlewares: [languageMiddleware] })
     .handler()
 }
 const handler = siteWith(() => true)
-/**
- * The home page in another language (`/de`, `/fr`). `siteWith` has no `/:lang` route, since one
- * would answer every unknown address with the home page.
- */
-const languageHome = new App<State>()
-  .use(pageMiddleware(config, neverCalled, () => true))
-  .appWrapper(view(AppWrapper))
-  .layout("*", view(Layout))
-  .route("/:lang", { component: view(Home) })
-  .handler()
 /** The same website while the API takes no subscriptions. */
 const withoutNewsletter = siteWith(() => false)
 /** The same website of a product that turns the notes example off (`NOTES=false`). */
@@ -277,7 +271,8 @@ function comparisonTable(html: string) {
   const table = element(html, "table") ?? ""
   const headers = [...(element(table, "thead") ?? "").matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)]
     .slice(1)
-    .map((match) => textOf(match[1].replace(/<span\b[\s\S]*?<\/span>/g, "")))
+    // Drops the "Ours" note; a dense table wraps each name in a span of its own.
+    .map((match) => textOf(match[1].replace(/<span\b[^>]*\btext-xs\b[\s\S]*?<\/span>/g, "")))
   const rows = [...(element(table, "tbody") ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(
     ([, row]) => {
       const head = row.match(/<th\b[^>]*>([\s\S]*?)<\/th>/)?.[1] ?? ""
@@ -292,6 +287,17 @@ function comparisonTable(html: string) {
 }
 
 describe("the public website", () => {
+  it("answers the home page in a served language, and 404 or 301 for any other first segment", async () => {
+    const french = await page("/fr")
+    expect(french.status).toBe(200)
+    expect(french.html).toContain(`<html lang="fr"`)
+
+    expect((await page("/xx")).status).toBe(404)
+    const english = await handler(new Request(`${site}/en`), info)
+    expect(english.status).toBe(301)
+    expect(english.headers.get("location")).toBe("/")
+  })
+
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
     const { status, html } = await page("/")
 
@@ -456,7 +462,7 @@ describe("the public website", () => {
   })
 
   it("links each home feature card to its feature page, or to /features where it has none, in the page's language (#675)", async () => {
-    const pages = [["", (await page("/")).html], ["/de", (await page("/de", languageHome)).html]]
+    const pages = [["", (await page("/")).html], ["/de", (await page("/de")).html]]
     for (const [prefix, html] of pages) {
       for (
         const [id, path] of [
@@ -494,6 +500,44 @@ describe("the public website", () => {
     expect(on.match(/<a [^>]*data-e2e="admin-demo-open"[^>]*>/)?.[0]).toContain(`href="${origin}"`)
     expect(off).not.toContain(`admin-demo-account`)
     expect(off).not.toContain(PUBLIC_DEMO_ADMIN.password)
+  })
+
+  it("draws the /admin band's button differently from the header's primary demo button", async () => {
+    const demo = siteWith(() => true, { ...config, demoAdminOrigin: `https://admin.example.com` })
+    const { html } = await page("/admin", demo)
+    const classOf = (e2e: string) =>
+      html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
+        html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
+
+    const header = classOf("site-try-demo")
+    const band = classOf("admin-demo-open")
+    expect(header).toContain("bg-primary")
+    expect(band).toBeDefined()
+    expect(band).not.toContain("bg-primary")
+  })
+
+  it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
+    const classOf = (html: string, e2e: string) =>
+      html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
+        html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
+
+    for (
+      const { html } of [await page("/"), await page("/de")]
+    ) {
+      expect(classOf(html, "site-try-demo")).toBeDefined()
+      expect(classOf(html, "site-try-demo")).not.toContain("bg-primary")
+      expect(classOf(html, "home-try-demo")).toContain("bg-primary")
+    }
+    const { html } = await page("/pricing")
+    expect(classOf(html, "site-try-demo")).toContain("bg-primary")
+    expect(classOf(html, "home-try-demo")).toBeUndefined()
+  })
+
+  it("sets the home hero heading in weight 700", async () => {
+    const { html } = await page("/")
+    const heading = html.match(/<h1[^>]*id="hero-title"[^>]*>/)?.[0] ?? ""
+    expect(heading).toContain("font-bold")
+    expect(heading).not.toContain("font-semibold")
   })
 
   it("keeps every title within 60 characters and naming Seed once, and every description within 155", async () => {
@@ -602,17 +646,37 @@ describe("the public website", () => {
     const header = element(html, "header")!
     const footer = element(html, "footer")!
 
+    // The language links are recognised by `hreflang`, not by a two-letter path, so a section
+    // such as `/ai` cannot hide behind a language-shaped filter.
     const nav = [...header.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)]
+      .filter((match) => !/\bhreflang=/.test(match[0]))
       .map((match) => [linkText(match[1]), hrefOf(match[0])])
-    expect(nav).toEqual(expect.arrayContaining([
+    // The logo and the search link are not sections: the order of the rest is exact, first in the
+    // bar, then repeated in the narrow-screen menu.
+    const sections = nav.filter(([, href]) => !/^\/$|^\/search/.test(href!))
+    const links = [
       ["Features", "/features"],
       ["Docs", "/docs"],
       ["Compare", "/compare"],
       ["Pricing", "/pricing"],
       ["For founders", "/for-founders"],
       ["GitHub", REPOSITORY_URL],
-      ["Try the live demo", `${spa}/try`],
-    ]))
+    ]
+    expect(sections).toEqual([...links, ["Try the live demo", `${spa}/try`], ...links])
+    const hrefs = [
+      ...new Set(nav.map(([, href]) => href).filter((href): href is string => href !== undefined)),
+    ].sort()
+    expect(hrefs).toEqual([
+      `/`,
+      `/features`,
+      `/docs`,
+      `/compare`,
+      `/pricing`,
+      `/for-founders`,
+      `/search?q=`,
+      REPOSITORY_URL,
+      `${spa}/try`,
+    ].sort())
     expect(linkNamed(header, "Sign in")).toBeUndefined()
     expect(hrefOf(linkNamed(footer, "Sign in"))).toBe(`${spa}/sign-in`)
     expect(hrefOf(linkNamed(footer, "Get the app"))).toBe(`/app`)
@@ -654,12 +718,22 @@ describe("the public website", () => {
     expect(inner(german, "/de/for-founders")).toHaveLength(2)
   })
 
-  it("describes the home card with the words drawn on it", () => {
-    const card = OG_CARDS.find((card) => card.file === "home")!
+  it("draws a card for every Open Graph image the site describes (#1366)", () => {
+    const drawn = OG_CARDS.map((card) => card.file).filter((file) => file in OG_IMAGES)
 
-    expect(OG_IMAGES.home).toEqual({ headline: card.title, line: card.sub })
-    expect(ogImageAlt("home")).toBe(`Seed card: ${card.title}. ${card.sub}.`)
+    expect(drawn.toSorted()).toEqual(Object.keys(OG_IMAGES).toSorted())
   })
+
+  for (const card of OG_CARDS.filter((card) => card.file in OG_IMAGES)) {
+    it(`describes the ${card.file} card with the words drawn on it (#1366)`, () => {
+      const key = card.file as OgImageKey
+      // A title that ends a sentence keeps its own stop; any other gets one.
+      const stop = /[.!?]$/.test(card.title) ? `` : `.`
+
+      expect(OG_IMAGES[key]).toEqual({ headline: card.title, line: card.sub })
+      expect(ogImageAlt(key)).toBe(`Seed card: ${card.title}${stop} ${card.sub}.`)
+    })
+  }
 
   const ogCards: [string, OgImageKey][] = [
     ["/", "home"],
@@ -674,13 +748,38 @@ describe("the public website", () => {
     it(`shares ${path} with the ${key} card, its size and its alt text`, async () => {
       const { html } = await page(path)
 
-      expect(metaContent(html, "og:image")).toBe(`${site}/og/${key}.png`)
+      expect(metaContent(html, "og:image")).toBe(`${site}${asset(`/og/${key}.png`)}`)
       expect(metaContent(html, "og:image:width")).toBe("1200")
       expect(metaContent(html, "og:image:height")).toBe("630")
       expect(metaContent(html, "og:image:alt")).toBe(ogImageAlt(key))
       expect(metaContent(html, "og:site_name")).toBe("Seed")
     })
   }
+
+  it("preloads each font at an address that carries the build id", async () => {
+    const { html } = await page("/")
+
+    for (const name of ["geist-sans", "geist-mono"]) {
+      const href = asset(`/fonts/${name}-latin-cyrillic.var.woff2`)
+      expect(href).toContain("?__v=")
+      expect(html).toContain(`<link rel="preload" href="${href}"`)
+    }
+  })
+
+  it("preloads the mono font on each language's home page only, the sans font everywhere", async () => {
+    const preloads = async (path: string) => {
+      const { html } = await page(path)
+      return ["geist-sans", "geist-mono"].map((name) =>
+        html.includes(
+          `<link rel="preload" href="${asset(`/fonts/${name}-latin-cyrillic.var.woff2`)}"`,
+        )
+      )
+    }
+
+    expect(await preloads(`/de`)).toEqual([true, true])
+    expect(await preloads(`/pricing`)).toEqual([true, false])
+    expect(await preloads(`/de/pricing`)).toEqual([true, false])
+  })
 
   it("names Seed among boilerplates in the comparison's description", async () => {
     const compare = (await page("/compare")).html
@@ -1031,16 +1130,23 @@ describe("the public website", () => {
     expect(section).toContain(t.t(`HomeStatus.groups`))
     expect(section).toContain(t.t(`HomeStatus.notBuiltDesktop`))
     expect(hrefOf(linkNamed(section, "Follow progress on GitHub"))).toBe(`${REPOSITORY_URL}/issues`)
-    expect(html).toContain(`href="#status"`)
+    // "On this page" names the section by its own title.
+    const onThisPage = [
+      ...html.matchAll(
+        /<a\b[^>]*data-umami-event="on-this-page"[^>]*href="#status"[^>]*>([\s\S]*?)<\/a>/g,
+      ),
+    ].map((match) => linkText(match[1]))
+    expect(onThisPage.length).toBeGreaterThan(0)
+    for (const label of onThisPage) expect(label).toBe(t.t(`HomeStatus.title`))
   })
 
   it("sends every link to the status lists to /features#status in the page's language (#1341)", async () => {
     const home = (await page("/")).html
     const compare = (await page("/compare")).html
-    const german = (await page("/de", languageHome)).html
+    const german = (await page("/de")).html
 
     expect(hrefOf(linkNamed(home, "see the list"))).toBe(`/features#status`)
-    expect(hrefOf(linkNamed(element(home, `footer`)!, "What works today"))).toBe(
+    expect(hrefOf(linkNamed(element(home, `footer`)!, "Where it stands today"))).toBe(
       `/features#status`,
     )
     expect(compare).toContain(`href="/features#status"`)
@@ -1273,6 +1379,20 @@ describe("the public website", () => {
     expect(html.includes(`data-e2e="pricing-saving"`)).toBe(DEMO_SAVINGS.length > 0)
   })
 
+  it("points every in-page link of /features at an id on the same page, in each language", async () => {
+    for (const path of ["/features", "/de/features"]) {
+      const { html } = await page(path)
+
+      const targets = [...html.matchAll(/href="([^"]*)#([^"]+)"/g)]
+        .filter(([, base]) => base === "" || base === path)
+        .map(([, , id]) => id)
+      // The billing fact's link to the demo's plans is among them; a bare `#` (the skip link names
+      // `#main`) has no id to check and is not matched.
+      expect(targets, path).toContain("demo-plans")
+      for (const id of targets) expect(html, `${path}#${id}`).toContain(`id="${id}"`)
+    }
+  })
+
   it("offers only Seed itself, at no cost, in the pricing page's structured data", async () => {
     const graph = jsonLdGraph((await page("/pricing")).html)
 
@@ -1469,14 +1589,14 @@ describe("the public website", () => {
     expect(chosenFile(srcset, 160 * 2)).toBe(`/anton/photo-320.webp`)
   })
 
-  it("shows the API reference from docs/token-api.md, with its sections and the footer link to it", async () => {
+  it("shows the API reference from docs/token-api.md, with its sections and no second docs link in the footer", async () => {
     const { status, html } = await page("/docs/api")
 
     expect(status).toBe(200)
     expect(headingOne(html)).toBe("API reference")
     expect(html).toContain(`<h2 id="quick-start">Quick start</h2>`)
     expect(hrefOf(linkNamed(html, "Quick start"))).toBe("#quick-start")
-    expect(hrefOf(linkNamed(html, "API docs"))).toBe("/docs/api")
+    expect(linkNamed(html, "API docs")).toBeUndefined()
     expect(hrefOf(linkNamed(html, "docs/token-api.md"))).toBe(
       `${REPOSITORY_URL}/blob/main/docs/token-api.md`,
     )
@@ -1544,7 +1664,8 @@ describe("the public website", () => {
     expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
     const article = jsonLdGraph(html).find((entity) => isType(entity, "TechArticle"))
     expect(article?.headline).toBe(title)
-    expect(html).toMatch(new RegExp(`href="/docs/${to.slug}[#"]`))
+    // The guide's own words, not the docs sidebar, which links every guide.
+    expect(element(html, "article")).toMatch(new RegExp(`href="/docs/${to.slug}[#"]`))
     expect(html).not.toContain(`href="${link}`)
     expect(html).not.toContain("Also on the website")
   })
@@ -1557,7 +1678,7 @@ describe("the public website", () => {
     expect(html).toContain(`data-e2e="english-only"`)
     expect(html).toMatch(/<div lang="en" dir="ltr"/)
     expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
-    expect(html).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
+    expect(element(html, "article")).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
   })
 
   it("answers 404 for an internal doc, as for an unknown one, with the way to the docs", async () => {
@@ -1568,6 +1689,58 @@ describe("the public website", () => {
       expect(headingOne(html), path).toBe("This doc isn't here")
       expect(html, path).toContain(`href="/docs"`)
       expect(html, path).toContain(`name="robots" content="noindex`)
+    }
+  })
+
+  it("links a guide's Markdown twin from its head, with no other page doing so", async () => {
+    const slug = PUBLISHED_GUIDES[0].slug
+    const link = `<link rel="alternate" type="text/markdown" href="${site}/docs/${slug}.md"`
+    expect((await page(`/docs/${slug}`)).html).toContain(link)
+    expect((await page(`/de/docs/${slug}`)).html).toContain(link)
+    expect((await page(`/docs`)).html).not.toContain(`text/markdown`)
+  })
+
+  describe("the Markdown twin of a guide", () => {
+    const guide = PUBLISHED_GUIDES.find(({ slug }) => slug === `ai-agents`)!
+
+    for (const path of [`/docs/ai-agents.md`, `/de/docs/ai-agents.md`]) {
+      it(`answers ${path} with the guide's file text as text/markdown`, async () => {
+        const response = await handler(new Request(`${site}${path}`), info)
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get(`content-type`)).toBe(`text/markdown; charset=utf-8`)
+        expect(await response.text()).toBe(guide.text)
+      })
+    }
+
+    it("still draws the page at /docs/ai-agents", async () => {
+      const response = await handler(new Request(`${site}/docs/ai-agents`), info)
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get(`content-type`)).toContain(`text/html`)
+    })
+
+    for (const path of [`/docs/handoff.md`, `/docs/nope.md`, `/docs/ai-agents.md.md`]) {
+      it(`answers 404 for ${path}, with the guide's 404 page`, async () => {
+        const { status, html } = await page(path)
+
+        expect(status).toBe(404)
+        expect(headingOne(html)).toBe("This doc isn't here")
+      })
+    }
+  })
+
+  it("holds every published guide's text in /llms-full.txt, in reading order", async () => {
+    const response = await handler(new Request(`${site}/llms-full.txt`), info)
+    const text = await response.text()
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`content-type`)).toBe(`text/plain; charset=utf-8`)
+    let from = 0
+    for (const { slug, text: guide } of PUBLISHED_GUIDES) {
+      const at = text.indexOf(guide, from)
+      expect(at, slug).toBeGreaterThanOrEqual(from)
+      from = at + guide.length
     }
   })
 
@@ -1618,7 +1791,7 @@ describe("the public website", () => {
   it("never announces a footer link to a part of a page as the current page", async () => {
     const sections = [
       [`/`, handler, `#`, `/features#status`],
-      [`/fr`, languageHome, `#`, `/fr/features#status`],
+      [`/fr`, handler, `#`, `/fr/features#status`],
       [`/fr/features`, handler, `/fr#`, `#status`],
     ] as const
     for (const [path, app, prefix, status] of sections) {
@@ -1631,7 +1804,7 @@ describe("the public website", () => {
     }
   })
 
-  it("sends every hire link on the site to the hire page, and none to /mvp", async () => {
+  it("sends no link to /mvp, the 404's link to /for-founders and the founders page's hire-me links to the hire page", async () => {
     // The listed pages, and the not-found page every unknown address gets.
     for (const path of [...SITE_PAGES.map((entry) => entry.path), "/no-such-page"]) {
       const { html } = await page(path)
@@ -2055,7 +2228,7 @@ describe("the public website", () => {
       "/compare/create-t3-app": "2026-12-16T00:00:00.000Z",
       "/compare/bullet-train": "2026-12-16T00:00:00.000Z",
       "/compare/ixartz-saas-boilerplate": "2026-12-16T00:00:00.000Z",
-      "/docs/api": "2026-12-07T00:00:00.000Z",
+      "/docs/api": "2026-12-19T00:00:00.000Z",
       // With no history to read, as under `deno test`, the guides and the changelog carry the day
       // they were first published.
       "/docs": "2026-11-01T00:00:00.000Z",

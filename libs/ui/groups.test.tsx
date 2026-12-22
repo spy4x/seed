@@ -229,6 +229,19 @@ describe("GroupsScreen", () => {
     error: null,
   }
 
+  it("draws a skeleton with a status line, not an empty-state card, while the groups load", async () => {
+    await mount(<GroupsScreen {...defaults} groups={[]} loading />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading groups…")
+    expect(has("h2")).toBe(false)
+    expect(has("[data-e2e=group-new-empty]")).toBe(false)
+
+    await mount(<GroupsScreen {...defaults} groups={[]} />)
+    expect(has("[data-e2e=list-loading]")).toBe(false)
+    expect(find("h2").textContent).toBe("No groups yet")
+    expect(has("[data-e2e=group-new-empty]")).toBe(true)
+  })
+
   it("makes each whole row one link to its group's page, with the role and no other control", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(texts("[data-e2e=group-item-name]")).toEqual(["Team", "Family", "Solo"])
@@ -278,10 +291,14 @@ describe("GroupsScreen", () => {
 
   it("shows a failed first read with Try again, not No groups yet or New group", async () => {
     const retries = spy<[]>()
-    const failed = { ...defaults, groups: [], loadError: "Could not load the groups" }
+    const failed = {
+      ...defaults,
+      groups: [],
+      loadError: "We could not load your groups. Check your connection and try again.",
+    }
     await mount(<GroupsScreen {...failed} onRetry={retries.fn} />)
     expect(find("[data-e2e=groups-load-error] [role=alert]").textContent)
-      .toBe("Could not load the groups")
+      .toBe("We could not load your groups. Check your connection and try again.")
     expect(root!.textContent).not.toContain("No groups yet")
     expect(has("[data-e2e=group-new]")).toBe(false)
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
@@ -344,6 +361,40 @@ describe("GroupsScreen", () => {
     )
     expect(find<HTMLDetailsElement>("details[data-e2e=deleted-groups]").open).toBe(true)
     expect(focused()).toBe("group-restore-error")
+  })
+
+  it("moves focus to the next row's Restore button when a middle deleted group is restored", async () => {
+    const deleted = ["d-1", "d-2", "d-3"].map((id) => ({
+      id,
+      name: id,
+      deletedAt: "2026-01-01T00:00:00.000Z",
+    }))
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=deleted-group-d-2] [data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-2" />)
+    await rerender(
+      <GroupsScreen {...props} deleted={[deleted[0], deleted[2]]} restoringId={null} />,
+    )
+    expect(
+      document.activeElement === find("[data-e2e=deleted-group-d-3] [data-e2e=group-restore]"),
+    ).toBe(true)
+  })
+
+  it("moves focus to the restored group's own row link when no deleted group is left", async () => {
+    const deleted = [{ id: "d-1", name: "Old", deletedAt: "2026-01-01T00:00:00.000Z" }]
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-1" />)
+    const restored = { id: "d-1", name: "Old", role: GroupRole.OWNER }
+    await rerender(
+      <GroupsScreen {...props} groups={[restored, ...defaults.groups]} deleted={[]} />,
+    )
+    expect(has("[data-e2e=deleted-groups]")).toBe(false)
+    expect(
+      document.activeElement === find("[data-e2e=group-d-1] [data-e2e=group-open]"),
+    ).toBe(true)
   })
 
   it("leaves the deleted groups out when there are none", async () => {
@@ -1212,6 +1263,12 @@ describe("GroupMembersSection", () => {
     expect(find('[data-user-id="1"]').textContent).toContain("you")
   })
 
+  it("marks a guest member with a Guest badge and no one else", async () => {
+    await mount(<GroupMembersSection {...props} members={[owner, { ...editor, guest: true }]} />)
+    expect(texts("[data-e2e=group-member-guest]")).toEqual(["Guest"])
+    expect(has('[data-user-id="2"] [data-e2e=group-member-guest]')).toBe(true)
+  })
+
   it("counts every member in the heading and says when the list is cut off", async () => {
     await mount(<GroupMembersSection {...props} memberCount={1200} />)
     expect(find("#group-members").textContent).toBe("Members (1,200)")
@@ -1595,6 +1652,16 @@ describe("InvitationNewScreen", () => {
     )
   })
 
+  it("shows a refusal that is not about the address under the form, with the address not marked invalid", async () => {
+    await mount(<InvitationNewScreen {...page} />)
+    await rerender(<InvitationNewScreen {...page} formError="No connection to the server." />)
+    expect(find("[data-e2e=invitation-error]").textContent).toContain(
+      "No connection to the server.",
+    )
+    expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
+    expect(focused()).toBe("invitation-error")
+  })
+
   it("draws a placeholder only after 300 ms while the group is read, and says it is loading", async () => {
     await mount(<InvitationNewScreen {...page} group={null} loading />)
     expect(has("[data-e2e=invitation-loading]")).toBe(false)
@@ -1812,6 +1879,40 @@ describe("GroupTransferForm", () => {
     await mount(<GroupTransferForm {...defaults} draft={draft} onDraftChange={drafts.fn} />)
     await rerender(<p>closed</p>)
     expect(drafts.calls).toEqual([[{ userId: 2, name: "Team", password: "" }]])
+  })
+
+  // https://github.com/spy4x/seed/issues/1723
+  it("asks an owner with no password for no password after a sign-in a moment ago", async () => {
+    const transfer = spy<[]>()
+    const draft = { ...EMPTY_TRANSFER_DRAFT, userId: 2, name: "Team" }
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        draft={draft}
+        providerProof={{ providers: ["google"], fresh: true }}
+        proofNext="/groups/g-1"
+        onTransfer={transfer.fn}
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=provider-proof-fresh]") === null).toBe(false)
+    expect(await submit("[data-e2e=group-transfer]")).toBe(true)
+    expect(transfer.calls).toHaveLength(1)
+  })
+
+  it("sends an owner with no password to sign in again, with no Transfer button, when the sign-in is old", async () => {
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        providerProof={{ providers: ["google"], fresh: false }}
+        proofNext="/groups/g-1"
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=group-transfer]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=provider-proof-google]")?.getAttribute("href"))
+      .toBe("/api/auth/google/start?next=%2Fgroups%2Fg-1")
+    expect(texts("[data-e2e=group-section-transfer] button")).toEqual(["Cancel"])
   })
 
   it("draws nothing while nobody else is in the group", async () => {
@@ -2044,6 +2145,54 @@ describe("GroupEditorScreen form", () => {
     const column = find("[data-e2e=group-name]").closest(".max-w-md")
     expect(column).not.toBe(null)
     expect(column!.contains(find("[data-e2e=group-save]"))).toBe(true)
+  })
+
+  it("lets the name field hold 200 UTF-16 units, so 100 emoji fit and the server counts the limit", async () => {
+    await mount(<GroupEditorScreen {...settings} />)
+    expect(find<HTMLInputElement>("[data-e2e=group-name]").maxLength).toBe(200)
+  })
+
+  it("shows no placeholder in the emoji field, which would look like a chosen value", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    expect(find("[data-e2e=group-emoji]").hasAttribute("placeholder")).toBe(false)
+  })
+
+  // Sticking is layout, which happy-dom does not draw: checked by class, as in notes.test.tsx.
+  it("sticks the footer above the phone tab bar below sm only, in one row (class check: no layout here)", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const footer = find("[data-e2e=group-create]").parentElement!
+    const classes = footer.className.split(" ")
+    expect(classes).toContain("max-sm:sticky")
+    expect(classes).toContain("max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)]")
+    expect(classes).toContain("max-sm:bg-canvas")
+    expect(classes).toContain("max-sm:border-t")
+    expect(classes).not.toContain("sticky")
+    // One row on a phone too, so it covers less of the screen.
+    expect(classes).not.toContain("flex-col-reverse")
+    expect(footer.contains(find("[data-e2e=group-cancel]"))).toBe(true)
+  })
+
+  it("scrolls a focused field clear of the sticky phone footer by the overlap, and leaves the footer's buttons and clear fields in place", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const at = (name: string, top: number, bottom: number) => {
+      find(`[data-e2e=${name}]`).getBoundingClientRect = () => ({ top, bottom }) as DOMRect
+    }
+    at(`group-footer`, 500, 569)
+    at(`group-emoji`, 472, 520)
+    at(`group-description`, 300, 380)
+    at(`group-create`, 512, 556)
+    const scrolls: number[] = []
+    const view = find(`[data-e2e=group-emoji]`).ownerDocument.defaultView!
+    const scrollBy = view.scrollBy
+    view.scrollBy = ((options: ScrollToOptions) => scrolls.push(options.top!)) as never
+    try {
+      find(`[data-e2e=group-emoji]`).focus()
+      find(`[data-e2e=group-description]`).focus()
+      find(`[data-e2e=group-create]`).focus()
+    } finally {
+      view.scrollBy = scrollBy
+    }
+    expect(scrolls).toEqual([28])
   })
 
   it("says writing a group needs a connection while offline, in the words of each mode", async () => {
@@ -2378,8 +2527,11 @@ describe("the group screens in the en-XA pseudo-language", () => {
   async function expectTranslated(
     node: VNode,
     keys: (string | [string, MessageValues])[],
+    /** How long to let the page run first, for a loading line that shows only after a delay. */
+    waitMs = 0,
   ): Promise<void> {
     await mount(<I18nContext.Provider value={PSEUDO}>{node}</I18nContext.Provider>)
+    if (waitMs) await act(() => new Promise((resolve) => setTimeout(resolve, waitMs)))
     expect(english()).toEqual([])
     // The render reached each part: its pseudo-text is on the page.
     const page = document.body.textContent ?? ``
@@ -2415,6 +2567,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
         <GroupsScreen groups={[]} selectedId={null} loading={false} error={null} loadError="⟦x⟧" />
       </>,
       [`Groups.loading`, `Groups.empty`, `Groups.emptyHint`, `Groups.retry`],
+      350,
     )
   })
 

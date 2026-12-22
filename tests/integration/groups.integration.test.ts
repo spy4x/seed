@@ -182,6 +182,36 @@ Deno.test({
         expect((await repository.listForUser(userId, { limit: 10 })).groups.length).toBe(1)
       })
 
+      await t.step("ensureFirst opens no transaction for a user who has a group", async () => {
+        let begins = 0
+        const counting = new Proxy(sql, {
+          get(target, property, receiver) {
+            if (property === "begin") begins++
+            return Reflect.get(target, property, receiver)
+          },
+        })
+        const userId = await insertUser(sql)
+        const repository = new PostgresGroupRepository(counting)
+        await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, userId)
+        expect(begins).toBe(1)
+        await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, userId)
+        expect(begins).toBe(1)
+      })
+
+      await t.step("ensureFirst rejects a deleted user, with or without a group", async () => {
+        const repository = new PostgresGroupRepository(sql)
+        const withoutGroup = await insertUser(sql, new Date())
+        const withGroup = await insertUser(sql)
+        await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, withGroup)
+        await sql`UPDATE users SET deleted_at = now() WHERE id = ${withGroup}`
+        for (const userId of [withoutGroup, withGroup, 2_000_000_000]) {
+          const error = await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, userId)
+            .catch((caught: unknown) => caught)
+          expect(error).toBeInstanceOf(GroupError)
+          expect((error as GroupError).code).toBe("USER_NOT_ACTIVE")
+        }
+      })
+
       await t.step("concurrent exact shared create emits audit and outbox once", async () => {
         const repository = new PostgresGroupRepository(sql)
         const groupId = uuidV7()

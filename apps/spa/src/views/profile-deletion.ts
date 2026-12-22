@@ -62,7 +62,7 @@ export function useProfileDeletion({
     // An account with no password sends none: its provider sign-in a moment ago confirms it.
     const password = hasProviderProof ? undefined : values.password
     // Left out, not `undefined`: the schema takes a missing password and refuses an empty one.
-    const problems = refusedFields(accountDeleteSchema, {
+    const problems = refusedFields(t, accountDeleteSchema, {
       ...(password === undefined ? {} : { password }),
       ...(twoFactor && otp !== `` ? { otp } : {}),
     })
@@ -80,8 +80,12 @@ export function useProfileDeletion({
     // Signed out on this page for signed-in people, the app would send the person to sign-in with
     // this page as next: the page moves to sign-in first.
     const leave = () => navigate(SCREEN_PATHS.signIn, { replace: true })
-    const result = await deleteAccount(password, twoFactor ? otp : undefined, leave)
-    setBusy(false)
+    let result
+    try {
+      result = await deleteAccount(password, twoFactor ? otp : undefined, leave)
+    } finally {
+      setBusy(false)
+    }
     if (!result.ok) {
       if (result.blocked) await loadBlockers()
       else {

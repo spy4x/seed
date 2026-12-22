@@ -1,9 +1,10 @@
 import { createApiApp } from "./app.ts"
 import { db, listenSql, sql } from "@api/services/db.ts"
 import { config } from "@api/services/config.ts"
-import { log } from "@api/services/log.ts"
+import { consoleLog, log, logger } from "@api/services/log.ts"
 import { parseAuth, signIn } from "@api/services/auth.ts"
 import { eventBus } from "@api/services/eventBus.ts"
+import { requestTrace } from "@api/services/request-trace.ts"
 import { getWebPush } from "@api/services/webPush.ts"
 import { ONE_HOUR_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { startIntervalRunner } from "@spy4x/platform/server/interval-runner"
@@ -12,6 +13,7 @@ import { createOAuthRoute } from "./routes/auth-oauth.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
+import { refuseViewWrites } from "./middlewares/view-only.ts"
 import { type GuestLimitedAction, GuestReminderKind } from "@domain/identity"
 import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
@@ -19,10 +21,13 @@ import { createUsersRoute } from "./routes/users.ts"
 import { wsRoute } from "./routes/ws.ts"
 import { createNotificationsRoute } from "./routes/notifications.ts"
 import { notificationCursor } from "./services/notification-cursor.ts"
+import { createSearchEventsRoute } from "./routes/search-events.ts"
+import { createSearchEventLimit } from "./features/search-insights/rate-limit.ts"
+import { recordSearch } from "@server/search-insights/search-counts.ts"
 import { createGroupActivityRoute } from "./routes/group-activity.ts"
 import { createGroupsRoute } from "./routes/groups.ts"
 import { createGroupFilesRoute } from "./routes/group-files.ts"
-import { createGroupFileRateLimits } from "./features/groups/file-rate-limits.ts"
+import { groupFileRateLimits } from "./services/group-file-rate-limits.ts"
 import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
@@ -94,15 +99,19 @@ import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
 import { isCacheConnected, kv } from "./services/cache.ts"
+import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
+import { createViewAsRoutes } from "./routes/view-as.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
 import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
-import { readCatalogSetup } from "@server/catalog/setup.ts"
+import { missingAutoPostKeys } from "@domain/blog"
+import { readCatalogAiSetup, readCatalogSetup } from "@server/catalog/setup.ts"
 import { createUmamiLinks, DEFAULT_ITEM_PATH, readTrackingSetup } from "@server/catalog/tracking.ts"
 import { readWebsiteStatsSetup } from "./services/website-stats.ts"
 import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
+import { traceJobsFrom } from "@server/jobs/jobs.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
 import { createSubscribersRoute } from "./routes/subscribers.ts"
 import { createWeeklyDigestRoute } from "./routes/weekly-digest.ts"
@@ -132,6 +141,7 @@ import {
   subscribersOffWarning,
 } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
+import { createTurnstileCheck, readTurnstileSetup } from "@spy4x/server/http/turnstile"
 import { createErrorReporter } from "@spy4x/platform"
 import { processEnv } from "@spy4x/platform/server/process"
 import { readTelegramSetup, telegramOffNote } from "@server/telegram/setup.ts"
@@ -145,6 +155,9 @@ const REALTIME_REVALIDATE_INTERVAL_MS = 15_000
 // The worker sends the mail; the API only says once, at start-up, when production has no SMTP.
 const mailWarning = mailOffWarning(readMailSetup(processEnv))
 if (mailWarning) log(mailWarning)
+
+// Every job a request queues records that request's id, so the worker's lines for it lead back.
+traceJobsFrom(() => requestTrace()?.requestId)
 
 // Without ERROR_REPORT_DSN the reporter is off and sends nothing.
 const errorReporter = createErrorReporter({
@@ -176,6 +189,8 @@ const app = await createApiApp({
   }),
 })
 
+// Before every route: a "view as" session reads and never writes.
+app.use("*", refuseViewWrites)
 // Before every route: a guest needs a sign-in method before inviting, push, API tokens,
 // uploads or checkout. The socket's `push.register` checks the same in `realtimeHub.ts`.
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
@@ -208,6 +223,15 @@ const rateLimits = createAuthRateLimits({
   onStoreError: (error) => log("error: auth rate limit store failed and was let pass", error),
 })
 // Before the auth routes: their session middleware would answer for the public paths here too.
+const viewAs = createViewAsRoutes({
+  signIn,
+  kv,
+  limit: rateLimits.normal,
+  webAppUrl: config.webAppUrl,
+  adminAppUrl: config.adminAppUrl,
+  spa: config.spa,
+})
+app.route("/auth", viewAs.auth)
 app.route(
   "/auth",
   createOAuthRoute({
@@ -217,10 +241,19 @@ app.route(
     rateLimits,
     origin: config.webAppUrl,
     logError: (message, error) => log(message, error),
+    appHandOff: createAppHandOffStore(kv),
   }),
 )
 app.route("/auth", createPasskeyRoute({ signIn, mutationGuards, rateLimits }))
 app.route("/auth", createGuestRoute({ signIn, mutationGuards, rateLimits }))
+// The website's address: its forms carry the bot check, and the catalog's links point at it.
+const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
+// The bot check on the forms that mail an address (docs/bot-check.md): off until both Turnstile
+// keys are set. A token counts only when solved on the web app or the website.
+const botCheck = createTurnstileCheck({
+  setup: readTurnstileSetup(processEnv),
+  hostnames: [config.webAppUrl, siteUrl].flatMap((url) => url ? [new URL(url).hostname] : []),
+})
 app.route(
   "/auth",
   createAuthRoute({
@@ -237,8 +270,9 @@ app.route(
       passwordFingerprint: createPasswordFingerprint(sql),
     }),
     emailCodeFailures: createEmailCodeFailures({ sql }),
-    requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email),
+    requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email, requestTrace()),
     demo: config.demo ? { adminHost: config.adminDomain } : null,
+    botCheck,
   }),
 )
 app.route(
@@ -307,10 +341,14 @@ const subscribersWarning = subscribersOffWarning(subscribersSetup)
 if (subscribersWarning) log(subscribersWarning)
 // The catalog: off unless CATALOG=true. Its photos pass through the API to the file store.
 // Its tracking links need the website's address, and count visits in Umami when it is set.
-const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
 const catalogSwitch = readCatalogSetup(processEnv)
 const trackingSetup = catalogSwitch.on ? readTrackingSetup(processEnv, siteUrl) : null
-const catalogSetup = { ...catalogSwitch, tracking: trackingSetup }
+// Its post texts need a language model's key; off without one.
+const catalogSetup = {
+  ...catalogSwitch,
+  tracking: trackingSetup,
+  ai: catalogSwitch.on ? readCatalogAiSetup(processEnv) : null,
+}
 // Stats: the website's numbers from Umami, off until its three settings are set.
 const websiteStats = {
   ...readWebsiteStatsSetup(processEnv),
@@ -340,7 +378,13 @@ app.route(
   "/admin/blog",
   createBlogVideosRoute({
     authenticate: (c, presented) => blogUploadTokens.authenticate(c, presented),
-    videos: createBlogVideos({ db, files, logError: (message, error) => log(message, error) }),
+    videos: createBlogVideos({
+      db,
+      files,
+      assets: serverFiles,
+      sql,
+      logError: (message, error) => log(message, error),
+    }),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
   }),
@@ -357,6 +401,7 @@ app.route(
       subscribers: subscribersSetup,
       siteUrl,
       linkedinExpiresAt: readLinkedinExpiry(processEnv),
+      autoPostMissingKeys: missingAutoPostKeys(processEnv),
       limit: rateLimits.normal,
       thumbnailLimit: rateLimits.thumbnail,
       resetByAddress: rateLimits.resetByAddress,
@@ -368,12 +413,14 @@ app.route(
       readFile: files.read,
       build: config.build,
       signUp: config.signUp,
+      botCheck: botCheck.enabled,
       billing: billingSetup,
       catalog: catalogSetup,
       notes: config.notes,
       files: serverFiles,
       websiteStats,
     }).concat(
+      viewAs.admin,
       createAdminBlogCommentsRoutes({
         limit: rateLimits.normal,
         comments: createAdminBlogComments(sql),
@@ -489,6 +536,17 @@ app.route(
     expectedOrigin,
   }),
 )
+app.route(
+  "/search-events",
+  createSearchEventsRoute({
+    on: config.searchInsights,
+    record: (query, event) => recordSearch(sql, query, event),
+    allow: createSearchEventLimit({
+      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+    }),
+    expectedOrigin,
+  }),
+)
 const invitationRoutes: InvitationsRouteDependencies = {
   create: (command) => commandBus.execute(command),
   list: (query) => queryBus.execute(query),
@@ -561,9 +619,7 @@ app.route(
     exportGroup: (command) => commandBus.execute(command),
     check: (query) => queryBus.execute(query),
     importGroup: (command) => commandBus.execute(command),
-    rateLimits: createGroupFileRateLimits({
-      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-    }),
+    rateLimits: groupFileRateLimits,
     expectedOrigin,
   }),
 )
@@ -588,22 +644,21 @@ app.route(
     transfer: (command) => commandBus.execute(command),
     moveAll: (command) => commandBus.execute(command),
     passwordLimit: rateLimits.strictByUser,
+    confirmedByProvider: (state) => signIn.confirmedByProvider(state),
     cursor: groupListCursor,
     expectedOrigin,
   }),
 )
+// One budget per client IP for the blog, the contact links and the catalog.
+const publicReadLimit = createPublicReadRateLimit({
+  store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+  onStoreError: (error) =>
+    log("error: public read rate limit store failed and was let pass", error),
+  onStoreRecovered: (outageMs, letThrough) =>
+    log("public read rate limit store recovered", { outageMs, letThrough }),
+})
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route(
-  "/blog",
-  createPublicBlogRoute(
-    createPublicBlogReads(sql),
-    createPublicReadRateLimit({
-      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-      onStoreError: (error) =>
-        log("error: public read rate limit store failed and was let pass", error),
-    }),
-  ),
-)
+app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql, logger), publicReadLimit))
 // A signed-in person writes a comment; it waits for an operator before anyone reads it.
 app.route(
   "/blog/posts/:slug/comments",
@@ -617,18 +672,26 @@ app.route(
   }),
 )
 // The public website names the contact links in its footer and its structured data.
-app.route("/contact-links", createPublicContactLinksRoute(createPublicContactLinksRead(sql)))
+app.route(
+  "/contact-links",
+  createPublicContactLinksRoute(createPublicContactLinksRead(sql), publicReadLimit),
+)
 // The public website shows the catalog's published items, while the catalog is on.
-mountPublicCatalogRoute(app, catalogSetup, () =>
-  createPublicCatalogReads(
-    sql,
-    catalogSetup.settings,
-    serverFiles.read,
-    trackingSetup && {
-      setup: trackingSetup,
-      umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
-    },
-  ))
+mountPublicCatalogRoute(
+  app,
+  catalogSetup,
+  () =>
+    createPublicCatalogReads(
+      sql,
+      catalogSetup.settings,
+      serverFiles.read,
+      trackingSetup && {
+        setup: trackingSetup,
+        umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami, { log: logger }),
+      },
+    ),
+  publicReadLimit,
+)
 const subscriberRateLimits = createSubscriberRateLimits({
   ...config.rateLimiter,
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
@@ -646,12 +709,27 @@ app.route(
     webAppUrl: config.webAppUrl,
     rateLimits: subscriberRateLimits,
     requestConfirmMail: (list, email, language) =>
-      enqueueSubscriberMail(sql, SUBSCRIBER_CONFIRM_MAIL_JOB, list, email, language),
+      enqueueSubscriberMail(
+        sql,
+        SUBSCRIBER_CONFIRM_MAIL_JOB,
+        list,
+        email,
+        language,
+        requestTrace(),
+      ),
     requestWelcomeMail: (list, email, language) =>
-      enqueueSubscriberMail(sql, SUBSCRIBER_WELCOME_MAIL_JOB, list, email, language),
+      enqueueSubscriberMail(
+        sql,
+        SUBSCRIBER_WELCOME_MAIL_JOB,
+        list,
+        email,
+        language,
+        requestTrace(),
+      ),
     rememberLanguage: (list, email, language) =>
       rememberSubscriberLanguage(sql, list, email, language),
-    log: console,
+    log: consoleLog,
+    botCheck,
   }),
 )
 // The weekly digest's one-click unsubscribe: the worker signs the link, this checks it.
@@ -672,7 +750,8 @@ if (config.isDev) {
       isDev: config.isDev,
       db,
       sql,
-      freePlanAllowsNothing: billingSetup.provider !== null && freePlanAllowsNothing(),
+      billingOn: billingSetup.provider !== null,
+      freePlanAllowsNothing: freePlanAllowsNothing(),
       closeSockets: (userId) => realtime.closeUser(userId, "closed by a development script", 1012),
       forgetCodeBudget: async (email, client) => {
         await createRedisRateLimitStore(kv, { keyPrefix: EMAIL_CODE_STORE })

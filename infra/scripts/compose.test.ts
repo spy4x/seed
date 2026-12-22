@@ -1,6 +1,12 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { type ComposeHost, DRY_RUN_TIMEOUT_MS, runCompose } from "./compose.ts"
+import {
+  ASK_TIMEOUT_MS,
+  type ComposeHost,
+  HEALTH_POLL_MS,
+  HEALTH_WAIT_MS,
+  runCompose,
+} from "./compose.ts"
 import type { PostgresDataFacts } from "./postgres-data.ts"
 
 const ENV = { ENV: "prod", PROJECT: "app" }
@@ -9,10 +15,19 @@ const ENV = { ENV: "prod", PROJECT: "app" }
 interface Answers {
   /** `compose config --format json`; left out, Compose does not describe the project. */
   config?: string;
-  /** `compose ps -a --format json`. */
+  /** `compose --profile * ps -a --format json`, asked before the start. */
   ps?: string;
+  /**
+   * What each `compose ps -a --format json` poll after the start prints, in order; the last
+   * repeats, `undefined` fails. Left out, every service of the config is healthy.
+   */
+  polls?: (string | undefined)[];
   /** `compose --dry-run up -d`. */
   dryRun?: string;
+  /** `compose ps -a` exits 1. */
+  psFails?: boolean;
+  /** `compose --dry-run up -d` misses its deadline: the host throws, as the real one does. */
+  dryRunTimesOut?: boolean;
   /** The TCP ports something listens on. */
   listening?: number[];
   /** Whether infra/configs/vapid.json exists; true when left out. */
@@ -34,8 +49,18 @@ const CONFIG = JSON.stringify({
 const RAW_CONFIG = JSON.stringify({
   services: { grafana: { ports: ["${GRAFANA_HOST_PORT:-127.0.0.1:3000}:3000"] } },
 });
-const row = (service: string, state: string, port = 0) =>
-  JSON.stringify({ Service: service, State: state, Publishers: [{ PublishedPort: port }] });
+const row = (service: string, state: string, port = 0, health?: string) =>
+  JSON.stringify({
+    Service: service,
+    State: state,
+    Health: health,
+    Publishers: [{ PublishedPort: port }],
+  });
+/** Every service of a config as `ps` prints it once the start is done. */
+const allUp = (config: string) =>
+  Object.keys(JSON.parse(config).services).map((name) =>
+    name === "migrate" ? row(name, "exited") : row(name, "running", 0, "healthy")
+  ).join("\n");
 
 /** A host that records what reaches the container engine; `asked` holds the read-only commands. */
 function host(
@@ -48,12 +73,18 @@ function host(
   deadlines: Record<string, number | undefined>;
   probed: string[];
   errors: string[];
+  logs: string[];
+  /** The milliseconds of each sleep. */
+  slept: number[];
 } {
   const ran: string[] = [];
   const deadlines: Record<string, number | undefined> = {};
   const asked: string[] = [];
   const probed: string[] = [];
   const errors: string[] = [];
+  const logs: string[] = [];
+  const slept: number[] = [];
+  let polled = 0;
   const tail = (args: string[]) => args.slice(args.indexOf("./infra/envs/.env") + 1).join(" ");
   return {
     ran,
@@ -61,6 +92,12 @@ function host(
     deadlines,
     probed,
     errors,
+    logs,
+    slept,
+    sleep: (ms) => {
+      slept.push(ms);
+      return Promise.resolve();
+    },
     readEnv: () => Promise.resolve(ENV),
     facts: () =>
       Promise.resolve({
@@ -88,11 +125,18 @@ function host(
         ? answers.config
         : line === "config --no-interpolate --format json"
         ? RAW_CONFIG
+        : line === "ps -a --format json"
+        ? (answers.polls ?? [allUp(answers.config ?? "{\"services\":{}}")])[
+          Math.min(polled++, (answers.polls?.length ?? 1) - 1)
+        ]
         : line.includes("ps -a")
-        ? answers.ps ?? ""
+        ? answers.psFails ? undefined : answers.ps ?? ""
         : undefined;
       const fail = { code: 1, stdout: "", stderr: "unknown command" };
       if (line === "--dry-run up -d") {
+        if (answers.dryRunTimesOut) {
+          return Promise.reject(new Error("compose did not answer within 60 seconds"));
+        }
         return Promise.resolve(
           answers.dryRun === undefined ? fail : { code: 0, stdout: "", stderr: answers.dryRun },
         );
@@ -103,7 +147,7 @@ function host(
       probed.push(`${hostIp}:${port}`);
       return Promise.resolve(answers.listening?.includes(port) ?? false);
     },
-    log: () => {},
+    log: (message) => logs.push(message),
     error: (message) => errors.push(message),
   };
 }
@@ -187,7 +231,11 @@ Deno.test("the ports are not checked when the project's own containers cannot be
 Deno.test("an optional service that fails to start fails the deploy after the product has started, and is named", async () => {
   const ps = [row("db", "running"), row("migrate", "exited"), row("api", "running")].join("\n") +
     "\n" + [row("spa", "running"), row("grafana", "created", 3000)].join("\n");
-  const h = host({}, { config: CONFIG, ps, exit: (line) => line === "up -d --build" ? 17 : 0 });
+  const h = host({}, {
+    config: CONFIG,
+    polls: [ps],
+    exit: (line) => line === "up -d --build" ? 17 : 0,
+  });
   expect(await runCompose(["up", "-d", "--build"], h)).toBe(17);
   expect(h.ran).toEqual(["proxy network", "build deno-base", PRODUCT, "up -d --build"]);
   expect(h.errors).toHaveLength(1);
@@ -230,9 +278,25 @@ Deno.test("when the images cannot be built for a network change, no container is
 });
 
 Deno.test("a network that only has to be created removes nothing", async () => {
-  const h = host({}, { config: CONFIG, dryRun: " Network app_default Creating \n" });
+  const h = host({}, {
+    config: CONFIG,
+    dryRun: " Network app_default Creating \n",
+    ps: row("api", "running"),
+  });
   expect(await runCompose(["up", "-d"], h)).toBe(0);
+  expect(h.asked).toContain("--dry-run up -d");
   expect(h.ran).toEqual(["proxy network", "build deno-base", "up -d db migrate api spa", "up -d"]);
+});
+
+Deno.test("when the containers cannot be listed the dry run is still asked, the start goes on, and one line says so", async () => {
+  const h = host({}, { config: CONFIG, psFails: true, dryRun: "" });
+  expect(await runCompose(["up", "-d"], h)).toBe(0);
+  expect(h.asked).toContain("--dry-run up -d");
+  expect(h.ran).toEqual(["proxy network", "build deno-base", "up -d db migrate api spa", "up -d"]);
+  const lines = h.logs.filter((line) => line.includes("going on without it"));
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("ps -a");
+  expect(lines[0]).toContain("exited 1");
 });
 
 Deno.test("a project with no container yet starts without the dry run, which never returns on a fresh machine", async () => {
@@ -242,14 +306,18 @@ Deno.test("a project with no container yet starts without the dry run, which nev
   expect(h.ran).toEqual(["proxy network", "build deno-base", "up -d db migrate api spa", "up -d"]);
 });
 
-Deno.test("the dry run has a deadline, and one that misses it still starts the project", async () => {
-  // The fake answers a missed deadline as the real host does: a non-zero exit, nothing printed.
-  const h = host({}, { config: CONFIG, ps: row("api", "running") });
+Deno.test("every read-only call has a deadline, and one that misses it still starts the project with one line logged", async () => {
+  // The fake throws on a missed deadline, as the real host does.
+  const h = host({}, { config: CONFIG, ps: row("api", "running"), dryRunTimesOut: true });
   expect(await runCompose(["up", "-d", "--build"], h)).toBe(0);
-  expect(h.deadlines["--dry-run up -d"]).toBe(DRY_RUN_TIMEOUT_MS);
-  expect(h.deadlines["config --format json"]).toBeUndefined();
+  expect(Object.keys(h.deadlines).length).toBeGreaterThan(3);
+  for (const deadline of Object.values(h.deadlines)) expect(deadline).toBe(ASK_TIMEOUT_MS);
   expect(h.ran).toEqual(["proxy network", "build deno-base", PRODUCT, "up -d --build"]);
   expect(h.errors).toEqual([]);
+  const lines = h.logs.filter((line) => line.includes("going on without it"));
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("--dry-run up -d");
+  expect(lines[0]).toContain("did not answer within 60 seconds");
 });
 
 Deno.test("a start that names a service, and any other command, asks the engine nothing first", async () => {
@@ -318,3 +386,78 @@ Deno.test(`a staged deploy starts PgBouncer in the product step, not as an optio
     `up -d --build`,
   ])
 })
+
+/** What `ps` prints once the start is done, with the API's state and health as given. */
+const afterStart = (apiHealth?: string, optionalHealth = "healthy") =>
+  [
+    row("db", "running", 0, "healthy"),
+    row("migrate", "exited"),
+    row("api", "running", 0, apiHealth),
+    row("spa", "running"),
+    row("grafana", "running", 0, optionalHealth),
+  ].join("\n");
+const UP = ["up", "-d", "--build"];
+
+Deno.test("a start whose API runs with no health check, or a healthy one, exits 0 without waiting", async () => {
+  for (const health of [undefined, "", "healthy"]) {
+    const h = host({}, { config: CONFIG, polls: [afterStart(health)] });
+    expect(await runCompose(UP, h)).toBe(0);
+    expect(h.slept).toEqual([]);
+    expect(h.errors).toEqual([]);
+  }
+});
+
+Deno.test("an API that is starting and then healthy exits 0 after one sleep", async () => {
+  const h = host({}, { config: CONFIG, polls: [afterStart("starting"), afterStart("healthy")] });
+  expect(await runCompose(UP, h)).toBe(0);
+  expect(h.slept).toEqual([HEALTH_POLL_MS]);
+  expect(h.errors).toEqual([]);
+});
+
+Deno.test("an API that is starting and then unhealthy exits 1 and names api (unhealthy)", async () => {
+  const h = host({}, { config: CONFIG, polls: [afterStart("starting"), afterStart("unhealthy")] });
+  expect(await runCompose(UP, h)).toBe(1);
+  expect(h.slept).toEqual([HEALTH_POLL_MS]);
+  expect(h.errors.join("\n")).toContain("Not up: api (unhealthy).");
+  expect(h.errors.join("\n")).toContain("deno task compose logs");
+});
+
+Deno.test("an API that is unhealthy at the first poll exits 1 at once", async () => {
+  const h = host({}, { config: CONFIG, polls: [afterStart("unhealthy")] });
+  expect(await runCompose(UP, h)).toBe(1);
+  expect(h.slept).toEqual([]);
+  expect(h.errors.join("\n")).toContain("api (unhealthy)");
+});
+
+Deno.test("an API that is starting at every poll exits 1 after the most polls and names api (starting)", async () => {
+  const h = host({}, { config: CONFIG, polls: [afterStart("starting")] });
+  expect(await runCompose(UP, h)).toBe(1);
+  expect(h.slept).toHaveLength(Math.ceil(HEALTH_WAIT_MS / HEALTH_POLL_MS) - 1);
+  expect(h.errors.join("\n")).toContain("Not up: api (starting).");
+});
+
+Deno.test("a migrate that exited 0 beside a healthy API is up", async () => {
+  const h = host({}, { config: CONFIG, polls: [afterStart("healthy")] });
+  expect(await runCompose(UP, h)).toBe(0);
+});
+
+Deno.test("an optional service that is still starting is not waited for", async () => {
+  const h = host({}, { config: CONFIG, polls: [afterStart("healthy", "starting")] });
+  expect(await runCompose(UP, h)).toBe(0);
+  expect(h.slept).toEqual([]);
+});
+
+Deno.test("a ps that fails or prints junk at every poll exits 1 and says the health could not be read", async () => {
+  for (const polls of [[undefined], ["NAME  STATUS"]]) {
+    const h = host({}, { config: CONFIG, polls });
+    expect(await runCompose(UP, h)).toBe(1);
+    expect(h.slept).toHaveLength(Math.ceil(HEALTH_WAIT_MS / HEALTH_POLL_MS) - 1);
+    expect(h.errors.join("\n")).toContain("could not be read");
+  }
+});
+
+Deno.test("a ps that fails once and then shows a healthy API exits 0", async () => {
+  const h = host({}, { config: CONFIG, polls: [undefined, afterStart("healthy")] });
+  expect(await runCompose(UP, h)).toBe(0);
+  expect(h.slept).toEqual([HEALTH_POLL_MS]);
+});

@@ -287,6 +287,20 @@ Deno.test("remove: a member whose only group it was gets a new one", async () =>
   })
 })
 
+Deno.test("remove: the new group of a member who saved German is named in German", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, onlyHere } = await team(sql)
+    await sql`
+      INSERT INTO user_preferences (user_id, value, version)
+      VALUES (${onlyHere}, ${sql.json({ language: "de" })}, 1)
+    `
+
+    await repository.removeMember(groupId, onlyHere, owner)
+
+    expect(await groupNames(sql, onlyHere)).toEqual(["Persönlich"])
+  })
+})
+
 Deno.test("remove: audit row, raised revision and a loss heard after the commit", async () => {
   await withSchema(async (sql) => {
     const { repository, groupId, owner, viewer, editor } = await team(sql)

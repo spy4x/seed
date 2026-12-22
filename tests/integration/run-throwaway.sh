@@ -13,7 +13,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 ENGINE=${CONTAINER_PROVIDER:-docker}
-PG_IMAGE=$(sed -n 's/^ *image: \(postgres:[^ ]*-alpine\)$/\1/p' .woodpecker/ci.yml | head -n 1)
+PG_IMAGE=$(sed -n 's/^ *image: \(postgres:[^ ]*-alpine\(@sha256:[0-9a-f]*\)\{0,1\}\)$/\1/p' .woodpecker/ci.yml | head -n 1)
 KV_IMAGE=$(sed -n 's/^ *image: \(valkey\/valkey:[^ ]*\)$/\1/p' .woodpecker/ci.yml | head -n 1)
 [ -n "$PG_IMAGE" ] && [ -n "$KV_IMAGE" ] ||
   { echo "FAILED: .woodpecker/ci.yml names no Postgres or Valkey image"; exit 1; }

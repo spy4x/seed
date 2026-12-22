@@ -22,10 +22,8 @@ export default {
   "SiteFooter.source": "Quellcode auf GitHub",
   "SiteFooter.issue": "Problem melden",
   "SiteFooter.quickStart": "Schnellstart",
-  "SiteFooter.apiDocs": "API-Doku",
   "SiteFooter.docs": "Doku",
   "SiteFooter.changelog": "Änderungen",
-  "SiteFooter.status": "Was heute funktioniert",
   "SiteFooter.company": "Unternehmen",
   "SiteFooter.hire": "Für Gründer",
   "SiteFooter.about": "Über Anton",
@@ -73,6 +71,12 @@ export default {
   "SubscribeForm.email": "E-Mail-Adresse",
   "SubscribeForm.sending": "Wird gesendet …",
   "SubscribeForm.submit": "Abonnieren",
+  "SubscribeForm.botCheckHandoff":
+    "Noch ein Schritt: Sobald die Prüfung unten bestanden ist, klicke noch einmal auf „Abonnieren“.",
+  "SubscribeForm.botCheckRefused":
+    "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
+  "SubscribeForm.botCheckNoScript":
+    "Die Bot-Prüfung braucht JavaScript. Schalte es in deinem Browser ein, um zu abonnieren.",
   "SubscriptionConfirm.askAgain": "Neuen Link anfordern",
   "SubscriptionConfirm.doneTitle": "Du bist dabei",
   "SubscriptionConfirm.doneText":
@@ -154,12 +158,15 @@ export default {
     "Gruppen mit Mitgliedern, Rollen, Einladungen und Übertragung an einen neuen Inhaber",
   "HomeStatus.export":
     "Eine Gruppe als Datei exportieren und als neue Gruppe importieren, dazu Notizen aus einer CSV importieren",
-  "HomeStatus.attachments": "Bilder und PDFs an Notizen, im Rahmen des jeweiligen Tarifs",
+  "HomeStatus.attachments":
+    "Bilder und PDFs an Notizen, bis zum Speicherlimit des jeweiligen Tarifs",
   "HomeStatus.billing": "Abrechnung pro Mitglied mit Testphasen, über Stripe",
   "HomeStatus.account":
     "Profilbild, Liste der angemeldeten Geräte, Download der eigenen Daten und Kontolöschung, die sich 7 Tage lang rückgängig machen lässt",
   "HomeStatus.tokens": "Persönliche API-Tokens",
   "HomeStatus.realtime": "Echtzeit, die Offline-App und Web-Push",
+  "HomeStatus.digest":
+    "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet",
   "HomeStatus.telegram":
     "Ein Telegram-Bot: Benachrichtigungen im Chat und eigene Befehle in einer einzigen Datei",
   "HomeStatus.admin": "Der Adminbereich",
@@ -188,12 +195,12 @@ export default {
     "Ja. Ich betreibe zwei meiner eigenen Produkte darauf, Pursekin und Issuemill, und jede Änderung wird getestet, bevor sie übernommen wird, und danach noch einmal. Ein paar Teile sind noch nicht gebaut: <status>hier ist die Liste</status>.",
   "HomeFaq.buildQuestion": "Ich bin kein Entwickler. Kannst du es für mich bauen?",
   "HomeFaq.buildAnswer":
-    "Ja. Ich baue Produkte auf Seed ab {price}, und alles läuft auf deinen Namen. <link>Sieh dir an, was du bekommst</link>",
+    "Ja. Ich baue Produkte auf Seed ab {price}, und alles läuft auf deinen Namen. <link>Sieh dir an, was du bekommst</link>.",
   "HomeHero.title": "Alles, was deine App vor der ersten Funktion braucht",
   "HomeHero.lead":
     "Seed ist der kostenlose SaaS-Starter, auf dem echte Produkte laufen. Registrierung, Zahlungen, Gruppen und ein Adminbereich funktionieren schon, also baust du nur den Teil, der dein Produkt ausmacht.",
   "HomeHero.founders":
-    "Kein Entwickler? Ich baue für Gründer Produkte auf Seed. <link>Sieh dir an, was du bekommst und was es kostet</link>",
+    "Kein Entwickler? Ich baue für Gründer Produkte auf Seed. <link>Sieh dir an, was du bekommst und was es kostet</link>.",
   "HomeHero.stack": "MIT-Lizenz · Deno, Node oder Bun · ein Server mit Docker Compose",
   "HomeHero.github": "Auf GitHub ansehen",
   "HomeHero.demoTitle": "Seed in einer Minute, von git clone bis zum Adminbereich",
@@ -210,7 +217,7 @@ export default {
   "HomeFeatures.signInAlt":
     "Die Sicherheitsseite eines Profils: das Passwort, ein Button „Passkey hinzufügen“, der eingeschaltete Zwei-Faktor-Schutz und der Anfang der Liste der angemeldeten Geräte.",
   "HomeFeatures.signInText":
-    "Deine Nutzer registrieren sich per E-Mail, mit Google, GitHub oder einem Passkey. Sie können einen zweiten Schritt mit einer Authenticator-App hinzufügen und jedes Gerät abmelden.",
+    "Deine Nutzer melden sich per E-Mail, mit Google, GitHub oder einem Passkey an. Sie können einen zweiten Schritt mit einer Authenticator-App hinzufügen und jedes Gerät abmelden.",
   "HomeFeatures.billingTitle": "Zahlungen",
   "HomeFeatures.billingLink": "So funktioniert die Abrechnung",
   "HomeFeatures.billingText":
@@ -233,7 +240,7 @@ export default {
     "Diese Website ist das Beispiel: Startseite, Preise, Rechtsseiten und ein Newsletter, in neun Sprachen.",
   "HomeFeatures.all": "Alle Funktionen, mit Screenshots und Status",
   "HomeServer.text":
-    "Seed läuft auf jedem gemieteten Linux-Server. Compose startet die API, den Worker, die Web-App, Postgres, Valkey und Traefik mit automatischen Zertifikaten. Metriken und Logs landen in VictoriaMetrics und VictoriaLogs, mit Grafana obendrauf, und ein Backup-Container sichert die Datenbank jeden Tag verschlüsselt. Mehrere Produkte können sich einen Server teilen. Nichts wird pro Anfrage abgerechnet, ein Ansturm auf deine Seite kostet dich also keinen Cent extra.",
+    "Docker Compose startet die API, den Worker, die Web-App, Postgres, Valkey und Traefik mit automatischen Zertifikaten. Metriken und Logs landen in VictoriaMetrics und VictoriaLogs, mit Grafana obendrauf, und ein Backup-Container sichert die Datenbank jeden Tag verschlüsselt. Nichts wird pro Anfrage abgerechnet, ein Ansturm auf deine Seite kostet dich also keinen Cent extra.",
   "HomeServer.skip":
     "Seed ist nichts für dich, wenn du Serverless-Funktionen oder Vercel willst: Es ist für einen Server gebaut, den du selbst kontrollierst.",
   "HomeQuickStart.agent": "Oder frag deinen KI-Agenten: <prompt></prompt>.",
@@ -445,6 +452,7 @@ export default {
   },
   "DemoPlans.start":
     "In der Demo startest du mit Free und wechselst den Tarif auf der Abrechnungsseite deiner Gruppe.",
+  "DemoPlans.tax": "Die Preise enthalten Mehrwertsteuer und andere Umsatzsteuern, wo sie anfallen.",
   "DemoPlan.freeDescription": "Zum Ausprobieren.",
   "DemoPlan.freeNotes": "Bis zu 10 Notizen",
   "DemoPlan.freeMembers": "Bis zu 3 Mitglieder",
@@ -600,7 +608,8 @@ export default {
   "FeatureShortcuts.fact4": "Im Adminbereich öffnet G gefolgt von einem Buchstaben jedes Modul",
   "FeatureShortcuts.code": "Code der Tastenkürzel lesen",
   "FeaturePush.nav": "Benachrichtigungen",
-  "FeaturePush.title": "Benachrichtigungen in der App, auf Handy und Desktop und in Telegram",
+  "FeaturePush.title":
+    "Benachrichtigungen in der App, auf Handy und Desktop und in Telegram, dazu eine wöchentliche Zusammenfassung",
   "FeaturePush.lead":
     "Leute werden benachrichtigt, wenn sie eingeladen werden, eine neue Rolle bekommen oder eine Gruppe übertragen bekommen: in der App, per Web-Push auf Handy oder Desktop und in Telegram, sobald sie es verknüpft haben.",
   "FeaturePush.fact1":
@@ -609,6 +618,8 @@ export default {
   "FeaturePush.fact3": "Das Push-Abo jedes Geräts steht im Profil",
   "FeaturePush.fact4":
     "Ein Telegram-Bot, der aus bleibt, bis du sein Token setzt: verknüpft mit einem Einmalcode, und die eigenen Befehle deines Produkts kommen in eine einzige Datei",
+  "FeaturePush.fact5":
+    "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet: Wochentag, Uhrzeit und Zeitzone wählt die Person in ihrem Profil",
   "FeaturePush.code": "Code des Web-Push-Dienstes lesen",
   "FeatureWorker.nav": "Hintergrundarbeit",
   "FeatureWorker.title": "Arbeit, die einen Absturz übersteht",
@@ -690,7 +701,8 @@ export default {
     "Diese Website: schnell, auf dem Server gerendert und auch ohne JavaScript nutzbar, mit Preisen, Rechtsseiten, einem Blog und einem Newsletter.",
   "FeatureWebsite.fact1":
     "Preact auf dem Server, gebaut mit Vite; jede Aktion ist ein echter Link oder ein echtes Formular",
-  "FeatureWebsite.fact2": "Preise direkt aus dem Tarifkatalog der App",
+  "FeatureWebsite.fact2":
+    "Eine Tariftabelle direkt aus dem Tarifkatalog der App, bereit für deine Preisseite",
   "FeatureWebsite.fact3":
     "Ein Newsletter mit Double-Opt-in, Abbestellen mit einem Klick und E-Mails in der Sprache des Empfängers",
   "FeatureWebsite.fact4":
@@ -738,7 +750,7 @@ export default {
   "FeaturePush.alt":
     "Die Seite mit den Benachrichtigungen: drei ungelesene Hinweise zu einem neuen Gruppeninhaber, einem Rollenwechsel und einer Einladung; jede Zeile öffnet, worum es geht.",
   "FeatureBilling.catalog":
-    "Die Tarife stehen in einer Katalogdatei; <pricing>die Preisseite</pricing> liest sie aus",
+    "Die Tarife stehen in einer Katalogdatei; <pricing>die Tariftabelle unten</pricing> wird daraus erzeugt",
   "Features.title": "Seed-Funktionen: Auth, Gruppen, Abrechnung, offline, Admin",
   "Features.description":
     "Was Seed mitbringt: 2FA und Social Login, Gruppen mit Rollen, Stripe-Abrechnung pro Mitglied, Echtzeit, eine Offline-App, einen Adminbereich, Monitoring und Backups.",
@@ -906,8 +918,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Hintergrundjobs",
   "CompareRow.uploads": "Datei-Uploads",
-  "CompareRow.uploadsNote":
-    "Seed: Bilder und PDFs an Notizen, Profilbilder. Makerkit: nur im Supabase-Kit",
+  "CompareRow.uploadsNoteSeed": "Seed: Bilder und PDFs an Notizen, Profilbilder",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: nur im Supabase-Kit",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit-Log",
   "CompareRow.realtime": "Echtzeit-Updates",
@@ -916,7 +928,9 @@ export default {
   "CompareRow.offline": "Offline-App",
   "CompareRow.offlineNote": "Merkt sich offline gemachte Änderungen",
   "CompareRow.ops": "Monitoring und Backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, keine Backups aufgeführt",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, keine Backups aufgeführt",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, keine Backups aufgeführt",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz":
     "ixartz SaaS Boilerplate: Sentry und Checkly, keine Backups aufgeführt",
   "CompareAlt.shipfastPrice": "199 $ oder 249 $ einmalig; 299 $ mit CodeFast",
@@ -997,6 +1011,10 @@ export default {
   "Compare.heroTitle": "SaaS-Boilerplate-Vergleich: Seed und fünf andere Starter",
   "Compare.postsTitle": "Alternativen zu jedem Starter im Detail",
   "Compare.postLink": "Alternativen zu {product}",
+  "Compare.guidesTitle": "Weitere Vergleiche",
+  "Compare.guideHono": "Hono SaaS Boilerplate",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs. Supastarter vs. MakerKit",
+  "Compare.guideOpenSource": "Die besten Open-Source-SaaS-Boilerplates",
   "Compare.heroLead":
     "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz für Produkte, die von Gruppen von Menschen genutzt werden, und läuft auf einem gemieteten Server. Hier steht er neben fünf anderen SaaS-Startern und Boilerplates.",
   "Compare.checked": "Geprüft",
@@ -1039,6 +1057,10 @@ export default {
   "ComparePage.lead":
     "Seed ist ein kostenloses SaaS-Starterkit unter MIT-Lizenz für Produkte, die Gruppen von Menschen nutzen. Hier steht es Zeile für Zeile neben {product}, mit einer Quelle für jede Angabe.",
   "ComparePage.caption": "Funktionen von Seed und {product}, geprüft am {date}",
+  "ComparePage.method":
+    "Ich habe die Verkaufsseite, die Preisseite, die Lizenz und die öffentliche Doku oder das README jedes Produkts gelesen. Die Spalte von Seed folgt seinem README und Code. Die kostenpflichtigen Kits habe ich nicht gekauft, deshalb steht in ihren Zeilen, was sie veröffentlichen, nicht, was ich selbst ausprobiert habe. Jede gelesene Seite ist unter „{heading}“ verlinkt.",
+  "ComparePage.fit":
+    "Seed ist nichts für Sie, wenn Sie auf Vercel oder als Serverless-Funktionen deployen wollen, wenn Sie mit Next.js und React arbeiten und dabei bleiben wollen oder wenn Sie noch diesen Monat einen anderen Zahlungsanbieter als Stripe brauchen. Außerdem ist es ein junges Projekt mit einem einzigen Maintainer und noch ohne Community-Forum. Seed ist das Richtige für Sie, wenn Sie ein Produkt für Gruppen von Menschen bauen, Anmeldung, Rollen, Abrechnung pro Mitglied und Betrieb vor Ihrer ersten Funktion geklärt haben wollen und den Server selbst kontrollieren und den Code ganz besitzen möchten.",
   "ComparePage.factsTitle": "Wann {product} besser passt",
   "ComparePage.factsLead":
     "Wenn es besser zu Ihnen passt, nehmen Sie es. Preis, Lizenz, Stack und Hosting, mit den Seiten, von denen sie stammen.",
@@ -1461,7 +1483,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Wer ins Ausland verkauft, kann ab dem ersten Verkauf in den Ländern seiner Kunden steuerpflichtig sein.",
   "LaunchChecklistItem.billingTaxLeft":
-    "Die Anleitung zur Abrechnung behandelt das Steuerverhalten eines Preises in Stripe; Registrierung und Meldungen bleiben bei dir.",
+    "Seed schaltet Stripe Tax beim Bezahlen mit der Einstellung BILLING_TAX ein; Registrierung und Steuermeldungen bleiben bei dir.",
   "LaunchChecklistItem.billingReceipts": "Verschick Belege und Rechnungen zu jeder Zahlung.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Geschäftskunden können eine Zahlung ohne Rechnung nicht verbuchen, und sie werden danach fragen.",

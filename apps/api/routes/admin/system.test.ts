@@ -34,6 +34,8 @@ interface Options {
   lastBackup?: Date | null
   /** `SIGN_UP`; `open` by default. */
   signUp?: SignUpMode
+  /** Whether both Turnstile keys are set; off by default. */
+  botCheck?: boolean
 }
 
 function buildApp(options: Options = {}) {
@@ -77,6 +79,7 @@ function buildApp(options: Options = {}) {
     fileStoreReachable: options.files === undefined ? () => Promise.resolve(true) : options.files,
     build: { version: "v1.2.3", commit: "abc1234" },
     signUp: options.signUp ?? "open",
+    botCheck: options.botCheck ?? false,
     runtime: "Deno/2.9.7",
     startedAt: new Date("2026-10-16T08:00:00.000Z"),
     probeTimeoutMs: PROBE_TIMEOUT_MS,
@@ -183,6 +186,7 @@ describe("system routes", () => {
 
     expect(Object.keys(body).sort()).toEqual([
       "backup",
+      "botCheck",
       "build",
       "cache",
       "checkedAt",
@@ -280,6 +284,14 @@ describe("system routes", () => {
       const body = await snapshot({ signUp })
 
       expect(body.signUp).toBe(signUp)
+    })
+  }
+
+  for (const botCheck of [true, false]) {
+    it(`answers whether the bot check on the mailing forms is on: ${botCheck}`, async () => {
+      const body = await snapshot({ botCheck })
+
+      expect(body.botCheck).toBe(botCheck)
     })
   }
 })

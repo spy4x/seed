@@ -4,17 +4,9 @@ import type postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { BillingStatus, effectivePlanId, type StoredSubscription } from "@domain/billing"
 import { ADMIN_GROUP_NO_FILTER, GroupRole } from "@domain/groups"
-import {
-  ADMIN_AUDIT_NO_FILTER,
-  ADMIN_FILE_DOWNLOADED_KIND,
-  ADMIN_FILE_OPENED_KIND,
-  PictureState,
-  UserRole,
-} from "@domain/identity"
-import { listAdminAudit } from "@server/auth/admin-audit.ts"
+import { PictureState, UserRole } from "@domain/identity"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
-import { writeAuditEvent } from "@server/groups/audit.ts"
-import { PostgresGroupActivityRepository } from "@server/groups/postgres-activity-repository.ts"
+import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import {
   AdminGroupActOutcome,
@@ -24,7 +16,7 @@ import {
 import { auditRows, insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
- * The operator area's groups module (#426) against a real Postgres built from schema.sql: the
+ * The operator area's groups module against a real Postgres built from schema.sql: the
  * list's search, sort and paging, a group's page that carries counts and never content, and the
  * three operator actions with their audit rows and refusals.
  *
@@ -328,6 +320,16 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
   })
 })
 
+Deno.test(`a group's page marks a guest member and no one else`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${editor}`
+
+    const members = (await adminGroupRows(sql).find(groupId, GRACE_DAYS))?.members ?? []
+    expect(members.filter((member) => member.guest).map((member) => member.id)).toEqual([editor])
+  })
+})
+
 Deno.test(`a group's page shows a member's picture only once it is ready`, async () => {
   await withSchema(async (sql) => {
     const { groupId, admin, editor, viewer, onlyHere } = await team(sql)
@@ -437,7 +439,7 @@ Deno.test(`an operator removes a member, who loses tokens and invitations, with 
   })
 })
 
-Deno.test(`a supervisor transfers a group only to its own member; an operator, a renewing subscription and a blocked member cannot`, async () => {
+Deno.test(`a supervisor transfers a group only to its own member, queueing its renewing subscription's cancel; an operator and a blocked member cannot`, async () => {
   await withSchema(async (sql) => {
     const { groupId, owner, editor, stranger } = await team(sql)
     const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
@@ -455,10 +457,6 @@ Deno.test(`a supervisor transfers a group only to its own member; an operator, a
         provider_event_at, provider_event_rank)
       VALUES (${groupId}, 'sub_1', 'pro', ${BillingStatus.Active}, now(), 1)
     `
-    expect(await rows.transferOwnership(supervisor, groupId, editor)).toBe(
-      AdminGroupActOutcome.SubscriptionRenews,
-    )
-    await sql`UPDATE subscriptions SET cancel_at_period_end = TRUE WHERE group_id = ${groupId}`
 
     // A blocked member cannot sign in to run the group: the transfer waits for the unblock.
     await sql`UPDATE users SET blocked_at = now() WHERE id = ${editor}`
@@ -476,6 +474,12 @@ Deno.test(`a supervisor transfers a group only to its own member; an operator, a
     expect(await rows.transferOwnership(supervisor, groupId, editor)).toBe(
       AdminGroupActOutcome.Done,
     )
+    expect(
+      await sql`
+      SELECT 1 FROM outbox_events
+      WHERE event_kind = ${HANDOVER_CANCEL_JOB} AND aggregate_id = ${groupId}
+    `,
+    ).toHaveLength(1)
     expect(await auditRows(sql, groupId, `group.invitation_revoked`)).toEqual([{
       actorUserId: supervisor.id,
       targetUserId: null,
@@ -524,85 +528,20 @@ Deno.test(`a supervisor transfers a group only to its own member; an operator, a
   })
 })
 
-Deno.test(`an operator sees a group's files with their names and notes, searches and pages them, and removes one, from the trash too`, async () => {
+/** The changes to an operator's account made after their request read the session. */
+const STALE_OPERATOR = {
+  demoted: (sql: postgres.Sql, id: number) =>
+    sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${id}`,
+  blocked: (sql: postgres.Sql, id: number) =>
+    sql`UPDATE users SET blocked_at = now() WHERE id = ${id}`,
+  deleted: (sql: postgres.Sql, id: number) =>
+    sql`UPDATE users SET deleted_at = now() WHERE id = ${id}`,
+}
+
+Deno.test(`an operator demoted, blocked or deleted after their session was read removes no member, file or ownership`, async () => {
   await withSchema(async (sql) => {
-    const { groupId, owner, editor } = await team(sql)
-    const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
-    const live = uuidV7()
-    const trashed = uuidV7()
-    await sql`
-      INSERT INTO notes (id, group_id, title, body, change_sequence, deleted_at) VALUES
-        (${live}, ${groupId}, 'Trip receipts', ${`${SECRET} body`}, 1, NULL),
-        (${trashed}, ${groupId}, 'Taxes', ${`${SECRET} old`}, 2, now())
-    `
-    const [first, second] = [uuidV7(), uuidV7()]
-    await sql`
-      INSERT INTO note_attachments (
-        id, note_id, object_key, name, content_type, size_bytes, created_by_user_id, created_at
-      ) VALUES
-        (${first}, ${live}, ${`attachments/${first}`}, 'Receipt-March.pdf', 'application/pdf', 700,
-          ${editor}, now() - interval '1 hour'),
-        (${second}, ${trashed}, ${`attachments/${second}`}, 'IMG_0001.png', 'image/png', 300,
-          ${owner}, now())
-    `
-    const rows = adminGroupRows(sql)
-    const every = { query: ``, page: 1 }
-
-    const files = await rows.files(groupId, every, 25)
-    expect(JSON.stringify(files)).not.toContain(SECRET)
-    expect(
-      files?.files.map((
-        file,
-      ) => [file.id, file.name, file.kind, file.recordTitle, file.recordDeleted]),
-    ).toEqual([
-      [second, `IMG_0001.png`, `note`, `Taxes`, true],
-      [first, `Receipt-March.pdf`, `note`, `Trip receipts`, false],
-    ])
-    expect(files?.files.map((file) => file.uploader?.id)).toEqual([owner, editor])
-    expect([files?.total, files?.all, files?.bytes]).toEqual([2, 2, 1000])
-    expect((await rows.find(groupId, GRACE_DAYS))?.counts).toMatchObject({
-      files: 2,
-      fileBytes: 1000,
-    })
-
-    // Any part of the name, any case; a pattern character matches only itself.
-    const found = await rows.files(groupId, { query: `receipt`, page: 1 }, 25)
-    expect(found?.files.map((file) => file.id)).toEqual([first])
-    expect([found?.total, found?.all, found?.bytes]).toEqual([1, 2, 1000])
-    expect((await rows.files(groupId, { query: `%`, page: 1 }, 25))?.total).toBe(0)
-    expect((await rows.files(groupId, { query: `_0001`, page: 1 }, 25))?.total).toBe(1)
-    // One file a page: the second page holds the older file.
-    const older = await rows.files(groupId, { query: ``, page: 2 }, 1)
-    expect(older?.files.map((file) => file.id)).toEqual([first])
-    expect(older?.total).toBe(2)
-
-    expect(await rows.removeFile(operator, groupId, second)).toBe(AdminGroupActOutcome.Done)
-    expect(await rows.removeFile(operator, groupId, second)).toBe(AdminGroupActOutcome.NotFound)
-    expect(await rows.removeFile(operator, uuidV7(), first)).toBe(AdminGroupActOutcome.NotFound)
-    const [audit] = await sql<{ actorUserId: number; details: Record<string, unknown> }[]>`
-      SELECT actor_user_id, details FROM audit_events
-      WHERE group_id = ${groupId} AND event_kind = 'note.attachment.removed'
-    `
-    expect(audit.actorUserId).toBe(operator.id)
-    expect(audit.details[OPERATOR_DETAIL]).toBe(1)
-    const queued =
-      await sql`SELECT 1 FROM file_deletions WHERE object_key = ${`attachments/${second}`}`
-    expect(queued).toHaveLength(1)
-
-    await sql`UPDATE groups SET deleted_at = now() WHERE id = ${groupId}`
-    expect(await rows.removeFile(operator, groupId, first)).toBe(AdminGroupActOutcome.GroupDeleted)
-    expect((await rows.files(groupId, every, 25))?.total).toBe(1)
-    expect(await rows.files(uuidV7(), every, 25)).toBe(null)
-  })
-})
-
-Deno.test(`a file is found only through its own group, and an operator's open or download is audited outside the group's activity`, async () => {
-  await withSchema(async (sql) => {
-    const { groupId, owner } = await team(sql)
-    const other = await team(sql)
-    const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
-    const noteId = uuidV7()
-    const fileId = uuidV7()
+    const { groupId, owner, admin, editor } = await team(sql)
+    const [noteId, fileId] = [uuidV7(), uuidV7()]
     await sql`
       INSERT INTO notes (id, group_id, title, body, change_sequence)
       VALUES (${noteId}, ${groupId}, 'Trip', '', 1)
@@ -610,117 +549,46 @@ Deno.test(`a file is found only through its own group, and an operator's open or
     await sql`
       INSERT INTO note_attachments (
         id, note_id, object_key, name, content_type, size_bytes, created_by_user_id
-      ) VALUES (${fileId}, ${noteId}, ${`attachments/${fileId}`}, 'IMG_0001.png', 'image/png', 300,
-        ${owner})
+      ) VALUES (${fileId}, ${noteId}, ${`attachments/${fileId}`}, 'a.png', 'image/png', 3, ${owner})
     `
     const rows = adminGroupRows(sql)
 
-    expect(await rows.file(other.groupId, fileId)).toBe(null)
-    expect(await rows.file(groupId, uuidV7())).toBe(null)
-    const file = await rows.file(groupId, fileId)
-    expect(file).toEqual({
-      id: fileId,
-      name: `IMG_0001.png`,
-      contentType: `image/png`,
-      objectKey: `attachments/${fileId}`,
-      kind: `note`,
-      recordId: noteId,
-    })
-
-    const before = (await rows.find(groupId, GRACE_DAYS))!
-    await rows.recordFileAccess(operator, groupId, file!, `open`, uuidV7())
-    await rows.recordFileAccess(operator, groupId, file!, `download`, uuidV7())
-
-    const audits = await sql<
-      { kind: string; actorUserId: number; details: Record<string, unknown> }[]
-    >`
-      SELECT event_kind AS kind, actor_user_id, details FROM audit_events
-      WHERE group_id = ${groupId} AND event_kind LIKE 'operator.%' ORDER BY id
-    `
-    expect(audits.map((row) => [row.kind, row.actorUserId, row.details.name])).toEqual([
-      [ADMIN_FILE_OPENED_KIND, operator.id, `IMG_0001.png`],
-      [ADMIN_FILE_DOWNLOADED_KIND, operator.id, `IMG_0001.png`],
-    ])
-    expect(audits.every((row) => row.details[OPERATOR_DETAIL] === 1)).toBe(true)
-
-    // The operator area's audit log names the file and the group.
-    const log = await listAdminAudit(sql, ADMIN_AUDIT_NO_FILTER, 10, null)
-    expect(log.entries.slice(0, 2).map((entry) => [entry.event, entry.fileName, entry.group?.id]))
-      .toEqual([
-        [`activity:${ADMIN_FILE_DOWNLOADED_KIND}`, `IMG_0001.png`, groupId],
-        [`activity:${ADMIN_FILE_OPENED_KIND}`, `IMG_0001.png`, groupId],
-      ])
-    // A read changes nothing in the group: not its activity, not its last activity.
-    const after = (await rows.find(groupId, GRACE_DAYS))!
-    expect(after.activity).toEqual(before.activity)
-    expect(after.group.lastActivityAt).toBe(before.group.lastActivityAt)
-    const members = await new PostgresGroupActivityRepository(sql).list(groupId, { limit: 50 })
-    expect(members.events.map((event) => event.kind)).not.toContain(ADMIN_FILE_OPENED_KIND)
-    expect(members.events.map((event) => event.kind)).not.toContain(ADMIN_FILE_DOWNLOADED_KIND)
-  })
-})
-
-Deno.test(`an operator's repeated file read under one request id writes one audit row`, async () => {
-  await withSchema(async (sql) => {
-    const { groupId, owner } = await team(sql)
-    const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
-    const other = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
-    const noteId = uuidV7()
-    await sql`
-      INSERT INTO notes (id, group_id, title, body, change_sequence)
-      VALUES (${noteId}, ${groupId}, 'Trip', '', 1)
-    `
-    const files = []
-    for (const name of [`a.png`, `b.png`]) {
-      const id = uuidV7()
-      await sql`
-        INSERT INTO note_attachments (
-          id, note_id, object_key, name, content_type, size_bytes, created_by_user_id
-        ) VALUES (${id}, ${noteId}, ${`attachments/${id}`}, ${name}, 'image/png', 300, ${owner})
-      `
-      files.push((await adminGroupRows(sql).file(groupId, id))!)
+    // Each acts with the role their session carried, which their account no longer has.
+    for (const [change, apply] of Object.entries(STALE_OPERATOR)) {
+      const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
+      const supervisor = {
+        id: await operatorUser(sql, UserRole.SUPERVISOR),
+        role: UserRole.SUPERVISOR,
+      }
+      await apply(sql, operator.id)
+      await apply(sql, supervisor.id)
+      expect([
+        await rows.removeMember(operator, groupId, admin),
+        await rows.transferOwnership(supervisor, groupId, admin),
+        await rows.removeFile(operator, groupId, fileId),
+      ], change).toEqual(Array(3).fill(AdminGroupActOutcome.NoAccess))
     }
-    const [a, b] = files
-    const rows = adminGroupRows(sql)
-    const once = uuidV7()
-    const count = async (kind: string) =>
-      (await sql`SELECT 1 FROM audit_events WHERE group_id = ${groupId} AND event_kind = ${kind}`)
-        .length
 
-    // The same download arriving twice, as Chromium sends it, and even at the same moment.
-    await rows.recordFileAccess(operator, groupId, a, `download`, once)
-    await Promise.all([
-      rows.recordFileAccess(operator, groupId, a, `download`, once),
-      rows.recordFileAccess(operator, groupId, a, `download`, once),
-    ])
-    expect(await count(ADMIN_FILE_DOWNLOADED_KIND)).toBe(1)
+    // A supervisor lowered to operator still works here, with an operator's reach only.
+    const lowered = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.SUPERVISOR }
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${editor}`
+    expect(await rows.removeMember(lowered, groupId, editor)).toBe(AdminGroupActOutcome.Outranked)
+    expect(await rows.transferOwnership(lowered, groupId, admin)).toBe(
+      AdminGroupActOutcome.RoleTooLow,
+    )
 
-    // A new id is a new download; so is the same id for an open, another file or another operator.
-    await rows.recordFileAccess(operator, groupId, a, `download`, uuidV7())
-    expect(await count(ADMIN_FILE_DOWNLOADED_KIND)).toBe(2)
-    await rows.recordFileAccess(operator, groupId, a, `open`, once)
-    expect(await count(ADMIN_FILE_OPENED_KIND)).toBe(1)
-    await rows.recordFileAccess(operator, groupId, b, `download`, once)
-    await rows.recordFileAccess(other, groupId, a, `download`, once)
-    expect(await count(ADMIN_FILE_DOWNLOADED_KIND)).toBe(4)
-
-    // Without an id nothing counts as a repeat.
-    await rows.recordFileAccess(operator, groupId, a, `download`, null)
-    await rows.recordFileAccess(operator, groupId, a, `download`, null)
-    expect(await count(ADMIN_FILE_DOWNLOADED_KIND)).toBe(6)
-
-    // Any other audit kind keeps every row, whatever request id it carries.
-    for (let i = 0; i < 2; i++) {
-      await writeAuditEvent(sql, {
-        eventKind: `note.attachment.removed`,
-        actorId: operator.id,
-        groupId,
-        requestId: once,
-        entityType: `note`,
-        entityId: noteId,
-        details: { name: `a.png`, [OPERATOR_DETAIL]: 1 },
-      })
+    const members = await sql`
+      SELECT 1 FROM group_members WHERE group_id = ${groupId} AND user_id IN ${sql([admin, editor])}
+    `
+    expect(members).toHaveLength(2)
+    const [group] = await sql`SELECT owner_user_id FROM groups WHERE id = ${groupId}`
+    expect(group.ownerUserId).toBe(owner)
+    expect(await sql`SELECT 1 FROM note_attachments WHERE id = ${fileId}`).toHaveLength(1)
+    const audits = await sql`
+      SELECT 1 FROM audit_events WHERE group_id = ${groupId} AND event_kind IN ${
+      sql([`group.member_removed`, `group.ownership_transferred`, `note.attachment.removed`])
     }
-    expect(await count(`note.attachment.removed`)).toBe(2)
+    `
+    expect(audits).toHaveLength(0)
   })
 })

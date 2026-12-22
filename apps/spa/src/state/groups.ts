@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { batch, signal } from "@preact/signals"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import {
   GROUP_DEFAULT_TIME_ZONE,
@@ -519,8 +519,13 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   async function restore(groupId: string): Promise<boolean> {
     return await change(groupId, "restore", async () => {
       const { group } = await dependencies.restore({ groupId })
-      deleted.value = deleted.value.filter((existing) => existing.id !== groupId)
-      groups.value = [group, ...groups.value.filter((existing) => existing.id !== groupId)]
+      // The row leaves in the same update that ends the restore: a render in between would see
+      // the other rows' Restore buttons still disabled, and focus could not move to the next one.
+      batch(() => {
+        deleted.value = deleted.value.filter((existing) => existing.id !== groupId)
+        groups.value = [group, ...groups.value.filter((existing) => existing.id !== groupId)]
+        working.value = null
+      })
     }, { key: `Groups.restoreFailed` })
   }
 

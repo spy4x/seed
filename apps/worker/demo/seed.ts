@@ -17,6 +17,7 @@ import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { ImportStatus } from "@domain/imports"
 import { seedBlogComments } from "./blog-comments.ts"
+import { seedSearchCounts } from "./search-counts.ts"
 import { sampleFile } from "./sample-files.ts"
 import { createSignIn } from "../../api/services/sign-in.ts"
 import {
@@ -147,6 +148,7 @@ export async function seedDemo(
   // The shop's sample items, for a product that turns the catalog on (docs/catalog.md).
   await seedSampleCatalog(sql, at(0))
   await seedBlogComments(sql, userIds, now)
+  await seedSearchCounts(sql)
   if (admin) {
     await writeOperator(sql, admin.id, admin.created, data, userIds, subscriptions, at, notes)
     await writeDevelopmentBackup(sql, at)
@@ -299,7 +301,7 @@ async function seedImport(
  * Every row is written by the app's own repositories, then given its time, with its audit row.
  * With `backdateGroups`, the group, its creation or import log row and its import time move to its
  * creation time. A new account's sample groups keep the real time for all three: the starter-data
- * job puts the welcome note in the account's oldest group.
+ * job puts the welcome note in the oldest group the account owns.
  *
  * The content of the group `you` own is written by its made-up members, never by `you`: the
  * "Get started" checklist counts the notes and invitations a person made.

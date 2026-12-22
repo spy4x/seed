@@ -1,4 +1,5 @@
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import { BOT_CHECK_FIELD } from "@domain/identity"
 
 /** The largest form any page accepts, far above the newsletter forms' address and token. */
 export const MAX_FORM_BYTES = 256 * 1024
@@ -39,8 +40,8 @@ function honeypot(form: FormData): Record<string, string> {
  */
 export const API_BODIES = {
   /**
-   * The address, its list, the page's language, and the honeypot field and the form's ticket,
-   * which the API checks.
+   * The address, its list, the page's language, and the honeypot field, the form's ticket and the
+   * bot check's token, which the API checks.
    */
   subscribe: (form: FormData) => ({
     email: field(form, "email"),
@@ -48,6 +49,7 @@ export const API_BODIES = {
     ...language(form),
     ...honeypot(form),
     ...optional(form, "ticket"),
+    ...(form.has(BOT_CHECK_FIELD) ? { [BOT_CHECK_FIELD]: field(form, BOT_CHECK_FIELD) } : {}),
   }),
   /** The list and token a subscription link carries, for its confirm or its unsubscribe. */
   subscriptionToken: (form: FormData) => ({

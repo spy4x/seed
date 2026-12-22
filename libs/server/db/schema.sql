@@ -6,6 +6,7 @@
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS plpgsql;
+CREATE EXTENSION IF NOT EXISTS btree_gin SCHEMA public;
 
 -- In a migrated database the runner of @spy4x/server/db creates its own history table, with
 -- checksums; the snapshot test leaves this table out of the comparison.
@@ -309,6 +310,8 @@ CREATE TABLE outbox_events (
     last_error_code VARCHAR(64),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     cancelled_at TIMESTAMPTZ,
+    request_id TEXT,
+    client_ip TEXT,
     CONSTRAINT outbox_events_kind_check CHECK (length(btrim(event_kind)) BETWEEN 1 AND 64),
     CONSTRAINT outbox_events_aggregate_type_check CHECK (
         length(btrim(aggregate_type)) BETWEEN 1 AND 64
@@ -390,8 +393,8 @@ CREATE INDEX idx_notes_group_updated_id_deleted
     ON notes (group_id, updated_at DESC, id)
     WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_notes_deleted_at ON notes (deleted_at) WHERE deleted_at IS NOT NULL;
--- Search over live notes. See migration 2026_11_22_0001.
-CREATE INDEX idx_notes_search_vector_active ON notes USING GIN (search_vector)
+-- Search over one group's live notes. See migrations 2026_11_22_0001 and 2027_01_22_0001.
+CREATE INDEX idx_notes_group_search_vector_active ON notes USING GIN (group_id, search_vector)
     WHERE deleted_at IS NULL;
 
 -- A future pull by cursor: a group's notes changed after a sequence, deleted ones included.
@@ -635,6 +638,14 @@ CREATE TABLE subscriber_sends (
   PRIMARY KEY (list_id, issue)
 );
 
+CREATE TABLE subscriber_send_locks (
+  list_id text NOT NULL,
+  issue text NOT NULL,
+  owner text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  PRIMARY KEY (list_id, issue)
+);
+
 -- One row per mail the worker has not sent yet: a confirm link after POST /api/subscribers, or a
 -- welcome mail after a confirm. A job in outbox_events carries no payload, so the job points at
 -- this row by id. The API writes the row and the job the same way for a known and a new address,
@@ -766,7 +777,7 @@ CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 -- How many requests each group's API tokens sent to the token API, per UTC day. Counts only: no
 -- path, body or token. The token API adds one per request with an upsert on the key; the worker's
 -- nightly cleanup deletes the days past the overview's longest range and the period before it.
--- See migration 2027_01_10_0001_api_calls_daily.sql.
+-- See migration 2027_01_27_0001_api_calls_daily.sql.
 CREATE TABLE api_calls_daily (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     day DATE NOT NULL,
@@ -776,7 +787,7 @@ CREATE TABLE api_calls_daily (
 
 -- The audit rows of an account: sign-in, sign-out, profile, sessions and personal API tokens. See
 -- migration 2026_01_26_0002_auth_profiles_audit.sql and, for the event types, the migrations that
--- widen the check (the last is 2026_12_04_0001_telegram.sql). `identifier` is plain
+-- widen the check (the last is 2027_01_19_0001_view_as_sessions.sql). `identifier` is plain
 -- text with no foreign key, so a row outlives what it names.
 CREATE TABLE auth_audits (
     id SERIAL PRIMARY KEY,
@@ -789,7 +800,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1062,7 +1073,7 @@ CREATE TABLE blog_posts (
         CHECK (related_feature IS NULL OR related_feature ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT blog_posts_cover_file_check
         CHECK (cover_file IS NULL OR
-            (cover_file ~ '^[a-z0-9]+(-[a-z0-9]+)*\.webp$' AND cover_alt IS NOT NULL)),
+            (cover_file ~ '^[a-z0-9]+(-[a-z0-9]+)*\.(svg|webp)$' AND cover_alt IS NOT NULL)),
     CONSTRAINT blog_posts_devto_url_check
         CHECK (devto_url IS NULL OR (devto_url LIKE 'https://%' AND crossposted_at IS NOT NULL))
 );
@@ -1164,6 +1175,19 @@ CREATE TABLE telegram_messages (
 
 CREATE INDEX idx_telegram_messages_user_id ON telegram_messages (user_id);
 CREATE INDEX idx_telegram_messages_notification_id ON telegram_messages (notification_id);
+
+-- #1807: a notification on its way to the person's devices as a web push. See migration
+-- 2027_01_10_0001_push_messages.sql. The worker's job names this row, reads the notification when
+-- it runs, and deletes the row once it is done.
+CREATE TABLE push_messages (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_id BIGINT NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE INDEX idx_push_messages_user_id ON push_messages (user_id);
+CREATE INDEX idx_push_messages_notification_id ON push_messages (notification_id);
 
 -- Note attachments (docs/files.md). A file is kept in the file store under `object_key`;
 -- this table says which note it belongs to. A note's group is the file's group, so a file moves
@@ -1449,6 +1473,9 @@ CREATE TABLE catalog_link_sources (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     version INT4 DEFAULT 1 NOT NULL,
+    -- #484: how a written post for this source sounds; '' for no note.
+    tone TEXT DEFAULT '' NOT NULL,
+    CONSTRAINT catalog_link_sources_tone_check CHECK (char_length(tone) <= 1000),
     CONSTRAINT catalog_link_sources_slug_unique UNIQUE (slug),
     CONSTRAINT catalog_link_sources_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT catalog_link_sources_position_check CHECK (position >= 0),
@@ -1643,6 +1670,9 @@ CREATE TABLE post_videos (
     -- #1195: what `video:cut` knows about the long video's cut; see migration
     -- 2027_01_07_0001_post_video_review.sql.
     review JSONB,
+    -- #1809: the long video's thumbnail candidates, name to object key; see migration
+    -- 2027_01_22_0002_post_video_thumbnail_candidates.sql.
+    thumbnail_candidates JSONB,
     CONSTRAINT post_videos_post_kind_key UNIQUE (post_id, kind),
     CONSTRAINT post_videos_kind_check CHECK (kind IN (1, 2)),
     CONSTRAINT post_videos_status_check CHECK (status IN (1, 2, 3)),
@@ -1650,6 +1680,8 @@ CREATE TABLE post_videos (
     CONSTRAINT post_videos_size_check CHECK (size > 0),
     CONSTRAINT post_videos_cut_version_check CHECK (cut_version >= 1),
     CONSTRAINT post_videos_review_check CHECK (review IS NULL OR kind = 1),
+    CONSTRAINT post_videos_thumbnail_candidates_check
+        CHECK (thumbnail_candidates IS NULL OR kind = 1),
     -- A draft has no approval; an approved or published cut has one.
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );
@@ -1663,6 +1695,8 @@ BEGIN
         INSERT INTO file_deletions (object_key)
         SELECT key FROM unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
         WHERE key IS NOT NULL
+        UNION
+        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
         ON CONFLICT DO NOTHING;
         RETURN OLD;
     END IF;
@@ -1672,13 +1706,17 @@ BEGIN
         ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]
     ) AS keys (old_key, new_key)
     WHERE old_key IS NOT NULL AND old_key IS DISTINCT FROM new_key
+    UNION
+    SELECT before.value FROM jsonb_each_text(OLD.thumbnail_candidates) AS before
+    WHERE before.value NOT IN (SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates))
     ON CONFLICT DO NOTHING;
     RETURN NEW;
 END;
 $$;
 
 CREATE TRIGGER post_videos_queue_deletion
-    AFTER DELETE OR UPDATE OF file_key, captions_key, thumbnail_key ON post_videos
+    AFTER DELETE OR UPDATE OF file_key, captions_key, thumbnail_key, thumbnail_candidates
+    ON post_videos
     FOR EACH ROW EXECUTE FUNCTION queue_post_video_deletion();
 
 -- The multipart upload in progress for a post's video or Short, at most one per post and kind: a
@@ -1844,3 +1882,92 @@ CREATE TABLE blog_comments (
 
 CREATE INDEX idx_blog_comments_post_status_created ON blog_comments (post_id, status, created_at);
 CREATE INDEX idx_blog_comments_status_created ON blog_comments (status, created_at);
+
+-- #484: the catalog's AI token cap, in the shape `@spy4x/server/quota/postgres` reads. See
+-- migration 2027_01_11_0001_catalog_ai.sql.
+CREATE TABLE catalog_ai_quota (
+    principal TEXT NOT NULL,
+    period TEXT NOT NULL,
+    used BIGINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (principal, period)
+);
+
+-- #1793: a second paying subscription of one group, which the worker cancels and refunds. See
+-- migration 2027_01_14_0001_billing_duplicate_subscriptions.sql.
+CREATE TABLE billing_duplicate_subscriptions (
+    id UUID PRIMARY KEY,
+    group_id UUID REFERENCES groups(id) ON DELETE SET NULL,
+    provider_subscription_id VARCHAR(255) NOT NULL UNIQUE,
+    provider_customer_id VARCHAR(255) NOT NULL,
+    detected_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    canceled_at TIMESTAMPTZ,
+    refund_id VARCHAR(255),
+    refunded_at TIMESTAMPTZ
+);
+
+-- #343: daily counts of what people search for in the palette, with no person in them. Rows older
+-- than 90 days are deleted by the nightly cleanup. See migration 2027_01_16_0001_search_counts.sql.
+CREATE TABLE search_counts (
+    day DATE NOT NULL,
+    query TEXT NOT NULL CHECK (char_length(query) BETWEEN 1 AND 64),
+    sessions INT NOT NULL DEFAULT 0,
+    empty INT NOT NULL DEFAULT 0,
+    picked INT NOT NULL DEFAULT 0,
+    picked_1 INT NOT NULL DEFAULT 0,
+    picked_2 INT NOT NULL DEFAULT 0,
+    picked_3 INT NOT NULL DEFAULT 0,
+    picked_4_plus INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, query)
+);
+
+-- An operator's read-only "view as" session of a person: an ordinary session of the person,
+-- marked here. It never slides past its start's expiry, and every way it ends deletes this row
+-- once, which writes the end row. See migration 2027_01_19_0001_view_as_sessions.sql.
+CREATE TABLE view_as_sessions (
+    session_id INT4 PRIMARY KEY REFERENCES auth_sessions (id) ON DELETE CASCADE,
+    user_id INT4 NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    operator_id INT4 NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL
+);
+
+CREATE FUNCTION keep_view_as_expiry() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM view_as_sessions WHERE session_id = NEW.id) THEN
+        NEW.expires_at := OLD.expires_at;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER auth_sessions_view_as_expiry
+    BEFORE UPDATE OF expires_at ON auth_sessions
+    FOR EACH ROW WHEN (NEW.expires_at > OLD.expires_at)
+    EXECUTE FUNCTION keep_view_as_expiry();
+
+CREATE FUNCTION end_view_as_of_session() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM view_as_sessions WHERE session_id = NEW.id;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER auth_sessions_view_as_end
+    AFTER UPDATE OF status ON auth_sessions
+    FOR EACH ROW WHEN (OLD.status = 1 AND NEW.status <> 1)
+    EXECUTE FUNCTION end_view_as_of_session();
+
+CREATE FUNCTION write_view_as_ended() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE auth_sessions SET status = 3 WHERE id = OLD.session_id AND status = 1;
+    INSERT INTO auth_audits (user_id, event_type, identifier)
+    SELECT id, 50, 'operator:' || OLD.operator_id FROM users WHERE id = OLD.user_id;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER view_as_sessions_ended
+    AFTER DELETE ON view_as_sessions
+    FOR EACH ROW EXECUTE FUNCTION write_view_as_ended();

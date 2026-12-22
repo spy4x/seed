@@ -7,6 +7,8 @@
  * the site, and a number counted elsewhere would differ from the one a visitor is shown.
  */
 
+import type { Translator } from "@spy4x/platform/universal/i18n"
+
 /** Replaced with numbers by Vite's `define` (`vite.config.ts`). */
 declare const __SEED_TEST_FILES__: number | undefined
 declare const __SEED_BROWSER_SUITES__: number | undefined
@@ -23,6 +25,15 @@ export function isCountedTestFile(path: string): boolean {
   return COUNTED_FOLDERS.some((folder) => parts[0] === folder) &&
     /\.test\.tsx?$/.test(path) &&
     !parts.some((part) => part === `node_modules` || part === `dist`)
+}
+
+/**
+ * The `walk` patterns that skip a `node_modules` or `dist` folder below `root` (an absolute path
+ * ending in a separator). `walk` tests the absolute path, so the root's own folders stay counted.
+ */
+export function skipPatterns(root: string): RegExp[] {
+  const escaped = root.replace(/[\\^$.*+?()[\]{}|]/g, `\\$&`)
+  return [new RegExp(`^${escaped}(?:.*[/\\\\])?(?:node_modules|dist)(?:[/\\\\]|$)`)]
 }
 
 /** Whether `path`, relative to the repository root, is a browser test suite. */
@@ -56,3 +67,10 @@ export const TEST_FILE_COUNT: number | undefined = typeof __SEED_TEST_FILES__ ==
 export const BROWSER_SUITE_COUNT: number | undefined = typeof __SEED_BROWSER_SUITES__ === `number`
   ? __SEED_BROWSER_SUITES__
   : undefined
+
+/** The Quality section's lead, with the browser suites counted at build, or none. */
+export function qualityLead(t: Translator<string>): string {
+  return BROWSER_SUITE_COUNT === undefined
+    ? t.t(`FeatureQuality.leadUncounted`)
+    : t.t(`FeatureQuality.lead`, { count: BROWSER_SUITE_COUNT })
+}

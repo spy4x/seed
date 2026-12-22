@@ -17,13 +17,18 @@ import {
   effectivePlanId,
   findPlan,
   FREE_PLAN_ID,
+  type Plan,
   PRO_PLAN_ID,
 } from "@domain/billing"
 import { GroupError, GroupRole } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
+import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
-import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
+import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -453,6 +458,36 @@ Deno.test("billing events against Postgres", async (t) => {
         expect(effectivePlanId(stored, new Date(failedAt.getTime() + 8 * DAY), 7))
           .toBe(FREE_PLAN_ID)
         expect(await planChanges(sql, groupId)).toHaveLength(2)
+
+        // Another failed charge an hour later, then a cancellation sent twice: one mail each.
+        const later = {
+          type: BillingEventType.SubscriptionUpdated as const,
+          reference: groupId,
+          customerId: "cus_unknown_4",
+          status: SubscriptionStatus.PastDue,
+          price: UNKNOWN_PRICE,
+        }
+        const HOUR = 60 * 60_000
+        await billing.applyEvent(
+          event({ ...later, id: "evt_unknown_due_3", at: new Date(failedAt.getTime() + HOUR) }),
+        )
+        const ending = event({
+          ...later,
+          id: "evt_unknown_due_4",
+          at: new Date(failedAt.getTime() + 2 * HOUR),
+          cancelAtPeriodEnd: true,
+        })
+        await billing.applyEvent(ending)
+        await billing.applyEvent(ending)
+        const mails = await sql<{ eventKind: string }[]>`
+          SELECT event_kind FROM outbox_events
+          WHERE aggregate_id = ${groupId} AND aggregate_type = ${JOB_AGGREGATE}
+          ORDER BY available_at
+        `
+        expect(mails.map((mail) => mail.eventKind)).toEqual([
+          BILLING_NOTICE_JOBS[BillingNoticeKind.PaymentFailed],
+          BILLING_NOTICE_JOBS[BillingNoticeKind.PlanEnding],
+        ])
       },
     )
 
@@ -514,6 +549,7 @@ Deno.test("billing events against Postgres", async (t) => {
           graceDays: 7,
           trialRequiresCard: true,
           promotionCodes: false,
+          tax: false,
           now: () => T0,
         })
 
@@ -563,6 +599,7 @@ Deno.test("billing events against Postgres", async (t) => {
           graceDays: 7,
           trialRequiresCard: true,
           promotionCodes: false,
+          tax: false,
           now: () => T0,
         })
 
@@ -1155,7 +1192,7 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
-      "a new subscription that pays replaces an active one, and the old one's end changes nothing",
+      "a new subscription that pays replaces a past-due one, and the old one's end changes nothing",
       async () => {
         const { groupId } = await seedGroup(sql)
         const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
@@ -1182,7 +1219,7 @@ Deno.test("billing events against Postgres", async (t) => {
           "evt_x1",
           "sub_a",
           BillingEventType.SubscriptionCreated,
-          SubscriptionStatus.Active,
+          SubscriptionStatus.PastDue,
           at(1),
         )
         const replaced = await apply(
@@ -1389,6 +1426,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         cancelAtPeriodEnd?: boolean
         trialEnd?: Date
         currentPeriodEnd?: Date
+        price?: { priceId: string; planId: string; period: BillingPeriod }
       },
     ) =>
       billing.applyEvent(
@@ -1438,18 +1476,18 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           WHERE aggregate_type = ${JOB_AGGREGATE}
         `
         const sender = recordingSender()
-        const logged: string[] = []
-        const processor = createOutboxProcessor(
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(
           sql,
           {
             store: createPostgresAuthStore(sql),
             sender,
             brand: { webAppUrl: "http://app.localhost" },
-            log: (line) => logged.push(line),
+            log: () => {},
           },
-          null,
-          null,
-          7,
+          log,
+          undefined,
+          { graceDays: 7 },
         )
 
         const result = await processor.drainOnce()
@@ -1478,8 +1516,11 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         )
         expect(sender.sent.find((mail) => mail.to === "trial@example.com")?.text)
           .toContain(`http://app.localhost/groups/${trial.groupId}`)
-        expect(logged).toEqual([
-          "warn: a billing notice was not sent: the group's owner has no proven address",
+        expect(lines).toEqual([
+          expect.objectContaining({
+            level: "warn",
+            msg: "a billing notice was not sent: the group's owner has no proven address",
+          }),
         ])
       },
     )
@@ -1566,6 +1607,36 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         )
       },
     )
+
+    await t.step(
+      "keeps a failed payment's plan only when the catalog it is given sells it, which is PLANS unless a test passes its own",
+      async () => {
+        const { groupId } = await seedOwnerWithAddress(sql, "team@example.com")
+        const price = { priceId: "price_team", planId: "team", period: BillingPeriod.Monthly }
+        await apply(groupId, { status: SubscriptionStatus.Active, price })
+        await apply(groupId, { status: SubscriptionStatus.PastDue, price })
+        const sender = recordingSender()
+        const notice = (plans?: readonly Plan[]) =>
+          billingNoticeMailJob(BillingNoticeKind.PaymentFailed, {
+            sql,
+            sender,
+            brand: { webAppUrl: "http://app.localhost" },
+            log: () => {},
+            graceDays: 7,
+            plans,
+          })(
+            { aggregateId: groupId, aggregateVersion: String(Date.now()) } as Parameters<
+              JobHandler
+            >[0],
+          )
+
+        await notice()
+        await notice([...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }])
+
+        expect(sender.sent.map((mail) => mail.text?.includes("You keep the plan until")))
+          .toEqual([false, true])
+      },
+    )
   })
 })
 
@@ -1580,20 +1651,42 @@ Deno.test("one billing trial per person against Postgres", async (t) => {
     await t.step(
       "two checkouts of two groups at once give the person's trial to one of them only",
       async () => {
-        const { groupId: first, owner } = await seedGroup(sql)
-        const second = uuidV7()
-        await new PostgresGroupRepository(sql).create({ id: second, name: "Second" }, owner)
+        // A cold pool runs the two claims one after the other: open its connections first.
+        await Promise.all(Array.from({ length: 10 }, () => sql`SELECT pg_sleep(0.05)`))
 
-        const claims = await Promise.all([
-          billing.claimTrial(owner, first),
-          billing.claimTrial(owner, second),
-        ])
+        for (let round = 0; round < 20; round++) {
+          const { groupId: first, owner } = await seedGroup(sql)
+          const second = uuidV7()
+          await new PostgresGroupRepository(sql).create({ id: second, name: "Second" }, owner)
 
-        expect(claims.filter(Boolean)).toHaveLength(1)
-        const winner = claims[0] ? first : second
-        expect(await billing.claimTrial(owner, winner)).toBe(true)
-        expect(await billing.claimTrial(owner, winner === first ? second : first)).toBe(false)
-        expect(await billing.trialGroupOf(owner)).toBe(winner)
+          const claims = await Promise.all([
+            billing.claimTrial(owner, first),
+            billing.claimTrial(owner, second),
+          ])
+
+          expect(claims.filter(Boolean)).toHaveLength(1)
+          const winner = claims[0] ? first : second
+          expect(await billing.claimTrial(owner, winner)).toBe(true)
+          expect(await billing.claimTrial(owner, winner === first ? second : first)).toBe(false)
+          expect(await billing.trialGroupOf(owner)).toBe(winner)
+        }
+      },
+    )
+
+    await t.step(
+      "the admin sees no trial date before a claim and the stored one after",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        expect((await readAdminUserParts(sql, owner)).trialUsedAt).toBeNull()
+
+        expect(await billing.claimTrial(owner, groupId)).toBe(true)
+
+        const [row] = await sql<{ trialUsedAt: Date }[]>`
+        SELECT trial_used_at FROM users WHERE id = ${owner}
+      `
+        expect((await readAdminUserParts(sql, owner)).trialUsedAt).toBe(
+          row.trialUsedAt.toISOString(),
+        )
       },
     )
 

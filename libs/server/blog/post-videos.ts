@@ -68,12 +68,17 @@ export interface PostVideoRows {
   ): Promise<PostVideoUpload | null>
   /**
    * Writes a finished upload as the post's draft cut of its kind: a new row at cut 1, or the old
-   * row with the new file, its cut number one higher, its approval and review cleared. The trigger queues
-   * the replaced file for deletion.
+   * row with the new file, its cut number one higher, its approval, review and thumbnail candidates cleared.
+   * The trigger queues the replaced file and the candidates' files for deletion.
    */
   upsertCompleted(video: PostVideoCompleted): Promise<PostVideo>
   /** The id of the post at `slug`, or `null`. */
   findPostIdBySlug(slug: string): Promise<string | null>
+  /** Where the store keeps the post's cut of `kind`, and its type, or `null`: never sent to a browser. */
+  findFile(
+    postId: string,
+    kind: PostVideoKind,
+  ): Promise<{ fileKey: string; contentType: string } | null>
   /** The post's current cuts, the video before the Short. */
   listVideos(postId: string): Promise<PostVideo[]>
   /** The post's uploads in progress that token `tokenId` started. */
@@ -98,6 +103,31 @@ export interface PostVideoRows {
     kind: PostVideoKind,
     cutVersion: number,
     review: PostVideoReviewRequest[`review`],
+  ): Promise<PostVideo | { cutChanged: true } | null>
+  /**
+   * Points the post's cut of `kind` at the captions stored at `key` while it is a draft of number
+   * `cutVersion`, and answers it; `null` when there is no cut, `{ cutChanged: true }` when another
+   * cut is current, or `{ notDraft: true }` when it is approved or published. The trigger queues
+   * the replaced captions.
+   */
+  writeCaptions(
+    postId: string,
+    kind: PostVideoKind,
+    cutVersion: number,
+    key: string,
+  ): Promise<PostVideo | { cutChanged: true } | { notDraft: true } | null>
+  /**
+   * Sets the thumbnail candidate `name` of the post's cut of `kind` (the video) to the object at
+   * `key`, in any status, when the cut is number `cutVersion`, and leaves its other candidates
+   * alone. Answers the cut; `null` when there is no cut, or `{ cutChanged: true }` when another
+   * cut is current. The trigger queues the replaced object.
+   */
+  writeThumbnailCandidate(
+    postId: string,
+    kind: PostVideoKind,
+    cutVersion: number,
+    name: string,
+    key: string,
   ): Promise<PostVideo | { cutChanged: true } | null>
 }
 
@@ -174,7 +204,7 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
           size = EXCLUDED.size, status = ${PostVideoStatus.DRAFT},
           cut_version = post_videos.cut_version + 1,
           approved_at = NULL, approved_by_id = NULL, approved_by_name = NULL, review = NULL,
-          updated_at = CURRENT_TIMESTAMP
+          thumbnail_candidates = NULL, updated_at = CURRENT_TIMESTAMP
         RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
           approved_by_name, created_at, updated_at
       `
@@ -186,6 +216,13 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
     async findPostIdBySlug(slug) {
       const [row] = await sql<{ id: string }[]>`SELECT id FROM blog_posts WHERE slug = ${slug}`
       return row?.id ?? null
+    },
+
+    async findFile(postId, kind) {
+      const [row] = await sql<{ fileKey: string; contentType: string }[]>`
+        SELECT file_key, content_type FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return row ?? null
     },
 
     async listVideos(postId) {
@@ -225,6 +262,37 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
     async writeReview(postId, kind, cutVersion, review) {
       const [row] = await sql<PostVideoRow[]>`
         UPDATE post_videos SET review = ${sql.json(review as postgres.JSONValue)}
+        WHERE post_id = ${postId} AND kind = ${kind} AND cut_version = ${cutVersion}
+        RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
+          approved_by_name, created_at, updated_at
+      `
+      if (row) return toVideo(row)
+      const [exists] = await sql`
+        SELECT 1 FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return exists ? { cutChanged: true } : null
+    },
+
+    async writeCaptions(postId, kind, cutVersion, key) {
+      const [row] = await sql<PostVideoRow[]>`
+        UPDATE post_videos SET captions_key = ${key}, updated_at = CURRENT_TIMESTAMP
+        WHERE post_id = ${postId} AND kind = ${kind} AND cut_version = ${cutVersion}
+          AND status = ${PostVideoStatus.DRAFT}
+        RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
+          approved_by_name, created_at, updated_at
+      `
+      if (row) return toVideo(row)
+      const [current] = await sql<{ cutVersion: number }[]>`
+        SELECT cut_version FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      if (!current) return null
+      return current.cutVersion === cutVersion ? { notDraft: true } : { cutChanged: true }
+    },
+
+    async writeThumbnailCandidate(postId, kind, cutVersion, name, key) {
+      const [row] = await sql<PostVideoRow[]>`
+        UPDATE post_videos SET thumbnail_candidates =
+          COALESCE(thumbnail_candidates, '{}'::jsonb) || jsonb_build_object(${name}::text, ${key}::text)
         WHERE post_id = ${postId} AND kind = ${kind} AND cut_version = ${cutVersion}
         RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
           approved_by_name, created_at, updated_at

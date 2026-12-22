@@ -1,12 +1,16 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { type Context, Hono } from "hono"
+import { type Context, Hono, type MiddlewareHandler } from "hono"
+import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { buildAuthData } from "./_testing/fake-auth.ts"
+import { groupId, PING_RESOURCE, PingQuery, READER, TOKENS } from "./_testing/token-api-app.ts"
+import { createTokenApiRoute } from "./routes/token-api.ts"
 import { createApiApp } from "./app.ts"
 import { createNotesRoute, type NotesRouteDependencies } from "./routes/notes.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import type { APIContext } from "./_types.ts"
 import { apiError } from "./_testing/api-error.ts"
+import { isUuid } from "@spy4x/platform/universal/uuid"
 
 type Auth = APIContext["Variables"]["auth"]
 
@@ -97,6 +101,49 @@ const READS = [
 const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
   "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; " +
   "frame-ancestors 'none'"
+
+describe("the API's request log", () => {
+  it("names the client's address, as the rate limits read it, on each request's line", async () => {
+    const lines: string[] = []
+    const app = await createApiApp({
+      write: (...data) => void lines.push(data.map(String).join(" ")),
+      parseAuth: async (_c, next) => await next(),
+      isProxyPeer: (peer) => Promise.resolve(peer === "172.18.0.2"),
+    })
+    app.get("/ping", (c) => c.json({}))
+    const env = { remoteAddr: { transport: "tcp", hostname: "172.18.0.2", port: 40000 } }
+
+    await app.request("http://local/api/ping", { headers: { "x-real-ip": "192.0.2.44" } }, env)
+    await app.request("http://local/api/ping", {}, env)
+
+    expect(lines.filter((line) => line.startsWith("--> GET /api/ping"))).toEqual([
+      expect.stringMatching(/ ip=192\.0\.2\.44$/),
+      expect.stringMatching(/ ip=172\.18\.0\.2$/),
+    ])
+  })
+
+  it("makes its own request id and ignores the client's, so a caller cannot reuse one", async () => {
+    const lines: string[] = []
+    const app = await createApiApp({
+      write: (...data) => void lines.push(data.map(String).join(" ")),
+      parseAuth: async (_c, next) => await next(),
+      isProxyPeer: noProxy,
+    })
+    app.post("/echo", async (c) => c.json({ id: c.get("requestId"), body: await c.req.text() }))
+
+    const response = await app.request("http://local/api/echo", {
+      method: "POST",
+      headers: { "x-request-id": "chosen-by-the-client" },
+      body: "kept",
+    })
+
+    const { id, body } = await response.json()
+    expect(isUuid(id, 7)).toBe(true)
+    expect(body).toBe("kept")
+    expect(response.headers.get("x-request-id")).toBe(id)
+    expect(lines.join("\n")).not.toContain("chosen-by-the-client")
+  })
+})
 
 describe("the API's app", () => {
   it("refuses every read whose page names another user than the session's, and reads nothing", async () => {
@@ -305,9 +352,12 @@ describe("the API's app", () => {
   })
 
   it("treats a session from before the switch as none without the SPA, and lets it sign out", async () => {
+    // A session read on a request is a session touched, and a guest's renewed (`sign-in.ts`).
+    const parsed: string[] = []
     const app = await createApiApp({
       write: () => {},
       parseAuth: async (c, next) => {
+        parsed.push(new URL(c.req.url).host + c.req.path)
         c.set("auth", buildAuthData({ user: { id: 7 } }))
         await next()
       },
@@ -331,6 +381,53 @@ describe("the API's app", () => {
       .toEqual({ status: 200, body: { userId: 7 } })
     expect(await answer("http://admin.local/api/admin/users"))
       .toEqual({ status: 200, body: { userId: 7 } })
+    // Read for sign-out and on the admin host only.
+    expect(parsed).toEqual(["local/api/auth/sign-out", "admin.local/api/admin/users"])
+  })
+
+  it("refuses a token made with the SPA on at the token API once the SPA is off", async () => {
+    const pass: MiddlewareHandler = async (_c, next) => await next()
+    /** The API with the token API mounted as `index.ts` mounts it, over the stand-in tokens. */
+    const appWith = async (spa: boolean) => {
+      const app = await createApiApp({
+        write: () => {},
+        parseAuth: pass,
+        adminHost: "admin.local",
+        spa,
+        isProxyPeer: noProxy,
+      })
+      const queryBus = new QueryBus()
+      queryBus.register(PingQuery, (query) => Promise.resolve({ actor: query.data.actor }))
+      app.route(
+        "/v1",
+        createTokenApiRoute({
+          authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
+          auditRefusal: () => Promise.resolve(),
+          commandBus: new CommandBus(),
+          queryBus,
+          limitByIp: pass,
+          limitByToken: pass,
+          reportError: () => {},
+        }, [PING_RESOURCE]),
+      )
+      return app
+    }
+    const status = async (app: Hono<APIContext>, url: string, method = "GET") =>
+      (await app.request(url, { method, headers: { authorization: `Bearer ${READER}` } })).status
+    const ping = `/api/v1/groups/${groupId}/ping`
+
+    expect(await status(await appWith(true), `http://local${ping}`)).toBe(200)
+    const off = await appWith(false)
+    for (
+      const url of [
+        `http://local${ping}`,
+        `http://local/api/%761/groups/${groupId}/ping`,
+        `http://admin.local${ping}`,
+      ]
+    ) {
+      expect({ url, status: await status(off, url) }).toEqual({ url, status: 404 })
+    }
+    expect(await status(off, "http://local/api/v1/mcp", "POST")).toBe(404)
   })
 
   it("reaches the operator area when the admin host's address carries its default port", async () => {

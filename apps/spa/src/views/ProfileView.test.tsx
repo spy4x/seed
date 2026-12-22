@@ -30,6 +30,8 @@ import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { ProfileView } from "./ProfileView.tsx"
 import { configureModules } from "../modules.ts"
+import { weeklyDigestCalls } from "../state/weekly-digest.ts"
+import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
 
 const window = new Window({ url: "http://app.localhost/" })
 const NAMES = [
@@ -275,6 +277,38 @@ describe("ProfileView", () => {
     }
   })
 
+  it("forgets the password typed in the e-mail dialog when the section changes and comes back", async () => {
+    emailStore.status.value = { email: "ada@example.com", proven: true, pending: null }
+    const { go } = await open("/profile/account", ROUTED)
+    const click = (hook: string) =>
+      act(() => root!.querySelector<HTMLElement>(`[data-e2e=${hook}]`)!.click())
+
+    await click("email-change-open")
+    await typeInto("email-password", "hunter2")
+    expect(root!.querySelector<HTMLInputElement>("[data-e2e=email-password]")?.value)
+      .toBe("hunter2")
+
+    await go("/profile/security")
+    await go("/profile/account")
+    await click("email-change-open")
+
+    expect(root!.querySelector<HTMLInputElement>("[data-e2e=email-password]")?.value).toBe("")
+  })
+
+  it("changes section with the e-mail dialog shut without breaking the page", async () => {
+    emailStore.status.value = { email: "ada@example.com", proven: true, pending: null }
+    const { go } = await open("/profile/account", ROUTED)
+
+    await go("/profile/security")
+    await go("/profile/account")
+
+    expect(root!.querySelector("[data-e2e=email-change-open]")).not.toBe(null)
+    expect(
+      root!.querySelector<HTMLDialogElement>("dialog[data-e2e=email-change-dialog]")?.open ?? false,
+    )
+      .toBe(false)
+  })
+
   it("offers Set password on the confirmed-email toast of an account with no password, back on Sign-in and security", async () => {
     const { history } = await confirmCode({
       "/api/auth/methods": () => Response.json(PASSKEY_ONLY),
@@ -345,6 +379,46 @@ describe("ProfileView", () => {
       await act(() => answerRetry())
       await settle()
       expect(retry()?.textContent).not.toContain("Loading sign-in methods")
+    } finally {
+      globalThis.fetch = refuse
+    }
+  })
+
+  it("ends the wait and says the server is out of reach when the password change cannot be sent", async () => {
+    const methods: SignInMethodsResponse = {
+      methods: [{
+        id: 3,
+        kind: "password",
+        email: "ada@example.com",
+        current: true,
+        canUnlink: false,
+      }],
+      available: [],
+      providerProofUntil: null,
+      emailLink: false,
+    }
+    const refuse = answer({ "/api/auth/methods": () => Response.json(methods) })
+    const answered = globalThis.fetch
+    globalThis.fetch = (input, init) =>
+      String(input).endsWith("/api/auth/password/change")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : answered(input, init)
+    try {
+      await open("/profile/security", <ProfileView section="security" />)
+      await settle()
+      await act(() => root!.querySelector<HTMLElement>("[data-e2e=password-open]")!.click())
+      await typeInto("password-current", "the old password")
+      await typeInto("password-new", "a long new password")
+      await submitAt("password-new")
+      await settle()
+
+      const dialog = root!.querySelector<HTMLDialogElement>("dialog[data-e2e=password-dialog]")
+      expect(dialog?.open).toBe(true)
+      expect(dialog?.querySelector("[role=alert]")?.textContent)
+        .toBe("Can't reach the server. Try again.")
+      // The shared button marks a wait with `aria-busy`, never with `disabled`.
+      expect(dialog?.querySelector("[data-e2e=password-save]")?.hasAttribute("aria-busy"))
+        .toBe(false)
     } finally {
       globalThis.fetch = refuse
     }
@@ -953,5 +1027,54 @@ describe("ProfileView", () => {
     } finally {
       configureModules({})
     }
+  })
+
+  describe("weekly digest", () => {
+    const on: WeeklyDigestState = {
+      on: true,
+      weekday: 2,
+      hour: 8,
+      timeZone: "Europe/Berlin",
+      nextAt: "2026-12-22T07:00:00.000Z",
+    }
+    const real = { ...weeklyDigestCalls }
+    afterEach(() => {
+      Object.assign(weeklyDigestCalls, real)
+    })
+
+    it("shows the saved setting under Notifications and saves a change through the save operation", async () => {
+      const saved: WeeklyDigestSetting[] = []
+      Object.assign(weeklyDigestCalls, {
+        get: () => Promise.resolve(on),
+        save: (setting: WeeklyDigestSetting) => {
+          saved.push(setting)
+          return Promise.resolve({ on: false })
+        },
+      })
+      await open("/profile/notifications", ROUTED)
+      await settle()
+      expect(root!.querySelector("[data-e2e=digest-hour]")).not.toBeNull()
+
+      await act(() => {
+        const hour = root!.querySelector<HTMLSelectElement>("[data-e2e=digest-hour]")!
+        hour.value = "21"
+        hour.dispatchEvent(new window.Event("change", { bubbles: true }) as unknown as Event)
+      })
+      await submitAt("digest-save")
+      await settle()
+
+      expect(saved).toEqual([{ on: true, weekday: 2, hour: 21, timeZone: "Europe/Berlin" }])
+    })
+
+    it("shows the error alone, with no control, when the setting cannot be read", async () => {
+      Object.assign(weeklyDigestCalls, { get: () => Promise.reject(new Error("down")) })
+      await open("/profile/notifications", ROUTED)
+      await settle()
+
+      expect(root!.querySelector("[data-e2e=digest-on]")).toBeNull()
+      expect(root!.querySelector("[data-e2e=digest-section]")!.textContent).toContain(
+        "Can't read your digest setting",
+      )
+    })
   })
 })

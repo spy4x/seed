@@ -153,6 +153,16 @@ export interface AdminBillingCustomer {
   trialEnd: string | null
   pastDueSince: string | null
   everActive: boolean
+  /**
+   * The subscription's customer was handed over by a transfer of ownership, so the subscription
+   * belongs to, and is paid by, the group's previous owner.
+   */
+  handedOver: boolean
+  /**
+   * The owner who pays for a handed-over subscription: `null` when it was not handed over, or when
+   * that person's account was deleted.
+   */
+  previousOwner: AdminBillingOwner | null
   /** When the last webhook changed the stored row. */
   updatedAt: string
 }
@@ -512,7 +522,7 @@ export const ADMIN_BILLING_SUPERVISOR_ACTIONS: ReadonlySet<AdminBillingActionKin
 /** Why an action cannot run on a subscription in its current state, or `null` when it can. */
 export function adminBillingActionRefusal(
   action: AdminBillingActionKind,
-  customer: Pick<AdminBillingCustomer, "status" | "cancelAtPeriodEnd">,
+  customer: Pick<AdminBillingCustomer, "status" | "cancelAtPeriodEnd" | "handedOver">,
 ): string | null {
   const cancelled = customer.status === BillingStatus.Canceled
   switch (action) {
@@ -536,6 +546,10 @@ export function adminBillingActionRefusal(
       return cancelled ? `This subscription is already cancelled.` : null
     case "undo":
       if (cancelled) return `This subscription is already cancelled.`
+      if (customer.handedOver) {
+        return `This subscription belongs to the group's previous owner, so it cannot be restarted. ` +
+          `The new owner checks out with a plan of their own.`
+      }
       return customer.cancelAtPeriodEnd ? null : `No cancellation is waiting to be undone.`
   }
 }
