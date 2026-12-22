@@ -99,6 +99,7 @@ import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
 import { isCacheConnected, kv } from "./services/cache.ts"
 import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
+import { createViewAsRoutes } from "./routes/view-as.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
 import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
@@ -221,6 +222,15 @@ const rateLimits = createAuthRateLimits({
   onStoreError: (error) => log("error: auth rate limit store failed and was let pass", error),
 })
 // Before the auth routes: their session middleware would answer for the public paths here too.
+const viewAs = createViewAsRoutes({
+  signIn,
+  kv,
+  limit: rateLimits.normal,
+  webAppUrl: config.webAppUrl,
+  adminAppUrl: config.adminAppUrl,
+  spa: config.spa,
+})
+app.route("/auth", viewAs.auth)
 app.route(
   "/auth",
   createOAuthRoute({
@@ -403,6 +413,7 @@ app.route(
       files: serverFiles,
       websiteStats,
     }).concat(
+      viewAs.admin,
       createAdminBlogCommentsRoutes({
         limit: rateLimits.normal,
         comments: createAdminBlogComments(sql),
