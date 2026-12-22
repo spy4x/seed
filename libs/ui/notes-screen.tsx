@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX, Ref } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -25,7 +25,13 @@ import {
   ScreenForm,
   TAG_PATHS,
 } from "./progressive.tsx"
-import { filterNotes, NO_NOTE_FILTERS, type NoteFilters, withOneAuthor } from "./notes-filter.ts"
+import {
+  filterNotes,
+  NO_NOTE_FILTERS,
+  type NoteFilters,
+  noteSearch,
+  withOneAuthor,
+} from "./notes-filter.ts"
 import {
   MENU_TRIGGER_CLASSES,
   MoveNoteDialog,
@@ -174,9 +180,11 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const allNotes = props.notes
   const tags = props.tags ?? []
   const filters = withOneAuthor(props.filters ?? NO_NOTE_FILTERS, props.youId ?? null)
+  const search = useMemo(() => noteSearch(allNotes), [allNotes])
   const notes = filterNotes(allNotes, filters, {
     youId: props.youId ?? null,
     knownTagIds: tags.map((tag) => tag.id),
+    search,
   })
   const moveTargets = group?.canWrite && props.onMove ? props.moveTargets ?? [] : []
   const onDelete = group?.canWrite ? props.onDelete : undefined
@@ -242,7 +250,8 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   }
 
   const canSelect = moveTargets.length > 0 && notes.length > 0
-  const shown = ticked.filter((id) => notes.some((note) => note.id === id))
+  const listed = new Set(notes.map((note) => note.id))
+  const shown = new Set(ticked.filter((id) => listed.has(id)))
   const stopSelecting = () => {
     setSelecting(false)
     setTicked([])
@@ -263,7 +272,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           tags={tags}
           navigate={navigate}
           selecting={selecting}
-          ticked={shown.includes(note.id)}
+          ticked={shown.has(note.id)}
           onTick={(on) =>
             setTicked((ids) => on ? [...ids, note.id] : ids.filter((id) => id !== note.id))}
           menu={!selecting && (
@@ -503,7 +512,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
               <Stack>
                 {list}
                 <SelectionBar
-                  count={shown.length}
+                  count={shown.size}
                   moveTargets={moveTargets}
                   moving={props.moving}
                   moveError={messageText(t, props.moveError)}

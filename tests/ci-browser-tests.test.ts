@@ -82,6 +82,12 @@ Deno.test("a step runs for an event when it has no condition or one condition na
   expect(runsFor({ when: [{ event: "tag" }] }, "pull_request", "main")).toBe(false)
 })
 
+Deno.test("a tag runs a step whatever the condition's branch, as in Woodpecker 3.20.1", () => {
+  const step = { when: { event: "tag", branch: "main" } }
+  expect(runsFor(step, "tag", "x")).toBe(true)
+  expect(runsFor(step, "push", "x")).toBe(false)
+})
+
 Deno.test("a command counts only as a whole line, and a step that ignores its failure blocks nothing", () => {
   expect(runs({ commands: [`  ${SMOKE}  `] }, SMOKE)).toBe(true)
   expect(runs({ commands: [`# ${SMOKE}`] }, SMOKE)).toBe(false)
