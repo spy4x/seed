@@ -220,7 +220,7 @@ export async function transferGroupOwnership(
     if (!await lockActiveGroup(transaction, groupId)) return false
     const roles = await lockMemberRoles(transaction, groupId, [actorId, userId])
     assertCanTransfer(roles.get(actorId) ?? null, roles.get(userId) ?? null)
-    // A renewing subscription refuses the transfer; the old owner's customer is handed over.
+    // A renewing subscription gets its cancel queued; the old owner's customer is handed over.
     await handOverBilling(transaction, groupId)
     await transaction`
       UPDATE group_members

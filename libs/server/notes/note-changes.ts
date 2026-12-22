@@ -13,6 +13,14 @@ export const noteChanges: ChangesAggregate = {
       SELECT change_sequence AS sequence FROM notes
       WHERE group_id = ${groupId} AND deleted_at IS NULL AND change_sequence > ${after}
     `,
+  floor: async (sql, groupId, window) => {
+    const [row] = await sql<{ sequence: string }[]>`
+      SELECT change_sequence::text AS sequence FROM notes
+      WHERE group_id = ${groupId} AND deleted_at IS NULL
+      ORDER BY change_sequence DESC OFFSET ${window - 1} LIMIT 1
+    `
+    return row ? Number(row.sequence) - 1 : 0
+  },
   rows: (sql, groupId, after, through) =>
     new PostgresNoteRepository(sql).listChanged(groupId, after, through),
 }

@@ -877,6 +877,18 @@ export default {
     "many": "Передумали? Попросите о возврате в течение {count} дней — вернём всю сумму.",
     "other": "Передумали? Попросите о возврате в течение {count} дня — вернём всю сумму.",
   },
+  "GroupBillingPanel.yearlyOffer": "Или {price} за год — на {amount} меньше.",
+  "GroupBillingPanel.yearlyOfferMember": "Или {price} в год за участника — на {amount} меньше.",
+  "GroupBillingPanel.continueToPaymentYear": "Перейти к оплате за год",
+  "GroupBillingPanel.upgradeYear": "Перейти на {plan} с оплатой за год",
+  "GroupBillingPanel.renewsYear":
+    "Сегодня {amount}, затем {amount} каждый год, пока вы не отмените подписку.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "{count} день бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "few": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "many": "{count} дней бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "other": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+  },
   "GroupBillingPanel.joinInstead":
     "Хотите присоединиться к чужой группе? Попросите её владельца прислать ссылку-приглашение — платить не нужно.",
   "HomeView.opening": "Открываем приложение…",

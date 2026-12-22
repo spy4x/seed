@@ -1,5 +1,9 @@
 import { decodeBase64Url } from "@std/encoding"
-import { createSubscriptionCrypto, type SubscriptionCrypto } from "@spy4x/server/subscribers"
+import {
+  createListSubscriptionCrypto,
+  createSubscriptionCrypto,
+  type SubscriptionCrypto,
+} from "@spy4x/server/subscribers"
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { deriveSecret, MIN_SECRET_LENGTH } from "@spy4x/platform/tokens"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
@@ -105,12 +109,10 @@ export async function createListCrypto(
   setup: SubscribersSetup,
   list: SubscriberList,
 ): Promise<SubscriptionCrypto> {
-  const label = `subscribers:list:${list}`
-  return createSubscriptionCrypto({
-    secret: await deriveSecret(setup.secret, label),
-    previousSecrets: await Promise.all(
-      setup.previousSecrets.map((previous) => deriveSecret(previous, label)),
-    ),
+  return createListSubscriptionCrypto({
+    secret: setup.secret,
+    previousSecrets: setup.previousSecrets,
+    list,
   })
 }
 
@@ -119,9 +121,9 @@ const CURRENT_TOKEN_VERSION = 2
 
 /**
  * Whether `token` claims the token format the template signs, read without verifying it. The
- * library still accepts antonshubin.com's unsigned-lookup version 1 unsubscribe tokens, and checks
- * one of those against every subscriber row: the routes refuse anything else before the library
- * sees it, so a forged token costs one lookup at most.
+ * template never turns on the library's `legacyTokens`, so the library refuses antonshubin.com's
+ * version 1 unsubscribe tokens and never scans every subscriber row for one. The routes still
+ * refuse any version but the current one before the library sees the token.
  */
 export function isCurrentSubscriberToken(token: string): boolean {
   try {

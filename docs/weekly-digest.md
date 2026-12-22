@@ -24,7 +24,8 @@ The answer adds `nextAt`, when the next digest goes out.
 
 Turning it on writes one `weekly_digests` row; turning it off deletes it. A change while on keeps
 the row's `id` and the start of the next digest's window; turning it off and on again makes a new
-`id`, so a mail job queued before that sends nothing.
+`id`, so a mail job queued before that sends nothing. A save that finds the row already due, before
+the scheduler below has queued it, queues its mail job itself, so that week's digest still goes out.
 
 ## When it is sent
 
@@ -48,8 +49,10 @@ changes are listed, each with a link; the rest are counted as "and N more".
 
 The window then starts at this run, whether a mail went out or not. Nothing is sent, and the
 window still moves, when nobody else changed anything, mail is off, the person has no proven
-address, or `SUBSCRIBERS_SECRET` is not set. A deleted or blocked account gets nothing. A failed
-send throws, so the job is retried with the window unchanged.
+address, or `SUBSCRIBERS_SECRET` is not set. A deleted or blocked account gets nothing. The window
+is claimed before the send, so a crash after a delivered mail cannot send it again; a process killed
+between the claim and the send loses that week's mail. A send that fails or throws puts the window
+back and throws, so the job is retried with the window unchanged.
 
 The mail goes to the person's first proven address, in their saved language
 (`WeeklyDigestMail.*` in `i18n/mail/`).

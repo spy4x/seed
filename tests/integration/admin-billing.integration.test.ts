@@ -36,7 +36,7 @@ import { insertUser, operatorUser, planStamps, team, withSchema } from "./group-
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
 /**
- * The operator area's billing module (#196) against a real Postgres built from schema.sql: the
+ * The operator area's billing module against a real Postgres built from schema.sql: the
  * revenue figures against a hand count, the customer list's chips, order and search, a customer's
  * operator history, and the claim that audits each idempotency key once.
  *

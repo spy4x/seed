@@ -109,7 +109,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
     asked.current = true
     onFilter(next)
   }
-  const filtered = filter.query !== `` || filter.status !== null || filter.sharing === true
+  // What the bar's Clear would clear: the menu and the toggle, never the search.
+  const filtered = filter.status !== null || filter.sharing === true
   // Sharing shows once a channel exists: before that there is nothing to share a post on.
   const sharing = list?.sharing && list.sharing.activeChannels > 0 ? list.sharing : null
   // No post at all: the counts follow the search, so only an empty search says so.
@@ -281,7 +282,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                             <Button
                               variant="ghost"
                               data-e2e="admin-blog-clear"
-                              onClick={() => change(ADMIN_BLOG_NO_FILTER)}
+                              onClick={() =>
+                                change({ ...ADMIN_BLOG_NO_FILTER, query: filter.query })}
                             >
                               {t.t(`AdminBlog.clear`)}
                             </Button>
