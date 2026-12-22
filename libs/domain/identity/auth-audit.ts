@@ -164,7 +164,12 @@ export enum AuthAuditEventType {
    * on the person; `identifier` is `operator:<id>`.
    */
   WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR = 47,
-  // 48 is kept for the operator token's MCP call, added by another change.
+  /**
+   * An agent called a tool of the operator MCP server (`POST /api/admin/mcp`) with an operator
+   * token: `tool=<name>`, or `tool=unknown` for a name the server has no tool for. Written before
+   * the tool runs, so a call refused for its arguments has its row too.
+   */
+  OPERATOR_TOKEN_MCP_CALL = 48,
   /**
    * An operator started a read-only "view as" session of the person. The row is on the
    * person; `identifier` is `operator:<id>`.
@@ -220,6 +225,7 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
     AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
     AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
+    AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL,
     AuthAuditEventType.VIEW_AS_STARTED,
     AuthAuditEventType.VIEW_AS_ENDED,
   ),

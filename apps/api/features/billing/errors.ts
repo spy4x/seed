@@ -58,6 +58,7 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   ROLE_INSUFFICIENT: { status: 403, message: "Only the owner can manage the group's billing" },
   UNKNOWN_PLAN: { status: 400, message: "No such plan" },
+  UNKNOWN_PRODUCT: { status: 400, message: "No such product" },
 }
 
 const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCode> = {

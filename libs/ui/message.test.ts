@@ -141,6 +141,7 @@ const REASONS: Record<ErrorReason, true> = {
   TOO_SOON: true,
   TRACKING_OFF: true,
   UNKNOWN_PLAN: true,
+  UNKNOWN_PRODUCT: true,
   UPLOAD_BUDGET: true,
   UPLOAD_NOT_FOUND: true,
   UPLOADS_PENDING: true,

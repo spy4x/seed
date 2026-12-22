@@ -498,7 +498,7 @@ export function createBlogState(
       }
       dialog.value = NO_DIALOG
       history.value = NO_BLOG_HISTORY
-      toasts.success({
+      toasts.info({
         body: adminText().t(`AdminBlogHistory.restored`),
         dataE2E: `admin-blog-toast`,
       })
