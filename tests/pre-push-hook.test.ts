@@ -78,11 +78,11 @@ Deno.test(`a failed unit test is named in the refusal, past passing tests that l
       `Failed: deno test --parallel tests/i18n.test.ts`,
       `test: FAILED | 1000 passed (0 steps) | 1 failed | 1 of 38 groups failed | 183s`,
     ]
-    repo.red(`test`, [...passing, ...failure].join(`\n`))
+    repo.red(`test:runtime`, [...passing, ...failure].join(`\n`))
     const push = await repo.git([`push`, `origin`, `feature`], 0)
     expect(push.code).not.toBe(0)
     const refusal = push.output.slice(push.output.indexOf(`Push refused`))
-    expect(refusal).toContain(`Push refused: check is red in: test.`)
+    expect(refusal).toContain(`Push refused: check is red in: test:runtime.`)
     expect(refusal).toContain(`${name} ... FAILED`)
     expect(refusal).toContain(`${name} => ${at}`)
     expect(refusal).toContain(`Failed: deno test --parallel tests/i18n.test.ts`)
@@ -101,7 +101,7 @@ for (
     [`ts:check`, `TS2322 [ERROR]: Type mismatch\n    at /w/a.ts:2:3`, `/w/a.ts:2:3`],
     // When output matches no failure pattern, the refusal falls back to its last lines.
     [
-      `test`,
+      `test:runtime`,
       `No test group covers foo.test.ts; the groups are in infra/scripts/test.ts.`,
       `foo.test.ts`,
     ],
