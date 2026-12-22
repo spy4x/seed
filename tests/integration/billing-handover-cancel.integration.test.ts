@@ -7,6 +7,7 @@ import { handOverBilling } from "@server/billing/handover.ts"
 import { HANDOVER_CANCEL_JOB, queueHandoverCancel } from "@server/billing/handover-cancel.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { team, withSchema } from "./group-team.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 
 /**
  * The cancel a transfer of ownership queues for the previous owner's renewing subscription, against
@@ -145,16 +146,16 @@ function cancelProvider(answers: boolean[] = []) {
   return { provider, calls }
 }
 
-/** The worker's processor over every job, with `provider` and a log it keeps. */
-function worker(sql: postgres.Sql, provider: BillingProvider | null) {
-  const logged: string[] = []
-  const mail = {
-    store: {} as never,
-    sender: { send: () => Promise.reject(new Error(`no mail in these tests`)) },
-    brand: { webAppUrl: `http://app.localhost` },
-    log: (line: string) => void logged.push(line),
-  }
-  return { processor: createOutboxProcessor(sql, mail, provider), logged }
+const mail = {
+  store: {} as never,
+  sender: { send: () => Promise.reject(new Error(`no mail in these tests`)) },
+  brand: { webAppUrl: `http://app.localhost` },
+  log: () => {},
+}
+
+/** The worker's processor over every job, with `provider`. */
+function worker(sql: postgres.Sql, provider: BillingProvider) {
+  return { processor: createOutboxProcessor(sql, mail, provider) }
 }
 
 /** A group whose renewing subscription was handed over, with its cancel queued. */
@@ -242,15 +243,17 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
 
     await t.step("with billing off the job logs an error and ends", async () => {
       const groupId = await handedOverGroup(sql)
-      const { processor, logged } = worker(sql, null)
+      const { lines, log } = capturingLogger()
+      const processor = loggingProcessor(sql, mail, log)
 
       expect((await processor.drainOnce()).failed).toBe(0)
 
       expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
-      expect(logged).toContainEqual(
-        `error: the handed-over subscription sub_${groupId} of group ${groupId} was not ` +
+      expect(lines).toContainEqual(expect.objectContaining({
+        level: `error`,
+        msg: `the handed-over subscription sub_${groupId} of group ${groupId} was not ` +
           `cancelled: billing is off, or its provider cannot cancel at a period's end`,
-      )
+      }))
     })
   })
 })
