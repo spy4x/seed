@@ -32,7 +32,7 @@ import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
-import { tokenApiResources } from "./services/token-api.ts"
+import { createMcpOptions, tokenApiResources } from "./services/token-api.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
 import {
@@ -53,7 +53,6 @@ import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tok
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
 import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
 import { createAdmin } from "./services/admin.ts"
-import type { Context } from "hono"
 import {
   type BlogUploadTokensOptions,
   createBlogUploadTokens,
@@ -372,14 +371,7 @@ const scopedTokenOptions = {
   mayAuditRefusal: tokenRateLimits.refusalAudit,
   logError: (message: string, error: unknown) => log(message, error),
 } satisfies BlogUploadTokensOptions
-// As the request log reports a route's 500 (`createApiApp`), for an MCP tool's error answered 200.
-const reportToolError = (c: Context, error: unknown) => {
-  log(`error: unhandled exception in an MCP tool on ${c.req.method} ${c.req.path}`, error)
-  void errorReporter.report(error, {
-    tags: { request_id: c.get("requestId") ?? "" },
-    request: { method: c.req.method, path: c.req.path },
-  })
-}
+const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 const blogUploadTokens = createBlogUploadTokens(scopedTokenOptions)
 const operatorTokens = createOperatorTokens(scopedTokenOptions)
 // Mounted before the operator area, so these routes answer first and its session gate never runs
@@ -405,9 +397,7 @@ app.route(
       pageSize: ADMIN_USERS_PAGE_SIZE,
       resetByAddress: rateLimits.resetByAddress,
     }),
-    limitByIp: tokenRateLimits.failuresByIp,
-    limitByToken: tokenRateLimits.byToken,
-    reportError: (c, error) => reportToolError(c, error),
+    ...mcpOptions,
   }),
 )
 // The operator area and its modules. The gate answers 404 to anyone below operator.
@@ -510,9 +500,7 @@ app.route(
     queryBus,
     authenticate: (c, presented) => apiTokens.authenticate(c, presented),
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
-    limitByIp: tokenRateLimits.failuresByIp,
-    limitByToken: tokenRateLimits.byToken,
-    reportError: reportToolError,
+    ...mcpOptions,
   }, tokenApiResources),
 )
 app.route(
