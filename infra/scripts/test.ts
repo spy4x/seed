@@ -139,7 +139,14 @@ export const GROUPS: TestGroup[] = [
       `tests/ci-images.test.ts`,
     ],
   },
-  { flags: [], paths: [`tests/ci-stage-install.test.ts`, `tests/load/group-plan.test.ts`] },
+  {
+    flags: [],
+    paths: [
+      `tests/ci-stage-install.test.ts`,
+      `tests/stack-database.test.ts`,
+      `tests/load/group-plan.test.ts`,
+    ],
+  },
   {
     flags: [
       `--allow-read=infra/compose,infra/configs,infra/backup`,
