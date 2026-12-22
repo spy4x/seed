@@ -1,12 +1,9 @@
-/**
- * The Billing tab back from the provider's checkout, in a browser DOM (happy-dom): the upgraded
- * event is sent where the "You're on Pro" toast is shown, once, and not on a plain visit.
- */
+/** Product events after returning from checkout or keeping a guest account. */
 import "@preact/signals"
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
-import { render } from "preact"
+import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
@@ -15,6 +12,7 @@ import { FREE_PLAN_ID } from "@domain/billing"
 import { configureAnalytics } from "../analytics.ts"
 import { billingStore } from "../state/billing.ts"
 import { GroupBillingView } from "./BillingViews.tsx"
+import { KeepView } from "./GuestViews.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const NAMES = ["document", "location", "history", "HTMLElement", "Element"] as const
@@ -92,24 +90,23 @@ afterAll(() => {
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 
-async function mount(path: string, search: string): Promise<void> {
-  const { hook } = memoryLocation({ path })
+/** Mount the view and record where it navigates after reading the query string. */
+async function mount(path: string, view: VNode) {
+  const { hook, history } = memoryLocation({ path, record: true })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
-  await act(() => {
-    render(
-      <Router hook={hook} searchHook={() => search}>
-        <GroupBillingView groupId={GROUP} groupName="Home" memberCount={1} ownerName={null} />
-      </Router>,
-      root!,
-    )
-  })
+  await act(() => render(<Router hook={hook}>{view}</Router>, root!))
   await settle()
+  return history
 }
 
 describe("the Billing tab after the provider's checkout", () => {
+  const billing = () => (
+    <GroupBillingView groupId={GROUP} groupName="Home" memberCount={1} ownerName={null} />
+  )
+
   it("sends upgraded once, when the plan turns paid and the toast is shown", async () => {
-    await mount(`/groups/${GROUP}/billing`, `checkout=done`)
+    await mount(`/groups/${GROUP}/billing?checkout=done`, billing())
     expect(sentEvents).toEqual([])
 
     served = PRO
@@ -124,7 +121,28 @@ describe("the Billing tab after the provider's checkout", () => {
 
   it("sends nothing on a plain visit to a paid group's tab", async () => {
     served = PRO
-    await mount(`/groups/${GROUP}/billing`, ``)
+    await mount(`/groups/${GROUP}/billing`, billing())
+
+    expect(sentEvents).toEqual([])
+  })
+})
+
+describe("the keep page, back from a provider", () => {
+  it("sends signed-up once when the provider kept the guest's account, and clears the notice", async () => {
+    const history = await mount("/keep?oauth=kept", <KeepView />)
+
+    expect(sentEvents).toEqual(["signed-up"])
+    expect(history.at(-1)).toBe("/keep")
+  })
+
+  it("sends nothing when the provider refused", async () => {
+    await mount("/keep?oauth=failed", <KeepView />)
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("sends nothing when the e-mail path comes back, which sent signed-up with its code", async () => {
+    await mount("/keep?kept=email", <KeepView />)
 
     expect(sentEvents).toEqual([])
   })
