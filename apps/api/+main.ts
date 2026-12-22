@@ -12,20 +12,17 @@ import app from "./index.ts"
 import { listenSql, sql } from "@api/services/db.ts"
 import { log } from "@api/services/log.ts"
 import { serve } from "@spy4x/platform/server/serve"
-import { shutdownSignal, ShutdownSignalError } from "@spy4x/platform/server/shutdown-signal"
+import { shutdownSignal } from "@spy4x/platform/server/shutdown-signal"
 import { exitProcess, processEnv } from "@spy4x/platform/server/process"
+import { apiListenAddress, runApi } from "./start.ts"
 
-const hostname = processEnv.get(`API_HOST`) || `127.0.0.1`
-const port = Number(processEnv.get(`API_PORT`) || 8000)
-if (!Number.isInteger(port) || port < 0 || port > 65_535) {
-  throw new Error(`API_PORT must be a port number, got "${processEnv.get(`API_PORT`)}"`)
-}
-
-const signal = shutdownSignal()
-const server = await serve(app.fetch, { hostname, port, signal })
-await server.finished
-await Promise.all([sql.end({ timeout: 5 }), listenSql.end({ timeout: 5 })])
-const reason = signal.reason instanceof ShutdownSignalError ? ` on ${signal.reason.signal}` : ``
-log(`API stopped${reason}`)
+await runApi({
+  fetch: app.fetch,
+  serve,
+  signal: shutdownSignal(),
+  closePools: () => Promise.all([sql.end({ timeout: 5 }), listenSql.end({ timeout: 5 })]),
+  log,
+  ...apiListenAddress(processEnv),
+})
 // The hourly sweeps in index.ts keep timers; nothing else is left to finish.
 exitProcess(0)

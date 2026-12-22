@@ -46,6 +46,7 @@ import {
   PostgresCatalog,
   type StoredTrackingLink,
 } from "@server/catalog/postgres-catalog.ts"
+import { logger } from "../../services/log.ts"
 import {
   createUmamiLinks,
   newLinkCode,
@@ -624,7 +625,9 @@ export const catalogAdminModule: AdminApiModule = {
         settings: catalog.settings,
         files,
         tracking: catalog.tracking ?? null,
-        umami: catalog.tracking?.umami ? createUmamiLinks(catalog.tracking.umami) : null,
+        umami: catalog.tracking?.umami
+          ? createUmamiLinks(catalog.tracking.umami, { log: logger })
+          : null,
         writer: catalog.ai
           ? createCatalogPostWriter({
             ai: catalog.ai,

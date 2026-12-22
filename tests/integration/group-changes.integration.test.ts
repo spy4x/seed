@@ -368,3 +368,100 @@ Deno.test("group changes against Postgres", async (t) => {
     })
   })
 })
+
+Deno.test("group changes window against Postgres", async (t) => {
+  await withSchema(async (sql) => {
+    const { repository: groups, groupId, owner } = await team(sql)
+    const notes = new PostgresNoteRepository(sql)
+    const tags = new PostgresTagRepository(sql)
+    const empty = (await groups.create({ id: uuidV7(), name: "Empty" }, owner)).group.id
+    const emptyTag = (await tags.create(
+      { groupId: empty, id: uuidV7(), name: "Only", color: "#dc2626" },
+      owner,
+    )).tag
+    // The tag is the oldest change, so a floor applied to tags would drop it.
+    const red = (await tags.create({ groupId, id: uuidV7(), name: "Red", color: "#dc2626" }, owner))
+      .tag
+    const made: Note[] = []
+    for (const title of ["one", "two", "three", "four", "five"]) {
+      made.push(
+        (await notes.create(
+          { groupId, id: uuidV7(), title, body: title, tagIds: [] },
+          owner,
+          null,
+        )).note,
+      )
+    }
+    const [, , three, four, five] = made
+    const read = async (after: number, limit?: number, window?: number) =>
+      page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, after, limit, window))
+    const sequenceOf = async (id: string) =>
+      Number(
+        (await sql<{ sequence: string }[]>`
+          SELECT change_sequence::text AS sequence FROM notes WHERE id = ${id}
+        `)[0].sequence,
+      )
+
+    await t.step("without a window every live note comes", async () => {
+      const answer = await read(0)
+      expect(ids(answer.upserts.notes)).toEqual(ids(made))
+    })
+
+    await t.step("a window of at least the live notes brings every note", async () => {
+      for (const window of [5, 6, 100_000]) {
+        expect(ids((await read(0, undefined, window)).upserts.notes)).toEqual(ids(made))
+      }
+    })
+
+    await t.step("a window of N from 0 brings the N newest notes and every tag", async () => {
+      const answer = await read(0, undefined, 2)
+      expect(ids(answer.upserts.notes)).toEqual(ids([four, five]))
+      expect(ids(answer.upserts.tags)).toEqual([red.id])
+      expect(answer.more).toBe(false)
+      expect(answer.through).toBe(answer.current)
+    })
+
+    await t.step(
+      "a windowed read in pages holds only windowed notes and ends at current",
+      async () => {
+        const seen: string[] = []
+        let after = 0
+        let pages = 0
+        for (; pages < 10; pages++) {
+          const next = await read(after, 1, 3)
+          seen.push(...ids(next.upserts.notes))
+          after = next.through
+          if (!next.more) break
+        }
+        expect(seen.sort()).toEqual(ids([three, four, five]))
+        expect(after).toBe(await current(sql, groupId))
+        expect(pages).toBeGreaterThan(0)
+      },
+    )
+
+    await t.step("an after above the floor reads as if there were no window", async () => {
+      const after = await sequenceOf(four.id)
+      expect(await read(after, undefined, 2)).toEqual(await read(after))
+      expect(ids((await read(after, undefined, 2)).upserts.notes)).toEqual([five.id])
+    })
+
+    await t.step("a group with no notes brings its tags", async () => {
+      const answer = page(await readGroupChanges(sql, CHANGES_AGGREGATES, empty, 0, undefined, 3))
+      expect(ids(answer.upserts.notes)).toEqual([])
+      expect(ids(answer.upserts.tags)).toEqual([emptyTag.id])
+    })
+
+    await t.step("with the notes off the window is ignored", async () => {
+      const off = new AppDbBase({ sql, notes: NOTES_OFF }).groupChanges
+      const answer = page(await off.read(groupId, 0, 2))
+      expect(Object.keys(answer.upserts)).toEqual(["tags"])
+      expect(ids(answer.upserts.tags)).toEqual([red.id])
+    })
+
+    await t.step("a deleted note does not count toward the window", async () => {
+      await notes.delete({ groupId, id: five.id, expectedVersion: five.version }, owner)
+      const answer = await read(0, undefined, 2)
+      expect(ids(answer.upserts.notes)).toEqual(ids([three, four]))
+    })
+  })
+})

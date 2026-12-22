@@ -246,9 +246,9 @@ typed name, then the password, so a refused request spends no password check. On
 demotes the old owner to admin before it promotes the new one: the partial unique index
 `group_members_one_owner_key` allows one owner row per group and cannot be deferred. The old owner's
 admin links are revoked, and their viewer and editor links stay; the new owner's links stay. The new
-owner gets a web push. A subscription that still renews refuses the transfer
-(`SUBSCRIPTION_RENEWS`); after it, the old owner's billing customer is handed over and the new owner
-checks out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
+owner gets a web push. The old owner's billing customer is handed over, a subscription that still
+renews gets its cancel at the end of its paid period queued for the worker, and the new owner checks
+out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
 
 Moving all of a group's data: `POST /api/groups/:id/move-all` takes `{
 toGroupId }`, and the socket command `group.moveAll` takes `{ groupId, toGroupId }`. One transaction
