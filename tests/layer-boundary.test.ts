@@ -81,17 +81,13 @@ const EXCEPTIONS: Exception[] = [
     specifier: `../../api/routes/blog.ts`,
     reason: `the Lighthouse helper serves the real blog route, so the budget measures what ships`,
   },
-  { file: `apps/worker/+main.ts`, specifier: `../api/services/db-direct.ts` },
   { file: `apps/worker/+main.ts`, specifier: `../api/services/config-env.ts` },
   { file: `apps/worker/+main.ts`, specifier: `../api/services/db-base.ts` },
   { file: `apps/worker/demo/history.ts`, specifier: `../../api/services/admin.ts` },
   { file: `apps/worker/demo/run.ts`, specifier: `../../api/services/db-base.ts` },
   { file: `apps/worker/demo/seed.ts`, specifier: `../../api/services/db-base.ts` },
   { file: `apps/worker/demo/seed.ts`, specifier: `../../api/services/sign-in.ts` },
-  { file: `apps/worker/operator-create.ts`, specifier: `../api/services/db-direct.ts` },
   { file: `apps/worker/operator-create.ts`, specifier: `../api/services/db-base.ts` },
-  { file: `apps/worker/subscribers-send.ts`, specifier: `../api/services/db-direct.ts` },
-  { file: `apps/worker/user-role.ts`, specifier: `../api/services/db-direct.ts` },
 ].map((e) => ({ reason: SHARED_DATABASE_WIRING, ...e }))
 
 /** Local import aliases (`deno.jsonc` imports) and the folder each points into. */
