@@ -17,6 +17,7 @@ import {
   insertBlogImage,
   NO_BLOG_IMAGE_DIALOG,
 } from "./admin-blog-image.tsx"
+import { ScreenForm } from "./progressive.tsx"
 
 const window = new Window({ url: `http://admin.localhost/blog/posts/1` })
 const own = {
@@ -69,7 +70,7 @@ async function mount(answer: () => Answer = () => `ok`) {
     const [body, setBody] = useState(BODY)
     const area = useRef<HTMLTextAreaElement>(null)
     return (
-      <>
+      <ScreenForm onSubmit={() => postSaves++}>
         <textarea ref={area} data-e2e="body" value={body} />
         <AdminBlogImage
           image={image}
@@ -91,13 +92,14 @@ async function mount(answer: () => Answer = () => `ok`) {
           }}
           textarea={() => area.current}
         />
-      </>
+      </ScreenForm>
     )
   }
+  let postSaves = 0
   root = document.createElement(`div`)
   document.body.append(root)
   await act(() => render(<Harness />, root!))
-  return calls
+  return { calls, postSaves: () => postSaves }
 }
 
 function find<T extends Element = HTMLElement>(selector: string): T {
@@ -188,7 +190,7 @@ describe(`insertBlogImage`, () => {
 
 describe(`the Insert image dialog`, () => {
   it(`inserts at the cursor, closes, and puts focus back in the body just after the image`, async () => {
-    const calls = await mount()
+    const { calls, postSaves } = await mount()
     await act(() => {
       textarea().focus()
       textarea().setSelectionRange(3, 3)
@@ -198,6 +200,7 @@ describe(`the Insert image dialog`, () => {
     await describeAs(`The pricing page`)
     await submit()
 
+    expect(postSaves()).toBe(0)
     expect(calls).toEqual([[`shot.png`, `The pricing page`, { start: 3, end: 3 }]])
     const head = `Fir\n\n![The pricing page](${ADDRESS})`
     expect(textarea().value).toBe(`${head}\n\nst.\n\nLast.`)
@@ -207,7 +210,7 @@ describe(`the Insert image dialog`, () => {
   })
 
   it(`inserts at the end when the body never had focus`, async () => {
-    const calls = await mount()
+    const { calls } = await mount()
     await open()
     await chooseFile(png())
     await describeAs(`A`)
@@ -218,7 +221,7 @@ describe(`the Insert image dialog`, () => {
   })
 
   it(`refuses a GIF in words when it is chosen and uploads nothing`, async () => {
-    const calls = await mount()
+    const { calls, postSaves } = await mount()
     await open()
     await chooseFile(file(`cat.gif`, `image/gif`))
     // The file's name is set apart from the sentence by Unicode isolates, for right-to-left text.
@@ -228,17 +231,19 @@ describe(`the Insert image dialog`, () => {
     await describeAs(`A cat`)
     await submit()
 
+    expect(postSaves()).toBe(0)
     expect(calls).toEqual([])
     expect(find(`dialog`).textContent).toContain(`Choose the image to insert.`)
   })
 
   it(`asks for a description before it uploads, with focus on that field`, async () => {
-    const calls = await mount()
+    const { calls, postSaves } = await mount()
     await open()
     await chooseFile(png())
     await describeAs(`   `)
     await submit()
 
+    expect(postSaves()).toBe(0)
     expect(calls).toEqual([])
     const alt = find(`[data-e2e=admin-blog-image-alt]`)
     expect(document.activeElement).toBe(alt)

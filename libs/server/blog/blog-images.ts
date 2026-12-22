@@ -43,7 +43,7 @@ export async function addBlogImage(
   const { id, bytes, contentType } = input
   const key = blogImageObjectKey(id)
   const lock = sql`SELECT pg_advisory_xact_lock(hashtextextended(${`blog-image:${id}`}, 0))`
-  let stored = false
+  let putAttempted = false
   try {
     return await sql.begin(async (tx) => {
       await tx`${lock}`
@@ -55,8 +55,9 @@ export async function addBlogImage(
       if (known) {
         throw new BlogImageError(`ID_ALREADY_EXISTS`, `An image with this id exists already.`)
       }
+      // A rejected PUT may have stored the bytes before its response was lost.
+      putAttempted = true
       await files.put(key, bytes)
-      stored = true
       await queueImage(tx, id, key)
       await tx`INSERT INTO blog_images (id, created_by) VALUES (${id}, ${actor.userId})`
       await tx`
@@ -72,7 +73,7 @@ export async function addBlogImage(
   } catch (error) {
     // Rollback released the lock. A retry may already own these bytes, or the commit may have
     // succeeded and only its response was lost. Keep the lock through deletion too.
-    if (stored) {
+    if (putAttempted) {
       await sql.begin(async (tx) => {
         await tx`${lock}`
         const [image] = await tx`SELECT 1 FROM blog_images WHERE id = ${id}`

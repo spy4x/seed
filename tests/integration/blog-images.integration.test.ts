@@ -210,6 +210,25 @@ Deno.test(`a lost commit response keeps the uploaded image for a retry`, async (
   })
 })
 
+Deno.test(`a lost PUT response leaves no unowned image bytes`, async () => {
+  await withSchema(async (sql, actor) => {
+    const store = memoryFiles()
+    const input = { id: uuidV7(), bytes: PNG, contentType: `image/png` }
+    const files = {
+      ...store.files,
+      async put(key: string, bytes: Uint8Array) {
+        await store.files.put(key, bytes)
+        throw new Error(`lost PUT response`)
+      },
+    }
+    await expect(addBlogImage(sql, files, input, actor)).rejects.toThrow(`lost PUT response`)
+    expect(store.objects.size).toBe(0)
+    expect(await addBlogImage(sql, store.files, input, actor)).toBe(true)
+    expect(await addBlogImage(sql, files, input, actor)).toBe(false)
+    expect(await store.read(blogImageObjectKey(input.id))).toEqual(PNG)
+  })
+})
+
 Deno.test(`a store that fails stores nothing and keeps no row`, async () => {
   await withSchema(async (sql, actor) => {
     const store = memoryFiles()
@@ -219,6 +238,7 @@ Deno.test(`a store that fails stores nothing and keeps no row`, async () => {
     const upload = addBlogImage(sql, files, { id, bytes: PNG, contentType: `image/png` }, actor)
 
     await expect(upload).rejects.toThrow(`disk full`)
+    expect(store.objects.size).toBe(0)
     expect(await sql`SELECT 1 FROM images`).toHaveLength(0)
     expect(await sql`SELECT 1 FROM audit_events WHERE entity_id = ${id}`).toHaveLength(0)
   })

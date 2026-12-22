@@ -1,6 +1,7 @@
 // The editor's "Insert image" control and dialog (docs/blog.md, "Images in a post"): the operator
 // picks an image and says what it shows; the app uploads it and the body gets its Markdown.
 import type { JSX } from "preact"
+import { createPortal } from "preact/compat"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { BLOG_IMAGE_MAX_BYTES, BLOG_IMAGE_TYPES } from "@domain/blog"
 import { Button } from "@spy4x/preact-ui/button"
@@ -99,6 +100,7 @@ export function AdminBlogImage(props: AdminBlogImageProps): JSX.Element {
   const t = useAdminText()
   // Whether the body had focus since it was drawn: without it, its cursor means nothing.
   const focused = useRef(false)
+  const portal = useRef<HTMLElement>(null)
   const selection = useRef<BlogImageSelection | null>(null)
   const [caret, setCaret] = useState<number | null>(null)
   useEffect(() => {
@@ -116,7 +118,9 @@ export function AdminBlogImage(props: AdminBlogImageProps): JSX.Element {
     setCaret(null)
   }, [caret, props.image.open])
 
-  const open = () => {
+  const open = (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => {
+    // Keep the dialog's form outside the post form so submitting an image never saves the post.
+    portal.current = event.currentTarget.ownerDocument.body
     const body = props.textarea()
     selection.current = focused.current && body
       ? { start: body.selectionStart, end: body.selectionEnd }
@@ -135,7 +139,7 @@ export function AdminBlogImage(props: AdminBlogImageProps): JSX.Element {
       >
         {t.t(`AdminBlogImage.insert`)}
       </Button>
-      {props.image.open && (
+      {props.image.open && portal.current && createPortal(
         <ImageDialog
           {...props}
           onInsert={async (file, alt) => {
@@ -143,7 +147,8 @@ export function AdminBlogImage(props: AdminBlogImageProps): JSX.Element {
             if (at !== null) setCaret(at)
             return at
           }}
-        />
+        />,
+        portal.current,
       )}
     </>
   )
