@@ -130,9 +130,10 @@ content security policy must allow `https://challenges.cloudflare.com` in `scrip
 sign-in screen adds the library's `Turnstile` widget (`@spy4x/preact-ui/turnstile`; on the
 website, its `turnstileField`) to it, or that form is refused once the keys are set.
 
-A product's own personal-token API routes go into one list, `apps/api/features/token-api-resources.ts`
-([Adding routes for a product](token-api.md#adding-routes-for-a-product)). Add a line there and keep
-Seed's; do not skip the file.
+A product's own personal-token API routes go into one list,
+`apps/api/features/token-api-resources.ts` ([Adding routes for a
+product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip
+the file.
 
 ## Give back to Seed
 
