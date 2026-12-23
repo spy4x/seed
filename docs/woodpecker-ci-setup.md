@@ -57,19 +57,24 @@ android (Android app changes, main)
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
 request that changes no file of the website skips `lighthouse`. `ready` only echoes a line: a pull
-request that changes only Markdown skips every other step of `ci-browser.yml`, and a workflow with
-no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would never arrive.
+request that changes no file the browser steps read skips every other step of `ci-browser.yml`, and
+a workflow with no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would
+never arrive.
 
 A pull request that changes only Markdown outside the product (the root `*.md` files, any
 `README.md`, `docs/**/*.md`, `i18n/*.md`, `.github/` and `.claude/`: `markdown_only` under
-`variables` in `ci.yml`, copied into `ci-browser.yml`) skips `integration`, `backup-restore`,
-`alert-rules`, `runtimes` and `e2e-smoke`, which cannot fail over such a change and took about 20
-minutes. A pull request also skips `runtimes` unless it changes a file the API, the worker or the
-website read (the `include` list of the step in `ci.yml`, so not the SPA or the admin app alone).
-`check` still runs, and so does `lighthouse` when its own list names a changed file; the images only
-when one of their own files changed (below). `browser` runs
-only when a guide in `docs/*.md` changed (`internal_markdown`), because the website renders the
-guides and `e2e/mpa/docs.mpa.ts` tests them. `ci-browser.yml` still runs `ready`.
+`variables` in `ci.yml`) skips `integration`, `backup-restore`, `alert-rules` and `runtimes`, which
+cannot fail over such a change and took about 20 minutes. A pull request also skips `runtimes`
+unless it changes a file the API, the worker or the website read (the `include` list of the step in
+`ci.yml`, so not the SPA or the admin app alone). `check` still runs, and so does `lighthouse` when
+its own list names a changed file; the images only when one of their own files changed (below).
+
+`browser` and `e2e-smoke` use include lists in `ci-browser.yml` (`browser_paths` and `smoke_paths`)
+instead: a pull request that changes none of the files they read, such as only `infra/backup/`,
+skips them, and one that changes a file under `apps/`, `libs/`, `i18n/` or `e2e/` runs both.
+`browser` also runs when a guide in `docs/*.md` changed, because the website renders the guides and
+`e2e/mpa/docs.mpa.ts` tests them. A new file either step reads goes into its list. `ci-browser.yml`
+still runs `ready`.
 
 Woodpecker runs the steps of a workflow in stages: a step starts only when the whole stage before
 it has ended, so a workflow's wall time is the slowest step of each stage, added up, and the
@@ -176,13 +181,15 @@ the host with it.
   It copies only `apps/android` to a temporary directory and deletes it on exit. A push to `main`
   always builds it, the nightly run and a tag never, and a pull request only when it changes
   `apps/android`, `deno.jsonc` or `ci.yml`.
-- `e2e-smoke` runs the product's smoke set on every pull request (except one that changes only
-  Markdown, above) and tag:
+- `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
+  reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
+  scripts, the manifests and the lockfile):
   `deno task e2e:local --smoke --max-failures=3`, the script a developer runs, against the Postgres
   and Valkey services (`E2E_SERVICES=environment`). The set is `SMOKE_SPECS` in
   `infra/scripts/e2e-local-plan.ts`: `auth-profile-ws-push.e2e.ts`, `sign-in-next.e2e.ts`,
-  `notes.e2e.ts`, `profile-two-tabs.e2e.ts`, `groups-pages.e2e.ts` and `url-filters.e2e.ts`. A pull
-  request that breaks sign-in, the profile, notes or the groups pages in a browser fails here.
+  `notes.e2e.ts`, `profile-two-tabs.e2e.ts`, `groups-pages.e2e.ts`, `url-filters.e2e.ts` and
+  `admin-jobs.e2e.ts`. A pull request that breaks sign-in, the profile, notes, the groups pages or
+  the admin app's Jobs screen in a browser fails here.
 - `e2e-full` runs every `e2e/*.e2e.ts` in the nightly run only: `deno task e2e:local
   --max-failures=10`, with the built SPA in the container's own nginx for the specs that start the
   app with no network (`E2E_BUILT=nginx`). It is not part of the pull-request check, so it blocks no

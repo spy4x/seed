@@ -91,6 +91,7 @@ export const GROUPS: TestGroup[] = [
       `tests/api-operation-budget.test.ts`,
       `tests/api-spa-switch.test.ts`,
       `tests/brand-fonts.test.ts`,
+      `tests/ci-browser-paths.test.ts`,
       `tests/ci-browser-tests.test.ts`,
       `tests/ci-runtimes.test.ts`,
       `tests/compose-admin.test.ts`,

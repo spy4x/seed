@@ -80,8 +80,9 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 
 ## What CI runs
 
-A merge needs the pull-request check, so that check runs a smoke set, unless the pull request
-changes only Markdown outside the product. The whole suite runs nightly on `main`. Every step of the
+A merge needs the pull-request check, so that check runs a smoke set when the pull request changes
+a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`). The whole suite runs
+nightly on `main`. Every step of the
 pipeline is in [the CI guide](woodpecker-ci-setup.md).
 
 | When                    | Step         | Specs                                                    |
@@ -107,6 +108,7 @@ The smoke set is `SMOKE_SPECS` in
 | `e2e/profile-two-tabs.e2e.ts`   | A name saved in one tab shows in another                        |
 | `e2e/groups-pages.e2e.ts`       | A group created, renamed, deleted and restored                  |
 | `e2e/url-filters.e2e.ts`        | Filters in the address follow the browser's back and forward    |
+| `e2e/admin-jobs.e2e.ts`         | An operator runs the nightly cleanup in the admin app           |
 
 Every other screen is tested only in the nightly run on `main`, so a red `e2e-full` there means a
 merge since the last green night broke one. It turns the README's badge red until the next push to
