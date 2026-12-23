@@ -26,9 +26,9 @@ The five rules that matter most:
    growing.
 
 What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
-retries failed jobs; other admin actions need a person's password), and it cannot
-**follow a request through the logs** (lines through the API's logger carry the request id, the
-worker's and the jobs' do not). Its reading and writing side is already strong.
+retries failed jobs; other admin actions need a person's password), and it has no written way to
+**follow a request through the logs** (no doc says how, and no check refuses a bare `console.*`
+call). Its reading and writing side is already strong.
 
 ## The definition
 
@@ -168,7 +168,7 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 
 | Rule                                            | Where                                             | Check                                                            |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; request id and logs: #1554, #1555 |
+| A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; job rows' request id: `job-request-id.integration.test.ts`; console calls: #1555 |
 | An agent goes through a person's door           | Seed's `AGENTS.md`                                | operator MCP: `operator-mcp.integration.test.ts`                 |
 | Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
 | One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
@@ -187,12 +187,8 @@ Most valuable first:
 1. Operate Seed by an agent: the operator MCP server's mail resend
    ([#2446](https://github.com/spy4x/seed/issues/2446)), through the admin app's own checks and
    audit.
-2. [#1554](https://github.com/spy4x/seed/issues/1554) Worker and job logs that carry the request
-   id, and [#1555](https://github.com/spy4x/seed/issues/1555) a check against console calls and a
-   doc to find a failing request.
-3. [#1302](https://github.com/spy4x/seed/issues/1302) Split the large files and the hub files.
-4. [#1303](https://github.com/spy4x/seed/issues/1303) A repeatable measure: three standard tasks,
-   run by a fresh agent, recording tokens, minutes and pass or fail.
+2. [#1555](https://github.com/spy4x/seed/issues/1555) A check against console calls, and a doc
+   on how to find a failing request.
 
 ## Sources
 
