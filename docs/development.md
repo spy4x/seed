@@ -93,11 +93,11 @@ groups and their permissions are in `infra/scripts/test.ts`. Source scans in `te
 process and the union of their read paths. Scans that need the whole checkout, tests eligible for
 `--related` and tests without permissions each have a separate group. In the app groups each test
 file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a parallel run shares
-one lock table, and a file that ends while it waits for a lock can leave that lock held. A full run fails at once and
-names each test file in no group, so a new test never skips silently. On a Woodpecker pull
-request, `deno task test` and `deno task test:integration` run only the test files a change can
-affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without Woodpecker's
-variables, runs them all by default.
+one lock table, and a file that ends while it waits for a lock can leave that lock held. A full
+run fails at once and names each test file in no group, so a new test never skips silently. On
+a Woodpecker pull request, `deno task test` and `deno task test:integration` run only the test
+files a change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
+Woodpecker's variables, runs them all by default.
 
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
