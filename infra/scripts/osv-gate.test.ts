@@ -50,14 +50,18 @@ async function run(files: Record<string, string>) {
 }
 
 Deno.test("fails on a fixable critical vulnerability", async () => {
-  const result = await run({ "base.json": report([{ id: `CVE-1`, severity: `9.8`, fixed: `2.0` }]) })
+  const result = await run({
+    "base.json": report([{ id: `CVE-1`, severity: `9.8`, fixed: `2.0` }]),
+  })
   expect(result.ok).toBe(false)
   expect(result.lines.join(`\n`)).toContain(`base`)
   expect(result.lines.join(`\n`)).toContain(`CVE-1`)
 })
 
 Deno.test("fails on a fixable high vulnerability, at exactly 7.0", async () => {
-  const result = await run({ "base.json": report([{ id: `CVE-2`, severity: `7.0`, fixed: `2.0` }]) })
+  const result = await run({
+    "base.json": report([{ id: `CVE-2`, severity: `7.0`, fixed: `2.0` }]),
+  })
   expect(result.ok).toBe(false)
 })
 
@@ -68,7 +72,9 @@ Deno.test("passes on a high vulnerability that has no fix, and counts it", async
 })
 
 Deno.test("passes on a fixable medium vulnerability", async () => {
-  const result = await run({ "base.json": report([{ id: `CVE-4`, severity: `6.9`, fixed: `2.0` }]) })
+  const result = await run({
+    "base.json": report([{ id: `CVE-4`, severity: `6.9`, fixed: `2.0` }]),
+  })
   expect(result.ok).toBe(true)
 })
 

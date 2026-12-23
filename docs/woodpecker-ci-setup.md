@@ -89,10 +89,11 @@ the host with it.
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
   file the pull request changes, since the merge base with its target branch, and the log says how
   many ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
-  `.woodpecker/`, the migrations, `schema.sql`, fixtures, the test scripts: `RUN_ALL` in
-  `infra/scripts/test.ts`) runs them all. A git failure fails the step, so a broken selection
-  shows instead of silently costing a full run. Test groups that read the source tree from disk or
-  run a program always run whole. A push to `main`, a tag and the nightly run test everything.
+  `.woodpecker/`, the migrations, `db-migrate.ts`, `schema.sql`, fixtures, the test scripts:
+  `RUN_ALL` in `infra/scripts/test.ts`) runs them all. A git failure fails the step, so a broken
+  selection shows instead of silently costing a full run. Test groups that read the source tree from
+  disk or run a program always run whole. A push to `main`, a tag and the nightly run test
+  everything.
   CI has no `heavy.sh` limiter, so `check` runs at once ([development.md](development.md)).
 - `audit` runs `deno audit` beside `install`, on every event
   ([#495](https://github.com/spy4x/seed/issues/495)). It reads `deno.lock`, asks the npm registry

@@ -6,11 +6,7 @@
  * (locking, checksums, history table) live in the package. It runs on Deno, Node and Bun: the
  * Node and Bun images run it from a bundle (`apps/api/dockerfile.node`, `apps/api/dockerfile.bun`).
  */
-import {
-  createSqlFromEnv,
-  PostgresMigrationDriver,
-  runMigrations,
-} from "@spy4x/server/db"
+import { createSqlFromEnv, PostgresMigrationDriver, runMigrations } from "@spy4x/server/db"
 import { exitProcess } from "@spy4x/platform/server/process"
 import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 
