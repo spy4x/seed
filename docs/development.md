@@ -63,6 +63,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `signals`                    | Writes the day's scrubbed signals to `.signals/<date>/` ([guide](self-improving.md))            |
 | `signals:notify`             | Sends one notice, `--title` and `--body`, through `SIGNALS_NOTIFY` ([guide](self-improving.md#tell-the-owner)) |
 | `linkedin:sign-in` | Signs in to LinkedIn and prints the env lines the worker posts with ([blog](blog.md#linkedin)) |
+| `youtube:sign-in` | Signs in to YouTube and prints the env lines the video upload will need ([blog](blog.md#youtube)) |
 | `subscribers:send`           | Queues an issue for a mailing list, in the worker container ([below](#mailing-list-issues))     |
 | `env:encrypt`, `env:decrypt` | Encrypts or decrypts the env files ([below](#env-files))                                        |
 | `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                            |

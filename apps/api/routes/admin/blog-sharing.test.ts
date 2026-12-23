@@ -322,6 +322,19 @@ describe(`operator area: sharing routes`, () => {
     ])
   })
 
+  it(`adds a YouTube channel as a manual one, even when the body asks for automatic posts`, async () => {
+    const youtube = { ...FIELDS, kind: `youtube`, address: `https://www.youtube.com/@seed` }
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/channels`, {
+      id: REDDIT_ID,
+      ...youtube,
+      autoPost: true,
+    })
+
+    expect(response.status).toBe(201)
+    expect(calls.map((call) => call[2])).toMatchObject([{ kind: `youtube`, autoPost: false }])
+  })
+
   it(`queues another automatic try with the post, the channel and the operator as actor`, async () => {
     const { app, calls } = buildApp()
     const response = await request(app, `POST`, `/posts/${POST_ID}/shares/${TELEGRAM_ID}/retry`, {})

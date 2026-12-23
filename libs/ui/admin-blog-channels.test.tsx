@@ -453,6 +453,19 @@ describe("the channel form", () => {
     expect(lastValue(calls)).toMatchObject({ kind: "telegram", autoPost: false })
   })
 
+  it("offers YouTube as a kind posted by hand, with a hint for its address", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogChannelScreen {...formProps(calls)} />)
+    const option = find("[data-e2e=blog-channel-kind] option[value=youtube]")
+    expect(option.textContent).toBe("YouTube")
+    await choose("[data-e2e=blog-channel-kind]", "youtube")
+    await mount(<AdminBlogChannelScreen {...formProps(calls, { value: lastValue(calls) })} />)
+    expect(document.querySelector("[data-e2e=blog-channel-auto-post]")).toBeNull()
+    const address = find("[data-e2e=blog-channel-address]")
+    const hint = document.getElementById(address.getAttribute("aria-describedby")!)
+    expect(hint?.textContent).toBe("Your profile or blog address.")
+  })
+
   it("saves through its callback on submit", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogChannelScreen {...formProps(calls)} />)

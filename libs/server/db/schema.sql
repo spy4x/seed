@@ -1528,8 +1528,8 @@ CREATE TABLE blog_channels (
     auto_post BOOLEAN DEFAULT false NOT NULL,
     CONSTRAINT blog_channels_utm_source_unique UNIQUE (utm_source),
     CONSTRAINT blog_channels_kind_check CHECK (kind IN (
-        'devto', 'telegram', 'mastodon', 'bluesky', 'hashnode', 'linkedin', 'x', 'reddit',
-        'hackernews', 'newsletter', 'other'
+        'devto', 'telegram', 'mastodon', 'bluesky', 'hashnode', 'linkedin', 'youtube', 'x',
+        'reddit', 'hackernews', 'newsletter', 'other'
     )),
     CONSTRAINT blog_channels_name_check CHECK (length(btrim(name)) >= 1),
     CONSTRAINT blog_channels_address_check CHECK (length(btrim(address)) >= 1),

@@ -172,7 +172,14 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
+      `infra/scripts/oauth-callback.test.ts`,
+      `infra/scripts/youtube-sign-in.test.ts`,
     ],
+  },
+  // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
+  {
+    flags: [`--allow-net=127.0.0.1`],
+    paths: [`infra/scripts/oauth-callback.test.ts`, `infra/scripts/youtube-sign-in.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline.
   {

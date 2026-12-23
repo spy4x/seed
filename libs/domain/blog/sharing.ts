@@ -24,6 +24,7 @@ export type BlogChannelKind =
   | `bluesky`
   | `hashnode`
   | `linkedin`
+  | `youtube`
   | `x`
   | `reddit`
   | `hackernews`
@@ -38,6 +39,7 @@ export const BLOG_CHANNEL_KINDS: readonly BlogChannelKind[] = [
   `bluesky`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `reddit`,
   `hackernews`,
@@ -51,6 +53,7 @@ const LINK_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `telegram`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `newsletter`,
   `other`,
@@ -140,6 +143,7 @@ export const BLOG_RESULT_FIELDS: Record<BlogChannelKind, readonly BlogShareResul
   bluesky: [`reactions`, `comments`],
   hashnode: [`views`, `reactions`, `comments`],
   linkedin: [`views`, `reactions`, `comments`],
+  youtube: [`views`, `reactions`, `comments`],
   x: [`views`, `reactions`, `comments`],
   reddit: [`score`, `comments`],
   hackernews: [`score`, `comments`],

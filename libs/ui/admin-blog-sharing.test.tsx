@@ -587,6 +587,23 @@ describe("the sharing checklist", () => {
     }]])
   })
 
+  it("asks for a YouTube copy's views, reactions and comments, not a score", async () => {
+    const youtube = channelOf("0195f0b4-3c1e-7a00-8000-000000000006", {
+      name: "Seed on YouTube",
+      kind: "youtube",
+      address: "https://www.youtube.com/@seed",
+    })
+    const share = shareOf(youtube.id, { url: "https://youtu.be/abc" })
+    const sharing = sharingOf([rowOf(youtube, "posted", { share })])
+    await mount(<AdminBlogSharingScreen {...props([], { sharing })} />)
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(youtube)))
+    await clickOn(find("[data-e2e=blog-share-results]", rowFor(youtube)))
+    const asked = ["views", "reactions", "comments", "score"].filter((field) =>
+      document.querySelector(`[data-e2e=blog-share-result-${field}]`)
+    )
+    expect(asked).toEqual(["views", "reactions", "comments"])
+  })
+
   it("says a draft lists no channels until it is live", async () => {
     const draft = { ...sharingOf([]), post: { ...sharingOf().post, status: "draft" as const } }
     await mount(<AdminBlogSharingScreen {...props([], { sharing: draft })} />)
