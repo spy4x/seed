@@ -77,6 +77,7 @@ Only `retry_job` changes anything. Every other action is done in the admin app. 
 7. A failed "Email address code" differs: a retry can still mail a new code, for about a day.
 8. Call `recent_audit` with `{ "userId": 42 }`. In `event`, `account:2` is a sign-in, `account:16`
    blocked, `account:17` unblocked and `account:7` sessions ended. A wrong password writes nothing.
+   A password sign-in is written before the second step, so it does not prove the person got in.
 9. Nothing wrong? Open the person's page in the admin app, which shows how they sign in. The tools
    do not show sign-in methods or failed attempts.
 
