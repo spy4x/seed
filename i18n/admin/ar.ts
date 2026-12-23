@@ -2606,7 +2606,7 @@ export default {
   "AdminUser.telegramLinked": "مربوط <when></when>",
   "AdminUser.notLinked": "غير مربوط",
   "AdminUser.trial": "الفترة التجريبية",
-  "AdminUser.trialUsed": "استُخدمت <when></when>",
+  "AdminUser.trialUsed": "استُخدمت في <when></when>",
   "AdminUser.trialNotUsed": "لم تُستخدم",
   "AdminUser.noMethods": "لا توجد طريقة لتسجيل الدخول.",
   "AdminUser.lastUsed": "آخر استخدام <when></when>",

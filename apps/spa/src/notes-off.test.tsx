@@ -423,7 +423,7 @@ describe("the billing screen with the notes off", () => {
           billing={billing}
           memberCount={2}
           ownerName="Ada"
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
           now={new Date(`2026-10-21T12:00:00Z`)}
         />,
       ).replace(/<[^>]*>/g, ` `)

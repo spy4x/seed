@@ -856,6 +856,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "الترقية إلى {plan}",
   "GroupBillingPanel.trialUsed": "لقد استخدمت فترتك التجريبية المجانية في مجموعة أخرى.",
+  "GroupBillingPanel.trialUsedOn":
+    "لقد استخدمت فترتك التجريبية المجانية في مجموعة «<name>{name}</name>».",
   "GroupBillingPanel.finePrint":
     "تُدفع شهريًا لكل عضو. ألغِ متى شئت، وتبقى خطة {plan} معك حتى نهاية الفترة.",
   "GroupBillingPanel.trialEnds": {

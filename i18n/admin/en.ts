@@ -2283,7 +2283,7 @@ export default {
   "AdminUser.telegramLinked": "Linked <when></when>",
   "AdminUser.notLinked": "Not linked",
   "AdminUser.trial": "Billing trial",
-  "AdminUser.trialUsed": "Used <when></when>",
+  "AdminUser.trialUsed": "Used on <when></when>",
   "AdminUser.trialNotUsed": "Not used",
   "AdminUser.noMethods": "No way to sign in.",
   "AdminUser.lastUsed": "Last used <when></when>",
