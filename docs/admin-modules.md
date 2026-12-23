@@ -17,6 +17,11 @@ Two registries list the same ids in the same order, the rail's order. A test on 
 them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin/+routes.test.ts`.
 `apps/api/routes/admin/registry.test.ts` checks which API modules each switch leaves in or out.
 
+`mountAdminArea` (`apps/api/routes/admin/mount.ts`) mounts every route under `/api/admin`: first the
+video upload routes and the operator MCP server, which take a token, then the modules and the other
+session routes. The earliest route that matches a request answers it, so a new route can take over
+the address of another. `apps/api/routes/admin/mount.test.ts` fails when one does and names both.
+
 | Id              | Pages                                                       | API under `/api/admin` |
 | --------------- | ----------------------------------------------------------- | ---------------------- |
 | `dashboard`     | `/`                                                         | `GET /stats`           |
