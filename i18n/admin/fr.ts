@@ -1718,6 +1718,11 @@ export default {
     "many": "Les {count} jours précédents",
     "other": "Les {count} jours précédents",
   },
+  "AdminStats.partialWeek": {
+    "one": "Le dernier point ne couvre que {count} jour.",
+    "many": "Le dernier point ne couvre que {count} jours.",
+    "other": "Le dernier point ne couvre que {count} jours.",
+  },
   "AdminStats.chartLabel": {
     "one": "Visites, sur {count} jour",
     "many": "Visites, les {count} derniers jours",
