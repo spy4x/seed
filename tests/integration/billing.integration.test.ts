@@ -33,6 +33,7 @@ import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
+import { purgeDeletedGroups } from "@server/groups/purge-deleted-groups.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -613,7 +614,7 @@ Deno.test("billing events against Postgres", async (t) => {
         ).then(() => null, (error) => error instanceof BillingError ? error.code : error)
 
         expect(refused).toBe("GIFTED_PLAN")
-        expect(await billing.trialGroupOf(owner)).toBeNull()
+        expect(await billing.trialOf(owner)).toBeNull()
       },
     )
 
@@ -1769,8 +1770,74 @@ Deno.test("one billing trial per person against Postgres", async (t) => {
           const winner = claims[0] ? first : second
           expect(await billing.claimTrial(owner, winner)).toBe(true)
           expect(await billing.claimTrial(owner, winner === first ? second : first)).toBe(false)
-          expect(await billing.trialGroupOf(owner)).toBe(winner)
+          expect(await billing.trialOf(owner)).toEqual({
+            groupId: winner,
+            groupName: winner === first ? "Team" : "Second",
+          })
         }
+      },
+    )
+
+    await t.step(
+      "a group purged and created again with its old id gets no second trial",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        expect(await billing.claimTrial(owner, groupId)).toBe(true)
+        // The trial was claimed long ago, and the group deleted past its restore window.
+        await sql`UPDATE users SET trial_used_at = now() - interval '40 days' WHERE id = ${owner}`
+        await sql`UPDATE groups SET deleted_at = now() - interval '31 days' WHERE id = ${groupId}`
+        expect((await purgeDeletedGroups(sql)).removed).toBe(1)
+        await new PostgresGroupRepository(sql).create({ id: groupId, name: "Team again" }, owner)
+
+        expect(await billing.claimTrial(owner, groupId)).toBe(false)
+        expect(await billing.trialOf(owner)).toEqual({ groupId: null, groupName: null })
+      },
+    )
+
+    await t.step(
+      "the trial's group keeps its trial when it was created in the claim's millisecond, rounded up",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        // `groups.created_at` keeps milliseconds, rounded: .0006 is stored as .001, after the
+        // claim at .0008.
+        await sql`
+          UPDATE groups SET created_at = '2026-10-01T10:00:00.0006Z' WHERE id = ${groupId}
+        `
+        await sql`
+          UPDATE users SET trial_group_id = ${groupId}, trial_used_at = '2026-10-01T10:00:00.0008Z'
+          WHERE id = ${owner}
+        `
+
+        expect(await billing.claimTrial(owner, groupId)).toBe(true)
+        expect(await billing.trialOf(owner)).toEqual({ groupId, groupName: "Team" })
+      },
+    )
+
+    await t.step(
+      "a deleted trial group still in its restore window still names the trial's group",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        expect(await billing.claimTrial(owner, groupId)).toBe(true)
+        await sql`UPDATE groups SET deleted_at = now() WHERE id = ${groupId}`
+
+        expect(await billing.trialOf(owner)).toEqual({ groupId, groupName: "Team" })
+      },
+    )
+
+    await t.step(
+      "a person who left the trial's group no longer reads its name, and their trial stays used",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        const { owner: newOwner } = await seedGroup(sql)
+        expect(await billing.claimTrial(owner, groupId)).toBe(true)
+        // Handed over: the group goes on with another member.
+        await sql`
+          UPDATE group_members SET user_id = ${newOwner}
+          WHERE group_id = ${groupId} AND user_id = ${owner}
+        `
+        await sql`UPDATE groups SET name = 'Renamed since' WHERE id = ${groupId}`
+
+        expect(await billing.trialOf(owner)).toEqual({ groupId, groupName: null })
       },
     )
 
@@ -1802,7 +1869,7 @@ Deno.test("one billing trial per person against Postgres", async (t) => {
         `
         expect(await billing.claimTrial(owner, shared)).toBe(true)
 
-        expect(await billing.trialGroupOf(invited)).toBeNull()
+        expect(await billing.trialOf(invited)).toBeNull()
         expect(await billing.claimTrial(invited, own)).toBe(true)
       },
     )

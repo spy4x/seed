@@ -245,7 +245,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [
-      `--allow-read=infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
+      `--allow-read=.woodpecker,infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
       `--allow-write=tests`,
       `--allow-run=bash`,
     ],

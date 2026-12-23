@@ -252,6 +252,7 @@ describe("billing store", () => {
       enabled: true,
       used: true,
       groupId: "019a0000-0000-7000-8000-000000000001",
+      groupName: "Family",
       days: 14,
     }
     const { store, calls } = harness(

@@ -157,7 +157,7 @@ test.describe(`without JavaScript`, () => {
     }
   })
 
-  test(`the page lists the fourteen modules, the three roles and what is not built yet`, async ({ page }) => {
+  test(`the page lists the modules, the three roles and what is not built yet`, async ({ page }) => {
     await page.goto(`/admin`)
     await expect(page.locator(`[data-e2e=admin-modules] h3`)).toHaveText([
       `Dashboard`,
@@ -169,6 +169,7 @@ test.describe(`without JavaScript`, () => {
       `Blog`,
       `Contact links`,
       `Catalog`,
+      `Feedback`,
       `Audit log`,
       `Jobs`,
       `Imports`,

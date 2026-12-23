@@ -137,6 +137,8 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Это демо-аккаунт оператора. Входите под ним в админ-панель, а не сюда.",
   "Reason.DEMO_REFUSED": "Аккаунту администратора публичного демо это недоступно.",
+  "Reason.FEEDBACK_NOT_FOUND": "Этого отзыва больше нет.",
+  "Reason.FEEDBACK_RATE_LIMITED": "Сегодня вы отправили много отзывов. Попробуйте завтра.",
   "Reason.FILE_CONTENT": "Содержимое файла не совпадает с его типом.",
   "Reason.FILE_MISSING": "Файл не дошёл. Выберите его и попробуйте ещё раз.",
   "Reason.FILE_TOO_LARGE": "Файл слишком большой.",

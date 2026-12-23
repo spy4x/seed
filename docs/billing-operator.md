@@ -42,7 +42,22 @@ active or past-due subscription can get it.
 
 A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a
 support case. While it lasts, every plan check (limits, features, the Billing tab) reads the gift's
-plan. The admin API offers it; its page in the admin panel is not built yet.
+plan.
+
+In the admin panel, open the group's page: it shows the active gift (its plan, reason, the operator
+who gave it and its end date). The badge shows the gift's plan while it remains a group plan in
+the catalog. Otherwise it shows the group's underlying plan. The "More actions" menu
+offers:
+
+- **Give the paid plan free**, to a supervisor or above, when the group has no gift and no
+  subscription Stripe may still charge. Pick the plan (preselected when the catalog has one paid
+  plan), say why, and optionally choose an end date: the gift stops when that day starts in your
+  time zone.
+- **End the gift**, to any operator, after a confirmation, with an optional note.
+
+Neither is offered on a group in the trash, to an operator who owns or belongs to the group, or
+when billing is off. The public demo account can see gifts but cannot give or end them. The panel
+keeps both actions hidden until it can rule out that account. The panel calls the routes below.
 
 | Route                                   | What it does                                      | Who                  |
 | --------------------------------------- | ------------------------------------------------- | -------------------- |

@@ -37,6 +37,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { insertAccount } from "./accounts.ts"
 
 /**
  * Deleting one's own account against a real Postgres: the request, the refusal while a group
@@ -330,11 +331,11 @@ Deno.test("deleting one's own account", async (t) => {
       "the delete for good leaves no row in any table that references the user",
       async () => {
         const ann = await signUp(app, "ann")
-        const bob = await signUp(app, "bob")
+        const bob = await insertAccount(sql, "bob@example.com")
         // Ann works in Bob's group: a note, an audit row, a member she added, an invitation.
         const shared = uuidV7()
         await app.db.group.create({ id: shared, name: "Bob's team" }, bob.id)
-        const carl = await signUp(app, "carl")
+        const carl = await insertAccount(sql, "carl@example.com")
         await sql`
           INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
           VALUES (${shared}, ${ann.id}, 3, ${bob.id}), (${shared}, ${carl.id}, 1, ${ann.id})
@@ -603,7 +604,7 @@ Deno.test("deleting one's own account", async (t) => {
       "refuses while the person owns a group others use, naming it, and changes nothing",
       async () => {
         const hal = await signUp(app, "hal")
-        const ivy = await signUp(app, "ivy")
+        const ivy = await insertAccount(sql, "ivy@example.com")
         const groupId = uuidV7()
         await app.db.group.create({ id: groupId, name: "Hal's club" }, hal.id)
         await sql`
@@ -731,10 +732,10 @@ Deno.test("deleting one's own account", async (t) => {
       "the delete for good hands a shared group in the bin to its longest-standing live admin",
       async () => {
         const ada = await signUp(app, "ada")
-        const tom = await signUp(app, "tom")
-        const pam = await signUp(app, "pam")
-        const rex = await signUp(app, "rex")
-        const ed = await signUp(app, "ed")
+        const tom = await insertAccount(sql, "tom@example.com")
+        const pam = await insertAccount(sql, "pam@example.com")
+        const rex = await insertAccount(sql, "rex@example.com")
+        const ed = await insertAccount(sql, "ed@example.com")
         const shared = uuidV7()
         const alone = uuidV7()
         await app.db.group.create({ id: shared, name: "Ada's team" }, ada.id)
@@ -960,7 +961,7 @@ Deno.test("deleting one's own account", async (t) => {
       "revokes the invitations into the person's groups and the ones they made elsewhere",
       async () => {
         const ned = await signUp(app, "ned")
-        const oli = await signUp(app, "oli")
+        const oli = await insertAccount(sql, "oli@example.com")
         const nedsGroup = uuidV7()
         await app.db.group.create({ id: nedsGroup, name: "Ned's club" }, ned.id)
         const olisGroup = uuidV7()

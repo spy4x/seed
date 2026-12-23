@@ -94,6 +94,14 @@ Deno.test("vmagent, Vector and the Postgres exporter run with the telemetry or t
   }
 })
 
+Deno.test("both monitoring databases flush to disk once a minute, not every 5 seconds", async () => {
+  const all = await services()
+  for (const name of [`victoriametrics`, `victorialogs`]) {
+    const flags = all[name].command?.filter((flag) => flag.includes(`inmemoryDataFlushInterval`))
+    expect({ name, flags }).toEqual({ name, flags: [`-inmemoryDataFlushInterval=60s`] })
+  }
+})
+
 Deno.test("vmagent pushes to VM_REMOTE_WRITE_URL, or to the bundled VictoriaMetrics", async () => {
   const { vmagent } = await services()
   expect(vmagent.command).toContain(
