@@ -4,7 +4,8 @@ import { createSqlFromEnv, type Sql } from "@spy4x/server/db"
 import { publicAPICache } from "./cache.ts"
 import { AppDbBase } from "./db-base.ts"
 import { config } from "./config.ts"
-import { listenPostgresEnv, postgresEnv } from "./db-direct.ts"
+import { listenPostgresEnv } from "./db-direct.ts"
+import { postgresEnv } from "../../../libs/server/db/postgres-env.ts"
 // import { getLatestMetrics } from "../routes/metric.ts"
 
 /**

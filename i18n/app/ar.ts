@@ -671,6 +671,7 @@ export default {
   },
   "GroupMembers.you": "أنت",
   "GroupMembers.guest": "ضيف",
+  "GroupMembers.waitingForDeletion": "في انتظار الحذف",
   "GroupMembers.lastSeen": "آخر ظهور <value>{when}</value>",
   "GroupMembers.saving": "جارٍ الحفظ…",
   "GroupMembers.actions": "إجراءات {name}",
@@ -855,6 +856,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "الترقية إلى {plan}",
   "GroupBillingPanel.trialUsed": "لقد استخدمت فترتك التجريبية المجانية في مجموعة أخرى.",
+  "GroupBillingPanel.trialUsedOn":
+    "لقد استخدمت فترتك التجريبية المجانية في مجموعة «<name>{name}</name>».",
   "GroupBillingPanel.finePrint":
     "تُدفع شهريًا لكل عضو. ألغِ متى شئت، وتبقى خطة {plan} معك حتى نهاية الفترة.",
   "GroupBillingPanel.trialEnds": {
@@ -952,6 +955,19 @@ export default {
     "few": "غيّرت رأيك؟ اطلب استرداد المبلغ كاملًا خلال {count} أيام.",
     "many": "غيّرت رأيك؟ اطلب استرداد المبلغ كاملًا خلال {count} يومًا.",
     "other": "غيّرت رأيك؟ اطلب استرداد المبلغ كاملًا خلال {count} يوم.",
+  },
+  "GroupBillingPanel.yearlyOffer": "أو {price} سنويًا، أي أقل بمقدار {amount}.",
+  "GroupBillingPanel.yearlyOfferMember": "أو {price} لكل عضو سنويًا، أي أقل بمقدار {amount}.",
+  "GroupBillingPanel.continueToPaymentYear": "المتابعة إلى الدفع السنوي",
+  "GroupBillingPanel.upgradeYear": "الترقية إلى {plan} سنويًا",
+  "GroupBillingPanel.renewsYear": "{amount} اليوم، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "zero": "مجانًا لمدة {count} يوم، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
+    "one": "مجانًا ليوم واحد، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
+    "two": "مجانًا ليومين، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
+    "few": "مجانًا لمدة {count} أيام، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
+    "many": "مجانًا لمدة {count} يومًا، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
+    "other": "مجانًا لمدة {count} يوم، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
   },
   "GroupBillingPanel.joinInstead":
     "تريد الانضمام إلى مجموعة شخص آخر؟ اطلب من مالكها رابط دعوة بدلًا من الدفع.",

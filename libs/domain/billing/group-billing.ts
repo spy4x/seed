@@ -5,6 +5,7 @@ import {
   findPlan,
   FREE_PLAN_ID,
   freePlanAllowsNothing,
+  isGroupPlan,
   type Plan,
   PLANS,
   priceOf,
@@ -100,7 +101,9 @@ export function toGroupBilling(
     : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
   const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
-  const giving = enabled && giftIsActive(gift, now) && findPlan(gift.planId, plans) ? gift : null
+  const giving = enabled && giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
+    ? gift
+    : null
   return {
     enabled,
     planId: enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID,
@@ -227,8 +230,13 @@ export interface PersonTrial {
   enabled: boolean
   /** The person's trial went to a group already. */
   used: boolean
-  /** The group the trial went to, or `null` while it is unused. */
+  /**
+   * The group the trial went to, or `null` while it is unused or once that group was purged (a new
+   * group with its id included).
+   */
   groupId: string | null
+  /** That group's name, `null` whenever `groupId` is and once the person is not a member. */
+  groupName: string | null
   /** The longest trial of a paid plan, in days; 0 when no plan has one. */
   days: number
 }
@@ -237,6 +245,7 @@ const personTrialSchema = type({
   enabled: "boolean",
   used: "boolean",
   groupId: "string | null",
+  groupName: "string | null",
   days: "number.integer >= 0",
 })
 
@@ -244,5 +253,11 @@ const personTrialSchema = type({
 export function readPersonTrial(value: unknown): PersonTrial | null {
   const trial = personTrialSchema(value)
   if (trial instanceof type.errors) return null
-  return { enabled: trial.enabled, used: trial.used, groupId: trial.groupId, days: trial.days }
+  return {
+    enabled: trial.enabled,
+    used: trial.used,
+    groupId: trial.groupId,
+    groupName: trial.groupName,
+    days: trial.days,
+  }
 }

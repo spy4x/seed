@@ -594,6 +594,7 @@ export default {
   },
   "GroupMembers.you": "vous",
   "GroupMembers.guest": "Invité",
+  "GroupMembers.waitingForDeletion": "En attente de suppression",
   "GroupMembers.lastSeen": "Dernière visite : <value>{when}</value>",
   "GroupMembers.saving": "Enregistrement…",
   "GroupMembers.actions": "Actions pour {name}",
@@ -763,6 +764,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Passer à {plan}",
   "GroupBillingPanel.trialUsed": "Vous avez déjà utilisé votre essai gratuit sur un autre groupe.",
+  "GroupBillingPanel.trialUsedOn":
+    "Vous avez déjà utilisé votre essai gratuit sur le groupe <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Facturé chaque mois, par membre. Résiliez à tout moment et gardez {plan} jusqu’à la fin de la période.",
   "GroupBillingPanel.trialEnds": {
@@ -846,6 +849,20 @@ export default {
     "one": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jour.",
     "many": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
     "other": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Ou {price} par an, soit {amount} de moins.",
+  "GroupBillingPanel.yearlyOfferMember": "Ou {price} par membre et par an, soit {amount} de moins.",
+  "GroupBillingPanel.continueToPaymentYear": "Passer au paiement annuel",
+  "GroupBillingPanel.upgradeYear": "Passer à {plan} en annuel",
+  "GroupBillingPanel.renewsYear":
+    "{amount} aujourd’hui, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one":
+      "Gratuit pendant {count} jour, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "many":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "other":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
   },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",

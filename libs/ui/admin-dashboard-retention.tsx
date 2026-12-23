@@ -1,8 +1,13 @@
 import type { JSX } from "preact"
-import { Kpi, KpiGrid } from "@spy4x/preact-charts/kpi"
+import { Kpi, KpiGrid, type KpiTone } from "@spy4x/preact-charts/kpi"
 import { Table, TableCellLabel } from "@spy4x/preact-ui/table"
 import { useFormat } from "@spy4x/preact-ui/format"
-import { ADMIN_COHORT_WEEKS, type AdminGroupCohort, type AdminGroupStats } from "@domain/identity"
+import {
+  ADMIN_COHORT_WEEKS,
+  type AdminGroupCohort,
+  type AdminGroupStats,
+  type AdminStatChange,
+} from "@domain/identity"
 import { changeTone, statChange } from "./admin-dashboard-screen.tsx"
 import { useAdminText } from "./i18n.ts"
 
@@ -12,8 +17,14 @@ const KEY_WEEK = 8
 /** What marks the key week's header and cells: a tint and weight, besides `data-highlight`. */
 const HIGHLIGHT = `bg-selected-soft font-semibold`
 
+/** A loss's colour, the reverse of {@link changeTone}: more is a warning, fewer is good. */
+function lossTone(change: AdminStatChange): KpiTone {
+  return changeTone({ current: change.previous, previous: change.current })
+}
+
 /**
- * Whether groups keep using the product: the groups active this week against last week, and for
+ * Whether groups keep using the product: the groups active this week against last week, the groups
+ * paying now with those that started paying or cancelled this week, and for
  * each of the last sign-up weeks the share of its groups active 1, 2, 4 and 8 weeks later. Counts
  * and shares only: no group's name, member or content.
  */
@@ -37,6 +48,22 @@ export function RetentionSection({ groups }: { groups: AdminGroupStats }): JSX.E
           value={format.number(groups.activeTogether.current)}
           sub={statChange(t, groups.activeTogether, 7, format.locale)}
           tone={changeTone(groups.activeTogether)}
+        />
+        <Kpi
+          label={t.t(`AdminDashboard.retentionPaying`)}
+          value={format.number(groups.paying)}
+        />
+        <Kpi
+          label={t.t(`AdminDashboard.retentionNewPaying`)}
+          value={format.number(groups.newPaying.current)}
+          sub={statChange(t, groups.newPaying, 7, format.locale)}
+          tone={changeTone(groups.newPaying)}
+        />
+        <Kpi
+          label={t.t(`AdminDashboard.retentionCancelled`)}
+          value={format.number(groups.cancelled.current)}
+          sub={statChange(t, groups.cancelled, 7, format.locale)}
+          tone={lossTone(groups.cancelled)}
         />
       </KpiGrid>
       <h3 class="mb-1 mt-4 text-base font-semibold">{t.t(`AdminDashboard.retentionCohorts`)}</h3>

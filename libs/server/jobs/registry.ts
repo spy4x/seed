@@ -35,6 +35,7 @@ import {
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
+import { HANDOVER_CANCEL_JOB, handoverCancelJob } from "../billing/handover-cancel.ts"
 import {
   DUPLICATE_SUBSCRIPTION_JOB,
   duplicateSubscriptionJob,
@@ -155,7 +156,8 @@ export interface JobDeps {
   autoPost?: AutoPostSetup
   /**
    * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
-   * out, so every send fails with a clear error until spy4x/seed#1133 and #1134 add them.
+   * out, so every send fails with a clear error. The worker adds the Telegram one with the bot,
+   * file storage and the website's address (spy4x/seed#1134).
    */
   videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */
@@ -289,6 +291,14 @@ export const JOBS: readonly JobDefinition[] = [
     about: { group: true },
     handler: ({ sql, provider, plans }) =>
       provider ? seatSyncJob({ sql, provider, plans }) : async () => {},
+  }),
+  defineJob({
+    kind: HANDOVER_CANCEL_JOB,
+    label: `Transferred subscription cancel`,
+    about: { group: true },
+    cannotCancel: `Cancelling it would leave the previous owner paying for a group they gave ` +
+      `away. Cancel their subscription at its period's end in Stripe first.`,
+    handler: ({ sql, provider, mail }) => handoverCancelJob({ sql, provider, log: mail.log }),
   }),
   defineJob({
     kind: DUPLICATE_SUBSCRIPTION_JOB,
@@ -439,8 +449,8 @@ export const JOBS: readonly JobDefinition[] = [
         label: BILLING_NOTICE_LABELS[notice],
         sendsMail: true,
         about: { group: true },
-        handler: ({ sql, mail, graceDays, trialRequiresCard }) =>
-          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard }),
+        handler: ({ sql, mail, graceDays, trialRequiresCard, plans }) =>
+          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard, plans }),
       })
     ),
   // Marks each gift it warns or closes in the same transaction: a rerun does nothing twice.
@@ -497,8 +507,8 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, crosspost }) =>
       blogCrosspostJob({ sql, setup: crosspost, log: mail.log }),
   }),
-  // Sends once: the send row stays locked through the call, and each sender is idempotent for a
-  // retry after a crash (libs/server/blog/blog-video-send-job.ts).
+  // Sends once: the job marks the send before calling the sender, and a retry fails a marked send
+  // (libs/server/blog/blog-video-send-job.ts).
   defineJob({
     kind: BLOG_VIDEO_SEND_JOB,
     label: `Send an approved blog video to a channel`,

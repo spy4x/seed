@@ -570,6 +570,7 @@ export default {
   },
   "GroupMembers.you": "você",
   "GroupMembers.guest": "Visitante",
+  "GroupMembers.waitingForDeletion": "Aguardando exclusão",
   "GroupMembers.lastSeen": "Visto por último <value>{when}</value>",
   "GroupMembers.saving": "Salvando…",
   "GroupMembers.actions": "Ações para {name}",
@@ -737,6 +738,7 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Mudar para o {plan}",
   "GroupBillingPanel.trialUsed": "Você já usou seu teste grátis em outro grupo.",
+  "GroupBillingPanel.trialUsedOn": "Você já usou seu teste grátis no grupo <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Cobrança mensal por membro. Cancele quando quiser e continue no {plan} até o fim do período.",
   "GroupBillingPanel.trialEnds": {
@@ -818,6 +820,16 @@ export default {
     "one": "Mudou de ideia? Peça o reembolso total em até {count} dia.",
     "many": "Mudou de ideia? Peça o reembolso total em até {count} de dias.",
     "other": "Mudou de ideia? Peça o reembolso total em até {count} dias.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Ou {price} por ano, {amount} a menos.",
+  "GroupBillingPanel.yearlyOfferMember": "Ou {price} por membro por ano, {amount} a menos.",
+  "GroupBillingPanel.continueToPaymentYear": "Ir para o pagamento anual",
+  "GroupBillingPanel.upgradeYear": "Mudar para o {plan} anual",
+  "GroupBillingPanel.renewsYear": "{amount} hoje e depois {amount} por ano até você cancelar.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "Grátis por {count} dia e depois {amount} por ano até você cancelar.",
+    "many": "Grátis por {count} de dias e depois {amount} por ano até você cancelar.",
+    "other": "Grátis por {count} dias e depois {amount} por ano até você cancelar.",
   },
   "GroupBillingPanel.joinInstead":
     "Quer entrar no grupo de outra pessoa? Peça ao dono dele um link de convite em vez de pagar.",

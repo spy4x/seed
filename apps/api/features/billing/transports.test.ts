@@ -28,7 +28,7 @@ import {
   createBillingTrialHandler,
 } from "./handlers.ts"
 import { apiError } from "../../_testing/api-error.ts"
-import { TEST_PLANS } from "../../../../libs/domain/billing/test-plans.ts"
+import { TEST_PLANS, TEST_USER_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 
 /**
  * The billing route over the real handlers on buses with the session gate, as the API wires them.
@@ -81,6 +81,7 @@ function stack(
     members = 1,
     handedOver = false,
     trialGroup = null,
+    trialGroupPurged = false,
     plans = TEST_PLANS,
     gift = null,
   }: {
@@ -90,6 +91,8 @@ function stack(
     plans?: readonly Plan[]
     /** The group each person's one trial went to, as `users.trial_group_id` holds it. */
     trialGroup?: string | null
+    /** That group was purged since, so `trialOf` no longer finds it. */
+    trialGroupPurged?: boolean
     subscription?: StoredSubscription | null
     members?: number
     customer?: string | null
@@ -119,7 +122,15 @@ function stack(
         trials.set(userId, id)
         return Promise.resolve(true)
       },
-      trialGroupOf: (userId: number) => Promise.resolve(trials.get(userId) ?? null),
+      trialOf: (userId: number) => {
+        const id = trials.get(userId)
+        if (id === undefined) return Promise.resolve(null)
+        return Promise.resolve(
+          trialGroupPurged
+            ? { groupId: null, groupName: null }
+            : { groupId: id, groupName: "Family" },
+        )
+      },
       get: () => Promise.resolve(subscription),
       lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
       customerOf: () => Promise.resolve(customer),
@@ -151,6 +162,7 @@ function stack(
     get: (query) => queries.execute(query),
     checkout: (command) => commands.execute(command),
     portal: (command) => commands.execute(command),
+    purchase: () => Promise.reject(new Error("not used")),
     expectedOrigin: "http://local",
   })
   const call = (
@@ -288,9 +300,14 @@ describe("billing over REST", () => {
     expect(trials.has(ADMIN)).toBe(false)
   })
 
-  it("tells a person whether their trial is used and by which group, and nothing of trials while billing is off", async () => {
+  it("tells a person whether their trial is used and by which group, used with no group once it was purged, and nothing of trials while billing is off", async () => {
     const fresh = await stack().call(VIEWER, "GET", "/billing/trial")
     const used = await stack({ trialGroup: OTHER_GROUP }).call(OWNER, "GET", "/billing/trial")
+    const purged = await stack({ trialGroup: OTHER_GROUP, trialGroupPurged: true }).call(
+      OWNER,
+      "GET",
+      "/billing/trial",
+    )
     const off = await stack({ enabled: false, trialGroup: OTHER_GROUP }).call(
       OWNER,
       "GET",
@@ -298,13 +315,16 @@ describe("billing over REST", () => {
     )
 
     expect(await fresh.json()).toEqual({
-      trial: { enabled: true, used: false, groupId: null, days: 14 },
+      trial: { enabled: true, used: false, groupId: null, groupName: null, days: 14 },
     })
     expect(await used.json()).toEqual({
-      trial: { enabled: true, used: true, groupId: OTHER_GROUP, days: 14 },
+      trial: { enabled: true, used: true, groupId: OTHER_GROUP, groupName: "Family", days: 14 },
+    })
+    expect(await purged.json()).toEqual({
+      trial: { enabled: true, used: true, groupId: null, groupName: null, days: 14 },
     })
     expect(await off.json()).toEqual({
-      trial: { enabled: false, used: false, groupId: null, days: 0 },
+      trial: { enabled: false, used: false, groupId: null, groupName: null, days: 0 },
     })
   })
 
@@ -398,6 +418,29 @@ describe("billing over REST", () => {
     expect([free.status, await code(free)]).toEqual([400, "UNKNOWN_PLAN"])
     expect([unknown.status, await code(unknown)]).toEqual([400, "UNKNOWN_PLAN"])
     expect(recorder.checkouts).toEqual([])
+  })
+
+  it("refuses a group checkout for a plan a person pays for, and opens one for a plan with no subject", async () => {
+    const { recorder, call } = stack({ plans: [...TEST_PLANS, TEST_USER_PLAN] })
+
+    const personal = await call(OWNER, "POST", "/checkout", { planId: TEST_USER_PLAN.id })
+    const group = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect([personal.status, await code(personal)]).toEqual([400, "UNKNOWN_PLAN"])
+    expect(group.status).toBe(200)
+    expect(recorder.checkouts.map((checkout) => checkout.planId)).toEqual(["pro"])
+  })
+
+  it("opens checkout when the group's gift is of a plan a person pays for", async () => {
+    const { recorder, call } = stack({
+      plans: [...TEST_PLANS, TEST_USER_PLAN],
+      gift: { planId: TEST_USER_PLAN.id, endsAt: null, endedAt: null },
+    })
+
+    const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect(response.status).toBe(200)
+    expect(recorder.checkouts.length).toBe(1)
   })
 
   it("refuses a yearly checkout for a plan sold monthly only, and opens none", async () => {
@@ -704,6 +747,7 @@ describe("billing over REST", () => {
         get: () => Promise.reject(new Error("not reached")),
         checkout: () => Promise.reject(new Error("not reached")),
         portal: () => Promise.reject(new Error("not reached")),
+        purchase: () => Promise.reject(new Error("not reached")),
         expectedOrigin: "http://local",
       }),
     )

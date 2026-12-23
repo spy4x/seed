@@ -33,6 +33,8 @@ export interface BillingWebhookDependencies {
  *   paused one on a price no plan maps to applies too and puts the group on Free. A trialing, active
  *   or past-due one on such a price is logged, also 200: its status applies, but it changes no
  *   plan, so the subscription the group holds keeps its plan and any other one gets none.
+ * - A verified paid one-time purchase: recorded once for the group it names, then 200. One that
+ *   names no group of this app is logged as a warning, also 200, and nothing is recorded.
  * - A failure while applying: 500, so the provider retries; nothing of it was kept.
  */
 export function createBillingWebhookRoute(
@@ -84,6 +86,12 @@ export function createBillingWebhookRoute(
       const outcome = await dependencies.applyEvent(event)
       if (outcome === "ignored" && "subscription" in event) {
         dependencies.log("warn: billing event names no group", event.id)
+      }
+      if (outcome === "ignored" && "purchase" in event) {
+        dependencies.log("warn: billing purchase names no group", {
+          eventId: event.id,
+          checkoutId: event.purchase.checkoutId,
+        })
       }
       if (outcome === "unknown_price" && "subscription" in event) {
         dependencies.log("warn: billing event bills a price no plan maps to", {

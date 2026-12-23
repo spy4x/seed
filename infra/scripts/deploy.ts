@@ -125,9 +125,7 @@ export function unsafeSecretsIn(
   values: Record<string, string>,
   example: Record<string, string>,
 ): UnsafeSecret[] {
-  const required = Object.keys(example).filter((name) =>
-    isSecretName(name) && example[name] !== ""
-  )
+  const required = Object.keys(example).filter((name) => isSecretName(name) && example[name] !== "")
   const published = new Set(required.map((name) => example[name]))
   const names = new Set([...required, ...Object.keys(values).filter(isSecretName)])
   const unsafe: UnsafeSecret[] = []
@@ -183,6 +181,29 @@ export function refuseNonProductionEnv(values: Record<string, string>, envFilePa
 }
 
 /**
+ * Stops a deploy whose proxy ports listen on this machine only. The example file sets both to
+ * `127.0.0.1`, and `compose.proxy.yml` falls back to the same when one is left out, so a copy that
+ * keeps them deploys a server no visitor reaches and where Let's Encrypt cannot check the domain.
+ * A port is `[ip:]hostPort`; any `127.x.x.x`, `localhost` or `::1` host is loopback.
+ *
+ * @throws {Error} Naming the env file and each such variable.
+ */
+export function refuseLoopbackProxy(values: Record<string, string>, envFilePath: string): void {
+  const loopback = [`PROXY_HTTPS_HOST_PORT`, `PROXY_HTTP_HOST_PORT`].filter((name) => {
+    const port = values[name] ?? ``
+    if (port === ``) return true
+    const host = port.slice(0, Math.max(port.lastIndexOf(`:`), 0)).replace(/^\[(.*)\]$/, `$1`)
+    return /^127(\.\d+){3}$/.test(host) || host === `localhost` || host === `::1`
+  })
+  if (loopback.length === 0) return
+  throw new Error(
+    `${envFilePath} keeps the proxy on this machine in ${loopback.join(`, `)}, so no visitor ` +
+      `reaches the site and certificates fail. ` +
+      `Set PROXY_HTTPS_HOST_PORT=443 and PROXY_HTTP_HOST_PORT=80 before deploying.`,
+  )
+}
+
+/**
  * Stops a deploy whose `MPA_DOMAIN` and `mpa` profile disagree. With the domain set and the profile
  * off, the API and the worker mail links to a website that is not running; with the profile on and
  * no domain, the website refuses to start. `COMPOSE_PROFILES` is read as Compose reads it: names
@@ -211,13 +232,13 @@ export function refuseMpaMismatch(values: Record<string, string>, envFilePath: s
 
 /**
  * Reads the env file at `envFilePath`, refuses it when it is not for production, a secret is
- * unsafe or `MPA_DOMAIN` and the `mpa` profile disagree, and plans the deploy.
- * Every deploy goes through here, so no step is planned for a refused file.
+ * unsafe, a proxy port is loopback or `MPA_DOMAIN` and the `mpa` profile disagree, and plans the
+ * deploy. Every deploy goes through here, so no step is planned for a refused file.
  *
  * @param read Reads one env file; replaced in tests.
  * @param commit The deployed commit, for {@link planDeploy}.
- * @throws {Error} When the example file is missing, a secret is unsafe, `MPA_DOMAIN` and the `mpa`
- *   profile disagree or a variable is missing.
+ * @throws {Error} When the example file is missing, a secret is unsafe, a proxy port is loopback,
+ *   `MPA_DOMAIN` and the `mpa` profile disagree or a variable is missing.
  */
 export async function planFromEnvFile(
   envFilePath: string,
@@ -236,6 +257,7 @@ export async function planFromEnvFile(
     )
   }
   refuseNonProductionEnv(values, envFilePath)
+  refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
   return planDeploy(values, envFilePath, commit)
@@ -458,7 +480,14 @@ export function planDeploy(
     {
       label: `Copying ${envFilePath} to infra/envs/.env`,
       command: "rsync",
-      args: ["-e", "ssh", "-p", "--chmod=F600", envFilePath, `${server}:${staging}/infra/envs/.env`],
+      args: [
+        "-e",
+        "ssh",
+        "-p",
+        "--chmod=F600",
+        envFilePath,
+        `${server}:${staging}/infra/envs/.env`,
+      ],
     },
     // A failed build stops the deploy here, with the live directory and its containers untouched.
     { label: "Building the app", command: "ssh", args: [server, buildCommand] },

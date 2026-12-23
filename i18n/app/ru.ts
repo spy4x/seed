@@ -614,6 +614,7 @@ export default {
   },
   "GroupMembers.you": "вы",
   "GroupMembers.guest": "Гость",
+  "GroupMembers.waitingForDeletion": "Ожидает удаления",
   "GroupMembers.lastSeen": "Последний визит: <value>{when}</value>",
   "GroupMembers.saving": "Сохраняем…",
   "GroupMembers.actions": "Действия с участником {name}",
@@ -790,6 +791,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Перейти на {plan}",
   "GroupBillingPanel.trialUsed": "Вы уже использовали пробный период в другой группе.",
+  "GroupBillingPanel.trialUsedOn":
+    "Вы уже использовали пробный период в группе «<name>{name}</name>».",
   "GroupBillingPanel.finePrint":
     "Оплата ежемесячно за каждого участника. Отменить можно в любой момент — {plan} останется до конца оплаченного периода.",
   "GroupBillingPanel.trialEnds": {
@@ -876,6 +879,18 @@ export default {
     "few": "Передумали? Попросите о возврате в течение {count} дней — вернём всю сумму.",
     "many": "Передумали? Попросите о возврате в течение {count} дней — вернём всю сумму.",
     "other": "Передумали? Попросите о возврате в течение {count} дня — вернём всю сумму.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Или {price} за год — на {amount} меньше.",
+  "GroupBillingPanel.yearlyOfferMember": "Или {price} в год за участника — на {amount} меньше.",
+  "GroupBillingPanel.continueToPaymentYear": "Перейти к оплате за год",
+  "GroupBillingPanel.upgradeYear": "Перейти на {plan} с оплатой за год",
+  "GroupBillingPanel.renewsYear":
+    "Сегодня {amount}, затем {amount} каждый год, пока вы не отмените подписку.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "{count} день бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "few": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "many": "{count} дней бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "other": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
   },
   "GroupBillingPanel.joinInstead":
     "Хотите присоединиться к чужой группе? Попросите её владельца прислать ссылку-приглашение — платить не нужно.",

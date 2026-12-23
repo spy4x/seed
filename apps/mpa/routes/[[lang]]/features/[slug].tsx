@@ -19,15 +19,14 @@ import { FactList, NotYetList } from "../../../components/features-section.tsx"
 import { shortcutKeys } from "../../../components/shortcut-keys.tsx"
 import { ShotViewer } from "../../../components/shot-viewer.tsx"
 import {
-  type Feature,
   FEATURE_PAGES,
   type FeaturePage,
   featurePage,
   featurePageIn,
   featurePageSections,
   featurePath,
-  tiers,
 } from "../../../features-data.tsx"
+import { type Feature, tiers } from "../../../feature-tiers.tsx"
 import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import {
   PERSON_JSON_LD,

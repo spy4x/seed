@@ -24,7 +24,6 @@ export default {
   "SiteFooter.quickStart": "Démarrage rapide",
   "SiteFooter.docs": "Documentation",
   "SiteFooter.changelog": "Journal des modifications",
-  "SiteFooter.status": "Ce qui fonctionne aujourd’hui",
   "SiteFooter.company": "Entreprise",
   "SiteFooter.hire": "Pour les fondateurs",
   "SiteFooter.about": "À propos d’Anton",
@@ -157,7 +156,7 @@ export default {
   "HomeStatus.export":
     "Export d’un groupe vers un fichier, import d’un fichier comme nouveau groupe, et import de notes depuis un CSV",
   "HomeStatus.attachments":
-    "Images et PDF joints aux notes, dans la limite d’espace de chaque forfait",
+    "Images et PDF joints aux notes, jusqu’à la limite de stockage de chaque forfait",
   "HomeStatus.billing": "Facturation par membre avec périodes d’essai, via Stripe",
   "HomeStatus.account":
     "Une photo de profil, la liste des appareils connectés, le téléchargement de vos propres données, et la suppression du compte avec 7 jours pour revenir en arrière",
@@ -193,12 +192,12 @@ export default {
     "Oui. J’y fais tourner deux de mes propres produits, Pursekin et Issuemill, et chaque modification est testée avant et après son intégration. Quelques parties ne sont pas encore construites : <status>voir la liste</status>.",
   "HomeFaq.buildQuestion": "Je ne suis pas développeur. Pouvez-vous créer mon produit à ma place ?",
   "HomeFaq.buildAnswer":
-    "Oui. Je construis des produits sur Seed à partir de {price}, avec tout à votre nom. <link>Voir ce que vous obtenez</link>",
+    "Oui. Je construis des produits sur Seed à partir de {price}, avec tout à votre nom. <link>Voir ce que vous obtenez</link>.",
   "HomeHero.title": "Tout ce qu’il faut avant votre première fonctionnalité",
   "HomeHero.lead":
     "Seed est le starter SaaS gratuit sur lequel tournent de vrais produits. Inscription, paiements, groupes et espace d’administration fonctionnent déjà : vous ne construisez que ce qui rend votre produit unique.",
   "HomeHero.founders":
-    "Vous n’êtes pas développeur ? Je construis des produits sur Seed pour les fondateurs. <link>Voir ce que vous obtenez et ce que ça coûte</link>",
+    "Vous n’êtes pas développeur ? Je construis des produits sur Seed pour les fondateurs. <link>Voir ce que vous obtenez et ce que ça coûte</link>.",
   "HomeHero.stack": "Licence MIT · Deno, Node ou Bun · un serveur avec Docker Compose",
   "HomeHero.github": "Voir sur GitHub",
   "HomeHero.demoTitle": "Seed en une minute, de git clone au panneau d’administration",
@@ -215,7 +214,7 @@ export default {
   "HomeFeatures.signInAlt":
     "La page de sécurité d’un profil : le mot de passe, un bouton Ajouter une clé d’accès, la double authentification activée, et le haut de la liste des appareils connectés.",
   "HomeFeatures.signInText":
-    "Vos utilisateurs s’inscrivent avec une adresse e-mail, Google, GitHub ou une clé d’accès. Ils peuvent ajouter une deuxième étape avec une application d’authentification et déconnecter n’importe quel appareil.",
+    "Vos utilisateurs se connectent avec une adresse e-mail, Google, GitHub ou une clé d’accès. Ils peuvent ajouter une deuxième étape avec une application d’authentification et déconnecter n’importe quel appareil.",
   "HomeFeatures.billingTitle": "Paiements",
   "HomeFeatures.billingLink": "Comment fonctionne la facturation",
   "HomeFeatures.billingText":
@@ -238,7 +237,7 @@ export default {
     "Ce site en est l’exemple : une page d’accueil, des tarifs, des pages légales et une newsletter, en neuf langues.",
   "HomeFeatures.all": "Toutes les fonctionnalités, avec captures d’écran et état",
   "HomeServer.text":
-    "Seed tourne sur n’importe quel serveur Linux que vous louez. Compose démarre l’API, le worker, l’application web, Postgres, Valkey et Traefik avec des certificats automatiques. Les métriques et les logs partent vers VictoriaMetrics et VictoriaLogs, avec Grafana par-dessus, et un conteneur de sauvegarde enregistre chaque jour une copie chiffrée de la base de données. Plusieurs produits peuvent partager un même serveur. Rien n’est facturé à la requête : un pic de trafic ne vous coûte rien de plus.",
+    "Docker Compose démarre l’API, le worker, l’application web, Postgres, Valkey et Traefik avec des certificats automatiques. Les métriques et les logs partent vers VictoriaMetrics et VictoriaLogs, avec Grafana par-dessus, et un conteneur de sauvegarde enregistre chaque jour une copie chiffrée de la base de données. Rien n’est facturé à la requête : un pic de trafic ne vous coûte rien de plus.",
   "HomeServer.skip":
     "Seed n’est pas fait pour vous si vous voulez des fonctions serverless ou Vercel : il est conçu pour un serveur que vous contrôlez.",
   "HomeQuickStart.agent": "Ou demandez à votre agent IA : <prompt></prompt>.",
@@ -456,9 +455,10 @@ export default {
     "Dans la démo, vous démarrez avec le forfait Gratuit et changez de forfait sur la page de facturation de votre groupe.",
   "DemoPlans.tax": "Les prix incluent la TVA et les taxes sur les ventes applicables.",
   "DemoPlan.freeDescription": "Pour faire des essais.",
-  "DemoPlan.freeNotes": "Jusqu’à 10 notes",
-  "DemoPlan.freeMembers": "Jusqu’à 3 membres",
-  "DemoPlan.freeFiles": "100 fichiers, 200 Mo au total",
+  "DemoPlan.freeNotes": "Jusqu’à 10 notes par groupe",
+  "DemoPlan.freeMembers": "Jusqu’à 3 membres par groupe",
+  "DemoPlan.freeFiles": "100 fichiers, 200 Mo par groupe",
+  "DemoPlan.freeGroups": "Jusqu’à 3 groupes Gratuit par personne",
   "DemoPlan.proDescription": "Pour un groupe qui en dépend.",
   "DemoPlan.proBilled": "Facturé par membre, propriétaire compris",
   "DemoPlan.proNotes": "Notes illimitées",
@@ -712,7 +712,8 @@ export default {
     "Ce site : rapide, rendu côté serveur et utilisable sans JavaScript, avec tarifs, pages légales, blog et newsletter.",
   "FeatureWebsite.fact1":
     "Preact côté serveur, construit avec Vite ; chaque action est un vrai lien ou un vrai formulaire",
-  "FeatureWebsite.fact2": "Des tarifs lus depuis le catalogue de forfaits de l’application",
+  "FeatureWebsite.fact2":
+    "Un tableau des forfaits lu depuis le catalogue de l’application, prêt pour votre page de tarifs",
   "FeatureWebsite.fact3":
     "Une newsletter à double confirmation, désabonnement en un clic et e-mails dans la langue du lecteur",
   "FeatureWebsite.fact4":
@@ -763,7 +764,7 @@ export default {
   "FeaturePush.alt":
     "La page des notifications : trois avis non lus sur un nouveau propriétaire de groupe, un changement de rôle et une invitation, chaque ligne ouvrant l’élément concerné.",
   "FeatureBilling.catalog":
-    "Les forfaits tiennent dans un seul fichier de catalogue ; <pricing>la page des tarifs</pricing> le lit",
+    "Les forfaits tiennent dans un seul fichier de catalogue ; <pricing>le tableau des forfaits ci-dessous</pricing> en est tiré",
   "Features.title":
     "Fonctionnalités de Seed : authentification, groupes, facturation, hors ligne, administration",
   "Features.description":
@@ -943,8 +944,8 @@ export default {
   "CompareRow.i18nNote": "Seed : {languages}",
   "CompareRow.jobs": "Tâches en arrière-plan",
   "CompareRow.uploads": "Import de fichiers",
-  "CompareRow.uploadsNote":
-    "Seed : images et PDF sur les notes, photos de profil. Makerkit : kit Supabase uniquement",
+  "CompareRow.uploadsNoteSeed": "Seed : images et PDF sur les notes, photos de profil",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit : kit Supabase uniquement",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Journal d’audit",
   "CompareRow.realtime": "Mises à jour en temps réel",
@@ -953,7 +954,9 @@ export default {
   "CompareRow.offline": "Application hors ligne",
   "CompareRow.offlineNote": "Met en file d’attente les écritures faites hors ligne",
   "CompareRow.ops": "Supervision et sauvegardes",
-  "CompareRow.opsNote": "Supastarter, Makerkit : Sentry, aucune sauvegarde mentionnée",
+  "CompareRow.opsNoteSupastarter": "Supastarter : Sentry, aucune sauvegarde mentionnée",
+  "CompareRow.opsNoteMakerkit": "Makerkit : Sentry, aucune sauvegarde mentionnée",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz":
     "ixartz SaaS Boilerplate : Sentry et Checkly, aucune sauvegarde mentionnée",
   "CompareAlt.shipfastPrice": "199 $ ou 249 $ en paiement unique ; 299 $ avec CodeFast",
@@ -1080,6 +1083,10 @@ export default {
   "ComparePage.lead":
     "Seed est un starter SaaS gratuit sous licence MIT pour les produits utilisés par des groupes de personnes ; le voici ligne par ligne face à {product}, avec une source pour chaque affirmation.",
   "ComparePage.caption": "Fonctionnalités de Seed et de {product}, vérifiées le {date}",
+  "ComparePage.method":
+    "J’ai lu la page de vente, la page de tarifs, la licence et la documentation publique ou le README de chaque produit. La colonne de Seed suit son README et son code. Je n’ai pas acheté les kits payants : leurs lignes reprennent ce qu’ils publient, pas ce que j’ai testé. Chaque page consultée est en lien sous « {heading} ».",
+  "ComparePage.fit":
+    "Seed n’est pas fait pour vous si vous voulez déployer sur Vercel ou en fonctions serverless, si vous travaillez en Next.js et React et voulez y rester, ou s’il vous faut ce mois-ci un autre prestataire de paiement que Stripe. C’est aussi un jeune projet avec un seul mainteneur et pas encore de forum communautaire. Seed est fait pour vous si vous construisez un produit pour des groupes de personnes, voulez que la connexion, les rôles, la facturation par membre et l’exploitation soient réglés avant votre première fonctionnalité, et voulez contrôler le serveur et posséder entièrement le code.",
   "ComparePage.factsTitle": "Quand {product} vous convient mieux",
   "ComparePage.factsLead":
     "S’il vous convient mieux, prenez-le. Son prix, sa licence, sa stack et son hébergement, avec les pages d’où ils viennent.",
@@ -1115,6 +1122,8 @@ export default {
     "Un e-mail court quand un nouvel article sort ou qu’une nouveauté est livrée. Une confirmation par e-mail, un désabonnement en un clic.",
   "Blog.readNext": "À lire ensuite",
   "Blog.morePosts": "Plus d’articles",
+  "Blog.comments": "Commentaires",
+  "Blog.commentByNobody": "Un lecteur",
   "Blog.breadcrumb": "Fil d’Ariane",
   "PostFigure.noScript":
     "Affiché avec les chiffres de l’article. Activez JavaScript pour essayer les vôtres.",

@@ -9,6 +9,8 @@ import { TagError, TagVersionConflictError } from "@domain/tags"
 import {
   AccessError,
   type Actor,
+  guestRefusal,
+  GuestRefusalError,
   parsePictureRequest,
   PictureError,
   pictureSignPayloadSchema,
@@ -388,6 +390,29 @@ describe("realtime socket revocation", () => {
     h.realtime.shutdown()
   })
 
+  it("starts no second sweep while the last one still runs", async () => {
+    const reads: Array<() => void> = []
+    const h = harness({
+      entitledSession: (id) =>
+        new Promise((resolve) => reads.push(() => resolve(h.sessions.get(id)!))),
+    })
+    connect(h, 1)
+    const stop = h.realtime.startRevalidation(15_000)
+
+    await h.clock.advance(45_000)
+    await drainMicrotasks()
+    expect(reads).toHaveLength(1)
+
+    reads[0]()
+    await drainMicrotasks()
+    await h.clock.advance(15_000)
+    await drainMicrotasks()
+    expect(reads).toHaveLength(2)
+
+    stop()
+    h.realtime.shutdown()
+  })
+
   it("keeps a socket open when its session cannot be read, and logs why", async () => {
     const h = harness({ entitledSession: () => Promise.reject(new Error("db down")) })
     const socket = connect(h, 1)
@@ -580,6 +605,13 @@ describe("toRequestError", () => {
       reason: "UPLOAD_BUDGET",
       details: { code: "UPLOAD_BUDGET", limit: null },
     })
+  })
+
+  it("answers a guest's refused command with the guest refusal REST sends", () => {
+    const { error } = guestRefusal("push")
+    expect(toRequestError(new GuestRefusalError("push"))).toEqual(
+      new RealtimeRequestError(error.code, error.message, error.details, error),
+    )
   })
 
   it("does not describe an unexpected failure", () => {

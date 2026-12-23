@@ -20,6 +20,7 @@ import { homePath, readNext, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
 import { type Message, messageText, OAUTH_NOTICE_KEYS } from "@ui/message.ts"
 import { useAppText } from "@ui/i18n.ts"
 import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
+import { track } from "../analytics.ts"
 import { bootstrapSession, signUp } from "../state/auth.ts"
 import {
   cancelGuestSwitch,
@@ -107,6 +108,9 @@ export function KeepView() {
     if (notice || fromEmail) {
       const pending = takeKeep()
       if (pending?.next) setBack(pending.next)
+      // The e-mail path sent it with its code; a provider's way back is read here, once, because
+      // the notice leaves the address below.
+      if (notice === "kept") track("signed-up")
       if (fromEmail || notice === "kept") {
         setKept(keptMethod(fromEmail ? "email" : pending?.method) ?? "email")
       } else if (notice) {

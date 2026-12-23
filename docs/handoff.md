@@ -81,9 +81,9 @@ ADR 002 is recent and reverses part of ADR 001. In short:
   and page events, and socket hints when a socket is open. It uses REST for bootstrap and the auth
   endpoints that must exist before a socket can open.
 - `apps/mpa` is the public website, not a second client of the product: home
-  page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`
-  and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog and the contact
-  links, and has no session; its sign-in and sign-up links open the SPA at `DOMAIN`.
+  page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`,
+  `llms-full.txt` and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog
+  and the contact links, and has no session; its sign-in and sign-up links open the SPA at `DOMAIN`.
 - **`apps/mpa` no longer runs on Fresh** (spy4x/seed#623, 2026-11-04). It runs on
   `@spy4x/preact-server` (spy4x/preact-components), a small layer with Fresh 2's API shape on web
   standards, built by Vite into `apps/mpa/dist/` ([website-server.md](website-server.md)). The
@@ -99,8 +99,8 @@ ADR 002 is recent and reverses part of ADR 001. In short:
   are built (`apps/api/services/commandBus.ts` and `queryBus.ts`), and refuses a
   message whose session still owes a second factor. It denies by default: a
   message without an actor is refused unless it is listed as anonymous in
-  `apps/api/services/session-gate.ts`, the gate the buses use. A new transport gets the check by dispatching
-  through the buses; it must not add its own. An `Actor` is a snapshot of the
+  `apps/api/services/session-gate.ts`, the gate the buses use. A new transport gets the check by
+  dispatching through the buses; it must not add its own. An `Actor` is a snapshot of the
   session: a long-lived transport such as the WebSocket must re-validate the
   session instead of trusting an actor it built at upgrade.
 - **Push with sequence, pull as the authority.** A pushed change carries the
@@ -178,12 +178,13 @@ caching the repository would silently escape the transaction.
 
 ### 8. Accounts sign in with an e-mail address; older accounts keep their username
 
-An account made before sign-in moved to e-mail addresses signs in with its username: its password key's `subject`
-is the username and its `email` is `NULL`. Code must not assume every account has an address; such
-an account cannot ask for a reset code until it adds one. The rest of sign-in (password reset,
-sign-in codes, proving and changing an address, Google and GitHub, passkeys, wrong-password counts)
-is described at the top of each sign-in service in `apps/api/services/` and in the auth routes
-(`apps/api/routes/auth*.ts`). How mail is sent, or not, without SMTP: `libs/server/mail/mail.ts`.
+An account made before sign-in moved to e-mail addresses signs in with its username: its password
+key's `subject` is the username and its `email` is `NULL`. Code must not assume every account has an
+address; such an account cannot ask for a reset code until it adds one. The rest of sign-in
+(password reset, sign-in codes, proving and changing an address, Google and GitHub, passkeys,
+wrong-password counts) is described at the top of each sign-in service in `apps/api/services/` and
+in the auth routes (`apps/api/routes/auth*.ts`). How mail is sent, or not, without SMTP:
+`libs/server/mail/mail.ts`.
 
 ### 9. A full-stack e2e spec loads pages through the stack fixture
 
@@ -236,17 +237,28 @@ The stock Debian `postgres` image refuses those in `AT TIME ZONE`, because Debia
 release, so no build needs a Debian mirror. CI and `e2e:local` run the Alpine image, which has the
 old names, so they never showed the failure.
 
-### 14. A rollback past the two-step image jobs strands `files.image-widths` originals (PR spy4x/seed#515)
+### 14. A rollback past the two-step image jobs strands `files.image-widths` originals
 
 Since PR spy4x/seed#515, image processing runs in two jobs: `files.image-process` makes the
 narrowest width and queues `files.image-widths`, which makes the wider ones and deletes the
 original (which may carry location metadata). Older code registers no handler for
 `files.image-widths`, so any pending run left in `outbox_events` fails and its original stays in
 the file store. Before rolling back past #515, wait until
-`SELECT count(*) FROM outbox_events WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;`
-is `0`, or rename those rows back to the single-step job with
-`UPDATE outbox_events SET event_kind = 'files.image-process' WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;`
-so the older worker finishes them and deletes their originals. Going forward is safe.
+this query returns `0`:
+
+```sql
+SELECT count(*) FROM outbox_events
+WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;
+```
+
+Or rename those rows back to the single-step job:
+
+```sql
+UPDATE outbox_events SET event_kind = 'files.image-process'
+WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;
+```
+
+The older worker then finishes them and deletes their originals. Going forward is safe.
 
 ## Running it
 
@@ -275,18 +287,18 @@ Compose, and so `deno task deploy`, applies migrations itself: the one-shot `mig
 `deno task db:migrate` on every `up`, and the new API and worker start only after it exits with 0.
 There is no manual migration step in production. A failed migration fails `compose up` and leaves
 the new API and worker created but not started; fix the migration and deploy again. A deploy
-(`compose up -d` after `compose build`, in `infra/scripts/deploy.ts`) stops and removes the old API and worker
-before `migrate` runs, and starts the new ones only after it exits with 0, so the API is down for as
-long as the migration runs. Old code never runs against the migrated database. A server that still
-holds an older Postgres major's data refuses to start until `deno task db:upgrade` has moved it:
-[postgres-upgrade.md](postgres-upgrade.md).
+(`compose up -d` after `compose build`, in `infra/scripts/deploy.ts`) stops and removes the old API
+and worker before `migrate` runs, and starts the new ones only after it exits with 0, so the API is
+down for as long as the migration runs. Old code never runs against the migrated database. A server
+that still holds an older Postgres major's data refuses to start until `deno task db:upgrade` has
+moved it: [postgres-upgrade.md](postgres-upgrade.md).
 
 To run the API for real outside compose you also need Valkey (`valkey-server --requirepass
 <KV_PASSWORD>`; the API refuses to start without `KV_PASSWORD` and sends it with `AUTH`),
 migrations applied (`deno task db:migrate`), and `infra/configs/vapid.json` present
 (`deno task vapid-key:create`) copied to `./vapid.json`, since the API and the worker read it
-from the working directory while compose bind-mounts it, or named by `VAPID_KEYS_PATH`. Compose fails the start when the file is
-missing; `deno task deploy` generates it on the server.
+from the working directory while compose bind-mounts it, or named by `VAPID_KEYS_PATH`. Compose
+fails the start when the file is missing; `deno task deploy` generates it on the server.
 
 Live updates between tabs need the worker too: without it a group created in one tab shows in
 another only after a reconnect or a reload, and the e2e test "a group created in one tab appears in
@@ -297,7 +309,8 @@ start it with `deno run --allow-sys -E -N apps/worker/+main.ts` and the API's `D
 ## Where to find a pattern
 
 - **Add an aggregate:** [aggregates.md](aggregates.md).
-- **Add a field to an aggregate:** [aggregates.md](aggregates.md#add-a-field-to-an-existing-aggregate).
+- **Add a field to an aggregate:**
+  [aggregates.md](aggregates.md#add-a-field-to-an-existing-aggregate).
 - **Follow a write from the SPA to Postgres and back:** [how-calls-travel.md](how-calls-travel.md).
 - **Confirm before a delete:** `ConfirmDialog` from `@spy4x/preact-ui/confirm-dialog` with
   `tone="danger"`; example: the delete in `libs/ui/note-editor-screen.tsx`.

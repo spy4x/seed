@@ -453,6 +453,7 @@ export default {
   },
   "GroupMembers.you": "你",
   "GroupMembers.guest": "访客",
+  "GroupMembers.waitingForDeletion": "等待删除",
   "GroupMembers.lastSeen": "最近在线：<value>{when}</value>",
   "GroupMembers.saving": "正在保存…",
   "GroupMembers.actions": "{name}的操作",
@@ -593,6 +594,7 @@ export default {
   },
   "GroupBillingPanel.upgrade": "升级到 {plan}",
   "GroupBillingPanel.trialUsed": "你已经在另一个群组上用过免费试用了。",
+  "GroupBillingPanel.trialUsedOn": "你已经在群组“<name>{name}</name>”上用过免费试用了。",
   "GroupBillingPanel.finePrint": "按成员数每月计费。可随时取消，{plan} 会保留到当期结束。",
   "GroupBillingPanel.trialEnds": {
     "other": "试用期将在 {count} 天后（{date}）结束。",
@@ -652,6 +654,14 @@ export default {
   "GroupBillingPanel.finePrintFlatYear": "按年计费。可随时取消，{plan} 会保留到当期结束。",
   "GroupBillingPanel.refund": {
     "other": "改变主意了？{count} 天内申请即可全额退款。",
+  },
+  "GroupBillingPanel.yearlyOffer": "或按年付款每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.yearlyOfferMember": "或按年付款每位成员每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.continueToPaymentYear": "继续按年付款",
+  "GroupBillingPanel.upgradeYear": "按年升级到 {plan}",
+  "GroupBillingPanel.renewsYear": "今天支付 {amount}，之后每年支付 {amount}，直到你取消。",
+  "GroupBillingPanel.renewsYearTrial": {
+    "other": "免费试用 {count} 天，之后每年支付 {amount}，直到你取消。",
   },
   "GroupBillingPanel.joinInstead": "想加入别人的群组？请向该群组的所有者索取邀请链接，无需付款。",
   "HomeView.opening": "正在打开应用…",

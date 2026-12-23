@@ -11,7 +11,14 @@ import {
 } from "@spy4x/realtime"
 import { createOperationDispatcher, type Operations } from "@spy4x/realtime/operations"
 import { GROUP_AGGREGATE, GroupError } from "@domain/groups"
-import { AccessError, type Actor, PictureError, userChangeGroupId } from "@domain/identity"
+import {
+  AccessError,
+  type Actor,
+  guestRefusal,
+  GuestRefusalError,
+  PictureError,
+  userChangeGroupId,
+} from "@domain/identity"
 import { AttachmentError } from "@domain/attachments"
 import { NoteError, NoteVersionConflictError } from "@domain/notes"
 import { TagError, TagVersionConflictError } from "@domain/tags"
@@ -116,6 +123,10 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
       reason: error.code,
     })
   }
+  if (error instanceof GuestRefusalError) {
+    const { error: refusal } = guestRefusal(error.action)
+    return new RealtimeRequestError(refusal.code, refusal.message, refusal.details, refusal)
+  }
   if (error instanceof AccessError) {
     // A view-as session stays signed in: only the write is refused.
     const code = error.code === "VIEW_ONLY" ? "forbidden" : "unauthorized"
@@ -161,7 +172,6 @@ const GROUP_ERROR_CODES: Record<
   PROVIDER_PROOF_REQUIRED: "bad_request",
   ROLE_INSUFFICIENT: "forbidden",
   SAME_GROUP: "bad_request",
-  SUBSCRIPTION_RENEWS: "conflict",
   USER_NOT_ACTIVE: "unauthorized",
 }
 
@@ -339,9 +349,17 @@ export class Realtime {
     return closed
   }
 
-  /** Runs {@link revalidate} for everyone every `intervalMs`. Returns a function that stops it. */
+  /**
+   * Runs {@link revalidate} for everyone every `intervalMs`, skipping a tick while the last sweep
+   * still runs, so a slow database never piles sweeps up. Returns a function that stops it.
+   */
   startRevalidation(intervalMs: number): () => void {
-    const timer = this.#clock.setInterval(() => void this.revalidate(), intervalMs)
+    let running = false
+    const timer = this.#clock.setInterval(() => {
+      if (running) return
+      running = true
+      void this.revalidate().finally(() => running = false)
+    }, intervalMs)
     return () => this.#clock.clearInterval(timer)
   }
 

@@ -230,6 +230,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Jeton d’opérateur créé",
   "AdminAuditEvent.operatorTokenRevoked": "Jeton d’opérateur révoqué",
   "AdminAuditEvent.operatorTokenRefused": "Jeton d’opérateur refusé",
+  "AdminAuditEvent.operatorTokenMcpCall": "Un agent a utilisé un outil avec un jeton d’opérateur",
   "AdminAuditEvent.pictureChanged": "Photo de profil modifiée",
   "AdminAuditEvent.pictureRemovedByPerson": "Photo de profil retirée",
   "AdminAuditEvent.signedInWithLink": "Connexion par lien e-mail",
@@ -598,9 +599,7 @@ export default {
   "AdminBlogChannels.none": "Aucun canal de partage pour l’instant",
   "AdminBlogChannels.noneHint":
     "Ajoutez les endroits où vous partagez vos articles, comme Dev.to, un subreddit ou une newsletter. Chaque article les affiche ensuite sous forme de liste à cocher.",
-  "AdminBlogChannels.noArchived": "Aucun canal archivé",
-  "AdminBlogChannels.noArchivedHint":
-    "Un canal archivé arrive ici, avec ses liens et ses résultats.",
+  "AdminBlogChannels.archived": "Archivé",
   "AdminBlogChannels.newTitle": "Nouveau canal",
   "AdminBlogChannels.editTitle": "Modifier le canal",
   "AdminBlogChannels.backToChannels": "Retour aux canaux de partage",
@@ -718,6 +717,8 @@ export default {
   "AdminBlogSharing.skip": "Ignorer…",
   "AdminBlogSharing.skipRest": "Ignorer le reste",
   "AdminBlogSharing.textFor": "Texte pour {channel}",
+  "AdminBlogSharing.noDomain":
+    "Le texte à partager nécessite l’adresse du site. Définissez MPA_DOMAIN dans le fichier env du serveur et déployez.",
   "AdminBlogSharing.noText":
     "Pas de texte tout prêt pour ce type. Utilisez le chapeau de l’article.",
   "AdminBlogSharing.skipTitle": "Ignorer {channel} pour cet article ?",
@@ -1582,6 +1583,9 @@ export default {
   "AdminDashboard.retentionWeek": "Semaine {week}",
   "AdminDashboard.retentionNotYet": "Pas encore",
   "AdminDashboard.retentionNoGroups": "Aucun groupe",
+  "AdminDashboard.retentionPaying": "Groupes payants",
+  "AdminDashboard.retentionNewPaying": "Nouveaux payants",
+  "AdminDashboard.retentionCancelled": "Résiliés",
   "AdminStats.title": "Statistiques",
   "AdminStats.subtitle": {
     "one": "Sur {count} jour",
@@ -1798,6 +1802,7 @@ export default {
   "AdminGroup.about": "À propos de ce groupe",
   "AdminGroup.noMembers": "Aucun membre.",
   "AdminGroup.blocked": "Bloqué",
+  "AdminGroup.waitingForDeletion": "En attente de suppression",
   "AdminGroup.you": "Vous",
   "AdminGroup.guest": "Invité",
   "AdminGroup.joined": "Membre depuis <when></when>",
@@ -1885,7 +1890,7 @@ export default {
     "Les membres de <group>{group}</group> ne le verront plus. Sa note reste, et l’activité du groupe indique que le support l’a retiré.",
   "AdminGroup.transferTitle": "Transférer {group}",
   "AdminGroup.transferText":
-    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur. Si l’abonnement se renouvelle encore, le propriétaire actuel doit d’abord le résilier.",
+    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur.",
   "AdminGroup.transferSubmit": "Transférer",
   "AdminGroup.transferring": "Transfert…",
   "AdminGroup.close": "Fermer",
@@ -2451,7 +2456,7 @@ export default {
   "AdminUser.telegramLinked": "Associé <when></when>",
   "AdminUser.notLinked": "Non associé",
   "AdminUser.trial": "Essai de facturation",
-  "AdminUser.trialUsed": "Utilisé <when></when>",
+  "AdminUser.trialUsed": "Utilisé le <when></when>",
   "AdminUser.trialNotUsed": "Non utilisé",
   "AdminUser.noMethods": "Aucun moyen de se connecter.",
   "AdminUser.lastUsed": "Dernière utilisation <when></when>",
@@ -2571,6 +2576,7 @@ export default {
   "AdminBlogHistory.empty":
     "Aucune version précédente pour l’instant. Chaque enregistrement en garde une.",
   "AdminBlogHistory.restored": "Version précédente restaurée. Enregistrez pour la garder.",
+  "AdminBlogHistory.current": "Actuelle",
   "AdminUsers.anyStatus": "Tous les statuts",
   "AdminUsers.anyAccount": "Tous les comptes",
   "AdminUsers.anyRole": "Tous les rôles",

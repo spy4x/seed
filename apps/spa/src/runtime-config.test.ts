@@ -49,6 +49,17 @@ describe("the SPA's runtime configuration", () => {
     })
   })
 
+  it("reads the Umami origin and website id the app's events go to", async () => {
+    const { fetcher } = serving(
+      `{"umamiOrigin":"https://stats.example.com","umamiWebsiteId":"0199f1a2-0000-7000-8000-00000000e2e0"}`,
+    )
+
+    expect(await loadRuntimeConfig(fetcher)).toEqual({
+      umamiOrigin: "https://stats.example.com",
+      umamiWebsiteId: "0199f1a2-0000-7000-8000-00000000e2e0",
+    })
+  })
+
   it("asks the network, not the browser's HTTP cache", async () => {
     const { fetcher, inits } = serving(`{}`)
 
@@ -125,6 +136,29 @@ describe("the SPA's runtime configuration", () => {
 
     expect(result).toEqual({ realtime: true, offline: false })
     expect(warnings).toEqual([])
+  })
+
+  it("reads the offline window as a positive count, and 0 for anything else", async () => {
+    for (
+      const [value, offlineWindow, warns] of [
+        [`"500"`, 500, false],
+        [`500`, 500, false],
+        [`"100000"`, 100_000, false],
+        [`""`, 0, false],
+        [`"0"`, 0, false],
+        [`"abc"`, 0, true],
+        [`"-1"`, 0, true],
+        [`"1.5"`, 0, true],
+        [`"100001"`, 0, true],
+      ] as const
+    ) {
+      const { result, warnings } = await warned(() =>
+        loadRuntimeConfig(serving(`{"env":"prod","offlineWindow":${value}}`).fetcher)
+      )
+      expect(result).toEqual({ env: "prod", offlineWindow })
+      expect(warnings.length).toBe(warns ? 1 : 0)
+    }
+    expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
   })
 
   it("reads a switch written in capitals", async () => {

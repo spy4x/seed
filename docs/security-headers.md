@@ -36,7 +36,7 @@ app host out of their results and people find the website instead. Its `robots.t
 | `script-src`      | `'self'` and one `'sha256-…'`                                                                   | The built files, the service worker `/sw.js`, and the inline script that paints the stored theme before the first frame. |
 | `style-src`       | `'self'` and one `'sha256-…'`                                                                   | The built stylesheet and the inline `<style>` of `index.html`.                                                           |
 | `img-src`         | `'self'`, `data:`, `https://lh3.googleusercontent.com`, `https://avatars.githubusercontent.com` | The icons, the two-factor QR code as a `data:` address, and the provider's picture on "Create a new account?".           |
-| `connect-src`     | `'self'`, and the origin of `SPA_ERROR_REPORT_DSN` when it is set                               | The API and its WebSocket, `/config.json`, and the error tracker.                                                        |
+| `connect-src`     | `'self'`, the origin of `SPA_ERROR_REPORT_DSN` when it is set, and the origin of `MPA_UMAMI_ORIGIN` when `SPA_UMAMI_WEBSITE_ID` is set too | The API and its WebSocket, `/config.json`, the error tracker, and the app's events ([Analytics](analytics.md#the-apps-events)).                                                        |
 | `object-src`      | `'none'`                                                                                        | No plugins.                                                                                                              |
 | `base-uri`        | `'self'`                                                                                        | An injected `<base>` cannot move the app's relative addresses to another site.                                           |
 | `form-action`     | `'self'`                                                                                        | A form posts to the app only.                                                                                            |
@@ -123,7 +123,8 @@ images of the RSS feed.
 
 No page has an inline script: the script that wakes a page's islands is a file from the site's own
 origin, so `'self'` covers it. The pricing page's form posts to the MPA, which redirects to the
-app's `/try` (or the demo's, with `DEMO_ORIGIN`); a browser applies `form-action` to that redirect too.
+app's `/try` (or the demo's, with `DEMO_ORIGIN`); a browser applies `form-action` to that redirect
+too.
 
 `securityHeadersMiddleware` in `apps/mpa/middleware.ts` sets the headers. It runs before the static
 files, and also answers errors no route caught, which the website's server would otherwise answer

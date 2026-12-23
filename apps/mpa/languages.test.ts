@@ -6,7 +6,13 @@ import Layout from "./routes/_layout.tsx"
 import Pricing, { handler as pricing } from "./routes/[[lang]]/pricing.tsx"
 import Terms from "./routes/[[lang]]/terms.tsx"
 import { languageMiddleware, pageMiddleware } from "./middleware.ts"
-import { localePath, pathLanguage, segmentLanguage, SITE_LANGUAGES } from "./languages.ts"
+import {
+  listSeparator,
+  localePath,
+  pathLanguage,
+  segmentLanguage,
+  SITE_LANGUAGES,
+} from "./languages.ts"
 import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
 import { hirePrice } from "./hire.ts"
@@ -244,6 +250,14 @@ describe("a page's head in each language", () => {
     expect(hirePrice(800_000, `de`)).toBe(`8.000\u00a0$`)
     expect(hirePrice(800_000, `en`)).toBe(`US$8,000`)
     expect(catalogPrice(8000, `EUR`, `ar`, { decimals: 0 })).toBe(`\u200f8,000\u00a0\u20ac\u200e`)
+  })
+
+  it("joins two phrases with the language's own comma", () => {
+    expect(listSeparator(`ar`)).toBe(`، `)
+    expect(listSeparator(`ja`)).toBe(`、`)
+    expect(listSeparator(`zh-CN`)).toBe(`，`)
+    expect(listSeparator(`en`)).toBe(`, `)
+    expect(listSeparator(`de`)).toBe(`, `)
   })
 
   it("keeps a legal page English at a translated address, says so, and names no alternates", async () => {

@@ -387,7 +387,7 @@ export function blogShareResultsJob(deps: BlogShareResultsJobDeps): JobHandler {
         await sql`
           UPDATE blog_post_shares SET read_error = ${String(problem).slice(0, 500)},
             read_failed_at = ${now}
-          WHERE id = ${share.id} AND url = ${share.url}
+          WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
         `
         continue
       }

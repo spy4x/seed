@@ -291,6 +291,23 @@ describe(`the admin group list`, () => {
     expect(calls).toEqual([[`search`, { ...filter, status: `any`, page: 1 }]])
   })
 
+  it(`clears the status from the empty state as the bar does, keeping the search, and only while one is set`, async () => {
+    const calls: unknown[][] = []
+    const none = { groups: [], total: 0, page: 1, pageSize: 25 }
+    const query = { ...ADMIN_GROUP_NO_FILTER, query: `zed` }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter: query })} />)
+    expect(has(`[data-e2e=admin-groups-clear]`)).toBe(false)
+
+    const filter = { ...query, status: `active` as const, page: 2 }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter })} />)
+    await click(`[data-e2e=admin-groups-clear]`)
+    await click(`[data-e2e=filter-clear]`)
+    expect(calls).toEqual([
+      [`search`, { ...query, page: 1 }],
+      [`search`, { ...query, page: 1 }],
+    ])
+  })
+
   it(`sorts by a pressed column alone while the list is in its default order`, async () => {
     const calls: unknown[][] = []
     await mount(<AdminGroupsListScreen {...listProps(calls)} />)
@@ -448,6 +465,7 @@ const owner: AdminGroupMember = {
   userRole: UserRole.VIEWER,
   blocked: false,
   guest: false,
+  waiting: false,
   joinedAt: `2026-10-01T10:00:00.000Z`,
 }
 const editor: AdminGroupMember = {
@@ -599,8 +617,8 @@ describe(`one group in the admin app`, () => {
     }
   })
 
-  it(`leaves the notes and files counts out with the notes off, and keeps the tags count`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { notes: false })} />)
+  it(`leaves the notes and files counts out with the notes and attachments off, and keeps the tags count`, async () => {
+    await mount(<AdminGroupScreen {...groupProps([], { notes: false, attachments: false })} />)
     const counts = find(`[data-e2e=admin-group-counts]`)
     // Each element on its own: the list's whole text runs a count into the next label.
     const texts = [...counts.querySelectorAll(`*`)].filter((element) =>
@@ -720,8 +738,8 @@ describe(`one group in the admin app`, () => {
     }
   })
 
-  it(`leaves the Files tab out with the notes off, and shows Members for a files address`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, notes: false })} />)
+  it(`leaves the Files tab out with attachments off, and shows Members for a files address`, async () => {
+    await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, attachments: false })} />)
 
     const tabs = [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
     expect(tabs.some((name) => name?.startsWith(`Files`))).toBe(false)
@@ -730,9 +748,11 @@ describe(`one group in the admin app`, () => {
     expect(has(`[data-e2e=admin-group-files]`)).toBe(false)
   })
 
-  it(`shows the Files tab with the notes on or left out`, async () => {
-    for (const notes of [true, undefined]) {
-      await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, notes })} />)
+  it(`shows the Files tab with attachments on or left out, the notes off or on`, async () => {
+    for (
+      const props of [{ attachments: true }, {}, { notes: false, attachments: true }]
+    ) {
+      await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, ...props })} />)
       const tabs = [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
       expect(tabs.some((name) => name?.startsWith(`Files`))).toBe(true)
       expect(has(`[role=tabpanel] [data-e2e=admin-group-files]`)).toBe(true)
@@ -1091,10 +1111,24 @@ describe(`one group in the admin app`, () => {
     expect(calls).toEqual([[`open`, { kind: `transfer` }]])
   })
 
+  it(`marks a member waiting to be deleted in the members tab`, async () => {
+    const members = [owner, { ...editor, waiting: true }]
+    await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, members } })} />)
+    expect(find(`[data-e2e=admin-group-member-43]`).textContent).toContain(`Waiting to be deleted`)
+    expect(find(`[data-e2e=admin-group-member-42]`).textContent).not.toContain(
+      `Waiting to be deleted`,
+    )
+  })
+
   it(`hands the group only to a member the operator outranks, never to the owner or to themselves`, () => {
     const self = { ...editor, id: 7, userRole: UserRole.SUPERVISOR }
     expect(transferCandidates(supervisor, [owner, colleague, editor, self]).map((m) => m.id))
       .toEqual([44, 43])
+    expect(
+      transferCandidates(supervisor, [owner, { ...editor, waiting: true }, colleague]).map((
+        m,
+      ) => m.id),
+    ).toEqual([44])
     expect(transferCandidates(operator, [owner, colleague, editor]).map((m) => m.id))
       .toEqual([43])
   })
@@ -1160,7 +1194,7 @@ describe(`the group page's palette commands`, () => {
     const opened: string[] = []
     const commands = adminGroupPageCommands(
       ADMIN_ENGLISH,
-      { shown: true, notes: true },
+      { shown: true, attachments: true },
       (tab) => void opened.push(tab),
     )
     for (const command of commands) command.run()
@@ -1173,16 +1207,22 @@ describe(`the group page's palette commands`, () => {
     expect(opened).toEqual([`members`, `invitations`, `files`, `activity`])
   })
 
-  it(`offers no Files with the notes off, and nothing while the group is not shown`, () => {
-    const ids = (page: { shown: boolean; notes: boolean }) =>
+  it(`offers Files with the notes off while a kind is served`, () => {
+    const ids = adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, attachments: true }, () => {})
+      .map((command) => command.id)
+    expect(ids).toContain(`group-tab-files`)
+  })
+
+  it(`offers no Files with no kind served, and nothing while the group is not shown`, () => {
+    const ids = (page: { shown: boolean; attachments: boolean }) =>
       adminGroupPageCommands(ADMIN_ENGLISH, page, () => {}).map((command) => command.id)
-    expect(ids({ shown: true, notes: false })).not.toContain(`group-tab-files`)
-    expect(ids({ shown: false, notes: true })).toEqual([])
+    expect(ids({ shown: true, attachments: false })).not.toContain(`group-tab-files`)
+    expect(ids({ shown: false, attachments: true })).toEqual([])
   })
 
   it(`offers no Files with files off, and offers it when the page leaves files out`, () => {
     const ids = (files?: boolean) =>
-      adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, notes: true, files }, () => {})
+      adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, attachments: true, files }, () => {})
         .map((command) => command.id)
     expect(ids(false)).not.toContain(`group-tab-files`)
     expect(ids(false)).toContain(`group-tab-members`)
