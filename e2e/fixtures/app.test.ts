@@ -15,6 +15,7 @@ type Outcome =
   | "waits on a request"
   | "the worker's fetch failed"
   | "boots after a late drop from the page before"
+  | "boots while the page before still drops a script"
 
 const APP = "http://app.localhost:8080"
 type Handler = (arg: never) => void
@@ -63,6 +64,9 @@ function fakePage(outcomes: Outcome[]) {
         type: () => "error",
         text: () => "Failed to load resource: net::ERR_NETWORK_CHANGED",
       } as ConsoleMessage)
+    } else if (outcome === "boots while the page before still drops a script") {
+      // No "request" event: that script was asked for during the load before.
+      emit("requestfailed", fakeRequest(`${APP}/src/chunk.tsx`, "net::ERR_NETWORK_CHANGED"))
     } else if (outcome === "boots despite a dropped stylesheet") {
       fail(fakeRequest(`${APP}/src/app.css`, "net::ERR_NETWORK_CHANGED"))
     } else if (outcome === "blank after a network change of another origin") {
@@ -161,6 +165,16 @@ Deno.test("gotoApp keeps a reload when the dead page's script fails before it na
   const fake = fakePage([
     "blank after network change",
     "boots after a late drop from the page before",
+    "boots",
+  ])
+  await gotoApp(fake.page, "/sign-in", fake.ready)
+  expect(fake.loads()).toBe(2)
+})
+
+Deno.test("gotoApp keeps a reload when the dead page's script fails after it navigates", async () => {
+  const fake = fakePage([
+    "blank after network change",
+    "boots while the page before still drops a script",
     "boots",
   ])
   await gotoApp(fake.page, "/sign-in", fake.ready)

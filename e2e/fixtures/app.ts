@@ -16,7 +16,7 @@ const MAX_LOGGED = 30
  * Opens `url` and waits for `ready`, which proves the app booted. Only when a request to the
  * app's own origin failed with the network-change error during the attempt is the page loaded
  * again, up to three times. A script that failed this way after the attempt's navigation request
- * leaves the new page dead, so `open` and `ready` are then abandoned, except on the last attempt.
+ * can leave the new page dead, so `open` and `ready` are then abandoned, except on the last attempt.
  * Any other failure, or the same failure on the last attempt, throws at once, with the uncaught
  * errors of the page, the failed requests, the requests still pending and the console of the last
  * attempt added to the message, so a red run explains itself without a trace. An uncaught error can
@@ -50,12 +50,15 @@ export async function gotoApp(
   }
   const onFinished = (request: Request) => pending.delete(request)
   const onFailed = (request: Request) => {
-    pending.delete(request)
+    // False for a request of the page before, whose failure says nothing about the new page.
+    const ofThisAttempt = pending.delete(request)
     const errorText = request.failure()?.errorText
     failed.push(`${request.url()} ${errorText}`)
     if (errorText === NETWORK_CHANGED && new URL(request.url()).origin === appOrigin) {
       networkChanged = true
-      if (navigated && request.resourceType() === "script") scriptDropped.resolve(false)
+      if (ofThisAttempt && navigated && request.resourceType() === "script") {
+        scriptDropped.resolve(false)
+      }
     }
   }
   // The service worker's own fetches reach only the context's listeners. When the worker answered a
