@@ -1,11 +1,13 @@
-import type { JSX } from "preact"
+import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
+import { BLOG_COMMENT_MAX_LENGTH } from "@domain/blog"
 import { IconLockClosed } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Field } from "@spy4x/preact-ui/field"
+import { useFormat } from "@spy4x/preact-ui/format"
 import { Textarea } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -43,6 +45,8 @@ export interface BlogCommentScreenProps {
   /** The device has no network: sending needs one, which the page says above the form. */
   offline: boolean
   onSend: () => void
+  /** The post is read again after `failed`: the failure stays, with its button busy. */
+  retrying: boolean
   onRetry: () => void
   navigate?: Navigate
 }
@@ -57,6 +61,9 @@ const ACTION = "min-h-11 w-full sm:min-h-9 sm:w-auto"
 export function BlogCommentScreen(props: BlogCommentScreenProps): JSX.Element {
   const { status, postTitle } = props
   const waited = useWaited(status === "loading")
+  // What replaces a pressed "Try again" takes the focus that button had.
+  const retried = useRef(false)
+  if (status === "failed") retried.current = true
   const t = useAppText()
   return (
     <Stack gap="xl">
@@ -82,6 +89,8 @@ export function BlogCommentScreen(props: BlogCommentScreenProps): JSX.Element {
               variant="outline"
               class={`${ACTION} self-start`}
               data-e2e="blog-comment-retry"
+              busy={props.retrying}
+              busyLabel={t.t(`BlogComment.loading`)}
               onClick={props.onRetry}
             >
               {t.t(`BlogComment.retry`)}
@@ -90,32 +99,39 @@ export function BlogCommentScreen(props: BlogCommentScreenProps): JSX.Element {
         )
         : status === "gone"
         ? (
-          <Card data-e2e="blog-comment-gone">
+          <MessageCard focusOnAppear={retried.current} dataE2E="blog-comment-gone">
             <EmptyState inset headingLevel={2} title={t.t(`BlogComment.gone`)} />
-          </Card>
+          </MessageCard>
         )
         : props.sent
         ? <Sent postHref={props.postHref} />
         : props.guest
-        ? <GuestRefusal navigate={props.navigate} />
-        : <CommentForm {...props} />}
+        ? (
+          <GuestRefusal
+            focusOnAppear={retried.current}
+            postHref={props.postHref}
+            navigate={props.navigate}
+          />
+        )
+        : <CommentForm {...props} focusOnAppear={retried.current} />}
     </Stack>
   )
 }
 
-function CommentForm(props: BlogCommentScreenProps): JSX.Element {
+function CommentForm(props: BlogCommentScreenProps & { focusOnAppear: boolean }): JSX.Element {
   const { fieldError, formError, guestRefused, sending, postHref } = props
   const box = useRef<HTMLDivElement>(null)
-  const refusal = useRef<HTMLDivElement>(null)
   const t = useAppText()
+  const format = useFormat()
+  const focusField = () => box.current?.querySelector("textarea")?.focus()
+  useEffect(() => {
+    if (props.focusOnAppear) focusField()
+  }, [])
   // A refused send lands the person on what refused it: the field, or the message under the form,
-  // which `ErrorState` focuses itself.
+  // which focuses itself.
   useEffect(() => {
-    if (fieldError) box.current?.querySelector("textarea")?.focus()
+    if (fieldError) focusField()
   }, [fieldError])
-  useEffect(() => {
-    if (guestRefused) refusal.current?.focus()
-  }, [guestRefused])
 
   return (
     <Stack class={FORM_WIDTH}>
@@ -132,6 +148,13 @@ function CommentForm(props: BlogCommentScreenProps): JSX.Element {
               label={t.t(`BlogComment.field`)}
               hint={t.t(`BlogComment.hint`)}
               error={messageText(t, fieldError) ?? undefined}
+              // Counted as `blogCommentCreateSchema` counts. No `maxLength` on the control: it
+              // counts an emoji as two, so it would stop a text the API takes.
+              count={{
+                value: Array.from(props.draft.trim()).length,
+                max: BLOG_COMMENT_MAX_LENGTH,
+                text: (value, max) => `${format.number(value)} / ${format.number(max)}`,
+              }}
             >
               <Textarea
                 data-e2e="blog-comment-body"
@@ -146,8 +169,6 @@ function CommentForm(props: BlogCommentScreenProps): JSX.Element {
             </Field>
             <div
               id={REFUSAL_ID}
-              ref={refusal}
-              tabIndex={guestRefused ? -1 : undefined}
               class={formError || guestRefused ? undefined : "hidden"}
             >
               <ErrorState
@@ -155,7 +176,7 @@ function CommentForm(props: BlogCommentScreenProps): JSX.Element {
                 message={messageText(t, formError)}
                 dataE2E="blog-comment-refusal"
               />
-              {guestRefused && <GuestRefusal navigate={props.navigate} />}
+              {guestRefused && <GuestRefusal focusOnAppear underForm navigate={props.navigate} />}
             </div>
             {
               // On a phone the primary button is on top at full width, the way back under it; from
@@ -180,31 +201,61 @@ function CommentForm(props: BlogCommentScreenProps): JSX.Element {
   )
 }
 
-/** After Send, in place of the form. Focus moves here, since the button pressed is gone. */
-function Sent({ postHref }: { postHref: string | null }): JSX.Element {
+/** A message on a card, which takes focus when it replaces the button the person pressed. */
+function MessageCard(
+  { focusOnAppear, dataE2E, children }: {
+    focusOnAppear: boolean
+    dataE2E: string
+    children: ComponentChildren
+  },
+): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
-  const t = useAppText()
-  useEffect(() => box.current?.focus(), [])
+  useEffect(() => {
+    if (focusOnAppear) box.current?.focus()
+  }, [])
   return (
-    <div ref={box} tabIndex={-1} data-e2e="blog-comment-sent">
-      <Card>
-        <EmptyState
-          inset
-          headingLevel={2}
-          title={t.t(`BlogComment.sentTitle`)}
-          description={t.t(`BlogComment.sentText`)}
-          action={postHref && <BackToPost href={postHref} />}
-        />
-      </Card>
+    <div
+      ref={box}
+      tabIndex={-1}
+      class="rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+      data-e2e={dataE2E}
+    >
+      <Card>{children}</Card>
     </div>
   )
 }
 
-/** What a guest reads instead of the form, and under it when only the API knew. */
-function GuestRefusal({ navigate }: { navigate?: Navigate }): JSX.Element {
+/** After Send, in place of the form. */
+function Sent({ postHref }: { postHref: string | null }): JSX.Element {
   const t = useAppText()
   return (
-    <Card data-e2e="blog-comment-guest">
+    <MessageCard focusOnAppear dataE2E="blog-comment-sent">
+      <EmptyState
+        inset
+        headingLevel={2}
+        title={t.t(`BlogComment.sentTitle`)}
+        description={t.t(`BlogComment.sentText`)}
+        action={postHref && <BackToPost href={postHref} />}
+      />
+    </MessageCard>
+  )
+}
+
+/**
+ * What a guest reads instead of the form, and under it when only the API knew. `underForm` leaves
+ * the filled button and the way back to the form.
+ */
+function GuestRefusal(
+  { focusOnAppear, underForm = false, postHref, navigate }: {
+    focusOnAppear: boolean
+    underForm?: boolean
+    postHref?: string | null
+    navigate?: Navigate
+  },
+): JSX.Element {
+  const t = useAppText()
+  return (
+    <MessageCard focusOnAppear={focusOnAppear} dataE2E="blog-comment-guest">
       <EmptyState
         icon={<IconLockClosed class="size-6" />}
         inset
@@ -212,12 +263,20 @@ function GuestRefusal({ navigate }: { navigate?: Navigate }): JSX.Element {
         title={t.t(GUEST_REFUSALS.comment.title)}
         description={t.t(GUEST_REFUSALS.comment.text)}
         action={
-          <Button href={GUEST_PATHS.keep} navigate={navigate} class={ACTION}>
-            {t.t(`GuestScreens.keep`)}
-          </Button>
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+            {postHref && <BackToPost href={postHref} />}
+            <Button
+              href={GUEST_PATHS.keep}
+              navigate={navigate}
+              variant={underForm ? "outline" : "primary"}
+              class={ACTION}
+            >
+              {t.t(`GuestScreens.keep`)}
+            </Button>
+          </div>
         }
       />
-    </Card>
+    </MessageCard>
   )
 }
 

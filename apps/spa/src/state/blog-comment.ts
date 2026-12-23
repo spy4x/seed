@@ -35,6 +35,8 @@ export function createBlogCommentStore(
 ) {
   /** `gone` is a post that is not live; `failed` a read that got no answer to trust. */
   const status = signal<`loading` | `ready` | `gone` | `failed`>(`loading`)
+  /** A read is on its way; a retry leaves `status` at `failed` until it answers. */
+  const reading = signal(false)
   const post = signal<CommentedPost | null>(null)
   const draft = signal(``)
   const sending = signal(false)
@@ -49,7 +51,7 @@ export function createBlogCommentStore(
 
   /** Reads the post, following one change of its address, the most a post's current one needs. */
   async function load(): Promise<void> {
-    status.value = `loading`
+    reading.value = true
     try {
       let response = await fetchAsUser(postUrl(slug), undefined, fetcher)
       let answer: PostAnswer | null = response.ok ? await response.json() : null
@@ -65,6 +67,8 @@ export function createBlogCommentStore(
       }
     } catch {
       status.value = `failed`
+    } finally {
+      reading.value = false
     }
   }
 
@@ -91,7 +95,7 @@ export function createBlogCommentStore(
         headers: { "content-type": `application/json` },
         body: JSON.stringify(comment),
       }, fetcher)
-      if (response.ok) sent.value = true
+      if (response.status === 201) sent.value = true
       else refuse(response, await response.json().catch(() => null))
     } catch {
       formError.value = UNREACHABLE
@@ -111,16 +115,31 @@ export function createBlogCommentStore(
     else formError.value = error ? { error } : UNREACHABLE
   }
 
-  return { status, post, draft, sending, sent, fieldError, formError, guestRefused, load, send }
+  return {
+    status,
+    reading,
+    post,
+    draft,
+    sending,
+    sent,
+    fieldError,
+    formError,
+    guestRefused,
+    load,
+    send,
+  }
 }
 
 /** The store of {@link createBlogCommentStore}. */
 export type BlogCommentStore = ReturnType<typeof createBlogCommentStore>
 
-/** The whole minutes a `Retry-After` of seconds asks for, or the limit's own window without one. */
+/**
+ * The whole minutes a `Retry-After` of seconds asks for. Without one, or with one past the limit's
+ * own window, which no limit on this request asks for, that window.
+ */
 function minutesToWait(retryAfter: string | null): number {
   const milliseconds = /^\d+$/.test(retryAfter ?? ``)
-    ? Number(retryAfter) * 1000
+    ? Math.min(Number(retryAfter) * 1000, BLOG_COMMENT_RATE_WINDOW_MS)
     : BLOG_COMMENT_RATE_WINDOW_MS
   return Math.max(1, Math.ceil(milliseconds / ONE_MINUTE_IN_MILLISECONDS))
 }

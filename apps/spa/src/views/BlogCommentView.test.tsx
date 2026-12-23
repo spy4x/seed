@@ -9,6 +9,7 @@ import { memoryLocation } from "wouter-preact/memory-location"
 import type { User } from "@domain/identity"
 import { createBlogCommentStore } from "../state/blog-comment.ts"
 import { siteOrigin } from "../state/demo.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { sessionState } from "../state/session.ts"
 import { BlogCommentView } from "./BlogCommentView.tsx"
 
@@ -75,7 +76,7 @@ async function page() {
   )
   // The page reads the post on its own.
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-  return { store, sent }
+  return { store, sent, location, answers }
 }
 
 const query = (name: string) => document.querySelector<HTMLElement>(`[data-e2e=${name}]`)
@@ -127,6 +128,51 @@ describe("BlogCommentView", () => {
     expect(query("blog-comment-refusal")?.textContent).toContain("You need a connection")
     expect(store.draft.value).toBe("Nice post")
     expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it("reads the post again on Try again, busy meanwhile, then moves focus to the field", async () => {
+    const { store, answers } = await page()
+    const moved = answers["/api/blog/posts/crons"]
+    answers["/api/blog/posts/crons"] = {}
+    await act(() => store.load())
+    const button = query("blog-comment-retry")!
+    button.focus()
+    await act(() => {
+      store.reading.value = true
+    })
+    expect(button.getAttribute("aria-busy")).toBe("true")
+    await act(() => {
+      store.reading.value = false
+    })
+
+    answers["/api/blog/posts/crons"] = moved
+    await act(async () => {
+      button.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(document.activeElement === query("blog-comment-body")).toBe(true)
+  })
+
+  it("asks before a shortcut or the palette leaves an unsent comment, and not after Send", async () => {
+    const { store, location } = await page()
+    // The shell's shortcuts and palette navigate through this shared guard.
+    const leave = () => act(() => leaveGuard.navigate(() => location.navigate("/profile")))
+    await act(() => {
+      store.draft.value = "Nice post"
+    })
+    await leave()
+    expect(location.history).toEqual(["/blog/crons/comment"])
+    expect(document.querySelector("dialog")?.textContent).toContain("Discard your comment?")
+
+    await act(() => query("confirm-dialog-cancel")!.click())
+    expect(document.querySelector("dialog") === null).toBe(true)
+    expect(location.history).toEqual(["/blog/crons/comment"])
+    expect((query("blog-comment-body") as HTMLTextAreaElement).value).toBe("Nice post")
+
+    await writeAndSend("Nice post")
+    await leave()
+    expect(document.querySelector("dialog") === null).toBe(true)
+    expect(location.history).toEqual(["/blog/crons/comment", "/profile"])
   })
 
   it("shows a guest the way to keep the account instead of the form", async () => {

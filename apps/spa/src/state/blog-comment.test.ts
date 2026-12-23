@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import { BLOG_COMMENT_MAX_LENGTH } from "@domain/blog"
 import { guestRefusal, type User } from "@domain/identity"
+import { REALTIME_USER_HEADER } from "@spy4x/realtime/operations"
 import { ENGLISH } from "@ui/i18n-testing.ts"
 import { type Message, messageText } from "@ui/message.ts"
 import { createBlogCommentStore } from "./blog-comment.ts"
@@ -96,6 +97,18 @@ describe("blog comment store: the post", () => {
     expect(page.store.status.value).toBe("ready")
   })
 
+  it("keeps the failure up while a retry runs, so the pressed button stays", async () => {
+    const page = open({})
+    await page.store.load()
+    page.routes[POST] = live("cron-jobs", "Cron jobs")
+    const retry = page.store.load()
+    expect(page.store.status.value).toBe("failed")
+    expect(page.store.reading.value).toBe(true)
+    await retry
+    expect(page.store.status.value).toBe("ready")
+    expect(page.store.reading.value).toBe(false)
+  })
+
   it("stops after one move, so two posts naming each other never loop", async () => {
     const { store, sent } = open({
       [POST]: { status: 200, body: { moved: { language: "en", slug: "cron-jobs" } } },
@@ -126,7 +139,9 @@ describe("blog comment store: the send", () => {
     const posts = sent.filter(({ call }) => call === SEND)
     expect(posts.length).toBe(1)
     expect(JSON.parse(posts[0].init?.body as string)).toEqual({ body: "Nice post" })
-    expect(new Headers(posts[0].init?.headers).get("content-type")).toBe("application/json")
+    const headers = new Headers(posts[0].init?.headers)
+    expect(headers.get("content-type")).toBe("application/json")
+    expect(headers.get(REALTIME_USER_HEADER)).toBe("7")
     expect(store.sent.value).toBe(true)
     expect(store.sending.value).toBe(false)
   })
@@ -153,6 +168,11 @@ describe("blog comment store: the send", () => {
       ["never says zero minutes", { "retry-after": "0" }, "Try again in 1 minute."],
       ["says ten minutes with no Retry-After", {}, "Try again in 10 minutes."],
       ["says ten minutes with a bad one", { "retry-after": "soon" }, "Try again in 10 minutes."],
+      [
+        "says ten minutes with one past the limit's own window",
+        { "retry-after": "86400" },
+        "Try again in 10 minutes.",
+      ],
     ] as [string, Record<string, string>, string][]
   ) {
     it(`names the wait after too many comments: ${name}`, async () => {
@@ -176,6 +196,10 @@ describe("blog comment store: the send", () => {
     expect(await said(refusal(404, "not_found"))).toBe("This post is not there any more.")
     expect(await said()).toBe("Can't reach the server. Try again.")
     expect(await said({ status: 502, body: "<html>Bad gateway</html>" })).toBe(
+      "Can't reach the server. Try again.",
+    )
+    // Only a 201 says the comment is stored.
+    expect(await said({ status: 200, body: "<html>a hotel's sign-in page</html>" })).toBe(
       "Can't reach the server. Try again.",
     )
     // Any other refusal is the catalog's sentence for its code.

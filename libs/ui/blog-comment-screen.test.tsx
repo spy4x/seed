@@ -68,6 +68,7 @@ async function mount(
       guestRefused={false}
       offline={false}
       onSend={() => void calls.push(["send"])}
+      retrying={false}
       onRetry={() => void calls.push(["retry"])}
       navigate={(to) => void calls.push(["navigate", to])}
       {...props}
@@ -163,7 +164,11 @@ describe("BlogCommentScreen", () => {
     await mount({ guest: true })
     expect(document.querySelector("form") === null).toBe(true)
     expect(find("blog-comment-guest").textContent).toContain("Comments need a sign-in method")
-    expect(find("blog-comment-guest").querySelector("a")?.getAttribute("href")).toBe("/keep")
+    const links = () =>
+      [...find("blog-comment-guest").querySelectorAll("a")].map((link) => link.getAttribute("href"))
+    expect(links()).toEqual([POST, "/keep"])
+    await mount({ guest: true, postHref: null })
+    expect(links()).toEqual(["/keep"])
   })
 
   it("says the same to a guest only the API knew of, under the form with the draft in it", async () => {
@@ -171,7 +176,11 @@ describe("BlogCommentScreen", () => {
     await mount({ guestRefused: true })
     expect((find("blog-comment-body") as HTMLTextAreaElement).value).toBe("Nice post")
     expect(description()).toContain("Comments need a sign-in method")
-    expect(document.activeElement?.contains(find("blog-comment-guest"))).toBe(true)
+    expect(document.activeElement === find("blog-comment-guest")).toBe(true)
+    // One way back on the page, and Send stays its one filled button.
+    expect(document.querySelectorAll("[data-e2e=blog-comment-back]").length).toBe(1)
+    expect(find("blog-comment-guest").querySelector("a")?.className)
+      .toBe(find("blog-comment-back").className)
   })
 
   it("tells a post that is gone from a read that failed, which can be tried again", async () => {
@@ -183,6 +192,52 @@ describe("BlogCommentScreen", () => {
     expect(query("blog-comment-gone") === null).toBe(true)
     await act(() => find("blog-comment-retry").click())
     expect(calls).toEqual([["retry"]])
+  })
+
+  it("keeps focus on Try again while the retry runs, and when it fails too", async () => {
+    await mount({ status: "failed", postTitle: null })
+    const button = find("blog-comment-retry")
+    button.focus()
+    await mount({ status: "failed", postTitle: null, retrying: true })
+    expect(find("blog-comment-failed").textContent).toContain("We couldn't load the post.")
+    expect(button.getAttribute("aria-busy")).toBe("true")
+    expect(document.activeElement === button).toBe(true)
+    await act(() => button.click())
+    expect(calls).toEqual([])
+
+    await mount({ status: "failed", postTitle: null })
+    expect(button.getAttribute("aria-busy")).toBe(null)
+    expect(document.activeElement === button).toBe(true)
+  })
+
+  for (
+    const [name, props, target] of [
+      ["the comment field", {}, "blog-comment-body"],
+      ["the message that the post is gone", { status: "gone" }, "blog-comment-gone"],
+      ["the guest's message", { guest: true }, "blog-comment-guest"],
+    ] as [string, Partial<BlogCommentScreenProps>, string][]
+  ) {
+    it(`moves focus to ${name} after a retry, never after the first load`, async () => {
+      await mount({ status: "loading", postTitle: null })
+      await mount(props)
+      expect(find(target).contains(document.activeElement)).toBe(false)
+
+      await mount({ status: "failed", postTitle: null })
+      find("blog-comment-retry").focus()
+      await mount(props)
+      expect(document.activeElement === find(target)).toBe(true)
+    })
+  }
+
+  it("counts the characters near the limit as the API does, and never cuts the text", async () => {
+    await mount({ draft: "a".repeat(1799) })
+    expect(description()).not.toContain("/ 2,000")
+    // An emoji is one character, and the spaces around the text are not sent.
+    await mount({ draft: `  ${"😀".repeat(1800)}\n` })
+    expect(description()).toContain("1,800 / 2,000")
+    await mount({ draft: "a".repeat(2001) })
+    expect(description()).toContain("2,001 / 2,000")
+    expect(find("blog-comment-body").hasAttribute("maxlength")).toBe(false)
   })
 
   it("says above the form that sending needs a connection", async () => {
@@ -198,6 +253,7 @@ describe("BlogCommentScreen", () => {
       { guest: true },
       { status: "gone" },
       { status: "failed" },
+      { status: "failed", retrying: true },
     ]
     for (const state of states) {
       await mount({ ...state, postTitle: null, draft: "" }, PSEUDO)

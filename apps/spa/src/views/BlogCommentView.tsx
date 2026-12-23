@@ -7,6 +7,7 @@ import { useAppText } from "@ui/i18n.ts"
 import { type BlogCommentStore, createBlogCommentStore } from "../state/blog-comment.ts"
 import { siteOrigin } from "../state/demo.ts"
 import { isGuestSession } from "../state/guest.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { isSpaPath } from "./spa-paths.ts"
 
 const network = createOnlineStatus()
@@ -52,6 +53,7 @@ export function BlogCommentView(
           setRefusedOffline(offline)
           if (!offline) void store.send()
         }}
+        retrying={store.reading.value}
         onRetry={() => void store.load()}
         navigate={navigate}
       />
@@ -59,6 +61,7 @@ export function BlogCommentView(
         when={store.draft.value.trim() !== `` && !store.sent.value}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           title: t.t(`BlogComment.discardTitle`),
           message: t.t(`BlogComment.discardMessage`),
