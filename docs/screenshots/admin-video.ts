@@ -1,16 +1,16 @@
 /// <reference lib="deno.ns" />
 /**
  * Records the admin panel video of the public website's `/admin` page: the videos go to
- * `apps/mpa/media/video/` (served by `apps/mpa/routes/video/[file].ts`), the three posters to
- * `apps/mpa/static/video/`. The Dashboard, one support case end to end, then short glimpses of the
- * other screens, in the dark theme, with burned-in captions, a "Sample data" label on every screen,
- * a zoom in each shot on what its caption is about, a title and an end card, and soft music under
- * it all (`admin-video-music.opus`, see `MUSIC.md`). The 1280 px poster, shown on `/features`, is a
- * still of the Users list without any of that; the 1920 px one, for the JSON-LD and the video
- * sitemap, is the Dashboard the video opens on, without any of that either, and the player on
- * `/admin` shows the same frame at 960 px on every screen (`admin-panel-poster-960.webp`, at most
- * 25 KB). The shot list and the copy are on issues #279, #285 and #1169. It lasts at most 60 s,
- * and each file stays within 4 MB.
+ * `apps/mpa/media/video/` (served by `apps/mpa/routes/video/[file].ts`), the two posters and one
+ * still to `apps/mpa/static/video/`. The Dashboard, one support case end to end, then short
+ * glimpses of the other screens, in the dark theme, with burned-in captions, a "Sample data" label
+ * on every screen, a zoom in each shot on what its caption is about, a title and an end card, and
+ * soft music under it all (`admin-video-music.opus`, see `MUSIC.md`). The still on `/features`,
+ * `admin-panel-users-1280.webp`, is the Users list without any of that; the 1920 px poster, for the
+ * JSON-LD and the video sitemap, is the Dashboard the video opens on, without any of that either,
+ * and the player on `/admin` shows the same frame at 960 px on every screen
+ * (`admin-panel-poster-960.webp`, at most 25 KB). The shot list and the copy are on issues #279,
+ * #285 and #1169. It lasts at most 60 s, and each file stays within 4 MB.
  *
  * After a run, update `apps/mpa/admin-video.ts` with what it prints and what the new cut shows: the
  * length in seconds, the MP4's size, the sound, the upload date and one transcript line per shot.
@@ -61,6 +61,7 @@ import { renderToString } from "preact-render-to-string"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { BrandMark } from "@spy4x/preact-ui/brand-mark"
 import { IconSprout } from "@spy4x/preact-icons"
+import { checkAddresses } from "./admin-video-addresses.ts"
 import { clickLike, moveLike, typeLike } from "./human-mouse.ts"
 import { Recorder } from "./screencast.ts"
 import {
@@ -205,7 +206,9 @@ const SCREENS = [
  */
 let customer = ``
 
-/** Signs the administrator in through the form, then opens every screen once so none loads slowly. */
+/**
+ * Signs the administrator in through the form, then opens every screen once so none loads slowly.
+ */
 async function signInAndWarmUp(page: Page): Promise<void> {
   // A fresh development server optimizes its dependencies on the first load and reloads the page,
   // which can take longer than Playwright's default 30 s.
@@ -301,7 +304,7 @@ async function play(
   const card = (content: { title: string; sub?: string } | null) =>
     video(page, `__video.card(${JSON.stringify(content && { ...content, brand: BRAND })})`)
 
-  // The poster, off the record: the Users list without the layer, cropped from the page's title to
+  // The `/features` still, off the record: the Users list without the layer, cropped from the page's title to
   // its right edge, so it carries no text of ours, leaves the rail out and cuts no word.
   await page.goto(`/users`)
   await page.getByRole(`heading`, { level: 1, name: `Users` }).waitFor()
@@ -346,8 +349,8 @@ async function play(
   await page.getByRole(`heading`, { level: 1, name: `Users` }).waitFor()
   await moveLike(page, pointer, { x: 1100, y: 700 })
 
-  // 2. Users: the filter bar's search narrows the list to the Hartleys as the operator types, zoomed
-  // in on the bar and the results.
+  // 2. Users: the filter bar's search narrows the list to the Hartleys as the operator types,
+  // zoomed in on the bar and the results.
   await shot(`Find anyone, then filter by status, account or role`, async () => {
     await pause(page, 500)
     const filters = page.locator(`[data-e2e=admin-users-filters]`)
@@ -374,6 +377,7 @@ async function play(
   await clickLike(page, pointer, page.getByRole(`tab`, { name: /Sessions/ }), H)
   const sessions = page.locator(`[data-e2e=admin-user-sessions]`)
   await sessions.locator(`li`).first().waitFor()
+  checkAddresses(`The Sessions tab`, await sessions.innerText())
   await shot(`Sign-in methods, sessions, groups and history`, async () => {
     await pause(page, 300)
     const tabs = await box(page.getByRole(`tablist`))
@@ -414,6 +418,7 @@ async function play(
   await moveLike(page, pointer, { x: 1150, y: 260 })
   const rows = page.locator(`table tbody tr`)
   await rows.first().getByText(`Sessions ended`).waitFor()
+  checkAddresses(`The audit log`, await page.locator(`table`).innerText())
   await shot(`…and lands in the audit log`, async () => {
     await pause(page, 300)
     // The header, the new row and the one before it, from When to Done by.

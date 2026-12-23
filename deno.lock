@@ -16,6 +16,7 @@
     "jsr:@spy4x/email@^1.154.0": "1.154.0",
     "jsr:@spy4x/integrations@1.150.0": "1.150.0",
     "jsr:@spy4x/integrations@^1.150.0": "1.150.0",
+    "jsr:@spy4x/net@*": "1.154.0",
     "jsr:@spy4x/net@1.150.0": "1.150.0",
     "jsr:@spy4x/net@^1.149.0": "1.150.0",
     "jsr:@spy4x/net@^1.150.0": "1.154.0",

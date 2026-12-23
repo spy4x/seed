@@ -153,10 +153,10 @@ test(`the admin still loads only when its section nears the screen`, async ({ pa
   page.on(`request`, (request) => asked.push(new URL(request.url()).pathname))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/features`, { waitUntil: `networkidle` })
-  expect(asked).not.toContain(`/video/admin-panel-poster-1280.webp`)
+  expect(asked).not.toContain(`/video/admin-panel-users-1280.webp`)
 
   await page.locator(`section#admin`).scrollIntoViewIfNeeded()
-  await expect.poll(() => asked).toContain(`/video/admin-panel-poster-1280.webp`)
+  await expect.poll(() => asked).toContain(`/video/admin-panel-users-1280.webp`)
 })
 
 /** The four feature loops, a page each plays on, and the name its play button carries. */

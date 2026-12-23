@@ -6,7 +6,7 @@
  * length and sizes; a new recording updates this module in the same change.
  *
  * The videos are in `media/video/` (served by `routes/video/[file].ts` through `video-files.ts`),
- * the three posters (1280, 960 and 1920 px wide) in `static/video/`.
+ * the posters (960 and 1920 px wide) and the 1280 px still in `static/video/`.
  */
 export const ADMIN_VIDEO = {
   webm: `/video/admin-panel.webm`,
@@ -20,7 +20,7 @@ export const ADMIN_VIDEO = {
    */
   playerPoster: `/video/admin-panel-poster-960.webp`,
   /** A still of the Users list, cropped to its first five people: the picture on `/features`. */
-  still: `/video/admin-panel-poster-1280.webp`,
+  still: `/video/admin-panel-users-1280.webp`,
   stillSize: { width: 1280, height: 800 },
   width: 1920,
   height: 1200,
