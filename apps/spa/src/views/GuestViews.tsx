@@ -17,9 +17,10 @@ import {
   type TryState,
 } from "@ui/guest-screens.tsx"
 import { homePath, readNext, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
-import { OAUTH_NOTICE_KEYS, say } from "@ui/message.ts"
+import { type Message, messageText, OAUTH_NOTICE_KEYS } from "@ui/message.ts"
 import { useAppText } from "@ui/i18n.ts"
 import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
+import { track } from "../analytics.ts"
 import { bootstrapSession, signUp } from "../state/auth.ts"
 import {
   cancelGuestSwitch,
@@ -91,9 +92,10 @@ export function KeepView() {
   const query = new URLSearchParams(useSearch())
   const next = readNext(query, homePath(notesOn()))
   const [store] = useState(() => createSignInMethodsStore())
+  useEffect(() => store.dispose, [])
   const [providers, setProviders] = useState<OAuthProviderId[]>([])
   const [busy, setBusy] = useState<KeepMethod | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
   const [kept, setKept] = useState<KeepMethod | null>(null)
   const [back, setBack] = useState<string | null>(next)
 
@@ -106,6 +108,9 @@ export function KeepView() {
     if (notice || fromEmail) {
       const pending = takeKeep()
       if (pending?.next) setBack(pending.next)
+      // The e-mail path sent it with its code; a provider's way back is read here, once, because
+      // the notice leaves the address below.
+      if (notice === "kept") track("signed-up")
       if (fromEmail || notice === "kept") {
         setKept(keptMethod(fromEmail ? "email" : pending?.method) ?? "email")
       } else if (notice) {
@@ -114,8 +119,8 @@ export function KeepView() {
           : null
         setError(
           notice === "failed" && name
-            ? t.t(`GuestScreens.providerFailed`, { provider: name })
-            : t.t(OAUTH_NOTICE_KEYS[notice]),
+            ? { key: `GuestScreens.providerFailed`, values: { provider: name } }
+            : { key: OAUTH_NOTICE_KEYS[notice] },
         )
       }
       navigate(GUEST_PATHS.keep, { replace: true })
@@ -133,13 +138,15 @@ export function KeepView() {
       setBusy(null)
     } else if (status?.kind === "cancelled") {
       setBusy(null)
-      setError(t.t(`GuestScreens.noPasskey`))
+      setError({ key: `GuestScreens.noPasskey` })
     }
   }, [store.passkeyStatus.value])
   useEffect(() => {
     if (store.error.value !== null) {
       setBusy(null)
-      setError(say(t, store.error.value) || t.t(`GuestScreens.didNotWork`))
+      setError(
+        messageText(t, store.error.value) ? store.error.value : { key: `GuestScreens.didNotWork` },
+      )
     }
   }, [store.error.value])
 
@@ -150,7 +157,7 @@ export function KeepView() {
       providers={providers}
       passkeys={supportsPasskeys()}
       busy={busy}
-      error={error}
+      error={messageText(t, error)}
       kept={kept}
       onProvider={(provider) => {
         setError(null)
@@ -175,8 +182,12 @@ export function KeepView() {
         }
         setError(
           !answer.expired && answer.offline
-            ? t.t(SIGN_UP_OFFLINE)
-            : (!answer.expired && answer.error) || t.t(`GuestScreens.didNotWork`),
+            ? { key: SIGN_UP_OFFLINE }
+            : !answer.expired && answer.refusal
+            ? { error: answer.refusal }
+            : !answer.expired && answer.error
+            ? { text: answer.error }
+            : { key: `GuestScreens.didNotWork` },
         )
       }}
       onDone={() => navigate(back ?? SCREEN_PATHS.profile)}
@@ -202,7 +213,7 @@ export function GuestTakenView() {
   const t = useAppText()
   const [state, setState] = useState<GuestSwitchState | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
   useEffect(() => {
     let shown = true
     void readGuestSwitch().then((found) => shown && setState(found ?? null))
@@ -214,7 +225,7 @@ export function GuestTakenView() {
     <GuestTakenScreen
       state={state}
       busy={busy}
-      error={error}
+      error={messageText(t, error)}
       navigate={navigate}
       onKeep={async () => {
         setBusy(true)
@@ -227,7 +238,7 @@ export function GuestTakenView() {
         setBusy(true)
         const answer = await switchFromGuest(choice, password, otp)
         setBusy(false)
-        if (!answer.ok) return setError(say(t, answer.error))
+        if (!answer.ok) return setError(answer.error)
         // Another account now: a reload starts the app for it, as a sign-in does. The Profile says
         // how many groups came along (`?moved=`).
         location.replace(`${SCREEN_PATHS.profile}?moved=${answer.result.movedGroups}`)

@@ -17,6 +17,15 @@ export interface PlanRefusalSources {
 }
 
 /**
+ * The read {@link usePlanRefusals} has in flight, so the shell and the page under it, which ask at
+ * once, send one. A hook asking for anything else starts its own, since the store keeps only the
+ * answer of its latest read.
+ */
+let reading:
+  | { billing: typeof billingStore; groupId: string; changeSequence: string | undefined }
+  | null = null
+
+/**
  * What the plan of the group `groupId` refuses outright (a cap of 0), so a page leaves those actions
  * out. Any member may read the group's billing; it is read again when the group's change sequence
  * moves, as a new plan does. Only a catalog with such a cap ({@link plansMayRefuse}) is worth the
@@ -33,7 +42,16 @@ export function usePlanRefusals(
   const changeSequence = groupsStore.groups.value.find((group) => group.id === groupId)
     ?.changeSequence
   useEffect(() => {
-    if (asks) void billing.load(groupId)
+    if (!asks) return
+    if (
+      reading?.billing === billing && reading.groupId === groupId &&
+      reading.changeSequence === changeSequence
+    ) return
+    const mine = { billing, groupId, changeSequence }
+    reading = mine
+    void billing.load(groupId).finally(() => {
+      if (reading === mine) reading = null
+    })
   }, [asks, groupId, changeSequence])
   const read = billing.current.value
   return asks && read?.groupId === groupId ? planRefusalsOf(read.billing, plans) : NO_REFUSALS

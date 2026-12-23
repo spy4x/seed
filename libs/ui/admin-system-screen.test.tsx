@@ -113,6 +113,7 @@ const snapshot: AdminSystemSnapshot = {
     startedAt: "2026-10-16T08:00:00.000Z",
   },
   signUp: "open",
+  botCheck: false,
 }
 
 function props(
@@ -192,6 +193,17 @@ describe("system screen", () => {
     })
   }
 
+  for (const [botCheck, words] of [[true, "On"], [false, "Off"]] as const) {
+    it(`shows the bot check as "${words}" on a server whose Turnstile keys are ${botCheck ? "set" : "unset"}`, async () => {
+      await mount(<AdminSystemScreen {...props([], { snapshot: { ...snapshot, botCheck } })} />)
+
+      const row = find("[data-e2e=admin-system-bot-check]")
+      expect(row.getAttribute("data-bot-check")).toBe(String(botCheck))
+      expect(row.textContent).toBe(words)
+      expect(find("[data-e2e=admin-system-build]").textContent).toContain("Bot check")
+    })
+  }
+
   it("gives the migrations card both columns, last, so a long migration name has room", async () => {
     await mount(<AdminSystemScreen {...props([])} />)
 
@@ -206,6 +218,74 @@ describe("system screen", () => {
 
     const list = find("[data-e2e=admin-system-migrations] [data-e2e=fact-list]")
     expect(list.getAttribute("class")).toContain("max-w-xl")
+  })
+
+  it("gives desktop fact labels room so labels stay on one line", async () => {
+    await mount(<AdminSystemScreen {...props([])} />)
+
+    const lists = [
+      ...document.querySelectorAll("[data-e2e=admin-system-cards] [data-e2e=fact-list]"),
+    ]
+    expect(lists.length).toBeGreaterThan(0)
+    for (const list of lists) {
+      const classes = list.getAttribute("class") ?? ""
+      expect(classes).toContain("sm:[&>div]:grid-cols-[minmax(10rem,auto)_minmax(0,1fr)]")
+      expect(classes).toContain("sm:[&_dd]:col-start-2")
+      expect(classes).toContain("sm:[&_dd]:col-end-3")
+    }
+  })
+
+  it("breaks migration names at separators so narrow screens never split a word", async () => {
+    await mount(<AdminSystemScreen {...props([])} />)
+
+    const newest = find("[data-e2e=admin-system-newest-migration]")
+    expect(newest.textContent).toBe("2026_11_14_0001_backup_status")
+    expect(newest.innerHTML).toBe("2026_<wbr>11_<wbr>14_<wbr>0001_<wbr>backup_<wbr>status")
+
+    const none = {
+      ...snapshot,
+      migrations: { ...snapshot.migrations, latest: null, latestAt: null },
+    }
+    await mount(<AdminSystemScreen {...props([], { snapshot: none })} />)
+    expect(has("[data-e2e=admin-system-newest-migration]")).toBe(false)
+    expect(find("[data-e2e=admin-system-migrations]").textContent).toContain("None")
+  })
+
+  it("aligns numeric facts to the end of their column with tabular digits", async () => {
+    await mount(<AdminSystemScreen {...props([])} />)
+
+    const queueValues = [
+      ...document.querySelectorAll(
+        "[data-e2e=admin-system-queue] dl > div > dd:first-of-type > span",
+      ),
+    ]
+    expect(queueValues.map((el) => el.textContent)).toEqual(["1", "0", "0", "2", "2"])
+    for (const el of queueValues) {
+      const classes = el.getAttribute("class") ?? ""
+      expect(classes).toContain("tabular-nums")
+      expect(classes).toContain("sm:text-end")
+      expect(classes).toContain("block")
+    }
+    const oldestHint = find(
+      "[data-e2e=admin-system-queue] dl > div:first-child > dd:nth-of-type(2)",
+    )
+    expect(oldestHint.textContent).toContain("oldest")
+
+    const applied = find("[data-e2e=admin-system-migrations] dl > div:first-child > dd > span")
+    expect(applied.textContent).toBe("60")
+    expect(applied.getAttribute("class")).toContain("tabular-nums")
+    expect(applied.getAttribute("class")).toContain("sm:text-end")
+  })
+
+  it("gives Open Jobs a touch target and bottom space so it clears the phone tab bar", async () => {
+    await mount(<AdminSystemScreen {...props([])} />)
+
+    const link = find("[data-e2e=admin-system-open-jobs]")
+    const classes = link.getAttribute("class") ?? ""
+    expect(classes).toContain("min-h-11")
+    expect(classes).toContain("mb-4")
+    expect(classes).toContain("md:mb-0")
+    expect(classes).toContain("scroll-mb-6")
   })
 
   it("opens Jobs at its failed runs from the queue card while any failed", async () => {
@@ -263,7 +343,14 @@ describe("system screen in en-XA", () => {
         <AdminSystemScreen {...props([])} />
       </I18nContext.Provider>,
     )
-    expect(englishLeft(page, [`Postgres`, `Deno`, snapshot.migrations.latest!, `abc1234def56`]))
+    expect(
+      englishLeft(page, [
+        `Postgres`,
+        `Deno`,
+        ...snapshot.migrations.latest!.split(/(?<=_)/),
+        `abc1234def56`,
+      ]),
+    )
       .toEqual([])
     expect(page.textContent).toContain(ADMIN_PSEUDO.t(`AdminSystem.queueHint`, { count: 5 }))
   })

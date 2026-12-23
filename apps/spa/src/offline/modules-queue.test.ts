@@ -463,4 +463,29 @@ describe("the sign-out question", () => {
     expect(asked).toBe(1)
     expect(urls).toEqual(["/api/call/note.update"])
   })
+
+  it("goes on without asking when the device cannot count the queue in time", async () => {
+    visiblePage()
+    configureModules({ realtime: false, offline: false })
+    const storage = await deviceWithQueue(16)
+    const stalled = Promise.withResolvers<readonly string[] | undefined>()
+    const stalling = {
+      list: () => stalled.promise,
+      delete: storage.databases.delete,
+    }
+    globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
+    sessionState.value = { ...signedOut, user: user(8) }
+    const realWarn = console.warn
+    console.warn = () => {}
+    try {
+      startModules(16, reads, { storage, databases: stalling, queueReadDeadlineMs: 20 })
+      const wait = await answersWithin(watchUnsentChanges(), 1_000)
+
+      expect(wait).toBeNull()
+    } finally {
+      stalled.resolve(undefined)
+      console.warn = realWarn
+      await stopOffline()
+    }
+  })
 })

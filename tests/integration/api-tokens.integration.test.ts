@@ -9,15 +9,18 @@ import type { EmailSender } from "@spy4x/email/sender"
 import type { OutboxEvent } from "@spy4x/server/outbox"
 import { GroupRole } from "@domain/groups"
 import { API_TOKENS_MAX, ApiTokenAccess } from "@domain/api-tokens"
-import { AuthAuditEventType } from "@domain/identity"
+import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { NoteCreateCommand, NoteGetQuery, NoteListQuery } from "@domain/notes"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
-import { API_TOKEN_USE_RESOLUTION_MS } from "@server/api-tokens/api-tokens.ts"
+import { createActivityCursor } from "@server/groups/activity-cursor.ts"
+import { API_TOKEN_USE_RESOLUTION_MS, mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import { purgeExpiredApiTokens } from "@server/api-tokens/purge-expired-api-tokens.ts"
 import { blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
+import { operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "@server/jobs/api-token-mail.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens, PASSWORD_NOT_SET_MESSAGE } from "../../apps/api/services/api-tokens.ts"
@@ -56,10 +59,10 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Personal API tokens (#167) against a real Postgres, through the real sign-in, the real token
+ * Personal API tokens against a real Postgres, through the real sign-in, the real token
  * service and both real routes: what the table keeps, who a token acts as and when it stops.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -102,6 +105,7 @@ const openAuthLimits: AuthRateLimits = {
   strictByUser: passThrough,
   otpByUser: passThrough,
   guestStart: notCalled,
+  guestSwitchTarget: notCalled,
   normal: passThrough,
   thumbnail: passThrough,
   resetCode: notCalled,
@@ -121,11 +125,7 @@ const openLockout = {
 }
 
 /** The API as `index.ts` mounts the parts this feature touches, with a clock the test moves. */
-/**
- * `countPasswords: false` checks every password without the account's count of wrong ones
- * (#406), for a test that sends more creates at once than the count lets through together.
- */
-async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
+async function buildApp(sql: postgres.Sql) {
   const db = new AppDbBase({ sql })
   const clock = { now: new Date(), storeDown: false }
   const signIn = createSignIn({
@@ -170,9 +170,7 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
       await hooks.passwordChecked?.()
       return valid
     },
-    countPasswordCheck: countPasswords
-      ? signIn.countPasswordCheck
-      : <Right extends boolean | null>(_userId: number, check: () => Promise<Right>) => check(),
+    countPasswordCheck: signIn.countPasswordCheck,
     mayAuditRefusal: limits.refusalAudit,
     logError: (message, error) => {
       if (!clock.storeDown) throw new Error(`${message}: ${error}`)
@@ -186,7 +184,10 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
   const dependencies = { notes: new PostgresNoteRepository(sql), groups: { roleOf } }
   const resources = createTokenApiResources({
     notes: NOTES_ON,
+    filesOn: true,
     noteListCursor: await createNoteListCursor(COOKIE_SECRET),
+    activityCursor: await createActivityCursor(COOKIE_SECRET),
+    exportByUser: passThrough,
   })
   const sessionGate = createSessionGate([], tokenMessagesOf(resources))
   const commands = new CommandBus()
@@ -220,6 +221,7 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: openAuthLimits,
       totpFailures: openLockout,
@@ -320,6 +322,27 @@ async function createToken(
   const body = await response.json() as { token: { id: string }; secret: string }
   expectVersion7Ids([body.token])
   return { id: body.token.id, secret: body.secret }
+}
+
+/**
+ * Inserts `count` live tokens through the store, with no password check, so a test spends checks
+ * only on the requests it is about.
+ */
+async function fillTokens(app: App, person: Person, count: number, groupId = person.groupId) {
+  await app.db.begin(async (tx) => {
+    for (let i = 0; i < count; i++) {
+      const result = await tx.apiTokens.create({
+        id: uuidV7(),
+        userId: person.userId,
+        groupId,
+        name: "Filler",
+        hash: (await mintApiToken(TOKEN_KEY)).hash,
+        access: ApiTokenAccess.READ,
+        expiresAt: null,
+      })
+      expect(result).toHaveProperty("created")
+    }
+  })
 }
 
 function listNotes(app: App, groupId: string, secret: string) {
@@ -876,16 +899,17 @@ async function createStatus(app: App, person: Person, groupId: string): Promise<
 
 Deno.test("a person holds at most the cap of live tokens, even when creates race", async () => {
   await withSchema(async (sql) => {
-    // Each check counts as a wrong password until it is found right, so 25 at once would lock
-    // the account; the cap is what this test is about.
-    const app = await buildApp(sql, { countPasswords: false })
+    const app = await buildApp(sql)
     const ada = await signUp(app, "ada@example.com")
+    await fillTokens(app, ada, API_TOKENS_MAX - 2)
+    // Five at once: each check counts as a wrong password until it is found right, and an account
+    // gets five wrong ones before any wait (`PASSWORD_LOCK_POLICY`).
     const statuses = await Promise.all(
-      Array.from({ length: API_TOKENS_MAX + 5 }, () => createStatus(app, ada, ada.groupId)),
+      Array.from({ length: 5 }, () => createStatus(app, ada, ada.groupId)),
     )
 
-    expect(statuses.filter((status) => status === 201).length).toBe(API_TOKENS_MAX)
-    expect(statuses.filter((status) => status === 409).length).toBe(5)
+    expect(statuses.filter((status) => status === 201).length).toBe(2)
+    expect(statuses.filter((status) => status === 409).length).toBe(3)
     const [{ count }] = await sql<
       { count: number }[]
     >`SELECT count(*)::int AS count FROM api_tokens`
@@ -904,7 +928,7 @@ Deno.test("deleting a group revokes its tokens for good: restoring the group doe
     const adas = await createToken(app, ada, { groupId: side, name: "Ada's" })
     const bobs = await createToken(app, bob, { groupId: side, name: "Bob's" })
     const elsewhere = await createToken(app, ada)
-    for (let i = 2; i < API_TOKENS_MAX; i++) await createToken(app, ada, { groupId: side })
+    await fillTokens(app, ada, API_TOKENS_MAX - 2, side)
     expect(await createStatus(app, ada, ada.groupId)).toBe(409)
 
     expect(await app.groups.softDelete(side, ada.userId)).not.toBe(null)
@@ -1066,46 +1090,66 @@ Deno.test("a password change and a password reset each revoke every token of the
   })
 })
 
-Deno.test("a password change and a password reset each revoke the person's blog upload tokens too", async () => {
+Deno.test("a password change and a password reset each revoke the person's blog upload and operator tokens too", async () => {
   await withSchema(async (sql) => {
     const app = await buildApp(sql)
     const ada = await signUp(app, "ada@example.com")
     const bob = await signUp(app, "bob@example.com")
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id IN ${
+      sql([ada.userId, bob.userId])
+    }`
     const uploadTokens = blogUploadTokenRows(sql)
-    const mint = async (userId: number) =>
-      (await uploadTokens.create({
-        id: uuidV7(),
-        createdBy: userId,
-        name: "Video script",
-        hash: uuidV7().replaceAll("-", "").padEnd(64, "0"),
-        expiresAt: new Date(Date.now() + 86_400_000),
-      })).id
-    const revoked = async (id: string) => {
-      const [row] = await sql<{ revokedAt: Date | null }[]>`
-        SELECT revoked_at FROM blog_upload_tokens WHERE id = ${id}
+    const operatorTokens = operatorTokenRows(sql)
+    const fields = (userId: number) => ({
+      id: uuidV7(),
+      createdBy: userId,
+      name: "Agent",
+      hash: uuidV7().replaceAll("-", "").padEnd(64, "0"),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+    // Each person's pair: a blog upload token and an operator token.
+    const mint = async (userId: number) => [
+      (await uploadTokens.create(fields(userId))).id,
+      (await operatorTokens.create({
+        ...fields(userId),
+        role: UserRole.OPERATOR,
+        access: ApiTokenAccess.READ,
+      }))!.id,
+    ]
+    const revoked = async ([upload, operator]: string[]) => {
+      const [row] = await sql<{ upload: Date | null; operator: Date | null }[]>`
+        SELECT (SELECT revoked_at FROM blog_upload_tokens WHERE id = ${upload}) AS upload,
+          (SELECT revoked_at FROM operator_tokens WHERE id = ${operator}) AS operator
       `
-      return row.revokedAt !== null
+      return [row.upload !== null, row.operator !== null]
     }
     const adas = await mint(ada.userId)
     const bobs = await mint(bob.userId)
 
     const change = await changePassword(app, ada, { signOutOthers: false })
     expect(change.status).toBe(200)
-    expect(await revoked(adas)).toBe(true)
-    expect(await revoked(bobs)).toBe(false)
+    expect(await revoked(adas)).toEqual([true, true])
+    expect(await revoked(bobs)).toEqual([false, false])
 
     const afterChange = await mint(ada.userId)
     const issued = (await issuePasswordReset(app.db.authStore, "ada@example.com", new Date()))!
     expect(await app.signIn.resetPassword("ada@example.com", issued.code, "Reset-Passw0rd")).toBe(
       true,
     )
-    expect(await revoked(afterChange)).toBe(true)
-    expect(await revoked(bobs)).toBe(false)
-    const reasons = await auditRows(sql, ada.userId, AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED)
-    expect(reasons.map((row) => row.identifier.split(" ")[1])).toEqual([
-      "reason=password-change",
-      "reason=password-reset",
-    ])
+    expect(await revoked(afterChange)).toEqual([true, true])
+    expect(await revoked(bobs)).toEqual([false, false])
+    for (
+      const type of [
+        AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED,
+        AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
+      ]
+    ) {
+      const reasons = await auditRows(sql, ada.userId, type)
+      expect(reasons.map((row) => row.identifier.split(" ")[1]), `${type}`).toEqual([
+        "reason=password-change",
+        "reason=password-reset",
+      ])
+    }
   })
 })
 
@@ -1284,13 +1328,11 @@ Deno.test("a revoked token no longer counts against the cap: the person can crea
   await withSchema(async (sql) => {
     const app = await buildApp(sql)
     const ada = await signUp(app, "ada@example.com")
-    const tokens = []
-    for (let index = 0; index < API_TOKENS_MAX; index += 1) {
-      tokens.push(await createToken(app, ada, { name: `Script ${index}` }))
-    }
+    const token = await createToken(app, ada)
+    await fillTokens(app, ada, API_TOKENS_MAX - 1)
     expect(await createStatus(app, ada, ada.groupId)).toBe(409)
 
-    const revoke = await app.app.request(`${API}/tokens/${tokens[0].id}`, {
+    const revoke = await app.app.request(`${API}/tokens/${token.id}`, {
       method: "DELETE",
       headers: browser(ada.cookie),
     })

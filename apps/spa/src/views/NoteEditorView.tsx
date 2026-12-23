@@ -1,21 +1,22 @@
 import { signal, useSignal } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { canMutateNotes } from "@domain/groups"
+import { canWrite } from "@domain/groups"
 import { type NoteDialog, NoteEditorScreen } from "@ui/note-editor-screen.tsx"
-import { ATTACH_BUTTON_ID } from "@ui/note-attachments.tsx"
-import { attachmentsStore } from "../state/attachments.ts"
+import { ATTACH_BUTTON_ID } from "@ui/record-attachments.tsx"
+import { noteAttachmentsStore } from "../state/attachments.ts"
 import { moveTargetsOf } from "@ui/notes-screen.tsx"
 import { NOTE_PATHS } from "@ui/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { membersStore } from "../state/members.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { notesStore } from "../state/notes.ts"
 import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { tagsStore } from "../state/tags.ts"
 import { selectionStore } from "../state/selection.ts"
-import { filesOn, OfflineStatus } from "../modules.ts"
+import { filesOn, OfflineStatus, watchNotesQueue } from "../modules.ts"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { isSpaPath } from "./spa-paths.ts"
@@ -51,7 +52,7 @@ function openDownload(url: string, type: string): void {
  * note in another of the person's groups names that group and offers "Switch to <group>", which
  * selects it through the group store's own command, and the note then opens. Any other note is
  * "not found", whether it does not exist or sits in a group the person is not in. Leaving with
- * unsaved text asks first.
+ * unsaved text, or with a file not uploaded yet, asks first.
  *
  * A plan whose file or storage cap is 0 gets no "Attach files" and no palette command to attach;
  * files already on the note stay listed. `planSources` is where that plan is read, which tests
@@ -69,15 +70,18 @@ export function NoteEditorView(
       void store.open(groupId, noteId)
       void tagsStore.open(groupId)
       void membersStore.open(groupId)
-      if (filesOn()) void attachmentsStore.open(groupId, noteId)
+      if (filesOn()) void noteAttachmentsStore.open(groupId, noteId)
     }
   }, [groupId, noteId])
   // Files that waited for the network upload once it is back.
   useEffect(() => {
-    const flush = () => void attachmentsStore.flush()
+    const flush = () => void noteAttachmentsStore.flush()
     addEventListener("online", flush)
     return () => removeEventListener("online", flush)
   }, [])
+  // Files of a note created offline wait for its create: each change to the queue sends them once
+  // it has left. Watching the layer itself covers one that starts after the page.
+  useEffect(() => watchNotesQueue(() => void noteAttachmentsStore.flush()), [])
 
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
@@ -101,12 +105,12 @@ export function NoteEditorView(
   const saved = editing ? store.notes.value.find((note) => note.id === editing.id) : undefined
   const youId = sessionState.value.user?.id ?? null
   const members = membersStore.groupId.value === groupId ? membersStore.members.value : null
-  const canWrite = membership !== undefined && canMutateNotes(membership.role)
+  const writable = membership !== undefined && canWrite(membership.role)
   // With files off the editor draws no Attachments section: every upload would only fail.
-  const attachments = filesOn() && attachmentsStore.groupId.value === groupId
-    ? attachmentsStore
+  const attachments = filesOn() && noteAttachmentsStore.groupId.value === groupId
+    ? noteAttachmentsStore
     : null
-  const moveTargets = membership && canMutateNotes(membership.role)
+  const moveTargets = membership && canWrite(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
     : []
   // The palette opens the page menu's dialogs through the screen, once the palette has closed.
@@ -119,7 +123,7 @@ export function NoteEditorView(
   const canAttach = !usePlanRefusals(groupId, planSources).attachments
   useEffect(() => {
     noteEditorPageActions.value = offeredNoteActions({
-      canWrite,
+      canWrite: writable,
       noteOpen: shownId !== null && saved !== undefined,
       creating,
       canMove,
@@ -144,7 +148,7 @@ export function NoteEditorView(
       move: () => openDialog(`move`),
     })
     return () => noteEditorPageActions.value = null
-  }, [canWrite, creating, canMove, canAttach, shownId, saved, membership?.name, t])
+  }, [writable, creating, canMove, canAttach, shownId, saved, membership?.name, t])
   // A route change focuses the loading page's heading, which the note's own heading then replaces,
   // leaving focus on the page body. Once the note shows, lost focus goes to its heading.
   const wasLoading = useRef(loading)
@@ -165,9 +169,7 @@ export function NoteEditorView(
             onReview={(id) => reviewChanges(id, navigate)}
           />
         )}
-        group={membership
-          ? { id: membership.id, name: membership.name, canWrite: canMutateNotes(membership.role) }
-          : null}
+        group={membership ? { id: membership.id, name: membership.name, canWrite: writable } : null}
         loading={loading}
         notFound={missing || (!creating && editing === null && listError !== null)}
         elsewhere={missing && elsewhereGroup ? { name: elsewhereGroup.name } : null}
@@ -226,7 +228,7 @@ export function NoteEditorView(
           if (creating) {
             const note = await store.create()
             if (!note) return
-            void attachmentsStore.created(note.id)
+            void noteAttachmentsStore.created(note.id)
             toasts.success({
               title: t.t(`NoteEditorView.createdTitle`),
               body: t.t(`NoteEditorView.created`, { title: isolate(note.title) }),
@@ -241,7 +243,9 @@ export function NoteEditorView(
               body: t.t(`NoteEditorView.saved`, { title: isolate(title) }),
               dataE2E: "note-saved",
             })
-            navigate(NOTE_PATHS.list)
+            const toList = () => navigate(NOTE_PATHS.list)
+            if (filesOn() && noteAttachmentsStore.unsent.peek()) leaveGuard.navigate(toList)
+            else toList()
           }
         }}
         onReloadLatest={() => void store.reloadLatest()}
@@ -266,9 +270,10 @@ export function NoteEditorView(
         navigate={navigate}
       />
       <UnsavedGuard
-        when={store.unsaved.value}
+        when={store.unsaved.value || (filesOn() && noteAttachmentsStore.unsent.value)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           message: t.t(`NoteEditorView.unsaved`),
         }}

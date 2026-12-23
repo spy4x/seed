@@ -2,11 +2,14 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
-import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+import { authFailureKey, AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+import appEn from "@i18n/app/en.ts"
 import { FORM_ACTIONS, SCREEN_PATHS } from "./progressive.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
+import { BOT_CHECK_FIELD } from "@domain/identity"
 import { SubscribeForm, SubscriptionConfirmScreen, UnsubscribeScreen } from "./subscribe-screen.tsx"
+import { SignInCodeScreen } from "./sign-in-code-screen.tsx"
 
 /** One `<form>` in rendered HTML: its attributes and the names of the fields it submits. */
 interface RenderedForm {
@@ -119,6 +122,57 @@ describe("AuthScreen links", () => {
   })
 })
 
+describe("AuthScreen copy", () => {
+  /** The rendered text of `node`, tags dropped and the server's entities read back. */
+  const text = (node: VNode) =>
+    renderToString(node).replace(/<[^>]*>/g, " ").replaceAll("&#39;", "'").replaceAll("&amp;", "&")
+
+  it("titles and describes each screen with its own words", () => {
+    const shown = {
+      "sign-in": text(<AuthScreen {...authDefaults} />),
+      "sign-up": text(<AuthScreen {...authDefaults} screen="sign-up" />),
+      "one-time-code": text(<AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired />),
+    }
+    const own = {
+      "sign-in": [appEn["AuthScreen.signInTitle"], appEn["AuthScreen.signInDescription"]],
+      "sign-up": [appEn["AuthScreen.signUpTitle"], appEn["AuthScreen.signUpDescription"]],
+      "one-time-code": [appEn["AuthScreen.codeTitle"], appEn["AuthScreen.codeDescription"]],
+    }
+    for (const [screen, html] of Object.entries(shown)) {
+      for (const [other, words] of Object.entries(own)) {
+        for (const message of words) {
+          expect({ screen, message, shown: html.includes(message) })
+            .toEqual({ screen, message, shown: screen === other })
+        }
+      }
+    }
+  })
+
+  it("tells a person who followed an invitation what each screen does for it", () => {
+    const next = "/invite/abc"
+    const signIn = text(<AuthScreen {...authDefaults} next={next} />)
+    const signUp = text(<AuthScreen {...authDefaults} screen="sign-up" next={next} />)
+    expect(signIn).toContain(appEn["AuthScreen.invitedTitle"])
+    expect(signIn).toContain(appEn["AuthScreen.invitedSignIn"])
+    expect(signIn).not.toContain(appEn["AuthScreen.invitedSignUp"])
+    expect(signUp).toContain(appEn["AuthScreen.invitedTitle"])
+    expect(signUp).toContain(appEn["AuthScreen.invitedSignUp"])
+    expect(signUp).not.toContain(appEn["AuthScreen.invitedSignIn"])
+  })
+
+  it("names each screen's own failure for an attempt that failed without a message", () => {
+    expect({
+      "sign-in": authFailureKey("sign-in"),
+      "sign-up": authFailureKey("sign-up"),
+      "one-time-code": authFailureKey("one-time-code"),
+    }).toEqual({
+      "sign-in": `AuthScreen.signInFailed`,
+      "sign-up": `AuthScreen.signUpFailed`,
+      "one-time-code": `AuthScreen.codeFailed`,
+    })
+  })
+})
+
 describe("ForgotPasswordScreen links", () => {
   const props = { email: "", onEmailChange: () => {}, error: null, pending: false }
 
@@ -149,14 +203,19 @@ describe("ResetPasswordScreen links", () => {
 describe("SubscribeForm without JavaScript", () => {
   const props = { email: "", onEmailChange: () => {}, list: "news", error: null, pending: false }
 
-  it("posts the address and the list to the subscribe route", () => {
-    const node = <SubscribeForm {...props} sent={false} />
+  it("posts the address, the list and the page's ticket to the subscribe route", () => {
+    const node = <SubscribeForm {...props} ticket="signed-ticket" sent={false} />
     const surface = noScriptSurface(node)
-    expect(surface.forms).toEqual([
-      { action: FORM_ACTIONS.subscribe, method: "post", fields: schemaKeys(subscribeSchema) },
-    ])
+    // The bot-check token is the one field the page does not render: Cloudflare's script adds it.
+    const fields = schemaKeys(subscribeSchema).filter((key) => key !== BOT_CHECK_FIELD)
+    expect(surface.forms).toEqual([{ action: FORM_ACTIONS.subscribe, method: "post", fields }])
     expect(surface.scriptOnlyButtons).toEqual([])
     expect(renderToString(node)).toContain(`name="list" value="news"`)
+    expect(renderToString(node)).toContain(`name="ticket" value="signed-ticket"`)
+  })
+
+  it("renders no ticket field when the page could not get one", () => {
+    expect(renderToString(<SubscribeForm {...props} sent={false} />)).not.toContain(`"ticket"`)
   })
 
   it("says the link is on its way and asks nothing more once it is sent", () => {
@@ -375,5 +434,81 @@ describe("signed-out cards' layout", () => {
       expect({ name, links: links.length }).toEqual({ name, links: 1 })
       expect({ name, full: /\bw-full\b/.test(links[0] ?? "") }).toEqual({ name, full: true })
     }
+  })
+})
+
+describe("the bot check's widget", () => {
+  const botCheck = { siteKey: "1x00000000000000000000AA", label: "Bot check" }
+  const WIDGET = `aria-label="Bot check"`
+  /** Where `marker` first appears in `html`, failing loudly when it does not. */
+  const at = (html: string, marker: string) => {
+    const index = html.indexOf(marker)
+    if (index < 0) throw new Error(`${marker} is not on the page`)
+    return index
+  }
+
+  it("sits in the sign-up form, before its submit button", () => {
+    const html = renderToString(
+      <AuthScreen {...authDefaults} screen="sign-up" botCheck={botCheck} />,
+    )
+    const slot = at(html, `data-e2e="auth-form-before-submit"`)
+    expect(at(html, WIDGET)).toBeGreaterThan(slot)
+    expect(at(html, `type="submit"`)).toBeGreaterThan(at(html, WIDGET))
+  })
+
+  it("sits on sign-in right before the button that mails a code, outside the password form", () => {
+    const html = renderToString(
+      <AuthScreen {...authDefaults} botCheck={botCheck} onEmailLink={() => {}} />,
+    )
+    expect(html).not.toContain(`data-e2e="auth-form-before-submit"`)
+    expect(at(html, `data-e2e="link-sign-in"`)).toBeGreaterThan(at(html, WIDGET))
+    expect(at(html, WIDGET)).toBeGreaterThan(at(html, `</form>`))
+  })
+
+  it("stays off sign-in without a mailed code and off the one-time code step", () => {
+    expect(renderToString(<AuthScreen {...authDefaults} botCheck={botCheck} />))
+      .not.toContain(WIDGET)
+    expect(
+      renderToString(
+        <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired botCheck={botCheck} />,
+      ),
+    ).not.toContain(WIDGET)
+  })
+
+  it("sits before the forgot-password form's submit button", () => {
+    const html = renderToString(
+      <ForgotPasswordScreen
+        email=""
+        onEmailChange={() => {}}
+        error={null}
+        pending={false}
+        botCheck={botCheck}
+      />,
+    )
+    expect(at(html, `type="submit"`)).toBeGreaterThan(at(html, WIDGET))
+  })
+
+  it("asks for the check again on a dead code, since a new request needs a new token", () => {
+    const nothing = () => {}
+    const html = renderToString(
+      <SignInCodeScreen
+        email="ada@example.com"
+        onEmailChange={nothing}
+        sentTo="ada@example.com"
+        dead
+        fieldError={null}
+        error={null}
+        pending={false}
+        onSubmit={nothing}
+        codeError={null}
+        checking={false}
+        onCode={nothing}
+        resending={false}
+        onResend={nothing}
+        onDifferentAddress={nothing}
+        botCheck={botCheck}
+      />,
+    )
+    expect(at(html, `data-e2e="code-dead-new"`)).toBeGreaterThan(at(html, WIDGET))
   })
 })

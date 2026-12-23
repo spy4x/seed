@@ -30,6 +30,7 @@ function webhook(
 ) {
   const applied: BillingEvent[] = []
   const logged: string[] = []
+  const details: unknown[] = []
   const app = new Hono<APIContext>()
   app.route(
     "/webhooks/billing",
@@ -39,7 +40,10 @@ function webhook(
         applied.push(event)
         return apply ? apply(event) : Promise.resolve("applied")
       },
-      log: (message) => logged.push(message),
+      log: (message, detail) => {
+        logged.push(message)
+        details.push(detail)
+      },
     }),
   )
   const post = (body: string, signature: string | null) =>
@@ -48,7 +52,7 @@ function webhook(
       headers: signature === null ? {} : { "stripe-signature": signature },
       body,
     })
-  return { applied, logged, post }
+  return { applied, logged, details, post }
 }
 
 describe("the billing webhook", () => {
@@ -93,6 +97,21 @@ describe("the billing webhook", () => {
 
     expect(response.status).toBe(200)
     expect(applied).toEqual([])
+  })
+
+  it("answers 500 to an event from an endpoint on another API release and logs both releases", async () => {
+    const { applied, logged, details, post } = webhook()
+    const body = subscriptionEvent({ reference: groupId })
+      .replace(`"2026-09-30.endive"`, `"2025-03-31.basil"`)
+
+    const response = await post(body, await stripeSignature(body))
+
+    expect(response.status).toBe(500)
+    expect(applied).toEqual([])
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toMatch(/^error: /)
+    expect(String(details[0])).toContain(`2025-03-31.basil`)
+    expect(String(details[0])).toContain(`.endive`)
   })
 
   it("answers a signed event of a kind it does not handle with 200 and applies nothing", async () => {
@@ -142,6 +161,35 @@ describe("the billing webhook", () => {
     })
     expect("subscription" in applied[0] && applied[0].subscription).not.toHaveProperty("period")
     expect(logged).toEqual(["warn: billing event bills a price no plan maps to"])
+  })
+
+  it("logs a purchase that names no group of this app as a warning and answers 200", async () => {
+    const event: BillingEvent = {
+      id: "evt_purchase",
+      type: BillingEventType.PurchaseCompleted,
+      occurredAt: new Date("2026-12-01T10:00:00Z"),
+      purchase: {
+        checkoutId: "cs_1",
+        productId: "credits",
+        quantity: 1,
+        customerId: null,
+        paymentId: "pi_1",
+        reference: null,
+        amount: 500,
+        currency: "eur",
+        decimals: 2,
+      },
+    }
+    const { logged, details, post } = webhook({
+      apply: () => Promise.resolve("ignored"),
+      provider: (fake) => ({ ...fake, parseEvent: () => Promise.resolve({ ok: true, event }) }),
+    })
+
+    const response = await post("{}", "t=1,v1=unchecked")
+
+    expect(response.status).toBe(200)
+    expect(logged).toEqual(["warn: billing purchase names no group"])
+    expect(details).toEqual([{ eventId: "evt_purchase", checkoutId: "cs_1" }])
   })
 
   describe("re-reading the subscription from the provider", () => {

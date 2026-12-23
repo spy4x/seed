@@ -25,7 +25,11 @@ import {
   resendSignInCode,
   verifySignInCode,
 } from "../state/auth.ts"
-import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
+import {
+  clearHandedOffAddress,
+  handOffAddress,
+  takeHandedOffAddress,
+} from "../state/address-handoff.ts"
 import {
   forgetSentCode,
   readSentCode,
@@ -39,8 +43,25 @@ import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
 import { emailStore } from "../state/email.ts"
 import { notesOn } from "../modules.ts"
+import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
+import { BOT_CHECK_ACTIONS } from "@domain/identity"
 import { useAppText } from "@ui/i18n.ts"
+import { type Message, messageText } from "@ui/message.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+
+/**
+ * The message of a refused request of a code step, or the offline key when it never left;
+ * `fallback` is the key said when the API named no reason.
+ */
+export function codeFailureMessage(
+  answer: CodeRequestAnswer | CodeStepAnswer,
+  fallback: string = SIGN_IN_CODE_MESSAGES.sendFailed,
+): Message | null {
+  if (answer.ok) return null
+  if ("offline" in answer && answer.offline) return { key: SIGN_UP_OFFLINE }
+  if ("refusal" in answer && answer.refusal) return { error: answer.refusal }
+  return ("error" in answer && answer.error) ? { text: answer.error } : { key: fallback }
+}
 
 /**
  * The message of a refused request of a code step, or the offline one when it never left, in the
@@ -51,9 +72,7 @@ export function codeFailure(
   answer: CodeRequestAnswer | CodeStepAnswer,
   fallback: string = SIGN_IN_CODE_MESSAGES.sendFailed,
 ): string {
-  if (answer.ok) return ""
-  if ("offline" in answer && answer.offline) return t.t(SIGN_UP_OFFLINE)
-  return ("error" in answer && answer.error) || t.t(fallback)
+  return messageText(t, codeFailureMessage(answer, fallback)) ?? ""
 }
 
 /** When a new code may be asked for after `sent`, or `undefined` when nothing was sent here. */
@@ -87,9 +106,9 @@ export function SignInCodeView() {
   const [sent, setSent] = useState(readSentCode)
   const [email, setEmail] = useState(() => takeHandedOffAddress() ?? sent?.email ?? "")
   const [dead, setDead] = useState(false)
-  const [fieldError, setFieldError] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [codeError, setCodeError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useState<Message | null>(null)
+  const [error, setError] = useState<Message | null>(null)
+  const [codeError, setCodeError] = useState<Message | null>(null)
   const [pending, setPending] = useState(false)
   const [checking, setChecking] = useState(false)
   const [resending, setResending] = useState(false)
@@ -136,6 +155,11 @@ export function SignInCodeView() {
 
   // The address form's honeypot value: a request made again for a dead code sends it too.
   const honeypot = useRef("")
+  // True only when "Back to sign in" just handed an address over for this tab's next page.
+  const handingOff = useRef(false)
+  useEffect(() => () => {
+    if (!handingOff.current) clearHandedOffAddress()
+  }, [])
 
   const submit = async (trap: string) => {
     honeypot.current = trap
@@ -148,8 +172,16 @@ export function SignInCodeView() {
     const kept = answer.ok ? await readWaitingSignInCode() : null
     setPending(false)
     if (answer.ok) return markSent(kept || address)
-    if (answer.field) setFieldError(answer.error || t.t(SIGN_IN_CODE_MESSAGES.sendFailed))
-    else setError(codeFailure(t, answer))
+    if (refuseBotCheck(BOT_CHECK_ACTIONS.signInCode, answer.refusal)) return
+    if (answer.field) {
+      setFieldError(
+        answer.refusal
+          ? { error: answer.refusal }
+          : answer.error
+          ? { text: answer.error }
+          : { key: SIGN_IN_CODE_MESSAGES.sendFailed },
+      )
+    } else setError(codeFailureMessage(answer))
   }
 
   const resend = async () => {
@@ -162,7 +194,8 @@ export function SignInCodeView() {
     setResending(false)
     if (answer.ok) return markSent(sent.email)
     if ("dead" in answer && answer.dead) return setDead(true)
-    setCodeError(codeFailure(t, answer))
+    if (refuseBotCheck(BOT_CHECK_ACTIONS.signInCode, answer.refusal)) return
+    setCodeError(codeFailureMessage(answer))
   }
 
   const check = async (code: string) => {
@@ -187,7 +220,7 @@ export function SignInCodeView() {
     setChecking(false)
     if ("guestTaken" in result) navigate(GUEST_PATHS.keepTaken, { replace: true })
     else if (result.dead) setDead(true)
-    else setCodeError(codeFailure(t, result, SIGN_IN_CODE_MESSAGES.checkFailed))
+    else setCodeError(codeFailureMessage(result, SIGN_IN_CODE_MESSAGES.checkFailed))
   }
 
   return (
@@ -196,12 +229,12 @@ export function SignInCodeView() {
       onEmailChange={setEmail}
       sentTo={sent?.email ?? null}
       dead={dead}
-      fieldError={fieldError}
-      error={error}
+      fieldError={messageText(t, fieldError)}
+      error={messageText(t, error)}
       pending={pending}
       onSubmit={(trap) => void submit(trap)}
       guest={guest}
-      codeError={codeError}
+      codeError={messageText(t, codeError)}
       checking={checking}
       onCode={(code) => void check(code)}
       readyAt={readyAtOf(sent)}
@@ -217,12 +250,18 @@ export function SignInCodeView() {
       }}
       onBackToSignIn={() => {
         const typed = email.trim()
-        if (typed) handOffAddress(typed)
+        if (typed) {
+          handingOff.current = true
+          handOffAddress(typed)
+        } else {
+          clearHandedOffAddress()
+        }
       }}
       next={next}
       navigate={navigate}
       signedIn={signedIn && fixedEmail === undefined}
       fixedEmail={fixedEmail}
+      botCheck={botCheckProps(BOT_CHECK_ACTIONS.signInCode, t)}
     />
   )
 }

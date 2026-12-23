@@ -1,7 +1,5 @@
 # Ids
 
-> Also on the website: [seedsaas.com/docs/ids](https://seedsaas.com/docs/ids).
-
 This page says how Seed makes ids, why every one is a UUID version 7, and what a secret uses
 instead.
 
@@ -30,8 +28,8 @@ age. A version 4 id is random and scatters over the index.
 | Test fixtures         | Throwaway schemas and e-mail addresses                                         |
 
 A name cut from an id takes its end, `uuidV7().slice(-8)`. Its start is the clock and repeats for
-about a minute. For the same reason, the profile page labels a device by the last eight characters
-of its id.
+about a minute. A push device is not labelled by its id at all: the profile and the admin app name
+it after the browser of the session that added it ("Firefox on Linux").
 
 ## Who makes the id
 
@@ -42,6 +40,17 @@ SQL never makes an id: the application passes it in, and no `uuid` column has a 
 18 has `uuidv7()`, so SQL may make one where no caller needs to know it first. Nothing here does
 yet.
 
+## Sign-in tables keep integer ids
+
+The sign-in tables number their rows with integers, and they keep doing so. `auth_users`,
+`auth_keys` and `auth_sessions` take their schema from the auth package of `@spy4x/server`.
+`users.id` is the id of the person's `auth_users` row, and `auth_audits` had integer ids before
+this rule. A passkey's row in `auth_passkeys` has no id of its own: it takes the id of its
+`auth_keys` row (`key_id`).
+
+A new `auth_*` table takes its id the same way: from the auth package's schema, or from the row it
+belongs to. Every other new table uses a UUID version 7.
+
 ## A secret is not an id
 
 A secret is a value that alone lets its holder in: a session token, a private share link, an API
@@ -51,12 +60,11 @@ may need `randomBase64Url()` from `@spy4x/platform/tokens` instead.
 That choice is the owner's. If you find a secret made as a UUID, leave the call as it is and ask.
 Name the value and what a correct guess would give.
 
-Two values still wait on that decision. Each is a version 4 UUID from Web Crypto:
+One value still waits on that decision. It is a version 4 UUID from Web Crypto:
 
-| File                           | Value                                                                 |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `apps/worker/demo/seed.ts`     | The cookie secret of the seed script's own session manager            |
-| `libs/server/billing/setup.ts` | The webhook secret of the billing client in a process with no webhooks |
+| File                       | Value                                                      |
+| -------------------------- | ---------------------------------------------------------- |
+| `apps/worker/demo/seed.ts` | The cookie secret of the seed script's own session manager |
 
 Code that already makes a value that is no id stays as it is. That covers a password hash, a
 salt, a nonce, a key, a code and a `randomBase64Url()` token such as an invitation link's.

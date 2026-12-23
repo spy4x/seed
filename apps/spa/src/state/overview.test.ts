@@ -122,6 +122,26 @@ describe("overview store", () => {
     expect(asked).toEqual([total.operation, added.operation])
   })
 
+  it("leaving and returning reads every widget again", async () => {
+    let calls = 0
+    const store = createOverviewStore({
+      query: () => Promise.resolve({ current: ++calls, previous: null } as never),
+    })
+
+    store.open(october, [total])
+    await settle()
+    store.reset()
+    store.open(october, [total])
+    await settle()
+
+    expect(calls).toBe(2)
+    expect(store.loads.value[total.id]).toEqual({
+      status: "ready",
+      data: { current: 2, previous: null },
+      savedAt: null,
+    })
+  })
+
   it("keeps one copy per widget on the device, for the last range read", async () => {
     const entries = new Map<string, { value: unknown; savedAt: number }>()
     const store = createOverviewStore(

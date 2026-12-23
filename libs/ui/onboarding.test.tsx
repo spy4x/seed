@@ -166,7 +166,7 @@ describe("first-steps card", () => {
   it("draws its action as a secondary button, so the page header keeps the one filled button", async () => {
     await mount()
 
-    expect(control("Verify email").className).not.toMatch(/\bbg-accent-900\b/)
+    expect(control("Verify email").className).not.toMatch(/\bbg-primary-fill\b/)
   })
 
   it("ticks a step when its fact arrives and moves the action to the next open step", async () => {

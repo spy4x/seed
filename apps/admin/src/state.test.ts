@@ -8,14 +8,23 @@ import {
 } from "@platform/palette-recent.ts"
 import { languages } from "./i18n.ts"
 import { type User, UserMFAStatus, UserRole } from "@domain/identity"
+import { REALTIME_USER_HEADER } from "@spy4x/realtime/operations"
 import {
   type AdminApi,
   type AdminApiResult,
   adminFetch,
+  adminHttp,
+  type AdminStore,
   createAdminStore,
   operatorName,
   readOperatorEmail,
 } from "./state.ts"
+
+/** Where the store keeps a sign-out the server has not accepted yet. */
+const OWED = `admin:sign-out-owed`
+
+/** A palette whose recent picks the test does not look at. */
+const forgetNothing = { forget: () => {} }
 
 const operator = {
   id: 7,
@@ -42,7 +51,9 @@ function fakeApi(answers: Partial<AdminApi> = {}) {
       otp,
     ) => (calls.push(["oneTimeCode", otp]),
       answers.oneTimeCode?.(otp) ?? Promise.resolve(ok(operator))),
-    signOut: () => (calls.push(["signOut"]), Promise.resolve(ok({}))),
+    signOut: (
+      userId,
+    ) => (calls.push(["signOut", userId]), answers.signOut?.(userId) ?? Promise.resolve(ok({}))),
     fetch: <T>(
       path: string,
       init?: RequestInit,
@@ -119,14 +130,178 @@ it("a module's call that cannot reach the server answers the general failure", a
   expect(store.session.value.step).toBe("signed-in")
 })
 
-it("signing out ends the session even when the server cannot be reached", async () => {
-  const { api } = fakeApi()
-  api.signOut = () => Promise.reject(new TypeError("Failed to fetch"))
-  const store = createAdminStore(api)
+it("signing out offline owes the sign-out, and a reload sends it and stays signed out", async () => {
+  const flags = memoryStorage()
+  const offline = fakeApi({ signOut: () => Promise.reject(new TypeError("Failed to fetch")) })
+  const store = createAdminStore(offline.api, forgetNothing, flags)
   await store.start()
   await store.signOut()
   expect(store.session.value.step).toBe("credentials")
   expect(store.session.value.user).toBe(null)
+  expect(flags.getItem(OWED)).toBe(`{"userId":7}`)
+
+  const online = fakeApi()
+  const reloaded = createAdminStore(online.api, forgetNothing, flags)
+  await reloaded.start()
+  expect(online.calls).toEqual([["signOut", 7]])
+  expect(reloaded.session.value.step).toBe("credentials")
+  expect(flags.getItem(OWED)).toBe(null)
+})
+
+it("a sign-out the server ended owes nothing", async () => {
+  const flags = memoryStorage()
+  const { api, calls } = fakeApi()
+  const store = createAdminStore(api, forgetNothing, flags)
+  await store.start()
+  await store.signOut()
+  expect(calls).toEqual([["me"], ["signOut", 7]])
+  expect(store.session.value.step).toBe("credentials")
+  expect(flags.getItem(OWED)).toBe(null)
+})
+
+it("a sign-out the server answers with 401 owes nothing, so it cannot end another operator's session", async () => {
+  const flags = memoryStorage()
+  const { api } = fakeApi({ signOut: () => Promise.resolve(fail(401, "Unauthorized")) })
+  const store = createAdminStore(api, forgetNothing, flags)
+  await store.start()
+  await store.signOut()
+  expect(store.session.value.step).toBe("credentials")
+  expect(flags.getItem(OWED)).toBe(null)
+})
+
+it("a sign-out the server fails owes it, naming the operator, or nobody at the code step", async () => {
+  const failing = { signOut: () => Promise.resolve(fail(503, "Service Unavailable")) }
+  const flags = memoryStorage()
+  const store = createAdminStore(fakeApi(failing).api, forgetNothing, flags)
+  await store.start()
+  await store.signOut()
+  expect(store.session.value.step).toBe("credentials")
+  expect(flags.getItem(OWED)).toBe(`{"userId":7}`)
+
+  const codeFlags = memoryStorage()
+  const pending = createAdminStore(
+    fakeApi({
+      ...failing,
+      me: () => Promise.resolve(ok({ secondFactor: "Pending" as const }, 202)),
+    })
+      .api,
+    forgetNothing,
+    codeFlags,
+  )
+  await pending.start()
+  await pending.signOut()
+  expect(pending.session.value.step).toBe("credentials")
+  expect(codeFlags.getItem(OWED)).toBe(`1`)
+})
+
+it("a start whose owed sign-out the server refuses with 401 clears it and reads the session", async () => {
+  const unauthorized = () => Promise.resolve(fail<never>(401, "Unauthorized"))
+  for (
+    const [me, step] of [
+      [undefined, "signed-in"],
+      [unauthorized, "credentials"],
+    ] as const
+  ) {
+    const flags = memoryStorage({ [OWED]: `{"userId":7}` })
+    const { api, calls } = fakeApi({ signOut: unauthorized, me })
+    const store = createAdminStore(api, forgetNothing, flags)
+    await store.start()
+    expect(calls).toEqual([["signOut", 7], ["me"]])
+    expect(store.session.value.step).toBe(step)
+    expect(flags.getItem(OWED)).toBe(null)
+  }
+})
+
+it("a start whose owed sign-out still fails keeps it and stays signed out without reading the session", async () => {
+  for (
+    const signOut of [
+      () => Promise.resolve(fail(503, "Service Unavailable")),
+      () => Promise.reject(new TypeError("Failed to fetch")),
+    ]
+  ) {
+    const flags = memoryStorage({ [OWED]: `{"userId":7}` })
+    const { api, calls } = fakeApi({ signOut })
+    const store = createAdminStore(api, forgetNothing, flags)
+    await store.start()
+    expect(calls).toEqual([["signOut", 7]])
+    expect(store.session.value).toEqual({
+      step: "credentials",
+      user: null,
+      busy: false,
+      error: null,
+    })
+    expect(flags.getItem(OWED)).toBe(`{"userId":7}`)
+  }
+})
+
+it("a start that owes nothing reads the session and sends no sign-out", async () => {
+  const { api, calls } = fakeApi()
+  const store = createAdminStore(api, forgetNothing, memoryStorage())
+  await store.start()
+  expect(calls).toEqual([["me"]])
+  expect(store.session.value.step).toBe("signed-in")
+})
+
+it("an owed sign-out that names nobody, or cannot be read, is sent with no user", async () => {
+  for (const owed of [`1`, `not json`]) {
+    const flags = memoryStorage({ [OWED]: owed })
+    const { api, calls } = fakeApi()
+    await createAdminStore(api, forgetNothing, flags).start()
+    expect(calls).toEqual([["signOut", undefined]])
+    expect(flags.getItem(OWED)).toBe(null)
+  }
+})
+
+it("signing in or sending the code clears an owed sign-out", async () => {
+  const flags = memoryStorage({ [OWED]: `{"userId":3}` })
+  const store = createAdminStore(fakeApi().api, forgetNothing, flags)
+  await store.signIn({ login: "ops@example.com", password: "right" })
+  expect(store.session.value.step).toBe("signed-in")
+  expect(flags.getItem(OWED)).toBe(null)
+
+  flags.setItem(OWED, `1`)
+  store.session.value = { step: "one-time-code", user: null, busy: false, error: null }
+  await store.oneTimeCode("123456")
+  expect(store.session.value.step).toBe("signed-in")
+  expect(flags.getItem(OWED)).toBe(null)
+})
+
+it("any 401 forgets the palette's recent picks and opened records of the expired session", async () => {
+  const unauthorized = () => Promise.resolve(fail<never>(401, "Unauthorized"))
+  const cases: [Partial<AdminApi>, (store: AdminStore) => Promise<unknown>][] = [
+    [{ fetch: unauthorized }, async (store) => {
+      await store.start()
+      await store.request(`/api/admin/stats`)
+    }],
+    [{ me: unauthorized }, (store) => store.start()],
+    [{ oneTimeCode: unauthorized }, (store) => store.oneTimeCode("123456")],
+  ]
+  for (const [answers, act] of cases) {
+    const storage = memoryStorage()
+    const recent = createPaletteRecent(storage)
+    recent.open({ kind: `user`, id: `42`, name: `Ada Lovelace` })
+    const store = createAdminStore(fakeApi(answers).api, recent, memoryStorage())
+    await act(store)
+    expect(store.session.value.step).toBe("credentials")
+    expect(storage.getItem(PALETTE_RECENT_KEY)).toBe(null)
+    expect(storage.getItem(PALETTE_OPENED_KEY)).toBe(null)
+  }
+})
+
+it("the sign-out call names the user it signs out, and nobody when given none", async () => {
+  const real = globalThis.fetch
+  const sent: (string | null)[] = []
+  globalThis.fetch = (_input, init) => {
+    sent.push(new Headers(init?.headers).get(REALTIME_USER_HEADER))
+    return Promise.resolve(Response.json({ success: true }))
+  }
+  try {
+    await adminHttp.signOut(7)
+    await adminHttp.signOut()
+  } finally {
+    globalThis.fetch = real
+  }
+  expect(sent).toEqual([`7`, null])
 })
 
 it("signing out forgets the palette's recent picks and opened records, so the next operator sees none", async () => {
@@ -135,7 +310,7 @@ it("signing out forgets the palette's recent picks and opened records, so the ne
   const recent = createPaletteRecent(storage)
   recent.open({ kind: `user`, id: `42`, name: `Ada Lovelace` })
   recent.open({ kind: `group`, id: `0199c3a0-0000-7000-8000-000000000001`, name: `Family` })
-  const store = createAdminStore(api, recent)
+  const store = createAdminStore(api, recent, memoryStorage())
   await store.start()
   await store.signOut()
   expect(recent.opened.value).toEqual([])

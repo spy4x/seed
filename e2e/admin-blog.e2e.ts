@@ -155,8 +155,10 @@ test("an operator writes, previews, schedules, publishes, moves and deletes a po
     await expect(ops.getByRole("alertdialog")).toContainText(
       `Links to /blog/${slug} keep working: they redirect to the new URL.`,
     )
+    // Focus starts in the field, and Enter submits.
+    await expect(ops.locator("[data-e2e=admin-blog-new-slug]")).toBeFocused()
     await ops.locator("[data-e2e=admin-blog-new-slug]").fill(moved)
-    await ops.getByRole("button", { name: "Change URL", exact: true }).click()
+    await ops.keyboard.press("Enter")
     await expect(ops.locator("[data-e2e=admin-blog-slug]")).toHaveValue(moved)
     const old = await request.get(`${appBase}/api/blog/posts/${slug}`)
     expect(await old.json()).toEqual({ moved: { language: "en", slug: moved } })
@@ -205,6 +207,9 @@ test("an operator brings an earlier version of a post back from History, by the 
     const versions = history.getByRole("radio")
     await expect(versions).toHaveCount(2)
     await expect(history.locator("[data-e2e=admin-blog-history-body]")).toHaveText("Worse.")
+    // Focus is on the checked version, and the header has a ✕.
+    await expect(versions.first()).toBeFocused()
+    await expect(history.getByRole("button", { name: "Cancel" })).toHaveCount(2)
     const axe = await new AxeBuilder({ page: ops })
       .include("[data-e2e=admin-blog-history]")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
@@ -263,15 +268,85 @@ for (
       await ops.locator("[data-e2e=admin-blog-title-field]").fill(`Long link`)
       await ops.locator("[data-e2e=admin-blog-body]").fill(`Read ${url} first.`)
       expect(await width()).toBeLessThanOrEqual(390)
+      // A new post is English, so its body reads left to right even in an Arabic admin.
+      await expect(ops.locator("[data-e2e=admin-blog-body]")).toHaveAttribute("dir", "ltr")
 
       await ops.getByRole("tab", { name: preview }).click()
       await expect(ops.locator("[data-e2e=admin-blog-preview]")).toContainText(url)
+      await expect(ops.locator("[data-e2e=admin-blog-preview]")).toHaveAttribute("dir", "ltr")
       expect(await width()).toBeLessThanOrEqual(390)
     } finally {
       await admin?.close()
     }
   })
 }
+
+test("the list's table stays inside its card and shows a scheduled post's whole go-live date, at 1440 and 390 px (#859)", async ({ browser, request }) => {
+  let admin: BrowserContext | null = null
+  try {
+    const signedIn = await operatorPage(browser, request, {
+      viewport: { width: 1440, height: 900 },
+    })
+    admin = signedIn.admin
+    const ops = signedIn.ops
+    // Every column a real list has: an active channel adds Sharing, a long topic fills its
+    // column, and a long title gives a long address under it.
+    const suffix = uuidV7().slice(-6)
+    const title = `How we back up and restore a self-hosted SaaS in minutes ${suffix}`
+    const slug = title.toLowerCase().replaceAll(" ", "-")
+    await ops.goto(`${adminBase}/blog/channels/new`)
+    await ops.locator("[data-e2e=blog-channel-name]").fill(`E2E Mastodon ${suffix}`)
+    await ops.locator("[data-e2e=blog-channel-address]").fill("https://mastodon.example/@e2e")
+    await ops.locator("[data-e2e=blog-channel-save]").click()
+    await expect(ops).toHaveURL(`${adminBase}/blog/channels`)
+
+    await ops.goto(`${adminBase}/blog/new`)
+    await ops.locator("[data-e2e=admin-blog-title-field]").fill(title)
+    await ops.locator("[data-e2e=admin-blog-topic]").fill("Self-hosting and backups")
+    await ops.locator("[data-e2e=admin-blog-description]").fill("A post for later.")
+    await ops.locator("[data-e2e=admin-blog-body]").fill("Coming soon.")
+    await ops.getByRole("button", { name: "Add point" }).click()
+    await ops.getByLabel("Key point 1", { exact: true }).fill("Coming soon")
+    await ops.keyboard.press("ControlOrMeta+s")
+    await expect(ops).toHaveURL(/\/blog\/[0-9a-f-]{36}$/)
+    await ops.locator("[data-e2e=admin-blog-publish]").click()
+    const schedule = ops.getByRole("radio", { name: "Schedule" })
+    await ops.locator("label", { has: schedule }).click()
+    await ops.getByLabel("Date and time").fill("2031-03-04T10:00")
+    await ops.getByRole("button", { name: "Schedule" }).click()
+    await expect(ops.locator("[data-e2e=toasts]")).toContainText("Scheduled for")
+
+    await ops.goto(`${adminBase}/blog`)
+    await ops.locator("[data-e2e=admin-blog-filters] [data-e2e=filter-search]").fill(slug)
+    await ops.keyboard.press("Enter")
+    await expect(ops.locator("[data-e2e=admin-blog-list] tbody tr")).toHaveCount(1)
+
+    for (const width of [1440, 390]) {
+      await ops.setViewportSize({ width, height: 900 })
+      const goesLive = ops.locator("[data-e2e=admin-blog-list] tbody span:visible", {
+        hasText: /^Goes live /,
+      })
+      await expect(goesLive).toHaveCount(1)
+      // Each value is how many pixels stick out: the table past its scrolling frame, the frame
+      // past the card, the date past the frame's visible box, the page past the window.
+      const over = await goesLive.evaluate((date) => {
+        const frame = date.closest("table")!.parentElement!
+        const card = frame.closest("[data-e2e=admin-blog-list]")!
+        const box = (node: Element) => node.getBoundingClientRect()
+        const px = (...overs: number[]) => Math.max(0, Math.round(Math.max(...overs)))
+        return {
+          table: px(frame.scrollWidth - frame.clientWidth),
+          frame: px(box(frame).right - box(card).right, box(card).left - box(frame).left),
+          date: px(box(date).right - box(frame).right, box(frame).left - box(date).left),
+          page: px(document.documentElement.scrollWidth - innerWidth),
+        }
+      })
+      expect(over, `at ${width} px`).toEqual({ table: 0, frame: 0, date: 0, page: 0 })
+    }
+  } finally {
+    await admin?.close()
+  }
+})
 
 test("an operator adds a sharing channel, pastes a live post's link on it, and the list's to-do count drops", async ({ browser, request }) => {
   let admin: BrowserContext | null = null
@@ -323,6 +398,15 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     const toDo = (await list()).locator("[data-e2e=admin-blog-sharing]:visible")
     await expect(toDo).toHaveText(/^\d+ to do$/)
     const before = Number((await toDo.textContent())!.split(" ")[0])
+    // Reddit has no draft and this stack has no public origin to generate one.
+    await ops.route("**/api/admin/blog/posts/*/sharing", async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      for (const item of json.rows) {
+        if (item.channel.name === channel) item.text = `${slug}\n${"Long draft. ".repeat(80)}`
+      }
+      await route.fulfill({ response, json })
+    }, { times: 1 })
     await toDo.click()
     await expect(ops).toHaveURL(/\/blog\/[0-9a-f-]{36}\/sharing$/)
 
@@ -343,10 +427,30 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     // The channel's row takes the link and moves to Posted.
     const row = ops.locator("[data-e2e=blog-share-row]", { hasText: channel })
     await expect(row).toHaveAttribute("data-state", "todo")
-    await row.locator("[data-e2e=blog-share-link]").fill(
+    const link = row.locator("[data-e2e=blog-share-link]")
+    const mark = row.locator("[data-e2e=blog-share-mark-posted]")
+    const draft = row.locator("code", { hasText: slug })
+    const toggle = row.getByRole("button", { name: `Text for ${channel}` })
+    await expect(draft).toBeVisible()
+    expect((await mark.boundingBox())!.x).toBeGreaterThan((await link.boundingBox())!.x)
+    for (const width of [390, 360]) {
+      await ops.setViewportSize({ width, height: 844 })
+      await expect(draft).toBeHidden()
+      await expect(row.locator("[data-e2e=blog-share-text] button")).toBeVisible()
+      await toggle.click()
+      await expect(draft).toBeVisible()
+      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await toggle.click()
+      const hint = await row.getByText(`The address of the post on ${channel}`).boundingBox()
+      expect(hint!.y).toBeGreaterThan((await link.boundingBox())!.y)
+      expect(hint!.y + hint!.height).toBeLessThanOrEqual((await mark.boundingBox())!.y)
+    }
+    await ops.setViewportSize({ width: 1440, height: 900 })
+    await expect(draft).toBeVisible()
+    await link.fill(
       "https://www.reddit.com/r/e2e/comments/abc/shared/",
     )
-    await row.locator("[data-e2e=blog-share-mark-posted]").click()
+    await mark.click()
     await expect(ops.locator("[data-e2e=toasts]")).toContainText("Marked posted.")
     await expect(row).toHaveAttribute("data-state", "posted")
 

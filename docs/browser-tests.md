@@ -1,7 +1,5 @@
 # Run the browser tests
 
-> Also on the website: [seedsaas.com/docs/browser-tests](https://seedsaas.com/docs/browser-tests).
-
 This page runs the Playwright specs in `e2e/` and says which of them CI runs, and when.
 
 You need:
@@ -12,7 +10,8 @@ You need:
 ## Run them
 
 `e2e:local` starts a stack of its own on spare ports: Postgres, Valkey, the API, the worker, the
-SPA and a proxy. It removes all of it when it ends or is stopped.
+SPA and a proxy. It removes all of it when it ends or is stopped. Postgres and Valkey keep their
+data in memory, at most 1 GB and 256 MB, and write none of it to a volume on disk.
 
 ```sh
 deno task e2e:local
@@ -41,6 +40,29 @@ dark, at 390, 360 and 1440 px, on the same stack of its own, and prints the fold
 | An SPA page, as a new user | `deno task screens /notes`                    |
 | A page nobody signed in to | `deno task screens /sign-in --as guest`       |
 | An admin page, as operator | `deno task screens /users --admin`            |
+| A website page             | `deno task screens /features --site`          |
+
+With `--site` the stack also builds and serves the public website, and nobody is signed in. The
+website's Arabic page is the same path under `/ar` (`/features` → `/ar/features`), so a page
+whose Arabic address differs, such as a translated blog post, gets Arabic shots of what that
+`/ar` path answers instead.
+
+A screen that needs data takes `--state <name>`: before the browser signs in, the walk prepares
+its new account, and the values the state answers fill the route's `:name` placeholders. It works
+with `--admin` too, but not with `--as guest` or `--site`, where nobody has an account.
+
+```sh
+deno task screens /groups/:group/billing --state gift  # a group an operator gave the paid plan
+deno task screens /groups/:group --state member        # a group the account is an editor of
+```
+
+- `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
+- `member`: the account is an editor, not the owner, of another new account's group; `:group` is
+  its id.
+
+A product adds its own state as one more entry of `WALK_STATES` in
+[`e2e/fixtures/walk-states.ts`](../e2e/fixtures/walk-states.ts): a description and a setup that
+answers the placeholders' values and the extra logins to delete.
 
 ## The two passes
 
@@ -59,14 +81,15 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 
 ## What CI runs
 
-A merge needs the pull-request check, so that check runs a smoke set, unless the pull request
-changes only Markdown outside the product. The whole suite runs nightly on `main`. Every step of the
+A merge needs the pull-request check, so that check runs a smoke set when the pull request changes
+a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`). The whole suite runs
+nightly on `main`. Every step of the
 pipeline is in [the CI guide](woodpecker-ci-setup.md).
 
 | When                    | Step         | Specs                                                    |
 | ----------------------- | ------------ | -------------------------------------------------------- |
 | Pull request, and a tag | `e2e-smoke`  | The smoke set below (`deno task e2e:local --smoke`)      |
-| The nightly run         | `e2e-full`   | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
+| The `nightly` schedule  | `e2e-full`   | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
 | All three               | `browser`    | The website's `e2e/mpa/*.mpa.ts`                         |
 | All three               | `browser`    | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
 | All three, see below    | `lighthouse` | The website's Lighthouse budget (`deno task lighthouse`) |
@@ -86,6 +109,7 @@ The smoke set is `SMOKE_SPECS` in
 | `e2e/profile-two-tabs.e2e.ts`   | A name saved in one tab shows in another                        |
 | `e2e/groups-pages.e2e.ts`       | A group created, renamed, deleted and restored                  |
 | `e2e/url-filters.e2e.ts`        | Filters in the address follow the browser's back and forward    |
+| `e2e/admin-jobs.e2e.ts`         | An operator runs the nightly cleanup in the admin app           |
 
 Every other screen is tested only in the nightly run on `main`, so a red `e2e-full` there means a
 merge since the last green night broke one. It turns the README's badge red until the next push to
@@ -102,8 +126,9 @@ pass. A red step may list only some failures, so run the specs on your machine f
    E2E_LOCAL_TIMEOUT=3600 deno task e2e:local e2e/<spec> --repeat-each=10 --workers=1
    ```
 
-   Ten runs take ten times as long as one. `E2E_LOCAL_TIMEOUT` is the deadline of one pass, 1500 s
-   by default, which ten runs of a long spec such as `e2e/notes.e2e.ts` outgrow on a busy machine.
+   Ten runs take ten times as long as one. `E2E_LOCAL_TIMEOUT` is the deadline of the first pass or
+   the only one, 1500 s by default, which ten runs of a long spec such as `e2e/notes.e2e.ts`
+   outgrow on a busy machine.
 
 2. Add it to `SMOKE_SPECS` only when every run passed. A spec that fails once blocks every pull
    request.

@@ -86,13 +86,17 @@ Fuentes: [README de Open SaaS](https://github.com/wasp-lang/open-saas),
 lista son $349 y $649. «No comprobado» significa que no lo encontré en las páginas que leí, no que
 el producto no lo tenga.
 
+La [tabla comparativa completa](/es/compare) pone seis plantillas lado a lado, entre ellas Open
+SaaS.
+
 ## ¿Qué alternativa sirve para un producto de equipos?
 
 Es justo el caso para el que hice Seed. Cada persona recibe un grupo al registrarse, los grupos
 tienen roles de lector a propietario e invitaciones por correo, y Stripe cobra por miembro: la
 cantidad sigue al número de miembros, con un plan gratuito, 14 días de prueba y un periodo de
 gracia tras un pago fallido
-([documentación de cobros](https://github.com/spy4x/seed/blob/main/docs/billing.md)). La
+([documentación de cobros](https://github.com/spy4x/seed/blob/main/docs/billing.md)). En el plan
+gratuito, una invitación solo añade lectores; los demás roles vienen con el plan de pago. La
 [página de grupos](/es/features/groups) muestra cómo funciona.
 
 El resto de la base también está hecho:

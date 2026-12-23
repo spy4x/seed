@@ -9,6 +9,7 @@ import { Card } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Cluster, Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -114,6 +115,13 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED]: "neutral",
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED]: "warning",
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: "neutral",
+  [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: "neutral",
+  [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: "warning",
+  [AuthAuditEventType.VIEW_AS_STARTED]: "warning",
+  [AuthAuditEventType.VIEW_AS_ENDED]: "neutral",
 }
 
 /** An audit event's tone on the Activity timeline; an event this page does not know is neutral. */
@@ -161,6 +169,13 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED]: `AdminAuditEvent.uploadTokenUsed`,
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED]: `AdminAuditEvent.uploadTokenRevoked`,
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED]: `AdminAuditEvent.uploadTokenRefused`,
+  [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: `AdminAuditEvent.operatorTokenCreated`,
+  [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: `AdminAuditEvent.operatorTokenRevoked`,
+  [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: `AdminAuditEvent.operatorTokenRefused`,
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: `AdminAuditEvent.operatorTokenMcpCall`,
+  [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: `AdminAuditEvent.weeklyDigestOff`,
+  [AuthAuditEventType.VIEW_AS_STARTED]: `AdminAuditEvent.viewAsStarted`,
+  [AuthAuditEventType.VIEW_AS_ENDED]: `AdminAuditEvent.viewAsEnded`,
 }
 
 /**
@@ -534,16 +549,18 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
             {t.t(`AdminUser.guestNote`)}
           </p>
         )}
-        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Fact label={t.t(`AdminUser.created`)}>
-            <When at={user.createdAt} />
-          </Fact>
-          <Fact label={t.t(`AdminUser.lastSeen`)}>
-            {user.lastSeenAt ? <When at={user.lastSeenAt} /> : t.t(`AdminUser.never`)}
-          </Fact>
-          <Fact label={t.t(`AdminUser.sessions`)}>{detail.sessions.length}</Fact>
-          <Fact label={t.t(`AdminUser.groups`)}>{detail.groups.length}</Fact>
-        </dl>
+        <FactList
+          class="-my-3"
+          facts={[
+            { label: t.t(`AdminUser.created`), value: <When at={user.createdAt} /> },
+            {
+              label: t.t(`AdminUser.lastSeen`),
+              value: user.lastSeenAt ? <When at={user.lastSeenAt} /> : t.t(`AdminUser.never`),
+            },
+            { label: t.t(`AdminUser.sessions`), value: detail.sessions.length },
+            { label: t.t(`AdminUser.groups`), value: detail.groups.length },
+          ]}
+        />
         {user.blockedAt && (
           <Notice tone="danger" data-e2e="admin-user-blocked-notice">
             <Rich
@@ -604,16 +621,6 @@ function TabLabel({ text, count }: { text: string; count: number }): JSX.Element
   )
 }
 
-/** One fact of the header card. */
-function Fact({ label, children }: { label: string; children: ComponentChildren }): JSX.Element {
-  return (
-    <div class="flex min-w-0 flex-col gap-1">
-      <dt class="text-xs font-medium uppercase tracking-wide text-muted">{label}</dt>
-      <dd class="truncate text-sm font-medium">{children}</dd>
-    </div>
-  )
-}
-
 /**
  * The "Profile picture" row's value: the picture once it is ready, else the initials, with a line
  * saying it is still being prepared or could not be used. No picture is asked for until it is ready.
@@ -666,6 +673,11 @@ function Overview({ detail, now }: { detail: AdminUserDetail; now: Date }): JSX.
             label={t.t(`AdminUser.status`)}
             value={t.t(user.blockedAt ? `AdminUser.blocked` : `AdminUser.active`)}
           />
+          <SettingRow
+            label={t.t(`AdminUser.twoFactor`)}
+            dataE2E="admin-user-two-factor"
+            value={t.t(detail.twoFactorOn ? `AdminUser.twoFactorOn` : `AdminUser.twoFactorOff`)}
+          />
           <SettingRow label={t.t(`AdminUser.created`)} value={<When at={user.createdAt} />} />
           <SettingRow
             label={t.t(`AdminUser.lastSeen`)}
@@ -689,7 +701,7 @@ function Overview({ detail, now }: { detail: AdminUserDetail; now: Date }): JSX.
               ? (
                 <Rich
                   parts={t.parts(`AdminUser.trialUsed`)}
-                  tags={{ when: () => <When at={detail.trialUsedAt!} /> }}
+                  tags={{ when: () => <OnDay at={detail.trialUsedAt!} /> }}
                 />
               )
               : t.t(`AdminUser.trialNotUsed`)}
@@ -852,7 +864,7 @@ function Groups(
   )
 }
 
-const PASSKEY_RENAMED = /^passkey name=(.*?) from=(.*)$/
+const PASSKEY_RENAMED = /^passkey name=(.*) from=(.*)$/
 const PASSKEY_NAMED = /^passkey name=(.*)$/
 
 /**

@@ -22,10 +22,8 @@ export default {
   "SiteFooter.source": "Código en GitHub",
   "SiteFooter.issue": "Reportar un problema",
   "SiteFooter.quickStart": "Inicio rápido",
-  "SiteFooter.apiDocs": "Documentación de la API",
   "SiteFooter.docs": "Documentación",
   "SiteFooter.changelog": "Registro de cambios",
-  "SiteFooter.status": "Qué funciona hoy",
   "SiteFooter.company": "Empresa",
   "SiteFooter.hire": "Para fundadores",
   "SiteFooter.about": "Sobre Anton",
@@ -57,6 +55,7 @@ export default {
   "ErrorPage.report":
     "Si llegaste aquí desde un enlace de este sitio, <issues>avísame en GitHub</issues>.",
   "ErrorPage.retry": "Reintentar",
+  "ErrorPage.suggestions": "Quizás buscabas",
   "SubscribeFailure.subscribe": "No pudimos enviar el enlace",
   "SubscribeFailure.confirm":
     "No pudimos confirmar tu suscripción. Vuelve a intentarlo en un minuto.",
@@ -70,6 +69,11 @@ export default {
   "SubscribeForm.email": "Correo electrónico",
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Suscribirme",
+  "SubscribeForm.botCheckHandoff":
+    "Un paso más: cuando la verificación de abajo se complete, vuelve a pulsar «Suscribirme».",
+  "SubscribeForm.botCheckRefused": "Confirma que eres una persona y vuelve a intentarlo.",
+  "SubscribeForm.botCheckNoScript":
+    "La verificación anti-bots necesita JavaScript. Actívalo en tu navegador para suscribirte.",
   "SubscriptionConfirm.askAgain": "Pedir un enlace nuevo",
   "SubscriptionConfirm.doneTitle": "Suscripción confirmada",
   "SubscriptionConfirm.doneText":
@@ -140,7 +144,7 @@ export default {
     "Cómo encaja Seed: la aplicación web y el sitio web llaman a la API, la API guarda cada cambio y sus eventos en Postgres, y el worker envía correos y notificaciones push a partir de esos eventos. Todo funciona en un solo servidor.",
   "Home.title": "Seed: el starter SaaS gratuito basado en estándares web",
   "Home.description":
-    "Seed es un starter SaaS gratuito con licencia MIT: registro, grupos, pagos, un panel de administración y una app que funciona sin conexión. Pursekin y Ringmaster están hechos con él.",
+    "Seed es un starter SaaS gratuito con licencia MIT: registro, grupos, pagos, un panel de administración y una app que funciona sin conexión. Pursekin e Issuemill están hechos con él.",
   "HomeStatus.signIn":
     "Registro, inicio de sesión, verificación del correo electrónico, restablecimiento de contraseña, inicio de sesión con Google y GitHub, llaves de acceso, códigos de inicio de sesión por correo y 2FA con una app de autenticación",
   "HomeStatus.guests":
@@ -148,12 +152,15 @@ export default {
   "HomeStatus.groups": "Grupos con miembros, roles, invitaciones y traspaso de la propiedad",
   "HomeStatus.export":
     "Exportar un grupo a un archivo, importarlo como grupo nuevo e importar notas desde un CSV",
-  "HomeStatus.attachments": "Imágenes y PDF adjuntos a las notas, dentro del espacio de cada plan",
+  "HomeStatus.attachments":
+    "Imágenes y PDF adjuntos a las notas, hasta el límite de almacenamiento de cada plan",
   "HomeStatus.billing": "Facturación por miembro con periodos de prueba, a través de Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos con sesión iniciada, descarga de tus propios datos y eliminación de la cuenta, que puedes deshacer durante 7 días",
   "HomeStatus.tokens": "Tokens personales de API",
   "HomeStatus.realtime": "Tiempo real, la aplicación sin conexión y notificaciones web push",
+  "HomeStatus.digest":
+    "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa",
   "HomeStatus.telegram":
     "Un bot de Telegram: notificaciones en un chat y tus propios comandos en un solo archivo",
   "HomeStatus.admin": "El panel de administración",
@@ -179,15 +186,15 @@ export default {
     "Sí. La licencia MIT lo permite, y así es como lo uso yo. Tu cliente no necesita una licencia propia.",
   "HomeFaq.productionQuestion": "¿Está listo para producción?",
   "HomeFaq.productionAnswer":
-    "Sí. Dos de mis propios productos, Pursekin y Ringmaster, funcionan con él, y cada cambio se prueba antes y después de incorporarse. Algunas partes aún no están hechas: <status>mira la lista</status>.",
+    "Sí. Dos de mis propios productos, Pursekin e Issuemill, funcionan con él, y cada cambio se prueba antes y después de incorporarse. Algunas partes aún no están hechas: <status>mira la lista</status>.",
   "HomeFaq.buildQuestion": "No sé programar. ¿Me lo puedes construir tú?",
   "HomeFaq.buildAnswer":
-    "Sí. Construyo productos con Seed desde {price}, con todo a tu nombre. <link>Mira lo que recibes</link>",
+    "Sí. Construyo productos con Seed desde {price}, con todo a tu nombre. <link>Mira lo que recibes</link>.",
   "HomeHero.title": "Todo lo que tu app necesita antes de su primera función",
   "HomeHero.lead":
     "Seed es el starter SaaS gratuito en el que se apoyan productos reales. El registro, los pagos, los grupos y el panel de administración ya funcionan, así que solo construyes lo que hace único a tu producto.",
   "HomeHero.founders":
-    "¿No sabes programar? Construyo productos con Seed para fundadores. <link>Mira lo que recibes y cuánto cuesta</link>",
+    "¿No sabes programar? Construyo productos con Seed para fundadores. <link>Mira lo que recibes y cuánto cuesta</link>.",
   "HomeHero.stack": "Licencia MIT · Deno, Node o Bun · un servidor con Docker Compose",
   "HomeHero.github": "Ver en GitHub",
   "HomeHero.demoTitle": "Seed en un minuto, de git clone al panel de administración",
@@ -195,8 +202,6 @@ export default {
     "Demo de 1 minuto con subtítulos y música: clonar, arrancar, escribir una nota, abrir el panel de administración.",
   "HomeHero.aiPrompt":
     "Crea mi nuevo producto «Acme» a partir de https://github.com/spy4x/seed y ejecútalo en local",
-  "HomeFeatures.billingAlt":
-    "El plan de un grupo de ejemplo en la app de demo, con los precios de ejemplo de la demo: plan Pro con su fecha de renovación, 36,00 € al mes, para 4 miembros a 9,00 € cada uno, propietario incluido.",
   "HomeFeatures.eyebrow": "Qué incluye",
   "HomeFeatures.title": "Lo que ya funciona",
   "HomeFeatures.lead":
@@ -206,7 +211,7 @@ export default {
   "HomeFeatures.signInAlt":
     "La página de seguridad de un perfil: la contraseña, un botón Añadir una llave de acceso, la verificación en dos pasos activada y el principio de la lista de dispositivos con sesión iniciada.",
   "HomeFeatures.signInText":
-    "Las personas se registran con su correo, Google, GitHub o una llave de acceso. Pueden añadir un segundo paso con una app de autenticación y cerrar la sesión de cualquier dispositivo a distancia.",
+    "Las personas inician sesión con su correo, Google, GitHub o una llave de acceso. Pueden añadir un segundo paso con una app de autenticación y cerrar la sesión de cualquier dispositivo a distancia.",
   "HomeFeatures.billingTitle": "Pagos",
   "HomeFeatures.billingLink": "Cómo funciona la facturación",
   "HomeFeatures.billingText":
@@ -217,8 +222,6 @@ export default {
     "Un cambio aparece al instante en cada pantalla abierta. La app se instala en el teléfono o la computadora, abre sin internet y envía tus cambios cuando vuelve la conexión.",
   "HomeFeatures.groupsTitle": "Grupos con roles",
   "HomeFeatures.groupsLink": "Cómo funcionan los grupos",
-  "HomeFeatures.groupsAlt":
-    "Los miembros de un grupo, cada uno con su rol, un botón para invitar a gente y el menú de un miembro abierto: «Cambiar a lector», «Cambiar a administrador», «Quitar del grupo».",
   "HomeFeatures.groupsText":
     "Cada cuenta empieza con un grupo. Invita a personas, da a cada una un rol, de lector a propietario, y restaura un grupo eliminado en un plazo de 30 días.",
   "HomeFeatures.adminTitle": "Panel de administración",
@@ -231,7 +234,7 @@ export default {
     "Este sitio es el ejemplo: página de inicio, precios, páginas legales y un boletín, en nueve idiomas.",
   "HomeFeatures.all": "Todas las funciones, con capturas y estado",
   "HomeServer.text":
-    "Seed funciona en cualquier servidor Linux que alquiles. Compose arranca la API, el worker, la aplicación web, Postgres, Valkey y Traefik con certificados automáticos. Las métricas y los logs van a VictoriaMetrics y VictoriaLogs con Grafana encima, y un contenedor de copias de seguridad guarda cada día una copia cifrada de la base de datos. Varios productos pueden compartir un servidor. Nada se cobra por petición, así que un pico de tráfico no te cuesta nada extra.",
+    "Docker Compose arranca la API, el worker, la aplicación web, Postgres, Valkey y Traefik con certificados automáticos. Las métricas y los logs van a VictoriaMetrics y VictoriaLogs con Grafana encima, y un contenedor de copias de seguridad guarda cada día una copia cifrada de la base de datos. Nada se cobra por petición, así que un pico de tráfico no te cuesta nada extra.",
   "HomeServer.skip":
     "No elijas Seed si quieres funciones serverless o Vercel: está hecho para un servidor que tú controlas.",
   "HomeQuickStart.agent": "O pídeselo a tu agente de IA: <prompt></prompt>.",
@@ -374,15 +377,48 @@ export default {
   "ForFounders.endTitle": "Cuéntame tu idea",
   "ForFounders.endText":
     "Una llamada gratis de 30 minutos. Si Seed no es lo que necesitas, te lo diré.",
-  "BuiltOnSeed.eyebrow": "Funciona con Seed",
+  "BuiltOnSeed.eyebrow": "Hecho con Seed",
   "BuiltOnSeed.title": "Dos de mis propios productos están hechos con él",
   "BuiltOnSeed.pursekin":
     "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. Su demo está abierta, y por ahora el registro es solo por invitación.",
   "BuiltOnSeed.pursekinDemo": "Abrir la demo de Pursekin",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio. Lo uso todos los días, y aún no acepta usuarios nuevos.",
-  "BuiltOnSeed.ringmasterLink": "Sobre Ringmaster",
+  "BuiltOnSeed.issuemillLink": "Sobre Issuemill",
   "BuiltOnSeed.status": "Qué funciona hoy y qué aún no está hecho",
+  "BuiltOnSeed.all": "Todos los productos hechos con Seed",
+  "SiteFooter.builtWith": "Hecho con Seed",
+  "BuiltWith.title": "Hecho con Seed: productos que funcionan con él",
+  "BuiltWith.description":
+    "Pursekin e Issuemill, dos productos míos, están hechos con Seed, el starter SaaS gratuito. Mira qué le dio Seed a cada uno y qué añadió cada uno.",
+  "BuiltWith.crumb": "Hecho con Seed",
+  "BuiltWith.heading": "Productos hechos con Seed",
+  "BuiltWith.lead":
+    "Los dos productos de esta página son míos. Los construyo con Seed, así que cada carencia que encuentro la arreglo primero en Seed. Esto es lo que cada uno tomó de él y lo que añadió.",
+  "BuiltWith.gave": "Lo que le dio Seed",
+  "BuiltWith.added": "Lo que añadió",
+  "BuiltWith.visit": "Visitar <name>{site}</name>",
+  "BuiltWith.demo": "Abrir la demo",
+  "BuiltWith.code": "Código en GitHub",
+  "BuiltWith.end": "¿Quieres crear el tuyo? <link>Empieza un producto con Seed</link>",
+  "BuiltWith.pursekin":
+    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas.",
+  "BuiltWith.pursekinStatus":
+    "La demo se abre sin cuenta. El registro es solo por invitación hasta que abra su versión de pago en la nube.",
+  "BuiltWith.pursekinGave":
+    "Inicio de sesión, hogares como grupos con roles, sincronización en vivo en todos los dispositivos, la app sin conexión, nueve idiomas, el panel de administración y el despliegue en un solo servidor.",
+  "BuiltWith.pursekinAdded":
+    "Cuentas en cualquier moneda con un total único, presupuestos, transferencias, pagos recurrentes, exportación a hoja de cálculo y un bot de Telegram.",
+  "BuiltWith.pursekinAlt":
+    "Resumen de Pursekin de un hogar de ejemplo en los últimos 30 días: 3800,00 € de ingresos, 1534,20 € de gastos y 2265,80 € ahorrados.",
+  "BuiltWith.issuemill":
+    "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio.",
+  "BuiltWith.issuemillStatus":
+    "Lo uso todos los días. Aún no acepta usuarios nuevos, y su código es privado.",
+  "BuiltWith.issuemillGave":
+    "Inicio de sesión, el panel de administración, su sitio web en nueve idiomas y el despliegue en un solo servidor.",
+  "BuiltWith.issuemillAdded":
+    "Tomar issues, ejecutar los agentes, la revisión antes de cada merge y un panel con cada ejecución.",
   "TwoPaths.title": "Dos formas de empezar",
   "TwoPaths.selfTitle": "Constrúyelo tú",
   "TwoPaths.selfText": "Gratis con la licencia MIT, con todas las funciones.",
@@ -414,10 +450,12 @@ export default {
   },
   "DemoPlans.start":
     "En la demo empiezas con el plan Gratis y lo cambias en la página de facturación de tu grupo.",
+  "DemoPlans.tax": "Los precios incluyen el IVA y los impuestos sobre las ventas que correspondan.",
   "DemoPlan.freeDescription": "Para probar.",
-  "DemoPlan.freeNotes": "Hasta 10 notas",
-  "DemoPlan.freeMembers": "Hasta 3 miembros",
-  "DemoPlan.freeFiles": "100 archivos, 200 MB en total",
+  "DemoPlan.freeNotes": "Hasta 10 notas por grupo",
+  "DemoPlan.freeMembers": "Hasta 3 miembros por grupo",
+  "DemoPlan.freeFiles": "100 archivos, 200 MB por grupo",
+  "DemoPlan.freeGroups": "Hasta 3 grupos Gratis por persona",
   "DemoPlan.proDescription": "Para un grupo que depende de él.",
   "DemoPlan.proBilled": "Se factura por miembro, propietario incluido",
   "DemoPlan.proNotes": "Notas ilimitadas",
@@ -481,7 +519,7 @@ export default {
   "FeatureBilling.fact3": "Un periodo de gracia tras un pago fallido, 7 días por defecto",
   "FeatureBilling.fact4": "Límites del plan comprobados en el servidor, no solo en la aplicación",
   "FeatureBilling.notYet1": "Proveedores de pago distintos de Stripe",
-  "FeatureBilling.code": "Leer docs/billing.md",
+  "FeatureBilling.code": "Leer la guía de facturación",
   "FeaturePrivacy.nav": "Privacidad",
   "FeaturePrivacy.title": "Cuentas que se pueden dejar",
   "FeaturePrivacy.lead":
@@ -557,7 +595,7 @@ export default {
   "FeatureOffline.fact2": "«Quedarme con el mío» o «Usar la del servidor» en cada conflicto",
   "FeatureOffline.fact3":
     "Desactívalo con un ajuste o quítalo: borra una carpeta y sigue una lista de pasos escrita",
-  "FeatureOffline.code": "Leer docs/offline.md",
+  "FeatureOffline.code": "Leer la guía sin conexión",
   "FeatureShortcuts.nav": "Atajos de teclado",
   "FeatureShortcuts.title": "Atajos de teclado en la aplicación y el área de administración",
   "FeatureShortcuts.lead":
@@ -570,7 +608,8 @@ export default {
   "FeatureShortcuts.fact4": "En el área de administración, G seguida de una letra abre cada módulo",
   "FeatureShortcuts.code": "Ver el código de los atajos",
   "FeaturePush.nav": "Notificaciones",
-  "FeaturePush.title": "Notificaciones en la aplicación, el teléfono, el escritorio y Telegram",
+  "FeaturePush.title":
+    "Notificaciones en la aplicación, el teléfono, el escritorio y Telegram, más un resumen semanal",
   "FeaturePush.lead":
     "La gente recibe un aviso cuando la invitan, le cambian el rol o le ceden un grupo: en la aplicación, por web push en el teléfono o el escritorio, y en Telegram si lo vincula.",
   "FeaturePush.fact1":
@@ -579,6 +618,8 @@ export default {
   "FeaturePush.fact3": "La suscripción push de cada dispositivo, listada en el perfil",
   "FeaturePush.fact4":
     "Un bot de Telegram, desactivado hasta que configures su token: se vincula con un código de un solo uso, y los comandos propios de tu producto se añaden en un archivo",
+  "FeaturePush.fact5":
+    "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa: elige el día, la hora y la zona horaria en su perfil",
   "FeaturePush.code": "Ver el servicio de web push",
   "FeatureWorker.nav": "Trabajo en segundo plano",
   "FeatureWorker.title": "Trabajo que sobrevive a una caída",
@@ -662,7 +703,8 @@ export default {
     "Este sitio: rápido, renderizado en el servidor y usable con JavaScript desactivado, con precios, páginas legales, un blog y un boletín.",
   "FeatureWebsite.fact1":
     "Preact en el servidor, compilado con Vite; cada acción es un enlace o un formulario real",
-  "FeatureWebsite.fact2": "Precios leídos del catálogo de planes de la aplicación",
+  "FeatureWebsite.fact2":
+    "Una tabla de planes leída del catálogo de planes de la aplicación, lista para tu página de precios",
   "FeatureWebsite.fact3":
     "Un boletín con doble confirmación, baja con un clic y correos en el idioma de quien los lee",
   "FeatureWebsite.fact4":
@@ -703,7 +745,7 @@ export default {
     "No. Seed está construido sobre Postgres: sus migraciones, consultas y pruebas de integración cuentan con él.",
   "FeaturesFaq.nativeQuestion": "¿Seed puede publicarse como app móvil o de escritorio?",
   "FeaturesFaq.nativeAnswer":
-    "Todavía no como app de tienda. Hoy la aplicación web se instala desde el navegador en teléfonos y equipos de escritorio y abre sin red; las apps de Android y de escritorio están previstas.",
+    "Sí, en el móvil. Seed incluye apps de Android e iOS que abren tu aplicación web alojada: las compilas desde el repositorio y las publicas en Google Play y en la App Store con tu propio nombre. Además, la aplicación web se instala desde el navegador en teléfonos y equipos de escritorio y abre sin red. Una app de escritorio está prevista.",
   "FeatureWebsite.fact9":
     "Cada página en nueve idiomas, cada una en su propia dirección con enlaces hreflang; las páginas legales siguen en inglés",
   "FeatureTeams.alt":
@@ -713,7 +755,7 @@ export default {
   "FeaturePush.alt":
     "La página de notificaciones: tres avisos sin leer sobre un nuevo propietario del grupo, un cambio de rol y una invitación; cada fila abre aquello de lo que trata.",
   "FeatureBilling.catalog":
-    "Los planes viven en un único archivo de catálogo; <pricing>la página de precios</pricing> lo lee",
+    "Los planes viven en un único archivo de catálogo; <pricing>la tabla de planes de abajo</pricing> sale de él",
   "Features.title":
     "Funciones de Seed: autenticación, grupos, facturación, sin conexión, administración",
   "Features.description":
@@ -858,7 +900,7 @@ export default {
   "AdminVideo.label": "El panel de administración de Seed, un video de {seconds} segundos {sound}",
   "AdminVideo.stillAlt":
     "Mira el video del panel de administración: la página de usuarios, con personas inventadas, su rol, su estado y cuándo se las vio por última vez.",
-  "Compare.title": "Seed frente a ShipFast, Supastarter, Makerkit y Open SaaS",
+  "Compare.title": "Comparativa de boilerplates SaaS: Seed y otros 5 starters",
   "Compare.description":
     "Una comparativa honesta y fechada de starters y boilerplates SaaS: precio, licencia, alojamiento, 2FA, grupos, facturación por miembro, administración, modo sin conexión. Con fuentes enlazadas.",
   "CompareRow.free": "Uso gratuito",
@@ -880,8 +922,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Tareas en segundo plano",
   "CompareRow.uploads": "Subida de archivos",
-  "CompareRow.uploadsNote":
-    "Seed: imágenes y PDF en las notas, fotos de perfil. Makerkit: solo el kit de Supabase",
+  "CompareRow.uploadsNoteSeed": "Seed: imágenes y PDF en las notas, fotos de perfil",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: solo el kit de Supabase",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Registro de auditoría",
   "CompareRow.realtime": "Actualizaciones en tiempo real",
@@ -890,7 +932,11 @@ export default {
   "CompareRow.offline": "Aplicación sin conexión",
   "CompareRow.offlineNote": "Pone en cola lo que se escribe sin conexión",
   "CompareRow.ops": "Monitorización y copias de seguridad",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, sin copias de seguridad indicadas",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, sin copias de seguridad indicadas",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, sin copias de seguridad indicadas",
+  "CompareRow.noteJoin": "{first}. {next}",
+  "CompareRow.opsNoteIxartz":
+    "ixartz SaaS Boilerplate: Sentry y Checkly, sin copias de seguridad indicadas",
   "CompareAlt.shipfastPrice": "199 $ o 249 $ en un solo pago; 299 $ con CodeFast",
   "CompareAlt.shipfastLicence": "De pago; no se permite redistribuir el boilerplate",
   "CompareAlt.shipfastStack": "Next.js; MongoDB o Supabase",
@@ -920,6 +966,23 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io o Railway con un comando, o a mano en cualquier proveedor",
   "CompareAlt.openSaasPick":
     "te gusta el framework Wasp y quieres subida de archivos, un sitio de documentación y varios proveedores de pago para productos de un solo usuario.",
+  "CompareAlt.t3Stack":
+    "Next.js y TypeScript; tRPC, Tailwind CSS, Prisma o Drizzle y NextAuth.js son opcionales",
+  "CompareAlt.t3Hosting": "Documentación para Vercel, Netlify y Docker",
+  "CompareAlt.t3Pick":
+    "quieres una base de Next.js pequeña y con tipado seguro, y prefieres elegir tú la facturación, los grupos y el resto.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "Render con un clic, unos 30 $ al mes, o Heroku, unos 140 $ al mes",
+  "CompareAlt.bulletTrainPick":
+    "trabajas con Ruby on Rails y quieres grupos, roles, facturación con Stripe, una API REST y webhooks ya generados.",
+  "CompareAlt.ixartzPrice": "Gratis; versiones de pago Plus, Pro y Max",
+  "CompareAlt.ixartzStack":
+    "Next.js, inicio de sesión con Clerk, Drizzle con PostgreSQL, SQLite o MySQL",
+  "CompareAlt.ixartzHosting":
+    "Una compilación de producción que arrancas con npm; se sugiere Neon para la base de datos",
+  "CompareAlt.ixartzPick":
+    "quieres una base gratuita de Next.js con grupos, roles, traducciones y el inicio de sesión alojado de Clerk, y añadirás los pagos tú o comprarás una versión de pago.",
   "CompareAlt.diy": "Constrúyelo tú",
   "CompareAlt.diyPrice": "Código gratis, semanas de tu tiempo",
   "CompareAlt.diyLicence": "La tuya",
@@ -947,7 +1010,13 @@ export default {
   "CompareFaq.paidAnswer":
     "No. No los compré, así que sus filas dicen lo que publican sus propias páginas, no lo que yo ejecuté. Una función que tienen pero no mencionan aparece como «No».",
   "Compare.crumb": "Comparar",
-  "Compare.heroTitle": "Cómo se compara Seed con otros starters SaaS",
+  "Compare.heroTitle": "Comparativa de boilerplates SaaS: Seed y otros cinco starters",
+  "Compare.postsTitle": "Alternativas a cada starter, en detalle",
+  "Compare.postLink": "Alternativas a {product}",
+  "Compare.guidesTitle": "Más comparativas",
+  "Compare.guideHono": "Plantilla SaaS con Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs Supastarter vs MakerKit",
+  "Compare.guideOpenSource": "Los mejores boilerplates SaaS open source",
   "Compare.heroLead":
     "Seed es un starter SaaS gratuito con licencia MIT para productos que usan grupos de personas, y funciona en un servidor que alquilas. Aquí lo tienes junto a otros cinco starters y boilerplates SaaS.",
   "Compare.checked": "Revisado",
@@ -990,6 +1059,10 @@ export default {
   "ComparePage.lead":
     "Seed es un starter de SaaS gratuito con licencia MIT para productos que usan grupos de personas; aquí lo tienes fila por fila frente a {product}, con una fuente para cada dato.",
   "ComparePage.caption": "Funciones de Seed y {product}, comprobadas el {date}",
+  "ComparePage.method":
+    "Leí la página de venta, la de precios, la licencia y la documentación pública o el README de cada producto. La columna de Seed sigue su README y su código. No compré los kits de pago, así que sus filas dicen lo que publican, no lo que yo ejecuté. Cada página consultada está enlazada en «{heading}».",
+  "ComparePage.fit":
+    "Seed no es para ti si quieres desplegar en Vercel o en funciones serverless, si trabajas con Next.js y React y quieres seguir ahí, o si necesitas este mes un proveedor de pagos distinto de Stripe. También es un proyecto joven, con un solo mantenedor y todavía sin foro de comunidad. Seed es para ti si construyes un producto para grupos de personas, quieres tener resueltos el inicio de sesión, los roles, la facturación por miembro y la operación antes de tu primera función, y quieres controlar el servidor y que el código sea tuyo por completo.",
   "ComparePage.factsTitle": "Cuándo te conviene más {product}",
   "ComparePage.factsLead":
     "Si te conviene más, úsalo. Su precio, licencia, stack y alojamiento, con las páginas de donde salen.",
@@ -1014,7 +1087,7 @@ export default {
   "Blog.published": "Publicado el <time>{date}</time>",
   "Blog.updated": "· Actualizado el <time>{date}</time>",
   "Blog.alsoIn": "También disponible en: <links></links>",
-  "Blog.relatedFeature": "Función de Seed: {name} →",
+  "Blog.relatedFeature": "Función de {site}: {name} →",
   "Blog.minutes": {
     "one": "· {count} min de lectura",
     "many": "· {count} min de lectura",
@@ -1025,6 +1098,8 @@ export default {
     "Un correo breve cuando sale una entrada nueva o algo se lanza. Confirmas una vez por correo y te das de baja con un clic.",
   "Blog.readNext": "Sigue leyendo",
   "Blog.morePosts": "Más entradas",
+  "Blog.comments": "Comentarios",
+  "Blog.commentByNobody": "Un lector",
   "Blog.breadcrumb": "Ruta de navegación",
   "PostFigure.noScript":
     "Se muestra con las cifras de la entrada. Activa JavaScript para probar las tuyas.",
@@ -1048,6 +1123,8 @@ export default {
     "Un modelo de la cola de cambios de Seed. La cola real vive en IndexedDB y envía cada escritura con su clave de idempotencia.",
   "PostFigure.OfflineSyncDemo.fallback":
     "Sin conexión, una nota nueva se guarda en el dispositivo marcada como «Pendiente de sincronizar». Cuando vuelve la red, la cola llega al servidor en el orden en que se escribió.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "Se muestra sin conexión, con una nota pendiente de sincronizar. Activa JavaScript para probarlo tú.",
   "PostFigure.CostCalculator.title": "Lo que cuesta a tu equipo el plan Pro de la demo",
   "PostFigure.CostCalculator.lead": "Pro se cobra por miembro. Indica el tamaño de tu equipo.",
   "PostFigure.CostCalculator.members": "Miembros del equipo",
@@ -1272,9 +1349,9 @@ export default {
     "Sí. Una copia de seguridad diaria y cifrada de la base de datos con restic, opcional, y un procedimiento de restauración por escrito.",
   "SiteFooter.checklist": "Checklist de lanzamiento",
   "LaunchChecklist.seoTitle": {
-    "one": "Checklist para lanzar tu SaaS: {count} revisión antes de salir",
-    "many": "Checklist para lanzar tu SaaS: {count} revisiones antes de salir",
-    "other": "Checklist para lanzar tu SaaS: {count} revisiones antes de salir",
+    "one": "Checklist para lanzar tu SaaS: {count} punto a revisar",
+    "many": "Checklist para lanzar tu SaaS: {count} puntos a revisar",
+    "other": "Checklist para lanzar tu SaaS: {count} puntos a revisar",
   },
   "LaunchChecklist.description": {
     "one":
@@ -1419,7 +1496,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Vender al extranjero puede obligarte a pagar impuestos en los países de tus clientes desde la primera venta.",
   "LaunchChecklistItem.billingTaxLeft":
-    "La guía de cobros explica cómo trata Stripe los impuestos de un precio; darte de alta y declarar es cosa tuya.",
+    "Seed activa Stripe Tax al pagar con el ajuste BILLING_TAX; darte de alta en el IVA y presentar las declaraciones es cosa tuya.",
   "LaunchChecklistItem.billingReceipts": "Envía recibos y facturas de cada pago.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Las empresas no pueden deducir un pago sin factura, y te la van a pedir.",
@@ -1554,6 +1631,83 @@ export default {
   "SearchPage.description":
     "Busca en el sitio de {site}: páginas, funciones, precios y comparativa.",
   "SearchPage.label": "Buscar en el sitio",
+  "GetApp.title": "Instala {site} en tu móvil o tu ordenador",
+  "GetApp.description":
+    "Ten {site} en tu móvil o tu ordenador con unos toques. Pasos para iPhone, iPad, Android y ordenadores. Sin tienda de apps, y funciona sin conexión.",
+  "GetApp.lead":
+    "{site} se instala desde tu navegador, no desde una tienda de apps. Tiene su propio icono y se abre como cualquier otra app. Solo te lleva unos toques.",
+  "GetApp.open": "Abrir {site}",
+  "GetApp.benefits":
+    "Su propio icono · Se abre a pantalla completa · Funciona sin conexión · Sin tienda de apps",
+  "GetApp.devices": "Dispositivos",
+  "GetApp.yourDevice": "Tu dispositivo",
+  "GetApp.notYours": "¿No es tu dispositivo? Elige el tuyo abajo.",
+  "GetApp.unknown": "Elige tu dispositivo para ver los pasos.",
+  "GetApp.navLink": "Obtener la app",
+  "GetApp.iosHeading": "iPhone y iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "Abre {site} en Safari con el botón de arriba.",
+  "GetApp.iosStep2":
+    "Toca «Compartir». En el iPhone está en la parte inferior de la pantalla o detrás del botón •••. En el iPad está arriba a la derecha.",
+  "GetApp.iosStep3":
+    "Desplázate hacia abajo y toca «Añadir a pantalla de inicio». Si ves «Abrir como app web», déjalo activado. Después toca «Añadir».",
+  "GetApp.iosDone": "{site} ya está en tu pantalla de inicio. Ábrelo desde ahí.",
+  "GetApp.iosOther": "Chrome, Firefox o Edge",
+  "GetApp.iosOtherText":
+    "Toca «Compartir» junto a la barra de direcciones, luego «Añadir a pantalla de inicio» y después «Añadir».",
+  "GetApp.inAppTitle": "Abre primero esta página en Safari",
+  "GetApp.inAppText":
+    "Abriste esta página dentro de otra app, como Instagram o Gmail. Esas apps no pueden añadir {site} a tu pantalla de inicio. Toca su botón ••• o «Compartir», elige «Abrir en Safari» o «Abrir en el navegador» y sigue los pasos de abajo.",
+  "GetApp.iosAlt": "Safari en un iPhone, con el botón Compartir marcado.",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "Abre {site} en Chrome con el botón de arriba. Si Chrome te ofrece instalarlo, toca «Instalar». Listo.",
+  "GetApp.androidStep2": "¿No aparece? Toca el menú ⋮ arriba a la derecha.",
+  "GetApp.androidStep3":
+    "Toca «Instalar aplicación» o «Añadir a pantalla de inicio» y después «Instalar».",
+  "GetApp.androidDone": "{site} ya está con tus otras apps. Ábrelo desde ahí.",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "Toca el icono de instalar en la barra de direcciones. Si no está, abre el menú ≡ y toca «Añadir página a» y después «Pantalla de inicio». En otro navegador, busca «Instalar» o «Añadir a pantalla de inicio» en su menú.",
+  "GetApp.androidAlt": "Chrome en un móvil Android, con el menú ⋮ marcado.",
+  "GetApp.desktopHeading": "Ordenador",
+  "GetApp.desktopChrome": "Chrome o Edge",
+  "GetApp.desktopStep1": "Abre {site} con el botón de arriba.",
+  "GetApp.desktopStep2":
+    "Haz clic en el icono de instalar al final de la barra de direcciones. ¿No hay icono? En Chrome, abre el menú ⋮, luego «Enviar, guardar y compartir» y después «Instalar página como aplicación». En Edge, abre el menú •••, luego «Aplicaciones» y después «Instalar este sitio como una aplicación».",
+  "GetApp.desktopStep3":
+    "Haz clic en «Instalar». {site} se abre en su propia ventana y aparece con un icono junto a tus otras apps.",
+  "GetApp.macSafari": "Safari en un Mac",
+  "GetApp.macText":
+    "En la barra de menús, elige «Archivo», luego «Añadir al Dock» y haz clic en «Añadir». Necesitas macOS Sonoma o posterior.",
+  "GetApp.ipadText": "¿Tienes un iPad? Sigue los <link>pasos para iPhone y iPad</link>.",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "Firefox en el ordenador aún no puede instalar apps. Abre {site} en Chrome, Edge o Safari, o sigue usándolo en Firefox.",
+  "GetApp.desktopAlt":
+    "Chrome en un ordenador, con el icono de instalar de la barra de direcciones marcado.",
+  "GetApp.faqHeading": "Preguntas",
+  "GetApp.faqRealQ": "¿Es una app de verdad?",
+  "GetApp.faqRealA":
+    "Sí. Tiene su propio icono, se abre en su propia ventana sin barra de direcciones y funciona sin internet. Se instala desde tu navegador en lugar de una tienda, así que no hay nada que descargar antes.",
+  "GetApp.faqSafeQ": "¿Es segura?",
+  "GetApp.faqSafeA":
+    "Sí. Funciona dentro de las protecciones de tu navegador, como cualquier web. No puede ver tus otras apps, archivos ni contactos, y te pregunta antes de enviarte notificaciones. Todo lo que envía y recibe va cifrado.",
+  "GetApp.faqSpaceQ": "¿Ocupa espacio?",
+  "GetApp.faqSpaceA":
+    "Muy poco. Guarda sus propios archivos y los datos que has abierto, para funcionar sin internet. Suele ser mucho menos que una app de tienda.",
+  "GetApp.faqRemoveQ": "¿Cómo la quito?",
+  "GetApp.faqRemoveA":
+    "En el móvil, mantén pulsado su icono y elige quitarla o eliminarla. En el ordenador, abre el menú de la app y elige «Desinstalar», o sácala del Dock arrastrándola. Tu cuenta se mantiene y puedes volver a instalarla cuando quieras.",
+  "GetApp.faqStoreQ": "¿Hay una app en el App Store o en Google Play?",
+  "GetApp.faqStoreA":
+    "Todavía no. La app que instalas desde esta página es {site} completo, con la misma cuenta y los mismos datos.",
+  "GetApp.faqStoreAWithLinks":
+    "Sí, los enlaces están arriba. La app de la tienda y la que instalas desde esta página son el mismo {site}, con la misma cuenta.",
+  "GetApp.storesHeading": "También en las tiendas de apps",
+  "GetApp.appStore": "Descárgalo en el App Store",
+  "GetApp.googlePlay": "Disponible en Google Play",
   "SearchPage.submit": "Buscar",
   "SearchPage.prompt": "Escribe lo que buscas, por ejemplo «precios» o «Stripe».",
   "SearchPage.results": "Resultados para «{query}»",

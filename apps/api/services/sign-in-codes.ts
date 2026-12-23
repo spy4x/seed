@@ -231,6 +231,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
             signedUp.user.id,
             SIGN_IN_LINK_METHOD,
             firstGroupId,
+            request.language,
           )
           await joinInvitedGroup(tx, invitation, user.id)
           return { user, ...started }
@@ -250,14 +251,15 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
       }
     }
 
+    // Before either path: a guest's switch offer must not add a key to a deleted or blocked owner.
+    const authUser = await db.authStore.findUser(owner)
+    if (!authUser || authUser.deletedAt !== null) return { outcome: SignInCodeOutcome.Refused }
+    if (await db.admin.isBlocked(owner)) return { outcome: SignInCodeOutcome.Refused }
     if (guest) {
       const key = await db.begin((tx) => codeKeyOf(tx, owner))
       await guests.taken(guest.user.id, { id: key.id, userId: owner, method: key.method }, false)
       return { outcome: SignInCodeOutcome.GuestTaken, next }
     }
-    const authUser = await db.authStore.findUser(owner)
-    if (!authUser || authUser.deletedAt !== null) return { outcome: SignInCodeOutcome.Refused }
-    if (await db.admin.isBlocked(owner)) return { outcome: SignInCodeOutcome.Refused }
     const waiting = await waitingForCode(owner)
     let secondFactor: SecondFactorStatus
     if (waiting) {

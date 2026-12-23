@@ -20,7 +20,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * seed's options, and readers of what it wrote. The tests are in four files because the tests of
  * one file run one after another, and these are the slowest of the folder.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -43,29 +43,82 @@ export const DEV_OPTIONS: DemoSeedOptions = { ...OPTIONS, adminPassword: PASSWOR
 /** A day whose fake data the reset picks: the demo's date there is 2026-10-20. */
 export const DAY = new Date("2026-10-20T12:00:00Z")
 
-/** Runs `body` against a fresh database with every migration applied, and drops it after. */
-export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+const databaseName = () => `demo_test_${uuidV7().replaceAll("-", "")}`
+
+function connect(options: postgres.Options<Record<string, never>>) {
   const settings = buildPostgresOptions(requireDbConnection())
-  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
-  const schema = `demo_test_${uuidV7().replaceAll("-", "")}`
-  const sql = postgres({
-    ...settings,
-    max: 10,
-    transform: postgres.camel,
-    database: schema,
-    onnotice: () => {},
-  })
+  return postgres({ ...settings, ...options, onnotice: () => {} })
+}
+
+/** Runs `body` with a connection to the server and a pool on `database`, and closes both. */
+async function connected(
+  database: string,
+  body: (admin: postgres.Sql, sql: postgres.Sql) => Promise<void>,
+): Promise<void> {
+  const admin = connect({ max: 1 })
+  const sql = connect({ max: 10, transform: postgres.camel, database })
   try {
-    await createTestDatabase(admin, schema)
-    const names = migrationNames()
-    // What the migration runner keeps in a migrated database; the wipe must leave it alone.
-    await sql`CREATE TABLE migrations (name text PRIMARY KEY)`
-    await sql`INSERT INTO migrations ${sql(names.map((name) => ({ name })))}`
-    await body(sql)
+    await body(admin, sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
+  }
+}
+
+async function createMigrated(admin: postgres.Sql, sql: postgres.Sql, database: string) {
+  await createTestDatabase(admin, database)
+  const names = migrationNames()
+  // What the migration runner keeps in a migrated database; the wipe must leave it alone.
+  await sql`CREATE TABLE migrations (name text PRIMARY KEY)`
+  await sql`INSERT INTO migrations ${sql(names.map((name) => ({ name })))}`
+}
+
+/** Runs `body` against a database of its own that `create` makes, and drops it after. */
+async function withDatabase(
+  create: (admin: postgres.Sql, sql: postgres.Sql, database: string) => Promise<void>,
+  body: (sql: postgres.Sql) => Promise<void>,
+): Promise<void> {
+  const database = databaseName()
+  await connected(database, async (admin, sql) => {
+    try {
+      await create(admin, sql, database)
+      await body(sql)
+    } finally {
+      await sql.end({ timeout: 5 })
+      await dropTestDatabase(admin, database)
+    }
+  })
+}
+
+/** Runs `body` against a fresh database with every migration applied, and drops it after. */
+export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  await withDatabase(createMigrated, body)
+}
+
+/**
+ * A `withSchema` whose databases start as copies of one that `populate` filled. It is filled once
+ * per test file, on the first run. Call it at the top level of a test file.
+ *
+ * Not for a test of the seed, a reset, a wipe, a rerun or a failure: that test seeds for itself.
+ */
+export function populatedOnce(populate: (sql: postgres.Sql) => Promise<unknown>) {
+  const source = databaseName()
+  let built: Promise<void> | undefined
+  Deno.test.afterAll(async () => {
+    if (!built) return
+    await connected(source, (admin) => dropTestDatabase(admin, source))
+  })
+  // Its pool is closed before the first copy: Postgres refuses to copy a database in use.
+  const build = () =>
+    connected(source, async (admin, sql) => {
+      await createMigrated(admin, sql, source)
+      await populate(sql)
+    })
+  return async (body: (sql: postgres.Sql) => Promise<void>): Promise<void> => {
+    await withDatabase(async (admin, _sql, database) => {
+      await (built ??= build())
+      await admin`CREATE DATABASE ${admin(database)} TEMPLATE ${admin(source)}`
+    }, body)
   }
 }
 

@@ -41,6 +41,8 @@ export interface AdminSystemRouteDependencies {
   build: { version: string | null; commit: string | null }
   /** Who may make an account (`SIGN_UP`). */
   signUp: SignUpMode
+  /** Whether the bot check is on (both `TURNSTILE_*` keys set). */
+  botCheck: boolean
   now(): Date
   /** The runtime's name and version; `navigator.userAgent` by default, such as `Deno/2.9.7`. */
   runtime?: string
@@ -158,6 +160,7 @@ export async function readSystemSnapshot(
       startedAt: (dependencies.startedAt ?? PROCESS_STARTED_AT).toISOString(),
     },
     signUp: dependencies.signUp,
+    botCheck: dependencies.botCheck,
   }
 }
 
@@ -180,7 +183,7 @@ export function createAdminSystemRoutes(
 /** The System module: the health of the stack and the job queue. */
 export const systemAdminModule: AdminApiModule = {
   id: `system`,
-  routes: ({ db, limit, now, cacheConnected, fileStoreReachable, build, signUp }) =>
+  routes: ({ db, limit, now, cacheConnected, fileStoreReachable, build, signUp, botCheck }) =>
     createAdminSystemRoutes({
       limit,
       now,
@@ -188,6 +191,7 @@ export const systemAdminModule: AdminApiModule = {
       fileStoreReachable,
       build,
       signUp,
+      botCheck,
       // Read at call time: the routes are built before any request, and with no database in tests.
       system: {
         databaseConnected: () => db.isConnected(),

@@ -47,6 +47,8 @@ export default {
     "other": "Ele vale uma única vez, por {count} minutos.",
   },
   "EmailCodeMail.ignore": "Se não foi você, ignore este e-mail. Nada vai mudar.",
+  "EmailCodeMail.label":
+    "Este código é do cadastro marcado com {label}. Use-o só se a página de cadastro mostrar a mesma marca.",
   "InvitationMail.subject": "Um convite para o grupo “{group}”",
   "InvitationMail.invited":
     "<strong>{who}</strong> convidou você para entrar no grupo “{group}” em {host} como {role}.",
@@ -139,29 +141,30 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Cancelar inscrição",
   "SubscriberIssue.reason": "Você recebeu este e-mail porque se inscreveu em {host}.",
   "SubscriberIssue.readPost": "Ler o post",
-  "WeeklyDigestMail.subject": "Sua semana nos seus grupos",
+  "SubscriberIssue.inShort": "Em resumo",
+  "WeeklyDigestMail.subject": "Sua semana nos grupos",
   "WeeklyDigestMail.intro":
     "Veja o que outras pessoas fizeram nos seus grupos em {host} desde o seu último resumo.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} nota nova",
-    "many": "{count} notas novas",
+    "many": "{count} de notas novas",
     "other": "{count} notas novas",
   },
   "WeeklyDigestMail.edited": {
     "one": "{count} nota editada",
-    "many": "{count} notas editadas",
+    "many": "{count} de notas editadas",
     "other": "{count} notas editadas",
   },
   "WeeklyDigestMail.joined": {
     "one": "{count} pessoa entrou",
-    "many": "{count} pessoas entraram",
+    "many": "{count} de pessoas entraram",
     "other": "{count} pessoas entraram",
   },
   "WeeklyDigestMail.more": {
-    "one": "E teve novidade em mais {count} grupo.",
-    "many": "E teve novidade em mais {count} grupos.",
-    "other": "E teve novidade em mais {count} grupos.",
+    "one": "Também houve novidades em mais {count} grupo.",
+    "many": "Também houve novidades em mais {count} de grupos.",
+    "other": "Também houve novidades em mais {count} grupos.",
   },
   "WeeklyDigestMail.allGroups": "Ver todos os seus grupos",
   "WeeklyDigestMail.why":

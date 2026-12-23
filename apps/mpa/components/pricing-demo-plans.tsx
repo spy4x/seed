@@ -1,7 +1,14 @@
 import type { JSX } from "preact"
-import { FREE_PLAN_ID, type Plan, PLANS, PRO_PLAN_ID, yearlySavingOf } from "@domain/billing"
+import {
+  FREE_PLAN_ID,
+  isGroupPlan,
+  type Plan,
+  PLANS,
+  PRO_PLAN_ID,
+  yearlySavingOf,
+} from "@domain/billing"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { BillingInterval, type PricingPlan, PricingTable } from "@spy4x/preact-ui/billing"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { code, useSite } from "../use-site.tsx"
@@ -16,7 +23,12 @@ import { SectionIntro } from "./section-intro.tsx"
 const PLAN_TEXT: Readonly<Record<string, { description: string; features: readonly string[] }>> = {
   [FREE_PLAN_ID]: {
     description: `DemoPlan.freeDescription`,
-    features: [`DemoPlan.freeNotes`, `DemoPlan.freeMembers`, `DemoPlan.freeFiles`],
+    features: [
+      `DemoPlan.freeNotes`,
+      `DemoPlan.freeMembers`,
+      `DemoPlan.freeFiles`,
+      `DemoPlan.freeGroups`,
+    ],
   },
   [PRO_PLAN_ID]: {
     description: `DemoPlan.proDescription`,
@@ -32,13 +44,15 @@ const PLAN_TEXT: Readonly<Record<string, { description: string; features: readon
 
 /**
  * The demo app's plans, read from its catalog (`catalog`, `PLANS` unless a test passes another): a
- * product that changes `PLANS` changes this list. A plan with a trial says so first. A plan sold
- * yearly too gets a second entry, `<id>-yearly`, which turns on the table's own Monthly/Yearly
- * toggle; a free plan then carries no interval, so it shows under both.
+ * product that changes `PLANS` changes this list. Only group plans are listed: a plan a person pays
+ * for is not sold yet. A plan with a trial says so first. A plan sold yearly too gets a second
+ * entry, `<id>-yearly`, which turns on the table's own Monthly/Yearly toggle; a free plan then
+ * carries no interval, so it shows under both.
  */
 export function demoPlans(t: Translator<string>, catalog: readonly Plan[] = PLANS): PricingPlan[] {
-  const toggled = catalog.some((plan) => plan.yearlyAmount !== null)
-  return catalog.flatMap((plan) => {
+  const plans = catalog.filter(isGroupPlan)
+  const toggled = plans.some((plan) => plan.yearlyAmount !== null)
+  return plans.flatMap((plan) => {
     const text = PLAN_TEXT[plan.id]
     const features = text && text.features.length === plan.features.length
       ? text.features.map((key) => t.t(key))
@@ -70,10 +84,11 @@ export function demoPlans(t: Translator<string>, catalog: readonly Plan[] = PLAN
  * page's markup, so a reader and a search engine see them without touching the toggle.
  */
 export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PLANS): string[] {
-  return catalog.flatMap((plan) => {
+  return catalog.filter(isGroupPlan).flatMap((plan) => {
     const saving = yearlySavingOf(plan)
     if (plan.yearlyAmount === null || saving === 0) return []
-    const money = (amount: number) => formatMoney(amount, plan.currency, t.language)
+    const money = (amount: number) =>
+      formatMoney(amount, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
     return [t.t(`Pricing.saving`, {
       plan: plan.name,
       monthly: money(plan.amount),
@@ -85,7 +100,7 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
 
 /**
  * The plans under their heading: the note that they are an example, the saving sentences, the
- * table and the line on where a plan is changed. Each plan's button is a form that posts to
+ * table, the line on where a plan is changed and the line that prices include tax. Each plan's button is a form that posts to
  * `/pricing` in the page's language, which opens the demo as a guest account, so it works without
  * JavaScript. The plan names sit at `planHeading`.
  */
@@ -111,6 +126,7 @@ function DemoPlansTable({ planHeading }: { planHeading: 3 | 5 }): JSX.Element {
         />
       </div>
       <p class="text-sm text-muted">{t.t(`DemoPlans.start`)}</p>
+      <p class="text-sm text-muted">{t.t(`DemoPlans.tax`)}</p>
     </>
   )
 }

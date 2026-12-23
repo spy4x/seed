@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 
@@ -165,7 +166,7 @@ export function isApiTokenFormat(value: string, prefix: string = API_TOKEN_PREFI
 
 /** When a token created at `now` expires, or `null` when it never does. */
 export function apiTokenExpiresAt(now: Date, days: number | null): Date | null {
-  return days === null ? null : new Date(now.getTime() + days * 24 * 60 * 60_000)
+  return days === null ? null : new Date(now.getTime() + days * ONE_DAY_IN_MILLISECONDS)
 }
 
 // The operator area's API tokens: every token across people, and one person's.

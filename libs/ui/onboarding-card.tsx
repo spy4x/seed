@@ -17,6 +17,7 @@ import {
   profilePath,
   SCREEN_PATHS,
 } from "./progressive.tsx"
+import { TOUR_TARGETS } from "./tour-targets.ts"
 
 /**
  * Shown when closing the card or the tour could not be saved and the server gave no message, by its
@@ -105,12 +106,6 @@ export function onboardingSteps(
   return [keep, ...all.filter((step) => step.id === "note")]
 }
 
-/** The link of the side navigation that opens `href`; hidden on a phone, where a step is a sheet. */
-const railLink = (href: string) => `[data-e2e="rail-shell-rail"] a[href="${href}"]`
-
-/** A control of the rail's bottom zone: the Notifications cell or the account trigger. */
-const railBottom = (selector: string) => `[data-e2e="rail-shell-bottom"] ${selector}`
-
 /**
  * The tour: the main screens, each shown by the control that opens it, in `t`'s words. With
  * `notes` off the rail has no Notes link, so the tour starts at Groups and names no notes.
@@ -119,28 +114,28 @@ export function tourSteps(t: Translator<string>, notes = true): TourStep[] {
   const all: TourStep[] = [
     {
       id: "notes",
-      target: railLink(NOTE_PATHS.list),
+      target: TOUR_TARGETS.notes,
       title: t.t(`OnboardingCard.tourNotesTitle`),
       body: t.t(`OnboardingCard.tourNotesText`),
       placement: "right",
     },
     {
       id: "groups",
-      target: railLink(SCREEN_PATHS.groups),
+      target: TOUR_TARGETS.groups,
       title: t.t(`OnboardingCard.tourGroupsTitle`),
       body: t.t(notes ? `OnboardingCard.tourGroupsText` : `OnboardingCard.tourGroupsTextPlain`),
       placement: "right",
     },
     {
       id: "notifications",
-      target: railBottom(`a[href="${SCREEN_PATHS.notifications}"]`),
+      target: TOUR_TARGETS.notifications,
       title: t.t(`OnboardingCard.tourNotificationsTitle`),
       body: t.t(`OnboardingCard.tourNotificationsText`),
       placement: "right",
     },
     {
       id: "profile",
-      target: railBottom(`[data-e2e="account-menu-button"]`),
+      target: TOUR_TARGETS.profile,
       title: t.t(`OnboardingCard.tourProfileTitle`),
       body: t.t(`OnboardingCard.tourProfileText`),
       placement: "right",

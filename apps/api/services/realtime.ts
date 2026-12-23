@@ -11,7 +11,14 @@ import {
 } from "@spy4x/realtime"
 import { createOperationDispatcher, type Operations } from "@spy4x/realtime/operations"
 import { GROUP_AGGREGATE, GroupError } from "@domain/groups"
-import { AccessError, type Actor, PictureError, userChangeGroupId } from "@domain/identity"
+import {
+  AccessError,
+  type Actor,
+  guestRefusal,
+  GuestRefusalError,
+  PictureError,
+  userChangeGroupId,
+} from "@domain/identity"
 import { AttachmentError } from "@domain/attachments"
 import { NoteError, NoteVersionConflictError } from "@domain/notes"
 import { TagError, TagVersionConflictError } from "@domain/tags"
@@ -55,6 +62,8 @@ interface LiveSocket {
   /** The client address the upgrade came from, as `signUpClient` reads it. */
   client?: string
   socket: ManagedSocket
+  /** The operator, when the socket's session is a read-only "view as" session: read at attach. */
+  viewAs?: { operatorId: number }
 }
 
 /**
@@ -114,8 +123,14 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
       reason: error.code,
     })
   }
+  if (error instanceof GuestRefusalError) {
+    const { error: refusal } = guestRefusal(error.action)
+    return new RealtimeRequestError(refusal.code, refusal.message, refusal.details, refusal)
+  }
   if (error instanceof AccessError) {
-    return new RealtimeRequestError("unauthorized", error.message, { code: error.code }, {
+    // A view-as session stays signed in: only the write is refused.
+    const code = error.code === "VIEW_ONLY" ? "forbidden" : "unauthorized"
+    return new RealtimeRequestError(code, error.message, { code: error.code }, {
       reason: error.code,
     })
   }
@@ -141,6 +156,8 @@ const GROUP_ERROR_CODES: Record<
   GroupError["code"],
   "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict"
 > = {
+  // A plan refusal, so `forbidden` as a `PlanError` is.
+  FREE_GROUP_LIMIT_REACHED: "forbidden",
   GROUP_NOT_FOUND: "not_found",
   GROUP_SUBSCRIBED: "conflict",
   ID_ALREADY_EXISTS: "conflict",
@@ -152,9 +169,9 @@ const GROUP_ERROR_CODES: Record<
   NAME_MISMATCH: "bad_request",
   NOTHING_TO_MOVE: "conflict",
   PASSWORD_INVALID: "bad_request",
+  PROVIDER_PROOF_REQUIRED: "bad_request",
   ROLE_INSUFFICIENT: "forbidden",
   SAME_GROUP: "bad_request",
-  SUBSCRIPTION_RENEWS: "conflict",
   USER_NOT_ACTIVE: "unauthorized",
 }
 
@@ -291,7 +308,13 @@ export class Realtime {
   attach(socket: ManagedSocket, auth: AppAuthState, client?: string): boolean {
     const handle = this.registry.attach(String(auth.user.id), socket)
     if (!handle) return false
-    this.#live.set(handle.id, { sessionId: auth.session.id, userId: auth.user.id, client, socket })
+    this.#live.set(handle.id, {
+      sessionId: auth.session.id,
+      userId: auth.user.id,
+      client,
+      socket,
+      viewAs: auth.viewAs,
+    })
     return true
   }
 
@@ -326,9 +349,17 @@ export class Realtime {
     return closed
   }
 
-  /** Runs {@link revalidate} for everyone every `intervalMs`. Returns a function that stops it. */
+  /**
+   * Runs {@link revalidate} for everyone every `intervalMs`, skipping a tick while the last sweep
+   * still runs, so a slow database never piles sweeps up. Returns a function that stops it.
+   */
   startRevalidation(intervalMs: number): () => void {
-    const timer = this.#clock.setInterval(() => void this.revalidate(), intervalMs)
+    let running = false
+    const timer = this.#clock.setInterval(() => {
+      if (running) return
+      running = true
+      void this.revalidate().finally(() => running = false)
+    }, intervalMs)
     return () => this.#clock.clearInterval(timer)
   }
 
@@ -417,7 +448,7 @@ export class Realtime {
       this.#clock.setTimeout(() => live.socket.close(POLICY_CLOSE_CODE, REVOKED_REASON), 0)
       return null
     }
-    const actor = actorFromAuth(auth)
+    const actor = actorFromAuth({ ...auth, viewAs: live.viewAs })
     if (live.client === undefined) return actor
     const caller = { guest: Boolean(auth.user.guestSince), client: live.client }
     return this.#options.identify?.(actor, caller) ?? actor

@@ -12,7 +12,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from "@domain/notes"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import {
-  ListEmpty,
+  ListLoading,
   MoveNoteDialog,
   type MoveTarget,
   NoGroup,
@@ -25,7 +25,7 @@ import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { PlanRefusalNotice } from "./plan-refusal.tsx"
-import { NoteAttachments, type NoteAttachmentsProps } from "./note-attachments.tsx"
+import { RecordAttachments, type RecordAttachmentsProps } from "./record-attachments.tsx"
 import { NoteTags, TagChips, type TagRow } from "./tag-parts.tsx"
 import { type Navigate, NOTE_PATHS, ScreenForm } from "./progressive.tsx"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -119,10 +119,13 @@ export interface NoteEditorScreenProps {
 /** A dialog of the note page's menu that the app may open: see `requestDialog`. */
 export type NoteDialog = "delete" | "move"
 
-/** What the page passes on to {@link NoteAttachments}; the group and the mode come from the page. */
+/**
+ * What the page passes on to {@link RecordAttachments}; the group and the mode come from the page,
+ * and the note's wording and hooks are the component's defaults.
+ */
 export type NoteAttachmentsSlot = Omit<
-  NoteAttachmentsProps,
-  "groupId" | "groupName" | "readOnly" | "creating" | "navigate"
+  RecordAttachmentsProps,
+  "groupId" | "groupName" | "readOnly" | "creating" | "navigate" | "labels" | "hook"
 >
 
 /**
@@ -203,7 +206,7 @@ export function NoteEditorScreen(props: NoteEditorScreenProps): JSX.Element {
       <EditorPage>
         <PageHeader back={back} navigate={navigate} title={t.t(`NoteEditor.title`)} />
         {props.intro}
-        <ListEmpty title={t.t(`NoteEditor.loading`)} />
+        <ListLoading label={t.t(`NoteEditor.loading`)} rows={1} />
       </EditorPage>
     )
   }
@@ -289,7 +292,7 @@ function ReadOnlyNote(
       )}
       {note && <NoteTags tagIds={value.tagIds} tags={tags ?? []} />}
       {note && group && attachments && (
-        <NoteAttachments
+        <RecordAttachments
           {...attachments}
           groupId={group.id}
           groupName={group.name}
@@ -406,7 +409,7 @@ function Editor(props: WithGroup): JSX.Element {
             navigate={navigate}
           />
           {props.attachments && (
-            <NoteAttachments
+            <RecordAttachments
               {...props.attachments}
               groupId={group.id}
               groupName={group.name}
@@ -436,10 +439,11 @@ function Editor(props: WithGroup): JSX.Element {
           )}
           <ErrorState message={messageText(t, props.moveError)} />
           {
-            // The form's footer. On a phone Save is on top at full width, Cancel under it; from
+            // The form's footer, in the order Tab reaches it at every width, like `DialogActions`:
+            // Cancel, then Save. On a phone they are stacked at full width, Save at the bottom; from
             // `sm` up they are a row at the right, Save last.
           }
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               href={NOTE_PATHS.list}
               navigate={navigate}

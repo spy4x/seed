@@ -44,6 +44,8 @@ export default {
   },
   "EmailCodeMail.ignore":
     "Warst du das nicht? Dann ignoriere diese E-Mail einfach. Es ändert sich nichts.",
+  "EmailCodeMail.label":
+    "Dieser Code gehört zur Registrierung mit der Markierung {label}. Verwende ihn nur, wenn die Registrierungsseite dieselbe Markierung zeigt.",
   "InvitationMail.subject": "Du bist zu „{group}“ eingeladen",
   "InvitationMail.invited":
     "<strong>{who}</strong> hat dich eingeladen, „{group}“ bei {host} als {role} beizutreten.",
@@ -143,9 +145,10 @@ export default {
   "SubscriberIssue.reason":
     "Du bekommst diese E-Mail, weil du den Newsletter von {host} abonniert hast.",
   "SubscriberIssue.readPost": "Beitrag lesen",
+  "SubscriberIssue.inShort": "Kurz gesagt",
   "WeeklyDigestMail.subject": "Deine Woche in deinen Gruppen",
   "WeeklyDigestMail.intro":
-    "Das haben andere seit deiner letzten Zusammenfassung in deinen Gruppen bei {host} gemacht.",
+    "Das haben andere in deinen Gruppen bei {host} seit deiner letzten Zusammenfassung gemacht.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} neue Notiz",

@@ -446,3 +446,150 @@ describe(`signing out`, () => {
     expect(laptop.kept()).toBeNull()
   })
 })
+
+const REGION = { locale: `de-DE`, timeZone: null, hourCycle: null, firstDay: null } as const
+
+describe(`preferences saved close together`, () => {
+  it(`keeps a theme change and then a region change, with no notice of a conflict`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    await open(laptop)
+
+    laptop.theme.set(ThemeValue.DARK)
+    const outcome = await laptop.state.saveDraft(laptop.state.version.value, REGION)
+    await settle()
+
+    expect(outcome).toEqual({ ok: true })
+    expect(laptop.state.conflict.value).toBe(null)
+    expect(backend.row?.value).toEqual({ ...DEFAULT_PREFERENCES, theme: `dark`, locale: `de-DE` })
+    expect(laptop.state.value.value).toEqual(backend.row?.value)
+  })
+
+  it(`keeps a region change and then a theme change, with no notice of a conflict`, async () => {
+    const backend = server({ lateHints: true })
+    const laptop = device(backend)
+    await open(laptop)
+
+    const saving = laptop.state.saveDraft(laptop.state.version.value, REGION)
+    laptop.theme.set(ThemeValue.DARK)
+    const outcome = await saving
+    await settle()
+    await settle()
+
+    expect(outcome).toEqual({ ok: true })
+    expect(laptop.state.conflict.value).toBe(null)
+    expect(laptop.state.announcement.value).toBe(``)
+    expect(backend.row?.value).toEqual({ ...DEFAULT_PREFERENCES, theme: `dark`, locale: `de-DE` })
+  })
+
+  it(`keeps two theme changes made while a region change is on its way`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    await open(laptop)
+
+    const saving = laptop.state.saveDraft(laptop.state.version.value, REGION)
+    laptop.theme.set(ThemeValue.DARK)
+    laptop.theme.set(ThemeValue.LIGHT)
+    await saving
+    await settle()
+    await settle()
+
+    expect(laptop.state.conflict.value).toBe(null)
+    expect(backend.row?.value).toEqual({ ...DEFAULT_PREFERENCES, theme: `light`, locale: `de-DE` })
+  })
+
+  it(`keeps a region change made on the version a theme change was still making`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    await open(laptop)
+
+    const base = laptop.state.version.value
+    laptop.theme.set(ThemeValue.DARK)
+    // The theme's save reaches the line first, so both drafts wait for the version it makes.
+    await Promise.resolve()
+    await Promise.resolve()
+    const first = laptop.state.saveDraft(base, REGION)
+    const second = laptop.state.saveDraft(base, { ...REGION, hourCycle: `h12` })
+
+    expect([await first, await second]).toEqual([{ ok: true }, { ok: true }])
+    expect(laptop.state.conflict.value).toBe(null)
+    expect(backend.row?.value).toEqual({
+      ...DEFAULT_PREFERENCES,
+      theme: `dark`,
+      locale: `de-DE`,
+      hourCycle: `h12`,
+    })
+  })
+
+  it(`still reports a save another device made meanwhile as a conflict`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    const phone = device(backend)
+    await open(laptop)
+    await open(phone)
+
+    phone.theme.set(ThemeValue.DARK)
+    await settle()
+    laptop.theme.set(ThemeValue.LIGHT)
+    const outcome = await laptop.state.saveDraft(0, REGION)
+
+    expect(outcome.ok).toBe(false)
+    expect(laptop.state.conflict.value).not.toBe(null)
+  })
+
+  it(`sends the next save after one that failed`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    await open(laptop)
+
+    laptop.online.value = false
+    laptop.theme.set(ThemeValue.DARK)
+    await settle()
+    laptop.online.value = true
+    const outcome = await laptop.state.saveDraft(laptop.state.version.value, REGION)
+
+    expect(outcome).toEqual({ ok: true })
+    expect(backend.row?.value).toEqual({ ...DEFAULT_PREFERENCES, locale: `de-DE` })
+  })
+
+  it(`sends nothing for the next person when the person signs out while a theme save waits`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    await open(laptop)
+    const call = backend.call
+    const sent: string[] = []
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    backend.call = async (name, payload) => {
+      if (name === `preferences.save`) {
+        sent.push(JSON.stringify(payload))
+        await gate
+      }
+      return call(name, payload)
+    }
+
+    void laptop.state.saveDraft(laptop.state.version.value, REGION)
+    laptop.theme.set(ThemeValue.DARK)
+    await settle()
+    laptop.state.reset()
+    release()
+    await settle()
+    await settle()
+
+    expect(sent.length).toBe(1)
+    expect(backend.row?.value).toEqual({ ...DEFAULT_PREFERENCES, locale: `de-DE` })
+  })
+
+  it(`forgets the versions a run of dialog saves made once the last one is answered`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    await open(laptop)
+
+    await laptop.state.saveDraft(laptop.state.version.value, REGION)
+    // A draft made on the version before the first save is no longer mapped forward: it is refused.
+    const outcome = await laptop.state.saveDraft(0, { ...REGION, hourCycle: `h12` })
+
+    expect(outcome.ok).toBe(false)
+    expect(laptop.state.conflict.value).not.toBe(null)
+  })
+})

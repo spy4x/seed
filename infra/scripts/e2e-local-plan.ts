@@ -44,6 +44,7 @@ export const SMOKE_SPECS = [
   `profile-two-tabs.e2e.ts`, // the profile saved in one tab shows in another
   `groups-pages.e2e.ts`, // a group created, renamed, deleted and restored
   `url-filters.e2e.ts`, // the address filters of the pinned library follow back and forward
+  `admin-jobs.e2e.ts`, // an operator runs the nightly cleanup in the admin app and opens its run
 ]
 
 /** The argument that stands for the specs of {@link SMOKE_SPECS}. */

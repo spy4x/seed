@@ -2,6 +2,7 @@ import type { JSX } from "preact"
 import { useEffect, useMemo } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { IconKey } from "@spy4x/preact-icons"
+import { Stack } from "@spy4x/preact-ui/layout"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import {
   type AdminApiTokenFilter,
@@ -11,13 +12,21 @@ import {
 import {
   ADMIN_API_TOKENS_PATH,
   ADMIN_BLOG_UPLOAD_TOKENS_PATH,
+  ADMIN_OPERATOR_TOKENS_PATH,
   AdminApiTokensScreen,
 } from "@ui/admin-api-tokens-screen.tsx"
+import {
+  ADMIN_OPERATOR_TOKEN_NEW_PATH,
+  AdminOperatorTokenNewScreen,
+  AdminOperatorTokensScreen,
+  operatorTokenRoles,
+} from "@ui/admin-operator-tokens.tsx"
 import {
   ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH,
   AdminBlogUploadTokenNewScreen,
   AdminBlogUploadTokensScreen,
 } from "@ui/admin-blog-upload-tokens.tsx"
+import { AdminPersonWeeklyDigest } from "@ui/admin-person-weekly-digest.tsx"
 import { useAdminText } from "@ui/i18n.ts"
 import {
   AdminPersonDevicesPanel,
@@ -27,6 +36,7 @@ import {
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type ApiTokensState, createApiTokensState } from "./state.ts"
 import { createUploadTokensState, type UploadTokensState } from "./upload-tokens-state.ts"
+import { createOperatorTokensState, type OperatorTokensState } from "./operator-tokens-state.ts"
 
 /** One state per signed-in session: a new session starts with nothing read. */
 const states = new WeakMap<AdminContext, ApiTokensState>()
@@ -121,14 +131,26 @@ function NotificationsTab(
   const state = apiTokensState(context)
   useEffect(() => {
     state.loadNotifications(userId)
+    state.loadWeeklyDigest(userId)
   }, [userId])
   const panel = state.notifications.value
   const current = panel.userId === userId
+  const digest = state.digest.value
+  const digestCurrent = digest.userId === userId
   return (
-    <AdminPersonNotificationsPanel
-      data={current ? panel.data : null}
-      error={current ? panel.error : null}
-    />
+    <Stack>
+      <AdminPersonWeeklyDigest
+        data={digestCurrent ? digest.data : null}
+        error={digestCurrent ? digest.error : null}
+        pending={state.digestAction.value.pending}
+        actionError={state.digestAction.value.error}
+        onTurnOff={() => state.turnOffWeeklyDigest(userId)}
+      />
+      <AdminPersonNotificationsPanel
+        data={current ? panel.data : null}
+        error={current ? panel.error : null}
+      />
+    </Stack>
   )
 }
 
@@ -224,6 +246,99 @@ function UploadTokenNewView({ context }: { context: AdminContext }): JSX.Element
   )
 }
 
+/** One operator-token state per signed-in session, like the upload tokens' own. */
+const operatorStates = new WeakMap<AdminContext, OperatorTokensState>()
+
+function operatorTokensState(context: AdminContext): OperatorTokensState {
+  let state = operatorStates.get(context)
+  if (!state) {
+    state = createOperatorTokensState(context.request, context.toasts)
+    operatorStates.set(context, state)
+  }
+  return state
+}
+
+/** The operator tokens list; New token and Revoke show once the app knows it is no demo. */
+function OperatorTokensView({ context }: { context: AdminContext }): JSX.Element {
+  const state = operatorTokensState(context)
+  useEffect(() => {
+    void state.load()
+    void state.readDemo()
+    return () => state.closeConfirm()
+  }, [])
+  const list = state.list.value
+  return (
+    <AdminOperatorTokensScreen
+      tokens={list.tokens}
+      pending={list.pending}
+      error={list.error}
+      operatorId={context.operator.id}
+      canManage={state.demo.value === false}
+      confirm={state.confirm.value}
+      onAsk={state.ask}
+      onCloseConfirm={state.closeConfirm}
+      onConfirm={() => void state.confirmRevoke()}
+      onRetry={() => void state.load()}
+      navigate={context.navigate}
+    />
+  )
+}
+
+/**
+ * The operator token create page, guarded like the upload token's: the secret lives in the state
+ * only until Done or until the page closes. The role choices stop at the operator's own role.
+ */
+function OperatorTokenNewView({ context }: { context: AdminContext }): JSX.Element {
+  const state = operatorTokensState(context)
+  const t = useAdminText()
+  const [, go] = useLocation()
+  useEffect(() => {
+    state.startCreate()
+    return () => state.dismissSecret()
+  }, [])
+  const values = state.values.value
+  const created = state.created.value
+  const filledIn = values.name.trim() !== `` || values.password !== ``
+  return (
+    <>
+      <AdminOperatorTokenNewScreen
+        values={values}
+        roles={operatorTokenRoles(context.operator.role)}
+        onValueChange={state.setValue}
+        errors={state.errors.value}
+        pending={state.creating.value}
+        secret={created?.secret ?? null}
+        onCreate={() => void state.create()}
+        onDone={() => {
+          state.dismissSecret()
+          go(ADMIN_OPERATOR_TOKENS_PATH)
+        }}
+        navigate={context.navigate}
+      />
+      <UnsavedGuard
+        when={created !== null || filledIn}
+        owns={(url) => url.origin === globalThis.location?.origin}
+        navigate={go}
+        leaveGuard={context.leaveGuard}
+        labels={created
+          ? {
+            title: t.t(`AdminBlogUploadTokens.leaveTitle`),
+            message: t.t(`AdminBlogUploadTokens.leaveMessage`),
+            leave: t.t(`AdminApp.leave`),
+            stay: t.t(`AdminBlogUploadTokens.stay`),
+          }
+          : {
+            title: t.t(`AdminApp.leaveTitle`),
+            message: t.t(`AdminBlogUploadTokens.discardMessage`),
+            leave: t.t(`AdminApp.leave`),
+            stay: t.t(`AdminApp.keepEditing`),
+          }}
+        onDiscard={() => state.dismissSecret()}
+      />
+    </>
+  )
+}
+
 /** API tokens across people, and a person's tokens, push devices and notifications. */
 export const apiTokensModule: AdminModule = {
   id: `api-tokens`,
@@ -232,6 +347,8 @@ export const apiTokensModule: AdminModule = {
     { path: ADMIN_API_TOKENS_PATH, View: ApiTokensView },
     { path: ADMIN_BLOG_UPLOAD_TOKENS_PATH, View: UploadTokensView },
     { path: ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH, View: UploadTokenNewView },
+    { path: ADMIN_OPERATOR_TOKENS_PATH, View: OperatorTokensView },
+    { path: ADMIN_OPERATOR_TOKEN_NEW_PATH, View: OperatorTokenNewView },
   ],
   personTabs: [
     {

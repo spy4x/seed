@@ -24,13 +24,10 @@ import {
   hasLiveSubscription,
   isSeatBilled,
   needsFirstPlan,
-  NO_REFUSALS,
   periodsOf,
   type Plan,
   PlanError,
-  planRefusalsOf,
   PLANS,
-  plansMayRefuse,
   priceOf,
   PRO_PLAN_ID,
   providerPageUrl,
@@ -235,6 +232,13 @@ describe("billing domain", () => {
     // A trial that converts at its end charges the card then: it renews, though it has an end.
     expect(handoverTrialDays(trial(), at(-2 * DAY), 7)).toBeNull()
     expect(handoverTrialDays(null, at(-DAY), 7)).toBeNull()
+  })
+
+  it("carries over a plan only the catalog it is given sells, which is PLANS unless a test passes its own", () => {
+    const team = cancelled({ planId: "team" })
+    const plans = [...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }]
+    expect(handoverTrialDays(team, at(-2 * DAY), 7)).toBeNull()
+    expect(handoverTrialDays(team, at(-2 * DAY), 7, plans)).toBe(2)
   })
 
   it("carries over a past-due plan only until its grace ends, not to the period's end", () => {
@@ -610,43 +614,6 @@ describe("billing domain", () => {
       expect(needsFirstPlan(billing(subscription(BillingStatus.Active)), nothing())).toBe(false)
       // A group that paid once and lapsed is back on Free, but it is not new.
       expect(needsFirstPlan(billing(subscription(BillingStatus.Canceled)), nothing())).toBe(false)
-    })
-
-    it("refuses each action whose cap is 0 on the group's plan, and only with billing on", () => {
-      expect(planRefusalsOf({ enabled: true, planId: FREE_PLAN_ID }, nothing())).toEqual({
-        notes: true,
-        members: true,
-        attachments: true,
-      })
-      expect(planRefusalsOf({ enabled: false, planId: FREE_PLAN_ID }, nothing())).toEqual(
-        NO_REFUSALS,
-      )
-      // A group on the paid plan writes, though the free plan allows nothing.
-      expect(planRefusalsOf({ enabled: true, planId: PRO_PLAN_ID }, nothing())).toEqual(
-        NO_REFUSALS,
-      )
-      expect(planRefusalsOf({ enabled: true, planId: FREE_PLAN_ID }, TEST_PLANS)).toEqual(
-        NO_REFUSALS,
-      )
-    })
-
-    it("refuses files when either the file cap or the storage cap is 0", () => {
-      const refusals = (limits: Partial<Plan["entitlements"]["limits"]>) =>
-        planRefusalsOf({ enabled: true, planId: FREE_PLAN_ID }, [
-          { ...free, entitlements: { ...free.entitlements, limits: testLimits(null, limits) } },
-          pro,
-        ])
-      expect(refusals({ maxAttachments: 0 })).toEqual({ ...NO_REFUSALS, attachments: true })
-      expect(refusals({ storageBytes: 0 })).toEqual({ ...NO_REFUSALS, attachments: true })
-      expect(refusals({ maxNotes: 0 })).toEqual({ ...NO_REFUSALS, notes: true })
-      expect(refusals({ maxMembers: 1 })).toEqual({ ...NO_REFUSALS, members: true })
-      expect(refusals({ maxMembers: 2, maxNotes: 1, maxAttachments: 1 })).toEqual(NO_REFUSALS)
-    })
-
-    it("says a catalog may refuse only when one of its plans has such a cap of 0", () => {
-      expect(plansMayRefuse(nothing())).toBe(true)
-      expect(plansMayRefuse(TEST_PLANS)).toBe(false)
-      expect(plansMayRefuse(PLANS)).toBe(false)
     })
 
     it("reads a cap of 0 from the catalog it is given", () => {

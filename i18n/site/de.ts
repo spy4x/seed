@@ -22,10 +22,8 @@ export default {
   "SiteFooter.source": "Quellcode auf GitHub",
   "SiteFooter.issue": "Problem melden",
   "SiteFooter.quickStart": "Schnellstart",
-  "SiteFooter.apiDocs": "API-Doku",
   "SiteFooter.docs": "Doku",
   "SiteFooter.changelog": "Änderungen",
-  "SiteFooter.status": "Was heute funktioniert",
   "SiteFooter.company": "Unternehmen",
   "SiteFooter.hire": "Für Gründer",
   "SiteFooter.about": "Über Anton",
@@ -58,6 +56,7 @@ export default {
   "ErrorPage.report":
     "Hat dich ein Link auf dieser Website hierher geführt? <issues>Sag mir auf GitHub Bescheid</issues>.",
   "ErrorPage.retry": "Erneut versuchen",
+  "ErrorPage.suggestions": "Vielleicht suchst du",
   "SubscribeFailure.subscribe": "Der Link konnte nicht gesendet werden",
   "SubscribeFailure.confirm":
     "Dein Abo konnte nicht bestätigt werden. Versuche es in einer Minute noch einmal.",
@@ -72,6 +71,12 @@ export default {
   "SubscribeForm.email": "E-Mail-Adresse",
   "SubscribeForm.sending": "Wird gesendet …",
   "SubscribeForm.submit": "Abonnieren",
+  "SubscribeForm.botCheckHandoff":
+    "Noch ein Schritt: Sobald die Prüfung unten bestanden ist, klicke noch einmal auf „Abonnieren“.",
+  "SubscribeForm.botCheckRefused":
+    "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
+  "SubscribeForm.botCheckNoScript":
+    "Die Bot-Prüfung braucht JavaScript. Schalte es in deinem Browser ein, um zu abonnieren.",
   "SubscriptionConfirm.askAgain": "Neuen Link anfordern",
   "SubscriptionConfirm.doneTitle": "Du bist dabei",
   "SubscriptionConfirm.doneText":
@@ -144,7 +149,7 @@ export default {
     "So hängt Seed zusammen: Die Web-App und die Website rufen die API auf, die API schreibt jede Änderung samt ihren Events in Postgres, und der Worker verschickt daraus Mails und Push-Nachrichten. Alles läuft auf einem Server.",
   "Home.title": "Seed: der kostenlose SaaS-Starter auf Webstandards",
   "Home.description":
-    "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz: Registrierung, Gruppen, Zahlungen, ein Adminbereich und eine Offline-App. Pursekin und Ringmaster bauen darauf auf.",
+    "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz: Registrierung, Gruppen, Zahlungen, ein Adminbereich und eine Offline-App. Pursekin und Issuemill bauen darauf auf.",
   "HomeStatus.signIn":
     "Registrierung, Anmeldung, Bestätigung der E-Mail-Adresse, Passwort zurücksetzen, Anmeldung mit Google und GitHub, Passkeys, Anmeldecodes per E-Mail, 2FA mit einer Authenticator-App",
   "HomeStatus.guests":
@@ -153,12 +158,15 @@ export default {
     "Gruppen mit Mitgliedern, Rollen, Einladungen und Übertragung an einen neuen Inhaber",
   "HomeStatus.export":
     "Eine Gruppe als Datei exportieren und als neue Gruppe importieren, dazu Notizen aus einer CSV importieren",
-  "HomeStatus.attachments": "Bilder und PDFs an Notizen, im Rahmen des jeweiligen Tarifs",
+  "HomeStatus.attachments":
+    "Bilder und PDFs an Notizen, bis zum Speicherlimit des jeweiligen Tarifs",
   "HomeStatus.billing": "Abrechnung pro Mitglied mit Testphasen, über Stripe",
   "HomeStatus.account":
     "Profilbild, Liste der angemeldeten Geräte, Download der eigenen Daten und Kontolöschung, die sich 7 Tage lang rückgängig machen lässt",
   "HomeStatus.tokens": "Persönliche API-Tokens",
   "HomeStatus.realtime": "Echtzeit, die Offline-App und Web-Push",
+  "HomeStatus.digest":
+    "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet",
   "HomeStatus.telegram":
     "Ein Telegram-Bot: Benachrichtigungen im Chat und eigene Befehle in einer einzigen Datei",
   "HomeStatus.admin": "Der Adminbereich",
@@ -184,15 +192,15 @@ export default {
     "Ja. Die MIT-Lizenz erlaubt das, und genau so nutze ich es selbst. Deine Kunden brauchen keine eigene Lizenz.",
   "HomeFaq.productionQuestion": "Ist es bereit für den Produktivbetrieb?",
   "HomeFaq.productionAnswer":
-    "Ja. Ich betreibe zwei meiner eigenen Produkte darauf, Pursekin und Ringmaster, und jede Änderung wird getestet, bevor sie übernommen wird, und danach noch einmal. Ein paar Teile sind noch nicht gebaut: <status>hier ist die Liste</status>.",
+    "Ja. Ich betreibe zwei meiner eigenen Produkte darauf, Pursekin und Issuemill, und jede Änderung wird getestet, bevor sie übernommen wird, und danach noch einmal. Ein paar Teile sind noch nicht gebaut: <status>hier ist die Liste</status>.",
   "HomeFaq.buildQuestion": "Ich bin kein Entwickler. Kannst du es für mich bauen?",
   "HomeFaq.buildAnswer":
-    "Ja. Ich baue Produkte auf Seed ab {price}, und alles läuft auf deinen Namen. <link>Sieh dir an, was du bekommst</link>",
+    "Ja. Ich baue Produkte auf Seed ab {price}, und alles läuft auf deinen Namen. <link>Sieh dir an, was du bekommst</link>.",
   "HomeHero.title": "Alles, was deine App vor der ersten Funktion braucht",
   "HomeHero.lead":
     "Seed ist der kostenlose SaaS-Starter, auf dem echte Produkte laufen. Registrierung, Zahlungen, Gruppen und ein Adminbereich funktionieren schon, also baust du nur den Teil, der dein Produkt ausmacht.",
   "HomeHero.founders":
-    "Kein Entwickler? Ich baue für Gründer Produkte auf Seed. <link>Sieh dir an, was du bekommst und was es kostet</link>",
+    "Kein Entwickler? Ich baue für Gründer Produkte auf Seed. <link>Sieh dir an, was du bekommst und was es kostet</link>.",
   "HomeHero.stack": "MIT-Lizenz · Deno, Node oder Bun · ein Server mit Docker Compose",
   "HomeHero.github": "Auf GitHub ansehen",
   "HomeHero.demoTitle": "Seed in einer Minute, von git clone bis zum Adminbereich",
@@ -200,8 +208,6 @@ export default {
     "1-Minuten-Demo mit Untertiteln und Musik: klonen, starten, eine Notiz schreiben, den Adminbereich öffnen.",
   "HomeHero.aiPrompt":
     "Erstelle mein neues Produkt „Acme“ aus https://github.com/spy4x/seed und starte es lokal",
-  "HomeFeatures.billingAlt":
-    "Der Tarif einer Beispielgruppe in der Demo-App, zu den Beispielpreisen der Demo: Tarif Pro mit Verlängerungsdatum, 36,00 € im Monat für 4 Mitglieder zu je 9,00 €, der Inhaber eingeschlossen.",
   "HomeFeatures.eyebrow": "Was du bekommst",
   "HomeFeatures.title": "Was schon funktioniert",
   "HomeFeatures.lead":
@@ -211,7 +217,7 @@ export default {
   "HomeFeatures.signInAlt":
     "Die Sicherheitsseite eines Profils: das Passwort, ein Button „Passkey hinzufügen“, der eingeschaltete Zwei-Faktor-Schutz und der Anfang der Liste der angemeldeten Geräte.",
   "HomeFeatures.signInText":
-    "Deine Nutzer registrieren sich per E-Mail, mit Google, GitHub oder einem Passkey. Sie können einen zweiten Schritt mit einer Authenticator-App hinzufügen und jedes Gerät abmelden.",
+    "Deine Nutzer melden sich per E-Mail, mit Google, GitHub oder einem Passkey an. Sie können einen zweiten Schritt mit einer Authenticator-App hinzufügen und jedes Gerät abmelden.",
   "HomeFeatures.billingTitle": "Zahlungen",
   "HomeFeatures.billingLink": "So funktioniert die Abrechnung",
   "HomeFeatures.billingText":
@@ -222,8 +228,6 @@ export default {
     "Eine Änderung erscheint sofort auf jedem offenen Bildschirm. Die App lässt sich auf Handy oder Computer installieren, öffnet sich ohne Internet und schickt deine Änderungen ab, sobald die Verbindung wieder da ist.",
   "HomeFeatures.groupsTitle": "Gruppen mit Rollen",
   "HomeFeatures.groupsLink": "So funktionieren Gruppen",
-  "HomeFeatures.groupsAlt":
-    "Die Mitglieder einer Gruppe, jedes mit seiner Rolle, ein Button zum Einladen und das geöffnete Menü eines Mitglieds mit den Optionen: „Zum Betrachter machen“, „Zum Admin machen“, „Aus der Gruppe entfernen“.",
   "HomeFeatures.groupsText":
     "Jedes Konto startet mit einer Gruppe. Lade Leute ein, gib jedem eine Rolle vom Betrachter bis zum Inhaber und stelle eine gelöschte Gruppe innerhalb von 30 Tagen wieder her.",
   "HomeFeatures.adminTitle": "Adminbereich",
@@ -236,7 +240,7 @@ export default {
     "Diese Website ist das Beispiel: Startseite, Preise, Rechtsseiten und ein Newsletter, in neun Sprachen.",
   "HomeFeatures.all": "Alle Funktionen, mit Screenshots und Status",
   "HomeServer.text":
-    "Seed läuft auf jedem gemieteten Linux-Server. Compose startet die API, den Worker, die Web-App, Postgres, Valkey und Traefik mit automatischen Zertifikaten. Metriken und Logs landen in VictoriaMetrics und VictoriaLogs, mit Grafana obendrauf, und ein Backup-Container sichert die Datenbank jeden Tag verschlüsselt. Mehrere Produkte können sich einen Server teilen. Nichts wird pro Anfrage abgerechnet, ein Ansturm auf deine Seite kostet dich also keinen Cent extra.",
+    "Docker Compose startet die API, den Worker, die Web-App, Postgres, Valkey und Traefik mit automatischen Zertifikaten. Metriken und Logs landen in VictoriaMetrics und VictoriaLogs, mit Grafana obendrauf, und ein Backup-Container sichert die Datenbank jeden Tag verschlüsselt. Nichts wird pro Anfrage abgerechnet, ein Ansturm auf deine Seite kostet dich also keinen Cent extra.",
   "HomeServer.skip":
     "Seed ist nichts für dich, wenn du Serverless-Funktionen oder Vercel willst: Es ist für einen Server gebaut, den du selbst kontrollierst.",
   "HomeQuickStart.agent": "Oder frag deinen KI-Agenten: <prompt></prompt>.",
@@ -378,15 +382,48 @@ export default {
   "ForFounders.endTitle": "Erzähl mir deine Idee",
   "ForFounders.endText":
     "Ein kostenloses 30-Minuten-Gespräch. Wenn Seed nicht passt, sage ich es dir.",
-  "BuiltOnSeed.eyebrow": "Läuft auf Seed",
+  "BuiltOnSeed.eyebrow": "Gebaut mit Seed",
   "BuiltOnSeed.title": "Zwei meiner eigenen Produkte bauen darauf auf",
   "BuiltOnSeed.pursekin":
     "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen. Die Demo ist offen, registrieren kann man sich vorerst nur mit Einladung.",
   "BuiltOnSeed.pursekinDemo": "Demo von Pursekin öffnen",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "Es lässt meine KI-Coding-Agenten an GitHub-Issues arbeiten, mit einer Prüfung, bevor eine Änderung übernommen wird. Ich nutze es jeden Tag, neue Nutzer nimmt es noch nicht auf.",
-  "BuiltOnSeed.ringmasterLink": "Über Ringmaster",
+  "BuiltOnSeed.issuemillLink": "Über Issuemill",
   "BuiltOnSeed.status": "Was heute funktioniert und was noch nicht gebaut ist",
+  "BuiltOnSeed.all": "Alle Produkte, die mit Seed gebaut sind",
+  "SiteFooter.builtWith": "Gebaut mit Seed",
+  "BuiltWith.title": "Gebaut mit Seed: Produkte, die darauf laufen",
+  "BuiltWith.description":
+    "Pursekin und Issuemill, zwei meiner eigenen Produkte, bauen auf Seed auf, dem kostenlosen SaaS-Starter. Sieh, was Seed ihnen gab und was sie ergänzten.",
+  "BuiltWith.crumb": "Gebaut mit Seed",
+  "BuiltWith.heading": "Produkte, gebaut mit Seed",
+  "BuiltWith.lead":
+    "Beide Produkte hier sind meine. Ich baue sie auf Seed, also schließe ich jede Lücke, auf die ich stoße, zuerst in Seed. Hier siehst du, was jedes davon übernommen und was es ergänzt hat.",
+  "BuiltWith.gave": "Was Seed mitgebracht hat",
+  "BuiltWith.added": "Was es ergänzt hat",
+  "BuiltWith.visit": "<name>{site}</name> besuchen",
+  "BuiltWith.demo": "Demo öffnen",
+  "BuiltWith.code": "Quellcode auf GitHub",
+  "BuiltWith.end": "Willst du dein eigenes bauen? <link>Starte ein Produkt mit Seed</link>",
+  "BuiltWith.pursekin":
+    "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen.",
+  "BuiltWith.pursekinStatus":
+    "Die Demo öffnet sich ohne Konto. Registrieren kann man sich nur mit Einladung, bis die bezahlte Cloud-Version startet.",
+  "BuiltWith.pursekinGave":
+    "Anmeldung, Haushalte als Gruppen mit Rollen, Live-Synchronisierung auf jedem Gerät, die Offline-App, neun Sprachen, der Adminbereich und das Deployment auf einen Server.",
+  "BuiltWith.pursekinAdded":
+    "Konten in jeder Währung mit einer Gesamtsumme, Budgets, Umbuchungen, wiederkehrende Zahlungen, Export als Tabelle und ein Telegram-Bot.",
+  "BuiltWith.pursekinAlt":
+    "Die Übersicht von Pursekin für einen Beispielhaushalt in den letzten 30 Tagen: 3.800,00 € Einnahmen, 1.534,20 € Ausgaben und 2.265,80 € übrig.",
+  "BuiltWith.issuemill":
+    "Es lässt meine KI-Coding-Agenten an GitHub-Issues arbeiten, mit einer Prüfung, bevor eine Änderung übernommen wird.",
+  "BuiltWith.issuemillStatus":
+    "Ich nutze es jeden Tag. Neue Nutzer nimmt es noch nicht auf, und sein Code ist nicht öffentlich.",
+  "BuiltWith.issuemillGave":
+    "Anmeldung, der Adminbereich, die Website in neun Sprachen und das Deployment auf einen Server.",
+  "BuiltWith.issuemillAdded":
+    "Issues übernehmen, die Agenten starten, die Prüfung vor jedem Merge und ein Dashboard mit jedem Lauf.",
   "TwoPaths.title": "Zwei Wege zum Start",
   "TwoPaths.selfTitle": "Selbst bauen",
   "TwoPaths.selfText": "Kostenlos unter der MIT-Lizenz, mit allen Funktionen.",
@@ -415,10 +452,12 @@ export default {
   },
   "DemoPlans.start":
     "In der Demo startest du mit Free und wechselst den Tarif auf der Abrechnungsseite deiner Gruppe.",
+  "DemoPlans.tax": "Die Preise enthalten Mehrwertsteuer und andere Umsatzsteuern, wo sie anfallen.",
   "DemoPlan.freeDescription": "Zum Ausprobieren.",
-  "DemoPlan.freeNotes": "Bis zu 10 Notizen",
-  "DemoPlan.freeMembers": "Bis zu 3 Mitglieder",
-  "DemoPlan.freeFiles": "100 Dateien, insgesamt 200 MB",
+  "DemoPlan.freeNotes": "Bis zu 10 Notizen pro Gruppe",
+  "DemoPlan.freeMembers": "Bis zu 3 Mitglieder pro Gruppe",
+  "DemoPlan.freeFiles": "100 Dateien, 200 MB pro Gruppe",
+  "DemoPlan.freeGroups": "Bis zu 3 Free-Gruppen pro Person",
   "DemoPlan.proDescription": "Für Gruppen, die sich darauf verlassen.",
   "DemoPlan.proBilled": "Abrechnung pro Mitglied, Inhaber eingeschlossen",
   "DemoPlan.proNotes": "Unbegrenzt viele Notizen",
@@ -479,7 +518,7 @@ export default {
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
-  "FeatureBilling.code": "docs/billing.md lesen",
+  "FeatureBilling.code": "Abrechnungsanleitung lesen",
   "FeaturePrivacy.nav": "Datenschutz",
   "FeaturePrivacy.title": "Konten, die man auch verlassen kann",
   "FeaturePrivacy.lead":
@@ -557,7 +596,7 @@ export default {
     "„Deine Version behalten“ oder „Server-Version nehmen“ bei jedem Konflikt",
   "FeatureOffline.fact3":
     "Abschalten mit einer Einstellung oder ganz entfernen: einen Ordner löschen und einer schriftlichen Checkliste folgen",
-  "FeatureOffline.code": "docs/offline.md lesen",
+  "FeatureOffline.code": "Offline-Anleitung lesen",
   "FeatureShortcuts.nav": "Tastenkürzel",
   "FeatureShortcuts.title": "Tastenkürzel in der App und im Adminbereich",
   "FeatureShortcuts.lead":
@@ -570,7 +609,8 @@ export default {
   "FeatureShortcuts.fact4": "Im Adminbereich öffnet G gefolgt von einem Buchstaben jedes Modul",
   "FeatureShortcuts.code": "Code der Tastenkürzel lesen",
   "FeaturePush.nav": "Benachrichtigungen",
-  "FeaturePush.title": "Benachrichtigungen in der App, auf Handy und Desktop und in Telegram",
+  "FeaturePush.title":
+    "Benachrichtigungen in der App, auf Handy und Desktop und in Telegram, dazu eine wöchentliche Zusammenfassung",
   "FeaturePush.lead":
     "Leute werden benachrichtigt, wenn sie eingeladen werden, eine neue Rolle bekommen oder eine Gruppe übertragen bekommen: in der App, per Web-Push auf Handy oder Desktop und in Telegram, sobald sie es verknüpft haben.",
   "FeaturePush.fact1":
@@ -579,6 +619,8 @@ export default {
   "FeaturePush.fact3": "Das Push-Abo jedes Geräts steht im Profil",
   "FeaturePush.fact4":
     "Ein Telegram-Bot, der aus bleibt, bis du sein Token setzt: verknüpft mit einem Einmalcode, und die eigenen Befehle deines Produkts kommen in eine einzige Datei",
+  "FeaturePush.fact5":
+    "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet: Wochentag, Uhrzeit und Zeitzone wählt die Person in ihrem Profil",
   "FeaturePush.code": "Code des Web-Push-Dienstes lesen",
   "FeatureWorker.nav": "Hintergrundarbeit",
   "FeatureWorker.title": "Arbeit, die einen Absturz übersteht",
@@ -660,7 +702,8 @@ export default {
     "Diese Website: schnell, auf dem Server gerendert und auch ohne JavaScript nutzbar, mit Preisen, Rechtsseiten, einem Blog und einem Newsletter.",
   "FeatureWebsite.fact1":
     "Preact auf dem Server, gebaut mit Vite; jede Aktion ist ein echter Link oder ein echtes Formular",
-  "FeatureWebsite.fact2": "Preise direkt aus dem Tarifkatalog der App",
+  "FeatureWebsite.fact2":
+    "Eine Tariftabelle direkt aus dem Tarifkatalog der App, bereit für deine Preisseite",
   "FeatureWebsite.fact3":
     "Ein Newsletter mit Double-Opt-in, Abbestellen mit einem Klick und E-Mails in der Sprache des Empfängers",
   "FeatureWebsite.fact4":
@@ -698,7 +741,7 @@ export default {
     "Nein. Seed ist auf Postgres gebaut: Migrationen, Abfragen und Integrationstests setzen es voraus.",
   "FeaturesFaq.nativeQuestion": "Gibt es Seed als Mobil- oder Desktop-App?",
   "FeaturesFaq.nativeAnswer":
-    "Noch nicht als App aus dem Store. Heute lässt sich die Web-App auf Handy und Desktop aus dem Browser installieren und startet ohne Netz; Apps für Android und den Desktop sind geplant.",
+    "Ja, fürs Handy. Seed bringt Apps für Android und iOS mit, die deine gehostete Web-App öffnen: Du baust sie aus dem Repository und veröffentlichst sie unter deinem eigenen Namen bei Google Play und im App Store. Die Web-App lässt sich außerdem auf Handy und Desktop aus dem Browser installieren und startet ohne Netz. Eine Desktop-App ist geplant.",
   "FeatureWebsite.fact9":
     "Jede Seite in neun Sprachen, jede unter ihrer eigenen Adresse mit hreflang-Links; die Rechtsseiten bleiben auf Englisch",
   "FeatureTeams.alt":
@@ -708,7 +751,7 @@ export default {
   "FeaturePush.alt":
     "Die Seite mit den Benachrichtigungen: drei ungelesene Hinweise zu einem neuen Gruppeninhaber, einem Rollenwechsel und einer Einladung; jede Zeile öffnet, worum es geht.",
   "FeatureBilling.catalog":
-    "Die Tarife stehen in einer Katalogdatei; <pricing>die Preisseite</pricing> liest sie aus",
+    "Die Tarife stehen in einer Katalogdatei; <pricing>die Tariftabelle unten</pricing> wird daraus erzeugt",
   "Features.title": "Seed-Funktionen: Auth, Gruppen, Abrechnung, offline, Admin",
   "Features.description":
     "Was Seed mitbringt: 2FA und Social Login, Gruppen mit Rollen, Stripe-Abrechnung pro Mitglied, Echtzeit, eine Offline-App, einen Adminbereich, Monitoring und Backups.",
@@ -844,7 +887,7 @@ export default {
     "Die Admin-App liegt im selben Repository wie das Produkt, läuft auf einem eigenen Host und ist kostenlos unter der MIT-Lizenz.",
   "AdminTour.tryTitle": "Probier den Adminbereich selbst aus",
   "AdminTour.tryLead":
-    "Melde dich mit diesem Konto im Adminbereich der Live-Demo an. Du siehst die erfundenen Personen und alle, die sich in der Demo registriert haben, mit ihren Adressen und IP-Adressen. Jede Nacht wird alles zurückgesetzt. Änderungen an der Website und E-Mails an echte Abonnenten sind ausgeschaltet.",
+    "Melde dich mit diesem Konto im Adminbereich der Live-Demo an. Du siehst die erfundenen Personen und alle, die sich in der Demo registriert haben, mit ihren E-Mail-Adressen und IP-Adressen. Jede Nacht wird alles zurückgesetzt. Änderungen an der Website und E-Mails an echte Abonnenten sind ausgeschaltet.",
   "AdminTour.tryEmail": "E-Mail-Adresse",
   "AdminTour.tryPassword": "Passwort",
   "AdminTour.tryOpen": "Adminbereich öffnen",
@@ -854,7 +897,7 @@ export default {
   "AdminVideo.label": "Der Adminbereich von Seed, ein Video von {seconds} Sekunden {sound}",
   "AdminVideo.stillAlt":
     "Video zum Adminbereich ansehen: die Seite „Personen“ mit erfundenen Personen, ihrer Rolle, ihrem Status und wann sie zuletzt aktiv waren.",
-  "Compare.title": "Seed vs. ShipFast, Supastarter, Makerkit und Open SaaS",
+  "Compare.title": "SaaS-Boilerplate-Vergleich: Seed und 5 andere Starter",
   "Compare.description":
     "Ein ehrlicher, datierter Vergleich von SaaS-Startern und Boilerplates: Preis, Lizenz, Hosting, 2FA, Gruppen, Abrechnung pro Mitglied, Admin, offline. Mit Quellen.",
   "CompareRow.free": "Kostenlos nutzbar",
@@ -876,8 +919,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Hintergrundjobs",
   "CompareRow.uploads": "Datei-Uploads",
-  "CompareRow.uploadsNote":
-    "Seed: Bilder und PDFs an Notizen, Profilbilder. Makerkit: nur im Supabase-Kit",
+  "CompareRow.uploadsNoteSeed": "Seed: Bilder und PDFs an Notizen, Profilbilder",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: nur im Supabase-Kit",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit-Log",
   "CompareRow.realtime": "Echtzeit-Updates",
@@ -886,19 +929,23 @@ export default {
   "CompareRow.offline": "Offline-App",
   "CompareRow.offlineNote": "Merkt sich offline gemachte Änderungen",
   "CompareRow.ops": "Monitoring und Backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, keine Backups aufgeführt",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, keine Backups aufgeführt",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, keine Backups aufgeführt",
+  "CompareRow.noteJoin": "{first}. {next}",
+  "CompareRow.opsNoteIxartz":
+    "ixartz SaaS Boilerplate: Sentry und Checkly, keine Backups aufgeführt",
   "CompareAlt.shipfastPrice": "199 $ oder 249 $ einmalig; 299 $ mit CodeFast",
   "CompareAlt.shipfastLicence": "Kostenpflichtig; die Boilerplate darf nicht weitergegeben werden",
   "CompareAlt.shipfastStack": "Next.js; MongoDB oder Supabase",
   "CompareAlt.shipfastHosting": "Vercel als kostenlose Option genannt",
   "CompareAlt.shipfastPick":
-    "du dieses Wochenende eine Next.js-Landingpage mit Zahlungen und Blog live haben willst und an Einzelpersonen statt an Gruppen verkaufst.",
+    "Sie dieses Wochenende eine Next.js-Landingpage mit Zahlungen und Blog live haben wollen und an Einzelpersonen statt an Gruppen verkaufen.",
   "CompareAlt.supastarterPrice": "349 $, 799 $ oder 1.499 $ einmalig",
   "CompareAlt.supastarterLicence": "Kostenpflichtig; Weitergabe nur mit Erlaubnis des Autors",
   "CompareAlt.supastarterStack": "Next.js, Nuxt oder TanStack Start; Prisma oder Drizzle",
   "CompareAlt.supastarterHosting": "Vercel und Serverless oder Docker",
   "CompareAlt.supastarterPick":
-    "du jetzt einen anderen Zahlungsanbieter als Stripe brauchst und bezahlten Support willst.",
+    "Sie jetzt einen anderen Zahlungsanbieter als Stripe brauchen und bezahlten Support wollen.",
   "CompareAlt.makerkitPrice":
     "Heute 299 $ oder 599 $ einmalig (Listenpreis 349 $ und 649 $); kostenloses Lite-Kit",
   "CompareAlt.makerkitLicence":
@@ -907,29 +954,46 @@ export default {
     "Next.js, React Router oder TanStack Start; Supabase, Drizzle oder Prisma",
   "CompareAlt.makerkitHosting": "Auf den gelesenen Seiten nicht angegeben",
   "CompareAlt.makerkitPick":
-    "du ein mandantenfähiges Kit auf Supabase oder Next.js mit Übersetzungen und CMS willst und mit einer kostenpflichtigen Lizenz gut leben kannst.",
+    "Sie ein mandantenfähiges Kit auf Supabase oder Next.js mit Übersetzungen und CMS wollen und mit einer kostenpflichtigen Lizenz gut leben können.",
   "CompareAlt.free": "Kostenlos",
   "CompareAlt.nextStack": "Next.js, Postgres, Drizzle",
   "CompareAlt.nextHosting": "Vercel, laut Anleitung für den Produktivbetrieb",
   "CompareAlt.nextPick":
-    "du eine kleine, gut lesbare Next.js-Basis mit Stripe und Gruppen willst und den Rest selbst bauen möchtest.",
+    "Sie eine kleine, gut lesbare Next.js-Basis mit Stripe und Gruppen wollen und den Rest selbst bauen möchten.",
   "CompareAlt.openSaasStack": "Wasp: React, Node.js, Prisma",
   "CompareAlt.openSaasHosting":
     "Fly.io oder Railway mit einem Befehl, oder von Hand bei jedem Hoster",
   "CompareAlt.openSaasPick":
-    "du das Wasp-Framework magst und Datei-Uploads, eine Doku-Website und mehrere Zahlungsanbieter für Produkte für Einzelnutzer willst.",
+    "Sie das Wasp-Framework mögen und Datei-Uploads, eine Doku-Website und mehrere Zahlungsanbieter für Produkte für Einzelnutzer wollen.",
+  "CompareAlt.t3Stack":
+    "Next.js und TypeScript; tRPC, Tailwind CSS, Prisma oder Drizzle und NextAuth.js sind optional",
+  "CompareAlt.t3Hosting": "Doku für Vercel, Netlify und Docker",
+  "CompareAlt.t3Pick":
+    "Sie eine kleine, typsichere Next.js-Basis wollen und Abrechnung, Gruppen und den Rest lieber selbst wählen.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "Render mit einem Klick, etwa 30 $ im Monat, oder Heroku, etwa 140 $ im Monat",
+  "CompareAlt.bulletTrainPick":
+    "Sie mit Ruby on Rails arbeiten und Gruppen, Rollen, Stripe-Abrechnung, eine REST-API und Webhooks fertig generiert bekommen wollen.",
+  "CompareAlt.ixartzPrice": "Kostenlos; dazu kostenpflichtige Versionen Plus, Pro und Max",
+  "CompareAlt.ixartzStack":
+    "Next.js, Anmeldung über Clerk, Drizzle mit PostgreSQL, SQLite oder MySQL",
+  "CompareAlt.ixartzHosting":
+    "Ein Produktions-Build, den Sie mit npm starten; Neon wird für die Datenbank vorgeschlagen",
+  "CompareAlt.ixartzPick":
+    "Sie ein kostenloses Next.js-Starterkit mit Gruppen, Rollen, Übersetzungen und der gehosteten Anmeldung von Clerk wollen und Zahlungen selbst ergänzen oder eine kostenpflichtige Version kaufen.",
   "CompareAlt.diy": "Selbst bauen",
-  "CompareAlt.diyPrice": "Kostenloser Code, Wochen deiner Zeit",
-  "CompareAlt.diyLicence": "Deine",
-  "CompareAlt.diyChoice": "Deine Wahl",
+  "CompareAlt.diyPrice": "Kostenloser Code, Wochen Ihrer Zeit",
+  "CompareAlt.diyLicence": "Ihre",
+  "CompareAlt.diyChoice": "Ihre Wahl",
   "CompareAlt.diyPick":
-    "dein Produkt ein ungewöhnliches Anmelde-, Mandanten- oder Abrechnungsmodell braucht, zu dem kein Starter passt, oder das Fundament selbst zu bauen genau der Punkt ist.",
+    "Ihr Produkt ein ungewöhnliches Anmelde-, Mandanten- oder Abrechnungsmodell braucht, zu dem kein Starter passt, oder das Fundament selbst zu bauen genau der Punkt ist.",
   "CompareAlt.salesPage": "Verkaufsseite",
   "CompareAlt.licencePage": "Lizenz",
   "CompareAlt.docs": "Doku",
   "CompareAlt.pricing": "Preise",
   "CompareAlt.deployGuide": "Deploy-Anleitung",
-  "CompareAlt.pickWhen": "Nimm es, wenn",
+  "CompareAlt.pickWhen": "Nehmen Sie es, wenn",
   "CompareAlt.price": "Preis",
   "CompareAlt.licence": "Lizenz",
   "CompareAlt.stack": "Stack",
@@ -940,17 +1004,23 @@ export default {
     "Nein. Ich baue Seed, bin also nicht neutral, und kein Produkt in der Tabelle hat für seine Zeile bezahlt oder sie gegengelesen. Deshalb verlinkt jede Zeile die Seite, aus der sie stammt.",
   "CompareFaq.wrongQuestion": "Eine Zeile ist falsch oder veraltet. Was mache ich?",
   "CompareFaq.wrongAnswer":
-    "<issue>Eröffne ein Issue auf GitHub</issue> mit der Seite, die es zeigt, und ich korrigiere die Zeile und das Prüfdatum.",
-  "CompareFaq.paidQuestion": "Hast du die kostenpflichtigen Kits ausprobiert?",
+    "<issue>Eröffnen Sie ein Issue auf GitHub</issue> mit der Seite, die es zeigt, und ich korrigiere die Zeile und das Prüfdatum.",
+  "CompareFaq.paidQuestion": "Haben Sie die kostenpflichtigen Kits ausprobiert?",
   "CompareFaq.paidAnswer":
     "Nein. Ich habe sie nicht gekauft, deshalb steht in ihren Zeilen, was ihre eigenen Seiten veröffentlichen, nicht, was ich selbst ausprobiert habe. Eine Funktion, die sie haben, aber nicht aufführen, steht dort als „Nein“.",
   "Compare.crumb": "Vergleich",
-  "Compare.heroTitle": "Seed im Vergleich mit anderen SaaS-Startern",
+  "Compare.heroTitle": "SaaS-Boilerplate-Vergleich: Seed und fünf andere Starter",
+  "Compare.postsTitle": "Alternativen zu jedem Starter im Detail",
+  "Compare.postLink": "Alternativen zu {product}",
+  "Compare.guidesTitle": "Weitere Vergleiche",
+  "Compare.guideHono": "Hono SaaS Boilerplate",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs. Supastarter vs. MakerKit",
+  "Compare.guideOpenSource": "Die besten Open-Source-SaaS-Boilerplates",
   "Compare.heroLead":
     "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz für Produkte, die von Gruppen von Menschen genutzt werden, und läuft auf einem gemieteten Server. Hier steht er neben fünf anderen SaaS-Startern und Boilerplates.",
   "Compare.checked": "Geprüft",
   "Compare.heroNote":
-    "Ich baue Seed, bin also nicht neutral. Jede Aussage über ein anderes Produkt verlinkt ihre Quelle, und die Tabelle zeigt, wo Seed schwächer ist. Eine Zeile ist veraltet? <issue>Eröffne ein Issue</issue>.",
+    "Ich baue Seed, bin also nicht neutral. Jede Aussage über ein anderes Produkt verlinkt ihre Quelle, und die Tabelle zeigt, wo Seed schwächer ist. Eine Zeile ist veraltet? <issue>Eröffnen Sie ein Issue</issue>.",
   "Compare.github": "Auf GitHub ansehen",
   "Compare.tableEyebrow": "Nebeneinander",
   "Compare.tableTitle": "Was jeder Starter mitbringt",
@@ -965,32 +1035,36 @@ export default {
   "Compare.method":
     "Ich habe die Verkaufsseite, die Preisseite, die Lizenz und die öffentliche Doku oder das README jedes Produkts gelesen. Die Spalte von Seed folgt seinem README und Code. Die kostenpflichtigen Kits habe ich nicht gekauft, deshalb steht in ihren Zeilen, was sie veröffentlichen, nicht, was ich selbst ausprobiert habe. Jede gelesene Seite ist unter „Wann ein anderer Starter besser passt“ verlinkt.",
   "Compare.fit":
-    "Seed ist nichts für dich, wenn du auf Vercel oder als Serverless-Funktionen deployen willst, wenn du mit Next.js und React arbeitest und dabei bleiben willst oder wenn du noch diesen Monat einen anderen Zahlungsanbieter als Stripe brauchst. Außerdem ist es ein junges Projekt mit einem einzigen Maintainer und noch ohne Community-Forum, während der Next.js SaaS Starter und Open SaaS jeweils mehr als 16.000 GitHub-Sterne haben. Seed ist das Richtige für dich, wenn du ein Produkt für Gruppen von Menschen baust, Anmeldung, Rollen, Abrechnung pro Mitglied und Betrieb vor deiner ersten Funktion geklärt haben willst und den Server selbst kontrollieren und den Code ganz besitzen möchtest.",
+    "Seed ist nichts für Sie, wenn Sie auf Vercel oder als Serverless-Funktionen deployen wollen, wenn Sie mit Next.js und React arbeiten und dabei bleiben wollen oder wenn Sie noch diesen Monat einen anderen Zahlungsanbieter als Stripe brauchen. Außerdem ist es ein junges Projekt mit einem einzigen Maintainer und noch ohne Community-Forum, während der Next.js SaaS Starter und Open SaaS jeweils mehr als 16.000 GitHub-Sterne haben. Seed ist das Richtige für Sie, wenn Sie ein Produkt für Gruppen von Menschen bauen, Anmeldung, Rollen, Abrechnung pro Mitglied und Betrieb vor Ihrer ersten Funktion geklärt haben wollen und den Server selbst kontrollieren und den Code ganz besitzen möchten.",
   "Compare.gap":
-    "Die Lücke von Seed, andere Zahlungsanbieter als Stripe, ist noch nicht gebaut. Wähle Seed also heute nicht deswegen. Die <status>Statusliste</status> zeigt, was funktioniert.",
+    "Die Lücke von Seed, andere Zahlungsanbieter als Stripe, ist noch nicht gebaut. Wählen Sie Seed also heute nicht deswegen. Die <status>Statusliste</status> zeigt, was funktioniert.",
   "Compare.shipfastPrices":
     "Die Preise von ShipFast sind die, die seine <sales>Verkaufsseite</sales> am {date} gezeigt hat.",
   "Compare.more":
-    "Die Funktionen von Seed im Detail findest du auf <features>der Funktionsseite</features>, was der Betrieb kostet, unter <pricing>Preise</pricing>.",
+    "Die Funktionen von Seed im Detail finden Sie auf <features>der Funktionsseite</features>, was der Betrieb kostet, unter <pricing>Preise</pricing>.",
   "Compare.fitEyebrow": "Passt es?",
   "Compare.fitTitle": "Wann ein anderer Starter besser passt",
   "Compare.fitLead":
-    "Wenn einer davon besser zu dir passt, nimm ihn. Jede Karte nennt Preis, Lizenz, Stack und Hosting und verlinkt die Seiten, aus denen die Angaben stammen.",
+    "Wenn einer davon besser zu Ihnen passt, nehmen Sie ihn. Jede Karte nennt Preis, Lizenz, Stack und Hosting und verlinkt die Seiten, aus denen die Angaben stammen.",
   "Compare.faqEyebrow": "Fragen",
   "Compare.faqTitle": "Zu diesem Vergleich",
   "Compare.ctaTitle": "In einer Minute sehen, was Seed kann",
   "Compare.ctaLead":
-    "Die Demo ist genau die App, die du am ersten Tag bekommst. Prüf die Tabelle selbst daran.",
+    "Die Demo ist genau die App, die Sie am ersten Tag bekommen. Prüfen Sie die Tabelle selbst daran.",
   "ComparePage.vs": "Seed vs. {product}",
-  "ComparePage.title": "Seed vs. {product}: Welches SaaS-Starterkit passt zu dir?",
+  "ComparePage.title": "Seed vs. {product}: Welches SaaS-Starterkit passt zu Ihnen?",
   "ComparePage.description":
     "Seed und {product} im direkten Vergleich: Preis, Lizenz, Hosting, Anmeldung, 2FA, Gruppen, Abrechnung und Admin. Mit Datum und jeder Quelle verlinkt.",
   "ComparePage.lead":
     "Seed ist ein kostenloses SaaS-Starterkit unter MIT-Lizenz für Produkte, die Gruppen von Menschen nutzen. Hier steht es Zeile für Zeile neben {product}, mit einer Quelle für jede Angabe.",
   "ComparePage.caption": "Funktionen von Seed und {product}, geprüft am {date}",
+  "ComparePage.method":
+    "Ich habe die Verkaufsseite, die Preisseite, die Lizenz und die öffentliche Doku oder das README jedes Produkts gelesen. Die Spalte von Seed folgt seinem README und Code. Die kostenpflichtigen Kits habe ich nicht gekauft, deshalb steht in ihren Zeilen, was sie veröffentlichen, nicht, was ich selbst ausprobiert habe. Jede gelesene Seite ist unter „{heading}“ verlinkt.",
+  "ComparePage.fit":
+    "Seed ist nichts für Sie, wenn Sie auf Vercel oder als Serverless-Funktionen deployen wollen, wenn Sie mit Next.js und React arbeiten und dabei bleiben wollen oder wenn Sie noch diesen Monat einen anderen Zahlungsanbieter als Stripe brauchen. Außerdem ist es ein junges Projekt mit einem einzigen Maintainer und noch ohne Community-Forum. Seed ist das Richtige für Sie, wenn Sie ein Produkt für Gruppen von Menschen bauen, Anmeldung, Rollen, Abrechnung pro Mitglied und Betrieb vor Ihrer ersten Funktion geklärt haben wollen und den Server selbst kontrollieren und den Code ganz besitzen möchten.",
   "ComparePage.factsTitle": "Wann {product} besser passt",
   "ComparePage.factsLead":
-    "Wenn es besser zu dir passt, nimm es. Preis, Lizenz, Stack und Hosting, mit den Seiten, von denen sie stammen.",
+    "Wenn es besser zu Ihnen passt, nehmen Sie es. Preis, Lizenz, Stack und Hosting, mit den Seiten, von denen sie stammen.",
   "ComparePage.all": "Alle Starterkits im Vergleich",
   "ComparePage.missingTitle": "Hier gibt es keinen Vergleich",
   "ComparePage.missingDescription":
@@ -1012,7 +1086,7 @@ export default {
   "Blog.published": "Veröffentlicht am <time>{date}</time>",
   "Blog.updated": "· Aktualisiert am <time>{date}</time>",
   "Blog.alsoIn": "Auch verfügbar auf: <links></links>",
-  "Blog.relatedFeature": "Seed-Funktion: {name} →",
+  "Blog.relatedFeature": "{site}-Funktion: {name} →",
   "Blog.minutes": {
     "one": "· {count} Min. Lesezeit",
     "other": "· {count} Min. Lesezeit",
@@ -1022,6 +1096,8 @@ export default {
     "Eine kurze E-Mail, wenn ein neuer Beitrag erscheint oder etwas Neues fertig ist. Einmal per E-Mail bestätigen, mit einem Klick abbestellen.",
   "Blog.readNext": "Weiterlesen",
   "Blog.morePosts": "Weitere Beiträge",
+  "Blog.comments": "Kommentare",
+  "Blog.commentByNobody": "Ein Leser",
   "Blog.breadcrumb": "Brotkrümelnavigation",
   "PostFigure.noScript":
     "Gezeigt mit den Zahlen des Beitrags. Schalte JavaScript ein, um deine eigenen auszuprobieren.",
@@ -1045,6 +1121,8 @@ export default {
     "Ein Modell der Warteschlange von Seed. Die echte liegt in IndexedDB und schickt jede Änderung mit ihrem Idempotenzschlüssel.",
   "PostFigure.OfflineSyncDemo.fallback":
     "Offline wird eine neue Notiz auf dem Gerät gespeichert und als „Wartet auf Sync“ markiert. Sobald das Netz zurück ist, geht die Warteschlange in der Reihenfolge an den Server, in der sie geschrieben wurde.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "Gezeigt offline, mit einer Notiz, die auf Sync wartet. Schalte JavaScript ein, um es selbst auszuprobieren.",
   "PostFigure.CostCalculator.title": "Was der Pro-Tarif der Demo dein Team kostet",
   "PostFigure.CostCalculator.lead":
     "Pro wird pro Mitglied abgerechnet. Stell die Größe deines Teams ein.",
@@ -1273,33 +1351,33 @@ export default {
   },
   "LaunchChecklist.description": {
     "one":
-      "{count} Prüfpunkt vor dem Launch Ihres SaaS: Sicherheit, Abrechnung, Backups, Recht, Suche. Kostenlos, ohne Anmeldung. Seed deckt {covered} davon ab.",
+      "{count} Prüfpunkt vor dem Launch deines SaaS: Sicherheit, Abrechnung, Backups, Recht, Suche. Kostenlos, ohne Anmeldung. Seed deckt {covered} davon ab.",
     "other":
-      "{count} Prüfpunkte vor dem Launch Ihres SaaS: Sicherheit, Abrechnung, Backups, Recht, Suche. Kostenlos, ohne Anmeldung. Seed deckt {covered} davon ab.",
+      "{count} Prüfpunkte vor dem Launch deines SaaS: Sicherheit, Abrechnung, Backups, Recht, Suche. Kostenlos, ohne Anmeldung. Seed deckt {covered} davon ab.",
   },
   "LaunchChecklist.eyebrow": "Checkliste",
   "LaunchChecklist.title": "SaaS-Launch-Checkliste",
   "LaunchChecklist.crumb": "Launch-Checkliste",
   "LaunchChecklist.lead": {
     "one":
-      "Eine SaaS-Launch-Checkliste sagt, was Sie prüfen sollten, bevor echte Nutzer und Zahlungen kommen. Diese hat {count} Punkt in {sections} Abschnitten, und Sie können ihn hier ohne Konto abhaken.",
+      "Eine SaaS-Launch-Checkliste sagt, was du prüfen solltest, bevor echte Nutzer und Zahlungen kommen. Diese hat {count} Punkt in {sections} Abschnitten, und du kannst ihn hier ohne Konto abhaken.",
     "other":
-      "Eine SaaS-Launch-Checkliste sagt, was Sie prüfen sollten, bevor echte Nutzer und Zahlungen kommen. Diese hat {count} Punkte in {sections} Abschnitten, und Sie können sie hier ohne Konto abhaken.",
+      "Eine SaaS-Launch-Checkliste sagt, was du prüfen solltest, bevor echte Nutzer und Zahlungen kommen. Diese hat {count} Punkte in {sections} Abschnitten, und du kannst sie hier ohne Konto abhaken.",
   },
   "LaunchChecklist.coverage":
-    "Seed deckt {covered} von {count} von Haus aus ab, unten markiert. Der Rest liegt bei Ihnen.",
+    "Seed deckt {covered} von {count} von Haus aus ab, unten markiert. Der Rest liegt bei dir.",
   "LaunchChecklist.disclaimer":
-    "Eine praktische Checkliste, keine Rechts-, Steuer- oder Sicherheitsberatung. Prüfen Sie, was in Ihrem Land gilt.",
+    "Eine praktische Checkliste, keine Rechts-, Steuer- oder Sicherheitsberatung. Prüfe, was in deinem Land gilt.",
   "LaunchChecklist.legend":
-    "Punkte mit „In Seed enthalten“ bringt Seed schon mit. Der Link zeigt, wie, und was Sie noch selbst einrichten.",
+    "Punkte mit „In Seed enthalten“ bringt Seed schon mit. Der Link zeigt, wie, und was du noch selbst einrichtest.",
   "LaunchChecklist.copyLink": "Link kopieren",
   "LaunchChecklist.linkCopied": "Link kopiert.",
   "LaunchChecklist.copyFailed":
-    "Der Link ließ sich nicht kopieren. Kopieren Sie ihn aus der Adressleiste.",
+    "Der Link ließ sich nicht kopieren. Kopiere ihn aus der Adressleiste.",
   "LaunchChecklist.print": "Checkliste drucken",
   "LaunchChecklist.printLine": "SaaS-Launch-Checkliste, {address}",
   "LaunchChecklist.printed": "gedruckt am {date}",
-  "LaunchChecklist.noScript": "Die Häkchen bleiben, bis Sie diese Seite verlassen.",
+  "LaunchChecklist.noScript": "Die Häkchen bleiben, bis du diese Seite verlässt.",
   "LaunchChecklist.static": {
     "one": "{count} Punkt in {sections} Abschnitten",
     "other": "{count} Punkte in {sections} Abschnitten",
@@ -1318,16 +1396,16 @@ export default {
     "other": "{done} von {count} abgehakt",
   },
   "LaunchChecklist.storageOk":
-    "Ihre Häkchen werden nur in diesem Browser gespeichert. An uns geht nichts.",
+    "Deine Häkchen werden nur in diesem Browser gespeichert. An uns geht nichts.",
   "LaunchChecklist.storageBlocked":
-    "Dieser Browser lässt die Seite Ihre Häkchen nicht speichern, deshalb bleiben sie nur, bis Sie diese Seite verlassen.",
+    "Dieser Browser lässt die Seite deine Häkchen nicht speichern, deshalb bleiben sie nur, bis du diese Seite verlässt.",
   "LaunchChecklist.empty":
-    "Noch nichts abgehakt. Beginnen Sie mit Recht und Datenschutz, oder springen Sie zu einem beliebigen Abschnitt.",
+    "Noch nichts abgehakt. Beginne mit Recht und Datenschutz, oder spring zu einem beliebigen Abschnitt.",
   "LaunchChecklist.allChecked": {
     "one":
-      "{count} von {count} abgehakt. Behalten Sie diese Seite für Ihren nächsten Launch, oder teilen Sie sie mit Ihrem Team.",
+      "{count} von {count} abgehakt. Behalte diese Seite für deinen nächsten Launch, oder teile sie mit deinem Team.",
     "other":
-      "Alle {count} abgehakt. Behalten Sie diese Seite für Ihren nächsten Launch, oder teilen Sie sie mit Ihrem Team.",
+      "Alle {count} abgehakt. Behalte diese Seite für deinen nächsten Launch, oder teile sie mit deinem Team.",
   },
   "LaunchChecklist.clear": "Häkchen entfernen",
   "LaunchChecklist.cleared": "Häkchen entfernt.",
@@ -1340,9 +1418,9 @@ export default {
   "LaunchChecklist.itemLink": "Link zu diesem Punkt: {title}",
   "LaunchChecklist.source": "Offizielle Quelle:",
   "LaunchChecklist.ctaTitle":
-    "Starten Sie Ihr nächstes SaaS mit einem Teil dieser Liste schon erledigt",
+    "Starte dein nächstes SaaS mit einem Teil dieser Liste schon erledigt",
   "LaunchChecklist.ctaLead":
-    "Seed ist ein kostenloses SaaS-Starterprojekt unter MIT-Lizenz. Die Punkte mit „In Seed enthalten“ bringt es mit, Sie haben also weniger abzuhaken.",
+    "Seed ist ein kostenloses SaaS-Starterprojekt unter MIT-Lizenz. Die Punkte mit „In Seed enthalten“ bringt es mit, du hast also weniger abzuhaken.",
   "LaunchChecklist.getStarted": "Mit Seed loslegen",
   "LaunchChecklistSource.gdpr": "die DSGVO auf EUR-Lex",
   "LaunchChecklistSource.eprivacy": "die ePrivacy-Richtlinie auf EUR-Lex",
@@ -1357,169 +1435,164 @@ export default {
   "LaunchChecklistSection.analytics": "Analytics",
   "LaunchChecklistSection.support": "Support und Betrieb",
   "LaunchChecklistItem.legalPrivacyPolicy":
-    "Veröffentlichen Sie eine Datenschutzerklärung, die zu dem passt, was Sie erheben.",
+    "Veröffentliche eine Datenschutzerklärung, die zu dem passt, was du erhebst.",
   "LaunchChecklistItem.legalPrivacyPolicyWhy":
-    "Nutzer und Behörden halten sie neben das, was Ihr Produkt wirklich tut, und eine kopierte Erklärung ist schlimmer als keine.",
+    "Nutzer und Behörden halten sie neben das, was dein Produkt wirklich tut, und eine kopierte Erklärung ist schlimmer als keine.",
   "LaunchChecklistItem.legalPrivacyPolicyLeft":
-    "Die Seite ist da; den Text für Ihre Daten und Dienste schreiben Sie selbst.",
-  "LaunchChecklistItem.legalTerms": "Veröffentlichen Sie Nutzungsbedingungen.",
+    "Die Seite ist da; den Text für deine Daten und Dienste schreibst du selbst.",
+  "LaunchChecklistItem.legalTerms": "Veröffentliche Nutzungsbedingungen.",
   "LaunchChecklistItem.legalTermsWhy":
-    "Die Bedingungen legen fest, was Sie einem Kunden schulden und was nicht, bevor es der erste Streit tut.",
-  "LaunchChecklistItem.legalTermsLeft": "Die Seite ist da; die Bedingungen selbst sind Ihre Sache.",
+    "Die Bedingungen legen fest, was du einem Kunden schuldest und was nicht, bevor es der erste Streit tut.",
+  "LaunchChecklistItem.legalTermsLeft":
+    "Die Seite ist da; die Bedingungen selbst sind deine Sache.",
   "LaunchChecklistItem.legalCookieBanner":
-    "Zeigen Sie ein Cookie-Banner nur, wenn Sie nicht notwendige Cookies setzen.",
+    "Zeig ein Cookie-Banner nur, wenn du nicht notwendige Cookies setzt.",
   "LaunchChecklistItem.legalCookieBannerWhy":
     "Ein unnötiges Banner kostet Anmeldungen, und ein nötiges, das fehlt, ist ein Verstoß.",
-  "LaunchChecklistItem.legalDataExport": "Lassen Sie Nutzer ihre Daten exportieren.",
+  "LaunchChecklistItem.legalDataExport": "Lass Nutzer ihre Daten exportieren.",
   "LaunchChecklistItem.legalDataExportWhy":
     "Nutzer haben ein Recht auf eine Kopie ihrer Daten, und ein Knopf erledigt diese Anfrage in Sekunden.",
   "LaunchChecklistItem.legalAccountDeletion":
-    "Lassen Sie Nutzer ihr Konto löschen, und wissen Sie, wann die Daten wirklich weg sind.",
+    "Lass Nutzer ihr Konto löschen, und behalte im Blick, wann die Daten wirklich weg sind.",
   "LaunchChecklistItem.legalAccountDeletionWhy":
-    "Ein gelöschtes Konto, dessen Daten weiterleben, ist ein Versprechen, das Sie gebrochen haben, ohne es zu merken.",
+    "Ein gelöschtes Konto, dessen Daten weiterleben, ist ein Versprechen, das du gebrochen hast, ohne es zu merken.",
   "LaunchChecklistItem.legalAccountDeletionLeft":
-    "Backups halten die Daten, bis sie ablaufen; nennen Sie die Frist in Ihrer Datenschutzerklärung.",
+    "Backups halten die Daten, bis sie ablaufen; nenne die Frist in deiner Datenschutzerklärung.",
   "LaunchChecklistItem.legalProcessors":
-    "Listen Sie die externen Dienste auf, die Daten Ihrer Nutzer speichern, mit einem Auftragsverarbeitungsvertrag für jeden.",
+    "Liste die externen Dienste auf, die Daten deiner Nutzer speichern, mit einem Auftragsverarbeitungsvertrag für jeden.",
   "LaunchChecklistItem.legalProcessorsWhy":
-    "Ihre Datenschutzerklärung muss sie nennen, und Sie haften für das, was sie mit den Daten tun.",
+    "Deine Datenschutzerklärung muss sie nennen, und du haftest für das, was sie mit den Daten tun.",
   "LaunchChecklistItem.legalEntityContact":
-    "Nennen Sie Ihr Unternehmen und eine Kontaktadresse auf den rechtlichen Seiten.",
+    "Nenne dein Unternehmen und eine Kontaktadresse auf den rechtlichen Seiten.",
   "LaunchChecklistItem.legalEntityContactWhy":
-    "Kunden, Zahlungsanbieter und Behörden müssen wissen, wer den Dienst betreibt und wie Sie erreichbar sind.",
+    "Kunden, Zahlungsanbieter und Behörden müssen wissen, wer den Dienst betreibt und wie du erreichbar bist.",
   "LaunchChecklistItem.billingTestLive":
-    "Testen Sie Zahlungen von Anfang bis Ende im Testmodus, dann einmal live.",
+    "Teste Zahlungen von Anfang bis Ende im Testmodus, dann einmal live.",
   "LaunchChecklistItem.billingTestLiveWhy":
-    "Live-Schlüssel, Webhooks und Steuereinstellungen unterscheiden sich vom Testmodus, und das sollte nicht Ihr erster echter Kunde für Sie herausfinden.",
+    "Live-Schlüssel, Webhooks und Steuereinstellungen unterscheiden sich vom Testmodus, und das sollte nicht dein erster echter Kunde für dich herausfinden.",
   "LaunchChecklistItem.billingPricingMatches":
-    "Sorgen Sie dafür, dass die Preisseite zum Betrag an der Kasse passt.",
+    "Sorg dafür, dass die Preisseite zum Betrag an der Kasse passt.",
   "LaunchChecklistItem.billingPricingMatchesWhy":
     "Ein Preis, der sich zwischen Seite und Kasse ändert, kostet den Verkauf und das Vertrauen.",
   "LaunchChecklistItem.billingFailedPayments":
-    "Behandeln Sie fehlgeschlagene Zahlungen und erneute Versuche.",
+    "Behandle fehlgeschlagene Zahlungen und erneute Versuche.",
   "LaunchChecklistItem.billingFailedPaymentsWhy":
-    "Jeden Monat laufen Karten ab, und ohne erneute Versuche und Kulanzfrist verlieren Sie Kunden, die zahlen wollten.",
+    "Jeden Monat laufen Karten ab, und ohne erneute Versuche und Kulanzfrist verlierst du Kunden, die zahlen wollten.",
   "LaunchChecklistItem.billingCancelRefund":
-    "Legen Sie fest, wie Kündigung und Erstattung funktionieren.",
+    "Leg fest, wie Kündigung und Erstattung funktionieren.",
   "LaunchChecklistItem.billingCancelRefundWhy":
     "Wer leicht kündigen kann, geht in Ruhe; wer es nicht kann, bucht die Zahlung zurück.",
-  "LaunchChecklistItem.billingTax": "Entscheiden Sie, wie Sie mit Umsatzsteuer umgehen.",
+  "LaunchChecklistItem.billingTax": "Entscheide, wie du mit Umsatzsteuer umgehst.",
   "LaunchChecklistItem.billingTaxWhy":
     "Wer ins Ausland verkauft, kann ab dem ersten Verkauf in den Ländern seiner Kunden steuerpflichtig sein.",
   "LaunchChecklistItem.billingTaxLeft":
-    "Die Anleitung zur Abrechnung behandelt das Steuerverhalten eines Preises in Stripe; Registrierung und Meldungen bleiben bei Ihnen.",
-  "LaunchChecklistItem.billingReceipts": "Verschicken Sie Belege und Rechnungen zu jeder Zahlung.",
+    "Seed schaltet Stripe Tax beim Bezahlen mit der Einstellung BILLING_TAX ein; Registrierung und Steuermeldungen bleiben bei dir.",
+  "LaunchChecklistItem.billingReceipts": "Verschick Belege und Rechnungen zu jeder Zahlung.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Geschäftskunden können eine Zahlung ohne Rechnung nicht verbuchen, und sie werden danach fragen.",
-  "LaunchChecklistItem.securityHttpsHsts": "Liefern Sie jede Seite über HTTPS aus, mit HSTS.",
+  "LaunchChecklistItem.securityHttpsHsts": "Liefere jede Seite über HTTPS aus, mit HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS sagt Browsern, nie unverschlüsseltes HTTP zu versuchen, damit niemand im Netz die Verschlüsselung entfernen kann.",
   "LaunchChecklistItem.securityHeadersCsp":
-    "Senden Sie Sicherheits-Header und eine Content Security Policy.",
+    "Sende Sicherheits-Header und eine Content Security Policy.",
   "LaunchChecklistItem.securityHeadersCspWhy":
     "Eine Content Security Policy verhindert, dass die meisten eingeschleusten Skripte laufen, selbst wenn ein Fehler eines hereinlässt.",
-  "LaunchChecklistItem.securityTwoFactorPasskeys":
-    "Bieten Sie Zwei-Faktor-Anmeldung und Passkeys an.",
+  "LaunchChecklistItem.securityTwoFactorPasskeys": "Biete Zwei-Faktor-Anmeldung und Passkeys an.",
   "LaunchChecklistItem.securityTwoFactorPasskeysWhy":
     "Ein wiederverwendetes Passwort ist der häufigste Weg in ein Konto, und ein zweiter Faktor versperrt ihn.",
   "LaunchChecklistItem.securityRateLimits":
-    "Begrenzen Sie die Anfragen an die Anmeldung und an jede Route, die sich missbrauchen lässt.",
+    "Begrenze die Anfragen an die Anmeldung und an jede Route, die sich missbrauchen lässt.",
   "LaunchChecklistItem.securityRateLimitsWhy":
-    "Ohne Limits rät ein Skript über Nacht Passwörter oder verbraucht Ihr Mail-Kontingent.",
-  "LaunchChecklistItem.securitySecrets":
-    "Nutzen Sie starke Secrets, und halten Sie sie aus git heraus.",
+    "Ohne Limits rät ein Skript über Nacht Passwörter oder verbraucht dein Mail-Kontingent.",
+  "LaunchChecklistItem.securitySecrets": "Nutze starke Secrets, und halte sie aus git heraus.",
   "LaunchChecklistItem.securitySecretsWhy":
     "Ein Secret in der Historie eines Repositorys bleibt für jeden lesbar, der je eine Kopie bekommt.",
   "LaunchChecklistItem.securitySecretsLeft":
-    "Das Deployment liest Secrets aus einer env-Datei; sie zu erzeugen und zu schützen ist Ihre Sache.",
+    "Das Deployment liest Secrets aus einer env-Datei; sie zu erzeugen und zu schützen ist deine Sache.",
   "LaunchChecklistItem.securityAuditLog":
-    "Protokollieren Sie Aktionen von Operatoren in einem Audit-Log.",
+    "Protokolliere Aktionen von Operatoren in einem Audit-Log.",
   "LaunchChecklistItem.securityAuditLogWhy":
     "Fragt ein Kunde, wer sein Konto geändert hat, antwortet das Log statt einer Vermutung.",
   "LaunchChecklistItem.securityDependencies":
-    "Halten Sie Abhängigkeiten aktuell, und lassen Sie sich vor Sicherheitslücken warnen.",
+    "Halte Abhängigkeiten aktuell, und lass dich vor Sicherheitslücken warnen.",
   "LaunchChecklistItem.securityDependenciesWhy":
     "Die meisten Angriffe nutzen Lücken, die längst behoben sind, in einer Version, die niemand installiert hat.",
   "LaunchChecklistItem.securityDependenciesLeft":
-    "Seed listet veraltete Pakete auf; Warnungen vor Sicherheitslücken schalten Sie selbst ein.",
+    "Seed listet veraltete Pakete auf; Warnungen vor Sicherheitslücken schaltest du selbst ein.",
   "LaunchChecklistItem.backupsAutomated":
-    "Erstellen Sie automatische, verschlüsselte Backups an einem anderen Ort.",
+    "Erstelle automatische, verschlüsselte Backups an einem anderen Ort.",
   "LaunchChecklistItem.backupsAutomatedWhy":
-    "Ein Backup auf demselben Server ist mit dem Server weg, und ein manuelles fällt genau in der Woche aus, in der Sie es brauchen.",
-  "LaunchChecklistItem.backupsAutomatedLeft": "Es ist aus, bis Sie es einschalten.",
+    "Ein Backup auf demselben Server ist mit dem Server weg, und ein manuelles fällt genau in der Woche aus, in der du es brauchst.",
+  "LaunchChecklistItem.backupsAutomatedLeft": "Es ist aus, bis du es einschaltest.",
   "LaunchChecklistItem.backupsRestoreTested":
-    "Spielen Sie ein Backup einmal auf einem frischen Server zurück.",
+    "Spiel ein Backup einmal auf einem frischen Server zurück.",
   "LaunchChecklistItem.backupsRestoreTestedWhy":
-    "Solange Sie kein Backup zurückgespielt haben, wissen Sie nicht, ob es funktioniert und wie lange es dauert.",
-  "LaunchChecklistItem.backupsMissingAlert": "Lassen Sie sich warnen, wenn ein Backup fehlt.",
+    "Solange du kein Backup zurückgespielt hast, weißt du nicht, ob es funktioniert und wie lange es dauert.",
+  "LaunchChecklistItem.backupsMissingAlert": "Lass dich warnen, wenn ein Backup fehlt.",
   "LaunchChecklistItem.backupsMissingAlertWhy":
-    "Backups scheitern leise, und Sie merken es an dem Tag, an dem Sie eines brauchen.",
-  "LaunchChecklistItem.monitoringErrors": "Erfassen Sie Fehler auf dem Server und im Browser.",
+    "Backups scheitern leise, und du merkst es an dem Tag, an dem du eines brauchst.",
+  "LaunchChecklistItem.monitoringErrors": "Erfasse Fehler auf dem Server und im Browser.",
   "LaunchChecklistItem.monitoringErrorsWhy":
-    "Die meisten, die auf einen Fehler stoßen, gehen, ohne Ihnen Bescheid zu sagen.",
-  "LaunchChecklistItem.monitoringAlerts":
-    "Sammeln Sie Metriken und Logs, mit Alarmen auf Ihr Handy.",
+    "Die meisten, die auf einen Fehler stoßen, gehen, ohne dir Bescheid zu sagen.",
+  "LaunchChecklistItem.monitoringAlerts": "Sammle Metriken und Logs, mit Alarmen auf dein Handy.",
   "LaunchChecklistItem.monitoringAlertsWhy":
-    "Eine volle Festplatte oder eine hängende Warteschlange sollte Sie wecken, bevor sie Ihre Kunden weckt.",
+    "Eine volle Festplatte oder eine hängende Warteschlange sollte dich wecken, bevor sie deine Kunden weckt.",
   "LaunchChecklistItem.monitoringUptimeStatus":
-    "Prüfen Sie die Erreichbarkeit von außen, und veröffentlichen Sie eine Statusseite.",
+    "Prüfe die Erreichbarkeit von außen, und veröffentliche eine Statusseite.",
   "LaunchChecklistItem.monitoringUptimeStatusWhy":
-    "Ein Server kann nicht melden, dass er ausgefallen ist, und eine Statusseite erspart Ihnen hundert gleiche E-Mails.",
+    "Ein Server kann nicht melden, dass er ausgefallen ist, und eine Statusseite erspart dir hundert gleiche E-Mails.",
   "LaunchChecklistItem.monitoringLoadTest":
-    "Machen Sie einen Lasttest für den Traffic, den Sie erwarten.",
+    "Mach einen Lasttest für den Traffic, den du erwartest.",
   "LaunchChecklistItem.monitoringLoadTestWhy":
-    "Am Launch-Tag kommt der Traffic auf einen Schlag, und die Grenze sollten Sie vorher kennen.",
+    "Am Launch-Tag kommt der Traffic auf einen Schlag, und die Grenze solltest du vorher kennen.",
   "LaunchChecklistItem.emailTransactional":
-    "Verschicken Sie Transaktions-E-Mails über einen echten Mailserver.",
+    "Verschick Transaktions-E-Mails über einen echten Mailserver.",
   "LaunchChecklistItem.emailTransactionalWhy":
-    "Anmeldelinks und Belege, die im Spam landen, sperren Nutzer aus Ihrem Produkt aus.",
-  "LaunchChecklistItem.emailDomainAuth":
-    "Richten Sie SPF, DKIM und DMARC für die Absenderdomain ein.",
+    "Anmeldelinks und Belege, die im Spam landen, sperren Nutzer aus deinem Produkt aus.",
+  "LaunchChecklistItem.emailDomainAuth": "Richte SPF, DKIM und DMARC für die Absenderdomain ein.",
   "LaunchChecklistItem.emailDomainAuthWhy":
     "Große Mailanbieter lehnen Mails von Domains ohne diese Einträge ab oder verstecken sie.",
-  "LaunchChecklistItem.emailReplySender":
-    "Senden Sie von einer Adresse, auf die man antworten kann.",
+  "LaunchChecklistItem.emailReplySender": "Sende von einer Adresse, auf die man antworten kann.",
   "LaunchChecklistItem.emailReplySenderWhy":
     "Eine Antwort ist oft die erste Supportanfrage, und eine No-Reply-Adresse wirft sie weg.",
   "LaunchChecklistItem.emailReplySenderLeft":
-    "Der Absender ist eine Einstellung; ein Postfach, das jemand liest, ist Ihre Sache.",
-  "LaunchChecklistItem.emailNewsletter":
-    "Betreiben Sie den Newsletter mit Double-Opt-in und Abmeldung.",
+    "Der Absender ist eine Einstellung; ein Postfach, das jemand liest, ist deine Sache.",
+  "LaunchChecklistItem.emailNewsletter": "Betreibe den Newsletter mit Double-Opt-in und Abmeldung.",
   "LaunchChecklistItem.emailNewsletterWhy":
-    "Bestätigte Abonnenten halten Ihre Absenderdomain vertrauenswürdig, und eine funktionierende Abmeldung ist in vielen Ländern Pflicht.",
+    "Bestätigte Abonnenten halten deine Absenderdomain vertrauenswürdig, und eine funktionierende Abmeldung ist in vielen Ländern Pflicht.",
   "LaunchChecklistItem.searchBasics":
-    "Veröffentlichen Sie Sitemap, robots.txt, llms.txt und Vorschaukarten für Links.",
+    "Veröffentliche Sitemap, robots.txt, llms.txt und Vorschaukarten für Links.",
   "LaunchChecklistItem.searchBasicsWhy":
     "Suchmaschinen, KI-Assistenten und Chat-Apps lesen diese zuerst, und ein geteilter Link ohne Karte bekommt weniger Klicks.",
-  "LaunchChecklistItem.searchHreflang": "Kennzeichnen Sie jede Sprachversion mit hreflang.",
+  "LaunchChecklistItem.searchHreflang": "Kennzeichne jede Sprachversion mit hreflang.",
   "LaunchChecklistItem.searchHreflangWhy":
     "Ohne hreflang zeigen Suchmaschinen die falsche Sprache an oder halten Übersetzungen für Kopien.",
   "LaunchChecklistItem.searchLighthouseConsole":
-    "Halten Sie ein Lighthouse-Budget in der CI, und bestätigen Sie die Website in der Search Console.",
+    "Halte ein Lighthouse-Budget in der CI, und bestätige die Website in der Search Console.",
   "LaunchChecklistItem.searchLighthouseConsoleWhy":
     "Das Budget hält eine langsame Seite auf, und die Search Console zeigt, was Suchmaschinen nicht indexieren können.",
   "LaunchChecklistItem.searchLighthouseConsoleLeft":
-    "Das Budget läuft in der CI; die Website in der Search Console zu bestätigen ist Ihre Sache.",
+    "Das Budget läuft in der CI; die Website in der Search Console zu bestätigen ist deine Sache.",
   "LaunchChecklistItem.analyticsGoals":
-    "Nutzen Sie datensparsame Analytics mit einem Ziel und einem Funnel zu Ihrer wichtigsten Aktion.",
+    "Nutze datensparsame Analytics mit einem Ziel und einem Funnel zu deiner wichtigsten Aktion.",
   "LaunchChecklistItem.analyticsGoalsWhy":
     "Seitenaufrufe zeigen, dass Leute kamen; ein Funnel zeigt, wo sie vor der Anmeldung oder Zahlung aufhören.",
   "LaunchChecklistItem.analyticsGoalsLeft":
-    "Die Ereignisse werden gesendet; Ziel und Funnel legen Sie fest.",
-  "LaunchChecklistItem.supportContact": "Geben Sie Nutzern einen Weg, einen Menschen zu erreichen.",
+    "Die Ereignisse werden gesendet; Ziel und Funnel legst du fest.",
+  "LaunchChecklistItem.supportContact": "Gib Nutzern einen Weg, einen Menschen zu erreichen.",
   "LaunchChecklistItem.supportContactWhy":
     "Ein Kunde, der niemanden erreicht, schreibt stattdessen eine Bewertung oder bucht die Zahlung zurück.",
   "LaunchChecklistItem.supportContactLeft":
-    "Die Kontaktlinks sind eine Einstellung; antworten müssen Sie selbst.",
+    "Die Kontaktlinks sind eine Einstellung; antworten musst du selbst.",
   "LaunchChecklistItem.supportAdminLookup":
-    "Richten Sie ein Admin-Panel ein, in dem Sie Kunden nachschlagen können.",
+    "Richte ein Admin-Panel ein, in dem du Kunden nachschlagen kannst.",
   "LaunchChecklistItem.supportAdminLookupWhy":
     "Ohne eines heißt Support, die Datenbank von Hand zu lesen, mit allen Risiken.",
-  "LaunchChecklistItem.supportErrorPages": "Zeigen Sie hilfreiche 404- und 500-Seiten.",
+  "LaunchChecklistItem.supportErrorPages": "Zeig hilfreiche 404- und 500-Seiten.",
   "LaunchChecklistItem.supportErrorPagesWhy":
     "Eine nackte Fehlerseite lässt das Produkt kaputt wirken, eine hilfreiche bringt Nutzer zurück an die Arbeit.",
   "LaunchChecklistItem.supportDeployRollback":
-    "Schreiben Sie auf, wie Sie deployen und wie Sie zurückrollen.",
+    "Schreib auf, wie du deployst und wie du zurückrollst.",
   "LaunchChecklistItem.supportDeployRollbackWhy":
     "Der schlechteste Moment, einen Rollback auszutüfteln, ist mitten in einem missglückten Deployment.",
   "Catalog.title": "Katalog",
@@ -1547,6 +1620,83 @@ export default {
   "SearchPage.description":
     "Durchsuche die Website von {site}: Seiten, Funktionen, Preise und Vergleich.",
   "SearchPage.label": "Website durchsuchen",
+  "GetApp.title": "Installiere {site} auf deinem Handy oder Computer",
+  "GetApp.description":
+    "Hol dir {site} mit ein paar Fingertipps auf dein Handy oder deinen Computer. Anleitungen für iPhone, iPad, Android und Computer. Ohne App-Store, und es funktioniert offline.",
+  "GetApp.lead":
+    "{site} installierst du über deinen Browser, nicht über einen App-Store. Es bekommt ein eigenes Symbol und öffnet sich wie jede andere App. Das geht mit ein paar Fingertipps.",
+  "GetApp.open": "{site} öffnen",
+  "GetApp.benefits":
+    "Eigenes Symbol · Öffnet im Vollbild · Funktioniert offline · Kein App-Store nötig",
+  "GetApp.devices": "Geräte",
+  "GetApp.yourDevice": "Dein Gerät",
+  "GetApp.notYours": "Nicht dein Gerät? Wähle unten deins.",
+  "GetApp.unknown": "Wähle dein Gerät, um die Schritte zu sehen.",
+  "GetApp.navLink": "App holen",
+  "GetApp.iosHeading": "iPhone und iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "Öffne {site} mit dem Button oben in Safari.",
+  "GetApp.iosStep2":
+    "Tippe auf „Teilen“. Auf dem iPhone ist es unten am Bildschirm oder hinter dem •••-Button. Auf dem iPad ist es oben rechts.",
+  "GetApp.iosStep3":
+    "Scrolle nach unten und tippe auf „Zum Home-Bildschirm“. Siehst du „Als Web-App öffnen“, lass es eingeschaltet. Tippe dann auf „Hinzufügen“.",
+  "GetApp.iosDone": "{site} ist jetzt auf deinem Home-Bildschirm. Öffne es von dort.",
+  "GetApp.iosOther": "Chrome, Firefox oder Edge",
+  "GetApp.iosOtherText":
+    "Tippe neben der Adressleiste auf „Teilen“, dann auf „Zum Home-Bildschirm“ und dann auf „Hinzufügen“.",
+  "GetApp.inAppTitle": "Öffne diese Seite zuerst in Safari",
+  "GetApp.inAppText":
+    "Du hast diese Seite in einer anderen App geöffnet, zum Beispiel Instagram oder Gmail. Diese Apps können {site} nicht zu deinem Home-Bildschirm hinzufügen. Tippe dort auf ••• oder „Teilen“, wähle „In Safari öffnen“ oder „Im Browser öffnen“ und folge dann den Schritten unten.",
+  "GetApp.iosAlt": "Safari auf einem iPhone, der Teilen-Button ist markiert.",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "Öffne {site} mit dem Button oben in Chrome. Bietet Chrome an, es zu installieren, tippe auf „Installieren“. Fertig.",
+  "GetApp.androidStep2": "Kein Angebot? Tippe oben rechts auf das Menü ⋮.",
+  "GetApp.androidStep3":
+    "Tippe auf „App installieren“ oder „Zum Startbildschirm hinzufügen“ und dann auf „Installieren“.",
+  "GetApp.androidDone": "{site} ist jetzt bei deinen anderen Apps. Öffne es von dort.",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "Tippe auf das Installationssymbol in der Adressleiste. Ist keins da, öffne das Menü ≡ und tippe auf „Seite hinzufügen zu“, dann auf „Startbildschirm“. In einem anderen Browser suchst du im Menü nach „Installieren“ oder „Zum Startbildschirm hinzufügen“.",
+  "GetApp.androidAlt": "Chrome auf einem Android-Handy, das Menü ⋮ ist markiert.",
+  "GetApp.desktopHeading": "Computer",
+  "GetApp.desktopChrome": "Chrome oder Edge",
+  "GetApp.desktopStep1": "Öffne {site} mit dem Button oben.",
+  "GetApp.desktopStep2":
+    "Klicke auf das Installationssymbol am Ende der Adressleiste. Kein Symbol? Öffne in Chrome das Menü ⋮, dann „Streamen, speichern und teilen“, dann „Seite als App installieren“. Öffne in Edge das Menü •••, dann „Apps“, dann „Diese Website als App installieren“.",
+  "GetApp.desktopStep3":
+    "Klicke auf „Installieren“. {site} öffnet sich in einem eigenen Fenster und bekommt ein Symbol bei deinen anderen Apps.",
+  "GetApp.macSafari": "Safari auf dem Mac",
+  "GetApp.macText":
+    "Wähle in der Menüleiste „Ablage“, dann „Zum Dock hinzufügen“ und klicke auf „Hinzufügen“. Dafür brauchst du macOS Sonoma oder neuer.",
+  "GetApp.ipadText": "Du hast ein iPad? Folge den <link>Schritten für iPhone und iPad</link>.",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "Firefox kann auf dem Computer noch keine Apps installieren. Öffne {site} in Chrome, Edge oder Safari, oder nutze es weiter in Firefox.",
+  "GetApp.desktopAlt":
+    "Chrome auf einem Computer, das Installationssymbol in der Adressleiste ist markiert.",
+  "GetApp.faqHeading": "Fragen",
+  "GetApp.faqRealQ": "Ist das eine richtige App?",
+  "GetApp.faqRealA":
+    "Ja. Sie hat ein eigenes Symbol, öffnet sich in einem eigenen Fenster ohne Adressleiste und funktioniert ohne Internet. Du installierst sie über deinen Browser statt über einen Store, also musst du vorher nichts herunterladen.",
+  "GetApp.faqSafeQ": "Ist das sicher?",
+  "GetApp.faqSafeA":
+    "Ja. Sie läuft im Schutz deines Browsers, wie jede Website. Sie sieht deine anderen Apps, Dateien und Kontakte nicht und fragt, bevor sie Benachrichtigungen schickt. Alles, was sie sendet und empfängt, ist verschlüsselt.",
+  "GetApp.faqSpaceQ": "Braucht sie Speicherplatz?",
+  "GetApp.faqSpaceA":
+    "Sehr wenig. Sie speichert ihre eigenen Dateien und die Daten, die du geöffnet hast, damit sie ohne Internet funktioniert. Das ist meist viel weniger als bei einer App aus dem Store.",
+  "GetApp.faqRemoveQ": "Wie entferne ich sie?",
+  "GetApp.faqRemoveA":
+    "Auf dem Handy hältst du ihr Symbol gedrückt und wählst Entfernen oder Löschen. Auf dem Computer öffnest du das Menü der App und wählst „Deinstallieren“, oder du ziehst sie aus dem Dock. Dein Konto bleibt, und du kannst sie jederzeit wieder installieren.",
+  "GetApp.faqStoreQ": "Gibt es eine App im App Store oder bei Google Play?",
+  "GetApp.faqStoreA":
+    "Noch nicht. Die App, die du über diese Seite installierst, ist das komplette {site}, mit demselben Konto und denselben Daten.",
+  "GetApp.faqStoreAWithLinks":
+    "Ja, die Links stehen oben. Die App aus dem Store und die von dieser Seite sind dasselbe {site}, mit demselben Konto.",
+  "GetApp.storesHeading": "Auch in den App-Stores",
+  "GetApp.appStore": "Laden im App Store",
+  "GetApp.googlePlay": "Jetzt bei Google Play",
   "SearchPage.submit": "Suchen",
   "SearchPage.prompt": "Gib ein, was du suchst, etwa „Preise“ oder „Stripe“.",
   "SearchPage.results": "Ergebnisse für „{query}“",

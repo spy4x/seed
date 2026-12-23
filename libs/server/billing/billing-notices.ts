@@ -1,7 +1,7 @@
 import type postgres from "postgres"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { BillingNoticeKind, TRIAL_NOTICE_DAYS } from "@domain/billing"
-import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { currentRequestId, JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The worker's job that mails each billing notice to the group's owner. */
@@ -23,17 +23,17 @@ export function trialNoticeAt(trialEnd: Date): Date {
  * duplicate never fails the webhook.
  */
 export async function scheduleBillingNotice(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kind: BillingNoticeKind,
   groupId: string,
   at: Date,
 ): Promise<void> {
   await sql`
     INSERT INTO outbox_events (
-      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at
+      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at, request_id
     ) VALUES (
       ${uuidV7()}, ${BILLING_NOTICE_JOBS[kind]}, ${JOB_AGGREGATE}, ${groupId},
-      ${at.getTime()}, ${at}
+      ${at.getTime()}, ${at}, ${currentRequestId() ?? null}
     )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `

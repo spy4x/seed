@@ -29,7 +29,16 @@ import {
   parseAttachmentRequest,
   type SignedAttachmentUpload,
 } from "@domain/attachments"
-import { FileRefusal, fileRule, type FileStore } from "@server/files/files.ts"
+import {
+  deleteOrQueue,
+  type FileFacts,
+  FileRefusal,
+  type FileResult,
+  fileRule,
+  FilesOffError,
+  type FileStore,
+} from "@server/files/files.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** The group's plan, as the attachment handlers need it. */
 export interface AttachmentPlans {
@@ -150,8 +159,8 @@ function planRefusal(role: GroupRole, limit: "maxAttachments" | "storageBytes", 
 
 /**
  * `<prefix>.confirm`: the uploader says the PUT is done. The waiting upload is taken first, so it
- * confirms once however many confirms arrive, only for the person who signed it, and only through
- * the kind it was signed for. The store then moves the bytes to a key no browser can write and
+ * confirms once however many confirms arrive, only for the person who signed it, only through
+ * the kind it was signed for, and only in the group of its record. The store then moves the bytes to a key no browser can write and
  * checks them (`FileStore.confirmUpload`), and the row is added under the group's lock, which
  * checks the record is still live and counts the caps again. A file refused at any step is
  * deleted.
@@ -163,14 +172,21 @@ export function createAttachmentConfirmHandler(
   return async ({ data }): Promise<{ attachment: Attachment }> => {
     const { kind, repository } = kindOf(dependencies, data.kind)
     kind.assertCanWrite(await groups.roleOf(data.groupId, data.actor.userId))
-    const upload = await repository.claimUpload(data.id, data.actor.userId)
+    const upload = await repository.claimUpload(data.groupId, data.id, data.actor.userId)
     if (!upload) throw new AttachmentError("UPLOAD_NOT_FOUND", "Upload not found")
     const { limits, rules } = await plans.of(data.groupId)
     const key = attachmentObjectKey(upload.id)
-    const confirmed = await files.confirmUpload(upload.stagingKey, key, {
-      contentType: upload.contentType,
-      size: upload.size,
-    })
+    const queue = (objectKey: string) => repository.queueDeletion(objectKey)
+    let confirmed: FileResult<FileFacts>
+    try {
+      confirmed = await files.confirmUpload(upload.stagingKey, key, {
+        contentType: upload.contentType,
+        size: upload.size,
+      })
+    } catch (error) {
+      if (!(error instanceof FilesOffError)) await deleteOrQueue(files, key, queue)
+      throw error
+    }
     if (!confirmed.success) throw refusalError(confirmed.error, rules)
     try {
       const attachment = await repository.add(data.groupId, upload, key, {
@@ -180,8 +196,8 @@ export function createAttachmentConfirmHandler(
       }, data.actor.userId)
       return { attachment }
     } catch (error) {
-      // Nothing points at the moved file now, so it goes; the error says why.
-      await files.delete(key).catch(() => {})
+      // Nothing points at the moved file now, so it goes, or is queued for the worker.
+      await deleteOrQueue(files, key, queue)
       throw error
     }
   }
@@ -267,15 +283,16 @@ export function createAttachmentDownloadHandler(
 }
 
 /**
- * `<prefix>.cancel`: the person drops an upload they signed, so it stops counting as waiting.
- * Only their own, of this kind, and only while it waits; anything else is left as it is.
+ * `<prefix>.cancel`: the person drops an upload they signed, so it stops counting as waiting and
+ * a confirm still checking its bytes stops before attaching or logging it. Only their own, of this
+ * kind, to a record of the command's group; anything else is left as it is.
  */
 export function createAttachmentCancelHandler(
   dependencies: Pick<AttachmentHandlerDependencies, "kinds" | "attachments">,
 ): CommandHandler<AttachmentCancelCommand> {
   return async ({ data }): Promise<{ id: string }> => {
     const { repository } = kindOf(dependencies, data.kind)
-    await repository.releaseUpload(data.id, data.actor.userId)
+    await repository.releaseUpload(data.groupId, data.id, data.actor.userId)
     return { id: data.id }
   }
 }
@@ -295,6 +312,21 @@ export interface AttachmentOperationKind {
   name: string
   prefix: string
   recordField: string
+}
+
+/** {@link createAttachmentOperations} with each request dispatched on its bus. */
+export function attachmentOperationsOnBuses(
+  kinds: readonly AttachmentOperationKind[],
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createAttachmentOperations(kinds, {
+    sign: (command) => commandBus.execute(command),
+    confirm: (command) => commandBus.execute(command),
+    cancel: (command) => commandBus.execute(command),
+    remove: (command) => commandBus.execute(command),
+    list: (query) => queryBus.execute(query),
+    download: (query) => queryBus.execute(query),
+  })
 }
 
 /**

@@ -136,6 +136,16 @@ describe(`RegionSection`, () => {
     expect(input(`#preferences-formats`).value).toBe(`Automatic: Arabic (Egypt)`)
   })
 
+  it(`names the saved format in the page language and lists it with both names`, async () => {
+    await mount(setup({ value: { ...DEFAULT_PREFERENCES, locale: `it-IT` } }).region)
+
+    expect(input(`#preferences-formats`).value).toBe(`Italian (Italy)`)
+
+    await click(`#preferences-formats`)
+    const options = [...document.querySelectorAll(`[role="option"]`)].map((o) => o.textContent)
+    expect(options).toContain(`italiano (Italia), Italian (Italy)`)
+  })
+
   it(`saves a picked clock at once, with no Save button`, async () => {
     const { region, calls } = setup()
     await mount(region)
@@ -443,7 +453,7 @@ describe(`AdminPreferencesGroup`, () => {
     expect($(`[data-e2e="admin-user-preferences-formats"]`)?.textContent).toContain(
       `German (Germany)`,
     )
-    expect(document.body.textContent).toContain(`Tokyo, Asia · GMT+9`)
+    expect(document.body.textContent).toContain(`Tokyo, Asia\u00a0· GMT+9`)
     expect(document.body.textContent).toContain(`21:05 there now`)
     expect($(`[data-e2e="admin-user-preferences-first-day"] dd`)?.textContent).toBe(`Sunday`)
     expect(document.querySelector(`button`)).toBeNull()

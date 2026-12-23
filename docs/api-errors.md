@@ -1,7 +1,5 @@
 # API errors
 
-> Also on the website: [seedsaas.com/docs/api-errors](https://seedsaas.com/docs/api-errors).
-
 This page describes the one error body the API sends, and how to build and read it.
 
 You need:
@@ -62,12 +60,14 @@ A route that keeps an older status, such as 402 for a plan refusal, passes it be
 
 ## Reasons
 
-`ErrorReason` (`libs/domain/errors/+lib.ts`) is the closed union of every feature's error codes,
-such as `NoteErrorCode` and `GroupErrorCode`. It also holds the API's own few
+`ErrorReason` (`libs/domain/errors/+lib.ts`) is the closed union of every feature's error codes.
+They come from types such as `NoteErrorCode` and `GroupErrorCode`. It also holds the API's own few
 (`API_ERROR_REASONS`). The compiler refuses a reason that is not on it.
 
 A refusal of the shared middleware has no reason: a session guard, the `Origin` check or a rate
-limit. Neither has an error no route handled.
+limit. Neither has an error no route handled. The exception is `VIEW_ONLY`, 403 `forbidden`: an
+operator's read-only "view as" session of a person reads and never writes, so every write it sends,
+over REST or the socket, is refused with that reason.
 
 ## Fields
 
@@ -81,8 +81,12 @@ limit. Neither has an error no route handled.
 A schema's errors come from `fieldErrors` in `@spy4x/validation`, never from arktype's `.summary`.
 The `errors` catalog (`i18n/errors/en.ts`, `Field.*`) has a sentence for each code.
 
-`values` holds the rule: `rule`, `exclusive`, or `min` and `max` for a range. For
-`unknownLanguage` it holds the language tag the request sent.
+`values` holds the rule:
+
+- `rule` or `exclusive`;
+- `min` and `max`, for a range.
+
+For `unknownLanguage` it holds the language tag the request sent.
 
 ## Build one
 

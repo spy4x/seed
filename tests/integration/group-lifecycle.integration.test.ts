@@ -26,7 +26,7 @@ import { expectVersion7Ids } from "./ids.ts"
 /**
  * Rename, delete and restore of a group against a real Postgres built from schema.sql: who may do
  * what, the rule that a person keeps one group, what members see, the 30 days and the purge. Needs
- * "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they
+ * "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they
  * are missing.
  */
 
@@ -179,6 +179,21 @@ Deno.test("delete: a member whose only group it was gets a new one, others keep 
   })
 })
 
+Deno.test("delete: the new group of a member who saved German is named in German", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, onlyHere } = await team(sql)
+    await sql`
+      INSERT INTO user_preferences (user_id, value, version)
+      VALUES (${onlyHere}, ${sql.json({ language: "de" })}, 1)
+    `
+
+    await repository.softDelete(groupId, owner)
+
+    const stranded = (await repository.listForUser(onlyHere, { limit: 10 })).groups
+    expect(stranded.map((group) => group.name)).toEqual(["Persönlich"])
+  })
+})
+
 Deno.test("delete: nobody keeps the deleted group selected", async () => {
   await withSchema(async (sql) => {
     const { repository, groupId, owner, editor, onlyHere } = await team(sql)
@@ -289,6 +304,25 @@ Deno.test("an access change that rolls back raises no revision and names nobody"
     } finally {
       await listener.stop()
     }
+  })
+})
+
+Deno.test("owned ids: a person's live owned groups, not deleted ones or ones they only belong to", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, admin } = await team(sql)
+    // The owner owns "Home" and "Team"; the admin owns "Own" and is only a member of "Team".
+    const owned = await repository.listOwnedIds(owner)
+    const adminOwn = await repository.listOwnedIds(admin)
+
+    expect(owned).toHaveLength(2)
+    expect(owned).toContain(groupId)
+    expect(adminOwn).toHaveLength(1)
+    expect(adminOwn).not.toContain(groupId)
+
+    await repository.softDelete(groupId, owner)
+    const afterDelete = await repository.listOwnedIds(owner)
+    expect(afterDelete).toHaveLength(1)
+    expect(afterDelete).not.toContain(groupId)
   })
 })
 
