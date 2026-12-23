@@ -441,3 +441,31 @@ it(`leaves free time of another length on its way when the first went through`, 
   answer(ok({ detail: detail(AFTER) }), 1)
   await other
 })
+
+it(`leaves the failed free time of another length alone when the first went through`, async () => {
+  const { state, calls, answer, late } = await pendingAction(TIME)
+  state.leaveDialog()
+  state.openDialog(`time`)
+  const lost = state.act({ ...TIME, length: `7d` })
+  answer(fail(0, `Something went wrong. Try again.`), 1)
+  answer(ok({ detail: detail(AFTER) }))
+  await Promise.all([lost, late])
+  expect(state.dialog.value.error?.unknown).toBe(true)
+  const retry = state.act({ ...TIME, length: `7d` })
+  const [, other, retried] = sentKeys(calls)
+  expect(retried).toBe(other)
+  answer(ok({ detail: detail(AFTER) }), 2)
+  await retry
+})
+
+it(`closes the refused repeat of free time once the first went through`, async () => {
+  const { state, answer, late } = await pendingAction(TIME)
+  state.leaveDialog()
+  state.openDialog(`time`)
+  const refused = state.act(TIME)
+  answer(fail(409, `Still running.`), 1)
+  await refused
+  answer(ok({ detail: detail(AFTER) }))
+  await late
+  expect(state.dialog.value.dialog).toBe(null)
+})

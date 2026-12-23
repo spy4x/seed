@@ -88,6 +88,8 @@ export interface BillingDialogState {
   /** Made when the dialog opens and sent with every try, so a retry acts once. */
   idempotencyKey: string | null
   error: AdminBillingActionError | null
+  /** The key of the try that `error` is about. */
+  failedKey?: string
   pending: boolean
 }
 
@@ -318,7 +320,7 @@ export function createBillingState(
     },
 
     /**
-     * Closes the dialog even while its action is on its way: the page moved to another customer.
+     * Closes the dialog even while its action is on its way: the page left the customer.
      * The late answer finds its dialog gone and writes no error there.
      */
     leaveDialog(): void {
@@ -356,6 +358,7 @@ export function createBillingState(
         const unknown = resultUnknown(result)
         dialog.value = {
           ...open,
+          failedKey: key,
           pending: false,
           error: {
             unknown,
@@ -366,8 +369,10 @@ export function createBillingState(
       }
       if (time && leftTime.get(time) === key) leftTime.delete(time)
       // A free time dialog opened again meanwhile closes too, so more time takes a new confirmation.
+      // One that shows the failure of other free time stays, with its warning and its key.
       const now = dialog.value
-      const again = time && now.dialog === `time` && now.groupId === groupId && !now.pending
+      const again = time && now.dialog === `time` && now.groupId === groupId && !now.pending &&
+        (!now.error || now.failedKey === key)
       if (now.idempotencyKey === key || again) dialog.value = NO_DIALOG
       toasts.success({
         body: actionDone(action, result.data, format()),
