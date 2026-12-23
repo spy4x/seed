@@ -889,6 +889,7 @@ services:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     user: "1000:1000"
     environment:
       - HOME=/home/deno
@@ -922,6 +923,7 @@ services:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
       # Long form so a missing file fails the start with an error instead of Docker creating an
       # empty directory there. `deno task deploy` generates the file on the server. Shared label
       # (`z`): the worker and backup services read it too, and a private one would lock the others
@@ -1152,6 +1154,7 @@ services:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
       # The API's web push keys, as the api service mounts them, but read-only: the worker only
       # signs with them. A missing file fails the start.
       - type: bind
@@ -1308,6 +1311,7 @@ services:
       - ../../libs:/app/libs:z
       - ../../i18n:/app/i18n:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     user: "1000:1000"
     deploy:
       resources:

@@ -92,6 +92,7 @@ services:
       - ../../libs:/app/libs:z
       - ../../i18n:/app/i18n:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     security_opt:
       - label=disable
     labels:
