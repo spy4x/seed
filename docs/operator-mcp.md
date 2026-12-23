@@ -81,8 +81,9 @@ Only `retry_job` changes anything. Every other action is done in the admin app. 
 7. After fixing the mail, have the person ask for a new code. Retrying a sign-in code, sign-up code
    or password reset email sends nothing once the code has expired. A failed "Email address code"
    differs: a retry can still mail a new code, for about a day.
-8. Call `recent_audit` with `{ "userId": 42 }` and read each `event`. A wrong password writes nothing.
-   A password sign-in is written before the second step, so it does not prove the person got in.
+8. Call `recent_audit` with `{ "userId": 42 }` and read each `event`. A wrong password writes
+   nothing. A password sign-in is written before the second step, so it does not prove the person
+   got in.
 
    | `event`      | What happened  |
    | ------------ | -------------- |
