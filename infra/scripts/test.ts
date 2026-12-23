@@ -184,10 +184,10 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-run=deno`],
     paths: [`infra/scripts/blog-social.test.ts`],
   },
-  // Runs infra/scripts/heavy.sh against fake limiters in a temp dir.
+  // Runs heavy.sh against fake limiters and run-throwaway.sh against a fake engine, in temp dirs.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
-    paths: [`infra/scripts/heavy.test.ts`],
+    paths: [`infra/scripts/heavy.test.ts`, `tests/run-throwaway.test.ts`],
   },
   {
     flags: [`--allow-read=docs/deploy.md,tests`, `--allow-write=tests`, `--allow-run=sh`],
