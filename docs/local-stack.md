@@ -146,7 +146,7 @@ Postgres creates `DB_NAME` only on an empty volume, so a volume made under anoth
 `app_dev`. To move over:
 
 1. Set `DB_NAME=app_dev` in `infra/envs/.env`.
-2. Run `deno task compose up -d db`, so only Postgres runs.
+2. Run `deno task compose up -d --wait db`. It returns once Postgres answers.
 3. Run `db:reset` as above. It creates `app_dev` with sample data.
 4. Run `deno task dev`. Before step 3 its `migrate` service would fail: the database is missing.
 
