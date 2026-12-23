@@ -49,6 +49,17 @@ describe("the SPA's runtime configuration", () => {
     })
   })
 
+  it("reads the Umami origin and website id the app's events go to", async () => {
+    const { fetcher } = serving(
+      `{"umamiOrigin":"https://stats.example.com","umamiWebsiteId":"0199f1a2-0000-7000-8000-00000000e2e0"}`,
+    )
+
+    expect(await loadRuntimeConfig(fetcher)).toEqual({
+      umamiOrigin: "https://stats.example.com",
+      umamiWebsiteId: "0199f1a2-0000-7000-8000-00000000e2e0",
+    })
+  })
+
   it("asks the network, not the browser's HTTP cache", async () => {
     const { fetcher, inits } = serving(`{}`)
 
