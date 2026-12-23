@@ -1,6 +1,7 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { IconLightBulb } from "@spy4x/preact-icons"
+import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
@@ -11,7 +12,16 @@ import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { Pagination } from "@spy4x/preact-ui/pagination"
 import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
-import type { AdminFeedbackItem, AdminFeedbackListResponse, FeedbackStatus } from "@domain/feedback"
+import type {
+  AdminFeedbackItem,
+  AdminFeedbackListResponse,
+  AdminFeedbackReply,
+  FeedbackStatus,
+} from "@domain/feedback"
+import {
+  AdminFeedbackReplyDialog,
+  type AdminFeedbackReplyDialogProps,
+} from "./admin-feedback-reply-dialog.tsx"
 import { ADMIN_PATHS } from "./admin-frame.tsx"
 import { ListCard, ListEmpty } from "./notes-screen.tsx"
 import type { Navigate } from "./progressive.tsx"
@@ -31,6 +41,10 @@ export interface AdminFeedbackScreenProps {
   /** Marks the item done, or new again when `done` is `false`. */
   onMark: (item: AdminFeedbackItem, done: boolean) => void
   onRetry: () => void
+  /** Opens the reply dialog on `item`. */
+  onReply: (item: AdminFeedbackItem) => void
+  /** The reply dialog, closed while its `item` is `null`. */
+  reply: AdminFeedbackReplyDialogProps
   navigate?: Navigate
   /** The moment relative times count from; the clock when left out. */
   now?: number
@@ -39,7 +53,8 @@ export interface AdminFeedbackScreenProps {
 /**
  * What people sent with "Send feedback" in the app, newest first: the new items or the ones marked
  * done. Each item shows the message as written, who sent it with a link to their page, the rating,
- * whether it may be quoted, the page it came from and when. "Mark done" or "Mark as new" moves the
+ * whether it may be quoted, the page it came from and when, then the replies it got. "Reply" opens
+ * a dialog that answers by e-mail, on an item whose sender has a proven address. "Mark done" or "Mark as new" moves the
  * item to the other list; focus then goes to the next item's button, else the previous one's, else
  * the count, else the empty state.
  */
@@ -130,6 +145,7 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
                   marking={props.marking}
                   now={props.now}
                   navigate={navigate}
+                  onReply={() => props.onReply(item)}
                   onMark={() => {
                     focusAt.current = index
                     props.onMark(item, item.doneAt === null)
@@ -151,22 +167,28 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
           />
         )}
       </Stack>
+      <AdminFeedbackReplyDialog {...props.reply} />
     </div>
   )
 }
 
-/** One item: the message, then who, the rating, the consent, the page and when, then its action. */
+/**
+ * One item: the message, then who, the rating, the consent, the page and when, then its replies and
+ * its actions.
+ */
 function FeedbackRow(
-  { item, marking, now, navigate, onMark }: {
+  { item, marking, now, navigate, onReply, onMark }: {
     item: AdminFeedbackItem
     marking: string | null
     now?: number
     navigate?: Navigate
+    onReply: () => void
     onMark: () => void
   },
 ): JSX.Element {
   const t = useAdminText()
   const { sender } = item
+  const senderName = sender.name || sender.email || t.t(`AdminFeedback.noName`)
   const done = item.doneAt !== null
   return (
     <li class="flex flex-col gap-3 px-4 py-4 sm:px-6" data-e2e="admin-feedback-item">
@@ -186,7 +208,7 @@ function FeedbackRow(
           translate={false}
           data-e2e="admin-feedback-sender"
         >
-          {sender.name || sender.email || t.t(`AdminFeedback.noName`)}
+          {senderName}
         </Link>
         {sender.name && sender.email && (
           <span class="wrap-anywhere" translate={false}>{sender.email}</span>
@@ -204,16 +226,60 @@ function FeedbackRow(
         </code>
         <When at={item.createdAt} now={now} class="whitespace-nowrap" />
       </div>
-      <Button
-        variant="secondary"
-        class="self-start"
-        disabled={marking !== null && marking !== item.id}
-        busy={marking === item.id}
-        onClick={onMark}
-        data-e2e="admin-feedback-mark"
-      >
-        {t.t(done ? `AdminFeedback.markNew` : `AdminFeedback.markDone`)}
-      </Button>
+      {item.replies.map((reply) => <ReplyRow key={reply.id} reply={reply} now={now} />)}
+      <div class="flex flex-wrap gap-2">
+        {item.replyTo !== null && (
+          <Button
+            variant="secondary"
+            aria-label={t.t(`AdminFeedback.replyTo`, { name: isolate(senderName) })}
+            onClick={onReply}
+            data-e2e="admin-feedback-reply"
+          >
+            {t.t(`AdminFeedback.reply`)}
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          disabled={marking !== null && marking !== item.id}
+          busy={marking === item.id}
+          onClick={onMark}
+          data-e2e="admin-feedback-mark"
+        >
+          {t.t(done ? `AdminFeedback.markNew` : `AdminFeedback.markDone`)}
+        </Button>
+      </div>
     </li>
+  )
+}
+
+/** One reply under its item: the text, then who sent it, when, and whether the mail is out yet. */
+function ReplyRow({ reply, now }: { reply: AdminFeedbackReply; now?: number }): JSX.Element {
+  const t = useAdminText()
+  const { sender } = reply
+  return (
+    <div
+      class="flex flex-col gap-1 border-s-2 border-subtle ps-3"
+      data-e2e="admin-feedback-reply-item"
+    >
+      <p class="whitespace-pre-wrap wrap-anywhere" translate={false} dir="auto">
+        {reply.message}
+      </p>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+        <span class="wrap-anywhere">
+          {sender
+            ? (
+              <Isolated
+                message={(name) => t.t(`AdminFeedback.replyFrom`, { name })}
+                value={sender.name || sender.email || t.t(`AdminFeedback.noName`)}
+              />
+            )
+            : t.t(`AdminFeedback.replyFromDeleted`)}
+        </span>
+        <When at={reply.createdAt} now={now} class="whitespace-nowrap" />
+        {reply.sentAt === null && (
+          <Badge text={t.t(`AdminFeedback.notSent`)} tone="neutral" variant="outline" />
+        )}
+      </div>
+    </div>
   )
 }

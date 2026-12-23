@@ -28,6 +28,7 @@ import {
   DATA_EXPORT_MAIL_JOB,
 } from "./data-export.ts"
 import { EMAIL_CODE_MAIL_JOB } from "./email-code-mail.ts"
+import { FEEDBACK_REPLY_MAIL_JOB } from "./feedback-reply-mail.ts"
 import { OUTBOX_CLEANUP_JOB } from "./jobs.ts"
 import { PASSWORD_RESET_MAIL_JOB } from "./password-reset-mail.ts"
 import { SIGN_IN_METHOD_MAIL_JOB } from "./sign-in-method-mail.ts"
@@ -75,6 +76,7 @@ const QUEUED_KINDS = [
   ...Object.values(BILLING_NOTICE_JOBS),
   GIFT_ENDINGS_JOB,
   GIFT_ENDING_MAIL_JOB,
+  FEEDBACK_REPLY_MAIL_JOB,
   SUBSCRIBER_CONFIRM_MAIL_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,
   SUBSCRIBER_SEND_ISSUE_JOB,

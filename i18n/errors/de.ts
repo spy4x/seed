@@ -125,6 +125,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Das ist das Admin-Konto der Demo. Melde dich damit stattdessen im Adminbereich an.",
   "Reason.DEMO_REFUSED": "Das Admin-Konto der öffentlichen Demo kann das nicht.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Diese Person hat keine bestätigte E-Mail-Adresse, an die du antworten kannst.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Die Antwort konnte nicht gesendet werden. Kopier den Text, lade die Seite neu und versuch es noch einmal.",
   "Reason.FEEDBACK_NOT_FOUND": "Dieses Feedback gibt es nicht mehr.",
   "Reason.FEEDBACK_RATE_LIMITED":
     "Du hast heute schon viel Feedback gesendet. Versuche es morgen wieder.",

@@ -130,6 +130,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "C’est le compte administrateur de la démo. Connectez-vous plutôt avec lui dans le panneau d’administration.",
   "Reason.DEMO_REFUSED": "Le compte administrateur de la démo publique ne peut pas faire ça.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Cette personne n’a pas d’adresse e-mail confirmée à laquelle répondre.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Impossible d’envoyer la réponse. Copiez le texte, rechargez la page et réessayez.",
   "Reason.FEEDBACK_NOT_FOUND": "Ce retour n’existe plus.",
   "Reason.FEEDBACK_RATE_LIMITED":
     "Vous avez envoyé beaucoup de retours aujourd’hui. Réessayez demain.",

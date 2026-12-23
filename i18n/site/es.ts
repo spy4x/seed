@@ -682,7 +682,7 @@ export default {
   "FeatureAdmin.fact3":
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría",
   "FeatureAdmin.fact4":
-    "Comentarios desde la app: la gente pulsa F y su mensaje espera en la app de administración",
+    "Comentarios desde la app: la gente pulsa F y tú respondes por correo desde la app de administración",
   "FeatureAdmin.notYet1": "Entrar como una persona para ver lo que ella ve",
   "FeatureAdmin.code": "Ver la app de administración",
   "FeatureDeploy.nav": "Despliegue y monitorización",
@@ -837,7 +837,8 @@ export default {
   "AdminTour.contactLinks": "Enlaces de contacto",
   "AdminTour.contactLinksText": "Dónde te contactan, en el pie del sitio, sin desplegar.",
   "AdminTour.feedback": "Comentarios",
-  "AdminTour.feedbackText": "Lo que la gente envía desde la app, con su página y su nota.",
+  "AdminTour.feedbackText":
+    "Lo que la gente envía desde la app, con su página y su nota. Puedes responder por correo.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText":
     "Una tienda opcional: artículos, precios, tallas, fotos y enlaces para compartir.",

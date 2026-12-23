@@ -1,26 +1,31 @@
 /**
  * The admin feedback page, driven in a browser DOM (happy-dom): what each item shows, the
- * filter, the empty states, what a mark sends and where focus goes after it.
+ * filter, the empty states, what a mark sends and where focus goes after it, the replies and the
+ * dialog that writes one.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
-import type { AdminFeedbackItem, FeedbackStatus } from "@domain/feedback"
+import type { AdminFeedbackItem, AdminFeedbackReply, FeedbackStatus } from "@domain/feedback"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import type { AdminFeedbackReplyDialogProps } from "./admin-feedback-reply-dialog.tsx"
 import { AdminFeedbackScreen, type AdminFeedbackScreenProps } from "./admin-feedback-screen.tsx"
 import { ADMIN_PSEUDO, englishLeft } from "./i18n-testing.ts"
 
 const window = new Window({ url: "http://admin.localhost/feedback" })
 const own = {
   document: globalThis.document,
+  FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
 }
 
 beforeAll(() => {
+  // EnhancedForm reads a form with the DOM's own FormData; a dialog reads the page's style.
   Object.assign(globalThis, {
     document: window.document,
+    FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
 })
@@ -70,8 +75,29 @@ const item = (id: string, more: Partial<AdminFeedbackItem> = {}): AdminFeedbackI
   createdAt: `2026-12-08T11:00:00.000Z`,
   doneAt: null,
   sender: { id: 7, name: `Maya Chen`, email: `maya@example.com` },
+  replyTo: `maya@example.com`,
+  replies: [],
   ...more,
 })
+
+const reply = (id: string, more: Partial<AdminFeedbackReply> = {}): AdminFeedbackReply => ({
+  id,
+  message: `Answer ${id}`,
+  createdAt: `2026-12-08T11:30:00.000Z`,
+  sentAt: `2026-12-08T11:30:05.000Z`,
+  sender: { name: `Olga Petrova`, email: `olga@example.com` },
+  ...more,
+})
+
+const closed: AdminFeedbackReplyDialogProps = {
+  item: null,
+  onClose: () => {},
+  message: ``,
+  onMessageChange: () => {},
+  pending: false,
+  errors: {},
+  onSend: () => {},
+}
 
 function props(
   items: AdminFeedbackItem[],
@@ -87,6 +113,8 @@ function props(
     onPage: () => {},
     onMark: () => {},
     onRetry: () => {},
+    onReply: () => {},
+    reply: closed,
     now: NOW,
     ...more,
   }
@@ -232,15 +260,121 @@ describe("the admin feedback page", () => {
   })
 })
 
+describe("replies on the admin feedback page", () => {
+  /** Draws the page with the reply dialog open on `answered`. */
+  async function open(
+    answered: AdminFeedbackItem,
+    more: Partial<AdminFeedbackReplyDialogProps> = {},
+  ): Promise<void> {
+    await mount(
+      <AdminFeedbackScreen
+        {...props([answered], { reply: { ...closed, item: answered, ...more } })}
+      />,
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  }
+  const field = () => all(`[data-e2e=admin-feedback-reply-message]`)[0] as HTMLTextAreaElement
+
+  it("shows each reply with its text, sender, time and whether the mail is out", async () => {
+    const replies = [
+      reply(`1`, { message: `Line one\nLine <b>two</b>` }),
+      reply(`2`, { sentAt: null, sender: { name: null, email: `olga@example.com` } }),
+      reply(`3`, { sender: null }),
+    ]
+    await mount(<AdminFeedbackScreen {...props([item(`a`, { replies })])} />)
+    const rows = all(`[data-e2e=admin-feedback-reply-item]`)
+    expect(rows.length).toBe(3)
+    expect(rows[0].querySelector(`p`)?.textContent).toBe(`Line one\nLine <b>two</b>`)
+    expect(rows[0].querySelector(`p`)?.className).toContain(`whitespace-pre-wrap`)
+    expect(rows[0].textContent).toContain(`Reply from Olga Petrova`)
+    expect(rows[0].querySelector(`time`)?.getAttribute(`datetime`)).toBe(
+      `2026-12-08T11:30:00.000Z`,
+    )
+    expect(rows[0].textContent).not.toContain(`Not sent yet`)
+    expect(rows[1].textContent).toContain(`Reply from olga@example.com`)
+    expect(rows[1].textContent).toContain(`Not sent yet`)
+    expect(rows[2].textContent).toContain(`Reply from a deleted account`)
+  })
+
+  it("offers Reply, named after the sender, only where there is an address to reply to", async () => {
+    const asked: string[] = []
+    const items = [item(`a`), item(`b`, { replyTo: null })]
+    await mount(
+      <AdminFeedbackScreen {...props(items, { onReply: (answered) => asked.push(answered.id) })} />,
+    )
+    const buttons = all(`[data-e2e=admin-feedback-reply]`)
+    expect(buttons.length).toBe(1)
+    expect(buttons[0].getAttribute(`aria-label`)?.replace(/[\u2066-\u2069]/g, ``)).toBe(
+      `Reply to Maya Chen`,
+    )
+    await clickOn(buttons[0])
+    expect(asked).toEqual([`a`])
+  })
+
+  it("opens on the text, under the address it goes to and the original message", async () => {
+    await open(item(`a`, { replyTo: `proven@example.com` }), { message: `Draft` })
+    expect(document.activeElement).toBe(field())
+    expect(field().value).toBe(`Draft`)
+    expect(all(`[data-e2e=admin-feedback-reply-address]`)[0].textContent).toBe(
+      `Goes to proven@example.com`,
+    )
+    const original = all(`[data-e2e=admin-feedback-reply-original]`)[0]
+    expect(original.textContent).toBe(`Message a`)
+    expect(original.tabIndex).toBe(0)
+  })
+
+  it("reports what is typed, sends on submit and closes on Cancel", async () => {
+    const typed: string[] = []
+    let [sends, closes] = [0, 0]
+    await open(item(`a`), {
+      onMessageChange: (message) => typed.push(message),
+      onSend: () => sends++,
+      onClose: () => closes++,
+    })
+    await act(async () => {
+      field().value = `Fixed.`
+      field().dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
+      field().closest(`form`)!.dispatchEvent(
+        new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await clickOn(all(`[data-e2e=admin-feedback-reply-cancel]`)[0])
+    expect([typed, sends, closes]).toEqual([[`Fixed.`], 1, 1])
+  })
+
+  it("ties a refused text to its field, and shows any other refusal under the form", async () => {
+    await open(item(`a`), { errors: { message: `Fill this in` } })
+    const described = field().getAttribute(`aria-describedby`) ?? ``
+    const error = described.split(` `).map((id) => document.getElementById(id)?.textContent)
+    expect(error.join(` `)).toContain(`Fill this in`)
+    expect(document.activeElement).toBe(field())
+
+    await open(item(`a`), { errors: { form: `This feedback does not exist.` }, message: `Kept` })
+    expect(all(`[data-e2e=admin-feedback-reply-dialog] [role=alert]`)[0].textContent).toContain(
+      `This feedback does not exist.`,
+    )
+    expect(field().value).toBe(`Kept`)
+  })
+
+  it("waits on Send while a reply is on its way", async () => {
+    await open(item(`a`), { pending: true })
+    expect(all(`[data-e2e=admin-feedback-reply-send]`)[0].getAttribute(`aria-busy`)).toBe(`true`)
+  })
+})
+
 describe("the admin feedback page in en-XA", () => {
   it("shows no English outside the catalog: every word is pseudo-language or data", async () => {
     await mount(
       <I18nContext.Provider value={ADMIN_PSEUDO}>
         <AdminFeedbackScreen
           {...props([
-            item(`a`, { rating: 3, mayQuote: true }),
-            item(`b`, { sender: { id: 8, name: null, email: null } }),
-          ])}
+            item(`a`, { rating: 3, mayQuote: true, replies: [reply(`1`, { sentAt: null })] }),
+            item(`b`, {
+              sender: { id: 8, name: null, email: null },
+              replies: [reply(`2`, { sender: null })],
+            }),
+          ], { reply: { ...closed, item: item(`a`) } })}
         />
       </I18nContext.Provider>,
     )
@@ -248,6 +382,9 @@ describe("the admin feedback page in en-XA", () => {
       englishLeft(document.body, [
         `Message a`,
         `Message b`,
+        `Answer 1`,
+        `Answer 2`,
+        `Olga Petrova`,
         `Maya Chen`,
         `maya@example.com`,
         `/notes`,

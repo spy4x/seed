@@ -149,6 +149,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "هذا حساب المسؤول في العرض التجريبي. سجّل الدخول به في لوحة الإدارة بدلًا من هنا.",
   "Reason.DEMO_REFUSED": "لا يستطيع حساب المسؤول في العرض العام القيام بهذا.",
+  "Reason.FEEDBACK_NO_ADDRESS": "ليس لدى هذا الشخص بريد إلكتروني مؤكَّد يمكن الرد عليه.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "تعذّر إرسال الرد. انسخ النص وأعد تحميل الصفحة ثم حاول مرة أخرى.",
   "Reason.FEEDBACK_NOT_FOUND": "هذه الملاحظات لم تعد موجودة.",
   "Reason.FEEDBACK_RATE_LIMITED": "أرسلت الكثير من الملاحظات اليوم. حاول مرة أخرى غدًا.",
   "Reason.FILE_CONTENT": "محتوى هذا الملف لا يطابق نوعه.",

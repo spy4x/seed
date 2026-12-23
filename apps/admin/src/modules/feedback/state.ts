@@ -1,6 +1,9 @@
 import { signal } from "@preact/signals"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import type { AdminFeedbackItem, AdminFeedbackListResponse, FeedbackStatus } from "@domain/feedback"
+import type { FeedbackReplyErrors } from "@ui/admin-feedback-reply-dialog.tsx"
+import { fieldText } from "@ui/message.ts"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type AdminFetch, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 
@@ -10,21 +13,38 @@ export interface FeedbackView {
   page: number
 }
 
+const NO_ERRORS: FeedbackReplyErrors = {}
+
 /**
- * The feedback module's state: one page of one status, and the item being marked. Every call
+ * The feedback module's state: one page of one status, the item being marked, and the reply being
+ * written. Every call
  * goes through the app's `request`, which signs the app out on a 401. After a mark, the page is
  * read again, so the marked item leaves it; a refusal shows above the list.
+ *
+ * Each item keeps its unsent reply while the dialog is closed. A send that failed keeps its id for
+ * the same text, so a retry of a reply that was stored after all mails nothing twice.
  */
 export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
   const list = signal<AdminFeedbackListResponse | null>(null)
   const error = signal<string | null>(null)
   const marking = signal<string | null>(null)
+  const replying = signal<AdminFeedbackItem | null>(null)
+  const drafts = signal<Record<string, string>>({})
+  const sending = signal(false)
+  const replyErrors = signal<FeedbackReplyErrors>(NO_ERRORS)
+  const attempts = new Map<string, { message: string; id: string }>()
   let shown: FeedbackView = { status: `new`, page: 1 }
 
   const state = {
     list,
     error,
     marking,
+    /** The item whose reply dialog is open, or `null`. */
+    replying,
+    /** The unsent replies by item id. */
+    drafts,
+    sending,
+    replyErrors,
 
     /** Reads `view`; a list of another view is dropped first, so it never shows under its tab. */
     async load(view: FeedbackView = shown): Promise<void> {
@@ -64,6 +84,56 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
       if (!result.ok) error.value = result.error.message
       marking.value = null
       return result.ok
+    },
+
+    /** Opens the reply dialog on `item` with what was left in it, or closes it with `null`. */
+    showReply(item: AdminFeedbackItem | null): void {
+      replyErrors.value = NO_ERRORS
+      replying.value = item
+    },
+
+    writeReply(message: string): void {
+      if (replying.value) drafts.value = { ...drafts.value, [replying.value.id]: message }
+    },
+
+    /**
+     * Sends the open item's reply; answers whether it went through. The dialog then closes and the
+     * page is read again, so the item shows the reply. A refusal keeps the text and says why in the
+     * dialog, or above the list when the dialog was closed meanwhile. An empty reply is refused here,
+     * with no call. A second call while one runs does nothing.
+     */
+    async sendReply(): Promise<boolean> {
+      const item = replying.value
+      if (!item || sending.value) return false
+      const message = drafts.value[item.id] ?? ``
+      if (message.trim() === ``) {
+        replyErrors.value = { message: fieldText(adminText(), { code: `required` }) }
+        return false
+      }
+      sending.value = true
+      replyErrors.value = NO_ERRORS
+      let attempt = attempts.get(item.id)
+      if (attempt?.message !== message) attempts.set(item.id, attempt = { message, id: uuidV7() })
+      const result = await request(`/api/admin/feedback/${item.id}/reply`, post(attempt))
+      sending.value = false
+      const open = replying.value?.id === item.id
+      if (!result.ok) {
+        const field = result.error.fields?.message
+        if (!open) error.value = result.error.message
+        else if (field) replyErrors.value = { message: fieldText(adminText(), field) }
+        else replyErrors.value = { form: result.error.message }
+        return false
+      }
+      attempts.delete(item.id)
+      // Text written into a reopened dialog during the send is a new reply, so it stays.
+      if (drafts.value[item.id] === message) drafts.value = { ...drafts.value, [item.id]: `` }
+      if (open) replying.value = null
+      toasts.success({
+        body: adminText().t(`AdminFeedback.replyQueued`),
+        dataE2E: `admin-feedback-toast`,
+      })
+      await state.load()
+      return true
     },
   }
   return state

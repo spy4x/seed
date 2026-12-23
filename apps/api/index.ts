@@ -386,6 +386,7 @@ app.route(
 )
 const adminReads = {
   db,
+  demo: config.demo,
   billing: billingSetup,
   resetByAddress: rateLimits.resetByAddress,
   limit: rateLimits.normal,

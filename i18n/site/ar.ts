@@ -645,7 +645,8 @@ export default {
     "other": "{count} وحدة، من لوحة المعلومات إلى رموز API المميزة",
   },
   "FeatureAdmin.fact3": "الإجراءات الحساسة تطلب التأكيد أولًا، وكل إجراء يُكتب في سجل التدقيق",
-  "FeatureAdmin.fact4": "ملاحظات من داخل التطبيق: يضغط الناس F وتنتظر رسائلهم في لوحة الإدارة",
+  "FeatureAdmin.fact4":
+    "ملاحظات من داخل التطبيق: يضغط الناس F وتردّ عليهم بالبريد الإلكتروني من لوحة الإدارة",
   "FeatureAdmin.notYet1": "الدخول بحساب شخص ما لرؤية ما يراه",
   "FeatureAdmin.code": "اقرأ شيفرة لوحة الإدارة",
   "FeatureDeploy.nav": "النشر والمراقبة",
@@ -797,7 +798,8 @@ export default {
   "AdminTour.contactLinks": "روابط التواصل",
   "AdminTour.contactLinksText": "أين يتواصل معك الناس، في تذييل الموقع ومن دون نشر جديد.",
   "AdminTour.feedback": "الملاحظات",
-  "AdminTour.feedbackText": "ما يرسله الناس من التطبيق، مع الصفحة والتقييم.",
+  "AdminTour.feedbackText":
+    "ما يرسله الناس من التطبيق، مع الصفحة والتقييم، ويمكنك الرد بالبريد الإلكتروني.",
   "AdminTour.catalog": "الكتالوج",
   "AdminTour.catalogText": "متجر اختياري: منتجات وأسعار ومقاسات وصور وروابط للمشاركة.",
   "AdminTour.audit": "سجل التدقيق",

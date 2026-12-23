@@ -27,8 +27,8 @@ import {
   signInCodeMail,
   signInMethodChangedMail,
   SMTP_KEYS,
-  weeklyDigestMail,
 } from "./mail.ts"
+import { weeklyDigestMail } from "./weekly-digest-mail.ts"
 
 /** An English reader in UTC with a 24-hour clock: the dates these tests pin. */
 const EN: MailReader = { language: "en", locale: "en-US", timeZone: "UTC", hourCycle: "h23" }

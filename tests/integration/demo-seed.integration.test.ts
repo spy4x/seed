@@ -358,6 +358,15 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+
+    // One done item shows a reply, already sent, and no mail waits for it.
+    const replies = await sql`
+      SELECT r.sent_by AS "sentBy", r.sent_at IS NOT NULL AS sent, f.done_at IS NOT NULL AS done
+      FROM feedback_replies r JOIN feedback f ON f.id = r.feedback_id
+    `
+    expect(replies).toEqual([{ sentBy: admin[0].id, sent: true, done: true }])
+    expect(await sql`SELECT id FROM outbox_events WHERE event_kind = 'feedback.reply-mail'`)
+      .toEqual([])
   })
 })
 

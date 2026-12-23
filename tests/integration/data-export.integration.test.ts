@@ -248,7 +248,7 @@ Deno.test("data export: lists the imports the person started, never the file or 
   })
 })
 
-Deno.test("data export: holds the feedback the person sent, never another person's or who marked it done", async () => {
+Deno.test("data export: holds the feedback the person sent and the replies, never another person's or the operator", async () => {
   await withSchema(async (sql) => {
     const { editor, owner } = await team(sql)
     const [mine, theirs] = [uuidV7(), uuidV7()]
@@ -258,10 +258,15 @@ Deno.test("data export: holds the feedback the person sent, never another person
         (${mine}, ${editor}, 'Mine', 4, true, '/notes', now(), ${owner}),
         (${theirs}, ${owner}, 'Owners feedback', NULL, false, '/', NULL, NULL)
     `
+    await sql`
+      INSERT INTO feedback_replies (id, feedback_id, message, sent_by)
+      VALUES (${uuidV7()}, ${mine}, 'Fixed.', ${owner}),
+        (${uuidV7()}, ${theirs}, 'Owners reply', ${owner})
+    `
 
     const files = unzip(await buildDataExport(sql, editor, new Date()))
 
-    const { feedback } = JSON.parse(files[`data.json`]).sections
+    const { feedback, feedback_replies: replies } = JSON.parse(files[`data.json`]).sections
     expect(feedback).toEqual([expect.objectContaining({
       id: mine,
       message: `Mine`,
@@ -271,7 +276,9 @@ Deno.test("data export: holds the feedback the person sent, never another person
     })])
     expect(feedback[0]).not.toHaveProperty(`doneBy`)
     expect(feedback[0].doneAt).not.toBeNull()
-    expect(Object.values(files).join(`\n`)).not.toContain(`Owners feedback`)
+    expect(replies).toEqual([expect.objectContaining({ feedbackId: mine, message: `Fixed.` })])
+    expect(replies[0]).not.toHaveProperty(`sentBy`)
+    expect(Object.values(files).join(`\n`)).not.toMatch(/Owners (feedback|reply)/)
   })
 })
 
