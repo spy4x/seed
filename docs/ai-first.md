@@ -26,8 +26,8 @@ The five rules that matter most:
    growing.
 
 What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
-retries failed jobs; other admin actions need a person's password), and it has no written way to
-**follow a request through the logs** (no doc says how, and no check refuses a bare `console.*`
+retries failed jobs; other admin actions need a person's password), and it has no guide to
+**follow a request through the logs** from end to end (nor a check that refuses a bare `console.*`
 call). Its reading and writing side is already strong.
 
 ## The definition
