@@ -14,7 +14,7 @@ import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
 import { refuseViewWrites } from "./middlewares/view-only.ts"
-import { type GuestLimitedAction, GuestReminderKind } from "@domain/identity"
+import type { GuestLimitedAction } from "@domain/identity"
 import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
 import { createUsersRoute } from "./routes/users.ts"
@@ -32,7 +32,7 @@ import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
-import { tokenApiResources } from "./services/token-api.ts"
+import { createMcpOptions, tokenApiResources } from "./services/token-api.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
 import {
@@ -51,6 +51,8 @@ import {
 } from "./routes/admin/blog-comments.ts"
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
+import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
+import { operatorMcpStores } from "./routes/admin/operator-mcp-tools.ts"
 import {
   type BlogUploadTokensOptions,
   createBlogUploadTokens,
@@ -166,14 +168,12 @@ const errorReporter = createErrorReporter({
   maxPerSession: 100,
   windowMs: 60 * 60 * 1000,
 })
-// The public demo's admin account (docs/demo.md) is found by its address on each request: the
-// nightly reset gives it a new id. Off the demo nothing is looked up.
+// Only the demo looks up its admin by email per request. Nightly resets change its id (docs/demo.md).
 const isPublicDemoAdmin = config.demo
   ? async (userId: number) =>
     (await db.authStore.findKey(PASSWORD_METHOD, PUBLIC_DEMO_ADMIN.email))?.userId === userId
   : undefined
-// Every route stands behind the security headers, the base middleware and the page-user check
-// (`./app.ts`).
+// All routes use the security headers, base middleware and page-user check in `./app.ts`.
 const app = await createApiApp({
   write: log,
   skipLogPaths: ["/api/health"],
@@ -190,13 +190,10 @@ const app = await createApiApp({
 
 // Before every route: a "view as" session reads and never writes.
 app.use("*", refuseViewWrites)
-// Before every route: a guest needs a sign-in method before inviting, push, API tokens,
-// uploads or checkout. The socket's `push.register` checks the same in `realtimeHub.ts`.
+// Before every route: a guest needs a sign-in method before API tokens, Telegram, comments or an
+// import check. Inviting, push, imports and checkout are refused by the command bus's guest gate.
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
-  const remind = action === "invite"
-    ? (userId: number) => signIn.guests.remind(userId, GuestReminderKind.Invite)
-    : undefined
-  app.on("POST", [...paths], refuseGuests(action as GuestLimitedAction, remind))
+  app.on("POST", [...paths], refuseGuests(action as GuestLimitedAction))
 }
 // Before every route too: a REST write spends the same budget as an operation.
 app.use("*", operationRateLimits.restWrites)
@@ -288,8 +285,7 @@ const tokenRateLimits = createTokenRateLimits({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) => log("error: API token rate limit store failed and was let pass", error),
 })
-// Personal API tokens. The hash key comes from the pepper, so it needs no secret of its own;
-// changing the pepper makes every token stop working, as it ends every password.
+// Personal tokens derive their hash key from the pepper. Rotating it voids tokens and passwords.
 const apiTokens = createApiTokens({
   db,
   key: await deriveSecret(config.authPepper, "api-tokens"),
@@ -355,9 +351,8 @@ const websiteStats = {
     (processEnv.get("CATALOG_ITEM_PATH")?.trim() || DEFAULT_ITEM_PATH),
 }
 const serverFiles = config.files ? s3ServerFiles(config.files) : FILES_OFF_STORE
-// Blog upload tokens let a script upload a post's video and Short, and nothing else. Their own
-// prefix and table; the hash key is the personal tokens' own. Operator tokens
-// (docs/operator-access.md) take the same options.
+// Blog tokens only upload a post's video and Short. They have their own prefix and table but share
+// the personal token hash key. Operator tokens use the same options (docs/operator-access.md).
 const scopedTokenOptions = {
   db,
   key: await deriveSecret(config.authPepper, "api-tokens"),
@@ -369,6 +364,7 @@ const scopedTokenOptions = {
   mayAuditRefusal: tokenRateLimits.refusalAudit,
   logError: (message: string, error: unknown) => log(message, error),
 } satisfies BlogUploadTokensOptions
+const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 const blogUploadTokens = createBlogUploadTokens(scopedTokenOptions)
 const operatorTokens = createOperatorTokens(scopedTokenOptions)
 // Mounted before the operator area, so these routes answer first and its session gate never runs
@@ -377,11 +373,37 @@ app.route(
   "/admin/blog",
   createBlogVideosRoute({
     authenticate: (c, presented) => blogUploadTokens.authenticate(c, presented),
-    videos: createBlogVideos({ db, files, logError: (message, error) => log(message, error) }),
+    videos: createBlogVideos({
+      db,
+      files,
+      assets: serverFiles,
+      sql,
+      logError: (message, error) => log(message, error),
+    }),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
   }),
 )
+const adminReads = {
+  db,
+  billing: billingSetup,
+  resetByAddress: rateLimits.resetByAddress,
+  limit: rateLimits.normal,
+  now: () => new Date(),
+  cacheConnected: isCacheConnected,
+  fileStoreReachable: config.files ? files.isReachable : null,
+  build: config.build,
+  signUp: config.signUp,
+  botCheck: botCheck.enabled,
+}
+const operatorMcp = createOperatorMcpRoute({
+  lookup: (c, presented) => operatorTokens.lookup(c, presented),
+  audit: (...row) => db.operatorTokens.audit(...row),
+  isPublicDemoAdmin,
+  ...operatorMcpStores(adminReads),
+  ...mcpOptions,
+})
+app.route("/admin/mcp", operatorMcp)
 // The operator area and its modules. The gate answers 404 to anyone below operator.
 app.route(
   "/admin",
@@ -389,25 +411,16 @@ app.route(
     auth: signIn.auth,
     mutationGuards,
     modules: adminModuleRoutes({
-      db,
+      ...adminReads,
       sql,
       subscribers: subscribersSetup,
       siteUrl,
       linkedinExpiresAt: readLinkedinExpiry(processEnv),
       autoPostMissingKeys: missingAutoPostKeys(processEnv),
-      limit: rateLimits.normal,
       thumbnailLimit: rateLimits.thumbnail,
-      resetByAddress: rateLimits.resetByAddress,
       emit,
-      now: () => new Date(),
       cursorSecret: config.authCookieSecret,
-      cacheConnected: isCacheConnected,
-      fileStoreReachable: config.files ? files.isReachable : null,
       readFile: files.read,
-      build: config.build,
-      signUp: config.signUp,
-      botCheck: botCheck.enabled,
-      billing: billingSetup,
       catalog: catalogSetup,
       notes: config.notes,
       files: serverFiles,
@@ -482,16 +495,7 @@ app.route(
     queryBus,
     authenticate: (c, presented) => apiTokens.authenticate(c, presented),
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
-    limitByIp: tokenRateLimits.failuresByIp,
-    limitByToken: tokenRateLimits.byToken,
-    // As the request log reports a route's 500 (`createApiApp`), for a tool's error answered 200.
-    reportError: (c, error) => {
-      log(`error: unhandled exception in an MCP tool on ${c.req.method} ${c.req.path}`, error)
-      void errorReporter.report(error, {
-        tags: { request_id: c.get("requestId") ?? "" },
-        request: { method: c.req.method, path: c.req.path },
-      })
-    },
+    ...mcpOptions,
   }, tokenApiResources),
 )
 app.route(
@@ -557,6 +561,7 @@ app.route(
     get: (query) => queryBus.execute(query),
     checkout: (command) => commandBus.execute(command),
     portal: (command) => commandBus.execute(command),
+    purchase: (command) => commandBus.execute(command),
     expectedOrigin,
   }),
 )
@@ -770,16 +775,14 @@ await listenForPictureStates(listenSql, (userId) => realtime.notifyUserChange(us
 // within this interval; the per-request check already refuses their frames.
 realtime.startRevalidation(REALTIME_REVALIDATE_INTERVAL_MS)
 
-// Expired sessions are swept every hour by each API process. A repeating worker job would run it
-// once for every instance instead.
+// Each API process sweeps expired sessions hourly. A worker job would sweep once for all instances.
 const SESSION_EXPIRE_INTERVAL = ONE_HOUR_IN_MILLISECONDS
 startIntervalRunner({
   task: () => signIn.expireSessions(),
   intervalMs: SESSION_EXPIRE_INTERVAL,
   onError: (error) => log(`error: session expiry failed, retrying next tick`, error),
 })
-// Every sign-in name a stranger types adds a row to the wrong-password counter; the ones that
-// decide nothing any more go each hour.
+// Any sign-in name can add a wrong-password counter. Prune stale counters hourly.
 startIntervalRunner({
   task: async () => void await prunePasswordFailures(sql),
   intervalMs: ONE_HOUR_IN_MILLISECONDS,

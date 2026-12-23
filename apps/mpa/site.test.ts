@@ -16,7 +16,7 @@ import { handler as comparePageHandler } from "./routes/[[lang]]/compare/[slug].
 import Checklist from "./routes/[[lang]]/saas-launch-checklist.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import { handler as featurePage } from "./routes/[[lang]]/features/[slug].tsx"
-import Home, { HOME_HEAD, QUICK_START } from "./routes/index.tsx"
+import Home, { HOME_HEAD, HOME_VIDEO, QUICK_START } from "./routes/index.tsx"
 import Pricing, { handler as pricing, PRICING_HEAD } from "./routes/[[lang]]/pricing.tsx"
 import Privacy, { PRIVACY_HEAD } from "./routes/[[lang]]/privacy.tsx"
 import Terms, { TERMS_HEAD } from "./routes/[[lang]]/terms.tsx"
@@ -47,6 +47,7 @@ import { SiteLanguage } from "./use-site.tsx"
 import { SITE_PAGES, type SitePage } from "./pages.ts"
 import { DOC_SLUGS, DOCS_INDEX, PUBLISHED_DOCS, PUBLISHED_GUIDES, readDoc } from "./docs-site.ts"
 import { SITE_NAME } from "./brand.ts"
+import { ADMIN_VIDEO } from "./admin-video.ts"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { MpaConfig } from "./config.ts"
 import siteDe from "@i18n/site/de.ts"
@@ -552,6 +553,20 @@ describe("the public website", () => {
     }
   })
 
+  it("escapes an apostrophe the same way in <title>, og:title and twitter:title", async () => {
+    const raw = (html: string, pattern: RegExp) => html.match(pattern)![1]
+    let withApostrophe = 0
+    for (const path of everyLanguage(SITE_PAGES)) {
+      const { html } = await page(path)
+      const title = raw(html, /<title>([^<]*)<\/title>/)
+      if (/'|&#39;/.test(title)) withApostrophe++
+
+      expect(raw(html, /<meta property="og:title" content="([^"]*)"/), path).toBe(title)
+      expect(raw(html, /<meta name="twitter:title" content="([^"]*)"/), path).toBe(title)
+    }
+    expect(withApostrophe).toBeGreaterThan(0)
+  })
+
   it("keeps the checklist's title within 60 characters in every language", async () => {
     const titles = await Promise.all(SITE_LANGUAGES.map(async (language) => {
       const path = localePath(language, `/saas-launch-checklist`)
@@ -718,12 +733,22 @@ describe("the public website", () => {
     expect(inner(german, "/de/for-founders")).toHaveLength(2)
   })
 
-  it("describes the home card with the words drawn on it", () => {
-    const card = OG_CARDS.find((card) => card.file === "home")!
+  it("draws a card for every Open Graph image the site describes (#1366)", () => {
+    const drawn = OG_CARDS.map((card) => card.file).filter((file) => file in OG_IMAGES)
 
-    expect(OG_IMAGES.home).toEqual({ headline: card.title, line: card.sub })
-    expect(ogImageAlt("home")).toBe(`Seed card: ${card.title}. ${card.sub}.`)
+    expect(drawn.toSorted()).toEqual(Object.keys(OG_IMAGES).toSorted())
   })
+
+  for (const card of OG_CARDS.filter((card) => card.file in OG_IMAGES)) {
+    it(`describes the ${card.file} card with the words drawn on it (#1366)`, () => {
+      const key = card.file as OgImageKey
+      // A title that ends a sentence keeps its own stop; any other gets one.
+      const stop = /[.!?]$/.test(card.title) ? `` : `.`
+
+      expect(OG_IMAGES[key]).toEqual({ headline: card.title, line: card.sub })
+      expect(ogImageAlt(key)).toBe(`Seed card: ${card.title}${stop} ${card.sub}.`)
+    })
+  }
 
   const ogCards: [string, OgImageKey][] = [
     ["/", "home"],
@@ -1120,7 +1145,14 @@ describe("the public website", () => {
     expect(section).toContain(t.t(`HomeStatus.groups`))
     expect(section).toContain(t.t(`HomeStatus.notBuiltDesktop`))
     expect(hrefOf(linkNamed(section, "Follow progress on GitHub"))).toBe(`${REPOSITORY_URL}/issues`)
-    expect(html).toContain(`href="#status"`)
+    // "On this page" names the section by its own title.
+    const onThisPage = [
+      ...html.matchAll(
+        /<a\b[^>]*data-umami-event="on-this-page"[^>]*href="#status"[^>]*>([\s\S]*?)<\/a>/g,
+      ),
+    ].map((match) => linkText(match[1]))
+    expect(onThisPage.length).toBeGreaterThan(0)
+    for (const label of onThisPage) expect(label).toBe(t.t(`HomeStatus.title`))
   })
 
   it("sends every link to the status lists to /features#status in the page's language (#1341)", async () => {
@@ -1129,7 +1161,7 @@ describe("the public website", () => {
     const german = (await page("/de")).html
 
     expect(hrefOf(linkNamed(home, "see the list"))).toBe(`/features#status`)
-    expect(hrefOf(linkNamed(element(home, `footer`)!, "What works today"))).toBe(
+    expect(hrefOf(linkNamed(element(home, `footer`)!, "Where it stands today"))).toBe(
       `/features#status`,
     )
     expect(compare).toContain(`href="/features#status"`)
@@ -1220,11 +1252,17 @@ describe("the public website", () => {
     const graph = jsonLdGraph((await page("/")).html)
 
     const person = graph.find((entity) => isType(entity, "Person"))!
-    expect(person.sameAs).toEqual(expect.arrayContaining([
+    expect(person.sameAs).toEqual([
+      "https://www.upwork.com/freelancers/ashubin",
       "https://github.com/spy4x",
       "https://www.linkedin.com/in/anton-shubin",
-      "https://www.upwork.com/freelancers/ashubin",
-    ]))
+      "https://www.youtube.com/@anton-shubin",
+      "https://www.youtube.com/@anton-shubin-live",
+      "https://x.com/spy4x",
+    ])
+    // No organization has contact links here, so the site is run by the author.
+    expect(graph.find((entity) => isType(entity, "WebSite"))!.publisher)
+      .toEqual({ "@id": person["@id"] })
     expect(person.worksFor).toMatchObject({
       "@type": "Organization",
       "@id": "https://neatsoft.dev/#org",
@@ -1255,12 +1293,52 @@ describe("the public website", () => {
       const crumbs = graph.find((entity) => isType(entity, "BreadcrumbList"))
 
       expect(crumbs, path).toBeDefined()
-      expect((crumbs!.itemListElement as unknown[])[0], path).toEqual({
+      const trail = crumbs!.itemListElement as Record<string, unknown>[]
+      expect(trail[0], path).toEqual({
         "@type": "ListItem",
         position: 1,
         name: "Seed",
         item: `${site}/`,
       })
+      // A page one level down (`/features/<slug>`) has its section's page between home and itself.
+      // The API reference is the one exception: it hangs straight off the home page.
+      const [section] = path.split("/").filter(Boolean)
+      const parents = path === "/docs/api" ? 0 : path.split("/").filter(Boolean).length - 1
+      expect(trail.length, path).toBe(2 + parents)
+      if (parents > 0) {
+        expect(trail[1], path).toEqual({
+          "@type": "ListItem",
+          position: 2,
+          name: expect.stringMatching(/\S/),
+          item: `${site}/${section}`,
+        })
+      }
+      expect(trail.at(-1), path).toEqual({
+        "@type": "ListItem",
+        position: trail.length,
+        name: expect.stringMatching(/\S/),
+        item: `${site}${path}`,
+      })
+    }
+  })
+
+  it("draws the same #software entity on every page that defines it, extra fields aside", async () => {
+    const copies: [string, Record<string, unknown>][] = []
+    for (const { path } of SITE_PAGES) {
+      const copy = jsonLdGraph((await page(path)).html)
+        .find((entity) => entity["@id"] === `${site}/#software` && Object.keys(entity).length > 1)
+      if (copy) copies.push([path, copy])
+    }
+    const home = copies.find(([path]) => path === "/")![1]
+
+    expect(copies.map(([path]) => path)).toEqual(
+      expect.arrayContaining(["/", "/features", "/pricing"]),
+    )
+    expect(copies.some(([path]) => path.startsWith("/features/"))).toBe(true)
+    for (const [path, copy] of copies) {
+      for (const [key, value] of Object.entries(home)) {
+        expect(copy[key], `${path}: ${key}`).toEqual(value)
+      }
     }
   })
 
@@ -2370,6 +2448,10 @@ describe("the public website", () => {
     expect(xml).toContain(
       `<video:publication_date>2026-12-04T12:50:36.000Z</video:publication_date>`,
     )
+    const durations = [...xml.matchAll(/<video:duration>(\d+)<\/video:duration>/g)].map((m) =>
+      +m[1]
+    )
+    expect(durations).toEqual([HOME_VIDEO.seconds, ADMIN_VIDEO.seconds])
   })
 
   it("loads no tracker and no script of its own while analytics is off", async () => {

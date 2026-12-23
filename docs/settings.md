@@ -26,6 +26,7 @@ default, never a value to keep for a secret.
 | `MPA_REDIRECT_RULE`    | Production only: a Traefik rule for hosts redirected to `MPA_DOMAIN`. Empty matches nothing.                 | empty              | [Certificates](certificates.md)                |
 | `MPA_UMAMI_ORIGIN`     | The website's self-hosted Umami. Set both Umami values or neither.                                           | empty              | [Analytics](analytics.md)                      |
 | `MPA_UMAMI_WEBSITE_ID` | The website's id in that Umami. It is public.                                                                | empty              | [Analytics](analytics.md)                      |
+| `SPA_UMAMI_WEBSITE_ID` | The app's id in the website's Umami, a second website there. The app sends its four events to `MPA_UMAMI_ORIGIN` under it. Empty: none. It is public. | empty | [Analytics](analytics.md#the-apps-events) |
 | `INDEXNOW_KEY`         | The website's IndexNow key, 8 to 128 letters, digits and dashes. Public. Empty turns IndexNow off.           | empty              | [Blog](blog.md#indexnow), [Catalog](catalog.md#indexnow) |
 | `DEMO_ORIGIN` | A demo on its own host, an `https://` origin. Every try link goes to its `/try`. Empty keeps them on the app. | empty | [The public demo](demo.md#a-demo-on-its-own-host) |
 | `DEVTO_API_KEY`        | A Dev.to API key, read by the worker. Secret. Set, it copies each live post to Dev.to once. Empty turns it off. | empty              | [Blog](blog.md#the-devto-cross-post)           |
@@ -220,6 +221,8 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
 | `BILLING_TAX` | Whether checkout collects EU and UK VAT with Stripe Tax. Empty: `false`. | empty | [Billing](billing.md#tax-eu-and-uk-vat) |
+| `STRIPE_PRICE_CREDITS` | The one-time `credits` product's price id. Empty: it cannot be bought. | empty | [Billing](billing.md#one-time-purchases) |
+| `BILLING_MANAGED_PAYMENTS` | Whether Stripe sells as merchant of record. Empty: `false`. Replaces `BILLING_TAX`. | empty | [Billing](billing.md#managed-payments) |
 
 Use Stripe's test-mode keys outside production.
 

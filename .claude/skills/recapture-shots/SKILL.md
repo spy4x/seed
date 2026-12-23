@@ -83,10 +83,11 @@ also when it fails, so the admin panel video never shows the user.
 When the video needs it too, record it last, on a freshly seeded database, as the header of
 `docs/screenshots/admin-video.ts` says (`ENV=dev deno task db:reset`, then restart the API and the
 worker), with the API run as a release build (`APP_VERSION` and `APP_COMMIT`, which System
-shows; the header says how):
+shows; the header says how). `heavy.sh` comes first, so the wait for a slot does not count against
+the 900 s timeout:
 
 ```bash
-APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=… systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno task video:admin
+APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=… bash infra/scripts/heavy.sh systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno task video:admin
 ```
 
 When the loops need it, record them from `apps/mpa` (`deno task loops realtime` remakes one):

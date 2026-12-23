@@ -44,6 +44,7 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `libs/server/blog/seed-posts/en/hello.md`,
       `e2e/fixtures/app.ts`,
       `apps/mpa/testdata/post-figures/a.json`,
+      `infra/scripts/db-migrate.ts`,
       `infra/scripts/test.ts`,
       `infra/scripts/test-integration.ts`,
     ]
@@ -93,6 +94,7 @@ Deno.test("limits only the groups whose files depend on nothing but their import
     `tests/migration-names.test.ts`,
     `tests/ci-images.test.ts`,
     `tests/ci-stage-install.test.ts`,
+    `tests/stack-database.test.ts`,
     `tests/load/group-plan.test.ts`,
   ])
   const related = [`--related=libs/ui/notes.tsx`]

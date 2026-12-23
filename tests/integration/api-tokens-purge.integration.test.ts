@@ -14,7 +14,7 @@ import { team } from "./group-team.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The worker's purge of expired and revoked personal API tokens (#293) against a real Postgres, on a schema
+ * The worker's purge of expired and revoked personal API tokens against a real Postgres, on a schema
  * built from the migrations, so the audit row's event type meets the migrated check. Needs the
  * `DB_*` values (`test:integration:throwaway`); it fails when they are missing rather than
  * skipping.

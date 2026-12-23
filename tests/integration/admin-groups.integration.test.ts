@@ -5,6 +5,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { BillingStatus, effectivePlanId, type StoredSubscription } from "@domain/billing"
 import { ADMIN_GROUP_NO_FILTER, GroupRole } from "@domain/groups"
 import { PictureState, UserRole } from "@domain/identity"
+import { recordAccountDeletion } from "@server/auth/account-deletion.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
@@ -16,7 +17,7 @@ import {
 import { auditRows, insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
- * The operator area's groups module (#426) against a real Postgres built from schema.sql: the
+ * The operator area's groups module against a real Postgres built from schema.sql: the
  * list's search, sort and paging, a group's page that carries counts and never content, and the
  * three operator actions with their audit rows and refusals.
  *
@@ -320,6 +321,18 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
   })
 })
 
+Deno.test(`a group's page marks a member waiting for deletion, not one soft-deleted without a request`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, admin, editor, viewer } = await team(sql)
+    await sql`UPDATE users SET deleted_at = now() WHERE id IN (${editor}, ${viewer})`
+    await recordAccountDeletion(sql, editor)
+
+    const members = (await adminGroupRows(sql).find(groupId, GRACE_DAYS))?.members ?? []
+    const waitingOf = (id: number) => members.find((member) => member.id === id)?.waiting
+    expect([admin, editor, viewer].map(waitingOf)).toEqual([false, true, false])
+  })
+})
+
 Deno.test(`a group's page marks a guest member and no one else`, async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
@@ -528,7 +541,7 @@ Deno.test(`a supervisor transfers a group only to its own member, queueing its r
   })
 })
 
-/** The changes to an operator's account made after their request read the session (#1858). */
+/** The changes to an operator's account made after their request read the session. */
 const STALE_OPERATOR = {
   demoted: (sql: postgres.Sql, id: number) =>
     sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${id}`,

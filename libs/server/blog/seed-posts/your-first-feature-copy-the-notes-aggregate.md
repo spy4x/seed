@@ -88,6 +88,9 @@ One per command and query: read the actor's role, run the rule, call the reposit
 List the operations once. The socket and `POST /api/call/<name>` both serve that list. A new
 aggregate writes only a list route, with no REST route per command.
 
+To let Claude read tasks, [add an MCP tool for your feature](/blog/add-mcp-server-to-your-app)
+that calls the same query handler.
+
 ### 6. Screens, in `libs/ui/`
 
 A list page and an editor page, each one screen that takes props and calls back. Copy both.

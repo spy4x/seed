@@ -219,6 +219,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "オペレーター用トークンを作成",
   "AdminAuditEvent.operatorTokenRevoked": "オペレーター用トークンを取り消し",
   "AdminAuditEvent.operatorTokenRefused": "オペレーター用トークンを拒否",
+  "AdminAuditEvent.operatorTokenMcpCall": "エージェントがオペレーター用トークンでツールを使用",
   "AdminAuditEvent.pictureChanged": "プロフィール写真を変更",
   "AdminAuditEvent.pictureRemovedByPerson": "プロフィール写真を削除",
   "AdminAuditEvent.signedInWithLink": "メールのリンクでログイン",
@@ -670,6 +671,8 @@ export default {
   "AdminBlogSharing.skip": "スキップ…",
   "AdminBlogSharing.skipRest": "残りをスキップ",
   "AdminBlogSharing.textFor": "{channel}用のテキスト",
+  "AdminBlogSharing.noDomain":
+    "共有用の文章にはサイトのアドレスが必要です。サーバーのenvファイルにMPA_DOMAINを設定して、デプロイしてください。",
   "AdminBlogSharing.noText":
     "この種類には用意されたテキストがありません。記事の導入文を使ってください。",
   "AdminBlogSharing.skipTitle": "この記事では{channel}をスキップしますか？",
@@ -1444,6 +1447,9 @@ export default {
   "AdminDashboard.retentionWeek": "第{week}週",
   "AdminDashboard.retentionNotYet": "まだ",
   "AdminDashboard.retentionNoGroups": "グループなし",
+  "AdminDashboard.retentionPaying": "有料のグループ",
+  "AdminDashboard.retentionNewPaying": "支払いを開始",
+  "AdminDashboard.retentionCancelled": "解約",
   "AdminStats.title": "統計",
   "AdminStats.subtitle": {
     "other": "過去{count}日間",
@@ -1624,6 +1630,7 @@ export default {
   "AdminGroup.about": "このグループについて",
   "AdminGroup.noMembers": "メンバーはいません。",
   "AdminGroup.blocked": "ブロック中",
+  "AdminGroup.waitingForDeletion": "削除待ち",
   "AdminGroup.you": "自分",
   "AdminGroup.guest": "ゲスト",
   "AdminGroup.joined": "<when></when>に参加",
@@ -2354,6 +2361,7 @@ export default {
   "AdminBlogHistory.restore": "このバージョンを復元",
   "AdminBlogHistory.empty": "以前のバージョンはまだありません。保存するたびに1つ残ります。",
   "AdminBlogHistory.restored": "以前のバージョンを復元しました。保存すると反映されます。",
+  "AdminBlogHistory.current": "現在",
   "AdminUsers.anyStatus": "すべてのステータス",
   "AdminUsers.anyAccount": "すべてのアカウント",
   "AdminUsers.anyRole": "すべてのロール",

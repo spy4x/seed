@@ -182,6 +182,7 @@ AdminAuditEvent.noteRestored	d9ea9371955cef7a
 AdminAuditEvent.notesMovedIn	b443c28b1f04f864
 AdminAuditEvent.notesMovedOut	730dde4c93bf9b70
 AdminAuditEvent.operatorTokenCreated	db76e37c328d3938
+AdminAuditEvent.operatorTokenMcpCall	bc91463742e6ef20
 AdminAuditEvent.operatorTokenRefused	f23402f4f5bb86f2
 AdminAuditEvent.operatorTokenRevoked	9a41a0e3650bc4f1
 AdminAuditEvent.ownershipTransferred	6ab930808007e75b
@@ -697,6 +698,7 @@ AdminBlogEditor.willEmail	fb694f7099be66cb
 AdminBlogEditor.wordsRead	4a076103425d828f
 AdminBlogEditor.write	3f00927a719345ed
 AdminBlogHistory.body	6ccaa6415b5ee449
+AdminBlogHistory.current	e0d1b68224bf0b31
 AdminBlogHistory.empty	729f08042d49c450
 AdminBlogHistory.restore	0570daa12fe55db8
 AdminBlogHistory.restored	019a061dbda2267d
@@ -739,6 +741,7 @@ AdminBlogSharing.loading	4cf91b20c812694a
 AdminBlogSharing.manage	97d20868156f9d66
 AdminBlogSharing.markPosted	ea4c43a7fa91f589
 AdminBlogSharing.noChannels	54e25a0e33a7a08b
+AdminBlogSharing.noDomain	8aaa6fcb6ce0cbfd
 AdminBlogSharing.noNumbers	a7e2ead6d39cae54
 AdminBlogSharing.noText	435455d1fd7eb336
 AdminBlogSharing.noneFit	b38ff469a73c455d
@@ -1199,11 +1202,14 @@ AdminDashboard.nothingYet	5beceebdcca4fddb
 AdminDashboard.people	7db20897053bb278
 AdminDashboard.previousDays	865022c808e7f857
 AdminDashboard.retentionActive	bb11b98f7be8ffb8
+AdminDashboard.retentionCancelled	d353a99eb4556847
 AdminDashboard.retentionCaption	2aedf51be6e83eb2
 AdminDashboard.retentionCohorts	d9e8e1af23bc8460
+AdminDashboard.retentionNewPaying	7c9458479800584e
 AdminDashboard.retentionNoGroups	c3389e539adf1a2d
 AdminDashboard.retentionNotYet	a9549d7d06368d83
 AdminDashboard.retentionNote	d89c93677003cdcd
+AdminDashboard.retentionPaying	3fc1702563fbbba4
 AdminDashboard.retentionSignUpWeek	00ee5b7989ed35a2
 AdminDashboard.retentionTitle	3b1f58d94eacf04f
 AdminDashboard.retentionTogether	e398b22fbc0ff0b1
@@ -1365,6 +1371,7 @@ AdminGroup.usageBytesOf	3306728a94c7de23
 AdminGroup.usageFiles	2d5b873d7fcce078
 AdminGroup.usageFilesOf	0ff302794c9f104e
 AdminGroup.used	ae7d8dfac9ff5e0f
+AdminGroup.waitingForDeletion	385a8a4059d7ed20
 AdminGroup.you	08b041935798fbf6
 AdminGroupGift.active	b38fe6cd27688ac2
 AdminGroupGift.end	faea06db86c291f1
@@ -1961,7 +1968,7 @@ AdminUser.thePerson	0d25d6b71d7b3c94
 AdminUser.title	b512d97e7cbf97c2
 AdminUser.trial	887b814344dafb31
 AdminUser.trialNotUsed	dccafe55abe3dd98
-AdminUser.trialUsed	7c254a788bfdc341
+AdminUser.trialUsed	6bb46e68528cf71d
 AdminUser.twoFactor	378404cde636c901
 AdminUser.twoFactorOff	ca7981b46ecf2c17
 AdminUser.twoFactorOn	130011756125313c

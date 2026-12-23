@@ -4,9 +4,9 @@
 # accessibility, best practices and SEO, the median of three runs ("Design gate" in the global
 # agent rules). `LIGHTHOUSE_PAGES=quick`, which pull requests set (.woodpecker/ci-browser.yml), measures
 # only the pages in quick.ts, one run each, against the same scores; `all`, the default, measures
-# every page. Lab performance falls on a busy CPU, so the full run first waits up to 8 minutes
-# for the host's 1-minute load to fall below its thread count (quiet.ts), then measures
-# either way; every run prints the load again when Lighthouse ends, so a red run's log says
+# every page. Lab performance falls on a busy CPU, so each run waits for the host's 1-minute
+# load to fall below its thread count (quiet.ts), up to 8 minutes for a full run and 3 for a
+# quick run. It measures either way and prints the load again at the end so a red run's log says
 # whether the host was busy. Starts the blog API stand-in (blog-api.ts), the built MPA (`deno task
 # mpa:build` first), nginx with gzip in front of it (nginx.conf; production gets that from
 # Traefik's compress middleware), and Lighthouse CI. Each server gets a free port from the OS, so
@@ -33,8 +33,11 @@ fi
 export CHROME_PATH
 
 # Before the servers start, so the wait does not eat into their 2400-second lifetime. A pull
-# request's quick run does not wait: it is short, and its author waits on it.
-[ "$PAGES" = all ] && deno run --allow-sys=loadavg "$HERE/quiet.ts"
+# request's quick run waits at most 3 minutes, since its author waits on it; one run per page
+# makes it more sensitive to load.
+QUIET_DEADLINE=480
+[ "$PAGES" = quick ] && QUIET_DEADLINE=180
+deno run --allow-sys=loadavg "$HERE/quiet.ts" "$QUIET_DEADLINE"
 
 SCRATCH=$(mktemp -d)
 PIDS=()

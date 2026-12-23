@@ -11,7 +11,7 @@
 #
 # What it starts, each on a spare loopback port, and removes again when it ends or is stopped:
 #   - Postgres and Valkey containers named `template-e2e-…`, with `CONTAINER_PROVIDER` (`podman`
-#     by default here; `deno task compose` runs Docker by default);
+#     by default here; `deno task compose` runs Docker by default), their data in memory;
 #   - the API, the worker and the Vite dev server of this checkout (`E2E_SPA=built` puts the
 #     built SPA there instead, see below);
 #   - a file store in memory for the API (`e2e-local-files.ts`), so a spec can upload a file;
@@ -36,8 +36,8 @@
 #     the end. Every run therefore builds from the start, which takes a minute or two.
 # Left unset, the specs that start the app with no network (`OFFLINE_SPECS` of
 # `e2e-local-plan.ts`) get the built SPA and every other spec the dev server
-# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two passes when
-# it needs both: the dev server first, then the built SPA in its place.
+# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two
+# passes when it needs both: the dev server first, then the built SPA in its place.
 #   deno task e2e:local                                            two passes: every spec
 #   deno task e2e:local e2e/notes.e2e.ts                           one pass, dev server
 #   deno task e2e:local e2e/offline.e2e.ts e2e/local-data.e2e.ts   one pass, built SPA
@@ -54,18 +54,20 @@
 # The API, the worker and Playwright get the variables of this shell: the API mounts no note route,
 # and the specs' warm-up (`e2e/fixtures/stack.ts`) writes no note and opens no notes screen.
 # `SPA_NOTES` and the other variables of `apps/spa/public-env.allow` reach the SPA's `/config.json`
-# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the dev
-# server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only then;
-# other specs expect the notes on.
+# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the
+# dev server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only
+# then; other specs expect the notes on.
 #   NOTES=false SPA_NOTES=false deno task e2e:local e2e/notes-off.e2e.ts
-# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it (docs/files.md).
+# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it
+# (docs/files.md).
 #
-# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away afterwards and
-# has no container tool. Two variables stand in for the containers there:
+# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away
+# afterwards and has no container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
-#     script waits for both, connects to `DB_NAME`, drops and creates its own database
-#     `template_e2e_app` there and runs the stack against that. The default, `containers`, starts
+#     script waits for both, connects to `DB_NAME`, creates its own database
+#     `template_e2e_app_<id>` there, runs the stack against that and drops it at the end, also
+#     when the run fails or is stopped. The default, `containers`, starts
 #     the two containers described above.
 #   - `E2E_BUILT=nginx`: the built SPA is served by the nginx installed on this machine instead
 #     of the image, on port 8080, as `e2e/spa/run.sh` does with `SPA_SERVER=nginx`. It builds the
@@ -151,6 +153,9 @@ SCRATCH=$(mktemp -d)
 PIDS=()
 CONTAINERS=()
 BUILT=0
+# The database this run made on a Postgres that was already running, and the one it connected to.
+STACK_DB=
+ADMIN_DB_NAME=
 
 # Stops a process this script started, with its children: each is started with `setsid`, so it
 # leads a process group. A server may not exit on SIGTERM while it has open connections, so the
@@ -181,6 +186,10 @@ cleanup() {
     timeout 120 "$CONTAINER" image prune --all --force --filter "label=$IMAGE_LABEL" >/dev/null 2>&1
   fi
   find "$COPY_DIR" -delete 2>/dev/null
+  if [ -n "$STACK_DB" ]; then
+    DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
+      drop "$STACK_DB" >/dev/null 2>&1
+  fi
   find "$SCRATCH" -delete
 }
 trap cleanup EXIT
@@ -234,14 +243,20 @@ if [ "$SERVICES" = containers ]; then
   DB_PASS=$(openssl rand -hex 24)
   KV_PASSWORD=$(openssl rand -hex 24)
   log "starting $PG_NAME and $KV_NAME with $CONTAINER"
+  # Both keep their data in memory, inside the `--memory` cap. Postgres' mount is the image's
+  # volume, the parent of PGDATA (/var/lib/postgresql/19/docker). WAL is capped: at the default
+  # 1 GB the log alone fills the mount and Postgres panics.
   CONTAINERS+=("$PG_NAME")
   timeout 300 "$CONTAINER" run --detach --name "$PG_NAME" --pids-limit=500 --memory=2g \
     -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=template_e2e \
-    -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine >/dev/null
+    --tmpfs /var/lib/postgresql:size=1g \
+    -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine \
+    postgres -c max_wal_size=256MB >/dev/null
   CONTAINERS+=("$KV_NAME")
   # REDISCLI_AUTH lets the `valkey-cli ping` below authenticate.
   timeout 300 "$CONTAINER" run --detach --name "$KV_NAME" --pids-limit=500 --memory=1g \
-    -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 docker.io/valkey/valkey:8.1 \
+    -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 \
+    --tmpfs /data:size=256m docker.io/valkey/valkey:8.1 \
     valkey-server --requirepass "$KV_PASSWORD" >/dev/null
   DB_PORT=$("$CONTAINER" port "$PG_NAME" 5432/tcp | head -n 1 | cut -d: -f2)
   KV_PORT=$("$CONTAINER" port "$KV_NAME" 6379/tcp | head -n 1 | cut -d: -f2)
@@ -275,26 +290,11 @@ else
       }
     ' "$address" || { log "$address did not accept connections within 90 s"; exit 1; }
   done
-  # A fresh database of its own. Dropped first, so a rerun starts empty instead of failing on
-  # "already exists" or inheriting rows from the last run. `DB_NAME` is only the database to
-  # connect to; it must exist.
-  E2E_DB_NAME=template_e2e_app
-  timeout 120 deno eval '
-    import postgres from "postgres"
-    const name = Deno.args[0]
-    const sql = postgres({
-      host: Deno.env.get("DB_HOST"),
-      port: Number(Deno.env.get("DB_PORT")),
-      user: Deno.env.get("DB_USER"),
-      password: Deno.env.get("DB_PASS"),
-      database: Deno.env.get("DB_NAME"),
-      max: 1,
-    })
-    await sql.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
-    await sql.unsafe(`CREATE DATABASE ${name}`)
-    await sql.end()
-  ' "$E2E_DB_NAME"
-  export DB_NAME=$E2E_DB_NAME
+  # A fresh database of its own, named after this run and dropped by `cleanup`, so two runs on one
+  # Postgres never meet. `DB_NAME` is only the database to connect to; it must exist.
+  ADMIN_DB_NAME=$DB_NAME
+  STACK_DB=$(timeout 120 deno run --allow-net --allow-env tests/stack-database.ts create template_e2e_app)
+  export DB_NAME=$STACK_DB
 fi
 
 # After the containers start: an engine that listens on the ports it publishes holds them by now.
@@ -493,6 +493,8 @@ getent hosts app.localhost >/dev/null 2>&1 ||
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.
 mkdir -p "$COPY_DIR"
 cp -r e2e/fixtures "$COPY_DIR/fixtures"
+# The copy sits two folders deeper, so a fixture's import of a repository module follows.
+sed -i -e 's#from "\.\./\.\./#from "../../../../#' "$COPY_DIR"/fixtures/*.ts*
 LAUNCH=""
 [ -n "${E2E_CHROMIUM:-}" ] && LAUNCH="launchOptions: { executablePath: \"$E2E_CHROMIUM\" },"
 cat >"$COPY_DIR/playwright.config.ts" <<CONFIG

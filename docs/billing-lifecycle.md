@@ -35,8 +35,8 @@ The webhook keeps these rules:
   `billing.duplicate-subscription` cancels it at once and refunds its newest payment in full (a
   trial with no payment is only cancelled). The row shows when each step was done and the refund's
   id. A job the worker gave up on leaves its step's column empty: cancel or refund that
-  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no longer held for good, so the
-  new owner's takes over as usual.
+  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no
+  longer held for good, so the new owner's takes over as usual.
 - A transfer of ownership of a group whose subscription still renews queues the worker's job
   `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
   It retries with backoff while Stripe fails, and leaves alone a subscription that has ended, is
@@ -58,14 +58,18 @@ hold:
 
 The checkout claims the trial in one conditional update of the owner's row (`users.trial_group_id`).
 Two checkouts of two groups opened at once never both get it. A second checkout of the same group
-still gets it.
+still gets it, but not a new group made with its id after the purge removed it: a group counts
+only when it was made before the trial was claimed.
 
 The server decides; the client cannot ask for a trial. Only the owner checks out, so joining
 someone else's group never uses a person's trial.
 
-`GET /api/billing/trial` answers the signed-in person's `{ enabled, used, groupId, days }`. The page
-that creates a group uses it to say whether a trial comes with the new group. The admin panel shows
-when a person used their trial, on the person's Overview tab.
+`GET /api/billing/trial` answers the signed-in person's
+`{ enabled, used, groupId, groupName, days }`. `groupId` and `groupName` name the group that got
+the trial, and are `null` once the purge removed it. `groupName` is also `null` once the person is
+no longer a member of that group. The page that creates a group uses the answer to say whether a
+trial comes with the new group, and a group's **Billing** tab names the group that got it. The
+admin panel shows the day a person used their trial, on the person's Overview tab.
 
 `BILLING_TRIAL_REQUIRES_CARD=false` starts the trial without a card. If none is added by the trial's
 end, Stripe cancels the subscription and the group goes back to Free. The default, `true`, asks for

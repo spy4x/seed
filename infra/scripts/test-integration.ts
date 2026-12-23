@@ -78,6 +78,9 @@ export function integrationArgs(args: string[], related: string[] = []): string[
     `--no-prompt`,
     `-E`,
     `-N`,
+    // db-migrate.integration.test.ts runs the migrate script in a `deno` of its own, in a temp dir.
+    `--allow-run=deno`,
+    `--allow-write=/tmp`,
     `-R=${READS.map((path) => `./${path}`).join(`,`)}`,
     ...flags,
     ...paths.length ? paths : [...related, FOLDER],

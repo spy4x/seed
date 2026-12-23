@@ -55,6 +55,29 @@ export interface GuestRefusal {
   }
 }
 
+/** The body of a guest refusal for `action`: 403, with a reason the screens recognise. */
+export function guestRefusal(action: GuestLimitedAction): GuestRefusal {
+  return {
+    error: {
+      code: `forbidden`,
+      message: GUEST_REFUSAL_MESSAGE,
+      reason: GUEST_REFUSAL_CODE,
+      details: { action },
+    },
+  }
+}
+
+/**
+ * A guest sent a command for a limited action: the command bus's guest gate throws it, and each
+ * transport answers it with a {@link GuestRefusal} body.
+ */
+export class GuestRefusalError extends Error {
+  constructor(public readonly action: GuestLimitedAction) {
+    super(GUEST_REFUSAL_MESSAGE)
+    this.name = "GuestRefusalError"
+  }
+}
+
 /** Whether an API answer's body is a guest refusal. */
 export function isGuestRefusal(body: unknown): body is GuestRefusal {
   const error = (body as { error?: { reason?: unknown } } | null)?.error
