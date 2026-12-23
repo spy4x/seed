@@ -77,16 +77,13 @@ describe("SPA keyboard shortcuts", () => {
     expect(seen).toEqual({ navigated: [], newNote: 1, shortcuts: 1, range: 0, customise: 0 })
   })
 
-  it("binds no n when the group's plan lets no note be made, and keeps Undo", () => {
-    const list = spaShortcutRows({
-      navigate: () => {},
-      openShortcuts: () => {},
-      openNewNote: () => {},
-      activityGroupId: null,
-      newNote: false,
-    })
-    expect(list.some((row) => row.keys === "n")).toBe(false)
-    expect(list.some((row) => row.keys === "mod+z")).toBe(true)
+  it("has no n, Undo or New note dialog keys when the group's plan lets no note be made", () => {
+    const ports = { navigate: () => {}, openShortcuts: () => {}, openNewNote: () => {} }
+    const keys = (newNote?: boolean) =>
+      spaShortcutRows({ ...ports, activityGroupId: null, newNote }).map((row) => row.keys)
+
+    const gone = ["n", "mod+z", "enter", "mod+enter"]
+    expect(keys().filter((key) => !keys(false).includes(key))).toEqual(gone)
   })
 
   it("opens the range picker with d and Customise with c while the overview is open", () => {
