@@ -84,11 +84,12 @@ Deno.test("a release builds and publishes the image of every service production 
     ).toEqual({ service, built: true })
     const [buildName, { environment }] = build!
     const published = publishes.some(([, step]) =>
-      step.depends_on?.includes(buildName) && step.environment?.NAME === environment?.NAME
+      step.depends_on?.includes(buildName) && step.environment?.NAME === environment?.NAME &&
+      step.commands?.some((command) => command.includes(`crane push`))
     )
     expect(
       { service, published },
-      `A release publishes every image it builds (tests/release-images.test.ts); add a publish-* step to ${RELEASE} that depends on ${buildName} and has its NAME.`,
+      `A release publishes every image it builds (tests/release-images.test.ts); add a publish-* step to ${RELEASE} that depends on ${buildName}, has its NAME and runs crane push.`,
     ).toEqual({ service, published: true })
   }
 })
