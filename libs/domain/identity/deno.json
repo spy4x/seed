@@ -1,7 +1,3 @@
 {
-  "exports": "./+lib.ts",
-  "tasks": {
-    "check": "deno check +lib.ts",
-    "test": "deno test auth-otp-schema.test.ts"
-  }
+  "exports": "./+lib.ts"
 }
