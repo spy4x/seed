@@ -45,25 +45,25 @@ Deno.test(`a type error, which prints on stderr alone, is kept and named`, async
 })
 
 Deno.test(`a group still running at its deadline is killed and keeps what it printed`, async () => {
-  // Ends on its own after 30 s, so a runner that no longer kills it fails here and does not hang.
+  // Ends on its own after 40 s, so a runner that no longer kills it fails here and does not hang.
   const run = await fake(
-    `console.log("before"); await new Promise((r) => setTimeout(r, 30_000))`,
-    5_000,
+    `console.log("before"); await new Promise((r) => setTimeout(r, 40_000))`,
+    10_000,
   )
-  expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGKILL` })
+  expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGTERM` })
   expect(run.output).toContain(`before`)
   expect(stoppedOf(run, [`eval`], [`apps/a`])).toContain(`Stopped: apps/a: hit the 15 min deadline`)
 })
 
-Deno.test(`a process the group leaves holding its pipe does not keep the runner waiting`, async () => {
-  // The grandchild prints `late` after 10 s and ends; output without it was returned before that.
-  const late = `await new Promise((r) => setTimeout(r, 10_000)); console.log("late")`
+Deno.test(`a process holding an ended group's pipe is waited on only to the deadline`, async () => {
+  // The grandchild prints `late` after 40 s and ends; output without it was returned before that.
+  const late = `await new Promise((r) => setTimeout(r, 40_000)); console.log("late")`
   const run = await fake(
     `new Deno.Command("deno", { args: ["eval", ${JSON.stringify(late)}] }).spawn().unref()\n` +
       `console.log("parent")`,
+    10_000,
   )
-  expect(run.success).toBe(true)
-  expect(run.output).toBe(`parent\n`)
+  expect(run).toMatchObject({ success: true, code: 0, timedOut: false, output: `parent\n` })
 })
 
 Deno.test(`a character split across two writes survives`, async () => {

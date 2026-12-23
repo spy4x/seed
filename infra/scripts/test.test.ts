@@ -358,7 +358,9 @@ const killed = (...lines: string[]) => ({
 function namedIn(...lines: string[]): { last: string; slow: string[] } {
   const text = stoppedOf(killed(...lines), [`test`], [`apps/a`]) ?? ``
   return {
-    last: text.match(/the last test line Deno printed: (.*)/)?.[1] ?? ``,
+    last: text.includes(`no test had started`)
+      ? `none started`
+      : text.match(/the last test line Deno printed: (.*)/)?.[1] ?? ``,
     slow: Array.from(text.matchAll(/Deno called '(.*)' slow/g), (match) => match[1]),
   }
 }
@@ -406,6 +408,7 @@ for (
       `it's ...`,
       [`it's`],
     ],
+    [`only a slow notice, which shows a test had started`, [`'hangs' ${SLOW}`], ``, [`hangs`]],
   ] as [string, string[], string, string[]][]
 ) {
   Deno.test(`a stopped group names the last test and the slow ones past ${name}`, () => {
@@ -415,7 +418,9 @@ for (
 
 Deno.test(`only a parallel group is told to rerun without --parallel`, () => {
   const run = killed(`hangs ...`)
-  expect(stoppedOf(run, [`test`, `--parallel`], [`apps/a`])).toContain(`without \`--parallel\``)
+  expect(stoppedOf(run, [`test`, `--parallel`], [`apps/a`])).toContain(
+    `with \`--parallel\` Deno may not`,
+  )
   expect(stoppedOf(run, [`test`], [`apps/a`])).not.toContain(`--parallel`)
 })
 

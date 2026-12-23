@@ -7,8 +7,11 @@
  *   with the output of the failed tests, and the command that runs it again.
  * - `CI=true` or `--verbose`: every group's whole output, as `deno test` prints it.
  * - A group is killed after 15 minutes (`DEADLINE_MS`). One that was killed, or ended without
- *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. A run of
- *   given paths has no deadline and names only a signal.
+ *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. With
+ *   `--parallel` Deno may not name the test that was running; run the printed command without it
+ *   to see which one it was. A group that exits by itself while a process it started holds its
+ *   output is waited on until the deadline and keeps its own exit status. A run of given paths has
+ *   no deadline and names only a signal.
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
@@ -17,6 +20,7 @@
  */
 
 import { ANSI, BLOCK_START, DEADLINE_MS, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
+import { runCommand } from "@spy4x/platform/server/run-command"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
 export interface TestGroup {
@@ -541,59 +545,25 @@ export function failuresOf(output: string): string {
 export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
 
 /**
- * How long the pipes of an ended group may stay open: a process it started can hold them open for
- * good.
- */
-const PIPE_GRACE_MS = 2_000
-
-/** Collects what `stream` sends, so that what came is kept when the reading is cancelled. */
-function collect(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
-  const reader = stream.getReader()
-  const chunks: Uint8Array<ArrayBuffer>[] = []
-  const done = (async () => {
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
-      chunks.push(read.value)
-    }
-  })()
-  // A Blob joins the bytes before it decodes them, so a character split across chunks survives.
-  return { done, cancel: () => reader.cancel(), text: () => new Blob(chunks).text() }
-}
-
-/**
  * Runs `deno <args>`, kills it at `deadline` milliseconds and returns how it ended and what it
- * printed, which a killed run keeps. A run still going after two minutes is named once.
+ * printed, which a killed run keeps. A run that ended while a process it started holds its output
+ * is returned at the deadline too, with its own exit status. A run still going after two minutes
+ * is named once.
  */
 export async function capture(args: string[], deadline = DEADLINE_MS): Promise<Run> {
   const slow = setTimeout(
     () => console.log(`Still running after 2 min: deno ${args.join(` `)}`),
     120_000,
   )
-  const child = new Deno.Command(`deno`, {
-    args,
+  const abort = AbortSignal.timeout(deadline)
+  const { success, code, signal = null, stdout, stderr } = await runCommand([`deno`, ...args], {
     env: LOCALE_ENV,
-    stdout: `piped`,
-    stderr: `piped`,
-  }).spawn()
-  let timedOut = false
-  const kill = setTimeout(() => {
-    timedOut = true
-    child.kill(`SIGKILL`)
-  }, deadline)
-  const stdout = collect(child.stdout)
-  const stderr = collect(child.stderr)
-  const { success, code, signal } = await child.status
+    signal: abort,
+  })
   clearTimeout(slow)
-  clearTimeout(kill)
-  const grace = setTimeout(() => {
-    stdout.cancel()
-    stderr.cancel()
-  }, PIPE_GRACE_MS)
-  await Promise.all([stdout.done, stderr.done])
-  clearTimeout(grace)
   // A killed run can end in the middle of a line, which stderr must not continue.
-  const out = await stdout.text()
-  const output = (out && !out.endsWith(`\n`) ? `${out}\n` : out) + await stderr.text()
-  return { success: success && !timedOut, output, code, signal, timedOut }
+  const output = (stdout && !stdout.endsWith(`\n`) ? `${stdout}\n` : stdout) + stderr
+  return { success, output, code, signal, timedOut: abort.aborted && !success }
 }
 
 /**

@@ -98,15 +98,14 @@ export function stoppedOf(run: Run, args: string[], paths: string[]): string | u
   const { last, slow } = lastTests(run.output)
   const lines = [
     `${paths.join(` `)}: ${cause}`,
-    last
-      ? `the last test line Deno printed: ${last}`
-      : `no test had started, from what Deno printed`,
+    ...(last ? [`the last test line Deno printed: ${last}`] : []),
+    ...(last || slow.length ? [] : [`no test had started, from what Deno printed`]),
     ...slow.map((name) => `Deno called '${name}' slow and it had not finished`),
   ]
   if (args.includes(`--parallel`)) {
     lines.push(
-      `Deno names a running test only without \`--parallel\`, so run the command below ` +
-        `without it to see which test it was.`,
+      `with \`--parallel\` Deno may not name the test that was running; run the command below ` +
+        `without it to see which one it was.`,
     )
   }
   return lines.map((line) => `Stopped: ${line}`).join(`\n`)
