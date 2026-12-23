@@ -729,7 +729,8 @@ Deno.test(`without XDG_CACHE_HOME the pinned Deno is kept under ~/.cache`, () =>
     const cache = repo.homeCache()
     await pinDeno(repo, `2.9.7`)
     await pushFiles(repo, [`NOTES.md`])
-    expect((await Deno.stat(`${cache}/deno-pinned/2.9.7/deno`)).isFile).toBe(true)
+    const cached = await Deno.stat(`${cache}/deno-pinned/2.9.7/deno`).catch(() => null)
+    expect(cached?.isFile).toBe(true)
   }))
 
 Deno.test(`a failed download checks on the host Deno, says why and leaves no temp file`, () =>
