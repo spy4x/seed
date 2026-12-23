@@ -6,6 +6,9 @@
  * - No arguments: a passing run prints one summary line. A failing group prints its failures,
  *   with the output of the failed tests, and the command that runs it again.
  * - `CI=true` or `--verbose`: every group's whole output, as `deno test` prints it.
+ * - A group is killed after 15 minutes (`DEADLINE_MS`). One that was killed, or ended without
+ *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. A run of
+ *   given paths has no deadline and names only a signal.
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
@@ -172,6 +175,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
+      `infra/scripts/test-capture.test.ts`,
     ],
   },
   // Runs `sleep` as a command that misses its deadline.
@@ -179,6 +183,8 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-run=sleep`],
     paths: [`infra/scripts/compose-ask.test.ts`],
   },
+  // Runs fake test groups as `deno eval` children.
+  { flags: [`--allow-run=deno`], paths: [`infra/scripts/test-capture.test.ts`] },
   // Runs `deno task blog:social`, which grants its own permissions.
   {
     flags: [`--allow-run=deno`],
@@ -475,11 +481,14 @@ export interface Totals {
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, `g`)
 
+/** The line `deno test` ends a run with. */
+const SUMMARY = /^(ok|FAILED) \| /
+
 /** Adds up the counts of every `ok | … passed …` or `FAILED | …` line in `output`. */
 export function totalsOf(output: string): Totals {
   const totals: Totals = { passed: 0, failed: 0, ignored: 0, steps: 0 }
   for (const line of output.replace(ANSI, ``).split(`\n`)) {
-    if (!/^(ok|FAILED) \| /.test(line)) continue
+    if (!SUMMARY.test(line)) continue
     for (
       const [, count, kind, steps] of line.matchAll(
         /(\d+) (passed|failed|ignored)(?: \((\d+) steps?\))?/g,
@@ -536,19 +545,171 @@ export function failuresOf(output: string): string {
 export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
 
 /**
- * Runs `deno <args>` and returns whether it passed, and its stdout and then its stderr. A run still
- * going after two minutes is named once, so a hung test shows where it hangs.
+ * How long a group may run before it is killed. CI's whole `check` step has taken under 10 minutes.
  */
-async function capture(args: string[]): Promise<{ success: boolean; output: string }> {
+export const DEADLINE_MS = 15 * 60_000
+
+/**
+ * How long the pipes of an ended group may stay open: a process it started can hold them open for
+ * good.
+ */
+const PIPE_GRACE_MS = 2_000
+
+/** How one `deno` run ended. */
+export interface Run {
+  success: boolean
+  /** Its stdout and then its stderr. */
+  output: string
+  code: number
+  signal: Deno.Signal | null
+  /** Whether it was killed at its deadline. */
+  timedOut: boolean
+}
+
+/** Collects what `stream` sends, so that what came is kept when the reading is cancelled. */
+function collect(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
+  const reader = stream.getReader()
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  const done = (async () => {
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      chunks.push(read.value)
+    }
+  })()
+  // A Blob joins the bytes before it decodes them, so a character split across chunks survives.
+  return { done, cancel: () => reader.cancel(), text: () => new Blob(chunks).text() }
+}
+
+/**
+ * Runs `deno <args>`, kills it at `deadline` milliseconds and returns how it ended and what it
+ * printed, which a killed run keeps. A run still going after two minutes is named once.
+ */
+export async function capture(args: string[], deadline = DEADLINE_MS): Promise<Run> {
   const slow = setTimeout(
     () => console.log(`Still running after 2 min: deno ${args.join(` `)}`),
     120_000,
   )
-  const { success, stdout, stderr } = await new Deno.Command(`deno`, { args, env: LOCALE_ENV })
-    .output()
+  const child = new Deno.Command(`deno`, {
+    args,
+    env: LOCALE_ENV,
+    stdout: `piped`,
+    stderr: `piped`,
+  }).spawn()
+  let timedOut = false
+  const kill = setTimeout(() => {
+    timedOut = true
+    child.kill(`SIGKILL`)
+  }, deadline)
+  const stdout = collect(child.stdout)
+  const stderr = collect(child.stderr)
+  const { success, code, signal } = await child.status
   clearTimeout(slow)
-  const decoder = new TextDecoder()
-  return { success, output: decoder.decode(stdout) + decoder.decode(stderr) }
+  clearTimeout(kill)
+  const grace = setTimeout(() => {
+    stdout.cancel()
+    stderr.cancel()
+  }, PIPE_GRACE_MS)
+  await Promise.all([stdout.done, stderr.done])
+  clearTimeout(grace)
+  // A killed run can end in the middle of a line, which stderr must not continue.
+  const out = await stdout.text()
+  const output = (out && !out.endsWith(`\n`) ? `${out}\n` : out) + await stderr.text()
+  return { success: success && !timedOut, output, code, signal, timedOut }
+}
+
+/** Deno's notice that a test is slow, which in a serial run follows the test's `name ...`. */
+const SLOW = /(?<=^|\.\.\.)'(.+?)' has been running for over \([^)]*\)/g
+
+/** A test's line: `name ...`, or `name ... ok (1ms)` once it has ended. */
+const TEST_LINE = / \.\.\.(?: (?:ok|FAILED|ignored|cancelled) \(.*\))?$/
+
+/** The line of a test that has ended. */
+const RESULT = /^(.*) \.\.\. (?:ok|FAILED|ignored|cancelled) \([^)]*\)$/
+
+/** Where an output block ends: under `--parallel` a test's line can come before the marker. */
+const OUTPUT_END = /----- (post-test )?output end -----$/
+
+/**
+ * The last top-level test line in `output` and the tests Deno called slow with no result after,
+ * leaving out what tests printed.
+ */
+function lastTests(output: string): { last?: string; slow: string[] } {
+  const slow = new Set<string>()
+  let last: string | undefined
+  let inBlock = false
+  // A serial run's `name ...`, whose result comes on a later line when a notice broke in.
+  let open = ``
+  const read = (line: string) => {
+    if (inBlock) {
+      const end = line.search(OUTPUT_END)
+      if (end < 0) return
+      inBlock = false
+      line = line.slice(0, end)
+    } else if (BLOCK_START.test(line)) {
+      inBlock = true
+      return
+    }
+    const ended = line.match(RESULT)?.[1]
+    for (const name of slow) {
+      if (ended === name || ended?.endsWith(` => ${name}`)) slow.delete(name)
+    }
+    if (!line.startsWith(` `) && TEST_LINE.test(line)) last = line
+  }
+  for (const raw of output.replace(ANSI, ``).split(`\n`)) {
+    let line = raw.replace(SLOW, (_, name) => {
+      slow.add(name)
+      return ``
+    })
+    if (line !== raw && (line === `` || line.endsWith(` ...`))) {
+      open += line
+      continue
+    }
+    if (line.startsWith(` `)) line = open + line
+    else if (open) read(open)
+    open = ``
+    read(line)
+  }
+  if (open) read(open)
+  return { last, slow: [...slow] }
+}
+
+/**
+ * The `Stopped:` lines for a group that was killed, hung or ended without a summary, or undefined
+ * when it passed or failed as `deno test` does. `.githooks/pre-push` shows lines starting so.
+ */
+export function stoppedOf(run: Run, args: string[], paths: string[]): string | undefined {
+  const summed = run.output.replace(ANSI, ``).split(`\n`).some((line) => SUMMARY.test(line))
+  let cause: string
+  if (run.timedOut) cause = `hit the ${DEADLINE_MS / 60_000} min deadline`
+  else if (run.signal) cause = `killed by ${run.signal}`
+  else if (!run.success && !summed) cause = `exit code ${run.code} without a summary`
+  else return
+  const { last, slow } = lastTests(run.output)
+  const lines = [
+    `${paths.join(` `)}: ${cause}`,
+    last
+      ? `the last test line Deno printed: ${last}`
+      : `no test had started, from what Deno printed`,
+    ...slow.map((name) => `Deno called '${name}' slow and it had not finished`),
+  ]
+  if (args.includes(`--parallel`)) {
+    lines.push(
+      `Deno names a running test only without \`--parallel\`, so run the command below ` +
+        `without it to see which test it was.`,
+    )
+  }
+  return lines.map((line) => `Stopped: ${line}`).join(`\n`)
+}
+
+/**
+ * Everything printed for a failed group: its failures, why it stopped and the command that runs it
+ * again. A verbose run has printed the group's output already.
+ */
+export function reportOf(run: Run, paths: string[], args: string[], verbose: boolean): string {
+  return [
+    verbose ? undefined : failuresOf(run.output),
+    stoppedOf(run, args, paths),
+    `\nFailed: deno ${args.join(` `)}\n`,
+  ].filter((part) => part !== undefined).join(`\n`)
 }
 
 /**
@@ -584,10 +745,11 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
   }
   let code = 0
   for (const [group, groupPaths] of runs) {
-    const { success } = await new Deno.Command(`deno`, {
+    const { success, signal } = await new Deno.Command(`deno`, {
       args: testArgs(group, groupPaths, extra),
       env: LOCALE_ENV,
     }).spawn().status
+    if (signal) console.log(`Stopped: ${groupPaths.join(` `)}: killed by ${signal}`)
     if (!success) code = 1
   }
   return code
@@ -614,12 +776,11 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
   for (const group of serial) results.push(await run(group)())
   const order = [...parallel, ...serial]
   let failed = 0
-  results.forEach(({ success, output }, index) => {
-    if (verbose) console.log(output)
-    if (success) return
-    if (!verbose) console.log(failuresOf(output))
+  results.forEach((result, index) => {
+    if (verbose) console.log(result.output)
+    if (result.success) return
     failed++
-    console.log(`\nFailed: deno ${args(order[index]).join(` `)}\n`)
+    console.log(reportOf(result, order[index].paths, args(order[index]), verbose))
   })
   const output = results.map((result) => result.output).join(`\n`)
   if (related.length) {
