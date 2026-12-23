@@ -9,7 +9,7 @@
  * `/var/lib/postgresql`, in a host directory of its own: mounted on an older version's directory,
  * it would start empty or not at all (docs/postgres-upgrade.md). Its memory settings must fit the
  * memory limit the example env file gives the container, and stay settable for a server with a
- * larger limit.
+ * larger limit. It writes less WAL without giving up any durability.
  */
 
 import { expect } from "@std/expect"
@@ -129,6 +129,20 @@ Deno.test("the current Postgres keeps its data under /var/lib/postgresql, in a d
   const host = (dir: string) => dir.replace(/^\.\//, "../../")
   expect(mounts).toEqual([[host(DATA_DIR), "/var/lib/postgresql", "Z"]])
   expect(OLDER_MAJORS.map(dataDir)).not.toContain(DATA_DIR)
+})
+
+Deno.test("the Compose database writes less WAL and keeps every durability protection", async () => {
+  const command = (await dbService()).command ?? []
+  expect(command).toContain("wal_compression=zstd")
+  expect(command).toContain("checkpoint_timeout=15min")
+  // `full_page_writes` is on unless set: a crash in the middle of a page write needs it.
+  const durability = command.filter((part) =>
+    /^(fsync|synchronous_commit|full_page_writes)=/.test(part)
+  )
+  expect(
+    durability,
+    `The persistent database must survive a crash: keep fsync=on and synchronous_commit=on, and never turn full_page_writes off, in ${COMPOSE}.`,
+  ).toEqual(["fsync=on", "synchronous_commit=on"])
 })
 
 /** `512MB` and `2048m` give megabytes; anything else gives `undefined`. */

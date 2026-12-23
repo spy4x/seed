@@ -171,7 +171,8 @@ them. Grafana is on
 user `admin`, password: the value of `GRAFANA_PASS` in the env file), with both data sources already
 there (`infra/configs/grafana-datasources.yml`); it downloads the VictoriaLogs data source plugin,
 at the version pinned in the Compose file, at its first start. Both databases keep 14 days, under
-`.volumes/victoriametrics` and `.volumes/victorialogs`.
+`.volumes/victoriametrics` and `.volumes/victorialogs`. They write new data to disk once a minute,
+so an unclean kill loses up to a minute of it.
 
 **External**: put `telemetry` in `COMPOSE_PROFILES` instead of `monitoring` and name the other
 server:
