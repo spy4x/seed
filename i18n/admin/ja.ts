@@ -1454,6 +1454,9 @@ export default {
   "AdminDashboard.retentionWeek": "第{week}週",
   "AdminDashboard.retentionNotYet": "まだ",
   "AdminDashboard.retentionNoGroups": "グループなし",
+  "AdminDashboard.retentionPaying": "有料のグループ",
+  "AdminDashboard.retentionNewPaying": "支払いを開始",
+  "AdminDashboard.retentionCancelled": "解約",
   "AdminStats.title": "統計",
   "AdminStats.subtitle": {
     "other": "過去{count}日間",

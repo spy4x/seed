@@ -25,7 +25,8 @@ command, `group.updateDetails`.
    member's row and checks the role. It then calls `audit()` and `recordChange()` in the same
    transaction.
 4. **Command and handler.** The handler judges the role again (`assertCanEditDetails`). Register
-   the command in `apps/api/cqrs/+init.ts`, `apps/api/index.ts` and `realtimeHub.ts`.
+   the command in `apps/api/cqrs/+init.ts` and `apps/api/index.ts`, and add its operation to
+   `apps/api/features/groups/operations.ts`.
 5. **Transports.** Add the route (`PUT /api/groups/:groupId/details`) and the socket command, with
    the same bad-input and role tests as the other group commands.
 6. **Screen.** Add the field to `libs/ui/group-editor-screen.tsx` and to the create request. A role
@@ -113,7 +114,8 @@ group page shows only the `"counts"` widgets.
 3. **Numbers.** Read them from a read-only repository over one group, as
    `libs/server/notes/note-overview.ts` does. Cut days at midnight in the zone the request names:
    the pages send the group's (`groupTimeZone(group)`), so every member sees the same days.
-4. **Register.** Add the handler to `apps/api/cqrs/+init.ts` and the operation to `realtimeHub.ts`.
+4. **Register.** Add the handler to `apps/api/cqrs/+init.ts`. Add the operation and its bus dispatch
+   to the feature's own files (the notes': `widgets.ts` and `apps/api/features/notes/switch.ts`).
 5. **Drawing.** Add a `WidgetView`, as `NOTE_WIDGET_VIEWS` in `libs/ui/note-widgets.tsx` does. A
    number takes `WidgetStat`; a chart takes `LineChart` with a one-sentence summary as its caption.
 6. **Registry.** Add the list and the drawings to `OVERVIEW_WIDGETS` and `OVERVIEW_VIEWS` in

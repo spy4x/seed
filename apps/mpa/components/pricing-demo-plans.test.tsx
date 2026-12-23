@@ -34,6 +34,17 @@ describe("demoPlans", () => {
     ])
   })
 
+  it("gives the free plan its four per-group lines in German, not the English fallback", () => {
+    const free = demoPlans(siteTranslator(`de`), TEST_PLANS).find((plan) => plan.id === `free`)
+
+    expect(free?.features).toEqual([
+      `Bis zu 10 Notizen pro Gruppe`,
+      `Bis zu 3 Mitglieder pro Gruppe`,
+      `100 Dateien, 200 MB pro Gruppe`,
+      `Bis zu 3 Free-Gruppen pro Person`,
+    ])
+  })
+
   it("lists no plan a person pays for, nor its saving", () => {
     const personal = { ...TEST_USER_PLAN, amount: 500, yearlyAmount: 4000 }
     const catalog = [...TEST_PLANS, personal]

@@ -534,6 +534,11 @@ CREATE TABLE subscriptions (
     -- How often the price the provider last reported bills; `NULL` when that price is in no
     -- plan.
     billing_period INT2,
+    -- When this subscription first became active (the provider's event time), written when
+    -- `ever_active` turns true; `NULL` for one that paid before this was recorded.
+    active_since TIMESTAMPTZ,
+    -- When the provider first reported this subscription canceled; any other status clears it.
+    canceled_at TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -1856,7 +1861,7 @@ CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE end
 
 -- A group's referral link, `/r/<code>` on the web app, made the first time someone who manages the
 -- group's billing opens its Billing tab. The code only says which group a sign-up came through.
--- See migration 2027_01_24_0001_referrals.sql.
+-- See migration 2027_01_25_0003_referrals.sql.
 CREATE TABLE referral_links (
     group_id UUID PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
     code UUID NOT NULL UNIQUE,
@@ -1866,7 +1871,7 @@ CREATE TABLE referral_links (
 -- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
 -- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
 -- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
--- 2027_01_24_0001_referrals.sql.
+-- 2027_01_25_0003_referrals.sql.
 CREATE TABLE referrals (
     id UUID PRIMARY KEY,
     referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,

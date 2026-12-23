@@ -35,6 +35,7 @@ import {
 import type { LedgerUpload, UploadRefusal } from "@server/files/upload-ledger.ts"
 import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
 import type { AppDbBase } from "../../services/db-base.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** The `users` rows and signed uploads the picture handlers write (`AppDbBase.pictures`). */
 export interface PictureStore {
@@ -268,6 +269,18 @@ export interface PictureOperationDependencies {
   confirm(command: PictureConfirmCommand): Promise<{ user: User }>
   cancel(command: PictureCancelCommand): Promise<{ id: string }>
   remove(command: PictureRemoveCommand): Promise<{ user: User }>
+}
+
+/** {@link createPictureOperations} with each request dispatched on the command bus. */
+export function pictureOperationsOnBuses(
+  { commandBus }: Pick<OperationBuses, `commandBus`>,
+): Operations<Actor> {
+  return createPictureOperations({
+    sign: (command) => commandBus.execute(command),
+    confirm: (command) => commandBus.execute(command),
+    cancel: (command) => commandBus.execute(command),
+    remove: (command) => commandBus.execute(command),
+  })
 }
 
 /**

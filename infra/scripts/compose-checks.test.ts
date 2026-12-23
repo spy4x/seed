@@ -60,7 +60,9 @@ Deno.test("the published TCP ports come from the Compose files, each with the va
 })
 
 Deno.test("a port is still checked when its variable cannot be read, and binds every address when the file names none", () => {
-  const config = JSON.stringify({ services: { web: { ports: [{ target: 80, published: "8080" }] } } })
+  const config = JSON.stringify({
+    services: { web: { ports: [{ target: 80, published: "8080" }] } },
+  })
   expect(parseProject(config, "not json")?.ports).toEqual([
     { service: "web", hostIp: "0.0.0.0", port: 8080 },
   ])
@@ -189,7 +191,7 @@ Deno.test("every product service is a service of the shared Compose file", async
   const file = await Deno.readTextFile(
     new URL("../compose/compose.shared.yml", import.meta.url),
   )
-  const services = [...file.matchAll(/^  ([a-z0-9-]+):$/gm)].map((match) => match[1])
+  const services = [...file.matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((match) => match[1])
   expect(services.length).toBeGreaterThan(PRODUCT_SERVICES.length)
   for (const service of PRODUCT_SERVICES) expect(services).toContain(service)
 })
