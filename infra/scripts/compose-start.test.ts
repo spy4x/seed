@@ -336,7 +336,23 @@ Deno.test("a fallback that fails is reported and leaves the exit code of the fir
   expect(e.errors[1]).toContain("Not up: api (restarting), spa (created)")
 })
 
-Deno.test("after a network recreation, an API that stops once is still started again", async () => {
+Deno.test("a project with no product service runs its one start once and keeps today's message", async () => {
+  const e = engine()
+  const asked = e.host.ask
+  const host: ComposeHost = {
+    ...e.host,
+    ask: (engine, args, timeoutMs) =>
+      args.includes("config")
+        ? Promise.resolve({ code: 0, stdout: `{"services":{"grafana":{}}}`, stderr: "" })
+        : asked(engine, args, timeoutMs),
+    run: (_engine, args) => Promise.resolve(args.includes("up") ? 5 : 0),
+  }
+  expect(await runCompose(["up", "-d"], host)).toBe(5)
+  expect(e.slept).toEqual([])
+  expect(e.errors).toEqual(["Error executing compose command. Not up: grafana (no container)."])
+})
+
+Deno.test("after a network recreation,an API that stops once is still started again", async () => {
   const e = engine({ before: OLD, apiStops: 1, dryRun: " Network app_default Removing \n" })
   expect(await deploy(e)).toBe(0)
   expect(e.starts()).toBe(2)
