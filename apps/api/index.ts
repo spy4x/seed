@@ -14,7 +14,7 @@ import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
 import { refuseViewWrites } from "./middlewares/view-only.ts"
-import { type GuestLimitedAction, GuestReminderKind } from "@domain/identity"
+import type { GuestLimitedAction } from "@domain/identity"
 import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
 import { createUsersRoute } from "./routes/users.ts"
@@ -190,13 +190,10 @@ const app = await createApiApp({
 
 // Before every route: a "view as" session reads and never writes.
 app.use("*", refuseViewWrites)
-// Before every route: a guest needs a sign-in method before inviting, push, API tokens,
-// uploads or checkout. The socket's `push.register` checks the same in `realtimeHub.ts`.
+// Before every route: a guest needs a sign-in method before API tokens, Telegram, comments or an
+// import check. Inviting, push, imports and checkout are refused by the command bus's guest gate.
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
-  const remind = action === "invite"
-    ? (userId: number) => signIn.guests.remind(userId, GuestReminderKind.Invite)
-    : undefined
-  app.on("POST", [...paths], refuseGuests(action as GuestLimitedAction, remind))
+  app.on("POST", [...paths], refuseGuests(action as GuestLimitedAction))
 }
 // Before every route too: a REST write spends the same budget as an operation.
 app.use("*", operationRateLimits.restWrites)
