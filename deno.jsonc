@@ -401,6 +401,12 @@
       "command": "deno task test --no-check",
       "description": "Unit tests for check:all, which already runs ts:check"
     },
+    // The task shell expands the glob, so only the files directly under tests/ run, never
+    // tests/integration or other subfolders.
+    "guards": {
+      "command": "deno task test tests/*.test.ts i18n/i18n.test.ts apps/mpa/site.test.ts apps/mpa/docs-site.test.ts apps/mpa/post-figures.test.tsx libs/server/blog/seed-posts.test.ts",
+      "description": "Fast repo-wide checks: file sizes, boundaries, Compose and CI files, translations, website pages, published guides, blog posts and their figures. Run after the last merge of main, before review"
+    },
     "test:integration": {
       "command": "deno run --allow-run=deno,git --allow-env=CI_PIPELINE_EVENT,CI_COMMIT_TARGET_BRANCH infra/scripts/test-integration.ts",
       "description": "Integration tests against your Postgres and Valkey. Paths run only those files; none runs tests/integration"
