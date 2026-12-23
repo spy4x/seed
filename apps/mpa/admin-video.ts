@@ -6,13 +6,19 @@
  * length and sizes; a new recording updates this module in the same change.
  *
  * The videos are in `media/video/` (served by `routes/video/[file].ts` through `video-files.ts`),
- * the posters in `static/video/`.
+ * the three posters (1280, 960 and 1920 px wide) in `static/video/`.
  */
 export const ADMIN_VIDEO = {
   webm: `/video/admin-panel.webm`,
   mp4: `/video/admin-panel.mp4`,
-  /** The Dashboard, without the pointer: the player's poster on `/admin`. */
+  /** The Dashboard, without the pointer, for the JSON-LD and the video sitemap. */
   poster: `/video/admin-panel-poster-1920.webp`,
+  /**
+   * The same frame at 960 px, the player's poster on `/admin`: the `poster` attribute takes one
+   * file, and a phone should not load the 1920 px one. Chromium paints a `<video>` without
+   * `poster` opaque, so an `<img>` behind it cannot show a smaller file by `srcset`.
+   */
+  playerPoster: `/video/admin-panel-poster-960.webp`,
   /** A still of the Users list, cropped to its first five people: the picture on `/features`. */
   still: `/video/admin-panel-poster-1280.webp`,
   stillSize: { width: 1280, height: 800 },
