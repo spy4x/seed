@@ -8,7 +8,8 @@
  *   checkout's modes alone and removes its staging folder, also when the build fails;
  * - `e2e-local.sh` picks all spare ports through `e2e-local-ports.ts` in one call, matching the
  *   number of port variables it reads, and only after the containers have started so their
- *   published ports are already held.
+ *   published ports are already held;
+ * - `e2e-local.sh` keeps the Postgres and Valkey data in bounded memory.
  */
 
 import { expect } from "@std/expect"
@@ -143,6 +144,54 @@ Deno.test(`infra/backup/test-local.sh leaves no staging folder behind when the b
   try {
     const { code, leftInTmp } = await runBackupScript(dir, `[ "$1" != build ] || exit 3`)
     expect({ code, leftInTmp }).toEqual({ code: 3, leftInTmp: [] })
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`infra/scripts/e2e-local.sh keeps both databases in bounded memory and removes them when readiness fails`, async () => {
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    const fakeEngine = `${dir}/fake-engine.sh`
+    // Logs every call. Only `exec`, the readiness check, fails.
+    const fakes = {
+      [fakeEngine]:
+        `printf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n[ "$1" != exec ]`,
+      // Answers the plan of the run with one pass, and does nothing for every other command.
+      [`${dir}/deno`]: `case "$*" in *e2e-local-plan.ts*) echo "pass dev " ;; esac`,
+      [`${dir}/openssl`]: `echo fake`,
+      [`${dir}/curl`]: `exit 0`,
+    }
+    for (const [path, body] of Object.entries(fakes)) {
+      await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${body}\n`)
+      await Deno.chmod(path, 0o755)
+    }
+
+    const result = await new Deno.Command(`bash`, {
+      args: [fromFileUrl(new URL(`infra/scripts/e2e-local.sh`, ROOT))],
+      clearEnv: true,
+      env: { PATH: `${dir}:/usr/bin:/bin`, TMPDIR: dir, CONTAINER_PROVIDER: fakeEngine },
+    }).output()
+
+    const calls = parseCalls(await Deno.readTextFile(logPath))
+    const runOf = (prefix: string) =>
+      calls.find((args) => args[0] === `run` && args.some((arg) => arg.startsWith(prefix))) ?? []
+    const postgres = runOf(`template-e2e-pg-`)
+    const valkey = runOf(`template-e2e-kv-`)
+    const tmpfs = (args: string[]) => args.filter((_, i) => args[i - 1] === `--tmpfs`)
+
+    expect(tmpfs(postgres)).toEqual([`/var/lib/postgresql:size=1g`])
+    expect(postgres).toContain(`--memory=2g`)
+    expect(postgres.slice(-3)).toEqual([`postgres`, `-c`, `max_wal_size=256MB`])
+    expect(tmpfs(valkey)).toEqual([`/data:size=256m`])
+    expect(valkey).toContain(`--memory=1g`)
+    expect(result.code).not.toBe(0)
+    const removed = calls.filter((args) => args.slice(0, 3).join(` `) === `rm --force --volumes`)
+      .map((args) => args[3])
+    expect(removed).toEqual(
+      [postgres, valkey].map((args) => args[args.indexOf(`--name`) + 1]),
+    )
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
