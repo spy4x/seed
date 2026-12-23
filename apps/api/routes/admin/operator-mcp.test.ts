@@ -17,7 +17,9 @@ import type { APIContext } from "../../_types.ts"
 import { createTokenRateLimits } from "../../middlewares/token-rate-limits.ts"
 import { memoryKv } from "../../_testing/token-api-app.ts"
 import { createOperatorMcpRoute } from "./operator-mcp.ts"
-import { USER_CONTENT_NOTICE } from "./operator-mcp-tools.ts"
+import { createOperatorMcpTools, USER_CONTENT_NOTICE } from "./operator-mcp-tools.ts"
+// Imported as text: this test group may not read docs/ at run time.
+import doc from "../../../../docs/operator-mcp.md" with { type: "text" }
 
 const URL_ = `http://admin.example.com/api/admin/mcp`
 const LIVE = `tpo_live`
@@ -482,5 +484,43 @@ describe(`operator MCP server`, () => {
     expect((await post(app, LIVE, LIST_TOOLS)).status).toBe(200)
     expect((await post(app, LIVE, LIST_TOOLS)).status).toBe(429)
     expect((await post(app, OTHER, LIST_TOOLS)).status).toBe(200)
+  })
+})
+
+describe(`docs/operator-mcp.md`, () => {
+  // Building the definitions reads no store.
+  const tools = createOperatorMcpTools({} as Parameters<typeof createOperatorMcpTools>[0])
+    .map((tool) => tool.definition.name)
+  const section = (from: string, to: string) => {
+    const start = doc.indexOf(`\n## ${from}\n`)
+    const end = doc.indexOf(`\n## ${to}\n`)
+    if (start < 0 || end <= start) {
+      throw new Error(`docs/operator-mcp.md: keep the headings "## ${from}" and "## ${to}".`)
+    }
+    return doc.slice(start, end)
+  }
+
+  it(`names in its tools table exactly the tools the server has`, () => {
+    const table = section(`The tools`, `A user cannot sign in`)
+    const named = [...table.matchAll(/^\| `([^`]+)`/gm)].map((match) => match[1])
+
+    expect(
+      named.toSorted(),
+      `docs/operator-mcp.md: give the "## The tools" table one row per tool in ` +
+        `operator-mcp-tools.ts, and no other row.`,
+    ).toEqual(tools.toSorted())
+  })
+
+  it(`calls only tools the server has in its runbook`, () => {
+    const runbook = section(`A user cannot sign in`, `Next`)
+    // Every tool name has an underscore, and no other code span in the runbook starts that way.
+    const named = [...runbook.matchAll(/`([a-z]+(?:_[a-z]+)+)\b/g)].map((match) => match[1])
+
+    expect(named.length).toBeGreaterThan(0)
+    expect(
+      named.filter((name) => !tools.includes(name)),
+      `docs/operator-mcp.md: the runbook names tools that operator-mcp-tools.ts does not have; ` +
+        `use a tool it has.`,
+    ).toEqual([])
   })
 })

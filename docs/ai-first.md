@@ -25,8 +25,8 @@ The five rules that matter most:
 5. **Files small enough to read whole.** A ratchet stops the number of files over 800 lines from
    growing.
 
-What Seed lacks most: an agent cannot **operate** it (the admin app needs a person's password, and
-the token API reaches only notes, their files, tags and the group's reads and export), and it cannot
+What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
+retries failed jobs; other admin actions need a person's password), and it cannot
 **follow a request through the logs** (lines through the API's logger carry the request id, the
 worker's and the jobs' do not). Its reading and writing side is already strong.
 
@@ -158,7 +158,7 @@ Measured on 2026-12-02.
 | Logs                       | the API logger writes JSON lines with the request id; 73 direct `console.*` calls remain (#1555)     |
 | Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
-| Operating                  | `/api/health`; the token API covers notes, files, tags and group reads only; admin actions need a person's password        |
+| Operating                  | `/api/health`; operator MCP reads and retries failed jobs; other admin actions need a person's password |
 | MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); operator reads and failed job retry on `/api/admin/mcp` |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
