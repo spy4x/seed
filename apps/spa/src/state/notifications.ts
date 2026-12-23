@@ -103,6 +103,21 @@ export function createNotificationsStore(
     }
   }
 
+  /**
+   * The timer's look at the inbox, on a page with no socket to hint. An open page reads its first
+   * page again only when the unread count moved, so the pages a person loaded stay.
+   */
+  async function check(): Promise<void> {
+    if (!watching) return await refresh()
+    const read = reads
+    try {
+      const count = await dependencies.unreadCount()
+      if (watching && read === reads && count !== unreadCount.value) await readFirstPage()
+    } catch (_offline) {
+      // The page keeps what it shows; the next check asks again.
+    }
+  }
+
   /** Reads the page after the last one shown and adds it at the end. */
   async function loadMore(): Promise<void> {
     const cursor = nextCursor.value
@@ -195,6 +210,7 @@ export function createNotificationsStore(
     open,
     close,
     refresh,
+    check,
     loadMore,
     markRead,
     markAllRead,

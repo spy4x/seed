@@ -92,6 +92,76 @@ describe("notifications store", () => {
     expect(calls[calls.length - 1]).toBe("count")
   })
 
+  it("a check with the page closed brings the bell's number up to date", async () => {
+    const store = createNotificationsStore(dependencies({ unreadCount: () => Promise.resolve(2) }))
+
+    await store.check()
+
+    expect(store.unreadCount.value).toBe(2)
+  })
+
+  it("a check of the open page keeps the loaded pages until the count changes, then shows the new one", async () => {
+    let unread = 3
+    const store = createNotificationsStore(dependencies({
+      unreadCount: () => Promise.resolve(unread),
+      list: ({ cursor }) =>
+        Promise.resolve(
+          cursor === null
+            ? {
+              notifications: unread === 3 ? [row(3), row(2)] : [row(4), row(3)],
+              nextCursor: "c1",
+              unreadCount: unread,
+            }
+            : { notifications: [row(1)], nextCursor: null, unreadCount: unread },
+        ),
+    }))
+    await store.open()
+    await store.loadMore()
+
+    await store.check()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2", "1"])
+
+    unread = 4
+    await store.check()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["4", "3"])
+    expect(store.unreadCount.value).toBe(4)
+  })
+
+  it("drops a check's count when a notification was marked read meanwhile", async () => {
+    const count = deferred<number>()
+    let lists = 0
+    const store = createNotificationsStore(dependencies({
+      unreadCount: () => count.promise,
+      list: () => {
+        lists++
+        return Promise.resolve({ notifications: [row(2)], nextCursor: null, unreadCount: 1 })
+      },
+    }))
+    await store.open()
+
+    const checking = store.check()
+    await store.markRead("2")
+    count.resolve(1)
+    await checking
+
+    expect(lists).toBe(1)
+    expect(store.unreadCount.value).toBe(0)
+  })
+
+  it("a check that cannot reach the server leaves the open page as it is", async () => {
+    const store = createNotificationsStore(dependencies({
+      unreadCount: () => Promise.reject(new TypeError("Failed to fetch")),
+      list: () => Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 }),
+    }))
+    await store.open()
+
+    await store.check()
+
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["1"])
+    expect(store.unreadCount.value).toBe(1)
+    expect(store.error.value).toBeNull()
+  })
+
   it("shows a notification as read at once and takes the server's count for the bell", async () => {
     const answer = deferred<number>()
     const store = createNotificationsStore(dependencies({
