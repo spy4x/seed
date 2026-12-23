@@ -231,7 +231,7 @@ export default {
   "HomeFeatures.websiteTitle": "公開用Webサイト",
   "HomeFeatures.websiteLink": "Webサイトに含まれるもの",
   "HomeFeatures.websiteText":
-    "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
+    "このサイトがその例です。トップページ、料金ページ、法務ページ、承認したコメントだけが載るブログ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
     "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
@@ -672,7 +672,7 @@ export default {
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
-    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
+    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、オペレーターの承認後に記事の下に表示されるコメント、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
   "FeatureWebsite.fact5": "連絡先リンクは管理画面で設定し、フッターと構造化データに表示",
   "FeatureWebsite.fact6":
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
@@ -790,7 +790,7 @@ export default {
   "AdminTour.newsletterText": "購読者と配信済みの内容。リストはCSVでエクスポート。",
   "AdminTour.blog": "ブログ",
   "AdminTour.blogText":
-    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。",
+    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。読者のコメントは承認するまで非公開。",
   "AdminTour.contactLinks": "連絡先",
   "AdminTour.contactLinksText": "サイトのフッターに載せる連絡先を、デプロイなしで変更。",
   "AdminTour.catalog": "カタログ",
@@ -1050,6 +1050,7 @@ export default {
   "Blog.morePosts": "ほかの記事",
   "Blog.comments": "コメント",
   "Blog.commentByNobody": "読者",
+  "Blog.writeComment": "コメントを書く",
   "Blog.breadcrumb": "パンくずリスト",
   "PostFigure.noScript":
     "記事の数値で表示しています。自分の数値で試すにはJavaScriptを有効にしてください。",

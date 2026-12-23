@@ -208,7 +208,8 @@ export default {
     "查找任何人，查看其账号上发生过什么，为一笔付款退款，或者封禁对方。有风险的操作会先确认，每个操作都会记录下来。",
   "HomeFeatures.websiteTitle": "公开网站",
   "HomeFeatures.websiteLink": "网站包含哪些内容",
-  "HomeFeatures.websiteText": "本站就是示例：首页、价格页、法律页面和邮件简报，支持九种语言。",
+  "HomeFeatures.websiteText":
+    "本站就是示例：首页、价格页、法律页面、评论经你审核后才显示的博客，以及邮件简报，支持九种语言。",
   "HomeFeatures.all": "全部功能，附截图和状态",
   "HomeServer.text":
     "Docker Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
@@ -621,7 +622,7 @@ export default {
   "FeatureWebsite.fact2": "从应用套餐目录读取的套餐表，可直接用在你的价格页上",
   "FeatureWebsite.fact3": "双重确认订阅的邮件简报，一键退订，邮件以收件人的语言发送",
   "FeatureWebsite.fact4":
-    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
+    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、经运营人员审核后才显示的文章评论、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
   "FeatureWebsite.fact5": "在管理后台设置的联系方式，显示在页脚和结构化数据中",
   "FeatureWebsite.fact6":
     "可选的商品目录，适合网店，在管理后台编辑：商品照片、颜色、尺码、尺码表和售罄尺码，覆盖你销售的每种语言，并为每个商品和每个分享渠道生成一个短追踪链接",
@@ -732,7 +733,8 @@ export default {
   "AdminTour.newsletter": "邮件简报",
   "AdminTour.newsletterText": "谁订阅了，发送过什么。可将列表导出为 CSV。",
   "AdminTour.blog": "博客",
-  "AdminTour.blogText": "网站上每种语言的文章，从草稿到发布，并自动发到你的各个渠道。",
+  "AdminTour.blogText":
+    "网站上每种语言的文章，从草稿到发布，并自动发到你的各个渠道。读者的评论会等待你审核。",
   "AdminTour.contactLinks": "联系方式",
   "AdminTour.contactLinksText": "在网站页脚展示用户联系你的方式，无需重新部署。",
   "AdminTour.catalog": "商品目录",
@@ -980,6 +982,7 @@ export default {
   "Blog.morePosts": "更多文章",
   "Blog.comments": "评论",
   "Blog.commentByNobody": "一位读者",
+  "Blog.writeComment": "写评论",
   "Blog.breadcrumb": "面包屑导航",
   "PostFigure.noScript": "显示的是文章中的数字。开启 JavaScript 即可试试你自己的数字。",
   "PostFigure.rssLink": "在网站上试一试：{link}",

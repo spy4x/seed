@@ -42,6 +42,36 @@ export default {
   "AttachmentMessages.remove":
     "Не удалось убрать {name}. Проверьте подключение к интернету и попробуйте ещё раз.",
   "AttachmentMessages.linkExpired": "Ссылка устарела. Попробуйте ещё раз.",
+  "BlogComment.title": "Написать комментарий",
+  "BlogComment.loading": "Загружаем пост…",
+  "BlogComment.loadFailed":
+    "Не удалось загрузить пост. Проверьте подключение и попробуйте ещё раз.",
+  "BlogComment.retry": "Повторить",
+  "BlogComment.gone": "Этого поста больше нет.",
+  "BlogComment.field": "Ваш комментарий",
+  "BlogComment.hint": "Каждый комментарий перед публикацией читает человек.",
+  "BlogComment.send": "Отправить",
+  "BlogComment.sending": "Отправляем…",
+  "BlogComment.back": "Вернуться к посту",
+  "BlogComment.sentTitle": "Ваш комментарий ждёт одобрения",
+  "BlogComment.sentText": "Он появится под постом, когда его одобрят.",
+  "BlogComment.tooMany": {
+    "one":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минуту.",
+    "few":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минуты.",
+    "many":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минут.",
+    "other":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минуты.",
+  },
+  "BlogComment.offlineTitle": "Нет сети",
+  "BlogComment.offline":
+    "Чтобы отправить комментарий, нужен интернет. Текст останется здесь, пока вы снова не будете в сети.",
+  "BlogComment.discardTitle": "Удалить комментарий?",
+  "BlogComment.discardMessage": "Вы его ещё не отправили.",
+  "BlogComment.discardLeave": "Удалить комментарий",
+  "BlogComment.discardStay": "Продолжить писать",
   "Frame.overview": "Обзор",
   "Frame.notes": "Заметки",
   "Frame.activity": "История",
@@ -1114,6 +1144,8 @@ export default {
   "GuestProfile.telegramTitle": "Для Telegram нужен способ входа",
   "GuestProfile.telegramText":
     "Привязанный чат действует от вашего имени не из браузера. Сначала добавьте способ входа.",
+  "GuestProfile.commentTitle": "Для комментариев нужен способ входа",
+  "GuestProfile.commentText": "Сначала добавьте способ входа, а потом напишите комментарий.",
   "GuestProfile.otherTitle": "Для этого нужен способ входа",
   "GuestProfile.otherText": "Сначала добавьте способ входа, а потом попробуйте ещё раз.",
   "GuestProfile.notNow": "Не сейчас",

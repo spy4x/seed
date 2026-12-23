@@ -44,6 +44,34 @@ export default {
   "AttachmentMessages.remove":
     "No se pudo quitar {name}. Revisa tu conexión y vuelve a intentarlo.",
   "AttachmentMessages.linkExpired": "Este enlace caducó. Vuelve a intentarlo.",
+  "BlogComment.title": "Escribir un comentario",
+  "BlogComment.loading": "Cargando la entrada…",
+  "BlogComment.loadFailed":
+    "No se pudo cargar la entrada. Revisa tu conexión y vuelve a intentarlo.",
+  "BlogComment.retry": "Reintentar",
+  "BlogComment.gone": "Esta entrada ya no está disponible.",
+  "BlogComment.field": "Tu comentario",
+  "BlogComment.hint": "Una persona lee cada comentario antes de que aparezca.",
+  "BlogComment.send": "Enviar",
+  "BlogComment.sending": "Enviando…",
+  "BlogComment.back": "Volver a la entrada",
+  "BlogComment.sentTitle": "Tu comentario está pendiente de aprobación",
+  "BlogComment.sentText": "Se mostrará bajo la entrada cuando se apruebe.",
+  "BlogComment.tooMany": {
+    "one":
+      "Enviaste varios comentarios en poco tiempo. Vuelve a intentarlo dentro de {count} minuto.",
+    "many":
+      "Enviaste varios comentarios en poco tiempo. Vuelve a intentarlo dentro de {count} minutos.",
+    "other":
+      "Enviaste varios comentarios en poco tiempo. Vuelve a intentarlo dentro de {count} minutos.",
+  },
+  "BlogComment.offlineTitle": "Estás sin conexión",
+  "BlogComment.offline":
+    "Necesitas conexión para enviar un comentario. Tu texto se queda aquí hasta que vuelvas a tener conexión.",
+  "BlogComment.discardTitle": "¿Descartar tu comentario?",
+  "BlogComment.discardMessage": "Todavía no lo has enviado.",
+  "BlogComment.discardLeave": "Descartar comentario",
+  "BlogComment.discardStay": "Seguir escribiendo",
   "Frame.overview": "Resumen",
   "Frame.notes": "Notas",
   "Frame.activity": "Actividad",
@@ -1050,6 +1078,8 @@ export default {
   "GuestProfile.telegramTitle": "Telegram necesita un método de inicio de sesión",
   "GuestProfile.telegramText":
     "Un chat vinculado actúa en tu nombre desde fuera del navegador. Primero añade un método de inicio de sesión.",
+  "GuestProfile.commentTitle": "Para comentar hace falta un método de inicio de sesión",
+  "GuestProfile.commentText": "Primero añade uno a tu cuenta y luego escribe tu comentario.",
   "GuestProfile.otherTitle": "Para esto hace falta un método de inicio de sesión",
   "GuestProfile.otherText": "Primero añade uno a tu cuenta y luego vuelve a intentarlo.",
   "GuestProfile.notNow": "Ahora no",

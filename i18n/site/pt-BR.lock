@@ -5,7 +5,7 @@ AdminTour.auditText	8d2df671193a8578
 AdminTour.billing	3ac8bbca9a74cfbd
 AdminTour.billingText	743cb50d239edcad
 AdminTour.blog	8c6bc099534a0251
-AdminTour.blogText	9a6edafe2cce1d13
+AdminTour.blogText	f1554d0758c296e0
 AdminTour.catalog	3877d14889a9909b
 AdminTour.catalogText	7f8f4aea2a34aa87
 AdminTour.code	e68993c0b659df6f
@@ -113,6 +113,7 @@ Blog.title	8c6bc099534a0251
 Blog.topicEmpty	6cfb7f485099f080
 Blog.topics	e22820fcf5cd90e3
 Blog.updated	5df6f8767b337d4e
+Blog.writeComment	134e8c4a38d6b281
 BuiltOnSeed.all	b2736333a4b82799
 BuiltOnSeed.eyebrow	beb2f08b2df4468d
 BuiltOnSeed.issuemill	014d138269337c3a
@@ -613,7 +614,7 @@ FeatureWebsite.code	8c3c79106391eff7
 FeatureWebsite.fact1	40ee3a3a570fbc55
 FeatureWebsite.fact2	7f2e592a61d67dd5
 FeatureWebsite.fact3	48032056e3a8e4bb
-FeatureWebsite.fact4	78e7cab3ff814cfa
+FeatureWebsite.fact4	a47c11ebae947502
 FeatureWebsite.fact5	743829c03392abee
 FeatureWebsite.fact6	e948ba89ff09389e
 FeatureWebsite.fact7	38b1ff82a6bd2c9a
@@ -797,7 +798,7 @@ HomeFeatures.signInText	1db858e59a1dda74
 HomeFeatures.signInTitle	5883ea8fa96fa826
 HomeFeatures.title	6bd7ebd79554275c
 HomeFeatures.websiteLink	488c42d7ab63e652
-HomeFeatures.websiteText	63f6f91f611754f4
+HomeFeatures.websiteText	e33e68e3f5975b4b
 HomeFeatures.websiteTitle	528afaa2ffbfd914
 HomeHero.aiPrompt	07be31899b349004
 HomeHero.demoCaption	66f79b2c73aef067
