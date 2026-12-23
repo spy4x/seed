@@ -251,7 +251,8 @@ export async function dropGuestSwitch(sql: postgres.Sql, userId: number): Promis
 /**
  * Moves every live group guest `guestId` owns to account `targetId`, in the caller's transaction:
  * the owner's membership, the owner column, and the guest's name on what they wrote become the
- * other account's, and each group records an ownership change so open pages update. A guest
+ * other account's, and each group records an ownership change so open pages update; the notes and
+ * tags whose author changes take that change's sequence, so devices pull them. A guest
  * cannot invite, so the groups a guest created have no other member; a group a guest was handed
  * after joining it by link can, and the move then fails as a whole if `targetId` is already one of
  * its members. Answers
@@ -277,29 +278,34 @@ export async function moveGuestGroups(
       UPDATE groups SET owner_user_id = ${targetId}, created_by_user_id = ${targetId}
       WHERE id = ${id}
     `
-    await tx`
-      UPDATE notes SET created_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE notes SET updated_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET created_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET updated_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
     await writeAuditEvent(tx, {
       eventKind: OWNERSHIP_TRANSFERRED_EVENT,
       actorId: targetId,
       groupId: id,
       targetUserId: targetId,
     })
-    await recordAccessChange(tx, id, targetId, OWNERSHIP_TRANSFERRED_EVENT, [])
+    // Devices pull by sequence, so every row whose author changes takes this change's one.
+    const { sequence } = await recordAccessChange(tx, id, targetId, OWNERSHIP_TRANSFERRED_EVENT, [])
+    await tx`
+      UPDATE notes SET created_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND created_by_user_id = ${guestId}
+    `
+    await tx`
+      UPDATE notes SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND updated_by_user_id = ${guestId}
+    `
+    await tx`
+      UPDATE tags SET created_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND created_by_user_id = ${guestId}
+    `
+    await tx`
+      UPDATE tags SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND updated_by_user_id = ${guestId}
+    `
   }
   // The group change rows the guest's work wrote name them as actor, and that foreign key does not
   // let the guest go; they are the same person's changes, so they name the other account now.
