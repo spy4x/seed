@@ -110,7 +110,7 @@ describe("the SPA with the notes off", () => {
   it("routes no notes or group notes address but every tags address, and every address with the notes on", () => {
     const tags = SPA_ROUTE_PATHS.filter((path) => TAGS_ADDRESS.test(path))
 
-    expect(spaRoutePaths(true)).toEqual(SPA_ROUTE_PATHS)
+    expect(spaRoutePaths(true, true)).toEqual(SPA_ROUTE_PATHS)
     expect(SPA_ROUTE_PATHS.filter((path) => NOTES_ADDRESS.test(path)).length).toBe(5)
     expect(spaRoutePaths(false).filter((path) => NOTES_ADDRESS.test(path))).toEqual([])
     expect(tags).toEqual([`/tags`, `/tags/new`, `/tags/:tagId`])
@@ -408,6 +408,7 @@ describe("the billing screen with the notes off", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
     }
     const pro: GroupBilling = {
       ...free,

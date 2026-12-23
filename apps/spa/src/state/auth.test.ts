@@ -27,6 +27,7 @@ import {
 import { configureAnalytics } from "../analytics.ts"
 import { startPassedBotCheck } from "./bot-check-testing.ts"
 import { sessionState, signOutChosen } from "./session.ts"
+import { forgetReferral, keepReferral, useReferralStorage } from "./referral.ts"
 
 const realFetch = globalThis.fetch
 const user = { id: 1, firstName: "Test", lastName: "User" }
@@ -623,6 +624,26 @@ describe("a sign-up from an invitation link", () => {
     await requestPasswordReset("ann@example.com", "http://spam.example")
 
     expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends the kept referral code with every sign-up request, and none once it is forgotten", async () => {
+    const code = "0190a6f2-7c3e-7d1a-9b2c-4e5f6a7b8c9d"
+    useReferralStorage(memoryFlags())
+    try {
+      keepReferral(code)
+      const sent = recording()
+      await signUp("ann@example.com", "long-enough", "")
+      await verifySignUp("aB3x_Q9k")
+      await verifySignInCode("aB3x_Q9k", null)
+      await confirmProviderSignUp(null)
+      forgetReferral()
+      await confirmProviderSignUp(null)
+
+      expect(sent.map(({ body }) => body?.referral ?? null)).toEqual([code, code, code, code, null])
+      expect(sent.at(-1)).toEqual({ path: "/api/auth/sign-up/confirm", body: null })
+    } finally {
+      useReferralStorage(undefined)
+    }
   })
 
   it("sends no invitation field without one", async () => {
