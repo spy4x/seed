@@ -7,6 +7,7 @@ const check = (text: string) => () => checkAddresses(`Audit log`, text)
 Deno.test("checkAddresses accepts documentation addresses, as a session's hint and IPv4-mapped too", () => {
   check(`Firefox on Windows\t203.0.113.24\nSafari on iPhone 198.51.100.*`)()
   check(`from (192.0.2.7), and ::ffff:192.0.2.8.`)()
+  check(`2001:db8:1fbb::91 and a hint 2001:db8:*`)()
 })
 
 Deno.test("checkAddresses refuses a private, loopback or other address among documentation ones", () => {
@@ -20,6 +21,7 @@ Deno.test("checkAddresses refuses a private, loopback or other address among doc
       `fd00:dead::5`,
       `fd00:dead:*`,
       `8.8.8.8`,
+      `2001:db9::91`,
     ]
   ) {
     expect(check(`203.0.113.24\nSessions ended\t${address}`), address).toThrow(

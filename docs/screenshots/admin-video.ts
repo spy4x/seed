@@ -249,6 +249,12 @@ async function signInAndWarmUp(page: Page): Promise<void> {
 
 const H = VIEWPORT.height
 
+/** Scrolls `target` to the middle of the frame, as a person scrolls down to it. */
+async function scrollTo(page: Page, target: Locator): Promise<void> {
+  await target.evaluate((el) => el.scrollIntoView({ behavior: `smooth`, block: `center` }))
+  await pause(page, 800)
+}
+
 /** The brand mark of the cards: the website header's own component. */
 const BRAND = renderToString(h(BrandMark, { Icon: IconSprout, name: `Seed` }))
 
@@ -338,10 +344,12 @@ async function play(
   await shot(null, () => pause(page, 3000))
   await card(null)
 
-  // 1. Dashboard: the whole screen, then a zoom on the chart of who was active each day.
+  // 1. Dashboard: the top of the screen, then down to the chart of who was active each day, zoomed.
   await shot(`The last 30 days at a glance`, async () => {
     await pause(page, 2000)
-    await zoomOn(page, await box(page.locator(`[data-e2e=admin-chart-active]`)))
+    const chart = page.locator(`[data-e2e=admin-chart-active]`)
+    await scrollTo(page, chart)
+    await zoomOn(page, await box(chart))
     await pause(page, 2600)
   })
   await unzoom(page)
@@ -453,7 +461,7 @@ async function play(
     await pause(page, 300)
     const plan = await box(page.locator(`[data-e2e=admin-billing-summary]`))
     const note = await box(page.getByText(/^By .+ Note:/))
-    await zoomOn(page, { ...union(plan, note), width: 620 })
+    await zoomOn(page, { ...union(plan, note), width: 620 }, 1.3)
     await pause(page, 3000)
   })
   await unzoom(page)
@@ -502,23 +510,20 @@ async function play(
   })
   await unzoom(page)
 
-  // 10. System: from its title to the second row of services, which ends where the caption starts.
-  // The third row, the API build, runs under the caption: three rows would need a zoom below 1×.
+  // 10. System: the health banner and the services at the top, then down to the API's build,
+  // zoomed in: the version and the commit it runs.
   await clickLike(page, pointer, page.getByRole(`link`, { name: `System` }), H)
   await page.getByRole(`heading`, { level: 1, name: `System` }).waitFor()
   await page.locator(`[data-e2e=admin-system-summary]`).waitFor()
-  await page.locator(`[data-e2e=admin-system-build]`).getByText(VERSION).waitFor()
-  const systemTitle = await box(page.getByRole(`heading`, { level: 1, name: `System` }))
-  const services = await box(page.locator(`[data-e2e=admin-system-cards]`))
-  const secondRow = await box(page.locator(`[data-e2e=admin-system-migrations]`))
-  const system = union({ ...systemTitle, y: systemTitle.y - 16 }, {
-    ...services,
-    height: secondRow.y + secondRow.height - services.y,
-  })
-  await fillAboveCaption(page, system)
-  await pause(page, 600)
+  const build = page.locator(`[data-e2e=admin-system-build]`)
+  await build.getByText(VERSION).waitFor()
   await moveLike(page, pointer, { x: 1100, y: 690 })
-  await shot(`The health of every service`, () => pause(page, 3000))
+  await shot(`The health of every service`, async () => {
+    await pause(page, 2400)
+    await scrollTo(page, build)
+    await zoomOn(page, await box(build))
+    await pause(page, 2600)
+  })
 
   // 11. End card.
   await card({ title: `Free and MIT-licensed. The code is on GitHub.` })
