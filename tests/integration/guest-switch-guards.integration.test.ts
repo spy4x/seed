@@ -256,6 +256,114 @@ async function state(sql: postgres.Sql, guestId: number, targetId: number) {
   return row
 }
 
+/** Gives the guest a second group, soft-deleted when `deleted`, and answers its id. */
+async function addGroup(sql: postgres.Sql, guestId: number, deleted = false): Promise<string> {
+  const id = uuidV7()
+  await sql`
+    INSERT INTO groups (id, name, owner_user_id, deleted_at)
+    VALUES (${id}, 'Second', ${guestId}, ${deleted ? new Date() : null})
+  `
+  await join(sql, id, guestId, 4)
+  return id
+}
+
+async function join(sql: postgres.Sql, groupId: string, userId: number, role = 1): Promise<void> {
+  await sql`
+    INSERT INTO group_members (group_id, user_id, role) VALUES (${groupId}, ${userId}, ${role})
+  `
+}
+
+/** The ids of the groups `userId` owns, in the order the move locks them. */
+async function ownedGroups(sql: postgres.Sql, userId: number): Promise<string[]> {
+  const rows = await sql<{ id: string }[]>`
+    SELECT id FROM groups WHERE owner_user_id = ${userId} ORDER BY id
+  `
+  return rows.map((row) => row.id)
+}
+
+function memberships(sql: postgres.Sql) {
+  return sql`SELECT * FROM group_members ORDER BY group_id, user_id`
+}
+
+Deno.test(`a move into an account already in a later group is refused and changes nothing`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    await addGroup(sql, waiting.id)
+    const owned = await ownedGroups(sql, waiting.id)
+    expect(owned.length).toBe(2)
+    // Only the later one: the earlier group would move before a check made group by group.
+    await join(sql, owned[1], other.id)
+    const before = await memberships(sql)
+
+    const refused = await waiting.switchTo({ choice: `move` })
+
+    expect(refused.status).toBe(409)
+    expect(checkedError(refused.body).code).toBe(`conflict`)
+    expect(checkedError(refused.body).message).toBe(
+      `That account is already a member of one of your groups, so your groups cannot be moved. ` +
+        `Your guest account was not changed. Leave that group with the other account, then try again.`,
+    )
+    const [{ isGuest }] = await sql<{ isGuest: boolean }[]>`
+      SELECT guest_since IS NOT NULL AS "isGuest" FROM users WHERE id = ${waiting.id}
+    `
+    expect(isGuest).toBe(true)
+    expect(await ownedGroups(sql, waiting.id)).toEqual(owned)
+    expect(await memberships(sql)).toEqual(before)
+    const { guest: kept, sessions } = await state(sql, waiting.id, other.id)
+    expect({ kept, sessions }).toEqual({ kept: 1, sessions: 0 })
+  })
+})
+
+Deno.test(`deleting the guest's data still names the group the other account is a member of`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    const [groupId] = await ownedGroups(sql, waiting.id)
+    await join(sql, groupId, other.id)
+
+    const refused = await waiting.switchTo({ choice: `delete` })
+
+    expect(refused.status).toBe(409)
+    expect(checkedError(refused.body).message).toBe(
+      `The groups could not be moved. Your guest account was not changed. Try again.`,
+    )
+    expect(checkedError(refused.body).details).toMatchObject({ blockers: [{ groupId }] })
+  })
+})
+
+Deno.test(`a deleted group the other account is a member of does not stop the move`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    const [live] = await ownedGroups(sql, waiting.id)
+    await join(sql, await addGroup(sql, waiting.id, true), other.id)
+
+    const switched = await waiting.switchTo({ choice: `move` })
+
+    expect(switched.status).toBe(200)
+    expect(switched.body.movedGroups).toBe(1)
+    expect(await ownedGroups(sql, other.id)).toEqual([live])
+  })
+})
+
+Deno.test(`a blocked target with an authenticator app is refused before any code is checked`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target()
+    const waiting = await guest(other)
+    await sql`UPDATE users SET blocked_at = now() WHERE id = ${other.id}`
+
+    const refused = await waiting.switchTo({ choice: `move`, otp: wrongCode() })
+
+    expect(refused.status).toBe(410)
+    expect(checkedError(refused.body).message).toBe(
+      `That account cannot be signed in to right now.`,
+    )
+    const { failures } = await state(sql, waiting.id, other.id)
+    expect(failures).toBe(0)
+  })
+})
+
 Deno.test(`wrong codes from fresh guests lock the target, and then even the right code is refused`, async () => {
   await withFixture(async ({ sql, target, guest }) => {
     const other = await target()

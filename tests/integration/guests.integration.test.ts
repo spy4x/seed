@@ -761,6 +761,26 @@ Deno.test("the clean-up deletes empty guests after a week and idle ones after a 
   })
 })
 
+Deno.test("the clean-up keeps an empty guest who is a member of someone else's group", async () => {
+  await withFixture(async (fixture) => {
+    const member = await startGuest(fixture)
+    await startGuest(fixture)
+    const fullId = await fixture.account("ada@example.com")
+    const groupId = uuidV7()
+    await fixture.sql`
+      INSERT INTO groups (id, name, owner_user_id) VALUES (${groupId}, 'Theirs', ${fullId})
+    `
+    await fixture.sql`
+      INSERT INTO group_members (group_id, user_id, role)
+      VALUES (${groupId}, ${fullId}, 4), (${groupId}, ${member.userId}, 1)
+    `
+
+    expect(await cleanUpGuests(fixture.sql, new Date(Date.now() + 8 * DAY_MS))).toBe(1)
+    const left = await fixture.sql<{ id: number }[]>`SELECT id FROM users ORDER BY id`
+    expect(left.map((row) => row.id)).toEqual([member.userId, fullId].sort((a, b) => a - b))
+  })
+})
+
 Deno.test("the hourly limit refuses a sixth guest from one network with the wait", async () => {
   const entries = new Map<string, unknown>()
   const limits = createAuthRateLimits({

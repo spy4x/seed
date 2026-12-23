@@ -136,6 +136,8 @@ export function createGuestRoute(
               message: GUEST_ANSWERS.unavailable,
               status: 410,
             })
+          case GuestSwitchOutcome.AlreadyMember:
+            return errorResponse(c, `conflict`, { message: GUEST_ANSWERS.alreadyMember })
           case GuestSwitchOutcome.Blocked:
             return errorResponse(c, `conflict`, {
               message: GUEST_ANSWERS.notMoved,
