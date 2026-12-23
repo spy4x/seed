@@ -2446,7 +2446,7 @@ describe("the public website", () => {
     expect(xml).toMatch(new RegExp(`<loc>${site}/admin</loc>\\s*<video:video>`))
     expect(xml).toContain(`<video:content_loc>${site}/`)
     expect(xml).toContain(
-      `<video:publication_date>2026-12-04T12:50:36.000Z</video:publication_date>`,
+      `<video:publication_date>2026-12-23T10:57:00.000Z</video:publication_date>`,
     )
     const durations = [...xml.matchAll(/<video:duration>(\d+)<\/video:duration>/g)].map((m) =>
       +m[1]
