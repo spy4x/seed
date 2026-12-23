@@ -46,6 +46,7 @@ import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { useCommandMiddleware } from "../cqrs/command-middleware.ts"
 import { createEntitlementGate } from "../cqrs/entitlement-gate.ts"
+import { createGuestGate } from "../cqrs/guest-gate.ts"
 import { ENTITLEMENT_NEEDS } from "../cqrs/entitlement-needs.ts"
 import { createSessionGate } from "../cqrs/session-gate.ts"
 import { tokenMessagesOf, TokenNeed } from "../cqrs/token-scope.ts"
@@ -280,6 +281,7 @@ function buildApp(
   const commands = new CommandBus()
   commands.use(sessionGate)
   useCommandMiddleware(commands, {
+    guests: createGuestGate({ isGuest: () => Promise.resolve(false) }),
     idempotency: createIdempotencyMiddleware({ store: new MemoryIdempotencyStore({}) }),
     entitlements: createEntitlementGate({
       billingEnabled: true,

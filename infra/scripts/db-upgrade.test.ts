@@ -8,10 +8,10 @@ import {
   type RowCounts,
   runUpgrade,
   unexpectedRestoreErrors,
-  UpgradeFailedError,
-  type UpgradeHost,
   type UpgradeCheck,
   upgradeCheck,
+  UpgradeFailedError,
+  type UpgradeHost,
   type UpgradeState,
   type UpgradeSteps,
 } from "./db-upgrade.ts"
@@ -432,7 +432,9 @@ Deno.test("fetching the image builds the db service only, fetching its base, and
   await engineSteps(VALUES, DUMP, h).pull()
   expect(h.ran).toEqual(["build --pull db"])
   const offline = host({ show: () => 1 })
-  await expect(engineSteps(VALUES, DUMP, offline).pull()).rejects.toThrow("build --pull db failed (exit 1)")
+  await expect(engineSteps(VALUES, DUMP, offline).pull()).rejects.toThrow(
+    "build --pull db failed (exit 1)",
+  )
 })
 
 Deno.test("the old Postgres is stopped with time to finish, then the new one starts alone and must answer as 19", async () => {
@@ -472,7 +474,9 @@ Deno.test("on a server whose network Compose would recreate, every container is 
       ? { stdout: "190000\n" }
       : {}
   const recreated = host({
-    capture: answers({ stderr: " Network shop_default Removing \n Network shop_default Removed \n" }),
+    capture: answers({
+      stderr: " Network shop_default Removing \n Network shop_default Removed \n",
+    }),
   })
   await engineSteps(VALUES, DUMP, recreated).startNewPostgres()
   expect(recreated.ran.slice(0, 4)).toEqual([
@@ -483,7 +487,9 @@ Deno.test("on a server whose network Compose would recreate, every container is 
   ])
 
   // A dry run that fails proves nothing, whatever it printed: the upgrade goes on as before.
-  const unknown = host({ capture: answers({ code: 1, stderr: " Network shop_default Removing \n" }) })
+  const unknown = host({
+    capture: answers({ code: 1, stderr: " Network shop_default Removing \n" }),
+  })
   await engineSteps(VALUES, DUMP, unknown).startNewPostgres()
   expect(unknown.ran.filter((line) => line.includes("down"))).toEqual([])
 })

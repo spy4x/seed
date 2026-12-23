@@ -81,6 +81,9 @@ const PLAN_ROTA: readonly (`active` | `canceled` | `ending` | `past_due` | `tria
   `trial`,
 ]
 
+/** The place in {@link PLAN_ROTA} of the `active` group that started paying this week. */
+const NEW_PAYER_RANK = 7
+
 /** How often each kind of person signs in, per day: the share and the chance a day. */
 const HABITS = [
   { share: 0.25, perDay: 0.75, days: Infinity },
@@ -269,8 +272,12 @@ function fakeSubscriptions(tools: Tools, groups: readonly FakeGroup[]): FakeSubs
         paymentsAgo: [],
       }
     }
-    const since = Math.max(2 * DAY, createdAgo - int(1, 10) * DAY)
-    const endedAgo = kind === `canceled` ? int(8, 20) * DAY : 0
+    // One group upgraded this week and one cancelled this week, so the dashboard's Retention
+    // section shows new paying and cancelled groups.
+    const since = rank === NEW_PAYER_RANK
+      ? int(2, 6) * DAY
+      : Math.max(2 * DAY, createdAgo - int(1, 10) * DAY)
+    const endedAgo = kind === `canceled` ? int(3, 6) * DAY : 0
     const paymentsAgo: number[] = []
     for (let at = since; at > endedAgo; at -= MONTH) paymentsAgo.push(at)
     const nextIn = MONTH - (since % MONTH)

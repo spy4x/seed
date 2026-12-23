@@ -44,6 +44,7 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `libs/server/blog/seed-posts/en/hello.md`,
       `e2e/fixtures/app.ts`,
       `apps/mpa/testdata/post-figures/a.json`,
+      `infra/scripts/db-migrate.ts`,
       `infra/scripts/test.ts`,
       `infra/scripts/test-integration.ts`,
     ]
