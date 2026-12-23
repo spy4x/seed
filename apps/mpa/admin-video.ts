@@ -41,7 +41,7 @@ export const ADMIN_VIDEO = {
     `Billing shows €477.00 a month from seven paying groups, one of them past due. The operator opens Running club, whose history shows a refunded payment with the operator's note.`,
     `Newsletter shows 90 subscribers, 44 who joined in the last 30 days, 3 issues sent and a chart of the list growing.`,
     `Blog lists the newest posts with their sharing status: a scheduled one, a draft, and published ones in English, Japanese, Portuguese and Spanish.`,
-    `Jobs lists the work the server does in the background, such as password reset emails that are done and scheduled jobs, with each run's attempts.`,
+    `Jobs lists the work the server does in the background, such as a password reset email that is done and scheduled jobs, with each run's attempts.`,
     `System says everything is working: the database, the cache, the file store and the job queue are all OK. It then zooms in on the API's build: version main, commit a4dc3b9a8dc7.`,
     `An end card: "Free and MIT-licensed. The code is on GitHub."`,
   ],
