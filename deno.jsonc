@@ -45,6 +45,9 @@
     "./libs/ui"
   ],
   "nodeModulesDir": "auto",
+  // Frozen so that no command rewrites deno.lock unasked. A deliberate dependency change runs
+  // `deno install --frozen=false`.
+  "lock": { "frozen": true },
   "allowScripts": ["npm:@tailwindcss/oxide@4.1.18"],
   // `@deno/loader` 0.5.0, which the Vite dev servers resolve through, ignores the globs and matches
   // only exact names, so every @spy4x package in deno.lock is listed too.
@@ -244,7 +247,7 @@
       "description": "Lists outdated dependencies"
     },
     "deps:update": {
-      "command": "deno outdated -r -u -i",
+      "command": "deno outdated -r -u -i --frozen=false",
       "description": "Updates outdated dependencies, asking for each"
     },
     "update:ubuntu": {
@@ -447,20 +450,12 @@
       "description": "Opens the report of the last browser test run"
     },
     "fix": {
-      "command": "echo 'Fixes applied!'",
-      "description": "Run all fixes",
-      "dependencies": [
-        "lint:fix",
-        "fmt:fix"
-      ]
+      "command": "deno task lint:fix && deno task fmt:fix",
+      "description": "Run all fixes"
     },
     "fix-n-check": {
-      "command": "echo 'Fixes applied and checks passed!'",
-      "description": "Run all fixes and checks",
-      "dependencies": [
-        "fix",
-        "check"
-      ]
+      "command": "deno task fix && deno task check",
+      "description": "Run all fixes and checks"
     },
     // #endregion Checks
 
@@ -536,7 +531,8 @@
     "@spy4x/server": "jsr:@spy4x/server@1.150.0",
     "@spy4x/realtime": "jsr:@spy4x/realtime@1.150.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
-    // version check test; declared here so a bump's `deno install` keeps it in deno.lock
+    // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
+    // deno.lock
     "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.150.0",
     "@spy4x/email": "jsr:@spy4x/email@1.150.0",

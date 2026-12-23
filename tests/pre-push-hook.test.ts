@@ -128,6 +128,7 @@ Deno.test(`a stale deno.lock refuses the push before the check runs`, () =>
     expect(push.code).not.toBe(0)
     expect(push.output).toContain(`Push refused: deno install --frozen failed`)
     expect(push.output).toContain(`network or a stale deno.lock`)
+    expect(push.output).toContain("run `deno install --frozen=false`")
     expect(await repo.installs()).toEqual([FROZEN_INSTALL, FROZEN_INSTALL, FROZEN_INSTALL])
     expect(await repo.sleeps()).toEqual([`10`, `30`])
     expect(await repo.calls()).toEqual([])

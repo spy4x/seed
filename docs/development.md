@@ -86,6 +86,12 @@ sessions cannot overload the machine; `HEAVY_SH` names another limiter. Elsewher
 the command runs plainly. A call inside a slot, such as the pre-push hook under `ship.sh`, runs at
 once, and a limiter that finds no slot in time exits 75.
 
+`deno.lock` is frozen (`lock.frozen` in `deno.jsonc`), so no command rewrites it unasked. A command
+that needs a package the lock lacks, and every `deno task` after an import or version changes in a
+manifest, fails with "The lockfile is out of date". To change the lock on purpose, run
+`deno task deps:update`, or `deno install --frozen=false` after editing a manifest by hand, and
+commit `deno.lock`.
+
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
@@ -185,8 +191,9 @@ that repository linked into Seed's workspace:
 2. Set every `@spy4x/preact-*` version in Seed to the checkout's version (the `version` in its
    `ui/deno.json`): the `jsr:` imports in `deno.jsonc` and the lint plugin in `apps/mpa/deno.json`
    and `libs/ui/deno.json`. Deno ignores a link whose version does not match.
-3. Run the task you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The
-   build then reads the checkout's files.
+3. Run `deno install --frozen=false`, since these edits make `deno.lock` out of date, then the task
+   you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The build then reads the
+   checkout's files.
 4. Undo all three edits before you commit, and restore `deno.lock` with
    `git checkout -- deno.lock`.
 
