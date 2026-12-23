@@ -95,7 +95,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 
 | File                                    | What it holds                                                      |
 | --------------------------------------- | ------------------------------------------------------------------ |
-| `apps/api/features/notes/operations.ts` | Every operation by name: parse, dispatch (buses: see `switch.ts`)  |
+| `apps/api/features/notes/operations.ts` | Every operation by name: parse the payload, dispatch               |
 | `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it     |
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
