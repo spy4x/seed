@@ -22,7 +22,7 @@ const PROFILED = [`admin`, `mpa`]
 const UNPUBLISHED = [`sourcemaps`]
 
 interface Service {
-  build?: { context?: string; dockerfile?: string }
+  build?: { context: string; dockerfile?: string }
   profiles?: string[]
 }
 
@@ -51,7 +51,7 @@ async function composeDockerfiles(): Promise<Record<string, string>> {
   const dockerfiles: Record<string, string> = {}
   for (const [name, { build, profiles }] of Object.entries(merged)) {
     if (!build || UNPUBLISHED.includes(name) || (profiles && !PROFILED.includes(name))) continue
-    dockerfiles[name] = join(COMPOSE_DIR, build.context ?? `.`, build.dockerfile ?? `Dockerfile`)
+    dockerfiles[name] = join(COMPOSE_DIR, build.context, build.dockerfile ?? `Dockerfile`)
   }
   return dockerfiles
 }
