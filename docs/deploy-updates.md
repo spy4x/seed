@@ -64,6 +64,11 @@ The deploy stops when one of the first two is empty.
   the database container, Compose stops PgBouncer first and starts it again once Postgres is
   healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
   the deploy.
+- When the product does not start (say the API stops once while it boots), the deploy starts it
+  again every 10 seconds for up to 2 minutes. It does not retry after a failed migration or build.
+  After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
+  admin app on their own, so they are not left down, and the deploy still fails. The same happens in
+  development with `deno task compose up -d`.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
   with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
   whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.

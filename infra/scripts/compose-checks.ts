@@ -38,6 +38,9 @@ export const PRODUCT_SERVICES: readonly string[] = [
   `admin`,
 ]
 
+/** The pages people open. A failed product start still starts those of them that are not up. */
+export const FRONT_SERVICES: readonly string[] = [`spa`, `mpa`, `admin`]
+
 /** The only flags a staged start understands; anything else runs as one command, as before. */
 const STAGED_FLAGS = [`-d`, `--detach`, `--build`, `--remove-orphans`]
 
