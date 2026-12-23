@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures/stack.ts"
-import { gotoApp, openProfile, signIn, submitAuthForm } from "./fixtures/app.ts"
+import { gotoApp, openProfile, signedInHome, submitAuthForm } from "./fixtures/app.ts"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 
 const apiBase = "http://app.localhost"
@@ -136,7 +136,11 @@ test.describe("auth profile ws push flow", () => {
       await signInPage()
       await expect(page.locator("[data-e2e=last-sign-in]")).toHaveCount(0)
 
-      await signIn(page, email, password)
+      // The page is already open: `signIn` would load it again, and on a slow CI host the loads use
+      // up the test's time limit.
+      await page.locator("[data-e2e=auth-form-login]").fill(email)
+      await page.locator("[data-e2e=auth-form-password]").fill(password)
+      await submitAuthForm(page, signedInHome(), page.locator("[data-e2e=shell-ws-status]"))
       // The app asks the API which method the session used and keeps the answer. Signing out
       // before it arrived would keep nothing, so the spec waits for it.
       await expect.poll(() => page.evaluate(() => localStorage.getItem("last-sign-in")))
