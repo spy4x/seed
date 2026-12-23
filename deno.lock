@@ -118,7 +118,6 @@
     "npm:@preact/signals@^2.5.1": "2.5.1_preact@10.29.8",
     "npm:@scure/base@2": "2.5.1",
     "npm:@tailwindcss/vite@4.1.18": "4.1.18_vite@7.3.8",
-    "npm:@types/babel__core@7.20.5": "7.20.5",
     "npm:arktype@2.2.3": "2.2.3",
     "npm:fake-indexeddb@6.2.5": "6.2.5",
     "npm:fflate@0.8.3": "0.8.3",
@@ -1559,35 +1558,6 @@
         "vite"
       ]
     },
-    "@types/babel__core@7.20.5": {
-      "integrity": "sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==",
-      "dependencies": [
-        "@babel/parser",
-        "@babel/types",
-        "@types/babel__generator",
-        "@types/babel__template",
-        "@types/babel__traverse"
-      ]
-    },
-    "@types/babel__generator@7.27.0": {
-      "integrity": "sha512-ufFd2Xi92OAVPYsy+P4n7/U7e68fex0+Ee8gSG9KX7eo084CWiQ4sdxktvdl0bOPupXtVJPY19zk6EwWqUQ8lg==",
-      "dependencies": [
-        "@babel/types"
-      ]
-    },
-    "@types/babel__template@7.4.4": {
-      "integrity": "sha512-h/NUaSyG5EyxBIp8YRxo4RMe2/qQgvyowRwVMzhYhBCONbW8PUsg4lkFMrhgZhUe5z3L3MiLDuvyJ/CaPa2A8A==",
-      "dependencies": [
-        "@babel/parser",
-        "@babel/types"
-      ]
-    },
-    "@types/babel__traverse@7.28.0": {
-      "integrity": "sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q==",
-      "dependencies": [
-        "@babel/types"
-      ]
-    },
     "@types/estree@1.0.9": {
       "integrity": "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg=="
     },
@@ -2447,8 +2417,6 @@
     "dependencies": [
       "jsr:@hectorm/otpauth@9.5.2",
       "jsr:@hono/hono@4.13.8",
-      "jsr:@iuioiua/redis@1.1.10",
-      "jsr:@libs/qrcode@3.1.0",
       "jsr:@spy4x/billing@1.150.0",
       "jsr:@spy4x/email@1.154.0",
       "jsr:@spy4x/integrations@1.150.0",
@@ -2511,10 +2479,8 @@
         "dependencies": [
           "jsr:@spy4x/platform@1.154.0",
           "jsr:@spy4x/server@1.149.0",
-          "jsr:@std/media-types@1.1.0",
           "npm:@deno/vite-plugin@2.0.4",
           "npm:@tailwindcss/vite@4.1.18",
-          "npm:@types/babel__core@7.20.5",
           "npm:preact@10.29.8",
           "npm:tailwindcss@4.1.18",
           "npm:vite@7.3.8"

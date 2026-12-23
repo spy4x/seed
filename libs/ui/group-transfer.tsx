@@ -203,10 +203,12 @@ export function GroupTransferForm(
   )
 }
 
-/** The members the owner may hand the group to: everyone but the owner. */
+/** The members the owner may hand the group to: everyone but the owner and those waiting. */
 export function transferCandidates(
   role: GroupRole,
   members: readonly GroupMemberRow[] | null,
 ): GroupMemberRow[] {
-  return (members ?? []).filter((member) => canTransfer(role, member.role))
+  return (members ?? []).filter((member) =>
+    !member.waitingForDeletion && canTransfer(role, member.role)
+  )
 }

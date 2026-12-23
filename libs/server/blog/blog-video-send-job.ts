@@ -18,9 +18,9 @@ export type VideoSendResult = { url: string } | { problem: string }
 /**
  * Sends one video to one channel of its kind.
  *
- * Each sender must be idempotent: a run that dies after the channel took the video but before
- * the send row was written is retried, and the retry calls the sender again with the same send.
- * A sender asks its channel first, or passes `input.video.id` and the cut as an idempotency key.
+ * The job marks the send before it calls the sender, and fails a marked send instead of calling
+ * again, so a sender is called at most once per send and need not be idempotent. A sender that
+ * throws leaves the send marked: the retry fails it for the operator to check the channel.
  */
 export type VideoSender = (input: VideoSendInput) => Promise<VideoSendResult>
 
@@ -31,38 +31,54 @@ export interface BlogVideoSendJobDeps {
   senders: Partial<Record<BlogChannelKind, VideoSender>>
 }
 
+const CUT_OFF = `An earlier run stopped before the channel answered and may have sent the video. ` +
+  `Check the channel before sending it again.`
+
 /**
- * The job, about one `post_video_sends` row. It locks the row for the whole send, so a withdraw
- * waits for a send in flight, and sends only a queued row whose video is still approved at the
- * same cut on a channel that is not archived; any other queued row is marked withdrawn. A sender
- * that throws fails the run, and the job system tries again later (docs/jobs.md).
+ * The job, about one `post_video_sends` row, in two short transactions around the call, so no row
+ * lock is held while a large file uploads. The first fails a queued row an earlier run already
+ * marked attempted, before any other check. It marks withdrawn a queued row whose video is no
+ * longer approved at the same cut, or whose channel is archived, and marks any other row attempted
+ * before the call. The second settles the row as sent or failed. A sender that throws fails the
+ * run, and the retry fails the send (docs/jobs.md).
  */
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
   return async (event) => {
-    await sql.begin(async (tx) => {
+    const claimed = await sql.begin(async (tx) => {
       const rows = postVideoSendRows(tx)
       const send = await rows.lockSend(event.aggregateId)
-      if (!send || send.status !== PostVideoSendStatus.QUEUED) return
+      if (!send || send.status !== PostVideoSendStatus.QUEUED) return null
+      // Checked first: a send that may be on the channel is never quietly withdrawn.
+      if (send.attemptedAt) {
+        await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: CUT_OFF })
+        return null
+      }
       const { channel, post, video } = send
       if (
         video.status === PostVideoStatus.DRAFT || video.cutVersion !== send.cutVersion ||
         channel.archived
       ) {
         await rows.settle(send.id, PostVideoSendStatus.WITHDRAWN)
-        return
+        return null
       }
       const sender = senders[channel.kind]
       if (!sender) {
         await rows.settle(send.id, PostVideoSendStatus.FAILED, {
           error: `No sender for ${channel.kind} channels`,
         })
-        return
+        return null
       }
-      const result = await sender({ channel, post, video })
+      await rows.markAttempted(send.id)
+      return { id: send.id, sender, input: { channel, post, video } }
+    })
+    if (!claimed) return
+    const result = await claimed.sender(claimed.input)
+    await sql.begin(async (tx) => {
+      const rows = postVideoSendRows(tx)
       if (`url` in result) {
-        await rows.settle(send.id, PostVideoSendStatus.SENT, { url: result.url })
+        await rows.settle(claimed.id, PostVideoSendStatus.SENT, { url: result.url })
       } else {
-        await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: result.problem })
+        await rows.settle(claimed.id, PostVideoSendStatus.FAILED, { error: result.problem })
       }
     })
   }
