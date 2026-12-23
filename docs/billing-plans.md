@@ -134,12 +134,14 @@ group back on Free can still demote an admin it made on Pro.
 write that adds to the count is refused, until the group is under the cap or upgrades.
 
 **A cap of 0 leaves the action out.** In the SPA, a group whose plan has `maxNotes` 0 gets no New
-note (no header button, no `n`, no button in the empty list, no first step to write a note); its
-owner gets "Choose a plan" in the empty list instead, unless the app sells nothing. `maxMembers` 1
-drops the first step to invite someone, and `maxAttachments` or `storageBytes` 0 drops Attach files
-and the palette's Attach (`planRefusalsOf`, `usePlanRefusals`). The group's billing is read only
-when the catalog has such a cap; until it is read, or when the read fails, every action shows and
-the server still refuses.
+note (no header button, no `n`, no button in the empty list, no first step to write a note, no row
+in the palette), no Import notes in the page menu or the palette, no Duplicate for an open note, and
+no Restore or Undo for a deleted one; its tags stay. The owner gets "Choose a plan" in the empty
+list instead, unless the app sells nothing or the owner is a guest. `maxMembers` 1 drops the first
+step to invite someone, and `maxAttachments` or `storageBytes` 0 drops Attach files, Retry on a
+failed upload and the palette's Attach; files already on a note stay listed and removable
+(`planRefusalsOf`, `usePlanRefusals`). The group's billing is read only when the catalog has such a
+cap; until it is read, or when the read fails, every action shows and the server still refuses.
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.

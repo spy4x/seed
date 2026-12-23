@@ -273,6 +273,18 @@ describe(`note attachments section`, () => {
     expect(has(`[data-e2e=note-attachments]`)).toBe(false)
   })
 
+  it(`offers Retry on a failed upload, but not when the plan's file cap is 0`, async () => {
+    const failed = { ...png, status: `failed` as const }
+    await mount(<RecordAttachments {...base} items={[failed]} />)
+    expect(has(`[aria-label="Retry tickets.png"]`)).toBe(true)
+
+    await act(() =>
+      render(<RecordAttachments {...base} canAttach={false} items={[failed]} />, root!)
+    )
+    expect(root!.textContent).toContain(`tickets.png`)
+    expect(has(`[aria-label="Retry tickets.png"]`)).toBe(false)
+  })
+
   it(`says in words, not only in colour, that the group's room is almost full`, async () => {
     await mount(<RecordAttachments {...base} usage={{ ...base.usage!, files: 90 }} />)
     expect(find(`[data-e2e=note-attachments-quota]`).textContent).toBe(

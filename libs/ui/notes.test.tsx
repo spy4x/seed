@@ -408,6 +408,13 @@ describe("NotesScreen", () => {
     expect(count("[data-e2e=notes-import]")).toBe(0)
   })
 
+  it("offers no Import notes in the menu when the plan's note cap is 0, and keeps the tags", async () => {
+    await mount(<NotesScreen {...listDefaults} canCreate={false} />)
+    await click("[data-e2e=notes-menu]")
+    expect(count("[data-e2e=notes-tags]")).toBe(1)
+    expect(count("[data-e2e=notes-import]")).toBe(0)
+  })
+
   it("shows a viewer the notes with no way to add, move or delete one", async () => {
     const html = renderToString(<NotesScreen {...listDefaults} group={viewerOfTeam} />)
 
@@ -1011,6 +1018,13 @@ describe("NotesScreen deleted notes", () => {
 
   it("shows a viewer the deleted notes with no Restore", () => {
     const html = renderToString(<NotesScreen {...deletedDefaults} group={viewerOfTeam} />)
+
+    expect(html).toContain("Trip")
+    expect(html).not.toContain(`data-e2e="note-restore"`)
+  })
+
+  it("shows the deleted notes with no Restore when the plan's note cap is 0", () => {
+    const html = renderToString(<NotesScreen {...deletedDefaults} canCreate={false} />)
 
     expect(html).toContain("Trip")
     expect(html).not.toContain(`data-e2e="note-restore"`)

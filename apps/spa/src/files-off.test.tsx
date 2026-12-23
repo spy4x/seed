@@ -152,7 +152,7 @@ async function editorPage(
     render(<Router hook={hook}>{<NoteEditorView planSources={planSources} />}</Router>, root!)
   )
   await act(() => new Promise((done) => setTimeout(done, 0)))
-  // The plan's read in flight, which `load` shares, has answered once this has.
+  // One more read of the plan, so the page has drawn the answer.
   if (planSources?.billing) await act(() => planSources.billing!.load(`g-1`))
   const shown = {
     attachments: root.querySelector(`[data-e2e=note-attachments]`) !== null,

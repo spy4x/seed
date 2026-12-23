@@ -39,16 +39,18 @@ const FILTER_PARAMS = ["tag", "match", "author", "mine"]
  * `?mine=1`, `?sort=created|title` and `?dir=asc|desc`, the last only when it is not the order's
  * own direction. Writing happens on a note's own page, see `NoteEditorView`.
  *
- * A plan whose note cap is 0 gets no New note; its owner gets "Choose a plan" in the empty list
- * instead, unless the app sells nothing (the iOS app) or the person is a guest, as on the overview.
- * `planSources` is where that plan is read, which tests replace.
+ * A plan whose note cap is 0 gets no New note, Import, Restore or Undo of a delete, since each makes
+ * a note; its owner gets "Choose a plan" in the empty list instead, unless the app sells nothing (the
+ * iOS app) or the person is a guest, as on the overview. `planSources` is where that plan is read,
+ * which tests replace.
  */
 export function NotesView({ planSources }: { planSources?: PlanRefusalSources } = {}) {
   const [path, navigate] = useLocation()
   const t = useAppText()
   const store = notesStore
-  useUndoToast(store)
   const groupId = selectionStore.groupId.value
+  const refused = usePlanRefusals(groupId, planSources)
+  useUndoToast(store, !refused.notes)
   useEffect(() => {
     if (groupId) {
       void store.open(groupId, null)
@@ -148,7 +150,6 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
   const moveTargets = membership && canWrite(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
     : []
-  const refused = usePlanRefusals(groupId, planSources)
   const choosePlan = refused.notes && membership?.role === GroupRole.OWNER && sellingOn() &&
     !isGuestSession()
   return (

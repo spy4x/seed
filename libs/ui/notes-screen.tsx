@@ -141,8 +141,8 @@ export interface NotesScreenProps {
    */
   singleKeys?: boolean
   /**
-   * Whether the group's plan lets a note be written; left out, it does. `false` (its note cap is 0)
-   * leaves New note out of the header and the empty list.
+   * Whether the group's plan lets a note be made; left out, it does. `false` (its note cap is 0)
+   * leaves out New note, in the header and the empty list, Import, and Restore of a deleted note.
    */
   canCreate?: boolean
   /**
@@ -200,8 +200,8 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const onDelete = group?.canWrite ? props.onDelete : undefined
   const deletedMode = Boolean(props.showDeleted && props.onShowDeletedChange)
   const deletedNotes = props.deletedNotes ?? []
-  const onRestore = group?.canWrite ? props.onRestore : undefined
   const canCreate = Boolean(group?.canWrite) && props.canCreate !== false
+  const onRestore = canCreate ? props.onRestore : undefined
   const choosePlanHref = group?.canWrite && !canCreate ? props.choosePlanHref ?? null : null
   const rows = deletedMode ? deletedNotes : notes
   const [selecting, setSelecting] = useState(false)
@@ -418,7 +418,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
                 {t.t(`Notes.select`)}
               </DropdownItem>
             )}
-            {group.canWrite && !selecting && (
+            {canCreate && !selecting && (
               <DropdownItem
                 href={IMPORT_PATHS.new(NOTE_IMPORT_KIND.id)}
                 navigate={navigate}

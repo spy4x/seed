@@ -652,6 +652,18 @@ describe("SearchPalette", () => {
     ])
   })
 
+  it("offers no New note where the group's plan lets none be made, and still searches its notes", async () => {
+    const { asked } = await mount({ newNote: false })
+    await open()
+
+    const before = listed()
+    await fill("groceries")
+    await until(quickCreateListed)
+
+    expect([...before, ...listed()].filter((row) => row.startsWith("New note"))).toEqual([])
+    expect(asked).not.toEqual([])
+  })
+
   it("does not search notes for a single character, but still matches groups", async () => {
     const { asked } = await mount()
     await open()

@@ -55,8 +55,8 @@ function openDownload(url: string, type: string): void {
  * unsaved text, or with a file not uploaded yet, asks first.
  *
  * A plan whose file or storage cap is 0 gets no "Attach files" and no palette command to attach;
- * files already on the note stay listed. `planSources` is where that plan is read, which tests
- * replace.
+ * files already on the note stay listed. One whose note cap is 0 gets no Duplicate. `planSources` is
+ * where that plan is read, which tests replace.
  */
 export function NoteEditorView(
   { noteId = null, planSources }: { noteId?: string | null; planSources?: PlanRefusalSources },
@@ -120,7 +120,9 @@ export function NoteEditorView(
   // The palette offers what the page offers: a reader of a note can only copy its link.
   const shownId = editing?.id ?? null
   const canMove = moveTargets.length > 0
-  const canAttach = !usePlanRefusals(groupId, planSources).attachments
+  const refused = usePlanRefusals(groupId, planSources)
+  const canAttach = !refused.attachments
+  const newNote = !refused.notes
   useEffect(() => {
     noteEditorPageActions.value = offeredNoteActions({
       canWrite: writable,
@@ -128,6 +130,7 @@ export function NoteEditorView(
       creating,
       canMove,
       files: filesOn() && canAttach,
+      newNote,
     }, {
       // Focus lands on the button too, so the person is there once the chooser closes.
       attach: () => clickAfterPalette(document, document.getElementById(ATTACH_BUTTON_ID)),
@@ -148,7 +151,7 @@ export function NoteEditorView(
       move: () => openDialog(`move`),
     })
     return () => noteEditorPageActions.value = null
-  }, [writable, creating, canMove, canAttach, shownId, saved, membership?.name, t])
+  }, [writable, creating, canMove, canAttach, newNote, shownId, saved, membership?.name, t])
   // A route change focuses the loading page's heading, which the note's own heading then replaces,
   // leaving focus on the page body. Once the note shows, lost focus goes to its heading.
   const wasLoading = useRef(loading)

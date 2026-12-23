@@ -1,6 +1,6 @@
 /**
- * The notes list under a plan that lets no note be made, wired to the app's stores in a browser DOM
- * (happy-dom). The billing store answers from the test, the onboarding store holds a new account's
+ * The notes list and a note's page under a plan that lets no note be made, wired to the app's
+ * stores in a browser DOM (happy-dom). The billing store answers from the test, the onboarding store holds a new account's
  * answer, and every other read the page starts gets a refusal, so the page never reaches a server.
  */
 import "@preact/signals"
@@ -32,6 +32,8 @@ import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
 import { sessionState } from "../state/session.ts"
 import { tagsStore } from "../state/tags.ts"
+import { toasts } from "../state/toasts.ts"
+import { noteEditorPageActions, NoteEditorView } from "./NoteEditorView.tsx"
 import { NotesView } from "./NotesView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -71,6 +73,19 @@ const fresh: OnboardingStatus = {
 }
 
 const GROUP = "0190a000-0000-7000-8000-0000000000a1"
+const NOTE = {
+  id: `0190a000-0000-7000-8000-0000000000b1`,
+  groupId: GROUP,
+  title: `Groceries`,
+  body: ``,
+  tagIds: [],
+  version: 1,
+  changeSequence: `1`,
+  createdByUserId: 1,
+  updatedByUserId: 1,
+  createdAt: `2026-10-01T00:00:00.000Z`,
+  updatedAt: `2026-10-01T00:00:00.000Z`,
+}
 /** A catalog whose free plan allows nothing: no note, no file, no member but the owner. */
 const NOTHING: Plan[] = [
   {
@@ -154,6 +169,8 @@ afterEach(async () => {
   root?.remove()
   root = null
   notesStore.notes.value = []
+  notesStore.editing.value = null
+  notesStore.undo.value = null
   groupsStore.groups.value = []
   groupsStore.loading.value = true
   selectionStore.groupId.value = null
@@ -161,14 +178,16 @@ afterEach(async () => {
 })
 
 /**
- * Draws `/notes` for a person of `role` in a group whose billing answers `answer`: a read billing
- * (on the given plan), a failed read, or one that never ends. Returns the billing reads made.
+ * Draws `/notes`, or the page of the note `noteId`, for a person of `role` in a group whose billing
+ * answers `answer`: a read billing (on the given plan), a failed read, or one that never ends.
+ * Returns the billing reads made.
  */
 async function draw(
-  { role = GroupRole.OWNER, plans = NOTHING, answer = { planId: TEST_FREE_PLAN.id } }: {
+  { role = GroupRole.OWNER, plans = NOTHING, answer = { planId: TEST_FREE_PLAN.id }, noteId }: {
     role?: GroupRole
     plans?: readonly Plan[]
     answer?: { planId: string } | "fail" | "pending"
+    noteId?: string
   } = {},
 ) {
   const reads: string[] = []
@@ -184,13 +203,15 @@ async function draw(
   ]
   groupsStore.loading.value = false
   selectionStore.groupId.value = GROUP
-  const { hook } = memoryLocation({ path: "/notes" })
+  const { hook } = memoryLocation({ path: noteId ? `/notes/${noteId}` : "/notes" })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
   await act(() =>
     render(
       <Router hook={hook}>
-        <NotesView planSources={{ plans, billing }} />
+        {noteId
+          ? <NoteEditorView noteId={noteId} planSources={{ plans, billing }} />
+          : <NotesView planSources={{ plans, billing }} />}
       </Router>,
       root!,
     )
@@ -235,24 +256,54 @@ describe("NotesView under a plan that lets no note be made", () => {
     expect(has(html, `notes-choose-plan`)).toBe(false)
   })
 
+  it("offers a guest no Choose a plan", async () => {
+    const signedIn = sessionState.value
+    sessionState.value = { ...signedIn, user: { ...signedIn.user!, guestSince: new Date() } }
+    try {
+      const { html } = await draw()
+
+      expect(has(html, `note-new`)).toBe(false)
+      expect(has(html, `notes-choose-plan`)).toBe(false)
+    } finally {
+      sessionState.value = signedIn
+    }
+  })
+
   it("lists the notes with no New note", async () => {
-    notesStore.notes.value = [{
-      id: `0190a000-0000-7000-8000-0000000000b1`,
-      groupId: GROUP,
-      title: `Groceries`,
-      body: ``,
-      tagIds: [],
-      version: 1,
-      changeSequence: `1`,
-      createdByUserId: 1,
-      updatedByUserId: 1,
-      createdAt: `2026-10-01T00:00:00.000Z`,
-      updatedAt: `2026-10-01T00:00:00.000Z`,
-    }]
+    notesStore.notes.value = [NOTE]
     const { html } = await draw()
 
     expect(html).toContain(`Groceries`)
     expect(has(html, `note-new`)).toBe(false)
+  })
+
+  it("says a note was deleted, with Undo only on a plan that lets it come back", async () => {
+    const undoOffered = async (planId: string) => {
+      notesStore.undo.value = { id: NOTE.id, title: NOTE.title, until: Date.now() + 10_000 }
+      await draw({ answer: { planId } })
+      const [toast] = toasts.list.value
+      await act(() => render(null, root!))
+      return [toast.dataE2E, toast.action?.dataE2E]
+    }
+
+    expect(await undoOffered(TEST_PRO_PLAN.id)).toEqual([`note-undo-toast`, `note-undo`])
+    expect(await undoOffered(TEST_FREE_PLAN.id)).toEqual([`note-undo-toast`, undefined])
+  })
+
+  it("leaves Duplicate and Attach out of an open note's palette commands", async () => {
+    const commands = async (planId: string) => {
+      const { title, body, tagIds } = NOTE
+      const text = { title, body, tagIds }
+      notesStore.notes.value = [NOTE]
+      notesStore.editing.value = { ...text, id: NOTE.id, version: 1, conflict: false, base: text }
+      await draw({ answer: { planId }, noteId: NOTE.id })
+      const offered = Object.keys(noteEditorPageActions.value ?? {}).sort()
+      await act(() => render(null, root!))
+      return offered
+    }
+
+    expect(await commands(TEST_PRO_PLAN.id)).toEqual([`attach`, `copyLink`, `delete`, `duplicate`])
+    expect(await commands(TEST_FREE_PLAN.id)).toEqual([`copyLink`, `delete`])
   })
 
   for (

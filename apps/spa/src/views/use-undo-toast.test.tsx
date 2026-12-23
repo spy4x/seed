@@ -69,14 +69,14 @@ async function pressCtrl(
   })
 }
 
-function Host({ store }: { store: typeof notesStore }) {
-  useUndoToast(store)
+function Host({ store, canRestore }: { store: typeof notesStore; canRestore?: boolean }) {
+  useUndoToast(store, canRestore)
   return null
 }
 
-async function mount(store: typeof notesStore): Promise<void> {
+async function mount(store: typeof notesStore, canRestore?: boolean): Promise<void> {
   root = window.document.createElement("div") as unknown as HTMLElement
-  await act(() => render(<Host store={store} />, root!))
+  await act(() => render(<Host store={store} canRestore={canRestore} />, root!))
 }
 
 describe("useUndoToast", () => {
@@ -123,6 +123,19 @@ describe("useUndoToast", () => {
     })
     await pressCtrl("z")
     expect(undone).toEqual(["n1"])
+  })
+
+  it("says the note was deleted with no Undo and no key when none can come back", async () => {
+    const { store, undo, undone } = fakeStore()
+    await mount(store, false)
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+
+    const [toast] = toasts.list.value
+    expect([toast.body, toast.action]).toEqual([`"\u2068Milk\u2069" was deleted.`, undefined])
+    await pressCtrl("z")
+    expect(undone).toEqual([])
   })
 
   it("takes the toast away once the offer ends", async () => {
