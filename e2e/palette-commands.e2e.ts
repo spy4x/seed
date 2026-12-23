@@ -5,12 +5,7 @@
  * risky account commands, which only open their confirmation, and the quick-create rows, which
  * make a note, tag or group from the typed text.
  */
-import {
-  type APIRequestContext,
-  type BrowserContext,
-  type Locator,
-  type Page,
-} from "@playwright/test"
+import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -34,13 +29,20 @@ function watchActs(page: Page): string[] {
 }
 
 /**
- * Presses Ctrl K once the palette `palette` has let go of the focus. Escape or a pick hides the
- * dialog at once, but focus leaves its field only in the task of the dialog's `close` event; a press
- * before then lands inside the closed dialog, where the palette's hotkey does not fire.
+ * Waits until the palette can be opened again: no dialog is open, then one animation frame. Escape
+ * or a pick hides the dialog at once, but its `close` event arrives only with the next frame, and
+ * the palette's handler for it drops the pending search: a palette reopened and typed into before
+ * then never lists its options.
  */
-async function pressCtrlK(page: Page, palette: Locator): Promise<void> {
-  await expect.poll(() => palette.evaluate((box) => !box.contains(document.activeElement)))
+async function dialogsClosed(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.querySelector("dialog[open]") === null))
     .toBe(true)
+  await page.evaluate(() => new Promise((frame) => requestAnimationFrame(frame)))
+}
+
+/** Presses Ctrl K once the palette can be opened again. */
+async function pressCtrlK(page: Page): Promise<void> {
+  await dialogsClosed(page)
   await page.keyboard.press("Control+k")
 }
 
@@ -57,7 +59,7 @@ async function enterOpensOnly(
   opener: string,
 ): Promise<void> {
   const palette = page.locator("[data-e2e=search]")
-  await pressCtrlK(page, palette)
+  await pressCtrlK(page)
   await palette.getByRole("combobox").fill(words)
   await expect(palette.getByRole("option").first()).toHaveAccessibleName(name)
   await page.keyboard.press("Enter")
@@ -170,7 +172,7 @@ test.describe("the palette's commands", () => {
       /** Opens the palette on `on` with `words` typed, and the options it names. */
       const search = async (on: Page, words: string) => {
         const palette = on.locator("[data-e2e=search]")
-        await pressCtrlK(on, palette)
+        await pressCtrlK(on)
         await palette.getByRole("combobox").fill(words)
         return {
           palette,
@@ -367,13 +369,11 @@ test.describe("the palette's commands", () => {
       const railSearch = page.locator("[data-e2e=shell-search-rail] button")
       /** Opens the palette with Ctrl K, or with a click on the rail's Search button, and types `text`. */
       const ask = async (text: string, from: "keys" | "rail" = "keys") => {
-        // Ctrl K opens the palette only while no modal dialog is open: wait for one to finish closing.
-        await expect.poll(() =>
-          page.evaluate(() => document.querySelector("dialog[open]") === null)
-        )
-          .toBe(true)
-        if (from === "rail") await railSearch.click()
-        else await page.keyboard.press("Control+k")
+        // The rail's button too: the last palette's `close` event would drop this one's search.
+        if (from === "rail") {
+          await dialogsClosed(page)
+          await railSearch.click()
+        } else await pressCtrlK(page)
         await expect(field).toBeFocused()
         await field.fill(text)
         await expect(palette.getByRole("option").first()).toHaveAccessibleName(
