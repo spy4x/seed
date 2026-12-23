@@ -86,7 +86,8 @@ function engine(scenario: Scenario = {}) {
       const needs = NEEDS[name]
       // A dependency that failed stops the start: what was not running yet stays created.
       if (code !== 0 || (needs === "migrate" && containers.get(needs)?.exitCode !== 0)) {
-        if (containers.get(name)?.state !== "running") set(name, { state: "created" })
+        const kept = containers.get(name)?.state
+        if (kept !== "running" && kept !== "exited") set(name, { state: "created" })
         code ||= fail()
       } else if (name === "migrate") {
         const exitCode = scenario.migrate?.(starts) ?? 0
@@ -327,6 +328,18 @@ Deno.test("an API that stays down beside a running website, SPA and admin app st
   expect(await deploy(e)).toBe(7)
   expect(e.fallbacks()).toEqual([])
   expect(e.errors[0]).toContain("Not up: api (restarting).")
+})
+
+Deno.test("a website stopped with exit code 0 is started by the fallback when the API stays down", async () => {
+  const before = {
+    ...OLD,
+    api: { state: "exited", exitCode: 1 },
+    mpa: { state: "exited", exitCode: 0 },
+  }
+  const e = engine({ before, apiStops: DEAD })
+  expect(await deploy(e)).toBe(7)
+  expect(e.fallbacks()).toEqual([`${FALLBACK} mpa`])
+  expect(e.running()).toEqual(FRONT)
 })
 
 Deno.test("a fallback that fails is reported and leaves the exit code of the first failure", async () => {

@@ -231,19 +231,21 @@ export function networksToRecreate(dryRunOutput: string): string[] {
 }
 
 /**
- * The services of `started` that are not up after a start: no container, or one that is neither
- * running nor finished with exit code 0 (the one-shot `migrate`), or a running one whose health
- * check has not passed (`api (unhealthy)`, `api (starting)`). A service with no health check is up
- * when it runs.
+ * The services of `started` that are not up after a start: no container, or one that is not
+ * running, or a running one whose health check has not passed (`api (unhealthy)`,
+ * `api (starting)`). A service with no health check is up when it runs. Exit code 0 counts as up
+ * only for a service meant to finish: `migrate`, or one outside `PRODUCT_SERVICES` (an optional
+ * one-shot such as `sourcemaps`).
  */
 export function servicesNotUp(started: string[], containers: ProjectContainer[]): string[] {
   return started.flatMap((service) => {
     const own = containers.filter((container) => container.service === service)
     if (own.length === 0) return [`${service} (no container)`]
+    const finishes = service === `migrate` || !PRODUCT_SERVICES.includes(service)
     const down = own.find((container) =>
       container.state === `running`
         ? container.health !== `` && container.health !== `healthy`
-        : !(container.state === `exited` && container.exitCode === 0)
+        : !(finishes && container.state === `exited` && container.exitCode === 0)
     )
     return down ? [`${service} (${down.state === `running` ? down.health : down.state})`] : []
   })
