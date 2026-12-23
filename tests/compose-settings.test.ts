@@ -13,7 +13,7 @@ const CONFIGS_DIR = `infra/configs`
 const CONFIGS_PREFIX = `../../infra/configs/`
 
 interface ComposeService {
-  volumes?: (string | { source?: string })[]
+  volumes?: (string | { source?: string; target?: string })[]
   labels?: string[]
 }
 
@@ -37,13 +37,15 @@ Deno.test("each service that mounts a settings file names its hash in a label", 
   let mounts = 0
   for (const { file, name, service } of await definitions()) {
     for (const volume of service.volumes ?? []) {
-      const source = typeof volume === `string` ? volume.split(`:`)[0] : volume.source
+      const [source, target] = typeof volume === `string`
+        ? volume.split(`:`)
+        : [volume.source, volume.target]
       if (!source?.startsWith(CONFIGS_PREFIX)) continue
       const settings = source.slice(CONFIGS_PREFIX.length)
       if (settings === `vapid.json`) continue
       mounts++
       const variable = settingsVariable(settings)
-      const label = `settings.${settings}=\${${variable}:-}`
+      const label = `settings.${target}=\${${variable}:-}`
       if (!(variable in hashes) || !service.labels?.includes(label)) {
         missing.push(
           `${COMPOSE_DIR}/${file}: a changed ${settings} would not recreate ${name}. ` +
@@ -54,6 +56,29 @@ Deno.test("each service that mounts a settings file names its hash in a label", 
   }
   expect(missing).toEqual([])
   expect(mounts).toBeGreaterThan(0)
+})
+
+Deno.test("on a shared monitoring network, vmagent names only the files it then mounts", async () => {
+  // Compose merges both lists of the two files by key: a volume's path in the container, a label.
+  const mounted = new Map<string, string>()
+  const named = new Map<string, string>()
+  const all = await definitions()
+  for (const file of [`compose.shared.yml`, `compose.monitoring-network.yml`]) {
+    const { service } = all.find((d) => d.file === file && d.name === `vmagent`)!
+    for (const volume of service.volumes ?? []) {
+      const [source, target] = String(volume).split(`:`)
+      if (source.startsWith(CONFIGS_PREFIX)) {
+        const variable = settingsVariable(source.slice(CONFIGS_PREFIX.length))
+        mounted.set(`settings.${target}`, `\${${variable}:-}`)
+      }
+    }
+    for (const label of service.labels ?? []) {
+      const at = label.indexOf(`=`)
+      named.set(label.slice(0, at), label.slice(at + 1))
+    }
+  }
+  expect([...mounted.values()]).toContain(`\${SETTINGS_VMAGENT_SHARED_HOST_YML:-}`)
+  expect(Object.fromEntries(named)).toEqual(Object.fromEntries(mounted))
 })
 
 Deno.test("a changed settings file changes only the services that mount it", async () => {

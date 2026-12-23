@@ -253,7 +253,7 @@ services:
       - 'traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.X-Content-Type-Options=nosniff'
       - 'traefik.http.services.files-${PROJECT}.loadbalancer.server.port=3900'
       - 'traefik.docker.network=proxy'
-      - 'settings.garage.toml=${SETTINGS_GARAGE_TOML:-}'
+      - 'settings./etc/garage.toml=${SETTINGS_GARAGE_TOML:-}'
     networks:
       - default
       - proxy
@@ -285,10 +285,11 @@ services:
       - ../../.volumes/vmagent:/vmagent-data:Z
     # Compose recreates a container only when its definition changes, not when a mounted file
     # does, so each settings file's hash is part of the definition
-    # (infra/scripts/compose-settings.ts).
+    # (infra/scripts/compose-settings.ts). The label is named after the file's path in the
+    # container, so a compose file that replaces the mount replaces its hash too.
     labels:
-      - 'settings.vmagent.yml=${SETTINGS_VMAGENT_YML:-}'
-      - 'settings.vmagent-relabel.yml=${SETTINGS_VMAGENT_RELABEL_YML:-}'
+      - 'settings./etc/vmagent/scrape.yml=${SETTINGS_VMAGENT_YML:-}'
+      - 'settings./etc/vmagent/relabel.yml=${SETTINGS_VMAGENT_RELABEL_YML:-}'
     environment:
       # Read by vmagent itself, so the password is not in the command line.
       - VM_REMOTE_WRITE_PASSWORD=${VM_REMOTE_WRITE_PASSWORD:-}
@@ -374,8 +375,8 @@ services:
       - ../../infra/configs/vector.yml:/etc/vector/vector.yaml:ro,Z
       - ../../infra/configs/vector-logs.yml:/etc/vector/vector-logs.yaml:ro,Z
     labels:
-      - 'settings.vector.yml=${SETTINGS_VECTOR_YML:-}'
-      - 'settings.vector-logs.yml=${SETTINGS_VECTOR_LOGS_YML:-}'
+      - 'settings./etc/vector/vector.yaml=${SETTINGS_VECTOR_YML:-}'
+      - 'settings./etc/vector/vector-logs.yaml=${SETTINGS_VECTOR_LOGS_YML:-}'
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -505,7 +506,7 @@ services:
     volumes:
       - ../../infra/configs/alerts.yml:/etc/vmalert/alerts.yml:ro,Z
     labels:
-      - 'settings.alerts.yml=${SETTINGS_ALERTS_YML:-}'
+      - 'settings./etc/vmalert/alerts.yml=${SETTINGS_ALERTS_YML:-}'
     command:
       - '-rule=/etc/vmalert/alerts.yml'
       - '-datasource.url=http://victoriametrics:8428'
@@ -588,7 +589,7 @@ services:
       # The VictoriaMetrics and VictoriaLogs data sources.
       - ../../infra/configs/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro,Z
     labels:
-      - 'settings.grafana-datasources.yml=${SETTINGS_GRAFANA_DATASOURCES_YML:-}'
+      - 'settings./etc/grafana/provisioning/datasources/datasources.yml=${SETTINGS_GRAFANA_DATASOURCES_YML:-}'
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASS:-}
       # Grafana has no built-in VictoriaLogs data source; it downloads this plugin at first start.
@@ -694,7 +695,7 @@ services:
     volumes:
       - ../../infra/configs/glitchtip-db.sql:/setup/glitchtip-db.sql:ro,z
     labels:
-      - 'settings.glitchtip-db.sql=${SETTINGS_GLITCHTIP_DB_SQL:-}'
+      - 'settings./setup/glitchtip-db.sql=${SETTINGS_GLITCHTIP_DB_SQL:-}'
     environment:
       - PGHOST=db
       - PGUSER=${DB_USER}
@@ -788,7 +789,7 @@ services:
       - 'traefik.http.routers.errors-${PROJECT}.service=errors-${PROJECT}'
       - 'traefik.http.services.errors-${PROJECT}.loadbalancer.server.port=8000'
       - 'traefik.docker.network=proxy'
-      - 'settings.glitchtip-setup.py=${SETTINGS_GLITCHTIP_SETUP_PY:-}'
+      - 'settings./seed/glitchtip-setup.py=${SETTINGS_GLITCHTIP_SETUP_PY:-}'
     networks:
       - default
       - proxy
