@@ -10,6 +10,7 @@ import {
   ReferralSide,
   ReferralStatus,
 } from "@domain/billing"
+import { lockActiveGroup } from "@server/groups/group-store.ts"
 import type { JobHandler } from "@server/jobs/jobs.ts"
 import { periodCharge } from "./fake-payments.ts"
 import { notHandedOver } from "./seat-sync.ts"
@@ -18,14 +19,15 @@ import { notHandedOver } from "./seat-sync.ts"
  * Rewards referrals: one month of each group's own plan, as credit on its customer's balance at the
  * payment provider. The friend's group gets it after its first payment, the referrer's 31 days
  * later, once it has paid itself. A refunded or disputed first payment, or one card behind both
- * groups, refuses the referral instead.
+ * groups, refuses the referral instead. The friend's payment that counts is always the first one
+ * found, stored with its customer, even after its group changed owner.
  *
  * **Never credited twice.** A credit's row is committed before the provider is called, one per
  * referral and side, holding exactly what is sent. While the provider has not confirmed it, each run
  * sends the same customer, amount and currency again with the same idempotency key, which the
  * provider answers with the same credit, whatever became of the referral. Stripe may forget a key
- * after 24 hours, so after {@link RESEND_MS} the row is marked failed, an error names it for an
- * operator, and nothing sends it again.
+ * after 24 hours, so a row {@link RESEND_MS} old is never sent again: the next run marks it failed,
+ * and an error names it for an operator.
  *
  * @module
  */
@@ -36,7 +38,7 @@ export const REFERRAL_REWARDS_JOB = `billing.referral-rewards`
 /** How long after the friend's first payment the referrer is rewarded. */
 const REFERRER_WAIT_MS = 31 * ONE_DAY_IN_MILLISECONDS
 
-/** How long an unconfirmed credit is sent again: an hour less than Stripe keeps its key. */
+/** How long an unconfirmed credit is sent again: an hour less than Stripe surely keeps its key. */
 const RESEND_MS = 23 * 3_600_000
 
 /** How long a run starts new work: a worker holds a job for 60 seconds, a provider call takes 10. */
@@ -56,15 +58,19 @@ interface StartedCredit {
   /** A `BIGINT`, which the driver reads as text. */
   amount: string
   currency: string
+  startedAt: Date
 }
 
 /** One side of a pending referral that may be rewarded now. */
 interface DueSide {
   referralId: string
   side: ReferralSide
+  groupId: string
   firstPaidAt: Date | null
   /** The customer to credit. */
   customerId: string
+  /** The customer whose first payment earns this credit: the one above, or the friend's that paid. */
+  payerId: string
   planId: string | null
   quantity: number | null
   /** The customer whose first payment is compared: the referrer's, or the friend's that paid. */
@@ -151,6 +157,9 @@ export function referralRewardsJob(
       })
     }
 
+    // The order changes every hour, so credits and referrals that wait on the provider for good
+    // cannot keep a run that stops early from reaching the others.
+    const hour = String(Math.floor(runStart / 3_600_000))
     const expired = await sql<Pick<StartedCredit, `referralId` | `side`>[]>`
       UPDATE referral_credits SET failed_at = ${now()}
       WHERE credited_at IS NULL AND failed_at IS NULL
@@ -165,18 +174,16 @@ export function referralRewardsJob(
     }
 
     const started = await sql<StartedCredit[]>`
-      SELECT referral_id, side, customer_id, amount, currency FROM referral_credits
+      SELECT referral_id, side, customer_id, amount, currency, started_at FROM referral_credits
       WHERE credited_at IS NULL AND failed_at IS NULL
-      ORDER BY started_at, referral_id, side
+      ORDER BY md5(referral_id::text || ${hour}::text), side
     `
     for (const credit of started) {
       if (outOfTime()) return
-      await send(credit)
+      // It may have grown too old since the run began.
+      if (now().getTime() - credit.startedAt.getTime() < RESEND_MS) await send(credit)
     }
 
-    // The order changes every hour, so referrals that wait on the provider for good cannot keep a
-    // run that stops early from reaching the others.
-    const hour = String(Math.floor(runStart / 3_600_000))
     const due = await sql<DueSide[]>`
       WITH payable AS (
         SELECT subscriptions.group_id, subscriptions.provider_customer_id, subscriptions.plan_id,
@@ -185,8 +192,11 @@ export function referralRewardsJob(
         WHERE subscriptions.ever_active AND subscriptions.provider_customer_id IS NOT NULL
           AND groups.deleted_at IS NULL AND ${notHandedOver(sql)}
       )
-      SELECT r.id AS referral_id, sides.side, r.first_paid_at,
+      SELECT r.id AS referral_id, sides.side, payable.group_id, r.first_paid_at,
         payable.provider_customer_id AS customer_id, payable.plan_id, payable.quantity,
+        CASE sides.side WHEN ${ReferralSide.Friend}
+          THEN COALESCE(r.paid_customer_id, payable.provider_customer_id)
+          ELSE payable.provider_customer_id END AS payer_id,
         CASE sides.side WHEN ${ReferralSide.Friend} THEN referrer.provider_customer_id
           ELSE r.paid_customer_id END AS other_customer_id
       FROM referrals r
@@ -210,21 +220,26 @@ export function referralRewardsJob(
       const amount = plan && periodCharge(plan, BillingPeriod.Monthly, row.quantity ?? 1)
       if (!amount && row.firstPaidAt) continue
 
-      const own = await firstPayment(row, row.customerId)
-      if (!own) continue
-      if (isFriend && !row.firstPaidAt) {
-        await sql`
+      const own = await firstPayment(row, row.payerId)
+      if (own === undefined || !own && !isFriend) continue
+      if (own && isFriend && !row.firstPaidAt) {
+        const stored = await sql`
           UPDATE referrals SET first_paid_at = ${own.paidAt}, paid_customer_id = ${row.customerId}
           WHERE id = ${row.referralId} AND first_paid_at IS NULL
         `
+        // Another run stored one meanwhile, perhaps an earlier owner's: the next run judges that.
+        if (!stored.count) continue
       }
-      const other = row.otherCustomerId ? await firstPayment(row, row.otherCustomerId) : null
+      const other = own && row.otherCustomerId ? await firstPayment(row, row.otherCustomerId) : null
       if (other === undefined) continue
       const friendPayment = isFriend ? own : other
       if (!friendPayment) {
-        log.warn(`referral payment is gone; the referrer is not rewarded`, {
-          referralId: row.referralId,
-        })
+        if (row.firstPaidAt) {
+          log.warn(`referral payment is gone; no credit is given`, {
+            referralId: row.referralId,
+            side: SIDE_KEYS[row.side],
+          })
+        }
         continue
       }
       const refusal = refusalOf(friendPayment, isFriend ? other : own)
@@ -236,16 +251,27 @@ export function referralRewardsJob(
         continue
       }
       if (!plan || !amount) continue
-      // One statement is one transaction: the lock is gone before the provider is called.
-      const [credit] = await sql<StartedCredit[]>`
-        INSERT INTO referral_credits (referral_id, side, customer_id, amount, currency, started_at)
-        SELECT id, ${row.side}::int, ${row.customerId}, ${amount}::bigint, ${plan.currency},
-          ${now()}::timestamptz
-        FROM referrals WHERE id = ${row.referralId} AND status = ${ReferralStatus.Pending}
-        FOR UPDATE
-        ON CONFLICT (referral_id, side) DO NOTHING
-        RETURNING referral_id, side, customer_id, amount, currency
-      `
+      // The group may have been deleted or changed owner since it was selected. A transfer of
+      // ownership and a deletion lock its row first, as this does, so one still committing is waited
+      // for, and the second statement sees what it wrote. Neither locks a referral, and the purge of
+      // deleted groups locks the group before the referral, as this does, so none can deadlock here.
+      // Both locks are gone before the provider is called.
+      const [credit] = await sql.begin(async (tx) => {
+        if (!await lockActiveGroup(tx, row.groupId)) return []
+        return await tx<StartedCredit[]>`
+          INSERT INTO referral_credits
+            (referral_id, side, customer_id, amount, currency, started_at)
+          SELECT r.id, ${row.side}::int, ${row.customerId}, ${amount}::bigint, ${plan.currency},
+            ${now()}::timestamptz
+          FROM referrals r JOIN subscriptions ON subscriptions.group_id = ${row.groupId}
+          WHERE r.id = ${row.referralId} AND r.status = ${ReferralStatus.Pending}
+            AND subscriptions.provider_customer_id = ${row.customerId}
+            AND subscriptions.ever_active AND ${notHandedOver(sql)}
+          FOR UPDATE OF r
+          ON CONFLICT (referral_id, side) DO NOTHING
+          RETURNING referral_id, side, customer_id, amount, currency, started_at
+        `
+      })
       if (credit) await send(credit)
     }
   }

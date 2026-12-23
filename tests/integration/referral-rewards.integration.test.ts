@@ -1,202 +1,39 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import type postgres from "postgres"
-import type { BillingProvider, CreditBalanceRequest, PaidPayment } from "@spy4x/billing"
+import type { BillingProvider, PaidPayment } from "@spy4x/billing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import {
   BILLING_AUDIT_EVENTS,
   BillingPeriod,
+  BillingStatus,
   type Plan,
   ReferralSide,
   ReferralStatus,
 } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
-import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "@server/billing/referral-rewards.ts"
+import { REFERRAL_REWARDS_JOB } from "@server/billing/referral-rewards.ts"
 import { createFakeBilling } from "@server/billing/setup.ts"
 import { postgresFakeFirstPayments } from "@server/billing/fake-payments.ts"
-import { enqueueJob, type JobHandler } from "@server/jobs/jobs.ts"
+import { enqueueJob } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { TEST_PLANS, TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
-import { insertUser, withSchema } from "./group-team.ts"
+import { insertUser } from "./group-team.ts"
 import { capturingLogger } from "./job-logs.ts"
 import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
-
-const HOUR = 3_600_000
-/** When the friend's group first paid, in every test. */
-const PAID_AT = new Date(`2027-03-01T10:00:00.000Z`)
-const HOUR_LATER = new Date(PAID_AT.getTime() + HOUR)
-const DAY_31 = new Date(PAID_AT.getTime() + 31 * ONE_DAY_IN_MILLISECONDS)
-
-const FAILED = {
-  ok: false,
-  error: { code: `provider_error`, message: `Stripe answered 500: secret detail`, status: 500 },
-} as const
-
-function payment(changes: Partial<PaidPayment> = {}): PaidPayment {
-  return {
-    id: `pi_${uuidV7()}`,
-    invoiceId: `in_1`,
-    amount: 900,
-    currency: `EUR`,
-    decimals: 2,
-    paidAt: PAID_AT,
-    amountRefunded: 0,
-    refunded: false,
-    disputed: false,
-    cardFingerprint: null,
-    ...changes,
-  }
-}
-
-/**
- * Two provider calls that keep what they were asked. A key credits once, however often it is sent,
- * and refuses other parameters, as Stripe does. `creditMode` refuses a customer's credit, or gives
- * it and then dies before answering, as a killed worker sees it.
- */
-function recordingProvider() {
-  const payments = new Map<string, PaidPayment | null>()
-  const unreadable = new Set<string>()
-  const creditMode = new Map<string, `refuse` | `lose-answer`>()
-  const reads: string[] = []
-  const sent: CreditBalanceRequest[] = []
-  const credited = new Map<string, { id: string; request: CreditBalanceRequest }>()
-  let onRead: () => void | Promise<void> = () => {}
-  const provider = {
-    async readFirstPayment({ customerId }: { customerId: string }) {
-      reads.push(customerId)
-      await onRead()
-      return unreadable.has(customerId)
-        ? FAILED
-        : { ok: true as const, value: payments.get(customerId) ?? null }
-    },
-    async creditBalance(request: CreditBalanceRequest) {
-      sent.push(request)
-      // Lets a second run in between the two halves of this one.
-      await new Promise((resolve) => setTimeout(resolve, 5))
-      const mode = creditMode.get(request.customerId)
-      if (mode === `refuse`) return FAILED
-      const known = credited.get(request.idempotencyKey)
-      if (known) expect(request).toEqual(known.request)
-      const credit = known ?? { id: `cbtxn_${uuidV7()}`, request }
-      credited.set(request.idempotencyKey, credit)
-      if (mode === `lose-answer`) throw new Error(`the worker died`)
-      return {
-        ok: true as const,
-        value: { id: credit.id, amount: request.amount, currency: request.currency, decimals: 2 },
-      }
-    },
-  } as unknown as BillingProvider
-  /** What each customer's balance got, in cents. */
-  const balances = () =>
-    Object.fromEntries(
-      [...credited.values()].map(({ request }) => [request.customerId, request.amount]),
-    )
-  return {
-    provider,
-    payments,
-    unreadable,
-    creditMode,
-    reads,
-    sent,
-    credited,
-    balances,
-    onRead: (does: typeof onRead) => onRead = does,
-  }
-}
-
-type Provider = ReturnType<typeof recordingProvider>
-
-/** A database, a provider and a job to run at a given time on the test plans. */
-async function withRewards(
-  body: (test: {
-    sql: postgres.Sql
-    stripe: Provider
-    logs: Record<string, unknown>[]
-    runAt: (
-      now: Date | (() => Date),
-      options?: Partial<Parameters<typeof referralRewardsJob>[0]>,
-    ) => Promise<void>
-  }) => Promise<void>,
-): Promise<void> {
-  await withSchema(async (sql) => {
-    const stripe = recordingProvider()
-    const { lines, log } = capturingLogger()
-    await body({
-      sql,
-      stripe,
-      logs: lines,
-      runAt: async (now, options = {}) => {
-        await referralRewardsJob({
-          sql,
-          provider: stripe.provider,
-          referrals: true,
-          log,
-          plans: TEST_PLANS,
-          now: typeof now === `function` ? now : () => now,
-          ...options,
-        })({} as Parameters<JobHandler>[0])
-      },
-    })
-  })
-}
-
-/** A group of a new person with a paid subscription billed to `customerId`; `null` for none. */
-async function group(
-  sql: postgres.Sql,
-  customerId: string | null,
-  subscription: { planId?: string | null; quantity?: number; period?: BillingPeriod } = {},
-): Promise<string> {
-  const id = uuidV7()
-  await new PostgresGroupRepository(sql).ensureFirst({ id, name: `Group` }, await insertUser(sql))
-  if (customerId === null) return id
-  const { planId = TEST_PRO_PLAN.id, quantity = 1, period = BillingPeriod.Monthly } = subscription
-  await sql`
-    INSERT INTO subscriptions (group_id, provider_subscription_id, plan_id, status, ever_active,
-      provider_event_at, provider_event_rank, provider_customer_id, quantity, billing_period,
-      active_since)
-    VALUES (${id}, ${`sub_${customerId}`}, ${planId}, 2, TRUE, ${PAID_AT}, 1, ${customerId},
-      ${quantity}, ${period}, ${PAID_AT})
-  `
-  return id
-}
-
-/**
- * A pending referral of two paying groups whose customers are `<name>-friend` and
- * `<name>-referrer`, both with a clean first payment at the provider.
- */
-async function referral(
-  sql: postgres.Sql,
-  stripe: Provider,
-  name = `a`,
-  id = uuidV7(),
-): Promise<{ id: string; friend: string; referrer: string }> {
-  const friend = await group(sql, `${name}-friend`)
-  const referrer = await group(sql, `${name}-referrer`)
-  stripe.payments.set(`${name}-friend`, payment())
-  stripe.payments.set(`${name}-referrer`, payment())
-  await sql`
-    INSERT INTO referrals (id, referrer_group_id, referred_group_id, status, created_at)
-    VALUES (${id}, ${referrer}, ${friend}, ${ReferralStatus.Pending}, ${PAID_AT})
-  `
-  return { id, friend, referrer }
-}
-
-async function statusOf(sql: postgres.Sql, id: string) {
-  const [row] = await sql<{ status: ReferralStatus; statusReason: string | null }[]>`
-    SELECT status, status_reason FROM referrals WHERE id = ${id}
-  `
-  return [row.status, row.statusReason]
-}
-
-async function creditsOf(sql: postgres.Sql, id: string) {
-  return await sql<
-    { side: ReferralSide; creditedAt: Date | null; failedAt: Date | null; amount: string }[]
-  >`
-    SELECT side, credited_at, failed_at, amount FROM referral_credits
-    WHERE referral_id = ${id} ORDER BY side
-  `
-}
+import {
+  creditsOf,
+  DAY_31,
+  HOUR,
+  HOUR_LATER,
+  PAID_AT,
+  payment,
+  referral,
+  statusOf,
+  withRewards,
+} from "./referral-rewards-setup.ts"
 
 const PENDING = [ReferralStatus.Pending, null]
 const REWARDED = [ReferralStatus.Rewarded, null]
@@ -569,6 +406,8 @@ Deno.test("a side another run credited, or a referral closed, during the read is
         stripe.onRead(() => {})
         await other()
       })
+    // Its first payment is on record, so only the credit itself stops the second run.
+    await sql`UPDATE referrals SET first_paid_at = ${PAID_AT}, paid_customer_id = 'a-friend'`
     during(() => runAt(HOUR_LATER))
     await runAt(HOUR_LATER)
     expect(stripe.sent.map((credit) => credit.idempotencyKey)).toEqual([`referral:${id}:friend`])
@@ -577,6 +416,177 @@ Deno.test("a side another run credited, or a referral closed, during the read is
     await runAt(DAY_31)
     expect(stripe.sent).toHaveLength(1)
     expect(await statusOf(sql, id)).toEqual([ReferralStatus.Revoked, null])
+  })
+})
+
+/** The group's owner, and an admin who can take it over. Both keep a group of their own. */
+async function ownerAndHeir(sql: postgres.Sql, groupId: string) {
+  const repository = new PostgresGroupRepository(sql)
+  const [{ ownerUserId: owner }] = await sql<{ ownerUserId: number }[]>`
+    SELECT owner_user_id FROM groups WHERE id = ${groupId}
+  `
+  const heir = await insertUser(sql)
+  await repository.create({ id: uuidV7(), name: `Other` }, owner)
+  await sql`
+    INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+    VALUES (${groupId}, ${heir}, ${GroupRole.ADMIN}, ${owner})
+  `
+  return { repository, owner, heir }
+}
+
+Deno.test("a transfer of ownership still committing after the read stops the credit", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const { id, friend } = await referral(sql, stripe)
+    const { repository, owner, heir } = await ownerAndHeir(sql, friend)
+    let finished = false
+    /** Waits until `count` connections wait for a lock, or the run is over. */
+    const waiting = async (count: number) => {
+      const deadline = Date.now() + 15_000
+      while (!finished) {
+        const rows = await sql`
+          SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+        `
+        if (rows.length >= count) return
+        if (Date.now() > deadline) throw new Error(`${count} connections never waited for a lock`)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+    }
+    const held = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    // The transfer locks the group, then waits for the heir's membership, held here.
+    const holder = sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM group_members WHERE user_id = ${heir} FOR UPDATE`
+      held.resolve()
+      await release.promise
+    })
+    await held.promise
+    let transfer: Promise<boolean> | undefined
+    stripe.onRead(async () => {
+      transfer ??= repository.transferOwnership(friend, heir, owner)
+      await waiting(1)
+    })
+    const run = runAt(HOUR_LATER).finally(() => finished = true)
+    try {
+      await Promise.race([run, waiting(2)])
+    } finally {
+      release.resolve()
+      await Promise.all([holder, run])
+    }
+    expect(await transfer).toBe(true)
+    expect(await creditsOf(sql, id)).toEqual([])
+    expect(stripe.balances()).toEqual({})
+  })
+})
+
+Deno.test("a group deleted, or billed to another customer, during the read is not credited", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const deleted = await referral(sql, stripe, `deleted`)
+    const { repository, owner } = await ownerAndHeir(sql, deleted.friend)
+    await sql`
+      UPDATE subscriptions SET status = ${BillingStatus.Canceled} WHERE group_id = ${deleted.friend}
+    `
+    const moved = await referral(sql, stripe, `moved`)
+    let done = false
+    stripe.onRead(async () => {
+      if (done) return
+      done = true
+      expect(await repository.softDelete(deleted.friend, owner)).not.toBeNull()
+      await sql`
+        UPDATE subscriptions SET provider_customer_id = 'new' WHERE group_id = ${moved.friend}
+      `
+    })
+    await runAt(HOUR_LATER)
+    expect(done).toBe(true)
+    expect(stripe.balances()).toEqual({})
+    expect(await statusOf(sql, deleted.id)).toEqual(PENDING)
+  })
+})
+
+Deno.test("after a hand-over, the friend's credit still depends on the payment that came first", async () => {
+  await withRewards(async ({ sql, stripe, logs, runAt }) => {
+    const ids: Record<string, string> = {}
+    for (const name of [`refunded`, `gone`, `sound`]) {
+      const { id, friend } = await referral(sql, stripe, name)
+      ids[name] = id
+      stripe.unreadable.add(`${name}-referrer`)
+      // Stores the payment; the referrer's cannot be read, so nothing is credited yet.
+      await runAt(HOUR_LATER)
+      await sql`
+        INSERT INTO billing_handed_over_customers (provider_customer_id, group_id)
+        VALUES (${`${name}-friend`}, ${friend})
+      `
+      await sql`
+        UPDATE subscriptions SET provider_customer_id = ${`${name}-heir`} WHERE group_id = ${friend}
+      `
+      stripe.payments.set(`${name}-heir`, payment())
+    }
+    stripe.payments.set(`refunded-friend`, payment({ amountRefunded: 900, refunded: true }))
+    stripe.payments.set(`gone-friend`, null)
+    stripe.unreadable.clear()
+    logs.length = 0
+    await runAt(HOUR_LATER)
+    expect(stripe.balances()).toEqual({ "sound-heir": 900 })
+    expect(await statusOf(sql, ids.refunded)).toEqual([ReferralStatus.Refused, `payment_refunded`])
+    expect(await statusOf(sql, ids.gone)).toEqual(PENDING)
+    expect(logs.filter((line) => line.level === `warn`))
+      .toEqual([expect.objectContaining({ referralId: ids.gone })])
+  })
+})
+
+Deno.test("a first payment another run stored during the read is judged by the next run", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const { id } = await referral(sql, stripe)
+    stripe.payments.set(`first`, payment({ disputed: true }))
+    stripe.onRead(async () => {
+      await sql`UPDATE referrals SET first_paid_at = ${PAID_AT}, paid_customer_id = 'first'`
+    })
+    await runAt(HOUR_LATER)
+    expect(stripe.sent).toEqual([])
+    await runAt(HOUR_LATER)
+    expect(await statusOf(sql, id)).toEqual([ReferralStatus.Refused, `payment_disputed`])
+  })
+})
+
+Deno.test("a credit that turns 23 hours old during a run is not sent, and the next run fails it", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const { id } = await referral(sql, stripe)
+    stripe.creditMode.set(`a-friend`, `refuse`)
+    await runAt(HOUR_LATER)
+    stripe.creditMode.clear()
+    const limit = new Date(HOUR_LATER.getTime() + 23 * HOUR)
+    // The run starts a millisecond before the limit; every later look at the clock is on it.
+    let looks = 0
+    await runAt(() => looks++ ? limit : new Date(limit.getTime() - 1))
+    expect(stripe.sent).toHaveLength(1)
+    expect((await creditsOf(sql, id))[0].failedAt).toBeNull()
+    await runAt(limit)
+    expect((await creditsOf(sql, id))[0].failedAt).toEqual(limit)
+    expect(stripe.sent).toHaveLength(1)
+  })
+})
+
+Deno.test("slow retries of unconfirmed credits all get their turn", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    for (const digit of [1, 2, 3, 4]) {
+      await referral(sql, stripe, `g${digit}`, `0190b1c0-0000-7000-8000-00000000000${digit}`)
+      stripe.creditMode.set(`g${digit}-friend`, `refuse`)
+    }
+    await runAt(HOUR_LATER)
+    stripe.creditMode.delete(`g4-friend`)
+    let clock = 0
+    const provider: BillingProvider = {
+      ...stripe.provider,
+      creditBalance(request) {
+        clock += 15_000
+        return stripe.provider.creditBalance!(request)
+      },
+    }
+    for (let hour = 2; hour < 12; hour++) {
+      clock = PAID_AT.getTime() + hour * HOUR
+      await runAt(() => new Date(clock), { provider })
+    }
+    expect(stripe.balances()).toEqual({ "g4-friend": 900 })
   })
 })
 

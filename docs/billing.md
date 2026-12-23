@@ -177,10 +177,11 @@ balance in Stripe, which its next invoices use up before the card is charged.
 The credit is one month of the group's own plan at that moment, for all its members when the plan is
 billed per member. A group that pays yearly gets one month at the monthly price. A group on no
 priced plan waits until it has one. A deleted group gets nothing until it is restored, and a
-customer whose group changed owner is never credited; the 31 days still count from the friend's
-first payment. Deleting the friend's group does not cost the other group its month, unless it was
-deleted within a day of that payment: 30 days after a deletion the group is removed for good, and
-its referral with it.
+customer whose group changed owner is never credited. The friend's first payment stays the one that
+counts after its group changed owner: for the 31 days, and for a refund, a dispute or a shared card.
+Deleting the friend's group does not cost the other group its month, unless it was deleted within a
+day of that payment: 30 days after a deletion the group is removed for good, and its referral with
+it.
 
 The referral is refused, and gives nothing more, when the friend's first payment was refunded (even
 in part) or disputed, or when both groups' first payments came from the same card. The reason is
@@ -188,7 +189,7 @@ kept in `referrals.status_reason`: `payment_refunded`, `payment_disputed` or `sa
 already given stays.
 
 **A failed credit.** When Stripe does not confirm a credit, the job sends the same one again every
-hour, which never credits twice. After 23 hours it stops: Stripe forgets a request after 24, and
+hour, which never credits twice. After 23 hours it stops: Stripe may forget a request after 24, and
 sending it again could then credit twice. The worker logs the error `referral credit unconfirmed for
 23 hours` once, with `referralId` and `side` (`friend` or `referrer`), and `referral_credits` holds
 the customer, amount and currency with `failed_at` set. To settle it, find that customer in Stripe
