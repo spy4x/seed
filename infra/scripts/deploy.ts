@@ -45,9 +45,10 @@
  * pending migrations before the API and the worker start, and a failed migration fails this step.
  * That task refuses a host port something else holds before it changes anything, and starts the
  * product before the optional services, then waits for the product's health checks, and fails when
- * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes
- * dangling images (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds
- * do not fill the server's disk; a failed prune only warns.
+ * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes dangling images
+ * (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds do not fill the
+ * server's disk; a failed prune only warns. On Docker it removes only images Compose built, because
+ * Docker also counts an image pulled by digest as dangling and CI on the same host pulls those.
  *
  * @module
  */
@@ -496,10 +497,19 @@ export function planDeploy(
     { label: "Starting the app", command: "ssh", args: [server, remoteCommand] },
     // Each build leaves the previous images untagged; without this the server's disk fills over
     // months. Dangling ones only, never `--all`: an off profile's images stay for its next start.
+    // Docker also calls an image pulled by digest dangling, so without the filter each deploy
+    // deletes the images CI on the same host uses, gigabytes it then pulls again. Compose labels
+    // every image it builds. Podman keeps images pulled by digest, and not every compose tool it
+    // runs sets that label.
     {
       label: "Removing unused images",
       command: "ssh",
-      args: [server, `${containerProvider(values)} image prune --force`],
+      args: [
+        server,
+        containerProvider(values) === "docker"
+          ? "docker image prune --force --filter label=com.docker.compose.project"
+          : "podman image prune --force",
+      ],
       optional: true,
     },
   ]
