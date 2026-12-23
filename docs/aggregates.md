@@ -168,7 +168,7 @@ keeps it out of the address, the history and the device cache.
 | `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it |
 | `app.tsx`                     | What each route draws (`PAGES`), and the re-read on a hint             |
 | `modules.ts`                  | The only file that imports the socket module and the offline layer     |
-| `offline/notes-collection.ts` | Only for an offline-writable aggregate                                 |
+| `offline/notes-collection.ts` | Only for an offline-writable aggregate: its own parts over `aggregate-collection.ts` |
 
 `callCommand` adds the idempotency key and picks the socket or the call route. The type check fails
 for a route with no page. The store never moves the group's cursor on its own writes.
@@ -217,7 +217,8 @@ example of a whole field change.
    `libs/domain/groups/export-import.ts` and the person's data export,
    `libs/server/jobs/data-export-sections.ts`.
 6. **SPA.** The store (`apps/spa/src/state/notes.ts`) and the device's copy and queue.
-   They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`.
+   They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`,
+   over the shared `aggregate-collection.ts` and `aggregate-cache.ts`.
 7. **Screens and words.** `libs/ui/note-editor-screen.tsx` and `libs/ui/notes-screen.tsx`; each new
    message in `i18n/app/en.ts` ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
 8. **Admin and demo.** The admin counterpart when the aggregate has one, and the demo's sample data

@@ -4,11 +4,9 @@ import { createIndexedDbOutboxStore } from "@spy4x/realtime/outbox-indexeddb"
 import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
 import { type OfflineStorage, type OfflineTransport, withBrowserLock } from "./index.ts"
-import { createMemoryNotesCache } from "./memory-notes-cache.ts"
-import { createMemoryTagsCache } from "./memory-tags-cache.ts"
-import { databasePrefix, type NotePayload } from "./notes-cache.ts"
+import { createMemoryNotesCache, databasePrefix, type NotePayload } from "./notes-cache.ts"
 import { notesCollection } from "./notes-collection.ts"
-import { type TagPayload, tagsQueueDatabase } from "./tags-cache.ts"
+import { createMemoryTagsCache, type TagPayload, tagsQueueDatabase } from "./tags-cache.ts"
 import { TAGS_COLLECTION, tagsCollection } from "./tags-collection.ts"
 
 /** The IndexedDB databases a device holds, by name, as far as the queue needs them. */
