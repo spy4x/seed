@@ -14,6 +14,7 @@
 #   admin apps/admin/dockerfile.prod: nginx with the built admin app.
 #   mpa-node, mpa-bun  apps/mpa/dockerfile.node and apps/mpa/dockerfile.bun: the website on Node or
 #         Bun, for APP_RUNTIME=node or bun. Self-contained, like api-node and api-bun.
+#   db    infra/postgres/Dockerfile: Postgres plus the old zone names. It starts from no base image.
 #
 # The repository is untrusted in Woodpecker: no step mounts a volume or runs privileged. The only
 # agent runs on a home server, and a pipeline that could mount its Docker socket would be root on
@@ -29,7 +30,7 @@
 # The four product images (api, spa, mpa and admin) start from the base image, and kaniko can only start from an image in a
 # registry, so `publish-base` runs first and the others pull the base from Docker Hub. The base is
 # therefore public, as it must be readable without a login; it holds no source. The other images
-# are pushed with the token and may be private.
+# are pushed with the token and may be private; db holds no source either, so it may stay public.
 #
 # Every runtime variable is written `$$`, so Woodpecker leaves it for the shell. Images are pinned
 # by digest, so a moved tag cannot change what runs next to the token.
@@ -44,7 +45,7 @@ when:
 
 variables:
   # The one place the image names come from: `<IMAGE_PREFIX>-base`, `-api`, `-api-node`,
-  # `-api-bun`, `-spa`, `-mpa`, `-mpa-node`, `-mpa-bun`, `-admin`.
+  # `-api-bun`, `-spa`, `-mpa`, `-mpa-node`, `-mpa-bun`, `-admin`, `-db`.
   # Seed's own site: see docs/start-a-product.md
   - &image_env
     IMAGE_PREFIX: antonshubin/template
@@ -116,6 +117,30 @@ steps:
     environment:
       <<: *image_env
       NAME: base
+      DOCKERHUB_USERNAME:
+        from_secret: DOCKERHUB_USERNAME
+      DOCKERHUB_TOKEN:
+        from_secret: DOCKERHUB_TOKEN
+    commands: *publish_commands
+
+  build-db:
+    <<: *kaniko
+    depends_on: [guard]
+    environment:
+      <<: *image_env
+      NAME: db
+    commands:
+      # The context Compose builds it with; the Dockerfile's path is relative to it.
+      - executor --context "$$PWD/infra/postgres" --dockerfile Dockerfile
+        --destination "$$IMAGE_PREFIX-$$NAME:$${CI_COMMIT_TAG}"
+        --no-push --tar-path "$$PWD/$$NAME.tar"
+
+  publish-db:
+    <<: *crane
+    depends_on: [build-db]
+    environment:
+      <<: *image_env
+      NAME: db
       DOCKERHUB_USERNAME:
         from_secret: DOCKERHUB_USERNAME
       DOCKERHUB_TOKEN:

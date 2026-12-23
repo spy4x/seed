@@ -117,6 +117,7 @@ export const GROUPS: TestGroup[] = [
       `tests/offline-removal.test.ts`,
       `tests/realtime-listeners.test.ts`,
       `tests/realtime-removal.test.ts`,
+      `tests/release-images.test.ts`,
       `tests/self-improve-brief.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
