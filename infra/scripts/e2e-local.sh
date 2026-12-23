@@ -23,6 +23,9 @@
 #     `http://site.localhost:<port>` against this stack's API. `deno task screens --site` sets it;
 #     without it nothing of the website is built or started.
 #
+# A run that is killed removes nothing. The next one first removes what finished runs left
+# (`e2e-local-reclaim.sh`; docs/browser-tests.md says what and what not).
+#
 # The specs name `http://app.localhost`, `http://admin.localhost` and `http://site.localhost`
 # without a port, so they run from a copy that names the ports, under `e2e/results/` (ignored by
 # git). Line numbers in a report match the tracked specs.
@@ -93,6 +96,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
+source infra/scripts/close-fds.sh
+source infra/scripts/e2e-local-reclaim.sh
 
 CONTAINER=${CONTAINER_PROVIDER:-podman}
 SERVICES=${E2E_SERVICES:-containers}
@@ -132,8 +137,9 @@ SPA_NAME="template-e2e-spa-$RUN_ID"
 # Named after this run, so two runs at once never share an image.
 BASE_IMAGE="template-e2e-local-base:$RUN_ID"
 SPA_IMAGE="template-e2e-local-spa:$RUN_ID"
-# On every image a build of this run makes.
-IMAGE_LABEL="template-e2e-local-run=$RUN_ID"
+# On every container and image of this run, so a later run can tell whose they are.
+IMAGE_LABEL="$E2E_RUN_LABEL=$RUN_ID"
+LABELS=(--label "$IMAGE_LABEL" --label "$E2E_OWNER_LABEL=$E2E_OWNER")
 COPY_DIR="$ROOT/e2e/results/.local-$RUN_ID"
 
 # The container tool runs Postgres and Valkey, and the image of the built SPA.
@@ -149,7 +155,14 @@ done
 
 log() { echo "[e2e:local] $*"; }
 
-SCRATCH=$(mktemp -d)
+# Before this run starts anything: what killed runs left. The engine only if this run uses it.
+ENGINE=""
+[[ " ${TOOLS[*]} " != *" $CONTAINER "* ]] || ENGINE=$CONTAINER
+e2e_local_reclaim "$ENGINE" "$ROOT/e2e/results" ||
+  log "$CONTAINER did not answer, so what finished runs left there stays; going on"
+
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/template-e2e-local.XXXXXXXX")
+e2e_local_own "$SCRATCH" "$RUN_ID"
 PIDS=()
 CONTAINERS=()
 BUILT=0
@@ -204,7 +217,10 @@ trap 'trap "" INT TERM; exit 143' TERM
 start() { # <name> <command…>
   local name=$1
   shift
-  setsid "$@" >"$SCRATCH/$name.log" 2>&1 &
+  (
+    close_inherited_fds
+    exec env "$E2E_RUN_MARK=$RUN_ID" setsid "$@"
+  ) >"$SCRATCH/$name.log" 2>&1 &
   PIDS+=($!)
 }
 
@@ -244,12 +260,14 @@ if [ "$SERVICES" = containers ]; then
   KV_PASSWORD=$(openssl rand -hex 24)
   log "starting $PG_NAME and $KV_NAME with $CONTAINER"
   CONTAINERS+=("$PG_NAME")
-  timeout 300 "$CONTAINER" run --detach --name "$PG_NAME" --pids-limit=500 --memory=2g \
+  without_inherited_fds timeout 300 "$CONTAINER" run --detach --name "$PG_NAME" \
+    "${LABELS[@]}" --pids-limit=500 --memory=2g \
     -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=template_e2e \
     -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine >/dev/null
   CONTAINERS+=("$KV_NAME")
   # REDISCLI_AUTH lets the `valkey-cli ping` below authenticate.
-  timeout 300 "$CONTAINER" run --detach --name "$KV_NAME" --pids-limit=500 --memory=1g \
+  without_inherited_fds timeout 300 "$CONTAINER" run --detach --name "$KV_NAME" \
+    "${LABELS[@]}" --pids-limit=500 --memory=1g \
     -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 docker.io/valkey/valkey:8.1 \
     valkey-server --requirepass "$KV_PASSWORD" >/dev/null
   DB_PORT=$("$CONTAINER" port "$PG_NAME" 5432/tcp | head -n 1 | cut -d: -f2)
@@ -355,7 +373,7 @@ wait_for worker "${PIDS[-1]}" 60 grep -q "Worker started" "$SCRATCH/worker.log"
 # ends, because a build that is killed leaves its working containers behind, which carry no name
 # of the run to find them by.
 build_image() { # <name> <arguments for `build`…>
-  local name=$1 options=(--label "$IMAGE_LABEL")
+  local name=$1 options=("${LABELS[@]}")
   shift
   # Podman keeps every step of a build as an untagged image and starts the next build from those.
   # Switched off: nothing untagged stays behind, and no build depends on a step image that
@@ -428,7 +446,8 @@ start_spa() { # <dev|built>
       case "$name" in '' | '#'* | SPA_ENV) continue ;; esac
       spa_env+=(--env "$name")
     done <apps/spa/public-env.allow
-    timeout 300 "$CONTAINER" run --detach --name "$SPA_NAME" --pids-limit=500 --memory=1g \
+    without_inherited_fds timeout 300 "$CONTAINER" run --detach --name "$SPA_NAME" \
+      "${LABELS[@]}" --pids-limit=500 --memory=1g \
       --env SPA_ENV=dev "${spa_env[@]}" -p "127.0.0.1:$SPA_PORT:8080" "$SPA_IMAGE" >/dev/null
     for _ in $(seq 1 120); do
       answers "http://127.0.0.1:$SPA_PORT/" 2>/dev/null && break
@@ -486,6 +505,7 @@ getent hosts app.localhost >/dev/null 2>&1 ||
 # The copy of the fixtures, and a config that points at it. Each pass adds its specs, with the port
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.
 mkdir -p "$COPY_DIR"
+e2e_local_own "$COPY_DIR" "$RUN_ID"
 cp -r e2e/fixtures "$COPY_DIR/fixtures"
 # The copy sits two folders deeper, so a fixture's import of a repository module follows.
 sed -i -e 's#from "\.\./\.\./#from "../../../../#' "$COPY_DIR"/fixtures/*.ts*
@@ -558,10 +578,16 @@ for i in "${!PASS_SERVER[@]}"; do
   [ "$i" = 0 ] || DEADLINE=${E2E_OFFLINE_TIMEOUT:-300}
   # In the background, so a signal reaches the traps above while Playwright runs.
   log "pass $((i + 1)) of $PASSES: running Playwright at http://app.localhost:$FRONT_PORT ($server)"
-  PLAYWRIGHT_HTML_OUTPUT_DIR="$REPORT" setsid \
-    timeout --kill-after=10 "$DEADLINE" \
-    deno run -A --node-modules-dir npm:playwright@1.57.0 test \
-    --config="$COPY_DIR/playwright.config.ts" "${ARGS[@]}" > >(tee "$SCRATCH/pass-$i.log") 2>&1 &
+  (
+    close_inherited_fds
+    exec env "$E2E_RUN_MARK=$RUN_ID" PLAYWRIGHT_HTML_OUTPUT_DIR="$REPORT" setsid \
+      timeout --kill-after=10 "$DEADLINE" \
+      deno run -A --node-modules-dir npm:playwright@1.57.0 test \
+      --config="$COPY_DIR/playwright.config.ts" "${ARGS[@]}"
+  ) > >(
+    close_inherited_fds
+    exec tee "$SCRATCH/pass-$i.log"
+  ) 2>&1 &
   PIDS+=($!)
   PASS_STATUS=0
   wait "${PIDS[-1]}" || PASS_STATUS=$?
