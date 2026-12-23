@@ -36,7 +36,8 @@ Deno.test("lets two test files hold the same lock name at once", async () => {
       args: [
         `test`,
         `--no-check`,
-        `--no-lock`,
+        // The locked versions: without the lock, this run installs newer ones into node_modules.
+        `--frozen`,
         `--parallel`,
         `--allow-read`,
         `--allow-write`,
