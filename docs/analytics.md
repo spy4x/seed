@@ -18,8 +18,8 @@ personal data, and the tracker honours Do Not Track. The demo app (the SPA) coun
    page, so it is not a secret.
 3. Create the goals and funnels below in Umami (Reports). Their names are the convention; Umami
    matches nothing by name.
-4. Update the privacy page (`apps/mpa/routes/[[lang]]/privacy.tsx`) if your setup differs: it describes
-   this one.
+4. Update the privacy page (`apps/mpa/routes/[[lang]]/privacy.tsx`) if your setup differs: it
+   describes this one.
 
 With both values set, every page loads two deferred scripts: Umami's `/script.js` from
 `MPA_UMAMI_ORIGIN`, and the website's own `/analytics.js`. The content security policy then
@@ -53,7 +53,8 @@ Event names are kebab-case. Umami stores the page of every event, so a name neve
 
 ## Events
 
-<!-- Seed's own site: see docs/start-a-product.md (hire-me, founders-page, book-call, compare-source) -->
+<!-- Seed's own site: see docs/start-a-product.md (hire-me, founders-page, book-call,
+compare-source) -->
 
 | Event                     | Properties                    | When                                                                                 |
 | ------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
@@ -120,8 +121,9 @@ MPA_UMAMI_WEBSITE_ID=<the website id, the same as above>
 ```
 
 `UMAMI_API_URL` and `UMAMI_API_TOKEN` are the ones tracking links use, with an optional
-`UMAMI_PUBLIC_URL` for the address visitors are sent to ([catalog.md](catalog.md)); the token is a secret, read by the API only and never sent to the
-browser. The page also names a refused token and an unknown website id.
+`UMAMI_PUBLIC_URL` for the address visitors are sent to ([catalog.md](catalog.md)); the token is a
+secret, read by the API only and never sent to the browser. The page also names a refused token and
+an unknown website id.
 
 - **What it shows**: visits, order clicks and the order rate over 7, 30 or 90 days, each against
   the period before; visits per day for every source or one; visits and order clicks per source,

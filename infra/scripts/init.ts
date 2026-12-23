@@ -14,7 +14,7 @@
 import { encodeHex } from "@std/encoding/hex"
 import { basename, dirname } from "@std/path"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
-import { type RunCommandResult, runCommand } from "@spy4x/platform/server"
+import { runCommand, type RunCommandResult } from "@spy4x/platform/server"
 import { parseEnvValues } from "./env-file.ts"
 import { type ContainerProvider, containerProvider } from "./proxy-network.ts"
 
@@ -165,7 +165,10 @@ function askProject(flag: string | undefined, yes: boolean): string {
 }
 
 /** Runs a command and returns its result; `error` is set when the program could not start. */
-export type Run = (command: string[], options?: { signal?: AbortSignal }) => Promise<RunCommandResult>
+export type Run = (
+  command: string[],
+  options?: { signal?: AbortSignal },
+) => Promise<RunCommandResult>
 
 /** How long the one network command of `init` may wait for Seed's repository. */
 export const SEED_FETCH_TIMEOUT_MS = 15_000
@@ -239,7 +242,10 @@ export function withEngine(text: string, engine: ContainerProvider): string {
  * in Seed itself, without git, or offline. The one network command is bounded by `timeoutMs`, so a
  * stalled connection cannot hold `deno task init` open.
  */
-export async function seedCommit(run: Run, timeoutMs = SEED_FETCH_TIMEOUT_MS): Promise<{ commit?: string; note?: string }> {
+export async function seedCommit(
+  run: Run,
+  timeoutMs = SEED_FETCH_TIMEOUT_MS,
+): Promise<{ commit?: string; note?: string }> {
   const origin = await run([`git`, `remote`, `get-url`, `origin`])
   if (origin.error !== undefined) {
     return { note: `git is not installed, so ${SEED_COMMIT_PATH} is not written.` }

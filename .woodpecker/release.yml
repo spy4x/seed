@@ -3,7 +3,7 @@
 #
 # The images, each named `$IMAGE_PREFIX-<name>`:
 #   base  Dockerfile.base: Deno, the system packages and the installed dependencies. Not run by
-#         itself; api, spa and mpa start from it.
+#         itself; api, spa, mpa and admin start from it.
 #   api   apps/api/dockerfile. The worker and the one-shot migration run this same image with
 #         another command (infra/compose/compose.shared.yml), so there is no separate worker image.
 #   api-node, api-bun  apps/api/dockerfile.node and apps/api/dockerfile.bun: the same on Node or
@@ -11,6 +11,7 @@
 #         they start from no base image.
 #   spa   apps/spa/dockerfile.prod: nginx with the built SPA.
 #   mpa   apps/mpa/dockerfile.prod: the public website.
+#   admin apps/admin/dockerfile.prod: nginx with the built admin app.
 #   mpa-node, mpa-bun  apps/mpa/dockerfile.node and apps/mpa/dockerfile.bun: the website on Node or
 #         Bun, for APP_RUNTIME=node or bun. Self-contained, like api-node and api-bun.
 #
@@ -25,7 +26,7 @@
 # that receive DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (the Woodpecker server's global secrets,
 # enabled for the tag event).
 #
-# The three product images start from the base image, and kaniko can only start from an image in a
+# The four product images (api, spa, mpa and admin) start from the base image, and kaniko can only start from an image in a
 # registry, so `publish-base` runs first and the others pull the base from Docker Hub. The base is
 # therefore public, as it must be readable without a login; it holds no source. The other images
 # are pushed with the token and may be private.
@@ -43,7 +44,7 @@ when:
 
 variables:
   # The one place the image names come from: `<IMAGE_PREFIX>-base`, `-api`, `-api-node`,
-  # `-api-bun`, `-spa`, `-mpa`, `-mpa-node`, `-mpa-bun`.
+  # `-api-bun`, `-spa`, `-mpa`, `-mpa-node`, `-mpa-bun`, `-admin`.
   # Seed's own site: see docs/start-a-product.md
   - &image_env
     IMAGE_PREFIX: antonshubin/template
@@ -213,6 +214,30 @@ steps:
     environment:
       <<: *image_env
       NAME: spa
+      DOCKERHUB_USERNAME:
+        from_secret: DOCKERHUB_USERNAME
+      DOCKERHUB_TOKEN:
+        from_secret: DOCKERHUB_TOKEN
+    commands: *publish_commands
+
+  build-admin:
+    <<: *kaniko
+    depends_on: [publish-base]
+    environment:
+      <<: *image_env
+      NAME: admin
+    commands:
+      - executor --context "$$PWD" --dockerfile apps/admin/dockerfile.prod
+        --build-arg "BASE_IMAGE=$$IMAGE_PREFIX-base:$${CI_COMMIT_TAG}"
+        --destination "$$IMAGE_PREFIX-$$NAME:$${CI_COMMIT_TAG}"
+        --no-push --tar-path "$$PWD/$$NAME.tar"
+
+  publish-admin:
+    <<: *crane
+    depends_on: [build-admin]
+    environment:
+      <<: *image_env
+      NAME: admin
       DOCKERHUB_USERNAME:
         from_secret: DOCKERHUB_USERNAME
       DOCKERHUB_TOKEN:

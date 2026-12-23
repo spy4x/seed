@@ -163,7 +163,10 @@ export function chaptersOf(description: string): Chapter[] {
     const match = line.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})\s+(.+)$/)
     if (!match) continue
     const [, h, m, s, title] = match
-    chapters.push({ start: Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s), title: title.trim() })
+    chapters.push({
+      start: Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s),
+      title: title.trim(),
+    })
   }
   return chapters
 }
@@ -273,7 +276,11 @@ export async function videoSend(
         )
       }
       const vtt = srtToVtt((await ports.files.readText(captionsPath)) ?? ``)
-      await api(`PUT`, `${videos}/video/captions${cut}`, new RawBody(new TextEncoder().encode(vtt), `text/vtt`))
+      await api(
+        `PUT`,
+        `${videos}/video/captions${cut}`,
+        new RawBody(new TextEncoder().encode(vtt), `text/vtt`),
+      )
       ports.log(`video: wrote the captions of cut ${longCutVersion}.`)
     }
   }
@@ -405,7 +412,9 @@ function apiOf({ adminUrl, token }: SendSettings, ports: SendPorts): Api {
       )
     }
     throw new SendError(
-      `${method} ${path} answered ${response.status}: ${error.message ?? (text.slice(0, 200) || response.statusText)}`,
+      `${method} ${path} answered ${response.status}: ${
+        error.message ?? (text.slice(0, 200) || response.statusText)
+      }`,
       error.reason,
     )
   }

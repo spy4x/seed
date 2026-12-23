@@ -4,6 +4,7 @@ import { type } from "arktype"
 import { type Context, Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { FILES_OFF_MESSAGE, FILES_OFF_STORE } from "@server/files/files.ts"
+import { guestRefusal, GuestRefusalError } from "@domain/identity"
 import { apiError } from "../_testing/api-error.ts"
 import {
   codeForStatus,
@@ -115,6 +116,17 @@ describe(`an error no route handled`, () => {
     expect(await apiError(response)).toEqual({ code: `internal`, message: `Request failed` })
     expect(text).not.toContain(`users`)
     expect(text).not.toContain(`/srv`)
+  })
+
+  it(`answers a guest's refused command with 403 and the guest refusal`, async () => {
+    const app = appWith(() => {
+      throw new GuestRefusalError(`push`)
+    })
+
+    const response = await app.request(`/`)
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual(guestRefusal(`push`))
   })
 
   it(`keeps an HTTPException's status, message and connection header`, async () => {

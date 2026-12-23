@@ -10,8 +10,8 @@ import { NoteCreateCommand, NoteMoveCommand, NoteRestoreCommand } from "@domain/
 import { type EntitlementNeeds, needsFeature, needsRoom } from "./entitlement-gate.ts"
 
 /**
- * Every command a plan can refuse, in one list (`docs/billing-plans.md`, "What each plan allows"). A command not
- * listed here is never refused for its plan, and no query is.
+ * Every command a plan can refuse, in one list (`docs/billing-plans.md`, "What each plan allows").
+ * A command not listed here is never refused for its plan, and no query is.
  */
 export const ENTITLEMENT_NEEDS: EntitlementNeeds = new Map([
   needsRoom(
