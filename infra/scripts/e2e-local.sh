@@ -46,8 +46,9 @@
 # first pass's that is not 0. One exception: of two passes, one in which Playwright found no test
 # (a `-g` that matches tests of the other pass only) does not fail the run; it fails when neither
 # pass found one. The last lines give the counts of each pass, when the reporter prints them. The
-# report of the second of two passes is in `e2e/report/offline`. Each pass's test output, with the
-# traces of its failed tests, is kept in `results/` of its report folder, whatever the reporter.
+# report of the second of two passes is in `e2e/report/offline`. Each pass's test output is kept
+# in `results/` of its report folder, whatever the reporter. It holds the traces of its failed
+# tests, except with `CI` set, which records none.
 # With `E2E_SPA` set, every spec asked for runs in one pass against that server.
 #
 # `NOTES=false SPA_NOTES=false` runs the stack with the notes example off (docs/start-a-product.md).
@@ -500,7 +501,14 @@ export default defineConfig({
     baseURL: "http://app.localhost:$FRONT_PORT",
     ci: !!Deno.env.get("CI"),
     chromium: devices["Desktop Chrome"],
-    use: { actionTimeout: 30_000, navigationTimeout: 30_000, $LAUNCH },
+    // No trace in CI: it costs seconds per page load, since the dev server sends about 620 modules,
+    // and CI throws the file away with the container. A local run keeps the base config's trace.
+    use: {
+      actionTimeout: 30_000,
+      navigationTimeout: 30_000,
+      $LAUNCH
+      ...(Deno.env.get("CI") ? { trace: "off" } : {}),
+    },
   }),
   // The base config retries twice in CI; a test that fails once must fail the run.
   retries: 0,
@@ -580,12 +588,12 @@ for i in "${!PASS_SERVER[@]}"; do
   fi
   SUMMARY+=("pass $((i + 1)), $server: ${COUNTS:+$COUNTS }(exit $SHOWN)")
   # The cleanup deletes the copy, and the next pass's Playwright empties its output folder, so the
-  # traces of this pass's failed tests are copied next to its report, in place of older ones.
+  # output of this pass's tests is copied next to its report, in place of older output.
   find "$REPORT/results" -delete 2>/dev/null || true
   if [ -n "$(ls -A "$COPY_DIR/results" 2>/dev/null)" ]; then
     mkdir -p "$REPORT"
     cp -r "$COPY_DIR/results" "$REPORT/results"
-    [ "$SHOWN" = 0 ] || log "pass $((i + 1)): the traces of its failed tests are in ${REPORT#"$ROOT/"}/results"
+    [ "$SHOWN" = 0 ] || log "pass $((i + 1)): the output of its failed tests is in ${REPORT#"$ROOT/"}/results"
   fi
   [ "$STATUS" != 0 ] || STATUS=$PASS_STATUS
 done
