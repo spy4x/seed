@@ -202,7 +202,6 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const deletedNotes = props.deletedNotes ?? []
   const canCreate = Boolean(group?.canWrite) && props.canCreate !== false
   const onRestore = canCreate ? props.onRestore : undefined
-  const choosePlanHref = group?.canWrite && !canCreate ? props.choosePlanHref ?? null : null
   const rows = deletedMode ? deletedNotes : notes
   const [selecting, setSelecting] = useState(false)
   const [ticked, setTicked] = useState<readonly string[]>([])
@@ -498,7 +497,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
               title={t.t(`Notes.empty`)}
               description={canCreate
                 ? t.t(`Notes.emptyHint`, { group: isolate(group.name) })
-                : choosePlanHref
+                : props.choosePlanHref
                 ? t.t(`OverviewScreen.choosePlanText`)
                 : undefined}
               action={canCreate
@@ -512,9 +511,9 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
                     {t.t(`Notes.new`)}
                   </Button>
                 )
-                : choosePlanHref && (
+                : props.choosePlanHref && (
                   <Button
-                    href={choosePlanHref}
+                    href={props.choosePlanHref}
                     navigate={navigate}
                     variant="secondary"
                     class="min-h-11 sm:min-h-9"
