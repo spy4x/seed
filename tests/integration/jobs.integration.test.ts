@@ -37,6 +37,7 @@ import {
 } from "@server/jobs/password-reset-mail.ts"
 import { enqueueEmailCodeMail, removeStaleEmailCodeRequests } from "@server/jobs/email-code-mail.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
+import { REFERRAL_REWARDS_JOB } from "@server/billing/referral-rewards.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -1001,6 +1002,7 @@ const BULK_KINDS = [
   IMPORT_COMMIT_JOB,
   BLOG_SHARE_RESULTS_JOB,
   BLOG_VIDEO_SEND_JOB,
+  REFERRAL_REWARDS_JOB,
   OUTBOX_CLEANUP_JOB,
 ]
 

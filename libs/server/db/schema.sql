@@ -1871,8 +1871,9 @@ CREATE TABLE referral_links (
 
 -- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
 -- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
--- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
--- 2027_01_26_0007_referrals.sql.
+-- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. `first_paid_at` and `paid_customer_id` are
+-- the referred group's first payment and the provider's customer that made it, written once. See
+-- migrations 2027_01_26_0007_referrals.sql and 2027_01_29_0001_referral_credits.sql.
 CREATE TABLE referrals (
     id UUID PRIMARY KEY,
     referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -1880,12 +1881,34 @@ CREATE TABLE referrals (
     status SMALLINT NOT NULL,
     status_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL,
+    first_paid_at TIMESTAMPTZ,
+    paid_customer_id VARCHAR(255),
     CONSTRAINT referrals_not_self_check CHECK (referrer_group_id <> referred_group_id),
     CONSTRAINT referrals_status_check CHECK (status IN (1, 2, 3, 4))
 );
 
 -- The admin app lists a group's referrals by date.
 CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at);
+
+-- A referral's reward for one side: a credit on that customer's balance at the payment provider.
+-- `side` is `ReferralSide` in libs/domain/billing: 1 = friend, 2 = referrer. Written before the
+-- provider is called, with exactly what is sent. `credited_at` says the provider confirmed it,
+-- `failed_at` that it never did in time, so an operator settles it. See migration
+-- 2027_01_29_0001_referral_credits.sql.
+CREATE TABLE referral_credits (
+    referral_id UUID NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
+    side SMALLINT NOT NULL,
+    customer_id VARCHAR(255) NOT NULL,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    credited_at TIMESTAMPTZ,
+    failed_at TIMESTAMPTZ,
+    provider_credit_id VARCHAR(255),
+    PRIMARY KEY (referral_id, side),
+    CONSTRAINT referral_credits_side_check CHECK (side IN (1, 2)),
+    CONSTRAINT referral_credits_amount_check CHECK (amount > 0)
+);
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
 -- migration 2027_01_09_0001_blog_comments.sql.

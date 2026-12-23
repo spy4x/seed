@@ -239,7 +239,7 @@ updates the demo in the same PR:
   empties `weekly_digests` with every account, and the seed turns nobody's digest on, so the demo
   mails no fake address.
 - **Referrals** (#741, [billing.md](billing.md#referrals)) are demo data: the wipe empties
-  `referral_links` and `referrals`, and the seed gives the first paying group a link and two
+  `referral_links`, `referrals` and `referral_credits`, and the seed gives the first paying group a link and two
   pending referrals, the youngest of the other fake groups (`apps/worker/demo/referrals.ts`), so
   the admin app's billing page has some to list.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves

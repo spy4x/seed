@@ -1,9 +1,11 @@
 import type { EnvReader } from "@spy4x/server/config"
 import { parseBoundedInteger } from "@spy4x/platform/universal/bounded-integer"
 import {
+  type BalanceCredit,
   BillingPeriod,
   type BillingProvider,
   createStripeBilling,
+  type PaidPayment,
   type PlanRef,
   type ProductRef,
   type Refund,
@@ -22,7 +24,7 @@ import {
 } from "@domain/billing"
 import { currencyDecimals } from "@spy4x/platform/universal/money"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { FakePayments } from "./fake-payments.ts"
+import type { FakeFirstPayments, FakePayment, FakePayments } from "./fake-payments.ts"
 
 /**
  * The webhook signing secret of the development provider. It is public on purpose: the e2e tests
@@ -91,6 +93,11 @@ export interface BillingSetupOptions {
    * Without it, every subscription's last payment is one month of Pro for one member, paid now.
    */
   fakePayments?: FakePayments
+  /**
+   * Where the development provider reads a customer's first payment (`postgresFakeFirstPayments`).
+   * Without it, no customer has paid.
+   */
+  fakeFirstPayments?: FakeFirstPayments
   /** The paid plans: {@link PAID_PLANS} unless a test passes a catalog Seed does not sell. */
   plans?: readonly Plan[]
 }
@@ -172,6 +179,7 @@ export function readBillingSetup(
           env.get("STRIPE_PRICE_PRO_YEARLY") ?? FAKE_PRO_YEARLY_PRICE_ID,
           options.plans,
           env.get("STRIPE_PRICE_CREDITS") ?? FAKE_CREDITS_PRICE_ID,
+          options.fakeFirstPayments,
         ),
         dashboardUrl: null,
         graceDays,
@@ -299,8 +307,9 @@ function productRefs(creditsPriceId: string | undefined): ProductRef[] {
  * The operator calls answer as Stripe would, without a webhook following: a subscription's last
  * payment comes from `payments` (one month of Pro for one member, paid now, without it), in Pro's
  * currency from `catalog`, refundable once per provider, and the subscription changes are only
- * answered. A retried refund with the same idempotency key answers the same refund. It bills Pro
- * monthly on `proPriceId` and yearly on `proYearlyPriceId`, and sells the credits once on
+ * answered. A customer's first payment comes from `firstPayments` (none without it), on no known
+ * card. A retried refund or balance credit with the same idempotency key answers the same one. It
+ * bills Pro monthly on `proPriceId` and yearly on `proYearlyPriceId`, and sells the credits once on
  * `creditsPriceId`: a purchase checkout returns to the app as if paid, and a signed purchase event
  * records it.
  *
@@ -314,6 +323,7 @@ export function createFakeBilling(
   proYearlyPriceId: string = FAKE_PRO_YEARLY_PRICE_ID,
   catalog: readonly Plan[] = PAID_PLANS,
   creditsPriceId: string = FAKE_CREDITS_PRICE_ID,
+  firstPayments?: FakeFirstPayments,
 ): Required<BillingProvider> {
   const pro = findPlan(PRO_PLAN_ID, catalog)
   if (!pro) throw new BillingConfigError(`The plan catalog has no "${PRO_PLAN_ID}" plan`)
@@ -328,10 +338,26 @@ export function createFakeBilling(
     fetch: () => Promise.reject(new Error("The development billing provider makes no requests")),
   })
   const refunds = new Map<string, Refund>()
+  const credits = new Map<string, BalanceCredit>()
   const refunded = new Set<string>()
   const amounts = new Map<string, number>()
   const latest = new Map<string, SubscriptionEvent>()
   const paymentIdOf = (subscriptionId: string) => `pi_fake_${subscriptionId}`
+  /** The payment as the provider answers it, with a refund made through this provider counted. */
+  const paid = (subscriptionId: string, payment: FakePayment): PaidPayment => {
+    const id = paymentIdOf(subscriptionId)
+    amounts.set(id, payment.amount)
+    const done = payment.refunded || refunded.has(id)
+    return {
+      id,
+      invoiceId: `in_fake_${subscriptionId}`,
+      amount: payment.amount,
+      ...money,
+      paidAt: payment.paidAt,
+      amountRefunded: done ? payment.amount : 0,
+      refunded: done,
+    }
+  }
   const answered = (
     subscriptionId: string,
     change: Partial<Subscription>,
@@ -413,38 +439,31 @@ export function createFakeBilling(
       })
     },
     async readLastPayment(request) {
-      const id = paymentIdOf(request.subscriptionId)
       const payment = payments
         ? await payments(request.subscriptionId)
         : { amount: pro.amount, paidAt: new Date(), refunded: false }
-      if (payment === null) return { ok: true, value: null }
-      amounts.set(id, payment.amount)
-      const done = payment.refunded || refunded.has(id)
+      return { ok: true, value: payment && paid(request.subscriptionId, payment) }
+    },
+    async readFirstPayment(request) {
+      const payment = await firstPayments?.(request.customerId)
       return {
         ok: true,
-        value: {
-          id,
-          invoiceId: `in_fake_${request.subscriptionId}`,
-          amount: payment.amount,
-          ...money,
-          paidAt: payment.paidAt,
-          amountRefunded: done ? payment.amount : 0,
-          refunded: done,
-        },
+        value: payment
+          ? { ...paid(payment.subscriptionId, payment), disputed: false, cardFingerprint: null }
+          : null,
       }
     },
-    // Seed calls neither yet. They are here because `BillingSetup.provider` promises every call.
-    readFirstPayment: () => Promise.resolve({ ok: true, value: null }),
-    creditBalance: (request) =>
-      Promise.resolve({
-        ok: true,
-        value: {
-          id: `cbtxn_fake_${uuidV7()}`,
-          amount: request.amount,
-          currency: request.currency.toUpperCase(),
-          decimals: currencyDecimals(request.currency.toUpperCase()),
-        },
-      }),
+    creditBalance(request) {
+      const currency = request.currency.toUpperCase()
+      const credit = credits.get(request.idempotencyKey) ?? {
+        id: `cbtxn_fake_${uuidV7()}`,
+        amount: request.amount,
+        currency,
+        decimals: currencyDecimals(currency),
+      }
+      credits.set(request.idempotencyKey, credit)
+      return Promise.resolve({ ok: true, value: credit })
+    },
     refundPayment(request) {
       const again = refunds.get(request.idempotencyKey)
       if (again) return Promise.resolve({ ok: true, value: again })
