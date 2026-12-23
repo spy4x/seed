@@ -1862,7 +1862,7 @@ CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE end
 
 -- A group's referral link, `/r/<code>` on the web app, made the first time someone who manages the
 -- group's billing opens its Billing tab. The code only says which group a sign-up came through.
--- See migration 2027_01_26_0003_referrals.sql.
+-- See migration 2027_01_26_0007_referrals.sql.
 CREATE TABLE referral_links (
     group_id UUID PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
     code UUID NOT NULL UNIQUE,
@@ -1872,7 +1872,7 @@ CREATE TABLE referral_links (
 -- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
 -- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
 -- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
--- 2027_01_26_0003_referrals.sql.
+-- 2027_01_26_0007_referrals.sql.
 CREATE TABLE referrals (
     id UUID PRIMARY KEY,
     referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -2045,3 +2045,15 @@ CREATE INDEX idx_feedback_user ON feedback (user_id);
 
 -- Clear the operator reference when an account is deleted.
 CREATE INDEX idx_feedback_done_by ON feedback (done_by) WHERE done_by IS NOT NULL;
+
+-- MCP_OAUTH_POSTGRES_SCHEMA from @spy4x/server/mcp-oauth/postgres-store.
+CREATE TABLE IF NOT EXISTS mcp_oauth (
+    kind text NOT NULL,
+    key text NOT NULL,
+    payload text NOT NULL,
+    expires_at bigint NOT NULL,
+    grant_id text,
+    PRIMARY KEY (kind, key)
+);
+CREATE INDEX IF NOT EXISTS mcp_oauth_expiry ON mcp_oauth (expires_at);
+CREATE INDEX IF NOT EXISTS mcp_oauth_grant ON mcp_oauth (grant_id) WHERE grant_id IS NOT NULL;

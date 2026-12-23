@@ -65,8 +65,10 @@ The deploy stops when one of the first two is empty.
   healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
   the deploy.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
-  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
-  whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
+  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. On Docker only images
+  Compose built are removed, never one pulled by digest, such as those CI uses on the same host.
+  Images of services whose profile is off stay. A failed prune prints a warning and the deploy
+  still succeeds.
 
 - After the start it waits, up to 7 minutes, until the product's health checks stop reporting
   `starting`. A product service that is then `unhealthy` or still `starting` fails the deploy
