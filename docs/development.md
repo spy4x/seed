@@ -205,6 +205,7 @@ signals on the server while a checkout is linked. Without it the server bundle h
 - `profile-two-tabs.e2e.ts`
 - `groups-pages.e2e.ts`
 - `url-filters.e2e.ts`
+- `admin-jobs.e2e.ts`
 
 ## Browser tests with the notes off
 

@@ -4,11 +4,22 @@ import type { Operations } from "@spy4x/realtime/operations"
 import { expectNoPayload, parsePayload } from "@spy4x/realtime"
 import { WeeklyDigestSaveCommand } from "../../cqrs/commands.ts"
 import { WeeklyDigestGetQuery } from "../../cqrs/queries.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** What the weekly digest operations need from the app. */
 export interface WeeklyDigestOperationDependencies {
   get(query: WeeklyDigestGetQuery): Promise<WeeklyDigestState>
   save(command: WeeklyDigestSaveCommand): Promise<WeeklyDigestState>
+}
+
+/** {@link createWeeklyDigestOperations} with each request dispatched on its bus. */
+export function weeklyDigestOperationsOnBuses(
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createWeeklyDigestOperations({
+    get: (query) => queryBus.execute(query),
+    save: (command) => commandBus.execute(command),
+  })
 }
 
 /**

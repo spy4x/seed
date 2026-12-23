@@ -48,7 +48,7 @@ describe("putting a row in the device copy", () => {
   it("stores a row the copy does not hold", async () => {
     const { copy, titles } = await held([])
 
-    await copy.notes.putNote(note("a", 1))
+    await copy.notes.put(note("a", 1))
 
     expect(await titles()).toEqual(["v1"])
   })
@@ -56,7 +56,7 @@ describe("putting a row in the device copy", () => {
   it("keeps the newer row when the copy holds a newer version", async () => {
     const { copy, titles } = await held([note("a", 2)])
 
-    await copy.notes.putNote(note("a", 1))
+    await copy.notes.put(note("a", 1))
 
     expect(await titles()).toEqual(["v2"])
   })
@@ -64,17 +64,17 @@ describe("putting a row in the device copy", () => {
   it("stores a row newer than the version the copy holds, or equal to it", async () => {
     const { copy, titles } = await held([note("a", 1)])
 
-    await copy.notes.putNote(note("a", 2))
+    await copy.notes.put(note("a", 2))
     expect(await titles()).toEqual(["v2"])
 
-    await copy.notes.putNote({ ...note("a", 2), title: "v2 edited" })
+    await copy.notes.put({ ...note("a", 2), title: "v2 edited" })
     expect(await titles()).toEqual(["v2 edited"])
   })
 
   it("does not count the same id held in another kind as held", async () => {
     const { copy, titles } = await held([], [tag("a", 5)])
 
-    await copy.notes.putNote(note("a", 1))
+    await copy.notes.put(note("a", 1))
 
     expect(await titles()).toEqual(["v1"])
   })
@@ -82,7 +82,7 @@ describe("putting a row in the device copy", () => {
   it("does not count the same id held in another group as held", async () => {
     const { copy, titles } = await held([note("a", 5, "g-2")])
 
-    await copy.notes.putNote(note("a", 1))
+    await copy.notes.put(note("a", 1))
 
     expect(await titles()).toEqual(["v1"])
     expect(await titles("g-2")).toEqual(["v5"])
@@ -91,8 +91,8 @@ describe("putting a row in the device copy", () => {
   it("reads no whole kind to compare the version", async () => {
     const { copy, reads } = await held([note("a", 1), note("b", 1)], [tag("t", 1)])
 
-    await copy.notes.putNote(note("a", 2))
-    await copy.tags.putTag(tag("t", 2))
+    await copy.notes.put(note("a", 2))
+    await copy.tags.put(tag("t", 2))
 
     expect(reads).toEqual([])
   })

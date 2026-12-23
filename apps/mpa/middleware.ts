@@ -219,7 +219,7 @@ async function formTicket(api: Api): Promise<string | undefined> {
 
 function withPageHeaders(response: Response, pathname: string): Response {
   const headers = new Headers(response.headers)
-  if (NEWSLETTER_PATHS.includes(pathLanguage(pathname).path)) {
+  if (NEWSLETTER_PATHS.includes(pathLanguage(pathname.replace(/\/+$/, ``) || `/`).path)) {
     headers.set("cache-control", "no-store")
   } else if (headers.get("content-type")?.startsWith("text/html")) {
     headers.set("cache-control", "no-cache")
