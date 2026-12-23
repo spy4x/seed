@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "preact/hooks"
 import { useUrlFilters } from "@spy4x/preact-signals/use-url-filters"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { useLocation, useSearch } from "wouter-preact"
-import { canMutateNotes } from "@domain/groups"
+import { canWrite } from "@domain/groups"
 import { moveTargetsOf, NotesScreen } from "@ui/notes-screen.tsx"
 import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "@ui/notes-filter.ts"
 import { groupsStore } from "../state/groups.ts"
@@ -137,7 +137,7 @@ export function NotesView() {
       })),
     [source, t, youId, members, user],
   )
-  const moveTargets = membership && canMutateNotes(membership.role)
+  const moveTargets = membership && canWrite(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
     : []
   return (
@@ -158,7 +158,7 @@ export function NotesView() {
         </>
       }
       group={membership
-        ? { id: membership.id, name: membership.name, canWrite: canMutateNotes(membership.role) }
+        ? { id: membership.id, name: membership.name, canWrite: canWrite(membership.role) }
         : null}
       notes={notes}
       tags={tagsStore.tags.value}

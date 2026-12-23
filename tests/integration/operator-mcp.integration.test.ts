@@ -88,6 +88,7 @@ function buildApp(sql: postgres.Sql) {
   const route = createOperatorMcpRoute({
     lookup: (c, presented) => operatorTokens.lookup(c, presented),
     audit: (...row) => db.operatorTokens.audit(...row),
+    isPublicDemoAdmin: undefined,
     ...operatorMcpStores({
       db,
       billing: { provider: null, dashboardUrl: null, graceDays: DEFAULT_GRACE_DAYS },
@@ -108,7 +109,7 @@ function buildApp(sql: postgres.Sql) {
   })
   return new Hono<APIContext>()
     .use(async (c, next) => {
-      c.set(`requestId`, `req-int-1`)
+      c.set(`requestId`, uuidV7())
       await next()
     })
     .route(`/api/admin/mcp`, route)
@@ -124,7 +125,12 @@ async function person(sql: postgres.Sql, role: UserRole, firstName = `Maya`): Pr
 }
 
 /** A live operator token made by `maker`, stored as the token service stores one. */
-async function mint(sql: postgres.Sql, maker: number, role = UserRole.OPERATOR) {
+async function mint(
+  sql: postgres.Sql,
+  maker: number,
+  role = UserRole.OPERATOR,
+  access = ApiTokenAccess.READ,
+) {
   const { secret, hash } = await mintApiToken(TOKEN_KEY, OPERATOR_TOKEN_PREFIX)
   const token = await new AppDbBase({ sql }).operatorTokens.create({
     id: uuidV7(),
@@ -132,7 +138,7 @@ async function mint(sql: postgres.Sql, maker: number, role = UserRole.OPERATOR) 
     name: `Support agent`,
     hash,
     role,
-    access: ApiTokenAccess.READ,
+    access,
     expiresAt: new Date(Date.now() + 30 * DAY_MS),
   })
   return { id: token!.id, secret }
@@ -393,6 +399,42 @@ Deno.test(`operator MCP server`, async (t) => {
         ])
       },
     )
+
+    await t.step(`concurrent retries requeue a failed job once and link both audits`, async () => {
+      const maker = await person(sql, UserRole.OPERATOR)
+      const token = await mint(sql, maker, UserRole.OPERATOR, ApiTokenAccess.WRITE)
+      const id = uuidV7()
+      const retry = async (id: string) =>
+        await toolResult(await post(app, token.secret, call(`retry_job`, { id })))
+      expect((await retry(id)).isError).toBe(true)
+      await sql`
+        INSERT INTO outbox_events (
+          id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at,
+          processed_at, last_error_code, attempt_count
+        ) VALUES (
+          ${id}, 'auth.password-reset-mail', ${JOB_AGGREGATE}, ${uuidV7()}, 1, now(),
+          now(), 'MailSendError', 20
+        )
+      `
+      const results = await Promise.all([retry(id), retry(id)])
+      expect(results.filter((result) => !result.isError)).toEqual([
+        { isError: false, value: { retried: true, id } },
+      ])
+      expect((await retry(id)).isError).toBe(true)
+      const job = await sql`
+        SELECT attempt_count, processed_at FROM outbox_events WHERE id = ${id}
+      `
+      expect(job).toEqual([{ attemptCount: 0, processedAt: null }])
+      const actions = await sql`
+        SELECT actor_user_id, request_id FROM audit_events
+        WHERE event_kind = 'system.job_retried' AND entity_id = ${id}
+      `
+      expect(actions).toEqual([{ actorUserId: maker, requestId: expect.any(String) }])
+      const calls = await auditsOf(sql, maker, MCP_CALL)
+      expect(calls).toHaveLength(4)
+      const prefix = `${token.id} tool=retry_job request=${actions[0].requestId} `
+      expect(calls.filter((call) => call.startsWith(prefix))).toHaveLength(1)
+    })
 
     await t.step(`audits a call with bad arguments, which reads nothing`, async () => {
       const maker = await person(sql, UserRole.OPERATOR)

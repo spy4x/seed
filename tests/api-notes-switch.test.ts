@@ -68,13 +68,13 @@ Deno.test("the operations table takes the notes' operations only through their s
   expect(hub).not.toMatch(/createNoteOperations|createNoteWidgetOperations/)
   // Attachments come from the kinds the switch leaves registered, not from the notes' table.
   expect(hub).toMatch(
-    /^\s+\.\.\.createAttachmentOperations\(attachmentKinds\(config\.notes\), \{$/m,
+    /^\s+\.\.\.attachmentOperationsOnBuses\(attachmentKinds\(config\.notes\), buses\),$/m,
   )
 })
 
 Deno.test("the operations table takes the tag operations whatever the notes switch says", async () => {
   const hub = await read(`apps/api/services/realtimeHub.ts`)
-  expect(hub).toMatch(/^ {2}\.\.\.createTagOperations\(\{$/m)
+  expect(hub).toMatch(/^ {2}\.\.\.tagOperationsOnBuses\(buses\),$/m)
 })
 
 Deno.test("the API's database takes the notes switch", async () => {

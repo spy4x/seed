@@ -49,6 +49,7 @@ import {
   EMPTY_TRANSFER_DRAFT,
   GroupTransferForm,
   type GroupTransferFormProps,
+  transferCandidates,
   type TransferDraft,
 } from "./group-transfer.tsx"
 import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-screen.tsx"
@@ -1288,6 +1289,33 @@ describe("GroupMembersSection", () => {
     expect(roles.calls).toEqual([[2, GroupRole.VIEWER]])
   })
 
+  it("marks a member waiting to be deleted and lets the owner only remove them", async () => {
+    const waiting = { ...editor, waitingForDeletion: true }
+    await mount(<GroupMembersSection {...props} members={[owner, waiting, viewer]} />)
+    expect(find('[data-user-id="2"]').textContent).toContain("Waiting to be deleted")
+    expect(find('[data-user-id="3"]').textContent).not.toContain("Waiting to be deleted")
+    expect(has('[data-user-id="2"] [data-e2e=group-member-make]')).toBe(false)
+    expect(has('[data-user-id="2"] [data-e2e=group-member-remove-open]')).toBe(true)
+  })
+
+  it("gives an admin no menu on a member waiting to be deleted whom they may not remove", async () => {
+    const waitingAdmin = { ...editor, role: GroupRole.ADMIN, waitingForDeletion: true }
+    await mount(
+      <GroupMembersSection
+        {...props}
+        actorRole={GroupRole.ADMIN}
+        members={[owner, waitingAdmin]}
+      />,
+    )
+    expect(has("[data-e2e=group-member-menu]")).toBe(false)
+  })
+
+  it("never offers a member waiting to be deleted as the new owner", () => {
+    const waiting = { ...editor, waitingForDeletion: true }
+    expect(transferCandidates(GroupRole.OWNER, [owner, waiting, viewer]).map((m) => m.userId))
+      .toEqual([3])
+  })
+
   it("gives a viewer no menu on any row", async () => {
     await mount(<GroupMembersSection {...props} actorRole={GroupRole.VIEWER} />)
     expect(has("[data-e2e=group-member-menu]")).toBe(false)
@@ -2215,7 +2243,7 @@ describe("GroupEditorScreen form", () => {
     await mount(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+        trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2224,7 +2252,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: true, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2233,7 +2261,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: false, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: false, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(has("[data-e2e=group-trial]")).toBe(false)
@@ -2242,7 +2270,7 @@ describe("GroupEditorScreen form", () => {
   })
 
   it("says nothing about the trial on the create page where the screens may not sell", async () => {
-    const trial = { enabled: true, used: false, groupId: null, days: 14 }
+    const trial = { enabled: true, used: false, groupId: null, groupName: null, days: 14 }
     const selling = (on: boolean) => (
       <SellingContext.Provider value={on}>
         <GroupEditorScreen {...creating} trial={trial} />
@@ -2602,7 +2630,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
           loading={false}
           value={EMPTY_GROUP_DRAFT}
           offline
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
         />
         <GroupEditorScreen group={null} current={false} loading={false} value={EMPTY_GROUP_DRAFT} />
         <GroupEditorScreen

@@ -1,4 +1,5 @@
 import {
+  GuestReminderKind,
   PictureCancelCommand,
   PictureConfirmCommand,
   PictureRemoveCommand,
@@ -32,12 +33,14 @@ import { attachmentDependencies } from "./attachment-dependencies.ts"
 import { queryBus } from "@api/services/queryBus.ts"
 import { eventBus, subscribe } from "@api/services/eventBus.ts"
 import { db, sql } from "@api/services/db.ts"
+import { createGuestGate } from "@api/cqrs/guest-gate.ts"
 import { log, logger } from "@api/services/log.ts"
 import { config } from "@api/services/config.ts"
 import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { entitlementGate } from "@api/cqrs/entitlements.ts"
 import { useCommandMiddleware } from "@api/cqrs/command-middleware.ts"
 import {
+  FeedbackSendCommand,
   OnboardingMarkCommand,
   PreferencesDeviceCommand,
   PreferencesSaveCommand,
@@ -113,6 +116,8 @@ import {
   createWeeklyDigestGetHandler,
   createWeeklyDigestSaveHandler,
 } from "../features/weekly-digest/handlers.ts"
+import { createFeedbackSendHandler } from "../features/feedback/handlers.ts"
+import { feedbackDependencies } from "./feedback-dependencies.ts"
 import {
   createGroupChangesHandler,
   createGroupCreateHandler,
@@ -282,6 +287,14 @@ subscribe(GroupOwnershipTransferredEvent, pushOnOwnershipTransferredHandler)
 // After the session gate (added where the bus is built), in the order `command-middleware.ts`
 // explains. The idempotency store needs the database, so it is attached here and not there.
 useCommandMiddleware(commandBus, {
+  guests: createGuestGate({
+    isGuest: (userId) => db.guests.isGuest(userId),
+    // A refused invite reminds the guest, once, to keep the account.
+    onRefused: (action, userId) =>
+      action === "invite"
+        ? signIn.guests.remind(userId, GuestReminderKind.Invite)
+        : Promise.resolve(),
+  }),
   idempotency: createIdempotencyMiddleware({
     store: new PostgresIdempotencyStore(sql),
     onStoreFailure: log,
@@ -320,6 +333,7 @@ commandBus.register(
   WeeklyDigestSaveCommand,
   createWeeklyDigestSaveHandler({ weeklyDigest: db.weeklyDigest }),
 )
+commandBus.register(FeedbackSendCommand, createFeedbackSendHandler(feedbackDependencies))
 commandBus.register(GroupCreateCommand, createGroupCreateHandler(db.group, freeGroupCap))
 commandBus.register(
   GroupSelectCommand,

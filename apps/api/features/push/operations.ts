@@ -6,12 +6,24 @@ import type { PushListResult } from "../../cqrs/queries.ts"
 import type { Actor } from "@domain/identity"
 import type { Operations } from "@spy4x/realtime/operations"
 import { expectNoPayload, parsePayload } from "@spy4x/realtime"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** What the push socket requests need from the app. */
 export interface PushOperationDependencies {
   register(command: PushRegisterCommand): Promise<PushRegisterResult>
   remove(command: PushRemoveCommand): Promise<PushRemoveResult>
   list(query: PushListQuery): Promise<PushListResult>
+}
+
+/** {@link createPushOperations} with each request dispatched on its bus. */
+export function pushOperationsOnBuses(
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createPushOperations({
+    register: (command) => commandBus.execute(command),
+    remove: (command) => commandBus.execute(command),
+    list: (query) => queryBus.execute(query),
+  })
 }
 
 /**

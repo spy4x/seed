@@ -36,6 +36,9 @@
 # branch they diff against.
 # `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in the first
 # stage they would hold back `check` for as long as they run.
+# `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
+# start from the base it pushes to the `registry` service, so they form the second stage. A release
+# tag runs none of the images: release.yml builds them.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -69,12 +72,11 @@ labels:
 variables:
   # Markdown that only `check`, Lighthouse and the browser tests read. A pull request that
   # changes only these skips the steps that start the stack (integration, backup-restore,
-  # alert-rules, runtimes, and e2e-smoke in ci-browser.yml): they cannot fail over them, and they
+  # alert-rules, runtimes): they cannot fail over them, and they
   # took about 20 minutes (homelab#131). `check` still runs, and so do Lighthouse and the images
   # when their own lists name a changed file. Woodpecker skips a step with an `exclude` list only
   # when every changed file matches it. A push to main runs none of the steps that start the
-  # stack. ci-browser.yml holds a copy of this list; this file is the source. .githooks/pre-push
-  # holds the Markdown part of it.
+  # stack. .githooks/pre-push holds the Markdown part of it.
   - &markdown_only
     - "*.md"
     - "**/README.md"
@@ -94,12 +96,18 @@ variables:
         exclude: *markdown_only
     - event: cron
     - event: tag
-  # When the four image steps run: see image-node.
+  # When the image steps and the `registry` service run: see image-node.
   - &image_when
     - event: pull_request
-      # What decides whether an image builds: the four Dockerfiles, .dockerignore, the manifest,
-      # the lockfile and this file. A source change is built on `main` (see image-node).
+      # What decides whether an image builds: the Dockerfiles, .dockerignore, the manifest, the
+      # lockfile and this file. A source change is built on `main` (see image-node). A release tag
+      # builds none: release.yml builds the images then.
       path: &image_paths
+        - Dockerfile.base
+        - apps/api/dockerfile
+        - apps/spa/dockerfile.prod
+        - apps/mpa/dockerfile.prod
+        - apps/admin/dockerfile.prod
         - apps/api/dockerfile.node
         - apps/api/dockerfile.bun
         - apps/mpa/dockerfile.node
@@ -112,7 +120,6 @@ variables:
       path: *image_paths
     - event: push
       branch: main
-    - event: tag
 
 steps:
   install:
@@ -360,18 +367,20 @@ steps:
     # #748) and of the website (apps/mpa/dockerfile.node, apps/mpa/dockerfile.bun, #623), so a
     # change that breaks a bundle or a Dockerfile fails here, not at the release. Kaniko builds
     # inside an ordinary container, with no Docker daemon, no volume and no secret, and pushes
-    # nothing (`--no-push`), as in release.yml. All four are self-contained, so no base image has
-    # to be published first. One step each: kaniko builds in its own root
+    # nothing (`--no-push`), as in release.yml. These four are self-contained, so no base image has
+    # to be published first; the other Dockerfiles that a deploy builds are `image-base` and the
+    # steps after it. One step each: kaniko builds in its own root
     # filesystem, so two builds in one container would share it.
     # Base images come through Google's public Docker Hub mirror (`--registry-mirror`), because
     # anonymous pulls from Docker Hub hit its rate limit and failed all four steps (#923). The
     # mirror needs no login; an image it lacks is pulled from Docker Hub as before.
     # A pull request builds them only when it changes what decides whether an image builds: the
-    # four Dockerfiles, .dockerignore, the manifest, the lockfile and this file. Building them on
+    # Dockerfiles, .dockerignore, the manifest, the lockfile and this file. Building them on
     # every source change cost about a minute of CPU each on a shared host, so a source change
     # that breaks a bundle is caught by the push to `main` after the merge
-    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` and a tag always build
-    # them; the nightly run builds none, since the push it runs on built them.
+    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` always builds
+    # them; a tag builds none, because release.yml builds the images then (#2138), and the
+    # nightly run builds none, since the push it runs on built them.
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
@@ -405,6 +414,61 @@ steps:
       - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.bun --no-push
         --registry-mirror mirror.gcr.io
     depends_on: []
+
+  image-base:
+    # Builds Dockerfile.base, which `deno task deploy` builds on the server (#2138), and pushes it
+    # to the `registry` service: kaniko can start `image-api`, `image-spa`, `image-mpa` and
+    # `image-admin` only from an image in a registry. This is not a `--no-push` build for that
+    # reason. The registry is a service of this pipeline, thrown away with the run, and it holds no
+    # secret and takes no login, so the reason for `--no-push` (no token near repository code)
+    # still holds. It speaks plain HTTP, hence `--insecure-registry`.
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when: *image_when
+    commands:
+      - executor --context "$$PWD" --dockerfile Dockerfile.base
+        --destination registry:5000/base:ci --insecure-registry registry:5000
+        --registry-mirror mirror.gcr.io
+    depends_on: []
+
+  image-api:
+    # Builds apps/api/dockerfile from the base that `image-base` pushed, without pushing.
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when: *image_when
+    commands:
+      - executor --context "$$PWD" --dockerfile apps/api/dockerfile --no-push
+        --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
+        --registry-mirror mirror.gcr.io
+    depends_on: [image-base]
+
+  image-spa:
+    # See image-api. --skip-unused-stages: the `sourcemaps` stage uploads on a deploy only.
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when: *image_when
+    commands:
+      - executor --context "$$PWD" --dockerfile apps/spa/dockerfile.prod --skip-unused-stages
+        --no-push --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
+        --registry-mirror mirror.gcr.io
+    depends_on: [image-base]
+
+  image-mpa:
+    # See image-api.
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when: *image_when
+    commands:
+      - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.prod --no-push
+        --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
+        --registry-mirror mirror.gcr.io
+    depends_on: [image-base]
+
+  image-admin:
+    # See image-api.
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when: *image_when
+    commands:
+      - executor --context "$$PWD" --dockerfile apps/admin/dockerfile.prod --no-push
+        --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
+        --registry-mirror mirror.gcr.io
+    depends_on: [image-base]
 
   android:
     # Builds the Android app's debug APK with the commands from android:build (docs/android.md),
@@ -473,6 +537,15 @@ steps:
     depends_on: [install]
 
 services:
+  # The registry that `image-base` pushes the base image to and the other image steps pull it from
+  # (see image-base). It starts only when those steps run (Woodpecker honours `when` on a service).
+  # The image is pinned by version and by the digest of its multi-arch index, from `skopeo inspect`.
+  registry:
+    image: registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e
+    # The same command the image's entrypoint script ends in, as an entrypoint list like every
+    # service here (tests/ci-images.test.ts).
+    entrypoint: [registry, serve, /etc/distribution/config.yml]
+    when: *image_when
   postgres:
     image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
@@ -485,18 +558,18 @@ services:
     # still creates the user and database from the variables above, and drops to the postgres
     # user itself. Each service sets an `entrypoint` list, never `commands`: a `commands` list runs
     # under a shell that ignores the stop signal, so the run killed the service after 20 s and
-    # showed it failed.
+    # showed it failed. The shell below ends in `exec`, so Postgres gets the signal itself.
+    # The data goes to memory when /dev/shm has 1 GiB free (262144 pages of 4 KiB), else to the
+    # disk: Docker gives 64 MB unless the agent sets WOODPECKER_BACKEND_DOCKER_LIMIT_SHM_SIZE
+    # (docs/woodpecker-ci-setup.md). `tmpfs:` would need a trusted repository. The WAL limit keeps
+    # the log from filling that memory.
     entrypoint:
-      [
-        docker-entrypoint.sh,
-        postgres,
-        -c,
-        fsync=off,
-        -c,
-        synchronous_commit=off,
-        -c,
-        full_page_writes=off,
-      ]
+      - sh
+      - -c
+      - |
+          if [ "$(stat -f -c %a /dev/shm)" -ge 262144 ]; then export PGDATA=/dev/shm/postgres; fi
+          exec docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off \
+            -c full_page_writes=off -c max_wal_size=256MB
   # Snapshots off: the data is thrown away with the run, and a snapshot that fails makes Valkey
   # refuse every write until the next one succeeds. It saved into the workspace, too.
   valkey:

@@ -1,7 +1,7 @@
 /**
- * Facts about the repository that the home page and /features state, counted from the files when Vite builds
- * the site (`vite.config.ts`), so a number never falls behind the code. Without a Vite build, as
- * under `deno test`, nothing was counted and the page leaves the fact out.
+ * Facts about the repository that the home page and /features state, counted from the files when
+ * Vite builds the site (`vite.config.ts`), so a number never falls behind the code. Without a Vite
+ * build, as under `deno test`, nothing was counted and the page leaves the fact out.
  *
  * Only the folders the image's build context holds are counted (`.dockerignore`): the image builds
  * the site, and a number counted elsewhere would differ from the one a visitor is shown.
@@ -58,7 +58,7 @@ export function countBrowserSuites(paths: Iterable<string>): number {
   return countWhere(paths, isBrowserSuite)
 }
 
-/** The test files in the apps and libraries when the site was built; `undefined` without a build. */
+/** The test files in the apps and libraries when the site was built; `undefined` without one. */
 export const TEST_FILE_COUNT: number | undefined = typeof __SEED_TEST_FILES__ === `number`
   ? __SEED_TEST_FILES__
   : undefined

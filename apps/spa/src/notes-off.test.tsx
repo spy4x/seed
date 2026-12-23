@@ -216,7 +216,12 @@ describe("the SPA with the notes off", () => {
   })
 
   it("binds no note shortcut: no n, Undo, g n or New note dialog keys, but keeps g t", () => {
-    const ports = { navigate: () => {}, openShortcuts: () => {}, openNewNote: () => {} }
+    const ports = {
+      navigate: () => {},
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      openFeedback: () => {},
+    }
     const keys = (notes?: boolean) =>
       spaShortcutRows({ ...ports, activityGroupId: `g`, notes }).map((row) => row.keys)
 
@@ -423,7 +428,7 @@ describe("the billing screen with the notes off", () => {
           billing={billing}
           memberCount={2}
           ownerName="Ada"
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
           now={new Date(`2026-10-21T12:00:00Z`)}
         />,
       ).replace(/<[^>]*>/g, ` `)

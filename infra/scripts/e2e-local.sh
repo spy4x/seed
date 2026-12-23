@@ -11,7 +11,7 @@
 #
 # What it starts, each on a spare loopback port, and removes again when it ends or is stopped:
 #   - Postgres and Valkey containers named `template-e2e-…`, with `CONTAINER_PROVIDER` (`podman`
-#     by default here; `deno task compose` runs Docker by default);
+#     by default here; `deno task compose` runs Docker by default), their data in memory;
 #   - the API, the worker and the Vite dev server of this checkout (`E2E_SPA=built` puts the
 #     built SPA there instead, see below);
 #   - a file store in memory for the API (`e2e-local-files.ts`), so a spec can upload a file;
@@ -243,14 +243,20 @@ if [ "$SERVICES" = containers ]; then
   DB_PASS=$(openssl rand -hex 24)
   KV_PASSWORD=$(openssl rand -hex 24)
   log "starting $PG_NAME and $KV_NAME with $CONTAINER"
+  # Both keep their data in memory, inside the `--memory` cap. Postgres' mount is the image's
+  # volume, the parent of PGDATA (/var/lib/postgresql/19/docker). WAL is capped: at the default
+  # 1 GB the log alone fills the mount and Postgres panics.
   CONTAINERS+=("$PG_NAME")
   timeout 300 "$CONTAINER" run --detach --name "$PG_NAME" --pids-limit=500 --memory=2g \
     -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=template_e2e \
-    -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine >/dev/null
+    --tmpfs /var/lib/postgresql:size=1g \
+    -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine \
+    postgres -c max_wal_size=256MB >/dev/null
   CONTAINERS+=("$KV_NAME")
   # REDISCLI_AUTH lets the `valkey-cli ping` below authenticate.
   timeout 300 "$CONTAINER" run --detach --name "$KV_NAME" --pids-limit=500 --memory=1g \
-    -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 docker.io/valkey/valkey:8.1 \
+    -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 \
+    --tmpfs /data:size=256m docker.io/valkey/valkey:8.1 \
     valkey-server --requirepass "$KV_PASSWORD" >/dev/null
   DB_PORT=$("$CONTAINER" port "$PG_NAME" 5432/tcp | head -n 1 | cut -d: -f2)
   KV_PORT=$("$CONTAINER" port "$KV_NAME" 6379/tcp | head -n 1 | cut -d: -f2)
@@ -306,7 +312,8 @@ export DEV_EMAIL=dev@example.com
 export AUTH_COOKIE_SECRET AUTH_PEPPER
 # The file store's settings (docs/files.md). The API talks to the store in memory; the browser
 # reaches it through the proxy on the app's origin, as on a deploy. The worker gets a store that
-# is not there (below), so it finishes no data export and the specs see one in preparation.
+# is not there (below), so it finishes no data export or photo and the specs see them in
+# preparation (docs/browser-tests.md says how to see them finish).
 export S3_ENDPOINT=http://127.0.0.1:$FILES_PORT S3_PUBLIC_ENDPOINT=http://app.localhost:$FRONT_PORT
 export S3_REGION=garage S3_BUCKET=e2e-files S3_ACCESS_KEY_ID=GK000000000000000000000000
 S3_SECRET_ACCESS_KEY=$(openssl rand -hex 32)

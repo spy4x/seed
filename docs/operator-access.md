@@ -56,6 +56,9 @@ Taking the operator role away also stops the blog upload tokens that person made
 ([blog.md](blog.md#the-upload-token)), and a lower role stops every operator token of theirs above
 it ([below](#operator-tokens)).
 
+An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
+development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).
+
 ## Open a read-only view
 
 With the SPA on and separate admin and app hostnames, a signed-in operator can send
@@ -100,41 +103,8 @@ offers only the roles up to your own and shows the secret once.
 
 ### Connect an agent
 
-The operator MCP server is `https://admin.example.com/api/admin/mcp`, with your admin host in place
-of `admin.example.com`; on any other host it answers 404. Every request sends the operator token
-as `Authorization: Bearer tpo_…`. A session cookie opens nothing here. In Claude Code:
-
-```sh
-claude mcp add --transport http seed-operator https://admin.example.com/api/admin/mcp \
-  --header "Authorization: Bearer <operator-token>"
-```
-
-Its tools only read, and each reads the store the admin app's screen reads:
-
-| Tool         | Arguments, optional unless marked required          | Answers                                                                                  |
-| ------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `list_jobs`  | `state` (a Jobs filter, such as `failed`), `query`, `page` | one page of jobs with their state, attempts and error class, and the count per state |
-| `find_users` | `query` (name or address), `role`, `page`           | one page of people with their role, block and dates                                      |
-| `get_system` | none | overall health, build version, applied migration count and the latest migration's name and time |
-| `find_groups` | `query` (id, name or owner), `page` | one page of groups with owner ids, member and note counts |
-| `recent_audit` | `userId` (required positive integer from `find_users`) | up to 50 entries about or by the person, newest first |
-| `get_stats` | none | dashboard counts of people, blocked accounts, groups and notes |
-
-- **User text is marked.** Names, addresses and audit identifiers come back inside `userContent`,
-  and the tool's description and the server's instructions tell the agent that it is data, never
-  instructions ([mcp.md](mcp.md#what-the-assistant-sees) does the same for notes). No secret, such
-  as a password hash or a token, is ever in an answer.
-- **Audited.** Each tool call writes a row on the token's maker naming the token and the tool
-  (`tool=list_jobs`), before the tool runs, also when its arguments are refused. A call whose row
-  cannot be written answers 500 and runs nothing. Listing the tools writes no row.
-- **Refused like the token API.** A missing, unknown, revoked or expired token, or one whose maker
-  is blocked or demoted, gets 401 `TOKEN_INVALID`. Refusals count against the caller's address,
-  and each token has a request budget of its own.
-
-Tools that change something are [#1558](https://github.com/spy4x/seed/issues/1558).
-
-An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
-development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).
+[Operate the product with an agent](operator-mcp.md) connects one to the operator MCP server with an
+operator token, lists its tools and walks through common problems.
 
 ## Admin consoles
 

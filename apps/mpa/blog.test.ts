@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App, asset, registerIslands } from "@spy4x/preact-server"
-import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import type { PublicBlogComment, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
 import AppWrapper from "./routes/_app.tsx"
@@ -1277,5 +1277,158 @@ describe("the Blog link", () => {
       expect(footer(body)).not.toContain(`href="/blog"`)
       expect(body).not.toContain(`application/rss+xml`)
     }
+  })
+})
+
+describe("the comments under a post (#1818)", () => {
+  const PATH = `/api/blog/posts/cron-jobs/comments`
+  const comment = (id: number, extra: Partial<PublicBlogComment> = {}): PublicBlogComment => ({
+    id: `00000000-0000-7000-8000-00000000000${id}`,
+    authorName: `Grace Hopper`,
+    body: `Nice post.`,
+    createdAt: `2026-10-23T09:00:00.000Z`,
+    ...extra,
+  })
+  const answers = (comments: () => Response): Answers => ({
+    ...listing([NEWER]),
+    [`/api/blog/posts/cron-jobs`]: () => Response.json({ post: FULL, readNext: [] }),
+    [PATH]: comments,
+  })
+  const withComments = (list: PublicBlogComment[]) =>
+    answers(() => Response.json({ comments: list }))
+
+  /** The page, with what `console.warn` said while it rendered. */
+  async function page(blog: Answers) {
+    const { get, asked } = await blogSite(blog)
+    const original = console.warn
+    const warned: string[] = []
+    console.warn = (...args: unknown[]) => void warned.push(args.join(` `))
+    try {
+      return { ...(await get("/blog/cron-jobs")), warned, asked }
+    } finally {
+      console.warn = original
+    }
+  }
+  const items = (html: string) => html.match(/<article[^>]*data-e2e="blog-comment"/g) ?? []
+
+  it("shows no section when there are no comments", async () => {
+    const { status, body } = await page(withComments([]))
+
+    expect(status).toBe(200)
+    expect(body).not.toContain(`blog-comments`)
+  })
+
+  it("lists every comment as given, oldest first, under the post and before the newsletter", async () => {
+    const { body } = await page(withComments([
+      comment(1, { authorName: `Ada`, body: `First!` }),
+      comment(2, { authorName: `Grace`, body: `Second.`, createdAt: `2026-10-24T09:00:00.000Z` }),
+    ]))
+
+    expect(body).toMatch(
+      /<section[^>]*aria-labelledby="post-comments"[^>]*data-e2e="blog-comments"/,
+    )
+    expect(body).toMatch(/<h2 id="post-comments"[^>]*>\s*Comments\s*<\/h2>/)
+    expect(items(body)[0]).toContain(`rounded-card border border-subtle bg-surface`)
+    expect(items(body)).toHaveLength(2)
+    expect(textOf(body.slice(body.indexOf(`blog-comments`)))).toMatch(
+      /Ada.*First!.*Grace.*Second\./,
+    )
+    expect(body).toContain(
+      `<time datetime="2026-10-24T09:00:00.000Z" class="text-muted">24 Oct 2026</time>`,
+    )
+    expect(body.indexOf(`blog-comments`)).toBeGreaterThan(body.indexOf(FULL_HTML.slice(0, 20)))
+    expect(body.indexOf(`blog-comments`)).toBeLessThan(body.indexOf(`blog-post-newsletter`))
+  })
+
+  it("names an author with no name as a reader, never by e-mail or id", async () => {
+    const { body } = await page(withComments([comment(1, { authorName: null })]))
+
+    expect(textOf(body)).toContain(`A reader`)
+    expect(body).not.toContain(`00000000-0000-7000`)
+  })
+
+  it("shows markup in a comment as text, never as HTML", async () => {
+    const { body } = await page(
+      withComments([comment(1, { body: `<script>alert(1)</script><b>x</b>` })]),
+    )
+
+    expect(body).toContain(`&lt;script>alert(1)&lt;/script>&lt;b>x&lt;/b>`)
+    expect(body).not.toContain(`<script>alert`)
+    expect(body).not.toContain(`<b>x</b>`)
+  })
+
+  it("keeps a comment's line breaks and wraps a word too long for the column", async () => {
+    const { body } = await page(withComments([comment(1, { body: `One\nTwo` })]))
+
+    expect(body).toMatch(
+      /<p dir="auto" class="[^"]*whitespace-pre-line[^"]*">One\nTwo/,
+    )
+    expect(body).toContain(`[overflow-wrap:anywhere]`)
+  })
+
+  it("asks once and renders each of 200 comments of 2000 characters once", async () => {
+    const list = Array.from(
+      { length: 200 },
+      (_, i) =>
+        comment(1, {
+          id: `00000000-0000-7000-8000-${String(i).padStart(12, `0`)}`,
+          body: `x`.repeat(2000),
+        }),
+    )
+    const { body, asked } = await page(withComments(list))
+
+    expect(asked.filter((path) => path === PATH)).toHaveLength(1)
+    expect(items(body)).toHaveLength(200)
+  })
+
+  it("shows the post without the section, and warns, when the answer is malformed", async () => {
+    const { status, body, warned } = await page(answers(() => Response.json({})))
+
+    expect(status).toBe(200)
+    expect(body).not.toContain(`blog-comments`)
+    expect(warned).toHaveLength(1)
+    expect(warned[0]).toContain(PATH)
+  })
+
+  it("shows the post without the section, and says nothing, when the post is no longer live (404)", async () => {
+    const { status, body, warned } = await page(
+      answers(() => Response.json({ error: `gone` }, { status: 404 })),
+    )
+
+    expect(status).toBe(200)
+    expect(body).not.toContain(`blog-comments`)
+    expect(warned).toEqual([])
+  })
+
+  it("shows the post without the section, and warns with the status, when the API fails", async () => {
+    for (const status of [500, 502]) {
+      const { status: page200, body, warned } = await page(
+        answers(() => Response.json({ error: `boom` }, { status })),
+      )
+
+      expect(page200).toBe(200)
+      expect(body).not.toContain(`blog-comments`)
+      expect(warned).toHaveLength(1)
+      expect(warned[0]).toContain(PATH)
+      expect(warned[0]).toContain(String(status))
+    }
+  })
+
+  it("does not ask for comments when the post redirects", async () => {
+    const moved = answers(() => Response.json({ comments: [comment(1)] }))
+    const asked = [
+      await blogSite({
+        ...moved,
+        [`/api/blog/posts/old`]: () =>
+          Response.json({ moved: { language: `en`, slug: `cron-jobs` } }),
+      }).then(async ({ get, asked }) => (await get("/blog/old"), asked)),
+      await blogSite({
+        ...moved,
+        [`/api/blog/posts/cron-jobs`]: () => Response.json({ post: GERMAN_FULL, readNext: [] }),
+      })
+        .then(async ({ get, asked }) => (await get("/blog/cron-jobs"), asked)),
+    ]
+
+    for (const list of asked) expect(list.some((path) => path.endsWith(`/comments`))).toBe(false)
   })
 })
