@@ -36,7 +36,7 @@ const TIMING_SENSITIVE = [
 /**
  * libs/ui's interaction tests load happy-dom, whose WebSocket package reads the two WS_* variables;
  * the blog's tests read Seed's own posts. The preload gives each file Web Lock names of its own, so
- * a file that ends holding a lock cannot hang the others.
+ * a file that ends while it waits for a lock cannot hang the others.
  */
 const APP_FLAGS = [
   `--allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE`,
