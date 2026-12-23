@@ -5,7 +5,8 @@
  * - **The wait.** A request soft-deletes the `users` row (the caller does that through its cached
  *   user methods, so the cache entry goes too) and writes one `account_deletions` row with
  *   `delete_after` {@link ACCOUNT_DELETION_GRACE_DAYS} days ahead, on the database clock. A
- *   soft-deleted person is already hidden from every group query and refused by sign-in.
+ *   soft-deleted person is hidden from every group query and refused by sign-in, except that a
+ *   group's members list shows them, and its owner or an admin may remove them.
  * - **What stops it.** A group the person owns that other active people still use, and any group
  *   of theirs whose subscription is not cancelled: deleting it would drop the others' content or
  *   leave the provider charging a card nobody can reach. The person hands the group over, removes

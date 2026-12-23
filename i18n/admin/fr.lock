@@ -1369,6 +1369,7 @@ AdminGroup.usageBytesOf	3306728a94c7de23
 AdminGroup.usageFiles	2d5b873d7fcce078
 AdminGroup.usageFilesOf	0ff302794c9f104e
 AdminGroup.used	ae7d8dfac9ff5e0f
+AdminGroup.waitingForDeletion	385a8a4059d7ed20
 AdminGroup.you	08b041935798fbf6
 AdminGroupOverview.description	921aa6fc0c0cefc7
 AdminGroupOverview.gridLabel	7bdbf8de566e883d
@@ -1949,7 +1950,7 @@ AdminUser.thePerson	0d25d6b71d7b3c94
 AdminUser.title	b512d97e7cbf97c2
 AdminUser.trial	887b814344dafb31
 AdminUser.trialNotUsed	dccafe55abe3dd98
-AdminUser.trialUsed	7c254a788bfdc341
+AdminUser.trialUsed	6bb46e68528cf71d
 AdminUser.twoFactor	378404cde636c901
 AdminUser.twoFactorOff	ca7981b46ecf2c17
 AdminUser.twoFactorOn	130011756125313c

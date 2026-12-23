@@ -94,7 +94,7 @@ function stack(
     createBillingPurchaseHandler({
       billing: {
         claimTrial: () => Promise.reject(new Error("a purchase claims no trial")),
-        trialGroupOf: () => Promise.resolve(null),
+        trialOf: () => Promise.resolve(null),
         get: () => Promise.resolve(subscription),
         lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
         customerOf: () => Promise.resolve(customer),

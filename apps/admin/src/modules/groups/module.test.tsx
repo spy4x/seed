@@ -21,6 +21,7 @@ import { type User, UserRole } from "@domain/identity"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import type { AdminContext } from "../types.ts"
 import { groupsModule } from "./module.tsx"
+import { pageCommands } from "../../page-commands.ts"
 
 const window = new Window({ url: `http://admin.localhost/` })
 const own = {
@@ -83,6 +84,7 @@ const detail: AdminGroupDetail = {
     userRole: UserRole.VIEWER,
     blocked: false,
     guest: false,
+    waiting: false,
     joinedAt: `2026-10-01T10:00:00.000Z`,
   }],
   invitations: [],
@@ -158,6 +160,7 @@ const widgetIds = (paths: string[]) =>
 const NOTE_WIDGET_IDS = [`notes.added`, `notes.over-time`, `notes.total`]
 const tabNames = () => [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
 const hasFilesTab = () => tabNames().some((name) => name?.startsWith(`Files`))
+const commandIds = () => pageCommands.value.map((command) => command.id)
 const countTerms = () =>
   [...document.querySelectorAll(`[data-e2e=admin-group-counts] dt`)].map((term) => term.textContent)
 const noWidgetsCard = () =>
@@ -165,12 +168,13 @@ const noWidgetsCard = () =>
 
 describe(`one group's page in the admin app`, () => {
   it(`asks for no widget and no files with the notes off, and shows the empty overview, no Files tab, no note counts and the tag count`, async () => {
-    const { paths } = await openGroup(new Set([`groups`]))
+    const { paths } = await openGroup(new Set([`groups`, `files`]))
 
     expect(paths).toEqual([`/api/admin/groups/${GROUP_ID}`])
     expect(noWidgetsCard()).not.toBe(null)
     expect(document.querySelectorAll(`[data-widget-status]`)).toHaveLength(0)
     expect(hasFilesTab()).toBe(false)
+    expect(commandIds()).not.toContain(`group-tab-files`)
     expect(document.querySelector(`[role=tabpanel] [data-e2e=admin-group-members]`)).not.toBe(null)
     expect(countTerms()).toContain(`Members`)
     expect(countTerms().some((term) => /\b(notes?|files?)\b/i.test(term ?? ``))).toBe(false)
@@ -178,7 +182,7 @@ describe(`one group's page in the admin app`, () => {
   })
 
   it(`asks for every note widget and the files with the notes on, and counts notes, tags and files`, async () => {
-    const { paths } = await openGroup(new Set([`groups`, `notes`, `files`]))
+    const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`, `files`]))
 
     expect(widgetIds(paths)).toEqual(NOTE_WIDGET_IDS)
     expect(asked(paths, `/files`)).toHaveLength(1)
@@ -187,8 +191,20 @@ describe(`one group's page in the admin app`, () => {
     expect(countTerms()).toEqual(expect.arrayContaining([`Notes`, `Tags`, `Files`]))
   })
 
+  it(`asks for the files and shows the Files tab and count but no note widget or count with the notes off and a kind served`, async () => {
+    const { paths } = await openGroup(new Set([`groups`, `attachments`, `files`]))
+
+    expect(widgetIds(paths)).toEqual([])
+    expect(asked(paths, `/files`)).toHaveLength(1)
+    expect(noWidgetsCard()).not.toBe(null)
+    expect(hasFilesTab()).toBe(true)
+    expect(commandIds()).toContain(`group-tab-files`)
+    expect(countTerms()).toEqual(expect.arrayContaining([`Tags`, `Files`]))
+    expect(countTerms()).not.toContain(`Notes`)
+  })
+
   it(`asks for no files and shows no Files tab with files off, keeping the notes and their counts`, async () => {
-    const { paths } = await openGroup(new Set([`groups`, `notes`]))
+    const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`]))
 
     expect(widgetIds(paths)).toEqual(NOTE_WIDGET_IDS)
     expect(asked(paths, `/files`)).toHaveLength(0)
@@ -206,7 +222,7 @@ describe(`one group's page in the admin app`, () => {
     expect(countTerms()).toEqual(expect.arrayContaining([`Notes`, `Tags`, `Files`]))
 
     await act(() => {
-      modules.value = new Set([`groups`, `notes`, `files`])
+      modules.value = new Set([`groups`, `notes`, `attachments`, `files`])
     })
     await settle()
 

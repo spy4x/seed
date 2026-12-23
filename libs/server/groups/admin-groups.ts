@@ -283,6 +283,7 @@ interface MemberRowRaw {
   userRole: UserRole
   guest: boolean
   blocked: boolean
+  waiting: boolean
   joinedAt: Date
 }
 
@@ -420,6 +421,10 @@ export async function readAdminGroup(
       CASE WHEN coalesce(u.picture_state, 2) = 2 THEN u.picture_id END AS picture_id,
       m.role, u.role AS user_role, (u.guest_since IS NOT NULL) AS guest,
       (u.blocked_at IS NOT NULL) AS blocked,
+      (
+        u.deleted_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM account_deletions d WHERE d.user_id = u.id)
+      ) AS waiting,
       m.created_at AS joined_at
     FROM group_members m
     JOIN users u ON u.id = m.user_id
@@ -509,6 +514,7 @@ export async function readAdminGroup(
       userRole: row.userRole,
       guest: row.guest,
       blocked: row.blocked,
+      waiting: row.waiting,
       joinedAt: row.joinedAt.toISOString(),
     })),
     invitations: invitations.map((row): AdminGroupInvitation => ({

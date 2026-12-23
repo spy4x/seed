@@ -8,6 +8,7 @@ import type {
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { ErrorAnswer } from "@ui/message.ts"
 import { languages } from "../i18n.ts"
+import { track } from "../analytics.ts"
 import { apiFetch } from "./api.ts"
 import { spendBotCheck } from "./bot-check.ts"
 import { forgetOwedSignOut } from "./auth-owed-sign-out.ts"
@@ -154,6 +155,7 @@ export async function verifySignInCode(
   }
   if (`guestTaken` in result.data) return { ok: false, guestTaken: true }
   forgetOwedSignOut()
+  if (result.data.created) track(`signed-up`)
   return { ok: true, answer: result.data }
 }
 

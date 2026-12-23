@@ -594,6 +594,7 @@ export default {
   },
   "GroupMembers.you": "vous",
   "GroupMembers.guest": "Invité",
+  "GroupMembers.waitingForDeletion": "En attente de suppression",
   "GroupMembers.lastSeen": "Dernière visite : <value>{when}</value>",
   "GroupMembers.saving": "Enregistrement…",
   "GroupMembers.actions": "Actions pour {name}",
@@ -763,6 +764,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Passer à {plan}",
   "GroupBillingPanel.trialUsed": "Vous avez déjà utilisé votre essai gratuit sur un autre groupe.",
+  "GroupBillingPanel.trialUsedOn":
+    "Vous avez déjà utilisé votre essai gratuit sur le groupe <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Facturé chaque mois, par membre. Résiliez à tout moment et gardez {plan} jusqu’à la fin de la période.",
   "GroupBillingPanel.trialEnds": {
