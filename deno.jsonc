@@ -402,10 +402,11 @@
       "description": "Unit tests for check:all, which already runs ts:check"
     },
     // The task shell expands the glob, so only the files directly under tests/ run, never
-    // tests/integration or other subfolders.
+    // tests/integration or other subfolders. The rest are folders, since a product deletes some of
+    // their test files, and a missing file named here would fail the task.
     "guards": {
-      "command": "deno task test tests/*.test.ts i18n/i18n.test.ts apps/mpa/site.test.ts apps/mpa/docs-site.test.ts apps/mpa/post-figures.test.tsx apps/mpa/post-links.test.ts apps/mpa/compare-posts.test.ts apps/mpa/feature-posts.test.ts apps/mpa/og-cards.test.ts libs/server/blog/seed-posts.test.ts libs/server/blog/seed-posts/covers/blog-cover.test.ts",
-      "description": "Fast repo-wide checks: file sizes, boundaries, Compose and CI files, translations, website pages, published guides, blog posts with their figures, links and covers. Run after the last merge of main, before review"
+      "command": "deno task test tests/*.test.ts i18n apps/mpa libs/server/blog",
+      "description": "Fast repo-wide checks: file sizes, boundaries, Compose and CI files, translations, the website and the blog. Run after the last merge of main, before review"
     },
     "test:integration": {
       "command": "deno run --allow-run=deno,git --allow-env=CI_PIPELINE_EVENT,CI_COMMIT_TARGET_BRANCH infra/scripts/test-integration.ts",
