@@ -87,10 +87,10 @@ the command runs plainly. A call inside a slot, such as the pre-push hook under 
 once, and a limiter that finds no slot in time exits 75.
 
 `deno.lock` is frozen (`lock.frozen` in `deno.jsonc`), so no command rewrites it unasked. A command
-that needs a package the lock lacks, and every `deno task` after an import or version changes in a
-manifest, fails with "The lockfile is out of date". To change the lock on purpose, run
-`deno task deps:update`, or `deno install --frozen=false` after editing a manifest by hand, and
-commit `deno.lock`.
+that needs a package the lock lacks fails with "The lockfile is out of date". So does every
+`deno task` once a manifest change makes the lock out of date, such as a new package or version. To
+change the lock on purpose, run `deno task deps:update`, or `deno install --frozen=false` after
+editing a manifest by hand, and commit `deno.lock`.
 
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
