@@ -21,6 +21,9 @@ them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin
 video upload routes and the operator MCP server, which take a token, then the modules and the other
 session routes. The earliest route that matches a request answers it, so a new route can take over
 the address of another. `apps/api/routes/admin/mount.test.ts` fails when one does and names both.
+It does not report a fixed address registered before a plain parameter, such as `/users/export.csv`
+before `/users/:id`, because that is usually meant. Write a parameter's fixed values into the route,
+as in `:asset{captions|thumbnail}`, and the test checks each of them.
 
 | Id              | Pages                                                       | API under `/api/admin` |
 | --------------- | ----------------------------------------------------------- | ---------------------- |

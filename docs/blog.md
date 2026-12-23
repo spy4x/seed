@@ -677,8 +677,8 @@ form comes next ([#2028](https://github.com/spy4x/seed/issues/2028)).
   `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
   (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
   demo's admin may read the queue but not moderate. The routes are served beside the blog
-  module's routes (`apps/api/routes/admin/mount.ts`), not in `ADMIN_API_MODULES`, and the blog module's
-  `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
+  module's routes (`apps/api/routes/admin/mount.ts`), not in `ADMIN_API_MODULES`, and the blog
+  module's `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
   latter after a confirmation) on each comment, whose text is shown as plain text.
 - A deleted post or person takes their comments with them.
 
