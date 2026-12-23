@@ -15,8 +15,9 @@ const MAX_LOGGED = 30
 /**
  * Opens `url` and waits for `ready`, which proves the app booted. Only when a request to the
  * app's own origin failed with the network-change error during the attempt is the page loaded
- * again, up to three times. Any other failure, or the same failure on the last attempt, throws
- * at once, with the uncaught errors of the page, the failed requests, the requests still pending and
+ * again, up to three times. A script that failed this way leaves the page dead, so `ready` is then
+ * not waited for, except on the last attempt. Any other failure, or the same failure on the last
+ * attempt, throws at once, with the uncaught errors of the page, the failed requests, the requests still pending and
  * the console of the last attempt added to the message, so a red run explains itself without a
  * trace. An uncaught error can leave a page blank with every request answered.
  *
@@ -31,6 +32,7 @@ export async function gotoApp(
   open: () => Promise<unknown> = () => page.goto(url),
 ): Promise<void> {
   let networkChanged = false
+  let scriptDropped = Promise.withResolvers<false>()
   let appOrigin = ""
   let failed: string[] = []
   // Each request that has neither finished nor failed, with the time it started.
@@ -48,6 +50,7 @@ export async function gotoApp(
     failed.push(`${request.url()} ${errorText}`)
     if (errorText === NETWORK_CHANGED && new URL(request.url()).origin === appOrigin) {
       networkChanged = true
+      if (request.resourceType() === "script") scriptDropped.resolve(false)
     }
   }
   // The service worker's own fetches reach only the context's listeners. When the worker answered a
@@ -71,14 +74,18 @@ export async function gotoApp(
   try {
     for (let attempt = 1;; attempt++) {
       networkChanged = false
+      scriptDropped = Promise.withResolvers()
       failed = []
       pending = new Map()
       consoleLines = []
       pageErrors = []
       try {
         await (attempt === 1 ? open() : page.goto(url))
-        await ready.waitFor()
-        return
+        const booted = ready.waitFor().then(() => true)
+        // The race also handles a later rejection of the wait it abandons.
+        if (await (attempt < ATTEMPTS ? Promise.race([booted, scriptDropped.promise]) : booted)) {
+          return
+        }
       } catch (error) {
         if (!networkChanged || attempt === ATTEMPTS) {
           if (error instanceof Error) {
