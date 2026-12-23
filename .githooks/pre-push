@@ -93,6 +93,33 @@ unset $(git rev-parse --local-env-vars)
 # CI's locale: some tests format dates and numbers differently in another one.
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 
+# CI's Deno: another version formats some Markdown differently, so every mode runs on the version
+# DENO_VERSION in infra/envs/.env.example pins. A host with another one downloads it once into a
+# cache every checkout shares; the download goes to a temp name first, so a concurrent push never
+# runs half a binary. A failed download keeps the host's Deno and says so.
+want=$(sed -n 's/^DENO_VERSION=//p' infra/envs/.env.example 2>/dev/null)
+have=$(deno --version | sed -n '1s/^deno \([^ ]*\).*/\1/p')
+using=$have
+note=
+if [ -n "$want" ] && [ "$want" != "$have" ]; then
+  pinned=${XDG_CACHE_HOME:-$HOME/.cache}/deno-pinned/$want
+  note="the repository pins $want (DENO_VERSION)"
+  if [ -x "$pinned/deno" ] || {
+    mkdir -p "$pinned" &&
+      deno upgrade --quiet --version "$want" --output "$pinned/deno.$$" &&
+      mv "$pinned/deno.$$" "$pinned/deno"
+  }; then
+    export PATH="$pinned:$PATH"
+    using=$want
+    note=" ($note, this host has $have)"
+  else
+    rm -f "$pinned/deno.$$"
+    note=" ($note, but its download failed, so a red format or lint check"
+    note="$note may come from that difference)"
+  fi
+fi
+echo "pre-push: the check runs on Deno $using$note." >&2
+
 if [ "$needed" = format ]; then
   deno task fmt:check
   status=$?
