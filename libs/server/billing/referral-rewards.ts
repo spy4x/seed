@@ -251,7 +251,7 @@ export function referralRewardsJob(
         continue
       }
       if (!plan || !amount) continue
-      // The group may have been deleted or changed owner since it was selected. A transfer of
+      // The group may have been deleted, or changed owner or plan, since it was selected. A transfer of
       // ownership and a deletion lock its row first, as this does, so one still committing is waited
       // for, and the second statement sees what it wrote. Neither locks a referral, and the purge of
       // deleted groups locks the group before the referral, as this does, so none can deadlock here.
@@ -266,6 +266,8 @@ export function referralRewardsJob(
           FROM referrals r JOIN subscriptions ON subscriptions.group_id = ${row.groupId}
           WHERE r.id = ${row.referralId} AND r.status = ${ReferralStatus.Pending}
             AND subscriptions.provider_customer_id = ${row.customerId}
+            AND subscriptions.plan_id = ${row.planId}
+            AND subscriptions.quantity IS NOT DISTINCT FROM ${row.quantity}::int
             AND subscriptions.ever_active AND ${notHandedOver(sql)}
           FOR UPDATE OF r
           ON CONFLICT (referral_id, side) DO NOTHING

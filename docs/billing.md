@@ -176,9 +176,10 @@ balance in Stripe, which its next invoices use up before the card is charged.
 
 The credit is one month of the group's own plan at that moment, for all its members when the plan is
 billed per member. A group that pays yearly gets one month at the monthly price. A group on no
-priced plan waits until it has one. A deleted group gets nothing until it is restored, and a
-customer whose group changed owner is never credited. The friend's first payment stays the one that
-counts after its group changed owner: for the 31 days, and for a refund, a dispute or a shared card.
+priced plan waits until it has one. No credit starts for a deleted group until it is restored, or
+for a customer whose group changed owner. One that started before the change is still sent to the
+same customer, as below. The friend's first payment stays the one that counts after its group
+changed owner: for the 31 days, and for a refund, a dispute or a shared card.
 Deleting the friend's group does not cost the other group its month, unless it was deleted within a
 day of that payment: 30 days after a deletion the group is removed for good, and its referral with
 it.

@@ -503,6 +503,26 @@ Deno.test("a group deleted, or billed to another customer, during the read is no
   })
 })
 
+Deno.test("a plan or a member count that changes during the read is priced by the next run", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const unpriced = await referral(sql, stripe, `unpriced`)
+    const grown = await referral(sql, stripe, `grown`)
+    let done = false
+    stripe.onRead(async () => {
+      if (done) return
+      done = true
+      await sql`UPDATE subscriptions SET plan_id = NULL WHERE group_id = ${unpriced.friend}`
+      await sql`UPDATE subscriptions SET quantity = 3 WHERE group_id = ${grown.friend}`
+    })
+    await runAt(HOUR_LATER)
+    expect(done).toBe(true)
+    expect(stripe.balances()).toEqual({})
+    expect(await statusOf(sql, unpriced.id)).toEqual(PENDING)
+    await runAt(new Date(HOUR_LATER.getTime() + HOUR))
+    expect(Object.keys(stripe.balances())).toEqual([`grown-friend`])
+  })
+})
+
 Deno.test("after a hand-over, the friend's credit still depends on the payment that came first", async () => {
   await withRewards(async ({ sql, stripe, logs, runAt }) => {
     const ids: Record<string, string> = {}
