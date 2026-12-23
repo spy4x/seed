@@ -30,8 +30,9 @@ reads, and the process cap to allow when you run it under one.
 
 A killed run removes nothing itself. The next `e2e:local` run first removes what finished runs
 left: their containers and images (with the same container tool), the servers and test runner
-they started, and temporary folders. A run counts as finished when no process has its pid. It
-leaves alone anything without the run's labels, variable or owner file, whatever its name, what
+they started, and temporary folders: the scratch folder under the same `TMPDIR`, and the copy of
+the specs in the same checkout. A run counts as finished when no process has its pid. It leaves
+alone anything without the run's labels, variable or owner file, whatever its name, what
 another user, machine or container started, and the database of `E2E_SERVICES=environment`
 ([`e2e-local-reclaim.sh`](../infra/scripts/e2e-local-reclaim.sh)).
 

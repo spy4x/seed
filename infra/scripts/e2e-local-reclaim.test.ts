@@ -258,6 +258,17 @@ grep -c "^rm " "$DIR/bin/calls"
   expect(out, rule(`a failed remove must not stop or fail the reclaim.`)).toBe(`ok\n2\n`)
 })
 
+Deno.test(`the images of a live run and an unlabelled one stay when a finished run's go`, async () => {
+  const out = await scenario(`
+container images finished "$dead-1" "$E2E_OWNER"
+container images live "$$-1" "$E2E_OWNER"
+container images unlabelled "" ""
+e2e_local_reclaim "$DIR/bin/engine" "$DIR/results"
+ls "$DIR/bin/images"
+`)
+  expect(out, rule(`prune by the finished run's label only.`)).toBe(`live\nunlabelled\n`)
+})
+
 Deno.test(`each engine call has a deadline, longer to remove and to prune`, async () => {
   const out = await scenario(`
 container containers c1 "$dead-1" "$E2E_OWNER"
