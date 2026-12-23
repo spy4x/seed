@@ -11,6 +11,7 @@ import { AuthAuditEventType } from "@domain/identity"
 import {
   type ApiTokenAuditRequest,
   type ApiTokenRefusalReason,
+  type FoundApiToken,
   hashApiToken,
   type LiveApiToken,
   mintApiToken,
@@ -82,6 +83,11 @@ export interface ApiTokens {
    */
   authenticate(c: Context, presented: string | undefined): Promise<LiveApiToken | null>
   /**
+   * The token of `found` when it may act now, its use recorded and audited as
+   * {@link ApiTokens.authenticate} says; `null`, audited as refused, when it was revoked or expired.
+   */
+  admit(c: Context, found: FoundApiToken): Promise<LiveApiToken | null>
+  /**
    * Writes the audit row of a request refused for `reason`, for the owner of token `tokenId`,
    * unless the budget for that token and reason is spent. Never throws: the refusal is answered
    * either way.
@@ -125,6 +131,27 @@ export function createApiTokens(
       // An audit row is a record, never a reason to answer the refusal differently.
       logError("error: cannot record that an API token was refused", error)
     }
+  }
+
+  async function admit(
+    c: Context,
+    { token, refused }: FoundApiToken,
+  ): Promise<LiveApiToken | null> {
+    if (refused) {
+      await auditRefusal(c, token.id, refused)
+      return null
+    }
+    try {
+      await db.begin(async (tx) => {
+        if (await tx.apiTokens.touch(token.id, now())) {
+          await tx.apiTokens.audit(token.id, AuthAuditEventType.API_TOKEN_USED, null, requestOf(c))
+        }
+      })
+    } catch (error) {
+      // The time shown and the audit of use are records, never a reason to refuse the request.
+      logError("error: cannot record that an API token was used", error)
+    }
+    return token
   }
 
   return {
@@ -184,30 +211,10 @@ export function createApiTokens(
       const hash = await hashApiToken(presented, key)
       if (hash === null) return null
       const found = await db.apiTokens.find(hash)
-      if (!found) return null
-      const { token } = found
-      if (found.refused) {
-        await auditRefusal(c, token.id, found.refused)
-        return null
-      }
-      try {
-        await db.begin(async (tx) => {
-          if (await tx.apiTokens.touch(token.id, now())) {
-            await tx.apiTokens.audit(
-              token.id,
-              AuthAuditEventType.API_TOKEN_USED,
-              null,
-              requestOf(c),
-            )
-          }
-        })
-      } catch (error) {
-        // The time shown and the audit of use are records, never a reason to refuse the request.
-        logError("error: cannot record that an API token was used", error)
-      }
-      return token
+      return found && await admit(c, found)
     },
 
+    admit,
     auditRefusal,
   }
 }

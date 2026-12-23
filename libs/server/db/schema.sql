@@ -756,22 +756,30 @@ CREATE INDEX idx_notifications_unread_created_at ON notifications (created_at) W
 -- never expires. `last_used_at` is written at most every few minutes. Revoking sets `revoked_at`
 -- (migration 2026_10_30_0001_api_token_hardening.sql), so the next request with the token is refused
 -- and can still be audited; the worker deletes the row 30 days later. The row goes with its owner
--- and with its group.
+-- and with its group. A row with `oauth_client_id` instead of a hash is the person's approval of an
+-- OAuth client (migration 2027_01_28_0001_api_token_oauth_client.sql).
 CREATE TABLE api_tokens (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     name VARCHAR(60) NOT NULL,
-    token_hash CHAR(64) NOT NULL,
+    token_hash CHAR(64),
     access INT2 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMPTZ,
     last_used_at TIMESTAMPTZ,
     revoked_at TIMESTAMPTZ,
+    oauth_client_id TEXT,
     CONSTRAINT api_tokens_token_hash_key UNIQUE (token_hash),
     CONSTRAINT api_tokens_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
     CONSTRAINT api_tokens_access_check CHECK (access IN (1, 2)),
-    CONSTRAINT api_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$')
+    CONSTRAINT api_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT api_tokens_oauth_client_id_check
+        CHECK (length(oauth_client_id) BETWEEN 1 AND 2048),
+    CONSTRAINT api_tokens_credential_check
+        CHECK (num_nonnulls(token_hash, oauth_client_id) = 1),
+    CONSTRAINT api_tokens_oauth_expiry_check
+        CHECK (oauth_client_id IS NULL OR expires_at IS NOT NULL)
 );
 
 -- A person's list of tokens, newest first.
