@@ -24,7 +24,7 @@ regexes = [
   '''^7b6d8d6c-1af5-4f04-8ae4-b1ee5d11100[29]$''',
   # The sample WebSocket key of RFC 6455, in socket-route.test.ts.
   '''^dGhlIHNhbXBsZSBub25jZQ==$''',
-  # A made-up IndexNow key in apps/mpa app.test.ts and config.test.ts.
+  # A made-up IndexNow key in the apps/mpa and libs/domain/blog tests.
   '''^0123abcd-ef45$''',
   # A fixed audit row id in admin-audit-screen.test.tsx.
   '''^01a1486e-38d4-74c2-a049-94b2bdd90d1d$''',
