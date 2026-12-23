@@ -399,6 +399,7 @@ const adminReads = {
 const operatorMcp = createOperatorMcpRoute({
   lookup: (c, presented) => operatorTokens.lookup(c, presented),
   audit: (...row) => db.operatorTokens.audit(...row),
+  isPublicDemoAdmin,
   ...operatorMcpStores(adminReads),
   ...mcpOptions,
 })

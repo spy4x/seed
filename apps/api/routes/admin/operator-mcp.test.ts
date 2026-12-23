@@ -4,6 +4,7 @@ import { Hono } from "hono"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import {
   ADMIN_JOB_SEARCH_MAX,
+  AdminJobActionOutcome,
   type AdminJobFilter,
   AdminJobState,
   type AdminUserFilter,
@@ -20,6 +21,7 @@ import { USER_CONTENT_NOTICE } from "./operator-mcp-tools.ts"
 
 const URL_ = `http://admin.example.com/api/admin/mcp`
 const LIVE = `tpo_live`
+const WRITE = `tpo_write`
 const OTHER = `tpo_other`
 const REVOKED = `tpo_revoked`
 
@@ -33,6 +35,7 @@ const identity = (id: string) => ({
 
 const TOKENS = new Map<string, FoundOperatorToken>([
   [LIVE, { token: identity(`token-live`), refused: null }],
+  [WRITE, { token: { ...identity(`writer`), access: ApiTokenAccess.WRITE }, refused: null }],
   [OTHER, { token: identity(`token-other`), refused: null }],
   [REVOKED, { token: identity(`token-revoked`), refused: `revoked` }],
 ])
@@ -66,7 +69,15 @@ const ADA = {
 }
 
 /** The route over fake stores and the real token limits, as `index.ts` mounts it. */
-function build(options: { limit?: number; auditFails?: boolean } = {}) {
+function build(options: {
+  limit?: number
+  auditFails?: boolean
+  publicMaker?: number
+  role?: UserRole
+  outcome?: AdminJobActionOutcome
+  retryFails?: boolean
+} = {}) {
+  const retries: unknown[] = []
   const audits: string[] = []
   const jobFilters: AdminJobFilter[] = []
   const userFilters: AdminUserFilter[] = []
@@ -86,13 +97,24 @@ function build(options: { limit?: number; auditFails?: boolean } = {}) {
     groups: failedRead,
     recentAudit: failedRead,
     stats: failedRead,
-    lookup: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? ``) ?? null),
+    lookup: (_c, presented) => {
+      const found = TOKENS.get(presented ?? ``) ?? null
+      return Promise.resolve(
+        found && options.role ? { ...found, token: { ...found.token, role: options.role } } : found,
+      )
+    },
+    isPublicDemoAdmin: (id: number) => Promise.resolve(options.publicMaker === id),
     audit: (tokenId, eventType, detail) => {
       if (options.auditFails) return Promise.reject(new Error(`audit store down`))
       audits.push(`${tokenId} ${eventType} ${detail}`)
       return Promise.resolve()
     },
     jobs: {
+      retry: (...args: [string, number, string | null]) => {
+        retries.push(args)
+        if (options.retryFails) return Promise.reject(new Error(`private job data`))
+        return Promise.resolve(options.outcome ?? AdminJobActionOutcome.Done)
+      },
       list: (filter) => {
         jobFilters.push(filter)
         if (filter.query === `boom`) return Promise.reject(new Error(`password hunter2`))
@@ -127,7 +149,7 @@ function build(options: { limit?: number; auditFails?: boolean } = {}) {
       await next()
     })
     .route(`/api/admin/mcp`, route)
-  return { app, audits, jobFilters, userFilters, reported }
+  return { app, audits, jobFilters, userFilters, reported, retries }
 }
 
 function post(
@@ -185,7 +207,72 @@ describe(`operator MCP server`, () => {
     })
   }
 
-  it(`lists the read-only tools and audits no list`, async () => {
+  const retry = call(`retry_job`, { id: FAILED_JOB.id.toUpperCase() })
+  const audited = `writer ${MCP_CALL} tool=retry_job request=req-test-1`
+
+  it(`retries one job as the private operator and names the write token`, async () => {
+    const { app, audits, retries } = build({ publicMaker: 8 })
+    const { isError, text } = await toolResult(await post(app, WRITE, retry))
+    expect(isError).toBe(false)
+    expect(JSON.parse(text)).toEqual({ retried: true, id: FAILED_JOB.id })
+    expect(retries).toEqual([[FAILED_JOB.id, 7, `req-test-1`]])
+    expect(audits).toEqual([audited])
+  })
+
+  const denied = [
+    [LIVE, {}, `access`],
+    [WRITE, { role: UserRole.VIEWER }, `role`],
+    [WRITE, { publicMaker: 7 }, `demo`],
+  ] as const
+  for (const [token, options, reason] of denied) {
+    it(`audits a retry refused for ${reason} and leaves the job alone`, async () => {
+      const { app, audits, retries } = build(options)
+      expect((await toolResult(await post(app, token, retry))).isError).toBe(true)
+      expect(retries).toEqual([])
+      const id = token === LIVE ? `token-live` : `writer`
+      expect(audits).toEqual([
+        `${id} ${MCP_CALL} tool=retry_job request=req-test-1`,
+        `${id} ${AuthAuditEventType.OPERATOR_TOKEN_REFUSED} tool=retry_job reason=${reason}`,
+      ])
+    })
+  }
+
+  for (const args of [{}, { id: `invalid` }, { id: FAILED_JOB.id, all: true }]) {
+    it(`audits and rejects retry arguments ${JSON.stringify(args)}`, async () => {
+      const { app, audits, retries } = build()
+      expect((await toolResult(await post(app, WRITE, call(`retry_job`, args)))).isError).toBe(true)
+      expect(retries).toEqual([])
+      expect(audits).toEqual([audited])
+    })
+  }
+
+  for (const outcome of [AdminJobActionOutcome.NotFound, AdminJobActionOutcome.Superseded]) {
+    it(`reports a retry conflict for ${AdminJobActionOutcome[outcome]}`, async () => {
+      const { app, retries } = build({ outcome })
+      expect((await toolResult(await post(app, WRITE, retry))).isError).toBe(true)
+      expect(retries).toHaveLength(1)
+    })
+  }
+
+  it(`runs no retry without a valid token or a call audit`, async () => {
+    const { app, retries } = build({ auditFails: true })
+    expect((await post(app, REVOKED, retry)).status).toBe(401)
+    expect((await post(app, WRITE, retry)).status).toBe(500)
+    expect(retries).toEqual([])
+  })
+
+  it(`reports a retry failure without disclosing job data`, async () => {
+    const { app, reported } = build({ retryFails: true })
+    const { isError, text } = await toolResult(await post(app, WRITE, retry))
+    expect(isError).toBe(true)
+    expect(JSON.parse(text)).toEqual({
+      error: `Request failed. Request id: req-test-1`,
+      requestId: `req-test-1`,
+    })
+    expect(reported).toHaveLength(1)
+  })
+
+  it(`lists only retry_job as a write and audits no list`, async () => {
     const { app, audits } = build()
     const response = await post(app, LIVE, LIST_TOOLS)
     const { result } = await response.json() as {
@@ -199,6 +286,7 @@ describe(`operator MCP server`, () => {
       [`find_groups`, true],
       [`recent_audit`, true],
       [`get_stats`, true],
+      [`retry_job`, false],
     ])
     expect(audits).toEqual([])
   })
