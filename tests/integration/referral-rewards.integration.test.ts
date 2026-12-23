@@ -61,16 +61,14 @@ function recordingProvider() {
   const reads: string[] = []
   const sent: CreditBalanceRequest[] = []
   const credited = new Map<string, { id: string; request: CreditBalanceRequest }>()
-  let onRead = () => {}
+  let onRead: () => void | Promise<void> = () => {}
   const provider = {
-    readFirstPayment({ customerId }: { customerId: string }) {
+    async readFirstPayment({ customerId }: { customerId: string }) {
       reads.push(customerId)
-      onRead()
-      return Promise.resolve(
-        unreadable.has(customerId)
-          ? FAILED
-          : { ok: true as const, value: payments.get(customerId) ?? null },
-      )
+      await onRead()
+      return unreadable.has(customerId)
+        ? FAILED
+        : { ok: true as const, value: payments.get(customerId) ?? null }
     },
     async creditBalance(request: CreditBalanceRequest) {
       sent.push(request)
@@ -103,7 +101,7 @@ function recordingProvider() {
     sent,
     credited,
     balances,
-    onRead: (does: () => void) => onRead = does,
+    onRead: (does: typeof onRead) => onRead = does,
   }
 }
 
@@ -562,6 +560,26 @@ Deno.test("two runs at once credit each side once", async () => {
   })
 })
 
+Deno.test("a side another run credited, or a referral closed, during the read is not credited", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const { id } = await referral(sql, stripe)
+    /** Does `other` once, while the next run waits for its first answer. */
+    const during = (other: () => Promise<unknown>) =>
+      stripe.onRead(async () => {
+        stripe.onRead(() => {})
+        await other()
+      })
+    during(() => runAt(HOUR_LATER))
+    await runAt(HOUR_LATER)
+    expect(stripe.sent.map((credit) => credit.idempotencyKey)).toEqual([`referral:${id}:friend`])
+
+    during(() => sql`UPDATE referrals SET status = ${ReferralStatus.Revoked} WHERE id = ${id}`)
+    await runAt(DAY_31)
+    expect(stripe.sent).toHaveLength(1)
+    expect(await statusOf(sql, id)).toEqual([ReferralStatus.Revoked, null])
+  })
+})
+
 Deno.test("a run stops early when the provider is slow, and later runs reach every referral", async () => {
   await withRewards(async ({ sql, stripe, runAt }) => {
     // Three referrals whose friend never has a payment on record, and one that does. Each read
@@ -572,7 +590,7 @@ Deno.test("a run stops early when the provider is slow, and later runs reach eve
       if (digit !== 4) stripe.payments.set(`g${digit}-friend`, null)
     }
     let clock = HOUR_LATER.getTime()
-    stripe.onRead(() => clock += 15_000)
+    stripe.onRead(() => void (clock += 15_000))
     await runAt(() => new Date(clock))
     expect(stripe.reads).toHaveLength(3)
     for (let hour = 2; hour < 12; hour++) {

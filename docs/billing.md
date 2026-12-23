@@ -178,7 +178,9 @@ The credit is one month of the group's own plan at that moment, for all its memb
 billed per member. A group that pays yearly gets one month at the monthly price. A group on no
 priced plan waits until it has one. A deleted group gets nothing until it is restored, and a
 customer whose group changed owner is never credited; the 31 days still count from the friend's
-first payment, and deleting the friend's group does not cost the other group its month.
+first payment. Deleting the friend's group does not cost the other group its month, unless it was
+deleted within a day of that payment: 30 days after a deletion the group is removed for good, and
+its referral with it.
 
 The referral is refused, and gives nothing more, when the friend's first payment was refunded (even
 in part) or disputed, or when both groups' first payments came from the same card. The reason is
