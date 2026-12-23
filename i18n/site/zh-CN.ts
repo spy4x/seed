@@ -981,6 +981,8 @@ export default {
     "有新文章发布或新功能上线时，给你发一封简短的邮件。通过邮件确认一次即可订阅，一键退订。",
   "Blog.readNext": "接着读",
   "Blog.morePosts": "更多文章",
+  "Blog.comments": "评论",
+  "Blog.commentByNobody": "一位读者",
   "Blog.breadcrumb": "面包屑导航",
   "PostFigure.noScript": "显示的是文章中的数字。开启 JavaScript 即可试试你自己的数字。",
   "PostFigure.rssLink": "在网站上试一试：{link}",

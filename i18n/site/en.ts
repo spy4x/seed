@@ -1066,6 +1066,8 @@ export default {
     "A short email when a new post is out or something ships. Confirm once by email, unsubscribe in one click.",
   "Blog.readNext": "Read next",
   "Blog.morePosts": "More posts",
+  "Blog.comments": "Comments",
+  "Blog.commentByNobody": "A reader",
   "Blog.breadcrumb": "Breadcrumb",
   "PostFigure.noScript": "Shown with the post's numbers. Turn on JavaScript to try your own.",
   "PostFigure.rssLink": "Try it on the website: {link}",

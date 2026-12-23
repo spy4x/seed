@@ -12,7 +12,7 @@ import type { FieldError, FieldErrors } from "@spy4x/validation"
  */
 
 // #region Limits
-// Each matches its column in migration `2027_01_24_0001_feedback.sql`.
+// Each matches its column in migration `2027_01_26_0002_feedback.sql`.
 
 /** The longest message, counted in characters after trimming, as Postgres counts them. */
 export const FEEDBACK_MESSAGE_MAX_LENGTH = 2000

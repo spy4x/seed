@@ -62,7 +62,9 @@ export function planCompose(
     "-f",
     `./infra/compose/compose.${envVars["ENV"]}.yml`,
     ...(runtime === "deno" ? [] : ["-f", `./infra/compose/compose.runtime-${runtime}.yml`]),
-    ...(envVars["MONITORING_NETWORK"] ? ["-f", "./infra/compose/compose.monitoring-network.yml"] : []),
+    ...(envVars["MONITORING_NETWORK"]
+      ? ["-f", "./infra/compose/compose.monitoring-network.yml"]
+      : []),
     "--env-file",
     envFilePath,
   ]

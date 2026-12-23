@@ -1499,6 +1499,9 @@ export default {
   "AdminDashboard.retentionWeek": "Week {week}",
   "AdminDashboard.retentionNotYet": "Not yet",
   "AdminDashboard.retentionNoGroups": "No groups",
+  "AdminDashboard.retentionPaying": "Paying groups",
+  "AdminDashboard.retentionNewPaying": "Started paying",
+  "AdminDashboard.retentionCancelled": "Cancelled",
   "AdminStats.title": "Stats",
   "AdminStats.subtitle": {
     "one": "Last {count} day",

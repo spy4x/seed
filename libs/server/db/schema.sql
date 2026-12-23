@@ -534,6 +534,11 @@ CREATE TABLE subscriptions (
     -- How often the price the provider last reported bills; `NULL` when that price is in no
     -- plan.
     billing_period INT2,
+    -- When this subscription first became active (the provider's event time), written when
+    -- `ever_active` turns true; `NULL` for one that paid before this was recorded.
+    active_since TIMESTAMPTZ,
+    -- When the provider first reported this subscription canceled; any other status clears it.
+    canceled_at TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -1985,7 +1990,7 @@ CREATE INDEX idx_billing_purchases_group_id ON billing_purchases (group_id);
 -- `page` is the app's path it was sent from, with no query or hash. An operator marks it done
 -- (`done_at`, `done_by`) or new again in the admin app. Nothing here is shown publicly. The row
 -- goes with the account; the operator column outlives the operator. See migration
--- 2027_01_24_0001_feedback.sql.
+-- 2027_01_26_0002_feedback.sql.
 CREATE TABLE feedback (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,

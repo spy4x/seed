@@ -645,7 +645,7 @@
     "exclude": ["infra", "!infra/scripts"]
   },
   "lint": {
-    "exclude": ["infra"],
+    "exclude": ["infra", "!infra/scripts"],
     "rules": {
       "tags": [
         "recommended"
@@ -656,7 +656,7 @@
     }
   },
   "fmt": {
-    "exclude": ["infra"],
+    "exclude": ["infra", "!infra/scripts"],
     "useTabs": false,
     "lineWidth": 100,
     "indentWidth": 2,

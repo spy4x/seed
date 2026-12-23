@@ -1398,6 +1398,9 @@ export default {
   "AdminDashboard.retentionWeek": "第 {week} 周",
   "AdminDashboard.retentionNotYet": "尚未结束",
   "AdminDashboard.retentionNoGroups": "没有群组",
+  "AdminDashboard.retentionPaying": "付费群组",
+  "AdminDashboard.retentionNewPaying": "开始付费",
+  "AdminDashboard.retentionCancelled": "已取消",
   "AdminStats.title": "统计",
   "AdminStats.subtitle": {
     "other": "最近 {count} 天",

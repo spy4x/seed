@@ -35,6 +35,7 @@ import {
   NOW,
   OPTIONS,
   PASSWORD,
+  populatedOnce,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
@@ -42,6 +43,8 @@ import {
 } from "./demo.ts"
 
 /** The public demo's seed and a visitor's sample groups (docs/demo.md), against a real Postgres. */
+
+const withDemo = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, OPTIONS))
 
 Deno.test("a null adminPassword skips the seed administrator, operator history and backup", async () => {
   await withSchema(async (sql) => {
@@ -76,8 +79,7 @@ Deno.test("the development seed adds an administrator", async () => {
 })
 
 Deno.test("the demo seed fills the database with the fake data", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const data = fakeDemoData(OPTIONS.dataSeed, NOW)
     const people = FAKE_COUNTS.users
 
@@ -216,8 +218,7 @@ Deno.test("the demo seed run again writes nothing but the administrator's role",
 })
 
 Deno.test("a visitor who signs up to the demo gets sample groups once and opens the busy one", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
     await drainJobs(sql, OPTIONS.dataSeed, files)
@@ -289,8 +290,7 @@ Deno.test("a visitor who signs up to the demo gets sample groups once and opens 
 })
 
 Deno.test("a visitor still gets the group they own when the population is of another day", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "late@example.net")
     // The sample groups of the next day's seed: few of its fake people have accounts today.
     const next = OPTIONS.dataSeed + 1
