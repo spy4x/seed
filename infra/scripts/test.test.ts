@@ -11,11 +11,11 @@ import {
   reportOf,
   runAllReason,
   selectable,
-  stoppedOf,
   testArgs,
   totalsOf,
   ungrouped,
 } from "./test.ts"
+import { stoppedOf } from "./test-stopped.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 

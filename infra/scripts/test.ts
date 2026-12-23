@@ -16,6 +16,8 @@
  *   whose imports reach a change (`relatedFlags` below).
  */
 
+import { ANSI, BLOCK_START, DEADLINE_MS, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
+
 /** One `deno test` run: its permission flags and the files and folders it tests. */
 export interface TestGroup {
   flags: string[]
@@ -479,11 +481,6 @@ export interface Totals {
   steps: number
 }
 
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, `g`)
-
-/** The line `deno test` ends a run with. */
-const SUMMARY = /^(ok|FAILED) \| /
-
 /** Adds up the counts of every `ok | … passed …` or `FAILED | …` line in `output`. */
 export function totalsOf(output: string): Totals {
   const totals: Totals = { passed: 0, failed: 0, ignored: 0, steps: 0 }
@@ -502,7 +499,6 @@ export function totalsOf(output: string): Totals {
 }
 
 const PASSED = / \.\.\. ok \(/
-const BLOCK_START = /^------- (post-test )?output -------$/
 const BLOCK_END = /^----- (post-test )?output end -----$/
 
 /**
@@ -545,26 +541,10 @@ export function failuresOf(output: string): string {
 export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
 
 /**
- * How long a group may run before it is killed. CI's whole `check` step has taken under 10 minutes.
- */
-export const DEADLINE_MS = 15 * 60_000
-
-/**
  * How long the pipes of an ended group may stay open: a process it started can hold them open for
  * good.
  */
 const PIPE_GRACE_MS = 2_000
-
-/** How one `deno` run ended. */
-export interface Run {
-  success: boolean
-  /** Its stdout and then its stderr. */
-  output: string
-  code: number
-  signal: Deno.Signal | null
-  /** Whether it was killed at its deadline. */
-  timedOut: boolean
-}
 
 /** Collects what `stream` sends, so that what came is kept when the reading is cancelled. */
 function collect(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
@@ -614,90 +594,6 @@ export async function capture(args: string[], deadline = DEADLINE_MS): Promise<R
   const out = await stdout.text()
   const output = (out && !out.endsWith(`\n`) ? `${out}\n` : out) + await stderr.text()
   return { success: success && !timedOut, output, code, signal, timedOut }
-}
-
-/** Deno's notice that a test is slow, which in a serial run follows the test's `name ...`. */
-const SLOW = /(?<=^|\.\.\.)'(.+?)' has been running for over \([^)]*\)/g
-
-/** A test's line: `name ...`, or `name ... ok (1ms)` once it has ended. */
-const TEST_LINE = / \.\.\.(?: (?:ok|FAILED|ignored|cancelled) \(.*\))?$/
-
-/** The line of a test that has ended. */
-const RESULT = /^(.*) \.\.\. (?:ok|FAILED|ignored|cancelled) \([^)]*\)$/
-
-/** Where an output block ends: under `--parallel` a test's line can come before the marker. */
-const OUTPUT_END = /----- (post-test )?output end -----$/
-
-/**
- * The last top-level test line in `output` and the tests Deno called slow with no result after,
- * leaving out what tests printed.
- */
-function lastTests(output: string): { last?: string; slow: string[] } {
-  const slow = new Set<string>()
-  let last: string | undefined
-  let inBlock = false
-  // A serial run's `name ...`, whose result comes on a later line when a notice broke in.
-  let open = ``
-  const read = (line: string) => {
-    if (inBlock) {
-      const end = line.search(OUTPUT_END)
-      if (end < 0) return
-      inBlock = false
-      line = line.slice(0, end)
-    } else if (BLOCK_START.test(line)) {
-      inBlock = true
-      return
-    }
-    const ended = line.match(RESULT)?.[1]
-    for (const name of slow) {
-      if (ended === name || ended?.endsWith(` => ${name}`)) slow.delete(name)
-    }
-    if (!line.startsWith(` `) && TEST_LINE.test(line)) last = line
-  }
-  for (const raw of output.replace(ANSI, ``).split(`\n`)) {
-    let line = raw.replace(SLOW, (_, name) => {
-      slow.add(name)
-      return ``
-    })
-    if (line !== raw && (line === `` || line.endsWith(` ...`))) {
-      open += line
-      continue
-    }
-    if (line.startsWith(` `)) line = open + line
-    else if (open) read(open)
-    open = ``
-    read(line)
-  }
-  if (open) read(open)
-  return { last, slow: [...slow] }
-}
-
-/**
- * The `Stopped:` lines for a group that was killed, hung or ended without a summary, or undefined
- * when it passed or failed as `deno test` does. `.githooks/pre-push` shows lines starting so.
- */
-export function stoppedOf(run: Run, args: string[], paths: string[]): string | undefined {
-  const summed = run.output.replace(ANSI, ``).split(`\n`).some((line) => SUMMARY.test(line))
-  let cause: string
-  if (run.timedOut) cause = `hit the ${DEADLINE_MS / 60_000} min deadline`
-  else if (run.signal) cause = `killed by ${run.signal}`
-  else if (!run.success && !summed) cause = `exit code ${run.code} without a summary`
-  else return
-  const { last, slow } = lastTests(run.output)
-  const lines = [
-    `${paths.join(` `)}: ${cause}`,
-    last
-      ? `the last test line Deno printed: ${last}`
-      : `no test had started, from what Deno printed`,
-    ...slow.map((name) => `Deno called '${name}' slow and it had not finished`),
-  ]
-  if (args.includes(`--parallel`)) {
-    lines.push(
-      `Deno names a running test only without \`--parallel\`, so run the command below ` +
-        `without it to see which test it was.`,
-    )
-  }
-  return lines.map((line) => `Stopped: ${line}`).join(`\n`)
 }
 
 /**

@@ -4,7 +4,8 @@
  * process behind.
  */
 import { expect } from "@std/expect"
-import { capture, stoppedOf } from "./test.ts"
+import { capture } from "./test.ts"
+import { stoppedOf } from "./test-stopped.ts"
 
 /** `capture()` of a child that runs `code`. */
 const fake = (code: string, deadline?: number) => capture([`eval`, code], deadline)
