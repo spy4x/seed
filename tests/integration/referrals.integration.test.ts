@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { Hono, type MiddlewareHandler } from "hono"
+import { Hono } from "hono"
 import postgres from "postgres"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -32,8 +32,8 @@ import {
   createSignInDevice,
 } from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
-import type { AuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { memoryAppHandOff } from "./app-hand-off.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
@@ -75,31 +75,6 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
-}
-
-const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
-const allowed = () => Promise.resolve({ allowed: true, remaining: 1, retryAfterMs: 0 } as never)
-const openLimits: AuthRateLimits = {
-  strictByIp: passThrough,
-  strictByUser: passThrough,
-  otpByUser: passThrough,
-  guestStart: allowed,
-  normal: passThrough,
-  thumbnail: passThrough,
-  resetByAddress: allowed,
-  resetCode: allowed,
-  signUpResend: allowed,
-  emailCodeByAddress: allowed,
-  signUpCode: allowed,
-  signInCode: allowed,
-  emailChangeByUser: allowed,
-  emailChangeByAddress: allowed,
-  deviceSignIn: allowed,
-}
-const openLockout = {
-  begin: () => Promise.resolve(0),
-  refund: () => Promise.resolve(),
-  fail: () => Promise.resolve(),
 }
 
 /** Google as a fake `fetch`: the code `ada` trades for Ada's verified profile. */
