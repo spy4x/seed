@@ -40,6 +40,7 @@ import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/se
 import { entitlementGate } from "@api/cqrs/entitlements.ts"
 import { useCommandMiddleware } from "@api/cqrs/command-middleware.ts"
 import {
+  FeedbackSendCommand,
   OnboardingMarkCommand,
   PreferencesDeviceCommand,
   PreferencesSaveCommand,
@@ -115,6 +116,8 @@ import {
   createWeeklyDigestGetHandler,
   createWeeklyDigestSaveHandler,
 } from "../features/weekly-digest/handlers.ts"
+import { createFeedbackSendHandler } from "../features/feedback/handlers.ts"
+import { feedbackDependencies } from "./feedback-dependencies.ts"
 import {
   createGroupChangesHandler,
   createGroupCreateHandler,
@@ -330,6 +333,7 @@ commandBus.register(
   WeeklyDigestSaveCommand,
   createWeeklyDigestSaveHandler({ weeklyDigest: db.weeklyDigest }),
 )
+commandBus.register(FeedbackSendCommand, createFeedbackSendHandler(feedbackDependencies))
 commandBus.register(GroupCreateCommand, createGroupCreateHandler(db.group, freeGroupCap))
 commandBus.register(
   GroupSelectCommand,

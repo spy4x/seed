@@ -2,7 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
-import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+import { authFailureKey, AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+import appEn from "@i18n/app/en.ts"
 import { FORM_ACTIONS, SCREEN_PATHS } from "./progressive.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
@@ -118,6 +119,57 @@ describe("AuthScreen links", () => {
       expect(surface.forms).toEqual([])
       expect(surface.links).toEqual([SCREEN_PATHS.profile])
     }
+  })
+})
+
+describe("AuthScreen copy", () => {
+  /** The rendered text of `node`, tags dropped and the server's entities read back. */
+  const text = (node: VNode) =>
+    renderToString(node).replace(/<[^>]*>/g, " ").replaceAll("&#39;", "'").replaceAll("&amp;", "&")
+
+  it("titles and describes each screen with its own words", () => {
+    const shown = {
+      "sign-in": text(<AuthScreen {...authDefaults} />),
+      "sign-up": text(<AuthScreen {...authDefaults} screen="sign-up" />),
+      "one-time-code": text(<AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired />),
+    }
+    const own = {
+      "sign-in": [appEn["AuthScreen.signInTitle"], appEn["AuthScreen.signInDescription"]],
+      "sign-up": [appEn["AuthScreen.signUpTitle"], appEn["AuthScreen.signUpDescription"]],
+      "one-time-code": [appEn["AuthScreen.codeTitle"], appEn["AuthScreen.codeDescription"]],
+    }
+    for (const [screen, html] of Object.entries(shown)) {
+      for (const [other, words] of Object.entries(own)) {
+        for (const message of words) {
+          expect({ screen, message, shown: html.includes(message) })
+            .toEqual({ screen, message, shown: screen === other })
+        }
+      }
+    }
+  })
+
+  it("tells a person who followed an invitation what each screen does for it", () => {
+    const next = "/invite/abc"
+    const signIn = text(<AuthScreen {...authDefaults} next={next} />)
+    const signUp = text(<AuthScreen {...authDefaults} screen="sign-up" next={next} />)
+    expect(signIn).toContain(appEn["AuthScreen.invitedTitle"])
+    expect(signIn).toContain(appEn["AuthScreen.invitedSignIn"])
+    expect(signIn).not.toContain(appEn["AuthScreen.invitedSignUp"])
+    expect(signUp).toContain(appEn["AuthScreen.invitedTitle"])
+    expect(signUp).toContain(appEn["AuthScreen.invitedSignUp"])
+    expect(signUp).not.toContain(appEn["AuthScreen.invitedSignIn"])
+  })
+
+  it("names each screen's own failure for an attempt that failed without a message", () => {
+    expect({
+      "sign-in": authFailureKey("sign-in"),
+      "sign-up": authFailureKey("sign-up"),
+      "one-time-code": authFailureKey("one-time-code"),
+    }).toEqual({
+      "sign-in": `AuthScreen.signInFailed`,
+      "sign-up": `AuthScreen.signUpFailed`,
+      "one-time-code": `AuthScreen.codeFailed`,
+    })
   })
 })
 
