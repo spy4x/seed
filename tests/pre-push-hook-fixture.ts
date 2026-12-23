@@ -1,8 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
- * Shared fixture for `tests/pre-push-hook.test.ts`: a git repository of its own pushing to a bare
- * remote in a temp folder, with fake `deno`, `sleep`, `timeout` and `heavy.sh` limiter binaries on
- * PATH.
+ * Shared fixture for `tests/pre-push-hook.test.ts` and `tests/pre-push-hook-install.test.ts`: a git
+ * repository of its own pushing to a bare remote in a temp folder, with fake `deno`, `sleep`,
+ * `timeout` and `heavy.sh` limiter binaries on PATH.
  *
  * The fake `deno` records every call and exits with the status the push asks for; its `install`
  * stalls on its first `FAKE_DENO_INSTALL_STALLS` calls, fails on its first
