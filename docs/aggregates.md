@@ -95,7 +95,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 
 | File                                    | What it holds                                                      |
 | --------------------------------------- | ------------------------------------------------------------------ |
-| `apps/api/features/notes/operations.ts` | Every operation by name: parse the payload, dispatch               |
+| `apps/api/features/notes/operations.ts` | Every operation by name: parse, dispatch (buses: see `switch.ts`)  |
 | `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it     |
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
@@ -129,7 +129,10 @@ Wire it up:
    when it builds a cursor from `cursorSecret` or uses a switch. Add it to `FEATURE_ROUTES` in
    `apps/api/features/feature-routes.ts`. `apps/api/index.ts` mounts that list before `/groups`, so
    a new aggregate does not edit `apps/api/index.ts`.
-2. Spread the aggregate's operations into `operations` in `apps/api/services/realtimeHub.ts`.
+2. In the aggregate's `operations.ts`, export a function that takes the buses, copying
+   `tagOperationsOnBuses` in `apps/api/features/tags/operations.ts`. Spread its result into
+   `operations` in `apps/api/services/realtimeHub.ts`. The hub holds no per-operation line, so a
+   later command or query of the aggregate leaves the hub alone.
 3. Map its domain error in `toRequestError` (`apps/api/services/realtime.ts`). The client then gets
    `forbidden`, `not_found` or `conflict`, with the domain code and the current version.
 
