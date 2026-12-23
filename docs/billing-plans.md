@@ -141,7 +141,9 @@ list instead, unless the app sells nothing or the owner is a guest. `maxMembers`
 step to invite someone, and `maxAttachments` or `storageBytes` 0 drops Attach files, Retry on a
 failed upload and the palette's Attach; files already on a note stay listed and removable
 (`planRefusalsOf`, `usePlanRefusals`). The group's billing is read only when the catalog has such a
-cap; until it is read, or when the read fails, every action shows and the server still refuses.
+cap; until it is read, or when the read fails, every action shows and the server still refuses. The
+overview decides on its own: it leaves New note out of an empty group only for an owner who has yet
+to choose a first plan (`needsFirstPlan`).
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
