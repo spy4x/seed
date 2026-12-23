@@ -14,6 +14,7 @@ import {
   lockAccountForDeletion,
   recordAccountDeletion,
 } from "@server/auth/account-deletion.ts"
+import { deleteGuest } from "@server/auth/guests.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
@@ -355,6 +356,36 @@ Deno.test(`deletions of a group's creator and of its owner at once both finish`,
 
     const deleted = { status: `fulfilled`, value: HardDeleteOutcome.Deleted }
     expect(settled).toEqual([deleted, deleted])
+  })
+})
+
+Deno.test(`a guest's deletion locks owned and authored groups in id order`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [guest, other] = [await insertUser(sql), await insertUser(sql)]
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${guest}`
+    const authored = uuidV7()
+    await groups.ensureFirst({ id: authored, name: `Theirs` }, other)
+    const owned = uuidV7()
+    await groups.ensureFirst({ id: owned, name: `Own` }, guest)
+    await insertNote(sql, authored, guest, guest)
+
+    const holder = await sql.reserve()
+    let deleting: Promise<boolean> | null = null
+    try {
+      await holder`BEGIN`
+      await holder`SELECT 1 FROM groups WHERE id = ${authored} FOR UPDATE`
+      const [{ pid }] = await holder<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      deleting = sql.begin((tx) => deleteGuest(tx, guest))
+      deleting.catch(() => {})
+      await waitUntilBlockedBy(sql, pid, deleting)
+      // Still free: the deletion takes the later group only after the earlier one.
+      await sql`SELECT 1 FROM groups WHERE id = ${owned} FOR UPDATE NOWAIT`
+    } finally {
+      await holder`COMMIT`.catch(() => {})
+      holder.release()
+    }
+    expect(await deleting!).toBe(true)
   })
 })
 

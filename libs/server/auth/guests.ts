@@ -31,7 +31,11 @@ import { createNotification } from "../notifications/create-notification.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
-import { accountDeletionBlockers } from "./account-deletion.ts"
+import {
+  accountDeletionBlockers,
+  lockOwnedAndAuthoredGroups,
+  stampAuthoredRows,
+} from "./account-deletion.ts"
 import { expireAccountDataExports } from "./data-export.ts"
 
 /** The auth user and the guest key of a new guest, made by {@link createGuestIdentity}. */
@@ -316,20 +320,23 @@ export async function moveGuestGroups(
 /**
  * Deletes guest `userId` with everything they own, in the caller's transaction, as the delete for
  * good of an account does: their group change rows, their groups (with every note and tag in them)
- * and the auth user, which takes the `users` row, the keys, the sessions and the rest along. Only
- * a guest: `false`, and nothing deleted, for an account that is no guest, or a guest whose group
- * someone else belongs to (nothing lets that happen today, but such a group is not theirs alone).
+ * and the auth user, which takes the `users` row, the keys, the sessions and the rest along. Notes
+ * and tags the guest wrote in another person's group lose the author and take a new change sequence
+ * ({@link stampAuthoredRows}), so devices pull them. Only a guest: `false`, and nothing deleted,
+ * for an account that is no guest, or a guest whose group someone else belongs to (nothing lets
+ * that happen today, but such a group is not theirs alone).
  */
 export async function deleteGuest(tx: postgres.TransactionSql, userId: number): Promise<boolean> {
   const [user] = await tx`
     SELECT id FROM users WHERE id = ${userId} AND guest_since IS NOT NULL FOR UPDATE
   `
   if (!user) return false
-  await tx`SELECT id FROM groups WHERE owner_user_id = ${userId} ORDER BY id FOR UPDATE`
+  await lockOwnedAndAuthoredGroups(tx, userId)
   if ((await accountDeletionBlockers(tx, userId)).length > 0) return false
   await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
   await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
   await expireAccountDataExports(tx, userId)
+  await stampAuthoredRows(tx, userId)
   await tx`DELETE FROM auth_users WHERE id = ${userId}`
   return true
 }

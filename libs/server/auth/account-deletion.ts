@@ -210,10 +210,10 @@ export async function isAccountDeletionWaiting(
  * stops it again, the request is kept for the nightly run and the account stays soft-deleted.
  *
  * Locks the password key first, then the request, then the `users` row, then, in id order, the
- * `groups` they own or wrote a note or tag in. A password change and a password reset take the key before the user's row, a reset or a
- * sign-in removes the request before the row, and group writes (`lockActorRole`) take `users`
- * before `groups`, so each of them waits for this delete, or it for them, and Postgres never has
- * to abort one of the two as a deadlock.
+ * `groups` they own or wrote a note or tag in. A password change and a password reset take the key
+ * before the user's row, a reset or a sign-in removes the request before the row, and group writes
+ * (`lockActorRole`) take `users` before `groups`, so each of them waits for this delete, or it for
+ * them, and Postgres never has to abort one of the two as a deadlock.
  */
 export async function hardDeleteAccount(
   sql: postgres.Sql,
@@ -246,19 +246,7 @@ export async function hardDeleteAccount(
       await tx`DELETE FROM account_deletions WHERE id = ${deletionId}`
       return HardDeleteOutcome.NothingDue
     }
-    // Owned groups and those holding rows they wrote, in one statement so all are taken in id order.
-    await tx`
-      SELECT id FROM groups
-      WHERE owner_user_id = ${userId} OR id IN (
-        SELECT group_id FROM notes
-        WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
-        UNION
-        SELECT group_id FROM tags
-        WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
-      )
-      ORDER BY id
-      FOR UPDATE
-    `
+    await lockOwnedAndAuthoredGroups(tx, userId)
     if ((await accountDeletionBlockers(tx, userId)).length > 0) return HardDeleteOutcome.Blocked
     // Their group-change rows in other groups name them as actor; the rows of their own groups
     // go with those groups.
@@ -273,6 +261,28 @@ export async function hardDeleteAccount(
 }
 
 /**
+ * Locks the groups `userId` owns and those holding a note or tag they wrote, for a delete of their
+ * account: in one statement, so all are taken in id order.
+ */
+export async function lockOwnedAndAuthoredGroups(
+  tx: postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
+  await tx`
+    SELECT id FROM groups
+    WHERE owner_user_id = ${userId} OR id IN (
+      SELECT group_id FROM notes
+      WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
+      UNION
+      SELECT group_id FROM tags
+      WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
+    )
+    ORDER BY id
+    FOR UPDATE
+  `
+}
+
+/**
  * Empties `userId` as author of every note and tag in the remaining groups and gives each row its
  * group's next sequence, one per group, so devices pull it. No outbox row, which would need a live
  * actor: devices see the higher sequence in the groups list at their next check.
@@ -282,7 +292,10 @@ export async function hardDeleteAccount(
  * twice, which would lock another author's or the owner's `users` row after `groups` and deadlock
  * against that person's deletion.
  */
-async function stampAuthoredRows(tx: postgres.TransactionSql, userId: number): Promise<void> {
+export async function stampAuthoredRows(
+  tx: postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
   await tx`
     WITH stamped AS (
       UPDATE groups
