@@ -63,6 +63,8 @@ export const SPA_ROUTES = {
   "/notes": { open: false, title: "Notes.title" },
   "/notes/new": { open: false, title: "NewNote.title" },
   "/notes/:noteId": { open: false, title: "NoteEditor.title" },
+  // Writes a comment under a blog post. The website's post page links here; no page of the app does.
+  "/blog/:slug/comment": { open: false, title: "BlogComment.title" },
   // The create-only API token page. Not `/api-tokens/new`: the proxy sends every address that
   // starts with `/api` to the API, so a reload there would never reach the SPA.
   "/tokens/new": { open: false, title: "ApiTokenNewScreen.title" },
