@@ -2,6 +2,8 @@ import "./app.css"
 import type { ComponentChildren, ComponentType } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { SWUpdater } from "@spy4x/preact-system/sw-updater"
+import { Button } from "@spy4x/preact-ui/button"
+import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { Toastr } from "@spy4x/preact-ui/toastr"
 import {
@@ -127,12 +129,31 @@ function BenchmarkPage() {
   const t = useAppText()
   const open = benchmarkOpen()
   const [View, setView] = useState<ComponentType | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (open) {
-      void import("./views/BenchmarkView.tsx").then((module) => setView(() => module.BenchmarkView))
+      void import("./views/BenchmarkView.tsx").then(
+        (module) => setView(() => module.BenchmarkView),
+        () => setFailed(true),
+      )
     }
   }, [open])
   if (!open) return <Redirect to={homePath(notesOn())} replace />
+  if (failed) {
+    return (
+      <div class="flex flex-col items-center gap-3">
+        <ErrorState message={t.t(`Benchmark.loadFailed`)} />
+        <Button
+          type="button"
+          variant="secondary"
+          class="min-h-11 sm:min-h-9"
+          onClick={() => location.reload()}
+        >
+          {t.t(`Groups.retry`)}
+        </Button>
+      </div>
+    )
+  }
   return View
     ? <View />
     : <LoadingSpinner size="lg" label={t.t(`Benchmark.opening`)} class="min-h-[50vh]" />

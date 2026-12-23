@@ -2336,6 +2336,8 @@ export default {
   "Benchmark.title": "Benchmark",
   "Benchmark.subtitle": "Como um grupo grande se comporta neste dispositivo.",
   "Benchmark.opening": "Abrindo o benchmark…",
+  "Benchmark.loadFailed":
+    "Não foi possível abrir o benchmark. Recarregue a página para tentar de novo.",
   "Benchmark.groupLabel": "Grupo a medir",
   "Benchmark.groupPlaceholder": "Escolha um grupo",
   "Benchmark.groupHint": "A execução baixa todas as notas do grupo para este dispositivo.",
