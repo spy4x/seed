@@ -1,6 +1,6 @@
 /**
- * One customer's billing page in the admin app, driven in a browser DOM (happy-dom): moving to
- * another customer closes the dialog, even while its action is on its way.
+ * One customer's billing page in the admin app, driven in a browser DOM (happy-dom): leaving the
+ * customer, for another one or for the list, leaves the dialog, even while its action is on its way.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, it } from "@std/testing/bdd"
@@ -102,12 +102,20 @@ const DIALOG = `[data-e2e="admin-billing-dialog"]`
 /** A boolean, because a failed match on the element itself prints the whole DOM. */
 const dialogOpen = () => document.querySelector(DIALOG) !== null
 
-it(`closes the dialog when the operator moves to another customer while its action is on its way`, async () => {
-  const posts: string[] = []
+interface Post {
+  path: string
+  key: string
+  answer: (value: AdminApiResult<unknown>) => void
+}
+
+/** The first customer's page, with every POST held until the test answers it. */
+async function openCustomer() {
+  const posts: Post[] = []
   const request = ((path: string, init?: RequestInit) => {
     if (init?.method === `POST`) {
-      posts.push(path)
-      return new Promise<AdminApiResult<unknown>>(() => {})
+      return new Promise<AdminApiResult<unknown>>((answer) => {
+        posts.push({ path, key: JSON.parse(String(init.body)).idempotencyKey, answer })
+      })
     }
     return Promise.resolve({ ok: true, status: 200, data: answers[path] })
   }) as AdminFetch
@@ -141,21 +149,50 @@ it(`closes the dialog when the operator moves to another customer while its acti
     )
   )
   await settle()
+  const goTo = async (path: string) => {
+    await act(() => memory.navigate(path))
+    await settle()
+  }
+  return { posts, goTo }
+}
+
+/** Opens a dialog with its button and confirms it. */
+async function send(dialog: `cancel` | `time`) {
   await act(() => {
-    document.querySelector<HTMLElement>(`[data-e2e="admin-billing-open-cancel"]`)!.click()
+    document.querySelector<HTMLElement>(`[data-e2e="admin-billing-open-${dialog}"]`)!.click()
   })
   await act(() => {
     document.querySelector(`${DIALOG} form`)!.dispatchEvent(
       new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }) as unknown as Event,
     )
   })
-  expect(posts).toEqual([`/api/admin/billing/${GROUP_ID}/cancel`])
+}
+
+it(`closes the dialog when the operator moves to another customer while its action is on its way`, async () => {
+  const { posts, goTo } = await openCustomer()
+  await send(`cancel`)
+  expect(posts.map((post) => post.path)).toEqual([`/api/admin/billing/${GROUP_ID}/cancel`])
   expect(dialogOpen()).toBe(true)
 
-  await act(() => memory.navigate(`/billing/${OTHER_ID}`))
-  await settle()
+  await goTo(`/billing/${OTHER_ID}`)
 
   expect(document.querySelector(`[data-e2e="admin-billing-group"]`)?.textContent)
     .toContain(`Globex`)
   expect(dialogOpen()).toBe(false)
+})
+
+it(`repeats the key of free time whose answer was lost while the operator was on the list`, async () => {
+  const { posts, goTo } = await openCustomer()
+  await send(`time`)
+  expect(posts.length).toBe(1)
+
+  await goTo(`/billing`)
+  await act(() => posts[0].answer({ ok: false, status: 0, error: { status: 0, message: `Lost` } }))
+  await goTo(`/billing/${GROUP_ID}`)
+  expect(dialogOpen()).toBe(false)
+  await send(`time`)
+
+  expect(posts.length).toBe(2)
+  expect(posts[1].path).toBe(posts[0].path)
+  expect(posts[1].key).toBe(posts[0].key)
 })
