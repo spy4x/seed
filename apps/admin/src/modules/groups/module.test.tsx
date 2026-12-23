@@ -166,7 +166,7 @@ const noWidgetsCard = () =>
 
 describe(`one group's page in the admin app`, () => {
   it(`asks for no widget and no files with the notes off, and shows the empty overview, no Files tab, no note counts and the tag count`, async () => {
-    const { paths } = await openGroup(new Set([`groups`]))
+    const { paths } = await openGroup(new Set([`groups`, `files`]))
 
     expect(paths).toEqual([`/api/admin/groups/${GROUP_ID}`])
     expect(noWidgetsCard()).not.toBe(null)
