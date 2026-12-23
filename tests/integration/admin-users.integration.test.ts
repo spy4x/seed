@@ -881,7 +881,7 @@ Deno.test("an operator deletes a guest account at once, never a full one, with t
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const operator = await signUp(app, "ops@example.com")
-    const guest = await insertAccount(sql, "guest@example.com")
+    const guest = await signUp(app, "guest@example.com")
     const full = await insertAccount(sql, "ada@example.com")
     await new AppDbBase({ sql }).admin.setRoleByAddress(
       "ops@example.com",
