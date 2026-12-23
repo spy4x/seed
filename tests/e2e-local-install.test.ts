@@ -158,7 +158,7 @@ const attempted = (attempts: number) => ({
   deadlines: Array(attempts).fill(`300`),
 })
 
-// `e2e-local.sh` needs Linux's `setsid` and `getent`, and a fake here reads `/proc`.
+// `e2e-local.sh` needs Linux's `setsid`, and a fake here reads `/proc`.
 const linuxTest = (name: string, fn: () => Promise<void>) =>
   Deno.test({ name, ignore: Deno.build.os !== `linux`, fn })
 
