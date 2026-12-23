@@ -1793,6 +1793,7 @@ CREATE TABLE post_video_sends (
     error VARCHAR(500),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    attempted_at TIMESTAMPTZ,
     CONSTRAINT post_video_sends_video_channel_cut_key UNIQUE (video_id, channel_id, cut_version),
     CONSTRAINT post_video_sends_cut_version_check CHECK (cut_version >= 1),
     CONSTRAINT post_video_sends_status_check CHECK (status IN (1, 2, 3, 4))

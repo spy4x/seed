@@ -146,12 +146,18 @@ export interface BillingRepository {
   membersOf(groupId: string): Promise<number>
   /**
    * Gives the person's one trial to the group, in one conditional write: `true` when the trial is
-   * unused or already went to this group, `false` when another group has it. Two checkouts of two
-   * groups at once never both get it.
+   * unused or already went to this group, `false` when another group has it or the group is a new
+   * one made with the trial group's id after that group was purged. Two checkouts of two groups at
+   * once never both get it.
    */
   claimTrial(userId: number, groupId: string): Promise<boolean>
-  /** The group the person's trial went to, or `null` while it is unused. */
-  trialGroupOf(userId: number): Promise<string | null>
+  /**
+   * The person's used trial, or `null` while it is unused. `groupId` and `groupName` name the
+   * group that got it while that group exists (deleted but restorable included), and are `null`
+   * once it was purged, also when a new group took its id: {@link claimTrial} refuses that one.
+   * `groupName` is also `null` for a person who is no longer a member of the group.
+   */
+  trialOf(userId: number): Promise<{ groupId: string | null; groupName: string | null } | null>
   /**
    * The group's gift that is not ended (`ended_at` unset), or `null`. One past its end date is
    * returned too; {@link giftIsActive} decides whether it still gives its plan.

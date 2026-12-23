@@ -7,6 +7,9 @@ import { createWeeklyDigestTokens, weeklyDigestUnsubscribeLink } from "./weekly-
 /** Throwaway secrets for these tests only. */
 const SECRET = `digest-token-test-secret-0123456789abcdef`
 const OLD_SECRET = `digest-token-test-old-secret-0123456789ab`
+/** User 42's token, signed with `SECRET` before the shared unsubscribe helper (df68667e). */
+const PRE_HELPER_TOKEN =
+  `eyJwdXJwb3NlIjoid2Vla2x5LWRpZ2VzdC51bnN1YnNjcmliZSIsInZlcnNpb24iOjEsInBheWxvYWQiOnsidXNlcklkIjo0Mn19.1m1rTc5VWwWD1BKtRNURn3Vbviw8YMMlAF4HAJZWHvo` // gitleaks:allow
 
 describe(`createWeeklyDigestTokens`, () => {
   it(`verifies its own token back to the user id`, async () => {
@@ -24,6 +27,11 @@ describe(`createWeeklyDigestTokens`, () => {
     const token = await tokens.sign(2_147_483_647)
     expect(token.length).toBeLessThanOrEqual(WEEKLY_DIGEST_TOKEN_MAX_LENGTH)
     expect(await tokens.verify(token)).toBe(2_147_483_647)
+  })
+
+  it(`still verifies a token signed before the shared unsubscribe helper`, async () => {
+    const tokens = createWeeklyDigestTokens({ secret: SECRET, previousSecrets: [] })
+    expect(await tokens.verify(PRE_HELPER_TOKEN)).toBe(42)
   })
 
   it(`still verifies a token signed before a secret rotation`, async () => {

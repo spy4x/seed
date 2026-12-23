@@ -453,6 +453,7 @@ export default {
   },
   "GroupMembers.you": "你",
   "GroupMembers.guest": "访客",
+  "GroupMembers.waitingForDeletion": "等待删除",
   "GroupMembers.lastSeen": "最近在线：<value>{when}</value>",
   "GroupMembers.saving": "正在保存…",
   "GroupMembers.actions": "{name}的操作",
@@ -593,6 +594,7 @@ export default {
   },
   "GroupBillingPanel.upgrade": "升级到 {plan}",
   "GroupBillingPanel.trialUsed": "你已经在另一个群组上用过免费试用了。",
+  "GroupBillingPanel.trialUsedOn": "你已经在群组“<name>{name}</name>”上用过免费试用了。",
   "GroupBillingPanel.finePrint": "按成员数每月计费。可随时取消，{plan} 会保留到当期结束。",
   "GroupBillingPanel.trialEnds": {
     "other": "试用期将在 {count} 天后（{date}）结束。",
