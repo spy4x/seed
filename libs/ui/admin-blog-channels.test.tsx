@@ -460,7 +460,7 @@ describe("the channel form", () => {
     expect(option.textContent).toBe("YouTube")
     await choose("[data-e2e=blog-channel-kind]", "youtube")
     await mount(<AdminBlogChannelScreen {...formProps(calls, { value: lastValue(calls) })} />)
-    expect(document.querySelector("[data-e2e=blog-channel-auto-post]")).toBeNull()
+    expect(document.querySelectorAll("[data-e2e=blog-channel-auto-post]")).toHaveLength(0)
     const address = find("[data-e2e=blog-channel-address]")
     const hint = document.getElementById(address.getAttribute("aria-describedby")!)
     expect(hint?.textContent).toBe("Your profile or blog address.")
