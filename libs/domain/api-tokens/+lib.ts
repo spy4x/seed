@@ -58,7 +58,7 @@ export enum McpScope {
   WRITE = "write",
 }
 
-/** One token as its owner's list shows it.The secret is never part of it. */
+/** One token as its owner's list shows it. The secret is never part of it. */
 export interface ApiToken {
   /** A UUID. */
   id: string
