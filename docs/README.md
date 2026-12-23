@@ -22,6 +22,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [HTTPS certificates](certificates.md): how each host gets its certificate, and retrying one.
 - [Give operators access](operator-access.md): the first administrator, roles, and opening
   Grafana.
+- [Operate the product with an agent](operator-mcp.md): an operator token, the MCP tools, and what
+  to check when something breaks.
 - [Run several projects on one server](several-projects.md): products that share one server and
   one Traefik, which services they share and which each keeps.
 - [Publish a release](releases.md): a version tag publishes the images to Docker Hub.

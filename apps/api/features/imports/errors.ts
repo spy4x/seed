@@ -7,6 +7,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  guestRefusalResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
 
@@ -56,6 +57,8 @@ const ERROR_DEFINITIONS: Record<ImportFeatureErrorCode, ErrorDefinition> = {
  * what to change ("Choose the column that holds Title"); any other refusal gets its code's.
  */
 export function importErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   const code: ImportFeatureErrorCode = error instanceof ImportFeatureError ||
       error instanceof ImportError || error instanceof AccessError
     ? error.code

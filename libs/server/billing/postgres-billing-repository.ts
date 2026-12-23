@@ -318,7 +318,9 @@ export class PostgresBillingRepository implements BillingRepository {
           quantity,
           ever_active,
           provider_customer_id,
-          billing_period
+          billing_period,
+          active_since,
+          canceled_at
         ) VALUES (
           ${group.id},
           ${subscription.id},
@@ -333,7 +335,9 @@ export class PostgresBillingRepository implements BillingRepository {
           ${subscription.quantity},
           ${active},
           ${subscription.customerId},
-          ${period}
+          ${period},
+          ${active ? event.occurredAt : null},
+          ${subscription.status === SubscriptionStatus.Canceled ? event.occurredAt : null}
         )
         ON CONFLICT (group_id) DO UPDATE SET
           provider_subscription_id = EXCLUDED.provider_subscription_id,
@@ -357,6 +361,19 @@ export class PostgresBillingRepository implements BillingRepository {
           ),
           provider_customer_id = EXCLUDED.provider_customer_id,
           billing_period = EXCLUDED.billing_period,
+          -- When the held subscription first paid and was first canceled: written once, kept by a
+          -- renewal or a second cancellation; another subscription starts both afresh.
+          active_since = CASE
+            WHEN subscriptions.provider_subscription_id = EXCLUDED.provider_subscription_id
+              AND subscriptions.ever_active THEN subscriptions.active_since
+            ELSE EXCLUDED.active_since
+          END,
+          canceled_at = CASE
+            WHEN EXCLUDED.canceled_at IS NULL THEN NULL
+            WHEN subscriptions.provider_subscription_id = EXCLUDED.provider_subscription_id
+              THEN COALESCE(subscriptions.canceled_at, EXCLUDED.canceled_at)
+            ELSE EXCLUDED.canceled_at
+          END,
           updated_at = CURRENT_TIMESTAMP
         WHERE (subscriptions.provider_event_at, subscriptions.provider_event_rank)
             <= (EXCLUDED.provider_event_at, EXCLUDED.provider_event_rank)
@@ -369,7 +386,9 @@ export class PostgresBillingRepository implements BillingRepository {
         // A late active event changes nothing else, but still proves that the subscription paid.
         if (active) {
           await transaction`
-            UPDATE subscriptions SET ever_active = TRUE, updated_at = CURRENT_TIMESTAMP
+            UPDATE subscriptions
+            SET ever_active = TRUE, active_since = ${event.occurredAt},
+              updated_at = CURRENT_TIMESTAMP
             WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
               AND NOT ever_active
           `
