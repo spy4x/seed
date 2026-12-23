@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { FileInput } from "@spy4x/preact-ui/file-input"
 import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
+import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import type { PlanRefusal } from "@domain/billing"
 import { ATTACHMENT_TYPES, type AttachmentUsage } from "@domain/attachments"
@@ -166,6 +167,7 @@ export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | 
   const [problem, setProblem] = useState<Message | null>(null)
   const [dragging, setDragging] = useState(false)
   const section = useRef<HTMLElement>(null)
+  const attachButton = () => section.current?.querySelector<HTMLElement>(`#${attachId}`)
   // One choice arrives as its accepted files, then its refused ones: they are added as one batch,
   // so the refusals of the first half are not cleared by the second.
   const batch = useRef<File[] | null>(null)
@@ -184,16 +186,17 @@ export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | 
 
   // A control that leaves the section with focus on it, such as the list with its last file, hands
   // focus to "Attach files". Inside the list, the list itself moves focus to the next row first.
+  // When the section itself goes, as with its last file at a file cap of 0, the page's heading
+  // takes focus.
   useFocusFallback(
     section,
-    () => section.current?.querySelector<HTMLElement>(`#${attachId}`),
+    () => section.current ? attachButton() : pageHeading(),
   )
 
   if (!adding && items.length === 0) return null
   const perRecord = usage?.maxPerRecord ?? DEFAULT_PER_RECORD
   const placed = items.filter((item) => item.status !== "failed").length
   const quota = usage && adding ? quotaLine(props.groupName, usage, t.language) : null
-  const attachButton = () => section.current?.querySelector<HTMLElement>(`#${attachId}`)
 
   const download = async (item: AttachmentItem) => {
     const sentence = await props.onDownload?.(item.id)
