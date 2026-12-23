@@ -17,11 +17,19 @@ import { groupMenuActions } from "@ui/group-editor-screen.tsx"
 import { pageCommands, readyActions, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 
 function rows(activityGroupId: string | null, onOverview = false) {
-  const seen = { navigated: [] as string[], newNote: 0, shortcuts: 0, range: 0, customise: 0 }
+  const seen = {
+    navigated: [] as string[],
+    newNote: 0,
+    feedback: 0,
+    shortcuts: 0,
+    range: 0,
+    customise: 0,
+  }
   const list = spaShortcutRows({
     navigate: (href) => void seen.navigated.push(href),
     openShortcuts: () => void seen.shortcuts++,
     openNewNote: () => void seen.newNote++,
+    openFeedback: () => void seen.feedback++,
     activityGroupId,
     overviewPage: onOverview
       ? { openRange: () => void seen.range++, openCustomise: () => void seen.customise++ }
@@ -60,6 +68,7 @@ describe("SPA keyboard shortcuts", () => {
       navigate: () => {},
       openShortcuts: () => {},
       openNewNote: () => {},
+      openFeedback: () => {},
       activityGroupId: null,
       benchmarkPage: true,
     }).filter((row) => row.group === SHORTCUT_GROUPS.page)
@@ -74,7 +83,21 @@ describe("SPA keyboard shortcuts", () => {
     const { list, seen } = rows(null)
     list.find((row) => row.keys === "n")!.run!()
     list.find((row) => row.keys === "?")!.run!()
-    expect(seen).toEqual({ navigated: [], newNote: 1, shortcuts: 1, range: 0, customise: 0 })
+    expect(seen).toEqual({
+      navigated: [],
+      newNote: 1,
+      feedback: 0,
+      shortcuts: 1,
+      range: 0,
+      customise: 0,
+    })
+  })
+
+  it("opens Send feedback with f, listed under General", () => {
+    const { list, seen } = rows(null)
+    const row = list.find((row) => row.keys === "f")!
+    row.run!()
+    expect([seen.feedback, seen.newNote, row.group]).toEqual([1, 0, SHORTCUT_GROUPS.general])
   })
 
   it("opens the range picker with d and Customise with c while the overview is open", () => {
@@ -291,6 +314,7 @@ function commandsFor(page: "none" | "overview" | "benchmark") {
     navigate: (href) => void navigated.push(href),
     openShortcuts: () => {},
     openNewNote: () => {},
+    openFeedback: () => {},
     activityGroupId: "0190a000-0000-7000-8000-000000000001",
     overviewPage: page === "overview" ? { openRange: () => {}, openCustomise: () => {} } : null,
     benchmarkPage: page === "benchmark",

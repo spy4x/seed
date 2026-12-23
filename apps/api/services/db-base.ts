@@ -41,6 +41,7 @@ import {
 } from "@server/jobs/sign-in-method-mail.ts"
 import { touchUserSeen } from "@server/auth/sessions.ts"
 import { type ViewAsRows, viewAsRows } from "@server/auth/view-as.ts"
+import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { type OperatorTokenRows, operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
@@ -456,6 +457,11 @@ export class AppDbBase extends DbServiceBase {
   /** A person's weekly digest setting (`@server/notifications/weekly-digest.ts`). Built per access. */
   get weeklyDigest() {
     return weeklyDigestAccess(this.sql)
+  }
+
+  /** In-app feedback (`@server/feedback/postgres-feedback.ts`). Built per access. */
+  get feedback(): PostgresFeedback {
+    return new PostgresFeedback(this.sql)
   }
 
   /**

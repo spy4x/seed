@@ -122,6 +122,13 @@ function GroupView(
       state.loadFiles(groupId, fileFilter)
     }
   }, [groupId, fileFilter, attachments, filesOn])
+  // The gift lives in billing's routes: asked for once the module list names billing. Billing off,
+  // the read answers 404 and the page shows no gift and no gift action.
+  const billingOn = moduleIds?.has(`billing`) === true
+  useEffect(() => {
+    if (groupId !== null && billingOn) state.loadGift(groupId)
+  }, [groupId, billingOn])
+  const gift = state.gift.value
   const group = state.group.value
   const dialog = state.dialog.value
   const files = state.files.value
@@ -228,6 +235,8 @@ function GroupView(
       notes={notes !== false}
       attachments={attachments !== false}
       filesOn={filesOn !== false}
+      gift={billingOn && gift.groupId === groupId ? gift.gift : undefined}
+      demoAdmin={context.demoAdmin?.value}
       navigate={context.navigate}
     />
   )

@@ -24,6 +24,7 @@ import type {
 } from "@domain/blog"
 import type { CatalogErrorCode } from "@domain/catalog"
 import type { ContactLinkErrorCode } from "@domain/contact-links"
+import type { FeedbackErrorCode } from "@domain/feedback"
 import type { GroupErrorCode, InvitationErrorCode } from "@domain/groups"
 import type {
   AccessErrorCode,
@@ -96,6 +97,7 @@ export type ErrorReason =
   | BlogVideoErrorCode
   | CatalogErrorCode
   | ContactLinkErrorCode
+  | FeedbackErrorCode
   | GroupErrorCode
   | InvitationErrorCode
   | ImportErrorCode
