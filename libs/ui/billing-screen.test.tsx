@@ -452,6 +452,8 @@ describe("GroupBillingPanel", () => {
     const used = find("[data-e2e=billing-trial-used]")
     expect(used.textContent).toBe("You've already used your free trial on the group Family.")
     expect(used.querySelector("bdi")?.textContent).toBe("Family")
+    // A long name without spaces breaks inside the card.
+    expect(used.querySelector("bdi")?.className).toContain("wrap-anywhere")
     await click("[data-e2e=billing-checkout]")
     expect(app.checkouts).toEqual([PRO_PLAN_ID])
   })

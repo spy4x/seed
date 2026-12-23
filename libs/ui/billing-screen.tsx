@@ -462,7 +462,9 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
               ? (
                 <Rich
                   parts={t.parts(`GroupBillingPanel.trialUsedOn`, { name: trial.groupName })}
-                  tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
+                  tags={{
+                    name: (text) => <bdi class="wrap-anywhere" translate={false}>{text}</bdi>,
+                  }}
                 />
               )
               : t.t(`GroupBillingPanel.trialUsed`)}
