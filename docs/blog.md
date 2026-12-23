@@ -641,9 +641,11 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 A signed-in person may comment on a live post; an operator reads every comment before anyone else
 does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
 opened from the blog list's "More actions" menu) are built, and the website's post page shows
-the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, no
-section when there is none, and the page still renders when the comments API fails). The reader's
-form comes next ([#2028](https://github.com/spy4x/seed/issues/2028)).
+the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, and the
+page still renders when the comments API fails) and always a "Write a comment" link. The website
+has no session, so the link opens the app's page `/blog/:slug/comment`
+(`apps/spa/src/views/BlogCommentView.tsx`), which sends a signed-out reader to sign in and back.
+After Send it says that the comment waits for approval, never that it is published.
 
 - **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
   `pending`, and only `approved` comments are ever answered publicly.
