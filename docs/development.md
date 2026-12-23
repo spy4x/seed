@@ -40,6 +40,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:files`                 | The file store against a Garage container of its own                                            |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
+| `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman |
 | `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
 | `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes      |
 | `e2e:report`                 | Opens the report of the last browser test run                                                   |
@@ -80,7 +81,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 `AUTH_COOKIE_SECRET`, `AUTH_PEPPER`, `SEED_PASSWORD`, `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY`
 and `GLITCHTIP_ADMIN_PASSWORD`.
 
-`check`, `e2e`, `e2e:local`, `screens` and `lighthouse` run through `infra/scripts/heavy.sh`. On
+`check`, `e2e`, `e2e:local`, `e2e:mpa`, `screens` and `lighthouse` run through `infra/scripts/heavy.sh`. On
 a machine with the owner's dotfiles tools, it waits for a slot of their `heavy.sh`, so parallel
 sessions cannot overload the machine; `HEAVY_SH` names another limiter. Elsewhere, CI included,
 the command runs plainly. A call inside a slot, such as the pre-push hook under `ship.sh`, runs at
@@ -144,8 +145,8 @@ or format check records nothing. CI still runs `check` on every pull request.
 Two scripts run the browser tests that need a production-like server, as CI does:
 `e2e/spa/run.sh` for the SPA behind nginx and `e2e/mpa/run.sh` for the website. Each script's
 header says what it needs. Their arguments go to `playwright test` as they are:
-`e2e/mpa/run.sh mvp.mpa.ts` runs one spec, and `e2e/spa/run.sh --repeat-each 5 preferences` runs
-the preferences spec five times.
+`deno task e2e:mpa mvp.mpa.ts` runs one website spec on databases of its own, and
+`e2e/spa/run.sh --repeat-each 5 preferences` runs the preferences spec five times.
 
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its

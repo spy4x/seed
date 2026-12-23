@@ -21,6 +21,7 @@ deno task e2e:local
 | One spec                    | `deno task e2e:local e2e/sessions.e2e.ts`        |
 | The test at one line        | `deno task e2e:local e2e/sessions.e2e.ts:42`     |
 | Tests by name               | `deno task e2e:local -g "signing another"`       |
+| A website spec (`e2e/mpa`)  | `deno task e2e:mpa site.mpa.ts`                  |
 | Against the `dev` stack     | `deno task e2e`, at http://app.localhost         |
 | The report of the last run  | `deno task e2e:report`                           |
 
