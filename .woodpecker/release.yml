@@ -130,8 +130,8 @@ steps:
       <<: *image_env
       NAME: db
     commands:
-      # The context Compose builds it with; the Dockerfile's path is relative to it.
-      - executor --context "$$PWD/infra/postgres" --dockerfile Dockerfile
+      # The context Compose builds it with; kaniko looks for the Dockerfile from the workspace first.
+      - executor --context "$$PWD/infra/postgres" --dockerfile infra/postgres/Dockerfile
         --destination "$$IMAGE_PREFIX-$$NAME:$${CI_COMMIT_TAG}"
         --no-push --tar-path "$$PWD/$$NAME.tar"
 

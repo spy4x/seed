@@ -64,9 +64,7 @@ async function releaseSteps(prefix: string): Promise<[string, Step][]> {
 
 /** The Dockerfile a build step gives kaniko, as a repository path. */
 function stepDockerfile(step: Step): string | undefined {
-  const command = step.commands?.join(`\n`) ?? ``
-  const match = /--context "\$\$PWD(?:\/([^"]+))?" --dockerfile (\S+)/.exec(command)
-  return match ? join(match[1] ?? `.`, match[2]) : undefined
+  return /--dockerfile (\S+)/.exec(step.commands?.join(`\n`) ?? ``)?.[1]
 }
 
 Deno.test("a release builds and publishes the image of every service production builds", async () => {
