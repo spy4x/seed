@@ -19,7 +19,7 @@ export const ADMIN_VIDEO = {
    * `poster` opaque, so an `<img>` behind it cannot show a smaller file by `srcset`.
    */
   playerPoster: `/video/admin-panel-poster-960.webp`,
-  /** A still of the Users list, cropped to its first five people: the picture on `/features`. */
+  /** A still of the Users list, cropped to its first people: the picture on `/features`. */
   still: `/video/admin-panel-users-1280.webp`,
   stillSize: { width: 1280, height: 800 },
   width: 1920,
