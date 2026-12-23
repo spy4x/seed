@@ -97,12 +97,15 @@ function literal(text: string): JSX.Element {
 }
 
 /**
- * What an automatic channel's last post left: waiting for its kind's key, waiting for a new
- * LinkedIn sign-in, or why it failed. `keyText` and `failedText` are catalog keys.
+ * What an automatic channel's last post left: waiting for env keys, waiting for a new LinkedIn
+ * sign-in, or why it failed. `keyText` and `failedText` are catalog keys. The key note names
+ * `missingKeys`, the keys the server's env lacks now; when it lacks none (set since the row was
+ * recorded, or set to a value the poster refuses), it names all of the kind's keys.
  */
 export function AutoPostProblem(
-  { kind, error, keyText, failedText, dataE2E }: {
+  { kind, missingKeys, error, keyText, failedText, dataE2E }: {
     kind: BlogChannelKind
+    missingKeys: readonly string[] | undefined
     error: string | null
     keyText: string
     failedText: string
@@ -112,10 +115,11 @@ export function AutoPostProblem(
   const t = useAdminText()
   if (error === null || error === BLOG_AUTO_POST_SIGN_IN_EXPIRED) return null
   if (error === BLOG_AUTO_POST_KEY_MISSING) {
+    const keys = missingKeys?.length ? missingKeys : BLOG_AUTO_POST_KEYS[kind] ?? []
     return (
       <span class="text-sm text-warning" data-e2e={`${dataE2E}-key-missing`}>
         <Rich
-          parts={t.parts(keyText, { key: BLOG_AUTO_POST_KEYS[kind] ?? `` })}
+          parts={t.parts(keyText, { key: keys.join(`, `) })}
           tags={{ key: literal }}
         />
       </span>
@@ -170,7 +174,7 @@ export interface AdminBlogChannelsScreenProps {
   error: string | null
   /** A write is on its way; the menus wait for it. */
   busy: boolean
-  /** Whether the archived channels are shown instead of the active ones. */
+  /** Whether the archived channels are shown with the active ones. */
   archived: boolean
   onShowArchived: (archived: boolean) => void
   onRetry: () => void
@@ -202,7 +206,7 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
   /** The row to focus once the list read after a change arrives, and the list it replaces. */
   const [focusAt, setFocusAt] = useState<{ index: number; list: typeof list } | null>(null)
   const page = useRef<HTMLDivElement>(null)
-  const channels = list?.channels.filter((channel) => (channel.archivedAt !== null) === archived) ??
+  const channels = list?.channels.filter((channel) => archived || channel.archivedAt === null) ??
     null
   const counts = list && {
     active: list.channels.filter((channel) => channel.archivedAt === null).length,
@@ -231,7 +235,7 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
   }
 
   return (
-    <div ref={page} class="flex flex-col gap-8">
+    <div ref={page} class="flex flex-col gap-4">
       <PageHeader
         back={{ href: `/blog`, label: t.t(`AdminBlogChannels.back`) }}
         navigate={navigate}
@@ -280,25 +284,16 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
           )
           : channels.length === 0
           ? (
-            archived
-              ? (
-                <ListEmpty
-                  title={t.t(`AdminBlogChannels.noArchived`)}
-                  description={t.t(`AdminBlogChannels.noArchivedHint`)}
-                />
-              )
-              : (
-                <ListEmpty
-                  icon={<IconShare class="size-8" aria-hidden="true" />}
-                  title={t.t(`AdminBlogChannels.none`)}
-                  description={t.t(`AdminBlogChannels.noneHint`)}
-                  action={
-                    <Button href={ADMIN_BLOG_SHARING_PATHS.newChannel} navigate={navigate}>
-                      {t.t(`AdminBlogChannels.add`)}
-                    </Button>
-                  }
-                />
-              )
+            <ListEmpty
+              icon={<IconShare class="size-8" aria-hidden="true" />}
+              title={t.t(`AdminBlogChannels.none`)}
+              description={t.t(`AdminBlogChannels.noneHint`)}
+              action={
+                <Button href={ADMIN_BLOG_SHARING_PATHS.newChannel} navigate={navigate}>
+                  {t.t(`AdminBlogChannels.add`)}
+                </Button>
+              }
+            />
           )
           : (
             <ListCard dataE2E="blog-channel-list">
@@ -319,6 +314,9 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
                       >
                         {channel.name}
                       </Link>
+                      {channel.archivedAt !== null && (
+                        <Badge text={t.t(`AdminBlogChannels.archived`)} tone="neutral" />
+                      )}
                       {postsByItself(channel) && (
                         <Badge
                           text={t.t(`AdminBlogChannels.automatic`)}
@@ -353,6 +351,7 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
                     </span>
                     <AutoPostProblem
                       kind={channel.kind}
+                      missingKeys={list?.autoPostMissingKeys[channel.kind]}
                       error={channel.lastError}
                       keyText="AdminBlogChannels.keyMissing"
                       failedText="AdminBlogChannels.lastFailed"
@@ -377,10 +376,17 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
                       </DropdownItem>
                       <DropdownItem
                         disabled={props.busy}
-                        dataE2E={archived ? `blog-channel-restore` : `blog-channel-archive`}
-                        onClick={() => act(index, () => props.onArchive(channel, !archived))}
+                        dataE2E={channel.archivedAt !== null
+                          ? `blog-channel-restore`
+                          : `blog-channel-archive`}
+                        onClick={() =>
+                          act(index, () => props.onArchive(channel, channel.archivedAt === null))}
                       >
-                        {t.t(archived ? `AdminBlogChannels.restore` : `AdminBlogChannels.archive`)}
+                        {t.t(
+                          channel.archivedAt !== null
+                            ? `AdminBlogChannels.restore`
+                            : `AdminBlogChannels.archive`,
+                        )}
                       </DropdownItem>
                       {channel.shares === 0 && (
                         <DropdownItem

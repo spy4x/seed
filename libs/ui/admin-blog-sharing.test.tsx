@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
+import { buttonClasses } from "@spy4x/preact-ui/button"
 import type {
   AdminBlogShareRow,
   AdminBlogSharingResponse,
@@ -137,6 +138,10 @@ function shareOf(channelId: string, overrides: Partial<BlogShare>): BlogShare {
   }
 }
 
+function automaticFailure(channelId: string, error: string): BlogShare {
+  return shareOf(channelId, { status: "todo", sharedAt: null, automatic: true, error })
+}
+
 function rowOf(
   channel: BlogChannel,
   state: AdminBlogShareRow["state"],
@@ -212,6 +217,7 @@ function sharingOf(rows: AdminBlogShareRow[] = ROWS): AdminBlogSharingResponse {
     },
     hasChannels: true,
     linkedinExpiresAt: null,
+    autoPostMissingKeys: {},
     rows,
     visits: { setup: true, missing: [], readAt: NOW, stale: false },
   }
@@ -308,6 +314,21 @@ describe("the sharing checklist", () => {
       .toContain("Couldn't read numbers from Dev.to yet.")
   })
 
+  it("copies the whole draft with t without expanding it", async () => {
+    const copied: string[] = []
+    await mount(<AdminBlogSharingScreen {...props([])} copy={(text) => void copied.push(text)} />)
+    const row = rowFor(REDDIT)
+    const toggle = find("button[aria-expanded][aria-controls]", row)
+    row.focus()
+    await press(document.body, "t")
+    expect(copied).toEqual([ROWS[0].text])
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    await clickOn(toggle)
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)?.textContent)
+      .toContain(ROWS[0].text)
+  })
+
   it("marks a row posted with the pasted link on Enter", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogSharingScreen {...props(calls)} />)
@@ -325,6 +346,9 @@ describe("the sharing checklist", () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogSharingScreen {...props(calls)} />)
     const field = find<HTMLInputElement>("[data-e2e=blog-share-link]", rowFor(REDDIT))
+    const hint = document.getElementById(field.getAttribute("aria-describedby")!)!
+    const mark = find("[data-e2e=blog-share-mark-posted]", rowFor(REDDIT))
+    expect(hint.compareDocumentPosition(mark)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING)
     await submit(field)
     expect(calls).toEqual([])
     const described = (field.getAttribute("aria-describedby") ?? "").split(" ")
@@ -409,6 +433,47 @@ describe("the sharing checklist", () => {
     expect(focusedChannel()).toBe(REDDIT.id)
   })
 
+  it("takes a row key after g and a key that starts no Go to sequence", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    await press(document.body, "g")
+    await press(document.body, "z")
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
+  it("leaves a row key that follows G with Caps Lock on to the shell's Go to sequence", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    await press(document.body, "G")
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(REDDIT.id)
+  })
+
+  it("takes a row key after a g typed in a text field", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    await press(find("[data-e2e=blog-share-link]", rowFor(REDDIT)), "g")
+    rowFor(REDDIT).focus()
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
+  it("takes a row key that comes more than a second after g", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    const realNow = Date.now
+    let now = realNow()
+    Date.now = () => now
+    try {
+      await press(document.body, "g")
+      now += 1001
+      await press(document.body, "j")
+    } finally {
+      Date.now = realNow
+    }
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
   it("moves focus to the row Undo puts back, opening its folded group", async () => {
     await mount(<AdminBlogSharingScreen {...props([])} />)
     await mount(<AdminBlogSharingScreen {...props([], { pending: DEVTO.id })} />)
@@ -478,6 +543,16 @@ describe("the sharing checklist", () => {
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     expect(rowFor(REDDIT).textContent).not.toContain("No ready-made text")
     expect(rowFor(TELEGRAM).textContent).toContain("No ready-made text")
+    expect(rowFor(TELEGRAM).textContent).toContain("Use the post's intro")
+    expect(rowFor(TELEGRAM).textContent).not.toContain("MPA_DOMAIN")
+  })
+
+  it("explains how to set MPA_DOMAIN when the manual sharing link is relative", async () => {
+    const rows = [rowOf(TELEGRAM, "todo", { link: "/ru/blog/post" })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    const hint = rowFor(TELEGRAM).textContent
+    expect(hint).toContain("Set MPA_DOMAIN in the server's env file and deploy")
+    expect(hint).not.toContain("Use the post's intro")
   })
 
   it("shows the checklist's own header while it loads", async () => {
@@ -545,12 +620,7 @@ describe("the sharing checklist", () => {
   it("says why the automatic post failed and tries again through its callback", async () => {
     const calls: unknown[][] = []
     const auto = { ...TELEGRAM, autoPost: true }
-    const failed = shareOf(auto.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "Telegram answered 400: chat not found",
-    })
+    const failed = automaticFailure(auto.id, "Telegram answered 400: chat not found")
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: failed })]
     await mount(<AdminBlogSharingScreen {...props(calls, { sharing: sharingOf(rows) })} />)
     expect(find("[data-e2e=blog-share-failed]", rowFor(auto)).textContent)
@@ -559,10 +629,32 @@ describe("the sharing checklist", () => {
     expect(calls).toEqual([["retryPost", auto.id]])
   })
 
+  it("names only the env key the server lacks on a row waiting for keys, and says to press Try again", async () => {
+    const auto = { ...TELEGRAM, autoPost: true }
+    const waiting = automaticFailure(auto.id, "key-missing")
+    const rows = [rowOf(auto, "todo", { text: "Seed is out", share: waiting })]
+    const sharing = { ...sharingOf(rows), autoPostMissingKeys: { telegram: ["MPA_DOMAIN"] } }
+    await mount(<AdminBlogSharingScreen {...props([], { sharing })} />)
+    const note = find("[data-e2e=blog-share-key-missing]", rowFor(auto)).textContent
+    expect(note).toBe(
+      "Waiting for MPA_DOMAIN in the server's env file. Once set, deploy and press “Try again”. Until then, post it yourself.",
+    )
+    expect(find("[data-e2e=blog-share-retry]", rowFor(auto)).textContent).toBe("Try again")
+  })
+
+  it("names all of the kind's keys on a row waiting for keys the server no longer lacks", async () => {
+    const auto = { ...TELEGRAM, autoPost: true }
+    const waiting = automaticFailure(auto.id, "key-missing")
+    const rows = [rowOf(auto, "todo", { text: "Seed is out", share: waiting })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    expect(find("[data-e2e=blog-share-key-missing]", rowFor(auto)).textContent)
+      .toContain("TELEGRAM_BOT_TOKEN")
+  })
+
   it("shows no automatic note on a channel with Post automatically off", async () => {
     const rows = [rowOf(TELEGRAM, "todo", { text: "Seed is out", posting: false })]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
-    expect(rowFor(TELEGRAM).textContent).not.toContain("Posts automatically")
+    expect(rowFor(TELEGRAM).querySelector("[data-e2e=blog-share-key-missing]")).toBeNull()
     expect(rowFor(TELEGRAM).querySelector("[data-e2e=blog-share-retry]")).toBeNull()
   })
 
@@ -573,12 +665,7 @@ describe("the sharing checklist", () => {
       address: "https://www.linkedin.com/in/seed",
       autoPost: true,
     })
-    const stopped = shareOf(linkedin.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "sign-in-expired",
-    })
+    const stopped = automaticFailure(linkedin.id, "sign-in-expired")
     const rows = [rowOf(linkedin, "todo", { text: "Seed is out", share: stopped })]
     const sharing = { ...sharingOf(rows), linkedinExpiresAt: "2026-10-30T00:00:00.000Z" }
     await mount(<AdminBlogSharingScreen {...props([], { sharing, now: Date.parse(NOW) })} />)
@@ -598,7 +685,7 @@ describe("the sharing checklist", () => {
     expect(find("[data-e2e=blog-share-auto-idle]", rowFor(auto)).textContent).toBe(
       "Nothing is queued to post here. Post it now, or post it yourself and mark it posted.",
     )
-    expect(rowFor(auto).textContent).not.toContain("Posts automatically")
+    expect(rowFor(auto).querySelector("[data-e2e=blog-share-key-missing]")).toBeNull()
     const now = find("[data-e2e=blog-share-retry]", rowFor(auto))
     expect(now.textContent).toBe("Post now")
     await clickOn(now)
@@ -617,7 +704,7 @@ describe("the sharing checklist", () => {
     await mount(<AdminBlogSharingScreen {...props([], { sharing, now: Date.parse(NOW) })} />)
     expect(find("[data-e2e=blog-linkedin-sign-in]", rowFor(linkedin)).dataset.state)
       .toBe("expired")
-    expect(rowFor(linkedin).textContent).not.toContain("Posts automatically")
+    expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-key-missing]")).toBeNull()
     expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-auto-idle]")).toBeNull()
     expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-retry]")).toBeNull()
   })
@@ -651,18 +738,38 @@ describe("the sharing checklist", () => {
 
   it("makes Try again the row's emphasised action on a failed automatic row", async () => {
     const auto = { ...TELEGRAM, autoPost: true }
-    const failed = shareOf(auto.id, {
-      status: "todo",
-      sharedAt: null,
-      automatic: true,
-      error: "Telegram answered 400: chat not found",
-    })
+    const failed = automaticFailure(auto.id, "Telegram answered 400: chat not found")
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: failed })]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     const primary = [...rowFor(auto).querySelectorAll("button, a")]
       .filter((control) => control.className.includes("bg-primary-fill"))
       .map((control) => control.getAttribute("data-e2e"))
     expect(primary).toEqual(["blog-share-retry"])
+  })
+
+  it("makes only the first failed automatic row's Try again accent-filled", async () => {
+    const failedRow = (id: string, name: string) => {
+      const channel = channelOf(`0195f0b4-3c1e-7a00-8000-0000000000${id}`, {
+        name,
+        kind: "telegram",
+        autoPost: true,
+      })
+      const share = automaticFailure(channel.id, "x")
+      return rowOf(channel, "todo", { text: "Seed is out", share })
+    }
+    const [first, second] = [failedRow("21", "Alpha"), failedRow("22", "Bravo")]
+    const idle = { ...failedRow("23", "Charlie"), share: null }
+    await mount(
+      <AdminBlogSharingScreen {...props([], { sharing: sharingOf([first, second, idle]) })} />,
+    )
+    // Compare with the library variants without pinning any colour or sizing utility.
+    const secondary = new Set(buttonClasses("secondary").split(" "))
+    const accent = buttonClasses("primary").split(" ").filter((name) => !secondary.has(name))
+    const emphasised = [first, second, idle].filter(({ channel }) => {
+      const retry = find("[data-e2e=blog-share-retry]", rowFor(channel))
+      return accent.some((name) => retry.classList.contains(name))
+    })
+    expect(emphasised.map((row) => row.channel.id)).toEqual([first.channel.id])
   })
 
   it("puts each folded group's heading in an h2 inside its summary", async () => {

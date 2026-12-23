@@ -7,6 +7,7 @@ import {
   userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
 import type { APIContext } from "../../_types.ts"
+import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { AppAuthState } from "../../services/sign-in.ts"
 
 /** Imports one person may run per {@link GROUP_IMPORT_WINDOW_MS}: each writes a whole group. */
@@ -44,7 +45,8 @@ export interface GroupFileRateLimitSettings {
 }
 
 /**
- * Builds the export and import limits, per signed-in person. They refuse the request when their store fails
+ * Builds the export and import limits, per signed-in person; a token's export (`/api/v1`) spends
+ * its owner's. They refuse the request when their store fails
  * (Hono answers 500), like the invitation limits: they stand between one account and a flood of
  * written rows. The client IP, for a request with no session, comes from `X-Real-IP`, which only
  * a trusted proxy may send.
@@ -53,8 +55,10 @@ export function createGroupFileRateLimits(
   settings: GroupFileRateLimitSettings,
 ): GroupFileRateLimits {
   const { clock, store } = settings
+  // A token request spends its owner's budget, even with someone's session cookie beside it.
   const userId = (_: Request, context: RateLimitContext<APIContext>) =>
-    (context.get?.("auth") as AppAuthState | null | undefined)?.user.id?.toString()
+    ((context.get?.("apiToken") as LiveApiToken | undefined)?.userId ??
+      (context.get?.("auth") as AppAuthState | null | undefined)?.user.id)?.toString()
   const limit = (name: string, count: number) =>
     createRateLimitMiddleware(
       createStoreLimiter(store(`ratelimit-${name}`), {

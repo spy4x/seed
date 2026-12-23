@@ -7,6 +7,7 @@
  */
 import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { validate } from "@spy4x/validation"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import type { SignIn } from "@api/services/sign-in.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
@@ -140,7 +141,12 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
       }
       // 202, like `password/check`: the session still owes its second factor. A reloaded page
       // learns that here, since it has no memory of the sign-in response.
-      return signInAnswer(c, authData)
+      if (!authData.viewAs || authData.session.secondFactor === SecondFactorStatus.Pending) {
+        return signInAnswer(c, authData)
+      }
+      const { operatorId } = authData.viewAs
+      const operatorName = await signIn.viewAsOperatorName(operatorId)
+      return c.json({ ...authData.user, viewAs: { operatorId, operatorName } }, 200)
     })
     .post(`password/check`, mutationGuards.anonymous, async (c) => {
       // The body comes before any budget: which one an attempt spends depends on the login it

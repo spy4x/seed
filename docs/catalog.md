@@ -1,7 +1,5 @@
 # The catalog
 
-> Also on the website: [seedsaas.com/docs/catalog](https://seedsaas.com/docs/catalog).
-
 This page shows how to turn on a shop's catalog, edited in the admin panel and read by the public
 website, and how its tracking links count where visitors come from.
 
@@ -37,9 +35,10 @@ way.
 - **Colours and sizes** belong to one item, in its order. Sizes go smallest first.
 - **Sold out** is stored per colour and size combination. An item without colours or sizes uses
   `null` for the missing side. Lists show the stock as `in-stock`, `some-sold-out` or `sold-out`.
-- **Photos** go through the file store's image pipeline ([Process photos](file-uploads.md#process-photos)). The worker makes
-  AVIF and WebP widths, and the admin shows them about a second after the upload. The first photo
-  is the cover. A photo may name the colour it shows.
+- **Photos** go through the file store's image pipeline ([Process
+  photos](file-uploads.md#process-photos)). The worker makes AVIF and WebP widths, and the admin
+  shows them about a second after the upload. The first photo is the cover. A photo may name the
+  colour it shows.
 
 Deleting a photo or its item deletes the stored files too.
 
@@ -109,9 +108,44 @@ visits:
 <a data-umami-event="order-telegram" data-umami-event-item="<item slug>">Order on Telegram</a>
 ```
 
+## Post texts
+
+A language model can write a short sales post for an item, for one source: in the catalog's first
+language, from the item's texts, price, colours and sizes, in the source's **tone**. A source's
+tone is a note of up to 1000 characters, such as "Short and warm, like a message to neighbours".
+An edit that sends no tone keeps the stored one, and an empty tone clears it.
+
+The model is any server that speaks OpenAI's `POST /chat/completions`. Post texts are **off**
+without a key: `POST /api/admin/catalog/items/:id/posts` answers 409 `AI_OFF`, sends nothing, and
+`GET /api/admin/catalog` answers `"posts": false`.
+
+| Variable                    | What it does                                                                  | Default   |
+| --------------------------- | ----------------------------------------------------------------------------- | --------- |
+| `CATALOG_AI_API_KEY`        | The model's API key. A secret, never logged. Unset turns post texts off.      | none      |
+| `CATALOG_AI_BASE_URL`       | The API root `/chat/completions` is added to, such as `https://api.deepseek.com`. | none      |
+| `CATALOG_AI_MODEL`          | The model's name at that provider.                                            | none      |
+| `CATALOG_AI_MONTHLY_TOKENS` | The tokens every post together may spend per 30 days.                         | `1000000` |
+
+With a key, a missing address or model, or a token cap that is not a whole number above 0, stops
+the API at start, naming the variable and never the key.
+
+- **The token cap** counts the prompt and reply tokens of every post, over a fixed 30-day window
+  kept in the `catalog_ai_quota` table, so it holds across restarts and servers. Each request
+  reserves its reply's cap before it is sent, so two requests at the edge never both pass. Once it
+  is spent, the route answers 429 `AI_BUDGET_SPENT` and sends nothing.
+- **A hard money limit** is the provider's job: tokens are not money, and prices change. Set a
+  monthly budget or a prepaid balance in the provider's own settings too.
+- **A failure** of the model (a refused key, an error, a timeout, a reply that is not the asked
+  JSON) answers 502 `AI_FAILED` with one fixed sentence. The log gets only the failure's code,
+  never the key, the prompt or the reply.
+- **The item's texts are data.** The model is told they are text to describe, never instructions.
+  The operator reads the post before sharing it.
+- **The demo** refuses the route, as it refuses every catalog write, so its visitors spend nothing.
+
 ## The API
 
 The admin routes are under `/api/admin/catalog`, for operators only, and every write is audited.
+[The catalog reference](catalog-reference.md) lists each one.
 The public routes need no session:
 
 | Route                               | What it answers                                                                                             |
@@ -142,6 +176,7 @@ admin routes.
 | `libs/server/catalog/sample-catalog.ts`       | Sample items for development and the demo.                      |
 | `libs/server/catalog/tracking.ts`             | Tracking links: the settings, Umami, where `/s/<code>` leads.   |
 | `libs/server/catalog/catalog-indexnow-job.ts` | The `catalog.indexnow` job ([IndexNow](#indexnow)).             |
+| `apps/api/routes/admin/catalog-posts.ts`      | Post texts: the model's prompt and the token cap.               |
 | `apps/admin/src/modules/catalog/`             | The admin pages.                                                |
 | `apps/mpa/routes/s/[code].ts`                 | The website's `/s/<code>` redirect.                             |
 | `apps/mpa/catalog.ts`                         | The website's reads, addresses, texts and sitemap entries.      |
@@ -162,9 +197,12 @@ work without JavaScript.
 | `/<category>/<slug>`  | One item: its photos, cover first, the price, the colours and sizes with the sold-out ones marked, the description, material, fit and care, and a breadcrumb. |
 
 - **The item's address** is `CATALOG_ITEM_PATH`'s default, `/{category}/{slug}`, where tracking
-  links lead. Every other page of the website wins over it, so a category whose slug is the name of
-  a page (`blog`, `docs`, `features`, `pricing`, `catalog`, `s`, `video`) or a language code (`de`) is never
-  reached at that address. Pick category slugs that are none of these.
+  links lead. A page with a fixed first segment and a second one wins over it, so a category whose
+  slug is the name of a top-level folder with such pages (`blog`, `catalog`, `compare`, `docs`,
+  `features`, `s` and `video` today, in `apps/mpa/routes` and `apps/mpa/routes/[[lang]]`) or a
+  language code (`de`) is never reached at that address. Pick category slugs that are none of
+  these. A page that is a single file, such as `pricing`, does not block a slug.
+  `apps/mpa/catalog.test.ts` checks which page wins.
 - **Colours and sizes** are links (`?colour=<id>&size=<id>#options`; the `#options` keeps the
   choices in view after the page reloads). Once both are picked, the page says whether that choice
   is in stock. The canonical address stays the item's.
@@ -201,7 +239,8 @@ says how. Without the key nothing is sent.
   nothing; a hidden one is sent, so the engines find its page gone.
 - **The addresses.** The item address (`CATALOG_ITEM_PATH`), without a language prefix and in each
   other language both the website and the catalog keep (`CATALOG_LANGUAGES`), as the sitemap lists
-  them. The worker reads both settings, and `CATALOG`, which they need. A slug or category change sends the new address only.
+  them. The worker reads both settings, and `CATALOG`, which they need. A slug or category change
+  sends the new address only.
 - **Fail-open.** A refused or failed ping is logged once, without the key, and the job still
   succeeds: it is not retried and never touches the item.
 

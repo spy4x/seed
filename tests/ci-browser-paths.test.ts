@@ -1,0 +1,64 @@
+/// <reference lib="deno.ns" />
+/**
+ * Holds the path lists that decide whether a pull request runs the browser steps (`&browser_paths`
+ * and `&smoke_paths` in `.woodpecker/ci-browser.yml`): a file neither step reads leaves only
+ * `ready`, and a file both read runs both.
+ */
+
+import { expect } from "@std/expect"
+import { fromFileUrl } from "@std/path"
+import { parse } from "@std/yaml"
+import { runsFor, type Step } from "./woodpecker-when.ts"
+
+const WORKFLOW = fromFileUrl(new URL("../.woodpecker/ci-browser.yml", import.meta.url))
+
+const browserSteps = async () =>
+  (parse(await Deno.readTextFile(WORKFLOW)) as { steps: Record<string, Step> }).steps
+
+/** The steps that run for `event` on `main` when only `file` changed. */
+const ranFor = (steps: Record<string, Step>, event: string, file: string) =>
+  Object.keys(steps).filter((name) => runsFor(steps[name], event, `main`, [file]))
+
+/** Files no step of ci-browser.yml reads: neither `browser` nor `e2e-smoke` runs for them. */
+const NOT_BROWSER = [
+  `infra/backup/run.sh`,
+  `README.md`,
+  `AGENTS.md`,
+  `docs/decisions/a.md`,
+  `.github/ISSUE_TEMPLATE/a.md`,
+  `.claude/skills/a/SKILL.md`,
+  `tests/x.test.ts`,
+]
+
+Deno.test("a pull request or title edit that changes only files the browser steps do not read skips browser and e2e-smoke but still runs ready", async () => {
+  const steps = await browserSteps()
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    for (const file of NOT_BROWSER) {
+      const ran = ranFor(steps, event, file)
+      expect({ event, file, ran }).toEqual({ event, file, ran: [`ready`] })
+    }
+  }
+})
+
+Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e runs both browser steps, and a guide or the demo video runs browser only", async () => {
+  const steps = await browserSteps()
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    const both = [
+      `apps/admin/src/a.ts`,
+      `libs/ui/a.tsx`,
+      `i18n/en.ts`,
+      `e2e/admin.e2e.ts`,
+      `tests/stack-database.ts`, // the browser scripts create and drop their databases with it
+    ]
+    for (const file of both) {
+      const ran = ranFor(steps, event, file)
+      expect({ event, file, both: [`browser`, `e2e-smoke`].filter((name) => ran.includes(name)) })
+        .toEqual({ event, file, both: [`browser`, `e2e-smoke`] })
+    }
+    for (const file of [`docs/capacity.md`, `media/demo/demo.mp4`]) {
+      const ran = ranFor(steps, event, file)
+      expect({ event, file, browser: ran.includes(`browser`), smoke: ran.includes(`e2e-smoke`) })
+        .toEqual({ event, file, browser: true, smoke: false })
+    }
+  }
+})

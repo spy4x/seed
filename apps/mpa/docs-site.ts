@@ -4,9 +4,9 @@ import { readingMinutes } from "@spy4x/platform/universal/text"
 import { API_DOCS_PATH } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import { CHANGELOG } from "./changelog.ts"
-import { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS } from "./docs-list.ts"
+import { DOCS_INDEX, PUBLISHED_DOCS } from "./docs-list.ts"
 
-export { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS }
+export { DOCS_INDEX, PUBLISHED_DOCS }
 
 /** The docs' index. */
 export const DOCS_PATH = `/docs`
@@ -48,12 +48,6 @@ export interface SiteDoc {
   source: string
   /** The file's last commit, ISO 8601, from `deno task changelog`; `undefined` without it. */
   updated?: string
-}
-
-/** A guide's pointer to its copy on the website, the line under its heading. */
-export function pointerLine(slug: string): string {
-  const url = `${DOCS_SITE_ORIGIN}${DOCS_PATH}/${slug}`
-  return `> Also on the website: [${url.replace(`https://`, ``)}](${url}).`
 }
 
 /** Every published guide, in reading order. */
@@ -102,7 +96,7 @@ export function rewriteDocLinks(
       }
       if (ELSEWHERE.test(href)) return link
       const target = new URL(href.replaceAll(`&amp;`, `&`), base)
-      const path = decodeURIComponent(target.pathname).slice(1)
+      const path = decode(target.pathname).slice(1)
       const doc = guides.find(({ file }) => file === path)
       if (doc !== undefined) {
         const hash = siteAnchor(doc, target.hash)
@@ -118,12 +112,24 @@ export function rewriteDocLinks(
   )
 }
 
+/** `text` with its `%` escapes decoded, or as written when one is malformed (a stray `%`). */
+function decode(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
 /** A heading's anchor as GitHub writes it: lower case, punctuation dropped, spaces as hyphens. */
 function githubAnchor(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, ``).replace(/\s/g, `-`)
 }
 
-/** A guide's Markdown without its `#` heading and its pointer line, which the page draws itself. */
+/**
+ * A guide's Markdown without its `#` heading, which the page draws itself, and without a
+ * `> Also on the website:` line, which a product's own guide may carry to point at its own site.
+ */
 function docBody(source: string): string {
   return source.replace(/^# .*\n/m, ``).replace(/^> Also on the website: .*\n/m, ``)
 }
@@ -136,7 +142,7 @@ const HEADINGS = new Map<string, MarkdownHeading[]>()
  * anchor that names no id here but matches a heading the GitHub way becomes that heading's id.
  */
 function siteAnchor(doc: PublishedDoc, hash: string): string {
-  const anchor = decodeURIComponent(hash.slice(1))
+  const anchor = decode(hash.slice(1))
   if (anchor === ``) return hash
   let headings = HEADINGS.get(doc.file)
   if (!headings) HEADINGS.set(doc.file, headings = renderMarkdown(docBody(doc.text)).headings)

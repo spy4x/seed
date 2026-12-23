@@ -11,6 +11,7 @@ import { type Message, messageText } from "@ui/message.ts"
 import { activeLayer } from "./index.ts"
 import type { NoteEntry } from "./notes-cache.ts"
 import type { TagEntry } from "./tags-cache.ts"
+import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 const network = createOnlineStatus()
@@ -240,8 +241,14 @@ export function OfflineStatus(
     ...tagEntries.filter((entry) => entry.status === "conflict").map((entry) => tagView(t, entry)),
     ...entries.filter((entry) => entry.status === "conflict").map((entry) => noteView(t, entry)),
   ]
-  // Notes that wait for the person's choice about a tag they name.
-  const held = layer.collections.waiting().filter((w) => w.onPerson).length
+  // Notes of this group that wait for the person's choice about a tag they name. A held write is
+  // still `pending` in its own queue, which is how its group is found.
+  const held = layer.collections.waiting().filter((waiting) =>
+    waiting.onPerson &&
+    (waiting.collection === TAGS_COLLECTION ? tagEntries : entries).some((entry) =>
+      entry.entityId === waiting.entityId && entry.status === "pending"
+    )
+  ).length
   const notices = layer.notices.value
   const others = otherGroups(groupId, groups, [...layer.entries.value, ...layer.tagEntries.value])
   if (

@@ -1,5 +1,5 @@
 /// <reference lib="es2022.intl" />
-import { isRecord } from "@spy4x/platform/universal/is-record"
+import { type } from "arktype"
 import {
   hasUnsafeTextCharacters,
   hasUnstorableTextCharacters,
@@ -18,40 +18,72 @@ import {
   GroupRole,
 } from "./group.ts"
 
-const GROUP_ID_KEYS = ["groupId"]
-const CREATE_KEYS = ["id", "name"]
-const CREATE_OPTIONAL_KEYS = ["color", "description", "emoji", "timeZone"]
-const RENAME_BODY_KEYS = ["name"]
-const RENAME_KEYS = ["groupId", "name"]
-const DETAILS_BODY_KEYS = ["color", "description", "emoji"]
-const DETAILS_KEYS = ["color", "description", "emoji", "groupId"]
-const DETAILS_OPTIONAL_KEYS = ["timeZone"]
-
-function hasExactKeys(
+/**
+ * True when `value` holds exactly the keys `keys` names. `"+": "reject"` lets an extra own key
+ * named like a member every object inherits (`__proto__`, `constructor`, `toString`) through, so
+ * those are refused here too; no request key has such a name.
+ */
+function hasExactKeys<T extends object>(
+  keys: { allows(value: unknown): value is T },
   value: unknown,
-  keys: string[],
-  optional: string[] = [],
-): value is Record<string, unknown> {
-  if (!isRecord(value)) return false
-  const present = Object.keys(value).filter((key) => !optional.includes(key))
-  return present.sort().join(",") === keys.join(",")
+): value is T {
+  return keys.allows(value) && Object.keys(value).every((key) => !(key in Object.prototype))
 }
+
+// A request holds exactly these keys: the values are checked by the field parsers below.
+const GROUP_ID_KEYS = type({ groupId: "unknown", "+": "reject" })
+const CREATE_KEYS = type({
+  id: "unknown",
+  name: "unknown",
+  "color?": "unknown",
+  "description?": "unknown",
+  "emoji?": "unknown",
+  "timeZone?": "unknown",
+  "+": "reject",
+})
+const RENAME_BODY_KEYS = type({ name: "unknown", "+": "reject" })
+const RENAME_KEYS = type({ groupId: "unknown", name: "unknown", "+": "reject" })
+const DETAILS_BODY_KEYS = type({
+  color: "unknown",
+  description: "unknown",
+  emoji: "unknown",
+  "timeZone?": "unknown",
+  "+": "reject",
+})
+const DETAILS_KEYS = type({
+  groupId: "unknown",
+  color: "unknown",
+  description: "unknown",
+  emoji: "unknown",
+  "timeZone?": "unknown",
+  "+": "reject",
+})
+
+/** A string, trimmed. */
+const TRIMMED_TEXT = type("string").pipe((text) => text.trim())
+/** A string of at most `max` characters, an emoji counting as one (a string length counts UTF-16). */
+const upToCharacters = (max: number) =>
+  type("string").narrow((text) => Array.from(text).length <= max)
+const NAME_FITS = upToCharacters(100)
+const DESCRIPTION_FITS = upToCharacters(GROUP_DESCRIPTION_MAX)
+const EMOJI_FITS = upToCharacters(GROUP_EMOJI_MAX)
+const POSITIVE_INT32 = type("1 <= number.integer <= 2147483647")
+const SAFE_INDEX = type("0 <= number.integer <= 9007199254740991")
 
 /**
  * A group name from a request: trimmed, 1 to 100 characters, none of them a control character
  * (NUL, a tab, a line break), which Postgres may refuse, or an invisible or text-direction one.
  */
 export function parseGroupName(value: unknown): string {
-  if (typeof value !== "string") {
+  const name = TRIMMED_TEXT(value)
+  if (name instanceof type.errors) {
     throw new GroupError("INVALID_REQUEST", "Group name must be a string", {
       name: { code: "domain" },
     })
   }
-  const name = value.trim()
-  const nameLength = Array.from(name).length
-  if (nameLength < 1 || nameLength > 100) {
+  if (name === "" || !NAME_FITS.allows(name)) {
     throw new GroupError("INVALID_REQUEST", "Group name must contain 1 to 100 characters", {
-      name: nameLength < 1 ? { code: "required" } : { code: "maxLength", values: { rule: 100 } },
+      name: name === "" ? { code: "required" } : { code: "maxLength", values: { rule: 100 } },
     })
   }
   if (hasUnsafeTextCharacters(name)) {
@@ -71,12 +103,7 @@ export function parseGroupName(value: unknown): string {
  * refused.
  */
 export function parseCreateGroupRequest(value: unknown): CreateGroupRequest {
-  if (
-    !isRecord(value) || !CREATE_KEYS.every((key) => key in value) ||
-    !Object.keys(value).every((key) =>
-      CREATE_KEYS.includes(key) || CREATE_OPTIONAL_KEYS.includes(key)
-    )
-  ) {
+  if (!hasExactKeys(CREATE_KEYS, value)) {
     throw new GroupError(
       "INVALID_REQUEST",
       "Expected id and name, and at most description, color, emoji and timeZone",
@@ -94,7 +121,7 @@ export function parseCreateGroupRequest(value: unknown): CreateGroupRequest {
 
 /** The body of a rename over REST, where the path names the group: exactly `{ name }`. */
 export function parseRenameGroupBody(value: unknown): { name: string } {
-  if (!hasExactKeys(value, RENAME_BODY_KEYS)) {
+  if (!hasExactKeys(RENAME_BODY_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly name")
   }
   return { name: parseGroupName(value.name) }
@@ -102,7 +129,7 @@ export function parseRenameGroupBody(value: unknown): { name: string } {
 
 /** The payload of a rename over the socket: exactly `{ groupId, name }`. */
 export function parseRenameGroupRequest(value: unknown): { groupId: string; name: string } {
-  if (!hasExactKeys(value, RENAME_KEYS)) {
+  if (!hasExactKeys(RENAME_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId and name")
   }
   return { groupId: parseGroupId(value.groupId), name: parseGroupName(value.name) }
@@ -113,13 +140,13 @@ export function parseRenameGroupRequest(value: unknown): { groupId: string; name
  * It may hold line breaks, but no character Postgres cannot store (NUL, half of a surrogate pair).
  */
 export function parseGroupDescription(value: unknown): string {
-  if (typeof value !== "string") {
+  const description = TRIMMED_TEXT(value)
+  if (description instanceof type.errors) {
     throw new GroupError("INVALID_REQUEST", "Group description must be a string", {
       description: { code: "domain" },
     })
   }
-  const description = value.trim()
-  if (Array.from(description).length > GROUP_DESCRIPTION_MAX) {
+  if (!DESCRIPTION_FITS.allows(description)) {
     throw new GroupError(
       "INVALID_REQUEST",
       `Group description must contain at most ${GROUP_DESCRIPTION_MAX} characters`,
@@ -148,7 +175,7 @@ export function parseGroupColor(value: unknown): GroupColor | null {
 }
 
 /** An offset such as `+02:00` or `-0530`: `Intl` takes it, but it is no place and has no rules. */
-const OFFSET_ZONE = /^[+-]/
+export const OFFSET_ZONE = /^[+-]/
 
 /**
  * A group's time zone: an IANA name such as `Europe/Berlin`, in its canonical spelling
@@ -156,8 +183,9 @@ const OFFSET_ZONE = /^[+-]/
  * but a string are refused with `INVALID_REQUEST`.
  */
 export function parseGroupTimeZone(value: unknown): string {
-  const zone = typeof value === "string" && !OFFSET_ZONE.test(value.trim())
-    ? canonicalValidTimeZoneOrNull(value.trim())
+  const name = TRIMMED_TEXT(value)
+  const zone = !(name instanceof type.errors) && !OFFSET_ZONE.test(name)
+    ? canonicalValidTimeZoneOrNull(name)
     : null
   if (zone === null) {
     throw new GroupError(
@@ -194,19 +222,19 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" })
  */
 export function parseGroupEmoji(value: unknown): string | null {
   if (value === null) return null
-  if (typeof value !== "string") {
+  const emoji = TRIMMED_TEXT(value)
+  if (emoji instanceof type.errors) {
     throw new GroupError("INVALID_REQUEST", "Group emoji must be a string or null", {
       emoji: { code: "domain" },
     })
   }
-  const emoji = value.trim()
   if (emoji === "") return null
   const graphemes = Array.from(GRAPHEMES.segment(emoji))
   // One grapheme can still be unbounded (an emoji plus endless combining marks); the column holds
   // 32 characters, so refuse here what the database would refuse with a 500.
   if (
     graphemes.length !== 1 || !EMOJI_PATTERN.test(emoji) ||
-    Array.from(emoji).length > GROUP_EMOJI_MAX
+    !EMOJI_FITS.allows(emoji)
   ) {
     throw new GroupError("INVALID_REQUEST", "Group emoji must be a single emoji", {
       emoji: { code: "singleEmoji" },
@@ -229,7 +257,7 @@ function parseGroupDetails(value: Record<string, unknown>): GroupDetails {
  * `timeZone` when the zone changes too.
  */
 export function parseGroupDetailsBody(value: unknown): GroupDetails {
-  if (!hasExactKeys(value, DETAILS_BODY_KEYS, DETAILS_OPTIONAL_KEYS)) {
+  if (!hasExactKeys(DETAILS_BODY_KEYS, value)) {
     throw new GroupError(
       "INVALID_REQUEST",
       "Expected exactly description, color and emoji, and at most timeZone",
@@ -240,7 +268,7 @@ export function parseGroupDetailsBody(value: unknown): GroupDetails {
 
 /** The payload of a details update over the socket: `{ groupId }`, the three fields, any zone. */
 export function parseGroupDetailsRequest(value: unknown): GroupDetails & { groupId: string } {
-  if (!hasExactKeys(value, DETAILS_KEYS, DETAILS_OPTIONAL_KEYS)) {
+  if (!hasExactKeys(DETAILS_KEYS, value)) {
     throw new GroupError(
       "INVALID_REQUEST",
       "Expected exactly groupId, description, color and emoji, and at most timeZone",
@@ -254,32 +282,65 @@ export function parseGroupDetailsRequest(value: unknown): GroupDetails & { group
  * lowercase UUID.
  */
 export function parseGroupIdRequest(value: unknown): { groupId: string } {
-  if (!hasExactKeys(value, GROUP_ID_KEYS)) {
+  if (!hasExactKeys(GROUP_ID_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId")
   }
   return { groupId: parseGroupId(value.groupId) }
 }
 
-const GROUP_CHANGES_KEYS = ["after", "groupId"]
+const GROUP_CHANGES_KEYS = type({
+  after: "unknown",
+  groupId: "unknown",
+  "window?": "unknown",
+  "+": "reject",
+})
 
 /**
- * The payload of `group.changes`: exactly `{ groupId, after }`, where `after` is a non-negative
- * safe integer.
+ * The most notes a device may ask to keep. About 50 MB of a device's copy at about 780 bytes a note
+ * is 64 000 notes; the cap also bounds the index scan that finds the window's start.
  */
-export function parseGroupChangesRequest(value: unknown): { groupId: string; after: number } {
-  if (!hasExactKeys(value, GROUP_CHANGES_KEYS)) {
-    throw new GroupError("INVALID_REQUEST", "Expected exactly groupId and after")
+export const CHANGES_WINDOW_MAX = 100_000
+const CHANGES_WINDOW = type(`1 <= number.integer <= ${CHANGES_WINDOW_MAX}`)
+
+function parseChangesWindow(value: unknown): number {
+  if (!CHANGES_WINDOW.allows(value)) {
+    throw new GroupError(
+      "INVALID_REQUEST",
+      `window must be an integer from 1 to ${CHANGES_WINDOW_MAX}`,
+    )
   }
-  const after = value.after
-  if (typeof after !== "number" || !Number.isSafeInteger(after) || after < 0) {
+  return value
+}
+
+/** The `window` query of a changes read: absent means none, otherwise digits in range. */
+export function parseChangesWindowParam(value: string | undefined): number | undefined {
+  return value === undefined
+    ? undefined
+    : parseChangesWindow(/^[1-9]\d{0,5}$/.test(value) ? Number(value) : value)
+}
+
+/**
+ * The payload of `group.changes`: `{ groupId, after }` and an optional `window`, where `after` is
+ * a non-negative safe integer and `window` an integer from 1 to {@link CHANGES_WINDOW_MAX}.
+ */
+export function parseGroupChangesRequest(
+  value: unknown,
+): { groupId: string; after: number; window?: number } {
+  if (!hasExactKeys(GROUP_CHANGES_KEYS, value)) {
+    throw new GroupError("INVALID_REQUEST", "Expected groupId, after and an optional window")
+  }
+  if (!SAFE_INDEX.allows(value.after)) {
     throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
   }
-  return { groupId: parseGroupId(value.groupId), after }
+  const request = { groupId: parseGroupId(value.groupId), after: value.after }
+  return value.window === undefined
+    ? request
+    : { ...request, window: parseChangesWindow(value.window) }
 }
 
 /** A member's user id from a request: a positive 32-bit integer, or `INVALID_REQUEST`. */
 export function parseMemberUserId(value: unknown): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2_147_483_647) {
+  if (!POSITIVE_INT32.allows(value)) {
     throw new GroupError("INVALID_REQUEST", "User id must be a positive integer")
   }
   return value
@@ -298,9 +359,26 @@ export function parseMemberRole(value: unknown): GroupRole {
   return value
 }
 
+const MEMBER_ROLE_KEYS = type({ role: "unknown", "+": "reject" })
+const MEMBER_ROLE_REQUEST_KEYS = type({
+  groupId: "unknown",
+  role: "unknown",
+  userId: "unknown",
+  "+": "reject",
+})
+const MEMBER_KEYS = type({ groupId: "unknown", userId: "unknown", "+": "reject" })
+const TRANSFER_KEYS = type({
+  name: "unknown",
+  password: "unknown",
+  userId: "unknown",
+  "+": "reject",
+})
+const TRANSFER_NAME = type("string <= 200")
+const TRANSFER_PASSWORD = type("string <= 1024")
+
 /** The body of a role change over REST, where the path names the group and member: `{ role }`. */
 export function parseMemberRoleBody(value: unknown): { role: GroupRole } {
-  if (!hasExactKeys(value, ["role"])) {
+  if (!hasExactKeys(MEMBER_ROLE_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly role")
   }
   return { role: parseMemberRole(value.role) }
@@ -310,7 +388,7 @@ export function parseMemberRoleBody(value: unknown): { role: GroupRole } {
 export function parseMemberRoleRequest(
   value: unknown,
 ): { groupId: string; userId: number; role: GroupRole } {
-  if (!hasExactKeys(value, ["groupId", "role", "userId"])) {
+  if (!hasExactKeys(MEMBER_ROLE_REQUEST_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId, userId and role")
   }
   return {
@@ -322,7 +400,7 @@ export function parseMemberRoleRequest(
 
 /** The payload of a request that names one member over the socket: exactly `{ groupId, userId }`. */
 export function parseMemberRequest(value: unknown): { groupId: string; userId: number } {
-  if (!hasExactKeys(value, ["groupId", "userId"])) {
+  if (!hasExactKeys(MEMBER_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId and userId")
   }
   return { groupId: parseGroupId(value.groupId), userId: parseMemberUserId(value.userId) }
@@ -335,13 +413,13 @@ export function parseMemberRequest(value: unknown): { groupId: string; userId: n
 export function parseTransferBody(
   value: unknown,
 ): { userId: number; name: string; password: string } {
-  if (!hasExactKeys(value, ["name", "password", "userId"])) {
+  if (!hasExactKeys(TRANSFER_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly userId, name and password")
   }
-  if (typeof value.name !== "string" || value.name.length > 200) {
+  if (!TRANSFER_NAME.allows(value.name)) {
     throw new GroupError("INVALID_REQUEST", "Name must be a string")
   }
-  if (typeof value.password !== "string" || value.password.length > 1024) {
+  if (!TRANSFER_PASSWORD.allows(value.password)) {
     throw new GroupError("INVALID_REQUEST", "Password must be a string")
   }
   return { userId: parseMemberUserId(value.userId), name: value.name, password: value.password }

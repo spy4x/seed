@@ -1,8 +1,11 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
+import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
   bootstrapSession,
+  checkTotp,
   confirmProviderSignUp,
   deleteAccount,
   requestPasswordReset,
@@ -11,6 +14,7 @@ import {
   resetPassword,
   settleOwedSignOut,
   signIn,
+  signInWithPasskey,
   signOut,
   signUp,
   totpConnectFinish,
@@ -606,6 +610,20 @@ describe("a sign-up from an invitation link", () => {
     }
   })
 
+  it("sends what the honeypot field holds with a sign-in code request", async () => {
+    const sent = recording()
+    await requestSignInCode("ann@example.com", null, "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends what the honeypot field holds with a password reset request", async () => {
+    const sent = recording()
+    await requestPasswordReset("ann@example.com", "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
   it("sends no invitation field without one", async () => {
     const sent = recording()
     await signUp("ann@example.com", "long-enough", "")
@@ -932,5 +950,104 @@ describe("a session that still owes its one-time code has no user", () => {
     expect(result).toEqual({ ok: true, mfaRequired: true })
     expect(sessionState.value.user).toBeNull()
     expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+})
+
+describe("signing in while the server cannot be reached (#1690)", () => {
+  const unreachable = () => Promise.reject(new TypeError("Failed to fetch"))
+  let signalled: string[] = []
+  /** A device that picks passkey `cred-1` and records each passkey signalled as unknown. */
+  const device: PasskeyBrowser = {
+    PublicKeyCredential: {
+      parseCreationOptionsFromJSON: (options) =>
+        options as unknown as PublicKeyCredentialCreationOptions,
+      parseRequestOptionsFromJSON: (options) =>
+        options as unknown as PublicKeyCredentialRequestOptions,
+      signalUnknownCredential: ({ credentialId }) => {
+        signalled.push(credentialId)
+        return Promise.resolve()
+      },
+    },
+    credentials: {
+      create: () => Promise.resolve(null),
+      get: () =>
+        Promise.resolve({
+          toJSON: () => ({ id: "cred-1", rawId: "cred-1", type: "public-key", response: {} }),
+        }),
+    },
+  }
+  beforeEach(() => {
+    useFlagStorage(memoryFlags())
+    signalled = []
+  })
+  afterEach(() => {
+    useFlagStorage(undefined)
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false, isReady: false }
+  })
+
+  it("answers a password sign-in as offline and leaves the session alone", async () => {
+    globalThis.fetch = unreachable
+
+    const result = await signIn("ada@example.com", "secret-pass")
+
+    expect(result).toEqual({ ok: false, mfaRequired: false, offline: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(false)
+  })
+
+  it("answers a one-time code as offline and still waits for the second factor", async () => {
+    sessionState.value = { ...sessionState.value, isMfaRequired: true }
+    globalThis.fetch = unreachable
+
+    const result = await checkTotp("123456")
+
+    expect(result).toEqual({ ok: false, offline: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("stays silent when the passkey options request was aborted", async () => {
+    const controller = new AbortController()
+    controller.abort()
+    globalThis.fetch = unreachable
+
+    const answer = await signInWithPasskey({ signal: controller.signal, browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: true })
+  })
+
+  it("answers as offline when the passkey options request cannot reach the server", async () => {
+    globalThis.fetch = unreachable
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: false, picked: false, error: "", offline: true })
+  })
+
+  it("answers as offline after a picked passkey when its check cannot reach the server", async () => {
+    globalThis.fetch = (input) =>
+      new URL(String(input), "http://x").pathname.endsWith("/options")
+        ? Promise.resolve(Response.json({ challenge: "c", rpId: "example.com" }))
+        : unreachable()
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: false, picked: true, error: "", offline: true })
+    expect(signalled).toEqual([])
+  })
+
+  it("signs in with a picked passkey when the server answers", async () => {
+    globalThis.fetch = (input) =>
+      Promise.resolve(
+        new URL(String(input), "http://x").pathname.endsWith("/options")
+          ? Response.json({ challenge: "c", rpId: "example.com" })
+          : Response.json(user),
+      )
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: true, mfaRequired: false })
+    expect(sessionState.value.user?.id).toBe(1)
   })
 })

@@ -1,7 +1,5 @@
 # Add your first feature
 
-> Also on the website: [seedsaas.com/docs/first-feature](https://seedsaas.com/docs/first-feature).
-
 This page walks you through a new kind of record, from the database to the screen, by copying
 notes. At the end, people in a group can list, add, edit and delete it, live on every open tab.
 
@@ -21,8 +19,8 @@ holds, in the same order and with the same step numbers.
 
 1. Copy `libs/domain/notes/` to `libs/domain/projects/`. Rename `Note` to `Project` inside, and
    change the fields and their rules.
-2. In the root `deno.jsonc`, add `./libs/domain/projects` to `workspace` and an `@domain/projects`
-   import alias. Without the workspace entry, its tests never run.
+2. In the root `deno.jsonc`, add `./libs/domain/projects` to `workspace`. Add an `@domain/projects`
+   import alias too. Without the workspace entry, its tests never run.
 3. In `Dockerfile.base`, add a `COPY` line for its `deno.json`, next to the notes line.
 
 Check it:
@@ -52,36 +50,39 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
 
 ## 3. The repository
 
-1. Copy `libs/server/notes/postgres-note-repository.ts` and `note-list-cursor.ts`, with its
-   `deno.json`, to `libs/server/projects/`.
+1. Copy `libs/server/notes/postgres-note-repository.ts` and `note-list-cursor.ts` to
+   `libs/server/projects/`. Copy the package's `deno.json` too.
 2. Register it like the domain package: `workspace`, an `@server/projects/` alias and a `COPY` line.
-3. Add a `project` getter to `AppDbBase` in `apps/api/services/db-base.ts`, built per access like
-   `note`.
+3. Add a `project` getter to `AppDbBase` in `apps/api/services/db-base.ts`. Build it per access,
+   like the `note` getter.
 
 ## 4. The handlers
 
 1. Copy `apps/api/features/notes/handlers.ts` to `apps/api/features/projects/`.
-2. Copy `apps/api/cqrs/note-dependencies.ts` and the note files under `cqrs/command-handlers/` and
-   `cqrs/query-handlers/`.
-3. Register the handlers in `apps/api/cqrs/+init.ts`.
+2. Copy `apps/api/cqrs/note-dependencies.ts`.
+3. Register the handlers in `apps/api/cqrs/+init.ts`, one line each:
+   `commandBus.register(NoteCreateCommand, createNoteCreateHandler(noteDependencies))`.
 
 ## 5. The operations and the list route
 
-1. Copy `list.ts`, `operations.ts`, `errors.ts` and `transports.test.ts` from
-   `apps/api/features/notes/`.
+1. Copy these files from `apps/api/features/notes/`:
+   - `list.ts` and `operations.ts`.
+   - `errors.ts` and `transports.test.ts`.
 2. Copy `apps/api/routes/notes.ts`, keeping only its list (`GET /`) route. Every write goes through
    the operations.
-3. Export a `FeatureRoute` from `apps/api/features/projects/routes.ts` (copy
+3. Export a `FeatureRoute` from `apps/api/features/projects/routes.ts`. Copy
    `apps/api/features/tags/routes.ts`, or `apps/api/features/notes/routes.ts` when it pages with a
-   cursor) and add it to `FEATURE_ROUTES` in `apps/api/features/feature-routes.ts`.
+   cursor. Add it to `FEATURE_ROUTES` in `apps/api/features/feature-routes.ts`.
    `apps/api/index.ts` mounts that list before `/groups`, so you do not edit `apps/api/index.ts`.
-4. Spread your operations into `operations` in `apps/api/services/realtimeHub.ts`.
+4. Export a function that takes the buses from your `operations.ts`, copying `tagOperationsOnBuses`
+   in `apps/api/features/tags/operations.ts`, and spread its result into `operations` in
+   `apps/api/services/realtimeHub.ts`.
 5. Map your domain error in `toRequestError` (`apps/api/services/realtime.ts`).
 
 Check it:
 
 ```sh
-deno test --no-prompt --allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE apps/api/features/projects
+deno task test apps/api/features/projects
 ```
 
 ## 6. The screens

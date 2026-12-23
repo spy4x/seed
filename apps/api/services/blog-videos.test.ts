@@ -31,6 +31,7 @@ interface Options {
   failComplete?: boolean
   failUpsert?: Error
   failReplace?: Error
+  failAssetDelete?: boolean
   videos?: PostVideo[]
 }
 
@@ -41,6 +42,8 @@ function setup(options: Options = {}) {
   const upserts: PostVideoCompleted[] = []
   const texts: unknown[] = []
   const reviews: unknown[] = []
+  const captions: string[] = []
+  const candidates: [string, string][] = []
   const audits: unknown[][] = []
   const store: string[] = []
   const errors: string[] = []
@@ -90,6 +93,27 @@ function setup(options: Options = {}) {
       reviews.push(review)
       return Promise.resolve(video)
     },
+    writeCaptions: (_postId: string, kind: PostVideoKind, cutVersion: number, key: string) => {
+      const video = options.videos?.find((v) => v.kind === kind)
+      if (!video) return Promise.resolve(null)
+      if (video.cutVersion !== cutVersion) return Promise.resolve({ cutChanged: true })
+      if (video.status !== PostVideoStatus.DRAFT) return Promise.resolve({ notDraft: true })
+      captions.push(key)
+      return Promise.resolve(video)
+    },
+    writeThumbnailCandidate: (
+      _postId: string,
+      kind: PostVideoKind,
+      cutVersion: number,
+      name: string,
+      key: string,
+    ) => {
+      const video = options.videos?.find((v) => v.kind === kind)
+      if (!video) return Promise.resolve(null)
+      if (video.cutVersion !== cutVersion) return Promise.resolve({ cutChanged: true })
+      candidates.push([name, key])
+      return Promise.resolve(video)
+    },
   }
   const blogUploadTokens = {
     audit: (...args: unknown[]) => (audits.push(args), Promise.resolve()),
@@ -130,12 +154,40 @@ function setup(options: Options = {}) {
       return Promise.resolve()
     },
   }
+  const objects = new Map<string, Uint8Array>()
+  const deleted: string[] = []
+  const queued: string[] = []
   const videos = createBlogVideos({
     db,
     files,
+    assets: {
+      put: (key, bytes) => (objects.set(key, bytes), Promise.resolve()),
+      delete: (key) => {
+        if (options.failAssetDelete) return Promise.reject(new Error(`store down`))
+        objects.delete(key)
+        deleted.push(key)
+        return Promise.resolve()
+      },
+    },
+    // The deletion queue's `INSERT`: the second argument is the object key.
+    sql: ((_strings: unknown, key: string) => (queued.push(key), Promise.resolve([]))) as never,
     logError: (message) => errors.push(message),
   })
-  return { videos, uploads, upserts, audits, store, errors, texts, reviews }
+  return {
+    videos,
+    uploads,
+    upserts,
+    audits,
+    store,
+    errors,
+    texts,
+    reviews,
+    objects,
+    deleted,
+    queued,
+    captions,
+    candidates,
+  }
 }
 
 /** The code `run` rejects with, or `ok`. */
@@ -466,5 +518,99 @@ describe(`what video:send writes about a cut's review`, () => {
     expect(await outcome(() => videos.writeReview(VIDEO, { ...BODY, cutVersion: 0 })))
       .toBe(`INVALID_REQUEST`)
     expect(reviews).toEqual([])
+  })
+})
+
+describe(`what video:send writes as a cut's captions and thumbnail candidates`, () => {
+  const cut = (status: PostVideoStatus) =>
+    ({ kind: PostVideoKind.VIDEO, status, cutVersion: 3 }) as PostVideo
+  const VTT = { bytes: new TextEncoder().encode(`WEBVTT\n`), contentType: `text/vtt` }
+  const JPEG = { bytes: new Uint8Array([0xff, 0xd8, 0xff]), contentType: `image/jpeg` }
+  const KEY = new RegExp(`^blog/videos/${POST_ID}/[0-9a-f-]{36}\\.`)
+
+  it(`stores a draft's captions under a new .vtt key and points the cut at it`, async () => {
+    const { videos, objects, captions, deleted } = setup({ videos: [cut(PostVideoStatus.DRAFT)] })
+
+    expect(await videos.writeCaptions(VIDEO, 3, VTT)).toEqual({
+      video: cut(PostVideoStatus.DRAFT),
+    })
+    expect([...objects.keys()]).toEqual(captions)
+    expect(captions[0]).toMatch(KEY)
+    expect(captions[0]).toMatch(/\.vtt$/)
+    expect(deleted).toEqual([])
+  })
+
+  for (
+    const [name, videos, code] of [
+      [`an approved cut`, [cut(PostVideoStatus.APPROVED)], `VIDEO_NOT_DRAFT`],
+      [`a published cut`, [cut(PostVideoStatus.PUBLISHED)], `VIDEO_NOT_DRAFT`],
+      [
+        `another current cut`,
+        [{ ...cut(PostVideoStatus.DRAFT), cutVersion: 4 }],
+        `VIDEO_CUT_CHANGED`,
+      ],
+      [`a post with no cut`, [], `VIDEO_NOT_FOUND`],
+    ] as const
+  ) {
+    it(`refuses captions for ${name} with ${code}, keeps nothing and deletes the new object`, async () => {
+      const setUp = setup({ videos: [...videos] })
+
+      expect(await outcome(() => setUp.videos.writeCaptions(VIDEO, 3, VTT))).toBe(code)
+      expect(setUp.captions).toEqual([])
+      expect(setUp.objects.size).toBe(0)
+      expect(setUp.deleted).toHaveLength(1)
+    })
+  }
+
+  it(`queues the new object for the worker when the store cannot delete it`, async () => {
+    const { videos, queued } = setup({
+      videos: [cut(PostVideoStatus.APPROVED)],
+      failAssetDelete: true,
+    })
+
+    expect(await outcome(() => videos.writeCaptions(VIDEO, 3, VTT))).toBe(`VIDEO_NOT_DRAFT`)
+    expect(queued).toHaveLength(1)
+    expect(queued[0]).toMatch(KEY)
+  })
+
+  it(`refuses captions for a post that does not exist before storing anything`, async () => {
+    const { videos, objects, deleted } = setup({ posts: [] })
+
+    expect(await outcome(() => videos.writeCaptions(VIDEO, 3, VTT))).toBe(`POST_NOT_FOUND`)
+    expect([objects.size, deleted.length]).toEqual([0, 0])
+  })
+
+  for (
+    const status of [PostVideoStatus.DRAFT, PostVideoStatus.APPROVED, PostVideoStatus.PUBLISHED]
+  ) {
+    it(`stores a candidate for a cut in status ${PostVideoStatus[status]}`, async () => {
+      const { videos, objects, candidates } = setup({ videos: [cut(status)] })
+
+      await videos.writeThumbnailCandidate(VIDEO, `thumb-1-text`, 3, JPEG)
+
+      expect(candidates).toEqual([[`thumb-1-text`, [...objects.keys()][0]]])
+      expect(candidates[0][1]).toMatch(/\.jpg$/)
+    })
+  }
+
+  it(`refuses a candidate with another name or for the Short before storing anything`, async () => {
+    const { videos, objects } = setup({ videos: [cut(PostVideoStatus.DRAFT)] })
+    const short = { ...VIDEO, kind: PostVideoKind.SHORT }
+
+    expect(await outcome(() => videos.writeThumbnailCandidate(VIDEO, `thumb-4`, 3, JPEG)))
+      .toBe(`INVALID_REQUEST`)
+    expect(await outcome(() => videos.writeThumbnailCandidate(short, `thumb-1`, 3, JPEG)))
+      .toBe(`INVALID_REQUEST`)
+    expect(objects.size).toBe(0)
+  })
+
+  it(`refuses a candidate of another cut with VIDEO_CUT_CHANGED and deletes the new object`, async () => {
+    const { videos, candidates, objects, deleted } = setup({ videos: [cut(PostVideoStatus.DRAFT)] })
+
+    expect(await outcome(() => videos.writeThumbnailCandidate(VIDEO, `thumb-1`, 2, JPEG)))
+      .toBe(`VIDEO_CUT_CHANGED`)
+    expect(await outcome(() => setup().videos.writeThumbnailCandidate(VIDEO, `thumb-1`, 3, JPEG)))
+      .toBe(`VIDEO_NOT_FOUND`)
+    expect([candidates, objects.size, deleted.length]).toEqual([[], 0, 1])
   })
 })

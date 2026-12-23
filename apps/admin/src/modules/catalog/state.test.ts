@@ -20,6 +20,7 @@ const CATALOG: AdminCatalogResponse = {
   items: [],
   sources: [],
   tracking: true,
+  posts: false,
 }
 
 const ITEM: CatalogItem = {
@@ -45,7 +46,7 @@ const ITEM: CatalogItem = {
 
 /** A state over a fake API that answers each `METHOD path` from `answers`, recording every call. */
 function build(
-  answers: Record<string, () => AdminApiResult<unknown>> = {},
+  answers: Record<string, () => AdminApiResult<unknown> | Promise<AdminApiResult<unknown>>> = {},
   copied: string[] | null = [],
   newId = () => NEW,
 ) {
@@ -96,6 +97,76 @@ it(`saves an item at the version it read, with nothing left unsaved`, async () =
   expect(calls[0]).toContain(`"version":2`)
   expect(state.itemEditor.value.item?.version).toBe(3)
   expect(state.itemUnsaved()).toBe(false)
+})
+
+it(`leaves the item opened while a save was out alone when that save answers`, async () => {
+  let answer = (_: AdminApiResult<unknown>) => {}
+  const late = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
+  const { state } = build({ [`POST /api/admin/catalog/items/${ID}`]: () => late })
+  await state.openItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 300_000 })
+
+  const saving = state.saveItem()
+  await state.openItem(null)
+  const opened = state.itemEditor.value
+  answer(ok({ item: { ...ITEM, version: 3 } }))
+
+  expect(await saving).toBeNull()
+  expect(state.itemEditor.value).toEqual(opened)
+})
+
+it(`sends no one to a new item whose save answers after another item opened`, async () => {
+  let answer = (_: AdminApiResult<unknown>) => {}
+  const late = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
+  const { state } = build({ [`POST /api/admin/catalog/items`]: () => late })
+  await state.openItem(null)
+  state.editItem({ ...state.itemEditor.value.value, slug: `ao`, price: 1, name: { vi: `Áo` } })
+
+  const saving = state.saveItem()
+  await state.openItem(ID)
+  const opened = state.itemEditor.value
+  answer(ok({ item: { ...ITEM, id: NEW, version: 1 } }))
+
+  expect(await saving).toBeNull()
+  expect(state.itemEditor.value).toEqual(opened)
+  expect(state.itemEditor.value.item?.id).toBe(ID)
+})
+
+it(`leaves a second new item, saving too, alone when the first one's save answers`, async () => {
+  let answer = (_: AdminApiResult<unknown>) => {}
+  const late = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
+  // The second save never answers, so only the first one's answer can touch the editor.
+  const answers = [late, new Promise<AdminApiResult<unknown>>(() => {})]
+  const { state } = build({ [`POST /api/admin/catalog/items`]: () => answers.shift()! })
+  await state.openItem(null)
+  state.editItem({ ...state.itemEditor.value.value, slug: `ao`, price: 1, name: { vi: `Áo` } })
+
+  const saving = state.saveItem()
+  await state.openItem(null)
+  state.editItem({ ...state.itemEditor.value.value, slug: `quan`, price: 2, name: { vi: `Quần` } })
+  void state.saveItem()
+  const opened = state.itemEditor.value
+  expect(opened.saving).toBe(true)
+  answer(ok({ item: { ...ITEM, id: NEW, version: 1 } }))
+
+  expect(await saving).toBeNull()
+  expect(state.itemEditor.value).toEqual(opened)
+})
+
+it(`leaves the same item opened afresh alone when an earlier save is refused`, async () => {
+  let answer = (_: AdminApiResult<unknown>) => {}
+  const late = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
+  const { state } = build({ [`POST /api/admin/catalog/items/${ID}`]: () => late })
+  await state.openItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 300_000 })
+
+  const saving = state.saveItem()
+  await state.openItem(ID)
+  const opened = state.itemEditor.value
+  answer(fail(409, `Changed meanwhile.`))
+
+  expect(await saving).toBeNull()
+  expect(state.itemEditor.value).toEqual(opened)
 })
 
 it(`shows the API's refusal on the field it names`, async () => {

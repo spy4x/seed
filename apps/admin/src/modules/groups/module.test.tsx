@@ -81,6 +81,7 @@ const detail: AdminGroupDetail = {
     role: GroupRole.OWNER,
     userRole: UserRole.VIEWER,
     blocked: false,
+    guest: false,
     joinedAt: `2026-10-01T10:00:00.000Z`,
   }],
   invitations: [],

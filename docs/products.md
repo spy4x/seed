@@ -1,7 +1,5 @@
 # Building a product on Seed
 
-> Also on the website: [seedsaas.com/docs/products](https://seedsaas.com/docs/products).
-
 This page starts a product as a copy of Seed and keeps it taking Seed's later changes: fixes,
 security updates and new features.
 
@@ -60,8 +58,12 @@ product's first pull request:
    changes for. Those are the files it deleted and the files that are entirely its own, such as its
    README.
 3. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
-   `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` in `.seed/skip`. Then add what
-   is specific to the product to `AGENTS.md`. A sync never touches `AGENTS.md`. Delete
+   `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` and `CLAUDE.md` in
+   `.seed/skip`, so Seed's later edits to `CLAUDE.md` never conflict with the deleted line. Write
+   the product's own rules in a section of their own at the end of `AGENTS.md`: a sync merges
+   Seed's later changes to the rest of the file, and a conflict shows only where both changed the
+   same lines, such as when Seed adds a section at the end too. A product that rewrites the whole
+   file lists `AGENTS.md` in `.seed/skip`. Delete
    `.woodpecker/demo-deploy.yml` too, the deploy of Seed's own demo, and list it in
    `.seed/skip`.
 4. Remove or replace what belongs to Seed's own website and its author:
@@ -80,13 +82,14 @@ Each sync is one pull request in the product, on its own branch.
 2. Apply the patch, leaving out the paths in `.seed/skip`, and record the new commit:
 
    ```sh
-   git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
+   { printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip; } | tr '\n' '\0' | xargs -0 git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
    cat .seed/commit
    git rev-parse FETCH_HEAD
    ```
 
-   The two lines must print the same commit. When they differ, the patch did not apply and
-   `.seed/commit` still names the old Seed commit: see
+   The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
+   entry or splits one at a space, in bash or zsh. The two lines must print the same commit. When
+   they differ, the patch did not apply and `.seed/commit` still names the old Seed commit: see
    [When the patch does not apply](#when-the-patch-does-not-apply).
 
 3. Run every check before opening the pull request:
@@ -97,10 +100,11 @@ Each sync is one pull request in the product, on its own branch.
 
 ## When the patch does not apply
 
-| What you see                     | What to do                                                       |
-| -------------------------------- | ---------------------------------------------------------------- |
-| Conflicts                        | Resolve them (below), then record the commit yourself            |
-| "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun  |
+| What you see                     | What to do                                                         |
+| -------------------------------- | ------------------------------------------------------------------ |
+| Conflicts                        | Resolve them (below), then record the commit yourself              |
+| "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun    |
+| "No valid patches in input"      | Every Seed change is in a skipped path: record the commit yourself |
 
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
@@ -126,9 +130,10 @@ content security policy must allow `https://challenges.cloudflare.com` in `scrip
 sign-in screen adds the library's `Turnstile` widget (`@spy4x/preact-ui/turnstile`; on the
 website, its `turnstileField`) to it, or that form is refused once the keys are set.
 
-A product's own personal-token API routes go into one list, `apps/api/features/token-api-resources.ts`
-([Adding routes for a product](token-api.md#adding-routes-for-a-product)). Add a line there and keep
-Seed's; do not skip the file.
+A product's own personal-token API routes go into one list,
+`apps/api/features/token-api-resources.ts` ([Adding routes for a
+product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip
+the file.
 
 ## Give back to Seed
 

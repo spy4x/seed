@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { createEnvReader, type EnvReader } from "@spy4x/server/config"
 import { BillingPeriod, SubscriptionStatus } from "@spy4x/billing"
-import { DEFAULT_GRACE_DAYS, type Plan, PRO_PLAN_ID } from "@domain/billing"
+import { CREDITS_PRODUCT_ID, DEFAULT_GRACE_DAYS, type Plan, PRO_PLAN_ID } from "@domain/billing"
 import { TEST_PAID_PLANS, TEST_PRO_PLAN } from "../../domain/billing/test-plans.ts"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
@@ -45,6 +45,7 @@ describe("billing configuration", () => {
       graceDays: DEFAULT_GRACE_DAYS,
       trialRequiresCard: true,
       promotionCodes: false,
+      tax: false,
     })
   })
 
@@ -75,6 +76,18 @@ describe("billing configuration", () => {
 
     expect(setup.mode).toBe(BillingMode.Stripe)
     expect(setup.provider).not.toBeNull()
+  })
+
+  it("verifies a delivery signed with the webhook secret in a process that takes webhooks", async () => {
+    const env = createEnvReader({ BILLING_PROVIDER: "stripe", ...STRIPE_KEYS })
+    const body = subscriptionEvent({ reference: null })
+
+    const parsed = await readBillingSetup(env, "prod", API).provider!.parseEvent(
+      new TextEncoder().encode(body),
+      { "stripe-signature": await stripeSignature(body, STRIPE_KEYS.STRIPE_WEBHOOK_SECRET) },
+    )
+
+    expect(parsed.ok).toBe(true)
   })
 
   describe("a Pro sold yearly", () => {
@@ -207,6 +220,27 @@ describe("billing configuration", () => {
     }
   })
 
+  it("reads whether checkout collects tax, no when unset or blank", () => {
+    const tax = (value?: string) =>
+      readBillingSetup(
+        createEnvReader(value === undefined ? {} : { BILLING_TAX: value }),
+        "dev",
+        API,
+      ).tax
+
+    expect([tax(), tax(""), tax("false"), tax("true")]).toEqual([false, false, false, true])
+  })
+
+  it("stops start-up on a tax setting that is not true or false", () => {
+    for (const value of ["yes", "1", "TRUE", " true"]) {
+      const env = createEnvReader({ BILLING_TAX: value })
+
+      expect(() => readBillingSetup(env, "prod", API)).toThrow(
+        new BillingConfigError("BILLING_TAX must be true or false"),
+      )
+    }
+  })
+
   it("shares its webhook secret and Pro prices with the e2e fixture that signs events", () => {
     expect([FAKE_WEBHOOK_SECRET, FAKE_PRO_PRICE_ID, FAKE_PRO_YEARLY_PRICE_ID])
       .toEqual([DEV_WEBHOOK_SECRET, DEV_PRO_PRICE_ID, DEV_PRO_YEARLY_PRICE_ID])
@@ -259,6 +293,94 @@ describe("billing configuration", () => {
         .toEqual({ ok: true, price: "price_yearly_placeholder" })
       expect(await billedPrice(YEARLY_PLANS, BillingPeriod.Monthly, extra))
         .toEqual({ ok: true, price: "price_placeholder" })
+    })
+  })
+
+  describe("one-time purchases and Managed Payments", () => {
+    /** The form Stripe receives for a Pro checkout and a credits purchase, both asking for tax. */
+    async function sentForms(
+      extra: Record<string, string>,
+    ): Promise<{ checkout: URLSearchParams; purchase: URLSearchParams | null }> {
+      const forms: URLSearchParams[] = []
+      const env = createEnvReader({ BILLING_PROVIDER: "stripe", ...STRIPE_KEYS, ...extra })
+      const setup = readBillingSetup(env, "prod", {
+        ...API,
+        fetch: async (_input, init) => {
+          forms.push(new URLSearchParams(String(init?.body)))
+          return Response.json({ id: "cs_1", url: "https://checkout.stripe.com/c/cs_1" })
+        },
+      })
+      const back = { successUrl: "https://app.example.com/done", cancelUrl: "https://a.example" }
+      await setup.provider!.createCheckout({
+        planId: PRO_PLAN_ID,
+        period: BillingPeriod.Monthly,
+        automaticTax: true,
+        ...back,
+      })
+      const bought = await setup.provider!.createPurchaseCheckout({
+        productId: CREDITS_PRODUCT_ID,
+        automaticTax: true,
+        ...back,
+      })
+      return { checkout: forms[0], purchase: bought.ok ? forms[1] : null }
+    }
+
+    it("sells the credits on the price STRIPE_PRICE_CREDITS names, and nothing once while it is unset", async () => {
+      const sold = await sentForms({ STRIPE_PRICE_CREDITS: "price_credits" })
+      const unset = await sentForms({})
+
+      expect(sold.purchase?.get("line_items[0][price]")).toBe("price_credits")
+      expect(sold.purchase?.get("mode")).toBe("payment")
+      expect(unset.purchase).toBeNull()
+    })
+
+    it("sells as merchant of record with BILLING_MANAGED_PAYMENTS=true, never with Stripe Tax", async () => {
+      const managed = await sentForms({
+        STRIPE_PRICE_CREDITS: "price_credits",
+        BILLING_TAX: "true",
+        BILLING_MANAGED_PAYMENTS: "true",
+      })
+
+      for (const form of [managed.checkout, managed.purchase!]) {
+        expect(form.get("managed_payments[enabled]")).toBe("true")
+        expect(form.has("automatic_tax[enabled]")).toBe(false)
+      }
+    })
+
+    it("collects Stripe Tax and leaves Managed Payments off while the setting is unset, blank or false", async () => {
+      for (const value of [undefined, "", "false"]) {
+        const { checkout, purchase } = await sentForms({
+          STRIPE_PRICE_CREDITS: "price_credits",
+          BILLING_TAX: "true",
+          ...(value === undefined ? {} : { BILLING_MANAGED_PAYMENTS: value }),
+        })
+
+        for (const form of [checkout, purchase!]) {
+          expect(form.has("managed_payments[enabled]"), value).toBe(false)
+          expect(form.get("automatic_tax[enabled]"), value).toBe("true")
+        }
+      }
+    })
+
+    it("stops start-up on a Managed Payments setting that is not true or false", () => {
+      for (const value of ["yes", "1", "TRUE", " true"]) {
+        const env = createEnvReader({ BILLING_MANAGED_PAYMENTS: value })
+
+        expect(() => readBillingSetup(env, "prod", API)).toThrow(
+          new BillingConfigError("BILLING_MANAGED_PAYMENTS must be true or false"),
+        )
+      }
+    })
+
+    it("sends a development purchase straight back to the app, and refuses a product it has no price for", async () => {
+      const billing = readBillingSetup(createEnvReader({}), "dev", API).provider!
+      const back = { successUrl: "https://app.example.com/done", cancelUrl: "https://a.example" }
+
+      const sold = await billing.createPurchaseCheckout({ productId: CREDITS_PRODUCT_ID, ...back })
+      const unknown = await billing.createPurchaseCheckout({ productId: "gold", ...back })
+
+      expect(sold.ok && sold.value.url).toBe("https://app.example.com/done")
+      expect(!unknown.ok && unknown.error.code).toBe("unknown_plan")
     })
   })
 
@@ -492,6 +614,18 @@ describe("billing configuration", () => {
 
       expect(read).toContain("STRIPE_SECRET_KEY")
       expect(read).not.toContain("STRIPE_WEBHOOK_SECRET")
+    })
+
+    it("holds no webhook secret, so its provider refuses every delivery", async () => {
+      const env = createEnvReader({ BILLING_PROVIDER: "stripe", ...STRIPE_KEYS })
+      const body = subscriptionEvent({ reference: null })
+
+      const parsed = await readBillingSetup(env, "prod", WORKER).provider!.parseEvent(
+        new TextEncoder().encode(body),
+        { "stripe-signature": await stripeSignature(body, STRIPE_KEYS.STRIPE_WEBHOOK_SECRET) },
+      )
+
+      expect(parsed).toMatchObject({ ok: false, reason: "invalid_secret" })
     })
   })
 })

@@ -21,8 +21,8 @@ export interface AdminContext {
   /** The signed-in operator. */
   operator: User
   /**
-   * The router's `navigate`, asking first while a page holds unsaved changes (`leave.ts`). A page's
-   * `UnsavedGuard` takes the router's own `navigate` instead (`useLocation`).
+   * The router's `navigate`, asking first while a page holds unsaved changes
+   * (`@platform/leave.ts`). A page's `UnsavedGuard` takes the router's own `navigate` instead (`useLocation`).
    */
   navigate: (href: string, options?: { replace?: boolean }) => void
   /** The app's one guard: a page's `UnsavedGuard` gets it as `leaveGuard`, so `navigate` asks. */

@@ -12,6 +12,7 @@
  * @module
  */
 import type postgres from "postgres"
+import { SEARCH_CANDIDATES } from "../../libs/server/notes/note-search.ts"
 import { SEARCHES, type TierPlan } from "./group-plan.ts"
 
 /** How many changes one page of the pull holds (`CHANGES_PAGE_LIMIT`). */
@@ -46,16 +47,26 @@ export async function explainGroup(sql: postgres.Sql, plan: TierPlan): Promise<s
       ``,
     )
   }
+  // The query of `readGroupChanges`: each part stops at PAGE + 1 rows before the union.
+  const part = (rows: ReturnType<typeof sql>) =>
+    sql`(SELECT sequence FROM (${rows}) AS part ORDER BY sequence LIMIT ${PAGE + 1})`
   const sequences = (after: number) =>
     sql`
-      SELECT change_sequence AS sequence FROM notes
-      WHERE group_id = ${g} AND deleted_at IS NULL AND change_sequence > ${after}
+      ${
+      part(sql`SELECT change_sequence AS sequence FROM notes
+        WHERE group_id = ${g} AND deleted_at IS NULL AND change_sequence > ${after}`)
+    }
       UNION ALL
-      SELECT change_sequence FROM tags WHERE group_id = ${g} AND change_sequence > ${after}
+      ${
+      part(sql`SELECT change_sequence AS sequence FROM tags
+        WHERE group_id = ${g} AND change_sequence > ${after}`)
+    }
       ${
       after > 0
-        ? sql`UNION ALL SELECT change_sequence FROM group_change_tombstones
-          WHERE group_id = ${g} AND change_sequence > ${after}`
+        ? sql`UNION ALL ${
+          part(sql`SELECT change_sequence AS sequence FROM group_change_tombstones
+            WHERE group_id = ${g} AND change_sequence > ${after}`)
+        }`
         : sql``
     }
     `
@@ -91,14 +102,26 @@ export async function explainGroup(sql: postgres.Sql, plan: TierPlan): Promise<s
       sql`SELECT notes.id, ts_rank(notes.search_vector, search.query) AS rank,
           ts_headline('simple', notes.body, search.query) AS snippet
         FROM (
-          SELECT notes.id, notes.body, notes.updated_at, notes.search_vector
-          FROM to_tsquery('simple', ${query}) AS search(query)
-          INNER JOIN group_members ON group_members.user_id = ${group.ownerId}
-          INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
-          INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
-          INNER JOIN notes ON notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
-          WHERE notes.search_vector @@ search.query
-          ORDER BY ts_rank(notes.search_vector, search.query) DESC, notes.updated_at DESC, notes.id
+          SELECT candidates.id, candidates.body, candidates.updated_at, candidates.search_vector
+          FROM (
+            SELECT newest.*
+            FROM to_tsquery('simple', ${query}) AS search(query)
+            INNER JOIN group_members ON group_members.user_id = ${group.ownerId}
+            INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
+            INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
+            CROSS JOIN LATERAL (
+              SELECT notes.id, notes.body, notes.updated_at, notes.search_vector, search.query
+              FROM notes
+              WHERE notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
+                AND notes.search_vector @@ search.query
+              ORDER BY notes.updated_at DESC, notes.id
+              LIMIT ${SEARCH_CANDIDATES}
+            ) AS newest
+            ORDER BY newest.updated_at DESC, newest.id
+            LIMIT ${SEARCH_CANDIDATES}
+          ) AS candidates
+          ORDER BY ts_rank(candidates.search_vector, candidates.query) DESC,
+            candidates.updated_at DESC, candidates.id
           LIMIT ${SEARCH_LIMIT}
         ) AS notes, to_tsquery('simple', ${query}) AS search(query)`,
     )

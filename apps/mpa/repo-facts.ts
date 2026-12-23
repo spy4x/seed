@@ -27,6 +27,15 @@ export function isCountedTestFile(path: string): boolean {
     !parts.some((part) => part === `node_modules` || part === `dist`)
 }
 
+/**
+ * The `walk` patterns that skip a `node_modules` or `dist` folder below `root` (an absolute path
+ * ending in a separator). `walk` tests the absolute path, so the root's own folders stay counted.
+ */
+export function skipPatterns(root: string): RegExp[] {
+  const escaped = root.replace(/[\\^$.*+?()[\]{}|]/g, `\\$&`)
+  return [new RegExp(`^${escaped}(?:.*[/\\\\])?(?:node_modules|dist)(?:[/\\\\]|$)`)]
+}
+
 /** Whether `path`, relative to the repository root, is a browser test suite. */
 export function isBrowserSuite(path: string): boolean {
   return /^e2e\/[^/]+\.e2e\.ts$/.test(path)

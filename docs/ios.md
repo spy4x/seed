@@ -36,12 +36,14 @@ address under the same id and name.
 
 ## The app sells nothing
 
-The App Store refuses an app that sells a digital subscription outside Apple's in-app purchase, or
-points people to such a purchase (App Review guideline 3.1.1). So the iOS app sells nothing: people
-subscribe on the website and sign in to the app with their account. The Android app sells nothing
-the same way, with its own marker ([The Android app](android.md#the-app-sells-nothing)), so this
-section holds for both. With the marker in the user agent, the SPA's root turns `SellingContext`
-(`libs/ui/selling.ts`) off, and:
+Apple's rules on selling a digital subscription outside its in-app purchase differ by region and
+keep changing: an app on the US storefront may now link to a web checkout, and elsewhere it mostly
+may not (App Review guidelines 3.1.1, 3.1.1(a) and 3.1.3,
+<https://developer.apple.com/app-store/review/guidelines/>). So the iOS app sells nothing,
+anywhere: people subscribe on the website and sign in to the app with their account.
+The Android app sells nothing the same way, with its own marker
+([The Android app](android.md#the-app-sells-nothing)), so this section holds for both. With the
+marker in the user agent, the SPA's root turns `SellingContext` (`libs/ui/selling.ts`) off, and:
 
 - the group page has no Billing tab, and its member count is no longer a link to it;
 - `/groups/:id/billing` and `/groups/:id/pricing` open the group's General tab instead;
@@ -125,8 +127,8 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 - **Offline is what the SPA's service worker already keeps.** The first start needs the network;
   after that the app opens what the hosted SPA cached ([Offline in the SPA](offline.md)).
 - **No push notifications.** The app shows the SPA's live updates while it is open.
-- **No subscribing in the app.** People subscribe on the website ([The app sells nothing](#the-app-sells-nothing)),
-  and an owner of a group billed per member invites there too.
+- **No subscribing in the app.** People subscribe on the website ([The app sells
+  nothing](#the-app-sells-nothing)), and an owner of a group billed per member invites there too.
 - **Apple may refuse a wrapper.** App Review guideline 4.2, "Minimum Functionality", rejects apps
   that are little more than a website. If it refuses this one, the next step is to ship the SPA's
   files inside the app, which needs sign-in without cookies first
@@ -136,4 +138,6 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 
 - [Start a product](start-a-product.md): everything else a product renames.
 - [The Android app](android.md): the same wrapper for Google Play.
-- [How to turn your web app into Android and iOS apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the hosted SPA, and what the stores may say.
+- [How to turn your web app into Android and iOS
+  apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the
+  hosted SPA, and what the stores may say.

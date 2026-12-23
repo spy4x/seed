@@ -25,9 +25,10 @@ The five rules that matter most:
 5. **Files small enough to read whole.** A ratchet stops the number of files over 800 lines from
    growing.
 
-What Seed lacks most: an agent cannot **operate** it (the admin app needs a person's password, and
-the token API reaches only notes), and it cannot **follow a request through the logs** (plain text
-lines, most without the request id). Its reading and writing side is already strong.
+What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
+retries failed jobs; other admin actions need a person's password), and it cannot
+**follow a request through the logs** (lines through the API's logger carry the request id, the
+worker's and the jobs' do not). Its reading and writing side is already strong.
 
 ## The definition
 
@@ -116,8 +117,9 @@ The **measured** findings are fewer and more modest:
   asks for least privilege, the same authorization as a person, narrow scopes and an audit log.
 
 No measured study was found on test-suite speed, structured logs or request ids; those rules rest
-on opinion and on our own records. Nor on `llms.txt`, a site index written for language models:
-Seed adds none, because its docs map already serves both readers.
+on opinion and on our own records. The same holds for `llms.txt`, a site index written for language
+models: the website serves one, `llms-full.txt` with every guide, and each guide's Markdown at
+`/docs/<slug>.md`, with no study behind any of them.
 
 ### Our own records
 
@@ -153,11 +155,11 @@ Measured on 2026-12-02.
 | Large files                | 67 TypeScript files over 800 lines outside the translations, 28 of them not tests                    |
 | Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83 |
 | API errors                 | one closed body with a code and a sentence (tested) and a request id                                 |
-| Logs                       | plain text; 73 direct `console.*` calls in the API, worker and server code carry no request id       |
+| Logs                       | the API logger writes JSON lines with the request id; 73 direct `console.*` calls remain (#1555)     |
 | Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
-| Operating                  | `/api/health`; the token API covers notes only; admin actions need a person's password               |
-| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); none for operators yet (#1557)   |
+| Operating                  | `/api/health`; operator MCP reads and retries failed jobs; other admin actions need a person's password |
+| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); operator reads and failed job retry on `/api/admin/mcp` |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
 common shapes, the error body, the `.ignore` for search, and a local stack per browser test.
@@ -166,12 +168,12 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 
 | Rule                                            | Where                                             | Check                                                            |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; request id and logs: #1300 |
-| An agent goes through a person's door           | Seed's `AGENTS.md`                                | per-route tests: #1557                                           |
+| A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; request id and logs: #1554, #1555 |
+| An agent goes through a person's door           | Seed's `AGENTS.md`                                | operator MCP: `operator-mcp.integration.test.ts`                 |
 | Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
 | One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
 | Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts`                                        |
-| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: #1557      |
+| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: `operator-mcp.test.ts` |
 | Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                           |
 
 Seed's `AGENTS.md` reaches every product, because a product takes Seed's changes as a patch
@@ -182,10 +184,12 @@ repository, Seed or not.
 
 Most valuable first:
 
-1. [#1557](https://github.com/spy4x/seed/issues/1557) Operate Seed by an agent: an operator MCP
-   server on the operator tokens (#1299), through the admin app's own checks and audit.
-2. [#1300](https://github.com/spy4x/seed/issues/1300) Structured logs that follow a request into
-   its jobs, and a doc to find a failing request.
+1. Operate Seed by an agent: the operator MCP server's mail resend
+   ([#2446](https://github.com/spy4x/seed/issues/2446)), through the admin app's own checks and
+   audit.
+2. [#1554](https://github.com/spy4x/seed/issues/1554) Worker and job logs that carry the request
+   id, and [#1555](https://github.com/spy4x/seed/issues/1555) a check against console calls and a
+   doc to find a failing request.
 3. [#1302](https://github.com/spy4x/seed/issues/1302) Split the large files and the hub files.
 4. [#1303](https://github.com/spy4x/seed/issues/1303) A repeatable measure: three standard tasks,
    run by a fresh agent, recording tokens, minutes and pass or fail.

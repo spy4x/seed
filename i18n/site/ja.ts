@@ -22,10 +22,8 @@ export default {
   "SiteFooter.source": "GitHubのソースコード",
   "SiteFooter.issue": "問題を報告",
   "SiteFooter.quickStart": "クイックスタート",
-  "SiteFooter.apiDocs": "APIドキュメント",
   "SiteFooter.docs": "ドキュメント",
   "SiteFooter.changelog": "変更履歴",
-  "SiteFooter.status": "現在の対応状況",
   "SiteFooter.company": "運営",
   "SiteFooter.hire": "創業者の方へ",
   "SiteFooter.about": "Antonについて",
@@ -158,7 +156,7 @@ export default {
   "HomeStatus.groups": "メンバー、ロール、招待、オーナー権限の譲渡に対応したグループ",
   "HomeStatus.export":
     "グループのファイルへのエクスポート、新しいグループとしてのインポート、CSVからのメモのインポート",
-  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの容量内）",
+  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの保存容量の上限まで）",
   "HomeStatus.billing": "Stripeによるメンバー単位の課金と無料トライアル",
   "HomeStatus.account":
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
@@ -191,12 +189,12 @@ export default {
     "はい。私自身の2つのプロダクト、PursekinとIssuemillをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
   "HomeFaq.buildQuestion": "開発者ではありません。代わりに作ってもらえますか？",
   "HomeFaq.buildAnswer":
-    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>",
+    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>。",
   "HomeHero.title": "最初の機能を作る前に必要なものは、すべてそろっています",
   "HomeHero.lead":
     "Seedは、実際のプロダクトが動いている無料のSaaSスターターです。新規登録、決済、グループ、管理画面はもう動くので、作るのはあなたのプロダクトならではの部分だけです。",
   "HomeHero.founders":
-    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>",
+    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>。",
   "HomeHero.stack": "MITライセンス・Deno、Node、Bunに対応・Docker Composeでサーバー1台",
   "HomeHero.github": "GitHubで見る",
   "HomeHero.demoTitle": "1分でわかるSeed：git cloneから管理画面まで",
@@ -213,7 +211,7 @@ export default {
   "HomeFeatures.signInAlt":
     "プロフィールのセキュリティページ。パスワード、「パスキーを追加」ボタン、オンになった2段階認証、ログイン中のデバイス一覧の上部が見えます。",
   "HomeFeatures.signInText":
-    "メールアドレス、Google、GitHub、パスキーで登録できます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
+    "メールアドレス、Google、GitHub、パスキーでログインできます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
   "HomeFeatures.billingTitle": "決済",
   "HomeFeatures.billingLink": "課金のしくみ",
   "HomeFeatures.billingText":
@@ -236,7 +234,7 @@ export default {
     "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
-    "Seedは、借りたLinuxサーバーならどこでも動きます。ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
+    "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
     "サーバーレス関数やVercelを使いたいなら、Seedは向いていません。自分で管理するサーバー向けに作られています。",
   "HomeQuickStart.agent": "AIエージェントに頼むこともできます：<prompt></prompt>。",
@@ -441,10 +439,12 @@ export default {
     "other": "最初の{count}日間は無料",
   },
   "DemoPlans.start": "デモでは無料プランから始まり、グループの請求ページでプランを変更できます。",
+  "DemoPlans.tax": "表示価格には、該当する付加価値税（VAT）や売上税が含まれています。",
   "DemoPlan.freeDescription": "まずは試してみたい方に。",
-  "DemoPlan.freeNotes": "メモは10件まで",
-  "DemoPlan.freeMembers": "メンバーは3人まで",
-  "DemoPlan.freeFiles": "ファイル100個、合計200 MBまで",
+  "DemoPlan.freeNotes": "グループごとにメモは10件まで",
+  "DemoPlan.freeMembers": "グループごとにメンバーは3人まで",
+  "DemoPlan.freeFiles": "グループごとにファイル100個、200 MBまで",
+  "DemoPlan.freeGroups": "無料プランのグループは1人3つまで",
   "DemoPlan.proDescription": "グループで本格的に使う方に。",
   "DemoPlan.proBilled": "オーナーを含むメンバー単位で請求",
   "DemoPlan.proNotes": "メモは無制限",
@@ -667,7 +667,8 @@ export default {
   "FeatureWebsite.lead":
     "このサイトのことです。高速で、サーバーでレンダリングされ、JavaScriptがオフでも使えます。料金ページ、法務ページ、ブログ、ニュースレター付き。",
   "FeatureWebsite.fact1": "サーバー側はPreact、ビルドはVite。すべての操作が本物のリンクかフォーム",
-  "FeatureWebsite.fact2": "料金はアプリのプランカタログから読み込み",
+  "FeatureWebsite.fact2":
+    "アプリのプランカタログから読み込むプラン表。料金ページにそのまま使えます",
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
@@ -712,7 +713,7 @@ export default {
   "FeaturePush.alt":
     "通知ページ。新しいグループオーナー、ロールの変更、招待についての未読のお知らせが3件あり、各行から該当する内容を開けます。",
   "FeatureBilling.catalog":
-    "プランは1つのカタログファイルにまとまっていて、<pricing>料金ページ</pricing>もそれを読み込みます",
+    "プランは1つのカタログファイルにまとまっていて、<pricing>下のプラン表</pricing>はそこから作られています",
   "Features.title": "Seedの機能：認証、グループ、課金、オフライン、管理画面",
   "Features.description":
     "Seedに含まれるもの：2段階認証とソーシャルログイン、ロール付きグループ、メンバー単位のStripe課金、リアルタイム、オフラインアプリ、管理画面、監視、バックアップ。",
@@ -876,7 +877,8 @@ export default {
   "CompareRow.i18nNote": "Seed：{languages}",
   "CompareRow.jobs": "バックグラウンドジョブ",
   "CompareRow.uploads": "ファイルアップロード",
-  "CompareRow.uploadsNote": "Seed：メモの画像とPDF、プロフィール写真。Makerkit：Supabaseキットのみ",
+  "CompareRow.uploadsNoteSeed": "Seed：メモの画像とPDF、プロフィール写真",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：Supabaseキットのみ",
   "CompareRow.blog": "ブログ",
   "CompareRow.audit": "監査ログ",
   "CompareRow.realtime": "リアルタイム更新",
@@ -885,7 +887,9 @@ export default {
   "CompareRow.offline": "オフラインアプリ",
   "CompareRow.offlineNote": "オフライン中の書き込みをキューにためる",
   "CompareRow.ops": "監視とバックアップ",
-  "CompareRow.opsNote": "Supastarter、Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.noteJoin": "{first}。{next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：SentryとCheckly、バックアップの記載なし",
   "CompareAlt.shipfastPrice": "買い切り$199または$249。CodeFast付きで$299",
   "CompareAlt.shipfastLicence": "有料。ボイラープレートの再配布は不可",
@@ -961,6 +965,10 @@ export default {
   "Compare.heroTitle": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
   "Compare.postsTitle": "各スターターの代替を詳しく",
   "Compare.postLink": "{product}の代替",
+  "Compare.guidesTitle": "そのほかの比較",
+  "Compare.guideHono": "Hono で SaaS を作るスターター",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast・Supastarter・MakerKit を比較",
+  "Compare.guideOpenSource": "オープンソースの SaaS ボイラープレート",
   "Compare.heroLead":
     "Seedは、グループで使うプロダクトのための、無料でMITライセンスのSaaSスターターで、借りたサーバー1台で動きます。ほかの5つのSaaSスターター／ボイラープレートと並べて比べました。",
   "Compare.checked": "確認日",
@@ -1003,6 +1011,10 @@ export default {
   "ComparePage.lead":
     "Seed は、グループで使うプロダクトのための、MIT ライセンスの無料 SaaS スターターです。ここでは {product} と 1 行ずつ比べ、すべての記述に出典を付けています。",
   "ComparePage.caption": "Seed と {product} の機能（{date} 確認）",
+  "ComparePage.method":
+    "各プロダクトの販売ページ、料金ページ、ライセンス、公開ドキュメントまたはREADMEを読みました。Seedの列はREADMEとコードに基づいています。有料キットは購入していないため、それらの行は私が動かした結果ではなく、公開されている内容です。確認したページはすべて「{heading}」にリンクしています。",
+  "ComparePage.fit":
+    "VercelやサーバーレスにデプロイしたいならSeedは向いていません。Next.jsとReactで開発していて今後もそうしたい場合や、今月中にStripe以外の決済サービスが必要な場合も同様です。また、Seedはメンテナーが1人の若いプロジェクトで、コミュニティフォーラムもまだありません。グループで使うプロダクトを作り、最初の機能より前にログイン、ロール、メンバー単位の課金、運用を片付けておきたく、サーバーを自分で管理してコードを完全に所有したいなら、Seedが向いています。",
   "ComparePage.factsTitle": "{product} のほうが合う場合",
   "ComparePage.factsLead":
     "そちらが合うなら、ぜひ使ってください。価格、ライセンス、技術スタック、ホスティングを、出典ページとともに示します。",
@@ -1036,6 +1048,8 @@ export default {
     "新しい記事が出たときや何かをリリースしたときに、短いメールをお届けします。メールで一度確認するだけで登録でき、購読解除もワンクリックです。",
   "Blog.readNext": "次に読む",
   "Blog.morePosts": "ほかの記事",
+  "Blog.comments": "コメント",
+  "Blog.commentByNobody": "読者",
   "Blog.breadcrumb": "パンくずリスト",
   "PostFigure.noScript":
     "記事の数値で表示しています。自分の数値で試すにはJavaScriptを有効にしてください。",
@@ -1401,7 +1415,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "海外に販売すると、最初の販売から顧客の国で納税義務が生じることがあります。",
   "LaunchChecklistItem.billingTaxLeft":
-    "課金ガイドでStripeの価格の税設定を説明しています。登録と申告はあなたの担当です。",
+    "SeedはBILLING_TAXの設定で、決済時にStripe Taxを有効にします。税の登録と申告はあなたの担当です。",
   "LaunchChecklistItem.billingReceipts": "支払いごとに領収書と請求書を送る。",
   "LaunchChecklistItem.billingReceiptsWhy":
     "法人の顧客は請求書がないと経費にできないので、必ず求められます。",

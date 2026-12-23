@@ -1,10 +1,9 @@
 # Give operators access
 
-> Also on the website: [seedsaas.com/docs/operator-access](https://seedsaas.com/docs/operator-access).
-
 How to make the first administrator of the admin app, give people roles, and open Grafana.
 
-**You need** a deployed server with the `admin` profile on ([Deploy the admin app](apps.md#deploy-the-admin-app)).
+**You need** a deployed server with the `admin` profile on ([Deploy the admin
+app](apps.md#deploy-the-admin-app)).
 
 ## The first operator
 
@@ -57,11 +56,28 @@ Taking the operator role away also stops the blog upload tokens that person made
 ([blog.md](blog.md#the-upload-token)), and a lower role stops every operator token of theirs above
 it ([below](#operator-tokens)).
 
+An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
+development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).
+
+## Open a read-only view
+
+With the SPA on and separate admin and app hostnames, a signed-in operator can send
+`POST /api/admin/users/:id/view-as` from the admin app. The public demo account cannot do this.
+The response is `{ url }`. Treat the link as a secret. It works once, for less than 60 seconds.
+
+Open the link from the admin page in a top-level tab with an anchor that sets
+`referrerpolicy="origin"`. This sends only the admin origin despite the page's default
+`no-referrer` policy. A pasted link, an iframe or a link from another site cannot switch the
+browser's account.
+
+The app's `GET /api/auth/view-as?code=…` replaces the app cookies and redirects to `/`.
+Every tab on that host shares the new session. The admin session stays separate. The view lasts
+30 minutes or until sign-out, and the person's audit trail records its start and end.
+
 ## Operator tokens
 
-An operator token lets an agent act in the operator area for the operator who made it. Nothing
-takes one yet: the operator MCP server that will is
-[#1557](https://github.com/spy4x/seed/issues/1557).
+An operator token lets an agent act in the operator area for the operator who made it, through
+the operator MCP server ([below](#connect-an-agent)).
 
 - **Made with the password.** An operator makes one with their current password, a name, a role,
   read or write access and a lifetime of 30, 90 or 365 days. The secret starts with `tpo_` and is
@@ -78,12 +94,17 @@ takes one yet: the operator MCP server that will is
 - **Closed on the public demo**: its admin account cannot make or revoke one.
 
 The routes, behind the operator's session: `GET /api/admin/operator-tokens` (the live tokens of
-every operator), `POST /api/admin/operator-tokens` (`{ name, role, access, expiresInDays, password }`
-→ 201 `{ token, secret }`, or 403 `ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`.
-The admin app has no screen for them yet.
+every operator), `POST /api/admin/operator-tokens`
+(`{ name, role, access, expiresInDays, password }` → 201 `{ token, secret }`, or 403
+`ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`. In the admin app, the API tokens
+page's "More actions" menu opens "Operator tokens" (`/api-tokens/operator`): it lists the live
+tokens and revokes one after a confirmation, and its "New token" page (`/api-tokens/operator/new`)
+offers only the roles up to your own and shows the secret once.
 
-An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
-development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).
+### Connect an agent
+
+[Operate the product with an agent](operator-mcp.md) connects one to the operator MCP server with an
+operator token, lists its tools and walks through common problems.
 
 ## Admin consoles
 

@@ -6,7 +6,7 @@ title: "Comment créer une palette de commandes Ctrl+K qui marche hors ligne"
 seoTitle: "Palette de commandes Ctrl+K hors ligne : comment la créer"
 description: "Une palette de commandes Ctrl+K doit piloter toute l’app, pardonner les fautes et la mauvaise disposition de clavier, et marcher hors ligne. Voici comment Seed la construit à partir d’une seule liste de commandes."
 tldr:
-  - "Une palette de commandes sert à piloter l’app, pas seulement à chercher. Pages, créations et réglages sont tous des commandes, et un réglage s’applique dès qu’on appuie sur Enter."
+  - "Une palette de commandes sert à piloter toute l’app. Pages, créations et réglages sont tous des commandes, et un réglage s’applique dès qu’on appuie sur Enter."
   - "Comparer les débuts de mots, tolérer une faute par mot et relire la requête dans l’autre disposition de clavier. Alors « notse » trouve Notes et « ntvf » trouve Theme."
   - "Ne jamais finir sur « No results ». Proposer de créer ce qui a été tapé, chercher dans la copie locale quand le serveur est injoignable, griser ce qui exige une connexion."
   - "Une seule liste pure : l’état de l’app entre, les commandes sortent. Les touches viennent de l’unique liste de raccourcis de l’app, donc la palette et la fenêtre des raccourcis concordent."
@@ -42,16 +42,15 @@ utilisent l’app en anglais, d’où ces noms. Tapez autre chose, et les comman
 partagent un seul titre, Commands (commandes), chaque ligne indiquant sa section, avec Create en
 dessous. Quelques choix qui ont fait leurs preuves :
 
-- **Les réglages agissent tout de suite.** Tapez `light`, appuyez sur Enter : la page passe en
-  clair et la palette reste ouverte. Tapez `dark`, Enter, et vous revoilà. Pas besoin d’aller sur
-  une page de réglages pour voir si ça vous plaît.
-- **Les touches sont à côté des commandes.** New note affiche sa touche, N, sur sa ligne. Un
-  raccourci de deux touches, comme G puis N pour la page Notes, figure dans la fenêtre Keyboard
-  shortcuts (raccourcis clavier), qui lit la même liste de commandes. L’antisèche est
-  intégrée.
-- **`>` veut dire commandes seulement.** Commencez la requête par `>` et continuez à taper : les
-  notes et les groupes ne gênent plus.
-- **Enter attend la réponse.** La palette donne une réponse par requête, notes comprises. Appuyez
+- Les réglages agissent tout de suite. Tapez `light` et appuyez sur Enter : la page passe en clair
+  et la palette reste ouverte. Tapez `dark`, Enter, et vous revoilà. Vous n’allez jamais sur une
+  page de réglages juste pour voir si ça vous plaît.
+- Une commande qui a une touche l’affiche sur sa ligne : New note affiche N. Un raccourci de deux
+  touches, comme G puis N pour la page Notes, figure dans la fenêtre Keyboard shortcuts (raccourcis
+  clavier), qui lit la même liste de commandes. L’antisèche est intégrée.
+- Une requête qui commence par `>` ne cherche que des commandes, et les notes et les groupes ne
+  gênent plus.
+- Enter attend la réponse. La palette donne une réponse par requête, notes comprises. Appuyez
   sur Enter avant que le serveur ait répondu, et elle attend : vous n’ouvrez jamais la ligne qui
   se trouvait par hasard en tête une demi-seconde plus tôt.
 
@@ -93,8 +92,8 @@ est trop généreuse : quelques lettres peuvent faire remonter des lignes sans a
 que vous vouliez, et elle ignore toujours que `ntvf` est un mot. Débuts de mots plus une faute,
 c’est plus strict, et ça convient à des noms courts écrits pour des humains.
 
-Une faute par mot, c’est la limite. Deux fautes dans un même mot ne trouvent rien : c’est un moteur
-de correspondance, pas un médium. Il vit dans une bibliothèque partagée
+Une faute par mot, c’est la limite. Deux fautes dans un même mot ne trouvent rien, et ça me va :
+au-delà d’une faute, le moteur de correspondance devinerait. Il vit dans une bibliothèque partagée
 sous licence MIT, [`@spy4x/platform`](https://jsr.io/@spy4x/platform), que vous pouvez importer
 sans le reste de Seed. Il prépare une seule fois les noms de chaque commande, si bien qu’une frappe
 ne coûte que le classement.
@@ -108,8 +107,8 @@ Tapez `Palette demo`. Rien ne s’appelle ainsi, donc la section Create propose
 `New note: “Palette demo”`. Enter ouvre le formulaire de nouvelle note avec le titre déjà rempli.
 Ctrl+Enter saute le formulaire : la note est créée et ouverte.
 
-Ces lignes sont construites à partir de la requête, jamais comparées avec elle, donc n’importe quel
-texte les obtient :
+Ces lignes sont construites à partir de la requête elle-même, donc n’importe quel texte les
+obtient :
 
 ```ts
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
@@ -132,10 +131,12 @@ propose que ce que proposeraient les boutons de la page.
 
 ## Comment continue-t-elle de marcher hors ligne ?
 
-Sans réseau, deux choses peuvent mal tourner : la recherche n’a personne à qui demander, et
-certaines commandes n’ont personne pour les exécuter. La palette traite chacune à part.
+Sans réseau, la recherche n’a personne à qui demander, et certaines commandes n’ont personne pour
+les exécuter. La palette traite chaque cas à part.
 
-**La recherche se replie sur l’appareil.** L’app de Seed garde déjà une copie de vos notes dans la
+### La recherche se replie sur la copie de l’appareil
+
+L’app de Seed garde déjà une copie de vos notes dans la
 base locale du navigateur (c’est
 [la couche offline-first](/blog/offline-first-preact-signals-local-database-sync), en anglais). La
 palette interroge d’abord le serveur, et quand il est injoignable, elle cherche dans cette copie à
@@ -158,7 +159,7 @@ return async (query, signal) => {
 
 C’est
 [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts).
-Trois détails comptent :
+Autour de ce repli :
 
 - Le titre devient « Notes on this device » (notes sur cet appareil), pour que vous sachiez que la
   réponse peut être plus ancienne que celle du serveur.
@@ -172,7 +173,9 @@ commandes, et elle pardonne les mêmes erreurs. Coupez le réseau dans la démo,
 deux l, et la note « Palette demo », créée plus haut avec Ctrl+Enter, est trouvée. Tout comme `зфдуееу`, le même mot tapé avec
 la disposition russe.
 
-**Les commandes qui exigent le serveur restent listées.** Hors ligne, « New group » ou « Delete my
+### Les commandes qui exigent le serveur restent listées, grisées
+
+Hors ligne, « New group » ou « Delete my
 account » pourraient discrètement disparaître de la liste. Vous vous demanderiez alors si la
 fonctionnalité existe seulement. Au lieu de ça, elles restent à leur place, grisées, avec « Needs a
 connection » (connexion requise) à côté :
@@ -202,7 +205,7 @@ function needsServer(context: PaletteContext, option: PaletteOption): PaletteOpt
 New note et New tag ne sont pas sur cette liste. Elles marchent hors ligne : l’écriture attend dans
 une file et part quand la connexion revient.
 
-## Comment est-elle construite ? Une seule liste de commandes
+## Pourquoi toutes les commandes tiennent-elles dans une seule liste pure ?
 
 Tout le registre tient dans
 [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
@@ -251,7 +254,7 @@ lignes, et tout le reste est partagé.
 ## Comment un produit ajoute-t-il ses propres enregistrements ?
 
 Seed est un modèle de départ, donc la palette doit trouver des choses dont je n’ai jamais entendu
-parler : vos factures, vos contacts, vos projets. Un produit les lui fournit sous forme
+parler, comme vos factures ou vos contacts. Un produit les lui fournit sous forme
 d’enregistrements :
 
 ```ts

@@ -1,5 +1,5 @@
 import { signal, useSignal } from "@preact/signals"
-import { useEffect, useMemo, useRef } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { canMutateNotes } from "@domain/groups"
 import { type NoteDialog, NoteEditorScreen } from "@ui/note-editor-screen.tsx"
@@ -10,13 +10,14 @@ import { NOTE_PATHS } from "@ui/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { membersStore } from "../state/members.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { notesStore } from "../state/notes.ts"
 import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { tagsStore } from "../state/tags.ts"
 import { selectionStore } from "../state/selection.ts"
 import { filesOn, OfflineStatus, watchNotesQueue } from "../modules.ts"
-import { createLeaveGuard, UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
+import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { isSpaPath } from "./spa-paths.ts"
 import { personName } from "./note-people.ts"
@@ -57,8 +58,6 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   const t = useAppText()
   const store = notesStore
   const groupId = selectionStore.groupId.value
-  // Leaving after a save asks too while a file is not uploaded: the next note opened drops it.
-  const leaveGuard = useMemo(createLeaveGuard, [])
   useEffect(() => {
     if (groupId) {
       void store.open(groupId, noteId)

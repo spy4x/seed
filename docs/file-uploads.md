@@ -1,7 +1,5 @@
 # Add file uploads to a feature
 
-> Also on the website: [seedsaas.com/docs/file-uploads](https://seedsaas.com/docs/file-uploads).
-
 This page shows how a feature lets people upload and download files through the file store, and
 how it has photos made safe and small.
 
@@ -70,9 +68,15 @@ hourly upload budget already bounds how many bytes one person can write to stagi
 runs as a page of the app because of how it is served: the forced type, `nosniff`, the sandbox
 policy and the attachment download.
 
-A file too large for one `PUT`, such as a blog video, goes up in parts instead: `startMultipart`,
-`signPart` for each part, `listParts` to resume, `completeMultipart`, then `checkStored` on the
-joined file. The blog's video upload is the example ([blog.md](blog.md#videos)).
+A file too large for one `PUT`, such as a blog video, goes up in parts instead:
+
+1. `startMultipart`.
+2. `signPart` for each part.
+3. `listParts` to resume.
+4. `completeMultipart`.
+5. `checkStored` on the joined file.
+
+The blog's video upload is the example ([blog.md](blog.md#videos)).
 
 ## Store a file the server makes
 
@@ -103,7 +107,7 @@ carries where it was taken. A feature that keeps a photo for others to see has i
    (`libs/server/files/images.ts`).
 
 2. Show it with `responsiveImage` of `@spy4x/platform/universal/srcset`. It turns a row's variants
-   into `srcset`, `sizes`, `width` and `height` for a `<picture>`.
+   into `srcset` and `sizes` for a `<picture>`. It gives the `width` and `height` too.
 
 The jobs make AVIF and WebP copies at 480, 960 and 1600 pixels wide, never wider than the photo.
 Each copy is turned upright, with no EXIF, XMP, GPS or colour profile left. They are stored at
@@ -126,9 +130,14 @@ sign-in code.
 - **Deleting** an `images` row deletes its variants' rows. Both queue their files in
   `file_deletions`, which the worker empties.
 
-The worker needs `vips-tools`, `vips-heif` and `libheif-aom`, which `Dockerfile.base` installs.
-On Deno, compose lets it run only `vips` and `vipsheader`, write only to `/tmp/images`, and read only
-`/tmp/images` and `libs/server/blog/seed-posts`. On Node or Bun it has no such limits
+The worker needs three packages, `vips-tools`, `vips-heif` and `libheif-aom`. `Dockerfile.base`
+installs them. On Deno, compose lets it:
+
+- run only `vips` and `vipsheader`;
+- write only to `/tmp/images`;
+- read only `/tmp/images` and `libs/server/blog/seed-posts`.
+
+On Node or Bun it has no such limits
 ([apps.md](apps.md#runtime)).
 
 The catalog's photos are processed this way too ([catalog.md](catalog.md)). Attachments are not:

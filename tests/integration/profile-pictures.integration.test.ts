@@ -40,7 +40,7 @@ async function givePicture(sql: postgres.Sql, userId: number): Promise<string> {
   return id
 }
 
-/** Marks picture `id` processed into one WebP width, as the worker would (#464). */
+/** Marks picture `id` processed into one WebP width, as the worker would. */
 async function processed(sql: postgres.Sql, id: string) {
   await sql`UPDATE images SET processed_at = now() WHERE id = ${id}`
   await sql`
@@ -214,11 +214,12 @@ Deno.test("profile pictures against Postgres", async (t) => {
         await reserveUpload(sql, picture, ATTACHMENT_UPLOAD_BUDGET)
         const attachment = { ...pictureUpload(editor), recordKind: `note`, recordId: note.id }
         await reserveUpload(sql, attachment, ATTACHMENT_UPLOAD_BUDGET)
-        const asNote = { recordKind: `note` }
+        const asNote = { recordKind: `note`, recordTable: `notes`, groupId }
 
         expect(await settleUpload(sql, picture.id, editor, asNote)).toBe(null)
         expect(await settleUpload(sql, attachment.id, editor, `picture`)).toBe(null)
-        expect(await settleUpload(sql, attachment.id, editor, { recordKind: `task` })).toBe(null)
+        expect(await settleUpload(sql, attachment.id, editor, { ...asNote, recordKind: `task` }))
+          .toBe(null)
         expect(await settleUpload(sql, picture.id, owner, `picture`)).toBe(null)
         expect((await settleUpload(sql, picture.id, editor, `picture`))?.id).toBe(picture.id)
         expect(await settleUpload(sql, picture.id, editor, `picture`)).toBe(null)

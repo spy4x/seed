@@ -23,6 +23,9 @@ const SHARED = [
   "BILLING_GRACE_DAYS",
   "BILLING_TRIAL_REQUIRES_CARD",
   "BILLING_PROMOTION_CODES",
+  "BILLING_TAX",
+  "STRIPE_PRICE_CREDITS",
+  "BILLING_MANAGED_PAYMENTS",
 ]
 
 async function environmentOf(service: string): Promise<string[]> {
@@ -102,6 +105,15 @@ Deno.test("the worker container receives the catalog's switch, item address and 
   expect(names).toContain("CATALOG_LANGUAGES")
 })
 
+// Without them the admin app's post texts stay off in every compose stack (docs/catalog.md).
+Deno.test("the api container receives the language model's address, name, key and token cap", async () => {
+  const names = await environmentOf("api")
+  expect(names).toContain("CATALOG_AI_BASE_URL")
+  expect(names).toContain("CATALOG_AI_MODEL")
+  expect(names).toContain("CATALOG_AI_API_KEY")
+  expect(names).toContain("CATALOG_AI_MONTHLY_TOKENS")
+})
+
 Deno.test("the api container receives the error tracker's DSN", async () => {
   expect(await environmentOf("api")).toContain("ERROR_REPORT_DSN")
 })
@@ -137,6 +149,12 @@ Deno.test("the api container receives the sign-up mode", async () => {
 Deno.test("the api and worker containers receive the files switch", async () => {
   expect(await environmentOf("api")).toContain("FILES")
   expect(await environmentOf("worker")).toContain("FILES")
+})
+
+// Without it `SEARCH_INSIGHTS=false` in `.env` would never reach the API, which would keep counting
+// the palette's searches in a product that holds private data.
+Deno.test("the api container receives the search insights switch", async () => {
+  expect(await environmentOf("api")).toContain("SEARCH_INSIGHTS")
 })
 
 // Without it `FILES=false` in `.env` would leave the SPA drawing upload controls that only fail: the
@@ -254,6 +272,14 @@ Deno.test("the api container listens on the port its healthcheck, Traefik and th
     `traefik.http.services.api-\${PROJECT}.loadbalancer.server.port=${port}`,
   )
   expect(mpa.environment).toContain(`API_URL=http://\${PROJECT}-api:${port}`)
+})
+
+// Outside a container the API listens on 127.0.0.1 only (apps/api/+main.ts). In the container it
+// must listen on its network interface so Traefik and the website can reach it.
+Deno.test("the api container listens on every interface", async () => {
+  const api = await checkedService("compose.shared.yml", "api")
+
+  expect(api.environment).toContain(`API_HOST=0.0.0.0`)
 })
 
 // In development the api runs `deno task api:dev` (apps/api/dockerfile) and the worker its own

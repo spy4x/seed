@@ -15,9 +15,14 @@ import {
   AuthAuditEventType,
   GUEST_REFUSAL_CODE,
   GUEST_SESSION_DAYS,
+  GuestRefusalError,
   GuestReminderKind,
   type GuestSwitchResponse,
+  UserMFAStatus,
 } from "@domain/identity"
+import { GroupInvitationCreateCommand } from "@domain/groups"
+import { CommandBus } from "@spy4x/platform/cqrs"
+import { createGuestGate } from "../../apps/api/cqrs/guest-gate.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
@@ -36,12 +41,17 @@ import { createKvStore } from "@spy4x/platform/rate-limit"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "../../apps/api/middlewares/guest-limits.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
-import { cleanUpGuests, remindGuest, renewGuestSession } from "../../libs/server/auth/guests.ts"
+import {
+  cleanUpGuests,
+  isGuestUser,
+  remindGuest,
+  renewGuestSession,
+} from "../../libs/server/auth/guests.ts"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Guest accounts (#224) through the real guest and auth routes, the real sign-in and the worker's
+ * Guest accounts through the real guest and auth routes, the real sign-in and the worker's
  * mail job, against a real Postgres: one click in, keeping the account by e-mail with the same
  * user id, the switch when the address belongs to another account, the limits, the reminders, the
  * deletion and the nightly clean-up with a clock the test sets.
@@ -121,8 +131,11 @@ function recordingSender(): EmailSender & { sent: EmailMessage[] } {
 interface Fixture {
   sql: postgres.Sql
   signIn: SignIn
-  /** A browser with its own cookie jar, behind its own address unless `ip` names one. */
-  browser(ip?: string): Browser
+  /**
+   * A browser with its own cookie jar, behind its own address unless `ip` names one, sending
+   * `extra` headers on every request.
+   */
+  browser(ip?: string, extra?: Record<string, string>): Browser
   /** Runs the worker once and answers the code of the newest code mail to `email`. */
   codeFor(email: string): Promise<string>
   /** Creates a full account that signs in with `email` and {@link OTHER_PASSWORD}. */
@@ -144,7 +157,11 @@ interface Answer {
 /** The guest and auth routes as `index.ts` mounts them, with the guest limits in front. */
 async function withFixture(
   body: (fixture: Fixture) => Promise<void>,
-  options: { guests?: boolean; rateLimits?: Partial<AuthRateLimits> } = {},
+  options: {
+    guests?: boolean
+    guestStarterDataWaitMs?: number
+    rateLimits?: Partial<AuthRateLimits>
+  } = {},
 ): Promise<void> {
   await withSchema(async (sql) => {
     const signIn = createSignIn({
@@ -155,6 +172,7 @@ async function withFixture(
       sessionMinutes: SESSION_MINUTES,
       totpIssuer: "example.test",
       guests: options.guests,
+      guestStarterDataWaitMs: options.guestStarterDataWaitMs,
     })
     const rateLimits = { ...openLimits, ...options.rateLimits }
     const mutationGuards = createMutationGuards(WEB_APP_URL)
@@ -165,10 +183,7 @@ async function withFixture(
     })
     app.use("*", signIn.auth.parseAuth)
     for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
-      const remind = action === "invite"
-        ? (userId: number) => signIn.guests.remind(userId, GuestReminderKind.Invite)
-        : undefined
-      app.on("POST", [...paths], refuseGuests(action as never, remind))
+      app.on("POST", [...paths], refuseGuests(action as never))
     }
     app.post("/tokens", (c) => c.json({ created: true }, 201))
     app.route("/auth", createGuestRoute({ signIn, mutationGuards, rateLimits }))
@@ -200,13 +215,14 @@ async function withFixture(
       log: () => {},
     })
     let ip = 0
-    const browser = (address?: string): Browser => {
+    const browser = (address?: string, extra: Record<string, string> = {}): Browser => {
       const cookies = new Map<string, string>()
       const own = address ?? `198.51.100.${++ip}`
       return {
         cookies,
         async call(method, path, payload) {
           const headers = new Headers({
+            ...extra,
             "content-type": "application/json",
             origin: WEB_APP_URL,
             "sec-fetch-site": "same-origin",
@@ -319,6 +335,19 @@ Deno.test("try it now makes a guest with a first group, starter data and a year-
   })
 })
 
+for (const [header, expected] of [["de", "Persönlich"], [undefined, "Personal"]] as const) {
+  Deno.test(`a guest whose browser asks for ${header ?? "nothing"} gets a first group named ${expected}`, async () => {
+    await withFixture(async (fixture) => {
+      const browser = fixture.browser(undefined, header ? { "accept-language": header } : {})
+
+      await browser.call("POST", "/auth/guest")
+
+      const groups = await fixture.sql<{ name: string }[]>`SELECT name FROM groups`
+      expect(groups.map((group) => group.name)).toEqual([expected])
+    })
+  })
+}
+
 Deno.test("a browser that already has a session makes no second account", async () => {
   await withFixture(async (fixture) => {
     const { browser } = await startGuest(fixture)
@@ -350,6 +379,70 @@ Deno.test("guest mode off refuses to make a guest", async () => {
     >`SELECT count(*)::int AS users FROM users`
     expect(users).toBe(0)
   }, { guests: false })
+})
+
+/**
+ * Plays the worker's starter-data job: after `afterMs`, marks the first open request done, as the
+ * job does last. Resolves once it marked one.
+ */
+async function finishStarterDataAfter(sql: postgres.Sql, afterMs: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, afterMs))
+  while (true) {
+    const marked = await sql`
+      UPDATE starter_data_requests SET done_at = now() WHERE done_at IS NULL RETURNING user_id
+    `
+    if (marked.length) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+/** Whether every starter-data request is done. */
+async function starterDataDone(sql: postgres.Sql): Promise<boolean> {
+  const [{ open }] = await sql<{ open: number }[]>`
+    SELECT count(*)::int AS open FROM starter_data_requests WHERE done_at IS NULL
+  `
+  return open === 0
+}
+
+Deno.test("with the wait on, a new guest's start answers once its starter data is written", async () => {
+  await withFixture(async (fixture) => {
+    const worker = finishStarterDataAfter(fixture.sql, 300)
+    const begun = Date.now()
+    const started = await fixture.browser().call("POST", "/auth/guest")
+    const elapsed = Date.now() - begun
+    const done = await starterDataDone(fixture.sql)
+    await worker
+    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect(done).toBe(true)
+    // It answers once the job is done, not at the deadline.
+    expect(elapsed).toBeLessThan(1_500)
+  }, { guestStarterDataWaitMs: 2_000 })
+})
+
+Deno.test("with the wait on, a guest still gets in when the starter data misses the deadline", async () => {
+  await withFixture(async (fixture) => {
+    const begun = Date.now()
+    const started = await fixture.browser().call("POST", "/auth/guest")
+    const elapsed = Date.now() - begun
+    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect(started.setCookies.some((line) => line.startsWith(`${SESSION_COOKIE_NAME}=`)))
+      .toBe(true)
+    expect(elapsed).toBeGreaterThanOrEqual(300)
+    expect(elapsed).toBeLessThan(2_000)
+    expect(await starterDataDone(fixture.sql)).toBe(false)
+  }, { guestStarterDataWaitMs: 300 })
+})
+
+Deno.test("with the wait off, a new guest's start never waits for its starter data", async () => {
+  await withFixture(async (fixture) => {
+    // A second of slack, so a loaded host's slow start does not reach the fake job.
+    const worker = finishStarterDataAfter(fixture.sql, 1_000)
+    const started = await fixture.browser().call("POST", "/auth/guest")
+    const done = await starterDataDone(fixture.sql)
+    await worker
+    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect(done).toBe(false)
+  })
 })
 
 Deno.test("keeping a guest by e-mail keeps the user id, the data and this browser signed in", async () => {
@@ -549,13 +642,22 @@ Deno.test("a guest is refused an API token with the typed reason, a kept account
 
 Deno.test("an invite refusal sends the invite reminder once", async () => {
   await withFixture(async (fixture) => {
-    const { browser, userId } = await startGuest(fixture)
+    const { userId } = await startGuest(fixture)
+    // The command bus's guest gate with the invite reminder `cqrs/+init.ts` wires, no invite sent.
+    const commands = new CommandBus()
+    commands.use(createGuestGate({
+      isGuest: (id) => isGuestUser(fixture.sql, id),
+      onRefused: (_action, id) => fixture.signIn.guests.remind(id, GuestReminderKind.Invite),
+    }))
+    commands.register(GroupInvitationCreateCommand, () => Promise.reject(new Error(`reached`)))
     for (let attempt = 0; attempt < 2; attempt++) {
-      const refused = await browser.call("POST", `/groups/${uuidV7()}/invitations`, {})
-      expect(refused).toMatchObject({
-        status: 403,
-        body: { error: { reason: GUEST_REFUSAL_CODE, details: { action: "invite" } } },
-      })
+      const refused = await commands.execute(
+        new GroupInvitationCreateCommand({
+          actor: { userId, userMfa: UserMFAStatus.NOT_CONFIGURED },
+        } as never),
+      ).then(() => null, (error: GuestRefusalError) => error)
+      expect(refused).toBeInstanceOf(GuestRefusalError)
+      expect(refused?.action).toBe("invite")
     }
     const [{ reminders }] = await fixture.sql<{ reminders: number }[]>`
       SELECT count(*)::int AS reminders FROM notifications WHERE user_id = ${userId}

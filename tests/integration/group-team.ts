@@ -31,7 +31,6 @@ export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Pr
   const connection = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...connection, max: 1, onnotice: () => {} })
   const database = `lifecycle_test_${uuidV7().replaceAll("-", "")}`
-  await createTestDatabase(admin, database, "schema.sql")
   const sql = postgres({
     ...connection,
     database,
@@ -40,6 +39,7 @@ export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Pr
     onnotice: () => {},
   })
   try {
+    await createTestDatabase(admin, database, "schema.sql")
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })

@@ -1,13 +1,11 @@
 # Security headers
 
-> Also on the website: [seedsaas.com/docs/security-headers](https://seedsaas.com/docs/security-headers).
-
-The headers every answer of the API, the SPA and the MPA sends, what each page may load, and how to
-allow a new source.
+The headers every answer of the API, the SPA, the admin app and the MPA sends, what each page may
+load, and how to allow a new source.
 
 ## The headers
 
-The three apps send the header set of `securityHeaders` in
+The four apps send the header set of `securityHeaders` in
 [`@spy4x/server/http/security-headers`](https://jsr.io/@spy4x/server/doc) with every response,
 error answers included.
 
@@ -18,13 +16,17 @@ error answers included.
 | `Referrer-Policy: no-referrer`                                                                                                     | No address leaves in a `Referer`; some carry a reset code or a token.           |
 | `X-Frame-Options: DENY`, and `frame-ancestors 'none'` in the policy                                                                | No site can show the app in a frame to trick a click.                           |
 | `Strict-Transport-Security: max-age=15552000; includeSubDomains`                                                                   | For 180 days the browser reaches the domain and its subdomains over HTTPS only. |
-| `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`                                                       | Another site can neither hold a handle on the app's window nor embed its files. |
+| `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`                                                       | Another site can neither hold a handle on the app's window nor embed its files (the MPA's images excepted, below). |
 | `Origin-Agent-Cluster`, `X-DNS-Prefetch-Control`, `X-Download-Options`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0` | The remaining defaults of Hono's `secureHeaders`, which the helper wraps.       |
 
 `Strict-Transport-Security` covers subdomains, so every host under the product's domain must be
 served over HTTPS. The production Compose file does that, the MPA's `MPA_DOMAIN` included. Grafana
 has no such host ([Admin consoles](operator-access.md#admin-consoles)). Browsers ignore the header
 over plain HTTP, so development is not affected.
+
+The SPA's nginx adds `X-Robots-Tag: noindex, nofollow` to every answer, so search engines leave the
+app host out of their results and people find the website instead. Its `robots.txt` blocks only
+`/try`: a crawler must fetch a page to read its `noindex`.
 
 ## The SPA's policy
 
@@ -81,6 +83,9 @@ then a `location` for those files that sets the headers itself.
 The Vite dev server sends none of these headers: it injects inline code that no fixed policy fits.
 The policy is checked behind nginx.
 
+The admin app gets its headers the same way: `apps/admin/vite.config.ts` writes them from the built
+`index.html`, and `apps/admin/nginx.conf` includes them.
+
 ### One refusal to expect
 
 arktype, the validation library, tries `new Function` once per page load to learn whether it may
@@ -100,7 +105,7 @@ so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through
 | ------------------------------------------------------- | --------------------- | -------------------------------------------------------- |
 | `default-src`, `script-src`, `style-src`, `connect-src` | `'self'`              | Always.                                                  |
 | `img-src`                                               | `'self'`, `data:`     | Always.                                                  |
-| `img-src`                                               | also `https:`         | On a blog post's page, `/blog/<slug>` in any language.   |
+| `img-src`                                               | also `https:`         | On the blog's list and a post's page, in any language.   |
 | `script-src`, `connect-src`                             | also the Umami origin | With `MPA_UMAMI_ORIGIN` set ([Analytics](analytics.md)). |
 | `script-src`, `frame-src` | also `https://challenges.cloudflare.com` | With `TURNSTILE_SITE_KEY` set ([Bot check](bot-check.md)). |
 | `form-action`                                           | `'self'`              | Always.                                                  |
@@ -111,12 +116,15 @@ so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through
 | `frame-ancestors`                                       | `'none'`              | Always.                                                  |
 
 A post's cover and the images in its body are `https:` addresses wherever the operator keeps them
-([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page, the
-blog's index included, keeps `img-src 'self' data:`.
+([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page keeps
+`img-src 'self' data:`. The MPA's images, any response whose `Content-Type` is `image/*`, send
+`Cross-Origin-Resource-Policy: cross-origin`, so a feed reader on another origin can show the
+images of the RSS feed.
 
 No page has an inline script: the script that wakes a page's islands is a file from the site's own
 origin, so `'self'` covers it. The pricing page's form posts to the MPA, which redirects to the
-app's `/try` (or the demo's, with `DEMO_ORIGIN`); a browser applies `form-action` to that redirect too.
+app's `/try` (or the demo's, with `DEMO_ORIGIN`); a browser applies `form-action` to that redirect
+too.
 
 `securityHeadersMiddleware` in `apps/mpa/middleware.ts` sets the headers. It runs before the static
 files, and also answers errors no route caught, which the website's server would otherwise answer
@@ -128,7 +136,7 @@ without the headers.
 | --------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------ |
 | The API's headers on an answer, a refusal, a 404 and a 500                        | `apps/api/app.test.ts`             | `deno task check`                    |
 | The running API's headers on an answer and a 404                                  | `e2e/spa/security-headers.spa.ts`  | `e2e/spa/run.sh` (CI step `browser`) |
-| The MPA's headers on a page, a rendered page's nonce, a 404, a 500 and a refusal  | `apps/mpa/app.test.ts`             | `deno task check`                    |
+| The MPA's headers on a page, a 404, a 500 and a refusal                           | `apps/mpa/app.test.ts`             | `deno task check`                    |
 | The MPA's headers on real responses; a walk with no refusal under the policy      | `e2e/mpa/security-headers.mpa.ts`  | `e2e/mpa/run.sh` (CI step `browser`) |
 | The tracker origin the container writes, and what it refuses                      | `tests/spa-runtime-config.test.ts` | `deno task check`                    |
 | nginx's real responses and the policy's sources; a signed-in walk with no refusal | `e2e/spa/security-headers.spa.ts`  | `e2e/spa/run.sh` (CI step `browser`) |

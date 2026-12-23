@@ -1,4 +1,5 @@
 import type postgres from "postgres"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { entitlementsOf, groupPlanId, type LimitKey, type Plan, UNLIMITED } from "@domain/billing"
 import {
   IMPORT_EVENTS,
@@ -29,7 +30,7 @@ import {
 } from "./postgres-import-repository.ts"
 
 /** How long an import may wait unsaved before the nightly cleanup deletes it with its file. */
-export const IMPORT_STALE_MS = 24 * 60 * 60 * 1000
+export const IMPORT_STALE_MS = ONE_DAY_IN_MILLISECONDS
 
 /** The longest failure text kept, as `imports.failure` holds it. */
 const FAILURE_MAX = 500
@@ -46,8 +47,9 @@ export interface ImportJobSetup {
  * Reads the file of the import the job names with its kind's `read`, given the import's own group
  * and options, and stores the columns, a sample, the row count and the guessed mapping (`READY`),
  * what the kind asks the person for (`NEEDS_INPUT`, the file kept), or why it cannot be read
- * (`FAILED`, the file dropped). It runs only on a `READING` import, so a rerun finds the work done
- * and stops.
+ * (`FAILED`, the file dropped), which is also the end of a question the kind badly formed (a
+ * reason that is no code, a payload over the cap). It runs only on a `READING` import, so a rerun
+ * finds the work done and stops.
  */
 export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): JobHandler {
   return async (event) => {
@@ -63,7 +65,16 @@ export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): 
         ? { ok: false as const, error: `The file is larger than ${kind.label} allow.` }
         : await kind.read(row.file, readContext(tx, event.aggregateId, row))
       if (`needsInput` in read) {
-        const { reason, payload } = checkInputRequest(kind!, read.needsInput)
+        let asked: ReturnType<typeof checkInputRequest>
+        try {
+          asked = checkInputRequest(kind!, read.needsInput)
+        } catch {
+          // A fault in the kind, the same on every try: fail now instead of retrying.
+          await fail(tx, event.aggregateId, `This file could not be read.`)
+          await announceImport(tx, row.groupId, row.userId, IMPORT_EVENTS.failed)
+          return
+        }
+        const { reason, payload } = asked
         await tx`
           UPDATE imports SET status = ${ImportStatus.NEEDS_INPUT}, input_reason = ${reason},
             input_payload = ${tx.json(payload)}, read_at = CURRENT_TIMESTAMP

@@ -43,6 +43,7 @@ export enum GroupRole {
 }
 
 export type GroupErrorCode =
+  | "FREE_GROUP_LIMIT_REACHED"
   | "GROUP_NOT_FOUND"
   | "GROUP_SUBSCRIBED"
   | "ID_ALREADY_EXISTS"
@@ -54,9 +55,9 @@ export type GroupErrorCode =
   | "NAME_MISMATCH"
   | "NOTHING_TO_MOVE"
   | "PASSWORD_INVALID"
+  | "PROVIDER_PROOF_REQUIRED"
   | "ROLE_INSUFFICIENT"
   | "SAME_GROUP"
-  | "SUBSCRIPTION_RENEWS"
   | "USER_NOT_ACTIVE"
 
 export class GroupError extends Error {
@@ -154,6 +155,8 @@ export interface GroupMemberSummary {
    * reader who may see addresses ({@link canSeeMemberEmails}).
    */
   email?: string | null
+  /** They have no sign-in method yet: a guest account (docs/guests.md). */
+  guest: boolean
   role: GroupRole
   /** When they became a member. */
   joinedAt: Date
@@ -289,9 +292,10 @@ export interface GroupRepository {
   createFirst(input: FirstGroupInput, userId: number): Promise<void>
   /**
    * Gives a person with no active group one, in its own transaction; does nothing for a person who
-   * has a group. Sign-in calls it, so an account always has somewhere to work.
+   * has a group. Sign-in calls it, so an account always has somewhere to work. Without a `name`,
+   * the group is named in the person's language.
    */
-  ensureFirst(input: FirstGroupInput, userId: number): Promise<void>
+  ensureFirst(input: { id: string; name?: string }, userId: number): Promise<void>
   /** Renames the group and announces the change. `null` when it is missing or deleted. */
   rename(
     groupId: string,
@@ -323,6 +327,8 @@ export interface GroupRepository {
   restore(groupId: string, actorId: number, requestId?: string): Promise<GroupSummary | null>
   /** The groups the user owns that can still be restored, most recently deleted first. */
   listRestorable(userId: number): Promise<DeletedGroupSummary[]>
+  /** The ids of the groups the user owns that are not deleted, for the Free plan's group cap. */
+  listOwnedIds(userId: number): Promise<string[]>
   /**
    * The members of an active group, in the order they joined, as `actorId` sees them (`isYou`).
    * `null` when the group is missing or deleted, or `actorId` is not a member.

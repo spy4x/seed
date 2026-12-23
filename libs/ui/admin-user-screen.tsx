@@ -118,7 +118,10 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: "neutral",
   [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: "warning",
   [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: "neutral",
   [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: "warning",
+  [AuthAuditEventType.VIEW_AS_STARTED]: "warning",
+  [AuthAuditEventType.VIEW_AS_ENDED]: "neutral",
 }
 
 /** An audit event's tone on the Activity timeline; an event this page does not know is neutral. */
@@ -169,7 +172,10 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: `AdminAuditEvent.operatorTokenCreated`,
   [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: `AdminAuditEvent.operatorTokenRevoked`,
   [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: `AdminAuditEvent.operatorTokenRefused`,
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: `AdminAuditEvent.operatorTokenMcpCall`,
   [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: `AdminAuditEvent.weeklyDigestOff`,
+  [AuthAuditEventType.VIEW_AS_STARTED]: `AdminAuditEvent.viewAsStarted`,
+  [AuthAuditEventType.VIEW_AS_ENDED]: `AdminAuditEvent.viewAsEnded`,
 }
 
 /**
@@ -667,6 +673,11 @@ function Overview({ detail, now }: { detail: AdminUserDetail; now: Date }): JSX.
             label={t.t(`AdminUser.status`)}
             value={t.t(user.blockedAt ? `AdminUser.blocked` : `AdminUser.active`)}
           />
+          <SettingRow
+            label={t.t(`AdminUser.twoFactor`)}
+            dataE2E="admin-user-two-factor"
+            value={t.t(detail.twoFactorOn ? `AdminUser.twoFactorOn` : `AdminUser.twoFactorOff`)}
+          />
           <SettingRow label={t.t(`AdminUser.created`)} value={<When at={user.createdAt} />} />
           <SettingRow
             label={t.t(`AdminUser.lastSeen`)}
@@ -853,7 +864,7 @@ function Groups(
   )
 }
 
-const PASSKEY_RENAMED = /^passkey name=(.*?) from=(.*)$/
+const PASSKEY_RENAMED = /^passkey name=(.*) from=(.*)$/
 const PASSKEY_NAMED = /^passkey name=(.*)$/
 
 /**

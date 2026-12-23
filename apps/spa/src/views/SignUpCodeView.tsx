@@ -38,6 +38,7 @@ import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
+import { appSignInAvailable, startAppSignIn } from "../app-sign-in.ts"
 import { GUEST_PATHS } from "@ui/guest-screens.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -164,6 +165,9 @@ export function SignUpCodeView() {
       onForgotPassword={handTo(SCREEN_PATHS.forgotPassword)}
       next={next}
       navigate={navigate}
+      onProviderStart={appSignInAvailable()
+        ? (provider) => void startAppSignIn(provider, next)
+        : undefined}
     />
   )
 }

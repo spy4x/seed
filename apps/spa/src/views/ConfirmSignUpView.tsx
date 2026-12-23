@@ -53,9 +53,10 @@ export function ConfirmSignUpView() {
       setError(result.error || t.t(CONFIRM_SIGN_UP_FAILURE))
       return
     }
-    location.href = result.mfaRequired
-      ? withNext(AUTH_PATHS["one-time-code"], next)
-      : afterSignUp(next, signUpMode.value === `invite`)
+    // On an invite-only server the invitation is used up once the account exists: the second
+    // factor's page then opens the home, not the invitation's.
+    const after = afterSignUp(next, signUpMode.value === `invite`)
+    location.href = result.mfaRequired ? withNext(AUTH_PATHS["one-time-code"], after) : after
   }
 
   return (

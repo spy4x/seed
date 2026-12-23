@@ -1,7 +1,5 @@
 # Deploy to a server
 
-> Also on the website: [seedsaas.com/docs/deploy](https://seedsaas.com/docs/deploy).
-
 From a fresh Ubuntu server to a healthy deployment with HTTPS and a tested backup, in order.
 
 **You need:**
@@ -30,11 +28,21 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 
    ```sh
    { id deploy >/dev/null 2>&1 || adduser --uid 1000 --disabled-password --gecos '' deploy; } &&
-   [ "$(id -u deploy)" = 1000 ] && mkdir -p ~deploy/.ssh && touch ~deploy/.ssh/authorized_keys &&
-   { grep -vxFf ~deploy/.ssh/authorized_keys ~/.ssh/authorized_keys \
-       >> ~deploy/.ssh/authorized_keys || [ $? -eq 1 ]; } &&
-   chown -R deploy:deploy ~deploy/.ssh && chmod 700 ~deploy/.ssh &&
-   chmod 600 ~deploy/.ssh/authorized_keys && usermod -aG docker deploy &&
+   { [ "$(id -u deploy)" = 1000 ] ||
+       { echo "deploy has uid $(id -u deploy), expected 1000" >&2; false; }; } &&
+   runuser -u deploy -- sh -c '
+     set -e
+     umask 077
+     mkdir -p "$HOME/.ssh"
+     cd "$HOME/.ssh"
+     chmod 700 .
+     touch authorized_keys
+     chmod 600 authorized_keys
+     last=$(tail -c1 authorized_keys)
+     [ -z "$last" ] || echo >> authorized_keys
+     { grep -vxFf authorized_keys || [ $? -eq 1 ]; } >> authorized_keys
+   ' < ~/.ssh/authorized_keys &&
+   usermod -aG docker deploy &&
    printf 'PasswordAuthentication no\nPermitRootLogin no\n' \
      > /etc/ssh/sshd_config.d/01-deploy.conf &&
    systemctl reload ssh &&
@@ -64,7 +72,8 @@ just those.
 Docker opens the ports it publishes past `ufw`. Postgres, Valkey and Grafana stay private because
 they are published on `127.0.0.1` only: never change `DB_HOST_PORT`, `KV_HOST_PORT` or
 `GRAFANA_HOST_PORT` to `0.0.0.0`. The provider's firewall outside the server, such as a Hetzner
-Cloud Firewall, is the safer place for this rule, since Docker cannot open it.
+Cloud Firewall, is the safer place for this rule, since Docker cannot open it. Image versions:
+[Deploy reference](deploy-reference.md).
 
 After the first deploy, `ss -tln` must list no address but `127.0.0.1` and `[::1]` for
 every port other than 22, 80 and 443.
@@ -108,7 +117,7 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
 
    The proxy listens on `127.0.0.1` unless you set the two ports, because in development it serves
    routes that make anyone an administrator. `443` and `80` publish on every IPv4 and IPv6 address;
-   `0.0.0.0:443` would leave IPv6 visitors out.
+   `0.0.0.0:443` would leave IPv6 visitors out. The deploy refuses a loopback or missing proxy port.
 
 3. Leave `backup` out of `COMPOSE_PROFILES` for now: you set it up after the first deploy.
 4. Give every secret a value of its own:

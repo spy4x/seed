@@ -1,5 +1,5 @@
 import { batch, useSignal } from "@preact/signals"
-import { useEffect } from "preact/hooks"
+import { useEffect, useMemo } from "preact/hooks"
 import { useUrlFilters } from "@spy4x/preact-signals/use-url-filters"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { useLocation, useSearch } from "wouter-preact"
@@ -119,8 +119,24 @@ export function NotesView() {
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
     : undefined
-  const youId = sessionState.value.user?.id ?? null
+  const user = sessionState.value.user
+  const youId = user?.id ?? null
   const members = membersStore.groupId.value === groupId ? membersStore.members.value : null
+  const source = store.notes.value
+  const notes = useMemo(
+    () =>
+      source.map((note) => ({
+        ...note,
+        authorId: note.createdByUserId === null ? null : String(note.createdByUserId),
+        authorName: personName(t, note.createdByUserId, youId, members),
+        authorPictureUrl: personPicture(note.createdByUserId, members, user),
+        // "You" would draw a "Y": the person's own avatar takes their name, or their e-mail.
+        authorAvatarName: note.createdByUserId === youId
+          ? personName(t, youId, null, members)
+          : undefined,
+      })),
+    [source, t, youId, members, user],
+  )
   const moveTargets = membership && canMutateNotes(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
     : []
@@ -144,16 +160,7 @@ export function NotesView() {
       group={membership
         ? { id: membership.id, name: membership.name, canWrite: canMutateNotes(membership.role) }
         : null}
-      notes={store.notes.value.map((note) => ({
-        ...note,
-        authorId: note.createdByUserId === null ? null : String(note.createdByUserId),
-        authorName: personName(t, note.createdByUserId, youId, members),
-        authorPictureUrl: personPicture(note.createdByUserId, members, sessionState.value.user),
-        // "You" would draw a "Y": the person's own avatar takes their name, or their e-mail.
-        authorAvatarName: note.createdByUserId === youId
-          ? personName(t, youId, null, members)
-          : undefined,
-      }))}
+      notes={notes}
       tags={tagsStore.tags.value}
       // `n` is bound while the notes are on (`shortcutRows`), and only then is this page routed.
       singleKeys={singleKeys.on.value}

@@ -89,6 +89,7 @@ describe("isMembersOnlyPath", () => {
       "/sign-in/code",
       "/sign-in/link",
       "/sign-in/link/open",
+      "/app-sign-in",
       "/try",
       "/totp",
       "/forgot-password",

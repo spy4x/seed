@@ -16,6 +16,7 @@ import type {
 import type { AppDbBase } from "@api/services/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { SignUpMode } from "@domain/identity"
+import type { BlogChannelKind } from "@domain/blog"
 import type { APIContext } from "../../_types.ts"
 
 /** The answer to anyone below operator, on every path: the area does not exist for them. */
@@ -72,6 +73,11 @@ export interface AdminModuleContext {
    * `null` when unset. Only the date: the token never reaches the API. Left out, it is `null`.
    */
   linkedinExpiresAt?: string | null
+  /**
+   * The env keys each automatic blog kind lacks (`missingAutoPostKeys`): names only, never a
+   * value. Left out, it is empty.
+   */
+  autoPostMissingKeys?: Partial<Record<BlogChannelKind, string[]>>
   /** The payment provider for the billing module; `provider` is `null` while billing is off. */
   billing: {
     provider: Required<BillingProvider> | null

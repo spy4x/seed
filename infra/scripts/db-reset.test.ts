@@ -1,6 +1,12 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { checkGuards, readProdDbName, ResetRefusedError, type ResetSteps, runReset } from "./db-reset.ts"
+import {
+  checkGuards,
+  readProdDbName,
+  ResetRefusedError,
+  type ResetSteps,
+  runReset,
+} from "./db-reset.ts"
 
 const DEV = {
   ENV: "dev",

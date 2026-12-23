@@ -247,6 +247,7 @@ describe("the catalog list", () => {
     items: [ROW],
     sources: [],
     tracking: true,
+    posts: false,
     ...patch,
   })
 
@@ -310,8 +311,14 @@ describe("the catalog list", () => {
     await clickOn(menuItem("Draft"))
     expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, status: "draft" })
     expect(slugs()).toEqual(["mu-len"])
+    // No draft is sold out, so the toggle is hidden.
+    expect(document.querySelector("[aria-pressed]")).toBeNull()
+    await clickOn(find("[aria-label='Remove the Draft filter']"))
 
     await clickOn(find("[aria-pressed]"))
+    expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, soldOut: true })
+    await clickOn(find("[data-e2e=filter-status]"))
+    await clickOn(menuItem("Draft"))
     expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, status: "draft", soldOut: true })
     expect(slugs()).toEqual([])
 
@@ -345,14 +352,44 @@ describe("the catalog list", () => {
     expect(slugs()).toHaveLength(3)
   })
 
-  it("offers to clear a search and filters that match nothing, under an h2", async () => {
-    await mount(<ListScreen catalog={catalog({ items: ROWS })} />)
-    await type(find(SEARCH), "nothing like this")
+  it("offers to clear the filters that match nothing, keeping the search, under an h2", async () => {
+    const calls: AdminCatalogFilter[] = []
+    await mount(<ListScreen catalog={catalog({ items: ROWS })} calls={calls} />)
+    await type(find(SEARCH), "x")
+    await clickOn(find("[data-e2e=filter-status]"))
+    await clickOn(menuItem("Draft"))
     expect(find("[data-e2e=catalog-count]").textContent).toBe("0 items")
     expect(find("[data-e2e=catalog-nothing] h2").textContent).toBe("Nothing matches")
     await clickOn(find("[data-e2e=catalog-clear]"))
-    expect(slugs()).toHaveLength(3)
-    expect(find<HTMLInputElement>(SEARCH).value).toBe("")
+    expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, query: "x", status: null })
+    expect(find<HTMLInputElement>(SEARCH).value).toBe("x")
+  })
+
+  it("offers no Clear button in the empty state when only the search is set", async () => {
+    await mount(<ListScreen catalog={catalog({ items: ROWS })} />)
+    await type(find(SEARCH), "nothing like this")
+    expect(find("[data-e2e=catalog-nothing]").textContent).toContain("Nothing matches")
+    expect(document.querySelector("[data-e2e=catalog-clear]")).toBeNull()
+  })
+
+  it("hides the sold-out toggle when no item is sold out and it is off", async () => {
+    const instock = ROWS.map((row) => ({ ...row, stock: "in-stock" as const }))
+    await mount(<ListScreen catalog={catalog({ items: instock })} />)
+    expect(document.querySelector("[aria-pressed]")).toBeNull()
+  })
+
+  it("keeps the sold-out toggle, pressed, when it is on and no item is sold out", async () => {
+    const instock = ROWS.map((row) => ({ ...row, stock: "in-stock" as const }))
+    await mount(
+      <AdminCatalogScreen
+        catalog={catalog({ items: instock })}
+        error={null}
+        onRetry={() => {}}
+        filter={{ ...ADMIN_CATALOG_NO_FILTER, soldOut: true }}
+        onFilter={() => {}}
+      />,
+    )
+    expect(find("[aria-pressed]").getAttribute("aria-pressed")).toBe("true")
   })
 
   it("says the catalog's currency and languages in words", () => {
@@ -539,6 +576,7 @@ function sourceOf(overrides: Partial<CatalogLinkSource> = {}): CatalogLinkSource
     id: ZALO,
     name: "Zalo group A",
     slug: "zalo-a",
+    tone: "",
     position: 0,
     linkCount: 3,
     createdAt: NOW,
@@ -1040,7 +1078,14 @@ describe("the catalog in en-XA", () => {
     await mount(
       <I18nContext.Provider value={ADMIN_PSEUDO}>
         <ListScreen
-          catalog={{ settings: SETTINGS, categories, items: ROWS, sources: [], tracking: true }}
+          catalog={{
+            settings: SETTINGS,
+            categories,
+            items: ROWS,
+            sources: [],
+            tracking: true,
+            posts: false,
+          }}
         />
         <AdminCatalogCategoriesScreen
           categories={categories}

@@ -40,7 +40,7 @@ both to a screen.
 
 The three apps have different jobs. The SPA (`apps/spa`) is the product: everything a signed-in
 person does happens there. The admin app (`apps/admin`) is the operator area, on a host of its own.
-The MPA (`apps/mpa`, Preact on a small Fresh-compatible layer built with Vite) is the product's public website: the home page, pricing, the legal pages
+The MPA (`apps/mpa`, Preact on `@spy4x/preact-server`, built with Vite) is the product's public website: the home page, pricing, the legal pages
 and the newsletter. It has no session, links to the SPA for sign-in and sign-up, and renders no
 `libs/ui` screen except the newsletter's (`subscribe-screen.tsx`).
 
@@ -60,9 +60,7 @@ says what is missing. Do not copy the gap into a new screen.
   (`@spy4x/preact-system/boundary`) over every module, with this repository's app aliases.
 - **Built on preact-components' forms.** A form here is `ScreenForm` (`libs/ui/progressive.tsx`):
   `EnhancedForm` with its status taken from the screen's `pending` prop, so a pending form is
-  disabled and refuses a second submit. The exception is a list's search form (admin Users and
-  Groups): it leaves `pending` out, because a disabled fieldset drops focus out of the field, and
-  its busy submit button refuses a second search instead. A form takes its submit over with `onSubmit`; only the
+  disabled and refuses a second submit. A form takes its submit over with `onSubmit`; only the
   newsletter's pass `action` too. A screen whose whole form the library already has draws that
   instead: the sign-in screens (`AuthScreen`, `AdminSignInScreen`) use preact-system's `AuthForm`,
   and the billing screens use `PlanCard`'s and `PricingTable`'s forms and a `<form>`, each inside a
@@ -99,18 +97,21 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
   test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  logs ([#1300](https://github.com/spy4x/seed/issues/1300)).
+  logs ([#1554](https://github.com/spy4x/seed/issues/1554),
+  [#1555](https://github.com/spy4x/seed/issues/1555)).
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
   role. A person's assistant reaches the notes the same way, over MCP with a personal token
   ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
-  ([docs/operator-access.md](docs/operator-access.md#operator-tokens)). **Open:** the operator MCP
-  server that takes it ([#1557](https://github.com/spy4x/seed/issues/1557)).
+  ([docs/operator-access.md](docs/operator-access.md#operator-tokens)), which the agent uses on the
+  operator MCP server ([Connect an agent](docs/operator-mcp.md)). A write token
+  can retry a failed job. **Open:** mail resend
+  ([#2446](https://github.com/spy4x/seed/issues/2446)).
 - **User text is data.** Text a person wrote reaches an agent marked as user content, and no
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
-  agent. The personal-token MCP server marks note text so; **open:** the operator side
-  ([#1557](https://github.com/spy4x/seed/issues/1557)).
+  agent. Both MCP servers mark it so: note text on the personal-token one, names and addresses on
+  the operator one.
 - **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside an
   `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file
   lowers it.

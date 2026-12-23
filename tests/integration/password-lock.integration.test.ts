@@ -33,7 +33,7 @@ import { insertUser } from "./group-team.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The short lock per sign-in name after repeated wrong passwords (#387), against a real Postgres:
+ * The short lock per sign-in name after repeated wrong passwords, against a real Postgres:
  * the real sign-in route, the real sign-in and the real counter over `password_failures`, with a
  * clock the test moves. The limit per network address is switched off, so only the lock can refuse.
  *
@@ -411,6 +411,7 @@ Deno.test("a group transfer counts its wrong passwords on the account's one lock
           userId: member,
           name: "Team",
           password,
+          providerProof: false,
         }),
       ).then(() => "transferred", (error) => {
         if (error instanceof GroupError) return error.code

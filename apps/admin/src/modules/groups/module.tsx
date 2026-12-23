@@ -93,7 +93,7 @@ function GroupView(
   const id = params.id ?? ``
   const groupId = UUID.test(id) ? id.toLowerCase() : null
   useEffect(() => {
-    state.closeDialog()
+    state.leaveDialog()
     if (groupId !== null) state.loadGroup(groupId)
   }, [groupId])
   const query = new URLSearchParams(search)

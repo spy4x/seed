@@ -34,6 +34,7 @@ import {
   NOW,
   OPTIONS,
   PASSWORD,
+  populatedOnce,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
@@ -41,6 +42,8 @@ import {
 } from "./demo.ts"
 
 /** The public demo's seed and a visitor's sample groups (docs/demo.md), against a real Postgres. */
+
+const withDemo = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, OPTIONS))
 
 Deno.test("the public demo's seed creates no administrator, operator history or backup", async () => {
   await withSchema(async (sql) => {
@@ -73,8 +76,7 @@ Deno.test("the development seed adds an administrator", async () => {
 })
 
 Deno.test("the demo seed fills the database with the fake data", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const data = fakeDemoData(OPTIONS.dataSeed, NOW)
     const people = FAKE_COUNTS.users
 
@@ -177,12 +179,21 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
       SELECT COUNT(*)::int AS items FROM catalog_items
     `
     expect(items).toBe(SAMPLE_CATALOG_ITEMS.length)
-    // Its tracking link sources (#483); the links are made by an operator's "Copy link".
+    // Its tracking link sources; the links are made by an operator's "Copy link".
     const [{ sources, links }] = await sql<{ sources: number; links: number }[]>`
       SELECT (SELECT COUNT(*)::int FROM catalog_link_sources) AS sources,
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // The sample search counts: queries that found nothing, and picks in every position bucket.
+    const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
+      SELECT COUNT(*) FILTER (WHERE empty > 0)::int AS empty,
+        COUNT(*) FILTER (WHERE picked_1 > 0)::int AS first,
+        COUNT(*) FILTER (WHERE picked_4_plus > 0)::int AS last FROM search_counts
+    `
+    expect(searches.empty).toBeGreaterThan(1)
+    expect(searches.first).toBeGreaterThan(0)
+    expect(searches.last).toBeGreaterThan(0)
   })
 })
 
@@ -204,8 +215,7 @@ Deno.test("the demo seed run again writes nothing but the administrator's role",
 })
 
 Deno.test("a visitor who signs up to the demo gets sample groups once and opens the busy one", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
     await drainJobs(sql, OPTIONS.dataSeed, files)
@@ -277,8 +287,7 @@ Deno.test("a visitor who signs up to the demo gets sample groups once and opens 
 })
 
 Deno.test("a visitor still gets the group they own when the population is of another day", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "late@example.net")
     // The sample groups of the next day's seed: few of its fake people have accounts today.
     const next = OPTIONS.dataSeed + 1

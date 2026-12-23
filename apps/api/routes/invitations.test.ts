@@ -89,6 +89,26 @@ describe("invitation routes", () => {
     expect(ran).toEqual([])
   })
 
+  it("answers a refused address with error.fields.email, and a refused role with no fields", async () => {
+    const refuse = (error: GroupError) => buildApp({ create: () => Promise.reject(error) })
+    const path = `/groups/${groupId}/invitations`
+
+    const address = await refuse(
+      new GroupError("INVALID_REQUEST", "The e-mail address is invalid", {
+        email: { code: "email" },
+      }),
+    )(path, { role: GroupRole.VIEWER })
+    const role = await refuse(new GroupError("ROLE_INSUFFICIENT", "You may not invite admins"))(
+      path,
+      { role: GroupRole.VIEWER },
+    )
+
+    expect(address.status).toBe(400)
+    expect((await apiError(address)).fields).toEqual({ email: { code: "email" } })
+    expect(role.status).toBe(403)
+    expect((await apiError(role)).fields).toBeUndefined()
+  })
+
   it("answers an expired invitation with 410 and says it expired", async () => {
     const post = buildApp({
       accept: () =>

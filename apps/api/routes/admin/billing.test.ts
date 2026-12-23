@@ -1,39 +1,35 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { MiddlewareHandler } from "hono"
-import type { BillingError, BillingProvider, PaidPayment, Subscription } from "@spy4x/billing"
-import { RefundStatus, SubscriptionStatus } from "@spy4x/billing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
-  type AdminBillingCustomer,
   type AdminBillingGift,
   BILLING_AUDIT_EVENTS,
-  BillingPeriod,
   BillingStatus,
   PRO_PLAN_ID,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
-import {
-  type AdminBillingAuditRow,
-  type AdminBillingClaim,
-  AdminBillingClaimOutcome,
-  type AdminBillingRecord,
-} from "@server/billing/admin-billing.ts"
+import { AdminBillingClaimOutcome } from "@server/billing/admin-billing.ts"
 import { BillingGiftOutcome } from "@server/billing/billing-gifts.ts"
 import { readSiteUrl, readSubscribersSetup } from "@server/subscribers/subscribers.ts"
-import type { APIContext } from "../../_types.ts"
-import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
   API_URL,
   crossSiteHeaders,
-  mountRoute,
   sameOriginHeaders,
   sameOriginWithoutCookieHeaders,
-  testMutationGuards,
-  testSessionGuards,
 } from "../../_testing/mutation-requests.ts"
-import { createAdminRoute } from "./+routes.ts"
 import {
+  ACTIONS,
+  buildApp,
+  CLAIM_TOKEN,
+  customer,
+  GROUP,
+  NOW,
+  OPERATOR_ID,
+  post,
+  record,
+} from "../../_testing/admin-billing-app.ts"
+import {
+  ADMIN_BILLING_ACCESS_CHANGED,
   ADMIN_BILLING_GIFT_EXISTS,
   ADMIN_BILLING_GIFT_SUBSCRIBED,
   ADMIN_BILLING_GIFT_SUPERVISOR,
@@ -47,212 +43,9 @@ import {
   ADMIN_BILLING_SUPERVISOR,
   ADMIN_BILLING_UNKNOWN,
   adminBillingSettings,
-  type AdminBillingStore,
-  createAdminBillingRoutes,
 } from "./billing.ts"
 import type { AdminModuleContext } from "./module.ts"
 import { apiError } from "../../_testing/api-error.ts"
-
-const GROUP = `0199f0a0-0000-7000-8000-000000000001`
-const NOW = new Date(`2026-10-17T12:00:00.000Z`)
-const OPERATOR_ID = 7
-/** The token the fake store hands to the request that holds the key. */
-const CLAIM_TOKEN = `0199f0a0-0000-7000-8000-0000000000aa`
-
-const customer: AdminBillingCustomer = {
-  groupId: GROUP,
-  groupName: `Acme`,
-  groupDeletedAt: null,
-  owner: { id: 1, name: `Ann`, email: `ann@example.com` },
-  planId: PRO_PLAN_ID,
-  status: BillingStatus.Active,
-  quantity: 2,
-  currentPeriodEnd: `2026-11-12T00:00:00.000Z`,
-  cancelAtPeriodEnd: false,
-  trialEnd: null,
-  pastDueSince: null,
-  everActive: true,
-  period: BillingPeriod.Monthly,
-  updatedAt: `2026-10-12T00:00:00.000Z`,
-}
-
-const record: AdminBillingRecord = {
-  customer,
-  providerSubscriptionId: `sub_acme`,
-  providerCustomerId: `cus_acme`,
-  customerSince: `2026-09-01T00:00:00.000Z`,
-  history: [],
-}
-
-const payment: PaidPayment = {
-  id: `pi_server`,
-  invoiceId: `in_1`,
-  amount: 1800,
-  currency: `EUR`,
-  decimals: 2,
-  paidAt: new Date(`2026-10-12T00:00:00.000Z`),
-  amountRefunded: 0,
-  refunded: false,
-}
-
-const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
-
-interface Setup {
-  role?: UserRole
-  member?: boolean
-  claim?: AdminBillingClaimOutcome
-  claimedUntil?: Date | null
-  billingOn?: boolean
-  failure?: BillingError
-  stored?: AdminBillingRecord
-  gift?: AdminBillingGift
-  giftOutcome?: BillingGiftOutcome
-  /** The claim's token; by default the fake hands `CLAIM_TOKEN` to `Claimed` and `Retry`. */
-  token?: string | null
-  /** A store write that throws, as a lost database connection would. */
-  throws?: `audit` | `give`
-}
-
-function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth"]) {
-  const calls: unknown[][] = []
-  const audits: AdminBillingAuditRow[] = []
-  const claims: AdminBillingClaim[] = []
-  const store: AdminBillingStore = {
-    figures: () => Promise.reject(new Error(`not used`)),
-    list: () =>
-      Promise.resolve({
-        customers: [],
-        total: 0,
-        counts: { paying: 0, trial: 0, past_due: 0, ending: 0, cancelled: 0, all: 0 },
-      }),
-    neverPaid: (page, pageSize) => (
-      calls.push([`neverPaid`, page, pageSize]), Promise.resolve({ groups: [], total: 0 })
-    ),
-    record: (groupId) => Promise.resolve(groupId === GROUP ? setup.stored ?? record : null),
-    isOwnerOrMember: () => Promise.resolve(setup.member ?? false),
-    claim: (claim) => {
-      claims.push(claim)
-      const outcome = setup.claim ?? AdminBillingClaimOutcome.Claimed
-      const holds = outcome === AdminBillingClaimOutcome.Claimed ||
-        outcome === AdminBillingClaimOutcome.Retry
-      return Promise.resolve({
-        outcome,
-        until: setup.claimedUntil === undefined ? claim.until ?? null : setup.claimedUntil,
-        token: setup.token !== undefined ? setup.token : holds ? CLAIM_TOKEN : null,
-      })
-    },
-    release: (key, token) => (calls.push([`release`, key, token]), Promise.resolve()),
-    end: (key, token) => (calls.push([`end`, key, token]), Promise.resolve()),
-    audit: (_key, row) =>
-      setup.throws === `audit`
-        ? Promise.reject(new Error(`connection lost`))
-        : (audits.push(row), Promise.resolve(true)),
-    gift: () => Promise.resolve(setup.gift ?? null),
-    give: (gift) => (
-      calls.push([`give`, gift]),
-        setup.throws === `give`
-          ? Promise.reject(new Error(`connection lost`))
-          : Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
-    ),
-    endGift: (end) => (
-      calls.push([`endGift`, end]), Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
-    ),
-  }
-  const answered = (subscriptionId: string): Promise<{ ok: true; value: Subscription }> =>
-    Promise.resolve({
-      ok: true,
-      value: {
-        id: subscriptionId,
-        customerId: `cus_acme`,
-        status: SubscriptionStatus.Active,
-        planId: PRO_PLAN_ID,
-        priceId: `price_pro`,
-        currentPeriodEnd: null,
-        cancelAtPeriodEnd: false,
-        trialEnd: null,
-        quantity: 2,
-        reference: null,
-      },
-    })
-  const fail = () => Promise.resolve({ ok: false as const, error: setup.failure! })
-  const provider = {
-    readLastPayment: (
-      request,
-    ) => (calls.push([`readLastPayment`, request]), Promise.resolve({ ok: true, value: payment })),
-    refundPayment: (request) => {
-      calls.push([`refundPayment`, request])
-      if (setup.failure) return fail()
-      return Promise.resolve({
-        ok: true,
-        value: {
-          id: `re_1`,
-          paymentId: request.paymentId,
-          amount: 1800,
-          currency: `EUR`,
-          decimals: 2,
-          status: RefundStatus.Succeeded,
-        },
-      })
-    },
-    setTrialEnd: (request) => {
-      calls.push([`setTrialEnd`, request])
-      return setup.failure ? fail() : answered(request.subscriptionId)
-    },
-    cancelNow: (request) => {
-      calls.push([`cancelNow`, request])
-      return setup.failure ? fail() : answered(request.subscriptionId)
-    },
-    setCancelAtPeriodEnd: (request) => {
-      calls.push([`setCancelAtPeriodEnd`, request])
-      return setup.failure ? fail() : answered(request.subscriptionId)
-    },
-  } as Partial<Required<BillingProvider>> as Required<BillingProvider>
-  const route = createAdminRoute({
-    auth: testSessionGuards(),
-    mutationGuards: testMutationGuards,
-    modules: [
-      createAdminBillingRoutes({
-        limit: passThrough,
-        store,
-        billing: setup.billingOn === false ? null : {
-          provider,
-          graceDays: 7,
-          dashboardUrl: `https://dashboard.stripe.com/test`,
-          pricingUrl: `https://www.example.com/pricing`,
-        },
-        now: () => NOW,
-      }),
-    ],
-  })
-  const user = auth !== undefined
-    ? auth
-    : buildAuthData({ user: { id: OPERATOR_ID, role: setup.role ?? UserRole.OPERATOR } })
-  return { app: mountRoute(`/admin`, route, user), calls, audits, claims }
-}
-
-function post(
-  app: ReturnType<typeof buildApp>[`app`],
-  path: string,
-  body: unknown,
-  headers: Record<string, string> = sameOriginHeaders,
-) {
-  return app.request(`${API_URL}/admin/billing/${GROUP}/${path}`, {
-    method: `POST`,
-    headers: { ...headers },
-    body: JSON.stringify(body),
-  })
-}
-
-/** Every write of the module, each with a body that passes its validation. */
-const ACTIONS = () => [
-  { path: `refund`, body: { idempotencyKey: uuidV7(), paymentId: `pi_server` } },
-  { path: `time`, body: { idempotencyKey: uuidV7(), length: `30d` } },
-  { path: `cancel`, body: { idempotencyKey: uuidV7(), when: `period_end` } },
-  { path: `cancel`, body: { idempotencyKey: uuidV7(), when: `now` } },
-  { path: `undo-cancel`, body: { idempotencyKey: uuidV7() } },
-  { path: `gift`, body: { idempotencyKey: uuidV7(), planId: PRO_PLAN_ID, reason: `Family` } },
-  { path: `end-gift`, body: { idempotencyKey: uuidV7() } },
-]
 
 describe(`operator billing routes`, () => {
   for (const { path, body } of ACTIONS()) {
@@ -290,7 +83,43 @@ describe(`operator billing routes`, () => {
       expect(calls).toEqual([])
       expect(claims).toEqual([])
     })
+
+    for (
+      const [outcome, message] of [
+        [AdminBillingClaimOutcome.NotAllowed, ADMIN_BILLING_ACCESS_CHANGED],
+        [AdminBillingClaimOutcome.Member, ADMIN_BILLING_MEMBER],
+      ] as const
+    ) {
+      it(`refuses ${path} with 403 "${message}" when the claim answers ${outcome}, and calls nothing`, async () => {
+        const { app, calls, audits } = buildApp({ role: UserRole.ADMIN, claim: outcome })
+        const response = await post(app, path, body)
+
+        expect(response.status).toBe(403)
+        expect((await apiError(response)).message).toBe(message)
+        expect(calls).toEqual([])
+        expect(audits).toEqual([])
+      })
+    }
   }
+
+  it(`asks the claim and the gift writes for each action's own least role`, async () => {
+    const { app, calls, claims } = buildApp({ role: UserRole.ADMIN })
+    for (const { path, body } of ACTIONS()) await post(app, path, body)
+
+    expect(claims.map((claim) => [claim.action, claim.minRole])).toEqual([
+      [`refund`, UserRole.SUPERVISOR],
+      [`time`, UserRole.OPERATOR],
+      [`cancel_period_end`, UserRole.OPERATOR],
+      [`cancel_now`, UserRole.SUPERVISOR],
+      [`undo`, UserRole.OPERATOR],
+      [`gift`, UserRole.SUPERVISOR],
+      [`end_gift`, UserRole.OPERATOR],
+    ])
+    expect(
+      calls.filter(([name]) => name === `give` || name === `endGift`)
+        .map(([name, request]) => [name, (request as { minRole: UserRole }).minRole]),
+    ).toEqual([[`give`, UserRole.SUPERVISOR], [`endGift`, UserRole.OPERATOR]])
+  })
 
   it(`refuses a refund to an operator: only a supervisor or above refunds`, async () => {
     const { app, calls } = buildApp({ role: UserRole.OPERATOR })
@@ -428,6 +257,22 @@ describe(`operator billing routes`, () => {
 
     expect(response.status).toBe(409)
     expect(calls).toEqual([[`release`, body.idempotencyKey, CLAIM_TOKEN]])
+  })
+
+  // https://github.com/spy4x/seed/issues/1791
+  it(`refuses to undo the cancellation of a previous owner's subscription, before calling Stripe`, async () => {
+    const stored = {
+      ...record,
+      customer: { ...customer, cancelAtPeriodEnd: true, handedOver: true },
+    }
+    const { app, calls, audits } = buildApp({ stored })
+    const body = { idempotencyKey: uuidV7() }
+    const response = await post(app, `undo-cancel`, body)
+
+    expect(response.status).toBe(409)
+    expect((await apiError(response)).message).toContain(`previous owner`)
+    expect(calls).toEqual([[`release`, body.idempotencyKey, CLAIM_TOKEN]])
+    expect(audits).toEqual([])
   })
 
   // https://github.com/spy4x/seed/issues/1699: a double-submit while the first try still runs
@@ -624,11 +469,13 @@ describe(`operator billing gift routes`, () => {
       action: `gift`,
       groupId: GROUP,
       operatorId: OPERATOR_ID,
+      minRole: UserRole.SUPERVISOR,
     }])
     expect(calls).toEqual([[`give`, {
       idempotencyKey: body.idempotencyKey,
       groupId: GROUP,
       operatorId: OPERATOR_ID,
+      minRole: UserRole.SUPERVISOR,
       now: NOW,
       ip: null,
       userAgent: null,
@@ -659,6 +506,7 @@ describe(`operator billing gift routes`, () => {
       idempotencyKey: body.idempotencyKey,
       groupId: GROUP,
       operatorId: OPERATOR_ID,
+      minRole: UserRole.OPERATOR,
       now: NOW,
       ip: null,
       userAgent: null,
@@ -704,6 +552,10 @@ describe(`operator billing gift routes`, () => {
       [BillingGiftOutcome.AlreadyGifted, `gift`, 409, ADMIN_BILLING_GIFT_EXISTS],
       [BillingGiftOutcome.GroupGone, `gift`, 404, ADMIN_BILLING_NO_GROUP],
       [BillingGiftOutcome.NoGift, `end-gift`, 404, ADMIN_BILLING_NO_GIFT],
+      [BillingGiftOutcome.NotAllowed, `gift`, 403, ADMIN_BILLING_ACCESS_CHANGED],
+      [BillingGiftOutcome.NotAllowed, `end-gift`, 403, ADMIN_BILLING_ACCESS_CHANGED],
+      [BillingGiftOutcome.Member, `gift`, 403, ADMIN_BILLING_MEMBER],
+      [BillingGiftOutcome.Member, `end-gift`, 403, ADMIN_BILLING_MEMBER],
     ] as const
   ) {
     it(`answers ${status} "${message}" and gives the key back when the ${path} write finds outcome ${outcome}`, async () => {

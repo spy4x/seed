@@ -38,10 +38,6 @@
     <filter id="contact" x="-50%" y="-100%" width="200%" height="300%">
       <feGaussianBlur stdDeviation="5" />
     </filter>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence baseFrequency=".68" type="fractalNoise" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix values="0 0 0 0 .21 0 0 0 0 .14 0 0 0 0 .27 .33 .33 .33 0 -.32" />
-    </filter>
     <pattern id="holes" width="8" height="7" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2.6" r="1.45" fill="#c5bfca" />
       <circle cx="2" cy="2" r="1.45" fill="#554e60" />
@@ -208,5 +204,4 @@
   <use xlink:href="#seed" transform="translate(614 565) rotate(19) scale(.9)" />
   <use xlink:href="#seed" transform="translate(640 550) rotate(-9) scale(.8)" />
   <use xlink:href="#seed" transform="translate(666 558) rotate(36) scale(.65)" />
-  <rect width="1600" height="900" filter="url(#grain)" opacity=".24" />
 </svg>

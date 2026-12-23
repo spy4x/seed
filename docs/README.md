@@ -22,6 +22,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [HTTPS certificates](certificates.md): how each host gets its certificate, and retrying one.
 - [Give operators access](operator-access.md): the first administrator, roles, and opening
   Grafana.
+- [Operate the product with an agent](operator-mcp.md): an operator token, the MCP tools, and what
+  to check when something breaks.
 - [Run several projects on one server](several-projects.md): products that share one server and
   one Traefik, which services they share and which each keeps.
 - [Publish a release](releases.md): a version tag publishes the images to Docker Hub.
@@ -50,6 +52,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [The blog](blog.md): write, schedule and publish posts in the admin app.
 - [The public demo](demo.md): the demo server, its sample data and nightly wipe, and what a
   database change updates.
+- [Search insights](search-insights.md): the daily counts of what people search for in the palette,
+  what is never stored, the `SEARCH_INSIGHTS` switch and the 90-day retention.
 - [Background jobs](jobs.md): add a job, queue a run, repeat it, and what happens when it fails.
 - [The self-improving review](self-improving.md): a daily agent reads the product's scrubbed
   signals and files issues that would improve it.
@@ -106,10 +110,17 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Settings](settings.md): every variable of the env file.
 - [Writing the docs](writing-docs.md): how a guide here is written and published.
 - [API errors](api-errors.md): the one error body every API answer that is not a success has.
-- [API reference](token-api.md): personal API tokens and the notes API they reach.
+- [API reference](token-api.md): personal API tokens and the group, notes, files and tags API they
+  reach.
 - [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, and Claude Desktop, Claude
   Code or another MCP client set up with a personal token.
 - [Security headers](security-headers.md)
+- [Files and identity reference](files-reference.md): profile picture state, routes, audit codes and
+  the upload ledger.
+- [Data export reference](data-export-reference.md): the export's routes, answers and idempotency.
+- [Telegram reference](telegram-reference.md): the link code format and the row a link is.
+- [The catalog reference](catalog-reference.md): every admin route of the catalog.
+- [Deploy reference](deploy-reference.md): the Podman Compose fallback and the unpinned nginx base.
 - [Woodpecker CI setup](woodpecker-ci-setup.md)
 - [Handoff](handoff.md): the map of the repository, decisions made, traps.
 - [How calls travel](how-calls-travel.md): a note write, a group call and a profile call, file by
@@ -129,9 +140,9 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Design brief](design/brief.md): what every screen of Seed is for and how it should feel.
 - [Laying out a screen](design/ui-layout.md): how the SPA's screens place preact-components'
   primitives.
-- [Pursekin extraction inventory](pursekin-extraction-inventory.md)
 - [Screenshots](screenshots/): `record.ts` re-records the README's pictures, and `admin-video.ts`
-  (`deno task video:admin`) the website's admin panel video, under [its music](screenshots/MUSIC.md).
+  (`deno task video:admin`) the website's admin panel video, under [its
+  music](screenshots/MUSIC.md).
 - [Cutting a recording](video.md): `deno task video:cut` turns a talking-head recording into the
   long cut, one Short, captions, a Kdenlive project and the packaging drafts.
 
@@ -142,3 +153,4 @@ Superseded designs, kept for their reasoning. Each says on its first line what r
 - [Group sync design](archive/group-sync.md)
 - [Group sync product requirements](archive/group-sync-platform.md)
 - [Realtime transport analysis](archive/realtime-websockets.md)
+- [Pursekin extraction inventory](archive/pursekin-extraction-inventory.md)
