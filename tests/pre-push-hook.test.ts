@@ -100,12 +100,7 @@ for (
     [`lint:check`, `error[no-unused-vars]: \`x\` is never used\n  --> /w/a.ts:1:7`, `/w/a.ts:1:7`],
     [`fmt:check`, `from /w/a.ts:\n1 | -a\nerror: Found 1 not formatted file`, `not formatted`],
     [`ts:check`, `TS2322 [ERROR]: Type mismatch\n    at /w/a.ts:2:3`, `/w/a.ts:2:3`],
-    // A group that was killed or hung says so beside its rerun command.
-    [
-      `test:runtime`,
-      `Stopped: apps/api: killed by SIGKILL\n\nFailed: deno test --parallel apps/api`,
-      `Stopped: apps/api: killed by SIGKILL`,
-    ],
+    [`test:runtime`, `Stopped: a: killed by SIGKILL\nFailed: deno test a`, `Stopped: a: killed`],
     // When output matches no failure pattern, the refusal falls back to its last lines.
     [
       `test:runtime`,
