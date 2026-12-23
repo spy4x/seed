@@ -213,24 +213,26 @@ Bluesky, Hashnode and LinkedIn post to the account the keys belong to. Telegram 
 the photo's caption, or, over Telegram's 1,024 characters, as a message with the post's own preview
 above it. A Hashnode translation's address ends in `-<language>`.
 
-**A Short on Telegram.** An approved Short (see [Approval](#approval)) goes to each Telegram
-channel that lists the post, at the video's publish time, as an uploaded video with the channel's
-Telegram text as its caption (the bold title and the link alone when the text passes 1,024
-characters). The bot uploads the file once, so a file over 50 MB, Telegram's limit for a bot, fails
-the send with its size and the limit, and no link is posted in its place. A video is never posted
-twice: the job marks the send before it uploads, and a run cut off after that fails the send for
-the operator to check the channel. A Telegram error that may still have sent the video says so.
-The video list shows each send's address or failure.
+**A Short on Telegram.** An approved Short (see [Approval](#approval)) goes to each Telegram channel
+that lists the post, at the video's publish time, as an uploaded video with the channel's Telegram
+text as its caption (the bold title and the link alone when the text passes 1,024 characters). The
+bot uploads the file once, so a file over 50 MB, Telegram's limit for a bot, fails the send with its
+size and the limit, and no link is posted in its place. A video is never posted twice: the job marks
+the send before it uploads, and a run cut off after that fails the send for the operator to check
+the channel. A Telegram error that may still have sent the video says so. The video list shows each
+send's address or failure. On any channel, a video whose post is not public at that time is not
+sent: the send fails and says to publish the post first.
 
 **A Short on Bluesky.** An approved Short goes to each Bluesky channel that lists the post in the
 same way: the short text with the link and the uploaded video, on the account the keys belong to.
 Bluesky takes only MP4, so a WebM fails the send. So does a file over 50 MB: the limit is this
-server's own, because the worker holds the whole file in memory. A video is never posted twice, and
-an error that may still have posted it says so, as for Telegram. The link ends in `#short`: it opens
-the post all the same, but differs from the automatic link post's link. A retried link post first
-looks for its own link on the account, so with the same link it would take the video for itself and
-post no link. The upload and Bluesky's processing can take up to about 15 minutes in the worker's
-bulk lane, where other bulk jobs wait meanwhile.
+server's own, because the worker holds the whole file in memory. Each send posts at most once, and
+an error that may still have posted it says so, as for Telegram. Two Bluesky channels that list the
+same post are two sends to the one account, so it shows the Short twice: keep one channel per
+language. The link ends in `#short`: it opens the post all the same, but differs from the automatic
+link post's link. A retried link post first looks for its own link on the account, so with the same
+link it would take the video for itself and post no link. The upload and Bluesky's processing can
+take up to about 15 minutes in the worker's bulk lane, where other bulk jobs wait meanwhile.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the

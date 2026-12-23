@@ -64,7 +64,7 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-/** An operator named Maya Chen, a post in English with a draft video at cut 1, and the service. */
+/** An operator named Maya Chen, a live post in English with a draft video at cut 1, and the service. */
 async function setup(sql: postgres.Sql) {
   const [{ id: userId }] = await sql<{ id: number }[]>`
     WITH auth_user AS (INSERT INTO auth_users DEFAULT VALUES RETURNING id)
@@ -90,6 +90,10 @@ async function setup(sql: postgres.Sql) {
   }
   const actor = { userId, requestId: `req-${postId}` }
   await new PostgresBlogRepository(sql).create(postId, fields, actor)
+  await sql`
+    UPDATE blog_posts SET status = 'published', publish_at = now(), published_at = now()
+    WHERE id = ${postId}
+  `
   const video = await newCut(sql, postId)
   const approval = createBlogVideoApproval({
     db: new AppDbBase({ sql }),
@@ -482,6 +486,37 @@ Deno.test(`job: a send to an archived channel sends nothing and is withdrawn`, a
     await runJob(sql, sendId, sender.send)
     expect(sender.calls).toHaveLength(0)
     expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.WITHDRAWN)
+  })
+})
+
+Deno.test(`job: a post that is not public sends nothing and fails the send with the reason`, async () => {
+  for (const [status, publishAt] of [[`draft`, null], [`scheduled`, AT]] as const) {
+    await withSchema(async (sql) => {
+      const { postId, sendId } = await approvedSend(sql)
+      await sql`
+        UPDATE blog_posts SET status = ${status}, publish_at = ${publishAt} WHERE id = ${postId}
+      `
+      const { calls, send } = fakeSender()
+      await runJob(sql, sendId, send)
+      expect(calls).toEqual([])
+      const [row] = await sends(sql)
+      expect(row.status).toBe(PostVideoSendStatus.FAILED)
+      expect(row.error).toContain(`The post is not published`)
+    })
+  }
+})
+
+Deno.test(`job: a scheduled post whose time has come sends its video, before the publish job ran`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, sendId } = await approvedSend(sql)
+    await sql`
+      UPDATE blog_posts SET status = 'scheduled', publish_at = now(), published_at = NULL
+      WHERE id = ${postId}
+    `
+    const { calls, send } = fakeSender()
+    await runJob(sql, sendId, send)
+    expect(calls).toHaveLength(1)
+    expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.SENT)
   })
 })
 
