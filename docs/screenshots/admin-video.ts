@@ -16,24 +16,25 @@
  * length in seconds, the MP4's size, the sound, the upload date and one transcript line per shot.
  * The website's caption, the player's label, the JSON-LD and the sitemap all read from there.
  *
- * Needs a running stack with the product app, the admin app, the worker and the development seed,
- * never the live server:
+ * Needs a stack of its own on loopback, never the live server, and not the compose stack, whose
+ * Traefik hands the API Docker's addresses, which the recording refuses. Start it as
+ * `infra/scripts/e2e-local.sh` does, with these differences:
  *
- * 1. Start a local stack (`deno task dev` behind `deno task proxy:start` serves the product app at
- *    http://app.localhost and the admin app at http://admin.localhost).
- * 2. Seed its database fresh: `ENV=dev deno task db:reset` with the values in docs/local-stack.md,
- *    then restart the API and the worker, which lose their database connection in the reset.
- *    The video shows the seed's fake example.com people, groups, customers and subscribers.
- * 3. Run the API as a release build runs: with `APP_VERSION` (a release tag, or `main` until Seed
- *    has one) and `APP_COMMIT` (the commit of `main` being recorded, so it exists on GitHub) in its
- *    environment, which System shows. The
- *    development compose file does not pass them, so add them for the recording, for example
- *    with a compose override file that sets them on the `api` service.
- * 4. Record, with the seed's shared password and the same version:
+ * 1. Own Postgres and Valkey containers, the script's environment (`ENV=dev`, `DOMAIN` and
+ *    `ADMIN_DOMAIN` with their ports), then `deno task db:migrate` and `deno task db:seed` with
+ *    `SEED_PASSWORD` set. The video shows the seed's fake example.com people, groups and customers.
+ * 2. Run the API as a release build runs: `APP_VERSION` (a release tag, or `main` until Seed has
+ *    one) and `APP_COMMIT` (`git rev-parse origin/main` after a `git fetch`, so it exists on
+ *    GitHub), which System shows.
+ * 3. Start the file store, API, worker, both dev servers and both proxies. The worker keeps the
+ *    real file store's settings, so System says everything is working.
+ * 4. Give each proxy a `CLIENT_ADDRESS`, and add that name to its `--allow-env`: `203.0.113.24`
+ *    for the app host (the person's sign-ins), `198.51.100.7` for the admin host (the operator).
+ * 5. Record, with the seed's password and the same version:
  *
  * ```sh
- * APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=main \
- *   deno task video:admin
+ * APP_URL=http://app.localhost:<port> ADMIN_URL=http://admin.localhost:<port> SEED_PASSWORD=… \
+ *   APP_VERSION=main deno task video:admin
  * ```
  *
  * First the seeded person the video follows, Claire Hartley, gets a password the way a person
@@ -310,8 +311,9 @@ async function play(
   const card = (content: { title: string; sub?: string } | null) =>
     video(page, `__video.card(${JSON.stringify(content && { ...content, brand: BRAND })})`)
 
-  // The `/features` still, off the record: the Users list without the layer, cropped from the page's title to
-  // its right edge, so it carries no text of ours, leaves the rail out and cuts no word.
+  // The `/features` still, off the record: the Users list without the layer, cropped from the
+  // page's title to its right edge, so it carries no text of ours, leaves the rail out and cuts no
+  // word.
   await page.goto(`/users`)
   await page.getByRole(`heading`, { level: 1, name: `Users` }).waitFor()
   await settle(page)
