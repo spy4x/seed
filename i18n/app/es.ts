@@ -573,6 +573,7 @@ export default {
   },
   "GroupMembers.you": "tú",
   "GroupMembers.guest": "Invitado",
+  "GroupMembers.waitingForDeletion": "Pendiente de eliminación",
   "GroupMembers.lastSeen": "Última vez: <value>{when}</value>",
   "GroupMembers.saving": "Guardando…",
   "GroupMembers.actions": "Acciones para {name}",

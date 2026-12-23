@@ -521,6 +521,7 @@ export default {
   },
   "GroupMembers.you": "you",
   "GroupMembers.guest": "Guest",
+  "GroupMembers.waitingForDeletion": "Waiting to be deleted",
   "GroupMembers.lastSeen": "Last seen <value>{when}</value>",
   "GroupMembers.saving": "Saving…",
   "GroupMembers.actions": "Actions for {name}",

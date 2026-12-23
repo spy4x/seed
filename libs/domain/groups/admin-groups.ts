@@ -76,6 +76,8 @@ export interface AdminGroupMember extends AdminGroupPerson {
   /** A guest account: no sign-in method yet (docs/guests.md). */
   guest: boolean
   blocked: boolean
+  /** They asked to delete their account and wait out the delay. */
+  waiting: boolean
   joinedAt: string
 }
 

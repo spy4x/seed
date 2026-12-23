@@ -31,6 +31,7 @@ import { PostgresBillingRepository } from "@server/billing/postgres-billing-repo
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
+import { createTotpFailures } from "./totp-failures.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
 import { requestTrace } from "./request-trace.ts"
@@ -500,6 +501,14 @@ export class AppDbBase extends DbServiceBase {
    */
   get passwordCheckFailures(): Lockout {
     return createPasswordCheckFailures({ sql: this.sql })
+  }
+
+  /**
+   * The count of wrong one-time codes per user (`services/totp-failures.ts`). Only the pool's is
+   * used, like {@link passwordCheckFailures}. Built per access, like `group`.
+   */
+  get totpFailures(): Lockout {
+    return createTotpFailures({ sql: this.sql })
   }
 
   /** The address change waiting for its code. Built per access, like `group`. */

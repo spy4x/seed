@@ -111,6 +111,7 @@ export function createOutboxProcessor(
   push: JobDeps["push"] = null,
   lane?: OutboxKindFilter,
   log: Logger = createLogger({ fields: { service: `worker` } }),
+  videoSenders: JobDeps["videoSenders"] = undefined,
 ): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
   const deps: JobDeps = {
@@ -132,6 +133,7 @@ export function createOutboxProcessor(
     autoPost,
     catalogPages,
     notes,
+    videoSenders,
     fetch: fetcher,
   }
   const kinds = jobs.map((job) => job.kind)

@@ -1800,6 +1800,7 @@ export default {
   "AdminGroup.about": "Sobre este grupo",
   "AdminGroup.noMembers": "Nenhum membro.",
   "AdminGroup.blocked": "Bloqueado",
+  "AdminGroup.waitingForDeletion": "Aguardando exclusão",
   "AdminGroup.you": "Você",
   "AdminGroup.guest": "Visitante",
   "AdminGroup.joined": "Entrou <when></when>",

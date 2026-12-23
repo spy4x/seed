@@ -238,6 +238,14 @@ export interface AuthRateLimits {
    */
   guestStart(c: Context<APIContext>): Promise<RateLimitDecision>
   /**
+   * Spends one of the strict budget's attempts for the account `targetUserId` that guests ask to
+   * switch to, and says whether it was allowed. Keyed by that account, under a prefix of its own,
+   * so fresh guests buy no fresh guesses and the account's own `strictByUser` budget is untouched.
+   * A store failure throws, like the strict limit: this budget stands between a guesser and the
+   * account's password and one-time code.
+   */
+  guestSwitchTarget(targetUserId: number): Promise<RateLimitDecision>
+  /**
    * Spends one of the login's {@link DEVICE_SIGN_IN_ATTEMPTS} password sign-ins from its devices
    * and says whether it was allowed; `loginKey` is the login's `passwordFailureSubject`, which every
    * device of the login shares. `password/check` calls it instead of `strictByIp` once the request's
@@ -560,6 +568,8 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
     },
     deviceSignIn: async (loginKey) => await device.check(`auth-device:${loginKey}`),
     guestStart: async (c) => await guest.check(`auth-guest:${signUpClient(c)}`),
+    guestSwitchTarget: async (targetUserId) =>
+      await strict.check(`auth-guest-switch-target:${targetUserId}`),
     emailChangeByUser: async (userId) => await emailChange.check(`auth-email-change:${userId}`),
     emailChangeByAddress: async (email) =>
       await emailChangeAddress.check(`auth-email-change-address:${await sha256Hex(email)}`),

@@ -671,6 +671,7 @@ export default {
   },
   "GroupMembers.you": "أنت",
   "GroupMembers.guest": "ضيف",
+  "GroupMembers.waitingForDeletion": "في انتظار الحذف",
   "GroupMembers.lastSeen": "آخر ظهور <value>{when}</value>",
   "GroupMembers.saving": "جارٍ الحفظ…",
   "GroupMembers.actions": "إجراءات {name}",

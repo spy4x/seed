@@ -614,6 +614,7 @@ export default {
   },
   "GroupMembers.you": "вы",
   "GroupMembers.guest": "Гость",
+  "GroupMembers.waitingForDeletion": "Ожидает удаления",
   "GroupMembers.lastSeen": "Последний визит: <value>{when}</value>",
   "GroupMembers.saving": "Сохраняем…",
   "GroupMembers.actions": "Действия с участником {name}",

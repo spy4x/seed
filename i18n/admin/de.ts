@@ -1769,6 +1769,7 @@ export default {
   "AdminGroup.about": "Über diese Gruppe",
   "AdminGroup.noMembers": "Keine Mitglieder.",
   "AdminGroup.blocked": "Gesperrt",
+  "AdminGroup.waitingForDeletion": "Wartet auf Löschung",
   "AdminGroup.you": "Du",
   "AdminGroup.guest": "Gast",
   "AdminGroup.joined": "Beigetreten <when></when>",
