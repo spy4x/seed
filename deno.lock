@@ -12,17 +12,15 @@
     "jsr:@simplewebauthn/server@14.0.3": "14.0.3",
     "jsr:@spy4x/billing@1.150.0": "1.150.0",
     "jsr:@spy4x/email@1.150.0": "1.150.0",
-    "jsr:@spy4x/email@^1.150.0": "1.154.0",
-    "jsr:@spy4x/email@^1.154.0": "1.154.0",
+    "jsr:@spy4x/email@^1.150.0": "1.155.0",
+    "jsr:@spy4x/email@^1.154.0": "1.155.0",
     "jsr:@spy4x/integrations@1.150.0": "1.150.0",
     "jsr:@spy4x/integrations@^1.150.0": "1.150.0",
     "jsr:@spy4x/net@1.150.0": "1.150.0",
-    "jsr:@spy4x/net@^1.149.0": "1.150.0",
-    "jsr:@spy4x/net@^1.150.0": "1.154.0",
-    "jsr:@spy4x/net@^1.154.0": "1.154.0",
+    "jsr:@spy4x/net@^1.150.0": "1.155.0",
+    "jsr:@spy4x/net@^1.154.0": "1.155.0",
     "jsr:@spy4x/platform@1.154.0": "1.154.0",
     "jsr:@spy4x/platform@^1.126.0": "1.154.0",
-    "jsr:@spy4x/platform@^1.149.0": "1.154.0",
     "jsr:@spy4x/platform@^1.150.0": "1.154.0",
     "jsr:@spy4x/platform@^1.91.0": "1.154.0",
     "jsr:@spy4x/preact-charts@18.2.0": "18.2.0",
@@ -41,17 +39,16 @@
     "jsr:@spy4x/realtime@1.91.0": "1.91.0",
     "jsr:@spy4x/search@1.150.0": "1.150.0",
     "jsr:@spy4x/search@^1.126.0": "1.150.0",
-    "jsr:@spy4x/server@1.149.0": "1.149.0",
     "jsr:@spy4x/server@1.150.0": "1.150.0",
     "jsr:@spy4x/time@1.150.0": "1.150.0",
-    "jsr:@spy4x/time@^1.139.0": "1.154.0",
-    "jsr:@spy4x/time@^1.150.0": "1.154.0",
-    "jsr:@spy4x/time@^1.154.0": "1.154.0",
+    "jsr:@spy4x/time@^1.139.0": "1.155.0",
+    "jsr:@spy4x/time@^1.150.0": "1.155.0",
+    "jsr:@spy4x/time@^1.154.0": "1.155.0",
+    "jsr:@spy4x/time@^1.155.0": "1.155.0",
     "jsr:@spy4x/validation@1.150.0": "1.150.0",
     "jsr:@spy4x/validation@^1.126.0": "1.150.0",
-    "jsr:@spy4x/validation@^1.149.0": "1.150.0",
-    "jsr:@spy4x/validation@^1.150.0": "1.154.0",
-    "jsr:@spy4x/validation@^1.154.0": "1.154.0",
+    "jsr:@spy4x/validation@^1.150.0": "1.155.0",
+    "jsr:@spy4x/validation@^1.154.0": "1.155.0",
     "jsr:@std/assert@^1.0.14": "1.0.19",
     "jsr:@std/assert@^1.0.15": "1.0.19",
     "jsr:@std/assert@~0.222.1": "0.222.1",
@@ -222,10 +219,10 @@
         "npm:nodemailer"
       ]
     },
-    "@spy4x/email@1.154.0": {
-      "integrity": "3f430b09afe55f56595c7c28c5c781e8bcf80c4b57c3859c470ae54c7a563663",
+    "@spy4x/email@1.155.0": {
+      "integrity": "3764e3f6eed41a65b5f41c6c3a90bb9d929a67f9a5d0c268883443325a8a7651",
       "dependencies": [
-        "jsr:@spy4x/time@^1.154.0"
+        "jsr:@spy4x/time@^1.155.0"
       ]
     },
     "@spy4x/integrations@1.150.0": {
@@ -242,8 +239,8 @@
     "@spy4x/net@1.150.0": {
       "integrity": "f3e023407baa5c3b123ec622595f8200e0f7ab2e829a0658dc1c5e60cff95b0a"
     },
-    "@spy4x/net@1.154.0": {
-      "integrity": "6ea479eca2801ef52243cb0f457935961259eb670d07b8bf592653fd74f136b9"
+    "@spy4x/net@1.155.0": {
+      "integrity": "1ecc16f86226545c63aced659679776ef21ad7cb5e10c0aa3dfab2a5f14cd525"
     },
     "@spy4x/platform@1.154.0": {
       "integrity": "38a049d930a94bcfbc6aa1aa6e0f2f476c5effd8c161cc9518e146b5c00f5d21",
@@ -376,16 +373,6 @@
         "npm:minisearch"
       ]
     },
-    "@spy4x/server@1.149.0": {
-      "integrity": "97016773f989665893da967272387883416d2b6c30da0c8a06bbd16a5772498e",
-      "dependencies": [
-        "jsr:@hono/hono",
-        "jsr:@spy4x/net@^1.149.0",
-        "jsr:@spy4x/platform@^1.149.0",
-        "jsr:@spy4x/validation@^1.149.0",
-        "npm:arktype"
-      ]
-    },
     "@spy4x/server@1.150.0": {
       "integrity": "48598e7e91a4924be94a2bd76b78eb7b22e48e1d2f4aa1ef1250d4b0a0ce4b2d",
       "dependencies": [
@@ -410,8 +397,8 @@
     "@spy4x/time@1.150.0": {
       "integrity": "c17115fe610cb0d52fa3659665b2532b1bfe0cf0284c2748abdd357e60e0769e"
     },
-    "@spy4x/time@1.154.0": {
-      "integrity": "c483f2f898d4adb2200f9b4524cba672c520b86d5666da251934b779e4ed8829"
+    "@spy4x/time@1.155.0": {
+      "integrity": "ada00edc87ac1dce1bab2a994aea56ca16f4b970593144be41ea500f148e5eb8"
     },
     "@spy4x/validation@1.150.0": {
       "integrity": "2999ad9c3919b7888f64573886b97db7735a82d55d769103134cf265186a8ae9",
@@ -419,8 +406,8 @@
         "npm:arktype"
       ]
     },
-    "@spy4x/validation@1.154.0": {
-      "integrity": "71829cacac895be69b86d3813ab799716b32839678b82638405cc854c1e31d32",
+    "@spy4x/validation@1.155.0": {
+      "integrity": "691c08bbcaf25c4abefa4b622c1553c0645af295219b78d0cd15a48b0926a813",
       "dependencies": [
         "npm:arktype"
       ]
@@ -2464,18 +2451,24 @@
       "jsr:@std/testing@1.0.16",
       "jsr:@std/yaml@1.3.0",
       "npm:@axe-core/playwright@4.13.0",
+      "npm:@deno/vite-plugin@2.0.4",
       "npm:@jsr/spy4x__platform@1.154.0",
       "npm:@jsr/spy4x__preact-system@18.2.0",
       "npm:@playwright/test@1.57.0",
+      "npm:@preact/preset-vite@2.10.6",
       "npm:@preact/signals-core@1.12.1",
       "npm:@preact/signals@2.5.1",
+      "npm:@tailwindcss/vite@4.1.18",
       "npm:arktype@2.2.3",
       "npm:fflate@0.8.3",
+      "npm:happy-dom@21.0.4",
       "npm:playwright@1.57.0",
       "npm:postgres@4.2.0",
       "npm:preact-render-to-string@6.7.0",
       "npm:preact@10.29.8",
       "npm:source-map-js@1.2.2",
+      "npm:tailwindcss@4.1.18",
+      "npm:vite@7.3.8",
       "npm:wouter-preact@3.9.0"
     ],
     "packageJson": {
@@ -2484,47 +2477,19 @@
       }
     },
     "members": {
-      "apps/admin": {
-        "dependencies": [
-          "npm:@deno/vite-plugin@2.0.4",
-          "npm:@preact/preset-vite@2.10.6",
-          "npm:@tailwindcss/vite@4.1.18",
-          "npm:happy-dom@21.0.4",
-          "npm:tailwindcss@4.1.18",
-          "npm:vite@7.3.8"
-        ]
-      },
       "apps/mpa": {
         "dependencies": [
-          "jsr:@spy4x/platform@1.154.0",
-          "jsr:@spy4x/server@1.149.0",
-          "npm:@deno/vite-plugin@2.0.4",
-          "npm:@tailwindcss/vite@4.1.18",
-          "npm:preact@10.29.8",
-          "npm:tailwindcss@4.1.18",
-          "npm:vite@7.3.8"
+          "npm:preact@10.29.8"
         ]
       },
       "apps/spa": {
         "dependencies": [
-          "npm:@deno/vite-plugin@2.0.4",
-          "npm:@preact/preset-vite@2.10.6",
-          "npm:@tailwindcss/vite@4.1.18",
           "npm:fake-indexeddb@6.2.5",
-          "npm:happy-dom@21.0.4",
-          "npm:preact-render-to-string@6.7.0",
-          "npm:tailwindcss@4.1.18",
-          "npm:vite@7.3.8"
-        ]
-      },
-      "libs/platform": {
-        "dependencies": [
-          "npm:happy-dom@21.0.4"
+          "npm:preact-render-to-string@6.7.0"
         ]
       },
       "libs/ui": {
         "dependencies": [
-          "npm:happy-dom@21.0.4",
           "npm:preact-render-to-string@6.7.0"
         ]
       }

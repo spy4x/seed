@@ -599,6 +599,19 @@
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
     "fflate": "npm:fflate@0.8.3",
 
+    // The build tools of apps/spa, apps/admin and apps/mpa; their build commands run `vite` by
+    // this name.
+    // @deno/vite-plugin 2.x resolves imports inside the Vite process. 1.x started one `deno info`
+    // process per import, about 80 at once: under a cap on processes and threads some could not
+    // start, the build failed with "Rollup failed to resolve import" and the rest never exited.
+    "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
+    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.6",
+    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "vite": "npm:vite@7.3.8",
+    // The browser DOM for tests.
+    "happy-dom": "npm:happy-dom@21.0.4",
+
     // Nothing imports it: postcss and @tailwindcss/node ask for `^1.2.1`, and the lock keeps
     // 1.2.1 (GHSA-68fv-2mgg-jv7q) until a direct pin makes Deno resolve both to this version.
     // Drop it once neither of them resolves to a version below 1.2.2 without it.
