@@ -38,6 +38,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
 | `test:files`                 | The file store against a Garage container of its own                                            |
+| `test:runtimes`              | The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey ([policy](runtime-policy.md)) |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
 | `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
@@ -48,10 +49,14 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | **Apps**                     |                                                                                                 |
 | `build`                      | Builds the SPA for production                                                                   |
 | `api:dev`, `api:prod`        | Starts the API, with or without reloading on change. Compose runs them                          |
+| `server:build`               | Bundles the API, the worker, the migration and the healthcheck into `dist/server`               |
+| `api:node`, `api:bun`        | Runs the API on Node or Bun, from that bundle                                                   |
+| `worker:node`, `worker:bun`  | Runs the worker on Node or Bun, from that bundle                                                |
 | `spa:dev`, `spa:build`       | Starts or builds the SPA                                                                        |
 | `admin:dev`, `admin:build`   | Starts or builds the admin app                                                                  |
 | `mpa:dev`, `mpa:build`       | Starts or builds the public website                                                             |
 | `mpa:start`, `mpa:check`     | Serves the built website, or checks it                                                          |
+| `mpa:node`, `mpa:bun`        | Builds the website and serves it on Node or Bun                                                 |
 | `changelog`                  | Reads the git history into `apps/mpa/changelog.json` for `/changelog`                           |
 | `lighthouse`                 | Measures the built website against its Lighthouse budget                                        |
 | `android:build`              | Builds the Android app's debug APK ([guide](android.md))                                       |
@@ -72,6 +77,10 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `demo-video`                 | Records the README's demo video into `media/demo`                                               |
 | `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))         |
 | `video:test`                 | Runs `video:cut` end to end on a generated clip; needs ffmpeg ([guide](video.md))               |
+| `video:send`                 | Sends a `video:cut` folder to a blog post as a draft ([guide](video.md))                        |
+| `blog:cover`                 | Makes the SVG cover of one of Seed's own posts with an AI command-line tool ([guide](../libs/server/blog/seed-posts/README.md)) |
+| `blog:social`                | Prints the LinkedIn, Telegram and X texts of one of Seed's own posts ([guide](../libs/server/blog/seed-posts/README.md)) |
+| `agent-bench`                | Runs a standard task with a fresh Claude Code agent and records its cost ([guide](../bench/README.md)) |
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
 | `update:ubuntu`              | Upgrades the packages of an Ubuntu server, with `sudo`                                          |
 
