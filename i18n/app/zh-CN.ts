@@ -453,6 +453,7 @@ export default {
   },
   "GroupMembers.you": "你",
   "GroupMembers.guest": "访客",
+  "GroupMembers.waitingForDeletion": "等待删除",
   "GroupMembers.lastSeen": "最近在线：<value>{when}</value>",
   "GroupMembers.saving": "正在保存…",
   "GroupMembers.actions": "{name}的操作",

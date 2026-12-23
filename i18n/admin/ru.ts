@@ -1824,6 +1824,7 @@ export default {
   "AdminGroup.about": "О группе",
   "AdminGroup.noMembers": "Участников нет.",
   "AdminGroup.blocked": "Заблокирован",
+  "AdminGroup.waitingForDeletion": "Ожидает удаления",
   "AdminGroup.you": "Вы",
   "AdminGroup.guest": "Гость",
   "AdminGroup.joined": "В группе с <when></when>",

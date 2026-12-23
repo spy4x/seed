@@ -162,13 +162,16 @@ export function canActOnMember(
   return operator.id !== member.id && member.userRole < operator.role
 }
 
-/** The members the group may go to: everyone but the owner whom the operator may act on. */
+/**
+ * The members the group may go to: everyone but the owner, and those waiting for deletion, whom
+ * the operator may act on.
+ */
 export function transferCandidates(
   operator: AdminGroupOperatorView,
   members: readonly AdminGroupMember[],
 ): AdminGroupMember[] {
   return members.filter((member) =>
-    member.role !== GroupRole.OWNER && canActOnMember(operator, member)
+    member.role !== GroupRole.OWNER && !member.waiting && canActOnMember(operator, member)
   )
 }
 
@@ -597,6 +600,9 @@ function Members(
                 <Badge text={t.t(`AdminGroup.guest`)} tone="neutral" variant="outline" />
               )}
               {member.blocked && <Badge text={t.t(`AdminGroup.blocked`)} tone="danger" />}
+              {member.waiting && (
+                <Badge text={t.t(`AdminGroup.waitingForDeletion`)} tone="warning" />
+              )}
               {member.id === operator.id && (
                 <Badge text={t.t(`AdminGroup.you`)} tone="neutral" variant="outline" />
               )}
