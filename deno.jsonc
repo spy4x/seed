@@ -275,8 +275,8 @@
       "description": "Builds, removes or explains the large load-test group of a tier (docs/load-tests.md)"
     },
     "video:admin": {
-      "command": "deno run -A docs/screenshots/admin-video.ts",
-      "description": "Records the website's admin panel video from a local stack"
+      "command": "bash infra/scripts/heavy.sh deno run -A docs/screenshots/admin-video.ts",
+      "description": "Records the website's admin panel video from a local stack, in a heavy.sh slot when the machine has one"
     },
     // reads the recording and writes its cut folder, which can be anywhere, hence -R and -W
     "video:cut": {
@@ -294,8 +294,8 @@
       "description": "Runs video:cut end to end on a generated clip with fake whisper-cli and claude; needs ffmpeg (CI step video)"
     },
     "demo-video": {
-      "command": "deno run -A media/demo/recipe/record.ts",
-      "description": "Records the README's demo video into media/demo; --encode re-encodes the last take (media/demo/recipe/README.md)"
+      "command": "bash infra/scripts/heavy.sh deno run -A media/demo/recipe/record.ts",
+      "description": "Records the README's demo video into media/demo, in a heavy.sh slot when the machine has one; --encode re-encodes the last take (media/demo/recipe/README.md)"
     },
     // reads .volumes to refuse starting the current Postgres beside an older version's unmoved data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
     "compose": {
