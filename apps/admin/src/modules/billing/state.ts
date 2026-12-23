@@ -191,6 +191,11 @@ export function createBillingState(
   const neverPaid = signal<NeverPaidState>({ page: null, list: null, pending: false, error: null })
   const customer = signal<BillingCustomerState>(NO_CUSTOMER)
   const dialog = signal<BillingDialogState>(NO_DIALOG)
+  /**
+   * The key of each group's free time the page left on its way. Free time adds up, so a dialog
+   * opened again sends the same key until the time went through, and the API gives it once.
+   */
+  const leftTime = new Map<string, string>()
   /** Bumped by every new wait, so an older poll stops. */
   let waitRun = 0
 
@@ -296,12 +301,17 @@ export function createBillingState(
 
     loadPayment,
 
-    /** Opens a dialog with a fresh idempotency key, which every try from it sends. */
+    /**
+     * Opens a dialog with a fresh idempotency key, which every try from it sends. Free time left on
+     * its way keeps its key.
+     */
     openDialog(next: AdminBillingDialogKind): void {
+      const { groupId } = customer.value
+      const leftKey = next === `time` && groupId ? leftTime.get(groupId) : undefined
       dialog.value = {
         dialog: next,
-        groupId: customer.value.groupId,
-        idempotencyKey: uuidV7(),
+        groupId,
+        idempotencyKey: leftKey ?? uuidV7(),
         error: null,
         pending: false,
       }
@@ -317,6 +327,10 @@ export function createBillingState(
      * The late answer finds its dialog gone and writes no error there.
      */
     leaveDialog(): void {
+      const { dialog: kind, groupId, idempotencyKey, pending } = dialog.value
+      if (pending && kind === `time` && groupId && idempotencyKey) {
+        leftTime.set(groupId, idempotencyKey)
+      }
       dialog.value = NO_DIALOG
     },
 
@@ -354,6 +368,7 @@ export function createBillingState(
         }
         return
       }
+      if (leftTime.get(groupId) === open.idempotencyKey) leftTime.delete(groupId)
       if (dialog.value === sent) dialog.value = NO_DIALOG
       toasts.success({
         body: actionDone(action, result.data, format()),

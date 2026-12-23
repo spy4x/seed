@@ -240,9 +240,10 @@ const OTHER_ID = `0199c3a0-0000-7000-8000-000000000002`
 const other = detail(BEFORE, { groupId: OTHER_ID, groupName: `Globex` })
 const CANCEL = { kind: `cancel`, when: `period_end`, note: `` } as const
 const REFUND = { kind: `refund`, paymentId: `pi_1`, note: `` } as const
+const TIME = { kind: `time`, length: `1m`, note: `` } as const
 
 /** The first customer's page with an action on its way: `answer` lets its POST return. */
-async function pendingAction(action: typeof CANCEL | typeof REFUND) {
+async function pendingAction(action: typeof CANCEL | typeof REFUND | typeof TIME) {
   let answer!: (value: AdminApiResult<unknown>) => void
   const held = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
   const { request, calls } = fakeRequest((path) =>
@@ -355,5 +356,46 @@ it(`refuses to close the dialog of an action that is on its way`, async () => {
   expect(state.dialog.value.dialog).toBe(`refund`)
   expect(state.dialog.value.pending).toBe(true)
   answer(ok({ detail: detail(BEFORE) }))
+  await late
+})
+
+it(`sends the free time left on its way with the same key again, until it went through`, async () => {
+  const { state, calls, answer, late } = await pendingAction(TIME)
+  const key = state.dialog.value.idempotencyKey
+  state.leaveDialog()
+  await state.loadCustomer(OTHER_ID)
+  state.openDialog(`time`)
+  expect(state.dialog.value.idempotencyKey).not.toBe(key)
+  state.leaveDialog()
+  await state.loadCustomer(GROUP_ID)
+  state.openDialog(`time`)
+  const again = state.act(TIME)
+  const posts = calls.filter((call) => call.method === `POST`)
+  expect(posts.map((call) => call.body?.idempotencyKey)).toEqual([key, key])
+  answer(ok({ detail: detail(AFTER) }))
+  await Promise.all([late, again])
+  state.openDialog(`time`)
+  expect(state.dialog.value.idempotencyKey).not.toBe(key)
+})
+
+it(`keeps the key of free time that failed after the page left the customer`, async () => {
+  const { state, answer, late } = await pendingAction(TIME)
+  const key = state.dialog.value.idempotencyKey
+  state.leaveDialog()
+  await state.loadCustomer(OTHER_ID)
+  answer(fail(0, `Something went wrong. Try again.`))
+  await late
+  await state.loadCustomer(GROUP_ID)
+  state.openDialog(`time`)
+  expect(state.dialog.value.idempotencyKey).toBe(key)
+})
+
+it(`gives a cancel opened again after leaving a fresh key`, async () => {
+  const { state, answer, late } = await pendingAction(CANCEL)
+  const key = state.dialog.value.idempotencyKey
+  state.leaveDialog()
+  state.openDialog(`cancel`)
+  expect(state.dialog.value.idempotencyKey).not.toBe(key)
+  answer(ok({ detail: detail(AFTER) }))
   await late
 })
