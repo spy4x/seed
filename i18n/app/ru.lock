@@ -180,6 +180,7 @@ Benchmark.keepInFront	4b2b2099d3c1bb85
 Benchmark.kept	323d36b47c8c5f6b
 Benchmark.lastStoppedBody	3098c419eedaac27
 Benchmark.lastStoppedTitle	a8ecb705dd567954
+Benchmark.loadFailed	8e7eced518c6b064
 Benchmark.measurements	3c7578035649a2b1
 Benchmark.memory	c3963aedaac6c83c
 Benchmark.milliseconds	116ebe129b0de952

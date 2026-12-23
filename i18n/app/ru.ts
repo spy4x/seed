@@ -2452,6 +2452,8 @@ export default {
   "Benchmark.title": "Бенчмарк",
   "Benchmark.subtitle": "Как большая группа работает на этом устройстве.",
   "Benchmark.opening": "Открываем бенчмарк…",
+  "Benchmark.loadFailed":
+    "Не удалось открыть бенчмарк. Перезагрузите страницу, чтобы попробовать снова.",
   "Benchmark.groupLabel": "Группа для измерения",
   "Benchmark.groupPlaceholder": "Выберите группу",
   "Benchmark.groupHint": "Запуск скачает на это устройство все заметки группы.",

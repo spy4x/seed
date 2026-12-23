@@ -8,6 +8,7 @@ import {
   withinBudget,
 } from "@ui/benchmark-screen.tsx"
 import { isProxyAnswer, isRefusal, isUnreachable } from "@spy4x/realtime/read-cache"
+import { type } from "arktype"
 
 /**
  * The benchmark's run, apart from the browser: the steps in order, what a failure or a stop
@@ -65,6 +66,8 @@ export interface BenchmarkTarget {
 export interface BenchmarkRecord {
   v: 1
   runId: string
+  /** The kind of build the run measured. */
+  build: "production" | "development"
   group: BenchmarkTarget
   startedAt: string
   /** The step that was about to run, or `null` once the run ended. */
@@ -73,6 +76,31 @@ export interface BenchmarkRecord {
   errors: { step: BenchmarkStepId; message: string }[]
   device: BenchmarkDevice
 }
+
+/** What `resultsLine` reads of a record a closed tab left behind, with its run unfinished. */
+const stoppedRecord = type({
+  v: `1`,
+  runId: `string`,
+  // Older v1 records did not capture the build.
+  "build?": `'production' | 'development'`,
+  startedAt: `string`,
+  group: { id: `string`, name: `string`, notes: `number | null` },
+  step: type.enumerated(...BENCHMARK_STEPS),
+  steps: type({
+    id: type.enumerated(...BENCHMARK_STEPS),
+    state: `'pending' | 'running' | 'done' | 'failed' | 'unavailable' | 'stopped'`,
+    "value?": `number`,
+    "quota?": `number`,
+    "kept?": `boolean`,
+  }).array(),
+  errors: type({ step: type.enumerated(...BENCHMARK_STEPS), message: `string` }).array(),
+  device: {
+    browser: `string`,
+    cores: `number | null`,
+    memory: `number | null`,
+    connection: `string | null`,
+  },
+})
 
 /** Where the record lives; the browser's is `localStorage`, which may refuse. */
 export interface RecordStore {
@@ -123,10 +151,11 @@ const UNITS: Partial<Record<BenchmarkStepId, string>> = {
 /**
  * The results as one line of JSON: English keys and raw units (milliseconds, bytes), so lines from
  * different devices and languages compare. It holds the group's name and size, the measures, the
- * device's facts and every error in full; nothing about the person.
+ * device's facts and the build when known. Each error includes its message and stack with
+ * ids replaced by `<id>`. The line contains nothing about the person.
  */
 export function resultsLine(
-  record: BenchmarkRecord,
+  record: BenchmarkRecord | typeof stoppedRecord.infer,
   end: { durationMs?: number; stoppedAt?: BenchmarkStepId },
 ): string {
   const measures: Record<string, unknown> = {}
@@ -144,6 +173,7 @@ export function resultsLine(
   return JSON.stringify({
     v: 1,
     runId: record.runId,
+    build: record.build,
     startedAt: record.startedAt,
     ...(end.durationMs === undefined ? {} : { durationMs: Math.round(end.durationMs) }),
     ...(end.stoppedAt === undefined ? {} : { stoppedAt: end.stoppedAt }),
@@ -155,9 +185,15 @@ export function resultsLine(
       memoryGb: record.device.memory,
       connection: record.device.connection,
     },
-    errors: record.errors,
+    errors: record.errors.map(({ step, message }) => ({
+      step,
+      message: message.replace(UUID, `<id>`),
+    })),
   })
 }
+
+/** An id of any UUID version: the results line is shared, so no error carries one. */
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 
 /** Every step not started yet. */
 export function pendingSteps(): BenchmarkStep[] {
@@ -172,10 +208,8 @@ export function stoppedRun(store: RecordStore): BenchmarkStoppedRun | null {
   const text = store.read()
   if (text === null) return null
   try {
-    const record = JSON.parse(text) as BenchmarkRecord
-    if (record.v !== 1 || record.step === null || !BENCHMARK_STEPS.includes(record.step)) {
-      throw new Error(`no unfinished run`)
-    }
+    const record = stoppedRecord(JSON.parse(text))
+    if (record instanceof type.errors) throw new Error(record.summary)
     return {
       step: record.step,
       group: record.group.name,
@@ -200,6 +234,7 @@ export interface BenchmarkOutcome {
 /** What {@link runBenchmark} takes. */
 export interface RunOptions {
   runId: string
+  build: BenchmarkRecord["build"]
   group: BenchmarkTarget
   device: BenchmarkDevice
   measures: Measures
@@ -224,6 +259,7 @@ export async function runBenchmark(options: RunOptions): Promise<BenchmarkOutcom
   const record: BenchmarkRecord = {
     v: 1,
     runId: options.runId,
+    build: options.build,
     group: options.group,
     startedAt: (options.startedAt ?? new Date()).toISOString(),
     step: null,
@@ -264,7 +300,8 @@ export async function runBenchmark(options: RunOptions): Promise<BenchmarkOutcom
         break
       }
       const reason = failReason(error, options.online())
-      record.errors.push({ step: id, message: String((error as Error)?.stack ?? error) })
+      const message = String((error as Error)?.stack ?? error)
+      record.errors.push({ step: id, message: message.replace(UUID, `<id>`) })
       set(index, { id, state: "failed" })
       failure ??= { step: id, reason }
       ended = "failed"

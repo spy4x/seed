@@ -272,7 +272,8 @@ deno task e2e:local        # browser tests on a stack of its own (docs/browser-t
 
 Integration tests need a throwaway Postgres and Valkey (Valkey requires a password, as in
 production). One task starts both from CI's images on spare ports with throw-away passwords, runs
-the tests and removes both containers and their volumes when it ends, fails or is stopped:
+the tests and removes both containers when it ends, fails or is stopped. Their data stays in memory
+(up to 2 GB for Postgres):
 
 ```bash
 deno task test:integration:throwaway                                          # every file

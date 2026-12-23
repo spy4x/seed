@@ -106,11 +106,18 @@ const settle = () =>
  */
 async function openGroup(
   moduleIds: ReadonlySet<string> | null,
-  { opened, groupFails = false }: { opened?: AdminContext["opened"]; groupFails?: boolean } = {},
+  { opened, groupFails = false, gift, demoAdmin }: {
+    demoAdmin?: AdminContext["demoAdmin"]
+    opened?: AdminContext["opened"]
+    groupFails?: boolean
+    /** The answer to the gift's read; left out, it fails like any other path. */
+    gift?: AdminApiResult<unknown>
+  } = {},
 ) {
   const paths: string[] = []
   const request = ((path: string) => {
     paths.push(path)
+    if (gift && path === `/api/admin/billing/${GROUP_ID}/gift`) return Promise.resolve(gift)
     return Promise.resolve(
       path === `/api/admin/groups/${GROUP_ID}` && !groupFails
         ? { ok: true, status: 200, data: detail }
@@ -124,6 +131,7 @@ async function openGroup(
     signedOut: () => {},
     toasts: createToastStore(),
     operator: { id: 7, role: UserRole.OPERATOR } as User,
+    demoAdmin,
     navigate: memory.navigate,
     leaveGuard: createLeaveGuard(),
     personTabs: [],
@@ -259,5 +267,51 @@ describe(`one group's page in the admin app`, () => {
     })
 
     expect(opened).toEqual([])
+  })
+
+  it(`reads the gift with billing listed, shows it, and offers an operator its end`, async () => {
+    const gift = {
+      id: `0199c3a0-0000-7000-8000-000000000009`,
+      planId: `pro`,
+      reason: `Family and friends`,
+      givenBy: null,
+      givenAt: `2026-10-20T10:00:00.000Z`,
+      endsAt: null,
+    }
+    const demoAdmin = signal<boolean | undefined>(undefined)
+    const { paths } = await openGroup(new Set([`groups`, `billing`]), {
+      gift: { ok: true, status: 200, data: { gift } },
+      demoAdmin,
+    })
+
+    expect(asked(paths, `/gift`)).toEqual([`/api/admin/billing/${GROUP_ID}/gift`])
+    expect(document.querySelector(`[data-e2e=admin-group-gift]`)?.textContent)
+      .toContain(`Family and friends`)
+    const canEnd = () => document.querySelector(`[data-e2e=admin-group-end-gift-open]`) !== null
+    expect(canEnd()).toBe(false)
+    await act(() => {
+      demoAdmin.value = true
+    })
+    expect(canEnd()).toBe(false)
+    await act(() => {
+      demoAdmin.value = false
+    })
+    expect(canEnd()).toBe(true)
+  })
+
+  it(`shows no gift and no gift action when billing is off or the read fails, and keeps the page`, async () => {
+    for (const status of [404, 500]) {
+      await openGroup(new Set([`groups`, `billing`]), {
+        gift: { ok: false, status, error: { status, message: `Billing is not set up` } },
+      })
+      expect(document.querySelector(`[data-e2e=admin-group-title]`)?.textContent).toBe(`Family`)
+      expect(document.querySelector(`[data-e2e=admin-group-gift]`)).toBe(null)
+      expect(document.querySelector(`[data-e2e=admin-group-end-gift-open]`)).toBe(null)
+      expect(document.querySelector(`[data-e2e=admin-group-gift-open]`)).toBe(null)
+      expect(document.body.textContent).not.toContain(`Billing is not set up`)
+      await act(() => render(null, root!))
+      document.body.innerHTML = ``
+      root = null
+    }
   })
 })

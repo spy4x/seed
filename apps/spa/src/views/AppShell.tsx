@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useSignal } from "@preact/signals"
 import { matchRoute, useLocation, useRouter, useSearch } from "wouter-preact"
 import { useFormat } from "@spy4x/preact-ui/format"
-import { canManageBilling, canMutateNotes, canViewActivity } from "@domain/groups"
+import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
 import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
@@ -197,7 +197,7 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
  */
 function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
   const store = newNoteStore
-  const writable = groupsStore.groups.value.filter((group) => canMutateNotes(group.role))
+  const writable = groupsStore.groups.value.filter((group) => canWrite(group.role))
   const selected = selectionStore.groupId.value
   const targetId = store.groupId.value ??
     (writable.some((group) => group.id === selected)
@@ -344,7 +344,7 @@ export function AppShell(
     searchNotes,
     groups,
     currentGroup: current
-      ? { id: current.id, name: current.name, canWrite: canMutateNotes(current.role) }
+      ? { id: current.id, name: current.name, canWrite: canWrite(current.role) }
       : null,
     online: wsStatus === "open",
     pageCommands: pageCommands(t, {

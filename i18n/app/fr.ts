@@ -2423,6 +2423,7 @@ export default {
   "Benchmark.title": "Benchmark",
   "Benchmark.subtitle": "Les performances d’un grand groupe sur cet appareil.",
   "Benchmark.opening": "Ouverture du benchmark…",
+  "Benchmark.loadFailed": "Impossible d’ouvrir le benchmark. Rechargez la page pour réessayer.",
   "Benchmark.groupLabel": "Groupe à mesurer",
   "Benchmark.groupPlaceholder": "Choisir un groupe",
   "Benchmark.groupHint": "Le test télécharge toutes les notes du groupe sur cet appareil.",

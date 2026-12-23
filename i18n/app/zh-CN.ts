@@ -1925,6 +1925,7 @@ export default {
   "Benchmark.title": "性能测试",
   "Benchmark.subtitle": "大型群组在这台设备上的表现。",
   "Benchmark.opening": "正在打开性能测试…",
+  "Benchmark.loadFailed": "无法打开性能测试。请重新加载页面后再试。",
   "Benchmark.groupLabel": "要测试的群组",
   "Benchmark.groupPlaceholder": "选择群组",
   "Benchmark.groupHint": "测试会把群组中的所有笔记下载到这台设备上。",
