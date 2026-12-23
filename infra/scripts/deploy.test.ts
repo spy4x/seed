@@ -201,8 +201,10 @@ Deno.test("planDeploy builds, switches, then creates the web push keys before st
 })
 
 Deno.test("planDeploy removes dangling images after the app starts, with the env file's engine", () => {
-  // Docker counts an image pulled by digest as dangling, so only the ones Compose built go.
-  const docker = "docker image prune --force --filter label=com.docker.compose.project"
+  // Docker counts an image pulled by digest as dangling, so only the ones Compose built go. Its
+  // classic builder sets no project label, only its own.
+  const docker = "docker image prune --force --filter label=com.docker.compose.project && " +
+    "docker image prune --force --filter label=com.docker.compose.image.builder=classic"
   const cases = [
     [undefined, docker],
     ["docker", docker],

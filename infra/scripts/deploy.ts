@@ -498,16 +498,18 @@ export function planDeploy(
     // Each build leaves the previous images untagged; without this the server's disk fills over
     // months. Dangling ones only, never `--all`: an off profile's images stay for its next start.
     // Docker also calls an image pulled by digest dangling, so without the filter each deploy
-    // deletes the images CI on the same host uses, gigabytes it then pulls again. Compose labels
-    // every image it builds. Podman keeps images pulled by digest, and not every compose tool it
-    // runs sets that label.
+    // deletes the images CI on the same host uses, gigabytes it then pulls again. Compose labels the
+    // images it builds: with its project, or, by its classic builder (no buildx), with that builder.
+    // Two commands, because an image must match every label filter of one prune. Podman keeps images
+    // pulled by digest, and not every compose tool it runs sets these labels.
     {
       label: "Removing unused images",
       command: "ssh",
       args: [
         server,
         containerProvider(values) === "docker"
-          ? "docker image prune --force --filter label=com.docker.compose.project"
+          ? "docker image prune --force --filter label=com.docker.compose.project && " +
+            "docker image prune --force --filter label=com.docker.compose.image.builder=classic"
           : "podman image prune --force",
       ],
       optional: true,
