@@ -54,15 +54,17 @@ labels:
 
 variables:
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
-  # `deno task e2e:local` runs (infra/scripts/e2e-local*, heavy.sh) and those it starts (the
-  # migration, the web push keys, the run's own database), the manifests, the lockfile and this
-  # file. A pull request that changes none of them (a backup script, a guide) skips `e2e-smoke`.
+  # `deno task e2e:local` runs (infra/scripts/e2e-local*, close-fds.sh, heavy.sh) and those it
+  # starts (the migration, the web push keys, the run's own database), the manifests, the lockfile
+  # and this file. A pull request that changes none of them (a backup script, a guide) skips
+  # `e2e-smoke`.
   - &smoke_paths
     - apps/**
     - libs/**
     - i18n/**
     - e2e/**
     - infra/scripts/e2e-local*
+    - infra/scripts/close-fds.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
