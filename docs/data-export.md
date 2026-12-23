@@ -67,6 +67,8 @@ It holds only what is about the person or made by them, never another person's d
 - their newsletter subscriptions, without the unsubscribe key;
 - the imports they started in groups they still belong to: the file's name and size and what
   the import saved, never the file or its rows;
+- the feedback they sent from the app: the message, rating, consent to quote, page and when an
+  operator marked it done, never which operator;
 - their blog posts and their earlier exports.
 
 Notes in a group they left stay out, because they can no longer read them in the app either.

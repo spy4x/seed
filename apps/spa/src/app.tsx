@@ -73,6 +73,7 @@ import { invitationsStore } from "./state/invitations.ts"
 import { onboardingStore } from "./state/onboarding.ts"
 import { preferencesState } from "./state/preferences.ts"
 import { newNoteStore } from "./state/new-note.ts"
+import { feedbackStore } from "./state/feedback.ts"
 import { billingStore } from "./state/billing.ts"
 import { NoteEditorView } from "./views/NoteEditorView.tsx"
 import { NotesView } from "./views/NotesView.tsx"
@@ -409,6 +410,7 @@ export function App() {
       onboardingStore.reset()
       preferencesState.reset()
       newNoteStore.reset()
+      feedbackStore.reset()
       importsStore.reset()
       overviewStore.reset()
       return
