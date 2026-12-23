@@ -24,7 +24,7 @@ import { Pagination } from "@spy4x/preact-ui/pagination"
 import { RadioGroup } from "@spy4x/preact-ui/radio"
 import { Tabs } from "@spy4x/preact-ui/tabs"
 import { Timeline, type TimelineTone } from "@spy4x/preact-ui/timeline"
-import { BillingStatus } from "@domain/billing"
+import { type AdminBillingGift, BillingStatus, type Plan, PLANS } from "@domain/billing"
 import {
   ADMIN_GROUP_FILE_SEARCH_MAX_LENGTH,
   ADMIN_GROUP_TRANSFER_ROLE,
@@ -42,6 +42,14 @@ import {
 } from "@domain/groups"
 import { ADMIN_PICTURE_PATH, pictureUrl, type UserRole } from "@domain/identity"
 import { ADMIN_BILLING_PATHS } from "./admin-billing-list.tsx"
+import {
+  type AdminGroupGiftAction,
+  type AdminGroupGiftDialog,
+  giftActions,
+  GiftDialog,
+  GiftFacts,
+  paidPlans,
+} from "./admin-group-gift.tsx"
 import { ADMIN_PATHS } from "./admin-frame.tsx"
 import {
   ADMIN_GROUP_PATHS,
@@ -68,12 +76,15 @@ export interface AdminGroupOperatorView {
   role: UserRole
 }
 
-/** The dialog open on the group's page: which action, and on whom. */
-export type AdminGroupDialog =
+/** A dialog of the group's own routes: which action, and on whom. */
+type GroupDialog =
   | { kind: "remove"; userId: number }
   | { kind: "revoke"; invitationId: string }
   | { kind: "transfer" }
   | { kind: "removeFile"; fileId: string }
+
+/** The dialog open on the group's page: which action, and on whom. */
+export type AdminGroupDialog = GroupDialog | AdminGroupGiftDialog
 
 /** An action the operator confirmed, with everything the API needs for it. */
 export type AdminGroupAction =
@@ -81,6 +92,7 @@ export type AdminGroupAction =
   | { kind: "revoke"; invitationId: string }
   | { kind: "transfer"; userId: number }
   | { kind: "removeFile"; fileId: string }
+  | AdminGroupGiftAction
 
 /** The group page's tabs, in order. */
 export const ADMIN_GROUP_TABS = [`members`, `invitations`, `files`, `activity`] as const
@@ -225,6 +237,15 @@ export interface AdminGroupScreenProps {
    * can be neither shown nor removed, and `tab: "files"` shows the Members tab. Left out: on.
    */
   filesOn?: boolean
+  /**
+   * The group's active gift of a paid plan, `null` for none, or left out while it is unknown:
+   * billing off, still loading, or not read. Unknown, the page shows no gift and no gift action.
+   */
+  gift?: AdminBillingGift | null
+  /** The public demo and unidentified accounts can read gifts but cannot act on them. */
+  demoAdmin?: boolean
+  /** The plan catalog a gift is chosen from: `PLANS` unless a test passes its own. */
+  plans?: readonly Plan[]
   navigate?: Navigate
 }
 
@@ -264,14 +285,39 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
   const canTransfer = !deleted && operator.role >= ADMIN_GROUP_TRANSFER_ROLE &&
     operator.id !== group.owner.id && (owner === undefined || owner.userRole < operator.role) &&
     candidates.length > 0
-  const menu = canTransfer && (
-    <DropdownItem
-      dataE2E="admin-group-transfer-open"
-      onClick={() => props.onOpenDialog({ kind: `transfer` })}
-    >
-      {t.t(`AdminGroup.transfer`)}
-    </DropdownItem>
+  const plans = props.plans ?? PLANS
+  const writable = props.demoAdmin === false
+  const gifts = giftActions(detail, operator, writable ? props.gift : undefined, plans)
+  const menu = (canTransfer || gifts.give || gifts.end) && (
+    <>
+      {gifts.give && (
+        <DropdownItem
+          dataE2E="admin-group-gift-open"
+          onClick={() => props.onOpenDialog({ kind: `gift` })}
+        >
+          {t.t(`AdminGroupGift.give`)}
+        </DropdownItem>
+      )}
+      {gifts.end && (
+        <DropdownItem
+          dataE2E="admin-group-end-gift-open"
+          onClick={() => props.onOpenDialog({ kind: `endGift` })}
+        >
+          {t.t(`AdminGroupGift.end`)}
+        </DropdownItem>
+      )}
+      {canTransfer && (
+        <DropdownItem
+          dataE2E="admin-group-transfer-open"
+          onClick={() => props.onOpenDialog({ kind: `transfer` })}
+        >
+          {t.t(`AdminGroup.transfer`)}
+        </DropdownItem>
+      )}
+    </>
   )
+  // A retired plan can still have a gift record but no longer grants access.
+  const planId = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id ?? group.planId
   const pending = detail.invitations.filter((invitation) => invitation.state === `pending`)
 
   const tabs = [
@@ -328,8 +374,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               : <Badge text={t.t(`AdminGroup.active`)} tone="success" />}
           </span>
           <Badge
-            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, group.planId) })}
-            tone={group.planId === `free` ? `neutral` : `primary`}
+            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId) })}
+            tone={planId === `free` ? `neutral` : `primary`}
             variant="outline"
           />
           {detail.billing && (
@@ -471,6 +517,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
             ]}
           />
         </div>
+        {props.gift && <GiftFacts gift={props.gift} plans={plans} />}
         {deleted && (
           <Notice tone="danger" data-e2e="admin-group-deleted-notice">
             <Rich
@@ -495,7 +542,19 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
         tabDataE2E="admin-group-tab"
       />
 
-      {props.dialog && (
+      {writable && (props.dialog?.kind === `gift` || props.dialog?.kind === `endGift`) && (
+        <GiftDialog
+          dialog={props.dialog}
+          group={group.name}
+          gift={props.gift}
+          plans={plans}
+          actionError={props.actionError}
+          pending={props.pending}
+          onAction={props.onAction}
+          onClose={props.onCloseDialog}
+        />
+      )}
+      {props.dialog && props.dialog.kind !== `gift` && props.dialog.kind !== `endGift` && (
         <ActionDialog
           {...props}
           dialog={props.dialog}
@@ -1040,7 +1099,7 @@ function Activity({ events }: { events: readonly AdminGroupActivityEvent[] }): J
 /** Each dialog's copy, in the operator's language: its title, what it does, and its button. */
 function dialogCopy(
   t: Translator<string>,
-  dialog: AdminGroupDialog,
+  dialog: GroupDialog,
   detail: AdminGroupDetail,
   files: AdminGroupFiles | null,
 ): { title: ComponentChildren; text: ComponentChildren; submit: string; busy: string } {
@@ -1104,7 +1163,7 @@ function dialogCopy(
 function ActionDialog(
   { dialog, detail, files, candidates, actionError, pending, onAction, onCloseDialog }:
     & AdminGroupScreenProps
-    & { dialog: AdminGroupDialog; detail: AdminGroupDetail; candidates: AdminGroupMember[] },
+    & { dialog: GroupDialog; detail: AdminGroupDetail; candidates: AdminGroupMember[] },
 ): JSX.Element {
   const t = useAdminText()
   const copy = dialogCopy(t, dialog, detail, files)

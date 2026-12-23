@@ -20,6 +20,8 @@ export interface AdminContext {
   toasts: ToastStore
   /** The signed-in operator. */
   operator: User
+  /** Whether this is the public demo account. Unknown until the shell can identify it. */
+  demoAdmin?: ReadonlySignal<boolean | undefined>
   /**
    * The router's `navigate`, asking first while a page holds unsaved changes
    * (`@platform/leave.ts`). A page's `UnsavedGuard` takes the router's own `navigate` instead (`useLocation`).
