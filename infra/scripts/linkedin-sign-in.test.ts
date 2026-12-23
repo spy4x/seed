@@ -14,7 +14,9 @@ describe(`linkedin:sign-in`, () => {
 
   it(`says LinkedIn's own reason when the owner declined`, () => {
     const declined = callback(`error=user_cancelled_login&error_description=The+member+declined`)
-    expect(callbackCode(declined, `s1`)).toEqual({ problem: `LinkedIn refused: The member declined` })
+    expect(callbackCode(declined, `s1`)).toEqual({
+      problem: `LinkedIn refused: The member declined`,
+    })
   })
 
   it(`prints the token, its expiry as ISO and the member id as env lines`, () => {

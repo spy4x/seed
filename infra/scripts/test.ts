@@ -91,6 +91,7 @@ export const GROUPS: TestGroup[] = [
       `tests/api-operation-budget.test.ts`,
       `tests/api-spa-switch.test.ts`,
       `tests/brand-fonts.test.ts`,
+      `tests/ci-browser-paths.test.ts`,
       `tests/ci-browser-tests.test.ts`,
       `tests/ci-runtimes.test.ts`,
       `tests/compose-admin.test.ts`,
@@ -187,6 +188,10 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
     paths: [`infra/scripts/heavy.test.ts`],
+  },
+  {
+    flags: [`--allow-read=docs/deploy.md,tests`, `--allow-write=tests`, `--allow-run=sh`],
+    paths: [`tests/deploy-keys.test.ts`],
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
@@ -314,6 +319,7 @@ export const RUN_ALL = [
   `libs/server/blog/seed-posts`,
   `e2e/fixtures`,
   `apps/mpa/testdata`,
+  `infra/scripts/db-migrate.ts`, // The migration test launches this in a subprocess.
   `infra/scripts/test.ts`,
   `infra/scripts/test-integration.ts`,
 ]
@@ -467,7 +473,7 @@ export interface Totals {
   steps: number
 }
 
-const ANSI = /\x1b\[[0-9;]*m/g
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, `g`)
 
 /** Adds up the counts of every `ok | … passed …` or `FAILED | …` line in `output`. */
 export function totalsOf(output: string): Totals {
@@ -600,8 +606,7 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
     return 2
   }
   const started = performance.now()
-  const args = (group: TestGroup) =>
-    testArgs(group, group.paths, extra, related)
+  const args = (group: TestGroup) => testArgs(group, group.paths, extra, related)
   const run = (group: TestGroup) => () => capture(args(group))
   const parallel = GROUPS.filter((group) => !group.serial)
   const serial = GROUPS.filter((group) => group.serial)

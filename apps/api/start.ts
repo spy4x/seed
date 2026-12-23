@@ -1,7 +1,7 @@
 import { ShutdownSignalError } from "@spy4x/platform/server/shutdown-signal"
 
 /**
- * The address the API listens on: `API_HOST` (default `0.0.0.0`) and `API_PORT` (default `8000`).
+ * The address the API listens on: `API_HOST` (default `127.0.0.1`) and `API_PORT` (default `8000`).
  * Throws when `API_PORT` is not an integer from 0 to 65535.
  */
 export function apiListenAddress(
@@ -11,7 +11,7 @@ export function apiListenAddress(
   if (!Number.isInteger(port) || port < 0 || port > 65_535) {
     throw new Error(`API_PORT must be a port number, got "${env.get(`API_PORT`)}"`)
   }
-  return { hostname: env.get(`API_HOST`) || `0.0.0.0`, port }
+  return { hostname: env.get(`API_HOST`) || `127.0.0.1`, port }
 }
 
 /**
