@@ -73,7 +73,6 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))         |
 | `video:test`                 | Runs `video:cut` end to end on a generated clip; needs ffmpeg ([guide](video.md))               |
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
-| `update:ubuntu`              | Upgrades the packages of an Ubuntu server, with `sudo`                                          |
 
 `init` generates these secrets (`SECRETS` in `infra/scripts/init.ts`): `KV_PASSWORD`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `GARAGE_RPC_SECRET`, `GRAFANA_PASS`,
