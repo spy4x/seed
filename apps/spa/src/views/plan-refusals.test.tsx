@@ -10,6 +10,8 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
+import { Router } from "wouter-preact"
+import { memoryLocation } from "wouter-preact/memory-location"
 import type { ApiResult } from "@spy4x/platform/api"
 import type { Plan } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
@@ -18,15 +20,25 @@ import {
   TEST_PRO_PLAN,
   testLimits,
 } from "../../../../libs/domain/billing/test-plans.ts"
-import { createBillingStore } from "../state/billing.ts"
+import { billingStore, createBillingStore, refusalsBillingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { GroupBillingView } from "./BillingViews.tsx"
 import { type PlanRefusalSources, usePlanRefusals } from "./plan-refusals.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
-const own = { document: globalThis.document }
+const own = {
+  document: globalThis.document,
+  location: globalThis.location,
+  history: globalThis.history,
+  fetch: globalThis.fetch,
+}
 
 beforeAll(() => {
-  Object.assign(globalThis, { document: window.document })
+  Object.assign(globalThis, {
+    document: window.document,
+    location: window.location,
+    history: window.history,
+  })
 })
 
 afterAll(async () => {
@@ -67,8 +79,8 @@ afterEach(async () => {
   groupsStore.groups.value = []
 })
 
-/** The person's groups, `HOME` at `changeSequence` and `WORK` at 1. */
-function setGroups(changeSequence = `1`): void {
+/** The person's groups, `HOME` at `changeSequence` and `WORK` at `workSequence`. */
+function setGroups(changeSequence = `1`, workSequence = `1`): void {
   const group = {
     role: GroupRole.OWNER,
     authorizationRevision: `1`,
@@ -76,7 +88,7 @@ function setGroups(changeSequence = `1`): void {
   }
   groupsStore.groups.value = [
     { ...group, id: HOME, name: `Home`, changeSequence },
-    { ...group, id: WORK, name: `Work`, changeSequence: `1` },
+    { ...group, id: WORK, name: `Work`, changeSequence: workSequence },
   ]
 }
 
@@ -169,5 +181,80 @@ describe("usePlanRefusals", () => {
     await reads[1].answer(TEST_PRO_PLAN.id)
     await reads[0].answer(TEST_FREE_PLAN.id)
     expect(shown()).toEqual([`offered`])
+  })
+})
+
+describe("the Billing tab of a group other than the one the shell asks about", () => {
+  /** Asks about HOME, as `AppShell` does for the selected group, over the app's own stores. */
+  function Shell() {
+    const refused = usePlanRefusals(HOME, { plans: PLANS }).notes
+    return (
+      <>
+        <p>{refused ? `refused` : `offered`}</p>
+        <GroupBillingView groupId={WORK} groupName="Work" memberCount={1} ownerName={null} />
+      </>
+    )
+  }
+
+  /** Each group's billing reads the server got, by group id. */
+  let reads: string[] = []
+
+  /** Opens WORK's Billing tab: HOME is on the free plan, WORK on the paid one. */
+  async function openWork(): Promise<void> {
+    reads = []
+    globalThis.fetch = (input) => {
+      const groupId = /groups\/([^/]+)\/billing$/.exec(String(input))?.[1]
+      if (!groupId) {
+        const error = { code: `not_found`, message: `No.` }
+        return Promise.resolve(Response.json({ error }, { status: 404 }))
+      }
+      reads.push(groupId)
+      const planId = groupId === HOME ? TEST_FREE_PLAN.id : TEST_PRO_PLAN.id
+      return Promise.resolve(Response.json({ billing: { ...BILLING, planId } }))
+    }
+    setGroups()
+    root = window.document.createElement("div") as unknown as HTMLElement
+    const { hook } = memoryLocation({ path: `/groups/${WORK}/billing` })
+    await act(() =>
+      render(
+        <Router hook={hook}>
+          <Shell />
+        </Router>,
+        root!,
+      )
+    )
+    await settle()
+  }
+
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+  /** The plan the Billing tab shows, or `undefined` while it shows none. */
+  const plan = () => root!.querySelector(`[data-e2e=billing-plan]`)?.getAttribute(`data-plan`)
+
+  afterEach(() => {
+    globalThis.fetch = own.fetch
+    billingStore.reset()
+    refusalsBillingStore.reset()
+  })
+
+  it("shows its plan when opened by address", async () => {
+    await openWork()
+    expect([...reads].sort()).toEqual([HOME, WORK])
+    expect(plan()).toBe(TEST_PRO_PLAN.id)
+  })
+
+  it("still shows its plan after the shell's group is read again", async () => {
+    await openWork()
+    await act(() => setGroups(`2`))
+    await settle()
+    expect(reads.filter((id) => id === HOME)).toHaveLength(2)
+    expect(plan()).toBe(TEST_PRO_PLAN.id)
+  })
+
+  it("leaves the shell's refusals in place when its own billing is read again", async () => {
+    await openWork()
+    await act(() => setGroups(`1`, `2`))
+    await settle()
+    expect(reads.filter((id) => id === WORK)).toHaveLength(2)
+    expect(shown()[0]).toBe(`refused`)
   })
 })

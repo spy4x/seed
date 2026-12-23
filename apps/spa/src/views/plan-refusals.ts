@@ -7,13 +7,13 @@ import {
   PLANS,
   plansMayRefuse,
 } from "@domain/billing"
-import { billingStore } from "../state/billing.ts"
+import { refusalsBillingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 
 /** Where {@link usePlanRefusals} reads; tests pass their own catalog and billing store. */
 export interface PlanRefusalSources {
   plans?: readonly Plan[]
-  billing?: typeof billingStore
+  billing?: typeof refusalsBillingStore
 }
 
 /**
@@ -22,7 +22,7 @@ export interface PlanRefusalSources {
  * answer of its latest read.
  */
 let reading:
-  | { billing: typeof billingStore; groupId: string; changeSequence: string | undefined }
+  | { billing: typeof refusalsBillingStore; groupId: string; changeSequence: string | undefined }
   | null = null
 
 /**
@@ -36,7 +36,7 @@ let reading:
  */
 export function usePlanRefusals(
   groupId: string | null,
-  { plans = PLANS, billing = billingStore }: PlanRefusalSources = {},
+  { plans = PLANS, billing = refusalsBillingStore }: PlanRefusalSources = {},
 ): PlanRefusals {
   const asks = groupId !== null && plansMayRefuse(plans)
   const changeSequence = groupsStore.groups.value.find((group) => group.id === groupId)
