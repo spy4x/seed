@@ -901,8 +901,8 @@ Deno.test("a person holds at most the cap of live tokens, even when creates race
     const app = await buildApp(sql)
     const ada = await signUp(app, "ada@example.com")
     await fillTokens(app, ada, API_TOKENS_MAX - 2)
-    // Five at once: each check counts as a wrong password until it is found right, and five is
-    // how many the account lets through before it locks.
+    // Five at once: each check counts as a wrong password until it is found right, and an account
+    // gets five wrong ones before any wait (`PASSWORD_LOCK_POLICY`).
     const statuses = await Promise.all(
       Array.from({ length: 5 }, () => createStatus(app, ada, ada.groupId)),
     )
