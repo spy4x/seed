@@ -693,6 +693,15 @@ for (const [repository, example] of [[`no .env.example`, false], [`no DENO_VERSI
     }))
 }
 
+Deno.test(`a DENO_VERSION that is not a version never becomes a path`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `../2.9.7`)
+    const push = await pushFiles(repo, [`NOTES.md`])
+    expect(push.code).toBe(0)
+    expect(await repo.calls()).toEqual([FORMAT_CHECK])
+    expect(push.output).toContain(HOST_LINE)
+  }))
+
 Deno.test(`a host Deno other than DENO_VERSION downloads the pinned one and checks on it`, () =>
   withRepo(async (repo) => {
     await pinDeno(repo, `2.9.7`)

@@ -96,8 +96,9 @@ export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 # CI's Deno: another version formats some Markdown differently, so every mode runs on the version
 # DENO_VERSION in infra/envs/.env.example pins. A host with another one downloads it once into a
 # cache every checkout shares; the download goes to a temp name first, so a concurrent push never
-# runs half a binary. A failed download keeps the host's Deno and says so.
-want=$(sed -n 's/^DENO_VERSION=//p' infra/envs/.env.example 2>/dev/null)
+# runs half a binary. A failed download keeps the host's Deno and says so. The version becomes a
+# path, so only digits and dots count as one.
+want=$(sed -n 's/^DENO_VERSION=\([0-9][0-9.]*\)$/\1/p' infra/envs/.env.example 2>/dev/null)
 have=$(deno --version | sed -n '1s/^deno \([^ ]*\).*/\1/p')
 using=$have
 note=
