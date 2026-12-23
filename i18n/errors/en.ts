@@ -118,6 +118,8 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
   "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
+  "Reason.FEEDBACK_NOT_FOUND": "This feedback no longer exists.",
+  "Reason.FEEDBACK_RATE_LIMITED": "You've sent a lot of feedback today. Try again tomorrow.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
   "Reason.FILE_MISSING": "No file came through. Choose a file and try again.",
   "Reason.FILE_TOO_LARGE": "This file is too large.",
