@@ -225,7 +225,7 @@ export default {
   "HomeFeatures.websiteTitle": "Public website",
   "HomeFeatures.websiteLink": "What the website includes",
   "HomeFeatures.websiteText":
-    "This site is the example: a home page, pricing, legal pages and a newsletter, in nine languages.",
+    "This site is the example: a home page, pricing, legal pages, a blog with comments you approve first, and a newsletter, in nine languages.",
   "HomeFeatures.all": "All features, with screenshots and status",
   "HomeServer.text":
     "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Nothing bills you per request, so a traffic spike costs you nothing extra.",
@@ -681,7 +681,7 @@ export default {
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
-    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
+    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments under posts that an operator approves first, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
   "FeatureWebsite.fact5":
     "Contact links set in the admin panel, shown in the footer and the structured data",
   "FeatureWebsite.fact6":
@@ -800,7 +800,7 @@ export default {
   "AdminTour.newsletterText": "Who subscribed and what was sent. Export the list as CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Posts for the site in each language, from draft to published, posted to your channels automatically.",
+    "Posts for the site in each language, from draft to published, posted to your channels automatically. Readers' comments wait for your approval.",
   "AdminTour.contactLinks": "Contact links",
   "AdminTour.contactLinksText": "Where people reach you, in the site's footer, with no deploy.",
   "AdminTour.catalog": "Catalog",
@@ -1063,6 +1063,7 @@ export default {
   "Blog.morePosts": "More posts",
   "Blog.comments": "Comments",
   "Blog.commentByNobody": "A reader",
+  "Blog.writeComment": "Write a comment",
   "Blog.breadcrumb": "Breadcrumb",
   "PostFigure.noScript": "Shown with the post's numbers. Turn on JavaScript to try your own.",
   "PostFigure.rssLink": "Try it on the website: {link}",

@@ -152,10 +152,13 @@ const listing = (posts: PublicBlogPostSummary[]): Answers => ({
 })
 
 /** The website's blog routes behind its middleware, the home page beside them for the header. */
-async function blogSite(answers: Answers, { newsletter = true } = {}) {
+async function blogSite(
+  answers: Answers,
+  { newsletter = true, demoOrigin }: { newsletter?: boolean; demoOrigin?: string } = {},
+) {
   const api = fakeApi(answers)
   const handler = new App<State>()
-    .use(pageMiddleware(config, api.fetch, () => newsletter))
+    .use(pageMiddleware({ ...config, demoOrigin }, api.fetch, () => newsletter))
     .use(await blogLinkMiddleware(config, api.fetch))
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
@@ -1307,11 +1310,29 @@ describe("the comments under a post (#1818)", () => {
   }
   const items = (html: string) => html.match(/<article[^>]*data-e2e="blog-comment"/g) ?? []
 
-  it("shows no section when there are no comments", async () => {
-    const { status, body } = await page(withComments([]))
+  /** The addresses of the "Write a comment" links inside the comments section. */
+  const writeLinks = (html: string) =>
+    [...html.slice(html.indexOf(`data-e2e="blog-comments"`)).matchAll(/<a [^>]*>/g)]
+      .map(([tag]) => tag)
+      .filter((tag) => tag.includes(`data-umami-event="blog-write-comment"`))
+      .map((tag) => tag.match(/href="([^"]*)"/)?.[1])
+  const WRITE = `${config.apiOrigin}/blog/cron-jobs/comment`
 
-    expect(status).toBe(200)
-    expect(body).not.toContain(`blog-comments`)
+  it("links to the app's comment page under a post with no comments and with some (#2028)", async () => {
+    for (const list of [[], [comment(1)]]) {
+      const { status, body } = await page(withComments(list))
+
+      expect(status).toBe(200)
+      expect(body).toMatch(/<h2 id="post-comments"[^>]*>\s*Comments\s*<\/h2>/)
+      expect(items(body)).toHaveLength(list.length)
+      expect(writeLinks(body)).toEqual([WRITE])
+    }
+  })
+
+  it("writes on the app, never on a demo with a host of its own", async () => {
+    const { get } = await blogSite(withComments([]), { demoOrigin: `https://demo.example.com` })
+
+    expect(writeLinks((await get(`/blog/cron-jobs`)).body)).toEqual([WRITE])
   })
 
   it("lists every comment as given, oldest first, under the post and before the newsletter", async () => {
@@ -1377,33 +1398,35 @@ describe("the comments under a post (#1818)", () => {
     expect(items(body)).toHaveLength(200)
   })
 
-  it("shows the post without the section, and warns, when the answer is malformed", async () => {
+  it("shows the post, no comment and the link, and warns, when the answer is malformed", async () => {
     const { status, body, warned } = await page(answers(() => Response.json({})))
 
     expect(status).toBe(200)
-    expect(body).not.toContain(`blog-comments`)
+    expect(items(body)).toEqual([])
+    expect(writeLinks(body)).toEqual([WRITE])
     expect(warned).toHaveLength(1)
     expect(warned[0]).toContain(PATH)
   })
 
-  it("shows the post without the section, and says nothing, when the post is no longer live (404)", async () => {
+  it("shows the post and no comment, and says nothing, when the post is no longer live (404)", async () => {
     const { status, body, warned } = await page(
       answers(() => Response.json({ error: `gone` }, { status: 404 })),
     )
 
     expect(status).toBe(200)
-    expect(body).not.toContain(`blog-comments`)
+    expect(items(body)).toEqual([])
     expect(warned).toEqual([])
   })
 
-  it("shows the post without the section, and warns with the status, when the API fails", async () => {
+  it("shows the post, no comment and the link, and warns with the status, when the API fails", async () => {
     for (const status of [500, 502]) {
       const { status: page200, body, warned } = await page(
         answers(() => Response.json({ error: `boom` }, { status })),
       )
 
       expect(page200).toBe(200)
-      expect(body).not.toContain(`blog-comments`)
+      expect(items(body)).toEqual([])
+      expect(writeLinks(body)).toEqual([WRITE])
       expect(warned).toHaveLength(1)
       expect(warned[0]).toContain(PATH)
       expect(warned[0]).toContain(String(status))
