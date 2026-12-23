@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { Hono, type MiddlewareHandler } from "hono"
+import { Hono } from "hono"
 import postgres from "postgres"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -24,6 +24,7 @@ import { GroupInvitationCreateCommand } from "@domain/groups"
 import { CommandBus } from "@spy4x/platform/cqrs"
 import { createGuestGate } from "../../apps/api/cqrs/guest-gate.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
@@ -89,32 +90,6 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
-}
-
-const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
-const allowed = () => Promise.resolve({ allowed: true, remaining: 1, retryAfterMs: 0 } as never)
-const openLimits: AuthRateLimits = {
-  strictByIp: passThrough,
-  strictByUser: passThrough,
-  otpByUser: passThrough,
-  guestStart: allowed,
-  guestSwitchTarget: allowed,
-  normal: passThrough,
-  thumbnail: passThrough,
-  resetCode: allowed,
-  resetByAddress: allowed,
-  emailCodeByAddress: allowed,
-  signUpCode: allowed,
-  signUpResend: allowed,
-  signInCode: allowed,
-  emailChangeByUser: allowed,
-  emailChangeByAddress: allowed,
-  deviceSignIn: allowed,
-}
-const openLockout = {
-  begin: () => Promise.resolve(0),
-  refund: () => Promise.resolve(),
-  fail: () => Promise.resolve(),
 }
 
 /** A sender that keeps what it is given. */
