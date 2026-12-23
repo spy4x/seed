@@ -43,6 +43,8 @@ export interface GroupMemberRow {
   lastSeenAt?: string | null
   /** Whether they have no sign-in method yet: the row shows a "Guest" badge. */
   guest?: boolean
+  /** They asked to delete their account and wait out the delay: only a removal is offered. */
+  waitingForDeletion?: boolean
   /** When they joined, as an ISO string. */
   joinedAt: string
   /** Whether this member is the person looking at the page. */
@@ -210,7 +212,7 @@ function MemberItem(
   const t = useAppText()
   const label = memberLabel(t, member)
   const named = member.name.trim() !== `` || Boolean(member.email)
-  const roles = assignableRoles(actorRole, member.role)
+  const roles = member.waitingForDeletion ? [] : assignableRoles(actorRole, member.role)
   const removable = canRemoveMember(actorRole, member.role)
   const [removing, setRemoving] = useState(false)
   useSucceeded(pending, error !== null, () => setRemoving(false))
@@ -243,6 +245,11 @@ function MemberItem(
               </span>
             )}
           </span>
+          {member.waitingForDeletion && (
+            <span class="text-sm text-muted" data-e2e="group-member-waiting">
+              {t.t(`GroupMembers.waitingForDeletion`)}
+            </span>
+          )}
           {member.name.trim() && member.email && (
             <span class="truncate text-sm text-muted" title={member.email} translate={false}>
               {member.email}
