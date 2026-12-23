@@ -18,6 +18,7 @@ import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards
 import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
+import { errorResponse } from "../../apps/api/services/error-response.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -139,6 +140,8 @@ async function withFixture(
         rateLimits: { ...openLimits, ...rateLimits },
       }),
     )
+    // As the real API does, so an unhandled error fails a status assertion, not the JSON parse.
+    app.onError((_error, c) => errorResponse(c, `internal`, { message: `Request failed` }))
     let browsers = 0
     const call = async (cookie: string, method: string, path: string, payload?: unknown) => {
       const response = await app.request(`${API}${path}`, {
