@@ -220,8 +220,9 @@ bot uploads the file once, so a file over 50 MB, Telegram's limit for a bot, fai
 size and the limit, and no link is posted in its place. A video is never posted twice: the job marks
 the send before it uploads, and a run cut off after that fails the send for the operator to check
 the channel. A Telegram error that may still have sent the video says so. The video list shows each
-send's address or failure. On any channel, a video whose post is not public at that time is not
-sent: the send fails and says to publish the post first.
+send's address or failure. On any channel, a video whose post is a draft or scheduled for later is
+not sent: the send fails and says to publish the post first. A scheduled post whose time has come is
+sent, even before its `blog.publish` job has run, so the link can answer 404 until that job is done.
 
 **A Short on Bluesky.** An approved Short goes to each Bluesky channel that lists the post in the
 same way: the short text with the link and the uploaded video, on the account the keys belong to.

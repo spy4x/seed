@@ -41,9 +41,10 @@ const POST_NOT_LIVE = `The post is not published, so its text and link are not p
  * The job, about one `post_video_sends` row, in two short transactions around the call, so no row
  * lock is held while a large file uploads. The first fails a queued row an earlier run already
  * marked attempted, before any other check. It marks withdrawn a queued row whose video is no
- * longer approved at the same cut, or whose channel is archived, fails one whose post is not
- * public, and marks any other row attempted before the call. The second settles the row as sent or
- * failed. A sender that throws fails the run, and the retry fails the send (docs/jobs.md).
+ * longer approved at the same cut, or whose channel is archived, fails one whose post is a
+ * draft or scheduled for later, and marks any other row attempted before the call. The second
+ * settles the row as sent or failed. A sender that throws fails the run, and the retry fails the
+ * send (docs/jobs.md).
  */
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
   return async (event) => {

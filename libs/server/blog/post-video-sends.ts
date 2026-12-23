@@ -81,7 +81,10 @@ export interface VideoSendRow {
     intro: string | null
     tldr: string[]
   }
-  /** Whether the public can read the post now; a scheduled post counts once its time has come. */
+  /**
+   * Whether the post is published, or scheduled and due. A due post may not be readable yet: its
+   * `blog.publish` job can run after the video's.
+   */
   postLive: boolean
   /** When a run marked the send before calling the channel; `null` while none has. */
   attemptedAt: Date | null
