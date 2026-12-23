@@ -3,7 +3,7 @@ import { removeUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 
 /**
  * The part of a sign-in script every OAuth service shares (`linkedin:sign-in`, `youtube:sign-in`):
- * printing the sign-in address and waiting on `http://localhost:<port>/callback` for the browser
+ * printing the sign-in address and waiting on the loopback address (`/callback`) for the browser
  * to come back with a code. Nothing here logs the code.
  *
  * @module

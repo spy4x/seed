@@ -276,12 +276,21 @@ server reads them.
 2. Set up the project's OAuth consent screen for external users and publish the app, so its status
    is "In production". While it is "Testing", the sign-in stops working after 7 days.
 3. Create an OAuth client of the type "Web application" with the redirect URI
-   `http://localhost:8790/callback`.
-4. Run `YOUTUBE_CLIENT_ID=… YOUTUBE_CLIENT_SECRET=… deno task youtube:sign-in` on your own
-   computer, open the address it prints and sign in. Google warns that the app is unverified;
-   continue past it, since the app is yours.
-5. Check the channel it prints: that is where the videos will go. To use another one, run the
-   command again and pick that channel.
+   `http://127.0.0.1:8790/callback`.
+4. On your own computer, run these lines one at a time. The first waits, showing nothing, for you to
+   paste the client secret and press Enter, which keeps it out of the shell's history:
+
+   ```bash
+   read -rs YOUTUBE_CLIENT_SECRET
+   export YOUTUBE_CLIENT_SECRET
+   YOUTUBE_CLIENT_ID=… deno task youtube:sign-in
+   unset YOUTUBE_CLIENT_SECRET
+   ```
+
+   Open the address it prints and sign in. Google warns that the app is unverified; continue past
+   it, since the app is yours.
+5. Check the channel it prints: that is where the videos will go. To use another one, run
+   step 4 again and pick that channel.
 6. Paste the three lines it prints (`YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`,
    `YOUTUBE_REFRESH_TOKEN`) into the server's env file.
 

@@ -2,11 +2,11 @@
 /**
  * `deno task youtube:sign-in`: signs the owner in to YouTube once and prints the keys the video
  * upload will need (docs/blog.md, "YouTube"). It opens nothing by itself: it prints Google's
- * consent address, waits for the browser to come back to `http://localhost:<port>/callback`,
+ * consent address, waits for the browser to come back to `http://127.0.0.1:<port>/callback`,
  * trades the code for a refresh token and prints the channel and the three env lines.
  *
  * Reads `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` (the Google Cloud OAuth client's, with
- * `http://localhost:8790/callback` among its redirect URIs) and the optional
+ * `http://127.0.0.1:8790/callback` among its redirect URIs) and the optional
  * `YOUTUBE_REDIRECT_PORT`. Nothing is written to disk.
  */
 import {
@@ -33,7 +33,8 @@ export async function youtubeSignIn({ env, fetch, print }: {
   const clientId = requiredEnv(env, `YOUTUBE_CLIENT_ID`, `YouTube`)
   const clientSecret = requiredEnv(env, `YOUTUBE_CLIENT_SECRET`, `YouTube`)
   const port = Number(env.get(`YOUTUBE_REDIRECT_PORT`) ?? YOUTUBE_REDIRECT_PORT)
-  const redirectUri = `http://localhost:${port}/callback`
+  // Not `localhost`: another program listening on [::1] could then receive the code instead.
+  const redirectUri = `http://127.0.0.1:${port}/callback`
   const state = randomBase64Url(32)
 
   const code = await waitForCode({

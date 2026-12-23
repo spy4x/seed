@@ -64,7 +64,7 @@ describe(`youtube:sign-in`, () => {
     expect(page).toBe(`Signed in. You can close this tab and go back to the terminal.`)
 
     const consent = new URL(printed[0].match(/https:\S+/)![0]).searchParams
-    const redirect = `http://localhost:${port}/callback`
+    const redirect = `http://127.0.0.1:${port}/callback`
     expect(consent.get(`redirect_uri`)).toBe(redirect)
     expect(consent.get(`access_type`)).toBe(`offline`)
     expect(consent.get(`scope`)?.split(` `)).toEqual([
