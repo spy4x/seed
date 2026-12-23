@@ -103,6 +103,7 @@ const openLimits: AuthRateLimits = {
   strictByUser: passThrough,
   otpByUser: passThrough,
   guestStart: allowed,
+  guestSwitchTarget: allowed,
   normal: passThrough,
   thumbnail: passThrough,
   resetCode: allowed,
@@ -710,6 +711,34 @@ Deno.test("a code refuses a blocked account like a dead code", async () => {
     expect(await fixture.count("auth_sessions")).toBe(0)
   })
 })
+
+for (
+  const [state, change] of [
+    ["deleted", "UPDATE auth_users SET deleted_at = now() WHERE id = $1"],
+    ["blocked", "UPDATE users SET blocked_at = now() WHERE id = $1"],
+  ]
+) {
+  Deno.test(`a guest's code to a ${state} account is refused with no key added and no switch`, async () => {
+    await withFixture(async (fixture) => {
+      const owner = await fixture.account("ada@example.com")
+      await fixture.sql.unsafe(change, [owner])
+      const guest = fixture.browser()
+      await guest.call("POST", "/auth/guest")
+      const code = await fixture.codeFor(guest, "ada@example.com")
+
+      expect(await guest.call("POST", "/auth/code/verify", { code })).toMatchObject(dead)
+      expect(
+        await fixture.sql`
+          SELECT 1 FROM auth_keys WHERE user_id = ${owner} AND method = ${SIGN_IN_LINK_METHOD}
+        `,
+      ).toHaveLength(0)
+      expect(await guest.call("GET", "/auth/guest/switch")).toEqual({
+        status: 200,
+        body: { switch: null },
+      })
+    })
+  })
+}
 
 Deno.test("a guest who started after the code was asked for is refused and keeps their guest session", async () => {
   await withFixture(async (fixture) => {
