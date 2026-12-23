@@ -91,7 +91,9 @@ those, with their permissions and all their output: `deno task test apps/api/rou
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
 groups and their permissions are in `infra/scripts/test.ts`. Source scans in `tests/` share one
 process and the union of their read paths. Scans that need the whole checkout, tests eligible for
-`--related` and tests without permissions each have a separate group. A full run fails at once and
+`--related` and tests without permissions each have a separate group. In the app groups each test
+file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a parallel run shares
+one lock table and a file that ends holding a lock can hang the others. A full run fails at once and
 names each test file in no group, so a new test never skips silently. On a Woodpecker pull
 request, `deno task test` and `deno task test:integration` run only the test files a change can
 affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without Woodpecker's

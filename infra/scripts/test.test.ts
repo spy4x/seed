@@ -9,6 +9,7 @@ import {
   GROUPS,
   relatedFlags,
   runAllReason,
+  runsAll,
   selectable,
   testArgs,
   totalsOf,
@@ -47,6 +48,7 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `infra/scripts/db-migrate.ts`,
       `infra/scripts/test.ts`,
       `infra/scripts/test-integration.ts`,
+      `infra/scripts/test-locks.ts`,
     ]
   ) {
     const view = { path: `apps/spa/src/views/notes.tsx`, deleted: false }
@@ -101,6 +103,15 @@ Deno.test("limits only the groups whose files depend on nothing but their import
   expect(testArgs(GROUPS[0], GROUPS[0].paths, [], related)).toContain(related[0])
   const scan = groupOf(`tests/ui-boundary.test.ts`)!
   expect(testArgs(scan, scan.paths, [], related)).not.toContain(related[0])
+})
+
+Deno.test("gives the app and timing groups their own lock names, still selectable", () => {
+  const preload = `--preload=infra/scripts/test-locks.ts`
+  expect(testArgs(GROUPS[0])).toContain(preload)
+  expect(testArgs(groupOf(`apps/spa/src/offline/index.test.ts`)!)).toContain(preload)
+  expect(runsAll(`infra/scripts/test-locks.ts`)).toBe(true)
+  // A preload the import graph cannot see, and whose change runs no full run, keeps a group whole.
+  expect(selectable({ flags: [`--preload=infra/scripts/other.ts`], paths: [] })).toBe(false)
 })
 
 Deno.test("reads changed and deleted files from git's name-status output", () => {
