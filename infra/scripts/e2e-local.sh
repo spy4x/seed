@@ -231,9 +231,11 @@ spare_ports() {
 }
 
 # Fill node_modules before anything else starts, so the API, Vite and Playwright do not each take
-# Deno's node_modules lock on their first run.
+# Deno's node_modules lock on their first run. Three attempts, as in CI, each killed after five
+# minutes, so a dropped or stalled download is retried instead of failing the run.
 log "installing dependencies"
-timeout 600 deno install --frozen
+timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } ||
+  { sleep 30; timeout 300 deno install --frozen; }
 
 # Throw-away secrets, never printed.
 AUTH_COOKIE_SECRET=$(openssl rand -hex 32)
