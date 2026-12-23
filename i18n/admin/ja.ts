@@ -1630,6 +1630,7 @@ export default {
   "AdminGroup.about": "このグループについて",
   "AdminGroup.noMembers": "メンバーはいません。",
   "AdminGroup.blocked": "ブロック中",
+  "AdminGroup.waitingForDeletion": "削除待ち",
   "AdminGroup.you": "自分",
   "AdminGroup.guest": "ゲスト",
   "AdminGroup.joined": "<when></when>に参加",
