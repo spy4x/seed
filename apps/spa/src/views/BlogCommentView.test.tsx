@@ -136,6 +136,6 @@ describe("BlogCommentView", () => {
     }
     await page()
     expect(query("blog-comment-guest")).not.toBe(null)
-    expect(query("blog-comment-body")).toBe(null)
+    expect(query("blog-comment-body") === null).toBe(true)
   })
 })

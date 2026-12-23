@@ -119,7 +119,7 @@ describe("BlogCommentScreen", () => {
   it("shows a title and a draft that hold markup as text", async () => {
     const markup = `<img src=x onerror=alert(1)>`
     await mount({ postTitle: markup, draft: markup })
-    expect(document.querySelector("img")).toBe(null)
+    expect(document.querySelector("img") === null).toBe(true)
     expect(find("blog-comment-post").textContent).toBe(markup)
     expect((find("blog-comment-body") as HTMLTextAreaElement).value).toBe(markup)
   })
@@ -146,7 +146,7 @@ describe("BlogCommentScreen", () => {
   it("replaces the form after Send with the wait for approval, and moves focus to it", async () => {
     await mount()
     await mount({ sent: true, draft: "" })
-    expect(document.querySelector("form")).toBe(null)
+    expect(document.querySelector("form") === null).toBe(true)
     expect(document.activeElement === find("blog-comment-sent")).toBe(true)
     expect(find("blog-comment-sent").textContent).toContain("Your comment is waiting for approval")
     expect(find("blog-comment-back").getAttribute("href")).toBe(POST)
@@ -154,14 +154,14 @@ describe("BlogCommentScreen", () => {
 
   it("has no way back when the app does not know the website's address", async () => {
     await mount({ postHref: null })
-    expect(query("blog-comment-back")).toBe(null)
+    expect(query("blog-comment-back") === null).toBe(true)
     await mount({ postHref: null, sent: true })
-    expect(query("blog-comment-back")).toBe(null)
+    expect(query("blog-comment-back") === null).toBe(true)
   })
 
   it("tells a guest why there is no form, with the way to keep the account", async () => {
     await mount({ guest: true })
-    expect(document.querySelector("form")).toBe(null)
+    expect(document.querySelector("form") === null).toBe(true)
     expect(find("blog-comment-guest").textContent).toContain("Comments need a sign-in method")
     expect(find("blog-comment-guest").querySelector("a")?.getAttribute("href")).toBe("/keep")
   })
@@ -176,11 +176,11 @@ describe("BlogCommentScreen", () => {
 
   it("tells a post that is gone from a read that failed, which can be tried again", async () => {
     await mount({ status: "gone", postTitle: null })
-    expect(document.querySelector("form")).toBe(null)
+    expect(document.querySelector("form") === null).toBe(true)
     expect(find("blog-comment-gone").textContent).toBe("This post is not there any more.")
 
     await mount({ status: "failed", postTitle: null })
-    expect(query("blog-comment-gone")).toBe(null)
+    expect(query("blog-comment-gone") === null).toBe(true)
     await act(() => find("blog-comment-retry").click())
     expect(calls).toEqual([["retry"]])
   })
