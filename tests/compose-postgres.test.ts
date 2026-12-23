@@ -137,7 +137,7 @@ Deno.test("the Compose database writes less WAL and keeps every durability prote
   expect(command).toContain("checkpoint_timeout=15min")
   // `full_page_writes` is on unless set: a crash in the middle of a page write needs it.
   const durability = command.filter((part) =>
-    /^(fsync|synchronous_commit|full_page_writes)=/.test(part)
+    /^(--)?(fsync|synchronous_commit|full_page_writes)=/.test(part)
   )
   expect(
     durability,

@@ -36,7 +36,7 @@ services:
         '-c',
         'max_wal_size=4GB', # Maximum size of WAL files
         '-c',
-        'checkpoint_timeout=15min', # Default 5min. The first change to a page after a checkpoint writes the whole page to the WAL, so fewer checkpoints write less. The cost: after a crash Postgres replays up to 15 minutes of WAL before it accepts connections; nothing committed is lost
+        'checkpoint_timeout=15min', # Default 5min. The first change to a page after a checkpoint writes the whole page to the WAL, so fewer checkpoints write less. The cost: after a crash Postgres replays up to about 25 minutes of WAL (this interval, plus the 70% of it a checkpoint takes) before it accepts connections; nothing committed is lost
         '-c',
         'wal_compression=zstd', # Compresses those whole pages, for a little CPU time
         '-c',
@@ -448,7 +448,7 @@ services:
       - '-storageDataPath=/storage'
       - '-retentionPeriod=14d'
       - '-httpListenAddr=:8428'
-      # Fewer small disk writes (default 5s); an unclean kill loses up to a minute of monitoring data.
+      # Fewer small disk writes (default 5s); an unclean kill loses up to about two minutes of monitoring data.
       - '-inmemoryDataFlushInterval=60s'
     deploy:
       resources:
@@ -473,7 +473,7 @@ services:
       - '-storageDataPath=/storage'
       - '-retentionPeriod=14d'
       - '-httpListenAddr=:9428'
-      # Fewer small disk writes (default 5s); an unclean kill loses up to a minute of monitoring data.
+      # Fewer small disk writes (default 5s); an unclean kill loses up to about two minutes of monitoring data.
       - '-inmemoryDataFlushInterval=60s'
     deploy:
       resources:

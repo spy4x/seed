@@ -7,8 +7,8 @@
 # schema it makes itself, as in CI.
 #
 # Both containers are named `seed-it-<run>-…` and started with `--rm`, so stopping them on exit,
-# failure or Ctrl-C also removes them. Their data stays in memory, never on the disk. Needs Docker, or Podman with
-# CONTAINER_PROVIDER=podman.
+# failure or Ctrl-C also removes them. Their data stays in memory, never on the disk. Needs Docker,
+# or Podman with CONTAINER_PROVIDER=podman.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
