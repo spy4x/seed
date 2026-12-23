@@ -104,9 +104,9 @@ export function createNotificationsStore(
   }
 
   /**
-   * The timer's look at the inbox, on a page with no socket to hint. An open page starts over from
-   * the first page only when the server's newest notification or unread count is not the one shown,
-   * so the pages a person loaded stay.
+   * The timer's look at the inbox, on a page with no socket to hint. An open page starts over only
+   * when the server's first page or unread count is not what is shown, so the pages a person loaded
+   * stay.
    */
   async function check(): Promise<void> {
     if (!watching) return await refresh()
@@ -115,7 +115,10 @@ export function createNotificationsStore(
       const page = await dependencies.list({ cursor: null })
       if (!watching || read !== reads) return
       const isCurrent = page.unreadCount === unreadCount.value &&
-        page.notifications[0]?.id === notifications.value[0]?.id
+        page.notifications.every((row, i) => {
+          const shown = notifications.value[i]
+          return row.id === shown?.id && (row.readAt === null) === (shown.readAt === null)
+        })
       if (!isCurrent) await readFirstPage()
     } catch (_offline) {
       // The page keeps what it shows; the next check asks again.
