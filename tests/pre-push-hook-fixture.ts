@@ -79,8 +79,11 @@ printf '%s\\n' "$*" >> "$FAKE_SLEEP_LOG"
 `
 
 // Logs what stands before an install attempt's command (the flags and the deadline), and shortens
-// the deadline of an attempt that stalls, so the real timeout kills it soon.
+// the deadline of an attempt that stalls, so the real timeout kills it soon. The depth limit stops
+// it from running itself and still allows a `timeout` under a `timeout`.
 const FAKE_TIMEOUT = `#!/bin/sh
+[ "\${FAKE_TIMEOUT_DEPTH:-0}" -ge 5 ] && exit 99
+export FAKE_TIMEOUT_DEPTH=$((\${FAKE_TIMEOUT_DEPTH:-0} + 1))
 case "$*" in
   *" deno install --frozen")
     args="$*"
@@ -295,7 +298,7 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
       withoutTimeout: async () => {
         await Deno.mkdir(`${dir}/tools`)
         for (const tool of HOOK_TOOLS) await Deno.symlink(which(tool), `${dir}/tools/${tool}`)
-        await Deno.remove(`${dir}/bin/timeout`)
+        if (realTimeout) await Deno.remove(`${dir}/bin/timeout`)
         path = `${dir}/bin:${dir}/tools`
       },
       red: (task, output) => {

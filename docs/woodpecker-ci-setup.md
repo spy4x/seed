@@ -85,9 +85,9 @@ step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow
 the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
-  Dockerfiles (every `deno install` of the pipelines does; in `ci-browser.yml` each attempt also
-  stops after five minutes), beside `audit`, `secrets` and the images, and writes the npm packages
-  into the checkout's `node_modules`. The next stage runs
+  Dockerfiles (every `deno install` of the pipelines does, except in `ci.yml`'s `android` step;
+  in `ci-browser.yml` each attempt also stops after five minutes), beside `audit`, `secrets` and
+  the images, and writes the npm packages into the checkout's `node_modules`. The next stage runs
   `check`, `integration`, `backup-restore`, `alert-rules` and `runtimes` together. The first two
   also depend on `secrets`, which deepens the clone and fetches the target once. Both readers use
   the same history. `runtimes` works in a copy of the checkout (with the checkout's `node_modules`)

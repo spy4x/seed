@@ -58,8 +58,11 @@ esac
 `
 
 // Logs an install attempt's deadline, and shortens it for an attempt that stalls, so the real
-// timeout kills it soon. Every other call goes to the real timeout as it is.
+// timeout kills it soon. Every other call goes to the real timeout as it is. The depth limit stops
+// it from running itself and still allows a `timeout` under a `timeout`.
 const FAKE_TIMEOUT = `#!/bin/sh
+[ "\${FAKE_TIMEOUT_DEPTH:-0}" -ge 5 ] && exit 99
+export FAKE_TIMEOUT_DEPTH=$((\${FAKE_TIMEOUT_DEPTH:-0} + 1))
 if [ "$2 $3 $4" = "deno install --frozen" ]; then
   echo "$1" >> "$FAKE_DIR/deadlines.log"
   attempt=$(($(grep -c '^install' "$FAKE_DIR/deno.log") + 1))
@@ -155,7 +158,11 @@ const attempted = (attempts: number) => ({
   deadlines: Array(attempts).fill(`300`),
 })
 
-Deno.test(`e2e:local installs once and runs the specs when the install passes`, async () => {
+// `e2e-local.sh` needs Linux's `setsid` and `getent`, and a fake here reads `/proc`.
+const linuxTest = (name: string, fn: () => Promise<void>) =>
+  Deno.test({ name, ignore: Deno.build.os !== `linux`, fn })
+
+linuxTest(`e2e:local installs once and runs the specs when the install passes`, async () => {
   expect(await runScript(`ok`)).toMatchObject({
     ...attempted(1),
     waits: [],
@@ -164,7 +171,7 @@ Deno.test(`e2e:local installs once and runs the specs when the install passes`, 
   })
 })
 
-Deno.test(`e2e:local tries the install again after 10 s when it fails once`, async () => {
+linuxTest(`e2e:local tries the install again after 10 s when it fails once`, async () => {
   expect(await runScript(`fail ok`)).toMatchObject({
     ...attempted(2),
     waits: [`10`],
@@ -173,7 +180,7 @@ Deno.test(`e2e:local tries the install again after 10 s when it fails once`, asy
   })
 })
 
-Deno.test(`e2e:local tries the install a third time after 30 s more`, async () => {
+linuxTest(`e2e:local tries the install a third time after 30 s more`, async () => {
   expect(await runScript(`fail fail ok`)).toMatchObject({
     ...attempted(3),
     waits: [`10`, `30`],
@@ -182,7 +189,7 @@ Deno.test(`e2e:local tries the install a third time after 30 s more`, async () =
   })
 })
 
-Deno.test(`e2e:local kills a stalled install at its deadline and tries again`, async () => {
+linuxTest(`e2e:local kills a stalled install at its deadline and tries again`, async () => {
   expect(await runScript(`stall ok`)).toMatchObject({
     ...attempted(2),
     waits: [`10`],
@@ -191,18 +198,18 @@ Deno.test(`e2e:local kills a stalled install at its deadline and tries again`, a
   })
 })
 
-Deno.test(`e2e:local stops after three failed installs and runs nothing else`, async () => {
+linuxTest(`e2e:local stops after three failed installs and runs nothing else`, async () => {
   const result = await runScript(`fail fail fail`)
   expect(result).toMatchObject({ ...attempted(3), waits: [`10`, `30`] })
   expect(result.calls).toEqual([`plan`, ...attempted(3).installs])
   expect(result.code).not.toBe(0)
 })
 
-Deno.test(`e2e:local runs failing specs once and exits with Playwright's code`, async () => {
+linuxTest(`e2e:local runs failing specs once and exits with Playwright's code`, async () => {
   expect(await runScript(`ok`, 1)).toMatchObject({ ...attempted(1), playwrightRuns: 1, code: 1 })
 })
 
-Deno.test(`e2e:local starts no other install attempt after SIGTERM`, async () => {
+linuxTest(`e2e:local starts no other install attempt after SIGTERM`, async () => {
   const result = await runScript(`term ok`)
   expect(result).toMatchObject({ ...attempted(1), waits: [], code: 143 })
   expect(result.calls).toEqual([`plan`, `install --frozen`])
@@ -215,16 +222,19 @@ const { steps } = parse(await Deno.readTextFile(CI_BROWSER)) as {
 for (const step of [`browser`, `lighthouse`]) {
   const installs = steps[step].commands.filter((command) => command.includes(`deno install`))
 
-  Deno.test(`CI's ${step} step kills a stalled install at its deadline and tries again`, async () => {
-    expect(installs).toHaveLength(1)
-    expect(await run(`sh`, installs[0], `stall ok`)).toMatchObject({
-      ...attempted(2),
-      waits: [`10`],
-      code: 0,
-    })
-  })
+  linuxTest(
+    `CI's ${step} step kills a stalled install at its deadline and tries again`,
+    async () => {
+      expect(installs).toHaveLength(1)
+      expect(await run(`sh`, installs[0], `stall ok`)).toMatchObject({
+        ...attempted(2),
+        waits: [`10`],
+        code: 0,
+      })
+    },
+  )
 
-  Deno.test(`CI's ${step} step fails after three failed installs`, async () => {
+  linuxTest(`CI's ${step} step fails after three failed installs`, async () => {
     const result = await run(`sh`, installs[0], `fail fail fail`)
     expect(result).toMatchObject({ ...attempted(3), waits: [`10`, `30`] })
     expect(result.code).not.toBe(0)
