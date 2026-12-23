@@ -3,10 +3,16 @@ import { type FeedbackSendResult, feedbackSendSchema, parseFeedback } from "@dom
 import type { Operations } from "@spy4x/realtime/operations"
 import { parsePayload } from "@spy4x/realtime"
 import { FeedbackSendCommand } from "../../cqrs/commands.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** What the feedback operation needs from the app. */
 export interface FeedbackOperationDependencies {
   send(command: FeedbackSendCommand): Promise<FeedbackSendResult>
+}
+
+/** {@link createFeedbackOperations} with each request dispatched on its bus. */
+export function feedbackOperationsOnBuses({ commandBus }: OperationBuses): Operations<Actor> {
+  return createFeedbackOperations({ send: (command) => commandBus.execute(command) })
 }
 
 /**
