@@ -14,15 +14,37 @@ import { parse } from "@std/jsonc"
 const HOOK = new URL(`../.githooks/pre-push`, import.meta.url)
 const HEAVY = new URL(`../infra/scripts/heavy.sh`, import.meta.url)
 
+/** The Deno version the fake `deno` reports, as on a host newer than the pinned 2.9.7. */
+export const HOST_DENO = `2.9.9`
+
 // Never calls the real deno; the depth variable stops it from running itself. SLOT says whether
-// the call ran inside the fake limiter's slot.
+// the call ran inside the fake limiter's slot. `--version` answers HOST_DENO unlogged. `upgrade`
+// writes a pinned binary to its --output path: a script that runs this fake with FAKE_DENO_PINNED
+// set, so its calls are logged as `pinned <version>: …`. With FAKE_DENO_UPGRADE_FAILS set it leaves
+// half a file there and fails, as a dropped download does.
 const FAKE_DENO = `#!/bin/sh
+if [ "$1" = --version ]; then
+  echo "deno \${FAKE_DENO_PINNED:-${HOST_DENO}} (stable, release, x86_64-unknown-linux-gnu)"
+  exit 0
+fi
 [ -n "$FAKE_DENO_DEPTH" ] && exit 99
 export FAKE_DENO_DEPTH=1
-printf '%s LANG=%s LC_ALL=%s GIT_DIR=%s SLOT=%s\\n' "$*" "$LANG" "$LC_ALL" "$GIT_DIR" \\
+printf '%s%s LANG=%s LC_ALL=%s GIT_DIR=%s SLOT=%s\\n' \\
+  "\${FAKE_DENO_PINNED:+pinned $FAKE_DENO_PINNED: }" "$*" "$LANG" "$LC_ALL" "$GIT_DIR" \\
   "$FAKE_HEAVY_SLOT" >> "$FAKE_DENO_LOG"
+if [ "$1" = upgrade ]; then
+  while [ $# -gt 0 ]; do
+    case $1 in --version) version=$2 ;; --output) output=$2 ;; esac
+    shift
+  done
+  [ -n "$FAKE_DENO_UPGRADE_FAILS" ] && { echo half > "$output"; exit 1; }
+  printf '#!/bin/sh\\nexport FAKE_DENO_PINNED=%s\\nexec %s "$@"\\n' "$version" "$0" > "$output"
+  chmod +x "$output"
+  exit 0
+fi
 if [ "$1" = install ]; then
-  [ "$(grep -c '^install' "$FAKE_DENO_LOG")" -le "$FAKE_DENO_INSTALL_FAILS" ] && exit 1
+  [ "$(grep -cE '^(pinned [^ ]+ )?install' "$FAKE_DENO_LOG")" -le "$FAKE_DENO_INSTALL_FAILS" ] &&
+    exit 1
   exit 0
 fi
 [ -n "$FAKE_DENO_EDIT" ] && echo edited >> "$FAKE_DENO_EDIT"
@@ -51,6 +73,9 @@ exec "$@"
 const FAKE_SLEEP = `#!/bin/sh
 printf '%s\\n' "$*" >> "$FAKE_SLEEP_LOG"
 `
+
+/** A logged `install` call, from the host Deno or a pinned one. */
+const INSTALL_LINE = /^(pinned \S+ )?install/
 
 /** Formats one expected fake-deno `deno task` call line. */
 export const call = (task: string, slot = ``) =>
@@ -112,6 +137,12 @@ export interface Repo {
   slots(): Promise<number>
   /** The sha the bare remote holds for a branch, or `` when it has none. */
   remoteSha(branch: string): Promise<string>
+  /** The pushes' XDG_CACHE_HOME, where the hook keeps pinned Deno binaries. */
+  cache: string
+  /** Unsets XDG_CACHE_HOME for every push from now on and returns the cache under HOME. */
+  homeCache(): string
+  /** Makes the fake `deno upgrade` fail from now on, as a failed download does. */
+  failUpgrade(): void
 }
 
 /** A work tree whose `main` is pushed to a bare remote, with the hook installed afterwards. */
@@ -133,6 +164,9 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
     let red = { task: ``, output: `` }
     let limiterExit = ``
     let fullCheck = ``
+    const cache = `${dir}/cache`
+    let xdgCache = cache
+    let upgradeFails = ``
 
     const run = async (cwd: string, args: string[], checkStatus = 0, editDuringCheck = ``) => {
       const { code, stdout, stderr } = await new Deno.Command(`git`, {
@@ -160,6 +194,8 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
           FAKE_HEAVY_LOG: heavyLog,
           FAKE_HEAVY_EXIT: limiterExit,
           FULL_CHECK: fullCheck,
+          XDG_CACHE_HOME: xdgCache,
+          FAKE_DENO_UPGRADE_FAILS: upgradeFails,
         },
       }).output()
       const decoder = new TextDecoder()
@@ -188,8 +224,8 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
       work,
       git: (args, checkStatus, cwd = work, editDuringCheck) =>
         run(cwd, args, checkStatus, editDuringCheck),
-      calls: async () => (await lines()).filter((line) => !line.startsWith(`install`)),
-      installs: async () => (await lines()).filter((line) => line.startsWith(`install`)),
+      calls: async () => (await lines()).filter((line) => !INSTALL_LINE.test(line)),
+      installs: async () => (await lines()).filter((line) => INSTALL_LINE.test(line)),
       sleeps: async () => (await Deno.readTextFile(sleepLog)).split(`\n`).filter(Boolean),
       staleLock: () => {
         installFails = 99
@@ -213,6 +249,14 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
           `--format=%(objectname)`,
           `refs/heads/${branch}`,
         ])).trim(),
+      cache,
+      homeCache: () => {
+        xdgCache = ``
+        return `${dir}/.cache`
+      },
+      failUpgrade: () => {
+        upgradeFails = `1`
+      },
     })
   } finally {
     await Deno.remove(dir, { recursive: true })

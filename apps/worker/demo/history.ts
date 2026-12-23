@@ -476,14 +476,17 @@ export async function writeBilling(
       INSERT INTO subscriptions (
         group_id, provider_subscription_id, plan_id, status, current_period_end,
         cancel_at_period_end, provider_event_at, provider_event_rank, updated_at, past_due_since,
-        trial_end, quantity, ever_active, provider_customer_id, billing_period
+        trial_end, quantity, ever_active, provider_customer_id, billing_period, active_since,
+        canceled_at
       ) VALUES (
         ${groupId}, ${subscriptionId}, ${PRO_PLAN_ID}, ${subscription.status},
         ${ahead(subscription.periodEndIn)}, ${subscription.cancelAtPeriodEnd}, ${at(lastAgo)},
         ${rank}, ${at(lastAgo)},
         ${subscription.pastDueSinceAgo === null ? null : at(subscription.pastDueSinceAgo)},
         ${subscription.trialEndIn === null ? null : ahead(subscription.trialEndIn)},
-        ${subscription.seats}, ${subscription.everActive}, ${customerId}, ${BillingPeriod.Monthly}
+        ${subscription.seats}, ${subscription.everActive}, ${customerId}, ${BillingPeriod.Monthly},
+        ${subscription.everActive ? since : null},
+        ${subscription.status === BillingStatus.Canceled ? at(lastAgo) : null}
       )
     `
     if (subscription.status === BillingStatus.Trialing) {
