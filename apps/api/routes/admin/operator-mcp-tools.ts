@@ -1,7 +1,7 @@
 /**
- * The tools of the operator MCP server (`operator-mcp.ts`, docs/operator-access.md "Connect an
- * agent"). Each reads through the store the admin app's route reads, so an agent sees what an
- * operator sees on that page. Only retry_job writes, through the same Jobs action.
+ * The tools of the operator MCP server (`operator-mcp.ts`, docs/operator-mcp.md). Each reads
+ * through the store the admin app's route reads, so an agent sees what an operator sees on that
+ * page. Only retry_job writes, through the same Jobs action.
  *
  * @module
  */
