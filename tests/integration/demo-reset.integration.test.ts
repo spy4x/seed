@@ -102,7 +102,7 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       VALUES (${`pictures/${picture}/480.webp`}, ${picture}, 'image/webp', 480, 480)
     `
     keys.push({ objectKey: `pictures/${picture}/480.webp` })
-    // An image a post's body shows (#418) stays, with its width, and nothing of it is queued.
+    // An image a post's body shows stays, with its width, and nothing of it is queued.
     const blogImage = await insertBlogImage(sql)
     // A picture with no images row, as one not yet processed: only the user's own row names it.
     const unprocessed = uuidV7()

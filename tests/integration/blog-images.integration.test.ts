@@ -15,7 +15,7 @@ import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB, queueImage } from "@server/files/i
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Images in a post (#418) against a real Postgres with every migration applied: an upload's one
+ * Images in a post against a real Postgres with every migration applied: an upload's one
  * stored object, image row, job and audit row, a retried upload, and which widths the website may
  * read. The worker's processing itself is `images.integration.test.ts`'s.
  *
