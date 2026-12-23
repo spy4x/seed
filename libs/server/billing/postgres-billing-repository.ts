@@ -203,15 +203,21 @@ export class PostgresBillingRepository implements BillingRepository {
     return rows.length > 0
   }
 
-  /** The trial's group counts only when made before the claim, as {@link claimTrial} decides. */
+  /**
+   * The trial's group counts only when made before the claim, as {@link claimTrial} decides. Its
+   * name is read only for a member: a person who left the group no longer sees it.
+   */
   async trialOf(
     userId: number,
   ): Promise<{ groupId: string | null; groupName: string | null } | null> {
     const [row] = await this.sql<{ groupId: string | null; groupName: string | null }[]>`
-      SELECT groups.id AS group_id, groups.name AS group_name
+      SELECT groups.id AS group_id,
+        CASE WHEN group_members.user_id IS NOT NULL THEN groups.name END AS group_name
       FROM users
       LEFT JOIN groups ON groups.id = users.trial_group_id
         AND groups.created_at <= users.trial_used_at::TIMESTAMPTZ(3)
+      LEFT JOIN group_members ON group_members.group_id = groups.id
+        AND group_members.user_id = users.id
       WHERE users.id = ${userId} AND users.trial_group_id IS NOT NULL
     `
     return row ? { groupId: row.groupId, groupName: row.groupName } : null

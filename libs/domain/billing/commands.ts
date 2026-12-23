@@ -132,6 +132,7 @@ export interface BillingRepository {
    * The person's used trial, or `null` while it is unused. `groupId` and `groupName` name the
    * group that got it while that group exists (deleted but restorable included), and are `null`
    * once it was purged, also when a new group took its id: {@link claimTrial} refuses that one.
+   * `groupName` is also `null` for a person who is no longer a member of the group.
    */
   trialOf(userId: number): Promise<{ groupId: string | null; groupName: string | null } | null>
   /**

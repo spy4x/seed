@@ -1724,6 +1724,18 @@ Deno.test("one billing trial per person against Postgres", async (t) => {
     )
 
     await t.step(
+      "a person who left the trial's group no longer reads its name, and their trial stays used",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        expect(await billing.claimTrial(owner, groupId)).toBe(true)
+        await sql`DELETE FROM group_members WHERE group_id = ${groupId} AND user_id = ${owner}`
+        await sql`UPDATE groups SET name = 'Renamed since' WHERE id = ${groupId}`
+
+        expect(await billing.trialOf(owner)).toEqual({ groupId, groupName: null })
+      },
+    )
+
+    await t.step(
       "the admin sees no trial date before a claim and the stored one after",
       async () => {
         const { groupId, owner } = await seedGroup(sql)

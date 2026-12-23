@@ -235,7 +235,7 @@ export interface PersonTrial {
    * group with its id included).
    */
   groupId: string | null
-  /** That group's name, `null` whenever `groupId` is. */
+  /** That group's name, `null` whenever `groupId` is and once the person is not a member. */
   groupName: string | null
   /** The longest trial of a paid plan, in days; 0 when no plan has one. */
   days: number
