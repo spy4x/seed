@@ -6,8 +6,9 @@
  * and downloads every JSR and npm package again on each start (spy4x/seed#947).
  *
  * It also holds every service there and in `compose.dev.yml` that mounts the checkout's
- * `deno.jsonc` to mount `deno.lock` too, at `/app/deno.lock`. The lock is frozen, so a container that reads a new
- * `deno.jsonc` beside its image's old lock exits instead of starting (spy4x/seed#1735).
+ * `deno.jsonc` to mount `deno.lock` too, at `/app/deno.lock`. The lock is frozen, so a container
+ * that reads a new `deno.jsonc` beside its image's old lock exits instead of starting
+ * (spy4x/seed#1735).
  */
 
 import { expect } from "@std/expect"
