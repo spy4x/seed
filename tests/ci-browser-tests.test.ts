@@ -19,10 +19,10 @@
  * runs it only when it changes a file the website is built from; the nightly run and a tag
  * always run it, and the e2e steps run whether it ran or not. A pull request runs the smoke set
  * beside `browser`, on a Valkey service of its own, and Lighthouse after both. A pull request measures only the
- * quick pages. A pull request builds the four images only when it changes what decides
- * whether an image builds: the four Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and
- * the workflow. A source change that breaks a bundle is caught by the push to `main`, which, like
- * a tag, always builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
+ * quick pages. A pull request builds the nine images only when it changes what decides
+ * whether an image builds: their Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and the
+ * workflow. A source change that breaks a bundle is caught by the push to `main`, which always
+ * builds them; a tag builds none, since release.yml builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
  * request titled `[WIP]` runs only `install`, `check` and `secrets` (`.woodpecker/wip.yml`, copies
  * of ci.yml's), and removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps
  * as a pull request, in both workflows. A release waits for both
@@ -41,7 +41,7 @@ import {
   type TaskDefinition,
   tasksRunningDenoInstall,
 } from "./ci-stage-install.ts"
-import { list, runsFor, type Step } from "./woodpecker-when.ts"
+import { blockingSteps, list, runs, runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const ROOT = new URL("../", import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
@@ -52,63 +52,6 @@ const BROWSER = ".woodpecker/ci-browser.yml"
 // check must not take the step's whole limit.
 const SUITE = "deno task e2e:local --max-failures=10"
 const SMOKE = `deno task e2e:local ${SMOKE_FLAG} --max-failures=3`
-
-/** Whether one of the step's commands is exactly `command`. A command in a comment is none. */
-export function runs(step: Step, command: string): boolean {
-  return list(step.commands).some((line) => line.trim() === command)
-}
-
-/** The names of the steps that run `command` for `event` on `branch` and fail the pipeline. */
-export function blockingSteps(
-  workflow: Step & { steps?: Record<string, Step> },
-  command: string,
-  event: string,
-  branch: string,
-  changed: string[] = [],
-): string[] {
-  if (!runsFor(workflow, event, branch, changed)) return []
-  return Object.entries(workflow.steps ?? {})
-    .filter(([, step]) =>
-      runs(step, command) && runsFor(step, event, branch, changed) && step.failure !== "ignore"
-    )
-    .map(([name]) => name)
-}
-
-/**
- * The stages Woodpecker runs for `event` on `branch` when `changed` files changed, as lists of step
- * names. A step's stage is one past the latest stage of the steps it depends on, and a stage starts
- * only when the one before it has ended (the top of `.woodpecker/ci.yml`). As in Woodpecker 3, a
- * dependency on a step that does not run is dropped when it is optional, and fails the whole
- * pipeline otherwise: this throws then.
- */
-export function stages(
-  workflow: Step & { steps?: Record<string, Step> },
-  event: string,
-  branch: string,
-  changed: string[] = [],
-): string[][] {
-  const steps = Object.entries(workflow.steps ?? {}).filter(([, step]) =>
-    runsFor(step, event, branch, changed)
-  )
-  const names = new Set(steps.map(([name]) => name))
-  const levels = new Map<string, number>()
-  const level = (name: string): number => {
-    const known = levels.get(name)
-    if (known !== undefined) return known
-    const deps = list(workflow.steps?.[name]?.depends_on).flatMap((dep) => {
-      const { name: on, optional = false } = typeof dep === `string` ? { name: dep } : dep
-      if (names.has(on)) return [on]
-      if (optional) return []
-      throw new Error(`${name} depends on ${on}, which does not run`)
-    })
-    const value = deps.length === 0 ? 0 : 1 + Math.max(...deps.map(level))
-    levels.set(name, value)
-    return value
-  }
-  const result: string[][] = []
-  for (const [name] of steps) (result[level(name)] ??= []).push(name)
-  return result.filter(Boolean)
-}
 
 /** A workflow: its own `when` and `depends_on`, its steps and its services. */
 type Workflow = Step & { steps?: Record<string, Step>; services?: Record<string, unknown> }
@@ -295,7 +238,17 @@ Deno.test("a pull request and its title edit measure the quick pages, and the ni
   expect(commands.filter((line) => line.includes(`LIGHTHOUSE_PAGES`))).toHaveLength(1)
 })
 
-const IMAGES = [`image-node`, `image-bun`, `image-mpa-node`, `image-mpa-bun`]
+const IMAGES = [
+  `image-node`,
+  `image-bun`,
+  `image-mpa-node`,
+  `image-mpa-bun`,
+  `image-base`,
+  `image-api`,
+  `image-spa`,
+  `image-mpa`,
+  `image-admin`,
+]
 
 /** The image steps that run for `event` on `main` when `changed` files changed. */
 const imagesFor = async (event: string, changed: string[]) => {
@@ -303,7 +256,7 @@ const imagesFor = async (event: string, changed: string[]) => {
   return IMAGES.filter((name) => steps[name] && runsFor(steps[name], event, `main`, changed))
 }
 
-Deno.test("a pull request that changes only source builds no image, a push to main and a tag build all four, and the nightly run none", async () => {
+Deno.test("a pull request that changes only source builds no image, a push to main builds all nine, and a tag and the nightly run none", async () => {
   const files = [
     `docs/screenshots/a.png`,
     `README.md`,
@@ -320,21 +273,38 @@ Deno.test("a pull request that changes only source builds no image, a push to ma
   for (const file of files) {
     expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
   }
-  for (const event of [`push`, `tag`]) {
-    expect({ event, images: await imagesFor(event, [`apps/api/+main.ts`]) }).toEqual({
-      event,
-      images: IMAGES,
-    })
-  }
+  expect(await imagesFor(`push`, [`apps/api/+main.ts`])).toEqual(IMAGES)
+  // release.yml builds the images on a tag.
+  expect(await imagesFor(`tag`, [`apps/api/+main.ts`])).toEqual([])
   expect(await imagesFor(`cron`, [])).toEqual([])
 })
 
-Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all four images", async () => {
+Deno.test("the registry service runs exactly when the image steps do", async () => {
+  const ci = await workflow()
+  const registry = ci.services?.registry as Step
+  expect(registry).toBeDefined()
+  for (const event of [`pull_request`, `pull_request_metadata`, `push`, `tag`, `cron`]) {
+    for (const changed of [[`apps/api/+main.ts`], [`apps/admin/dockerfile.prod`]]) {
+      expect({ event, changed, runs: runsFor(registry, event, `main`, changed) }).toEqual({
+        event,
+        changed,
+        runs: (await imagesFor(event, changed)).length > 0,
+      })
+    }
+  }
+})
+
+Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all nine images", async () => {
   const files = [
+    `Dockerfile.base`,
+    `apps/api/dockerfile`,
     `apps/api/dockerfile.node`,
     `apps/api/dockerfile.bun`,
+    `apps/spa/dockerfile.prod`,
+    `apps/mpa/dockerfile.prod`,
     `apps/mpa/dockerfile.node`,
     `apps/mpa/dockerfile.bun`,
+    `apps/admin/dockerfile.prod`,
     `.dockerignore`,
     `deno.jsonc`,
     `deno.lock`,
@@ -386,7 +356,7 @@ Deno.test("only the nightly run runs the whole suite, and it skips the smoke set
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
-Deno.test("a push to main runs only install, audit, check, secrets, the four images and the Android build, whatever it changes", async () => {
+Deno.test("a push to main runs only install, audit, check, secrets, the nine images and the Android build, whatever it changes", async () => {
   // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
   expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
   for (const changed of [[], [`apps/api/x.ts`], [`apps/mpa/routes/index.tsx`, `deno.lock`]]) {
@@ -727,7 +697,8 @@ Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", 
   // ci.yml tests, a drifted Postgres would test another version. `valkey-smoke` copies `valkey`.
   const services = async (path: string) => (await workflow(path)).services ?? {}
   const { "valkey-smoke": smoke, ...browser } = await services(BROWSER)
-  const ci = await services(CI)
+  // `registry` serves ci.yml's image steps only.
+  const { registry: _registry, ...ci } = await services(CI)
   const fix =
     `YAML anchors do not cross files, so ${BROWSER} copies the services and the Markdown list of ${CI} (tests/ci-browser-tests.test.ts); copy the part below from ${CI} into ${BROWSER}.`
   expect(browser, fix).toEqual(ci)

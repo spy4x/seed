@@ -3,7 +3,7 @@
 ## Overview
 
 The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the
-steps that start the stack and the four image steps) and `.woodpecker/ci-browser.yml` (`browser`,
+steps that start the stack and the nine image steps) and `.woodpecker/ci-browser.yml` (`browser`,
 `lighthouse`, `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/`
 folder at the repository root as its own workflow and runs them at the same time, each in its own
 checkout with its own services, with no setting to change in its web interface. Every product copied
@@ -15,7 +15,7 @@ protection requires both.
 It also runs nightly on `main` (below). `ci-browser.yml` runs on each except pushes to `main`. A tag
 `ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). The `image-scan` cron runs
 only `image-scan.yml` ([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs
-`install` and `audit`. It also runs `check`, `secrets`, the four image steps and `android`.
+`install` and `audit`. It also runs `check`, `secrets`, the nine image steps and `android`.
 The pull request already ran the rest. A push to any other branch runs
 nothing. Open a pull request to run the pipeline. This is the one list of CI's steps. Other pages
 link here.
@@ -49,7 +49,9 @@ install ─┬── check                          browser (                e2e
          ├── alert-rules                    lighthouse (website changes, nightly, tag)
          └── runtimes                                  │
 image-node, image-bun,                      e2e-full (nightly)
-image-mpa-node, image-mpa-bun
+image-mpa-node, image-mpa-bun,
+image-base ── image-api, image-spa,
+              image-mpa, image-admin
 android (Android app changes, main)
 ```
 
@@ -157,13 +159,19 @@ the host with it.
   of the website from another folder adds that folder to the list. The e2e steps depend on it as
   optional, so they still run when it is skipped.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
-  the API and the website with kaniko, pushing nothing. A push to `main` and a tag always build
-  them, the nightly run never;
-  a pull request only when it changes what decides whether an image builds: the four Dockerfiles,
+  the API and the website with kaniko, pushing nothing. A push to `main` always builds them, the
+  nightly run and a tag never (`release.yml` builds the images on a tag);
+  a pull request only when it changes what decides whether an image builds: the Dockerfiles,
   `.dockerignore`, `deno.jsonc`, `deno.lock` and `ci.yml` (`image_when` under `variables` in
   `ci.yml`). A source change that breaks a bundle is caught by the push to `main` after the merge
   ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save
   CPU on the shared CI host.
+- `image-base`, `image-api`, `image-spa`, `image-mpa` and `image-admin` build the production
+  Dockerfiles that `deno task deploy` builds (`Dockerfile.base`, `apps/api/dockerfile` and the
+  `dockerfile.prod` of the SPA, the website and the admin app), on the same events and paths as
+  the steps above. The last four start `FROM ${BASE_IMAGE}`, and kaniko starts only from an image in
+  a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
+  (no login, no secret, gone with the run) and the others pull it from there and push nothing.
 - `android` runs the [Android build](android.md) alongside `check` in the Android SDK image.
   It copies only `apps/android` to a temporary directory and deletes it on exit. A push to `main`
   always builds it, the nightly run and a tag never, and a pull request only when it changes
@@ -329,13 +337,14 @@ pushed. Setup:
    available to the `tag` event.
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
 3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
-   which kaniko pulls without a login. The other seven may be private ([releases](releases.md)).
+   which kaniko pulls without a login. The other eight may be private ([releases](releases.md)).
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), `build-base`, `publish-base`, then
-`build-api`, `build-spa` and `build-mpa` in parallel, each followed by its `publish-*`. Kaniko
-builds into a tar file without any secret, and crane, the only step with the token, pushes it. A
-version without a pre-release suffix also gets `latest`. The worker and the migration run the API
-image, so there is no worker image. How to cut a release: [Publish a release](releases.md).
+`build-api`, `build-spa`, `build-mpa` and `build-admin` in parallel, each followed by its
+`publish-*`. Kaniko builds into a tar file without any secret, and crane, the only step with the
+token, pushes it. A version without a pre-release suffix also gets `latest`. The worker and the
+migration run the API image, so there is no worker image. How to cut a release: [Publish a
+release](releases.md).
 
 ## The CI image
 
