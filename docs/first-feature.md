@@ -59,9 +59,9 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
 ## 4. The handlers
 
 1. Copy `apps/api/features/notes/handlers.ts` to `apps/api/features/projects/`.
-2. Copy `apps/api/cqrs/note-dependencies.ts` and the note files under `cqrs/command-handlers/` and
-   `cqrs/query-handlers/`.
-3. Register the handlers in `apps/api/cqrs/+init.ts`.
+2. Copy `apps/api/cqrs/note-dependencies.ts`.
+3. Register the handlers in `apps/api/cqrs/+init.ts`, one line each:
+   `commandBus.register(NoteCreateCommand, createNoteCreateHandler(noteDependencies))`.
 
 ## 5. The operations and the list route
 
@@ -74,7 +74,9 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
    `apps/api/features/tags/routes.ts`, or `apps/api/features/notes/routes.ts` when it pages with a
    cursor. Add it to `FEATURE_ROUTES` in `apps/api/features/feature-routes.ts`.
    `apps/api/index.ts` mounts that list before `/groups`, so you do not edit `apps/api/index.ts`.
-4. Spread your operations into `operations` in `apps/api/services/realtimeHub.ts`.
+4. Export a function that takes the buses from your `operations.ts`, copying `tagOperationsOnBuses`
+   in `apps/api/features/tags/operations.ts`, and spread its result into `operations` in
+   `apps/api/services/realtimeHub.ts`.
 5. Map your domain error in `toRequestError` (`apps/api/services/realtime.ts`).
 
 Check it:

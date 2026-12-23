@@ -126,7 +126,11 @@ Deno.test("planDeploy starts the app in the quoted path with the configured Deno
 
 Deno.test("planDeploy starts the app with the deployed commit as APP_COMMIT", () => {
   const commit = "0123456789abcdef0123456789abcdef01234567"
-  const [, , , , , start] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE, commit)
+  const [, , , , , start] = planDeploy(
+    { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" },
+    ENV_FILE,
+    commit,
+  )
   expect(start.args[1]).toBe(
     `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
   )
@@ -134,7 +138,11 @@ Deno.test("planDeploy starts the app with the deployed commit as APP_COMMIT", ()
 
 Deno.test("planDeploy starts the app without APP_COMMIT when there is no full commit id", () => {
   for (const commit of [undefined, "", "0123abc", "0123456789abcdef0123456789abcdef0123456; x"]) {
-    const [, , , , , start] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE, commit)
+    const [, , , , , start] = planDeploy(
+      { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" },
+      ENV_FILE,
+      commit,
+    )
     expect({ commit, command: start.args[1] }).toEqual({
       commit,
       command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
@@ -143,7 +151,10 @@ Deno.test("planDeploy starts the app without APP_COMMIT when there is no full co
 })
 
 Deno.test("planDeploy reads a leading ~/ in PATH_ON_SERVER as the home directory", () => {
-  const [files, , , , , start] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "~/app" }, ENV_FILE)
+  const [files, , , , , start] = planDeploy(
+    { SSH_TO_SERVER: "h", PATH_ON_SERVER: "~/app" },
+    ENV_FILE,
+  )
   expect(files.args.at(-1)).toBe("h:app.next")
   expect(start.args[1]).toMatch(/^cd 'app' && .* deno task compose up -d$/)
 })
@@ -158,7 +169,10 @@ Deno.test("planDeploy refuses an env file without SSH_TO_SERVER or PATH_ON_SERVE
 })
 
 Deno.test("planDeploy keeps a single quote in PATH_ON_SERVER inside one shell word", () => {
-  const [, , , , , start] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/it's" }, ENV_FILE)
+  const [, , , , , start] = planDeploy(
+    { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/it's" },
+    ENV_FILE,
+  )
   expect(start.args[1]).toMatch(/^cd '\/srv\/it'\\''s' && /)
 })
 
@@ -427,12 +441,16 @@ async function planWith(changes: Record<string, string | undefined>): Promise<nu
 
 Deno.test("a deploy refuses a proxy port that listens on this machine only, and names the variable", async () => {
   for (const name of ["PROXY_HTTPS_HOST_PORT", "PROXY_HTTP_HOST_PORT"]) {
-    const other = name === "PROXY_HTTPS_HOST_PORT" ? "PROXY_HTTP_HOST_PORT" : "PROXY_HTTPS_HOST_PORT"
+    const other = name === "PROXY_HTTPS_HOST_PORT"
+      ? "PROXY_HTTP_HOST_PORT"
+      : "PROXY_HTTPS_HOST_PORT"
     const port = name === "PROXY_HTTPS_HOST_PORT" ? "443" : "80"
     for (const ok of [port, `0.0.0.0:${port}`, `192.0.2.10:${port}`]) {
       expect(await planWith({ [name]: ok })).toBe(7)
     }
-    for (const bad of [`127.0.0.1:${port}`, `127.5.5.5:${port}`, `localhost:${port}`, `[::1]:${port}`]) {
+    for (
+      const bad of [`127.0.0.1:${port}`, `127.5.5.5:${port}`, `localhost:${port}`, `[::1]:${port}`]
+    ) {
       const message = String(await planWith({ [name]: bad }))
       expect(message).toContain(`${ENV_FILE} keeps the proxy on this machine in ${name}`)
       expect(message).not.toContain(other + `,`)
@@ -442,7 +460,9 @@ Deno.test("a deploy refuses a proxy port that listens on this machine only, and 
       expect(String(await planWith({ [name]: missing }))).toContain(`in ${name}`)
     }
   }
-  expect(String(await planWith({ PROXY_HTTPS_HOST_PORT: `127.0.0.1:443`, PROXY_HTTP_HOST_PORT: `` })))
+  expect(
+    String(await planWith({ PROXY_HTTPS_HOST_PORT: `127.0.0.1:443`, PROXY_HTTP_HOST_PORT: `` })),
+  )
     .toContain(`in PROXY_HTTPS_HOST_PORT, PROXY_HTTP_HOST_PORT`)
 })
 
