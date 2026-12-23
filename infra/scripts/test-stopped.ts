@@ -5,7 +5,8 @@
  */
 
 /**
- * How long a group may run before it is killed. CI's whole `check` step has taken under 10 minutes.
+ * How long a group may run before it gets `SIGTERM`, and `SIGKILL` five seconds later if it is
+ * still running. CI's whole `check` step has taken under 10 minutes.
  */
 export const DEADLINE_MS = 15 * 60_000
 
@@ -16,7 +17,7 @@ export interface Run {
   output: string
   code: number
   signal: Deno.Signal | null
-  /** Whether it was killed at its deadline. */
+  /** Whether it failed and was still running, or its output still held open, at its deadline. */
   timedOut: boolean
 }
 
