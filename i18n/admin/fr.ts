@@ -230,6 +230,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Jeton d’opérateur créé",
   "AdminAuditEvent.operatorTokenRevoked": "Jeton d’opérateur révoqué",
   "AdminAuditEvent.operatorTokenRefused": "Jeton d’opérateur refusé",
+  "AdminAuditEvent.operatorTokenMcpCall": "Un agent a utilisé un outil avec un jeton d’opérateur",
   "AdminAuditEvent.pictureChanged": "Photo de profil modifiée",
   "AdminAuditEvent.pictureRemovedByPerson": "Photo de profil retirée",
   "AdminAuditEvent.signedInWithLink": "Connexion par lien e-mail",
@@ -716,6 +717,8 @@ export default {
   "AdminBlogSharing.skip": "Ignorer…",
   "AdminBlogSharing.skipRest": "Ignorer le reste",
   "AdminBlogSharing.textFor": "Texte pour {channel}",
+  "AdminBlogSharing.noDomain":
+    "Le texte à partager nécessite l’adresse du site. Définissez MPA_DOMAIN dans le fichier env du serveur et déployez.",
   "AdminBlogSharing.noText":
     "Pas de texte tout prêt pour ce type. Utilisez le chapeau de l’article.",
   "AdminBlogSharing.skipTitle": "Ignorer {channel} pour cet article ?",
@@ -1580,6 +1583,9 @@ export default {
   "AdminDashboard.retentionWeek": "Semaine {week}",
   "AdminDashboard.retentionNotYet": "Pas encore",
   "AdminDashboard.retentionNoGroups": "Aucun groupe",
+  "AdminDashboard.retentionPaying": "Groupes payants",
+  "AdminDashboard.retentionNewPaying": "Nouveaux payants",
+  "AdminDashboard.retentionCancelled": "Résiliés",
   "AdminStats.title": "Statistiques",
   "AdminStats.subtitle": {
     "one": "Sur {count} jour",
@@ -2569,6 +2575,7 @@ export default {
   "AdminBlogHistory.empty":
     "Aucune version précédente pour l’instant. Chaque enregistrement en garde une.",
   "AdminBlogHistory.restored": "Version précédente restaurée. Enregistrez pour la garder.",
+  "AdminBlogHistory.current": "Actuelle",
   "AdminUsers.anyStatus": "Tous les statuts",
   "AdminUsers.anyAccount": "Tous les comptes",
   "AdminUsers.anyRole": "Tous les rôles",

@@ -162,6 +162,7 @@ function stack(
     get: (query) => queries.execute(query),
     checkout: (command) => commands.execute(command),
     portal: (command) => commands.execute(command),
+    purchase: () => Promise.reject(new Error("not used")),
     expectedOrigin: "http://local",
   })
   const call = (
@@ -746,6 +747,7 @@ describe("billing over REST", () => {
         get: () => Promise.reject(new Error("not reached")),
         checkout: () => Promise.reject(new Error("not reached")),
         portal: () => Promise.reject(new Error("not reached")),
+        purchase: () => Promise.reject(new Error("not reached")),
         expectedOrigin: "http://local",
       }),
     )

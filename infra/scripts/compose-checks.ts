@@ -203,7 +203,8 @@ export function portRefusal(taken: PublishedPort[], envFilePath: string): string
   return [
     `Refusing to start: something that is not this project already listens on a port it publishes.`,
     ...taken.map(({ service, hostIp, port, variable }) =>
-      `- ${hostIp}:${port} (service ${service}): ` + (variable
+      `- ${hostIp}:${port} (service ${service}): ` +
+      (variable
         ? `set ${variable} to a free address, such as 127.0.0.1:<port>, in the env file ` +
           `you deploy (${envFilePath} on this machine).`
         : `free it, or change the port in the Compose file.`)

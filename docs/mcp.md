@@ -5,13 +5,16 @@ through the app's MCP endpoint. MCP (Model Context Protocol) is the standard way
 an app's tools. The assistant signs in with a personal API token, so it can do what the token can
 do and nothing more.
 
+An operator's agent connects to the operator area's own server with an operator token instead:
+[Operate the product with an agent](operator-mcp.md).
+
 Sign-in with OAuth, which claude.ai and the Claude apps need to connect without a token, is coming
 in [#1392](https://github.com/spy4x/seed/issues/1392).
 
 ## Before you start
 
-Create a token in the app: **Profile → API tokens → New token** ([API reference](token-api.md#quick-start)).
-Pick the group the assistant works in.
+Create a token in the app: **Profile → API tokens → New token** ([API
+reference](token-api.md#quick-start)). Pick the group the assistant works in.
 
 - A _Read only_ token lets the assistant list and read notes. It is refused every change.
 - A _Read and write_ token also lets it create and update notes. It never deletes one.

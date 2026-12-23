@@ -2,9 +2,11 @@ import type postgres from "postgres"
 import {
   type BillingEvent,
   BillingEventType,
+  type PurchaseEvent,
   type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   BILLING_EVENTS,
   type BillingApplyOutcome,
@@ -246,7 +248,9 @@ export class PostgresBillingRepository implements BillingRepository {
    * the new owner's takes over.
    *
    * The group comes from the checkout's `reference` (the group id), or else from the customer an
-   * earlier event stored. An event that names no group of this app is stored and ignored.
+   * earlier event stored. An event that names no group of this app is stored and ignored. A paid
+   * one-time checkout is recorded for its group the same way (`recordPurchase`); a payment event
+   * is stored and ignored.
    *
    * The stored period is the one of the price the provider reports (`subscription.period`), never
    * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid plan.
@@ -269,9 +273,10 @@ export class PostgresBillingRepository implements BillingRepository {
         `
         if (stored.length === 0) return "duplicate"
       }
+      if ("purchase" in event) return await recordPurchase(transaction, event)
       if (!isSubscriptionEvent(event)) return "ignored"
 
-      const group = await findGroup(transaction, event)
+      const group = await findGroup(transaction, event.subscription)
       if (!group) return "ignored"
 
       const subscription = event.subscription
@@ -339,7 +344,9 @@ export class PostgresBillingRepository implements BillingRepository {
           quantity,
           ever_active,
           provider_customer_id,
-          billing_period
+          billing_period,
+          active_since,
+          canceled_at
         ) VALUES (
           ${group.id},
           ${subscription.id},
@@ -354,7 +361,9 @@ export class PostgresBillingRepository implements BillingRepository {
           ${subscription.quantity},
           ${active},
           ${subscription.customerId},
-          ${period}
+          ${period},
+          ${active ? event.occurredAt : null},
+          ${subscription.status === SubscriptionStatus.Canceled ? event.occurredAt : null}
         )
         ON CONFLICT (group_id) DO UPDATE SET
           provider_subscription_id = EXCLUDED.provider_subscription_id,
@@ -378,6 +387,19 @@ export class PostgresBillingRepository implements BillingRepository {
           ),
           provider_customer_id = EXCLUDED.provider_customer_id,
           billing_period = EXCLUDED.billing_period,
+          -- When the held subscription first paid and was first canceled: written once, kept by a
+          -- renewal or a second cancellation; another subscription starts both afresh.
+          active_since = CASE
+            WHEN subscriptions.provider_subscription_id = EXCLUDED.provider_subscription_id
+              AND subscriptions.ever_active THEN subscriptions.active_since
+            ELSE EXCLUDED.active_since
+          END,
+          canceled_at = CASE
+            WHEN EXCLUDED.canceled_at IS NULL THEN NULL
+            WHEN subscriptions.provider_subscription_id = EXCLUDED.provider_subscription_id
+              THEN COALESCE(subscriptions.canceled_at, EXCLUDED.canceled_at)
+            ELSE EXCLUDED.canceled_at
+          END,
           updated_at = CURRENT_TIMESTAMP
         WHERE (subscriptions.provider_event_at, subscriptions.provider_event_rank)
             <= (EXCLUDED.provider_event_at, EXCLUDED.provider_event_rank)
@@ -390,7 +412,9 @@ export class PostgresBillingRepository implements BillingRepository {
         // A late active event changes nothing else, but still proves that the subscription paid.
         if (active) {
           await transaction`
-            UPDATE subscriptions SET ever_active = TRUE, updated_at = CURRENT_TIMESTAMP
+            UPDATE subscriptions
+            SET ever_active = TRUE, active_since = ${event.occurredAt},
+              updated_at = CURRENT_TIMESTAMP
             WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
               AND NOT ever_active
           `
@@ -482,15 +506,41 @@ function isSubscriptionEvent(event: BillingEvent): event is SubscriptionEvent {
 }
 
 /**
- * The group an event is about, with its row locked. The group is locked before the subscription and
- * the customer, the order a transfer of ownership takes them in (`handOverBilling`), so the two
- * never wait on each other.
+ * Records a paid one-time checkout for the group it names, found as a subscription's is. The
+ * checkout id is unique, so a second event about the same checkout (a delayed payment reported as
+ * completed, then as paid) writes nothing and is a duplicate. The purchase's customer is never
+ * stored as the group's: the group's customer stays the one its subscription made.
+ */
+async function recordPurchase(
+  sql: postgres.TransactionSql,
+  { occurredAt, purchase }: PurchaseEvent,
+): Promise<BillingApplyOutcome> {
+  const group = await findGroup(sql, purchase)
+  if (!group) return "ignored"
+  const written = await sql`
+    INSERT INTO billing_purchases (
+      id, group_id, checkout_id, product_id, quantity, customer_id, payment_id, amount, currency,
+      decimals, purchased_at
+    ) VALUES (
+      ${uuidV7()}, ${group.id}, ${purchase.checkoutId}, ${purchase.productId}, ${purchase.quantity},
+      ${purchase.customerId}, ${purchase.paymentId}, ${purchase.amount}, ${purchase.currency},
+      ${purchase.decimals}, ${occurredAt}
+    )
+    ON CONFLICT (checkout_id) DO NOTHING
+    RETURNING id
+  `
+  return written.length === 0 ? "duplicate" : "applied"
+}
+
+/**
+ * The group a subscription or purchase is about, with its row locked. The group is locked before
+ * the subscription and the customer, the order a transfer of ownership takes them in
+ * (`handOverBilling`), so the two never wait on each other. A `null` customer matches no row.
  */
 async function findGroup(
   sql: postgres.Sql | postgres.TransactionSql,
-  event: SubscriptionEvent,
+  { reference, customerId }: { reference: string | null; customerId: string | null },
 ): Promise<GroupOwnerRow | null> {
-  const reference = event.subscription.reference
   if (reference !== null && UUID.test(reference)) {
     const row = (
       await sql<GroupOwnerRow[]>`
@@ -504,7 +554,7 @@ async function findGroup(
       SELECT groups.id, groups.owner_user_id
       FROM billing_customers
       JOIN groups ON groups.id = billing_customers.group_id
-      WHERE billing_customers.provider_customer_id = ${event.subscription.customerId}
+      WHERE billing_customers.provider_customer_id = ${customerId}
       FOR NO KEY UPDATE OF groups
     `
   )[0]

@@ -5,8 +5,8 @@ import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
 import type { AppDbBase } from "../../services/db-base.ts"
 
 /**
- * What the profile command needs from the app. `cqrs/command-handlers/user-profile-update.ts`
- * passes the real ones; the integration tests pass a database over their own schema.
+ * What the profile command needs from the app. `cqrs/+init.ts` passes the
+ * real ones; the integration tests pass a database over their own schema.
  */
 export interface ProfileHandlerDependencies {
   db: AppDbBase

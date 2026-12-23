@@ -84,7 +84,8 @@ export interface EntitlementGateDependencies {
   plans?: readonly Plan[]
 }
 
-function actorIdOf(command: AnyCommand): number | null {
+/** The user id of the command's actor, or `null` when no user sent it. */
+export function actorIdOf(command: AnyCommand): number | null {
   const actor = (command.data as { actor?: { userId?: unknown } } | null)?.actor
   return typeof actor?.userId === "number" ? actor.userId : null
 }
