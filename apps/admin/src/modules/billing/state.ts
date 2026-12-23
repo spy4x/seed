@@ -369,7 +369,9 @@ export function createBillingState(
         return
       }
       if (leftTime.get(groupId) === open.idempotencyKey) leftTime.delete(groupId)
-      if (dialog.value === sent) dialog.value = NO_DIALOG
+      // By key, so a dialog opened again with the key of this free time closes too: the API would
+      // only repeat this answer to it.
+      if (dialog.value.idempotencyKey === open.idempotencyKey) dialog.value = NO_DIALOG
       toasts.success({
         body: actionDone(action, result.data, format()),
         dataE2E: `admin-billing-toast`,

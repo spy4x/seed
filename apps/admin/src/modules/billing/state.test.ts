@@ -399,3 +399,16 @@ it(`gives a cancel opened again after leaving a fresh key`, async () => {
   answer(ok({ detail: detail(AFTER) }))
   await late
 })
+
+it(`closes a free time dialog opened again once the time left on its way went through`, async () => {
+  const { state, answer, late } = await pendingAction(TIME)
+  const key = state.dialog.value.idempotencyKey
+  state.leaveDialog()
+  state.openDialog(`time`)
+  expect(state.dialog.value.idempotencyKey).toBe(key)
+  answer(ok({ detail: detail(AFTER) }))
+  await late
+  expect(state.dialog.value.dialog).toBe(null)
+  state.openDialog(`time`)
+  expect(state.dialog.value.idempotencyKey).not.toBe(key)
+})
