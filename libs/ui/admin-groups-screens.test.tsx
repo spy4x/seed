@@ -737,7 +737,7 @@ describe(`one group in the admin app`, () => {
     }
   })
 
-  it(`leaves the Files tab out with the notes off, and shows Members for a files address`, async () => {
+  it(`leaves the Files tab out with attachments off, and shows Members for a files address`, async () => {
     await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, attachments: false })} />)
 
     const tabs = [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)

@@ -21,6 +21,7 @@ import { type User, UserRole } from "@domain/identity"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import type { AdminContext } from "../types.ts"
 import { groupsModule } from "./module.tsx"
+import { pageCommands } from "../../page-commands.ts"
 
 const window = new Window({ url: `http://admin.localhost/` })
 const own = {
@@ -157,6 +158,7 @@ const widgetIds = (paths: string[]) =>
 const NOTE_WIDGET_IDS = [`notes.added`, `notes.over-time`, `notes.total`]
 const tabNames = () => [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
 const hasFilesTab = () => tabNames().some((name) => name?.startsWith(`Files`))
+const commandIds = () => pageCommands.value.map((command) => command.id)
 const countTerms = () =>
   [...document.querySelectorAll(`[data-e2e=admin-group-counts] dt`)].map((term) => term.textContent)
 const noWidgetsCard = () =>
@@ -170,6 +172,7 @@ describe(`one group's page in the admin app`, () => {
     expect(noWidgetsCard()).not.toBe(null)
     expect(document.querySelectorAll(`[data-widget-status]`)).toHaveLength(0)
     expect(hasFilesTab()).toBe(false)
+    expect(commandIds()).not.toContain(`group-tab-files`)
     expect(document.querySelector(`[role=tabpanel] [data-e2e=admin-group-members]`)).not.toBe(null)
     expect(countTerms()).toContain(`Members`)
     expect(countTerms().some((term) => /\b(notes?|files?)\b/i.test(term ?? ``))).toBe(false)
@@ -193,6 +196,7 @@ describe(`one group's page in the admin app`, () => {
     expect(asked(paths, `/files`)).toHaveLength(1)
     expect(noWidgetsCard()).not.toBe(null)
     expect(hasFilesTab()).toBe(true)
+    expect(commandIds()).toContain(`group-tab-files`)
     expect(countTerms()).toEqual(expect.arrayContaining([`Tags`, `Files`]))
     expect(countTerms()).not.toContain(`Notes`)
   })
