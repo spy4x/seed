@@ -242,10 +242,10 @@ const CANCEL = { kind: `cancel`, when: `period_end`, note: `` } as const
 const REFUND = { kind: `refund`, paymentId: `pi_1`, note: `` } as const
 const TIME = { kind: `time`, length: `1m`, note: `` } as const
 
-/** The first customer's page with an action on its way: `answer` lets its POST return. */
+/** The first customer's page with an action on its way: `answer` lets that POST, or a later one, return. */
 async function pendingAction(action: typeof CANCEL | typeof REFUND | typeof TIME) {
-  let answer!: (value: AdminApiResult<unknown>) => void
-  const held = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
+  const held: ((value: AdminApiResult<unknown>) => void)[] = []
+  const answer = (value: AdminApiResult<unknown>, post = 0) => held[post](value)
   const { request, calls } = fakeRequest((path) =>
     path === `/api/admin/billing/${OTHER_ID}` ? ok(other) : undefined
   )
@@ -254,7 +254,9 @@ async function pendingAction(action: typeof CANCEL | typeof REFUND | typeof TIME
   const state = createBillingState(
     ((path: string, init?: RequestInit) => {
       const now = request(path, init)
-      return init?.method === `POST` ? held : now
+      return init?.method === `POST`
+        ? new Promise<AdminApiResult<unknown>>((resolve) => held.push(resolve))
+        : now
     }) as AdminFetch,
     toasts,
     clock,
@@ -359,56 +361,83 @@ it(`refuses to close the dialog of an action that is on its way`, async () => {
   await late
 })
 
-it(`sends the free time left on its way with the same key again, until it went through`, async () => {
-  const { state, calls, answer, late } = await pendingAction(TIME)
-  const key = state.dialog.value.idempotencyKey
-  state.leaveDialog()
-  await state.loadCustomer(OTHER_ID)
-  state.openDialog(`time`)
-  expect(state.dialog.value.idempotencyKey).not.toBe(key)
-  state.leaveDialog()
-  await state.loadCustomer(GROUP_ID)
-  state.openDialog(`time`)
-  const again = state.act(TIME)
-  const posts = calls.filter((call) => call.method === `POST`)
-  expect(posts.map((call) => call.body?.idempotencyKey)).toEqual([key, key])
-  answer(ok({ detail: detail(AFTER) }))
-  await Promise.all([late, again])
-  state.openDialog(`time`)
-  expect(state.dialog.value.idempotencyKey).not.toBe(key)
-})
-
-it(`keeps the key of free time that failed after the page left the customer`, async () => {
-  const { state, answer, late } = await pendingAction(TIME)
-  const key = state.dialog.value.idempotencyKey
-  state.leaveDialog()
-  await state.loadCustomer(OTHER_ID)
-  answer(fail(0, `Something went wrong. Try again.`))
-  await late
-  await state.loadCustomer(GROUP_ID)
-  state.openDialog(`time`)
-  expect(state.dialog.value.idempotencyKey).toBe(key)
-})
+/** The idempotency key of each POST, in order. */
+const sentKeys = (calls: { method: string; body: Record<string, unknown> | null }[]) =>
+  calls.filter((call) => call.method === `POST`).map((call) => call.body?.idempotencyKey)
 
 it(`gives a cancel opened again after leaving a fresh key`, async () => {
-  const { state, answer, late } = await pendingAction(CANCEL)
-  const key = state.dialog.value.idempotencyKey
+  const { state, calls, answer, late } = await pendingAction(CANCEL)
   state.leaveDialog()
   state.openDialog(`cancel`)
-  expect(state.dialog.value.idempotencyKey).not.toBe(key)
+  const again = state.act(CANCEL)
+  const [first, second] = sentKeys(calls)
+  expect(second).not.toBe(first)
   answer(ok({ detail: detail(AFTER) }))
-  await late
+  answer(ok({ detail: detail(AFTER) }), 1)
+  await Promise.all([late, again])
 })
 
-it(`closes a free time dialog opened again once the time left on its way went through`, async () => {
-  const { state, answer, late } = await pendingAction(TIME)
-  const key = state.dialog.value.idempotencyKey
+it(`repeats the key of the same free time after leaving it, never for another length or customer`, async () => {
+  const { state, calls, answer, late } = await pendingAction(TIME)
+  state.leaveDialog()
+  answer(fail(0, `Something went wrong. Try again.`))
+  await late
+  const send = async (groupId: string, length: `1m` | `7d`) => {
+    await state.loadCustomer(groupId)
+    state.openDialog(`time`)
+    const sending = state.act({ ...TIME, length })
+    state.leaveDialog()
+    answer(fail(0, `Something went wrong. Try again.`), sentKeys(calls).length - 1)
+    await sending
+  }
+  await send(OTHER_ID, `1m`)
+  await send(GROUP_ID, `7d`)
+  await send(GROUP_ID, `1m`)
+  const [first, otherCustomer, otherLength, same] = sentKeys(calls)
+  expect(new Set([first, otherCustomer, otherLength]).size).toBe(3)
+  expect(same).toBe(first)
+})
+
+it(`keeps the key when a repeat is refused while the first free time is still on its way`, async () => {
+  const { state, calls, answer, late } = await pendingAction(TIME)
   state.leaveDialog()
   state.openDialog(`time`)
-  expect(state.dialog.value.idempotencyKey).toBe(key)
+  const refused = state.act(TIME)
+  answer(fail(409, `Still running.`), 1)
+  await refused
+  expect(state.dialog.value.error?.message).toBe(`Still running.`)
+  const again = state.act(TIME)
+  const keys = sentKeys(calls)
+  expect(keys).toEqual([keys[0], keys[0], keys[0]])
+  answer(ok({ detail: detail(AFTER) }))
+  answer(ok({ detail: detail(AFTER) }), 2)
+  await Promise.all([late, again])
+})
+
+it(`closes a free time dialog opened again once the first went through, then sends a fresh key`, async () => {
+  const { state, calls, answer, late } = await pendingAction(TIME)
+  state.leaveDialog()
+  state.openDialog(`time`)
   answer(ok({ detail: detail(AFTER) }))
   await late
   expect(state.dialog.value.dialog).toBe(null)
   state.openDialog(`time`)
-  expect(state.dialog.value.idempotencyKey).not.toBe(key)
+  const next = state.act(TIME)
+  const [first, second] = sentKeys(calls)
+  expect(second).not.toBe(first)
+  answer(ok({ detail: detail(AFTER) }), 1)
+  await next
+})
+
+it(`leaves free time of another length on its way when the first went through`, async () => {
+  const { state, answer, late } = await pendingAction(TIME)
+  state.leaveDialog()
+  state.openDialog(`time`)
+  const other = state.act({ ...TIME, length: `7d` })
+  const shown = state.dialog.value
+  answer(ok({ detail: detail(AFTER) }))
+  await late
+  expect(state.dialog.value).toBe(shown)
+  answer(ok({ detail: detail(AFTER) }), 1)
+  await other
 })

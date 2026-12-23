@@ -192,8 +192,8 @@ export function createBillingState(
   const customer = signal<BillingCustomerState>(NO_CUSTOMER)
   const dialog = signal<BillingDialogState>(NO_DIALOG)
   /**
-   * The key of each group's free time the page left on its way. Free time adds up, so a dialog
-   * opened again sends the same key until the time went through, and the API gives it once.
+   * The key of free time on its way, or left before a clear answer, by group and length. Free time
+   * adds up, so the same time sent again repeats its key, and the API gives it once.
    */
   const leftTime = new Map<string, string>()
   /** Bumped by every new wait, so an older poll stops. */
@@ -301,17 +301,12 @@ export function createBillingState(
 
     loadPayment,
 
-    /**
-     * Opens a dialog with a fresh idempotency key, which every try from it sends. Free time left on
-     * its way keeps its key.
-     */
+    /** Opens a dialog with a fresh idempotency key, which every try from it sends. */
     openDialog(next: AdminBillingDialogKind): void {
-      const { groupId } = customer.value
-      const leftKey = next === `time` && groupId ? leftTime.get(groupId) : undefined
       dialog.value = {
         dialog: next,
-        groupId,
-        idempotencyKey: leftKey ?? uuidV7(),
+        groupId: customer.value.groupId,
+        idempotencyKey: uuidV7(),
         error: null,
         pending: false,
       }
@@ -327,10 +322,6 @@ export function createBillingState(
      * The late answer finds its dialog gone and writes no error there.
      */
     leaveDialog(): void {
-      const { dialog: kind, groupId, idempotencyKey, pending } = dialog.value
-      if (pending && kind === `time` && groupId && idempotencyKey) {
-        leftTime.set(groupId, idempotencyKey)
-      }
       dialog.value = NO_DIALOG
     },
 
@@ -347,9 +338,12 @@ export function createBillingState(
       const { detail } = customer.value
       if (!open.dialog || !open.idempotencyKey || open.pending || !groupId || !detail) return
       if (customer.value.groupId !== groupId) return
-      const sent = { ...open, error: null, pending: true }
+      const time = action.kind === `time` ? `${groupId}:${action.length}` : null
+      const key = (time && leftTime.get(time)) ?? open.idempotencyKey
+      if (time) leftTime.set(time, key)
+      const sent = { ...open, idempotencyKey: key, error: null, pending: true }
       dialog.value = sent
-      const { path, body } = actionRequest(action, open.idempotencyKey)
+      const { path, body } = actionRequest(action, key)
       const result = await request<AdminBillingActionResponse>(
         `${customerPath(groupId)}/${path}`,
         { method: `POST`, body: JSON.stringify(body) },
@@ -357,6 +351,8 @@ export function createBillingState(
       if (!result.ok) {
         // The dialog is gone when the page left the customer: the error has no place to show.
         if (dialog.value !== sent) return
+        // The operator sees this answer. A key from an earlier dialog stays: that try has none yet.
+        if (time && key === open.idempotencyKey) leftTime.delete(time)
         const unknown = resultUnknown(result)
         dialog.value = {
           ...open,
@@ -368,10 +364,11 @@ export function createBillingState(
         }
         return
       }
-      if (leftTime.get(groupId) === open.idempotencyKey) leftTime.delete(groupId)
-      // By key, so a dialog opened again with the key of this free time closes too: the API would
-      // only repeat this answer to it.
-      if (dialog.value.idempotencyKey === open.idempotencyKey) dialog.value = NO_DIALOG
+      if (time && leftTime.get(time) === key) leftTime.delete(time)
+      // A free time dialog opened again meanwhile closes too, so more time takes a new confirmation.
+      const now = dialog.value
+      const again = time && now.dialog === `time` && now.groupId === groupId && !now.pending
+      if (now.idempotencyKey === key || again) dialog.value = NO_DIALOG
       toasts.success({
         body: actionDone(action, result.data, format()),
         dataE2E: `admin-billing-toast`,
