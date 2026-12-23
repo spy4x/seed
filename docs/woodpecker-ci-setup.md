@@ -341,8 +341,8 @@ pushed. Setup:
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
 image, each followed by its `publish-*`. `build-api`, `build-spa`, `build-mpa` and `build-admin`
-wait for `publish-base`, and the website's builds for `changelog`. Kaniko builds into a tar file without any secret, and crane, the only step with the
-token, pushes it. A version without a pre-release suffix also gets `latest`. The worker and the
+wait for `publish-base`, and the website's builds for `changelog`. Kaniko
+builds into a tar file without any secret, and crane, the only step with the token, pushes it. A version without a pre-release suffix also gets `latest`. The worker and the
 migration run the API image, so there is no worker image. How to cut a release: [Publish a
 release](releases.md).
 
