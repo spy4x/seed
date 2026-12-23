@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { Hono, type MiddlewareHandler } from "hono"
+import { Hono } from "hono"
 import postgres from "postgres"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -28,6 +28,7 @@ import {
 } from "@server/groups/postgres-invitation-repository.ts"
 import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
@@ -43,7 +44,6 @@ import {
   createSignInDevice,
 } from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
-import type { AuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
 import { MAILED_CODE_MAX_GUESSES } from "../../libs/server/auth/mailed-codes.ts"
@@ -94,31 +94,6 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
-}
-
-const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
-const allowed = () => Promise.resolve({ allowed: true, remaining: 1, retryAfterMs: 0 } as never)
-const openLimits: AuthRateLimits = {
-  strictByIp: passThrough,
-  strictByUser: passThrough,
-  otpByUser: passThrough,
-  guestStart: allowed,
-  normal: passThrough,
-  thumbnail: passThrough,
-  resetCode: allowed,
-  resetByAddress: allowed,
-  emailCodeByAddress: allowed,
-  signUpCode: allowed,
-  signUpResend: allowed,
-  signInCode: allowed,
-  emailChangeByUser: allowed,
-  emailChangeByAddress: allowed,
-  deviceSignIn: allowed,
-}
-const openLockout = {
-  begin: () => Promise.resolve(0),
-  refund: () => Promise.resolve(),
-  fail: () => Promise.resolve(),
 }
 
 /** A sender that keeps what it is given. */
@@ -710,6 +685,34 @@ Deno.test("a code refuses a blocked account like a dead code", async () => {
     expect(await fixture.count("auth_sessions")).toBe(0)
   })
 })
+
+for (
+  const [state, change] of [
+    ["deleted", "UPDATE auth_users SET deleted_at = now() WHERE id = $1"],
+    ["blocked", "UPDATE users SET blocked_at = now() WHERE id = $1"],
+  ]
+) {
+  Deno.test(`a guest's code to a ${state} account is refused with no key added and no switch`, async () => {
+    await withFixture(async (fixture) => {
+      const owner = await fixture.account("ada@example.com")
+      await fixture.sql.unsafe(change, [owner])
+      const guest = fixture.browser()
+      await guest.call("POST", "/auth/guest")
+      const code = await fixture.codeFor(guest, "ada@example.com")
+
+      expect(await guest.call("POST", "/auth/code/verify", { code })).toMatchObject(dead)
+      expect(
+        await fixture.sql`
+          SELECT 1 FROM auth_keys WHERE user_id = ${owner} AND method = ${SIGN_IN_LINK_METHOD}
+        `,
+      ).toHaveLength(0)
+      expect(await guest.call("GET", "/auth/guest/switch")).toEqual({
+        status: 200,
+        body: { switch: null },
+      })
+    })
+  })
+}
 
 Deno.test("a guest who started after the code was asked for is refused and keeps their guest session", async () => {
   await withFixture(async (fixture) => {
