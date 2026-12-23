@@ -136,7 +136,6 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=deno.jsonc,deno.lock,libs/server/db/migrations,.woodpecker`],
     paths: [
       `tests/dependency-age.test.ts`,
-      `tests/root-tasks.test.ts`,
       `tests/migration-names.test.ts`,
       `tests/ci-images.test.ts`,
     ],
@@ -199,6 +198,7 @@ export const GROUPS: TestGroup[] = [
     paths: [
       `tests/check-types.test.ts`,
       `tests/db-reset-main.test.ts`,
+      `tests/root-tasks.test.ts`,
       `tests/worker-demo-admins.test.ts`,
     ],
   },
