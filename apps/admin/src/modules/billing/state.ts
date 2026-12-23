@@ -83,6 +83,8 @@ export interface BillingCustomerState {
 
 export interface BillingDialogState {
   dialog: AdminBillingDialogKind | null
+  /** The group the dialog was opened for, the only one its action is sent to. */
+  groupId: string | null
   /** Made when the dialog opens and sent with every try, so a retry acts once. */
   idempotencyKey: string | null
   error: AdminBillingActionError | null
@@ -91,6 +93,7 @@ export interface BillingDialogState {
 
 const NO_DIALOG: BillingDialogState = {
   dialog: null,
+  groupId: null,
   idempotencyKey: null,
   error: null,
   pending: false,
@@ -295,7 +298,13 @@ export function createBillingState(
 
     /** Opens a dialog with a fresh idempotency key, which every try from it sends. */
     openDialog(next: AdminBillingDialogKind): void {
-      dialog.value = { dialog: next, idempotencyKey: uuidV7(), error: null, pending: false }
+      dialog.value = {
+        dialog: next,
+        groupId: customer.value.groupId,
+        idempotencyKey: uuidV7(),
+        error: null,
+        pending: false,
+      }
     },
 
     closeDialog(): void {
@@ -304,22 +313,36 @@ export function createBillingState(
     },
 
     /**
-     * Sends the confirmed action with the dialog's idempotency key. On success the dialog closes,
+     * Closes the dialog even while its action is on its way: the page moved to another customer.
+     * The late answer finds its dialog gone and writes no error there.
+     */
+    leaveDialog(): void {
+      dialog.value = NO_DIALOG
+    },
+
+    /**
+     * Sends the confirmed action with the dialog's idempotency key to the group the dialog was
+     * opened for, and nothing once the page shows another. On success the dialog closes,
      * a toast says what happened, and, unless it was a refund, the page waits for Stripe's
      * webhook to change the stored subscription. On failure the dialog stays open with the reason;
      * when no clear answer came back it says the result is unknown, never that nothing changed.
      */
     async act(action: AdminBillingAction): Promise<void> {
       const open = dialog.value
-      const { groupId, detail } = customer.value
+      const { groupId } = open
+      const { detail } = customer.value
       if (!open.dialog || !open.idempotencyKey || open.pending || !groupId || !detail) return
-      dialog.value = { ...open, error: null, pending: true }
+      if (customer.value.groupId !== groupId) return
+      const sent = { ...open, error: null, pending: true }
+      dialog.value = sent
       const { path, body } = actionRequest(action, open.idempotencyKey)
       const result = await request<AdminBillingActionResponse>(
         `${customerPath(groupId)}/${path}`,
         { method: `POST`, body: JSON.stringify(body) },
       )
       if (!result.ok) {
+        // The dialog is gone when the page left the customer: the error has no place to show.
+        if (dialog.value !== sent) return
         const unknown = resultUnknown(result)
         dialog.value = {
           ...open,
@@ -331,7 +354,7 @@ export function createBillingState(
         }
         return
       }
-      dialog.value = NO_DIALOG
+      if (dialog.value === sent) dialog.value = NO_DIALOG
       toasts.success({
         body: actionDone(action, result.data, format()),
         dataE2E: `admin-billing-toast`,

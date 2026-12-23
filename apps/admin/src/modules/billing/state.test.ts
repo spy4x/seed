@@ -235,3 +235,125 @@ it(`keeps the group's name whole in the refund and free time toasts that name an
   expect(said).toHaveLength(2)
   for (const body of said) expect(body).toContain(`⁨Acme⁩`)
 })
+
+const OTHER_ID = `0199c3a0-0000-7000-8000-000000000002`
+const other = detail(BEFORE, { groupId: OTHER_ID, groupName: `Globex` })
+const CANCEL = { kind: `cancel`, when: `period_end`, note: `` } as const
+const REFUND = { kind: `refund`, paymentId: `pi_1`, note: `` } as const
+
+/** The first customer's page with an action on its way: `answer` lets its POST return. */
+async function pendingAction(action: typeof CANCEL | typeof REFUND) {
+  let answer!: (value: AdminApiResult<unknown>) => void
+  const held = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
+  const { request, calls } = fakeRequest((path) =>
+    path === `/api/admin/billing/${OTHER_ID}` ? ok(other) : undefined
+  )
+  const toasts = createToastStore()
+  const clock = fakeClock()
+  const state = createBillingState(
+    ((path: string, init?: RequestInit) => {
+      const now = request(path, init)
+      return init?.method === `POST` ? held : now
+    }) as AdminFetch,
+    toasts,
+    clock,
+  )
+  await state.loadCustomer(GROUP_ID)
+  state.openDialog(action.kind)
+  const late = state.act(action)
+  return { state, toasts, clock, calls, answer, late }
+}
+
+it(`closes the dialog of an action on its way when the page moves to another customer`, async () => {
+  const { state, answer, late } = await pendingAction(REFUND)
+  state.leaveDialog()
+  await state.loadCustomer(OTHER_ID)
+  expect(state.dialog.value.dialog).toBe(null)
+  expect(state.dialog.value.pending).toBe(false)
+  answer(ok({ detail: detail(BEFORE) }))
+  await late
+})
+
+it(`shows no dialog and no toast when the action of a customer the page left fails`, async () => {
+  const { state, toasts, answer, late } = await pendingAction(REFUND)
+  state.leaveDialog()
+  await state.loadCustomer(OTHER_ID)
+  answer(fail(409, `Refused`))
+  await late
+  expect(state.dialog.value.dialog).toBe(null)
+  expect(state.dialog.value.error).toBe(null)
+  expect(toasts.list.value).toEqual([])
+})
+
+for (
+  const [outcome, result] of [
+    [`fails`, fail(409, `Refused`)],
+    [`succeeds`, ok({ detail: detail(BEFORE) })],
+  ] as const
+) {
+  it(`leaves the dialog opened on the next customer alone when the old action ${outcome}`, async () => {
+    const { state, answer, late } = await pendingAction(REFUND)
+    state.leaveDialog()
+    await state.loadCustomer(OTHER_ID)
+    state.openDialog(`time`)
+    const next = state.dialog.value
+    answer(result)
+    await late
+    expect(state.dialog.value).toBe(next)
+  })
+}
+
+for (const action of [CANCEL, REFUND]) {
+  it(`toasts a ${action.kind} that finishes after a switch and leaves the next customer alone`, async () => {
+    const { state, toasts, clock, calls, answer, late } = await pendingAction(action)
+    state.leaveDialog()
+    await state.loadCustomer(OTHER_ID)
+    const shown = state.customer.value
+    const seen = calls.length
+    answer(ok({ detail: detail(BEFORE) }))
+    await late
+    expect(toasts.list.value.map((toast) => String(toast.body))).toEqual([
+      expect.stringContaining(`⁨Acme⁩`),
+    ])
+    expect(state.customer.value).toBe(shown)
+    expect(calls.slice(seen)).toEqual([])
+    expect(clock.slept).toBe(0)
+  })
+}
+
+it(`never sends a dialog opened for one customer to another`, async () => {
+  const { state, calls } = await opened((path, init) =>
+    init?.method === `POST`
+      ? fail(0, `Something went wrong. Try again.`)
+      : path === `/api/admin/billing/${OTHER_ID}`
+      ? ok(other)
+      : undefined
+  )
+  state.openDialog(`refund`)
+  await state.act(REFUND)
+  await state.loadCustomer(OTHER_ID)
+  await state.act(REFUND)
+  expect(calls.filter((call) => call.method === `POST`).map((call) => call.path)).toEqual([
+    `/api/admin/billing/${GROUP_ID}/refund`,
+  ])
+})
+
+it(`shows the API's answer when the operator is back on the customer by the time it arrives`, async () => {
+  const { state, answer, late } = await pendingAction(CANCEL)
+  state.leaveDialog()
+  await state.loadCustomer(OTHER_ID)
+  await state.loadCustomer(GROUP_ID)
+  const after = detail(AFTER, { cancelAtPeriodEnd: true })
+  answer(ok({ detail: after }))
+  await late
+  expect(state.customer.value.detail).toEqual(after)
+})
+
+it(`refuses to close the dialog of an action that is on its way`, async () => {
+  const { state, answer, late } = await pendingAction(REFUND)
+  state.closeDialog()
+  expect(state.dialog.value.dialog).toBe(`refund`)
+  expect(state.dialog.value.pending).toBe(true)
+  answer(ok({ detail: detail(BEFORE) }))
+  await late
+})

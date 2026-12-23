@@ -103,7 +103,7 @@ function CustomerView(
   const id = params.groupId ?? ``
   const groupId = UUID.test(id) ? id.toLowerCase() : null
   useEffect(() => {
-    state.closeDialog()
+    state.leaveDialog()
     if (groupId === null) return
     state.loadCustomer(groupId)
     state.loadPayment(groupId)
