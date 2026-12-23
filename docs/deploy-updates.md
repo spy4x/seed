@@ -109,8 +109,11 @@ Do these once, before or right after its next deploy.
 3. When the deploy stops at "Starting the app" naming a port, something else on the server holds
    it. Set the variable it names, such as `GRAFANA_HOST_PORT`, to a free `127.0.0.1:<port>` and
    deploy again. The new files are on the server, but no container was changed before the stop.
-4. A server that ran an older Postgres stops at "Starting the app" too, and keeps serving. Move
-   the data with `deno task db:upgrade` on the server, as
+   Restart none of them until a deploy succeeds: they still mount the code from the app's
+   directory, so a restart runs the new code on the old image. The containers that deploy creates
+   run the code in their image, so a later stopped deploy leaves them on their old code.
+4. A server that ran an older Postgres stops at "Starting the app" too, in the same state. Move the
+   data with `deno task db:upgrade` on the server, as
    [the Postgres upgrade guide](postgres-upgrade.md) says.
 
 That first deploy also recreates the project's network, so it removes and recreates every container

@@ -26,7 +26,7 @@ import { downloadDisposition } from "@server/files/files.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
-import type { AdminApiModule } from "./module.ts"
+import { type AdminApiModule, servedAttachmentKinds } from "./module.ts"
 import { NOTE_WIDGETS, NoteError, parseNoteWidgetRequest } from "@domain/notes"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { entitlementsOf } from "@domain/billing"
@@ -92,8 +92,10 @@ export interface AdminGroupsRouteDependencies {
   /** The image tiles' own, larger budget, so paging through pictures leaves `limit` alone. */
   thumbnailLimit: MiddlewareHandler<APIContext>
   groups: AdminGroupsService
-  /** The notes' switch; off, the widget and file routes, which read notes, are not mounted. */
+  /** The notes' switch; off, the widget route, which reads notes, is not mounted. */
   notes?: NotesSetup
+  /** Whether any attachment kind is served; off, the file routes are not mounted. Left out: on. */
+  attachments?: boolean
 }
 
 export const ADMIN_GROUP_NOT_FOUND = `Group not found`
@@ -217,7 +219,7 @@ function operatorOf(c: Context<APIContext>): AdminGroupOperator {
 export function createAdminGroupsRoutes(
   dependencies: AdminGroupsRouteDependencies,
 ): Hono<APIContext> {
-  const { groups, limit, thumbnailLimit, notes = NOTES_ON } = dependencies
+  const { groups, limit, thumbnailLimit, notes = NOTES_ON, attachments = true } = dependencies
 
   /** The answer after an action: the group as it reads now, or the refusal. */
   async function answer(c: Context<APIContext>, groupId: string, outcome: AdminGroupActOutcome) {
@@ -262,7 +264,7 @@ export function createAdminGroupsRoutes(
     return fileBody(file, bytes, disposition)
   }
 
-  /** The overview widget and file routes, which read notes: mounted only with the notes on. */
+  /** The overview widget route, which reads notes: mounted only with the notes on. */
   function mountNoteReads(app: Hono<APIContext>) {
     app.get(`/groups/:id/widgets/:widgetId`, limit, async (c) => {
       const groupId = c.req.param(`id`)
@@ -285,13 +287,17 @@ export function createAdminGroupsRoutes(
       if (data === null) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
       return c.json(data)
     })
-      .get(`/groups/:id/files`, limit, async (c) => {
-        const groupId = c.req.param(`id`)
-        const filter = parseAdminGroupFileFilter(new URL(c.req.url).searchParams)
-        const files = isUuid(groupId) ? await groups.files(groupId, filter) : null
-        if (!files) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
-        return c.json(files)
-      })
+  }
+
+  /** The group's file routes, which read every served attachment kind: mounted with any kind. */
+  function mountFileReads(app: Hono<APIContext>) {
+    app.get(`/groups/:id/files`, limit, async (c) => {
+      const groupId = c.req.param(`id`)
+      const filter = parseAdminGroupFileFilter(new URL(c.req.url).searchParams)
+      const files = isUuid(groupId) ? await groups.files(groupId, filter) : null
+      if (!files) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
+      return c.json(files)
+    })
       .get(`/groups/:id/files/:fileId/thumbnail`, thumbnailLimit, (c) => serveFile(c, `thumbnail`))
       .get(`/groups/:id/files/:fileId/open`, limit, (c) => serveFile(c, `open`))
       .get(`/groups/:id/files/:fileId/download`, limit, (c) => serveFile(c, `download`))
@@ -326,9 +332,9 @@ export function createAdminGroupsRoutes(
       if (!detail) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
       return c.json(detail)
     })
-  // The overview's widgets count notes, and the admin app shows files under the notes' module:
-  // off with the notes, whatever other attachment kind is served.
+  // The overview's widgets count notes: off with the notes. The files follow the served kinds.
   if (notes.on) mountNoteReads(routes)
+  if (attachments) mountFileReads(routes)
   return routes
     .post(`/groups/:id/invitations/:invitationId/revoke`, limit, async (c) => {
       const groupId = c.req.param(`id`)
@@ -463,7 +469,8 @@ export function createAdminGroups(
 /** The groups module: the list, one group and the operator's actions on it. */
 export const groupsAdminModule: AdminApiModule = {
   id: `groups`,
-  routes: ({ db, limit, thumbnailLimit, billing, readFile, notes }) => {
+  routes: (context) => {
+    const { db, limit, thumbnailLimit, billing, readFile, notes } = context
     // Read on the first call: the routes are built before any database is reached.
     const fileCaps: AdminFileCaps = async (groupId) => {
       const plan = await createPlanOf(db.billing, billing)(groupId)
@@ -482,6 +489,7 @@ export const groupsAdminModule: AdminApiModule = {
         ADMIN_WIDGETS,
       ),
       notes,
+      attachments: servedAttachmentKinds(context).length > 0,
     })
   },
 }

@@ -1,7 +1,7 @@
 import { signal, useSignal } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { canMutateNotes } from "@domain/groups"
+import { canWrite } from "@domain/groups"
 import { type NoteDialog, NoteEditorScreen } from "@ui/note-editor-screen.tsx"
 import { ATTACH_BUTTON_ID } from "@ui/record-attachments.tsx"
 import { noteAttachmentsStore } from "../state/attachments.ts"
@@ -98,12 +98,12 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   const saved = editing ? store.notes.value.find((note) => note.id === editing.id) : undefined
   const youId = sessionState.value.user?.id ?? null
   const members = membersStore.groupId.value === groupId ? membersStore.members.value : null
-  const canWrite = membership !== undefined && canMutateNotes(membership.role)
+  const writable = membership !== undefined && canWrite(membership.role)
   // With files off the editor draws no Attachments section: every upload would only fail.
   const attachments = filesOn() && noteAttachmentsStore.groupId.value === groupId
     ? noteAttachmentsStore
     : null
-  const moveTargets = membership && canMutateNotes(membership.role)
+  const moveTargets = membership && canWrite(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
     : []
   // The palette opens the page menu's dialogs through the screen, once the palette has closed.
@@ -115,7 +115,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   const canMove = moveTargets.length > 0
   useEffect(() => {
     noteEditorPageActions.value = offeredNoteActions({
-      canWrite,
+      canWrite: writable,
       noteOpen: shownId !== null && saved !== undefined,
       creating,
       canMove,
@@ -140,7 +140,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
       move: () => openDialog(`move`),
     })
     return () => noteEditorPageActions.value = null
-  }, [canWrite, creating, canMove, shownId, saved, membership?.name, t])
+  }, [writable, creating, canMove, shownId, saved, membership?.name, t])
   // A route change focuses the loading page's heading, which the note's own heading then replaces,
   // leaving focus on the page body. Once the note shows, lost focus goes to its heading.
   const wasLoading = useRef(loading)
@@ -161,9 +161,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
             onReview={(id) => reviewChanges(id, navigate)}
           />
         )}
-        group={membership
-          ? { id: membership.id, name: membership.name, canWrite: canMutateNotes(membership.role) }
-          : null}
+        group={membership ? { id: membership.id, name: membership.name, canWrite: writable } : null}
         loading={loading}
         notFound={missing || (!creating && editing === null && listError !== null)}
         elsewhere={missing && elsewhereGroup ? { name: elsewhereGroup.name } : null}

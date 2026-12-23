@@ -11,6 +11,10 @@ services:
   # maps its root to the host's user, so it needs `DEV_USER=0:0` (docs/local-stack.md).
   api:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
     # `deno run --watch` keeps waiting for a file change after the API stops on SIGTERM, so
     # `docker stop` would kill it after the grace period. On SIGINT the watcher exits with it.
     stop_signal: SIGINT
@@ -28,11 +32,19 @@ services:
 
   migrate:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
     security_opt:
       - label=disable
 
   worker:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
     # Restarts on a code change, as `deno task api:dev` does for the API, and stops on SIGINT for
     # the same reason as the API.
     stop_signal: SIGINT
@@ -42,6 +54,11 @@ services:
 
   spa:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../i18n:/app/i18n:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
     environment:
       - VITE_ENV=dev
       # The port apps/healthcheck.ts probes: Vite's.

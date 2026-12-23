@@ -14,6 +14,7 @@ import type { Formatters } from "@spy4x/time/format"
 import { GroupBillingPanel, planName } from "@ui/billing-screen.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import { GROUP_PATHS } from "@ui/progressive.tsx"
+import { track } from "../analytics.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { toasts } from "../state/toasts.ts"
@@ -134,6 +135,7 @@ export function GroupBillingView(
       ...checkoutDoneToast(t, preferencesState.format.value, billing, groupName),
       dataE2E: "billing-upgraded",
     })
+    track("upgraded")
   }, [landed])
   return (
     <GroupBillingPanel

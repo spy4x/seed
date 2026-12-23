@@ -62,8 +62,8 @@ libs/platform  what the SPA and the admin app share: error-reporting.ts (starts 
                from spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and
                the rest).
 libs/domain    one member per aggregate (enums, policy, commands and queries): api-tokens,
-               attachments, billing, blog, catalog, contact-links, groups, imports, notes,
-               notifications, search-insights, subscribers, tags. Plus identity (people,
+               attachments, billing, blog, catalog, contact-links, feedback, groups, imports,
+               notes, notifications, search-insights, subscribers, tags. Plus identity (people,
                sign-in and the admin area's account views), operator-tokens and errors (the
                API's one error body). May depend on platform only.
 libs/server    db (migrations and schema.sql), auth (accounts: sign-in flows, passkeys, data
@@ -71,8 +71,8 @@ libs/server    db (migrations and schema.sql), auth (accounts: sign-in flows, pa
                (web push), telegram, signals (the scrubbed daily bundle of
                docs/self-improving.md), and one Postgres member per aggregate: api-tokens
                (operator tokens too), attachments, billing, blog (docs/blog.md), catalog,
-               contact-links, groups, imports, notes, notifications, search-insights,
-               subscribers, tags.
+               contact-links, feedback, groups, imports, notes, notifications,
+               search-insights, subscribers, tags.
                Database access, outbox, key-value store, config, request logging and the sign-in
                core come from @spy4x/server/*.
 libs/ui        The product screens (alias @ui/) of the SPA and the admin app; the MPA renders
@@ -281,7 +281,8 @@ deno task e2e:local        # browser tests on a stack of its own (docs/browser-t
 
 Integration tests need a throwaway Postgres and Valkey (Valkey requires a password, as in
 production). One task starts both from CI's images on spare ports with throw-away passwords, runs
-the tests and removes both containers and their volumes when it ends, fails or is stopped:
+the tests and removes both containers when it ends, fails or is stopped. Their data stays in memory
+(up to 2 GB for Postgres):
 
 ```bash
 deno task test:integration:throwaway                                          # every file

@@ -82,7 +82,6 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `blog:social`                | Prints the LinkedIn, Telegram and X texts of one of Seed's own posts ([guide](../libs/server/blog/seed-posts/README.md)) |
 | `agent-bench`                | Runs a standard task with a fresh Claude Code agent and records its cost ([guide](../bench/README.md)) |
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
-| `update:ubuntu`              | Upgrades the packages of an Ubuntu server, with `sudo`                                          |
 
 `init` generates these secrets (`SECRETS` in `infra/scripts/init.ts`): `KV_PASSWORD`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `GARAGE_RPC_SECRET`, `GRAFANA_PASS`,
@@ -94,6 +93,8 @@ a machine with the owner's dotfiles tools, it waits for a slot of their `heavy.s
 sessions cannot overload the machine; `HEAVY_SH` names another limiter. Elsewhere, CI included,
 the command runs plainly. A call inside a slot, such as the pre-push hook under `ship.sh`, runs at
 once, and a limiter that finds no slot in time exits 75.
+
+The video recorders, `video:admin` and `demo-video`, take a slot the same way.
 
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
@@ -117,6 +118,12 @@ The push hook and CI keep their usual checks.
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
 shares, so run it once. The hook picks one of three checks from the files the push changes against
 `origin/main`.
+
+Every check runs on CI's Deno, the version `DENO_VERSION` in `infra/envs/.env.example` pins, since
+another version formats some Markdown differently. On a host with another version the hook
+downloads the pinned one once into `${XDG_CACHE_HOME:-~/.cache}/deno-pinned/<version>/`, which
+every checkout shares. It prints the Deno it uses. When the download fails, it checks on the host's
+Deno; a red format or lint check may then come from the version difference.
 
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes
 `deno.lock` or any `deno.json` or `deno.jsonc`, changes a path git quotes, or has no history shared
