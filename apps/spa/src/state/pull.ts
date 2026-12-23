@@ -157,7 +157,7 @@ export interface ChangeCheckDependencies extends PullDependencies {
     refresh(): Promise<void>
     groups: ReadonlySignal<readonly { id: string; changeSequence: string }[]>
   }
-  /** `check` reads the unread count, and an open list only when that count moved. */
+  /** `check` reads the inbox without dropping the pages an open list has loaded. */
   notifications: { refresh(): Promise<void>; check(): Promise<void> }
 }
 

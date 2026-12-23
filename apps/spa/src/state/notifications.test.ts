@@ -100,65 +100,86 @@ describe("notifications store", () => {
     expect(store.unreadCount.value).toBe(2)
   })
 
-  it("a check of the open page keeps the loaded pages until the count changes, then shows the new one", async () => {
-    let unread = 3
+  /** An open inbox over a server list of `ids`, all unread, answered two to a page. */
+  async function openInbox(ids: number[]) {
+    const server = { ids, answer: Promise.resolve() as Promise<void> }
     const store = createNotificationsStore(dependencies({
-      unreadCount: () => Promise.resolve(unread),
-      list: ({ cursor }) =>
-        Promise.resolve(
-          cursor === null
-            ? {
-              notifications: unread === 3 ? [row(3), row(2)] : [row(4), row(3)],
-              nextCursor: "c1",
-              unreadCount: unread,
-            }
-            : { notifications: [row(1)], nextCursor: null, unreadCount: unread },
-        ),
+      list: async ({ cursor }) => {
+        const rest = server.ids.filter((id) => cursor === null || id < Number(cursor))
+        const page = {
+          notifications: rest.slice(0, 2).map((id) => row(id)),
+          nextCursor: rest.length > 2 ? String(rest[1]) : null,
+          unreadCount: server.ids.length,
+        }
+        await server.answer
+        return page
+      },
+      markRead: () => Promise.resolve(server.ids.length - 1),
     }))
     await store.open()
+    return { store, server, shown: () => store.notifications.value.map((n) => n.id) }
+  }
+
+  it("a check of the open page keeps the loaded pages while nothing changed", async () => {
+    const { store, shown } = await openInbox([3, 2, 1])
     await store.loadMore()
 
     await store.check()
-    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2", "1"])
 
-    unread = 4
+    expect(shown()).toEqual(["3", "2", "1"])
+  })
+
+  it("a check of the open page shows a new notification", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    server.ids = [4, 3, 2, 1]
+
     await store.check()
-    expect(store.notifications.value.map((n) => n.id)).toEqual(["4", "3"])
+
+    expect(shown()).toEqual(["4", "3"])
     expect(store.unreadCount.value).toBe(4)
   })
 
-  it("drops a check's count when a notification was marked read meanwhile", async () => {
-    const count = deferred<number>()
-    let lists = 0
-    const store = createNotificationsStore(dependencies({
-      unreadCount: () => count.promise,
-      list: () => {
-        lists++
-        return Promise.resolve({ notifications: [row(2)], nextCursor: null, unreadCount: 1 })
-      },
-    }))
-    await store.open()
-
-    const checking = store.check()
-    await store.markRead("2")
-    count.resolve(1)
-    await checking
-
-    expect(lists).toBe(1)
-    expect(store.unreadCount.value).toBe(0)
-  })
-
-  it("a check that cannot reach the server leaves the open page as it is", async () => {
-    const store = createNotificationsStore(dependencies({
-      unreadCount: () => Promise.reject(new TypeError("Failed to fetch")),
-      list: () => Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 }),
-    }))
-    await store.open()
+  it("a check shows a notification that came before older ones were loaded", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    server.ids = [4, 3, 2, 1]
+    await store.loadMore()
 
     await store.check()
 
-    expect(store.notifications.value.map((n) => n.id)).toEqual(["1"])
+    expect(shown()).toEqual(["4", "3"])
+  })
+
+  it("a check shows a read made on another device", async () => {
+    const { store, server } = await openInbox([3, 2, 1])
+    server.ids = [3, 2]
+
+    await store.check()
+
+    expect(store.unreadCount.value).toBe(2)
+  })
+
+  it("drops a check's answer when a notification was marked read meanwhile", async () => {
+    const { store, server } = await openInbox([2, 1])
+    const answer = deferred<void>()
+    server.answer = answer.promise
+
+    const checking = store.check()
+    await store.markRead("2")
+    server.answer = Promise.resolve()
+    answer.resolve()
+    await checking
+
     expect(store.unreadCount.value).toBe(1)
+    expect(store.notifications.value.find((n) => n.id === "2")?.readAt).not.toBeNull()
+  })
+
+  it("a check that cannot reach the server leaves the open page as it is", async () => {
+    const { store, server, shown } = await openInbox([1])
+    server.answer = Promise.reject(new TypeError("Failed to fetch"))
+
+    await store.check()
+
+    expect(shown()).toEqual(["1"])
     expect(store.error.value).toBeNull()
   })
 
