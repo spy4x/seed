@@ -53,6 +53,7 @@ const OTHER_RUNS: string[][] = [
   [`-g`, `signing another`],
   [`--smoke`],
   [`--config=e2e/mpa/playwright.config.ts`],
+  [`--grep=site.mpa.ts`],
 ]
 
 for (const args of OTHER_RUNS) {
