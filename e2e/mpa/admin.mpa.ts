@@ -3,7 +3,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 
 const REPOSITORY = `https://github.com/spy4x/seed`
 /** What the page says about the video: its length, its sound, and one line per shot. */
-const SECONDS = 54
+const SECONDS = 56
 const SHOTS = 12
 const MP4_SIZE = `4 MB`
 
