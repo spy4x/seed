@@ -43,6 +43,7 @@ import {
 import { createAdminRoute } from "./routes/admin/+routes.ts"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { adminModuleRoutes } from "./routes/admin/registry.ts"
 import { createAdminOwnPreferencesRoute } from "./routes/admin/own-preferences.ts"
 import {
@@ -496,6 +497,7 @@ app.route(
     authenticate: (c, presented) => apiTokens.authenticate(c, presented),
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
     ...mcpOptions,
+    countCall: (_c, groupId) => countApiCall(sql, groupId),
   }, tokenApiResources),
 )
 app.route(

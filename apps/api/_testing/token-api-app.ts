@@ -214,7 +214,8 @@ export function tokenApiAppOn(plans: EntitlementGate[`plans`], usage: UsageOf) {
     notesSetup: NotesSetup = NOTES_ON,
     extra: TokenApiResource[] = [],
     filesOn = true,
-  ) => buildApp(plans, usage, limit, ipStoreDown, notesSetup, extra, filesOn)
+    countError: Error | null = null,
+  ) => buildApp(plans, usage, limit, ipStoreDown, notesSetup, extra, filesOn, countError)
 }
 
 /** What one person may sign in the test app: two files, a mebibyte in all. */
@@ -235,6 +236,7 @@ function buildApp(
   notesSetup: NotesSetup,
   extra: TokenApiResource[],
   filesOn: boolean,
+  countError: Error | null,
 ) {
   const groups = roles({
     [`${groupId}:${OWNER}`]: GroupRole.OWNER,
@@ -411,6 +413,7 @@ function buildApp(
   queries.register(UnnamedQuery, () => (handled.push("UnnamedQuery"), Promise.resolve("served")))
   const refusals: string[] = []
   const reported: unknown[] = []
+  const counted: string[] = []
   const storeErrors: unknown[] = []
   const limits = createTokenRateLimits({
     windowMs: 60_000,
@@ -431,6 +434,9 @@ function buildApp(
       refusals.push(`${tokenId} ${reason}`), Promise.resolve()
     ),
     reportError: (_c, error) => void reported.push(error),
+    // The group of every counted request, in order; with `countError`, every count fails with it.
+    countCall: (_c, group) =>
+      countError ? Promise.reject(countError) : (counted.push(group), Promise.resolve()),
   }, resources)
   // `parseAuth` sets a signed-in session here, as it would for a browser with a cookie: the token
   // API must not use it.
@@ -441,7 +447,7 @@ function buildApp(
     await next()
   })
   app.route("/v1", route)
-  return { app, notes, tags, files, refusals, limits, storeErrors, handled, reported }
+  return { app, notes, tags, files, refusals, limits, storeErrors, handled, reported, counted }
 }
 
 export function headers(token?: string, ip = "198.51.100.7"): Record<string, string> {

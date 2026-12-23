@@ -30,7 +30,7 @@ export function createMcpOptions(
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
     reportError(c, error) {
-      log(`error: unhandled exception in an MCP tool on ${c.req.method} ${c.req.path}`, error)
+      log(`error: the token API answered ${c.req.method} ${c.req.path} despite an error`, error)
       void errorReporter.report(error, {
         tags: { request_id: c.get("requestId") ?? "" },
         request: { method: c.req.method, path: c.req.path },

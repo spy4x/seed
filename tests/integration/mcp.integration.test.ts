@@ -6,6 +6,7 @@ import { createKvStore } from "@spy4x/platform/rate-limit"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import { AuthAuditEventType } from "@domain/identity"
 import { NoteCreateCommand, NoteGetQuery, NoteListQuery, NoteUpdateCommand } from "@domain/notes"
@@ -176,6 +177,7 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
       limitByToken: passThrough,
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
       reportError: (_c, error) => void reported.push(error),
+      countCall: (_c, groupId) => countApiCall(sql, groupId),
     }, resources),
   )
   return { app, sql, reported }

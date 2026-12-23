@@ -103,8 +103,15 @@ export interface TokenApiDependencies extends TokenApiBuses {
    */
   limitByToken: MiddlewareHandler<TokenApiContext>
   /**
-   * Logs and reports an error an MCP tool met that its resource answers with 500 or more. The
-   * request log does that for a route's error, but a tool's error is answered with 200.
+   * Adds one to the count of `groupId`'s token API requests for today. Called for every request
+   * with a live token, before its budget is spent, so a refused one counts too. When it rejects,
+   * the error goes to {@link reportError} and the request is answered as if it had counted.
+   */
+  countCall(c: Context, groupId: string): Promise<void>
+  /**
+   * Logs and reports an error the token API answers without: one an MCP tool met that its
+   * resource answers with 500 or more (the request log does that for a route's error, but a tool's
+   * error is answered with 200), or a failed {@link countCall}.
    */
   reportError(c: Context, error: unknown): void
 }
@@ -153,6 +160,9 @@ const TOKEN_ERRORS: Record<ApiTokenErrorCode, { status: ContentfulStatusCode; me
  * (`limitByIp`) and gets 429 once that is spent; a live token spends only its own (`limitByToken`),
  * so strangers behind the same address as the owner, or a proxy that gives everyone one address,
  * never lock the owner's token out (spy4x/seed#1053).
+ * Every request with a live token, served or refused (403, 404, 429 included), adds one to its
+ * group's count for the UTC day (`countCall`); a request without one counts nowhere. A failed
+ * count is reported and the request goes on.
  * No origin check: the browser never attaches the header on its own, so another site cannot make
  * it send one.
  */
@@ -182,6 +192,11 @@ export function createTokenApiRoute(
         })
       }
       c.set("apiToken", token)
+      try {
+        await dependencies.countCall(c, token.groupId)
+      } catch (error) {
+        dependencies.reportError(c, error)
+      }
       return await next()
     })
     .use(dependencies.limitByToken)

@@ -12,6 +12,7 @@ import { purgeSearchCounts } from "../search-insights/search-counts.ts"
 import { purgeOldAuditEvents } from "../groups/purge-audit-events.ts"
 import { purgeChangeTombstones } from "../groups/group-changes.ts"
 import { purgeExpiredApiTokens } from "../api-tokens/purge-expired-api-tokens.ts"
+import { purgeOldApiCallCounts } from "../api-tokens/api-call-counts.ts"
 import { hardDeleteDueAccounts } from "../auth/account-deletion.ts"
 import { cleanUpGuests } from "../auth/guests.ts"
 import { removeStaleEmailCodeRequests } from "./email-code-mail.ts"
@@ -117,6 +118,10 @@ export function cleanupSteps(
     ["purge expired API tokens", async () => {
       const tokens = await purgeExpiredApiTokens(sql)
       if (tokens > 0) log(`Removed ${tokens} expired or revoked API token(s) for good`)
+    }],
+    ["purge old API call counts", async () => {
+      const days = await purgeOldApiCallCounts(sql)
+      if (days > 0) console.log(`Removed ${days} API call count(s) past their retention`)
     }],
     ["purge old audit events", async () => {
       const audit = await purgeOldAuditEvents(sql)
