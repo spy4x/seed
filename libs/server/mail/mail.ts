@@ -267,8 +267,9 @@ export type Block =
 /**
  * A person's text over several lines, in the two parts of a mail. It stays plain text: the HTML is
  * escaped, nothing in it becomes a link or an element, and each line break is a `<br>`. `dir="auto"`
- * gives it its own direction, and its bidirectional controls are removed, so it cannot reorder the
- * mail around it.
+ * gives it its own direction, and its embeddings, overrides and isolates ({@link BIDI_CONTROLS}) are
+ * removed, so it cannot reorder the mail around it. The direction marks (LRM, RLM, ALM) stay: right
+ * to left text uses them, and they reach no further than their neighbours.
  */
 function userTextParts(
   { userText, quote = false }: { userText: string; quote?: boolean },

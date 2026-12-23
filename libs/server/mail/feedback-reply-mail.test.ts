@@ -33,13 +33,14 @@ describe("feedbackReplyMail", () => {
     expect(html?.split("&lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp;").length).toBe(3)
   })
 
-  it("drops bidirectional controls, so neither text reorders the mail around it", () => {
-    const { text, html } = mail("a\u202eb", "c\u2066d\u202ee")
+  it("drops bidirectional embeddings, overrides and isolates, and keeps direction marks", () => {
+    const { text, html } = mail("a\u202eb \u200f1\u200e", "c\u2066d\u202ee")
 
     for (const part of [text, html]) {
       expect(part).toContain("ab")
       expect(part).toContain("cde")
-      expect(part).not.toMatch(/[\u202a-\u202e]/)
+      expect(part).toContain("\u200f1\u200e")
+      expect(part).not.toMatch(/[\u202a-\u202e]|c\u2066/)
     }
   })
 

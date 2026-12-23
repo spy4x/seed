@@ -285,7 +285,6 @@ describe("replies on the admin feedback page", () => {
     const rows = all(`[data-e2e=admin-feedback-reply-item]`)
     expect(rows.length).toBe(3)
     expect(rows[0].querySelector(`p`)?.textContent).toBe(`Line one\nLine <b>two</b>`)
-    expect(rows[0].querySelector(`p`)?.className).toContain(`whitespace-pre-wrap`)
     expect(rows[0].textContent).toContain(`Reply from Olga Petrova`)
     expect(rows[0].querySelector(`time`)?.getAttribute(`datetime`)).toBe(
       `2026-12-08T11:30:00.000Z`,

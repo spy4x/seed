@@ -6,9 +6,9 @@
  * The rule every section keeps: a row is in the export only when it is about the person or was
  * made by them, and it carries no other person's data and no secret. In a shared group that means
  * the notes and tags the person created, never the ones others wrote; the person's groups by name
- * and role, never their members. An operator's reply to the person's feedback was sent to them, so it
- * is in, without the operator. No column holds a password, a token, a hash, a key or another
- * person's address or id.
+ * and role, never their members. An operator's reply to the person's feedback is written to them,
+ * so it is in, also before its mail is sent, without the operator. No column holds a password, a
+ * token, a hash, a key or another person's address or id.
  *
  * @module
  */
