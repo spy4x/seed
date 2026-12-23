@@ -64,7 +64,7 @@ default, never a value to keep for a secret.
 | `DB_EFFECTIVE_CACHE_SIZE`                    | What the planner assumes the cache holds. About three quarters of the limit.              | `1536MB`     |                                            |
 | `DB_AUTOVACUUM_WORK_MEM`                     | Memory per autovacuum worker.                                                             | `128MB`      |                                            |
 | `DB_HOST`, `DB_PORT`                         | Where tasks you run outside Compose reach Postgres. Compose sets its own inside.          | `db`, `5432` | [Development](development.md)              |
-| `DB_NAME`                                    | The database's name.                                                                      | `app`        | [Restore](restore.md)                      |
+| `DB_NAME`                                    | The database's name. Production uses another one than development.                        | `app_dev`    | [Restore](restore.md)                      |
 | `DB_USER`                                    | The database user. PgBouncer logs in with it too.                                         | `app`        |                                            |
 | `DB_PASS`                                    | The database password. PgBouncer logs in with it too.                                     | secret       | [Deploy](deploy.md#the-env-file)           |
 | `PGBOUNCER_POOL_SIZE`                        | How many connections PgBouncer keeps to Postgres. Keep it under 30 minus the direct ones. | `20`         | [The stack](stack.md#database-connections) |

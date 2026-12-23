@@ -141,6 +141,17 @@ Run it from your machine, not inside the API container. There `DB_HOST` is
 `<PROJECT>-pgbouncer`, because the API reaches Postgres through PgBouncer, and the reset refuses
 that host.
 
+The example file names the development database `app_dev`, so it differs from production's `app`.
+Postgres creates `DB_NAME` only on an empty volume, so a volume made under another name has no
+`app_dev`. To move over:
+
+1. Set `DB_NAME=app_dev` in `infra/envs/.env`.
+2. Run `deno task dev`. The `migrate` service fails, because the database does not exist yet.
+3. With `db` running, run `db:reset` as above. It creates `app_dev` with sample data.
+4. Run `deno task dev` again.
+
+The old `app` database stays in the volume, with its data.
+
 ## Stop
 
 ```sh
