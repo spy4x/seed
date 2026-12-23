@@ -159,6 +159,10 @@ export const GROUPS: TestGroup[] = [
     ],
   },
   {
+    flags: [`--allow-read=infra/compose,infra/configs,tests`, `--allow-write=tests`],
+    paths: [`tests/compose-settings.test.ts`],
+  },
+  {
     flags: [
       `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
       `--allow-write=tests`,
@@ -174,9 +178,9 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/compose-ask.test.ts`,
     ],
   },
-  // Runs `sleep` as a command that misses its deadline.
+  // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
   {
-    flags: [`--allow-run=sleep`],
+    flags: [`--allow-run=sleep,printenv`],
     paths: [`infra/scripts/compose-ask.test.ts`],
   },
   // Runs `deno task blog:social`, which grants its own permissions.

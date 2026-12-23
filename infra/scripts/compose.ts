@@ -11,6 +11,7 @@ import {
   startsWholeProject,
 } from "./compose-checks.ts"
 import { type ComposePlan, planCompose } from "./compose-plan.ts"
+import { settingsHashes } from "./compose-settings.ts"
 import { readEnvFile } from "./env-file.ts"
 import {
   type PostgresDataFacts,
@@ -294,14 +295,34 @@ export async function askEngine(
   engine: string,
   args: string[],
   timeoutMs: number,
+  env?: Record<string, string>,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const signal = AbortSignal.timeout(timeoutMs)
-  const { code, stdout, stderr } = await new Deno.Command(engine, { args, signal }).output()
+  const { code, stdout, stderr } = await new Deno.Command(engine, { args, env, signal }).output()
   if (signal.aborted) {
     throw new Error(`${engine} did not answer within ${timeoutMs / 1000} seconds`)
   }
   const text = new TextDecoder()
   return { code, stdout: text.decode(stdout), stderr: text.decode(stderr) }
+}
+
+/**
+ * The real host's `run` and `ask`. Both add `env` to the engine's environment, so the dry run and
+ * `config` see the same definitions as the start.
+ */
+export function engineCalls(env: Record<string, string>): Pick<ComposeHost, "run" | "ask"> {
+  return {
+    // stdin too, so `exec -T worker … < file` and an interactive prompt reach the container.
+    run: async (engine, args) =>
+      (await new Deno.Command(engine, {
+        args,
+        env,
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+      }).output()).code,
+    ask: (engine, args, timeoutMs) => askEngine(engine, args, timeoutMs, env),
+  }
 }
 
 if (import.meta.main) {
@@ -317,15 +338,7 @@ if (import.meta.main) {
       }
     },
     ensureProxyNetwork: (plan) => ensureProxyNetwork(plan.engine, runContainerCli),
-    // stdin too, so `exec -T worker … < file` and an interactive prompt reach the container.
-    run: async (engine, args) =>
-      (await new Deno.Command(engine, {
-        args,
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      }).output()).code,
-    ask: askEngine,
+    ...engineCalls(await settingsHashes("./infra/configs")),
     portInUse: async (hostname, port) => {
       try {
         // Asked first, so a host address the task was not allowed never opens a prompt.

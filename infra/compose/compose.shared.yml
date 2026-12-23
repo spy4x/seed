@@ -253,6 +253,7 @@ services:
       - 'traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.X-Content-Type-Options=nosniff'
       - 'traefik.http.services.files-${PROJECT}.loadbalancer.server.port=3900'
       - 'traefik.docker.network=proxy'
+      - 'settings.garage.toml=${SETTINGS_GARAGE_TOML:-}'
     networks:
       - default
       - proxy
@@ -282,6 +283,12 @@ services:
       # What could not be sent yet waits here, up to 1GiB, and survives a
       # restart.
       - ../../.volumes/vmagent:/vmagent-data:Z
+    # Compose recreates a container only when its definition changes, not when a mounted file
+    # does, so each settings file's hash is part of the definition
+    # (infra/scripts/compose-settings.ts).
+    labels:
+      - 'settings.vmagent.yml=${SETTINGS_VMAGENT_YML:-}'
+      - 'settings.vmagent-relabel.yml=${SETTINGS_VMAGENT_RELABEL_YML:-}'
     environment:
       # Read by vmagent itself, so the password is not in the command line.
       - VM_REMOTE_WRITE_PASSWORD=${VM_REMOTE_WRITE_PASSWORD:-}
@@ -366,6 +373,9 @@ services:
     volumes:
       - ../../infra/configs/vector.yml:/etc/vector/vector.yaml:ro,Z
       - ../../infra/configs/vector-logs.yml:/etc/vector/vector-logs.yaml:ro,Z
+    labels:
+      - 'settings.vector.yml=${SETTINGS_VECTOR_YML:-}'
+      - 'settings.vector-logs.yml=${SETTINGS_VECTOR_LOGS_YML:-}'
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -494,6 +504,8 @@ services:
     restart: unless-stopped
     volumes:
       - ../../infra/configs/alerts.yml:/etc/vmalert/alerts.yml:ro,Z
+    labels:
+      - 'settings.alerts.yml=${SETTINGS_ALERTS_YML:-}'
     command:
       - '-rule=/etc/vmalert/alerts.yml'
       - '-datasource.url=http://victoriametrics:8428'
@@ -575,6 +587,8 @@ services:
       - ../../.volumes/grafana:/var/lib/grafana:Z
       # The VictoriaMetrics and VictoriaLogs data sources.
       - ../../infra/configs/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro,Z
+    labels:
+      - 'settings.grafana-datasources.yml=${SETTINGS_GRAFANA_DATASOURCES_YML:-}'
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASS:-}
       # Grafana has no built-in VictoriaLogs data source; it downloads this plugin at first start.
@@ -679,6 +693,8 @@ services:
     command: [ 'psql', '--no-psqlrc', '--quiet', '-f', '/setup/glitchtip-db.sql' ]
     volumes:
       - ../../infra/configs/glitchtip-db.sql:/setup/glitchtip-db.sql:ro,z
+    labels:
+      - 'settings.glitchtip-db.sql=${SETTINGS_GLITCHTIP_DB_SQL:-}'
     environment:
       - PGHOST=db
       - PGUSER=${DB_USER}
@@ -772,6 +788,7 @@ services:
       - 'traefik.http.routers.errors-${PROJECT}.service=errors-${PROJECT}'
       - 'traefik.http.services.errors-${PROJECT}.loadbalancer.server.port=8000'
       - 'traefik.docker.network=proxy'
+      - 'settings.glitchtip-setup.py=${SETTINGS_GLITCHTIP_SETUP_PY:-}'
     networks:
       - default
       - proxy
