@@ -184,6 +184,7 @@ list) or 3 offline-writable. [Make an aggregate work offline](aggregate-offline.
 | ------------------------------------------------------- | --------------------------------------------------------------- |
 | `apps/api/features/notes/transports.test.ts`            | Every scenario through the socket and the call route            |
 | `apps/api/features/notes/operations.test.ts`            | Parsing and dispatch of the operations                          |
+| `apps/api/features/operation-buses.test.ts`             | Each operation reaches its own bus: add the aggregate's function and a row per operation |
 | `apps/api/routes/notes.test.ts`, `routes/call.test.ts`  | Parsing and dispatch of the REST routes                         |
 | `tests/integration/notes.integration.test.ts`           | Postgres: one sequence step and outbox row per write, conflicts, paging |
 | `e2e/notes.e2e.ts`                                      | Two members: one edits, the other's tab follows without a reload |
