@@ -1259,7 +1259,7 @@ services:
         limits:
           # Defaults, so an env file written before the worker existed still deploys.
           cpus: '${WORKER_CPU_LIMIT:-0.5}'
-          memory: '${WORKER_MEM_LIMIT:-256M}'
+          memory: '${WORKER_MEM_LIMIT:-512M}'
     depends_on:
       db:
         condition: service_healthy

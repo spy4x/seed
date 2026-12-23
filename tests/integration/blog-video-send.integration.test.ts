@@ -22,6 +22,7 @@ import {
   type VideoSendInput,
   type VideoSendResult,
 } from "@server/blog/blog-video-send-job.ts"
+import { type BlueskyVideoClient, blueskyVideoSender } from "@server/blog/blog-video-bluesky.ts"
 import { FILES_OFF_STORE } from "@server/files/files.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
@@ -623,6 +624,80 @@ Deno.test(`job: a sender that throws fails the run, and the retry fails the send
     expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.QUEUED])
     expect(await attemptedAt(sql, sendId)).not.toBeNull()
     await runJob(sql, sendId, throwing)
+    expect(calls).toBe(1)
+    const [send] = await sends(sql)
+    expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])
+  })
+})
+
+/**
+ * An approved Short of a post that a Bluesky channel lists, approved with production's channel
+ * kinds, and a `run` of its job with the real Bluesky sender over `client`.
+ */
+async function approvedBlueskyShort(sql: postgres.Sql, client: BlueskyVideoClient) {
+  const { postId, actor } = await setup(sql)
+  await newCut(sql, postId, PostVideoKind.SHORT)
+  const channelId = await channel(sql, `bluesky`)
+  const approval = createBlogVideoApproval({
+    db: new AppDbBase({ sql }),
+    sql,
+    files: FILES_OFF_STORE,
+  })
+  await approval.approve(postId, PostVideoKind.SHORT, { cutVersion: 1 }, actor)
+  const queued = await sends(sql)
+  expect(queued).toHaveLength(1)
+  const bluesky = blueskyVideoSender({
+    client,
+    files: { read: () => Promise.resolve(new Uint8Array([1])) },
+    siteUrl: `https://example.com`,
+    appPassword: `app-password`,
+  })
+  const job = blogVideoSendJob({ sql, senders: { bluesky } })
+  const run = () => job({ aggregateId: queued[0].id } as Parameters<typeof job>[0])
+  return { postId, approval, channelId, queued, run }
+}
+
+Deno.test(`bluesky: an approved Short is queued for a Bluesky channel and settles sent with the post's address`, async () => {
+  await withSchema(async (sql) => {
+    const url = `https://bsky.app/profile/did:plc:example/post/3kabc`
+    const { channelId, queued, run } = await approvedBlueskyShort(sql, {
+      send: () => Promise.resolve({ success: true, output: { url } }),
+    })
+    expect(queued.map((send) => [send.channelId, send.status])).toEqual([
+      [channelId, PostVideoSendStatus.QUEUED],
+    ])
+    await run()
+    const [send] = await sends(sql)
+    expect([send.status, send.url, send.error]).toEqual([PostVideoSendStatus.SENT, url, null])
+  })
+})
+
+Deno.test(`bluesky: a refused Short fails the send, and the operator's list shows the reason`, async () => {
+  await withSchema(async (sql) => {
+    const error = `bluesky daily video limit reached: 0 videos left`
+    const { postId, approval, run } = await approvedBlueskyShort(sql, {
+      send: () => Promise.resolve({ success: false, error }),
+    })
+    await run()
+    const { videos } = await approval.list(postId)
+    const short = videos.find((video) => video.kind === PostVideoKind.SHORT)
+    expect(short?.sends.map((send) => [send.channelKind, send.status, send.error])).toEqual([
+      [`bluesky`, PostVideoSendStatus.FAILED, error],
+    ])
+  })
+})
+
+Deno.test(`bluesky: a run cut off after the call is not sent again by the retry`, async () => {
+  await withSchema(async (sql) => {
+    let calls = 0
+    const { run } = await approvedBlueskyShort(sql, {
+      send: () => {
+        calls++
+        return Promise.reject(new Error(`worker stopped`))
+      },
+    })
+    await expect(run()).rejects.toThrow(`worker stopped`)
+    await run()
     expect(calls).toBe(1)
     const [send] = await sends(sql)
     expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])

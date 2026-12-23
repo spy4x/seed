@@ -1,6 +1,8 @@
 import {
   BLUESKY_MAX_GRAPHEMES,
+  type BlueskySessionResult,
   createBlueskySession,
+  type CreateBlueskySessionOptions,
   findBlueskyPostByLink,
   postBlueskyLink,
 } from "@spy4x/integrations/bluesky"
@@ -33,24 +35,50 @@ export interface BlueskyPostClient {
 /** How long a lookup waits after a run that may have posted. */
 export const BLUESKY_FIND_WAIT_MS = 5_000
 
-/** The client of the account `identifier` names, from `@spy4x/integrations/bluesky`. */
-export function blueskyClient(
-  setup: { identifier: string; appPassword: string; service?: string },
-): BlueskyPostClient {
-  const session = () =>
-    createBlueskySession({
-      identifier: setup.identifier,
-      appPassword: setup.appPassword,
-      ...(setup.service ? { service: setup.service } : {}),
-    })
+/** The account the environment names, and what signs in to it. */
+export interface BlueskyAccount {
+  identifier: string
+  appPassword: string
+  /** Another server than `https://bsky.social`. */
+  service?: string
+}
+
+/** How the calls reach Bluesky; tests pass their own. */
+export type BlueskyRequest = Pick<CreateBlueskySessionOptions, `fetch` | `sleep`>
+
+/** The account of `BLUESKY_IDENTIFIER` and `BLUESKY_APP_PASSWORD`, or `null` without both. */
+export function readBlueskyAccount(
+  env: { get(name: string): string | undefined },
+): BlueskyAccount | null {
+  const identifier = env.get(`BLUESKY_IDENTIFIER`)?.trim() ?? ``
+  const appPassword = env.get(`BLUESKY_APP_PASSWORD`)?.trim() ?? ``
+  const service = env.get(`BLUESKY_SERVICE`)?.trim() || undefined
+  return identifier === `` || appPassword === `` ? null : { identifier, appPassword, service }
+}
+
+/** Signs in to `account`. */
+export function blueskySession(
+  { identifier, appPassword, service }: BlueskyAccount,
+  request: BlueskyRequest = {},
+): Promise<BlueskySessionResult> {
+  return createBlueskySession({
+    ...request,
+    identifier,
+    appPassword,
+    ...(service ? { service } : {}),
+  })
+}
+
+/** The client of `account`, from `@spy4x/integrations/bluesky`. */
+export function blueskyClient(account: BlueskyAccount): BlueskyPostClient {
   return {
     async post({ text, link, langs }) {
-      const signedIn = await session()
+      const signedIn = await blueskySession(account)
       if (!signedIn.success) return signedIn
       return await postBlueskyLink({ session: signedIn.output, text, link, langs })
     },
     async find(uri) {
-      const signedIn = await session()
+      const signedIn = await blueskySession(account)
       if (!signedIn.success) return signedIn
       return await findBlueskyPostByLink({ actor: signedIn.output.did, uri })
     },
@@ -75,11 +103,8 @@ export function blueskyText(
 
 /** The poster from `BLUESKY_IDENTIFIER` and `BLUESKY_APP_PASSWORD`, or `null` without both. */
 export function readBlueskyPoster(env: { get(name: string): string | undefined }) {
-  const identifier = env.get(`BLUESKY_IDENTIFIER`)?.trim() ?? ``
-  const appPassword = env.get(`BLUESKY_APP_PASSWORD`)?.trim() ?? ``
-  const service = env.get(`BLUESKY_SERVICE`)?.trim() || undefined
-  if (identifier === `` || appPassword === ``) return null
-  return blueskyPoster(blueskyClient({ identifier, appPassword, service }), appPassword)
+  const account = readBlueskyAccount(env)
+  return account && blueskyPoster(blueskyClient(account), account.appPassword)
 }
 
 /** The poster, posting with `client`; `appPassword` is only kept out of stored errors. */
