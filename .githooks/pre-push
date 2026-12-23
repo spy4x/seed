@@ -113,7 +113,7 @@ if [ -n "$want" ] && [ "$want" != "$have" ]; then
     using=$want
     note=" ($note, this host has $have)"
   else
-    rm -f "$pinned/deno.$$"
+    find "$pinned" -name "deno.$$" -delete 2>/dev/null
     note=" ($note, but its download failed, so a red format or lint check"
     note="$note may come from that difference)"
   fi
