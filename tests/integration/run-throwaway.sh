@@ -7,7 +7,7 @@
 # schema it makes itself, as in CI.
 #
 # Both containers are named `seed-it-<run>-…` and started with `--rm`, so stopping them on exit,
-# failure or Ctrl-C also removes them and their volumes. Needs Docker, or Podman with
+# failure or Ctrl-C also removes them. Their data stays in memory, never on the disk. Needs Docker, or Podman with
 # CONTAINER_PROVIDER=podman.
 set -euo pipefail
 
@@ -26,14 +26,19 @@ trap 'exit 130' INT TERM
 
 DB_PASS=$(openssl rand -hex 24)
 KV_PASSWORD=$(openssl rand -hex 24)
-timeout 300 "$ENGINE" run --detach --rm --name "$PG_NAME" --pids-limit=500 --memory=2g \
+# The files in a tmpfs count against --memory. The whole suite, four files at a time, peaked at
+# 269 MB of data; the WAL limit keeps the log from filling the rest.
+timeout 300 "$ENGINE" run --detach --rm --name "$PG_NAME" --pids-limit=500 --memory=3g \
+  --tmpfs /var/lib/postgresql:size=2g \
   -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=template_test \
   -p 127.0.0.1::5432 "docker.io/library/$PG_IMAGE" \
-  -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/dev/null
+  -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+  -c max_wal_size=256MB >/dev/null
 # REDISCLI_AUTH lets the `valkey-cli ping` below authenticate.
 timeout 300 "$ENGINE" run --detach --rm --name "$KV_NAME" --pids-limit=500 --memory=1g \
-  -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 "docker.io/$KV_IMAGE" \
-  valkey-server --requirepass "$KV_PASSWORD" >/dev/null
+  -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 \
+  --tmpfs /data:size=256m "docker.io/$KV_IMAGE" \
+  valkey-server --requirepass "$KV_PASSWORD" --save "" >/dev/null
 DB_PORT=$("$ENGINE" port "$PG_NAME" 5432/tcp | head -n 1 | sed 's/.*://')
 KV_PORT=$("$ENGINE" port "$KV_NAME" 6379/tcp | head -n 1 | sed 's/.*://')
 
