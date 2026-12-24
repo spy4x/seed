@@ -198,6 +198,17 @@ export function invitationTokenOf(next: string | null): string | null {
   }
 }
 
+/**
+ * Where an app's request to connect opens (`/authorize?…`). The API answers this path, so going
+ * there is always a page load and never the SPA's router.
+ */
+export const APPROVAL_PATH = "/authorize"
+
+/** Whether `path` (a checked `next`) is an app's approval page: that exact path, with any query. */
+export function isApprovalPath(path: string | null): path is string {
+  return path?.split(/[?#]/)[0] === APPROVAL_PATH
+}
+
 /** `path` with `next` as its query, or `path` alone without one. */
 export function withNext(path: string, next: string | null): string {
   return next ? `${path}?${new URLSearchParams({ [NEXT_PARAM]: next })}` : path
