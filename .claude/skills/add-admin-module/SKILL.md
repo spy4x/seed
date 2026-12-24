@@ -21,8 +21,8 @@ description: Add a section to the admin panel (an admin module), with its rail e
 - There are two registries, one in the admin app and one in the API. Both list the same ids in the
   same order.
 - The new paths go into the `ROUTES` test list, which checks that anyone below operator is refused.
-- An operator sees counts and account facts, never the content of what people wrote. The guide
-  names the one exception.
+- An operator never sees a note's text or any other aggregate's content. "What an operator may see"
+  says what a module may answer.
 - Screens take props and call back. See "Three layers of UI" in
   [AGENTS.md](../../../AGENTS.md).
 

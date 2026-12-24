@@ -7,7 +7,8 @@ description: Deploy the product to its server, the first time or as an update, o
 
 ## Before anything
 
-Deploy or change the server only when the person asked for it. See "What not to let it touch" in
+Deploy or change the server only when the person asked for it, or the repository's own rules allow
+it. See "What not to let it touch" in
 [docs/ai-agents.md](../../../docs/ai-agents.md).
 
 ## Read first
