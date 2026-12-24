@@ -69,6 +69,10 @@ product's first pull request:
 4. Remove or replace what belongs to Seed's own website and its author:
    [the checklist](start-a-product.md).
 
+A product must not have a page of its own at `/authorize`, `/token` or `/revoke` on the app's host:
+the proxies send those to the API, for apps that connect over OAuth
+(`libs/platform/oauth-paths.ts`).
+
 ## The GitHub browser workflow
 
 Seed runs a pull request's `browser` and `e2e-smoke` on GitHub

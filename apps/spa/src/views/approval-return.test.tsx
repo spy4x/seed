@@ -10,6 +10,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
+import appEn from "@i18n/app/en.ts"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { withNext } from "@ui/progressive.tsx"
 import { ResetPasswordScreen } from "@ui/password-reset-screen.tsx"
@@ -406,6 +407,7 @@ describe(`opening a sign-in page for an approval while signed in`, () => {
       "POST /api/auth/password/check": () => Response.json(ACCOUNT),
     })
     expect(loads).toEqual([APPROVAL])
+    expect(root.textContent).toContain(appEn["AuthScreen.connectAgain"])
     await type(`input[name=login]`, `ada@example.com`)
     await type(`input[name=password]`, `Passw0rd!`)
     await submit(`input[name=login]`)
