@@ -117,8 +117,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [API errors](api-errors.md): the one error body every API answer that is not a success has.
 - [API reference](token-api.md): personal API tokens and the group, notes, files and tags API they
   reach.
-- [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, and Claude Desktop, Claude
-  Code or another MCP client set up with a personal token.
+- [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, claude.ai connected by your
+  approval, and Claude Code, Claude Desktop or another MCP client set up with a personal token.
 - [Security headers](security-headers.md)
 - [Files and identity reference](files-reference.md): profile picture state, routes, audit codes and
   the upload ledger.

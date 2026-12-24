@@ -2,16 +2,42 @@
 
 An AI assistant such as Claude can list, read, create and update the notes of one of your groups
 through the app's MCP endpoint. MCP (Model Context Protocol) is the standard way an assistant calls
-an app's tools. The assistant signs in with a personal API token, so it can do what the token can
-do and nothing more.
+an app's tools. It gets in one of two ways, and can do what that access allows and nothing more:
+
+- **You approve it on a page of the app.** claude.ai connects this way, with OAuth: nothing to copy.
+- **You give it a personal API token.** For any client that lets you set a header.
 
 An operator's agent connects to the operator area's own server with an operator token instead:
 [Operate the product with an agent](operator-mcp.md).
 
-Sign-in with OAuth, which claude.ai and the Claude apps need to connect without a token, is coming
-in [#2574](https://github.com/spy4x/seed/issues/2574).
+The endpoint is `https://app.example.com/api/v1/mcp`, with your app's address in place of
+`app.example.com`.
 
-## Before you start
+## claude.ai
+
+claude.ai must reach your app over the internet, on `https`. Your account needs a password: a guest
+account has none, so add one first in **Profile → Security**.
+
+1. In claude.ai, open **Settings → Connectors → Add custom connector**, type a name and the
+   endpoint's address, then choose **Connect**. Leave the OAuth client fields empty.
+2. Sign in to the app if it asks. You land on a page titled "Connect claude.ai to …?".
+3. Check that the page sends you back to `claude.ai` and that you started this yourself. Choose the
+   group if you have several. The access starts as _Read only_: choose _Read and write_ only if the
+   assistant should create and change notes.
+4. Type your password, and your one-time code if you use one, then choose **Approve**.
+
+You land in claude.ai, connected. The approval ends after 90 days, and earlier when you revoke it in
+**Profile → API tokens**, change your password or leave the group. The list shows it as `claude.ai`,
+among your tokens, and it counts as one of your 25.
+
+A group works with one claude.ai account at a time: when you connect a second one to the same group,
+the first stops working. Connecting the same account again replaces its earlier approval.
+
+Only a client that publishes its own metadata document on a host the server trusts can ask for
+approval. That is `claude.ai` alone (`apps/api/routes/mount-token-api.ts`). Claude Code uses it too,
+from your own computer, so the page then warns that any program there could have asked.
+
+## With a token
 
 Create a token in the app: **Profile → API tokens → New token** ([API
 reference](token-api.md#quick-start)). Pick the group the assistant works in.
@@ -19,10 +45,9 @@ reference](token-api.md#quick-start)). Pick the group the assistant works in.
 - A _Read only_ token lets the assistant list and read notes. It is refused every change.
 - A _Read and write_ token also lets it create and update notes. It never deletes one.
 
-The endpoint is `https://app.example.com/api/v1/mcp`, with your app's address in place of
-`app.example.com`. Every request sends the token as `Authorization: Bearer <your-token>`.
+Every request sends the token as `Authorization: Bearer <your-token>`.
 
-## Claude Code
+### Claude Code
 
 ```sh
 claude mcp add --transport http notes https://app.example.com/api/v1/mcp \
@@ -31,10 +56,10 @@ claude mcp add --transport http notes https://app.example.com/api/v1/mcp \
 
 Run `claude mcp list` to see it connected, then ask Claude for your notes.
 
-## Claude Desktop
+### Claude Desktop
 
-Claude Desktop's own connectors sign in with OAuth, which this endpoint does not offer yet. Until
-it does, connect through the `mcp-remote` bridge, which needs Node.js. Open **Settings → Developer
+A connector added in claude.ai works in Claude Desktop too. With a token, connect through the
+`mcp-remote` bridge, which needs Node.js. Open **Settings → Developer
 → Edit Config** and add, with your address and token:
 
 ```json
@@ -57,7 +82,7 @@ it does, connect through the `mcp-remote` bridge, which needs Node.js. Open **Se
 Restart Claude Desktop. The token sits in that file in plain text: keep the file to yourself, and
 revoke the token in the app if the file leaks.
 
-## Another MCP client
+### Another MCP client
 
 Any client that speaks MCP over Streamable HTTP and lets you set a header works: give it the
 endpoint and the `Authorization` header. The endpoint answers each POST with one JSON answer; it
@@ -75,7 +100,8 @@ curl -X POST \
 
 ## The tools
 
-Every tool works in the token's group, so none takes a group.
+Every tool works in the group of the token or approval, so none takes a group. An approval counts
+as a token here.
 
 | Tool          | Token          | Does                                                                                        |
 | ------------- | -------------- | ------------------------------------------------------------------------------------------- |

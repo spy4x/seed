@@ -206,6 +206,7 @@ steps:
           - apps/mpa/**
           - libs/ui/**
           - libs/domain/**
+          - libs/platform/oauth-paths.ts
           - libs/server/auth/demo-accounts.ts
           - libs/server/blog/**
           - libs/server/files/files.ts

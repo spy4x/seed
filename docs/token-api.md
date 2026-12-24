@@ -4,8 +4,8 @@ A personal API token lets a script or another service work with one of your grou
 password. The API covers notes, their files, tags and the group itself for now: list, read, search,
 create, update, delete and restore notes, read their counts, list, upload, download and delete a
 note's files, list, read, create, update and delete tags, and read the group's details, members,
-activity and changes or export it. An AI assistant can use the same token through the MCP endpoint:
-[Connect an AI assistant](mcp.md).
+activity and changes or export it. An AI assistant can use the same token through the MCP endpoint,
+or connect to it without one, by your approval: [Connect an AI assistant](mcp.md).
 
 ## Quick start
 
@@ -612,7 +612,7 @@ to end as a personal token's. It writes only when the approval is read and write
 scope has `write`. Every other route answers it as an unknown token.
 
 An app's approval also ends from the app's side. `ApprovalOAuthStore`
-(`apps/api/services/mcp-oauth-store.ts`), the store for the authorization server (not mounted yet),
+(`apps/api/services/mcp-oauth-store.ts`), the store of the authorization server below,
 ends the row when the app gives its access back and when a code or a refresh token is used a second
 time, always before the library's own grant, so a crash in between leaves nothing that works.
 Approving the same app again for the same group replaces the earlier approval, but only once the new
@@ -620,6 +620,14 @@ one is exchanged for tokens. A client that receives its code on the person's own
 (`oauth_loopback`) never replaces and is never replaced: two devices share its client id. An
 approval that a new one would replace does not count towards the 25 tokens when that new one is
 made.
+
+The authorization server (`apps/api/routes/mcp-oauth.ts`) is `@spy4x/server/mcp-oauth` at the web
+app's root (`libs/platform/oauth-paths.ts`). A client finds it from the `WWW-Authenticate` header of
+the endpoint's 401. `GET /authorize` only draws the approval page, without a script; `POST` approves
+it, after the password and an owed second factor, each under the same limits as at sign-in. Whoever
+has no full session of their own, an operator who views as someone included, goes to sign-in and
+comes back. A guest, who has no password, cannot approve. The row is named after the host of the
+client's metadata address, never after the name the client gives itself.
 
 The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a row
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
