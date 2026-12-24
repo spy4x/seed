@@ -223,7 +223,8 @@ export default {
   "Reason.AI_BUDGET_SPENT": "This month's tokens for writing posts are spent. Try again later.",
   "Reason.AI_FAILED": "The model didn't write the post. Try again later.",
   "Reason.UNKNOWN_PLAN": "This plan doesn't exist.",
-  "Reason.UNKNOWN_PRODUCT": "This product doesn't exist.",
+  "Reason.UNKNOWN_PRODUCT":
+    "This product is no longer for sale. Reload the page to see what you can buy.",
   "Reason.UPLOADS_PENDING": "Wait for the current uploads to finish first.",
   "Reason.UPLOAD_BUDGET": "You've reached the hourly upload limit. Try again later.",
   "Reason.UPLOAD_NOT_FOUND": "This upload no longer exists.",

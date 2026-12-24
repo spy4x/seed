@@ -794,7 +794,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "La carte que Stripe débite pour ce forfait.",
   "GroupBillingPanel.changeCard": "Changer de carte",
   "GroupBillingPanel.invoices": "Factures",
-  "GroupBillingPanel.invoicesText": "Toutes vos factures et reçus, à consulter ou télécharger.",
+  "GroupBillingPanel.invoicesText": "Factures et reçus du forfait, à consulter ou télécharger.",
   "GroupBillingPanel.viewInvoices": "Voir les factures",
   "GroupBillingPanel.cancelTitle": "Résilier {plan}",
   "GroupBillingPanel.cancelFree":
@@ -872,6 +872,27 @@ export default {
   "ReferralLink.label": "Votre lien de parrainage",
   "ReferralLink.copy": "Copier le lien",
   "ReferralLink.copied": "Lien copié",
+  "GroupPurchases.title": "Achats ponctuels",
+  "GroupPurchases.description":
+    "Chaque achat est un paiement unique. Il ne se renouvelle pas et ne modifie pas le forfait.",
+  "GroupPurchases.bought": "Les achats de <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "Les achats de <group>{group}</group>. Seul le propriétaire du groupe peut acheter.",
+  "GroupPurchases.buy": "Acheter",
+  "GroupPurchases.buyLabel": "Acheter {product} (ouvre Stripe)",
+  "GroupPurchases.total": "Stripe affiche le total avant le paiement.",
+  "GroupPurchases.history": "Historique des achats",
+  "GroupPurchases.confirming":
+    "En attente de la confirmation de votre paiement par Stripe. Cela prend en général quelques secondes, mais certains moyens de paiement demandent plusieurs jours. Votre achat apparaîtra ici une fois confirmé. Inutile de payer à nouveau.",
+  "GroupPurchases.confirmed": "Achat confirmé",
+  "PurchaseList.credits": "Pack de crédits",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Quantité\u00a0: {count}",
+  "PurchaseList.limit": {
+    "one": "Seul {count} achat est affiché, le plus récent.",
+    "many": "Les {count} d’achats les plus récents sont affichés.",
+    "other": "Les {count} achats les plus récents sont affichés.",
+  },
   "HomeView.opening": "Ouverture de l’app…",
   "GroupBillingView.trialStarted": {
     "one": "Votre essai {plan} de {count} jour a commencé",
@@ -1087,9 +1108,9 @@ export default {
     "Un jeton ouvre ce compte depuis l’extérieur du navigateur. Ajoutez d’abord une méthode de connexion.",
   "GuestProfile.uploadTitle": "L’importation nécessite une méthode de connexion",
   "GuestProfile.uploadText": "Ajoutez-en d’abord une à votre compte, puis importez le fichier.",
-  "GuestProfile.billingTitle": "Les forfaits payants nécessitent une méthode de connexion",
+  "GuestProfile.billingTitle": "Pour payer, il faut une méthode de connexion",
   "GuestProfile.billingText":
-    "Les forfaits sont facturés à un compte auquel vous pouvez toujours vous reconnecter. Ajoutez d’abord une méthode de connexion.",
+    "Les paiements sont liés à un compte auquel vous pouvez toujours vous reconnecter. Ajoutez d’abord une méthode de connexion.",
   "GuestProfile.telegramTitle": "Telegram nécessite une méthode de connexion",
   "GuestProfile.telegramText":
     "Une conversation associée agit en votre nom depuis l’extérieur du navigateur. Ajoutez d’abord une méthode de connexion.",

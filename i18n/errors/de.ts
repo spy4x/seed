@@ -246,7 +246,8 @@ export default {
   "Reason.AI_FAILED":
     "Das Modell hat den Beitrag nicht geschrieben. Versuch es später noch einmal.",
   "Reason.UNKNOWN_PLAN": "Diesen Tarif gibt es nicht.",
-  "Reason.UNKNOWN_PRODUCT": "Dieses Produkt gibt es nicht.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Dieses Produkt wird nicht mehr verkauft. Lade die Seite neu, um zu sehen, was du kaufen kannst.",
   "Reason.UPLOADS_PENDING": "Warte, bis die laufenden Uploads fertig sind.",
   "Reason.UPLOAD_BUDGET":
     "Du hast das stündliche Upload-Limit erreicht. Versuche es später noch einmal.",

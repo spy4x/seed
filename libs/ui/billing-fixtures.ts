@@ -72,9 +72,9 @@ export const PAST_DUE_OWNER: GroupBilling = {
   },
 }
 
-/** The same billing as a member who is not the owner reads it: no notice, no way to change it. */
+/** The same billing as a member who is not the owner reads it: no notice, no way to change or buy. */
 export function asMember(billing: GroupBilling): GroupBilling {
-  return { ...billing, canManage: false, notice: null }
+  return { ...billing, canManage: false, notice: null, products: [] }
 }
 
 /** A yearly subscriber at €40.00 a member a year. */

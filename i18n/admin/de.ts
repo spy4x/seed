@@ -387,6 +387,17 @@ export default {
   "AdminBillingCustomer.notRecorded": "Nicht erfasst",
   "AdminBillingCustomer.ownerEmail": "E-Mail-Adresse des Inhabers",
   "AdminBillingCustomer.group": "Gruppe",
+  "AdminPurchases.title": "Einmalkäufe",
+  "AdminPurchases.empty": "Noch keine Käufe.",
+  "AdminPurchases.refund":
+    "Einen Kauf erstattest du in Stripe. Eine Erstattung dort wird hier nicht angezeigt.",
+  "PurchaseList.credits": "Guthabenpaket",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Anzahl: {count}",
+  "PurchaseList.limit": {
+    "one": "Nur der neueste Kauf wird angezeigt. Ältere findest du in Stripe.",
+    "other": "Nur die neuesten {count} Käufe werden angezeigt. Ältere findest du in Stripe.",
+  },
   "AdminReferrals.title": "Empfehlungen",
   "AdminReferrals.referredBy": "Empfohlen von",
   "AdminReferrals.empty": "Noch keine Empfehlungen.",

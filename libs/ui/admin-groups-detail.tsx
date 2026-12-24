@@ -50,6 +50,7 @@ import {
   GiftFacts,
   paidPlans,
 } from "./admin-group-gift.tsx"
+import { AdminPurchasesSection } from "./admin-purchases.tsx"
 import { AdminReferralsSection } from "./admin-referrals.tsx"
 import { ADMIN_PATHS } from "./admin-frame.tsx"
 import {
@@ -531,6 +532,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
 
       {props.overview}
 
+      {detail.purchases && <AdminPurchasesSection purchases={detail.purchases} />}
       {detail.referrals && (
         <AdminReferralsSection referrals={detail.referrals} navigate={navigate} />
       )}

@@ -1,0 +1,63 @@
+/**
+ * A group's one-time purchases, newest first, as its billing tab and the admin app both list them.
+ *
+ * @module
+ */
+import type { JSX } from "preact"
+import { useFormat } from "@spy4x/preact-ui/format"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
+import { CREDITS_PRODUCT_ID, type GroupPurchase, PURCHASE_LIST_LIMIT } from "@domain/billing"
+
+/** Each product's name in both catalogs: a new product of `PRODUCTS` gets its key here. */
+const PRODUCT_NAMES = new Map([[CREDITS_PRODUCT_ID, `PurchaseList.credits`]])
+
+/** A product's name, or the id of one that is no longer in the catalog. */
+export function productName(t: Translator<string>, productId: string): string {
+  const key = PRODUCT_NAMES.get(productId)
+  return key ? t.t(key) : productId
+}
+
+/** The rows, and a line saying so when only the newest are shown. `t` is the app's or the admin's. */
+export function PurchaseList(
+  { purchases, t }: { purchases: readonly GroupPurchase[]; t: Translator<string> },
+): JSX.Element {
+  const format = useFormat()
+  return (
+    <>
+      <ul class="divide-y divide-subtle overflow-hidden rounded-lg border border-subtle bg-surface">
+        {purchases.map(({ id, productId, quantity, amount, currency, purchasedAt }) => (
+          <li
+            key={id}
+            class="flex items-start justify-between gap-4 px-4 py-3 text-sm"
+            data-e2e="purchase"
+          >
+            <div class="min-w-0">
+              <p class="font-medium wrap-anywhere">
+                <bdi>{productName(t, productId)}</bdi>
+                {quantity > 1 && (
+                  <>
+                    {" "}
+                    <span class="whitespace-nowrap" aria-hidden="true">
+                      {t.t(`PurchaseList.times`, { count: quantity })}
+                    </span>
+                    <span class="sr-only">{t.t(`PurchaseList.quantity`, { count: quantity })}</span>
+                  </>
+                )}
+              </p>
+              <p class="text-muted">{format.date(purchasedAt)}</p>
+            </div>
+            <p class="whitespace-nowrap tabular-nums">
+              {formatMoney(amount, currency, format.locale)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      {purchases.length >= PURCHASE_LIST_LIMIT && (
+        <p class="text-sm text-muted" data-e2e="purchase-limit">
+          {t.t(`PurchaseList.limit`, { count: PURCHASE_LIST_LIMIT })}
+        </p>
+      )}
+    </>
+  )
+}

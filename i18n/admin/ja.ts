@@ -378,6 +378,16 @@ export default {
   "AdminBillingCustomer.notRecorded": "記録なし",
   "AdminBillingCustomer.ownerEmail": "オーナーのメールアドレス",
   "AdminBillingCustomer.group": "グループ",
+  "AdminPurchases.title": "買い切りの商品",
+  "AdminPurchases.empty": "購入はまだありません。",
+  "AdminPurchases.refund":
+    "購入の返金はStripeで行ってください。Stripeで行った返金は、ここには表示されません。",
+  "PurchaseList.credits": "クレジットパック",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "数量：{count}",
+  "PurchaseList.limit": {
+    "other": "最新の{count}件の購入を表示しています。それより古いものはStripeで確認できます。",
+  },
   "AdminReferrals.title": "紹介",
   "AdminReferrals.referredBy": "紹介元",
   "AdminReferrals.empty": "紹介はまだありません。",

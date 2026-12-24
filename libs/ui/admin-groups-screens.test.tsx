@@ -687,6 +687,25 @@ describe(`one group in the admin app`, () => {
     }
   })
 
+  it(`shows a group's purchases here only while it has no billing page to show them`, async () => {
+    const purchases = [{
+      id: INVITATION_ID,
+      productId: `credits`,
+      quantity: 1,
+      amount: 500,
+      currency: `eur`,
+      purchasedAt: `2026-12-24T10:00:00.000Z`,
+    }]
+    await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases } })} />)
+    expect(find(`[data-e2e=purchase]`).textContent).toContain(`€5.00`)
+    await act(() => render(null, root!))
+
+    await mount(
+      <AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases: null } })} />,
+    )
+    expect(has(`[data-e2e=admin-purchases]`)).toBe(false)
+  })
+
   it(`links only a group with a subscription to its customer in Billing`, async () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
     expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)

@@ -511,6 +511,7 @@ describe(`one customer in the admin app`, () => {
   it(`shows the group's referrals below its history, and says when there are none`, async () => {
     await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
 
+    expect(find(`[data-e2e=admin-purchases-empty]`).textContent).toBe(`No purchases yet.`)
     expect(find(`[data-e2e=admin-referrals-empty]`).textContent).toBe(`No referrals yet.`)
   })
 

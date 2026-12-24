@@ -1,0 +1,213 @@
+/** The Billing tab around a one-time purchase: the return from Stripe, and the button pressed. */
+import "@preact/signals"
+import { expect } from "@std/expect"
+import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { Window } from "happy-dom"
+import { render } from "preact"
+import { act } from "preact/test-utils"
+import { Router } from "wouter-preact"
+import { memoryLocation } from "wouter-preact/memory-location"
+import { BillingPeriod, FREE_PLAN_ID, type GroupBilling, type GroupPurchase } from "@domain/billing"
+import { billingStore } from "../state/billing.ts"
+import { toasts } from "../state/toasts.ts"
+import { billingAddress, GroupBillingView } from "./BillingViews.tsx"
+
+const window = new Window({ url: "http://app.localhost/" })
+const NAMES = ["document", "location", "history", "HTMLElement", "Element"] as const
+const own = Object.fromEntries(
+  NAMES.map((name) => [name, (globalThis as Record<string, unknown>)[name]]),
+)
+const realFetch = globalThis.fetch
+
+const GROUP = "0199f1a2-0000-7000-8000-00000000e2e0"
+const PAGE = `/groups/${GROUP}/billing`
+const purchase = (n: number): GroupPurchase => ({
+  id: `019b0000-0000-7000-8000-00000000000${n}`,
+  productId: "credits",
+  quantity: 1,
+  amount: 500,
+  currency: "eur",
+  purchasedAt: "2026-12-24T10:00:00.000Z",
+})
+const OLD = purchase(1)
+const NEW = purchase(2)
+const OWNER: GroupBilling = {
+  enabled: true,
+  planId: FREE_PLAN_ID,
+  status: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  trialEnd: null,
+  notice: null,
+  canManage: true,
+  subscribed: false,
+  hasCustomer: false,
+  seatPrice: null,
+  period: null,
+  gift: null,
+  referralCode: null,
+  products: [{ id: "credits", amount: 500, currency: "EUR" }],
+  purchases: [],
+}
+
+let root: HTMLElement | null = null
+let served: GroupBilling = OWNER
+/** Set to keep Stripe's page from opening, so the pressed button stays busy. */
+let opening: Promise<Response> | null = null
+
+beforeAll(() => {
+  Object.assign(
+    globalThis,
+    Object.fromEntries(
+      NAMES.map((name) => [name, (window as unknown as Record<string, unknown>)[name]]),
+    ),
+  )
+  globalThis.fetch = (input) => {
+    const url = String(input)
+    if (url.endsWith(`/purchase`) && opening) return opening
+    return Promise.resolve(
+      url.endsWith(`/billing`)
+        ? Response.json({ billing: served })
+        : Response.json({ error: { code: `not_found`, message: `No.` } }, { status: 404 }),
+    )
+  }
+})
+
+afterAll(async () => {
+  globalThis.fetch = realFetch
+  Object.assign(globalThis, own)
+  await window.happyDOM.close()
+})
+
+afterEach(async () => {
+  await leave()
+  served = OWNER
+  opening = null
+  billingStore.reset()
+  toasts.clear()
+})
+
+async function leave() {
+  if (root) await act(() => render(null, root!))
+  root?.remove()
+  root = null
+}
+
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+/** Opens the tab at `path`, and returns the addresses it went through, the last one current. */
+async function visit(path: string): Promise<string[]> {
+  const { hook, history } = memoryLocation({ path, record: true })
+  root = window.document.createElement("div") as unknown as HTMLElement
+  window.document.body.appendChild(root as never)
+  await act(() =>
+    render(
+      <Router hook={hook}>
+        <GroupBillingView groupId={GROUP} groupName="Home" memberCount={1} ownerName={null} />
+      </Router>,
+      root!,
+    )
+  )
+  await settle()
+  return history
+}
+
+/** The provider's webhook reaches the open tab as a new read of the group's billing. */
+async function arrives(...purchases: GroupPurchase[]) {
+  served = { ...served, purchases }
+  await act(() => billingStore.load(GROUP))
+  await settle()
+}
+
+const waits = () => root!.querySelector("[data-e2e=purchase-confirming]") !== null
+const confirmed = () =>
+  toasts.list.value.filter((toast) => toast.dataE2E === "purchase-confirmed").length
+
+describe("the Billing tab after a one-time purchase", () => {
+  it("waits, over a reload too, until the purchase arrives, then says so once", async () => {
+    served = { ...OWNER, purchases: [OLD] }
+    const address = `${PAGE}?purchase=done&after=${OLD.id}`
+    const first = await visit(address)
+    expect([waits(), confirmed(), first.at(-1)]).toEqual([true, 0, address])
+
+    await leave()
+    billingStore.reset()
+    const history = await visit(first.at(-1)!)
+    expect([waits(), confirmed()]).toEqual([true, 0])
+
+    await arrives(NEW, OLD)
+    expect([waits(), confirmed(), history.at(-1)]).toEqual([false, 1, PAGE])
+    await arrives(NEW, OLD)
+    expect(confirmed()).toBe(1)
+  })
+
+  it("says so at once for a purchase that arrived before the owner came back", async () => {
+    served = { ...OWNER, purchases: [NEW, OLD] }
+
+    const history = await visit(`${PAGE}?purchase=done&after=${OLD.id}`)
+
+    expect([waits(), confirmed(), history.at(-1)]).toEqual([false, 1, PAGE])
+  })
+
+  it("takes any purchase for a group whose first one it is", async () => {
+    await visit(`${PAGE}?purchase=done`)
+    expect(waits()).toBe(true)
+
+    await arrives(NEW)
+
+    expect([waits(), confirmed()]).toEqual([false, 1])
+  })
+
+  it("keeps waiting on a forged address that no purchase follows, and opens nothing from it", async () => {
+    served = { ...OWNER, purchases: [OLD] }
+
+    const history = await visit(`${PAGE}?purchase=done&after=zzz%3Cscript%3E`)
+
+    expect([waits(), confirmed(), history.length]).toEqual([true, 0, 1])
+    expect(root!.innerHTML).not.toContain("script")
+  })
+
+  it("shows a member who follows the owner's address no wait and no toast", async () => {
+    served = { ...OWNER, canManage: false, products: [], purchases: [OLD] }
+
+    await visit(`${PAGE}?purchase=done`)
+    expect([waits(), confirmed()]).toEqual([false, 0])
+  })
+
+  it("says nothing on a plain visit, as after a payment that was not made", async () => {
+    served = { ...OWNER, purchases: [NEW, OLD] }
+
+    await visit(PAGE)
+
+    expect([waits(), confirmed()]).toEqual([false, 0])
+  })
+
+  it("marks only the pressed Buy button as busy, not the plan's", async () => {
+    opening = new Promise(() => {})
+    await visit(PAGE)
+    const buy = root!.querySelector<HTMLButtonElement>("[data-e2e=purchase-buy]")!
+
+    await act(() => buy.click())
+
+    expect(buy.getAttribute("aria-busy")).toBe("true")
+    const upgrade = root!.querySelector("[data-e2e=billing-checkout]")!
+    expect(upgrade.getAttribute("aria-busy")).not.toBe("true")
+  })
+})
+
+describe("billingAddress", () => {
+  it("keeps the wait for a purchase while the owner picks a billing period", () => {
+    const waiting = `purchase=done&after=${OLD.id}`
+    expect(billingAddress(GROUP, BillingPeriod.Yearly, waiting)).toBe(
+      `${PAGE}?${waiting}&period=year`,
+    )
+    expect(billingAddress(GROUP, BillingPeriod.Monthly, `${waiting}&period=year`)).toBe(
+      `${PAGE}?${waiting}`,
+    )
+  })
+
+  it("drops everything else of the address", () => {
+    expect(billingAddress(GROUP, BillingPeriod.Monthly, "checkout=done&period=year")).toBe(PAGE)
+    expect(billingAddress(GROUP, BillingPeriod.Yearly, "after=x")).toBe(`${PAGE}?period=year`)
+  })
+})
