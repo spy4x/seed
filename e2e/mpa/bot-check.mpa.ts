@@ -114,6 +114,23 @@ function pass(page: Page, times = 1): Promise<number> {
   }, times)
 }
 
+/**
+ * Lets the check pass on a page that takes itself for half a second old, then presses the button
+ * when `press` is set. Returns whether the script sent the form at once.
+ */
+function passEarly(page: Page, press = false): Promise<boolean> {
+  return page.evaluate((press) => {
+    performance.now = () => 500
+    let sent = false
+    const note = () => (sent = true)
+    addEventListener("submit", note, true)
+    ;(globalThis as unknown as { passBotCheck: () => void }).passBotCheck()
+    removeEventListener("submit", note, true)
+    if (press) document.querySelector<HTMLButtonElement>("[data-e2e=subscribe-submit]")!.click()
+    return sent
+  }, press)
+}
+
 async function press(page: Page): Promise<void> {
   await page.locator("[data-e2e=subscribe-submit]").click()
   await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
@@ -212,6 +229,27 @@ test("does not send an address the visitor has changed", async ({ context, page 
   expect(posts.length).toBe(2)
 })
 
+test("waits until the page is two seconds old, or the API would mail nothing", async ({ context, page }) => {
+  await heldHandOff(context, page, email())
+
+  expect(await passEarly(page)).toBe(false)
+
+  await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
+})
+
+test("does not send an address the visitor changes during that wait", async ({ context, page }) => {
+  const posts = subscribePosts(page)
+  await heldHandOff(context, page, email())
+
+  expect(await passEarly(page)).toBe(false)
+  await page.locator("[data-e2e=subscribe-email]").fill(email())
+
+  // Past the moment its own send falls due.
+  await page.waitForTimeout(2_000)
+  expect(posts.length).toBe(1)
+  await expect(page.locator("[data-e2e=subscribe-submit]")).toBeEnabled()
+})
+
 test("does not send a second time when the visitor presses the button first", async ({ context, page }) => {
   const posts = subscribePosts(page)
   await heldHandOff(context, page, email())
@@ -221,10 +259,7 @@ test("does not send a second time when the visitor presses the button first", as
     await route.continue()
   })
 
-  await page.evaluate(() => {
-    ;(globalThis as unknown as { passBotCheck: () => void }).passBotCheck()
-    document.querySelector<HTMLButtonElement>("[data-e2e=subscribe-submit]")!.click()
-  })
+  expect(await passEarly(page, true)).toBe(false)
 
   await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible({ timeout: 10_000 })
   expect(posts.length).toBe(2)
