@@ -192,6 +192,17 @@ export enum AuthAuditEventType {
    * approval replaced it.
    */
   APP_REVOKED = 52,
+  /**
+   * The person created app credentials. `identifier` is `<client id> name=<name>`: never the
+   * secret or its digest.
+   */
+  APP_CREDENTIALS_CREATED = 53,
+  /**
+   * App credentials were deleted, by the person or by an operator, whom `identifier` then names:
+   * `<client id> reason=<owner|operator:id> name=<name>`. Each approval that ended with them has
+   * its own {@link APP_REVOKED} row.
+   */
+  APP_CREDENTIALS_DELETED = 54,
 }
 
 export const authAuditBaseSchema = type({
@@ -241,6 +252,8 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.VIEW_AS_ENDED,
     AuthAuditEventType.APP_APPROVED,
     AuthAuditEventType.APP_REVOKED,
+    AuthAuditEventType.APP_CREDENTIALS_CREATED,
+    AuthAuditEventType.APP_CREDENTIALS_DELETED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

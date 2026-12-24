@@ -115,10 +115,13 @@ ApprovalPage.noGroupText	47790182987e1e6f
 ApprovalPage.noGroupTitle	7827ee7c6960023f
 ApprovalPage.noPasswordText	d8a0bfa3ec96374a
 ApprovalPage.noPasswordTitle	d31248ce0ec2a57f
+ApprovalPage.notYoursText	9394a229694cebc0
+ApprovalPage.notYoursTitle	2d9dd11ace8ac732
 ApprovalPage.oneAccount	ec806ed752dd4fc3
 ApprovalPage.oneGroup	b3853947adf8c49f
 ApprovalPage.openProduct	5a6dfb75ba971ba4
 ApprovalPage.openTokens	bce21b83cca7f002
+ApprovalPage.ownCredentials	9b66dc3d754cef1f
 ApprovalPage.pageTitle	d64468f4c1071e23
 ApprovalPage.password	bbda702b4b0324a1
 ApprovalPage.passwordHint	5f486ac87c4ff71d
@@ -127,6 +130,7 @@ ApprovalPage.readOnlyDataHint	4f3a97640db75bef
 ApprovalPage.readOnlyHint	a100a5e0f2e02fd1
 ApprovalPage.readWriteDataHint	003572d091c3186d
 ApprovalPage.readWriteHint	193a31226700750f
+ApprovalPage.redirectOwnText	fe268abcf9c73f48
 ApprovalPage.redirectText	0ebbd1d080a38065
 ApprovalPage.redirectTitle	7c67e6000bff21ab
 ApprovalPage.replaces	14aade74dd72dec1

@@ -2317,6 +2317,7 @@ export default {
   "ApprovalPage.title": "Associer {app} à {product} ?",
   "ApprovalPage.selfNamed":
     "Cette application se présente sous le nom « <name>{selfName}</name> ». Nous n’avons pas vérifié ce nom.",
+  "ApprovalPage.ownCredentials": "Vous avez créé ces identifiants le {date}.",
   "ApprovalPage.signedInAs": "Connecté en tant que",
   "ApprovalPage.sendsBackTo": "Vous renvoie vers",
   "ApprovalPage.thisComputer": "Cet ordinateur ({redirectHost})",
@@ -2373,6 +2374,11 @@ export default {
   "ApprovalPage.redirectTitle": "L’adresse de redirection ne correspond pas",
   "ApprovalPage.redirectText":
     "Nous nous sommes arrêtés ici pour protéger vos données. Recommencez depuis l’application. Si le problème persiste, prévenez ses développeurs.",
+  "ApprovalPage.redirectOwnText":
+    "Nous nous sommes arrêtés ici pour protéger vos données. Supprimez ces identifiants, puis créez-en de nouveaux avec l’adresse exacte affichée par l’application.",
+  "ApprovalPage.notYoursTitle": "Ces identifiants appartiennent à un autre compte",
+  "ApprovalPage.notYoursText":
+    "Seul le compte qui les a créés peut les approuver. Si c’est le vôtre, connectez-vous avec ce compte et recommencez depuis l’application. Sinon, créez vos propres identifiants.",
   "ApprovalPage.noGroupTitle": "Il vous faut d’abord un groupe",
   "ApprovalPage.noGroupText":
     "Une application fonctionne dans un groupe, et vous n’êtes dans aucun. Créez un groupe, puis recommencez depuis l’application.",

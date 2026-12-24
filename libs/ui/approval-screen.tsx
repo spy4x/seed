@@ -48,10 +48,15 @@ export interface ApprovalScreenProps {
   action: string
   /** Goes back in the hidden `consent_id` field. */
   consentId: string
-  /** The app by the name we can stand behind: the host of its client address. */
+  /**
+   * The app by the name we can stand behind: the host of its client address, or what the person
+   * called the credentials it connects with.
+   */
   app: string
-  /** The name the app gives itself. Nobody checked it. */
+  /** The name the app gives itself. Nobody checked it. Not shown for credentials. */
   selfName: string
+  /** The day the person created the app's credentials, in the reader's format. */
+  credentialsCreated?: string
   /** The person's address or username. */
   signedInAs: string
   /** The host the code goes to. */
@@ -107,10 +112,16 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
         title={t.t(`ApprovalPage.title`, { app, product: PRODUCT_NAME })}
         description={
           <span class="wrap-anywhere">
-            <Rich
-              parts={t.parts(`ApprovalPage.selfNamed`, { selfName: shortened(props.selfName) })}
-              tags={BDI}
-            />
+            {props.credentialsCreated === undefined
+              ? (
+                <Rich
+                  parts={t.parts(`ApprovalPage.selfNamed`, {
+                    selfName: shortened(props.selfName),
+                  })}
+                  tags={BDI}
+                />
+              )
+              : t.t(`ApprovalPage.ownCredentials`, { date: props.credentialsCreated })}
           </span>
         }
         e2e="approval"
@@ -302,6 +313,10 @@ export type ApprovalDeadEndKind =
   | "unknown"
   | "unreachable"
   | "redirect"
+  /** The wrong address, for credentials the person created and can create again. */
+  | "redirectOwn"
+  /** Credentials another account created. The page names neither them nor the app. */
+  | "notYours"
   | "noGroup"
   | "noPassword"
   | "limit"
@@ -316,6 +331,8 @@ export const APPROVAL_DEAD_ENDS: Record<
   unknown: { title: `ApprovalPage.unknownTitle`, text: `ApprovalPage.unknownText` },
   unreachable: { title: `ApprovalPage.unreachableTitle`, text: `ApprovalPage.unreachableText` },
   redirect: { title: `ApprovalPage.redirectTitle`, text: `ApprovalPage.redirectText` },
+  redirectOwn: { title: `ApprovalPage.redirectTitle`, text: `ApprovalPage.redirectOwnText` },
+  notYours: { title: `ApprovalPage.notYoursTitle`, text: `ApprovalPage.notYoursText` },
   noGroup: {
     title: `ApprovalPage.noGroupTitle`,
     text: `ApprovalPage.noGroupText`,

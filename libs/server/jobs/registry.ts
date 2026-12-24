@@ -61,6 +61,7 @@ import {
   accountRestoredMailJob,
 } from "./account-deletion.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "./api-token-mail.ts"
+import { APP_CREDENTIALS_MAIL_JOB, appCredentialsMailJob } from "./app-credentials-mail.ts"
 import type { ServerFiles } from "../files/files.ts"
 import {
   DATA_EXPORT_BUILD_JOB,
@@ -346,6 +347,13 @@ export const JOBS: readonly JobDefinition[] = [
     sendsMail: true,
     about: { userIn: `api_tokens` },
     handler: (deps) => apiTokenCreatedMailJob(mailDeps(deps)),
+  }),
+  defineJob({
+    kind: APP_CREDENTIALS_MAIL_JOB,
+    label: `New app credentials email`,
+    sendsMail: true,
+    about: { userIn: `app_credentials` },
+    handler: (deps) => appCredentialsMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: ACCOUNT_DELETION_MAIL_JOB,

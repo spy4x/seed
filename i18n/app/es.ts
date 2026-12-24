@@ -2255,6 +2255,7 @@ export default {
   "ApprovalPage.title": "¿Conectar {app} a {product}?",
   "ApprovalPage.selfNamed":
     "La app se llama a sí misma «<name>{selfName}</name>». No hemos comprobado ese nombre.",
+  "ApprovalPage.ownCredentials": "Creaste estas credenciales el {date}.",
   "ApprovalPage.signedInAs": "Sesión iniciada como",
   "ApprovalPage.sendsBackTo": "Te devuelve a",
   "ApprovalPage.thisComputer": "Este equipo ({redirectHost})",
@@ -2306,6 +2307,11 @@ export default {
   "ApprovalPage.redirectTitle": "La dirección de redirección no coincide",
   "ApprovalPage.redirectText":
     "Nos detuvimos aquí para proteger tus datos. Vuelve a conectar desde la app. Si sigue pasando, avisa a quienes la desarrollan.",
+  "ApprovalPage.redirectOwnText":
+    "Nos detuvimos aquí para proteger tus datos. Elimina estas credenciales y crea otras con la dirección exacta que muestra la app.",
+  "ApprovalPage.notYoursTitle": "Estas credenciales son de otra cuenta",
+  "ApprovalPage.notYoursText":
+    "Solo la cuenta que las creó puede aprobarlas. Si es tuya, inicia sesión con ella y vuelve a conectar. Si no, crea tus propias credenciales.",
   "ApprovalPage.noGroupTitle": "Primero necesitas un grupo",
   "ApprovalPage.noGroupText":
     "Una app funciona en un grupo y no estás en ninguno. Crea un grupo y vuelve a conectar desde la app.",

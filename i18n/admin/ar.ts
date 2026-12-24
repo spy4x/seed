@@ -206,6 +206,8 @@ export default {
   "AdminAuditEvent.apiTokenRefused": "رُفض رمز API مميز",
   "AdminAuditEvent.appApproved": "تمت الموافقة على تطبيق",
   "AdminAuditEvent.appRevoked": "أُلغي وصول تطبيق",
+  "AdminAuditEvent.appCredentialsCreated": "تم إنشاء بيانات اعتماد تطبيق",
+  "AdminAuditEvent.appCredentialsDeleted": "تم حذف بيانات اعتماد تطبيق",
   "AdminAuditEvent.methodLinked": "أُضيفت طريقة لتسجيل الدخول",
   "AdminAuditEvent.methodUnlinked": "أُزيلت طريقة لتسجيل الدخول",
   "AdminAuditEvent.addressTaken": "استُخدم بريد إلكتروني غير مؤكَّد في حساب آخر",
