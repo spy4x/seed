@@ -4,8 +4,8 @@ An AI assistant such as Claude can list, read, create and update the notes of on
 through the app's MCP endpoint. MCP (Model Context Protocol) is the standard way an assistant calls
 an app's tools. It gets in one of two ways, and can do what that access allows and nothing more:
 
-- **You approve it on a page of the app.** claude.ai connects this way, with OAuth: you copy only the
-  address. Gemini does too, with a Client ID and a Client secret you create for it.
+- **You approve it on a page of the app.** claude.ai connects this way, with OAuth: you copy only
+  the address. Gemini does too, with a Client ID and a Client secret you create for it.
 - **You give it a personal API token.** For any client that lets you set a header.
 
 An operator's agent connects to the operator area's own server with an operator token instead:
@@ -44,7 +44,8 @@ value from it and three into it.
 1. **Server address.** Copy it from "Connect an app" into Gemini's dialog.
 2. **Client ID.** Gemini's dialog shows a redirect address, on the host
    `oauth-redirect.googleusercontent.com`. In "Connect an app", type a name, paste that address
-   exactly, type your password and choose **Create credentials**. Then copy the Client ID into Gemini.
+   exactly, type your password and choose **Create credentials**. Then copy the Client ID into
+   Gemini.
 3. **Client secret.** Copy it into Gemini. The app shows it once.
 4. Connect in Gemini. The approval page opens: check that it sends you back to
    `oauth-redirect.googleusercontent.com`, choose the group and the access, type your password and
@@ -54,8 +55,9 @@ value from it and three into it.
 
 Gemini then appears among your tokens under the name you typed. Its credentials are listed below
 them, under "App credentials". Deleting the credentials disconnects Gemini at once. Revoking the
-approval, or changing your password, disconnects it too but keeps the credentials, so you can approve
-it again. A lost Client secret cannot be shown again: delete the credentials and create new ones.
+approval, or changing your password, disconnects it too but keeps the credentials, so you can
+approve it again. A lost Client secret cannot be shown again: delete the credentials and create new
+ones.
 
 An app asks for approval in one of two ways: with [credentials a person created for
 it](token-api.md#credentials-for-an-app), or by publishing its own metadata document on a host the

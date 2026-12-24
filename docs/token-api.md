@@ -642,7 +642,8 @@ shows the server address, which is all that an app such as Claude needs. The ste
 [Connect an AI assistant](mcp.md#gemini).
 
 The credentials are a row of `app_credentials` (`libs/server/api-tokens/app-credentials.ts`).
-The row's id is the Client ID. The routes are the signed-in person's (`apps/api/routes/app-credentials.ts`):
+The row's id is the Client ID. The routes are the signed-in person's
+(`apps/api/routes/app-credentials.ts`):
 
 - `POST /api/app-credentials` with `{ name, redirectUri, password }` answers
   `{ credentials, secret }`. Only this answer holds the Client secret: the row keeps its SHA-256

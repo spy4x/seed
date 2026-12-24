@@ -284,7 +284,6 @@ const SECTION_ALIASES: Record<ProfileSectionId, readonly string[]> = {
     `token`,
     `api key`,
     `access token`,
-    `connected apps`,
     `client id`,
     `токен`,
     `ключ api`,

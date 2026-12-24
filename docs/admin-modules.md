@@ -49,8 +49,8 @@ Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload to
 tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`. Its
 operator tokens page (`/api-tokens/operator`, from the same menu) does the same for the tokens of
 [operator-access.md](operator-access.md#operator-tokens), whose API is
-`/api/admin/operator-tokens`; that API is a core route, served outside any module. Its app credentials
-page (`/api-tokens/apps`, from the same menu) lists the
+`/api/admin/operator-tokens`; that API is a core route, served outside any module. Its app
+credentials page (`/api-tokens/apps`, from the same menu) lists the
 [credentials people created for an app](token-api.md#credentials-for-an-app), without any secret,
 and deletes them after a confirmation through `/api/admin/app-credentials`.
 
