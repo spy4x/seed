@@ -146,7 +146,7 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       - deno --version
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
       # Postgres first runs a temporary server that listens on a unix socket only, so a TCP
       # connection means the real one is up (docs/handoff.md, trap 3). Valkey has no such phase.
       - |
@@ -227,7 +227,7 @@ steps:
       - event: tag
     commands:
       - deno --version
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
       - test -f apps/mpa/dist/server.js || deno task mpa:build
       # The commands share one shell, so the variable reaches the next one.
       - case "$${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac
@@ -280,7 +280,8 @@ steps:
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       # Playwright stops after three failed tests. When sign-in itself is broken every test fails,
       # each after 30 s, and the step would otherwise run into the script's limit of 25 minutes.
-      - deno task e2e:local --smoke --max-failures=3
+      # Two workers run two spec files at once; the tests within a file stay in order.
+      - deno task e2e:local --smoke --workers=2 --max-failures=3
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
     # for both. They share the checkout and nothing else that clashes: the script keeps the web
     # push keys in a scratch folder of its own (`VAPID_KEYS_PATH`) and its Playwright output under

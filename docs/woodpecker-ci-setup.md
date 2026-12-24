@@ -85,8 +85,9 @@ step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow
 the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
-  Dockerfiles (every `deno install` of the pipelines does), beside `audit`, `secrets` and the
-  images, and writes the npm packages into the checkout's `node_modules`. The next stage runs
+  Dockerfiles (every `deno install` of the pipelines does, except in `ci.yml`'s `android` step;
+  in `ci-browser.yml` each attempt also stops after five minutes), beside `audit`, `secrets` and
+  the images, and writes the npm packages into the checkout's `node_modules`. The next stage runs
   `check`, `integration`, `backup-restore`, `alert-rules` and `runtimes` together. The first two
   also depend on `secrets`, which deepens the clone and fetches the target once. Both readers use
   the same history. `runtimes` works in a copy of the checkout (with the checkout's `node_modules`)
@@ -111,10 +112,11 @@ the host with it.
   package that pulls it in. When the package that pulls it in has no release with the fix, force
   the fixed version under `overrides` in `package.json`. Deno applies an override only when it
   resolves the package again: bump the parent in the same change or, when the parent has no newer
-  release, take its line out of each `deno.json`, run `deno install --lockfile-only`, put the lines
-  back and run it again. Today `node-html-parser` is forced to 9.0.22: `@preact/preset-vite` pulls
-  version 6 in through `vite-prerender-plugin`, and with it a `domutils` that has advisories. Drop
-  that override once `vite-prerender-plugin` asks for `node-html-parser` 9 or later.
+  release, take its line out of each `deno.json`, run `deno install --lockfile-only --frozen=false`,
+  put the lines back and run it again. Today `node-html-parser` is forced to 9.0.22:
+  `@preact/preset-vite` pulls version 6 in through `vite-prerender-plugin`, and with it a `domutils`
+  that has advisories. Drop that override once `vite-prerender-plugin` asks for `node-html-parser`
+  9 or later.
   `deno audit --ignore` cannot accept an advisory yet: it matches only CVE ids,
   which the npm registry does not send
   ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an
@@ -192,8 +194,9 @@ the host with it.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
   reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
   scripts, the manifests and the lockfile):
-  `deno task e2e:local --smoke --max-failures=3`, the script a developer runs, against the Postgres
-  and Valkey services (`E2E_SERVICES=environment`). The set is `SMOKE_SPECS` in
+  `deno task e2e:local --smoke --workers=2 --max-failures=3`, the script a developer runs, against
+  the Postgres and Valkey services (`E2E_SERVICES=environment`). It runs two spec files at once, and
+  records no trace. The set is `SMOKE_SPECS` in
   `infra/scripts/e2e-local-plan.ts`: `auth-profile-ws-push.e2e.ts`, `sign-in-next.e2e.ts`,
   `notes.e2e.ts`, `profile-two-tabs.e2e.ts`, `groups-pages.e2e.ts`, `url-filters.e2e.ts` and
   `admin-jobs.e2e.ts`. A pull request that breaks sign-in, the profile, notes, the groups pages or

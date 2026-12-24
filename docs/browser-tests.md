@@ -95,7 +95,8 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 - The run fails when either pass fails. Its last lines give the counts of each pass.
 - The second pass's report is in `e2e/report/offline`. `e2e:report` does not open it.
 - The traces of a pass's failed tests stay in `results/` of its report folder, whatever the
-  reporter: open one with `deno run -A npm:playwright@1.57.0 show-trace <trace.zip>`.
+  reporter: open one with `deno run -A npm:playwright@1.57.0 show-trace <trace.zip>`. A run with
+  `CI` set records none.
 - `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server.
 
 ## What CI runs
@@ -129,6 +130,9 @@ The smoke set is `SMOKE_SPECS` in
 | `e2e/groups-pages.e2e.ts`       | A group created, renamed, deleted and restored                  |
 | `e2e/url-filters.e2e.ts`        | Filters in the address follow the browser's back and forward    |
 | `e2e/admin-jobs.e2e.ts`         | An operator runs the nightly cleanup in the admin app           |
+
+`e2e-smoke` runs two spec files at once (`--workers=2`), and the tests within a file stay in
+order. The two share one stack, so a smoke spec uses accounts and data no other one touches.
 
 Every other screen is tested only in the nightly run on `main`, so a red `e2e-full` there means a
 merge since the last green night broke one. It turns the README's badge red until the next push to
