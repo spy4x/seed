@@ -333,6 +333,20 @@ Deno.test("approving an app again replaces the earlier approval once the new one
   })
 })
 
+Deno.test("another app that names an approval cannot end it, or use it to replace an earlier one", async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql, 1)
+    const earlier = await createApproval(sql, ada)
+    const newer = await createApproval(sql, ada)
+    const rows = apiTokenRows(sql)
+
+    expect(await rows.settleApproval(newer, HAND_MADE_CLIENT_ID)).toBe(false)
+    const scope = { approvalId: newer, oauthClientId: HAND_MADE_CLIENT_ID }
+    expect(await rows.revoke(scope, "client")).toBe(0)
+    expect(await live(sql, earlier, newer)).toEqual([earlier, newer])
+  })
+})
+
 Deno.test("two approvals redeemed at the same moment leave the newer one", async () => {
   await withSchema(async (sql) => {
     const app = oauthApp(sql)

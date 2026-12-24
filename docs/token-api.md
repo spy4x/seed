@@ -612,7 +612,7 @@ to end as a personal token's. It writes only when the approval is read and write
 scope has `write`. Every other route answers it as an unknown token.
 
 An app's approval also ends from the app's side. `ApprovalOAuthStore`
-(`apps/api/services/mcp-oauth-store.ts`), the store the authorization server is given, ends the row
+(`apps/api/services/mcp-oauth-store.ts`), the store for the authorization server (not mounted yet), ends the row
 when the app gives its access back and when a code or a refresh token is used a second time, always
 before the library's own grant, so a crash in between leaves nothing that works. Approving the same
 app again for the same group replaces the earlier approval, but only once the new one is exchanged

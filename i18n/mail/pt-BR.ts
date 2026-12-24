@@ -107,7 +107,7 @@ export default {
   "ApiTokenMail.notYou":
     "Se não foi você, revogue o token no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API e o acesso de todos os apps.",
   "AppApprovedMail.subject": "Um app foi aprovado para usar sua conta",
-  "AppApprovedMail.approved": "{app} foi aprovado para sua conta em {host} em {when}.",
+  "AppApprovedMail.approved": "Em {when}, {app} foi aprovado para sua conta em {host}.",
   "AppApprovedMail.read": "Ele pode ler o grupo “{group}” até {date}.",
   "AppApprovedMail.write": "Ele pode ler e alterar o grupo “{group}” até {date}.",
   "AppApprovedMail.data": "O que ele lê é enviado à empresa responsável pelo app.",

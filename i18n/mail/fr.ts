@@ -113,7 +113,8 @@ export default {
   "ApiTokenMail.notYou":
     "Si ce n’était pas vous, révoquez le jeton dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API et l’accès de toutes les applications.",
   "AppApprovedMail.subject": "Une application a été approuvée pour utiliser votre compte",
-  "AppApprovedMail.approved": "{app} a été approuvé pour votre compte sur {host} le {when}.",
+  "AppApprovedMail.approved":
+    "L’application {app} a été approuvée pour votre compte sur {host} le {when}.",
   "AppApprovedMail.read": "L’application peut lire le groupe « {group} » jusqu’au {date}.",
   "AppApprovedMail.write":
     "L’application peut lire et modifier le groupe « {group} » jusqu’au {date}.",

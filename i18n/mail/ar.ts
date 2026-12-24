@@ -118,7 +118,7 @@ export default {
   "AppApprovedMail.approved": "تمت الموافقة على {app} لحسابك على {host} في {when}.",
   "AppApprovedMail.read": "يمكنه قراءة المجموعة «{group}» حتى {date}.",
   "AppApprovedMail.write": "يمكنه قراءة المجموعة «{group}» وتعديلها حتى {date}.",
-  "AppApprovedMail.data": "يُرسَل ما يقرؤه إلى الشركة التي تقف وراءه.",
+  "AppApprovedMail.data": "يُرسَل ما يقرؤه إلى الشركة المسؤولة عن التطبيق.",
   "AppApprovedMail.notYou":
     "إذا لم تكن أنت، فألغِ وصوله من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة ووصول كل التطبيقات.",
   "BillingNoticeMail.paidPlan": "مدفوعة",
