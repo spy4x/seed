@@ -3,12 +3,15 @@ import { expect } from "@std/expect"
 import { parse } from "@std/jsonc"
 
 Deno.test("check:all checks each root once and keeps standalone test grants", async () => {
-  const { tasks, exclude, test, imports } = parse(await Deno.readTextFile("deno.jsonc")) as {
+  const config = parse(await Deno.readTextFile("deno.jsonc")) as {
     tasks: Record<string, { command: string }>
     exclude: string[]
     test: object
     imports: Record<string, string>
+    minimumDependencyAge: object
   }
+  // The copy resolves as the repository does, or a release under a day old fails to install here.
+  const { tasks, exclude, test, imports, minimumDependencyAge } = config
   const file = "i18n/sample.test.ts"
   const cwd = await Deno.makeTempDir()
   try {
@@ -30,7 +33,10 @@ Deno.test("check:all checks each root once and keeps standalone test grants", as
     // Exercise the real check dependencies on a single test, without starting the full suite.
     tasks.test.command += ` ${file}`
     tasks["lint:check"].command = tasks["fmt:check"].command = "true"
-    await Deno.writeTextFile(`${cwd}/deno.json`, JSON.stringify({ tasks, exclude, test, imports }))
+    await Deno.writeTextFile(
+      `${cwd}/deno.json`,
+      JSON.stringify({ tasks, exclude, test, imports, minimumDependencyAge }),
+    )
     const run = async (task: string) => {
       const { success, stdout, stderr } = await new Deno.Command("deno", {
         cwd,
