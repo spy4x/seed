@@ -47,7 +47,14 @@ interface Sandbox {
   /** A file in the checkout, which makes its tree dirty. */
   dirty: () => Promise<void>
   /** Starts the real deploy.ts; `hold` makes its fake commands wait for {@link release}. */
-  deploy: (run: string, hold?: boolean) => Running
+  deploy: (run: string, options?: DeployOptions) => Running
+}
+
+interface DeployOptions {
+  hold?: boolean
+  /** Variables over the deploy's own; `FAIL` is the exit code of every fake command. */
+  env?: Record<string, string>
+  args?: string[]
 }
 
 interface Running {
@@ -77,6 +84,7 @@ echo "start $RUN \${0##*/}" >>"${logFile}"
 i=0
 while [ -n "$HOLD" ] && [ ! -e "${releaseFile}" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
 echo "end $RUN \${0##*/}" >>"${logFile}"
+exit \${FAIL:-0}
 `
     for (const name of ["ssh", "rsync"]) {
       await Deno.writeTextFile(join(bin, name), fake, { mode: 0o755 })
@@ -100,7 +108,7 @@ echo "end $RUN \${0##*/}" >>"${logFile}"
         log,
         release,
         dirty: () => Deno.writeTextFile(join(repo, "untracked"), ""),
-        deploy: (run, hold = false) => {
+        deploy: (run, { hold, env, args = [] } = {}) => {
           const child = new Deno.Command(Deno.execPath(), {
             args: [
               "run",
@@ -108,6 +116,7 @@ echo "end $RUN \${0##*/}" >>"${logFile}"
               `--config=${join(ROOT, "deno.jsonc")}`,
               ...permissions,
               join(ROOT, "infra/scripts/deploy.ts"),
+              ...args,
             ],
             cwd: repo,
             env: {
@@ -116,6 +125,7 @@ echo "end $RUN \${0##*/}" >>"${logFile}"
               PATH: `${bin}:${Deno.env.get("PATH")}`,
               RUN: run,
               HOLD: hold ? "1" : "",
+              ...env,
             },
             stdout: "piped",
             stderr: "piped",
@@ -158,7 +168,7 @@ echo "end $RUN \${0##*/}" >>"${logFile}"
 
 /** A deploy that holds the lock: its fake first step runs until the release. */
 async function startHolding(sandbox: Sandbox): Promise<Running> {
-  const first = sandbox.deploy("first", true)
+  const first = sandbox.deploy("first", { hold: true })
   let exited = false
   first.done.then(() => exited = true)
   await waitFor("its first step", async () => exited || (await sandbox.log()).length > 0)
@@ -211,6 +221,27 @@ Deno.test("a deploy that waited checks the tree as it is after the wait", async 
     expect([await first.done, await second.done]).toEqual([0, 1])
     expect(second.output()).toContain("The working tree has uncommitted changes")
     expect((await sandbox.log()).filter((line) => line.includes("second"))).toEqual([])
+  })
+})
+
+Deno.test("a failed step ends the deploy with its exit code", async () => {
+  await inSandbox(async (sandbox) => {
+    const failed = sandbox.deploy("failed", { env: { FAIL: "7" } })
+    expect(await failed.done, failed.output()).toBe(7)
+    expect(await sandbox.log()).toEqual(["start failed rsync", "end failed rsync"])
+  })
+})
+
+Deno.test("a deploy that cannot place its lock says why and runs no step", async () => {
+  await inSandbox(async (sandbox) => {
+    const noServer = sandbox.deploy("a", { args: ["infra/envs/.env.example"] })
+    expect(await noServer.done).toBe(1)
+    expect(noServer.output()).toContain("SSH_TO_SERVER")
+    expect(noServer.output()).toContain("in infra/envs/.env.example")
+    const noHome = sandbox.deploy("b", { env: { HOME: "" } })
+    expect(await noHome.done).toBe(1)
+    expect(noHome.output()).toContain("HOME is not set")
+    expect(await sandbox.log()).toEqual([])
   })
 })
 
