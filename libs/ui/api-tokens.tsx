@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useState } from "preact/hooks"
+import { useRef, useState } from "preact/hooks"
 import { IconExternalLink, IconKey } from "@spy4x/preact-icons"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
@@ -10,18 +10,24 @@ import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { SavedCopyNotice } from "@spy4x/preact-system/saved-copy-notice"
 import { type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { API_TOKEN_PATHS, type Navigate } from "./progressive.tsx"
+import { API_TOKEN_PATHS, APP_PATHS, type Navigate } from "./progressive.tsx"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { AppCredentialsGroup, type AppCredentialsProps } from "./app-credentials.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
 export interface ApiTokensProps {
   /** Live tokens, newest first; `null` while the list is not known yet. */
   tokens: readonly ApiToken[] | null
-  /** The person is in a group a token may be made for. Without one, "New token" is left out. */
+  /** The Client IDs the person created for apps, under the tokens. */
+  credentials: AppCredentialsProps
+  /**
+   * The person is in a group a token may be made for. Without one, "Connect an app" and "New token"
+   * are left out.
+   */
   canCreate: boolean
   /**
    * Why the list could not be read or a revoke failed; shown above the list. One of
@@ -89,24 +95,32 @@ export function ApiDocsLink(
 }
 
 /**
- * "API tokens" on the profile: each live token with its group, access, expiry and last use, and
- * "Revoke", which asks first. "New token" opens the create page (`/tokens/new`), which shows the
- * new token's secret once.
+ * "API tokens and apps" on the profile: each live token with its group, access, expiry and last use,
+ * and "Revoke", which asks first, then the Client IDs created for apps. "Connect an app" opens
+ * `/apps/new` and "New token" `/tokens/new`, which each show a new secret once.
  */
 export function ApiTokens(props: ApiTokensProps): JSX.Element {
-  const { tokens, canCreate, error, revoking, savedAt, navigate, docsHref } = props
+  const { tokens, credentials, canCreate, error, revoking, navigate, docsHref } = props
   const [asking, setAsking] = useState<ApiToken | null>(null)
+  const box = useRef<HTMLDivElement>(null)
   const t = useAppText()
+  const failure = tokenMessage(t, error)
+  const credentialsFailure = tokenMessage(t, credentials.error)
 
-  const newButton = canCreate && (
-    <Button
-      href={API_TOKEN_PATHS.new}
-      navigate={navigate}
-      variant="secondary"
-      data-e2e="api-token-create-open"
-    >
-      {t.t(`ApiTokens.new`)}
-    </Button>
+  const actions = canCreate && (
+    <div class={`flex flex-wrap gap-2 ${tokens?.length === 0 ? `justify-center` : ``}`}>
+      <Button href={APP_PATHS.new} navigate={navigate} data-e2e="app-connect-open">
+        {t.t(`ApiTokens.connectApp`)}
+      </Button>
+      <Button
+        href={API_TOKEN_PATHS.new}
+        navigate={navigate}
+        variant="secondary"
+        data-e2e="api-token-create-open"
+      >
+        {t.t(`ApiTokens.new`)}
+      </Button>
+    </div>
   )
 
   const docsLine = docsHref && (
@@ -118,10 +132,12 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
   )
 
   return (
-    <div class="flex flex-col gap-4" data-e2e="api-tokens">
-      <ErrorState message={tokenMessage(t, error)} />
+    <div ref={box} class="flex flex-col gap-4" data-e2e="api-tokens">
+      <ErrorState message={failure} />
+      {/* Both lists fail with the same words when the server is away: one message says it. */}
+      <ErrorState message={credentialsFailure === failure ? null : credentialsFailure} />
       <SavedCopyNotice
-        savedAt={savedAt}
+        savedAt={props.savedAt ?? credentials.savedAt}
         // The title names the list, because the signed-in devices' notice sits on the same page and
         // a screen reader would hear two identical ones.
         labels={{
@@ -144,14 +160,14 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
                 headingLevel={3}
                 inset
                 description={t.t(`ApiTokens.emptyText`)}
-                action={newButton || undefined}
+                action={actions || undefined}
               />
             </Card>
-            {docsLine}
           </>
         )
         : (
           <>
+            {actions}
             <SettingList>
               {tokens.map((token) => (
                 <SettingRow
@@ -181,10 +197,13 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
               ))}
             </SettingList>
             <p class="text-sm text-muted">{t.t(`ApiTokens.passwordRevokes`)}</p>
-            {docsLine}
-            {newButton && <div>{newButton}</div>}
           </>
         )}
+      <AppCredentialsGroup
+        {...credentials}
+        fallback={() => box.current?.querySelector<HTMLElement>(`[data-e2e=app-connect-open]`)}
+      />
+      {tokens !== null && docsLine}
 
       {asking && (
         <ConfirmDialog

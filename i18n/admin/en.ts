@@ -1011,6 +1011,25 @@ export default {
   "AdminBlogUploadTokens.stay": "Stay",
   "AdminBlogUploadTokens.discardMessage":
     "The token isn't created yet, and what you typed will be lost.",
+  "AdminAppCredentials.title": "App credentials",
+  "AdminAppCredentials.subtitle":
+    "Each Client ID and Client secret people created for an app. The secret is never shown.",
+  "AdminAppCredentials.loading": "Loading app credentials",
+  "AdminAppCredentials.none": "No app credentials yet",
+  "AdminAppCredentials.noneHint":
+    "People create them on their profile, for apps that ask for a Client ID and a Client secret.",
+  "AdminAppCredentials.pages": "Pages of app credentials",
+  "AdminAppCredentials.name": "Name",
+  "AdminAppCredentials.clientId": "Client ID",
+  "AdminAppCredentials.redirect": "Redirect address",
+  "AdminAppCredentials.created": "Created",
+  "AdminAppCredentials.delete": "Delete",
+  "AdminAppCredentials.deleteLabel": "Delete {name}",
+  "AdminAppCredentials.deleteTitle": "Delete these app credentials",
+  "AdminAppCredentials.deleteText":
+    "The app that uses <name>{name}</name>, owned by <owner>{owner}</owner>, loses access right away. You can't undo this, but the owner can create new ones.",
+  "AdminAppCredentials.deleting": "Deleting…",
+  "AdminAppCredentials.deleted": "{name} deleted.",
   "AdminOperatorTokens.title": "Operator tokens",
   "AdminOperatorTokens.subtitle": "Tokens that let an agent work in the admin panel.",
   "AdminOperatorTokens.back": "Back to API tokens",
@@ -2208,6 +2227,7 @@ export default {
   "AdminSearch.on": "On",
   "AdminSearch.off": "Off",
   "AdminShortcuts.newPost": "New post",
+  "AdminShortcuts.appCredentials": "Go to app credentials",
   "AdminShortcuts.sharingChannels": "Go to sharing channels",
   "AdminShortcuts.addChannel": "Add sharing channel",
   "AdminShortcuts.newUploadToken": "New upload token",

@@ -1052,6 +1052,25 @@ export default {
   "AdminBlogUploadTokens.stay": "Bleiben",
   "AdminBlogUploadTokens.discardMessage":
     "Das Token ist noch nicht erstellt, und deine Eingaben gehen verloren.",
+  "AdminAppCredentials.title": "App-Zugangsdaten",
+  "AdminAppCredentials.subtitle":
+    "Jede Client ID und jedes Client secret, die Personen für eine App erstellt haben. Das Secret wird nie angezeigt.",
+  "AdminAppCredentials.loading": "App-Zugangsdaten werden geladen",
+  "AdminAppCredentials.none": "Noch keine App-Zugangsdaten",
+  "AdminAppCredentials.noneHint":
+    "Personen erstellen sie in ihrem Profil, für Apps, die eine Client ID und ein Client secret verlangen.",
+  "AdminAppCredentials.pages": "Seiten mit App-Zugangsdaten",
+  "AdminAppCredentials.name": "Name",
+  "AdminAppCredentials.clientId": "Client ID",
+  "AdminAppCredentials.redirect": "Weiterleitungsadresse",
+  "AdminAppCredentials.created": "Erstellt",
+  "AdminAppCredentials.delete": "Löschen",
+  "AdminAppCredentials.deleteLabel": "{name} löschen",
+  "AdminAppCredentials.deleteTitle": "App-Zugangsdaten löschen?",
+  "AdminAppCredentials.deleteText":
+    "Die App, die <name>{name}</name> von <owner>{owner}</owner> nutzt, verliert sofort den Zugriff. Das lässt sich nicht rückgängig machen, aber die Person kann neue erstellen.",
+  "AdminAppCredentials.deleting": "Wird gelöscht …",
+  "AdminAppCredentials.deleted": "{name} gelöscht.",
   "AdminOperatorTokens.title": "Operator-Tokens",
   "AdminOperatorTokens.subtitle": "Tokens, mit denen ein Agent im Admin-Bereich arbeitet.",
   "AdminOperatorTokens.back": "Zurück zu den API-Tokens",
@@ -2291,6 +2310,7 @@ export default {
   "AdminSearch.on": "An",
   "AdminSearch.off": "Aus",
   "AdminShortcuts.newPost": "Neuer Beitrag",
+  "AdminShortcuts.appCredentials": "Zu den App-Zugangsdaten",
   "AdminShortcuts.sharingChannels": "Zu den Kanälen zum Teilen",
   "AdminShortcuts.newUploadToken": "Neues Upload-Token",
   "AdminShortcuts.newOperatorToken": "Neues Operator-Token",

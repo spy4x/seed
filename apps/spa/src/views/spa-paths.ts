@@ -68,6 +68,8 @@ export const SPA_ROUTES = {
   // The create-only API token page. Not `/api-tokens/new`: the proxy sends every address that
   // starts with `/api` to the API, so a reload there would never reach the SPA.
   "/tokens/new": { open: false, title: "ApiTokenNewScreen.title" },
+  // The server's address for an app, and the Client ID and secret made for one.
+  "/apps/new": { open: false, title: "AppNewScreen.title" },
   // A file import's picker (`?kind=notes`), before an import's page, which would take "new" for
   // its id. The pages name no kind, so they stay routed with the notes off.
   "/imports/new": { open: false, title: "Import.title" },

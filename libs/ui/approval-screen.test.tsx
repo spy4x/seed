@@ -149,6 +149,15 @@ describe("the approval page", () => {
     expect(pseudo(false)).not.toContain(title)
   })
 
+  it("leads to the person's credentials from each dead end that new ones would fix", () => {
+    const leads = Object.keys(APPROVAL_DEAD_ENDS).filter((kind) => {
+      const link = page(<ApprovalDeadEnd kind={kind as ApprovalDeadEndKind} app="claude.ai" />)
+        .querySelector("a[href='/profile/api-tokens']")
+      return link?.textContent?.trim() === "Open app credentials"
+    })
+    expect(leads).toEqual(["unknown", "redirectOwn", "notYours"])
+  })
+
   it("leaves no English outside the catalog, on the form and on every dead end", () => {
     const nodes = [
       <ApprovalScreen key="choice" {...PROPS} loopback error="locked" />,

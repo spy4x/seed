@@ -19,6 +19,7 @@ import {
   type AdminApiToken,
   type AdminApiTokenFilter,
   type AdminApiTokenListResponse,
+  type AdminApiTokenOwner,
   type AdminApiTokenState,
   ApiTokenAccess,
 } from "@domain/api-tokens"
@@ -38,6 +39,9 @@ export const ADMIN_BLOG_UPLOAD_TOKENS_PATH = "/api-tokens/upload"
 
 /** The operator tokens page (`admin-operator-tokens.tsx`), reached from this page's menu. */
 export const ADMIN_OPERATOR_TOKENS_PATH = "/api-tokens/operator"
+
+/** The app credentials page (`admin-app-credentials.tsx`), reached from this page's menu. */
+export const ADMIN_APP_CREDENTIALS_PATH = `/api-tokens/apps`
 
 /** What each state is called, in the state menu and on its badge. */
 const STATE_LABELS: Record<AdminApiTokenState, string> = {
@@ -99,15 +103,7 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
   const heading = useRef<HTMLDivElement>(null)
   const t = useAdminText()
 
-  // After a page change the list is new: the reader starts again at the list.
-  const page = list?.page
-  const shown = useRef<number | undefined>(undefined)
-  useEffect(() => {
-    if (page === undefined) return
-    if (shown.current !== undefined && shown.current !== page) heading.current?.focus()
-    shown.current = page
-  }, [page])
-
+  useFocusAfterPage(list?.page, heading)
   useFocusAfterConfirm(props.confirm, heading)
 
   return (
@@ -119,6 +115,13 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
         menuDataE2E="admin-api-tokens-menu"
         menu={
           <>
+            <DropdownItem
+              href={ADMIN_APP_CREDENTIALS_PATH}
+              navigate={props.navigate}
+              dataE2E="admin-api-tokens-apps"
+            >
+              {t.t(`AdminAppCredentials.title`)}
+            </DropdownItem>
             <DropdownItem
               href={ADMIN_BLOG_UPLOAD_TOKENS_PATH}
               navigate={props.navigate}
@@ -277,7 +280,7 @@ export function tokenColumns(
             class="flex flex-col gap-1 text-sm text-muted sm:hidden"
             data-e2e="admin-api-token-phone"
           >
-            {withOwner && <OwnerLine token={token} />}
+            {withOwner && <OwnerLine owner={token.owner} />}
             <span>
               <Badge
                 text={t.t(STATE_LABELS[token.state])}
@@ -343,10 +346,20 @@ export function tokenColumns(
     {
       id: "owner",
       header: t.t(`AdminApiTokens.owner`),
-      render: (token) => <OwnerCell token={token} navigate={navigate} />,
+      render: (token) => <OwnerCell owner={token.owner} navigate={navigate} />,
     },
     ...columns,
   ]
+}
+
+/** After a page change the list is new: moves focus to `target`, so the reader starts at the list. */
+export function useFocusAfterPage(page: number | undefined, target: RefObject<HTMLElement>): void {
+  const shown = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (page === undefined) return
+    if (shown.current !== undefined && shown.current !== page) target.current?.focus()
+    shown.current = page
+  }, [page])
 }
 
 /**
@@ -468,9 +481,9 @@ function stateTone(state: AdminApiTokenState): "success" | "danger" | "neutral" 
  * name, then the address when the name is not already it. The link to their page is the owner
  * column's, which a phone hides.
  */
-function OwnerLine({ token }: { token: AdminApiToken }): JSX.Element {
+export function OwnerLine({ owner }: { owner: AdminApiTokenOwner }): JSX.Element {
   const t = useAdminText()
-  const name = adminUserName({ ...token.owner }, t)
+  const name = adminUserName({ ...owner }, t)
   return (
     <span class="flex flex-col">
       <span class="wrap-anywhere">
@@ -481,8 +494,8 @@ function OwnerLine({ token }: { token: AdminApiToken }): JSX.Element {
           }}
         />
       </span>
-      {token.owner.email && token.owner.email !== name && (
-        <span class="wrap-anywhere" translate={false}>{token.owner.email}</span>
+      {owner.email && owner.email !== name && (
+        <span class="wrap-anywhere" translate={false}>{owner.email}</span>
       )}
     </span>
   )
@@ -499,28 +512,28 @@ export function Ago({ at }: { at: string }): JSX.Element {
 }
 
 /** The owner column: their avatar, their name as the link to their page, and their address. */
-function OwnerCell(
-  { token, navigate }: { token: AdminApiToken; navigate?: Navigate },
+export function OwnerCell(
+  { owner, navigate }: { owner: AdminApiTokenOwner; navigate?: Navigate },
 ): JSX.Element {
-  const name = adminUserName({ ...token.owner }, useAdminText())
+  const name = adminUserName({ ...owner }, useAdminText())
   return (
     // At least 12rem wide: on a phone the table scrolls sideways instead of squeezing the name.
     <div class="flex min-w-48 items-center gap-3">
       <Avatar name={name} size="sm" />
       <div class="flex min-w-0 flex-col">
         <Link
-          href={`${ADMIN_PATHS.user(token.owner.id)}?tab=api-tokens`}
+          href={`${ADMIN_PATHS.user(owner.id)}?tab=api-tokens`}
           navigate={navigate}
           class="pc-link font-medium wrap-anywhere"
           translate={false}
-          data-e2e={`admin-api-token-owner-${token.owner.id}`}
+          data-e2e={`admin-api-token-owner-${owner.id}`}
         >
           {name}
         </Link>
         {/* A person with no name is shown by their address already. */}
-        {token.owner.email && token.owner.email !== name && (
+        {owner.email && owner.email !== name && (
           <span class="text-sm text-muted wrap-anywhere" translate={false}>
-            {token.owner.email}
+            {owner.email}
           </span>
         )}
       </div>

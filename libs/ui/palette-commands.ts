@@ -16,6 +16,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ThemePreference } from "@domain/identity"
 import { NOTE_IMPORT_KIND } from "@domain/notes"
 import {
+  APP_PATHS,
   GROUP_PATHS,
   IMPORT_PATHS,
   NOTE_PATHS,
@@ -274,7 +275,16 @@ const SECTION_ALIASES: Record<ProfileSectionId, readonly string[]> = {
   ],
   appearance: [`look`, `colors`, `внешний вид`, `оформление`],
   notifications: [`push`, `email notifications`, `уведомления`, `оповещения`],
-  "api-tokens": [`token`, `api key`, `access token`, `токен`, `ключ api`],
+  "api-tokens": [
+    `token`,
+    `api key`,
+    `access token`,
+    `connected apps`,
+    `client id`,
+    `токен`,
+    `ключ api`,
+    `приложения`,
+  ],
   "danger-zone": [`delete account`, `close account`, `remove account`, `удалить аккаунт`],
 }
 
@@ -403,6 +413,21 @@ export function paletteCommands(
       : []),
     command("new-group", `Search.newGroup`, heading.create, page(GROUP_PATHS.new), {
       aliases: [`add group`, `create group`, `new team`, `новая группа`, `создать группу`],
+    }),
+    command("connect-app", `ApiTokens.connectApp`, heading.create, page(APP_PATHS.new), {
+      aliases: [
+        `ai assistant`,
+        `mcp`,
+        `oauth`,
+        `client id`,
+        `client secret`,
+        `app credentials`,
+        `connector`,
+        `claude`,
+        `gemini`,
+        `подключить приложение`,
+        `ассистент`,
+      ],
     }),
   ]
 

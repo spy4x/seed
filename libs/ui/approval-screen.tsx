@@ -322,17 +322,35 @@ export type ApprovalDeadEndKind =
   | "limit"
   | "broken"
 
+/** Where the person finds, deletes and creates the credentials a request named. */
+const OPEN_CREDENTIALS = {
+  label: `ApprovalPage.openCredentials`,
+  href: profilePath(`api-tokens`),
+}
+
 /** Each dead end's title, sentence and the button that leads on, by their keys in `app`. */
 export const APPROVAL_DEAD_ENDS: Record<
   ApprovalDeadEndKind,
   { title: string; text: string; button?: { label: string; href: string } }
 > = {
   expired: { title: `ApprovalPage.expiredTitle`, text: `ApprovalPage.expiredText` },
-  unknown: { title: `ApprovalPage.unknownTitle`, text: `ApprovalPage.unknownText` },
+  unknown: {
+    title: `ApprovalPage.unknownTitle`,
+    text: `ApprovalPage.unknownText`,
+    button: OPEN_CREDENTIALS,
+  },
   unreachable: { title: `ApprovalPage.unreachableTitle`, text: `ApprovalPage.unreachableText` },
   redirect: { title: `ApprovalPage.redirectTitle`, text: `ApprovalPage.redirectText` },
-  redirectOwn: { title: `ApprovalPage.redirectTitle`, text: `ApprovalPage.redirectOwnText` },
-  notYours: { title: `ApprovalPage.notYoursTitle`, text: `ApprovalPage.notYoursText` },
+  redirectOwn: {
+    title: `ApprovalPage.redirectTitle`,
+    text: `ApprovalPage.redirectOwnText`,
+    button: OPEN_CREDENTIALS,
+  },
+  notYours: {
+    title: `ApprovalPage.notYoursTitle`,
+    text: `ApprovalPage.notYoursText`,
+    button: OPEN_CREDENTIALS,
+  },
   noGroup: {
     title: `ApprovalPage.noGroupTitle`,
     text: `ApprovalPage.noGroupText`,
