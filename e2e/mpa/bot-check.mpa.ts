@@ -94,18 +94,21 @@ async function heldHandOff(context: BrowserContext, page: Page, address: string)
 }
 
 /**
- * Lets the check pass `times` over and returns how often that submitted a form. `requestSubmit()`
- * fires `submit` before it returns, so the count is complete and no wait is needed.
+ * Lets the check pass `times` over and returns how often that tried to submit a form.
+ * `requestSubmit()` fires `submit`, or `invalid` for a form it cannot send, before it returns, so
+ * the count is complete and no wait is needed.
  */
 function pass(page: Page, times = 1): Promise<number> {
   return page.evaluate((times) => {
     let submits = 0
     const count = () => submits++
     addEventListener("submit", count, true)
+    addEventListener("invalid", count, true)
     for (let i = 0; i < times; i++) {
       ;(globalThis as unknown as { passBotCheck: () => void }).passBotCheck()
     }
     removeEventListener("submit", count, true)
+    removeEventListener("invalid", count, true)
     return submits
   }, times)
 }
@@ -188,10 +191,11 @@ test("does not send by itself on a direct visit", async ({ context, page }) => {
   const posts = subscribePosts(page)
   await page.goto("/subscribe")
   await expect(page.locator("input[name=cf-turnstile-response]")).toBeAttached()
-  await page.locator("[data-e2e=subscribe-email]").fill(email())
 
+  // Before the visitor types: sending the empty form would pop "fill out this field" at them.
   expect(await pass(page)).toBe(0)
 
+  await page.locator("[data-e2e=subscribe-email]").fill(email())
   await press(page)
   expect(posts.length).toBe(1)
 })
