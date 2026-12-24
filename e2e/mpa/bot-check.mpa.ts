@@ -1,5 +1,11 @@
 /// <reference lib="deno.ns" />
-import { type BrowserContext, expect, type Page, test } from "@playwright/test"
+import {
+  type APIRequestContext,
+  type BrowserContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { watchCspViolations } from "../fixtures/csp.ts"
 
@@ -115,20 +121,28 @@ function pass(page: Page, times = 1): Promise<number> {
 }
 
 /**
- * Lets the check pass on a page that takes itself for half a second old, then presses the button
- * when `press` is set. Returns whether the script sent the form at once.
+ * Lets the check pass on a page that takes itself for new, then presses the button when `press` is
+ * set. Returns whether the form was sent at once.
  */
 function passEarly(page: Page, press = false): Promise<boolean> {
   return page.evaluate((press) => {
-    performance.now = () => 500
+    performance.now = () => 0
     let sent = false
-    const note = () => (sent = true)
-    addEventListener("submit", note, true)
+    const note = (event: Event) => (sent ||= !event.defaultPrevented)
+    addEventListener("submit", note)
     ;(globalThis as unknown as { passBotCheck: () => void }).passBotCheck()
-    removeEventListener("submit", note, true)
     if (press) document.querySelector<HTMLButtonElement>("[data-e2e=subscribe-submit]")!.click()
+    removeEventListener("submit", note)
     return sent
   }, press)
+}
+
+/** Waits for the confirm mail to `address`. */
+async function expectConfirmMail(request: APIRequestContext, address: string): Promise<void> {
+  await expect.poll(async () => {
+    const mail = await request.post(`${SPA}/api/test/last-mail`, { data: { email: address } })
+    return mail.ok() ? ((await mail.json()) as { subject: string }).subject : String(mail.status())
+  }, { timeout: 20_000 }).toContain("Confirm your subscription")
 }
 
 async function press(page: Page): Promise<void> {
@@ -154,10 +168,7 @@ test("one press on the home page's form ends at Check your inbox and mails the l
   ])
   // The press, then the page's own send.
   expect(posts.length).toBe(2)
-  await expect.poll(async () => {
-    const mail = await request.post(`${SPA}/api/test/last-mail`, { data: { email: address } })
-    return mail.ok() ? ((await mail.json()) as { subject: string }).subject : String(mail.status())
-  }, { timeout: 20_000 }).toContain("Confirm your subscription")
+  await expectConfirmMail(request, address)
   expect(violations).toEqual([])
 })
 
@@ -245,24 +256,23 @@ test("does not send an address the visitor changes during that wait", async ({ c
   await page.locator("[data-e2e=subscribe-email]").fill(email())
 
   // Past the moment its own send falls due.
-  await page.waitForTimeout(2_000)
+  await page.waitForTimeout(2_500)
   expect(posts.length).toBe(1)
   await expect(page.locator("[data-e2e=subscribe-submit]")).toBeEnabled()
 })
 
-test("does not send a second time when the visitor presses the button first", async ({ context, page }) => {
+test("holds a press made during that wait, then sends it once and the mail goes out", async ({ context, page, request }) => {
   const posts = subscribePosts(page)
+  const address = email()
   await heldHandOff(context, page, email())
-  // The answer takes longer than the script waits, so its own send would fall due on this page.
-  await page.route("**/subscribe", async (route) => {
-    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 2_500))
-    await route.continue()
-  })
+  // A changed address too: a press says the visitor is done with it.
+  await page.locator("[data-e2e=subscribe-email]").fill(address)
 
   expect(await passEarly(page, true)).toBe(false)
 
-  await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible({ timeout: 10_000 })
+  await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
   expect(posts.length).toBe(2)
+  await expectConfirmMail(request, address)
 })
 
 test("does not send again when Back returns to the hand-off page", async ({ context, page }) => {
