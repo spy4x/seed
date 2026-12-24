@@ -33,9 +33,11 @@ among your tokens, and it counts as one of your 25.
 A group works with one claude.ai account at a time: when you connect a second one to the same group,
 the first stops working. Connecting the same account again replaces its earlier approval.
 
-Only a client that publishes its own metadata document on a host the server trusts can ask for
-approval. That is `claude.ai` alone (`apps/api/routes/mount-token-api.ts`). Claude Code uses it too,
-from your own computer, so the page then warns that any program there could have asked.
+An app asks for approval in one of two ways: with [credentials a person created for
+it](token-api.md#credentials-for-an-app), or by publishing its own metadata document on a host the
+server trusts. The one trusted host is `claude.ai` (`apps/api/routes/mount-token-api.ts`).
+Claude Code uses it too, from your own computer, so the page then warns that any program there could
+have asked.
 
 ## With a token
 

@@ -121,6 +121,12 @@ export default {
   "AppApprovedMail.data": "يُرسَل ما يقرؤه إلى الشركة المسؤولة عن التطبيق.",
   "AppApprovedMail.notYou":
     "إذا لم تكن أنت، فألغِ وصوله من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة ووصول كل التطبيقات.",
+  "AppCredentialsMail.subject": "بيانات اعتماد تطبيق جديدة في حسابك على {host}",
+  "AppCredentialsMail.created":
+    "تم إنشاء بيانات اعتماد باسم «{name}» في {date}. يمكن لتطبيق استخدامها لطلب الوصول إلى حسابك. لا يمكن لأي شيء قراءة بياناتك حتى توافق عليه.",
+  "AppCredentialsMail.sendsBackTo": "سيعيدك التطبيق إلى {host}.",
+  "AppCredentialsMail.notYou":
+    "إذا لم تكن أنت، فغيّر كلمة المرور واحذف بيانات الاعتماد من ملفك الشخصي.",
   "BillingNoticeMail.paidPlan": "مدفوعة",
   "BillingNoticeMail.trialSubject": "تنتهي الفترة التجريبية لخطة {plan} في {date}",
   "BillingNoticeMail.trialWhat":

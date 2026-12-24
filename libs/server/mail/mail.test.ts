@@ -30,6 +30,7 @@ import {
   weeklyDigestMail,
 } from "./mail.ts"
 import { appApprovedMail } from "./app-approved-mail.ts"
+import { appCredentialsMail } from "./app-credentials-mail.ts"
 
 /** An English reader in UTC with a 24-hour clock: the dates these tests pin. */
 const EN: MailReader = { language: "en", locale: "en-US", timeZone: "UTC", hourCycle: "h23" }
@@ -658,6 +659,13 @@ function everyMail(reader: MailReader) {
       expiresAt: AT,
       reader,
     }),
+    appCredentialsMail(brand, {
+      to: "a@example.com",
+      name: "Gemini",
+      redirectHost: "assistant.example.org",
+      at: AT,
+      reader,
+    }),
   ]
 }
 
@@ -916,6 +924,13 @@ describe("mail and a value in another direction (#277)", () => {
       groupName: value,
       canWrite: false,
       expiresAt: null,
+      reader: ar,
+    }),
+    appCredentialsMail(brand, {
+      to: "a@example.com",
+      name: value,
+      redirectHost: value,
+      at: AT,
       reader: ar,
     }),
     appApprovedMail(brand, {

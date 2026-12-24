@@ -48,6 +48,7 @@ const SECRETS = {
   session: `a1`.repeat(32),
   totp: `JBSWY3DPEHPK3PXPSECRET`,
   apiToken: `b2`.repeat(32),
+  appSecret: `d4`.repeat(32),
   invitation: `c3`.repeat(32),
   pushAuth: `push-auth-secret`,
   pushKey: `push-p256dh-secret`,
@@ -97,6 +98,11 @@ async function signInRows(sql: postgres.Sql, userId: number, groupId: string) {
   await sql`
     INSERT INTO api_tokens (id, user_id, group_id, name, token_hash, access)
     VALUES (${uuidV7()}, ${userId}, ${groupId}, 'Zapier', ${SECRETS.apiToken}, 1)
+  `
+  await sql`
+    INSERT INTO app_credentials (id, user_id, name, redirect_uri, secret_hash)
+    VALUES (${uuidV7()}, ${userId}, 'My assistant', 'https://assistant.example.org/callback',
+      ${SECRETS.appSecret})
   `
   await sql`
     INSERT INTO group_invitations (id, group_id, token_hash, role, email, created_by_user_id,

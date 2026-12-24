@@ -2011,6 +2011,7 @@ export default {
   "ApprovalPage.title": "{app}を{product}に接続しますか？",
   "ApprovalPage.selfNamed":
     "このアプリは「<name>{selfName}</name>」と名乗っています。この名前は確認していません。",
+  "ApprovalPage.ownCredentials": "この認証情報は{date}にあなたが作成しました。",
   "ApprovalPage.signedInAs": "ログイン中のアカウント",
   "ApprovalPage.sendsBackTo": "戻り先",
   "ApprovalPage.thisComputer": "このコンピューター（{redirectHost}）",
@@ -2063,6 +2064,11 @@ export default {
   "ApprovalPage.redirectTitle": "リダイレクト先のアドレスが一致しません",
   "ApprovalPage.redirectText":
     "データを守るため、ここで処理を止めました。アプリからもう一度接続してください。何度も起こる場合は、アプリの開発元にお知らせください。",
+  "ApprovalPage.redirectOwnText":
+    "データを守るため、ここで処理を止めました。この認証情報を削除し、アプリに表示されているとおりのアドレスで新しく作成してください。",
+  "ApprovalPage.notYoursTitle": "この認証情報は別のアカウントのものです",
+  "ApprovalPage.notYoursText":
+    "承認できるのは、作成したアカウントだけです。ご自身のアカウントの場合は、そのアカウントでログインして、もう一度接続してください。そうでない場合は、ご自身の認証情報を作成してください。",
   "ApprovalPage.noGroupTitle": "先にグループが必要です",
   "ApprovalPage.noGroupText":
     "アプリは1つのグループの中で動作しますが、まだどのグループにも参加していません。グループを作成してから、アプリからもう一度接続してください。",

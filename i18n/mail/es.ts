@@ -115,6 +115,12 @@ export default {
   "AppApprovedMail.data": "Lo que lee se envía a la empresa responsable de la app.",
   "AppApprovedMail.notYou":
     "Si no fuiste tú, revoca su acceso desde tu perfil y cambia tu contraseña. Al cambiarla, se revocan todos los tokens de API y el acceso de todas las apps.",
+  "AppCredentialsMail.subject": "Nuevas credenciales de app en tu cuenta de {host}",
+  "AppCredentialsMail.created":
+    "El {date} se crearon unas credenciales llamadas «{name}». Una app puede usarlas para pedir acceso a tu cuenta. Nada puede ver tus datos hasta que lo apruebes.",
+  "AppCredentialsMail.sendsBackTo": "La app te devolverá a {host}.",
+  "AppCredentialsMail.notYou":
+    "Si no fuiste tú, cambia tu contraseña y elimina las credenciales desde tu perfil.",
   "BillingNoticeMail.paidPlan": "de pago",
   "BillingNoticeMail.trialSubject": "La prueba del plan {plan} termina el {date}",
   "BillingNoticeMail.trialWhat":

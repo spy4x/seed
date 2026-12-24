@@ -29,7 +29,7 @@ import { createGroupsRoute } from "./routes/groups.ts"
 import { createGroupFilesRoute } from "./routes/group-files.ts"
 import { groupFileRateLimits } from "./services/group-file-rate-limits.ts"
 import { createImportsRoute } from "./routes/imports.ts"
-import { createApiTokensRoute } from "./routes/api-tokens.ts"
+import { mountApiTokens } from "./routes/mount-api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { mountTokenApi } from "./routes/mount-token-api.ts"
 import { createMcpOptions } from "./services/token-api.ts"
@@ -49,7 +49,6 @@ import {
 } from "./services/blog-upload-tokens.ts"
 import { createOperatorTokens } from "./services/operator-tokens.ts"
 import { createBlogVideos } from "./services/blog-videos.ts"
-import { createApiTokens } from "./services/api-tokens.ts"
 import { createTokenRateLimits } from "./middlewares/token-rate-limits.ts"
 import { deriveSecret } from "@spy4x/platform/tokens"
 import {
@@ -275,27 +274,15 @@ const tokenRateLimits = createTokenRateLimits({
   onStoreError: (error) => log("error: API token rate limit store failed and was let pass", error),
 })
 // Personal tokens derive their hash key from the pepper. Rotating it voids tokens and passwords.
-const apiTokens = createApiTokens({
+const apiTokens = mountApiTokens(app, {
   db,
+  signIn,
+  mutationGuards,
+  rateLimits,
   key: await deriveSecret(config.authPepper, "api-tokens"),
-  checkPassword: async (tx, userId, password) =>
-    (await signIn.hasPassword(userId, tx))
-      ? await signIn.verifyPassword(userId, password, tx)
-      : null,
-  countPasswordCheck: signIn.countPasswordCheck,
   mayAuditRefusal: tokenRateLimits.refusalAudit,
   logError: (message, error) => log(message, error),
 })
-app.route(
-  "/tokens",
-  createApiTokensRoute({
-    auth: signIn.auth,
-    mutationGuards,
-    limit: rateLimits.normal,
-    passwordLimit: rateLimits.strictByUser,
-    tokens: apiTokens,
-  }),
-)
 // A person's copy of their data: asked for here, built by the worker, kept in the file store.
 app.route(
   "/account/data-export",
