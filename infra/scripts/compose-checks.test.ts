@@ -155,6 +155,13 @@ Deno.test("a service is not up when it has no container or one that is not runni
   ])
 })
 
+Deno.test("a stopped product service is not up after exit code 0; migrate and an optional one-shot are", () => {
+  const containers = parseContainers(
+    [ROW("mpa", "exited"), ROW("migrate", "exited"), ROW("sourcemaps", "exited")].join("\n"),
+  )!
+  expect(servicesNotUp(["mpa", "migrate", "sourcemaps"], containers)).toEqual(["mpa (exited)"])
+})
+
 Deno.test("a running service with a failing or unfinished health check is not up, and its health is named", () => {
   const containers = parseContainers(
     [

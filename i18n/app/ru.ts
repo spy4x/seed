@@ -2388,6 +2388,7 @@ export default {
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.createAccount": "Создать аккаунт",
+  "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.continue": "Продолжить",
   "AuthScreen.codeHint": "Шесть цифр из приложения-аутентификатора.",
   "AuthScreen.forgotPassword": "Забыли пароль?",

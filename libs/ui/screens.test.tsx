@@ -107,7 +107,8 @@ describe("AuthScreen links", () => {
     const code = noScriptSurface(
       <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired next={next} />,
     )
-    expect(signIn.links).toEqual([SCREEN_PATHS.forgotPassword, withNextQuery(SCREEN_PATHS.signUp)])
+    expect(signIn.links)
+      .toEqual([withNextQuery(SCREEN_PATHS.forgotPassword), withNextQuery(SCREEN_PATHS.signUp)])
     expect(signUp.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
     expect(code.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
   })
@@ -158,6 +159,19 @@ describe("AuthScreen copy", () => {
     expect(signUp).toContain(appEn["AuthScreen.invitedTitle"])
     expect(signUp).toContain(appEn["AuthScreen.invitedSignUp"])
     expect(signUp).not.toContain(appEn["AuthScreen.invitedSignIn"])
+  })
+
+  it("says that signing in goes on connecting the app, on sign-in and only for an approval", () => {
+    const words = appEn["AuthScreen.connectSignIn"]
+    const signIn = text(<AuthScreen {...authDefaults} next="/authorize?state=1" />)
+    expect(signIn).toContain(appEn["AuthScreen.signInTitle"])
+    expect(signIn).toContain(words)
+    expect(signIn).not.toContain(appEn["AuthScreen.signInDescription"])
+    for (const next of [null, "/notes/abc", "/invite/abc", "/authorizeX?a=1"]) {
+      expect(text(<AuthScreen {...authDefaults} next={next} />)).not.toContain(words)
+    }
+    expect(text(<AuthScreen {...authDefaults} screen="sign-up" next="/authorize?state=1" />))
+      .not.toContain(words)
   })
 
   it("names each screen's own failure for an attempt that failed without a message", () => {

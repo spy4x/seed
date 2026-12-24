@@ -134,7 +134,7 @@ export function AdminShell(
   // `/` focuses a list's own search field here, so only Ctrl K (⌘K) opens the palette.
   const entries = useSearchEntries(false, useAppText().t("Frame.search"))
   const hasSearch = search !== undefined
-  // Each module's `g` keys while they work, on its rail cell: "Users (G U)".
+  // Each module's `g` keys while they work, on its rail cell: "Users (G then U)".
   const keys = entryKeys(shortcuts?.rows ?? [], shortcuts?.singleKeys ?? true)
   return (
     <AppShell

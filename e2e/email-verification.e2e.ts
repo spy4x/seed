@@ -2,7 +2,13 @@ import type { APIRequestContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, SIGNED_IN_LANDING, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
-import { CODE_SUBJECTS, lastMail, nextCode, signUpWithCode } from "./fixtures/sign-up.ts"
+import {
+  CODE_SUBJECTS,
+  lastMail,
+  nextCode,
+  refusedCodeSelected,
+  signUpWithCode,
+} from "./fixtures/sign-up.ts"
 
 const apiBase = "http://app.localhost"
 const password = "Passw0rd!"
@@ -58,7 +64,7 @@ test("a new account proves its address with the mailed code before it exists, th
     await field.press("Enter")
     await expect(page.getByText("This code is wrong or has expired. Ask for a new one."))
       .toBeVisible()
-    await expect(field).toBeFocused()
+    await refusedCodeSelected(field, "wrong-00")
     await field.pressSequentially(code)
     await gotoApp(page, "/notes", page.locator("[data-e2e=shell-ws-status]"), async () => {
       await field.press("Enter")

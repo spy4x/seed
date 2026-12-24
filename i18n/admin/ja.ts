@@ -180,6 +180,8 @@ export default {
   "AdminAuditEvent.apiTokenRevoked": "APIトークンを取り消し",
   "AdminAuditEvent.apiTokensPurged": "期限切れのAPIトークンを削除",
   "AdminAuditEvent.apiTokenRefused": "APIトークンを拒否",
+  "AdminAuditEvent.appApproved": "アプリを承認",
+  "AdminAuditEvent.appRevoked": "アプリのアクセス権を取り消し",
   "AdminAuditEvent.methodLinked": "ログイン方法を追加",
   "AdminAuditEvent.methodUnlinked": "ログイン方法を削除",
   "AdminAuditEvent.addressTaken": "未確認のメールアドレスを引き継ぎ",

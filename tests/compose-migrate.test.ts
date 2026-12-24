@@ -127,7 +127,7 @@ Deno.test(`the database gets longer than the default 10 seconds to shut down`, a
 })
 
 const SOURCE_SERVICES = [`migrate`, `api`, `worker`, `spa`]
-const SOURCE_TARGETS = [`/app/apps`, `/app/libs`, `/app/i18n`, `/app/deno.jsonc`]
+const SOURCE_TARGETS = [`/app/apps`, `/app/libs`, `/app/i18n`, `/app/deno.jsonc`, `/app/deno.lock`]
 
 /** The container paths a service's `volumes` mount, in compose's short and long forms. */
 function targets(service: { volumes?: (string | { target: string })[] } | undefined): string[] {

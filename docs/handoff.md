@@ -1,4 +1,4 @@
-# Handoff: Deno platform template
+# Handoff: Seed
 
 > For whoever works on this repository next, human or AI. It describes how `main` is laid out,
 > the decisions already made and why, and the traps this codebase has. Read
@@ -44,7 +44,8 @@ apps/spa      Preact + Vite PWA: the product. Commands go over the socket (over 
               it working offline.
 apps/mpa      Preact SSR (`@spy4x/preact-server`). The public website: server-rendered,
               works without JavaScript, no session. Calls the API over HTTP (API_URL) for
-              the newsletter only; in compose under the `mpa` profile.
+              the newsletter, blog, catalog and contact links; in compose under the `mpa`
+              profile.
 apps/admin    Preact + Vite. The operator area on its own host (ADMIN_DOMAIN), one module per
               area (apps/admin/src/modules). In compose under the `admin` profile.
 apps/worker   Drains outbox_events and announces group changes (pg_notify); sweeps
@@ -54,17 +55,24 @@ apps/android  Capacitor 8 wrapper that opens the hosted SPA (docs/android.md). I
               package.json and lockfile, outside the Deno workspace; not in compose.
 apps/ios      The same wrapper for iOS (docs/ios.md), built on macOS with Xcode only.
 
-libs/platform  what the SPA and the admin app share: i18n.ts (the interface language and its
-               catalogs) and shortcuts.ts (keyboard shortcuts). Every other primitive comes
+libs/platform  what the SPA and the admin app share: error-reporting.ts (starts the error
+               reporter), i18n.ts (the interface language and its catalogs), leave.ts (asks
+               before unsaved changes are dropped), palette-recent.ts (the search palette's
+               recent picks) and shortcuts.ts (keyboard shortcuts). Every other primitive comes
                from spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and
                the rest).
-libs/domain    one member per aggregate: api-tokens, billing, blog, catalog, contact-links,
-               feedback, groups, identity, notes, notifications, subscribers, tags (enums, policy,
-               commands and queries), plus errors (the API's one error body).
-               May depend on platform only.
-libs/server    db (migrations and schema.sql), auth, files, jobs, mail and telegram, and one
-               Postgres member per aggregate: api-tokens, billing, blog (docs/blog.md), catalog,
-               contact-links, feedback, groups, notes, notifications, subscribers, tags.
+libs/domain    one member per aggregate (enums, policy, commands and queries): api-tokens,
+               attachments, billing, blog, catalog, contact-links, feedback, groups, imports,
+               notes, notifications, search-insights, subscribers, tags. Plus identity (people,
+               sign-in and the admin area's account views), operator-tokens and errors (the
+               API's one error body). May depend on platform only.
+libs/server    db (migrations and schema.sql), auth (accounts: sign-in flows, passkeys, data
+               export, admin views of people), files (the S3 file store), jobs, mail, push
+               (web push), telegram, signals (the scrubbed daily bundle of
+               docs/self-improving.md), and one Postgres member per aggregate: api-tokens
+               (operator tokens too), attachments, billing, blog (docs/blog.md), catalog,
+               contact-links, feedback, groups, imports, notes, notifications,
+               search-insights, subscribers, tags.
                Database access, outbox, key-value store, config, request logging and the sign-in
                core come from @spy4x/server/*.
 libs/ui        The product screens (alias @ui/) of the SPA and the admin app; the MPA renders
@@ -73,7 +81,7 @@ libs/ui        The product screens (alias @ui/) of the SPA and the admin app; th
 
 ## What is decided (and must not be quietly re-litigated)
 
-ADR 002 is recent and reverses part of ADR 001. In short:
+ADR 002 reverses part of ADR 001. In short:
 
 - `apps/spa` sends calls (mutations and queries) over HTTP `POST /api/call/<name>`, which is always
   present, and over a **WebSocket** when one is open, which is optional and falls back to HTTP
@@ -162,13 +170,13 @@ reports ready against that one, tests connect, the temporary server shuts
 down, and everything fails with `ConnectionReset` at random. See the recipe
 below.
 
-### 4. `.git` is inside a Syncthing folder shared across several machines
+### 4. A checkout in a folder synced between machines
 
-`.stignore` excludes only `node_modules` and `.volumes`. Absolute paths in
-worktree pointers do not survive the hop between machines, so a worktree can
-look missing or `prunable` when nothing is wrong - run `git worktree repair`
-rather than assuming lost work. Concurrent git operations on two machines can
-corrupt objects; prefer the remote as the sync channel.
+A folder synced by Syncthing or a similar tool carries `.git` with it. Absolute
+paths in worktree pointers do not survive the hop between machines, so a
+worktree can look missing or `prunable` when nothing is wrong - run
+`git worktree repair` rather than assuming lost work. Concurrent git operations
+on two machines can corrupt objects; prefer the remote as the sync channel.
 
 ### 5. `DbService.group` is constructed per access on purpose
 
@@ -221,9 +229,10 @@ Going forward is safe: the new code ignores the old keys.
 ### 12. The operator area answers on the admin host only
 
 `/api/admin/*` is 404 on every host but
-`ADMIN_DOMAIN`, and everywhere when it is unset. On the admin host only `/api/admin/*` and five auth
+`ADMIN_DOMAIN`, and everywhere when it is unset. On the admin host only `/api/admin/*` and six auth
 calls (`/api/auth/me`, `/api/auth/email`, `/api/auth/password/check`, `/api/auth/totp/check`,
-`/api/auth/sign-out`) answer (`apps/api/middlewares/admin-host.ts`). The gate reads the decoded path
+`/api/auth/sign-out`, and `/api/auth/demo`, which gives the public demo's sign-in page its admin
+account) answer (`apps/api/middlewares/admin-host.ts`). The gate reads the decoded path
 the router matches (`c.req.path`), never the raw URL: `/api/%61dmin` is the operator area too. The
 host is compared with its port, so a test against `admin.localhost:<port>` sets `ADMIN_DOMAIN` with
 that port, as `e2e:local` does.
