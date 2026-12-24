@@ -33,6 +33,7 @@ import { type JobDeps, JOBS } from "@server/jobs/registry.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
+import { unzip } from "./data-export-zip.ts"
 import { team, withSchema } from "./group-team.ts"
 import { approveOAuthClient, OAUTH_CLIENT_ID } from "./oauth-approval.ts"
 
@@ -118,14 +119,6 @@ async function signInRows(sql: postgres.Sql, userId: number, groupId: string) {
     INSERT INTO subscribers (list_id, email, key, subscribed_at)
     VALUES ('news', ${email}, ${SECRETS.subscriberKey}, now())
   `
-}
-
-/** The ZIP's files as text, a byte-order mark kept. */
-function unzip(bytes: Uint8Array): Record<string, string> {
-  const decoder = new TextDecoder(`utf-8`, { ignoreBOM: true })
-  return Object.fromEntries(
-    Object.entries(unzipSync(bytes)).map(([name, file]) => [name, decoder.decode(file)]),
-  )
 }
 
 Deno.test("data export: holds the person's own rows, as JSON and one CSV per section", async () => {
