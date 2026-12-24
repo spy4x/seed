@@ -40,6 +40,16 @@ Deno.test("a pull request or title edit that changes only files the browser step
   }
 })
 
+Deno.test("a pull request that changes only a script e2e:local sources runs e2e-smoke", async () => {
+  const steps = await browserSteps()
+  for (const file of [`infra/scripts/close-fds.sh`, `infra/scripts/e2e-local-reclaim.sh`]) {
+    expect(
+      ranFor(steps, `pull_request`, file),
+      `.woodpecker/ci-browser.yml: e2e:local sources ${file}; list it under &smoke_paths.`,
+    ).toContain(`e2e-smoke`)
+  }
+})
+
 Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e runs both browser steps, and a guide or the demo video runs browser only", async () => {
   const steps = await browserSteps()
   for (const event of [`pull_request`, `pull_request_metadata`]) {

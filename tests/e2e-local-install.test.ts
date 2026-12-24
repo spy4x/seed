@@ -3,14 +3,15 @@
  * The dependency install of the browser suites: `infra/scripts/e2e-local.sh` and the two install
  * commands of `.woodpecker/ci-browser.yml`, run with fake `deno`, `sleep`, `timeout`, `curl` and
  * `openssl` first on PATH, so nothing is downloaded and no server starts. The script is the real
- * one, copied into a temp folder with one spec. The fake `deno install` does what the scenario
- * names for that attempt: `ok`, `fail`, `stall` (stays until its deadline kills it) or `term`
- * (fails after sending the script SIGTERM). A fake server stays until the script stops it.
+ * one, copied into a temp folder with the scripts it sources and one spec. The fake `deno install`
+ * does what the scenario names for that attempt: `ok`, `fail`, `stall` (stays until its deadline
+ * kills it) or `term` (fails after sending the script SIGTERM). A fake server stays until the
+ * script stops it.
  */
 import { expect } from "@std/expect"
 import { parse } from "@std/yaml"
 
-const SCRIPT = new URL(`../infra/scripts/e2e-local.sh`, import.meta.url)
+const SCRIPTS = new URL(`../infra/scripts/`, import.meta.url)
 const CI_BROWSER = new URL(`../.woodpecker/ci-browser.yml`, import.meta.url)
 
 // Never calls the real deno; the depth variable stops it from running itself. A call it does not
@@ -95,7 +96,9 @@ async function run(shell: string, command: string, installs: string, playwrightS
     for (const [name, body] of Object.entries(FAKES)) {
       await Deno.writeTextFile(`${dir}/bin/${name}`, body, { mode: 0o755 })
     }
-    await Deno.copyFile(SCRIPT, `${dir}/infra/scripts/e2e-local.sh`)
+    for (const script of [`e2e-local.sh`, `close-fds.sh`, `e2e-local-reclaim.sh`]) {
+      await Deno.copyFile(new URL(script, SCRIPTS), `${dir}/infra/scripts/${script}`)
+    }
     for (const file of [`apps/spa/runtime-config.sh`, `e2e/fixtures/one.ts`, `e2e/x.e2e.ts`]) {
       await Deno.writeTextFile(`${dir}/${file}`, ``)
     }
