@@ -89,6 +89,7 @@ AppSignInScreen.title	ee39251881468d34
 ApprovalPage.access	ec5ba0abb717da87
 ApprovalPage.accessEnds	5bfa3156924f476c
 ApprovalPage.accessEndsValue	27f8a5381270c013
+ApprovalPage.accessHint	6b266808f91397d8
 ApprovalPage.approve	3c04b868ea53a639
 ApprovalPage.brokenText	e47aea6b68f636db
 ApprovalPage.brokenTitle	a2c109d624fca102
@@ -117,7 +118,7 @@ ApprovalPage.noPasswordTitle	d31248ce0ec2a57f
 ApprovalPage.oneAccount	ec806ed752dd4fc3
 ApprovalPage.oneGroup	b3853947adf8c49f
 ApprovalPage.openProduct	5a6dfb75ba971ba4
-ApprovalPage.openTokens	b589ddf13fb490ca
+ApprovalPage.openTokens	bce21b83cca7f002
 ApprovalPage.pageTitle	d64468f4c1071e23
 ApprovalPage.password	bbda702b4b0324a1
 ApprovalPage.passwordHint	5f486ac87c4ff71d

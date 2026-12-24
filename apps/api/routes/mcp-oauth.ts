@@ -153,7 +153,6 @@ export function createMcpOAuth(
     const { user } = auth
     const reader = await readerOf(c)
     const { day } = writerFor(reader)
-    const replaces = groups.length === 1 ? replaceable.get(groups[0].id) : undefined
     return approvalPage({
       // The query stays, so a session that ends before the submit comes back to the same page.
       action: details.action + new URL(c.req.url).search,
@@ -165,8 +164,10 @@ export function createMcpOAuth(
       redirectHost: details.redirectHost,
       loopback: details.loopbackRedirect,
       accessEnds: day(apiTokenExpiresAt(new Date(clock.now()), APP_APPROVAL_DAYS)!),
-      replaces: replaces ? day(replaces) : null,
-      groups,
+      groups: groups.map(({ id, name }) => {
+        const replaces = replaceable.get(id)
+        return { id, name, replaces: replaces && day(replaces) }
+      }),
       mayWrite: details.scopes.includes(McpScope.WRITE),
       notes: options.notes.on,
       needsCode: hasSecondFactor(user),

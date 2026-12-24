@@ -16,7 +16,7 @@ The endpoint is `https://app.example.com/api/v1/mcp`, with your app's address in
 ## claude.ai
 
 claude.ai must reach your app over the internet, on `https`. Your account needs a password: a guest
-account has none, so add one first in **Profile → Security**.
+account has none, so add one first in **Profile → Sign-in and security**.
 
 1. In claude.ai, open **Settings → Connectors → Add custom connector**, type a name and the
    endpoint's address, then choose **Connect**. Leave the OAuth client fields empty.

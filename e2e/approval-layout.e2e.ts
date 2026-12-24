@@ -104,6 +104,26 @@ test("axe-core finds nothing on the page that approves an app, a refused passwor
         found.push(...await violations(at))
       }
     }
+    // Last, since the lock outlives the test: the notice above the form is what the person sees.
+    const notice = page.locator("[data-e2e=approval-error]")
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme })
+      for (const width of [390, 1440]) {
+        const at = `locked-${colorScheme}-${width}`
+        await open(page, PAGES[0], width, at)
+        for (let attempt = 0; attempt < 10 && !await notice.isVisible(); attempt++) {
+          await page.getByText(LONG_GROUP).click()
+          await page.locator("[data-e2e=approval-password]").fill("not the password")
+          await page.locator("[data-e2e=approval-code]").fill("000000")
+          await page.locator("[data-e2e=approval-approve]").click()
+          await expect(page.locator("[autofocus]")).toBeVisible()
+        }
+        await expect(notice).toBeFocused()
+        await expect(notice).toBeInViewport({ ratio: 1 })
+        await page.screenshot({ path: test.info().outputPath(`${at}.png`) })
+        found.push(...await violations(at))
+      }
+    }
     expect(found).toEqual([])
   })
 })

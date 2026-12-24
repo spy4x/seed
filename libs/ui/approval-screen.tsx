@@ -1,7 +1,6 @@
 import type { ComponentChildren, JSX } from "preact"
 import { Button } from "@spy4x/preact-ui/button"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
-import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Field } from "@spy4x/preact-ui/field"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -61,10 +60,11 @@ export interface ApprovalScreenProps {
   loopback: boolean
   /** The day the access ends, in the reader's format. */
   accessEnds: string
-  /** The day of the approval this one replaces, in the reader's format. */
-  replaces: string | null
-  /** The person's groups, at least one. A single one is stated, several are a choice. */
-  groups: readonly { id: string; name: string }[]
+  /**
+   * The person's groups, at least one. A single one is stated, several are a choice. `replaces` is
+   * the day of the approval that a new one for the group replaces, in the reader's format.
+   */
+  groups: readonly { id: string; name: string; replaces?: string }[]
   /** Whether the app asked to write, so the person may allow it. */
   mayWrite: boolean
   /** Whether the product keeps the notes example, which the access hints name. */
@@ -91,9 +91,14 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
   const groupError = errorAt("group")
   const passwordError = errorAt("password")
   const codeError = errorAt("code")
+  const formError = errorAt("form")
+  const replaced = groups.filter(({ replaces }) => replaces)
   const accessHint = (label: string, text: string) => (
     <span class="block">
-      <span class="font-medium text-foreground">{t.t(label)}.</span> {t.t(text)}
+      <Rich
+        parts={t.parts(`ApprovalPage.accessHint`, { label: t.t(label), text: t.t(text) })}
+        tags={{ label: (label) => <span class="font-medium text-foreground">{label}</span> }}
+      />
     </span>
   )
   return (
@@ -110,6 +115,18 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
         }
         e2e="approval"
       >
+        {formError && (
+          <Notice
+            tone="danger"
+            urgent
+            autofocus
+            tabIndex={-1}
+            class="focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+            data-e2e="approval-error"
+          >
+            {formError}
+          </Notice>
+        )}
         <form method="post" action={props.action} class="flex flex-col gap-6">
           <input type="hidden" name="consent_id" value={props.consentId} />
           <div class="flex flex-col gap-3 text-sm text-muted">
@@ -134,55 +151,70 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
                 },
               ]}
             />
-            {props.replaces && (
-              <p data-e2e="approval-replaces">
-                {t.t(`ApprovalPage.replaces`, { app, date: props.replaces })}
-              </p>
-            )}
-            {!loopback && <p>{t.t(`ApprovalPage.oneAccount`, { app })}</p>}
           </div>
           {loopback && (
             <Notice tone="warning" live={false} title={t.t(`ApprovalPage.loopbackTitle`)}>
               {t.t(`ApprovalPage.loopback`, { app })}
             </Notice>
           )}
-          {groups.length === 1
-            ? (
-              <p class="text-sm wrap-anywhere" data-e2e="approval-group">
-                <input type="hidden" name={APPROVAL_FIELDS.group} value={group.id} />
-                <Rich
-                  parts={t.parts(`ApprovalPage.oneGroup`, { group: group.name })}
-                  tags={BDI}
+          <div class="flex flex-col gap-3">
+            {groups.length === 1
+              ? (
+                <p class="text-sm wrap-anywhere" data-e2e="approval-group">
+                  <input type="hidden" name={APPROVAL_FIELDS.group} value={group.id} />
+                  <Rich
+                    parts={t.parts(`ApprovalPage.oneGroup`, { group: group.name })}
+                    tags={BDI}
+                  />
+                </p>
+              )
+              : (
+                <RadioChips
+                  legend={
+                    <>
+                      {t.t(`ApprovalPage.group`)}
+                      <span aria-hidden="true" class="ms-1 text-danger">*</span>
+                    </>
+                  }
+                  hint={groupError
+                    ? <span class="text-danger" data-e2e="approval-group-error">{groupError}</span>
+                    : t.t(`ApprovalPage.groupHint`)}
+                  name={APPROVAL_FIELDS.group}
+                  // Long names shrink to the row, as on the page of a new token.
+                  class="min-w-0"
+                  optionsClass="[&>label]:max-w-full"
+                  options={groups.map(({ id, name, replaces }, index) => ({
+                    value: id,
+                    label: <bdi class="min-w-0 truncate" title={name}>{name}</bdi>,
+                    inputAttributes: {
+                      required: "",
+                      ...(replaces ? { "aria-describedby": `approval-replaces-${id}` } : {}),
+                      ...(groupError ? { "aria-invalid": "true" } : {}),
+                      ...(groupError && index === 0 ? { autofocus: "" } : {}),
+                    },
+                  }))}
+                  defaultValue={chosen?.groupId}
                 />
+              )}
+            {replaced.map(({ id, name, replaces }) => (
+              <p
+                key={id}
+                id={`approval-replaces-${id}`}
+                class="text-sm text-muted"
+                data-e2e="approval-replaces"
+              >
+                {groups.length > 1 && (
+                  <span class="block font-medium text-foreground wrap-anywhere">
+                    <bdi translate={false}>{name}</bdi>
+                  </span>
+                )}
+                {t.t(`ApprovalPage.replaces`, { app, date: replaces! })}
               </p>
-            )
-            : (
-              <RadioChips
-                legend={
-                  <>
-                    {t.t(`ApprovalPage.group`)}
-                    <span aria-hidden="true" class="ms-1 text-danger">*</span>
-                  </>
-                }
-                hint={groupError
-                  ? <span class="text-danger" data-e2e="approval-group-error">{groupError}</span>
-                  : t.t(`ApprovalPage.groupHint`)}
-                name={APPROVAL_FIELDS.group}
-                // Long names shrink to the row, as on the page of a new token.
-                class="min-w-0"
-                optionsClass="[&>label]:max-w-full"
-                options={groups.map(({ id, name }, index) => ({
-                  value: id,
-                  label: <bdi class="min-w-0 truncate" title={name}>{name}</bdi>,
-                  inputAttributes: {
-                    required: "",
-                    ...(groupError ? { "aria-invalid": "true" } : {}),
-                    ...(groupError && index === 0 ? { autofocus: "" } : {}),
-                  },
-                }))}
-                defaultValue={chosen?.groupId}
-              />
+            ))}
+            {!loopback && (
+              <p class="text-sm text-muted">{t.t(`ApprovalPage.oneAccount`, { app })}</p>
             )}
+          </div>
           <RadioChips
             legend={t.t(`ApprovalPage.access`)}
             hint={
@@ -223,8 +255,7 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
               name={APPROVAL_FIELDS.password}
               type="password"
               autoComplete="current-password"
-              // After a wrong code both are typed again, the password first.
-              autoFocus={passwordError !== undefined || codeError !== undefined}
+              autoFocus={passwordError !== undefined}
             />
           </Field>
           {needsCode && (
@@ -240,10 +271,10 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
                 name={APPROVAL_FIELDS.code}
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                autoFocus={codeError !== undefined}
               />
             </Field>
           )}
-          <ErrorState message={errorAt("form")} dataE2E="approval-error" />
           <div class="flex flex-col gap-3">
             <Button type="submit" name="decision" value="approve" data-e2e="approval-approve">
               {t.t(`ApprovalPage.approve`)}

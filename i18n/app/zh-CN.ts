@@ -1851,6 +1851,7 @@ export default {
   "ApprovalPage.group": "群组",
   "ApprovalPage.groupHint": "它只能在这个群组中使用。",
   "ApprovalPage.access": "访问权限",
+  "ApprovalPage.accessHint": "<label>{label}。</label>{text}",
   "ApprovalPage.readOnlyHint": "它可以读取群组的笔记，但不能更改任何内容。",
   "ApprovalPage.readWriteHint": "它还可以添加和编辑笔记，但不能删除。",
   "ApprovalPage.readOnlyDataHint": "它可以读取群组的数据，但不能更改任何内容。",
@@ -1896,7 +1897,7 @@ export default {
   "ApprovalPage.brokenTitle": "这个链接不完整",
   "ApprovalPage.brokenText": "请返回应用重新连接。不要使用复制的链接。",
   "ApprovalPage.createGroup": "创建群组",
-  "ApprovalPage.openTokens": "打开 API 令牌和应用",
+  "ApprovalPage.openTokens": "打开 API 令牌",
   "ApprovalPage.openProduct": "打开 {product}",
   "AuthScreen.demoNote":
     "这是一个每晚重置的公开演示。新账号自带示例数据，可以随意探索。演示的管理后台也是公开的，在每晚重置之前，其他访客都能看到你的邮箱和 IP 地址。",

@@ -41,13 +41,12 @@ const FORM: ApprovalScreenProps = {
   redirectHost: `app.example.com`,
   loopback: false,
   accessEnds: `1 January 2026`,
-  replaces: `1 January 2026`,
   groups: [{ id: `1`, name: `One` }],
   mayWrite: true,
   notes: true,
   needsCode: true,
 }
-const SEVERAL = [{ id: `1`, name: `One` }, { id: `2`, name: `Two` }]
+const SEVERAL = [{ id: `1`, name: `One` }, { id: `2`, name: `Two`, replaces: `1 January 2026` }]
 
 /** Every state of the page: a class that no state here shows gets no style. */
 function pages(): string[] {

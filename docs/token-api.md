@@ -624,10 +624,13 @@ made.
 The authorization server (`apps/api/routes/mcp-oauth.ts`) is `@spy4x/server/mcp-oauth` at the web
 app's root (`libs/platform/oauth-paths.ts`). A client finds it from the `WWW-Authenticate` header of
 the endpoint's 401. `GET /authorize` only draws the approval page, without a script; `POST` approves
-it, after the password and an owed second factor, each under the same limits as at sign-in. Whoever
-has no full session of their own, an operator who views as someone included, goes to sign-in and
-comes back. A guest, who has no password, cannot approve. The row is named after the host of the
-client's metadata address, never after the name the client gives itself.
+it, after the password and an owed second factor. The password shares the lock and the per-person
+budget (`strictByUser`) of personal tokens and the other password checks of a signed-in person. The
+one-time code shares sign-in's lock on wrong codes, but not the smaller request budget of
+`/totp/check` (`otpByUser`). Whoever has no full session of their own, an operator who views as
+someone included, goes to sign-in and comes back. A guest, who has no password, cannot approve. The
+row is named after the host of the client's metadata address, never after the name the client gives
+itself.
 
 The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a row
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a

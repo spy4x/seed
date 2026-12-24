@@ -2192,18 +2192,19 @@ export default {
   "ApprovalPage.selfNamed":
     "Die App nennt sich „<name>{selfName}</name>“. Diesen Namen haben wir nicht geprüft.",
   "ApprovalPage.signedInAs": "Angemeldet als",
-  "ApprovalPage.sendsBackTo": "Leitet dich zurück zu",
+  "ApprovalPage.sendsBackTo": "Ziel der Weiterleitung",
   "ApprovalPage.thisComputer": "Dieser Computer ({redirectHost})",
   "ApprovalPage.accessEnds": "Zugriff endet",
   "ApprovalPage.accessEndsValue": "{date} oder wenn du ihn widerrufst",
   "ApprovalPage.replaces":
     "Du hast {app} am {date} freigegeben. Sobald sich die App wieder verbindet, ersetzt diese Freigabe die alte.",
   "ApprovalPage.oneAccount":
-    "Eine Gruppe arbeitet mit einem {app}-Konto. Verbindest du ein zweites Konto mit derselben Gruppe, funktioniert das erste nicht mehr.",
+    "Eine Gruppe arbeitet mit nur einem {app}-Konto. Verbindest du ein zweites Konto mit derselben Gruppe, funktioniert das erste nicht mehr.",
   "ApprovalPage.oneGroup": "Die App arbeitet nur in deiner Gruppe „<name>{group}</name>“.",
   "ApprovalPage.group": "Gruppe",
   "ApprovalPage.groupHint": "Die App arbeitet nur in dieser Gruppe.",
   "ApprovalPage.access": "Zugriff",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
   "ApprovalPage.readOnlyHint": "Die App kann die Notizen der Gruppe lesen, aber nichts ändern.",
   "ApprovalPage.readWriteHint":
     "Sie kann außerdem Notizen hinzufügen und bearbeiten, aber nicht löschen.",
@@ -2257,7 +2258,7 @@ export default {
   "ApprovalPage.brokenText":
     "Geh zurück zur App und verbinde sie noch einmal. Verwende keinen kopierten Link.",
   "ApprovalPage.createGroup": "Gruppe erstellen",
-  "ApprovalPage.openTokens": "API-Tokens und Apps öffnen",
+  "ApprovalPage.openTokens": "API-Tokens öffnen",
   "ApprovalPage.openProduct": "{product} öffnen",
   "AuthScreen.demoNote":
     "Das ist eine öffentliche Demo, die jede Nacht zurückgesetzt wird. Neue Konten bekommen Beispieldaten zum Ausprobieren. Auch der Adminbereich der Demo ist öffentlich: Bis zum nächtlichen Zurücksetzen sehen andere Besucher deine E-Mail-Adresse und deine IP-Adresse.",

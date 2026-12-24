@@ -2085,6 +2085,7 @@ export default {
   "ApprovalPage.group": "Group",
   "ApprovalPage.groupHint": "It will work in this group only.",
   "ApprovalPage.access": "Access",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
   "ApprovalPage.readOnlyHint": "It can read the group's notes. It can't change anything.",
   "ApprovalPage.readWriteHint": "It can also add and edit notes. It can't delete them.",
   "ApprovalPage.readOnlyDataHint": "It can read the group's data. It can't change anything.",
@@ -2133,7 +2134,7 @@ export default {
   "ApprovalPage.brokenTitle": "This link is incomplete",
   "ApprovalPage.brokenText": "Go back to the app and connect again. Don't use a copied link.",
   "ApprovalPage.createGroup": "Create a group",
-  "ApprovalPage.openTokens": "Open API tokens and apps",
+  "ApprovalPage.openTokens": "Open API tokens",
   "ApprovalPage.openProduct": "Open {product}",
   "AuthScreen.demoNote":
     "This is a public demo that resets every night. New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",

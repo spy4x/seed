@@ -2331,6 +2331,7 @@ export default {
   "ApprovalPage.group": "Groupe",
   "ApprovalPage.groupHint": "Elle fonctionnera uniquement dans ce groupe.",
   "ApprovalPage.access": "Accès",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
   "ApprovalPage.readOnlyHint": "Elle peut lire les notes du groupe. Elle ne peut rien modifier.",
   "ApprovalPage.readWriteHint":
     "Elle peut aussi ajouter et modifier des notes. Elle ne peut pas les supprimer.",
@@ -2385,7 +2386,7 @@ export default {
   "ApprovalPage.brokenText":
     "Retournez dans l’application et recommencez. N’utilisez pas un lien copié.",
   "ApprovalPage.createGroup": "Créer un groupe",
-  "ApprovalPage.openTokens": "Ouvrir les jetons d’API et les applications",
+  "ApprovalPage.openTokens": "Ouvrir les jetons d’API",
   "ApprovalPage.openProduct": "Ouvrir {product}",
   "AuthScreen.demoNote":
     "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",

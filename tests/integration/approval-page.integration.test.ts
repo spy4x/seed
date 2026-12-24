@@ -443,6 +443,28 @@ Deno.test("a person with an authenticator app approves only with the password an
   })
 })
 
+Deno.test("wrong codes end in a lock that refuses the right code too", async () => {
+  await withSchema(async (sql) => {
+    const app = await buildApp(sql)
+    const ada = await person(sql, "ada@example.com")
+    const secret = await enrol(sql, ada)
+    const path = await query()
+    const fields = await formOf(app, path, ada)
+    const send = (code: string) => post(app, path, { ...fields, [APPROVAL_FIELDS.code]: code }, ada)
+    const wrong = totpCode(secret, Date.now() + 600_000)
+    let status = 400
+    let attempts = 0
+    while (status === 400 && attempts++ < 10) status = (await send(wrong)).status
+    expect([status, attempts]).toEqual([429, 7])
+
+    const locked = await send(totpCode(secret, Date.now()))
+    expect(locked.status).toBe(429)
+    expect(Number(locked.headers.get("retry-after"))).toBeGreaterThan(0)
+    expect(await shown(locked)).toContain("approval-error")
+    expect(await written(sql)).toEqual(NOTHING)
+  })
+})
+
 /** Turns on an authenticator app for the person; their session has passed it. */
 async function enrol(sql: postgres.Sql, { userId, cookie }: Person): Promise<string> {
   const secret = new OTPAuth.Secret({ size: 20 }).base32
@@ -674,6 +696,11 @@ Deno.test("at the limit of live tokens only an app that connects again gets the 
       UPDATE api_tokens SET oauth_client_id = ${CLIENT_ID} WHERE oauth_client_id = ${clients[0]}
     `
     expect(await shown(await open(app, path, ada.cookie))).toContain("approval-replaces")
+    // Among several groups, only that one says so.
+    for (const name of ["Aaa", "Zzz"]) await group(sql, ada.userId, name)
+    const several = await (await open(app, path, ada.cookie)).text()
+    expect([...several.matchAll(/ id="approval-replaces-([^"]+)"/g)].map(([, id]) => id))
+      .toEqual([ada.groupId])
     // Several local apps can share one address, so a loopback approval replaces none.
     const local = await query({ redirect_uri: LOOPBACK })
     expect(await shown(await open(app, local, ada.cookie))).toContain("approval-limit")

@@ -32,7 +32,6 @@ const PROPS: ApprovalScreenProps = {
   redirectHost: "claude.ai",
   loopback: false,
   accessEnds: "Mar 1",
-  replaces: null,
   groups: TWO,
   mayWrite: true,
   notes: true,
@@ -82,13 +81,25 @@ describe("the approval page", () => {
     expect(only.querySelector("[data-e2e=approval-group]")!.textContent).toContain("Home")
   })
 
+  it("dates the earlier approval beside each group it belongs to", () => {
+    const groups = [...ONE, { ...TWO[1], replaces: "Jan 1" }]
+    const root = screen({ groups })
+    const said = root.querySelectorAll("[data-e2e=approval-replaces]")
+    expect(said).toHaveLength(1)
+    expect(said[0].textContent).toContain("Work")
+    expect(said[0].textContent).toContain("Jan 1")
+    expect(root.querySelector("[value=g2]")!.getAttribute("aria-describedby")).toBe(said[0].id)
+    expect(root.querySelector("[value=g1]")!.hasAttribute("aria-describedby")).toBe(false)
+  })
+
   it("moves focus to the first wrong field, keeps the choices and gives no secret back", () => {
     const focused = (props: Partial<ApprovalScreenProps>) =>
       [...screen(props).querySelectorAll("[autofocus]")].map((field) => field.getAttribute("name"))
     expect(focused({})).toEqual([])
     expect(focused({ error: "groupMissing" })).toEqual(["groupId"])
     expect(focused({ error: "passwordInvalid" })).toEqual(["password"])
-    expect(focused({ error: "codeInvalid" })).toEqual(["password"])
+    expect(focused({ error: "codeMissing" })).toEqual(["code"])
+    expect(focused({ error: "codeInvalid" })).toEqual(["code"])
 
     const chosen = { groupId: "g2", access: ApiTokenAccess.WRITE }
     const root = screen({ error: "passwordInvalid", chosen })
@@ -101,6 +112,20 @@ describe("the approval page", () => {
     const said = password.getAttribute("aria-describedby")!.split(" ")
       .map((id) => root.querySelector(`#${id}`)?.textContent)
     expect(said.some((text) => text)).toBe(true)
+  })
+
+  it("shows an error no field owns above the form, and gives it the focus", () => {
+    for (const error of ["locked", "failed"] as const) {
+      const root = screen({ error })
+      const focused = [...root.querySelectorAll("[autofocus]")]
+      expect(focused.map((element) => element.getAttribute("data-e2e"))).toEqual(["approval-error"])
+      const [notice] = focused
+      expect(notice.getAttribute("tabindex")).toBe("-1")
+      expect(notice.textContent).not.toBe("")
+      expect(notice.closest("form")).toBe(null)
+      const position = notice.compareDocumentPosition(root.querySelector("form")!)
+      expect(position & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    }
   })
 
   it("warns only when the code goes to a program on the person's own computer", () => {
@@ -118,8 +143,13 @@ describe("the approval page", () => {
 
   it("leaves no English outside the catalog, on the form and on every dead end", () => {
     const nodes = [
-      <ApprovalScreen key="choice" {...PROPS} loopback replaces="Jan 1" error="locked" />,
-      <ApprovalScreen key="stated" {...PROPS} groups={ONE} error="codeInvalid" />,
+      <ApprovalScreen key="choice" {...PROPS} loopback error="locked" />,
+      <ApprovalScreen
+        key="stated"
+        {...PROPS}
+        groups={[{ ...ONE[0], replaces: "Jan 1" }]}
+        error="codeInvalid"
+      />,
       ...Object.keys(APPROVAL_DEAD_ENDS).map((kind) => (
         <ApprovalDeadEnd kind={kind as ApprovalDeadEndKind} app="claude.ai" />
       )),

@@ -2239,7 +2239,7 @@ export default {
   "ApprovalPage.pageTitle": "Conectar {app} · {product}",
   "ApprovalPage.title": "Conectar {app} a {product}?",
   "ApprovalPage.selfNamed":
-    "Ele se apresenta como “<name>{selfName}</name>”. Não verificamos esse nome.",
+    "O app se apresenta como “<name>{selfName}</name>”. Não verificamos esse nome.",
   "ApprovalPage.signedInAs": "Você entrou como",
   "ApprovalPage.sendsBackTo": "Leva você de volta para",
   "ApprovalPage.thisComputer": "Este computador ({redirectHost})",
@@ -2248,16 +2248,17 @@ export default {
   "ApprovalPage.replaces":
     "Você aprovou {app} em {date}. Quando ele se conectar de novo, esta aprovação substituirá a anterior.",
   "ApprovalPage.oneAccount":
-    "Um grupo funciona com uma conta de {app}. Se você conectar outra ao mesmo grupo, a primeira deixará de funcionar.",
-  "ApprovalPage.oneGroup": "Ele vai funcionar só no seu grupo “<name>{group}</name>”.",
+    "Um grupo funciona com uma só conta de {app}. Se você conectar outra ao mesmo grupo, a primeira deixará de funcionar.",
+  "ApprovalPage.oneGroup": "O app vai funcionar só no seu grupo “<name>{group}</name>”.",
   "ApprovalPage.group": "Grupo",
-  "ApprovalPage.groupHint": "Ele vai funcionar só neste grupo.",
+  "ApprovalPage.groupHint": "O app vai funcionar só neste grupo.",
   "ApprovalPage.access": "Acesso",
-  "ApprovalPage.readOnlyHint": "Ele pode ler as notas do grupo. Não pode mudar nada.",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
+  "ApprovalPage.readOnlyHint": "O app pode ler as notas do grupo. Não pode mudar nada.",
   "ApprovalPage.readWriteHint": "Ele também pode adicionar e editar notas. Não pode excluí-las.",
-  "ApprovalPage.readOnlyDataHint": "Ele pode ler os dados do grupo. Não pode mudar nada.",
+  "ApprovalPage.readOnlyDataHint": "O app pode ler os dados do grupo. Não pode mudar nada.",
   "ApprovalPage.readWriteDataHint": "Ele também pode adicionar e editar os dados do grupo.",
-  "ApprovalPage.cannot": "Ele nunca recebe sua senha, seu perfil nem seus outros grupos.",
+  "ApprovalPage.cannot": "O app nunca recebe sua senha, seu perfil nem seus outros grupos.",
   "ApprovalPage.data":
     "O que {app} lê é enviado à empresa responsável pelo app e tratado conforme os termos dela. Revogar o acesso impede novas leituras, mas não apaga o que já foi enviado.",
   "ApprovalPage.loopbackTitle": "Isto conecta um programa no seu computador",
@@ -2301,7 +2302,7 @@ export default {
   "ApprovalPage.brokenTitle": "Este link está incompleto",
   "ApprovalPage.brokenText": "Volte ao app e conecte de novo. Não use um link copiado.",
   "ApprovalPage.createGroup": "Criar um grupo",
-  "ApprovalPage.openTokens": "Abrir tokens de API e apps",
+  "ApprovalPage.openTokens": "Abrir tokens de API",
   "ApprovalPage.openProduct": "Abrir {product}",
   "AuthScreen.demoNote":
     "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",

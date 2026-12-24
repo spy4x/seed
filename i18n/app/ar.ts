@@ -2427,8 +2427,8 @@ export default {
   "AccountDelete.deleting": "جارٍ الحذف…",
   "AccountDelete.blocked":
     "أنت تملك مجموعات ما زال آخرون يستخدمونها أو يدفعون مقابلها. عالج كل واحدة منها أولًا، ثم عُد إلى هنا.",
-  "ApprovalPage.pageTitle": "ربط {app} · {product}",
-  "ApprovalPage.title": "هل تريد ربط {app} بـ {product}؟",
+  "ApprovalPage.pageTitle": "توصيل {app} · {product}",
+  "ApprovalPage.title": "هل تريد توصيل {app} بـ {product}؟",
   "ApprovalPage.selfNamed": "يسمّي التطبيق نفسه «<name>{selfName}</name>». لم نتحقق من هذا الاسم.",
   "ApprovalPage.signedInAs": "مسجّل الدخول باسم",
   "ApprovalPage.sendsBackTo": "يعيدك إلى",
@@ -2438,11 +2438,12 @@ export default {
   "ApprovalPage.replaces":
     "وافقت على {app} في {date}. عندما يتصل مرة أخرى، تحل هذه الموافقة محل السابقة.",
   "ApprovalPage.oneAccount":
-    "تعمل المجموعة مع حساب واحد من {app}. إذا ربطت حسابًا ثانيًا بالمجموعة نفسها، يتوقف الأول عن العمل.",
+    "تعمل المجموعة مع حساب واحد من {app}. إذا وصّلت حسابًا ثانيًا بالمجموعة نفسها، يتوقف الأول عن العمل.",
   "ApprovalPage.oneGroup": "سيعمل في مجموعتك «<name>{group}</name>» فقط.",
   "ApprovalPage.group": "المجموعة",
   "ApprovalPage.groupHint": "سيعمل في هذه المجموعة فقط.",
   "ApprovalPage.access": "الوصول",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
   "ApprovalPage.readOnlyHint": "يمكنه قراءة ملاحظات المجموعة. لا يمكنه تغيير أي شيء.",
   "ApprovalPage.readWriteHint": "يمكنه أيضًا إضافة الملاحظات وتعديلها. لا يمكنه حذفها.",
   "ApprovalPage.readOnlyDataHint": "يمكنه قراءة بيانات المجموعة. لا يمكنه تغيير أي شيء.",
@@ -2450,7 +2451,7 @@ export default {
   "ApprovalPage.cannot": "لا يحصل أبدًا على كلمة المرور أو ملفك الشخصي أو مجموعاتك الأخرى.",
   "ApprovalPage.data":
     "يُرسَل ما يقرؤه {app} إلى الشركة المسؤولة عن التطبيق ويخضع لشروطها. إلغاء الوصول يوقف أي قراءة جديدة، لكنه لا يحذف ما أُرسل من قبل.",
-  "ApprovalPage.loopbackTitle": "سيتم ربط برنامج على جهاز الكمبيوتر لديك",
+  "ApprovalPage.loopbackTitle": "سيتم توصيل برنامج على جهاز الكمبيوتر لديك",
   "ApprovalPage.loopback":
     "وافق فقط إذا كنت تستخدم {app} على هذا الكمبيوتر الآن. قد يستخدم برنامج آخر هنا اسمه.",
   "ApprovalPage.startedByYou":
@@ -2467,29 +2468,29 @@ export default {
   "ApprovalPage.locked": "محاولات خاطئة كثيرة. انتظر قليلًا وحاول مرة أخرى.",
   "ApprovalPage.failed": "حدث خطأ من جانبنا. لم تتم الموافقة على أي شيء. حاول مرة أخرى.",
   "ApprovalPage.expiredTitle": "انتهت صلاحية هذا الطلب",
-  "ApprovalPage.expiredText": "لم تتم الموافقة على أي شيء هنا. ارجع إلى التطبيق واربطه مرة أخرى.",
+  "ApprovalPage.expiredText": "لم تتم الموافقة على أي شيء هنا. ارجع إلى التطبيق ووصّله مرة أخرى.",
   "ApprovalPage.unknownTitle": "لا نعرف هذا التطبيق",
   "ApprovalPage.unknownText":
     "تحقق من Client ID الذي أدخلته في التطبيق. إذا حذفت بيانات اعتماده، فأنشئ بيانات جديدة.",
   "ApprovalPage.unreachableTitle": "تعذّر التحقق من هذا التطبيق",
   "ApprovalPage.unreachableText":
-    "لم يرسل {app} التفاصيل التي نحتاجها. انتظر بضع دقائق، ثم حاول الربط مرة أخرى من التطبيق.",
+    "لم يرسل {app} التفاصيل التي نحتاجها. انتظر بضع دقائق، ثم حاول التوصيل مرة أخرى من التطبيق.",
   "ApprovalPage.redirectTitle": "عنوان إعادة التوجيه غير مطابق",
   "ApprovalPage.redirectText":
-    "توقفنا هنا لحماية بياناتك. حاول الربط مرة أخرى من التطبيق. إذا تكرر ذلك، فأبلغ مطوّريه.",
+    "توقفنا هنا لحماية بياناتك. حاول التوصيل مرة أخرى من التطبيق. إذا تكرر ذلك، فأبلغ مطوّريه.",
   "ApprovalPage.noGroupTitle": "تحتاج إلى مجموعة أولًا",
   "ApprovalPage.noGroupText":
-    "يعمل التطبيق في مجموعة واحدة، ولست عضوًا في أي مجموعة. أنشئ مجموعة، ثم حاول الربط مرة أخرى من التطبيق.",
+    "يعمل التطبيق في مجموعة واحدة، ولست عضوًا في أي مجموعة. أنشئ مجموعة، ثم حاول التوصيل مرة أخرى من التطبيق.",
   "ApprovalPage.noPasswordTitle": "عيّن كلمة مرور أولًا",
   "ApprovalPage.noPasswordText":
-    "تتطلب الموافقة على تطبيق كلمة المرور، ولا توجد كلمة مرور لهذا الحساب. عيّن واحدة في ملفك الشخصي، ثم حاول الربط مرة أخرى من التطبيق.",
+    "تتطلب الموافقة على تطبيق كلمة المرور، ولا توجد كلمة مرور لهذا الحساب. عيّن واحدة في ملفك الشخصي، ثم حاول التوصيل مرة أخرى من التطبيق.",
   "ApprovalPage.limitTitle": "وصلت إلى الحد الأقصى للرموز المميزة والتطبيقات",
   "ApprovalPage.limitText":
-    "يمكنك الاحتفاظ بـ {max} في الوقت نفسه. ألغِ ما لم تعد تستخدمه، ثم حاول الربط مرة أخرى من التطبيق.",
+    "يمكنك الاحتفاظ بـ {max} في الوقت نفسه. ألغِ ما لم تعد تستخدمه، ثم حاول التوصيل مرة أخرى من التطبيق.",
   "ApprovalPage.brokenTitle": "هذا الرابط غير مكتمل",
-  "ApprovalPage.brokenText": "ارجع إلى التطبيق واربطه مرة أخرى. لا تستخدم رابطًا منسوخًا.",
+  "ApprovalPage.brokenText": "ارجع إلى التطبيق ووصّله مرة أخرى. لا تستخدم رابطًا منسوخًا.",
   "ApprovalPage.createGroup": "إنشاء مجموعة",
-  "ApprovalPage.openTokens": "فتح رموز API المميزة والتطبيقات",
+  "ApprovalPage.openTokens": "فتح رموز API المميزة",
   "ApprovalPage.openProduct": "فتح {product}",
   "AuthScreen.demoNote":
     "هذا عرض تجريبي عام يُعاد ضبطه كل ليلة. تأتي الحسابات الجديدة ومعها بيانات تجريبية لتستكشفها. لوحة إدارة العرض عامة أيضًا، لذا يستطيع الزوار الآخرون رؤية بريدك الإلكتروني وعنوان IP الخاص بك حتى إعادة الضبط الليلية.",
@@ -2535,9 +2536,9 @@ export default {
   "AuthScreen.sending": "جارٍ الإرسال…",
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
   "AuthScreen.createAccount": "إنشاء حساب",
-  "AuthScreen.connectSignIn": "سجّل الدخول لمتابعة ربط التطبيق.",
-  "AuthScreen.connectSignUp": "أنشئ حسابًا لمتابعة ربط التطبيق.",
-  "AuthScreen.connectAgain": "سجّل الدخول مرة أخرى لمتابعة ربط التطبيق.",
+  "AuthScreen.connectSignIn": "سجّل الدخول لمتابعة توصيل التطبيق.",
+  "AuthScreen.connectSignUp": "أنشئ حسابًا لمتابعة توصيل التطبيق.",
+  "AuthScreen.connectAgain": "سجّل الدخول مرة أخرى لمتابعة توصيل التطبيق.",
   "AuthScreen.continue": "متابعة",
   "AuthScreen.codeHint": "ستة أرقام من تطبيق المصادقة.",
   "AuthScreen.forgotPassword": "نسيت كلمة المرور؟",
