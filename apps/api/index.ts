@@ -40,27 +40,15 @@ import {
   readyDataExportFile,
   requestDataExport,
 } from "@server/auth/data-export.ts"
-import { createAdminRoute } from "./routes/admin/+routes.ts"
+import { mountAdminArea } from "./routes/admin/mount.ts"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
-import { adminModuleRoutes } from "./routes/admin/registry.ts"
-import { createAdminOwnPreferencesRoute } from "./routes/admin/own-preferences.ts"
-import {
-  createAdminBlogComments,
-  createAdminBlogCommentsRoutes,
-} from "./routes/admin/blog-comments.ts"
-import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
-import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
-import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
-import { operatorMcpStores } from "./routes/admin/operator-mcp-tools.ts"
 import {
   type BlogUploadTokensOptions,
   createBlogUploadTokens,
 } from "./services/blog-upload-tokens.ts"
 import { createOperatorTokens } from "./services/operator-tokens.ts"
-import { createAdminOperatorTokensRoute } from "./routes/admin/operator-tokens.ts"
 import { createBlogVideos } from "./services/blog-videos.ts"
-import { preferencesDefinition } from "@domain/identity"
 import { createTokenRateLimits } from "./middlewares/token-rate-limits.ts"
 import { deriveSecret } from "@spy4x/platform/tokens"
 import {
@@ -353,91 +341,49 @@ const scopedTokenOptions = {
   logError: (message: string, error: unknown) => log(message, error),
 } satisfies BlogUploadTokensOptions
 const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
-const blogUploadTokens = createBlogUploadTokens(scopedTokenOptions)
-const operatorTokens = createOperatorTokens(scopedTokenOptions)
-// Mounted before the operator area, so these routes answer first and its session gate never runs
-// for them: they take an upload token only. Every other `/admin/blog` path falls through to it.
-app.route(
-  "/admin/blog",
-  createBlogVideosRoute({
-    authenticate: (c, presented) => blogUploadTokens.authenticate(c, presented),
-    videos: createBlogVideos({
-      db,
-      files,
-      assets: serverFiles,
-      sql,
-      logError: (message, error) => log(message, error),
-    }),
-    limitByIp: tokenRateLimits.failuresByIp,
-    limitByToken: tokenRateLimits.byToken,
-  }),
-)
-const adminReads = {
-  db,
-  billing: billingSetup,
-  resetByAddress: rateLimits.resetByAddress,
-  limit: rateLimits.normal,
-  now: () => new Date(),
-  cacheConnected: isCacheConnected,
-  fileStoreReachable: config.files ? files.isReachable : null,
-  build: config.build,
-  signUp: config.signUp,
-  botCheck: botCheck.enabled,
-}
-const operatorMcp = createOperatorMcpRoute({
-  lookup: (c, presented) => operatorTokens.lookup(c, presented),
-  audit: (...row) => db.operatorTokens.audit(...row),
+// Mounts every `/admin` route. A new one goes there, where a test finds routes that hide others.
+mountAdminArea(app, {
+  context: {
+    db,
+    sql,
+    billing: billingSetup,
+    resetByAddress: rateLimits.resetByAddress,
+    limit: rateLimits.normal,
+    now: () => new Date(),
+    cacheConnected: isCacheConnected,
+    fileStoreReachable: config.files ? files.isReachable : null,
+    build: config.build,
+    signUp: config.signUp,
+    botCheck: botCheck.enabled,
+    subscribers: subscribersSetup,
+    siteUrl,
+    linkedinExpiresAt: readLinkedinExpiry(processEnv),
+    autoPostMissingKeys: missingAutoPostKeys(processEnv),
+    thumbnailLimit: rateLimits.thumbnail,
+    emit,
+    cursorSecret: config.authCookieSecret,
+    readFile: files.read,
+    catalog: catalogSetup,
+    notes: config.notes,
+    files: serverFiles,
+    websiteStats,
+  },
+  auth: signIn.auth,
+  mutationGuards,
   isPublicDemoAdmin,
-  ...operatorMcpStores(adminReads),
-  ...mcpOptions,
-})
-app.route("/admin/mcp", operatorMcp)
-// The operator area and its modules. The gate answers 404 to anyone below operator.
-app.route(
-  "/admin",
-  createAdminRoute({
-    auth: signIn.auth,
-    mutationGuards,
-    modules: adminModuleRoutes({
-      ...adminReads,
-      sql,
-      subscribers: subscribersSetup,
-      siteUrl,
-      linkedinExpiresAt: readLinkedinExpiry(processEnv),
-      autoPostMissingKeys: missingAutoPostKeys(processEnv),
-      thumbnailLimit: rateLimits.thumbnail,
-      emit,
-      cursorSecret: config.authCookieSecret,
-      readFile: files.read,
-      catalog: catalogSetup,
-      notes: config.notes,
-      files: serverFiles,
-      websiteStats,
-    }).concat(
-      viewAs.admin,
-      createAdminBlogCommentsRoutes({
-        limit: rateLimits.normal,
-        comments: createAdminBlogComments(sql),
-      }),
-      createAdminBlogUploadTokensRoute({
-        limit: rateLimits.normal,
-        passwordLimit: rateLimits.strictByUser,
-        tokens: blogUploadTokens,
-      }),
-      createAdminOperatorTokensRoute({
-        limit: rateLimits.normal,
-        passwordLimit: rateLimits.strictByUser,
-        tokens: operatorTokens,
-      }),
-      createAdminOwnPreferencesRoute({
-        limit: rateLimits.normal,
-        read: async (userId) =>
-          preferencesDefinition.resolve(await db.preferences.store.read(String(userId))),
-      }),
-    ),
-    isPublicDemoAdmin,
+  tokenOptions: mcpOptions,
+  passwordLimit: rateLimits.strictByUser,
+  blogUploadTokens: createBlogUploadTokens(scopedTokenOptions),
+  blogVideos: createBlogVideos({
+    db,
+    files,
+    assets: serverFiles,
+    sql,
+    logError: (message, error) => log(message, error),
   }),
-)
+  operatorTokens: createOperatorTokens(scopedTokenOptions),
+  viewAs: viewAs.admin,
+})
 // Awaited here so a missing VAPID keys file stops the API at start-up, not at the first push call.
 const webPush = await getWebPush()
 app.route(
