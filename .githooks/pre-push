@@ -4,8 +4,8 @@
 # - format: internal Markdown only. Runs `deno task fmt:check`.
 # - scoped: any other change. Runs `deno install --frozen`, as CI does, then format and lint on the
 #   whole repository, a type check of the changed TypeScript files, the changed test files plus
-#   the test file next to each changed source file, and the tests under tests/ that read the
-#   repository. CI runs the rest.
+#   the test file next to each changed source file, and the tests directly under
+#   tests/ but a few slow ones. CI runs the rest.
 # - full: `FULL_CHECK=1` in the push's environment, a change that runs every test in CI (`runsAll`
 #   in infra/scripts/test.ts) or a runner that cannot say, a path git quotes, or no diff against
 #   origin/main. Runs the install, then each part of `deno task check:all` in turn, in one heavy.sh
@@ -219,8 +219,9 @@ $changed
 EOF
   parts='fmt:check lint:check'
   for part in $parts; do run_part "$part" deno task "$part"; done
-  # The other tests under tests/ read the repository, so any file can turn one red. The excluded
-  # ones run scripts against fakes. CI and ts:check above cover types.
+  # Many tests under tests/ read the whole repository, so any file can turn one red. The excluded
+  # ones take most of the time and test a few scripts and CI files, this hook included: CI catches
+  # a script change that breaks them. CI and ts:check above cover types.
   rules=
   for file in tests/*.test.ts; do
     case $file in

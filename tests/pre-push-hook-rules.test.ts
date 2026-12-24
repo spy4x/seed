@@ -1,8 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
  * Tests for what `.githooks/pre-push` runs beyond the changed files: the full check for the paths
- * `infra/scripts/test.ts` says run every test, and the scoped check's `rules` part, the tests under
- * `tests/` that read the repository.
+ * `infra/scripts/test.ts` says run every test, and the scoped check's `rules` part, the tests
+ * directly under `tests/` but a few slow ones.
  */
 import { expect } from "@std/expect"
 import {
@@ -90,7 +90,7 @@ Deno.test(`a scoped push also runs the tests under tests/, last and without a ty
     ])
   }))
 
-Deno.test(`the script tests and the tests in folders of tests/ are not rules`, () =>
+Deno.test(`the slow script tests and the tests in folders of tests/ are not rules`, () =>
   withRepo(async (repo) => {
     await onMain(repo, [
       `tests/a.test.ts`,

@@ -161,13 +161,15 @@ same install, then `fmt:check` and `lint:check` on the whole repository, `deno c
 `.ts` and `.tsx` files together with the Deno and Vite types (`infra/scripts/scoped-types.d.ts`),
 and `deno task test` of each changed test file and of the `<name>.test.ts` or `<name>.test.tsx` next
 to each changed source file, deleted or not. Its last part, `rules`, runs the other
-`tests/*.test.ts` files with `--no-check`: they read the repository, so any file can turn one red,
-and they take about 15 seconds on a 16-core machine. It leaves out the tests that run scripts
-against fakes (`pre-push-hook*`, `db-reset-main`, `e2e-local-install`). Everything runs in the same
-locale and on the working tree, without a `heavy.sh` slot. Test files under `tests/integration`,
-`tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part
-refuses the push the same way. Other tests that import a changed file run in CI on the pull request,
-as do the integration tests, which need services.
+`tests/*.test.ts` files with `--no-check`: many read the whole repository, so any file can turn one
+red, and they take about 15 seconds on a 16-core machine. It leaves out `pre-push-hook*`,
+`db-reset-main` and `e2e-local-install`, which take about 40 seconds more and test a few scripts and
+CI files: a change to one of those scripts, the hook included, that breaks its test is caught in
+CI, not here. Everything runs in the same locale and on the working tree, without a `heavy.sh`
+slot. Test files under `tests/integration`, `tests/files` and
+`infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part refuses the push the
+same way. Other tests that import a changed file run in CI on the pull request, as do the
+integration tests, which need services.
 
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
