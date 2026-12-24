@@ -11,12 +11,7 @@ import {
   priceOf,
 } from "./plans.ts"
 import type { Product } from "./products.ts"
-import {
-  type GroupPurchase,
-  type PURCHASE_LIST_LIMIT,
-  readProducts,
-  readPurchases,
-} from "./purchases.ts"
+import { type GroupPurchase, readProducts, readPurchases } from "./purchases.ts"
 import {
   type BillingNotice,
   BillingNoticeKind,
@@ -77,7 +72,7 @@ export interface GroupBilling {
   referralCode: string | null
   /** The products on sale; empty for anyone who may not manage the billing. */
   products: readonly Product[]
-  /** The newest {@link PURCHASE_LIST_LIMIT} purchases, newest first. Every member reads them. */
+  /** The newest `PURCHASE_LIST_LIMIT` purchases, newest first. Every member reads them. */
   purchases: readonly GroupPurchase[]
 }
 

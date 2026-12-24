@@ -4,7 +4,7 @@ import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import type { GroupRole } from "@domain/groups"
 import type { GroupBilling, PersonTrial } from "./group-billing.ts"
-import type { GroupPurchase, PURCHASE_LIST_LIMIT } from "./purchases.ts"
+import type { GroupPurchase } from "./purchases.ts"
 import type { StoredGift, StoredSubscription } from "./subscription.ts"
 
 /**
@@ -166,7 +166,7 @@ export interface BillingRepository {
   giftOf(groupId: string): Promise<StoredGift | null>
   /** The group's stable referral code, created on first use. */
   referralCodeOf(groupId: string): Promise<string>
-  /** The group's newest {@link PURCHASE_LIST_LIMIT} purchases, the last recorded first. */
+  /** The group's newest `PURCHASE_LIST_LIMIT` purchases, the last recorded first. */
   purchasesOf(groupId: string): Promise<GroupPurchase[]>
 }
 
