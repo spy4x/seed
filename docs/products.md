@@ -73,6 +73,22 @@ A product must not have a page of its own at `/authorize`, `/token` or `/revoke`
 the proxies send those to the API, for apps that connect over OAuth
 (`libs/platform/oauth-paths.ts`).
 
+## The GitHub browser workflow
+
+Seed runs a pull request's `browser` and `e2e-smoke` on GitHub
+([how](woodpecker-ci-setup.md#the-browser-steps-on-github)). A product runs them on Woodpecker
+with nothing to change. Choose what happens to `.github/workflows/browser.yml`:
+
+- **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
+  `infra/scripts/browser-plan.test.ts` and `tests/github-browser-workflow.test.ts`, and list the
+  four in `.seed/skip`. In `infra/scripts/test.ts`, delete the group that holds the last two and the
+  `browser-plan.test.ts` line in the `ignore` list above it. Left in place with GitHub Actions
+  enabled, the workflow runs the two steps a second time, and a private repository pays for the
+  minutes.
+- **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
+  condition of `.woodpecker/ci-browser.yml` and in `GITHUB_BROWSER_REPO`
+  (`tests/woodpecker-when.ts`), and require the `browser` check in branch protection.
+
 ## Take Seed's changes
 
 Each sync is one pull request in the product, on its own branch.
