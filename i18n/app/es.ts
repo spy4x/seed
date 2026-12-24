@@ -2300,7 +2300,7 @@ export default {
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "o crea una cuenta",
   "AuthScreen.createAccount": "Crear cuenta",
-  "AuthScreen.connectSignIn": "Inicia sesión para seguir conectando la aplicación.",
+  "AuthScreen.connectSignIn": "Inicia sesión para seguir conectando la app.",
   "AuthScreen.continue": "Continuar",
   "AuthScreen.codeHint": "Seis dígitos de tu app de autenticación.",
   "AuthScreen.forgotPassword": "¿Olvidaste tu contraseña?",
