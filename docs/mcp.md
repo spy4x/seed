@@ -9,7 +9,7 @@ An operator's agent connects to the operator area's own server with an operator 
 [Operate the product with an agent](operator-mcp.md).
 
 Sign-in with OAuth, which claude.ai and the Claude apps need to connect without a token, is coming
-in [#2437](https://github.com/spy4x/seed/issues/2437).
+in [#2574](https://github.com/spy4x/seed/issues/2574).
 
 ## Before you start
 

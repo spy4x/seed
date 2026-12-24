@@ -17,6 +17,8 @@ style and image the page names. Then:
   stays out of the cache, and a sign-out deletes such an entry an older worker stored
   (`src/sw-cache.ts`).
 - **`/api` and `/ws`** are never touched. An e2e test checks that no cached URL starts with either.
+  Nor are the OAuth paths (`libs/platform/oauth-paths.ts`), such as `/authorize`: the API answers
+  them.
 - **On the dev server**, Vite's modules (`/@id`, `/@fs`, `/@vite`, `/src`, `/node_modules`) are
   never touched either. When the worker's own fetch of one failed, the page saw `net::ERR_FAILED`
   and never booted (spy4x/seed#893).

@@ -31,7 +31,11 @@ import { createNotification } from "../notifications/create-notification.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
-import { accountDeletionBlockers } from "./account-deletion.ts"
+import {
+  accountDeletionBlockers,
+  lockOwnedAndAuthoredGroups,
+  stampAuthoredRows,
+} from "./account-deletion.ts"
 import { expireAccountDataExports } from "./data-export.ts"
 
 /** The auth user and the guest key of a new guest, made by {@link createGuestIdentity}. */
@@ -251,23 +255,32 @@ export async function dropGuestSwitch(sql: postgres.Sql, userId: number): Promis
 /**
  * Moves every live group guest `guestId` owns to account `targetId`, in the caller's transaction:
  * the owner's membership, the owner column, and the guest's name on what they wrote become the
- * other account's, and each group records an ownership change so open pages update. A guest
+ * other account's, and each group records an ownership change so open pages update; the notes and
+ * tags whose author changes take that change's sequence, so devices pull them. A guest
  * cannot invite, so the groups a guest created have no other member; a group a guest was handed
- * after joining it by link can, and the move then fails as a whole if `targetId` is already one of
- * its members. Answers
- * how many groups moved. The caller deletes the guest afterwards.
+ * after joining it by link can. When `targetId` is already a member of one of the groups to move,
+ * nothing is written and the answer is `null`; otherwise it is how many groups moved. The caller
+ * deletes the guest afterwards.
  */
 export async function moveGuestGroups(
   tx: postgres.TransactionSql,
   guestId: number,
   targetId: number,
-): Promise<number> {
+): Promise<number | null> {
   const groups = await tx<{ id: string }[]>`
     SELECT id FROM groups
     WHERE owner_user_id = ${guestId} AND deleted_at IS NULL
     ORDER BY id
     FOR UPDATE
   `
+  // Asked under the group locks: accepting an invitation locks the group too, so no join of
+  // `targetId` can land between this and the moves.
+  const [clash] = await tx`
+    SELECT 1 FROM group_members
+    WHERE user_id = ${targetId} AND group_id = ANY(${groups.map(({ id }) => id)}::uuid[])
+    LIMIT 1
+  `
+  if (clash) return null
   for (const { id } of groups) {
     await tx`
       UPDATE group_members SET user_id = ${targetId}, updated_at = CURRENT_TIMESTAMP
@@ -277,29 +290,34 @@ export async function moveGuestGroups(
       UPDATE groups SET owner_user_id = ${targetId}, created_by_user_id = ${targetId}
       WHERE id = ${id}
     `
-    await tx`
-      UPDATE notes SET created_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE notes SET updated_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET created_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET updated_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
     await writeAuditEvent(tx, {
       eventKind: OWNERSHIP_TRANSFERRED_EVENT,
       actorId: targetId,
       groupId: id,
       targetUserId: targetId,
     })
-    await recordAccessChange(tx, id, targetId, OWNERSHIP_TRANSFERRED_EVENT, [])
+    // Devices pull by sequence, so every row whose author changes takes this change's one.
+    const { sequence } = await recordAccessChange(tx, id, targetId, OWNERSHIP_TRANSFERRED_EVENT, [])
+    await tx`
+      UPDATE notes SET created_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND created_by_user_id = ${guestId}
+    `
+    await tx`
+      UPDATE notes SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND updated_by_user_id = ${guestId}
+    `
+    await tx`
+      UPDATE tags SET created_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND created_by_user_id = ${guestId}
+    `
+    await tx`
+      UPDATE tags SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
+      WHERE group_id = ${id}
+        AND updated_by_user_id = ${guestId}
+    `
   }
   // The group change rows the guest's work wrote name them as actor, and that foreign key does not
   // let the guest go; they are the same person's changes, so they name the other account now.
@@ -310,20 +328,23 @@ export async function moveGuestGroups(
 /**
  * Deletes guest `userId` with everything they own, in the caller's transaction, as the delete for
  * good of an account does: their group change rows, their groups (with every note and tag in them)
- * and the auth user, which takes the `users` row, the keys, the sessions and the rest along. Only
- * a guest: `false`, and nothing deleted, for an account that is no guest, or a guest whose group
- * someone else belongs to (nothing lets that happen today, but such a group is not theirs alone).
+ * and the auth user, which takes the `users` row, the keys, the sessions and the rest along. Notes
+ * and tags the guest wrote in another person's group lose the author and take a new change sequence
+ * ({@link stampAuthoredRows}), so devices pull them. Only a guest: `false`, and nothing deleted,
+ * for an account that is no guest, or a guest whose group someone else belongs to (nothing lets
+ * that happen today, but such a group is not theirs alone).
  */
 export async function deleteGuest(tx: postgres.TransactionSql, userId: number): Promise<boolean> {
   const [user] = await tx`
     SELECT id FROM users WHERE id = ${userId} AND guest_since IS NOT NULL FOR UPDATE
   `
   if (!user) return false
-  await tx`SELECT id FROM groups WHERE owner_user_id = ${userId} ORDER BY id FOR UPDATE`
+  await lockOwnedAndAuthoredGroups(tx, userId)
   if ((await accountDeletionBlockers(tx, userId)).length > 0) return false
   await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
   await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
   await expireAccountDataExports(tx, userId)
+  await stampAuthoredRows(tx, userId)
   await tx`DELETE FROM auth_users WHERE id = ${userId}`
   return true
 }

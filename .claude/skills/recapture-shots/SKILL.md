@@ -38,24 +38,14 @@ listed in `apps/mpa/screenshots/README.md`, "What it does"; the README's are nam
 1. Work in a worktree on `main` with the change merged (Git Flow in the global rules), branch
    `docs/recapture-shots`.
 2. Check the tools: `command -v cwebp magick tar ffmpeg`.
-3. A fresh worktree has no `infra/envs/.env` and no `infra/configs/vapid.json`: follow the
-   README's "Quick start" (copy `.env.example`, set `KV_PASSWORD`, `deno task vapid-key:create`).
-   Keep `ENV=dev`, which the README pictures need. When another project already holds port 5432,
-   set `DB_HOST_PORT` in that `.env` to a free one, keeping its
-   `127.0.0.1:<port>` form so Postgres stays off the network (`127.0.0.1:55432`).
-4. Add `admin` to `COMPOSE_PROFILES` in `infra/envs/.env`, then from the worktree root run
-   `deno task proxy:start` and `deno task dev`. Both start detached Docker containers. When
-   `deno task dev` waits 60 s on its `docker compose --dry-run` check (#200) and then goes on, or
-   you do not want to wait, run what it would run:
-
-   ```bash
-   docker compose -f ./infra/compose/compose.shared.yml -f ./infra/compose/compose.dev.yml \
-     --env-file ./infra/envs/.env build deno-base
-   docker compose -f ./infra/compose/compose.shared.yml -f ./infra/compose/compose.dev.yml \
-     --env-file ./infra/envs/.env up -d --build
-   ```
-
-   Wait until `http://app.localhost` and `http://admin.localhost` answer.
+3. A fresh worktree has no `infra/envs/.env` and no `infra/configs/vapid.json`: run
+   `deno task init`, as the README's "Quick start" does. It writes both, with generated secrets.
+4. In `infra/envs/.env`, add `admin` to `COMPOSE_PROFILES`. Keep `ENV=dev`, which the README
+   pictures need. When another project already holds port 5432, set `DB_HOST_PORT` to a free one,
+   keeping its `127.0.0.1:<port>` form so Postgres stays off the network (`127.0.0.1:55432`).
+5. From the worktree root run `deno task dev`. It starts Traefik unless one runs, then the stack,
+   all in detached Docker containers. Wait until `http://app.localhost` and
+   `http://admin.localhost` answer.
 
 ## 3. Capture
 
@@ -80,14 +70,13 @@ reads from the API's development route `/api/test/last-mail`; that route exists 
 development database works, also one where an earlier run left the user, and again when it ends,
 also when it fails, so the admin panel video never shows the user.
 
-When the video needs it too, record it last, on a freshly seeded database, as the header of
-`docs/screenshots/admin-video.ts` says (`ENV=dev deno task db:reset`, then restart the API and the
-worker), with the API run as a release build (`APP_VERSION` and `APP_COMMIT`, which System
-shows; the header says how). `heavy.sh` comes first, so the wait for a slot does not count against
-the 900 s timeout:
+When the video needs it too, record it last, on a loopback stack of its own with a freshly seeded
+database, never the compose stack: the header of `docs/screenshots/admin-video.ts` gives the steps,
+including `APP_VERSION`, `APP_COMMIT` and the proxies' `CLIENT_ADDRESS`. `heavy.sh` comes first,
+so the wait for a slot does not count against the 900 s timeout:
 
 ```bash
-APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=… bash infra/scripts/heavy.sh systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno task video:admin
+APP_URL=http://app.localhost:<port> ADMIN_URL=http://admin.localhost:<port> SEED_PASSWORD=… APP_VERSION=main bash infra/scripts/heavy.sh systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno task video:admin
 ```
 
 When the loops need it, record them from `apps/mpa` (`deno task loops realtime` remakes one):

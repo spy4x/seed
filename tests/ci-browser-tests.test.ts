@@ -52,7 +52,7 @@ const BROWSER = ".woodpecker/ci-browser.yml"
 // Both stop after a few failed tests: with sign-in broken every test fails slowly, and a red
 // check must not take the step's whole limit.
 const SUITE = "deno task e2e:local --max-failures=10"
-const SMOKE = `deno task e2e:local ${SMOKE_FLAG} --max-failures=3`
+const SMOKE = `deno task e2e:local ${SMOKE_FLAG} --workers=2 --max-failures=3`
 
 /** A workflow: its own `when` and `depends_on`, its steps and its services. */
 type Workflow = Step & { steps?: Record<string, Step>; services?: Record<string, unknown> }
@@ -342,6 +342,16 @@ Deno.test("a pull request runs the smoke set in a step that fails the pipeline",
     "e2e-smoke",
   ])
   expect(blockingSteps(await workflow(), SMOKE, "pull_request", "main")).toEqual([])
+})
+
+Deno.test("pull requests, title edits and tags run the smoke set on two workers", async () => {
+  const ci = await browserWorkflow()
+  for (const event of [`pull_request`, `pull_request_metadata`, `tag`]) {
+    expect(
+      blockingSteps(ci, SMOKE, event, `main`),
+      `Run the smoke set on two workers on ${event}: make "${SMOKE}" a command of the e2e-smoke step in ${BROWSER}.`,
+    ).toEqual([`e2e-smoke`])
+  }
 })
 
 Deno.test("only the nightly run runs the whole suite, and it skips the smoke set", async () => {

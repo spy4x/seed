@@ -44,11 +44,13 @@ const TIMING_SENSITIVE = [
 
 /**
  * libs/ui's interaction tests load happy-dom, whose WebSocket package reads the two WS_* variables;
- * the blog's tests read Seed's own posts.
+ * the blog's tests read Seed's own posts. The preload gives each file Web Lock names of its own, so
+ * a file that ends while it waits for a lock cannot hang the others.
  */
 const APP_FLAGS = [
   `--allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE`,
   `--allow-read=libs/server/blog/seed-posts`,
+  `--preload=infra/scripts/test-locks.ts`,
 ]
 
 export const GROUPS: TestGroup[] = [
@@ -62,6 +64,7 @@ export const GROUPS: TestGroup[] = [
       `apps/healthcheck.test.ts`,
       `libs`,
       `e2e/fixtures`,
+      `docs/screenshots`,
     ],
     ignore: TIMING_SENSITIVE,
   },
@@ -106,6 +109,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-admin.test.ts`,
       `tests/compose-api-env.test.ts`,
       `tests/compose-assetlinks.test.ts`,
+      `tests/compose-oauth.test.ts`,
       `tests/compose-deno-dir.test.ts`,
       `tests/compose-errors.test.ts`,
       `tests/compose-exposure.test.ts`,
@@ -131,6 +135,7 @@ export const GROUPS: TestGroup[] = [
       `tests/self-improve-brief.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
+      `tests/tasks-doc.test.ts`,
       `tests/test-catalog-boundary.test.ts`,
       `tests/ui-arrows.test.ts`,
       `tests/ui-boundary.test.ts`,
@@ -180,16 +185,24 @@ export const GROUPS: TestGroup[] = [
     ignore: [
       `infra/scripts/video-cut-flow.test.ts`,
       `infra/scripts/heavy.test.ts`,
+      `infra/scripts/e2e-local-reclaim.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
       `infra/scripts/deploy-lock.test.ts`,
       `infra/scripts/test-capture.test.ts`,
+      `infra/scripts/browser-plan.test.ts`,
     ],
   },
   // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
   {
     flags: [`--allow-read`, `--allow-write=tests`, `--allow-run=git,deno`, `--allow-env=PATH`],
     paths: [`infra/scripts/deploy-lock.test.ts`],
+  },
+  // Plans the GitHub browser jobs in a git repository of its own in a temp folder, and runs the
+  // script of the workflow's required check.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
+    paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline.
   {
@@ -203,10 +216,15 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-run=deno`],
     paths: [`infra/scripts/blog-social.test.ts`],
   },
-  // Runs infra/scripts/heavy.sh against fake limiters in a temp dir.
+  // Runs heavy.sh against fake limiters, and run-throwaway.sh and the reclaim of e2e-local.sh
+  // against a fake container engine, in temp dirs.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
-    paths: [`infra/scripts/heavy.test.ts`],
+    paths: [
+      `infra/scripts/heavy.test.ts`,
+      `infra/scripts/e2e-local-reclaim.test.ts`,
+      `tests/run-throwaway.test.ts`,
+    ],
   },
   {
     flags: [`--allow-read=docs/deploy.md,tests`, `--allow-write=tests`, `--allow-run=sh`],
@@ -216,7 +234,9 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
     paths: [
       `tests/check-types.test.ts`,
+      `tests/test-locks.test.ts`,
       `tests/db-reset-main.test.ts`,
+      `tests/root-tasks.test.ts`,
       `tests/worker-demo-admins.test.ts`,
     ],
   },
@@ -270,7 +290,17 @@ export const GROUPS: TestGroup[] = [
   // Pushes from a git repository of its own in a temp folder, with a fake deno first on PATH.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
-    paths: [`tests/pre-push-hook.test.ts`],
+    paths: [`tests/pre-push-hook.test.ts`, `tests/pre-push-hook-install.test.ts`],
+  },
+  // The same fake push, and a real `deno check`.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    paths: [`tests/pre-push-hook-types.test.ts`],
+  },
+  // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`, `--allow-env=PATH`],
+    paths: [`tests/e2e-local-install.test.ts`],
   },
   // The catalogs, and the apps' and libraries' sources for the keys they name.
   { flags: [`--allow-read=i18n,apps,libs`], paths: [`i18n`] },
@@ -341,6 +371,7 @@ export const RUN_ALL = [
   `infra/scripts/db-migrate.ts`, // The migration test launches this in a subprocess.
   `infra/scripts/test.ts`,
   `infra/scripts/test-integration.ts`,
+  `infra/scripts/test-locks.ts`,
 ]
 
 /** Whether a change to `path` runs every test. */
@@ -350,12 +381,15 @@ export function runsAll(path: string): boolean {
 
 /**
  * Whether a pull request may run only the files of `group` whose imports reach a change: it runs no
- * program and reads nothing from disk but what `runsAll`, so its imports are all it depends on.
+ * program, and reads and preloads nothing from disk but what `runsAll`, so its imports are all it
+ * depends on.
  */
 export function selectable(group: TestGroup): boolean {
   return group.flags.every((flag) =>
     flag.startsWith(`--allow-env`) ||
-    flag.startsWith(`--allow-read=`) && flag.slice(`--allow-read=`.length).split(`,`).every(runsAll)
+    flag.startsWith(`--allow-read=`) &&
+      flag.slice(`--allow-read=`.length).split(`,`).every(runsAll) ||
+    flag.startsWith(`--preload=`) && runsAll(flag.slice(`--preload=`.length))
   )
 }
 
