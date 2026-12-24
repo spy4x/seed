@@ -38,6 +38,9 @@ export const PRODUCT_SERVICES: readonly string[] = [
   `admin`,
 ]
 
+/** The pages people open. A failed product start still starts those of them that are not up. */
+export const FRONT_SERVICES: readonly string[] = [`spa`, `mpa`, `admin`]
+
 /** The only flags a staged start understands; anything else runs as one command, as before. */
 const STAGED_FLAGS = [`-d`, `--detach`, `--build`, `--remove-orphans`]
 
@@ -228,19 +231,21 @@ export function networksToRecreate(dryRunOutput: string): string[] {
 }
 
 /**
- * The services of `started` that are not up after a start: no container, or one that is neither
- * running nor finished with exit code 0 (the one-shot `migrate`), or a running one whose health
- * check has not passed (`api (unhealthy)`, `api (starting)`). A service with no health check is up
- * when it runs.
+ * The services of `started` that are not up after a start: no container, or one that is not
+ * running, or a running one whose health check has not passed (`api (unhealthy)`,
+ * `api (starting)`). A service with no health check is up when it runs. Exit code 0 counts as up
+ * for `migrate` and for any service outside `PRODUCT_SERVICES` (one-shots such as `sourcemaps` are
+ * among them); any other product service that exited is not up.
  */
 export function servicesNotUp(started: string[], containers: ProjectContainer[]): string[] {
   return started.flatMap((service) => {
     const own = containers.filter((container) => container.service === service)
     if (own.length === 0) return [`${service} (no container)`]
+    const mayExit = service === `migrate` || !PRODUCT_SERVICES.includes(service)
     const down = own.find((container) =>
       container.state === `running`
         ? container.health !== `` && container.health !== `healthy`
-        : !(container.state === `exited` && container.exitCode === 0)
+        : !(mayExit && container.state === `exited` && container.exitCode === 0)
     )
     return down ? [`${service} (${down.state === `running` ? down.health : down.state})`] : []
   })
