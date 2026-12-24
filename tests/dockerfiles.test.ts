@@ -26,6 +26,9 @@
  * Every `apk add` tries three times, waiting 10 and then 30 seconds, so one transient DNS or
  * Alpine mirror drop does not fail the build.
  *
+ * An image from the base image copies from the build context with `--chown=1000:1000`, so uid 1000
+ * can read the files whatever umask the checkout was made under.
+ *
  * These tests read the Dockerfiles and pin those lines; they do not run them.
  */
 
@@ -647,6 +650,54 @@ Deno.test("a copy is unreadable unless a recursive a+rX chmod names it or the co
     COPY --from=build /app/app/secret /etc/secret
     COPY --from=build --chmod=755 /app/app/start.sh /docker-entrypoint.d/start.sh
   `)).toEqual([`/app/app/other.conf`, `/app/app/secret`])
+})
+
+/**
+ * The `COPY` and `ADD` instructions that take files from the build context without
+ * `--chown=1000:1000`; one with `--from` takes them from another stage or image.
+ */
+export function copiesWithoutOwner(dockerfile: string): string[] {
+  return instructions(dockerfile).filter((line) => {
+    const flags = /^(?:COPY|ADD)\s+((?:--\S+\s+)*)/i.exec(line)?.[1].split(/\s+/)
+    return flags !== undefined && !flags.some((flag) => flag.startsWith(`--from=`)) &&
+      !flags.includes(`--chown=1000:1000`)
+  })
+}
+
+Deno.test("every image from the base image gives its user the files it copies from the checkout", async () => {
+  const checked: string[] = []
+  const unowned: string[] = []
+  for (const path of await dockerfiles()) {
+    const text = await read(path)
+    if (!usesBaseImage(text)) continue
+    checked.push(path)
+    unowned.push(...copiesWithoutOwner(text).map((line) => `${path}: ${line}`))
+  }
+  // With no image found, nothing above would be checked.
+  expect(checked).toEqual(BASE_IMAGE_DOCKERFILES)
+  expect(
+    unowned,
+    `A container running as uid 1000 can read its source even from a checkout made under umask 077 (tests/dockerfiles.test.ts); add --chown=1000:1000 to each instruction below.`,
+  ).toEqual([])
+})
+
+Deno.test("a copy from the checkout is unowned without --chown=1000:1000, and one from a stage is not", () => {
+  expect(copiesWithoutOwner(`
+    COPY . .
+    COPY --chown=1000:1000 . .
+    COPY --from=build /app/dist /srv
+    COPY --link --from=build --chmod=755 /app/start.sh /start.sh
+    COPY --chown=0:0 libs libs
+    ADD archive.tar /app
+    COPY --link --chown=1000:1000 apps apps
+    copy i18n i18n
+    # COPY ignored ignored
+  `)).toEqual([
+    `COPY . .`,
+    `COPY --chown=0:0 libs libs`,
+    `ADD archive.tar /app`,
+    `copy i18n i18n`,
+  ])
 })
 
 Deno.test("the search for Dockerfiles stays out of git's folder, installed packages and the stack's data", () => {
