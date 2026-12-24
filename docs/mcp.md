@@ -24,7 +24,7 @@ account has none, so add one first in **Profile → Security**.
 3. Check that the page sends you back to `claude.ai` and that you started this yourself. Choose the
    group if you have several. The access starts as _Read only_: choose _Read and write_ only if the
    assistant should create and change notes.
-4. Type your password, and your one-time code if you use one, then choose **Approve**.
+4. Type your password, and your one-time code if you use one, then choose **Approve access**.
 
 You land in claude.ai, connected. The approval ends after 90 days, and earlier when you revoke it in
 **Profile → API tokens**, change your password or leave the group. The list shows it as `claude.ai`,
