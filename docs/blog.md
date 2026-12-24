@@ -452,8 +452,9 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   Only operator video details include `review`. It is `null` for a Short or a cut without a review.
   Upload-token summaries omit the field.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
-  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
-  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/cut-captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`. The
+  address is not `captions` because it would take over the operator's upload below.
   `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
   (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
   most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
