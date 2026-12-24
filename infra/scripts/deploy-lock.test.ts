@@ -138,7 +138,7 @@ echo "end $RUN \${0##*/}" >>"${logFile}"
     } finally {
       // Lets every fake command end, the ones a killed deploy left behind too.
       await release()
-      // A test that passed has seen its deploys end; a failed one may leave one waiting on the lock.
+      // A passing test has seen its deploys end; a failed one may leave one waiting on the lock.
       for (const { child } of started) {
         try {
           child.kill("SIGKILL")
