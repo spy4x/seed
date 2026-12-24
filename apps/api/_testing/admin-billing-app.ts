@@ -5,6 +5,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingCustomer,
   type AdminBillingGift,
+  type AdminReferrals,
   BillingPeriod,
   BillingStatus,
   PRO_PLAN_ID,
@@ -90,6 +91,7 @@ interface Setup {
   stored?: AdminBillingRecord
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
+  referrals?: AdminReferrals
   /** The claim's token; by default the fake hands `CLAIM_TOKEN` to `Claimed` and `Retry`. */
   token?: string | null
   /** A store write that throws, as a lost database connection would. */
@@ -131,6 +133,12 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
         ? Promise.reject(new Error(`connection lost`))
         : (audits.push(row), Promise.resolve(true)),
     gift: () => Promise.resolve(setup.gift ?? null),
+    referrals: (groupId) =>
+      Promise.resolve(
+        groupId === GROUP && setup.referrals
+          ? setup.referrals
+          : { referredBy: null, referrals: [] },
+      ),
     give: (gift) => (
       calls.push([`give`, gift]),
         setup.throws === `give`

@@ -395,6 +395,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "Нет данных",
   "AdminBillingCustomer.ownerEmail": "E-mail владельца",
   "AdminBillingCustomer.group": "Группа",
+  "AdminReferrals.title": "Рефералы",
+  "AdminReferrals.referredBy": "Пригласила группа",
+  "AdminReferrals.empty": "Рефералов пока нет.",
+  "AdminReferrals.pending": "Ожидает",
+  "AdminReferrals.rewarded": "Награждён",
+  "AdminReferrals.refused": "Отклонён",
+  "AdminReferrals.revoked": "Отозван",
   "AdminBillingCustomer.history": "История оплаты",
   "AdminBillingCustomer.nothingRecorded": "Записей нет.",
   "AdminBillingCustomer.historyNote":
@@ -1751,6 +1758,12 @@ export default {
     "few": "Предыдущие {count} дня",
     "many": "Предыдущие {count} дней",
     "other": "Предыдущие {count} дня",
+  },
+  "AdminStats.partialWeek": {
+    "one": "Последняя точка охватывает только {count} день.",
+    "few": "Последняя точка охватывает только {count} дня.",
+    "many": "Последняя точка охватывает только {count} дней.",
+    "other": "Последняя точка охватывает только {count} дня.",
   },
   "AdminStats.chartLabel": {
     "one": "Визиты за последний {count} день",

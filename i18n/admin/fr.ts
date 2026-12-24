@@ -392,6 +392,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "Non enregistré",
   "AdminBillingCustomer.ownerEmail": "Adresse e-mail du propriétaire",
   "AdminBillingCustomer.group": "Groupe",
+  "AdminReferrals.title": "Parrainages",
+  "AdminReferrals.referredBy": "Parrainé par",
+  "AdminReferrals.empty": "Aucun parrainage pour l’instant.",
+  "AdminReferrals.pending": "En attente",
+  "AdminReferrals.rewarded": "Récompensé",
+  "AdminReferrals.refused": "Refusé",
+  "AdminReferrals.revoked": "Révoqué",
   "AdminBillingCustomer.history": "Historique de facturation",
   "AdminBillingCustomer.nothingRecorded": "Rien d’enregistré.",
   "AdminBillingCustomer.historyNote":
@@ -1731,6 +1738,11 @@ export default {
     "one": "La période précédente ({count} jour)",
     "many": "Les {count} jours précédents",
     "other": "Les {count} jours précédents",
+  },
+  "AdminStats.partialWeek": {
+    "one": "Le dernier point ne couvre que {count} jour.",
+    "many": "Le dernier point ne couvre que {count} jours.",
+    "other": "Le dernier point ne couvre que {count} jours.",
   },
   "AdminStats.chartLabel": {
     "one": "Visites, sur {count} jour",

@@ -1860,6 +1860,33 @@ CREATE TABLE billing_gifts (
 -- At most one gift per group that is not ended.
 CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;
 
+-- A group's referral link, `/r/<code>` on the web app, made the first time someone who manages the
+-- group's billing opens its Billing tab. The code only says which group a sign-up came through.
+-- See migration 2027_01_26_0007_referrals.sql.
+CREATE TABLE referral_links (
+    group_id UUID PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
+    code UUID NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+-- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
+-- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
+-- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
+-- 2027_01_26_0007_referrals.sql.
+CREATE TABLE referrals (
+    id UUID PRIMARY KEY,
+    referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    referred_group_id UUID NOT NULL UNIQUE REFERENCES groups(id) ON DELETE CASCADE,
+    status SMALLINT NOT NULL,
+    status_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT referrals_not_self_check CHECK (referrer_group_id <> referred_group_id),
+    CONSTRAINT referrals_status_check CHECK (status IN (1, 2, 3, 4))
+);
+
+-- The admin app lists a group's referrals by date.
+CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at);
+
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
 -- migration 2027_01_09_0001_blog_comments.sql.
 CREATE TABLE blog_comments (
@@ -2041,3 +2068,15 @@ CREATE INDEX idx_feedback_replies_feedback ON feedback_replies (feedback_id, cre
 
 -- Clear the operator reference when an account is deleted.
 CREATE INDEX idx_feedback_replies_sent_by ON feedback_replies (sent_by) WHERE sent_by IS NOT NULL;
+
+-- MCP_OAUTH_POSTGRES_SCHEMA from @spy4x/server/mcp-oauth/postgres-store.
+CREATE TABLE IF NOT EXISTS mcp_oauth (
+    kind text NOT NULL,
+    key text NOT NULL,
+    payload text NOT NULL,
+    expires_at bigint NOT NULL,
+    grant_id text,
+    PRIMARY KEY (kind, key)
+);
+CREATE INDEX IF NOT EXISTS mcp_oauth_expiry ON mcp_oauth (expires_at);
+CREATE INDEX IF NOT EXISTS mcp_oauth_grant ON mcp_oauth (grant_id) WHERE grant_id IS NOT NULL;

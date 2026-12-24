@@ -377,6 +377,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "記録なし",
   "AdminBillingCustomer.ownerEmail": "オーナーのメールアドレス",
   "AdminBillingCustomer.group": "グループ",
+  "AdminReferrals.title": "紹介",
+  "AdminReferrals.referredBy": "紹介元",
+  "AdminReferrals.empty": "紹介はまだありません。",
+  "AdminReferrals.pending": "保留中",
+  "AdminReferrals.rewarded": "特典付与済み",
+  "AdminReferrals.refused": "却下",
+  "AdminReferrals.revoked": "取り消し",
   "AdminBillingCustomer.history": "請求履歴",
   "AdminBillingCustomer.nothingRecorded": "記録はありません。",
   "AdminBillingCustomer.historyNote":
@@ -1568,6 +1575,9 @@ export default {
   "AdminStats.allSources": "すべてのソース",
   "AdminStats.previousSeries": {
     "other": "前の{count}日間",
+  },
+  "AdminStats.partialWeek": {
+    "other": "最後の点は{count}日分しか含みません。",
   },
   "AdminStats.chartLabel": {
     "other": "訪問（過去{count}日間）",

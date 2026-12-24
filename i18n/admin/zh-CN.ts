@@ -366,6 +366,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "未记录",
   "AdminBillingCustomer.ownerEmail": "所有者邮箱",
   "AdminBillingCustomer.group": "群组",
+  "AdminReferrals.title": "推荐",
+  "AdminReferrals.referredBy": "推荐方",
+  "AdminReferrals.empty": "还没有推荐。",
+  "AdminReferrals.pending": "待处理",
+  "AdminReferrals.rewarded": "已奖励",
+  "AdminReferrals.refused": "已拒绝",
+  "AdminReferrals.revoked": "已撤销",
   "AdminBillingCustomer.history": "账单记录",
   "AdminBillingCustomer.nothingRecorded": "暂无记录。",
   "AdminBillingCustomer.historyNote":
@@ -1491,6 +1498,9 @@ export default {
   "AdminStats.allSources": "所有来源",
   "AdminStats.previousSeries": {
     "other": "前 {count} 天",
+  },
+  "AdminStats.partialWeek": {
+    "other": "最后一个点只涵盖 {count} 天。",
   },
   "AdminStats.chartLabel": {
     "other": "访问，最近 {count} 天",
