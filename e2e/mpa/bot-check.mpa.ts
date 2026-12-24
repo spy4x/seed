@@ -275,6 +275,20 @@ test("holds a press made during that wait, then sends it once and the mail goes 
   await expectConfirmMail(request, address)
 })
 
+test("drops a press held during that wait once the visitor changes the address again", async ({ context, page }) => {
+  const posts = subscribePosts(page)
+  await heldHandOff(context, page, email())
+
+  expect(await passEarly(page, true)).toBe(false)
+  await page.locator("[data-e2e=subscribe-email]").fill(email())
+
+  // Past the moment the held press falls due.
+  await page.waitForTimeout(2_500)
+  expect(posts.length).toBe(1)
+  await press(page)
+  expect(posts.length).toBe(2)
+})
+
 test("does not send again when Back returns to the hand-off page", async ({ context, page }) => {
   await heldHandOff(context, page, email())
   expect(await pass(page)).toBe(1)

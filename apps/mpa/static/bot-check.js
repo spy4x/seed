@@ -12,10 +12,11 @@
     if (performance.getEntriesByType("navigation")[0]?.type === "back_forward") return
     const form = document.querySelector(".cf-turnstile").closest("form")
     const email = form.elements.namedItem("email")
-    let pressed = false
+    // The address the visitor last sent, here or in the first form.
+    let sent = email.defaultValue
     const send = () => {
       // Not an address the visitor is changing, which may be half typed: the button sends it.
-      if (pressed || email.value === email.defaultValue) form.requestSubmit()
+      if (email.value === sent) form.requestSubmit()
     }
     // The API mails nothing for a form ticket under two seconds old (SUBSCRIBE_TICKET_MIN_AGE_MS).
     // The ticket came with the page before this one, so it is older than this page.
@@ -24,7 +25,7 @@
     // A press meanwhile would mail nothing either: it is sent when the wait ends.
     const hold = (event) => {
       event.preventDefault()
-      pressed = true
+      sent = email.value
     }
     form.addEventListener("submit", hold)
     setTimeout(() => {
