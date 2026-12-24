@@ -9,7 +9,8 @@ folder at the repository root as its own workflow and runs them at the same time
 checkout with its own services, with no setting to change in its web interface. Every product copied
 from the template gets the pipeline the moment its repository is activated in Woodpecker. They
 report `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` on a pull request, and branch
-protection requires both.
+protection requires both. In `spy4x/seed` itself, a pull request's `browser` and `e2e-smoke` run
+[on GitHub](#the-browser-steps-on-github).
 
 `ci.yml` runs on every pull request, every push to `main` and every release tag `v<digit>*`.
 It also runs nightly on `main` (below). `ci-browser.yml` runs on each except pushes to `main`. A tag
@@ -345,6 +346,24 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
 4. Check that a pull request without `[WIP]` in its title shows both statuses,
    `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` (`gh pr checks <number>`).
 5. In the forge's branch protection of `main`, require both statuses.
+
+## The browser steps on GitHub
+
+For a pull request of `spy4x/seed`, `browser` and `e2e-smoke` run in GitHub Actions
+(`.github/workflows/browser.yml`), free for a public repository, instead of Woodpecker: the pull
+request conditions of those two steps in `ci-browser.yml` carry `CI_REPO != "spy4x/seed"`.
+`lighthouse`, tags and the nightly run stay on Woodpecker, and `ci/woodpecker/pr/ci-browser` still
+reports.
+
+The GitHub jobs `browser-pages` and `e2e-smoke` run the same commands in the same images, and
+`tests/github-browser-workflow.test.ts` fails when they drift. `infra/scripts/browser-plan.ts`
+skips a job when no changed file is in its step's `path` list in `ci-browser.yml`; a change to the
+workflow or the planner runs both. The job `browser` fails unless each one passed or was not needed:
+require it in branch protection beside the two Woodpecker statuses. The workflow runs on a `[WIP]`
+pull request too.
+
+A product keeps these steps on Woodpecker. What it does with the workflow:
+[Products built on Seed](products.md#the-github-browser-workflow).
 
 ## Releases
 

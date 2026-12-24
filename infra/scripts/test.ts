@@ -66,6 +66,7 @@ export const GROUPS: TestGroup[] = [
       `apps/healthcheck.test.ts`,
       `libs`,
       `e2e/fixtures`,
+      `docs/screenshots`,
     ],
     ignore: TIMING_SENSITIVE,
   },
@@ -190,7 +191,14 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
       `infra/scripts/test-capture.test.ts`,
+      `infra/scripts/browser-plan.test.ts`,
     ],
+  },
+  // Plans the GitHub browser jobs in a git repository of its own in a temp folder, and runs the
+  // script of the workflow's required check.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
+    paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline.
   {
