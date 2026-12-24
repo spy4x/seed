@@ -251,8 +251,9 @@ function lockOf(home: string, server: string, path: string): string {
 }
 
 Deno.test("every way of writing one app directory gives one lock file", () => {
-  const [first, ...rest] = ["app", "~/app/", "app/"].map((path) => lockOf("/home/a", "h", path))
-  expect(rest).toEqual([first, first])
+  const [first, ...rest] = ["app", "~/app/", "app/", "./app", "~/./app", "x/..//app"]
+    .map((path) => lockOf("/home/a", "h", path))
+  expect(rest).toEqual(rest.map(() => first))
   expect(first.startsWith("/home/a/.local/state/seed-deploy/")).toBe(true)
 })
 
@@ -276,6 +277,22 @@ Deno.test("a deploy that waited too long names the lock file and what to check",
       expect(message).toContain(path)
       expect(message).toContain("Check for a hung `deno task deploy` process")
     })
+  })
+})
+
+Deno.test("a deploy whose wait ran out while its timers were late does not run", async () => {
+  await inScratch(async (home) => {
+    const path = lockOf(home, "h", "app")
+    let waited: Promise<string> | undefined
+    await withDeployLock(path, async () => {
+      waited = withDeployLock(path, () => Promise.resolve("ran"), SHORT)
+        .catch((err: Error) => err.message)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      // Blocks the event loop past the deadline, as a loaded machine can.
+      const late = performance.now() + 2 * SHORT.waitMs
+      while (performance.now() < late);
+    })
+    expect(await waited).toContain("Another deploy has held")
   })
 })
 

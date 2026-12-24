@@ -10,7 +10,8 @@
  */
 
 import { join } from "@std/path"
-import { retry, RetryError } from "@std/async/retry"
+import { normalize } from "@std/path/posix"
+import { retry } from "@std/async/retry"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { FileLock, LockUnavailableError } from "@spy4x/platform/server/file-lock"
 import { log } from "./+lib.ts"
@@ -23,10 +24,10 @@ export interface DeployTarget {
 
 /**
  * The lock file of `target`. It lives in the user's state folder, not in the checkout, because two
- * worktrees of one app deploy to the same directory on the server.
+ * worktrees of one app deploy to the same directory on the server. `./app` and `app` are one lock.
  */
 export function deployLockPath(home: string, target: DeployTarget): string {
-  const name = encodeURIComponent(`${target.server}:${target.path}`)
+  const name = encodeURIComponent(`${target.server}:${normalize(target.path)}`)
   return join(home, ".local/state/seed-deploy", `${name}.lock`)
 }
 
@@ -44,34 +45,35 @@ export async function withDeployLock<T>(
 ): Promise<T> {
   const lock = new FileLock({ fs: denoFileSystem, path })
   const minutes = waitMs / 60_000
+  const deadline = performance.now() + waitMs
   let announced = false
-  try {
-    await retry(() => lock.acquire(), {
-      maxAttempts: Math.ceil(waitMs / intervalMs) + 1,
-      minTimeout: intervalMs,
-      maxTimeout: intervalMs,
-      multiplier: 1,
-      jitter: 0,
-      isRetriable: (err) => {
-        if (!(err instanceof LockUnavailableError)) return false
-        if (!announced) {
-          log(
-            `Another deploy of this app is running, waiting for it to finish ` +
-              `(up to ${minutes} minutes).`,
-          )
-        }
-        announced = true
-        return true
-      },
-    })
-  } catch (err) {
-    if (!(err instanceof RetryError)) throw err
-    throw new Error(
-      `Another deploy has held ${path} for ${minutes} minutes. ` +
-        `Check for a hung \`deno task deploy\` process.`,
-      { cause: err },
-    )
-  }
+  await retry(() => {
+    // By the clock, not by attempts: a loaded machine makes the attempts late.
+    if (announced && performance.now() >= deadline) {
+      throw new Error(
+        `Another deploy has held ${path} for ${minutes} minutes. ` +
+          `Check for a hung \`deno task deploy\` process.`,
+      )
+    }
+    return lock.acquire()
+  }, {
+    maxAttempts: Number.MAX_SAFE_INTEGER,
+    minTimeout: intervalMs,
+    maxTimeout: intervalMs,
+    multiplier: 1,
+    jitter: 0,
+    isRetriable: (err) => {
+      if (!(err instanceof LockUnavailableError)) return false
+      if (!announced) {
+        log(
+          `Another deploy of this app is running, waiting for it to finish ` +
+            `(up to ${minutes} minutes).`,
+        )
+      }
+      announced = true
+      return true
+    },
+  })
   try {
     return await body()
   } finally {
