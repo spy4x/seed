@@ -350,6 +350,63 @@ describe("first-steps tour", () => {
     }
   })
 
+  for (
+    const [index, place] of [
+      [0, "Notes"],
+      [1, "Groups"],
+      [2, "Notifications"],
+      [3, "Account"],
+    ] as const
+  ) {
+    it(`leaves focus on the target after Go to ${place}, also when the end is not saved`, async () => {
+      const shell = window.document.createElement("div") as unknown as HTMLElement
+      shell.innerHTML =
+        `<nav data-e2e="rail-shell-rail"><a href="/notes">Notes</a><a href="/groups">Groups</a></nav>` +
+        `<div data-e2e="rail-shell-bottom"><a href="/notifications">Notifications</a>` +
+        `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button></div>`
+      window.document.body.appendChild(shell as never)
+      const target = shell.querySelector<HTMLElement>(TOUR_STEPS[index].target as string)!
+      // happy-dom lays nothing out; the tour names only a target that has a box.
+      target.getBoundingClientRect = () => ({ width: 48, height: 48 }) as DOMRect
+      let clicks = 0
+      target.addEventListener("click", (event) => {
+        clicks++
+        event.preventDefault()
+      })
+      try {
+        const { calls, update } = await mount()
+        control("Take the tour").focus()
+        await update({ tourOpen: true, tourIndex: index })
+
+        await press(`Go to ${place}`)
+        expect(clicks).toBe(1)
+        expect(calls.log).toEqual(["tour end"])
+        await update({ tourOpen: false, tourOffered: false })
+        expect(document.activeElement === target).toBe(true)
+
+        await update({ tourOffered: true, error: "Try again later" })
+        expect(document.activeElement === target).toBe(true)
+      } finally {
+        shell.remove()
+      }
+    })
+  }
+
+  it("draws no Go to button for a target that has no box", async () => {
+    const rail = window.document.createElement("nav")
+    rail.setAttribute("data-e2e", "rail-shell-rail")
+    rail.innerHTML = `<a href="/groups">Groups</a>`
+    window.document.body.appendChild(rail)
+    try {
+      await mount({ tourOpen: true, tourIndex: 1 })
+      const goTo = all("button").filter((b) => b.textContent?.trim().startsWith("Go to"))
+      expect(goTo.length).toBe(0)
+      expect(control("Next").textContent).toContain("Next")
+    } finally {
+      rail.remove()
+    }
+  })
+
   it("keeps focus on the card's heading when the offer comes back because the end was not saved", async () => {
     const { update } = await mount({ tourOpen: true })
     await press("Skip tour")
