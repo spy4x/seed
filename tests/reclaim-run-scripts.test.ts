@@ -32,11 +32,12 @@ const LEAK = `leak=closed
 for fd in /proc/$$/fd/*; do [ "$fd" -ef "$D/lock" ] && leak=leak; done`
 
 /**
- * One line per call in `engine`, tab-separated: the descriptor check, then the arguments. `ps`
- * lists a container of a finished run and one of a live run.
+ * One line per call in `engine`, in one write so that calls at the same time never share a line.
+ * Tab-separated: the descriptor check, then the arguments. `ps` lists a container of a finished run
+ * and one of a live run.
  */
 const ENGINE = `${LEAK}
-printf '%s\\t' "$leak" "$@" >>"$D/engine"; echo >>"$D/engine"
+line=$(printf '%s\\t' "$leak" "$@"); echo "$line" >>"$D/engine"
 case "$1" in
   ps) [ ! -e "$D/fail-ps" ] || exit 1; printf 'done\\nlive\\n' ;;
   inspect) source "$D/repo/infra/scripts/e2e-local-reclaim.sh"
@@ -47,7 +48,7 @@ esac`
 
 /** One line per call in `deno`: descriptor check, run mark, API_HOST, arguments. */
 const DENO = `${LEAK}
-printf '%s\\t' "$leak" "\${${MARK}-}" "\${API_HOST-}" "$*" >>"$D/deno"; echo >>"$D/deno"
+line=$(printf '%s\\t' "$leak" "\${${MARK}-}" "\${API_HOST-}" "$*"); echo "$line" >>"$D/deno"
 case "$*" in
   hold) echo $$ >>"$D/pids"; echo started; exec sleep 30 ;;
   *"stack-database.ts create"*) [ ! -e "$D/no-database" ] || exit 1; echo stack_db ;;
@@ -264,6 +265,20 @@ Deno.test(`e2e/mpa/run.sh removes a finished run's folders and calls no engine`,
     expect(await calls(`engine`)).toEqual([])
   })
 })
+
+for (const script of [SPA, MPA]) {
+  Deno.test(`${script.path} reclaims also when a killed run left its vapid.json`, async () => {
+    await withCheckout(async ({ dir, command, leftover }) => {
+      await Deno.writeTextFile(`${dir}/repo/vapid.json`, ``)
+      const result = await finish(command(script))
+      expect(result.code, result.stderr).toBe(1)
+      expect(
+        await leftover(),
+        `${script.path}: call e2e_local_reclaim before the vapid.json check, which ends the run.`,
+      ).toBe(false)
+    })
+  })
+}
 
 Deno.test(`e2e/spa/run.sh with SPA_SERVER=nginx reclaims without a container engine`, async () => {
   await withCheckout(async ({ dir, command, calls, leftover }) => {

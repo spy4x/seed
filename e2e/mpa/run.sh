@@ -27,6 +27,12 @@ SPA_PORT=${SPA_PORT:-8002}
 SITE_PORT=$SPA_PORT
 export FRONT_PORT API_PORT MPA_PORT SPA_PORT SITE_PORT
 
+source infra/scripts/close-fds.sh
+source infra/scripts/e2e-local-reclaim.sh
+RUN_ID="$$-$RANDOM"
+# What killed runs left; this run uses no container engine.
+e2e_local_reclaim "" "$PWD/e2e/results"
+
 # The API and the worker read vapid.json from their working directory. Reuse existing keys; never
 # replace them, and
 # never leave a file in infra/configs/ that was not there. Checked before the trap below, which
@@ -35,12 +41,6 @@ if [ -e vapid.json ]; then
   echo "vapid.json exists in the repository root; move it away first"
   exit 1
 fi
-
-source infra/scripts/close-fds.sh
-source infra/scripts/e2e-local-reclaim.sh
-RUN_ID="$$-$RANDOM"
-# What killed runs left; this run uses no container engine.
-e2e_local_reclaim "" "$PWD/e2e/results"
 
 SCRATCH=$(mktemp -d)
 PIDS=()
