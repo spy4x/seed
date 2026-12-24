@@ -156,7 +156,21 @@ Deno.test("a person holds at most the cap of credentials, even when creates race
         VALUES (${uuidV7()}, ${ada.userId}, 'Filler', ${REDIRECT}, ${"0".repeat(64)})
       `
     }
-    const answers = await Promise.all(Array.from({ length: 4 }, () => refused(app, ada)))
+    // No insert gets through until every create waits: without the person's lock, each of them has
+    // counted the same nine by then.
+    const answers = await sql.begin(async (tx) => {
+      await tx`LOCK TABLE app_credentials IN SHARE MODE`
+      const creates = Array.from({ length: 4 }, () => refused(app, ada))
+      for (let tries = 0;; tries++) {
+        const [{ waiting }] = await sql<{ waiting: number }[]>`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+        `
+        if (waiting === creates.length) return { creates }
+        if (tries > 1000) throw new Error("the creates never all waited for a lock")
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+    }).then(({ creates }) => Promise.all(creates))
     expect(answers.map(([status]) => status).sort()).toEqual([201, 409, 409, 409])
     expect(answers.find(([status]) => status === 409)![1]).toBe("TOO_MANY_CREDENTIALS")
     expect((await written(sql)).rows).toBe(APP_CREDENTIALS_MAX)
