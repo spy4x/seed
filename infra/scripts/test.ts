@@ -173,7 +173,13 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
+      `infra/scripts/deploy-lock.test.ts`,
     ],
+  },
+  // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write=tests`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    paths: [`infra/scripts/deploy-lock.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline.
   {
