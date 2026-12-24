@@ -319,9 +319,10 @@ container networks n1 "$dead-1" "$E2E_OWNER"
 e2e_local_reclaim "$DIR/bin/engine" "$DIR/results"
 tr '\\n' ' ' <"$DIR/bin/deadlines"
 `)
-  expect(out, rule(`30 s for a call, 60 s to remove, 120 s to prune.`)).toBe(
-    `30 30 60 30 30 120 30 30 60 `,
-  )
+  expect(out, rule(`30 s a call, 60 s to remove or to prune networks, 120 s to prune images.`))
+    .toBe(
+      `30 30 60 30 30 120 30 30 60 `,
+    )
 })
 
 Deno.test(`without an engine, none is called`, async () => {
