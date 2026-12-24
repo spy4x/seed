@@ -312,15 +312,14 @@ Deno.test("the website's production image fetches esbuild in three attempts righ
   expect(lines[build - 1]).toBe(`${RETRIED_ESBUILD_FETCH} && rm /tmp/esbuild-fetch.js`)
 })
 
-/** The shell lines of every step of a pipeline, comments dropped, by step name. */
+/** The shell lines of every step of a pipeline, read as {@link instructions} does, by step name. */
 async function stepLines(file: string): Promise<[step: string, lines: string[]][]> {
   const { steps } = parse(await read(`.woodpecker/${file}`)) as {
     steps: Record<string, { commands?: string[] }>
   }
   return Object.entries(steps).map(([step, { commands = [] }]) => [
     step,
-    commands.flatMap((block) => block.split(`\n`)).map((line) => line.trim())
-      .filter((line) => line !== `` && !line.startsWith(`#`)),
+    commands.flatMap(instructions),
   ])
 }
 
