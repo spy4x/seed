@@ -202,9 +202,9 @@ card shows "Sign-up" as "Open to anyone" or "By invitation only".
 
 Every deploy applies pending migrations before the API and the worker start, and a failed migration
 fails the deploy. `deno task compose logs migrate` on the server shows what it did. The deploy also
-creates the web push keys when they are missing. Deploys of one app from one machine and user run one
-at a time: a second waits up to 30 minutes, then runs. A killed deploy's lock frees itself. A deploy
-from another machine is not covered.
+creates the web push keys when they are missing. Deploys of one app from one machine and user run
+one at a time: a second waits up to 30 minutes, then runs. A killed deploy's lock frees itself. A
+deploy from another machine is not covered.
 
 The proxy asks Let's Encrypt for each host's certificate as soon as it starts. When a host still
 shows a self-signed certificate after a few minutes, see [HTTPS certificates](certificates.md).

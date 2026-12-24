@@ -138,6 +138,14 @@ echo "end $RUN \${0##*/}" >>"${logFile}"
     } finally {
       // Lets every fake command end, the ones a killed deploy left behind too.
       await release()
+      // A test that passed has seen its deploys end; a failed one may leave one waiting on the lock.
+      for (const { child } of started) {
+        try {
+          child.kill("SIGKILL")
+        } catch {
+          // It ended already.
+        }
+      }
       await Promise.all(started.map((running) => running.done))
       await waitFor("every fake command to end", async () => {
         const lines = await log()
@@ -148,10 +156,19 @@ echo "end $RUN \${0##*/}" >>"${logFile}"
   })
 }
 
+/** A deploy that holds the lock: its fake first step runs until the release. */
+async function startHolding(sandbox: Sandbox): Promise<Running> {
+  const first = sandbox.deploy("first", true)
+  let exited = false
+  first.done.then(() => exited = true)
+  await waitFor("its first step", async () => exited || (await sandbox.log()).length > 0)
+  expect(exited, first.output()).toBe(false)
+  return first
+}
+
 /** The first deploy holds the lock in its first step, and the second has printed that it waits. */
 async function startTwo(sandbox: Sandbox): Promise<[Running, Running]> {
-  const first = sandbox.deploy("first", true)
-  await waitFor("the first deploy's first step", async () => (await sandbox.log()).length > 0)
+  const first = await startHolding(sandbox)
   const second = sandbox.deploy("second")
   let exited = false
   second.done.then(() => exited = true)
@@ -174,8 +191,7 @@ Deno.test("a second deploy of an app waits for the running one, then succeeds", 
 
 Deno.test("a deploy killed while it holds the lock does not block the next one", async () => {
   await inSandbox(async (sandbox) => {
-    const first = sandbox.deploy("first", true)
-    await waitFor("the first deploy's first step", async () => (await sandbox.log()).length > 0)
+    const first = await startHolding(sandbox)
     first.child.kill("SIGKILL")
     await first.child.status
     const next = sandbox.deploy("next")
