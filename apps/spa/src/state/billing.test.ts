@@ -68,6 +68,7 @@ const billingJson = {
   seatPrice: { seats: 3, amount: 900, currency: "EUR", period: 1 },
   period: 1,
   gift: null,
+  referralCode: null,
 }
 
 describe("billing store", () => {

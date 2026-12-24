@@ -77,6 +77,7 @@ const detail: AdminGroupDetail = {
   },
   counts: { notes: 0, deletedNotes: 0, tags: 0, pendingInvitations: 0, files: 0, fileBytes: 0 },
   billing: null,
+  referrals: { referredBy: null, referrals: [] },
   members: [{
     ...ada,
     role: GroupRole.OWNER,

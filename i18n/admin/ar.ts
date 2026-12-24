@@ -399,6 +399,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "غير مسجَّل",
   "AdminBillingCustomer.ownerEmail": "بريد المالك الإلكتروني",
   "AdminBillingCustomer.group": "المجموعة",
+  "AdminReferrals.title": "الإحالات",
+  "AdminReferrals.referredBy": "أحالتها",
+  "AdminReferrals.empty": "لا توجد إحالات بعد.",
+  "AdminReferrals.pending": "قيد الانتظار",
+  "AdminReferrals.rewarded": "مُكافأة",
+  "AdminReferrals.refused": "مرفوضة",
+  "AdminReferrals.revoked": "ملغاة",
   "AdminBillingCustomer.history": "سجل الفوترة",
   "AdminBillingCustomer.nothingRecorded": "لم يُسجَّل شيء.",
   "AdminBillingCustomer.historyNote":
@@ -1805,6 +1812,14 @@ export default {
     "few": "الأيام الـ{count} السابقة",
     "many": "الـ{count} يومًا السابقة",
     "other": "الـ{count} يوم السابقة",
+  },
+  "AdminStats.partialWeek": {
+    "zero": "النقطة الأخيرة تغطي {count} يوم فقط.",
+    "one": "النقطة الأخيرة تغطي يومًا واحدًا فقط.",
+    "two": "النقطة الأخيرة تغطي يومين فقط.",
+    "few": "النقطة الأخيرة تغطي {count} أيام فقط.",
+    "many": "النقطة الأخيرة تغطي {count} يومًا فقط.",
+    "other": "النقطة الأخيرة تغطي {count} يوم فقط.",
   },
   "AdminStats.chartLabel": {
     "zero": "الزيارات، آخر {count} يوم",

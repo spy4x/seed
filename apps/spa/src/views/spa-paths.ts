@@ -52,6 +52,8 @@ export const SPA_ROUTES = {
   "/groups/:groupId/:tab?": { open: false, title: "GroupEditor.title" },
   // An invitation is answered once signed in or signed up.
   "/invite/:token": { open: false, title: "AuthScreen.invitedTitle" },
+  // A referral link: keeps its code for a signed-out visitor's sign-up, which it opens.
+  "/r/:code": { open: true, title: "AuthScreen.signUpTitle" },
   "/notifications": { open: false, title: "NotificationsScreen.title" },
   // `/overview` opens the selected group's overview.
   "/overview": { open: false, title: "OverviewScreen.title" },
@@ -95,8 +97,10 @@ export function isNotesRoute(path: SpaRoutePath): boolean {
 }
 
 /** The routes the router tries, in order: with `notes` off, none of {@link isNotesRoute}. */
-export function spaRoutePaths(notes: boolean): SpaRoutePath[] {
-  return notes ? SPA_ROUTE_PATHS : SPA_ROUTE_PATHS.filter((path) => !isNotesRoute(path))
+export function spaRoutePaths(notes: boolean, referrals = false): SpaRoutePath[] {
+  return SPA_ROUTE_PATHS.filter((path) =>
+    (notes || !isNotesRoute(path)) && (referrals || path !== `/r/:code`)
+  )
 }
 
 /** The first part of a path or pattern: `notes` of `/notes/:noteId`, and `""` of `/`. */
@@ -156,8 +160,11 @@ export function spaPageTitle(
   path: string,
   notes: boolean,
   parser: Parameters<typeof matchRoute>[0],
+  referrals = false,
 ): string {
-  const route = spaRoutePaths(notes).find((pattern) => matchRoute(parser, pattern, path)[0])
+  const route = spaRoutePaths(notes, referrals).find((pattern) =>
+    matchRoute(parser, pattern, path)[0]
+  )
   const key = route && SPA_ROUTES[route].title
   return pageTitle(key && t.t(key))
 }
