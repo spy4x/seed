@@ -65,9 +65,11 @@ when:
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting.
+# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
+# match general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 variables:
   # Markdown that only `check`, Lighthouse and the browser tests read. A pull request that
@@ -558,18 +560,18 @@ services:
     # still creates the user and database from the variables above, and drops to the postgres
     # user itself. Each service sets an `entrypoint` list, never `commands`: a `commands` list runs
     # under a shell that ignores the stop signal, so the run killed the service after 20 s and
-    # showed it failed.
+    # showed it failed. The shell below ends in `exec`, so Postgres gets the signal itself.
+    # The data goes to memory when /dev/shm has 1 GiB free (262144 pages of 4 KiB), else to the
+    # disk: Docker gives 64 MB unless the agent sets WOODPECKER_BACKEND_DOCKER_LIMIT_SHM_SIZE
+    # (docs/woodpecker-ci-setup.md). `tmpfs:` would need a trusted repository. The WAL limit keeps
+    # the log from filling that memory.
     entrypoint:
-      [
-        docker-entrypoint.sh,
-        postgres,
-        -c,
-        fsync=off,
-        -c,
-        synchronous_commit=off,
-        -c,
-        full_page_writes=off,
-      ]
+      - sh
+      - -c
+      - |
+          if [ "$(stat -f -c %a /dev/shm)" -ge 262144 ]; then export PGDATA=/dev/shm/postgres; fi
+          exec docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off \
+            -c full_page_writes=off -c max_wal_size=256MB
   # Snapshots off: the data is thrown away with the run, and a snapshot that fails makes Valkey
   # refuse every write until the next one succeeds. It saved into the workspace, too.
   valkey:

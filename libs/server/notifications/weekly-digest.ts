@@ -6,8 +6,6 @@
  */
 
 import type postgres from "postgres"
-import { type } from "arktype"
-import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   WEEKLY_DIGEST_TOKEN_MAX_LENGTH,
@@ -16,6 +14,11 @@ import {
 } from "@domain/notifications"
 import { enqueueJob } from "../jobs/jobs.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
+import {
+  createUnsubscribeTokens,
+  unsubscribeLink,
+  type UnsubscribeTokens,
+} from "./unsubscribe-tokens.ts"
 
 /** The job that mails one digest. Its aggregate id is a `weekly_digests` row's `id`. */
 export const WEEKLY_DIGEST_MAIL_JOB = `notifications.weekly-digest-mail`
@@ -92,42 +95,22 @@ export async function saveWeeklyDigest(
   return toState(row)
 }
 
-/** The signed-payload purpose of the unsubscribe token: no other token the template signs uses it. */
+/**
+ * The signed-payload purpose of the unsubscribe token: no other token the template signs uses it.
+ * It and the token's version never change, so the links in mails already sent keep working.
+ */
 const TOKEN_PURPOSE = `weekly-digest.unsubscribe`
 
-/** What the token carries: the `users.id` (an `int4`) whose digest it turns off. */
-const tokenPayload = type({ userId: `0 < number.integer <= 2147483647`, "+": `reject` })
-
 /** The signer and checker of digest unsubscribe tokens. */
-export interface WeeklyDigestTokens {
-  /** The token that turns off `userId`'s digest. It never expires. */
-  sign(userId: number): Promise<string>
-  /** The user id `token` turns off, or `null` for a token not signed by any configured secret. */
-  verify(token: string): Promise<number | null>
-}
+export type WeeklyDigestTokens = UnsubscribeTokens
 
-/**
- * The digest's unsubscribe tokens: the user id in a signed payload of their own purpose, so no
- * newsletter token passes for one. Signed with `SUBSCRIBERS_SECRET`; the previous secrets still
- * verify, as the newsletter's do after a rotation. A token names only whose digest to turn off,
- * and turning it off is all it can do.
- */
+/** The digest's unsubscribe tokens: {@link createUnsubscribeTokens} of the digest's purpose. */
 export function createWeeklyDigestTokens(setup: SubscribersSetup): WeeklyDigestTokens {
-  const codecs = [setup.secret, ...setup.previousSecrets].map((secret) =>
-    createSignedPayloadCodec({ secret, purpose: TOKEN_PURPOSE, version: 1, schema: tokenPayload })
-  )
-  return {
-    sign: (userId) => codecs[0].sign({ userId }),
-    async verify(token) {
-      // Capped before any crypto work, as the route caps it before it reads the token.
-      if (token.length > WEEKLY_DIGEST_TOKEN_MAX_LENGTH) return null
-      for (const codec of codecs) {
-        const result = await codec.verify(token)
-        if (result.ok) return result.value.userId
-      }
-      return null
-    },
-  }
+  return createUnsubscribeTokens({
+    setup,
+    purpose: TOKEN_PURPOSE,
+    maxLength: WEEKLY_DIGEST_TOKEN_MAX_LENGTH,
+  })
 }
 
 /**
@@ -136,7 +119,7 @@ export function createWeeklyDigestTokens(setup: SubscribersSetup): WeeklyDigestT
  * to the app's page {@link WEEKLY_DIGEST_UNSUBSCRIBE_PAGE}.
  */
 export function weeklyDigestUnsubscribeLink(webAppUrl: string, token: string): string {
-  return `${webAppUrl}/api/weekly-digest/unsubscribe?${new URLSearchParams({ token })}`
+  return unsubscribeLink(webAppUrl, `/api/weekly-digest/unsubscribe`, token)
 }
 
 /** The app's page that confirms an unsubscribe, with the token in its query (spy4x/seed#1172). */

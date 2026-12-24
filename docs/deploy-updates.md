@@ -41,6 +41,8 @@ The deploy stops when one of the first two is empty.
 
 ## What a deploy does
 
+- It refuses an env file whose `.age` file is newer and holds other values, or cannot be read with
+  your key, and names what differs. Run `deno task env:decrypt`, which overwrites the plain files.
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
   or equals the public value of `infra/envs/.env.example`, or is a service's built-in password
   (`GRAFANA_PASS=admin`), and names each. Keep the example file: the check reads it.
@@ -64,9 +66,16 @@ The deploy stops when one of the first two is empty.
   the database container, Compose stops PgBouncer first and starts it again once Postgres is
   healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
   the deploy.
+- When the product does not start (say the API stops once while it boots), the deploy starts it
+  again every 10 seconds for up to 2 minutes. It does not retry after a failed migration or build.
+  After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
+  admin app on their own, so they are not left down, and the deploy still fails. The same happens in
+  development with `deno task compose up -d`.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
-  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
-  whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
+  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. On Docker only images
+  Compose built are removed, never one pulled by digest, such as those CI uses on the same host.
+  Images of services whose profile is off stay. A failed prune prints a warning and the deploy
+  still succeeds.
 
 - After the start it waits, up to 7 minutes, until the product's health checks stop reporting
   `starting`. A product service that is then `unhealthy` or still `starting` fails the deploy
@@ -109,8 +118,11 @@ Do these once, before or right after its next deploy.
 3. When the deploy stops at "Starting the app" naming a port, something else on the server holds
    it. Set the variable it names, such as `GRAFANA_HOST_PORT`, to a free `127.0.0.1:<port>` and
    deploy again. The new files are on the server, but no container was changed before the stop.
-4. A server that ran an older Postgres stops at "Starting the app" too, and keeps serving. Move
-   the data with `deno task db:upgrade` on the server, as
+   Restart none of them until a deploy succeeds: they still mount the code from the app's
+   directory, so a restart runs the new code on the old image. The containers that deploy creates
+   run the code in their image, so a later stopped deploy leaves them on their old code.
+4. A server that ran an older Postgres stops at "Starting the app" too, in the same state. Move the
+   data with `deno task db:upgrade` on the server, as
    [the Postgres upgrade guide](postgres-upgrade.md) says.
 
 That first deploy also recreates the project's network, so it removes and recreates every container

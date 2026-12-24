@@ -216,6 +216,8 @@ export interface OAuthInternals {
     invitation: string | null | undefined,
     userId: number,
   ): Promise<void>
+  /** Records `firstGroupId` as referred by the link `referral` names, when referrals are on. */
+  recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
   /** A guest's provider link keeps the account, or, when that provider account is taken, offers to switch. */
   guests?: GuestKeeper
 }
@@ -266,7 +268,8 @@ export interface OAuthOperations {
    * clears the sign-up cookie. `null` when nothing waits, or the token is used or expired. The
    * session the browser had before (`current`) ends: the device is the new account's now. Where
    * sign-up is by invitation, `invitation` must admit the provider's verified address, else it
-   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way.
+   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way. A
+   * `referral` code records the new first group as referred.
    *
    * @param firstGroupId The id of the person's first group. Defaults to a new UUID.
    */
@@ -274,6 +277,7 @@ export interface OAuthOperations {
     c: Context,
     current: AppAuthState | null,
     invitation?: string | null,
+    referral?: string | null,
     firstGroupId?: string,
   ): Promise<SignedIn | null>
   /**
@@ -385,6 +389,7 @@ export function createOAuthOperations(
     deviceOf: own.deviceOf,
     auditRow: own.auditRow,
     joinInvitedGroup: own.joinInvitedGroup,
+    recordReferral: own.recordReferral,
     endReplaced: own.endReplaced,
     signInWith,
   })

@@ -2,8 +2,8 @@ import { type Type, type } from "arktype"
 import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import {
-  canMutateNotes,
   canRead,
+  canWrite,
   type GroupImportIssue,
   GroupRole,
   legacyExportColor,
@@ -210,7 +210,7 @@ export function assertCanReadTags(role: GroupRole | null): void {
 /** Throws unless `role` may create, change or delete the group's tags: editor or above. */
 export function assertCanWriteTags(role: GroupRole | null): void {
   assertCanReadTags(role)
-  if (!canMutateNotes(role!)) {
+  if (!canWrite(role!)) {
     throw new TagError("ROLE_INSUFFICIENT", "Only an editor can change tags")
   }
 }

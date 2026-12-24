@@ -151,6 +151,8 @@ export interface SignInOptions {
    * route reads it. Required with `signUp: invite`, whose sign-up accepts the invitation.
    */
   invitationPlan?: (groupId: string) => Promise<InvitationPlan>
+  /** Records a sign-up through a referral link (`BILLING_REFERRALS` with billing on). Left out, off. */
+  referrals?: boolean
 }
 
 /** The sign-in operations the routes call. */
@@ -514,6 +516,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     isRefusal: (error) => error instanceof MissingProfileError,
     joinInvitedGroup: (tx, invitation, userId) =>
       joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
+    recordReferral,
   })
 
   const passkeys = createPasskeyOperations(options.passkeys, {
@@ -543,7 +546,7 @@ export function createSignIn(options: SignInOptions): SignIn {
 
   /**
    * The profile, first group, starter data and `SIGNED_UP` audit row of a new auth user, written
-   * in the sign-up's transaction `tx`.
+   * in the sign-up's transaction `tx`, with the first group's referral when `referral` names one.
    */
   async function createProfile(
     c: Context,
@@ -552,6 +555,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     email: string | null,
     firstGroupId: string,
     language: string | null | undefined,
+    referral: string | null = null,
   ): Promise<User> {
     const user = await tx.user.createForAuthUser(authUserId, {
       firstName: "",
@@ -562,10 +566,21 @@ export function createSignIn(options: SignInOptions): SignIn {
     })
     const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
     await tx.group.createFirst({ id: firstGroupId, name }, user.id)
+    await recordReferral(tx, referral, firstGroupId)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
     await tx.starterData.queue(user.id)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
     return user
+  }
+
+  /**
+   * Records `firstGroupId` as referred by the link with code `referral`, in `tx`. Nothing when
+   * referrals are off or no code came; an unknown code writes nothing either, without an error.
+   */
+  async function recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string) {
+    if (referral !== null && options.referrals) {
+      await tx.billing.recordReferral(referral, firstGroupId)
+    }
   }
 
   /** Sets the cookie of a new session and ends the one the browser held before, if any. */
@@ -599,6 +614,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     guests,
     oauth,
     createProfile,
+    recordReferral,
     assertSignUpAllowed,
     joinInvitedGroup: (tx, invitation, userId) =>
       joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),

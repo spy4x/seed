@@ -110,6 +110,16 @@ describe(`feedHtml`, () => {
     )
   })
 
+  it(`makes both addresses of a linked picture absolute`, () => {
+    const html = `<a href="/shots/a.png"><img src="/shots/a.png" alt="A"></a>`
+    const { parts } = resolveBody([{ kind: `html`, html }], [], figures)
+
+    expect(feedHtml(parts, `https://www.example.com/blog/a`, t)).toBe(
+      `<a href="https://www.example.com/shots/a.png">` +
+        `<img src="https://www.example.com/shots/a.png" alt="A"></a>`,
+    )
+  })
+
   it(`makes every relative link and image address absolute, and leaves the rest of the HTML alone (#416)`, () => {
     const html = `<p>See <a href="/docs/x" title="T">docs</a>, <a href="#part">this</a>, ` +
       `<a href="other-post">that</a>, <a href="https://example.org/a?b=1&amp;c=2">out</a> and ` +

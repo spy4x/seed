@@ -614,6 +614,7 @@ export default {
   },
   "GroupMembers.you": "вы",
   "GroupMembers.guest": "Гость",
+  "GroupMembers.waitingForDeletion": "Ожидает удаления",
   "GroupMembers.lastSeen": "Последний визит: <value>{when}</value>",
   "GroupMembers.saving": "Сохраняем…",
   "GroupMembers.actions": "Действия с участником {name}",
@@ -790,6 +791,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Перейти на {plan}",
   "GroupBillingPanel.trialUsed": "Вы уже использовали пробный период в другой группе.",
+  "GroupBillingPanel.trialUsedOn":
+    "Вы уже использовали пробный период в группе «<name>{name}</name>».",
   "GroupBillingPanel.finePrint":
     "Оплата ежемесячно за каждого участника. Отменить можно в любой момент — {plan} останется до конца оплаченного периода.",
   "GroupBillingPanel.trialEnds": {
@@ -891,6 +894,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Хотите присоединиться к чужой группе? Попросите её владельца прислать ссылку-приглашение — платить не нужно.",
+  "ReferralLink.title": "Пригласите друга",
+  "ReferralLink.description":
+    "Поделитесь ссылкой. Когда друг зарегистрируется по ней и оплатит подписку, вы оба получите месяц бесплатно.",
+  "ReferralLink.label": "Ваша реферальная ссылка",
+  "ReferralLink.copy": "Скопировать ссылку",
+  "ReferralLink.copied": "Ссылка скопирована",
   "HomeView.opening": "Открываем приложение…",
   "GroupBillingView.trialStarted": {
     "one": "Начался пробный период {plan} на {count} день",
@@ -1274,6 +1283,17 @@ export default {
   "MoveNote.move": "Перенести",
   "NewNote.title": "Новая заметка",
   "NewNote.close": "Закрыть",
+  "Feedback.title": "Отправить отзыв",
+  "Feedback.close": "Закрыть",
+  "Feedback.message": "Сообщение",
+  "Feedback.rating": "Оценка (необязательно)",
+  "Feedback.noRating": "Без оценки",
+  "Feedback.mayQuote": "Можно цитировать меня на сайте",
+  "Feedback.cancel": "Отмена",
+  "Feedback.send": "Отправить",
+  "Feedback.sending": "Отправляем…",
+  "Feedback.sent": "Спасибо, ваш отзыв отправлен.",
+  "Feedback.failed": "Отзыв не отправлен. Проверьте подключение и попробуйте ещё раз.",
   "NewNote.titleLabel": "Заголовок",
   "NewNote.groupLabel": "Группа",
   "NewNote.chooseGroup": "Выберите группу",
@@ -2062,6 +2082,7 @@ export default {
   "Search.downloadDetailPlain": "ZIP-архив с профилем и группами",
   "Search.changePicture": "Сменить фото профиля",
   "Search.turnOffTwoFactor": "Отключить двухфакторную защиту",
+  "Search.feedback": "Отправить отзыв",
   "Shortcuts.general": "Общие",
   "Shortcuts.goTo": "Переход",
   "Shortcuts.newNote": "В окне «Новая заметка»",
@@ -2074,6 +2095,7 @@ export default {
   "Shortcuts.off": "Горячие клавиши из одной буквы на этом устройстве выключены.",
   "Shortcuts.search": "Поиск или команда",
   "Shortcuts.newNoteRow": "Новая заметка",
+  "Shortcuts.feedbackRow": "Отправить отзыв",
   "Shortcuts.undo": "Отменить удаление заметки, пока видно сообщение",
   "Shortcuts.notifications": "Уведомления",
   "Shortcuts.profile": "Профиль",
@@ -2443,6 +2465,8 @@ export default {
   "Benchmark.title": "Бенчмарк",
   "Benchmark.subtitle": "Как большая группа работает на этом устройстве.",
   "Benchmark.opening": "Открываем бенчмарк…",
+  "Benchmark.loadFailed":
+    "Не удалось открыть бенчмарк. Перезагрузите страницу, чтобы попробовать снова.",
   "Benchmark.groupLabel": "Группа для измерения",
   "Benchmark.groupPlaceholder": "Выберите группу",
   "Benchmark.groupHint": "Запуск скачает на это устройство все заметки группы.",

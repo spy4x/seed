@@ -233,8 +233,13 @@ Deno.test("the reset wipes, seeds again and schedules the nightly cleanup", asyn
     expect(await sql`SELECT 1 FROM users WHERE role >= ${UserRole.OPERATOR}`).toHaveLength(0)
 
     await signUpVisitor(sql, "visitor@example.net")
+    await sql`
+      INSERT INTO mcp_oauth (kind, key, payload, expires_at)
+      VALUES ('revoked', ${uuidV7()}, '', ${Date.now() + 3_600_000})
+    `
     await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
 
+    expect(await sql`SELECT 1 FROM mcp_oauth`).toHaveLength(0)
     expect(await count(sql)).toEqual(first)
     const cleanup = await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}`
     expect(cleanup.length).toBe(1)

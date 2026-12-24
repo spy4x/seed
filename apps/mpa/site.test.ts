@@ -45,7 +45,14 @@ import { OG_CARDS } from "./screenshots/og-cards.ts"
 import { NotYetList } from "./components/features-section.tsx"
 import { SiteLanguage } from "./use-site.tsx"
 import { SITE_PAGES, type SitePage } from "./pages.ts"
-import { DOC_SLUGS, DOCS_INDEX, PUBLISHED_DOCS, PUBLISHED_GUIDES, readDoc } from "./docs-site.ts"
+import {
+  DOC_SLUGS,
+  DOCS_INDEX,
+  DOCS_PATH,
+  PUBLISHED_DOCS,
+  PUBLISHED_GUIDES,
+  readDoc,
+} from "./docs-site.ts"
 import { SITE_NAME } from "./brand.ts"
 import { ADMIN_VIDEO } from "./admin-video.ts"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
@@ -1132,6 +1139,17 @@ describe("the public website", () => {
     expect(home).not.toContain(`id="faq-fast"`)
   })
 
+  it("shows the runtime section on /features with its docs link in the page's language", async () => {
+    for (const prefix of ["", "/de"]) {
+      const { html } = await page(`${prefix}/features`)
+      const start = html.indexOf(`<section id="runtime"`)
+      expect(start, prefix).toBeGreaterThan(-1)
+      const section = html.slice(start, html.indexOf(`</section>`, start))
+      const link = section.match(/<a\b[^>]*data-e2e="runtime-doc"[^>]*>/)?.[0]
+      expect(hrefOf(link), prefix).toBe(`${prefix}${DOCS_PATH}/apps#runtime`)
+    }
+  })
+
   it("lists what works today and what is not built yet on /features#status, after the runtimes and before the questions, under On this page (#1341)", async () => {
     const { html } = await page("/features")
     const start = html.indexOf(`<section id="status"`)
@@ -1428,7 +1446,11 @@ describe("the public website", () => {
     for (const plan of PLANS) {
       // Under the feature's h3 and the plans' own h4.
       expect(html).toContain(`>${plan.name}</h5>`)
-      expect(html).toContain(formatMoney(plan.amount, plan.currency))
+      // A whole price is drawn without cents.
+      const price = formatMoney(plan.amount, plan.currency, undefined, {
+        trailingZeroDisplay: `stripIfInteger`,
+      })
+      expect(html).toContain(`>${price}</span>`)
       expect(html).toContain(`name="planId" value="${plan.id}"`)
     }
     expect(html.match(/<form [^>]*action="\/pricing"[^>]*method="post"/g)).toHaveLength(
@@ -2302,7 +2324,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-15T00:00:00.000Z",
+      "/privacy": "2026-12-22T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })

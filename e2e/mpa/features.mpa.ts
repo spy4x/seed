@@ -139,6 +139,14 @@ test.describe(`without JavaScript`, () => {
   })
 })
 
+// The count comes from the Vite build (`vite.config.ts`), which unit tests never run.
+test(`the Quality section counts at least one browser test suite in the built site`, async ({ page }) => {
+  await page.goto(`/features`)
+  await expect(page.locator(`section#quality`)).toContainText(
+    /[1-9]\d* browser test suites? for the app/,
+  )
+})
+
 // Through the built server's own routing: `routes/[[lang]]/admin.tsx` also fits this address, and
 // a unit test that calls the feature page's handler cannot see which route the server picks.
 test(`/features/admin answers a permanent redirect to the admin panel's page`, async ({ request }) => {
