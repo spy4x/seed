@@ -215,6 +215,7 @@ export const GROUPS: TestGroup[] = [
       `tests/check-types.test.ts`,
       `tests/test-locks.test.ts`,
       `tests/db-reset-main.test.ts`,
+      `tests/root-tasks.test.ts`,
       `tests/worker-demo-admins.test.ts`,
     ],
   },

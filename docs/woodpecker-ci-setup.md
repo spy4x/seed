@@ -111,10 +111,11 @@ the host with it.
   package that pulls it in. When the package that pulls it in has no release with the fix, force
   the fixed version under `overrides` in `package.json`. Deno applies an override only when it
   resolves the package again: bump the parent in the same change or, when the parent has no newer
-  release, take its line out of each `deno.json`, run `deno install --lockfile-only`, put the lines
-  back and run it again. Today `node-html-parser` is forced to 9.0.22: `@preact/preset-vite` pulls
-  version 6 in through `vite-prerender-plugin`, and with it a `domutils` that has advisories. Drop
-  that override once `vite-prerender-plugin` asks for `node-html-parser` 9 or later.
+  release, take its line out of each `deno.json`, run `deno install --lockfile-only --frozen=false`,
+  put the lines back and run it again. Today `node-html-parser` is forced to 9.0.22:
+  `@preact/preset-vite` pulls version 6 in through `vite-prerender-plugin`, and with it a `domutils`
+  that has advisories. Drop that override once `vite-prerender-plugin` asks for `node-html-parser`
+  9 or later.
   `deno audit --ignore` cannot accept an advisory yet: it matches only CVE ids,
   which the npm registry does not send
   ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an

@@ -15,6 +15,7 @@ services:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     # `deno run --watch` keeps waiting for a file change after the API stops on SIGTERM, so
     # `docker stop` would kill it after the grace period. On SIGINT the watcher exits with it.
     stop_signal: SIGINT
@@ -36,6 +37,7 @@ services:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     security_opt:
       - label=disable
 
@@ -45,6 +47,7 @@ services:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     # Restarts on a code change, as `deno task api:dev` does for the API, and stops on SIGINT for
     # the same reason as the API.
     stop_signal: SIGINT
@@ -59,6 +62,7 @@ services:
       - ../../libs:/app/libs:z
       - ../../i18n:/app/i18n:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     environment:
       - VITE_ENV=dev
       # The port apps/healthcheck.ts probes: Vite's.
@@ -109,6 +113,7 @@ services:
       - ../../libs:/app/libs:z
       - ../../i18n:/app/i18n:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     security_opt:
       - label=disable
     labels:
