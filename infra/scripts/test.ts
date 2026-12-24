@@ -269,7 +269,12 @@ export const GROUPS: TestGroup[] = [
   // Pushes from a git repository of its own in a temp folder, with a fake deno first on PATH.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
-    paths: [`tests/pre-push-hook.test.ts`],
+    paths: [`tests/pre-push-hook.test.ts`, `tests/pre-push-hook-install.test.ts`],
+  },
+  // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`, `--allow-env=PATH`],
+    paths: [`tests/e2e-local-install.test.ts`],
   },
   // The catalogs, and the apps' and libraries' sources for the keys they name.
   { flags: [`--allow-read=i18n,apps,libs`], paths: [`i18n`] },
