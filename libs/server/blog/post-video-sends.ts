@@ -81,6 +81,11 @@ export interface VideoSendRow {
     intro: string | null
     tldr: string[]
   }
+  /**
+   * Whether the post is published, or scheduled and due. A due post may not be readable yet: its
+   * `blog.publish` job can run after the video's.
+   */
+  postLive: boolean
   /** When a run marked the send before calling the channel; `null` while none has. */
   attemptedAt: Date | null
 }
@@ -380,7 +385,8 @@ export function postVideoSendRows(
           v.cut_version AS video_cut_version, v.file_key, v.content_type, v.size, v.title,
           v.description, v.chapters, v.captions_key, v.thumbnail_key, v.publish_at,
           p.id AS post_id, p.slug, p.language, p.title AS post_title,
-          p.description AS post_description, p.intro AS post_intro, p.tldr AS post_tldr
+          p.description AS post_description, p.intro AS post_intro, p.tldr AS post_tldr,
+          p.status IN ('published', 'scheduled') AND p.publish_at <= now() AS post_live
         FROM post_video_sends s
         JOIN blog_channels c ON c.id = s.channel_id
         JOIN post_videos v ON v.id = s.video_id
@@ -426,6 +432,7 @@ export function postVideoSendRows(
           intro: row.postIntro,
           tldr: row.postTldr,
         },
+        postLive: row.postLive === true,
         attemptedAt: row.attemptedAt,
       }
     },
@@ -535,6 +542,7 @@ interface LockedSendRow {
   postDescription: string
   postIntro: string | null
   postTldr: string[]
+  postLive: boolean | null
 }
 
 function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {

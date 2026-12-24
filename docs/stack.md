@@ -39,7 +39,7 @@ Defined in `infra/compose/`:
   command. It drains `outbox_events`, announces committed group changes with `pg_notify` (the API
   turns each into a live hint for other tabs) and sweeps expired idempotency keys hourly. No
   published port. It queries through PgBouncer ("Database connections" below). `WORKER_CPU_LIMIT`
-  and `WORKER_MEM_LIMIT` default to 0.5 CPU and 256M.
+  and `WORKER_MEM_LIMIT` default to 0.5 CPU and 512M.
 - **Traefik** - reverse proxy, in `infra/compose/compose.proxy.yml`, started by
   `deno task proxy:start` in production and by `deno task dev` locally, unless a container named
   `traefik` already runs (another project's, or a shared one).

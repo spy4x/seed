@@ -22,6 +22,7 @@ import {
   type VideoSendInput,
   type VideoSendResult,
 } from "@server/blog/blog-video-send-job.ts"
+import { type BlueskyVideoClient, blueskyVideoSender } from "@server/blog/blog-video-bluesky.ts"
 import { FILES_OFF_STORE } from "@server/files/files.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
@@ -63,7 +64,7 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-/** An operator named Maya Chen, a post in English with a draft video at cut 1, and the service. */
+/** An operator named Maya Chen, a live post in English with a draft video at cut 1, and the service. */
 async function setup(sql: postgres.Sql) {
   const [{ id: userId }] = await sql<{ id: number }[]>`
     WITH auth_user AS (INSERT INTO auth_users DEFAULT VALUES RETURNING id)
@@ -89,6 +90,10 @@ async function setup(sql: postgres.Sql) {
   }
   const actor = { userId, requestId: `req-${postId}` }
   await new PostgresBlogRepository(sql).create(postId, fields, actor)
+  await sql`
+    UPDATE blog_posts SET status = 'published', publish_at = now(), published_at = now()
+    WHERE id = ${postId}
+  `
   const video = await newCut(sql, postId)
   const approval = createBlogVideoApproval({
     db: new AppDbBase({ sql }),
@@ -484,6 +489,37 @@ Deno.test(`job: a send to an archived channel sends nothing and is withdrawn`, a
   })
 })
 
+Deno.test(`job: a post that is not public sends nothing and fails the send with the reason`, async () => {
+  for (const [status, publishAt] of [[`draft`, null], [`scheduled`, AT]] as const) {
+    await withSchema(async (sql) => {
+      const { postId, sendId } = await approvedSend(sql)
+      await sql`
+        UPDATE blog_posts SET status = ${status}, publish_at = ${publishAt} WHERE id = ${postId}
+      `
+      const { calls, send } = fakeSender()
+      await runJob(sql, sendId, send)
+      expect(calls).toEqual([])
+      const [row] = await sends(sql)
+      expect(row.status).toBe(PostVideoSendStatus.FAILED)
+      expect(row.error).toContain(`The post is not published`)
+    })
+  }
+})
+
+Deno.test(`job: a scheduled post whose time has come sends its video, before the publish job ran`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, sendId } = await approvedSend(sql)
+    await sql`
+      UPDATE blog_posts SET status = 'scheduled', publish_at = now(), published_at = NULL
+      WHERE id = ${postId}
+    `
+    const { calls, send } = fakeSender()
+    await runJob(sql, sendId, send)
+    expect(calls).toHaveLength(1)
+    expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.SENT)
+  })
+})
+
 Deno.test(`job: a channel kind without a sender fails the send with a clear error`, async () => {
   await withSchema(async (sql) => {
     const { sendId } = await approvedSend(sql)
@@ -623,6 +659,80 @@ Deno.test(`job: a sender that throws fails the run, and the retry fails the send
     expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.QUEUED])
     expect(await attemptedAt(sql, sendId)).not.toBeNull()
     await runJob(sql, sendId, throwing)
+    expect(calls).toBe(1)
+    const [send] = await sends(sql)
+    expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])
+  })
+})
+
+/**
+ * An approved Short of a post that a Bluesky channel lists, approved with production's channel
+ * kinds, and a `run` of its job with the real Bluesky sender over `client`.
+ */
+async function approvedBlueskyShort(sql: postgres.Sql, client: BlueskyVideoClient) {
+  const { postId, actor } = await setup(sql)
+  await newCut(sql, postId, PostVideoKind.SHORT)
+  const channelId = await channel(sql, `bluesky`)
+  const approval = createBlogVideoApproval({
+    db: new AppDbBase({ sql }),
+    sql,
+    files: FILES_OFF_STORE,
+  })
+  await approval.approve(postId, PostVideoKind.SHORT, { cutVersion: 1 }, actor)
+  const queued = await sends(sql)
+  expect(queued).toHaveLength(1)
+  const bluesky = blueskyVideoSender({
+    client,
+    files: { read: () => Promise.resolve(new Uint8Array([1])) },
+    siteUrl: `https://example.com`,
+    appPassword: `app-password`,
+  })
+  const job = blogVideoSendJob({ sql, senders: { bluesky } })
+  const run = () => job({ aggregateId: queued[0].id } as Parameters<typeof job>[0])
+  return { postId, approval, channelId, queued, run }
+}
+
+Deno.test(`bluesky: an approved Short is queued for a Bluesky channel and settles sent with the post's address`, async () => {
+  await withSchema(async (sql) => {
+    const url = `https://bsky.app/profile/did:plc:example/post/3kabc`
+    const { channelId, queued, run } = await approvedBlueskyShort(sql, {
+      send: () => Promise.resolve({ success: true, output: { url } }),
+    })
+    expect(queued.map((send) => [send.channelId, send.status])).toEqual([
+      [channelId, PostVideoSendStatus.QUEUED],
+    ])
+    await run()
+    const [send] = await sends(sql)
+    expect([send.status, send.url, send.error]).toEqual([PostVideoSendStatus.SENT, url, null])
+  })
+})
+
+Deno.test(`bluesky: a refused Short fails the send, and the operator's list shows the reason`, async () => {
+  await withSchema(async (sql) => {
+    const error = `bluesky daily video limit reached: 0 videos left`
+    const { postId, approval, run } = await approvedBlueskyShort(sql, {
+      send: () => Promise.resolve({ success: false, error }),
+    })
+    await run()
+    const { videos } = await approval.list(postId)
+    const short = videos.find((video) => video.kind === PostVideoKind.SHORT)
+    expect(short?.sends.map((send) => [send.channelKind, send.status, send.error])).toEqual([
+      [`bluesky`, PostVideoSendStatus.FAILED, error],
+    ])
+  })
+})
+
+Deno.test(`bluesky: a run cut off after the call is not sent again by the retry`, async () => {
+  await withSchema(async (sql) => {
+    let calls = 0
+    const { run } = await approvedBlueskyShort(sql, {
+      send: () => {
+        calls++
+        return Promise.reject(new Error(`worker stopped`))
+      },
+    })
+    await expect(run()).rejects.toThrow(`worker stopped`)
+    await run()
     expect(calls).toBe(1)
     const [send] = await sends(sql)
     expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])

@@ -213,14 +213,27 @@ Bluesky, Hashnode and LinkedIn post to the account the keys belong to. Telegram 
 the photo's caption, or, over Telegram's 1,024 characters, as a message with the post's own preview
 above it. A Hashnode translation's address ends in `-<language>`.
 
-**A Short on Telegram.** An approved Short (see [Approval](#approval)) goes to each Telegram
-channel that lists the post, at the video's publish time, as an uploaded video with the channel's
-Telegram text as its caption (the bold title and the link alone when the text passes 1,024
-characters). The bot uploads the file once, so a file over 50 MB, Telegram's limit for a bot, fails
-the send with its size and the limit, and no link is posted in its place. A video is never posted
-twice: the job marks the send before it uploads, and a run cut off after that fails the send for
-the operator to check the channel. A Telegram error that may still have sent the video says so.
-The video list shows each send's address or failure.
+**A Short on Telegram.** An approved Short (see [Approval](#approval)) goes to each Telegram channel
+that lists the post, at the video's publish time, as an uploaded video with the channel's Telegram
+text as its caption (the bold title and the link alone when the text passes 1,024 characters). The
+bot uploads the file once, so a file over 50 MB, Telegram's limit for a bot, fails the send with its
+size and the limit, and no link is posted in its place. A video is never posted twice: the job marks
+the send before it uploads, and a run cut off after that fails the send for the operator to check
+the channel. A Telegram error that may still have sent the video says so. The video list shows each
+send's address or failure. On any channel, a video whose post is a draft or scheduled for later is
+not sent: the send fails and says to publish the post first. A scheduled post whose time has come is
+sent, even before its `blog.publish` job has run, so the link can answer 404 until that job is done.
+
+**A Short on Bluesky.** An approved Short goes to each Bluesky channel that lists the post in the
+same way: the short text with the link and the uploaded video, on the account the keys belong to.
+Bluesky takes only MP4, so a WebM fails the send. So does a file over 50 MB: the limit is this
+server's own, because the worker holds the whole file in memory. Each send posts at most once, and
+an error that may still have posted it says so, as for Telegram. Two Bluesky channels that list the
+same post are two sends to the one account, so it shows the Short twice: keep one channel per
+language. The link ends in `#short`: it opens the post all the same, but differs from the automatic
+link post's link. A retried link post first looks for its own link on the account, so with the same
+link it would take the video for itself and post no link. The upload and Bluesky's processing can
+take up to about 15 minutes in the worker's bulk lane, where other bulk jobs wait meanwhile.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
@@ -508,12 +521,13 @@ them. `:kind` is `video` or `short`.
   have sent the video", and never calls the sender again. So a sender is called at most once per
   send. While such a row is queued, a withdraw or a replaced caption or thumbnail answers 409
   `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
-- **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
-  kind for the video, until the YouTube upload
+- **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram and Bluesky for a
+  Short and no kind for the video, until the YouTube upload
   ([#1133](https://github.com/spy4x/seed/issues/1133)) and the other social networks
-  ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). The
-  worker adds the Telegram sender when the bot, file storage and `MPA_DOMAIN` are set; without
-  them a Telegram send fails with "No sender for telegram channels".
+  ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). With
+  file storage and `MPA_DOMAIN` set, the worker adds the Telegram sender when the bot is on and the
+  Bluesky sender when its two keys are set; a kind without a sender fails its sends, such as with
+  "No sender for telegram channels".
 
 ### The video page
 

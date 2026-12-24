@@ -97,6 +97,10 @@ async function setup(sql: postgres.Sql) {
   }
   const actor = { userId, requestId: `req-${postId}` }
   await new PostgresBlogRepository(sql).create(postId, fields, actor)
+  await sql`
+    UPDATE blog_posts SET status = 'published', publish_at = now(), published_at = now()
+    WHERE id = ${postId}
+  `
   const video = await sql.begin((tx) =>
     postVideoRows(tx).upsertCompleted({
       postId,

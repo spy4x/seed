@@ -22,6 +22,7 @@ import { readNotesSetup } from "@server/notes/setup.ts"
 import type { AutoPostSetup } from "@server/blog/auto-post.ts"
 import { telegramPoster } from "@server/blog/blog-post-telegram-job.ts"
 import { telegramVideoSender } from "@server/blog/blog-video-telegram.ts"
+import { readBlueskyVideoSender } from "@server/blog/blog-video-bluesky.ts"
 import { readMastodonPoster } from "@server/blog/blog-post-mastodon-job.ts"
 import { readBlueskyPoster } from "@server/blog/blog-post-bluesky-job.ts"
 import { readHashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
@@ -186,16 +187,16 @@ const autoPost: AutoPostSetup = {
   },
 }
 
-// Approved Shorts (docs/blog.md, "Approval") go to a Telegram channel as an uploaded video by the
-// same bot, while file storage and the website's address are set.
-const videoSenders: JobDeps["videoSenders"] = telegram && telegramSetup && files && autoPost.siteUrl
+// Approved Shorts (docs/blog.md, "Approval") go to Telegram and Bluesky channels as an uploaded
+// video, by the automatic posts' bot and account, while file storage and the website's address are
+// set. Each kind needs only its own keys.
+const videoSite = files && autoPost.siteUrl ? { files, siteUrl: autoPost.siteUrl } : null
+const videoSenders: JobDeps["videoSenders"] = videoSite
   ? {
-    telegram: telegramVideoSender({
-      client: telegram,
-      files,
-      siteUrl: autoPost.siteUrl,
-      token: telegramSetup.token,
-    }),
+    telegram: telegram && telegramSetup
+      ? telegramVideoSender({ client: telegram, ...videoSite, token: telegramSetup.token })
+      : undefined,
+    bluesky: readBlueskyVideoSender(processEnv, videoSite) ?? undefined,
   }
   : undefined
 

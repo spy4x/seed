@@ -156,8 +156,8 @@ export interface JobDeps {
   autoPost?: AutoPostSetup
   /**
    * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
-   * out, so every send fails with a clear error. The worker adds the Telegram one with the bot,
-   * file storage and the website's address (spy4x/seed#1134).
+   * out, so every send fails with a clear error. With file storage and the website's address, the
+   * worker adds the Telegram one when the bot is on and the Bluesky one when its keys are set.
    */
   videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */

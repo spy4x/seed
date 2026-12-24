@@ -34,13 +34,17 @@ export interface BlogVideoSendJobDeps {
 const CUT_OFF = `An earlier run stopped before the channel answered and may have sent the video. ` +
   `Check the channel before sending it again.`
 
+const POST_NOT_LIVE = `The post is not published, so its text and link are not public yet. ` +
+  `Publish it, then withdraw the video's approval and approve it again.`
+
 /**
  * The job, about one `post_video_sends` row, in two short transactions around the call, so no row
  * lock is held while a large file uploads. The first fails a queued row an earlier run already
  * marked attempted, before any other check. It marks withdrawn a queued row whose video is no
- * longer approved at the same cut, or whose channel is archived, and marks any other row attempted
- * before the call. The second settles the row as sent or failed. A sender that throws fails the
- * run, and the retry fails the send (docs/jobs.md).
+ * longer approved at the same cut, or whose channel is archived, fails one whose post is a
+ * draft or scheduled for later, and marks any other row attempted before the call. The second
+ * settles the row as sent or failed. A sender that throws fails the run, and the retry fails the
+ * send (docs/jobs.md).
  */
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
   return async (event) => {
@@ -59,6 +63,10 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
         channel.archived
       ) {
         await rows.settle(send.id, PostVideoSendStatus.WITHDRAWN)
+        return null
+      }
+      if (!send.postLive) {
+        await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: POST_NOT_LIVE })
         return null
       }
       const sender = senders[channel.kind]
