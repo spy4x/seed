@@ -611,16 +611,28 @@ approval as its subject. It then acts as the approval: the same group, limits, a
 to end as a personal token's. It writes only when the approval is read and write and the token's
 scope has `write`. Every other route answers it as an unknown token.
 
+An app's approval also ends from the app's side. `ApprovalOAuthStore`
+(`apps/api/services/mcp-oauth-store.ts`), the store the authorization server is given, ends the row
+when the app gives its access back and when a code or a refresh token is used a second time, always
+before the library's own grant, so a crash in between leaves nothing that works. Approving the same
+app again for the same group replaces the earlier approval, but only once the new one is exchanged
+for tokens. A client that receives its code on the person's own device (`oauth_loopback`) never
+replaces and is never replaced: two devices share its client id. An approval that a new one would
+replace does not count towards the 25 tokens when that new one is made.
+
 The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a row
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
 row may live up to a day longer. A token that never expires stays until it is revoked.
 
-Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12) names the
+Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12; an app's
+approval is 51 when it is given and 52 when it ends, and shares the others) names the
 token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>] name=<name>`,
 built in SQL by `apiTokenAuditIdentifier`, so a row still says which token after the token's row is
 gone. No hash or part of a token is written. A revoke's reason is `owner`, `password-change`,
-`password-reset`, `membership-ended` or `group-deleted`. A refused request (reason `revoked`,
-`expired` or `scope`) writes at most one row per token and reason in five minutes
+`password-reset`, `membership-ended`, `group-deleted` or `operator:<id>`, and for an approval also
+`client`, `refresh-replay`, `code-replay` or `replaced`. A refused request (reason `revoked`,
+`expired` or `scope`, or `read-scope` when the approval allows the write and only the app's scope
+does not) writes at most one row per token and reason in five minutes
 (`REFUSAL_AUDIT_WINDOW_MS`); while Valkey is down it writes none. A token nobody holds has no owner
 and leaves no row. The purge writes one row per expired token; a revoked one already has its
 revoke row.

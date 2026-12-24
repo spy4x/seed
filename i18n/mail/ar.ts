@@ -113,7 +113,14 @@ export default {
   "ApiTokenMail.writeUntil": "يمكنه قراءة المجموعة «{group}» وتعديلها، وتنتهي صلاحيته في {date}.",
   "ApiTokenMail.writeForever": "يمكنه قراءة المجموعة «{group}» وتعديلها، ولا تنتهي صلاحيته.",
   "ApiTokenMail.notYou":
-    "إذا لم تكن أنت، فألغِ الرمز من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة.",
+    "إذا لم تكن أنت، فألغِ الرمز من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة ووصول كل التطبيقات.",
+  "AppApprovedMail.subject": "تمت الموافقة على تطبيق لاستخدام حسابك",
+  "AppApprovedMail.approved": "تمت الموافقة على {app} لحسابك على {host} في {when}.",
+  "AppApprovedMail.read": "يمكنه قراءة المجموعة «{group}» حتى {date}.",
+  "AppApprovedMail.write": "يمكنه قراءة المجموعة «{group}» وتعديلها حتى {date}.",
+  "AppApprovedMail.data": "يُرسَل ما يقرؤه إلى الشركة التي تقف وراءه.",
+  "AppApprovedMail.notYou":
+    "إذا لم تكن أنت، فألغِ وصوله من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة ووصول كل التطبيقات.",
   "BillingNoticeMail.paidPlan": "مدفوعة",
   "BillingNoticeMail.trialSubject": "تنتهي الفترة التجريبية لخطة {plan} في {date}",
   "BillingNoticeMail.trialWhat":

@@ -24,8 +24,8 @@ export interface McpGrantsOptions {
  *
  * `null` for a token that is unknown or expired, was issued for another resource, or names no
  * approval of its own client. An approval that was revoked or has expired is refused and audited as
- * a personal token is. A grant writes only when both its scope and the approval allow it. Throws
- * when Postgres fails.
+ * a personal token is. A grant writes only when both its scope and the approval allow it; when only
+ * the scope forbids it, the token says so for the audit. Throws when Postgres fails.
  */
 export function createMcpGrants(
   { sql, tokens, webAppUrl }: McpGrantsOptions,
@@ -46,6 +46,7 @@ export function createMcpGrants(
     const token = await tokens.admit(c, found)
     if (!token) return null
     const mayWrite = grant.scope.split(" ").includes(McpScope.WRITE)
-    return mayWrite ? token : { ...token, access: ApiTokenAccess.READ }
+    if (mayWrite || token.access === ApiTokenAccess.READ) return token
+    return { ...token, access: ApiTokenAccess.READ, readScope: true }
   }
 }

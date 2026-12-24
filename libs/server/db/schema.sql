@@ -757,7 +757,9 @@ CREATE INDEX idx_notifications_unread_created_at ON notifications (created_at) W
 -- (migration 2026_10_30_0001_api_token_hardening.sql), so the next request with the token is refused
 -- and can still be audited; the worker deletes the row 30 days later. The row goes with its owner
 -- and with its group. A row with `oauth_client_id` instead of a hash is the person's approval of an
--- OAuth client (migration 2027_01_28_0001_api_token_oauth_client.sql).
+-- OAuth client (migration 2027_01_28_0001_api_token_oauth_client.sql). `oauth_loopback` says whether
+-- that client receives its code on the person's own device, so that nothing replaces the approval
+-- (migration 2027_01_28_0002_api_token_oauth_loopback.sql).
 CREATE TABLE api_tokens (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -770,6 +772,7 @@ CREATE TABLE api_tokens (
     last_used_at TIMESTAMPTZ,
     revoked_at TIMESTAMPTZ,
     oauth_client_id TEXT,
+    oauth_loopback BOOLEAN,
     CONSTRAINT api_tokens_token_hash_key UNIQUE (token_hash),
     CONSTRAINT api_tokens_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
     CONSTRAINT api_tokens_access_check CHECK (access IN (1, 2)),
@@ -779,7 +782,9 @@ CREATE TABLE api_tokens (
     CONSTRAINT api_tokens_credential_check
         CHECK (num_nonnulls(token_hash, oauth_client_id) = 1),
     CONSTRAINT api_tokens_oauth_expiry_check
-        CHECK (oauth_client_id IS NULL OR expires_at IS NOT NULL)
+        CHECK (oauth_client_id IS NULL OR expires_at IS NOT NULL),
+    CONSTRAINT api_tokens_oauth_loopback_check
+        CHECK ((oauth_client_id IS NULL) = (oauth_loopback IS NULL))
 );
 
 -- A person's list of tokens, newest first.
@@ -789,8 +794,8 @@ CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 
 -- The audit rows of an account: sign-in, sign-out, profile, sessions and personal API tokens. See
 -- migration 2026_01_26_0002_auth_profiles_audit.sql and, for the event types, the migrations that
--- widen the check (the last is 2027_01_19_0001_view_as_sessions.sql). `identifier` is plain
--- text with no foreign key, so a row outlives what it names.
+-- widen the check (the last is 2027_01_28_0002_api_token_oauth_loopback.sql). `identifier` is
+-- plain text with no foreign key, so a row outlives what it names.
 CREATE TABLE auth_audits (
     id SERIAL PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -802,7 +807,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
