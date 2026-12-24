@@ -1,6 +1,6 @@
 /**
  * `ConfirmSignUpView` in a browser DOM (happy-dom): "Create a new account" after a provider's
- * sign-in sends the kept invitation and reloads where the new account belongs. On an invite-only
+ * sign-in sends the invitation it was started for and reloads where the new account belongs. On an invite-only
  * server the used invitation's page is no destination, before or after a second factor
  * (spy4x/seed#1322).
  */
@@ -11,10 +11,8 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
-import { memoryStorage } from "@spy4x/platform/browser/storage"
 import type { PendingSignUp } from "@domain/identity"
 import { signUpMode } from "../state/demo.ts"
-import { INVITATION_NEXT_KEY } from "../state/invitation-next.ts"
 import { sessionState } from "../state/session.ts"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
 
@@ -26,9 +24,7 @@ const own = {
   HTMLElement: globalThis.HTMLElement,
   fetch: globalThis.fetch,
   location: Object.getOwnPropertyDescriptor(globalThis, "location"),
-  sessionStorage: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage"),
 }
-let tabKept = memoryStorage()
 // Where the view's reload went: `location.href` is only written.
 let reloaded = { href: "" }
 const signedOut = sessionState.value
@@ -41,16 +37,13 @@ beforeAll(() => {
     HTMLElement: window.HTMLElement,
   })
   Object.defineProperty(globalThis, "location", { configurable: true, get: () => reloaded })
-  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get: () => tabKept })
 })
 
 afterAll(async () => {
-  const { location, sessionStorage, ...rest } = own
+  const { location, ...rest } = own
   Object.assign(globalThis, rest)
-  for (const [name, descriptor] of Object.entries({ location, sessionStorage })) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor)
-    else delete (globalThis as Record<string, unknown>)[name]
-  }
+  if (location) Object.defineProperty(globalThis, "location", location)
+  else delete (globalThis as Record<string, unknown>).location
   await window.happyDOM.close()
 })
 
@@ -63,7 +56,6 @@ afterEach(async () => {
   sessionState.value = signedOut
   signUpMode.value = `open`
   globalThis.fetch = own.fetch
-  tabKept = memoryStorage()
   reloaded = { href: "" }
 })
 
@@ -79,12 +71,11 @@ const PENDING: PendingSignUp = {
 }
 
 /**
- * Opens the page with `/invite/abc` kept, answers "Create a new account" with a pending second
+ * Opens the page for `/invite/abc`, answers "Create a new account" with a pending second
  * factor (202) or a signed-in account (200), and gives the confirm request's body and where the
  * page reloaded to.
  */
 async function create(mfa: boolean): Promise<{ body: unknown; href: string }> {
-  tabKept.setItem(INVITATION_NEXT_KEY, "/invite/abc")
   let body: unknown = undefined
   globalThis.fetch = ((input: string, init?: RequestInit) => {
     const path = new URL(input, "http://app.localhost").pathname
@@ -98,7 +89,7 @@ async function create(mfa: boolean): Promise<{ body: unknown; href: string }> {
     }
     return Promise.resolve(Response.json({ pending: PENDING }))
   }) as typeof fetch
-  const { hook } = memoryLocation({ path: "/sign-up/confirm" })
+  const { hook } = memoryLocation({ path: "/sign-up/confirm?next=%2Finvite%2Fabc" })
   root = document.createElement("div")
   document.body.append(root)
   await act(() => render(<Router hook={hook}>{<ConfirmSignUpView />}</Router>, root!))
@@ -115,7 +106,7 @@ async function create(mfa: boolean): Promise<{ body: unknown; href: string }> {
 }
 
 describe("ConfirmSignUpView on an invitation (#1322)", () => {
-  it("sends the kept invitation's token with the new account", async () => {
+  it("sends the invitation's token with the new account", async () => {
     expect((await create(false)).body).toEqual({ invitation: "abc" })
   })
 

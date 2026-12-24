@@ -24,6 +24,7 @@ import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens, PASSWORD_NOT_SET_MESSAGE } from "../../apps/api/services/api-tokens.ts"
+import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
@@ -56,6 +57,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
+import { approveOAuthClient } from "./oauth-approval.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -249,6 +251,7 @@ async function buildApp(sql: postgres.Sql) {
     "/v1",
     createTokenApiRoute({
       authenticate: (c, presented) => tokens.authenticate(c, presented),
+      authenticateGrant: createMcpGrants({ sql, tokens, webAppUrl: WEB_APP_URL }),
       commandBus: commands,
       queryBus: queries,
       limitByIp: passThrough,
@@ -1087,6 +1090,37 @@ Deno.test("a password change and a password reset each revoke every token of the
     ).toEqual([
       { identifier: named(second, ada.groupId, "write", "password-reset", "Second"), ip: null },
     ])
+  })
+})
+
+Deno.test("a password change and a password reset each end an approved OAuth client's access over MCP", async () => {
+  await withSchema(async (sql) => {
+    const app = await buildApp(sql)
+    const ada = await signUp(app, "ada@example.com")
+    const listTools = async (secret: string) =>
+      (await app.app.request(`${API}/v1/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      })).status
+
+    const first = await approveOAuthClient(sql, ada)
+    expect(await listTools(first.secret)).toBe(200)
+    const change = await app.app.request(`${API}/auth/password/change`, {
+      method: "POST",
+      headers: browser(ada.cookie),
+      body: JSON.stringify({ password: PASSWORD, newPassword: "Changed-Passw0rd" }),
+    })
+    expect(change.status).toBe(200)
+    expect(await listTools(first.secret)).toBe(401)
+
+    const second = await approveOAuthClient(sql, ada)
+    expect(await listTools(second.secret)).toBe(200)
+    const issued = (await issuePasswordReset(app.db.authStore, "ada@example.com", new Date()))!
+    expect(await app.signIn.resetPassword("ada@example.com", issued.code, "Reset-Passw0rd")).toBe(
+      true,
+    )
+    expect(await listTools(second.secret)).toBe(401)
   })
 })
 

@@ -139,6 +139,10 @@ export const TOKENS = new Map<string, LiveApiToken>([
   [VIEWER_READER, live("token-viewer-reader", viewerGroupId, ApiTokenAccess.READ)],
 ])
 
+/** An OAuth access token, which `/mcp` alone looks up. */
+export const GRANT = "oauth-access-token"
+const GRANTS = new Map([[GRANT, live("approval", groupId, ApiTokenAccess.WRITE)]])
+
 /** A rate-limit store in memory. */
 export function memoryKv() {
   const entries = new Map<string, unknown>()
@@ -423,6 +427,7 @@ function buildApp(
   })
   const route = createTokenApiRoute({
     authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
+    authenticateGrant: (_c, presented) => Promise.resolve(GRANTS.get(presented ?? "") ?? null),
     commandBus: commands,
     queryBus: queries,
     limitByIp: limits.failuresByIp,

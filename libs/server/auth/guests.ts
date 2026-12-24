@@ -253,21 +253,29 @@ export async function dropGuestSwitch(sql: postgres.Sql, userId: number): Promis
  * the owner's membership, the owner column, and the guest's name on what they wrote become the
  * other account's, and each group records an ownership change so open pages update. A guest
  * cannot invite, so the groups a guest created have no other member; a group a guest was handed
- * after joining it by link can, and the move then fails as a whole if `targetId` is already one of
- * its members. Answers
- * how many groups moved. The caller deletes the guest afterwards.
+ * after joining it by link can. When `targetId` is already a member of one of the groups to move,
+ * nothing is written and the answer is `null`; otherwise it is how many groups moved. The caller
+ * deletes the guest afterwards.
  */
 export async function moveGuestGroups(
   tx: postgres.TransactionSql,
   guestId: number,
   targetId: number,
-): Promise<number> {
+): Promise<number | null> {
   const groups = await tx<{ id: string }[]>`
     SELECT id FROM groups
     WHERE owner_user_id = ${guestId} AND deleted_at IS NULL
     ORDER BY id
     FOR UPDATE
   `
+  // Asked under the group locks: accepting an invitation locks the group too, so no join of
+  // `targetId` can land between this and the moves.
+  const [clash] = await tx`
+    SELECT 1 FROM group_members
+    WHERE user_id = ${targetId} AND group_id = ANY(${groups.map(({ id }) => id)}::uuid[])
+    LIMIT 1
+  `
+  if (clash) return null
   for (const { id } of groups) {
     await tx`
       UPDATE group_members SET user_id = ${targetId}, updated_at = CURRENT_TIMESTAMP

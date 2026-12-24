@@ -191,6 +191,8 @@ export default {
   "AdminAuditEvent.apiTokenRevoked": "Jeton d’API révoqué",
   "AdminAuditEvent.apiTokensPurged": "Jeton d’API expiré retiré",
   "AdminAuditEvent.apiTokenRefused": "Jeton d’API refusé",
+  "AdminAuditEvent.appApproved": "Application approuvée",
+  "AdminAuditEvent.appRevoked": "Accès de l’application révoqué",
   "AdminAuditEvent.methodLinked": "Méthode de connexion ajoutée",
   "AdminAuditEvent.methodUnlinked": "Méthode de connexion retirée",
   "AdminAuditEvent.addressTaken": "Adresse e-mail non confirmée reprise",

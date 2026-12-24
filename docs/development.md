@@ -34,6 +34,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
 | `test:runtime`               | Unit tests without type checking, paired with `ts:check` in `check:all`                         |
+| `guards`                     | Fast checks that read the whole repository; run after the last merge of `main`, before review   |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
@@ -97,6 +98,12 @@ pre-push hook under `ship.sh`, runs at once, and a limiter that finds no slot in
 
 The video recorders, `video:admin` and `demo-video`, take a slot the same way.
 
+`deno.lock` is frozen (`lock.frozen` in `deno.jsonc`), so no command rewrites it unasked. A command
+that needs a package the lock lacks fails with "The lockfile is out of date". So does every
+`deno task` once a manifest change makes the lock out of date, such as a new package or version. To
+change the lock on purpose, run `deno task deps:update`, or `deno install --frozen=false` after
+editing a manifest by hand, and commit `deno.lock`.
+
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
@@ -138,8 +145,9 @@ Deno; a red format or lint check may then come from the version difference.
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes
 `deno.lock` or any `deno.json` or `deno.jsonc`, changes a path git quotes, or has no history shared
 with `origin/main`. It runs `deno install --frozen` with CI's three attempts (after 10 and 30
-seconds), and then each task `check:all` depends on, one after another, in CI's locale
-(`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has one (above).
+seconds; each stops after five minutes where the host has `timeout`), and then each task
+`check:all` depends on, one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all
+in one `heavy.sh` slot when the machine has one (above).
 It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
 its output with the red tasks and their failure lines, such as a failed test's name or a test
 group's `Stopped:` lines. When no
@@ -212,8 +220,9 @@ that repository linked into Seed's workspace:
 2. Set every `@spy4x/preact-*` version in Seed to the checkout's version (the `version` in its
    `ui/deno.json`): the `jsr:` imports in `deno.jsonc` and the lint plugin in `apps/mpa/deno.json`
    and `libs/ui/deno.json`. Deno ignores a link whose version does not match.
-3. Run the task you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The
-   build then reads the checkout's files.
+3. Run `deno install --frozen=false`, since these edits make `deno.lock` out of date, then the task
+   you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The build then reads the
+   checkout's files.
 4. Undo all three edits before you commit, and restore `deno.lock` with
    `git checkout -- deno.lock`.
 

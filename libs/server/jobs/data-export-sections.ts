@@ -226,12 +226,15 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY id`,
   },
   {
-    // The token itself is never stored; its hash is left out too.
+    // The token itself is never stored; its hash is left out too. A row with an OAuth client is the
+    // person's approval of it; the client's own tokens (`mcp_oauth`) are left out.
     name: `api_tokens`,
     columns: [
       `id`,
       `groupId`,
       `name`,
+      `oauthClientId`,
+      `oauthLoopback`,
       `access`,
       `createdAt`,
       `expiresAt`,
@@ -239,7 +242,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `revokedAt`,
     ],
     rows: (sql, userId) =>
-      sql`SELECT id, group_id, name,
+      sql`SELECT id, group_id, name, oauth_client_id, oauth_loopback,
         CASE access WHEN 1 THEN 'read' ELSE 'read and write' END AS access,
         created_at, expires_at, last_used_at, revoked_at
       FROM api_tokens WHERE user_id = ${userId}

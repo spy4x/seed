@@ -9,6 +9,7 @@
  * Vite dev server would serve the committed `apps/spa/public/config.json`, which no variable changes.
  * With `CLIENT_ADDRESS` set to an IP address, the upstream is told that one in place of the address
  * the proxy sees: the admin video's recording uses it (`docs/screenshots/admin-video.ts`).
+ * The OAuth paths go to the API with `/api` in front.
  *
  * It joins the two TCP connections instead of making a request of its own: it reads the head of
  * the first request to choose the upstream, rewrites that head (`forwardedHead`) and then copies
@@ -16,6 +17,7 @@
  * and subprotocol, and Vite's hot-reload socket works too.
  */
 
+import { apiRequestTarget } from "@platform/oauth-paths.ts"
 import { parseIp } from "@spy4x/net/ip"
 
 const encoder = new TextEncoder()
@@ -59,6 +61,7 @@ export function fixedAddress(value: string | undefined): string | undefined {
  *   which would skip this rewrite and the routing. A WebSocket handshake gets
  *   `Connection: Upgrade, close`: the upgrade still happens, and an upstream that refuses it, as
  *   for a plain request that only claims to be a handshake, closes the connection.
+ * - An OAuth path in the request line gets `/api` in front, as Traefik's `api-prefix` adds it.
  *
  * Null when a line break of `head` is not CR LF: the proxy then closes the connection. The
  * upstream reads a bare line feed or carriage return as a line break too, so a header after one
@@ -70,13 +73,14 @@ export function forwardedHead(
   fixed?: string,
 ): string | null {
   if (/\r(?!\n)|(?<!\r)\n/.test(head)) return null
-  const { isWebSocket } = parseHead(head)
+  const { isWebSocket, path } = parseHead(head)
   const [requestLine, ...headers] = head.split("\r\n").filter((line) => line !== "")
   const kept = headers.filter((line) =>
     !CLIENT_ADDRESS_HEADERS.test(line) && !/^connection\s*:/i.test(line)
   )
   return [
-    requestLine,
+    // A function, since a `$` in a replacement string is a pattern.
+    requestLine.replace(path, () => apiRequestTarget(path) ?? path),
     ...kept,
     `X-Real-IP: ${fixed ?? clientAddress}`,
     `X-Forwarded-For: ${fixed ?? clientAddress}`,
@@ -97,7 +101,7 @@ export interface Upstreams {
 export function upstreamFor(path: string, upstreams: Upstreams): number {
   const under = (prefix: string) =>
     path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)
-  if (under("/api")) return upstreams.api
+  if (apiRequestTarget(path) !== null) return upstreams.api
   if (upstreams.files && under(`/${upstreams.files.bucket}`)) return upstreams.files.port
   return upstreams.spa
 }
