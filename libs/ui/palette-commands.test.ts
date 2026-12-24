@@ -203,6 +203,13 @@ describe(`the palette's commands`, () => {
     expect(importNotes({ notes: false })).toBeUndefined()
   })
 
+  it(`offer no New note or Import notes where the plan lets no note be made, and keep the tags`, () => {
+    const refused = labels({ newNote: false })
+    expect(refused).toContain(`New tag`)
+    const gone = labels().filter((label) => !refused.includes(label))
+    expect(gone).toEqual([`New note`, `Import notes`])
+  })
+
   it(`ask the app to sign out through its own sign-out, never directly`, () => {
     const signOut = paletteCommands(context(), () => {})
       .find((option) => option.label === `Sign out`)
@@ -267,14 +274,16 @@ describe(`the quick-create rows`, () => {
     expect([rows(``), rows(` \t `)]).toEqual([[], []])
   })
 
-  it(`offer only the group without a current group or in a read-only group, and no note with the notes off`, () => {
+  it(`offer only the group without a current group or in a read-only group, and no note with the notes off or refused by the plan`, () => {
     const groupOnly = [[`New group: “${shown(`milk`)}”`, null, null]]
     expect(rows(`milk`, { currentGroup: null })).toEqual(groupOnly)
     expect(rows(`milk`, { currentGroup: { ...HOME, canWrite: false } })).toEqual(groupOnly)
-    expect(rows(`milk`, { notes: false })).toEqual([
-      [`New tag: “${shown(`milk`)}”`, `In Home`, null],
-      ...groupOnly,
-    ])
+    for (const noNote of [{ notes: false }, { newNote: false }]) {
+      expect(rows(`milk`, noNote)).toEqual([
+        [`New tag: “${shown(`milk`)}”`, `In Home`, null],
+        ...groupOnly,
+      ])
+    }
   })
 
   it(`keep the group listed offline, dimmed with why it cannot run, and the note and tag as they are`, () => {

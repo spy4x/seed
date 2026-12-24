@@ -176,3 +176,9 @@ export function createBillingStore(
 
 /** The app's billing store. */
 export const billingStore = createBillingStore(apiFetch, undefined, localReads)
+
+/**
+ * The billing `usePlanRefusals` reads for the selected group. A store holds one group, so sharing
+ * {@link billingStore} would blank the page of another group. Both keep one device copy per group.
+ */
+export const refusalsBillingStore = createBillingStore(apiFetch, undefined, localReads)
