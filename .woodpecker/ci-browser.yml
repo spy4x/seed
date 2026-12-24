@@ -181,9 +181,9 @@ steps:
     # `e2e-full`, because lab performance falls when other work shares the CPU: beside
     # `integration`, the home page scored 0.74 to 0.97 on code that scores 0.99 on an idle
     # machine. ci.yml's steps run in another workflow and may still share the host with it. Reuse
-    # the browser build in this checkout when that step ran. Other jobs on the host
-    # count too, so the full run waits up to 8 minutes for the host's 1-minute load to fall below
-    # its thread count, then measures either way, and prints the load when it ends (#1702).
+    # the browser build in this checkout when that step ran. Wait for the host's 1-minute load to
+    # fall below its thread count, up to 8 minutes for a full run and 3 for a pull request's quick
+    # run. Measure either way and print the load at the end (spy4x/seed#1702, spy4x/seed#1710).
     # A pull request measures only the pages in apps/mpa/lighthouse/quick.ts, one run each
     # (`LIGHTHOUSE_PAGES=quick`, spy4x/seed#876), against the same scores: 1.3 minutes in its first
     # run (spy4x/seed#877). The nightly run and a tag measure every page three times, which took a
@@ -339,16 +339,12 @@ services:
       POSTGRES_PASSWORD: ci-throwaway
       POSTGRES_DB: template_test
     entrypoint:
-      [
-        docker-entrypoint.sh,
-        postgres,
-        -c,
-        fsync=off,
-        -c,
-        synchronous_commit=off,
-        -c,
-        full_page_writes=off,
-      ]
+      - sh
+      - -c
+      - |
+          if [ "$(stat -f -c %a /dev/shm)" -ge 262144 ]; then export PGDATA=/dev/shm/postgres; fi
+          exec docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off \
+            -c full_page_writes=off -c max_wal_size=256MB
   # Snapshots off (`--save ""`), as in ci.yml. Both services run in the shared workspace and saved
   # their snapshots there under the same temporary name (`temp-16.rdb`, after the same process
   # id), so one's rename could find the file gone; Valkey then refused every write until its next

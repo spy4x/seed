@@ -94,13 +94,14 @@ function stack(
     createBillingPurchaseHandler({
       billing: {
         claimTrial: () => Promise.reject(new Error("a purchase claims no trial")),
-        trialGroupOf: () => Promise.resolve(null),
+        trialOf: () => Promise.resolve(null),
         get: () => Promise.resolve(subscription),
         lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
         customerOf: () => Promise.resolve(customer),
         membersOf: () => Promise.resolve(1),
         handedOver: () => Promise.resolve(false),
         giftOf: () => Promise.resolve(gift),
+        referralCodeOf: () => Promise.reject(new Error("a purchase reads no referral code")),
       },
       groups,
       provider: enabled ? provider : null,
@@ -110,6 +111,7 @@ function stack(
       trialRequiresCard: true,
       promotionCodes,
       tax,
+      referrals: false,
       now: () => NOW,
       products: PRODUCTS,
     }),

@@ -68,6 +68,7 @@ const billingJson = {
   seatPrice: { seats: 3, amount: 900, currency: "EUR", period: 1 },
   period: 1,
   gift: null,
+  referralCode: null,
 }
 
 describe("billing store", () => {
@@ -252,6 +253,7 @@ describe("billing store", () => {
       enabled: true,
       used: true,
       groupId: "019a0000-0000-7000-8000-000000000001",
+      groupName: "Family",
       days: 14,
     }
     const { store, calls } = harness(

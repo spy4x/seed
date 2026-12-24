@@ -117,6 +117,7 @@ export interface PendingSignUpDeps {
   secondFactorAtSignUp(user: AuthUser): Promise<SecondFactorStatus>
   deviceOf(c: Context): SessionDevice
   auditRow: AuditRowBuilder
+  recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
   joinInvitedGroup(
     tx: AppDbBase,
     invitation: string | null | undefined,
@@ -210,6 +211,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
     c: Context,
     current: AppAuthState | null,
     invitation: string | null = null,
+    referral: string | null = null,
     firstGroupId: string = uuidV7(),
   ): Promise<SignedIn | null> {
     const waiting = await readSignUp(c)
@@ -236,6 +238,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
           })
           const language = signUpLanguage(null, c.req.header("accept-language"))
           await tx.group.createFirst({ id: firstGroupId, name: firstGroupName(language) }, user.id)
+          await deps.recordReferral(tx, referral, firstGroupId)
           // Here, not before, so a confirm that signs an existing user in is never refused;
           // throwing undoes the auth user and key the package just wrote. The key keeps only an
           // address the provider verified, so no other can match an address-bound invitation.

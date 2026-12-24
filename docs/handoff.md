@@ -59,12 +59,12 @@ libs/platform  what the SPA and the admin app share: i18n.ts (the interface lang
                from spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and
                the rest).
 libs/domain    one member per aggregate: api-tokens, billing, blog, catalog, contact-links,
-               groups, identity, notes, notifications, subscribers, tags (enums, policy,
+               feedback, groups, identity, notes, notifications, subscribers, tags (enums, policy,
                commands and queries), plus errors (the API's one error body).
                May depend on platform only.
 libs/server    db (migrations and schema.sql), auth, files, jobs, mail and telegram, and one
                Postgres member per aggregate: api-tokens, billing, blog (docs/blog.md), catalog,
-               contact-links, groups, notes, notifications, subscribers, tags.
+               contact-links, feedback, groups, notes, notifications, subscribers, tags.
                Database access, outbox, key-value store, config, request logging and the sign-in
                core come from @spy4x/server/*.
 libs/ui        The product screens (alias @ui/) of the SPA and the admin app; the MPA renders
@@ -272,7 +272,8 @@ deno task e2e:local        # browser tests on a stack of its own (docs/browser-t
 
 Integration tests need a throwaway Postgres and Valkey (Valkey requires a password, as in
 production). One task starts both from CI's images on spare ports with throw-away passwords, runs
-the tests and removes both containers and their volumes when it ends, fails or is stopped:
+the tests and removes both containers when it ends, fails or is stopped. Their data stays in memory
+(up to 2 GB for Postgres):
 
 ```bash
 deno task test:integration:throwaway                                          # every file

@@ -66,6 +66,8 @@ export interface GroupBilling {
    * gone from the catalog, or billing off. Every member reads it, like the plan.
    */
   gift: GroupGift | null
+  /** Only for billing managers with referrals enabled. */
+  referralCode: string | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -123,6 +125,7 @@ export function toGroupBilling(
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
+    referralCode: null,
   }
 }
 
@@ -217,6 +220,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     hasCustomer,
     seatPrice,
     gift,
+    referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
   }
 }
 
@@ -230,8 +234,13 @@ export interface PersonTrial {
   enabled: boolean
   /** The person's trial went to a group already. */
   used: boolean
-  /** The group the trial went to, or `null` while it is unused. */
+  /**
+   * The group the trial went to, or `null` while it is unused or once that group was purged (a new
+   * group with its id included).
+   */
   groupId: string | null
+  /** That group's name, `null` whenever `groupId` is and once the person is not a member. */
+  groupName: string | null
   /** The longest trial of a paid plan, in days; 0 when no plan has one. */
   days: number
 }
@@ -240,6 +249,7 @@ const personTrialSchema = type({
   enabled: "boolean",
   used: "boolean",
   groupId: "string | null",
+  groupName: "string | null",
   days: "number.integer >= 0",
 })
 
@@ -247,5 +257,11 @@ const personTrialSchema = type({
 export function readPersonTrial(value: unknown): PersonTrial | null {
   const trial = personTrialSchema(value)
   if (trial instanceof type.errors) return null
-  return { enabled: trial.enabled, used: trial.used, groupId: trial.groupId, days: trial.days }
+  return {
+    enabled: trial.enabled,
+    used: trial.used,
+    groupId: trial.groupId,
+    groupName: trial.groupName,
+    days: trial.days,
+  }
 }

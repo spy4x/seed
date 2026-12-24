@@ -118,6 +118,7 @@ export const GROUPS: TestGroup[] = [
       `tests/offline-removal.test.ts`,
       `tests/realtime-listeners.test.ts`,
       `tests/realtime-removal.test.ts`,
+      `tests/release-images.test.ts`,
       `tests/self-improve-brief.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
@@ -238,7 +239,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [
-      `--allow-read=infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
+      `--allow-read=.woodpecker,infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
       `--allow-write=tests`,
       `--allow-run=bash`,
     ],

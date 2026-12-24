@@ -6,11 +6,16 @@
  *   though both the `db` and `backup` services name it;
  * - `e2e-local.sh` picks all spare ports through `e2e-local-ports.ts` in one call, matching the
  *   number of port variables it reads, and only after the containers have started so their
- *   published ports are already held.
+ *   published ports are already held;
+ * - `e2e-local.sh` keeps the Postgres and Valkey data in bounded memory.
+ *
+ * Guards where the integration tests' databases keep their data, too: in bounded memory for
+ * `tests/integration/run-throwaway.sh`, and for CI's Postgres in `/dev/shm` when it is large enough.
  */
 
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
+import { parse } from "@std/yaml"
 
 const ROOT = new URL(`../`, import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
@@ -66,6 +71,142 @@ Deno.test(`infra/backup/test-local.sh passes one single-line POSTGRES_IMAGE to b
     expect(build![buildArgIndex + 1]).not.toContain(`\n`)
     expect(run!.at(-1)).toBe(expectedImage)
     expect(run!.at(-1)).not.toContain(`\n`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`infra/scripts/e2e-local.sh keeps both databases in bounded memory and removes them when readiness fails`, async () => {
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    const fakeEngine = `${dir}/fake-engine.sh`
+    // Logs every call. Only `exec`, the readiness check, fails.
+    const fakes = {
+      [fakeEngine]:
+        `printf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n[ "$1" != exec ]`,
+      // Answers the plan of the run with one pass, and does nothing for every other command.
+      [`${dir}/deno`]: `case "$*" in *e2e-local-plan.ts*) echo "pass dev " ;; esac`,
+      [`${dir}/openssl`]: `echo fake`,
+      [`${dir}/curl`]: `exit 0`,
+    }
+    for (const [path, body] of Object.entries(fakes)) {
+      await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${body}\n`)
+      await Deno.chmod(path, 0o755)
+    }
+
+    const result = await new Deno.Command(`bash`, {
+      args: [fromFileUrl(new URL(`infra/scripts/e2e-local.sh`, ROOT))],
+      clearEnv: true,
+      env: { PATH: `${dir}:/usr/bin:/bin`, TMPDIR: dir, CONTAINER_PROVIDER: fakeEngine },
+    }).output()
+
+    const calls = parseCalls(await Deno.readTextFile(logPath))
+    const runOf = (prefix: string) =>
+      calls.find((args) => args[0] === `run` && args.some((arg) => arg.startsWith(prefix))) ?? []
+    const postgres = runOf(`template-e2e-pg-`)
+    const valkey = runOf(`template-e2e-kv-`)
+    const tmpfs = (args: string[]) => args.filter((_, i) => args[i - 1] === `--tmpfs`)
+
+    expect(tmpfs(postgres)).toEqual([`/var/lib/postgresql:size=1g`])
+    expect(postgres).toContain(`--memory=2g`)
+    expect(postgres.slice(-3)).toEqual([`postgres`, `-c`, `max_wal_size=256MB`])
+    expect(tmpfs(valkey)).toEqual([`/data:size=256m`])
+    expect(valkey).toContain(`--memory=1g`)
+    expect(result.code).not.toBe(0)
+    const removed = calls.filter((args) => args.slice(0, 3).join(` `) === `rm --force --volumes`)
+      .map((args) => args[3])
+    expect(removed).toEqual(
+      [postgres, valkey].map((args) => args[args.indexOf(`--name`) + 1]),
+    )
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`run-throwaway.sh keeps both databases in bounded memory`, async () => {
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    const fakeEngine = `${dir}/fake-engine.sh`
+    // Logs every call. Only `exec`, the readiness check, fails, so no test runs.
+    await Deno.writeTextFile(
+      fakeEngine,
+      `#!/usr/bin/env bash\nprintf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n[ "$1" != exec ]\n`,
+    )
+    await Deno.chmod(fakeEngine, 0o755)
+
+    const result = await new Deno.Command(`bash`, {
+      args: [fromFileUrl(new URL(`tests/integration/run-throwaway.sh`, ROOT))],
+      clearEnv: true,
+      env: { PATH: `/usr/bin:/bin`, CONTAINER_PROVIDER: fakeEngine },
+    }).output()
+
+    expect(result.code).not.toBe(0)
+    const runs = parseCalls(await Deno.readTextFile(logPath)).filter((args) => args[0] === `run`)
+    expect(runs).toHaveLength(2)
+    const [postgres, valkey] = runs
+    const tmpfs = (args: string[]) => args.filter((_, i) => args[i - 1] === `--tmpfs`)
+    expect(tmpfs(postgres)).toEqual([`/var/lib/postgresql:size=2g`])
+    // The files in the tmpfs count against the container's memory: the limit leaves room for both.
+    expect(postgres).toContain(`--memory=3g`)
+    expect(postgres).toContain(`max_wal_size=256MB`)
+    expect(tmpfs(valkey)).toEqual([`/data:size=256m`])
+    expect(valkey.slice(-2)).toEqual([`--save`, ``])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`CI's Postgres keeps its data in /dev/shm only when 1 GiB is free there`, async () => {
+  const dir = await tempDir()
+  try {
+    const fakes = {
+      stat: `[ "$*" = "-f -c %a /dev/shm" ] && [ -n "$FREE_PAGES" ] && echo "$FREE_PAGES"`,
+      "docker-entrypoint.sh": `printf '%s\n' "$$" "\${PGDATA:-image default}" "$@"`,
+    }
+    for (const [name, body] of Object.entries(fakes)) {
+      await Deno.writeTextFile(`${dir}/${name}`, `#!/usr/bin/env bash\n${body}\n`)
+      await Deno.chmod(`${dir}/${name}`, 0o755)
+    }
+    for (const file of [`.woodpecker/ci.yml`, `.woodpecker/ci-browser.yml`]) {
+      const { services } = parse(await read(file)) as {
+        services: Record<string, { entrypoint: string[] }>
+      }
+      // Bash replaces itself with a script's last command even without `exec`, and the image's shell
+      // may not. A command after it leaves only a real `exec` to do that.
+      const entrypoint = services.postgres.entrypoint.with(
+        -1,
+        `${services.postgres.entrypoint.at(-1)}\n:`,
+      )
+      // An empty answer stands for a `stat` that fails; 16384 pages are Docker's default 64 MB.
+      for (
+        const [pages, data] of [
+          [``, `image default`],
+          [`16384`, `image default`],
+          [`262143`, `image default`],
+          [`262144`, `/dev/shm/postgres`],
+        ]
+      ) {
+        const child = new Deno.Command(`bash`, {
+          args: [`-c`, `exec "$@"`, `bash`, ...entrypoint],
+          clearEnv: true,
+          env: { PATH: `${dir}:/usr/bin:/bin`, FREE_PAGES: pages },
+          // Bash reads ~/.bashrc, which can change PATH, when its input is a socket.
+          stdin: `null`,
+          stdout: `piped`,
+          stderr: `null`,
+        }).spawn()
+        const { stdout } = await child.output()
+        const [pid, pgdata, ...args] = new TextDecoder().decode(stdout).trimEnd().split(`\n`)
+        expect({ file, pages, pgdata }).toEqual({ file, pages, pgdata: data })
+        // The same process, so the server gets the stop signal and no shell is left to ignore it.
+        expect(Number(pid), `${file}: start the server with exec`).toBe(child.pid)
+        expect(args[0]).toBe(`postgres`)
+        // Postgres' own 1 GB default could fill the memory.
+        expect(args).toContain(`max_wal_size=256MB`)
+      }
+    }
   } finally {
     await Deno.remove(dir, { recursive: true })
   }

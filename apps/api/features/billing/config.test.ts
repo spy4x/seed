@@ -10,7 +10,7 @@ import {
   type StoredSubscription,
 } from "@domain/billing"
 import { readBillingSetup } from "@server/billing/setup.ts"
-import { billingSettingsOf, createPlanOf, createSeatPriced } from "./config.ts"
+import { billingSettingsOf, createPlanOf, createSeatPriced, referralsOn } from "./config.ts"
 import { createBillingGetHandler } from "./handlers.ts"
 import { TEST_PLANS, TEST_PRO_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 
@@ -37,6 +37,27 @@ describe("billing configuration", () => {
 
     expect(settings("false").promotionCodes).toBe(false)
     expect(settings("true").promotionCodes).toBe(true)
+  })
+
+  it("hands the billing handlers the referral setting the setup read", () => {
+    const settings = (value: string) =>
+      billingSettingsOf(
+        readBillingSetup(createEnvReader({ BILLING_REFERRALS: value }), "dev", {
+          webhooks: true,
+        }),
+      )
+
+    expect(settings("false").referrals).toBe(false)
+    expect(settings("true").referrals).toBe(true)
+  })
+
+  it("records sign-ups through referral links only while billing and the setting are both on", () => {
+    const on = (env: Record<string, string>) =>
+      referralsOn(readBillingSetup(createEnvReader(env), "dev", { webhooks: true }))
+
+    expect(on({ BILLING_PROVIDER: "fake", BILLING_REFERRALS: "true" })).toBe(true)
+    expect(on({ BILLING_PROVIDER: "fake", BILLING_REFERRALS: "false" })).toBe(false)
+    expect(on({ BILLING_PROVIDER: "off", BILLING_REFERRALS: "true" })).toBe(false)
   })
 
   it("hands the billing handlers the tax setting the setup read", () => {
@@ -90,7 +111,8 @@ describe("billing configuration", () => {
           membersOf: () => Promise.resolve(1),
           handedOver: () => Promise.resolve(false),
           claimTrial: () => Promise.resolve(true),
-          trialGroupOf: () => Promise.resolve(null),
+          referralCodeOf: () => Promise.reject(new Error("referrals are off")),
+          trialOf: () => Promise.resolve(null),
         },
         groups: { roleOf: () => Promise.resolve(GroupRole.OWNER) },
         provider: configured.provider,
