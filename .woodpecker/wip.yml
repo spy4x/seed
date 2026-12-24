@@ -23,9 +23,11 @@ when:
       on_empty: false
 
 # Light work: any agent may take it, the laptop's too, which takes only workflows with this label
-# (homelab#180). A label no agent reports would leave the workflow waiting.
+# (homelab#180). A label no agent reports would leave the workflow waiting. Route `now/<slug>` pull
+# requests to the reserved `!lane=now/` CI lanes; other PRs match general `lane=*` agents.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 steps:
   install:
