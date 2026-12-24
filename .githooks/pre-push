@@ -130,8 +130,13 @@ fi
 
 # CI installs with a frozen lockfile before its check, so a stale deno.lock fails there first.
 # Like CI, it tries again after 10 and 30 seconds, so a short network drop does not refuse the push.
-if ! { deno install --frozen || { sleep 10 && deno install --frozen; } ||
-  { sleep 30 && deno install --frozen; }; }; then
+# Each attempt is killed after five minutes, so a stalled one is retried too; --foreground keeps
+# Ctrl-C reaching it. A host without `timeout`, such as macOS, installs with no limit.
+limit=
+command -v timeout >/dev/null && limit='timeout --foreground 300'
+# shellcheck disable=SC2086
+if ! { $limit deno install --frozen || { sleep 10 && $limit deno install --frozen; } ||
+  { sleep 30 && $limit deno install --frozen; }; }; then
   echo "Push refused: deno install --frozen failed three times (network or a stale deno.lock)." \
     "When deno.lock is out of date, run the task that needs the new dependency once" \
     "with network access, then commit deno.lock." >&2

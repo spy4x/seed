@@ -119,8 +119,9 @@ Deno; a red format or lint check may then come from the version difference.
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes
 `deno.lock` or any `deno.json` or `deno.jsonc`, changes a path git quotes, or has no history shared
 with `origin/main`. It runs `deno install --frozen` with CI's three attempts (after 10 and 30
-seconds), and then each task `check:all` depends on, one after another, in CI's locale
-(`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has one (above).
+seconds; each stops after five minutes where the host has `timeout`), and then each task
+`check:all` depends on, one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all
+in one `heavy.sh` slot when the machine has one (above).
 It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
 its output with the red tasks and their failure lines, such as a failed test's name. When no
 `heavy.sh` slot comes free within `HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task
