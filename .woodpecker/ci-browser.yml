@@ -8,7 +8,11 @@
 # pull request and a tag skip `e2e-full`.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead, and neither this workflow
-# nor ci.yml. The filter below is ci.yml's (the top of ci.yml says how it works): a title edit that
+# nor ci.yml.
+#
+# In spy4x/seed itself, a pull request's `browser` and `e2e-smoke` run on GitHub instead
+# (.github/workflows/browser.yml, which reads their `path` lists here). A product built on Seed runs
+# them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title edit that
 # drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on `pull_request` has a
 # twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
 # `ci/woodpecker/pr/ci-browser`, so a commit pushed while the title starts with `[WIP]` cannot
@@ -104,8 +108,11 @@ variables:
   - &browser_when
     - event: pull_request
       path: *browser_paths
+      # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
+      evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     - event: pull_request_metadata
       path: *browser_paths
+      evaluate: *not_on_github
     - event: cron
     - event: tag
 
@@ -209,6 +216,7 @@ steps:
           - apps/mpa/**
           - libs/ui/**
           - libs/domain/**
+          - libs/platform/oauth-paths.ts
           - libs/server/auth/demo-accounts.ts
           - libs/server/blog/**
           - libs/server/files/files.ts
@@ -261,8 +269,10 @@ steps:
     when:
       - event: pull_request
         path: *smoke_paths
+        evaluate: *not_on_github
       - event: pull_request_metadata
         path: *smoke_paths
+        evaluate: *not_on_github
       - event: tag
     environment:
       DB_HOST: postgres

@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from "preact"
 import { EnhancedForm, type EnhancedFormLabels } from "@spy4x/preact-ui/enhanced-form"
 import { safeRedirectPath } from "@spy4x/net/redirect-path"
+import { AUTHORIZE_PATH } from "@platform/oauth-paths.ts"
 
 /**
  * Follows an in-app link without a page load. The SPA passes its router's `navigate`; a server
@@ -199,14 +200,11 @@ export function invitationTokenOf(next: string | null): string | null {
 }
 
 /**
- * Where an app's request to connect opens (`/authorize?…`). The API answers this path, so going
- * there is always a page load and never the SPA's router.
+ * Whether `path` (a checked `next`) is an app's approval page: that exact path, with any query. The
+ * API answers it, so going there is always a page load and never the SPA's router.
  */
-export const APPROVAL_PATH = "/authorize"
-
-/** Whether `path` (a checked `next`) is an app's approval page: that exact path, with any query. */
 export function isApprovalPath(path: string | null): path is string {
-  return path?.split(/[?#]/)[0] === APPROVAL_PATH
+  return path?.split(/[?#]/)[0] === AUTHORIZE_PATH
 }
 
 /** `path` with `next` as its query, or `path` alone without one. */

@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-12-22`,
+  updated: `2026-12-25`,
 } as const
 
 /**
@@ -36,7 +36,7 @@ export default define.page(function Privacy({ state }) {
       title="Privacy"
       headTitle={PRIVACY_HEAD.title}
       description={PRIVACY_HEAD.description}
-      updated="22 December 2026"
+      updated="25 December 2026"
       sections={PRIVACY_SECTIONS}
     >
       <p>
@@ -141,6 +141,10 @@ export default define.page(function Privacy({ state }) {
           token is deleted 30 days after it expired.
         </li>
         <li>
+          Apps you approve, such as an AI assistant: the app's name and address, the group, what it
+          may do, when access ends and when it was last used.
+        </li>
+        <li>
           Your browser's push address, only if you allow notifications. Turning them off removes it.
         </li>
         <li>
@@ -193,6 +197,12 @@ export default define.page(function Privacy({ state }) {
       <p>
         It does not sell your data and shows no ads. Outside the app, your data goes only to the
         providers named above. Inside it, the people in your groups see what is listed above.
+      </p>
+      <p>
+        The exception is an app you approve. It can read the group you chose, and what it reads goes
+        to the company behind it, which handles it under its own terms. Nothing is sent before you
+        approve, and only what the app asks for is sent. Revoking access stops new reading; it does
+        not delete what that company already has.
       </p>
       <h2 id="copy">A copy of your data</h2>
       <p>

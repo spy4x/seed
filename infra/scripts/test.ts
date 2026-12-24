@@ -64,6 +64,7 @@ export const GROUPS: TestGroup[] = [
       `apps/healthcheck.test.ts`,
       `libs`,
       `e2e/fixtures`,
+      `docs/screenshots`,
     ],
     ignore: TIMING_SENSITIVE,
   },
@@ -188,7 +189,14 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
       `infra/scripts/test-capture.test.ts`,
+      `infra/scripts/browser-plan.test.ts`,
     ],
+  },
+  // Plans the GitHub browser jobs in a git repository of its own in a temp folder, and runs the
+  // script of the workflow's required check.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
+    paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline.
   {
@@ -201,6 +209,11 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-run=deno`],
     paths: [`infra/scripts/blog-social.test.ts`],
+  },
+  // Starts the browser tests' proxy between two servers of its own.
+  {
+    flags: [`--allow-net=127.0.0.1`, `--allow-read`, `--allow-run=deno`],
+    paths: [`tests/e2e-proxy.test.ts`],
   },
   // Runs heavy.sh against fake limiters, and the scripts that reclaim killed runs, with the
   // reclaim itself, against a fake container engine, in temp dirs.
@@ -279,6 +292,11 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
     paths: [`tests/pre-push-hook.test.ts`, `tests/pre-push-hook-install.test.ts`],
+  },
+  // The same fake push, and a real `deno check`.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    paths: [`tests/pre-push-hook-types.test.ts`],
   },
   // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
   {

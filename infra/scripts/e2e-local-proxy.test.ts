@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import {
   configResponse,
+  fixedAddress,
   forwardedHead,
   isConfigPath,
   parseHead,
@@ -9,6 +10,30 @@ import {
 } from "./e2e-local-proxy.ts"
 
 const head = (...lines: string[]): string => [...lines, "", ""].join("\r\n")
+
+const addressLines = (forwarded: string | null) =>
+  forwarded?.split("\r\n").filter((line) => /^x-(real-ip|forwarded-for)/i.test(line))
+
+Deno.test("forwardedHead sets the fixed address in place of the one it sees and the client's own", () => {
+  const request = head("GET / HTTP/1.1", "X-Real-IP: 8.8.8.8", "x-forwarded-for: 8.8.8.8")
+
+  expect(addressLines(forwardedHead(request, "127.0.0.1", "203.0.113.24"))).toEqual([
+    "X-Real-IP: 203.0.113.24",
+    "X-Forwarded-For: 203.0.113.24",
+  ])
+})
+
+Deno.test("fixedAddress takes an IP address, counts empty as unset and refuses anything else", () => {
+  expect(["203.0.113.24", "2001:db8::1", "", undefined].map(fixedAddress)).toEqual([
+    "203.0.113.24",
+    "2001:db8::1",
+    undefined,
+    undefined,
+  ])
+  for (const bad of ["localhost", "203.0.113.24:80", "203.0.113.24\r\nX-Role: admin", " "]) {
+    expect(() => fixedAddress(bad), bad).toThrow("CLIENT_ADDRESS must be an IP address")
+  }
+})
 
 Deno.test("forwardedHead replaces a forged X-Real-IP and X-Forwarded-For with the address it sees", () => {
   const forwarded = forwardedHead(

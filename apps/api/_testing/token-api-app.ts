@@ -139,6 +139,10 @@ export const TOKENS = new Map<string, LiveApiToken>([
   [VIEWER_READER, live("token-viewer-reader", viewerGroupId, ApiTokenAccess.READ)],
 ])
 
+/** Where the MCP endpoint's 401 sends a client to find the authorization server. */
+export const RESOURCE_METADATA_URL =
+  "https://app.example.com/.well-known/oauth-protected-resource/api/v1/mcp"
+
 /** An OAuth access token, which `/mcp` alone looks up. */
 export const GRANT = "oauth-access-token"
 const GRANTS = new Map([[GRANT, live("approval", groupId, ApiTokenAccess.WRITE)]])
@@ -427,6 +431,7 @@ function buildApp(
   })
   const route = createTokenApiRoute({
     authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
+    resourceMetadataUrl: RESOURCE_METADATA_URL,
     authenticateGrant: (_c, presented) => Promise.resolve(GRANTS.get(presented ?? "") ?? null),
     commandBus: commands,
     queryBus: queries,

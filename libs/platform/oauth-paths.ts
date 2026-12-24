@@ -11,8 +11,11 @@ export const OAUTH_DISCOVERY_PATHS: readonly string[] = [
   "/.well-known/oauth-protected-resource",
 ]
 
+/** The page where a person approves an app. An app sends people there with its request in the query. */
+export const AUTHORIZE_PATH = "/authorize"
+
 /** The endpoints, each matched exactly. */
-export const OAUTH_ENDPOINT_PATHS: readonly string[] = ["/authorize", "/token", "/revoke"]
+export const OAUTH_ENDPOINT_PATHS: readonly string[] = [AUTHORIZE_PATH, "/token", "/revoke"]
 
 /** Whether `path`, without a query, is one of the OAuth addresses. */
 export function isOAuthPath(path: string): boolean {

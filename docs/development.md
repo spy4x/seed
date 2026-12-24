@@ -74,6 +74,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `env:encrypt`, `env:decrypt` | Encrypts or decrypts the env files ([below](#env-files))                                        |
 | `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                            |
 | **Other**                    |                                                                                                 |
+| `approval:css`               | Rebuilds the styles of the page that approves an app, after its markup or the theme changes     |
 | `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))           |
 | `video:admin`                | Records the website's admin panel video from a local stack                                      |
 | `demo-video`                 | Records the README's demo video into `media/demo`                                               |
@@ -157,7 +158,8 @@ tasks in parallel and stops the rest when one fails, so its output may name no f
 
 The scoped check runs for any other code push, in seconds rather than the full check's minutes. It
 runs the same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of
-the changed `.ts` and `.tsx` files, and `deno task test` of each changed test file and of the
+the changed `.ts` and `.tsx` files together with the Deno and Vite types
+(`infra/scripts/scoped-types.d.ts`), and `deno task test` of each changed test file and of the
 `<name>.test.ts` or `<name>.test.tsx` next to each changed source file, deleted or not, in the same
 locale and on the working tree, without a `heavy.sh` slot. Test files under `tests/integration`,
 `tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part
