@@ -206,7 +206,7 @@ Deno.test(`run-throwaway.sh keeps both databases in bounded memory`, async () =>
   try {
     const logPath = `${dir}/engine.log`
     const fakeEngine = `${dir}/fake-engine.sh`
-    // Logs every call. Only `exec`, the readiness check, fails, so no test runs.
+    // Logs every call. Only `exec`, the readiness check, fails, so the command never runs.
     await Deno.writeTextFile(
       fakeEngine,
       `#!/usr/bin/env bash\nprintf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n[ "$1" != exec ]\n`,
@@ -214,7 +214,7 @@ Deno.test(`run-throwaway.sh keeps both databases in bounded memory`, async () =>
     await Deno.chmod(fakeEngine, 0o755)
 
     const result = await new Deno.Command(`bash`, {
-      args: [fromFileUrl(new URL(`tests/integration/run-throwaway.sh`, ROOT))],
+      args: [fromFileUrl(new URL(`tests/integration/run-throwaway.sh`, ROOT)), `true`],
       clearEnv: true,
       env: { PATH: `/usr/bin:/bin`, CONTAINER_PROVIDER: fakeEngine },
     }).output()

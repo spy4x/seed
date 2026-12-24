@@ -98,6 +98,7 @@ function host(
       slept.push(ms)
       return Promise.resolve()
     },
+    now: () => slept.reduce((sum, ms) => sum + ms, 0),
     readEnv: () => Promise.resolve(ENV),
     facts: () =>
       Promise.resolve({

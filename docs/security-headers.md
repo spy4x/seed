@@ -95,9 +95,14 @@ refused `eval`.
 
 ## The API's policy
 
-The API answers JSON and no page, so it sends the library's default policy with nothing added, the
-same as the MPA's below. `createApiApp` in `apps/api/app.ts` mounts the headers before every route,
-so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through untouched.
+The API answers JSON, so it sends the library's default policy with nothing added, the same as the
+MPA's below. `createApiApp` in `apps/api/app.ts` mounts the headers before every route, so a
+refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through untouched.
+
+Its one page, `/authorize` (`apps/api/routes/mcp-oauth.ts`), brings a policy of its own: no script,
+inline styles, fonts and images from its own origin, and no frame around it. It names no
+`form-action`, because a browser holds the redirect after a submitted form to that list too, and
+approving an app ends in a redirect to that app.
 
 ## The MPA's policy
 

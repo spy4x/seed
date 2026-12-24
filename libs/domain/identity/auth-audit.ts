@@ -181,6 +181,17 @@ export enum AuthAuditEventType {
    * database when the view's row goes, once per view. On the person; `identifier` is `operator:<id>`.
    */
   VIEW_AS_ENDED = 50,
+  /**
+   * The person approved an app: an OAuth client that may use the API in one of their groups.
+   * `identifier` names the approval as a token row names its token.
+   */
+  APP_APPROVED = 51,
+  /**
+   * An approval of an app ended, with the reason in `identifier`: every way that ends a personal
+   * token, or the app revoked it, one of its codes or refresh tokens was used twice, or a newer
+   * approval replaced it.
+   */
+  APP_REVOKED = 52,
 }
 
 export const authAuditBaseSchema = type({
@@ -228,6 +239,8 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL,
     AuthAuditEventType.VIEW_AS_STARTED,
     AuthAuditEventType.VIEW_AS_ENDED,
+    AuthAuditEventType.APP_APPROVED,
+    AuthAuditEventType.APP_REVOKED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",
