@@ -139,7 +139,7 @@ test("one press on the home page's form ends at Check your inbox and mails the l
   expect(posts.length).toBe(2)
   await expect.poll(async () => {
     const mail = await request.post(`${SPA}/api/test/last-mail`, { data: { email: address } })
-    return mail.ok() ? ((await mail.json()) as { subject: string }).subject : mail.status()
+    return mail.ok() ? ((await mail.json()) as { subject: string }).subject : String(mail.status())
   }, { timeout: 20_000 }).toContain("Confirm your subscription")
   expect(violations).toEqual([])
 })
