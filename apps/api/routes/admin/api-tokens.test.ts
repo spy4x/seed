@@ -17,6 +17,7 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import {
+  ADMIN_CREDENTIALS_NOT_FOUND,
   ADMIN_DEVICE_NOT_FOUND,
   ADMIN_DIGEST_ALREADY_OFF,
   ADMIN_TOKEN_ALREADY_REVOKED,
@@ -89,6 +90,13 @@ function buildApp(
       actor,
       id,
     ) => (calls.push(["revoke", actor.user.id, id]), Promise.resolve(outcome)),
+    credentials: (
+      page,
+    ) => (calls.push(["credentials", page]),
+      Promise.resolve({ credentials: [], total: 0, page, pageSize: 25 })),
+    removeCredentials: (_c, actor, id) => (
+      calls.push(["removeCredentials", actor.user.id, id]), Promise.resolve(outcome)
+    ),
     removeDevice: (_c, actor, userId, deviceId) => (
       calls.push(["removeDevice", actor.user.id, userId, deviceId]),
         Promise.resolve({
@@ -130,6 +138,8 @@ const ROUTES = [
   { method: "POST", path: "/admin/users/42/devices/5/remove" },
   { method: "GET", path: "/admin/users/42/weekly-digest" },
   { method: "POST", path: "/admin/users/42/weekly-digest/off" },
+  { method: "GET", path: "/admin/app-credentials?page=2" },
+  { method: "POST", path: `/admin/app-credentials/${TOKEN_ID}/delete` },
 ]
 
 function send(
@@ -282,6 +292,44 @@ describe("the api-tokens module's routes", () => {
     })
   }
 
+  it("lists app credentials by page and deletes one on behalf of the signed-in operator", async () => {
+    const { app, calls } = buildApp()
+    const listed = await send(app, ROUTES[9])
+    const deleted = await send(app, ROUTES[10])
+
+    expect(await listed.json()).toEqual({ credentials: [], total: 0, page: 2, pageSize: 25 })
+    expect(await deleted.json()).toEqual({ ok: true })
+    expect(calls).toEqual([["credentials", 2], ["removeCredentials", 7, TOKEN_ID]])
+  })
+
+  it("answers 404 to deleting app credentials whose id is no UUID, without asking the service", async () => {
+    const { app, calls } = buildApp()
+    const response = await send(app, { method: "POST", path: "/admin/app-credentials/42/delete" })
+
+    expect(response.status).toBe(404)
+    expect((await apiError(response)).message).toBe(ADMIN_CREDENTIALS_NOT_FOUND)
+    expect(calls).toEqual([])
+  })
+
+  const credentialsRefusals = [
+    {
+      outcome: AdminApiTokensOutcome.UserNotFound,
+      status: 404,
+      error: ADMIN_CREDENTIALS_NOT_FOUND,
+    },
+    { outcome: AdminApiTokensOutcome.Self, status: 403, error: ADMIN_SELF },
+    { outcome: AdminApiTokensOutcome.Outranked, status: 403, error: ADMIN_OUTRANKED },
+  ]
+  for (const { outcome, status, error } of credentialsRefusals) {
+    it(`answers ${status} "${error}" when the service refuses to delete app credentials`, async () => {
+      const { app } = buildApp(operator(), { outcome })
+      const response = await send(app, ROUTES[10])
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).message).toBe(error)
+    })
+  }
+
   it("removes a device, then tells the person's open tabs their devices changed", async () => {
     const { app, calls, emitted } = buildApp()
     const response = await send(app, ROUTES[6])
@@ -310,11 +358,12 @@ describe("the api-tokens module's routes", () => {
     })
   }
 
-  it("refuses an operator's cross-site revoke or removal with 403 and does nothing", async () => {
+  it("refuses an operator's cross-site revoke, removal or deletion with 403 and does nothing", async () => {
     const { app, calls, emitted } = buildApp()
     expect((await send(app, ROUTES[2], crossSiteHeaders)).status).toBe(403)
     expect((await send(app, ROUTES[6], crossSiteHeaders)).status).toBe(403)
     expect((await send(app, ROUTES[8], crossSiteHeaders)).status).toBe(403)
+    expect((await send(app, ROUTES[10], crossSiteHeaders)).status).toBe(403)
 
     expect(calls).toEqual([])
     expect(emitted).toEqual([])
