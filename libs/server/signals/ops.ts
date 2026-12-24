@@ -69,8 +69,14 @@ export function opsCollector(env: EnvReader): Collector | null {
       const groups = output(
         await countVictoriaLogsHits({
           ...options,
-          field: `_msg`,
-          query: `project:=${JSON.stringify(project)} AND (i:error OR i:fatal)`,
+          field: `msg`,
+          // The app's JSON lines each hold their own time, so they group by their `msg`.
+          query: [
+            `project:=${JSON.stringify(project)} AND (i(error) OR i(fatal))`,
+            `unpack_json from _msg fields (msg, level)`,
+            `filter level:"" OR level:i(error) OR level:i(fatal)`,
+            `format if (msg:"") "<_msg>" as msg`,
+          ].join(` | `),
           start: Date.parse(window.from),
           end: Date.parse(window.to),
         }),

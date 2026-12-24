@@ -38,10 +38,11 @@ Each collector is optional and runs only when its settings are there
 Set only the sources you want. A partial setup or a refused read names the source under
 `failed`. The others still run. Use read-only credentials in the collection step alone.
 
-- **VictoriaLogs** counts messages containing the word error or fatal, ignoring case. JSON keeps
-  the ten most frequent messages after scrubbing and grouping. Messages over 4,096 characters
-  or containing a source URL or token count under `[omitted]`. Use a feed without customer
-  content. The scrubber cannot recognize arbitrary names or private text.
+- **VictoriaLogs** counts log lines containing the word error or fatal, ignoring case. A JSON line
+  with another `level`, such as `info` or `warn`, does not count, and one with a `msg` is grouped
+  by it. `signals.json` keeps the ten most frequent messages after scrubbing and grouping.
+  Messages over 4,096 characters or containing a source URL or token count under `[omitted]`. Use
+  a feed without customer content. The scrubber cannot recognize arbitrary names or private text.
 - **VictoriaMetrics** estimates requests over one second from the difference between the
   `+Inf` and `1` buckets of `http_server_request_duration_seconds_bucket`.
 - **Woodpecker** counts distinct failed or errored runs created on the default branch, excluding

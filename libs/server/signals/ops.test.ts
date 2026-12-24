@@ -131,7 +131,7 @@ Deno.test(`operations compare adjacent windows, rank scrubbed messages and count
     commit: secret,
     created: Date.parse(start) / 1000,
   }
-  const group = (message: string, hits: number) => ({ fields: { _msg: message }, values: [hits] })
+  const group = (message: string, hits: number) => ({ fields: { msg: message }, values: [hits] })
   const result = await run(settings, (url) => {
     const query = url.searchParams.get(`query`)
     switch (url.hostname.split(`.`)[0]) {
@@ -204,6 +204,20 @@ Deno.test(`operations compare adjacent windows, rank scrubbed messages and count
   expect(ops?.firingAlertsNow).toBe(1)
   expect(ops?.unresolvedNow).toBe(1)
   expect(ops?.failingChecksNow).toBe(1)
+  // VictoriaLogs v1.51.0 answered this query with one `msg` for 30 `createLogger` errors. It answers
+  // `i:error` with no hits and no error, so only the exact text guards the count.
+  const logs = result.urls.filter((url) => url.hostname === `logs.example.com`)
+  expect(logs.map((url) => [url.searchParams.get(`query`), url.searchParams.get(`field`)])).toEqual(
+    Array(2).fill([
+      [
+        `project:="demo" AND (i(error) OR i(fatal))`,
+        `unpack_json from _msg fields (msg, level)`,
+        `filter level:"" OR level:i(error) OR level:i(fatal)`,
+        `format if (msg:"") "<_msg>" as msg`,
+      ].join(` | `),
+      `msg`,
+    ]),
+  )
   expect(result.markdown).toContain(`| Error logs | 44 | 0 |`)
   expect(result.markdown).toContain(`Failing checks now: 1`)
   expect(result.urls.filter((url) => url.searchParams.get(`query`)?.includes(`demo`))).toHaveLength(
