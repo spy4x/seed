@@ -115,6 +115,14 @@ export async function renewGuestSession(
 ): Promise<{ expiresAt: Date; visitDays: number } | null> {
   const expiresAt = new Date(now.getTime() + GUEST_SESSION_DAYS * DAY_MS)
   const renewedBefore = new Date(expiresAt.getTime() - DAY_MS)
+  const due = await sql`
+    SELECT 1 FROM auth_sessions
+    WHERE id = ${sessionId} AND user_id = ${userId} AND status = ${SessionStatus.Active}
+      AND expires_at <= ${renewedBefore}
+      AND EXISTS (SELECT 1 FROM users WHERE id = ${userId} AND guest_since IS NOT NULL)
+  `
+  if (due.length === 0) return null
+  // The update repeats the conditions: two requests can both read "due", and one counts the day.
   return await sql.begin(async (tx) => {
     const renewed = await tx`
       UPDATE auth_sessions SET expires_at = ${expiresAt}
@@ -162,6 +170,13 @@ export async function remindGuest(
   userId: number,
   kind: GuestReminderKind,
 ): Promise<boolean> {
+  const owed = await sql`
+    SELECT 1 FROM users
+    WHERE id = ${userId} AND guest_since IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM guest_reminders WHERE user_id = ${userId} AND kind = ${kind})
+  `
+  if (owed.length === 0) return false
+  // The insert repeats the conditions: two calls can both read "owed", and one sends it.
   return await sql.begin(async (tx) => {
     const claimed = await tx`
       INSERT INTO guest_reminders (user_id, kind)
