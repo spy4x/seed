@@ -61,7 +61,8 @@ test("an operator marks feedback sent from the app done, then new again", async 
     await page.keyboard.press("f")
     const dialog = page.locator("[data-e2e=feedback-dialog]")
     await dialog.locator("[data-e2e=feedback-message]").fill(text)
-    await dialog.getByRole("radio", { name: "5" }).check()
+    // The radio itself is visually hidden; its label takes the click.
+    await dialog.locator("label", { has: page.getByRole("radio", { name: "5" }) }).click()
     await dialog.locator("[data-e2e=feedback-may-quote]").check()
     await dialog.locator("[data-e2e=feedback-send]").click()
     await expect(page.locator("[data-e2e=feedback-sent]")).toBeVisible()

@@ -133,6 +133,19 @@ export async function signUpWithCode(
 }
 
 /**
+ * Waits until the code step has selected the refused `code`, so typing replaces it. That happens
+ * just after the error shows: the first keys typed before it would be selected and lost.
+ */
+export async function refusedCodeSelected(field: Locator, code: string): Promise<void> {
+  await expect(field).toBeFocused()
+  await expect.poll(() =>
+    field.evaluate((input: HTMLInputElement) =>
+      input.value.slice(input.selectionStart!, input.selectionEnd!)
+    )
+  ).toBe(code)
+}
+
+/**
  * Signs up through the form, as a new person does: the address and the password, then
  * the code the worker mails, read from the development route. The app then loads its home page
  * itself; waits for `ready` there. When the stack's free plan allows nothing, the app lands on the
