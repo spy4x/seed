@@ -26,6 +26,7 @@ default, never a value to keep for a secret.
 | `MPA_REDIRECT_RULE`    | Production only: a Traefik rule for hosts redirected to `MPA_DOMAIN`. Empty matches nothing.                 | empty              | [Certificates](certificates.md)                |
 | `MPA_UMAMI_ORIGIN`     | The website's self-hosted Umami. Set both Umami values or neither.                                           | empty              | [Analytics](analytics.md)                      |
 | `MPA_UMAMI_WEBSITE_ID` | The website's id in that Umami. It is public.                                                                | empty              | [Analytics](analytics.md)                      |
+| `SPA_UMAMI_WEBSITE_ID` | The app's id in the website's Umami, a second website there. The app sends its four events to `MPA_UMAMI_ORIGIN` under it. Empty: none. It is public. | empty | [Analytics](analytics.md#the-apps-events) |
 | `INDEXNOW_KEY`         | The website's IndexNow key, 8 to 128 letters, digits and dashes. Public. Empty turns IndexNow off.           | empty              | [Blog](blog.md#indexnow), [Catalog](catalog.md#indexnow) |
 | `DEMO_ORIGIN` | A demo on its own host, an `https://` origin. Every try link goes to its `/try`. Empty keeps them on the app. | empty | [The public demo](demo.md#a-demo-on-its-own-host) |
 | `DEVTO_API_KEY`        | A Dev.to API key, read by the worker. Secret. Set, it copies each live post to Dev.to once. Empty turns it off. | empty              | [Blog](blog.md#the-devto-cross-post)           |
@@ -64,7 +65,7 @@ default, never a value to keep for a secret.
 | `DB_EFFECTIVE_CACHE_SIZE`                    | What the planner assumes the cache holds. About three quarters of the limit.              | `1536MB`     |                                            |
 | `DB_AUTOVACUUM_WORK_MEM`                     | Memory per autovacuum worker.                                                             | `128MB`      |                                            |
 | `DB_HOST`, `DB_PORT`                         | Where tasks you run outside Compose reach Postgres. Compose sets its own inside.          | `db`, `5432` | [Development](development.md)              |
-| `DB_NAME`                                    | The database's name.                                                                      | `app`        | [Restore](restore.md)                      |
+| `DB_NAME`                                    | The database's name. Production uses another one than development.                        | `app_dev`    | [Restore](restore.md)                      |
 | `DB_USER`                                    | The database user. PgBouncer logs in with it too.                                         | `app`        |                                            |
 | `DB_PASS`                                    | The database password. PgBouncer logs in with it too.                                     | secret       | [Deploy](deploy.md#the-env-file)           |
 | `PGBOUNCER_POOL_SIZE`                        | How many connections PgBouncer keeps to Postgres. Keep it under 30 minus the direct ones. | `20`         | [The stack](stack.md#database-connections) |

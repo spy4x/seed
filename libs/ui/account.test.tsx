@@ -646,7 +646,9 @@ describe("AppFrame", () => {
 
   it("names the account entry after the person, heads its menu with their name and address, and offers Tags and Sign out with no Profile or Theme item", async () => {
     await mount(<AppFrame user={ada} onSignOut={() => {}}>page</AppFrame>)
-    expect(find(ACCOUNT).getAttribute("aria-label")).toBe("Account: Ada Lovelace")
+    expect(find(ACCOUNT).getAttribute("aria-label")).toBe(
+      "Account: Ada Lovelace (ada@example.com)",
+    )
     expect(find("[data-e2e=account-menu-header]").textContent).toContain(
       "Ada Lovelaceada@example.com",
     )
@@ -708,11 +710,11 @@ describe("AppFrame", () => {
     it("names each one's g keys in its rail tooltip, the bell's too, and announces none of them", async () => {
       await mount(frame(true))
       expect(tips()).toEqual([
-        "Overview (G O)",
-        "Notes (G N)",
-        "Activity (G A)",
-        "Groups (G G)",
-        "Notifications (G I)",
+        "Overview (G then O)",
+        "Notes (G then N)",
+        "Activity (G then A)",
+        "Groups (G then G)",
+        "Notifications (G then I)",
       ])
       // A sequence is shown but not announced: `aria-keyshortcuts` has no syntax for one.
       // The account menu's Keyboard shortcuts entry announces `?`, a single press; no destination
@@ -739,10 +741,10 @@ describe("AppFrame", () => {
     it("shows no Activity keys while no group with a readable log is selected", async () => {
       await mount(frame(true, null))
       expect(tips()).toEqual([
-        "Overview (G O)",
-        "Notes (G N)",
-        "Groups (G G)",
-        "Notifications (G I)",
+        "Overview (G then O)",
+        "Notes (G then N)",
+        "Groups (G then G)",
+        "Notifications (G then I)",
       ])
     })
   })

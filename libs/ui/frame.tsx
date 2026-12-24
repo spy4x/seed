@@ -44,7 +44,7 @@ import { useSelling } from "./selling.ts"
  * shows only while there is one whose log the person may read. The profile is in the account menu;
  * so is Tags, and it is in Notes' "More actions" too. With `notes` off, Tags takes Notes' place
  * and leaves the menu. Labels come from `t`, the app's translator. Each entry names the keys
- * `keys` holds for its address ({@link entryKeys}): its tooltip reads "Notes (G N)".
+ * `keys` holds for its address ({@link entryKeys}): its tooltip reads "Notes (G then N)".
  */
 export function navItems(
   activityGroupId: string | null,

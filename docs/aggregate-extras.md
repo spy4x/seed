@@ -21,11 +21,14 @@ command, `group.updateDetails`.
 2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/group.ts`. Write
    one parser per field that throws `GroupError` with `INVALID_REQUEST`. Settings that change
    together share one command, so one request is one audit row.
-3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write locks the
-   member's row and checks the role. It then calls `audit()` and `recordChange()` in the same
-   transaction.
+3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write is
+   `updateGroupDetails` in `libs/server/groups/group-lifecycle.ts`. It locks the member's row and
+   checks the role. In the same transaction it calls `auditGroupEvent()` and
+   `recordTxGroupChange()`. Both come from `libs/server/groups/group-store.ts`, as do `toGroup`
+   and `toSummary`.
 4. **Command and handler.** The handler judges the role again (`assertCanEditDetails`). Register
-   the command in `apps/api/cqrs/+init.ts`, `apps/api/index.ts` and `realtimeHub.ts`.
+   the command in `apps/api/cqrs/+init.ts` and `apps/api/index.ts`, and add its operation to
+   `apps/api/features/groups/operations.ts`.
 5. **Transports.** Add the route (`PUT /api/groups/:groupId/details`) and the socket command, with
    the same bad-input and role tests as the other group commands.
 6. **Screen.** Add the field to `libs/ui/group-editor-screen.tsx` and to the create request. A role
@@ -41,8 +44,9 @@ A colour is a lower-case `#rrggbb`, checked with `isHexColor` from
 `GroupRow`, `PickerGroup` and the SPA's `GroupItem` are optional: the device may hold groups saved
 before the field existed.
 
-Other members need nothing new. `recordChange()` sends a hint to their sockets, and their pages
-read the group again. `e2e/groups-details.e2e.ts` tests this with two pages.
+Other members need nothing new. The change `recordTxGroupChange()` records sends a hint to their
+sockets, and their pages read the group again. `e2e/groups-details.e2e.ts` tests this with two
+pages.
 
 A setting only your product has, such as a finance product's main currency, keeps its own table
 and command instead, so taking Seed's later changes never conflicts in the group files. Pass its
@@ -56,7 +60,7 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
 
 1. **Write the event.** In the change's transaction, call `writeAuditEvent(tx, …)` from
    `libs/server/groups/audit.ts` with your kind and the facts its sentence needs, as
-   `libs/server/groups/postgres-group-repository.ts` does. A kind is two lower-case words joined by
+   `libs/server/groups/admin-group-actions.ts` does. A kind is two lower-case words joined by
    a dot, each of at most 31 letters and underscores, such as `household.base_currency_changed`; the
    admin audit filter accepts no other shape. Details hold names and codes, never a body or an
    address. An event about one of your own things passes its `entityType` and `entityId`, such as
@@ -113,7 +117,8 @@ group page shows only the `"counts"` widgets.
 3. **Numbers.** Read them from a read-only repository over one group, as
    `libs/server/notes/note-overview.ts` does. Cut days at midnight in the zone the request names:
    the pages send the group's (`groupTimeZone(group)`), so every member sees the same days.
-4. **Register.** Add the handler to `apps/api/cqrs/+init.ts` and the operation to `realtimeHub.ts`.
+4. **Register.** Add the handler to `apps/api/cqrs/+init.ts`. Add the operation and its bus dispatch
+   to the feature's own files (the notes': `widgets.ts` and `apps/api/features/notes/switch.ts`).
 5. **Drawing.** Add a `WidgetView`, as `NOTE_WIDGET_VIEWS` in `libs/ui/note-widgets.tsx` does. A
    number takes `WidgetStat`; a chart takes `LineChart` with a one-sentence summary as its caption.
 6. **Registry.** Add the list and the drawings to `OVERVIEW_WIDGETS` and `OVERVIEW_VIEWS` in

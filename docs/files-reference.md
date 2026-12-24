@@ -28,7 +28,7 @@ profile again.
 The admin bytes route sends `Content-Type`, `X-Content-Type-Options: nosniff`,
 `Content-Security-Policy: sandbox; default-src 'none'` and `Cache-Control: private, max-age=86400`
 (`pictureBody` in `apps/api/routes/pictures.ts`). The app-wide security headers keep that policy:
-Seed pins `@spy4x/server` 1.149.0, and the fix
+Seed pins `@spy4x/server` 1.157.0, and the fix
 ([spy4x/ts-libs#772](https://github.com/spy4x/ts-libs/issues/772)) shipped in 1.132.1.
 
 ## Upload ledger and clean-up

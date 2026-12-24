@@ -309,8 +309,8 @@ export function startOffline(
     clear: bumping(device.clear, settled),
     notes: {
       ...device.notes,
-      putNote: bumping(device.notes.putNote, settled),
-      removeNote: bumping(device.notes.removeNote, settled),
+      put: bumping(device.notes.put, settled),
+      remove: bumping(device.notes.remove, settled),
       clear: bumping(device.notes.clear, settled),
     },
   }

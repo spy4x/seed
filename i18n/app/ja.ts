@@ -491,6 +491,7 @@ export default {
   },
   "GroupMembers.you": "自分",
   "GroupMembers.guest": "ゲスト",
+  "GroupMembers.waitingForDeletion": "削除待ち",
   "GroupMembers.lastSeen": "最終アクセス<value>{when}</value>",
   "GroupMembers.saving": "保存しています…",
   "GroupMembers.actions": "{name}の操作",
@@ -638,6 +639,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "{plan}にアップグレード",
   "GroupBillingPanel.trialUsed": "無料トライアルは別のグループですでに使用済みです。",
+  "GroupBillingPanel.trialUsedOn":
+    "無料トライアルはグループ「<name>{name}</name>」ですでに使用済みです。",
   "GroupBillingPanel.finePrint":
     "メンバー1人ごとに毎月請求されます。いつでも解約でき、期間の終わりまで{plan}を使えます。",
   "GroupBillingPanel.trialEnds": {
@@ -719,6 +722,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "ほかの人のグループに参加する場合は、支払いはせずに、そのグループのオーナーから招待リンクをもらってください。",
+  "ReferralLink.title": "友だちを招待",
+  "ReferralLink.description":
+    "リンクをシェアしましょう。友だちがこのリンクから登録して支払うと、お二人とも1か月無料になります。",
+  "ReferralLink.label": "あなたの紹介リンク",
+  "ReferralLink.copy": "リンクをコピー",
+  "ReferralLink.copied": "リンクをコピーしました",
   "HomeView.opening": "アプリを開いています…",
   "GroupBillingView.trialStarted": {
     "other": "{plan}の{count}日間トライアルが始まりました",
@@ -1056,6 +1065,18 @@ export default {
   "MoveNote.move": "移動",
   "NewNote.title": "新しいメモ",
   "NewNote.close": "閉じる",
+  "Feedback.title": "フィードバックを送る",
+  "Feedback.close": "閉じる",
+  "Feedback.message": "メッセージ",
+  "Feedback.rating": "評価（任意）",
+  "Feedback.noRating": "評価なし",
+  "Feedback.mayQuote": "ウェブサイトで引用してもかまいません",
+  "Feedback.cancel": "キャンセル",
+  "Feedback.send": "送信",
+  "Feedback.sending": "送信しています…",
+  "Feedback.sent": "フィードバックを送信しました。ありがとうございます。",
+  "Feedback.failed":
+    "フィードバックを送信できませんでした。接続を確認して、もう一度お試しください。",
   "NewNote.titleLabel": "タイトル",
   "NewNote.groupLabel": "グループ",
   "NewNote.chooseGroup": "グループを選択",
@@ -1761,6 +1782,7 @@ export default {
   "Search.downloadDetailPlain": "プロフィールとグループをまとめたZIP",
   "Search.changePicture": "プロフィール写真を変更",
   "Search.turnOffTwoFactor": "2段階認証をオフにする",
+  "Search.feedback": "フィードバックを送る",
   "Shortcuts.general": "全般",
   "Shortcuts.goTo": "移動",
   "Shortcuts.newNote": "新しいメモで",
@@ -1773,6 +1795,7 @@ export default {
   "Shortcuts.off": "このデバイスでは1キーショートカットがオフになっています。",
   "Shortcuts.search": "検索またはコマンドを実行",
   "Shortcuts.newNoteRow": "新しいメモ",
+  "Shortcuts.feedbackRow": "フィードバックを送る",
   "Shortcuts.undo": "メモの削除を元に戻す（メッセージの表示中）",
   "Shortcuts.notifications": "通知",
   "Shortcuts.profile": "プロフィール",
@@ -1984,6 +2007,77 @@ export default {
   "AccountDelete.deleting": "削除しています…",
   "AccountDelete.blocked":
     "他の人がまだ使っている、または料金を支払っているグループのオーナーになっています。それぞれのグループを先に整理してから、ここに戻ってください。",
+  "ApprovalPage.pageTitle": "{app}を接続 · {product}",
+  "ApprovalPage.title": "{app}を{product}に接続しますか？",
+  "ApprovalPage.selfNamed":
+    "このアプリは「<name>{selfName}</name>」と名乗っています。この名前は確認していません。",
+  "ApprovalPage.signedInAs": "ログイン中のアカウント",
+  "ApprovalPage.sendsBackTo": "戻り先",
+  "ApprovalPage.thisComputer": "このコンピューター（{redirectHost}）",
+  "ApprovalPage.accessEnds": "アクセス権の期限",
+  "ApprovalPage.accessEndsValue": "{date}、または取り消すまで",
+  "ApprovalPage.replaces":
+    "{date}に{app}を承認済みです。アプリが再び接続すると、今回の承認が前回の承認に置き換わります。",
+  "ApprovalPage.oneAccount":
+    "1つのグループで使える{app}のアカウントは1つです。同じグループに2つ目のアカウントを接続すると、最初のアカウントは使えなくなります。",
+  "ApprovalPage.oneGroup": "グループ「<name>{group}</name>」の中だけで動作します。",
+  "ApprovalPage.group": "グループ",
+  "ApprovalPage.groupHint": "このグループの中だけで動作します。",
+  "ApprovalPage.access": "アクセス権",
+  "ApprovalPage.accessHint": "<label>{label}。</label>{text}",
+  "ApprovalPage.readOnlyHint": "グループのメモを閲覧できます。変更はできません。",
+  "ApprovalPage.readWriteHint": "メモの追加と編集もできます。削除はできません。",
+  "ApprovalPage.readOnlyDataHint": "グループのデータを閲覧できます。変更はできません。",
+  "ApprovalPage.readWriteDataHint": "グループのデータの追加と編集もできます。",
+  "ApprovalPage.cannot":
+    "パスワード、プロフィール、ほかのグループの情報がアプリに渡ることはありません。",
+  "ApprovalPage.data":
+    "{app}が読み取った内容は、アプリの提供会社に送信され、その会社の規約に従って扱われます。アクセス権を取り消すと新たな読み取りは止まりますが、送信済みの内容は削除されません。",
+  "ApprovalPage.loopbackTitle": "お使いのコンピューター上のプログラムを接続します",
+  "ApprovalPage.loopback":
+    "このコンピューターで今{app}を使っている場合だけ承認してください。別のプログラムがその名前を使っている可能性があります。",
+  "ApprovalPage.startedByYou":
+    "ご自身が{app}で今この操作を始めた場合だけ承認してください。このリンクが誰かから送られてきた場合は、キャンセルしてください。",
+  "ApprovalPage.password": "パスワード",
+  "ApprovalPage.passwordHint":
+    "アプリに見られることはありません。ほかの人が勝手にアプリを承認できないようにするための確認です。",
+  "ApprovalPage.code": "認証アプリのコード",
+  "ApprovalPage.approve": "アクセスを承認",
+  "ApprovalPage.cancel": "キャンセル",
+  "ApprovalPage.groupMissing": "アプリを使うグループを選んでください。",
+  "ApprovalPage.passwordMissing": "アクセスを承認するにはパスワードを入力してください。",
+  "ApprovalPage.codeMissing": "パスワードをもう一度入力し、認証アプリのコードも入力してください。",
+  "ApprovalPage.codeInvalid":
+    "コードが正しくありません。パスワードをもう一度入力し、新しいコードを入力してください。",
+  "ApprovalPage.locked": "間違いが続きました。しばらく待ってから、もう一度お試しください。",
+  "ApprovalPage.failed":
+    "サーバー側で問題が発生しました。何も承認されていません。もう一度お試しください。",
+  "ApprovalPage.expiredTitle": "このリクエストは期限切れです",
+  "ApprovalPage.expiredText": "何も承認されていません。アプリに戻って、もう一度接続してください。",
+  "ApprovalPage.unknownTitle": "このアプリを確認できません",
+  "ApprovalPage.unknownText":
+    "アプリに入力したClient IDを確認してください。認証情報を削除した場合は、新しく作成してください。",
+  "ApprovalPage.unreachableTitle": "アプリの情報を取得できませんでした",
+  "ApprovalPage.unreachableText":
+    "{app}から必要な情報が届きませんでした。数分待ってから、アプリからもう一度接続してください。",
+  "ApprovalPage.redirectTitle": "リダイレクト先のアドレスが一致しません",
+  "ApprovalPage.redirectText":
+    "データを守るため、ここで処理を止めました。アプリからもう一度接続してください。何度も起こる場合は、アプリの開発元にお知らせください。",
+  "ApprovalPage.noGroupTitle": "先にグループが必要です",
+  "ApprovalPage.noGroupText":
+    "アプリは1つのグループの中で動作しますが、まだどのグループにも参加していません。グループを作成してから、アプリからもう一度接続してください。",
+  "ApprovalPage.noPasswordTitle": "先にパスワードを設定してください",
+  "ApprovalPage.noPasswordText":
+    "アプリの承認にはパスワードが必要ですが、このアカウントには設定されていません。プロフィールで設定してから、アプリからもう一度接続してください。",
+  "ApprovalPage.limitTitle": "トークンとアプリの上限に達しました",
+  "ApprovalPage.limitText":
+    "同時に使えるのは{max}件までです。使わなくなったものを取り消してから、アプリからもう一度接続してください。",
+  "ApprovalPage.brokenTitle": "このリンクは不完全です",
+  "ApprovalPage.brokenText":
+    "アプリに戻って、もう一度接続してください。コピーしたリンクは使わないでください。",
+  "ApprovalPage.createGroup": "グループを作成",
+  "ApprovalPage.openTokens": "APIトークンを開く",
+  "ApprovalPage.openProduct": "{product}を開く",
   "AuthScreen.demoNote":
     "これは毎晩リセットされる公開デモです。新しいアカウントには、自由に試せるサンプルデータが入っています。デモの管理画面も公開されているため、毎晩のリセットまでは、ほかの訪問者もあなたのメールアドレスとIPアドレスを見られます。",
   "AuthScreen.demoGuestNote":
@@ -2028,6 +2122,9 @@ export default {
   "AuthScreen.sending": "送信しています…",
   "AuthScreen.orCreate": "またはアカウントを作成",
   "AuthScreen.createAccount": "アカウントを作成",
+  "AuthScreen.connectSignIn": "アプリの接続を続けるにはログインしてください。",
+  "AuthScreen.connectSignUp": "アプリの接続を続けるにはアカウントを作成してください。",
+  "AuthScreen.connectAgain": "アプリの接続を続けるには、もう一度ログインしてください。",
   "AuthScreen.continue": "続行",
   "AuthScreen.codeHint": "認証アプリに表示された6桁の数字。",
   "AuthScreen.forgotPassword": "パスワードをお忘れですか？",
@@ -2094,6 +2191,8 @@ export default {
   "Benchmark.title": "ベンチマーク",
   "Benchmark.subtitle": "大きなグループがこのデバイスでどれだけ快適に動くか。",
   "Benchmark.opening": "ベンチマークを開いています…",
+  "Benchmark.loadFailed":
+    "ベンチマークを開けませんでした。ページを再読み込みして、もう一度お試しください。",
   "Benchmark.groupLabel": "測定するグループ",
   "Benchmark.groupPlaceholder": "グループを選択",
   "Benchmark.groupHint":

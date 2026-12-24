@@ -556,10 +556,10 @@ describe("TagEditorScreen", () => {
     await type("[data-e2e=tag-name]", "Errands")
     expect(change.calls).toEqual([[{ name: "Errands", color: "#4b5563" }]])
 
-    await click("[name=color][value='#15803d']")
+    await click("[type=radio][value='#15803d']")
     expect(change.calls.at(-1)).toEqual([{ name: "", color: "#15803d" }])
 
-    await click("[name=color][value=custom]")
+    await click("[type=radio][value=custom]")
     await type("[data-e2e=tag-color] input.font-mono", "#59168B")
     expect(change.calls.at(-1)).toEqual([{ name: "", color: "#59168b" }])
   })
@@ -756,7 +756,7 @@ describe("TagEditorScreen", () => {
 
   it("leaves focus in the fields when typing puts the saved name back", async () => {
     await mount(<TagEditorScreen {...editHome} value={{ name: "Hom", color: "#1d4ed8" }} dirty />)
-    find("[name=color][value='#b91c1c']").focus()
+    find("[type=radio][value='#b91c1c']").focus()
     await rerender(<TagEditorScreen {...editHome} />)
     expect(document.activeElement?.getAttribute("value")).toBe("#b91c1c")
   })

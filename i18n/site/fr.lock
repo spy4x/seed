@@ -18,6 +18,8 @@ AdminTour.dashboard	67b696468610b879
 AdminTour.dashboardText	f9a7d1d1b2c851b1
 AdminTour.description	b49b6e79fb064a26
 AdminTour.download	a6d40037ff58247f
+AdminTour.feedback	aac77df347205252
+AdminTour.feedbackText	8477582ab910dd35
 AdminTour.groups	39bbb719fa2b9d22
 AdminTour.groupsText	8b4bde614ef47d51
 AdminTour.guarantee2fa	3395ad43e70b1683
@@ -90,6 +92,8 @@ Blog.allPosts	3a2e5c2c34923fd5
 Blog.allTopics	29366ff59789ad75
 Blog.alsoIn	c7b368b2f3fb7197
 Blog.breadcrumb	2bd873d6c734e63e
+Blog.commentByNobody	6352afe3255298b4
+Blog.comments	355f79f29d7d3c2d
 Blog.ctaTitle	6ad6edd1401b73ee
 Blog.empty	f2bd677095e47a53
 Blog.emptyLead	eaa8d325a9dff415
@@ -289,9 +293,10 @@ CompareRow.uploadsNoteSeed	2a1f9e08dd7eb15a
 CtaBand.lead	95738a0b1c1d48bc
 CtaBand.title	9c4428edad3b8050
 DemoPlan.freeDescription	54288f3b7f6a80fa
-DemoPlan.freeFiles	cd9a8d92b14abd2a
-DemoPlan.freeMembers	7a8a715bba54489f
-DemoPlan.freeNotes	76a876990d58f09d
+DemoPlan.freeFiles	63b0de3a71c66bd2
+DemoPlan.freeGroups	52c879559c5f9f42
+DemoPlan.freeMembers	6d59d97b6abb48d9
+DemoPlan.freeNotes	0b1368b4bf01b84d
 DemoPlan.proBilled	4f39a3095c58a137
 DemoPlan.proDescription	f2e32133170f4c08
 DemoPlan.proFiles	efb467c52794fbe3
@@ -324,6 +329,7 @@ FeatureAdmin.code	912e13dca4cf1fd1
 FeatureAdmin.fact1	9a7fa68646434d6e
 FeatureAdmin.fact2	4e1aec7c9b76bf3b
 FeatureAdmin.fact3	b8aff211319d87d1
+FeatureAdmin.fact4	0fa11ea88856743a
 FeatureAdmin.lead	8b6330a739706b4c
 FeatureAdmin.nav	3990505ec8028cda
 FeatureAdmin.notYet1	aa99b3481929000e

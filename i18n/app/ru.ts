@@ -614,6 +614,7 @@ export default {
   },
   "GroupMembers.you": "вы",
   "GroupMembers.guest": "Гость",
+  "GroupMembers.waitingForDeletion": "Ожидает удаления",
   "GroupMembers.lastSeen": "Последний визит: <value>{when}</value>",
   "GroupMembers.saving": "Сохраняем…",
   "GroupMembers.actions": "Действия с участником {name}",
@@ -790,6 +791,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Перейти на {plan}",
   "GroupBillingPanel.trialUsed": "Вы уже использовали пробный период в другой группе.",
+  "GroupBillingPanel.trialUsedOn":
+    "Вы уже использовали пробный период в группе «<name>{name}</name>».",
   "GroupBillingPanel.finePrint":
     "Оплата ежемесячно за каждого участника. Отменить можно в любой момент — {plan} останется до конца оплаченного периода.",
   "GroupBillingPanel.trialEnds": {
@@ -891,6 +894,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Хотите присоединиться к чужой группе? Попросите её владельца прислать ссылку-приглашение — платить не нужно.",
+  "ReferralLink.title": "Пригласите друга",
+  "ReferralLink.description":
+    "Поделитесь ссылкой. Когда друг зарегистрируется по ней и оплатит подписку, вы оба получите месяц бесплатно.",
+  "ReferralLink.label": "Ваша реферальная ссылка",
+  "ReferralLink.copy": "Скопировать ссылку",
+  "ReferralLink.copied": "Ссылка скопирована",
   "HomeView.opening": "Открываем приложение…",
   "GroupBillingView.trialStarted": {
     "one": "Начался пробный период {plan} на {count} день",
@@ -1274,6 +1283,17 @@ export default {
   "MoveNote.move": "Перенести",
   "NewNote.title": "Новая заметка",
   "NewNote.close": "Закрыть",
+  "Feedback.title": "Отправить отзыв",
+  "Feedback.close": "Закрыть",
+  "Feedback.message": "Сообщение",
+  "Feedback.rating": "Оценка (необязательно)",
+  "Feedback.noRating": "Без оценки",
+  "Feedback.mayQuote": "Можно цитировать меня на сайте",
+  "Feedback.cancel": "Отмена",
+  "Feedback.send": "Отправить",
+  "Feedback.sending": "Отправляем…",
+  "Feedback.sent": "Спасибо, ваш отзыв отправлен.",
+  "Feedback.failed": "Отзыв не отправлен. Проверьте подключение и попробуйте ещё раз.",
   "NewNote.titleLabel": "Заголовок",
   "NewNote.groupLabel": "Группа",
   "NewNote.chooseGroup": "Выберите группу",
@@ -2062,6 +2082,7 @@ export default {
   "Search.downloadDetailPlain": "ZIP-архив с профилем и группами",
   "Search.changePicture": "Сменить фото профиля",
   "Search.turnOffTwoFactor": "Отключить двухфакторную защиту",
+  "Search.feedback": "Отправить отзыв",
   "Shortcuts.general": "Общие",
   "Shortcuts.goTo": "Переход",
   "Shortcuts.newNote": "В окне «Новая заметка»",
@@ -2074,6 +2095,7 @@ export default {
   "Shortcuts.off": "Горячие клавиши из одной буквы на этом устройстве выключены.",
   "Shortcuts.search": "Поиск или команда",
   "Shortcuts.newNoteRow": "Новая заметка",
+  "Shortcuts.feedbackRow": "Отправить отзыв",
   "Shortcuts.undo": "Отменить удаление заметки, пока видно сообщение",
   "Shortcuts.notifications": "Уведомления",
   "Shortcuts.profile": "Профиль",
@@ -2322,6 +2344,80 @@ export default {
   "AccountDelete.deleting": "Удаляем…",
   "AccountDelete.blocked":
     "У вас есть группы, которыми пользуются или за которые платят другие люди. Сначала разберитесь с каждой из них, а потом возвращайтесь.",
+  "ApprovalPage.pageTitle": "Подключение {app} · {product}",
+  "ApprovalPage.title": "Подключить {app} к {product}?",
+  "ApprovalPage.selfNamed":
+    "Приложение называет себя «<name>{selfName}</name>». Это имя мы не проверяли.",
+  "ApprovalPage.signedInAs": "Вы вошли как",
+  "ApprovalPage.sendsBackTo": "Куда вы вернётесь",
+  "ApprovalPage.thisComputer": "Этот компьютер ({redirectHost})",
+  "ApprovalPage.accessEnds": "Доступ закончится",
+  "ApprovalPage.accessEndsValue": "{date} или когда вы его отзовёте",
+  "ApprovalPage.replaces":
+    "{date} вы уже разрешили доступ для {app}. Когда приложение подключится снова, новое разрешение заменит прежнее.",
+  "ApprovalPage.oneAccount":
+    "Группа работает с одним аккаунтом {app}. Если подключить к ней второй, первый перестанет работать.",
+  "ApprovalPage.oneGroup":
+    "Приложение будет работать только в вашей группе «<name>{group}</name>».",
+  "ApprovalPage.group": "Группа",
+  "ApprovalPage.groupHint": "Приложение будет работать только в этой группе.",
+  "ApprovalPage.access": "Доступ",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
+  "ApprovalPage.readOnlyHint":
+    "Приложение может читать заметки группы, но ничего не может изменить.",
+  "ApprovalPage.readWriteHint":
+    "Ещё оно может добавлять и изменять заметки, но не может их удалять.",
+  "ApprovalPage.readOnlyDataHint":
+    "Приложение может читать данные группы, но ничего не может изменить.",
+  "ApprovalPage.readWriteDataHint": "Ещё оно может добавлять и изменять данные группы.",
+  "ApprovalPage.cannot":
+    "Приложение никогда не получит ваш пароль, профиль и доступ к другим вашим группам.",
+  "ApprovalPage.data":
+    "Всё, что читает {app}, отправляется компании, которой принадлежит приложение, и обрабатывается по её условиям. Если отозвать доступ, приложение больше ничего не прочитает, но уже отправленное не удалится.",
+  "ApprovalPage.loopbackTitle": "Подключается программа на вашем компьютере",
+  "ApprovalPage.loopback":
+    "Разрешайте доступ, только если приложение {app} прямо сейчас запущено на этом компьютере. Этим именем может пользоваться и другая программа.",
+  "ApprovalPage.startedByYou":
+    "Разрешайте доступ, только если вы сами только что начали подключение в {app}. Если эту ссылку вам прислали, нажмите «Отмена».",
+  "ApprovalPage.password": "Ваш пароль",
+  "ApprovalPage.passwordHint":
+    "Приложение его не увидит. Мы спрашиваем пароль, чтобы никто другой не разрешил доступ за вас.",
+  "ApprovalPage.code": "Код из приложения-аутентификатора",
+  "ApprovalPage.approve": "Разрешить доступ",
+  "ApprovalPage.cancel": "Отмена",
+  "ApprovalPage.groupMissing": "Выберите группу, в которой будет работать приложение.",
+  "ApprovalPage.passwordMissing": "Введите пароль, чтобы разрешить доступ.",
+  "ApprovalPage.codeMissing": "Введите пароль ещё раз и код из приложения-аутентификатора.",
+  "ApprovalPage.codeInvalid": "Код не подошёл. Введите пароль ещё раз и новый код.",
+  "ApprovalPage.locked": "Слишком много неверных попыток. Подождите немного и попробуйте ещё раз.",
+  "ApprovalPage.failed":
+    "Что-то пошло не так на нашей стороне. Доступ не разрешён. Попробуйте ещё раз.",
+  "ApprovalPage.expiredTitle": "Срок действия запроса истёк",
+  "ApprovalPage.expiredText": "Доступ не разрешён. Вернитесь в приложение и подключите его снова.",
+  "ApprovalPage.unknownTitle": "Мы не знаем это приложение",
+  "ApprovalPage.unknownText":
+    "Проверьте Client ID, который вы ввели в приложении. Если вы удалили его учётные данные, создайте новые.",
+  "ApprovalPage.unreachableTitle": "Не удалось проверить приложение",
+  "ApprovalPage.unreachableText":
+    "Приложение {app} не прислало нужные нам данные. Подождите несколько минут и подключите его снова.",
+  "ApprovalPage.redirectTitle": "Адрес перенаправления не совпадает",
+  "ApprovalPage.redirectText":
+    "Мы остановились здесь, чтобы защитить ваши данные. Подключите приложение снова. Если это повторяется, сообщите его разработчикам.",
+  "ApprovalPage.noGroupTitle": "Сначала нужна группа",
+  "ApprovalPage.noGroupText":
+    "Приложение работает в одной группе, а вы пока ни в одной не состоите. Создайте группу и подключите приложение снова.",
+  "ApprovalPage.noPasswordTitle": "Сначала задайте пароль",
+  "ApprovalPage.noPasswordText":
+    "Чтобы разрешить доступ приложению, нужен пароль, а у этого аккаунта его нет. Задайте его в профиле и подключите приложение снова.",
+  "ApprovalPage.limitTitle": "Достигнут лимит токенов и приложений",
+  "ApprovalPage.limitText":
+    "Одновременно можно иметь не больше {max}. Отзовите то, чем больше не пользуетесь, и подключите приложение снова.",
+  "ApprovalPage.brokenTitle": "Ссылка неполная",
+  "ApprovalPage.brokenText":
+    "Вернитесь в приложение и подключите его снова. Не используйте скопированную ссылку.",
+  "ApprovalPage.createGroup": "Создать группу",
+  "ApprovalPage.openTokens": "Открыть API-токены",
+  "ApprovalPage.openProduct": "Открыть {product}",
   "AuthScreen.demoNote":
     "Это публичное демо, оно сбрасывается каждую ночь. В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
   "AuthScreen.demoGuestNote":
@@ -2366,6 +2462,9 @@ export default {
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.createAccount": "Создать аккаунт",
+  "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
+  "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",
+  "AuthScreen.connectAgain": "Войдите ещё раз, чтобы продолжить подключение приложения.",
   "AuthScreen.continue": "Продолжить",
   "AuthScreen.codeHint": "Шесть цифр из приложения-аутентификатора.",
   "AuthScreen.forgotPassword": "Забыли пароль?",
@@ -2443,6 +2542,8 @@ export default {
   "Benchmark.title": "Бенчмарк",
   "Benchmark.subtitle": "Как большая группа работает на этом устройстве.",
   "Benchmark.opening": "Открываем бенчмарк…",
+  "Benchmark.loadFailed":
+    "Не удалось открыть бенчмарк. Перезагрузите страницу, чтобы попробовать снова.",
   "Benchmark.groupLabel": "Группа для измерения",
   "Benchmark.groupPlaceholder": "Выберите группу",
   "Benchmark.groupHint": "Запуск скачает на это устройство все заметки группы.",

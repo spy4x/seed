@@ -13,6 +13,8 @@ from the shared library `@spy4x/realtime`.
 | ----------------------------- | ------------------------------------------------------------------------------------------- |
 | `offline/index.ts`            | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
 | `offline/device-copy.ts`      | The notes and tags of every group of the person, kept current by the pull. |
+| `offline/aggregate-collection.ts` | What every kind shares: the queue's definition and the store wrapper's writes.          |
+| `offline/aggregate-cache.ts`  | The device cache every kind has, and its in-memory twin.                                    |
 | `offline/notes-collection.ts` | The notes' commands, error codes and wording for the shared queue.                          |
 | `offline/tags-collection.ts`  | The same for tags.                                                                          |
 | `offline/OfflineStatus.tsx`   | The sync line, the conflict chooser, and a line per other group with conflicts.             |
@@ -54,7 +56,7 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
   visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
   when the group's change sequence moved. It also pulls the copy of each other group whose sequence
-  moved, one at a time in the background.
+  moved, one at a time in the background, and asks the inbox for anything new.
 - **Local data:** `localReads` (the level 2 copies), `offlineNotes` and the sync line. With the
   module off, `localReads` reads from the server and keeps nothing, so no store has a second code
   path.

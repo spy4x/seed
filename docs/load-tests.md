@@ -108,7 +108,8 @@ in development builds and on the demo.
 2. Sign in, and open `/benchmark`.
 3. Press Run benchmark, and keep the tab in front.
 4. Press Copy results, and add the line of JSON as a row to
-   [One large group](large-group.md#on-devices).
+   [One large group](large-group.md#on-devices). The line's `build` says `production` or
+   `development`. Restored runs from before build tracking omit this field.
 
 Measure a production build: the demo, or `E2E_SPA=built`. The Vite dev server's hot-reload hook
 makes a long list far slower than it is.

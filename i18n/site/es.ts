@@ -452,9 +452,10 @@ export default {
     "En la demo empiezas con el plan Gratis y lo cambias en la página de facturación de tu grupo.",
   "DemoPlans.tax": "Los precios incluyen el IVA y los impuestos sobre las ventas que correspondan.",
   "DemoPlan.freeDescription": "Para probar.",
-  "DemoPlan.freeNotes": "Hasta 10 notas",
-  "DemoPlan.freeMembers": "Hasta 3 miembros",
-  "DemoPlan.freeFiles": "100 archivos, 200 MB en total",
+  "DemoPlan.freeNotes": "Hasta 10 notas por grupo",
+  "DemoPlan.freeMembers": "Hasta 3 miembros por grupo",
+  "DemoPlan.freeFiles": "100 archivos, 200 MB por grupo",
+  "DemoPlan.freeGroups": "Hasta 3 grupos Gratis por persona",
   "DemoPlan.proDescription": "Para un grupo que depende de él.",
   "DemoPlan.proBilled": "Se factura por miembro, propietario incluido",
   "DemoPlan.proNotes": "Notas ilimitadas",
@@ -680,6 +681,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría",
+  "FeatureAdmin.fact4":
+    "Comentarios desde la app: la gente pulsa F y su mensaje espera en la app de administración",
   "FeatureAdmin.notYet1": "Entrar como una persona para ver lo que ella ve",
   "FeatureAdmin.code": "Ver la app de administración",
   "FeatureDeploy.nav": "Despliegue y monitorización",
@@ -833,6 +836,8 @@ export default {
     "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente.",
   "AdminTour.contactLinks": "Enlaces de contacto",
   "AdminTour.contactLinksText": "Dónde te contactan, en el pie del sitio, sin desplegar.",
+  "AdminTour.feedback": "Comentarios",
+  "AdminTour.feedbackText": "Lo que la gente envía desde la app, con su página y su nota.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText":
     "Una tienda opcional: artículos, precios, tallas, fotos y enlaces para compartir.",
@@ -1097,6 +1102,8 @@ export default {
     "Un correo breve cuando sale una entrada nueva o algo se lanza. Confirmas una vez por correo y te das de baja con un clic.",
   "Blog.readNext": "Sigue leyendo",
   "Blog.morePosts": "Más entradas",
+  "Blog.comments": "Comentarios",
+  "Blog.commentByNobody": "Un lector",
   "Blog.breadcrumb": "Ruta de navegación",
   "PostFigure.noScript":
     "Se muestra con las cifras de la entrada. Activa JavaScript para probar las tuyas.",

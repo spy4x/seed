@@ -10,7 +10,8 @@ You need:
 ## Run them
 
 `e2e:local` starts a stack of its own on spare ports: Postgres, Valkey, the API, the worker, the
-SPA and a proxy. It removes all of it when it ends or is stopped.
+SPA and a proxy. It removes all of it when it ends or is stopped. Postgres and Valkey keep their
+data in memory, at most 1 GB and 256 MB, and write none of it to a volume on disk.
 
 ```sh
 deno task e2e:local
@@ -21,12 +22,31 @@ deno task e2e:local
 | One spec                    | `deno task e2e:local e2e/sessions.e2e.ts`        |
 | The test at one line        | `deno task e2e:local e2e/sessions.e2e.ts:42`     |
 | Tests by name               | `deno task e2e:local -g "signing another"`       |
+| A website spec (`e2e/mpa`)  | `deno task e2e:mpa site.mpa.ts`                  |
 | Against the `dev` stack     | `deno task e2e`, at http://app.localhost         |
 | The report of the last run  | `deno task e2e:report`                           |
+
+The worker of this stack is given a file store that is not there, on purpose: the specs check what
+a person sees while a file is still being made. So an uploaded catalog photo or profile picture
+stays on "Preparing…", and a data export never turns ready. To see them finish, use the `dev` stack
+(`deno task dev`) with `files` in `COMPOSE_PROFILES`, as `infra/envs/.env.example` has it: its
+worker has Garage and `vips`. Upload a profile picture at http://app.localhost; for a catalog photo,
+add `admin` to `COMPOSE_PROFILES` and upload at http://admin.localhost. The jobs that
+make the copies are tested in `tests/integration/images.integration.test.ts` with `vips` faked,
+serving a finished picture in `tests/integration/profile-pictures.integration.test.ts`, and the
+store in `tests/files/garage.test.ts`.
 
 Any argument that is not a spec path goes to Playwright as it is. The header of
 [`infra/scripts/e2e-local.sh`](../infra/scripts/e2e-local.sh) lists the environment variables it
 reads, and the process cap to allow when you run it under one.
+
+A killed run removes nothing itself. The next `e2e:local` run first removes what finished runs
+left: their containers and images (with the same container tool), the servers and test runner
+they started, and temporary folders: the scratch folder under the same `TMPDIR`, and the copy of
+the specs in the same checkout. A run counts as finished when no process has its pid. It leaves
+alone anything without the run's labels, variable or owner file, whatever its name, what
+another user, machine or container started, and the database of `E2E_SERVICES=environment`
+([`e2e-local-reclaim.sh`](../infra/scripts/e2e-local-reclaim.sh)).
 
 ## Look at a screen
 
@@ -75,14 +95,17 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 - The run fails when either pass fails. Its last lines give the counts of each pass.
 - The second pass's report is in `e2e/report/offline`. `e2e:report` does not open it.
 - The traces of a pass's failed tests stay in `results/` of its report folder, whatever the
-  reporter: open one with `deno run -A npm:playwright@1.57.0 show-trace <trace.zip>`.
+  reporter: open one with `deno run -A npm:playwright@1.57.0 show-trace <trace.zip>`. A run with
+  `CI` set records none.
 - `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server.
 
 ## What CI runs
 
-A merge needs the pull-request check, so that check runs a smoke set, unless the pull request
-changes only Markdown outside the product. The whole suite runs nightly on `main`. Every step of the
-pipeline is in [the CI guide](woodpecker-ci-setup.md).
+A merge needs the pull-request check, so that check runs a smoke set when the pull request changes
+a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`). The whole suite runs
+nightly on `main`. Every step of the
+pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own repository, a pull request's
+`browser` and `e2e-smoke` run [on GitHub](woodpecker-ci-setup.md#the-browser-steps-on-github).
 
 | When                    | Step         | Specs                                                    |
 | ----------------------- | ------------ | -------------------------------------------------------- |
@@ -107,6 +130,10 @@ The smoke set is `SMOKE_SPECS` in
 | `e2e/profile-two-tabs.e2e.ts`   | A name saved in one tab shows in another                        |
 | `e2e/groups-pages.e2e.ts`       | A group created, renamed, deleted and restored                  |
 | `e2e/url-filters.e2e.ts`        | Filters in the address follow the browser's back and forward    |
+| `e2e/admin-jobs.e2e.ts`         | An operator runs the nightly cleanup in the admin app           |
+
+`e2e-smoke` runs two spec files at once (`--workers=2`), and the tests within a file stay in
+order. The two share one stack, so a smoke spec uses accounts and data no other one touches.
 
 Every other screen is tested only in the nightly run on `main`, so a red `e2e-full` there means a
 merge since the last green night broke one. It turns the README's badge red until the next push to

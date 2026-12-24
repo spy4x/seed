@@ -304,8 +304,13 @@ describe("the API's app", () => {
       createOperatorMcpRoute({
         lookup: () => Promise.resolve(null),
         audit: unused,
-        jobs: { list: unused },
+        isPublicDemoAdmin: undefined,
+        jobs: { list: unused, retry: unused },
         users: { list: unused },
+        system: unused,
+        groups: unused,
+        recentAudit: unused,
+        stats: unused,
         limitByIp: pass,
         limitByToken: pass,
         reportError: () => {},
@@ -432,6 +437,8 @@ describe("the API's app", () => {
         "/v1",
         createTokenApiRoute({
           authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
+          authenticateGrant: () => Promise.resolve(null),
+          resourceMetadataUrl: "https://app.example.com/.well-known/oauth-protected-resource",
           auditRefusal: () => Promise.resolve(),
           commandBus: new CommandBus(),
           queryBus,

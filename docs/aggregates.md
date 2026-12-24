@@ -19,6 +19,8 @@ one group. Every member reads notes; an editor or above writes them.
   (`libs/server/groups/group-change-log.ts`). A write that races a removal is then refused.
 - **Every write moves the group's change sequence** and writes an outbox row, in the same
   transaction. That row becomes a hint on every member's socket: live updates need nothing else.
+  One exception: deleting an account, a guest's included, that empties authors moves the sequence
+  with no outbox row.
 - **Every command carries an idempotency key**, and every update and delete names the version it
   saw. A stale version gets a conflict with the current version.
 - **Screens are pure: props in, callbacks out** ("Three layers of UI" in `AGENTS.md`).
@@ -41,7 +43,9 @@ payloads'. The authorization rule is two functions, `assertCanReadNotes(role)` a
 "forbidden", so a stranger cannot learn that a group exists.
 
 Its `deno.json` makes it a workspace member. Add it to `workspace` in the root `deno.jsonc`, with
-an `@domain/notes` alias, or its tests never run. Add it to the `COPY` lines of `Dockerfile.base`.
+an `@domain/notes` alias, or its tests never run. The file holds `exports` at most and no `tasks`:
+tests and type checks run from the root (`deno task check`). Add it to the `COPY` lines of
+`Dockerfile.base`.
 
 ### 2. Database: `libs/server/db/`
 
@@ -86,9 +90,7 @@ with the same id and content returns the first note. Expose the repository on `A
 | ------------------------------------ | ---------------------------------------------------------------- |
 | `features/notes/handlers.ts`         | One factory per command and query: read the role, check, call the repository |
 | `cqrs/note-dependencies.ts`          | Wires the handlers to `db.note` and to the membership read       |
-| `cqrs/command-handlers/note-*.ts`    | One file per command                                             |
-| `cqrs/query-handlers/`               | One file per query                                               |
-| `cqrs/+init.ts`                      | Registers every handler on its bus                               |
+| `cqrs/+init.ts`                      | Registers every handler on its bus, calling its factory inline   |
 
 The session gate and the idempotency middleware need nothing from you: a command with an
 `idempotencyKey` runs once per user and key.
@@ -131,7 +133,10 @@ Wire it up:
    when it builds a cursor from `cursorSecret` or uses a switch. Add it to `FEATURE_ROUTES` in
    `apps/api/features/feature-routes.ts`. `apps/api/index.ts` mounts that list before `/groups`, so
    a new aggregate does not edit `apps/api/index.ts`.
-2. Spread the aggregate's operations into `operations` in `apps/api/services/realtimeHub.ts`.
+2. In the aggregate's `operations.ts`, export a function that takes the buses, copying
+   `tagOperationsOnBuses` in `apps/api/features/tags/operations.ts`. Spread its result into
+   `operations` in `apps/api/services/realtimeHub.ts`. The hub holds no per-operation line, so a
+   later command or query of the aggregate leaves the hub alone.
 3. Map its domain error in `toRequestError` (`apps/api/services/realtime.ts`). The client then gets
    `forbidden`, `not_found` or `conflict`, with the domain code and the current version.
 
@@ -167,7 +172,7 @@ keeps it out of the address, the history and the device cache.
 | `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it |
 | `app.tsx`                     | What each route draws (`PAGES`), and the re-read on a hint             |
 | `modules.ts`                  | The only file that imports the socket module and the offline layer     |
-| `offline/notes-collection.ts` | Only for an offline-writable aggregate                                 |
+| `offline/notes-collection.ts` | Only for an offline-writable aggregate: its own parts over `aggregate-collection.ts` |
 
 `callCommand` adds the idempotency key and picks the socket or the call route. The type check fails
 for a route with no page. The store never moves the group's cursor on its own writes.
@@ -183,6 +188,7 @@ list) or 3 offline-writable. [Make an aggregate work offline](aggregate-offline.
 | ------------------------------------------------------- | --------------------------------------------------------------- |
 | `apps/api/features/notes/transports.test.ts`            | Every scenario through the socket and the call route            |
 | `apps/api/features/notes/operations.test.ts`            | Parsing and dispatch of the operations                          |
+| `apps/api/features/operation-buses.test.ts`             | Each operation reaches its own bus: add the aggregate's function and a row per operation |
 | `apps/api/routes/notes.test.ts`, `routes/call.test.ts`  | Parsing and dispatch of the REST routes                         |
 | `tests/integration/notes.integration.test.ts`           | Postgres: one sequence step and outbox row per write, conflicts, paging |
 | `e2e/notes.e2e.ts`                                      | Two members: one edits, the other's tab follows without a reload |
@@ -215,7 +221,8 @@ example of a whole field change.
    `libs/domain/groups/export-import.ts` and the person's data export,
    `libs/server/jobs/data-export-sections.ts`.
 6. **SPA.** The store (`apps/spa/src/state/notes.ts`) and the device's copy and queue.
-   They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`.
+   They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`,
+   over the shared `aggregate-collection.ts` and `aggregate-cache.ts`.
 7. **Screens and words.** `libs/ui/note-editor-screen.tsx` and `libs/ui/notes-screen.tsx`; each new
    message in `i18n/app/en.ts` ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
 8. **Admin and demo.** The admin counterpart when the aggregate has one, and the demo's sample data

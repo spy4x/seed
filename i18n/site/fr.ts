@@ -455,9 +455,10 @@ export default {
     "Dans la démo, vous démarrez avec le forfait Gratuit et changez de forfait sur la page de facturation de votre groupe.",
   "DemoPlans.tax": "Les prix incluent la TVA et les taxes sur les ventes applicables.",
   "DemoPlan.freeDescription": "Pour faire des essais.",
-  "DemoPlan.freeNotes": "Jusqu’à 10 notes",
-  "DemoPlan.freeMembers": "Jusqu’à 3 membres",
-  "DemoPlan.freeFiles": "100 fichiers, 200 Mo au total",
+  "DemoPlan.freeNotes": "Jusqu’à 10 notes par groupe",
+  "DemoPlan.freeMembers": "Jusqu’à 3 membres par groupe",
+  "DemoPlan.freeFiles": "100 fichiers, 200 Mo par groupe",
+  "DemoPlan.freeGroups": "Jusqu’à 3 groupes Gratuit par personne",
   "DemoPlan.proDescription": "Pour un groupe qui en dépend.",
   "DemoPlan.proBilled": "Facturé par membre, propriétaire compris",
   "DemoPlan.proNotes": "Notes illimitées",
@@ -689,6 +690,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Les actions risquées demandent confirmation, et chaque action est écrite dans le journal d’audit",
+  "FeatureAdmin.fact4":
+    "Avis depuis l’app, les gens appuient sur F et leur message attend dans l’app d’administration",
   "FeatureAdmin.notYet1": "Se connecter à la place d’une personne pour voir ce qu’elle voit",
   "FeatureAdmin.code": "Lire le code de l’application d’administration",
   "FeatureDeploy.nav": "Déploiement et supervision",
@@ -849,6 +852,8 @@ export default {
   "AdminTour.contactLinks": "Liens de contact",
   "AdminTour.contactLinksText":
     "Où l’on vous joint, dans le pied de page du site, sans déploiement.",
+  "AdminTour.feedback": "Avis",
+  "AdminTour.feedbackText": "Ce que les gens envoient depuis l’app, avec la page et la note.",
   "AdminTour.catalog": "Catalogue",
   "AdminTour.catalogText":
     "Une boutique facultative : articles, prix, tailles, photos et liens de partage.",
@@ -1121,6 +1126,8 @@ export default {
     "Un e-mail court quand un nouvel article sort ou qu’une nouveauté est livrée. Une confirmation par e-mail, un désabonnement en un clic.",
   "Blog.readNext": "À lire ensuite",
   "Blog.morePosts": "Plus d’articles",
+  "Blog.comments": "Commentaires",
+  "Blog.commentByNobody": "Un lecteur",
   "Blog.breadcrumb": "Fil d’Ariane",
   "PostFigure.noScript":
     "Affiché avec les chiffres de l’article. Activez JavaScript pour essayer les vôtres.",

@@ -101,7 +101,14 @@ export default {
   "ApiTokenMail.writeForever":
     "このトークンはグループ「{group}」を閲覧・変更でき、有効期限はありません。",
   "ApiTokenMail.notYou":
-    "ご自身でない場合は、プロフィールでトークンを取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンが取り消されます。",
+    "ご自身でない場合は、プロフィールでトークンを取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンとアプリのアクセス権が取り消されます。",
+  "AppApprovedMail.subject": "アカウントでアプリの利用が承認されました",
+  "AppApprovedMail.approved": "{when}に、{host}のアカウントで{app}の利用が承認されました。",
+  "AppApprovedMail.read": "このアプリは{date}までグループ「{group}」を閲覧できます。",
+  "AppApprovedMail.write": "このアプリは{date}までグループ「{group}」を閲覧・変更できます。",
+  "AppApprovedMail.data": "アプリが読み取った内容は、アプリの提供会社に送信されます。",
+  "AppApprovedMail.notYou":
+    "ご自身でない場合は、プロフィールでアプリのアクセス権を取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンとアプリのアクセス権が取り消されます。",
   "BillingNoticeMail.paidPlan": "有料",
   "BillingNoticeMail.trialSubject": "{plan}プランの無料トライアルは{date}に終了します",
   "BillingNoticeMail.trialWhat":

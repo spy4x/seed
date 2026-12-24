@@ -140,6 +140,16 @@ export interface NotesScreenProps {
    * note show `n`. Left out, no key is shown.
    */
   singleKeys?: boolean
+  /**
+   * Whether the group's plan lets a note be made; left out, it does. `false` (its note cap is 0)
+   * leaves out New note, in the header and the empty list, Import, and Restore of a deleted note.
+   */
+  canCreate?: boolean
+  /**
+   * Where the owner chooses a plan, offered by the empty list in place of New note while the plan
+   * refuses notes (`canCreate` false). `null` or left out, the empty list offers nothing.
+   */
+  choosePlanHref?: string | null
   /** Drawn right under the page header, above the list: the app's offline status and first steps. */
   intro?: ComponentChildren
 }
@@ -190,7 +200,8 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const onDelete = group?.canWrite ? props.onDelete : undefined
   const deletedMode = Boolean(props.showDeleted && props.onShowDeletedChange)
   const deletedNotes = props.deletedNotes ?? []
-  const onRestore = group?.canWrite ? props.onRestore : undefined
+  const canCreate = Boolean(group?.canWrite) && props.canCreate !== false
+  const onRestore = canCreate ? props.onRestore : undefined
   const rows = deletedMode ? deletedNotes : notes
   const [selecting, setSelecting] = useState(false)
   const [ticked, setTicked] = useState<readonly string[]>([])
@@ -380,7 +391,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
         title={t.t(`Notes.title`)}
         subtitle={group.name}
         subtitleDataE2E="notes-group"
-        action={group.canWrite && (
+        action={canCreate && (
           <PageAction
             label={t.t(`Notes.new`)}
             Icon={IconPlus}
@@ -406,7 +417,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
                 {t.t(`Notes.select`)}
               </DropdownItem>
             )}
-            {group.canWrite && !selecting && (
+            {canCreate && !selecting && (
               <DropdownItem
                 href={IMPORT_PATHS.new(NOTE_IMPORT_KIND.id)}
                 navigate={navigate}
@@ -484,19 +495,33 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           ? (
             <ListEmpty
               title={t.t(`Notes.empty`)}
-              description={group.canWrite
+              description={canCreate
                 ? t.t(`Notes.emptyHint`, { group: isolate(group.name) })
+                : props.choosePlanHref
+                ? t.t(`OverviewScreen.choosePlanText`)
                 : undefined}
-              action={group.canWrite && (
-                <Button
-                  href={NOTE_PATHS.new}
-                  navigate={navigate}
-                  variant="secondary"
-                  data-e2e="note-new-empty"
-                >
-                  {t.t(`Notes.new`)}
-                </Button>
-              )}
+              action={canCreate
+                ? (
+                  <Button
+                    href={NOTE_PATHS.new}
+                    navigate={navigate}
+                    variant="secondary"
+                    data-e2e="note-new-empty"
+                  >
+                    {t.t(`Notes.new`)}
+                  </Button>
+                )
+                : props.choosePlanHref && (
+                  <Button
+                    href={props.choosePlanHref}
+                    navigate={navigate}
+                    variant="secondary"
+                    class="min-h-11 sm:min-h-9"
+                    data-e2e="notes-choose-plan"
+                  >
+                    {t.t(`OverviewScreen.choosePlan`)}
+                  </Button>
+                )}
             />
           )
           : selecting

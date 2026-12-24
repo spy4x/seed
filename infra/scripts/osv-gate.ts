@@ -72,15 +72,22 @@ export async function gate(paths: string[]): Promise<{ ok: boolean; lines: strin
       continue
     }
     let others = 0
-    for (const { package: pkg, groups, vulnerabilities } of report.results.flatMap((r) => r.packages)) {
+    for (
+      const { package: pkg, groups, vulnerabilities } of report.results.flatMap((r) => r.packages)
+    ) {
       for (const group of groups) {
         const vulns = vulnerabilities.filter((v) => group.ids.includes(v.id))
-        const high = isHigh(group.max_severity, vulns.map((v) => v.database_specific?.severity).find(Boolean))
+        const high = isHigh(
+          group.max_severity,
+          vulns.map((v) => v.database_specific?.severity).find(Boolean),
+        )
         const fixable = vulns.some((v) => isFixable(v, pkg.name, pkg.ecosystem))
         const label = `${image}: ${group.ids[0]} in ${pkg.name} ${pkg.version}`
         if (high && fixable) {
           ok = false
-          lines.push(`${label} is high or critical (${group.max_severity || `rated`}) and fixed upstream`)
+          lines.push(
+            `${label} is high or critical (${group.max_severity || `rated`}) and fixed upstream`,
+          )
         } else if (high === undefined) {
           lines.push(`${label} has no severity data (not blocking)`)
         } else others++

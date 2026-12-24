@@ -146,7 +146,10 @@ function listed(): string[] {
 
 function text(row: Element): string {
   return [...row.querySelectorAll("span, div")]
-    .filter((part) => part.children.length === 0)
+    // A label with matched runs in `<mark>` still reads as one part; hidden words are not read.
+    .filter((part) =>
+      !part.hasAttribute("hidden") && [...part.children].every((child) => child.tagName === "MARK")
+    )
     .map((part) => part.textContent?.trim())
     .filter(Boolean)
     .join(" | ")
@@ -650,6 +653,18 @@ describe("SearchPalette", () => {
       `New tag: “${isolated("7")}” | In Home`,
       `New group: “${isolated("7")}”`,
     ])
+  })
+
+  it("offers no New note where the group's plan lets none be made, and still searches its notes", async () => {
+    const { asked } = await mount({ newNote: false })
+    await open()
+
+    const before = listed()
+    await fill("groceries")
+    await until(quickCreateListed)
+
+    expect([...before, ...listed()].filter((row) => row.startsWith("New note"))).toEqual([])
+    expect(asked).not.toEqual([])
   })
 
   it("does not search notes for a single character, but still matches groups", async () => {

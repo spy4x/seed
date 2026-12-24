@@ -521,6 +521,7 @@ export default {
   },
   "GroupMembers.you": "you",
   "GroupMembers.guest": "Guest",
+  "GroupMembers.waitingForDeletion": "Waiting to be deleted",
   "GroupMembers.lastSeen": "Last seen <value>{when}</value>",
   "GroupMembers.saving": "Saving…",
   "GroupMembers.actions": "Actions for {name}",
@@ -676,6 +677,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Upgrade to {plan}",
   "GroupBillingPanel.trialUsed": "You've already used your free trial on another group.",
+  "GroupBillingPanel.trialUsedOn":
+    "You've already used your free trial on the group <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Billed monthly per member. Cancel anytime and keep {plan} until the period ends.",
   "GroupBillingPanel.trialEnds": {
@@ -761,6 +764,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Joining someone else's group? Ask its owner for an invitation link instead of paying.",
+  "ReferralLink.title": "Invite a friend",
+  "ReferralLink.description":
+    "Share your link. When a friend signs up through it and pays, you both get a month free.",
+  "ReferralLink.label": "Your referral link",
+  "ReferralLink.copy": "Copy link",
+  "ReferralLink.copied": "Link copied",
   "HomeView.opening": "Opening the app…",
   "GroupBillingView.trialStarted": {
     "one": "Your {count}-day {plan} trial has started",
@@ -1117,6 +1126,17 @@ export default {
   "NewNote.keys": "<add>Enter</add> adds · <open>Ctrl Enter</open> adds and opens",
   "NewNote.added": "Added “<title>{title}</title>” to <group>{group}</group>.",
   "NewNote.onDevice": "Saved on this device. It'll sync when you're back online.",
+  "Feedback.title": "Send feedback",
+  "Feedback.close": "Close",
+  "Feedback.message": "Message",
+  "Feedback.rating": "Rating (optional)",
+  "Feedback.noRating": "No rating",
+  "Feedback.mayQuote": "You may quote me on the website",
+  "Feedback.cancel": "Cancel",
+  "Feedback.send": "Send",
+  "Feedback.sending": "Sending…",
+  "Feedback.sent": "Thanks, your feedback was sent.",
+  "Feedback.failed": "Your feedback wasn't sent. Check your connection and try again.",
   "NoGroup.loading": "Loading the group…",
   "NoGroup.title": "This group does not exist.",
   "NoGroup.back": "Back to groups",
@@ -1818,6 +1838,7 @@ export default {
   "Search.downloadDetailPlain": "A ZIP of your profile and groups",
   "Search.changePicture": "Change profile picture",
   "Search.turnOffTwoFactor": "Turn off two-factor sign-in",
+  "Search.feedback": "Send feedback",
   "Shortcuts.general": "General",
   "Shortcuts.goTo": "Go to",
   "Shortcuts.newNote": "In New note",
@@ -1830,6 +1851,7 @@ export default {
   "Shortcuts.off": "Single-key shortcuts are off on this device.",
   "Shortcuts.search": "Search or run a command",
   "Shortcuts.newNoteRow": "New note",
+  "Shortcuts.feedbackRow": "Send feedback",
   "Shortcuts.undo": "Undo deleting a note, while its message shows",
   "Shortcuts.notifications": "Notifications",
   "Shortcuts.profile": "Profile",
@@ -2046,6 +2068,74 @@ export default {
   "AccountDelete.deleting": "Deleting…",
   "AccountDelete.blocked":
     "You own groups that other people still use or pay for. Sort out each one first, then come back.",
+  "ApprovalPage.pageTitle": "Connect {app} · {product}",
+  "ApprovalPage.title": "Connect {app} to {product}?",
+  "ApprovalPage.selfNamed":
+    "It calls itself “<name>{selfName}</name>”. We have not checked that name.",
+  "ApprovalPage.signedInAs": "Signed in as",
+  "ApprovalPage.sendsBackTo": "Sends you back to",
+  "ApprovalPage.thisComputer": "This computer ({redirectHost})",
+  "ApprovalPage.accessEnds": "Access ends",
+  "ApprovalPage.accessEndsValue": "{date}, or when you revoke it",
+  "ApprovalPage.replaces":
+    "You approved {app} on {date}. Once it connects again, this replaces that approval.",
+  "ApprovalPage.oneAccount":
+    "A group works with one {app} account. If you connect a second account to the same group, the first stops working.",
+  "ApprovalPage.oneGroup": "It will work in your group “<name>{group}</name>” only.",
+  "ApprovalPage.group": "Group",
+  "ApprovalPage.groupHint": "It will work in this group only.",
+  "ApprovalPage.access": "Access",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
+  "ApprovalPage.readOnlyHint": "It can read the group's notes. It can't change anything.",
+  "ApprovalPage.readWriteHint": "It can also add and edit notes. It can't delete them.",
+  "ApprovalPage.readOnlyDataHint": "It can read the group's data. It can't change anything.",
+  "ApprovalPage.readWriteDataHint": "It can also add and edit the group's data.",
+  "ApprovalPage.cannot": "It never gets your password, your profile or your other groups.",
+  "ApprovalPage.data":
+    "What {app} reads is sent to the company behind it and handled under that company's terms. Revoking access stops new reading. It doesn't delete what was already sent.",
+  "ApprovalPage.loopbackTitle": "This connects a program on your computer",
+  "ApprovalPage.loopback":
+    "Approve only if you are running {app} on this computer right now. Another program here could be using its name.",
+  "ApprovalPage.startedByYou":
+    "Approve only if you just started this in {app} yourself. If someone sent you this link, cancel.",
+  "ApprovalPage.password": "Your password",
+  "ApprovalPage.passwordHint":
+    "The app never sees it. We ask so that nobody else can approve an app for you.",
+  "ApprovalPage.code": "Code from your authenticator app",
+  "ApprovalPage.approve": "Approve access",
+  "ApprovalPage.cancel": "Cancel",
+  "ApprovalPage.groupMissing": "Choose the group it will work in.",
+  "ApprovalPage.passwordMissing": "Enter your password to approve access.",
+  "ApprovalPage.codeMissing":
+    "Enter your password again, and the code from your authenticator app.",
+  "ApprovalPage.codeInvalid": "That code didn't work. Enter your password again and a new code.",
+  "ApprovalPage.locked": "Too many wrong attempts. Wait a while and try again.",
+  "ApprovalPage.failed": "Something went wrong on our side. Nothing was approved. Try again.",
+  "ApprovalPage.expiredTitle": "This request has expired",
+  "ApprovalPage.expiredText": "Nothing was approved here. Go back to the app and connect again.",
+  "ApprovalPage.unknownTitle": "We don't recognise this app",
+  "ApprovalPage.unknownText":
+    "Check the Client ID you entered in the app. If you deleted its credentials, create new ones.",
+  "ApprovalPage.unreachableTitle": "We couldn't check this app",
+  "ApprovalPage.unreachableText":
+    "{app} didn't send the details we need. Wait a few minutes, then connect again from the app.",
+  "ApprovalPage.redirectTitle": "The redirect address doesn't match",
+  "ApprovalPage.redirectText":
+    "We stopped here to keep your data safe. Connect again from the app. If this keeps happening, tell the people who make it.",
+  "ApprovalPage.noGroupTitle": "You need a group first",
+  "ApprovalPage.noGroupText":
+    "An app works in one group, and you're not in any. Create a group, then connect again from the app.",
+  "ApprovalPage.noPasswordTitle": "Set a password first",
+  "ApprovalPage.noPasswordText":
+    "Approving an app needs your password, and this account has none. Set one in your profile, then connect again from the app.",
+  "ApprovalPage.limitTitle": "You've reached the limit of tokens and apps",
+  "ApprovalPage.limitText":
+    "You can have {max} at a time. Revoke one you no longer use, then connect again from the app.",
+  "ApprovalPage.brokenTitle": "This link is incomplete",
+  "ApprovalPage.brokenText": "Go back to the app and connect again. Don't use a copied link.",
+  "ApprovalPage.createGroup": "Create a group",
+  "ApprovalPage.openTokens": "Open API tokens",
+  "ApprovalPage.openProduct": "Open {product}",
   "AuthScreen.demoNote":
     "This is a public demo that resets every night. New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
   "AuthScreen.demoGuestNote":
@@ -2091,6 +2181,9 @@ export default {
   "AuthScreen.sending": "Sending…",
   "AuthScreen.orCreate": "or create an account",
   "AuthScreen.createAccount": "Create account",
+  "AuthScreen.connectSignIn": "Sign in to continue connecting the app.",
+  "AuthScreen.connectSignUp": "Create an account to continue connecting the app.",
+  "AuthScreen.connectAgain": "Please sign in again to continue connecting the app.",
   "AuthScreen.continue": "Continue",
   "AuthScreen.codeHint": "Six digits from your authenticator app.",
   "AuthScreen.forgotPassword": "Forgot your password?",
@@ -2159,6 +2252,7 @@ export default {
   "Benchmark.title": "Benchmark",
   "Benchmark.subtitle": "How a large group performs on this device.",
   "Benchmark.opening": "Opening the benchmark…",
+  "Benchmark.loadFailed": "Could not open the benchmark. Reload the page to try again.",
   "Benchmark.groupLabel": "Group to measure",
   "Benchmark.groupPlaceholder": "Choose a group",
   "Benchmark.groupHint": "The run downloads every note in the group to this device.",

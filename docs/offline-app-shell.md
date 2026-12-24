@@ -17,6 +17,8 @@ style and image the page names. Then:
   stays out of the cache, and a sign-out deletes such an entry an older worker stored
   (`src/sw-cache.ts`).
 - **`/api` and `/ws`** are never touched. An e2e test checks that no cached URL starts with either.
+  Nor are the OAuth paths (`libs/platform/oauth-paths.ts`), such as `/authorize`: the API answers
+  them.
 - **On the dev server**, Vite's modules (`/@id`, `/@fs`, `/@vite`, `/src`, `/node_modules`) are
   never touched either. When the worker's own fetch of one failed, the page saw `net::ERR_FAILED`
   and never booted (spy4x/seed#893).
@@ -47,7 +49,9 @@ Five e2e specs start the app with no network: `e2e/offline.e2e.ts`, `e2e/local-d
 `e2e/search-offline.e2e.ts`, `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`.
 `deno task e2e:local` runs them against the image of `apps/spa/dockerfile.prod`, in a Playwright
 pass of their own (`OFFLINE_SPECS` in
-`infra/scripts/e2e-local-plan.ts`). Every other spec runs against the dev server.
+`infra/scripts/e2e-local-plan.ts`). `e2e/connect-app.e2e.ts` runs there too: it checks that sign-in
+returns to the approval page through the service worker. Every other spec runs against the dev
+server.
 
 The built app is what a person runs offline: a few files named by hash. The dev server serves
 hundreds of modules fetched one by one, so a pass or a failure there says little.

@@ -31,6 +31,7 @@ import { PostgresBillingRepository } from "@server/billing/postgres-billing-repo
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
+import { createTotpFailures } from "./totp-failures.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
 import { requestTrace } from "./request-trace.ts"
@@ -40,6 +41,7 @@ import {
 } from "@server/jobs/sign-in-method-mail.ts"
 import { touchUserSeen } from "@server/auth/sessions.ts"
 import { type ViewAsRows, viewAsRows } from "@server/auth/view-as.ts"
+import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { type OperatorTokenRows, operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
@@ -457,6 +459,11 @@ export class AppDbBase extends DbServiceBase {
     return weeklyDigestAccess(this.sql)
   }
 
+  /** In-app feedback (`@server/feedback/postgres-feedback.ts`). Built per access. */
+  get feedback(): PostgresFeedback {
+    return new PostgresFeedback(this.sql)
+  }
+
   /**
    * Profile pictures (`@server/auth/profile-pictures.ts`) and their signed uploads in the
    * ledger every feature shares (`@server/files/upload-ledger.ts`). Built per access, like `group`,
@@ -494,6 +501,14 @@ export class AppDbBase extends DbServiceBase {
    */
   get passwordCheckFailures(): Lockout {
     return createPasswordCheckFailures({ sql: this.sql })
+  }
+
+  /**
+   * The count of wrong one-time codes per user (`services/totp-failures.ts`). Only the pool's is
+   * used, like {@link passwordCheckFailures}. Built per access, like `group`.
+   */
+  get totpFailures(): Lockout {
+    return createTotpFailures({ sql: this.sql })
   }
 
   /** The address change waiting for its code. Built per access, like `group`. */

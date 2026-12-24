@@ -141,7 +141,12 @@ export const PLANS: readonly Plan[] = [
     yearlyAmount: null,
     currency: "EUR",
     description: "For trying things out.",
-    features: ["Up to 10 notes", "Up to 3 members", "100 files, 200 MB in all"],
+    features: [
+      "Up to 10 notes per group",
+      "Up to 3 members per group",
+      "100 files, 200 MB per group",
+      "Up to 3 Free groups per person",
+    ],
     entitlements: {
       features: { memberRoles: false },
       limits: {

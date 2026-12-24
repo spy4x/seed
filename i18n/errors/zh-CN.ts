@@ -108,6 +108,8 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "这个渠道已不存在。",
   "Reason.DEMO_ADMIN_ELSEWHERE": "这是演示的管理员账号，请到管理后台用它登录。",
   "Reason.DEMO_REFUSED": "公开演示的管理员账号无法执行此操作。",
+  "Reason.FEEDBACK_NOT_FOUND": "这条反馈已不存在。",
+  "Reason.FEEDBACK_RATE_LIMITED": "你今天已发送了很多反馈，请明天再试。",
   "Reason.FILE_CONTENT": "文件内容与其类型不符。",
   "Reason.FILE_MISSING": "没有收到文件，请选择文件后重试。",
   "Reason.FILE_TOO_LARGE": "文件太大了。",

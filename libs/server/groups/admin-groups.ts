@@ -47,6 +47,7 @@ import {
 import { ADMIN_FILE_AUDIT_KINDS, type UserRole } from "@domain/identity"
 import { attachmentFiles, type AttachmentKind } from "@server/attachments/kind.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
+import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { likeContains } from "@spy4x/server/db"
 import {
@@ -282,6 +283,7 @@ interface MemberRowRaw {
   userRole: UserRole
   guest: boolean
   blocked: boolean
+  waiting: boolean
   joinedAt: Date
 }
 
@@ -419,6 +421,10 @@ export async function readAdminGroup(
       CASE WHEN coalesce(u.picture_state, 2) = 2 THEN u.picture_id END AS picture_id,
       m.role, u.role AS user_role, (u.guest_since IS NOT NULL) AS guest,
       (u.blocked_at IS NOT NULL) AS blocked,
+      (
+        u.deleted_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM account_deletions d WHERE d.user_id = u.id)
+      ) AS waiting,
       m.created_at AS joined_at
     FROM group_members m
     JOIN users u ON u.id = m.user_id
@@ -484,6 +490,7 @@ export async function readAdminGroup(
       files: counts.files,
       fileBytes: Number(counts.fileBytes),
     },
+    referrals: billing ? null : await readAdminReferrals(sql, groupId),
     billing: billing
       ? {
         planId: billing.planId,
@@ -507,6 +514,7 @@ export async function readAdminGroup(
       userRole: row.userRole,
       guest: row.guest,
       blocked: row.blocked,
+      waiting: row.waiting,
       joinedAt: row.joinedAt.toISOString(),
     })),
     invitations: invitations.map((row): AdminGroupInvitation => ({

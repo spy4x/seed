@@ -130,8 +130,19 @@ describe("the subscribe page with the bot check on", () => {
       /<p role="alert" [^>]*autofocus[^>]*>The bot check did not load\. Reload the page to try again\.<\/p>/,
     )
     expect(page).not.toContain(`subscribe-bot-check-handoff`)
+    // Once: the widget's own line stays empty beside the page's.
+    expect(page.split(`The bot check did not load.`).length - 1).toBe(1)
     expect(page).toContain(`value="ada@example.com"`)
     expect(bodies).toEqual([])
+  })
+
+  it("words the widget's own load error in the page's language", async () => {
+    const { app } = subscribePage()
+
+    const page = await (await app(new Request(`${config.webAppOrigin}/de/subscribe`))).text()
+
+    expect(page).toMatch(/<p role="alert" [^>]*>[^<]+<\/p><script src="https:\/\/challenges/)
+    expect(page).not.toContain(`The bot check did not load`)
   })
 
   it("says only that the bot check needs JavaScript, focused, when the form comes from a browser without it", async () => {

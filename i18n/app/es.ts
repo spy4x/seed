@@ -573,6 +573,7 @@ export default {
   },
   "GroupMembers.you": "tú",
   "GroupMembers.guest": "Invitado",
+  "GroupMembers.waitingForDeletion": "Pendiente de eliminación",
   "GroupMembers.lastSeen": "Última vez: <value>{when}</value>",
   "GroupMembers.saving": "Guardando…",
   "GroupMembers.actions": "Acciones para {name}",
@@ -741,6 +742,7 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Pasar a {plan}",
   "GroupBillingPanel.trialUsed": "Ya usaste tu prueba gratuita en otro grupo.",
+  "GroupBillingPanel.trialUsedOn": "Ya usaste tu prueba gratuita en el grupo <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Se cobra cada mes por miembro. Cancela cuando quieras y conserva {plan} hasta que termine el periodo.",
   "GroupBillingPanel.trialEnds": {
@@ -834,6 +836,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "¿Quieres unirte al grupo de otra persona? Pídele a su propietario un enlace de invitación en lugar de pagar.",
+  "ReferralLink.title": "Invita a un amigo",
+  "ReferralLink.description":
+    "Comparte tu enlace. Cuando un amigo se registre con él y pague, ambos recibirán un mes gratis.",
+  "ReferralLink.label": "Tu enlace de referido",
+  "ReferralLink.copy": "Copiar enlace",
+  "ReferralLink.copied": "Enlace copiado",
   "HomeView.opening": "Abriendo la app…",
   "GroupBillingView.trialStarted": {
     "one": "Empezó tu prueba de {plan} de {count} día",
@@ -1205,6 +1213,17 @@ export default {
   "MoveNote.move": "Mover",
   "NewNote.title": "Nueva nota",
   "NewNote.close": "Cerrar",
+  "Feedback.title": "Enviar comentarios",
+  "Feedback.close": "Cerrar",
+  "Feedback.message": "Mensaje",
+  "Feedback.rating": "Valoración (opcional)",
+  "Feedback.noRating": "Sin valoración",
+  "Feedback.mayQuote": "Puedes citarme en el sitio web",
+  "Feedback.cancel": "Cancelar",
+  "Feedback.send": "Enviar",
+  "Feedback.sending": "Enviando…",
+  "Feedback.sent": "Gracias, tus comentarios se han enviado.",
+  "Feedback.failed": "Tus comentarios no se enviaron. Comprueba tu conexión e inténtalo de nuevo.",
   "NewNote.titleLabel": "Título",
   "NewNote.groupLabel": "Grupo",
   "NewNote.chooseGroup": "Elige un grupo",
@@ -1983,6 +2002,7 @@ export default {
   "Search.downloadDetailPlain": "Un ZIP con tu perfil y tus grupos",
   "Search.changePicture": "Cambiar la foto de perfil",
   "Search.turnOffTwoFactor": "Desactivar la verificación en dos pasos",
+  "Search.feedback": "Enviar comentarios",
   "Shortcuts.general": "General",
   "Shortcuts.goTo": "Ir a",
   "Shortcuts.newNote": "En «Nueva nota»",
@@ -1995,6 +2015,7 @@ export default {
   "Shortcuts.off": "Los atajos de una sola tecla están desactivados en este dispositivo.",
   "Shortcuts.search": "Buscar o ejecutar un comando",
   "Shortcuts.newNoteRow": "Nueva nota",
+  "Shortcuts.feedbackRow": "Enviar comentarios",
   "Shortcuts.undo": "Deshacer la eliminación de una nota, mientras se ve su mensaje",
   "Shortcuts.notifications": "Notificaciones",
   "Shortcuts.profile": "Perfil",
@@ -2230,6 +2251,75 @@ export default {
   "AccountDelete.deleting": "Eliminando…",
   "AccountDelete.blocked":
     "Tienes grupos que otras personas todavía usan o pagan. Resuelve cada uno primero y luego vuelve.",
+  "ApprovalPage.pageTitle": "Conectar {app} · {product}",
+  "ApprovalPage.title": "¿Conectar {app} a {product}?",
+  "ApprovalPage.selfNamed":
+    "La app se llama a sí misma «<name>{selfName}</name>». No hemos comprobado ese nombre.",
+  "ApprovalPage.signedInAs": "Sesión iniciada como",
+  "ApprovalPage.sendsBackTo": "Te devuelve a",
+  "ApprovalPage.thisComputer": "Este equipo ({redirectHost})",
+  "ApprovalPage.accessEnds": "El acceso termina",
+  "ApprovalPage.accessEndsValue": "{date}, o cuando lo revoques",
+  "ApprovalPage.replaces":
+    "Aprobaste {app} el {date}. Cuando vuelva a conectarse, esta aprobación sustituirá a la anterior.",
+  "ApprovalPage.oneAccount":
+    "Un grupo funciona con una sola cuenta de {app}. Si conectas otra al mismo grupo, la primera dejará de funcionar.",
+  "ApprovalPage.oneGroup": "Solo funcionará en tu grupo «<name>{group}</name>».",
+  "ApprovalPage.group": "Grupo",
+  "ApprovalPage.groupHint": "Solo funcionará en este grupo.",
+  "ApprovalPage.access": "Acceso",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
+  "ApprovalPage.readOnlyHint": "Puede leer las notas del grupo. No puede cambiar nada.",
+  "ApprovalPage.readWriteHint": "También puede añadir y editar notas. No puede eliminarlas.",
+  "ApprovalPage.readOnlyDataHint": "Puede leer los datos del grupo. No puede cambiar nada.",
+  "ApprovalPage.readWriteDataHint": "También puede añadir y editar los datos del grupo.",
+  "ApprovalPage.cannot": "Nunca recibe tu contraseña, tu perfil ni tus otros grupos.",
+  "ApprovalPage.data":
+    "Lo que lee {app} se envía a la empresa responsable de la app y se trata según las condiciones de esa empresa. Si revocas el acceso, deja de leer, pero no se elimina lo que ya se envió.",
+  "ApprovalPage.loopbackTitle": "Vas a conectar un programa de tu equipo",
+  "ApprovalPage.loopback":
+    "Aprueba el acceso solo si estás usando {app} en este equipo ahora mismo. Otro programa podría estar usando su nombre.",
+  "ApprovalPage.startedByYou":
+    "Aprueba el acceso solo si acabas de iniciar esto en {app}. Si alguien te envió este enlace, cancela.",
+  "ApprovalPage.password": "Tu contraseña",
+  "ApprovalPage.passwordHint":
+    "La app nunca la ve. Te la pedimos para que nadie más pueda aprobar una app por ti.",
+  "ApprovalPage.code": "Código de tu app de autenticación",
+  "ApprovalPage.approve": "Aprobar acceso",
+  "ApprovalPage.cancel": "Cancelar",
+  "ApprovalPage.groupMissing": "Elige el grupo en el que funcionará.",
+  "ApprovalPage.passwordMissing": "Escribe tu contraseña para aprobar el acceso.",
+  "ApprovalPage.codeMissing":
+    "Vuelve a escribir tu contraseña y el código de tu app de autenticación.",
+  "ApprovalPage.codeInvalid":
+    "Ese código no funcionó. Vuelve a escribir tu contraseña y un código nuevo.",
+  "ApprovalPage.locked": "Demasiados intentos fallidos. Espera un rato y vuelve a intentarlo.",
+  "ApprovalPage.failed": "Algo falló de nuestro lado. No se aprobó nada. Vuelve a intentarlo.",
+  "ApprovalPage.expiredTitle": "Esta solicitud ha caducado",
+  "ApprovalPage.expiredText": "Aquí no se aprobó nada. Vuelve a la app y conéctala de nuevo.",
+  "ApprovalPage.unknownTitle": "No reconocemos esta app",
+  "ApprovalPage.unknownText":
+    "Revisa el Client ID que escribiste en la app. Si eliminaste sus credenciales, crea unas nuevas.",
+  "ApprovalPage.unreachableTitle": "No pudimos comprobar esta app",
+  "ApprovalPage.unreachableText":
+    "{app} no envió los datos que necesitamos. Espera unos minutos y vuelve a conectar desde la app.",
+  "ApprovalPage.redirectTitle": "La dirección de redirección no coincide",
+  "ApprovalPage.redirectText":
+    "Nos detuvimos aquí para proteger tus datos. Vuelve a conectar desde la app. Si sigue pasando, avisa a quienes la desarrollan.",
+  "ApprovalPage.noGroupTitle": "Primero necesitas un grupo",
+  "ApprovalPage.noGroupText":
+    "Una app funciona en un grupo y no estás en ninguno. Crea un grupo y vuelve a conectar desde la app.",
+  "ApprovalPage.noPasswordTitle": "Primero crea una contraseña",
+  "ApprovalPage.noPasswordText":
+    "Para aprobar una app hace falta tu contraseña, y esta cuenta no tiene. Créala en tu perfil y vuelve a conectar desde la app.",
+  "ApprovalPage.limitTitle": "Has llegado al límite de tokens y apps",
+  "ApprovalPage.limitText":
+    "Puedes tener {max} a la vez. Revoca uno que ya no uses y vuelve a conectar desde la app.",
+  "ApprovalPage.brokenTitle": "Este enlace está incompleto",
+  "ApprovalPage.brokenText": "Vuelve a la app y conéctala de nuevo. No uses un enlace copiado.",
+  "ApprovalPage.createGroup": "Crear un grupo",
+  "ApprovalPage.openTokens": "Abrir tokens de API",
+  "ApprovalPage.openProduct": "Abrir {product}",
   "AuthScreen.demoNote":
     "Esta es una demo pública que se reinicia cada noche. Las cuentas nuevas traen datos de ejemplo para explorar. El panel de administración de la demo también es público, así que otros visitantes pueden ver tu correo electrónico y tu dirección IP hasta el reinicio de la noche.",
   "AuthScreen.demoGuestNote":
@@ -2279,6 +2369,9 @@ export default {
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "o crea una cuenta",
   "AuthScreen.createAccount": "Crear cuenta",
+  "AuthScreen.connectSignIn": "Inicia sesión para seguir conectando la app.",
+  "AuthScreen.connectSignUp": "Crea una cuenta para seguir conectando la app.",
+  "AuthScreen.connectAgain": "Vuelve a iniciar sesión para seguir conectando la app.",
   "AuthScreen.continue": "Continuar",
   "AuthScreen.codeHint": "Seis dígitos de tu app de autenticación.",
   "AuthScreen.forgotPassword": "¿Olvidaste tu contraseña?",
@@ -2352,6 +2445,8 @@ export default {
   "Benchmark.title": "Benchmark",
   "Benchmark.subtitle": "Cómo rinde un grupo grande en este dispositivo.",
   "Benchmark.opening": "Abriendo el benchmark…",
+  "Benchmark.loadFailed":
+    "No se pudo abrir el benchmark. Recarga la página para intentarlo de nuevo.",
   "Benchmark.groupLabel": "Grupo que medir",
   "Benchmark.groupPlaceholder": "Elige un grupo",
   "Benchmark.groupHint": "La prueba descarga todas las notas del grupo en este dispositivo.",

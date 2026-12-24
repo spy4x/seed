@@ -104,7 +104,14 @@ export default {
     "Es kann die Gruppe „{group}“ lesen und ändern und läuft am {date} ab.",
   "ApiTokenMail.writeForever": "Es kann die Gruppe „{group}“ lesen und ändern und läuft nie ab.",
   "ApiTokenMail.notYou":
-    "Warst du das nicht? Dann widerrufe das Token in deinem Profil und ändere dein Passwort. Damit werden alle API-Tokens widerrufen.",
+    "Warst du das nicht? Dann widerrufe das Token in deinem Profil und ändere dein Passwort. Damit werden alle API-Tokens und die Zugriffe aller Apps widerrufen.",
+  "AppApprovedMail.subject": "Eine App wurde für dein Konto freigegeben",
+  "AppApprovedMail.approved": "Am {when} wurde {app} für dein Konto bei {host} freigegeben.",
+  "AppApprovedMail.read": "Die App kann die Gruppe „{group}“ bis zum {date} lesen.",
+  "AppApprovedMail.write": "Die App kann die Gruppe „{group}“ bis zum {date} lesen und ändern.",
+  "AppApprovedMail.data": "Was sie liest, wird an das Unternehmen gesendet, das hinter ihr steht.",
+  "AppApprovedMail.notYou":
+    "Warst du das nicht? Dann widerrufe den Zugriff der App in deinem Profil und ändere dein Passwort. Damit werden alle API-Tokens und die Zugriffe aller Apps widerrufen.",
   "BillingNoticeMail.paidPlan": "den bezahlten Tarif",
   "BillingNoticeMail.trialSubject": "Deine Testphase für {plan} endet am {date}",
   "BillingNoticeMail.trialWhat":

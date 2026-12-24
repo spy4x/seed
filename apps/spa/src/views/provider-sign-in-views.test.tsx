@@ -344,10 +344,8 @@ describe("a sign-up from an invitation link", () => {
   })
 
   it("brings the invitation through a provider's round trip to the account it creates", async () => {
-    api({})
-    await open(invited, <AuthView screen="sign-up" />)
-    await act(() => render(null, root!))
-
+    // The API's callback brings back the page the sign-in was started for.
+    const asked = `/sign-up/confirm?next=${encodeURIComponent("/invite/AbC_9")}`
     const bodies: Record<string, unknown> = {}
     const message = "New accounts on this server are by invitation. Ask a member to invite you."
     api(
@@ -360,13 +358,13 @@ describe("a sign-up from an invitation link", () => {
       [200, {}],
       bodies,
     )
-    const history = await open("/sign-up/confirm", <ConfirmSignUpView />)
+    const history = await open(asked, <ConfirmSignUpView />)
     await press("[data-e2e=confirm-sign-up-create]")
 
     expect(bodies["POST /api/auth/sign-up/confirm"]).toEqual({ invitation: "AbC_9" })
     // The server's refusal shows as it is, and the page stays.
     expect(text("[data-e2e=confirm-sign-up-error]")).toContain(message)
-    expect(history.at(-1)).toBe("/sign-up/confirm")
+    expect(history.at(-1)).toBe(asked)
 
     await press("[data-e2e=confirm-sign-up-back]")
     expect(history.at(-1)).toBe(`/sign-in?next=${encodeURIComponent("/invite/AbC_9")}`)

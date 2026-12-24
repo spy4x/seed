@@ -185,6 +185,7 @@ export class MemoryGroupRepository implements GroupRepository {
       guest: false,
       role: this.roles[userId],
       joinedAt: AT,
+      waitingForDeletion: false,
       isYou: userId === actorId,
     }
   }

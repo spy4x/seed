@@ -2,6 +2,7 @@ import { type } from "arktype"
 import { BillingPeriod } from "@spy4x/billing"
 import { canManageBilling, type GroupRole } from "@domain/groups"
 import {
+  entitlementsOf,
   findPlan,
   FREE_PLAN_ID,
   freePlanAllowsNothing,
@@ -66,6 +67,8 @@ export interface GroupBilling {
    * gone from the catalog, or billing off. Every member reads it, like the plan.
    */
   gift: GroupGift | null
+  /** Only for billing managers with referrals enabled. */
+  referralCode: string | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -123,6 +126,7 @@ export function toGroupBilling(
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
+    referralCode: null,
   }
 }
 
@@ -135,6 +139,48 @@ export function toGroupBilling(
 export function needsFirstPlan(billing: GroupBilling, plans: readonly Plan[] = PLANS): boolean {
   return billing.enabled && billing.canManage && billing.planId === FREE_PLAN_ID &&
     billing.status === null && !billing.subscribed && freePlanAllowsNothing(plans)
+}
+
+/** The actions a group's plan refuses whatever the group holds, because their cap is 0. */
+export interface PlanRefusals {
+  /** `maxNotes` is 0: no note can be written. */
+  notes: boolean
+  /** `maxMembers` is 1 or less: nobody but the owner can join. */
+  members: boolean
+  /** `maxAttachments` or `storageBytes` is 0: no file can be attached. */
+  attachments: boolean
+}
+
+/** A plan that refuses none of the actions of {@link PlanRefusals}. */
+export const NO_REFUSALS: PlanRefusals = { notes: false, members: false, attachments: false }
+
+/**
+ * Which actions the group's plan refuses outright, so the app leaves them out instead of offering
+ * what the server always refuses. A cap that is reached but not 0 refuses nothing here. With
+ * billing off nothing is refused ({@link entitlementsOf}). `plans` is the catalog, {@link PLANS}
+ * unless a test passes its own.
+ */
+export function planRefusalsOf(
+  billing: Pick<GroupBilling, "enabled" | "planId">,
+  plans: readonly Plan[] = PLANS,
+): PlanRefusals {
+  const { limits } = entitlementsOf(billing.planId, billing.enabled, plans)
+  return {
+    notes: limits.maxNotes === 0,
+    members: limits.maxMembers !== null && limits.maxMembers <= 1,
+    attachments: limits.maxAttachments === 0 || limits.storageBytes === 0,
+  }
+}
+
+/**
+ * Whether any plan of the catalog refuses an action of {@link PlanRefusals}. Only then is a group's
+ * billing worth reading to know what to leave out: with Seed's own catalog it never is.
+ */
+export function plansMayRefuse(plans: readonly Plan[] = PLANS): boolean {
+  return plans.some((plan) => {
+    const refusals = planRefusalsOf({ enabled: true, planId: plan.id }, plans)
+    return refusals.notes || refusals.members || refusals.attachments
+  })
 }
 
 /** A date as JSON carries it, an ISO string, back to a date; `undefined` for anything else. */
@@ -217,6 +263,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     hasCustomer,
     seatPrice,
     gift,
+    referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
   }
 }
 
@@ -230,8 +277,13 @@ export interface PersonTrial {
   enabled: boolean
   /** The person's trial went to a group already. */
   used: boolean
-  /** The group the trial went to, or `null` while it is unused. */
+  /**
+   * The group the trial went to, or `null` while it is unused or once that group was purged (a new
+   * group with its id included).
+   */
   groupId: string | null
+  /** That group's name, `null` whenever `groupId` is and once the person is not a member. */
+  groupName: string | null
   /** The longest trial of a paid plan, in days; 0 when no plan has one. */
   days: number
 }
@@ -240,6 +292,7 @@ const personTrialSchema = type({
   enabled: "boolean",
   used: "boolean",
   groupId: "string | null",
+  groupName: "string | null",
   days: "number.integer >= 0",
 })
 
@@ -247,5 +300,11 @@ const personTrialSchema = type({
 export function readPersonTrial(value: unknown): PersonTrial | null {
   const trial = personTrialSchema(value)
   if (trial instanceof type.errors) return null
-  return { enabled: trial.enabled, used: trial.used, groupId: trial.groupId, days: trial.days }
+  return {
+    enabled: trial.enabled,
+    used: trial.used,
+    groupId: trial.groupId,
+    groupName: trial.groupName,
+    days: trial.days,
+  }
 }

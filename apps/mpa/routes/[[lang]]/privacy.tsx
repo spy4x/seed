@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-12-15`,
+  updated: `2026-12-25`,
 } as const
 
 /**
@@ -36,7 +36,7 @@ export default define.page(function Privacy({ state }) {
       title="Privacy"
       headTitle={PRIVACY_HEAD.title}
       description={PRIVACY_HEAD.description}
-      updated="15 December 2026"
+      updated="25 December 2026"
       sections={PRIVACY_SECTIONS}
     >
       <p>
@@ -141,6 +141,10 @@ export default define.page(function Privacy({ state }) {
           token is deleted 30 days after it expired.
         </li>
         <li>
+          Apps you approve, such as an AI assistant: the app's name and address, the group, what it
+          may do, when access ends and when it was last used.
+        </li>
+        <li>
           Your browser's push address, only if you allow notifications. Turning them off removes it.
         </li>
         <li>
@@ -148,6 +152,12 @@ export default define.page(function Privacy({ state }) {
           zone. It is kept until you turn it off or delete your account.
         </li>
         <li>Your email address, if you subscribe to the newsletter.</li>
+        <li>
+          Feedback you send from the app: the message, the rating if you give one, and the page you
+          sent it from, stored with your account. Ticking "You may quote me on the website" is
+          optional; even then, nothing you send is shown publicly unless the demo's operator
+          approves it first.
+        </li>
         <li>
           If billing is on and you choose a paid plan, Stripe takes the payment. The demo keeps only
           Stripe's customer and subscription numbers, never your card.
@@ -188,14 +198,20 @@ export default define.page(function Privacy({ state }) {
         It does not sell your data and shows no ads. Outside the app, your data goes only to the
         providers named above. Inside it, the people in your groups see what is listed above.
       </p>
+      <p>
+        The exception is an app you approve. It can read the group you chose, and what it reads goes
+        to the company behind it, which handles it under its own terms. Nothing is sent before you
+        approve, and only what the app asks for is sent. Revoking access stops new reading; it does
+        not delete what that company already has.
+      </p>
       <h2 id="copy">A copy of your data</h2>
       <p>
         To get a copy of your data, choose Download my data in your profile. The app prepares a ZIP
         of JSON and CSV files with your profile, settings, sign-in methods, sessions, the groups you
-        belong to, the notes and tags you wrote in them and the list of files you attached, and
-        tells you by e-mail and in the app when it is ready. You can ask for one file a day, and
-        each file is deleted after 7 days. It holds nothing other people wrote. The owner of a group
-        can also export the whole group to a file from the group's page.
+        belong to, the notes and tags you wrote in them, the list of files you attached and the
+        feedback you sent, and tells you by e-mail and in the app when it is ready. You can ask for
+        one file a day, and each file is deleted after 7 days. It holds nothing other people wrote.
+        The owner of a group can also export the whole group to a file from the group's page.
       </p>
       <p>
         Do not keep anything important in the demo: it is a demo, and its data may be reset.
@@ -210,9 +226,9 @@ export default define.page(function Privacy({ state }) {
       </p>
       <p>
         Deleting the account removes the groups you own with their notes and attached files, your
-        sessions, your profile and settings, and your push addresses. What you wrote in a group
-        someone else owns stays there, shown as written by "Deleted user". To leave the newsletter,
-        use the unsubscribe link in any of its mails.
+        sessions, your profile and settings, your feedback, and your push addresses. What you wrote
+        in a group someone else owns stays there, shown as written by "Deleted user". To leave the
+        newsletter, use the unsubscribe link in any of its mails.
       </p>
       <h2 id="questions">Questions</h2>
       <p>
