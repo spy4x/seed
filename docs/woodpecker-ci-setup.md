@@ -348,14 +348,14 @@ pushed. Setup:
    available to the `tag` event.
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
 3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
-   which kaniko pulls without a login. The other eight may be private ([releases](releases.md)).
+   which kaniko pulls without a login. The other nine may be private ([releases](releases.md)).
 
-Steps: `guard` (the tagged commit must be an ancestor of `main`), `build-base`, `publish-base`, then
-`build-api`, `build-spa`, `build-mpa` and `build-admin` in parallel, each followed by its
-`publish-*`. Kaniko builds into a tar file without any secret, and crane, the only step with the
-token, pushes it. A version without a pre-release suffix also gets `latest`. The worker and the
-migration run the API image, so there is no worker image. How to cut a release: [Publish a
-release](releases.md).
+Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
+image, each followed by its `publish-*`. `build-api`, `build-spa`, `build-mpa` and `build-admin`
+wait for `publish-base`, and the website's builds for `changelog`. Kaniko builds
+into a tar file without any secret, and crane, the only step with the token, pushes it. A version
+without a pre-release suffix also gets `latest`. The worker and the migration run the API image, so
+there is no worker image. How to cut a release: [Publish a release](releases.md).
 
 ## The CI image
 
