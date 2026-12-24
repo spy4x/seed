@@ -239,7 +239,6 @@ function CreateForm(
               type="url"
               autocomplete="off"
               dir="ltr"
-              placeholder="https://"
               value={values.redirectUri}
               onInput={(e) => onValueChange(`redirectUri`, e.currentTarget.value)}
               required
