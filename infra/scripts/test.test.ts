@@ -8,12 +8,14 @@ import {
   groupOf,
   GROUPS,
   relatedFlags,
+  reportOf,
   runAllReason,
   selectable,
   testArgs,
   totalsOf,
   ungrouped,
 } from "./test.ts"
+import { stoppedOf } from "./test-stopped.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
@@ -342,3 +344,93 @@ Deno.test("prints a failed test with its output, and drops the tests that passed
     `error: Error: boom`,
   ])
 })
+
+/** A run that was killed after printing `lines`. */
+const killed = (...lines: string[]) => ({
+  success: false,
+  output: lines.join(`\n`),
+  code: 137,
+  signal: `SIGKILL` as const,
+  timedOut: false,
+})
+
+/** The last test line `stoppedOf` names in `lines`, and the slow tests it lists. */
+function namedIn(...lines: string[]): { last: string; slow: string[] } {
+  const text = stoppedOf(killed(...lines), [`test`], [`apps/a`]) ?? ``
+  return {
+    last: text.includes(`no test had started`)
+      ? `none started`
+      : text.match(/the last test line Deno printed: (.*)/)?.[1] ?? ``,
+    slow: Array.from(text.matchAll(/Deno called '(.*)' slow/g), (match) => match[1]),
+  }
+}
+
+const SLOW = `has been running for over (1m0s)`
+const OUTPUT = `------- output -------`
+const OUTPUT_END = `----- output end -----`
+
+for (
+  const [name, lines, last, slow] of [
+    [`a stuck serial test`, [`running 2 tests from ./c.test.ts`, `hangs ...`], `hangs ...`, []],
+    [
+      `what a test logged and its steps`,
+      [`hangs ...`, OUTPUT, `Loading ...`, OUTPUT_END, `  s1 ... ok (0ms)`, `  s2 ...`],
+      `hangs ...`,
+      [],
+    ],
+    [
+      `an output block that ends on a test's line, as under --parallel`,
+      [OUTPUT, `Loading ...`, `./a.test.ts => logs ...${OUTPUT_END}`],
+      `./a.test.ts => logs ...`,
+      [],
+    ],
+    [
+      `colour codes`,
+      [`\x1b[0mfirst ... \x1b[32mok\x1b[0m \x1b[90m(1ms)\x1b[0m`],
+      `first ... ok (1ms)`,
+      [],
+    ],
+    [
+      `a slow test that later finished, beside one that did not`,
+      [
+        `'done' ${SLOW}`,
+        `'stuck' ${SLOW}`,
+        `'stuck' ${SLOW}`,
+        `./a.test.ts => done ... ok (2m0s)`,
+        `./c.test.ts => stuck ... s1 ... ok (0ms)`,
+      ],
+      `./c.test.ts => stuck ... s1 ... ok (0ms)`,
+      [`stuck`],
+    ],
+    [
+      `a serial slow test, whose result follows on a line of its own`,
+      [`done ...'done' ${SLOW}`, `'done' ${SLOW}`, ` ok (2m0s)`, `it's ...'it's' ${SLOW}`, ``],
+      `it's ...`,
+      [`it's`],
+    ],
+    [`only a slow notice, which shows a test had started`, [`'hangs' ${SLOW}`], ``, [`hangs`]],
+  ] as [string, string[], string, string[]][]
+) {
+  Deno.test(`a stopped group names the last test and the slow ones past ${name}`, () => {
+    expect(namedIn(...lines)).toEqual({ last, slow })
+  })
+}
+
+Deno.test(`only a parallel group is told to rerun without --parallel`, () => {
+  const run = killed(`hangs ...`)
+  expect(stoppedOf(run, [`test`, `--parallel`], [`apps/a`])).toContain(
+    `with \`--parallel\` Deno may not`,
+  )
+  expect(stoppedOf(run, [`test`], [`apps/a`])).not.toContain(`--parallel`)
+})
+
+for (const verbose of [false, true]) {
+  Deno.test(`a stopped group's report says why and how to rerun it (verbose: ${verbose})`, () => {
+    const run = killed(`console text`, `./a.test.ts => first ... ok (1ms)`)
+    const report = reportOf(run, [`apps/a`], [`test`, `apps/a`], verbose)
+    expect(report).toContain(`Stopped: apps/a: killed by SIGKILL\n`)
+    expect(report).toMatch(/\n\nFailed: deno test apps\/a\n$/)
+    // Verbose has already printed the whole output, so the report does not repeat it.
+    expect(report.includes(`console text`)).toBe(!verbose)
+  })
+}
