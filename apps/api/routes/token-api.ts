@@ -146,6 +146,8 @@ const TOKEN_ERRORS: Record<ApiTokenErrorCode, { status: ContentfulStatusCode; me
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
   TOKEN_NOT_FOUND: { status: 404, message: "Token not found" },
   TOO_MANY_TOKENS: { status: 409, message: "Too many tokens" },
+  CREDENTIALS_NOT_FOUND: { status: 404, message: "Credentials not found" },
+  TOO_MANY_CREDENTIALS: { status: 409, message: "Too many sets of credentials" },
   TOKEN_INVALID: { status: 401, message: "The API token is missing, revoked or expired" },
   TOKEN_SCOPE: { status: 403, message: "This API token cannot do that" },
 }

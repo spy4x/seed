@@ -121,6 +121,12 @@ export default {
   "AppApprovedMail.data": "Всё, что оно читает, отправляется компании, которой оно принадлежит.",
   "AppApprovedMail.notYou":
     "Если это были не вы, отзовите его доступ в профиле и смените пароль. При смене пароля отзываются все API-токены и доступ всех приложений.",
+  "AppCredentialsMail.subject": "Новые учётные данные приложения в вашем аккаунте на {host}",
+  "AppCredentialsMail.created":
+    "Учётные данные «{name}» созданы {date}. С ними приложение может запросить доступ к вашему аккаунту. Пока вы его не разрешите, никто не прочитает ваши данные.",
+  "AppCredentialsMail.sendsBackTo": "Приложение вернёт вас на {host}.",
+  "AppCredentialsMail.notYou":
+    "Если это были не вы, смените пароль и удалите эти учётные данные в профиле.",
   "BillingNoticeMail.paidPlan": "платный",
   "BillingNoticeMail.trialSubject": "Пробный период тарифа {plan} закончится {date}",
   "BillingNoticeMail.trialWhat":

@@ -178,6 +178,8 @@ export default {
   "AdminAuditEvent.apiTokenRefused": "API 令牌被拒绝",
   "AdminAuditEvent.appApproved": "批准了应用",
   "AdminAuditEvent.appRevoked": "撤销了应用的访问权限",
+  "AdminAuditEvent.appCredentialsCreated": "创建了应用凭据",
+  "AdminAuditEvent.appCredentialsDeleted": "删除了应用凭据",
   "AdminAuditEvent.methodLinked": "添加了登录方式",
   "AdminAuditEvent.methodUnlinked": "移除了登录方式",
   "AdminAuditEvent.addressTaken": "未验证的邮箱被他人占用",

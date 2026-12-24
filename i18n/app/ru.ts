@@ -2369,6 +2369,7 @@ export default {
   "ApprovalPage.title": "Подключить {app} к {product}?",
   "ApprovalPage.selfNamed":
     "Приложение называет себя «<name>{selfName}</name>». Это имя мы не проверяли.",
+  "ApprovalPage.ownCredentials": "{date} вы создали эти учётные данные.",
   "ApprovalPage.signedInAs": "Вы вошли как",
   "ApprovalPage.sendsBackTo": "Куда вы вернётесь",
   "ApprovalPage.thisComputer": "Этот компьютер ({redirectHost})",
@@ -2424,6 +2425,11 @@ export default {
   "ApprovalPage.redirectTitle": "Адрес перенаправления не совпадает",
   "ApprovalPage.redirectText":
     "Мы остановились здесь, чтобы защитить ваши данные. Подключите приложение снова. Если это повторяется, сообщите его разработчикам.",
+  "ApprovalPage.redirectOwnText":
+    "Мы остановились здесь, чтобы защитить ваши данные. Удалите эти учётные данные и создайте новые с точным адресом, который показывает приложение.",
+  "ApprovalPage.notYoursTitle": "Эти учётные данные принадлежат другому аккаунту",
+  "ApprovalPage.notYoursText":
+    "Разрешить им доступ может только аккаунт, в котором они созданы. Если он ваш, войдите в него и подключите приложение снова. Если нет, создайте свои учётные данные.",
   "ApprovalPage.noGroupTitle": "Сначала нужна группа",
   "ApprovalPage.noGroupText":
     "Приложение работает в одной группе, а вы пока ни в одной не состоите. Создайте группу и подключите приложение снова.",

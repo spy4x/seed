@@ -22,6 +22,7 @@ import {
 import type { GroupSummary } from "@domain/groups"
 import { type User, UserMFAStatus } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
+import { appCredentialsRows, type FoundAppCredentials } from "@server/api-tokens/app-credentials.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { writerFor } from "@server/mail/mail.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
@@ -36,6 +37,7 @@ import { AUTHORIZE_PATH } from "@platform/oauth-paths.ts"
 import type { APIContext } from "../_types.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import { type ApiTokens, APP_APPROVAL_DAYS } from "../services/api-tokens.ts"
+import { clientSource } from "../services/app-credentials.ts"
 import { approvalDeadEndPage, approvalPage } from "../services/approval-page.tsx"
 import { mcpResourceUrl } from "../services/mcp-grants.ts"
 import { ApprovalOAuthStore } from "../services/mcp-oauth-store.ts"
@@ -50,7 +52,10 @@ export interface McpOAuthOptions {
   sql: postgres.Sql
   /** The web app's address: the issuer, and the origin the endpoints answer on. */
   webAppUrl: string
-  /** Finds the app a `client_id` names, with its registered redirect addresses. */
+  /**
+   * Finds an app that publishes its own client address, with its registered redirect addresses. A
+   * `client_id` that is a UUID never reaches it: that names credentials a person created here.
+   */
   clients: ClientMetadataSource
   signIn: Pick<SignIn, "emailStatus" | "hasPassword" | "checkPassword" | "verifyTotpCode">
   tokens: Pick<ApiTokens, "approve" | "list">
@@ -71,6 +76,9 @@ interface ServerEnv {
   Bindings: { outer: Context<APIContext> }
 }
 
+/** Names nothing: whoever is not the creator learns nothing about the credentials. */
+const NOT_YOURS: DeadEnd = { kind: `notYours`, app: `` }
+
 const hasSecondFactor = (user: User) => user.mfa === UserMFAStatus.CONFIGURED
 
 const outerOf = (c: Context) => (c as unknown as Context<ServerEnv>).env.outer
@@ -80,6 +88,14 @@ interface Approver {
   groups: readonly GroupSummary[]
   /** The groups in which a new approval of this app replaces an earlier one, and since when. */
   replaceable: ReadonlyMap<string, Date>
+  /** The person's own credentials the app connects with, unless it publishes a client address. */
+  credentials?: FoundAppCredentials
+}
+
+/** Why a person cannot approve an app, and the app's name if they may read it. */
+interface DeadEnd {
+  kind: ApprovalDeadEndKind
+  app: string
 }
 
 /**
@@ -103,13 +119,14 @@ export function createMcpOAuth(
   const scopes = [McpScope.READ, McpScope.WRITE]
   const groups = new PostgresGroupRepository(sql)
   const approvals = apiTokenRows(sql)
+  const credentials = appCredentialsRows(sql)
 
   const readerOf = (c: Context<APIContext>) => {
     const requested = signUpLanguage(null, c.req.header(`accept-language`))
     const userId = c.get(`auth`)?.user.id
     return userId === undefined ? requestReader(requested) : readMailReader(sql, userId, requested)
   }
-  const deadEnd = async (c: Context<APIContext>, kind: ApprovalDeadEndKind, app: string) =>
+  const deadEnd = async (c: Context<APIContext>, { kind, app }: DeadEnd) =>
     approvalDeadEndPage(kind, app, await readerOf(c))
 
   async function groupsOf(userId: number): Promise<GroupSummary[]> {
@@ -126,18 +143,24 @@ export function createMcpOAuth(
   /** The person as an approver of the app, or the dead end that says why they cannot be one. */
   async function approverOf(
     c: Context<APIContext>,
-    { clientId, loopbackRedirect }: ConsentDetails,
-  ): Promise<Approver | ApprovalDeadEndKind> {
+    { clientId, clientHost, loopbackRedirect }: ConsentDetails,
+  ): Promise<Approver | DeadEnd> {
     const { user } = c.get(`auth`)!
+    const found = isUuid(clientId) ? await credentials.find(clientId) : undefined
+    if (found === null) return { kind: `unknown`, app: `` }
+    // The pending request names the app too, so the check of the address alone is not enough.
+    if (found && found.userId !== user.id) return NOT_YOURS
+    const app = found?.name ?? clientHost
     // A guest has no password either, but is refused whatever their account holds.
-    if (user.guestSince || !await signIn.hasPassword(user.id)) return `noPassword`
+    if (user.guestSince || !await signIn.hasPassword(user.id)) return { kind: `noPassword`, app }
     const own = await groupsOf(user.id)
-    if (own.length === 0) return `noGroup`
+    if (own.length === 0) return { kind: `noGroup`, app }
     const replaced = loopbackRedirect ? [] : await approvals.listReplaceable(user.id, clientId)
     if (replaced.length === 0 && (await tokens.list(user.id)).length >= API_TOKENS_MAX) {
-      return `limit`
+      return { kind: `limit`, app }
     }
     return {
+      credentials: found,
       groups: own,
       replaceable: new Map(replaced.map(({ groupId, createdAt }) => [groupId, createdAt])),
     }
@@ -146,7 +169,7 @@ export function createMcpOAuth(
   async function formPage(
     c: Context<APIContext>,
     details: ConsentDetails,
-    { groups, replaceable }: Approver,
+    { groups, replaceable, credentials }: Approver,
     refused?: Pick<ApprovalScreenProps, "chosen" | "error">,
   ): Promise<string> {
     const auth = c.get(`auth`)!
@@ -157,8 +180,9 @@ export function createMcpOAuth(
       // The query stays, so a session that ends before the submit comes back to the same page.
       action: details.action + new URL(c.req.url).search,
       consentId: details.consentId,
-      app: details.clientHost,
+      app: credentials?.name ?? details.clientHost,
       selfName: details.clientName,
+      credentialsCreated: credentials && day(credentials.createdAt),
       signedInAs: (await signIn.emailStatus(auth)).email ??
         `${user.firstName} ${user.lastName}`.trim(),
       redirectHost: details.redirectHost,
@@ -175,14 +199,23 @@ export function createMcpOAuth(
     }, reader)
   }
 
-  /** Sends a request without a full session of the person's own to sign in and come back. */
-  function confirmOwner(inner: Context): true | Response {
+  /**
+   * Sends a request without a full session of the person's own to sign in and come back, and stops
+   * one for credentials another account created before anything else about them is checked, so that
+   * no answer tells a stranger which address they were created with.
+   */
+  async function confirmOwner(inner: Context): Promise<true | Response> {
     const c = outerOf(inner)
     const auth = c.get(`auth`)
     if (
       auth && !auth.viewAs &&
       secondFactorSatisfied(auth.session.secondFactor, hasSecondFactor(auth.user))
-    ) return true
+    ) {
+      const clientId = new URL(inner.req.url).searchParams.get(`client_id`) ?? ``
+      const found = isUuid(clientId) ? await credentials.find(clientId) : null
+      if (!found || found.userId === auth.user.id) return true
+      return page(await deadEnd(c, NOT_YOURS), 403)
+    }
     // The same query each time: the sign-in page counts how often an address comes back.
     const next = AUTHORIZE_PATH + new URL(inner.req.url).search
     inner.header(`Cache-Control`, `no-store`)
@@ -198,9 +231,9 @@ export function createMcpOAuth(
     const c = outerOf(inner)
     const auth = c.get(`auth`)!
     const { user } = auth
-    const app = details.clientHost
     const approver = await approverOf(c, details)
-    if (typeof approver === `string`) return page(await deadEnd(c, approver, app), 403)
+    if (`kind` in approver) return page(await deadEnd(c, approver), 403)
+    const app = approver.credentials?.name ?? details.clientHost
 
     const groupId = form.get(APPROVAL_FIELDS.group) ?? ``
     const mayWrite = details.scopes.includes(McpScope.WRITE) &&
@@ -242,7 +275,7 @@ export function createMcpOAuth(
         groupId,
         access,
         password,
-        host: app,
+        name: app,
         clientId: details.clientId,
         loopback: details.loopbackRedirect,
       })
@@ -250,8 +283,14 @@ export function createMcpOAuth(
       if (error instanceof PasswordLockedError) return await lockedFor(error.retryAfterMs)
       if (error instanceof ApiTokenError) {
         if (error.code === `PASSWORD_INVALID`) return await refuse(`passwordInvalid`)
-        if (error.code === `TOO_MANY_TOKENS`) return page(await deadEnd(c, `limit`, app), 409)
+        if (error.code === `TOO_MANY_TOKENS`) {
+          return page(await deadEnd(c, { kind: `limit`, app }), 409)
+        }
         if (error.code === `GROUP_NOT_FOUND`) return await refuse(`groupMissing`)
+        // Deleted since the page was opened, or in another tab just now.
+        if (error.code === `CREDENTIALS_NOT_FOUND`) {
+          return page(await deadEnd(c, { kind: `unknown`, app: `` }), 403)
+        }
       }
       // Thrown on, it would cost the person the request they came with; shown, they can try again.
       options.reportError(c, error)
@@ -264,7 +303,8 @@ export function createMcpOAuth(
     resources: [resource],
     scopes,
     store: new ApprovalOAuthStore({ sql }),
-    clients: options.clients,
+    clients: clientSource(credentials, options.clients),
+    confidentialClients: true,
     grantTtlMs: APP_APPROVAL_DAYS * 24 * 60 * 60_000,
     ownOriginAssets: true,
     clock,
@@ -273,14 +313,11 @@ export function createMcpOAuth(
     renderConsent: async (details, inner) => {
       const c = outerOf(inner)
       const approver = await approverOf(c, details)
-      return typeof approver === `string`
-        ? await deadEnd(c, approver, details.clientHost)
-        : await formPage(c, details, approver)
+      return `kind` in approver ? await deadEnd(c, approver) : await formPage(c, details, approver)
     },
     renderError: async (error, inner) => {
       const query = new URL(inner.req.url).searchParams
-      const { kind, app } = deadEndOf(error, query)
-      return await deadEnd(outerOf(inner), kind, app)
+      return await deadEnd(outerOf(inner), deadEndOf(error, query))
     },
   })
   // The API's own handler answers and reports an error.
@@ -310,17 +347,16 @@ export function createMcpOAuth(
 }
 
 /** The dead end for an address `/authorize` cannot go on with, and the app it names. */
-function deadEndOf(
-  { code }: AuthorizeError,
-  query: URLSearchParams,
-): { kind: ApprovalDeadEndKind; app: string } {
+function deadEndOf({ code }: AuthorizeError, query: URLSearchParams): DeadEnd {
   const clientId = query.get(`client_id`) ?? ``
   const isUrl = isClientIdUrl(clientId)
   const app = isUrl ? new URL(clientId).host : ``
   if (code === `expired_request`) return { kind: `expired`, app }
   if (!clientId || !query.get(`redirect_uri`)) return { kind: `broken`, app }
   if (code === `unknown_client`) return { kind: isUrl ? `unreachable` : `unknown`, app }
-  if (code === `redirect_not_allowed`) return { kind: `redirect`, app }
+  if (code === `redirect_not_allowed`) {
+    return { kind: isUuid(clientId) ? `redirectOwn` : `redirect`, app }
+  }
   return { kind: `broken`, app }
 }
 

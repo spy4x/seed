@@ -187,6 +187,8 @@ export default {
   "AdminAuditEvent.apiTokenRefused": "API token refused",
   "AdminAuditEvent.appApproved": "App approved",
   "AdminAuditEvent.appRevoked": "App access revoked",
+  "AdminAuditEvent.appCredentialsCreated": "App credentials created",
+  "AdminAuditEvent.appCredentialsDeleted": "App credentials deleted",
   "AdminAuditEvent.methodLinked": "Sign-in method added",
   "AdminAuditEvent.methodUnlinked": "Sign-in method removed",
   "AdminAuditEvent.addressTaken": "Unconfirmed email taken over",

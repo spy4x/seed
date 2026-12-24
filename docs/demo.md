@@ -145,7 +145,8 @@ updates the demo in the same PR:
   empties: `TRUNCATE ... CASCADE` would empty it too.
 - **MCP OAuth** records (`mcp_oauth`) and the approvals they belong to (rows of `api_tokens` with an
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
-  authorize an assistant.
+  authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
+  none: a secret is shown once, so seeded ones could connect nothing.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
   rest and seeded with sample queries over the last days (`apps/worker/demo/search-counts.ts`).
 - **The blog survives the wipe.** `blog_posts` is in `KEPT_TABLES`, because the posts on the

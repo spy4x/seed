@@ -1856,6 +1856,7 @@ export default {
   "ApprovalPage.pageTitle": "连接 {app} · {product}",
   "ApprovalPage.title": "要将 {app} 连接到 {product} 吗？",
   "ApprovalPage.selfNamed": "该应用自称“<name>{selfName}</name>”。我们没有核实过这个名称。",
+  "ApprovalPage.ownCredentials": "你于{date}创建了这组凭据。",
   "ApprovalPage.signedInAs": "登录账号",
   "ApprovalPage.sendsBackTo": "将返回到",
   "ApprovalPage.thisComputer": "这台电脑（{redirectHost}）",
@@ -1902,6 +1903,11 @@ export default {
   "ApprovalPage.redirectTitle": "重定向地址不匹配",
   "ApprovalPage.redirectText":
     "为了保护你的数据，我们在这里停止了。请从应用中重新连接。如果问题一直出现，请告知应用的开发者。",
+  "ApprovalPage.redirectOwnText":
+    "为了保护你的数据，我们在这里停止了。请删除这组凭据，然后使用应用显示的准确地址创建新的凭据。",
+  "ApprovalPage.notYoursTitle": "这组凭据属于另一个账号",
+  "ApprovalPage.notYoursText":
+    "只有创建它的账号才能批准。如果那是你的账号，请用它登录并重新连接。如果不是，请创建你自己的凭据。",
   "ApprovalPage.noGroupTitle": "你需要先有一个群组",
   "ApprovalPage.noGroupText":
     "应用只能在一个群组中使用，而你还没有加入任何群组。请创建一个群组，再从应用中重新连接。",

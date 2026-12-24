@@ -188,6 +188,8 @@ export default {
   "AdminAuditEvent.apiTokenRefused": "API-Token abgewiesen",
   "AdminAuditEvent.appApproved": "App freigegeben",
   "AdminAuditEvent.appRevoked": "Zugriff der App widerrufen",
+  "AdminAuditEvent.appCredentialsCreated": "App-Zugangsdaten erstellt",
+  "AdminAuditEvent.appCredentialsDeleted": "App-Zugangsdaten gelöscht",
   "AdminAuditEvent.methodLinked": "Anmeldemethode hinzugefügt",
   "AdminAuditEvent.methodUnlinked": "Anmeldemethode entfernt",
   "AdminAuditEvent.addressTaken": "Unbestätigte E-Mail-Adresse übernommen",

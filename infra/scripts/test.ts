@@ -174,6 +174,10 @@ export const GROUPS: TestGroup[] = [
     ],
   },
   {
+    flags: [`--allow-read=infra/compose,infra/configs,tests`, `--allow-write=tests`],
+    paths: [`tests/compose-settings.test.ts`],
+  },
+  {
     flags: [
       `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
       `--allow-write=tests`,
@@ -198,9 +202,9 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
-  // Runs `sleep` as a command that misses its deadline.
+  // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
   {
-    flags: [`--allow-run=sleep`],
+    flags: [`--allow-run=sleep,printenv`],
     paths: [`infra/scripts/compose-ask.test.ts`],
   },
   // Runs fake test groups as `deno eval` children.

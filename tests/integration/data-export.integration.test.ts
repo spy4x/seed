@@ -33,6 +33,7 @@ import { type JobDeps, JOBS } from "@server/jobs/registry.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
+import { unzip } from "./data-export-zip.ts"
 import { team, withSchema } from "./group-team.ts"
 import { approveOAuthClient, OAUTH_CLIENT_ID } from "./oauth-approval.ts"
 
@@ -48,6 +49,7 @@ const SECRETS = {
   session: `a1`.repeat(32),
   totp: `JBSWY3DPEHPK3PXPSECRET`,
   apiToken: `b2`.repeat(32),
+  appSecret: `d4`.repeat(32),
   invitation: `c3`.repeat(32),
   pushAuth: `push-auth-secret`,
   pushKey: `push-p256dh-secret`,
@@ -99,6 +101,11 @@ async function signInRows(sql: postgres.Sql, userId: number, groupId: string) {
     VALUES (${uuidV7()}, ${userId}, ${groupId}, 'Zapier', ${SECRETS.apiToken}, 1)
   `
   await sql`
+    INSERT INTO app_credentials (id, user_id, name, redirect_uri, secret_hash)
+    VALUES (${uuidV7()}, ${userId}, 'My assistant', 'https://assistant.example.org/callback',
+      ${SECRETS.appSecret})
+  `
+  await sql`
     INSERT INTO group_invitations (id, group_id, token_hash, role, email, created_by_user_id,
       expires_at)
     VALUES (${uuidV7()}, ${groupId}, ${SECRETS.invitation}, 1, 'invitee@example.com', ${userId},
@@ -112,14 +119,6 @@ async function signInRows(sql: postgres.Sql, userId: number, groupId: string) {
     INSERT INTO subscribers (list_id, email, key, subscribed_at)
     VALUES ('news', ${email}, ${SECRETS.subscriberKey}, now())
   `
-}
-
-/** The ZIP's files as text, a byte-order mark kept. */
-function unzip(bytes: Uint8Array): Record<string, string> {
-  const decoder = new TextDecoder(`utf-8`, { ignoreBOM: true })
-  return Object.fromEntries(
-    Object.entries(unzipSync(bytes)).map(([name, file]) => [name, decoder.decode(file)]),
-  )
 }
 
 Deno.test("data export: holds the person's own rows, as JSON and one CSV per section", async () => {

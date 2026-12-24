@@ -60,6 +60,8 @@ The deploy stops when one of the first two is empty.
   web push keys and `.volumes` are never touched, and the env file is copied in.
 - It creates the web push keys (`infra/configs/vapid.json`) on the server when they are missing. It
   never sends yours and never replaces existing ones.
+- A changed settings file in `infra/configs/` recreates only the services that mount it, since each
+  names the file's hash in a label. The first deploy with these labels recreates all of them once.
 - It starts the product first: the database, PgBouncer, Valkey, the migrations, the API, the worker
   and the SPA (unless `SPA=false`), and the file store (Garage), the website and the admin app when
   their profiles are on. Everything else, such as monitoring, starts after. When a deploy recreates

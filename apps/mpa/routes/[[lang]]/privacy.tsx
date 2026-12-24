@@ -145,6 +145,11 @@ export default define.page(function Privacy({ state }) {
           may do, when access ends and when it was last used.
         </li>
         <li>
+          Credentials you create for an app: the name you give them, the app's redirect address, the
+          Client ID and when you created them. The Client secret is kept only as a hash. They are
+          kept until you delete them or your account.
+        </li>
+        <li>
           Your browser's push address, only if you allow notifications. Turning them off removes it.
         </li>
         <li>

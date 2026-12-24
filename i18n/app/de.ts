@@ -2212,6 +2212,7 @@ export default {
   "ApprovalPage.title": "{app} mit {product} verbinden?",
   "ApprovalPage.selfNamed":
     "Die App nennt sich „<name>{selfName}</name>“. Diesen Namen haben wir nicht geprüft.",
+  "ApprovalPage.ownCredentials": "Du hast diese Zugangsdaten am {date} erstellt.",
   "ApprovalPage.signedInAs": "Angemeldet als",
   "ApprovalPage.sendsBackTo": "Ziel der Weiterleitung",
   "ApprovalPage.thisComputer": "Dieser Computer ({redirectHost})",
@@ -2266,6 +2267,11 @@ export default {
   "ApprovalPage.redirectTitle": "Die Weiterleitungsadresse stimmt nicht überein",
   "ApprovalPage.redirectText":
     "Wir haben hier angehalten, um deine Daten zu schützen. Verbinde dich in der App noch einmal. Passiert das öfter, sag den Entwicklern der App Bescheid.",
+  "ApprovalPage.redirectOwnText":
+    "Wir haben hier angehalten, um deine Daten zu schützen. Lösche diese Zugangsdaten und erstelle neue mit genau der Adresse, die die App anzeigt.",
+  "ApprovalPage.notYoursTitle": "Diese Zugangsdaten gehören zu einem anderen Konto",
+  "ApprovalPage.notYoursText":
+    "Nur das Konto, das sie erstellt hat, kann sie freigeben. Ist es deins, melde dich damit an und verbinde dich noch einmal. Wenn nicht, erstelle eigene Zugangsdaten.",
   "ApprovalPage.noGroupTitle": "Du brauchst zuerst eine Gruppe",
   "ApprovalPage.noGroupText":
     "Eine App arbeitet in einer Gruppe, und du bist noch in keiner. Erstelle eine Gruppe und verbinde dich dann in der App noch einmal.",

@@ -29,7 +29,7 @@ export function refuseGuests(
  * file is a query, which the bus never refuses, so it stays here.
  */
 export const GUEST_LIMITED_PATHS = {
-  "api-token": ["/tokens"],
+  "api-token": ["/tokens", "/app-credentials"],
   upload: ["/groups/import/check"],
   telegram: ["/telegram/code"],
   comment: ["/blog/posts/:slug/comments"],
