@@ -14,12 +14,18 @@ import { FilesOffError } from "@server/files/files.ts"
 import type { APIContext } from "../../_types.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import { apiError } from "../../_testing/api-error.ts"
-import { testMutationGuards, testSessionGuards } from "../../_testing/mutation-requests.ts"
+import {
+  sameOriginHeaders,
+  testMutationGuards,
+  testSessionGuards,
+} from "../../_testing/mutation-requests.ts"
 import { createAdminHostGate } from "../../middlewares/admin-host.ts"
 import type { AppDbBase } from "../../services/db-base.ts"
 import { createBlogUploadTokens } from "../../services/blog-upload-tokens.ts"
+import type { BlogVideoApproval } from "../../services/blog-video-approval.ts"
 import type { BlogVideos } from "../../services/blog-videos.ts"
 import { createAdminRoute } from "./+routes.ts"
+import { createBlogVideoApprovalRoutes } from "./blog-video-approval.ts"
 import {
   BLOG_VIDEO_BODY_MAX_BYTES,
   BLOG_VIDEO_DRAFT_BODY_MAX_BYTES,
@@ -49,8 +55,9 @@ const personal = await mintApiToken(KEY)
 
 /**
  * The API as `index.ts` builds it around these routes: the admin host gate, the upload routes at
- * `/admin/blog`, then the operator area with one stand-in module. `session` is what `parseAuth`
- * would leave from the request's cookie. The token lookup is the real one over a fake table.
+ * `/admin/blog`, then the operator area with a stand-in module and the approval routes. `session`
+ * is what `parseAuth` would leave from the request's cookie. The token lookup is the real one over
+ * a fake table.
  */
 function buildApp(session: APIContext["Variables"]["auth"] = null) {
   const calls: unknown[][] = []
@@ -160,12 +167,18 @@ function buildApp(session: APIContext["Variables"]["auth"] = null) {
     .get(`/users`, (c) => c.json({ reached: true }))
     .get(`/blog/upload-tokens`, (c) => c.json({ reached: true }))
     .post(`/blog/posts`, (c) => c.json({ reached: true }))
+  const approval = {
+    replaceAsset: (
+      ...args: unknown[]
+    ) => (calls.push([`replaceAsset`, ...args.slice(0, 3)]),
+      Promise.resolve({ video: {} as PostVideo })),
+  } as BlogVideoApproval
   app.route(
     `/admin`,
     createAdminRoute({
       auth: testSessionGuards(),
       mutationGuards: testMutationGuards,
-      modules: [reached],
+      modules: [reached, createBlogVideoApprovalRoutes({ limit: limit(`operator`), approval })],
     }),
   )
   return { app, calls, finds, audits, limits }
@@ -278,6 +291,8 @@ describe(`blog video upload routes: who may call them`, () => {
         [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video`],
         [`POST`, `/admin/blog/posts/${POST_ID}/videos/video/approve`],
         [`POST`, `/admin/blog/posts/${POST_ID}/videos/video/withdraw`],
+        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/captions`],
+        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/thumbnail`],
       ]
     ) {
       const withToken = await send(buildApp().app, path, { method, token: live.secret })
@@ -286,6 +301,22 @@ describe(`blog video upload routes: who may call them`, () => {
       expect({ path, status: withToken.status }).toEqual({ path, status: 401 })
       expect(await withToken.json()).toEqual(await without.json())
     }
+  })
+
+  // https://github.com/spy4x/seed/issues/2481
+  it(`leaves an operator's captions upload to the operator area`, async () => {
+    const session = buildAuthData({ user: { id: 7, role: UserRole.OPERATOR } })
+    const { app, calls, finds, limits } = buildApp(session)
+    const response = await send(app, `/admin/blog/posts/${POST_ID}/videos/video/captions`, {
+      method: `PUT`,
+      body: `WEBVTT\n`,
+      headers: { ...sameOriginHeaders, "content-type": `text/vtt` },
+    })
+
+    expect(response.status).toBe(200)
+    expect(calls).toEqual([[`replaceAsset`, POST_ID, PostVideoKind.VIDEO, `captions`]])
+    expect(finds).toEqual([])
+    expect(limits).toEqual([`operator`])
   })
 })
 
@@ -495,7 +526,7 @@ describe(`blog video upload routes: requests`, () => {
   })
 
   describe(`file routes`, () => {
-    const CAPTIONS = `/admin/blog/posts/${POST_ID}/videos/video/captions?cutVersion=3`
+    const CAPTIONS = `/admin/blog/posts/${POST_ID}/videos/video/cut-captions?cutVersion=3`
     const CANDIDATE = (name: string, query = `?cutVersion=3`) =>
       `/admin/blog/posts/${POST_ID}/videos/video/thumbnail-candidates/${name}${query}`
     const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 1])

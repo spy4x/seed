@@ -78,6 +78,7 @@ function stack(
     trialRequiresCard = true,
     promotionCodes = false,
     tax = false,
+    referrals = false,
     members = 1,
     handedOver = false,
     trialGroup = null,
@@ -103,6 +104,7 @@ function stack(
     trialRequiresCard?: boolean
     promotionCodes?: boolean
     tax?: boolean
+    referrals?: boolean
   } = {},
 ) {
   const recorder: Recorder = { checkouts: [], portals: [] }
@@ -137,6 +139,7 @@ function stack(
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
       giftOf: () => Promise.resolve(gift),
+      referralCodeOf: (id: string) => Promise.resolve(`code of ${id}`),
     },
     groups,
     provider: enabled ? fakeProvider(recorder) : null,
@@ -146,6 +149,7 @@ function stack(
     trialRequiresCard,
     promotionCodes,
     tax,
+    referrals,
     now: () => now,
     plans,
   }
@@ -709,6 +713,23 @@ describe("billing over REST", () => {
     expect(await plan(new Date("2026-10-08T10:00:00Z"))).toBe("free")
   })
 
+  it("gives the owner the group's referral code only while billing and referrals are both on", async () => {
+    const code = async (options: { referrals: boolean; enabled: boolean }, userId = OWNER) =>
+      (await (await stack(options).call(userId, "GET", "")).json()).billing.referralCode
+
+    expect(await code({ referrals: true, enabled: true })).toBe(`code of ${groupId}`)
+    expect(await code({ referrals: false, enabled: true })).toBeNull()
+    expect(await code({ referrals: true, enabled: false })).toBeNull()
+  })
+
+  it("gives no referral code to a member who cannot manage the group's billing", async () => {
+    for (const userId of [ADMIN, EDITOR, VIEWER]) {
+      const read = await (await stack({ referrals: true }).call(userId, "GET", "")).json()
+
+      expect({ userId, code: read.billing.referralCode }).toEqual({ userId, code: null })
+    }
+  })
+
   it("keeps every group on the free plan when billing is off, and answers checkout with 404", async () => {
     const { call } = stack({ subscription: PRO, enabled: false })
 
@@ -729,6 +750,7 @@ describe("billing over REST", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
     })
     expect([checkout.status, await code(checkout)]).toEqual([404, "BILLING_DISABLED"])
   })

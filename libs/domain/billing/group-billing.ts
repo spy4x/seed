@@ -67,6 +67,8 @@ export interface GroupBilling {
    * gone from the catalog, or billing off. Every member reads it, like the plan.
    */
   gift: GroupGift | null
+  /** Only for billing managers with referrals enabled. */
+  referralCode: string | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -124,6 +126,7 @@ export function toGroupBilling(
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
+    referralCode: null,
   }
 }
 
@@ -260,6 +263,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     hasCustomer,
     seatPrice,
     gift,
+    referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
   }
 }
 

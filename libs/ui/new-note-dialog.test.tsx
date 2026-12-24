@@ -97,6 +97,17 @@ function find<T extends Element = HTMLElement>(selector: string): T {
   return element as unknown as T
 }
 
+/**
+ * happy-dom names the form itself as the submitter of a bare `requestSubmit()`, where a browser
+ * names none, and `FormData` then refuses it. This submits `form` as a browser does.
+ */
+function submitAsABrowser(form: HTMLFormElement): void {
+  form.requestSubmit = () =>
+    void form.dispatchEvent(
+      new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+    )
+}
+
 function focused(): string | null | undefined {
   return document.activeElement?.getAttribute("data-e2e")
 }
@@ -104,6 +115,7 @@ function focused(): string | null | undefined {
 /** Presses `key` in the title field, with Control held when `ctrl`. */
 async function pressInTitle(key: string, ctrl = false): Promise<void> {
   const field = find("[data-e2e=new-note-title]")
+  submitAsABrowser(field.closest("form")!)
   await act(async () => {
     field.dispatchEvent(
       new window.KeyboardEvent("keydown", {

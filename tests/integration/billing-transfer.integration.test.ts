@@ -161,6 +161,7 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
       trialRequiresCard: true,
       promotionCodes: false,
       tax: false,
+      referrals: false,
       now: () => NOW,
       plans: TEST_PLANS,
     }
@@ -358,6 +359,7 @@ function handlers(sql: postgres.Sql, groups: Awaited<ReturnType<typeof team>>["r
     trialRequiresCard: true,
     promotionCodes: false,
     tax: false,
+    referrals: false,
     now: () => NOW,
   }
   const checkout = createBillingCheckoutHandler(dependencies)

@@ -151,12 +151,14 @@ export function createPull(
   }
 }
 
-/** What {@link createChangeCheck} reads beside the pull: each group's change sequence. */
+/** What {@link createChangeCheck} reads beside the pull: each group's sequence, and the inbox. */
 export interface ChangeCheckDependencies extends PullDependencies {
   groups: {
     refresh(): Promise<void>
     groups: ReadonlySignal<readonly { id: string; changeSequence: string }[]>
   }
+  /** `check` reads the inbox without dropping the pages an open list has loaded. */
+  notifications: { refresh(): Promise<void>; check(): Promise<void> }
 }
 
 /**
@@ -164,9 +166,10 @@ export interface ChangeCheckDependencies extends PullDependencies {
  * itself: the start, the browser back online, the tab shown again. Otherwise it is the cheap check
  * the timer and the page's own write run: it reads the groups list, which carries every group's
  * change sequence, and reads the open group's notes (and the members of the group whose settings
- * are open) again only when that group's sequence is not the one they were last read at. It also
- * pulls, one at a time in the background, the device copy of each other group whose sequence is
- * not the one its copy was last pulled at.
+ * are open) again only when that group's sequence is not the one they were last read at. The inbox
+ * belongs to the person and moves no group's sequence, so every check asks for it. It also pulls,
+ * one at a time in the background, the device copy of each other group whose sequence is not the
+ * one its copy was last pulled at.
  *
  * The sequence kept is the list's, read before the notes: a change that lands between the two
  * reads moves the sequence again, so the next check reads the notes once more and never skips it.
@@ -198,6 +201,7 @@ export function createChangeCheck(dependencies: ChangeCheckDependencies) {
       return
     }
     await dependencies.flushOutbox()
+    void dependencies.notifications.check()
     await groups.refresh()
     copyQueue.keep(new Set(groups.groups.value.map((g) => g.id)))
     for (const { id, changeSequence } of groups.groups.value) {

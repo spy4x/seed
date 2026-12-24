@@ -26,6 +26,7 @@ import {
   useFlagStorage,
 } from "./auth-owed-sign-out.ts"
 import { PendingSecondFactor, sessionState, SessionUser, signOutChosen } from "./session.ts"
+import { referralField } from "./referral.ts"
 
 export { type OwedSignOutOutcome, settleOwedSignOut, useFlagStorage }
 export {
@@ -260,9 +261,10 @@ export async function confirmProviderSignUp(invitation: string | null = null): P
   mfaRequired: boolean
   error?: string
 }> {
+  const fields = invitationField(invitation)
   const result = await apiFetch<SessionUser | PendingSecondFactor>(`/api/auth/sign-up/confirm`, {
     method: `POST`,
-    ...(invitation === null ? {} : { body: JSON.stringify({ invitation }) }),
+    ...(Object.keys(fields).length === 0 ? {} : { body: JSON.stringify(fields) }),
   })
   const signedUp = await handleAuthResponse(result)
   if (signedUp.ok) track(`signed-up`)
@@ -280,10 +282,10 @@ export type SignUpStepAnswer =
 
 /**
  * The `invitation` field of a sign-up's body, or none without a token: an `invite` server needs it
- * to make the account, an `open` one ignores it.
+ * to make the account, an `open` one ignores it. With it goes the kept `referral` code, if any.
  */
-function invitationField(invitation: string | null): { invitation?: string } {
-  return invitation === null ? {} : { invitation }
+function invitationField(invitation: string | null): { invitation?: string; referral?: string } {
+  return { ...(invitation === null ? {} : { invitation }), ...referralField() }
 }
 
 /** The answer of a call that never reached the API, such as with the network off. */

@@ -69,6 +69,17 @@ function find<T extends Element = HTMLElement>(selector: string): T {
   return element as unknown as T
 }
 
+/**
+ * happy-dom names the form itself as the submitter of a bare `requestSubmit()`, where a browser
+ * names none, and `FormData` then refuses it. This submits `form` as a browser does.
+ */
+function submitAsABrowser(form: HTMLFormElement): void {
+  form.requestSubmit = () =>
+    void form.dispatchEvent(
+      new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+    )
+}
+
 /** Whether the page draws the app's intro (`<section data-e2e="intro">`) right after its header. */
 function introFollowsHeader(): boolean {
   return find("[data-e2e=page-header]").nextElementSibling === find("[data-e2e=intro]")
@@ -214,8 +225,8 @@ describe("NotesScreen", () => {
     expect(html).toMatch(/<h1\b[^>]*><span\b[^>]*>Notes<\/span><\/h1>/)
     expect(html).toMatch(/data-e2e="notes-group"[^>]*>Team</)
     expect(tagOf(html, "note-new")).toContain(`href="${NOTE_PATHS.new}"`)
-    // The button is an icon on a phone; its name stays "New note" for a screen reader.
-    expect(html).toContain(`<span class="sr-only sm:not-sr-only">New note</span>`)
+    // The button's words show at every width, a phone's too.
+    expect(html).toMatch(/<span class="(?![^"]*sr-only)[^"]*">New note<\/span>/)
     expect(html).toContain(`aria-label="More actions"`)
   })
 
@@ -1417,6 +1428,7 @@ describe("NoteEditorScreen in the browser", () => {
     await type("[data-e2e=note-title]", "Trip\nto Japan")
     expect(change.calls).toEqual([[{ title: "Trip to Japan", body: "" }]])
 
+    submitAsABrowser(find("[data-e2e=note-title]").closest("form")!)
     const enter = new window.KeyboardEvent("keydown", {
       key: "Enter",
       bubbles: true,

@@ -28,9 +28,9 @@ the sections of Features, Pricing, Compare and the admin panel page. Without Jav
 leads to `/search?q=`, which lists the same results. A product changes what it finds in
 `apps/mpa/search.ts`: its list of pages with sections, and the extra words people search by.
 
-The website's end-to-end test runs in CI on every pull request. To run it locally, start Postgres
-and Valkey, then run `e2e/mpa/run.sh`; the script's header says what it needs. Its arguments go to
-Playwright, so `e2e/mpa/run.sh mvp.mpa.ts` runs one spec.
+The website's end-to-end test runs in CI on every pull request. To run it locally, run
+`deno task e2e:mpa`: it starts a Postgres and Valkey of its own and removes them when it ends. Its
+arguments go to Playwright, so `deno task e2e:mpa mvp.mpa.ts` runs one spec.
 
 ## Deploy the website
 
@@ -101,7 +101,9 @@ first one and how to give a role.
 
 Compose serves the admin app at `ADMIN_DOMAIN` and sends that host's `/api` to the API. Traefik
 gets its certificate. In development, with the profile on, the app is at `http://admin.localhost`,
-the `ADMIN_DOMAIN` of `infra/envs/.env.example`.
+the `ADMIN_DOMAIN` of `infra/envs/.env.example`. The OAuth paths (`/authorize`, `/token`, `/revoke`
+and the two discovery files, `libs/platform/oauth-paths.ts`) go to the API on both hosts, and it
+answers 404 to them on `ADMIN_DOMAIN`.
 
 ## Without the SPA
 
@@ -124,7 +126,7 @@ Then:
   not renewed: it expires on its date.
 - The token API under `/api/v1`, its REST routes and MCP, answers 404 on `DOMAIN`, so a personal
   API token made before the switch stops working. An operator still lists and revokes tokens in
-  the admin panel.
+  the admin panel. The OAuth paths answer 404 there too.
 - The admin app's sign-in works as before. Its first operator comes from
   [`deno task operator:create`](operator-access.md#the-first-operator).
 

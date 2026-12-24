@@ -13,6 +13,7 @@ import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { blogLinkMiddleware } from "./blog.ts"
 import { postShotSizes, sizePictures } from "./body-pictures.ts"
+import { renderBlogBody } from "@server/blog/render.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
@@ -407,12 +408,14 @@ describe("a blog post", () => {
     expect(body).toContain(`<p>The worker <strong>wakes</strong> every second.</p>`)
   })
 
-  it("gives a body picture from /shots/ its width and height", async () => {
-    const html = `<p><img src="/shots/palette-dark-800.webp" alt="The palette"></p>`
-    const post = { ...FULL, segments: [{ kind: `html` as const, html }] }
+  it("links a body picture from /shots/ to its file, with its width and height (#2322)", async () => {
+    const { segments } = renderBlogBody(`![The palette](/shots/palette-dark-800.webp)`)
+    const post = { ...FULL, segments }
     const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
 
-    expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
+    expect(body).toMatch(
+      /<a href="\/shots\/palette-dark-800\.webp"[^>]*><img [^>]* width="800" height="605"[^>]*><\/a>/,
+    )
   })
 
   it("edges a body picture in dark mode, as its text chunk is the body's Prose child (#807)", async () => {
@@ -594,7 +597,8 @@ describe("a blog post", () => {
 
     expect(status).toBe(200)
     expect(body).toContain(`<html lang="ar" dir="rtl"`)
-    expect(body).toContain(`<code dir="ltr">@spy4x/platform</code>`)
+    // A phone may break the name after the slash.
+    expect(body).toContain(`<code dir="ltr">@spy4x/<wbr class="sm:hidden">platform</code>`)
     const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
     expect(line.match(/<a /g)?.length).toBe(2)
     expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)
