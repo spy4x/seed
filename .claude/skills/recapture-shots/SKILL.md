@@ -70,14 +70,13 @@ reads from the API's development route `/api/test/last-mail`; that route exists 
 development database works, also one where an earlier run left the user, and again when it ends,
 also when it fails, so the admin panel video never shows the user.
 
-When the video needs it too, record it last, on a freshly seeded database, as the header of
-`docs/screenshots/admin-video.ts` says (`ENV=dev deno task db:reset`, then restart the API and the
-worker), with the API run as a release build (`APP_VERSION` and `APP_COMMIT`, which System
-shows; the header says how). `heavy.sh` comes first, so the wait for a slot does not count against
-the 900 s timeout:
+When the video needs it too, record it last, on a loopback stack of its own with a freshly seeded
+database, never the compose stack: the header of `docs/screenshots/admin-video.ts` gives the steps,
+including `APP_VERSION`, `APP_COMMIT` and the proxies' `CLIENT_ADDRESS`. `heavy.sh` comes first,
+so the wait for a slot does not count against the 900 s timeout:
 
 ```bash
-APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=… bash infra/scripts/heavy.sh systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno task video:admin
+APP_URL=http://app.localhost:<port> ADMIN_URL=http://admin.localhost:<port> SEED_PASSWORD=… APP_VERSION=main bash infra/scripts/heavy.sh systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno task video:admin
 ```
 
 When the loops need it, record them from `apps/mpa` (`deno task loops realtime` remakes one):
