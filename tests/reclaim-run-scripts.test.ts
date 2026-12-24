@@ -56,6 +56,7 @@ case "$*" in
   *apps/worker/*) echo "Worker started"; exec sleep 30 ;;
   *+main.ts | *spa-shell.ts | *proxy.ts | serve*) exec sleep 30 ;;
   "task "*e2e*) # Playwright: wait for every server to have said it started.
+    printf '%s\\n' "$@" >"$D/playwright"
     up() { [ "$(grep -cE '(\\+main|spa-shell|proxy)\\.ts.$|serve |nginx ' "$D/deno")" -ge "$SERVERS" ]; }
     for _ in $(seq 1 400); do ! up || break; sleep 0.05; done
     up || { echo "the $SERVERS servers did not all start" >&2; exit 1; } ;;
@@ -287,6 +288,20 @@ Deno.test(`e2e/mpa/run.sh removes a finished run's folders and calls no engine`,
 })
 
 for (const script of [SPA, MPA]) {
+  Deno.test(`${script.path} passes its arguments to Playwright`, async () => {
+    await withCheckout(async ({ dir, command }) => {
+      const args = [`one spec.ts`, `--repeat-each=2`]
+      const result = await finish(command({ ...script, args }))
+      expect(result.code, result.stderr).toBe(0)
+      const got = (await Deno.readTextFile(`${dir}/playwright`)).split(`\n`).slice(0, -1)
+      expect(
+        got.slice(-2),
+        `${script.path}: end the "deno task e2e" command with "$@", quoted, and leave the ` +
+          `arguments as they came.`,
+      ).toEqual(args)
+    })
+  })
+
   Deno.test(`${script.path} reclaims also when a killed run left its vapid.json`, async () => {
     await withCheckout(async ({ dir, command, leftover }) => {
       await Deno.writeTextFile(`${dir}/repo/vapid.json`, ``)
