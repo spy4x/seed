@@ -181,15 +181,17 @@ A plan refusal is **402 Payment Required**, so a client can tell it from a role 
 `reason` is `PLAN_FEATURE_MISSING` or `PLAN_LIMIT_REACHED`. `canUpgrade` is true only for the owner,
 who alone can change the plan. The socket answers the same ([api-errors.md](api-errors.md)). In the
 SPA, `PlanRefusalNotice` gives the owner a link to the Billing tab and tells anyone else to ask the
-owner.
+owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has no
+paid plan, since a paid plan may set that cap too.
 
 ## Add a limit or a feature
 
 1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/plans.ts`. TypeScript then asks
    for it in every plan and in `UNLIMITED`.
-2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/plan-refusal.tsx`), and
-   those keys in the app's catalogs in `i18n/app/`. TypeScript asks for the entry; without it the
-   app cannot say why the plan refused.
+2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/plan-refusal.tsx`), for a
+   limit also the wording at a cap of 0 in `NONE_KEYS`, and those keys in the app's catalogs in
+   `i18n/app/`. TypeScript asks for the entries; without them the app cannot say why the plan
+   refused.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.
 4. For a limit, add a usage count to `usage` in `apps/api/cqrs/entitlements.ts`. The gate refuses
