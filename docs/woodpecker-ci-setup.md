@@ -185,9 +185,8 @@ the host with it.
 - `android` runs the [Android build](android.md) alongside `check` in the Android SDK image.
   It copies only `apps/android` to a temporary directory and deletes it on exit. Its install and
   Gradle distribution download are tried three times, five minutes each; the build runs once.
-  A push to `main`
-  always builds it, the nightly run and a tag never, and a pull request only when it changes
-  `apps/android`, `deno.jsonc` or `ci.yml`.
+  A push to `main` always builds it, the nightly run and a tag never, and a pull
+  request only when it changes `apps/android`, `deno.jsonc` or `ci.yml`.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
   reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
   scripts, the manifests and the lockfile):
