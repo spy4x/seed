@@ -183,6 +183,7 @@ export const GROUPS: TestGroup[] = [
     ignore: [
       `infra/scripts/video-cut-flow.test.ts`,
       `infra/scripts/heavy.test.ts`,
+      `infra/scripts/e2e-local-reclaim.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
       `infra/scripts/test-capture.test.ts`,
@@ -200,10 +201,15 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-run=deno`],
     paths: [`infra/scripts/blog-social.test.ts`],
   },
-  // Runs heavy.sh against fake limiters and run-throwaway.sh against a fake engine, in temp dirs.
+  // Runs heavy.sh against fake limiters, and run-throwaway.sh and the reclaim of e2e-local.sh
+  // against a fake container engine, in temp dirs.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
-    paths: [`infra/scripts/heavy.test.ts`, `tests/run-throwaway.test.ts`],
+    paths: [
+      `infra/scripts/heavy.test.ts`,
+      `infra/scripts/e2e-local-reclaim.test.ts`,
+      `tests/run-throwaway.test.ts`,
+    ],
   },
   {
     flags: [`--allow-read=docs/deploy.md,tests`, `--allow-write=tests`, `--allow-run=sh`],
