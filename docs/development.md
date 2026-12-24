@@ -233,6 +233,8 @@ Seed's own env files are committed encrypted, one value at a time, as `infra/env
 | `env:keygen`  | Makes a new key in `.age/key.txt`. It never overwrites one                       |
 | `env:status`  | Lists the plain and encrypted env files, and whether a key is present            |
 
+`deno task deploy` stops when its env file's `.age` file is newer and their values differ.
+
 A product made from Seed cannot read Seed's files. Delete them, then make its own:
 
 ```sh

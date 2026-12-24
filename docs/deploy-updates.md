@@ -41,6 +41,8 @@ The deploy stops when one of the first two is empty.
 
 ## What a deploy does
 
+- It refuses an env file whose `.age` file is newer and holds other values, or cannot be read with
+  your key, and names what differs. Run `deno task env:decrypt`, which overwrites the plain files.
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
   or equals the public value of `infra/envs/.env.example`, or is a service's built-in password
   (`GRAFANA_PASS=admin`), and names each. Keep the example file: the check reads it.
