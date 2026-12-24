@@ -604,6 +604,13 @@ A token of a soft-deleted account is not revoked: it works again if the account 
 The migration that added `revoked_at` also revoked the tokens the older code had left asleep: those
 of people no longer in the token's group and of groups in the trash, each with its audit row.
 
+A row can also be a person's approval of an OAuth client: `oauth_client_id` names the client,
+`token_hash` is empty and the row always expires. `/api/v1/mcp` alone accepts that client's access
+token (`apps/api/services/mcp-grants.ts`), when it was issued for this endpoint and names the
+approval as its subject. It then acts as the approval: the same group, limits, audit rows and ways
+to end as a personal token's. It writes only when the approval is read and write and the token's
+scope has `write`. Every other route answers it as an unknown token.
+
 The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a row
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
 row may live up to a day longer. A token that never expires stays until it is revoked.

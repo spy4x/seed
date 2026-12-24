@@ -22,6 +22,11 @@ when:
   - event: push
     branch: main
 
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
 steps:
   deploy:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432

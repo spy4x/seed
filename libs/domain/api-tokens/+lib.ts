@@ -50,6 +50,14 @@ export enum ApiTokenAccess {
   WRITE = 2,
 }
 
+/** The OAuth scopes of the MCP endpoint: what a person lets a client do through it. */
+export enum McpScope {
+  /** Lists and reads. */
+  READ = "read",
+  /** Creates and updates too, as far as the approval's {@link ApiTokenAccess} and the role allow. */
+  WRITE = "write",
+}
+
 /** One token as its owner's list shows it. The secret is never part of it. */
 export interface ApiToken {
   /** A UUID. */
