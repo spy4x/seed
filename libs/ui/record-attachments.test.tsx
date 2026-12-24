@@ -257,6 +257,74 @@ describe(`note attachments section`, () => {
     expect(has(`[data-e2e=note-attachments]`)).toBe(false)
   })
 
+  it(`offers no Attach files when the plan's file cap is 0, and keeps Remove on files already there`, async () => {
+    const remove = spy<[string], Promise<string | null>>(Promise.resolve(null))
+    await mount(
+      <RecordAttachments {...base} canAttach={false} items={[pdf]} onRemove={remove.fn} />,
+    )
+    expect(has(`#${ATTACH_BUTTON_ID}`)).toBe(false)
+    expect(has(`[data-e2e=note-attachments-quota]`)).toBe(false)
+    await click(`[aria-label="Actions for scan.pdf"]`)
+    await clickText(`Remove`)
+    await clickText(`Remove file`)
+    expect(remove.calls).toEqual([[pdf.id]])
+
+    await act(() => render(<RecordAttachments {...base} canAttach={false} />, root!))
+    expect(has(`[data-e2e=note-attachments]`)).toBe(false)
+  })
+
+  describe(`when the last file goes at a file cap of 0, and the section with it`, () => {
+    const [title, save] = [`Trip to Hue`, `Save`]
+    /** A note's page whose plan allows no file, with `items` attached. */
+    const page = (items: AttachmentItem[], props: Partial<RecordAttachmentsProps> = {}) => (
+      <main>
+        <h1>{title}</h1>
+        <button type="button">{save}</button>
+        <RecordAttachments {...base} canAttach={false} items={items} {...props} />
+      </main>
+    )
+
+    it(`moves focus to the page's heading after a confirmed removal`, async () => {
+      const onRemove = () => Promise.resolve(null)
+      await mount(page([pdf], { onRemove }))
+      await click(`[aria-label="Actions for scan.pdf"]`)
+      await clickText(`Remove`)
+      await clickText(`Remove file`)
+      await act(() => render(page([], { onRemove }), root!))
+      await settle()
+      expect(document.activeElement?.textContent).toBe(title)
+    })
+
+    it(`moves focus to the page's heading after a failed file is removed at once`, async () => {
+      const failed = { ...png, status: `failed` as const }
+      const onCancel = () => render(page([]), root!)
+      await mount(page([failed], { onCancel }))
+      find(`[aria-label="Remove tickets.png"]`).focus()
+      await click(`[aria-label="Remove tickets.png"]`)
+      expect(document.activeElement?.textContent).toBe(title)
+    })
+
+    it(`leaves focus on a control outside the section`, async () => {
+      await mount(page([pdf]))
+      find(`main > button`).focus()
+      await act(() => render(page([]), root!))
+      await settle()
+      expect(document.activeElement?.textContent).toBe(save)
+    })
+  })
+
+  it(`offers Retry on a failed upload, but not when the plan's file cap is 0`, async () => {
+    const failed = { ...png, status: `failed` as const }
+    await mount(<RecordAttachments {...base} items={[failed]} />)
+    expect(has(`[aria-label="Retry tickets.png"]`)).toBe(true)
+
+    await act(() =>
+      render(<RecordAttachments {...base} canAttach={false} items={[failed]} />, root!)
+    )
+    expect(root!.textContent).toContain(`tickets.png`)
+    expect(has(`[aria-label="Retry tickets.png"]`)).toBe(false)
+  })
+
   it(`says in words, not only in colour, that the group's room is almost full`, async () => {
     await mount(<RecordAttachments {...base} usage={{ ...base.usage!, files: 90 }} />)
     expect(find(`[data-e2e=note-attachments-quota]`).textContent).toBe(
