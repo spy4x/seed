@@ -13,7 +13,7 @@ cat > "$HOME/git" <<'EOF'
 set -eu
 [[ -z ${fake_git:-} ]] || exit 2
 export fake_git=1
-if [[ "$*" == "status --porcelain -- libs/server/db/migrations tests/migration-names.test.ts" ]]; then
+if [[ "$*" == "status --porcelain --untracked-files=all -- libs/server/db/migrations tests/migration-names.test.ts" ]]; then
   echo "${uncommitted:-}"
   exit
 fi

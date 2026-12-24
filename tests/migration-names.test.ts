@@ -66,7 +66,9 @@ export async function migrationProblems(root: string): Promise<string[]> {
   const git = gitAt(root)
   const namesAt = async (commit: string) =>
     (await git(["ls-tree", "-z", "--name-only", `${commit}:${FOLDER}`])).split("\0").filter(Boolean)
-  const inTree = [...Deno.readDirSync(join(root, FOLDER))].map((entry) => entry.name)
+  // The runner skips anything that is not a file, so a directory never counts as a migration.
+  const inTree = [...Deno.readDirSync(join(root, FOLDER))].filter((entry) => entry.isFile)
+    .map((entry) => entry.name)
 
   let onMain: string[], atBase: string[], base: string, head: string
   try {
@@ -262,6 +264,14 @@ Deno.test("an uncommitted new migration is checked", () =>
     expect(await migrationProblems(repo)).toEqual([
       tooEarly(early, "2026_10_28_0002_probe.sql"),
     ])
+  }))
+
+Deno.test("a directory with a migration's name does not stand in for the file", () =>
+  withRepo(async (repo) => {
+    await fetched(repo)
+    await Deno.remove(join(repo, FOLDER, A))
+    await Deno.mkdir(join(repo, FOLDER, A))
+    expect(await migrationProblems(repo)).toEqual([gone(A)])
   }))
 
 Deno.test("a repository without origin/main, or with no history shared with it, fails", () =>
