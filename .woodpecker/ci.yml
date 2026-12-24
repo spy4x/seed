@@ -161,7 +161,7 @@ steps:
       - |
           if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
              ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
-            timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts; }
+            timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
             deno task check
           fi
 
