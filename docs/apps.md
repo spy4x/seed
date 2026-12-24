@@ -28,9 +28,9 @@ the sections of Features, Pricing, Compare and the admin panel page. Without Jav
 leads to `/search?q=`, which lists the same results. A product changes what it finds in
 `apps/mpa/search.ts`: its list of pages with sections, and the extra words people search by.
 
-The website's end-to-end test runs in CI on every pull request. To run it locally, start Postgres
-and Valkey, then run `e2e/mpa/run.sh`; the script's header says what it needs. Its arguments go to
-Playwright, so `e2e/mpa/run.sh mvp.mpa.ts` runs one spec.
+The website's end-to-end test runs in CI on every pull request. To run it locally, run
+`deno task e2e:mpa`: it starts a Postgres and Valkey of its own and removes them when it ends. Its
+arguments go to Playwright, so `deno task e2e:mpa mvp.mpa.ts` runs one spec.
 
 ## Deploy the website
 

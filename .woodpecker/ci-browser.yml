@@ -48,9 +48,11 @@ when:
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting.
+# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
+# match general `lane=*` agents, and tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 variables:
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
@@ -341,16 +343,12 @@ services:
       POSTGRES_PASSWORD: ci-throwaway
       POSTGRES_DB: template_test
     entrypoint:
-      [
-        docker-entrypoint.sh,
-        postgres,
-        -c,
-        fsync=off,
-        -c,
-        synchronous_commit=off,
-        -c,
-        full_page_writes=off,
-      ]
+      - sh
+      - -c
+      - |
+          if [ "$(stat -f -c %a /dev/shm)" -ge 262144 ]; then export PGDATA=/dev/shm/postgres; fi
+          exec docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off \
+            -c full_page_writes=off -c max_wal_size=256MB
   # Snapshots off (`--save ""`), as in ci.yml. Both services run in the shared workspace and saved
   # their snapshots there under the same temporary name (`temp-16.rdb`, after the same process
   # id), so one's rename could find the file gone; Valkey then refused every write until its next

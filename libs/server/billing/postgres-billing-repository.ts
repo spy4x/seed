@@ -28,6 +28,7 @@ import { PostgresInvitationRepository } from "@server/groups/postgres-invitation
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { queueSeatSync } from "./seat-sync.ts"
+import { recordReferral, referralCodeOf } from "./referrals.ts"
 
 interface SubscriptionRow extends postgres.Row, StoredSubscription {}
 
@@ -180,23 +181,49 @@ export class PostgresBillingRepository implements BillingRepository {
    * One conditional `UPDATE`: Postgres locks the person's row, so a second checkout of another
    * group that runs at the same time re-reads it after the first commits and finds the trial gone.
    * The time is kept from the first claim.
+   *
+   * A repeat claim holds only while the trial's group is the one made before the first claim: a
+   * group purged and made again with its old id (the client picks a new group's id) is newer than
+   * the claim and gets no second trial. Both times are compared in milliseconds, rounded as
+   * `groups.created_at` is stored, so a group made in the claim's millisecond still counts.
    */
   async claimTrial(userId: number, groupId: string): Promise<boolean> {
     const rows = await this.sql`
       UPDATE users SET
         trial_group_id = ${groupId},
         trial_used_at = COALESCE(trial_used_at, now())
-      WHERE id = ${userId} AND (trial_group_id IS NULL OR trial_group_id = ${groupId})
+      WHERE id = ${userId} AND (
+        trial_group_id IS NULL OR (
+          trial_group_id = ${groupId} AND EXISTS (
+            SELECT 1 FROM groups
+            WHERE groups.id = ${groupId}
+              AND groups.created_at <= users.trial_used_at::TIMESTAMPTZ(3)
+          )
+        )
+      )
       RETURNING id
     `
     return rows.length > 0
   }
 
-  async trialGroupOf(userId: number): Promise<string | null> {
-    const [row] = await this.sql<{ trialGroupId: string | null }[]>`
-      SELECT trial_group_id FROM users WHERE id = ${userId}
+  /**
+   * The trial's group counts only when made before the claim, as {@link claimTrial} decides. Its
+   * name is read only for a member: a person who left the group no longer sees it.
+   */
+  async trialOf(
+    userId: number,
+  ): Promise<{ groupId: string | null; groupName: string | null } | null> {
+    const [row] = await this.sql<{ groupId: string | null; groupName: string | null }[]>`
+      SELECT groups.id AS group_id,
+        CASE WHEN group_members.user_id IS NOT NULL THEN groups.name END AS group_name
+      FROM users
+      LEFT JOIN groups ON groups.id = users.trial_group_id
+        AND groups.created_at <= users.trial_used_at::TIMESTAMPTZ(3)
+      LEFT JOIN group_members ON group_members.group_id = groups.id
+        AND group_members.user_id = users.id
+      WHERE users.id = ${userId} AND users.trial_group_id IS NOT NULL
     `
-    return row?.trialGroupId ?? null
+    return row ? { groupId: row.groupId, groupName: row.groupName } : null
   }
 
   async giftOf(groupId: string): Promise<StoredGift | null> {
@@ -205,6 +232,15 @@ export class PostgresBillingRepository implements BillingRepository {
       WHERE group_id = ${groupId} AND ended_at IS NULL
     `
     return row ? { planId: row.planId, endsAt: row.endsAt, endedAt: row.endedAt } : null
+  }
+
+  referralCodeOf(groupId: string): Promise<string> {
+    return referralCodeOf(this.sql, groupId)
+  }
+
+  /** Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`. */
+  recordReferral(code: string, referredGroupId: string): Promise<void> {
+    return recordReferral(this.sql, code, referredGroupId)
   }
 
   /**

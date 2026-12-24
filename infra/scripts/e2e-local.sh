@@ -330,7 +330,8 @@ export DEV_EMAIL=dev@example.com
 export AUTH_COOKIE_SECRET AUTH_PEPPER
 # The file store's settings (docs/files.md). The API talks to the store in memory; the browser
 # reaches it through the proxy on the app's origin, as on a deploy. The worker gets a store that
-# is not there (below), so it finishes no data export and the specs see one in preparation.
+# is not there (below), so it finishes no data export or photo and the specs see them in
+# preparation (docs/browser-tests.md says how to see them finish).
 export S3_ENDPOINT=http://127.0.0.1:$FILES_PORT S3_PUBLIC_ENDPOINT=http://app.localhost:$FRONT_PORT
 export S3_REGION=garage S3_BUCKET=e2e-files S3_ACCESS_KEY_ID=GK000000000000000000000000
 S3_SECRET_ACCESS_KEY=$(openssl rand -hex 32)
@@ -346,6 +347,10 @@ export RATE_LIMITER_OTP_LIMIT=1000
 # Every guest spec comes from one loopback address, so they would share one guest budget.
 export GUEST_OPERATION_COMMANDS_PER_MINUTE=6000
 export GUEST_OPERATION_QUERIES_PER_MINUTE=30000
+# Referral links are off by default until their rewards land (#1418); e2e/referrals.e2e.ts needs them.
+export BILLING_REFERRALS=true
+export SPA_REFERRALS="$BILLING_REFERRALS"
+export SPA_BILLING_PROVIDER="${BILLING_PROVIDER:-}"
 
 log "migrating the database"
 timeout 300 deno task db:migrate

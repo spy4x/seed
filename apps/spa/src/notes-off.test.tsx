@@ -110,7 +110,7 @@ describe("the SPA with the notes off", () => {
   it("routes no notes or group notes address but every tags address, and every address with the notes on", () => {
     const tags = SPA_ROUTE_PATHS.filter((path) => TAGS_ADDRESS.test(path))
 
-    expect(spaRoutePaths(true)).toEqual(SPA_ROUTE_PATHS)
+    expect(spaRoutePaths(true, true)).toEqual(SPA_ROUTE_PATHS)
     expect(SPA_ROUTE_PATHS.filter((path) => NOTES_ADDRESS.test(path)).length).toBe(5)
     expect(spaRoutePaths(false).filter((path) => NOTES_ADDRESS.test(path))).toEqual([])
     expect(tags).toEqual([`/tags`, `/tags/new`, `/tags/:tagId`])
@@ -216,7 +216,12 @@ describe("the SPA with the notes off", () => {
   })
 
   it("binds no note shortcut: no n, Undo, g n or New note dialog keys, but keeps g t", () => {
-    const ports = { navigate: () => {}, openShortcuts: () => {}, openNewNote: () => {} }
+    const ports = {
+      navigate: () => {},
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      openFeedback: () => {},
+    }
     const keys = (notes?: boolean) =>
       spaShortcutRows({ ...ports, activityGroupId: `g`, notes }).map((row) => row.keys)
 
@@ -260,15 +265,15 @@ describe("the SPA with the notes off", () => {
     expect(hrefs(on).filter((href) => NOTES_ADDRESS.test(href)).length).toBeGreaterThan(0)
     expect(on).toContain(`data-e2e="new-note-dialog"`)
     // The rail names each destination's `g` keys, from the same rows that bind them.
-    expect(on).toContain(`>Notes (G N)<`)
+    expect(on).toContain(`>Notes (G then N)<`)
     expect(hrefs(off).filter((href) => NOTES_ADDRESS.test(href))).toEqual([])
     expect(off).not.toContain(`data-e2e="new-note-dialog"`)
     expect(hrefs(off)).toContain(OVERVIEW_PATHS.root)
-    expect(off).not.toContain(`(G N)`)
-    expect(off).toContain(`>Overview (G O)<`)
+    expect(off).not.toContain(`(G then N)`)
+    expect(off).toContain(`>Overview (G then O)<`)
     // Tags is in the account menu with the notes on, and in the rail, with its keys, when off.
-    expect(on).not.toContain(`>Tags (G T)<`)
-    expect(off).toContain(`>Tags (G T)<`)
+    expect(on).not.toContain(`>Tags (G then T)<`)
+    expect(off).toContain(`>Tags (G then T)<`)
     expect(hrefs(on)).toContain(TAG_PATHS.list)
     // The rail's link and its phone tab, and no menu item.
     expect(hrefs(off).filter((href) => href === TAG_PATHS.list)).toHaveLength(2)
@@ -403,6 +408,7 @@ describe("the billing screen with the notes off", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
     }
     const pro: GroupBilling = {
       ...free,
@@ -423,7 +429,7 @@ describe("the billing screen with the notes off", () => {
           billing={billing}
           memberCount={2}
           ownerName="Ada"
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
           now={new Date(`2026-10-21T12:00:00Z`)}
         />,
       ).replace(/<[^>]*>/g, ` `)

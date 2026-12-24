@@ -1,6 +1,66 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { planLines, planPasses, SMOKE_SPECS } from "./e2e-local-plan.ts"
+import { planLines, planPasses, SMOKE_SPECS, websiteSpecRefusal } from "./e2e-local-plan.ts"
+
+/** The refusal of a run that names the website specs `named`, rerun with `rerun`. */
+const refusal = (named: string, rerun: string): string =>
+  `e2e:local never runs the website specs (${named}); run: ${rerun}`
+
+const WEBSITE_RUNS: [name: string, args: string[], message: string][] = [
+  [
+    `a website spec`,
+    [`e2e/mpa/site.mpa.ts`],
+    refusal(`e2e/mpa/site.mpa.ts`, `deno task e2e:mpa site.mpa.ts`),
+  ],
+  [
+    `a website spec behind ./`,
+    [`./e2e/mpa/site.mpa.ts`],
+    refusal(`./e2e/mpa/site.mpa.ts`, `deno task e2e:mpa site.mpa.ts`),
+  ],
+  [
+    `a website spec by its absolute path`,
+    [`/work/seed/e2e/mpa/site.mpa.ts`],
+    refusal(`/work/seed/e2e/mpa/site.mpa.ts`, `deno task e2e:mpa site.mpa.ts`),
+  ],
+  [
+    `one line of a website spec`,
+    [`e2e/mpa/site.mpa.ts:40`],
+    refusal(`e2e/mpa/site.mpa.ts:40`, `deno task e2e:mpa site.mpa.ts:40`),
+  ],
+  [
+    `a website spec by its bare name`,
+    [`site.mpa.ts`],
+    refusal(`site.mpa.ts`, `deno task e2e:mpa site.mpa.ts`),
+  ],
+  [`the website specs' folder`, [`e2e/mpa`], refusal(`e2e/mpa`, `deno task e2e:mpa`)],
+  [`the folder with a slash`, [`e2e/mpa/`], refusal(`e2e/mpa/`, `deno task e2e:mpa`)],
+  [
+    `a website spec beside another spec`,
+    [`e2e/notes.e2e.ts`, `e2e/mpa/site.mpa.ts`],
+    refusal(`e2e/mpa/site.mpa.ts`, `deno task e2e:mpa site.mpa.ts`),
+  ],
+]
+
+for (const [name, args, message] of WEBSITE_RUNS) {
+  Deno.test(`a run that names ${name} is refused with the e2e:mpa command`, () => {
+    expect(websiteSpecRefusal(args)).toBe(message)
+  })
+}
+
+const OTHER_RUNS: string[][] = [
+  [],
+  [`e2e/notes.e2e.ts`],
+  [`-g`, `signing another`],
+  [`--smoke`],
+  [`--config=e2e/mpa/playwright.config.ts`],
+  [`--grep=site.mpa.ts`],
+]
+
+for (const args of OTHER_RUNS) {
+  Deno.test(`a run with the arguments [${args.join(`, `)}] is not refused`, () => {
+    expect(websiteSpecRefusal(args)).toBeUndefined()
+  })
+}
 
 const EXISTING = [
   `e2e/notes.e2e.ts`,

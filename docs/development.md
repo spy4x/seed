@@ -40,6 +40,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:files`                 | The file store against a Garage container of its own                                            |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
+| `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman |
 | `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
 | `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes      |
 | `e2e:report`                 | Opens the report of the last browser test run                                                   |
@@ -79,11 +80,11 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 `AUTH_COOKIE_SECRET`, `AUTH_PEPPER`, `SEED_PASSWORD`, `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY`
 and `GLITCHTIP_ADMIN_PASSWORD`.
 
-`check`, `e2e`, `e2e:local`, `screens` and `lighthouse` run through `infra/scripts/heavy.sh`. On
-a machine with the owner's dotfiles tools, it waits for a slot of their `heavy.sh`, so parallel
-sessions cannot overload the machine; `HEAVY_SH` names another limiter. Elsewhere, CI included,
-the command runs plainly. A call inside a slot, such as the pre-push hook under `ship.sh`, runs at
-once, and a limiter that finds no slot in time exits 75.
+`check`, `e2e`, `e2e:local`, `e2e:mpa`, `screens` and `lighthouse` run through
+`infra/scripts/heavy.sh`. On a machine with the owner's dotfiles tools, it waits for a slot of
+their `heavy.sh`, so parallel sessions cannot overload the machine; `HEAVY_SH` names another
+limiter. Elsewhere, CI included, the command runs plainly. A call inside a slot, such as the
+pre-push hook under `ship.sh`, runs at once, and a limiter that finds no slot in time exits 75.
 
 The video recorders, `video:admin` and `demo-video`, take a slot the same way.
 
@@ -97,6 +98,13 @@ names each test file in no group, so a new test never skips silently. On a Woodp
 request, `deno task test` and `deno task test:integration` run only the test files a change can
 affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without Woodpecker's
 variables, runs them all by default.
+
+A group of a full run is killed after 15 minutes. A group that was killed, or ended without `deno
+test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno
+named. With `--parallel` Deno may not name the test that was running; run the printed command
+without it to see which one it was. A group that exits by itself while a process it started holds
+its output is waited on until the deadline and keeps its own exit status. A run of given files or
+folders has no deadline and prints a `Stopped:` line only when a signal ends it.
 
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
@@ -122,7 +130,8 @@ with `origin/main`. It runs `deno install --frozen` with CI's three attempts (af
 seconds), and then each task `check:all` depends on, one after another, in CI's locale
 (`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has one (above).
 It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
-its output with the red tasks and their failure lines, such as a failed test's name. When no
+its output with the red tasks and their failure lines, such as a failed test's name or a test
+group's `Stopped:` lines. When no
 `heavy.sh` slot comes free within `HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task
 red, and asks you to push again later: the check did not run. `deno task check:all` runs those
 tasks in parallel and stops the rest when one fails, so its output may name no failure.
@@ -151,8 +160,8 @@ or format check records nothing. CI still runs `check` on every pull request.
 Two scripts run the browser tests that need a production-like server, as CI does:
 `e2e/spa/run.sh` for the SPA behind nginx and `e2e/mpa/run.sh` for the website. Each script's
 header says what it needs. Their arguments go to `playwright test` as they are:
-`e2e/mpa/run.sh mvp.mpa.ts` runs one spec, and `e2e/spa/run.sh --repeat-each 5 preferences` runs
-the preferences spec five times.
+`deno task e2e:mpa mvp.mpa.ts` runs one website spec on databases of its own, and
+`e2e/spa/run.sh --repeat-each 5 preferences` runs the preferences spec five times.
 
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
@@ -232,6 +241,8 @@ Seed's own env files are committed encrypted, one value at a time, as `infra/env
 | `env:encrypt` | Updates the `.age` files after you edit a plain one                              |
 | `env:keygen`  | Makes a new key in `.age/key.txt`. It never overwrites one                       |
 | `env:status`  | Lists the plain and encrypted env files, and whether a key is present            |
+
+`deno task deploy` stops when its env file's `.age` file is newer and their values differ.
 
 A product made from Seed cannot read Seed's files. Delete them, then make its own:
 
