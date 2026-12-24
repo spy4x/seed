@@ -630,7 +630,36 @@ one-time code shares sign-in's lock on wrong codes, but not the smaller request 
 `/totp/check` (`otpByUser`). Whoever has no full session of their own, an operator who views as
 someone included, goes to sign-in and comes back. A guest, who has no password, cannot approve. The
 row is named after the host of the client's metadata address, never after the name the client gives
-itself.
+itself. An app that connects with a person's own credentials is named as that person named them.
+
+### Credentials for an app
+
+An app with a form for a Client ID and a Client secret connects with credentials that a person
+creates for it: a row of `app_credentials` (`libs/server/api-tokens/app-credentials.ts`). The row's
+id is the Client ID. The routes are the signed-in person's (`apps/api/routes/app-credentials.ts`):
+
+- `POST /api/app-credentials` with `{ name, redirectUri, password }` answers
+  `{ credentials, secret }`. Only this answer holds the Client secret: the row keeps its SHA-256
+  digest, and no list, export, audit row, log or mail holds either. It asks for what creating a
+  token asks, under the same lock and budget. The redirect address must be `https`, without a user
+  name, a password or a fragment, and it is compared exactly as it was typed.
+- `GET /api/app-credentials` lists them, and `DELETE /api/app-credentials/:id` deletes one.
+
+A person has at most `APP_CREDENTIALS_MAX` (10), counted under the lock on their `users` row, so two
+creates at once cannot pass it. The create queues the `app-credentials.created-mail` job.
+Credentials that no app uses stay until someone deletes them.
+
+The authorization server looks a client up by its id: a UUID in `app_credentials`, anything else as
+a published metadata document (`clientSource` in `apps/api/services/app-credentials.ts`). An unknown
+UUID is an unknown app and fetches nothing. Only the person who created the credentials can approve
+the app. Anyone else gets a page that names neither the app nor its address, before any password
+check. `/token` asks for the secret with the code and with the refresh token, and that refresh token
+stays the same until the approval ends.
+
+Deleting credentials ends every approval of them in the same transaction, a code not redeemed yet
+included. An approval takes the same lock and looks for the credentials once more, so one sent at
+the same moment leaves nothing. Revoking an approval, a password change and a password reset leave
+the credentials: the person can approve the app again.
 
 The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a row
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
@@ -642,12 +671,13 @@ token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>]
 built in SQL by `apiTokenAuditIdentifier`, so a row still says which token after the token's row is
 gone. No hash or part of a token is written. A revoke's reason is `owner`, `password-change`,
 `password-reset`, `membership-ended`, `group-deleted` or `operator:<id>`, and for an approval also
-`client`, `refresh-replay`, `code-replay` or `replaced`. A refused request (reason `revoked`,
-`expired` or `scope`, or `read-scope` when the approval allows the write and only the app's scope
-does not) writes at most one row per token and reason in five minutes
+`client`, `refresh-replay`, `code-replay`, `replaced` or `credentials-deleted`. A refused request
+(reason `revoked`, `expired` or `scope`, or `read-scope` when the approval allows the write and only
+the app's scope does not) writes at most one row per token and reason in five minutes
 (`REFUSAL_AUDIT_WINDOW_MS`); while Valkey is down it writes none. A token nobody holds has no owner
-and leaves no row. The purge writes one row per expired token; a revoked one already has its
-revoke row.
+and leaves no row. The purge writes one row per expired token; a revoked one already has its revoke
+row. App credentials have two events of their own: 53 when they are created, as `<id> name=<name>`,
+and 54 when they are deleted, as `<id> reason=<owner|operator:id> name=<name>`.
 
 ## Adding routes for a product
 

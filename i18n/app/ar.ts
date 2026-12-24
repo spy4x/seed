@@ -2430,6 +2430,7 @@ export default {
   "ApprovalPage.pageTitle": "توصيل {app} · {product}",
   "ApprovalPage.title": "هل تريد توصيل {app} بـ {product}؟",
   "ApprovalPage.selfNamed": "يسمّي التطبيق نفسه «<name>{selfName}</name>». لم نتحقق من هذا الاسم.",
+  "ApprovalPage.ownCredentials": "أنشأت بيانات الاعتماد هذه في {date}.",
   "ApprovalPage.signedInAs": "مسجّل الدخول باسم",
   "ApprovalPage.sendsBackTo": "يعيدك إلى",
   "ApprovalPage.thisComputer": "هذا الكمبيوتر ({redirectHost})",
@@ -2478,6 +2479,11 @@ export default {
   "ApprovalPage.redirectTitle": "عنوان إعادة التوجيه غير مطابق",
   "ApprovalPage.redirectText":
     "توقفنا هنا لحماية بياناتك. حاول التوصيل مرة أخرى من التطبيق. إذا تكرر ذلك، فأبلغ مطوّريه.",
+  "ApprovalPage.redirectOwnText":
+    "توقفنا هنا لحماية بياناتك. احذف بيانات الاعتماد هذه، ثم أنشئ بيانات جديدة بالعنوان نفسه الذي يعرضه التطبيق تمامًا.",
+  "ApprovalPage.notYoursTitle": "بيانات الاعتماد هذه تخص حسابًا آخر",
+  "ApprovalPage.notYoursText":
+    "لا يمكن الموافقة عليها إلا من الحساب الذي أنشأها. إذا كان حسابك، فسجّل الدخول به وحاول التوصيل مرة أخرى. وإلا فأنشئ بيانات اعتماد خاصة بك.",
   "ApprovalPage.noGroupTitle": "تحتاج إلى مجموعة أولًا",
   "ApprovalPage.noGroupText":
     "يعمل التطبيق في مجموعة واحدة، ولست عضوًا في أي مجموعة. أنشئ مجموعة، ثم حاول التوصيل مرة أخرى من التطبيق.",

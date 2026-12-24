@@ -112,6 +112,12 @@ export default {
   "AppApprovedMail.data": "Was sie liest, wird an das Unternehmen gesendet, das hinter ihr steht.",
   "AppApprovedMail.notYou":
     "Warst du das nicht? Dann widerrufe den Zugriff der App in deinem Profil und ändere dein Passwort. Damit werden alle API-Tokens und die Zugriffe aller Apps widerrufen.",
+  "AppCredentialsMail.subject": "Neue App-Zugangsdaten für dein Konto bei {host}",
+  "AppCredentialsMail.created":
+    "Am {date} wurden Zugangsdaten mit dem Namen „{name}“ erstellt. Eine App kann damit Zugriff auf dein Konto anfragen. Solange du ihn nicht freigibst, kann nichts deine Daten lesen.",
+  "AppCredentialsMail.sendsBackTo": "Die App leitet dich zurück zu {host}.",
+  "AppCredentialsMail.notYou":
+    "Warst du das nicht? Dann ändere dein Passwort und lösche die Zugangsdaten in deinem Profil.",
   "BillingNoticeMail.paidPlan": "den bezahlten Tarif",
   "BillingNoticeMail.trialSubject": "Deine Testphase für {plan} endet am {date}",
   "BillingNoticeMail.trialWhat":

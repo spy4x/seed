@@ -217,11 +217,13 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "Este token já foi revogado.",
   "Reason.TOKEN_INVALID": "Este token está faltando, foi revogado ou expirou.",
   "Reason.TOKEN_NOT_FOUND": "Este token não existe mais.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Estas credenciais não existem mais.",
   "Reason.TOKEN_SCOPE": "Este token não tem permissão para isto.",
   "Reason.TOO_MANY": "Não cabe mais nada aqui. Exclua um antes.",
   "Reason.TOO_MANY_CHANNELS": "Não cabem mais canais. Exclua um antes.",
   "Reason.TOO_MANY_LINKS": "Não cabem mais links. Remova um antes.",
   "Reason.TOO_MANY_TOKENS": "Não cabem mais tokens. Revogue um antes.",
+  "Reason.TOO_MANY_CREDENTIALS": "Não cabem mais credenciais. Exclua algumas antes.",
   "Reason.TOO_SOON": "Você pediu isto há menos de um dia. Tente de novo amanhã.",
   "Reason.FILES_OFF":
     "Os arquivos não estão configurados neste servidor, então não dá para enviar nem baixar nada.",

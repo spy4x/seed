@@ -109,6 +109,12 @@ export default {
   "AppApprovedMail.data": "アプリが読み取った内容は、アプリの提供会社に送信されます。",
   "AppApprovedMail.notYou":
     "ご自身でない場合は、プロフィールでアプリのアクセス権を取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンとアプリのアクセス権が取り消されます。",
+  "AppCredentialsMail.subject": "{host}のアカウントに新しいアプリの認証情報が作成されました",
+  "AppCredentialsMail.created":
+    "{date}に「{name}」という名前の認証情報が作成されました。アプリはこれを使って、アカウントへのアクセスを求めることができます。あなたが承認するまで、データが読み取られることはありません。",
+  "AppCredentialsMail.sendsBackTo": "アプリは{host}に戻ります。",
+  "AppCredentialsMail.notYou":
+    "ご自身でない場合は、パスワードを変更し、プロフィールで認証情報を削除してください。",
   "BillingNoticeMail.paidPlan": "有料",
   "BillingNoticeMail.trialSubject": "{plan}プランの無料トライアルは{date}に終了します",
   "BillingNoticeMail.trialWhat":

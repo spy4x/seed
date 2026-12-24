@@ -63,6 +63,14 @@ describe("the approval page", () => {
       .toEqual(["groupId", "access", "password", "code", "approve", "deny"])
   })
 
+  it("says when the person created the credentials, in place of the name an app gives itself", () => {
+    const text = (props: Partial<ApprovalScreenProps>) => screen(props).textContent
+    expect(text({})).toContain("calls itself “Claude”")
+    const own = text({ app: "My bot", selfName: "My bot", credentialsCreated: "Jan 28, 2027" })
+    expect(own).toContain("You created these credentials on Jan 28, 2027")
+    expect(own).not.toContain("calls itself")
+  })
+
   it("lets Cancel through with nothing filled in, and Approve only with every choice made", () => {
     const root = screen()
     expect(root.querySelector("[value=deny]")!.hasAttribute("formnovalidate")).toBe(true)
@@ -150,6 +158,7 @@ describe("the approval page", () => {
         groups={[{ ...ONE[0], replaces: "Jan 1" }]}
         error="codeInvalid"
       />,
+      <ApprovalScreen key="own" {...PROPS} credentialsCreated="Jan 2" />,
       ...Object.keys(APPROVAL_DEAD_ENDS).map((kind) => (
         <ApprovalDeadEnd kind={kind as ApprovalDeadEndKind} app="claude.ai" />
       )),
