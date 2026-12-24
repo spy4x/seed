@@ -57,8 +57,8 @@ async function measured(...runs: Run[]) {
   let reads = 0
   const code = await measure(`full.json`, `again.json`, `out`, {
     run: (file, reports) => {
-      const run = runs.shift()
-      if (!run) throw new Error(`one run too many`)
+      // A run no test asked for passes, so the assertion on `calls` is what fails.
+      const run = runs.shift() ?? { code: 0, loads: [0, 0] }
       calls.push(`run ${file} ${reports}`)
       for (const next of run.loads.slice(1, -1)) {
         load = next
@@ -89,7 +89,7 @@ async function measured(...runs: Run[]) {
       // One entry per wait, however many polls it takes; a host still busy waits to the deadline.
       if (calls.at(-1) !== `sleep`) calls.push(`sleep`)
       time.tick(ms)
-      load = runs[0].loads[0]
+      load = runs[0]?.loads[0] ?? 0
       return Promise.resolve()
     },
     now: () => Date.now(),
