@@ -66,7 +66,8 @@ export default {
   "SubscribeForm.email": "البريد الإلكتروني",
   "SubscribeForm.sending": "جارٍ الإرسال…",
   "SubscribeForm.submit": "اشترك",
-  "SubscribeForm.botCheckHandoff": "خطوة أخيرة: بعد اجتياز التحقق أدناه، اضغط «اشترك» مرة أخرى.",
+  "SubscribeForm.botCheckHandoff":
+    "خطوة أخيرة: بعد اجتياز التحقق أدناه، تُرسل هذه الصفحة اشتراكك تلقائيًا. إذا لم يحدث شيء، اضغط «اشترك».",
   "SubscribeForm.botCheckRefused": "أكّد أنك إنسان، ثم حاول مرة أخرى.",
   "SubscribeForm.botCheckNoScript":
     "يحتاج التحقق من الروبوتات إلى JavaScript. فعّله في متصفحك لتشترك.",

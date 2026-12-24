@@ -72,7 +72,7 @@ export default {
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Inscrever-se",
   "SubscribeForm.botCheckHandoff":
-    "Só mais um passo: quando a verificação abaixo for concluída, pressione “Inscrever-se” de novo.",
+    "Só mais um passo: quando a verificação abaixo for concluída, esta página enviará sua inscrição automaticamente. Se nada acontecer, pressione “Inscrever-se”.",
   "SubscribeForm.botCheckRefused": "Confirme que você é uma pessoa e tente de novo.",
   "SubscribeForm.botCheckNoScript":
     "A verificação anti-robô precisa de JavaScript. Ative-o no navegador para se inscrever.",

@@ -64,7 +64,8 @@ export default {
   "SubscribeForm.email": "邮箱",
   "SubscribeForm.sending": "正在发送…",
   "SubscribeForm.submit": "订阅",
-  "SubscribeForm.botCheckHandoff": "还差一步：下方的验证通过后，请再次点击“订阅”。",
+  "SubscribeForm.botCheckHandoff":
+    "还差一步：下方的验证通过后，本页会自动提交订阅。如果没有反应，请点击“订阅”。",
   "SubscribeForm.botCheckRefused": "请先完成人机验证，然后重试。",
   "SubscribeForm.botCheckNoScript": "人机验证需要 JavaScript。请在浏览器中启用它后再订阅。",
   "SubscriptionConfirm.askAgain": "重新获取链接",

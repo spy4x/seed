@@ -54,6 +54,9 @@ const BOT_CHECK_SHOWN = "bot-check-shown"
 /** A field only a browser with JavaScript off sends: it sits inside this page's `<noscript>`. */
 const BOT_CHECK_NO_JS = "bot-check-no-js"
 
+/** The function `static/bot-check.js` defines, which the hand-off page's widget calls. */
+const BOT_CHECK_CALLBACK = "sendAfterBotCheck"
+
 /** The subscribe page's title and description in the language of `t`. */
 export function subscribeHead(t: Translator<string>): SitePageHead {
   return {
@@ -80,9 +83,10 @@ function speech(ctx: Context<State>) {
  * `GET` shows the subscribe form; `POST` asks the API for a confirm link, in the page's language,
  * and 303s to this page, which then says the link is sent. A refusal is shown with the API's status and message, and the
  * address stays in the form. While subscriptions are off, neither shows a form. With the bot check
- * on, a post without its field (the footer's form) shows this page's form, address filled in; the
- * same post from this page's form means Cloudflare's script did not load, and the page says so,
- * unless the browser has JavaScript off: then the page's no-JavaScript notice is the one message.
+ * on, a post without its field (the footer's form) shows this page's form, address filled in, which
+ * `static/bot-check.js` sends once the check passes; the same post from this page's form means
+ * Cloudflare's script did not load, and the page says so, unless the browser has JavaScript off:
+ * then the page's no-JavaScript notice is the one message.
  */
 export const subscribeHandlers = define.handlers({
   GET(ctx) {
@@ -98,7 +102,7 @@ export const subscribeHandlers = define.handlers({
     const body = API_BODIES.subscribe(form)
     // No token: Cloudflare's script, which adds the field, never ran on this page's form. The
     // footer's form has no widget: its address moves into this page's form, which has one, and the
-    // page says what to do next.
+    // page says it sends the form by itself.
     if (ctx.state.botCheckSiteKey && !(BOT_CHECK_FIELD in body)) {
       const widgetFailed = form.has(BOT_CHECK_SHOWN)
       return renderSubscribe(ctx, {
@@ -171,7 +175,11 @@ function renderSubscribe(
     sent: boolean
     error: string | null
     ticket?: string
-    /** The footer's post came without the bot check: the page asks for it and takes focus. */
+    /**
+     * The footer's post came without the bot check: the page asks for it, takes focus, and sends
+     * the form once the check passes. The first form's press already counted the sign-up, so this
+     * render's form sends no analytics event.
+     */
     handoff?: boolean
     /** The bot check's token was refused, or its script did not load: shown under the widget. */
     botCheckError?: string
@@ -206,7 +214,7 @@ function renderSubscribe(
                 ))}
               </ul>
             </section>
-            <div data-analytics-submit="newsletter-subscribe">
+            <div data-analytics-submit={page.handoff ? undefined : "newsletter-subscribe"}>
               <SubscribeForm
                 email={page.email}
                 onEmailChange={() => {}}
@@ -230,12 +238,15 @@ function renderSubscribe(
                       </p>
                     )}
                     <input type="hidden" name={BOT_CHECK_SHOWN} value="1" />
+                    {/* Neither async nor defer: it runs before Cloudflare's script can call it. */}
+                    {page.handoff && <script src="/bot-check.js"></script>}
                     {/* Without JavaScript the noscript line below is the only message. */}
                     <div class="noscript:[&_[role=alert]]:hidden">
                       {turnstileField(ctx.state.botCheckSiteKey, {
                         action: BOT_CHECK_ACTIONS.subscribe,
                         language: ctx.state.language,
                         label: t.t(`Turnstile.label`),
+                        callback: page.handoff ? BOT_CHECK_CALLBACK : undefined,
                         // Empty where this page draws its own line, so no message shows twice.
                         loadError: page.noScript || page.botCheckError
                           ? ``

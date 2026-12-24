@@ -14,6 +14,8 @@
 # never shares a database with another test run on the same Postgres (CI runs it beside the
 # integration tests).
 # `FRONT_PORT`, `API_PORT`, `MPA_PORT` and `SPA_PORT` default to 8080, 8000, 8001 and 8002.
+# A second MPA from the same build runs on `BOT_CHECK_MPA_PORT` (8003) with the bot check on, for
+# `bot-check.mpa.ts`; the first one and the API keep the check off.
 # Arguments go to `playwright test` as they are: `e2e/mpa/run.sh mvp.mpa.ts`.
 set -euo pipefail
 
@@ -21,6 +23,7 @@ FRONT_PORT=${FRONT_PORT:-8080}
 API_PORT=${API_PORT:-8000}
 MPA_PORT=${MPA_PORT:-8001}
 SPA_PORT=${SPA_PORT:-8002}
+BOT_CHECK_MPA_PORT=${BOT_CHECK_MPA_PORT:-8003}
 # The proxy sends everything but /api to SITE_PORT: the SPA's stand-in.
 SITE_PORT=$SPA_PORT
 export FRONT_PORT API_PORT MPA_PORT SPA_PORT SITE_PORT
@@ -150,5 +153,14 @@ deno serve --allow-all --port "$MPA_PORT" --host 127.0.0.1 apps/mpa/dist/server.
   >"$SCRATCH/mpa.log" 2>&1 &
 PIDS+=($!)
 wait_for mpa "${PIDS[-1]}" "$MPA_BASE_URL/health"
+
+# The same build with the bot check on, under Cloudflare's always-passing test site key. It has its
+# own host, so its posts carry its own origin.
+export BOT_CHECK_MPA_BASE_URL="http://127.0.0.1:$BOT_CHECK_MPA_PORT"
+MPA_DOMAIN="127.0.0.1:$BOT_CHECK_MPA_PORT" TURNSTILE_SITE_KEY=1x00000000000000000000AA \
+  deno serve --allow-all --port "$BOT_CHECK_MPA_PORT" --host 127.0.0.1 apps/mpa/dist/server.js \
+  >"$SCRATCH/mpa-bot-check.log" 2>&1 &
+PIDS+=($!)
+wait_for mpa-bot-check "${PIDS[-1]}" "$BOT_CHECK_MPA_BASE_URL/health"
 
 deno task --cwd apps/mpa e2e "$@"
