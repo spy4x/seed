@@ -76,9 +76,11 @@ Seed runs a pull request's `browser` and `e2e-smoke` on GitHub
 with nothing to change. Choose what happens to `.github/workflows/browser.yml`:
 
 - **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
-  `infra/scripts/browser-plan.test.ts` and `tests/github-browser-workflow.test.ts`, list the four in
-  `.seed/skip`, and take the last two out of their group in `infra/scripts/test.ts`. Left in place
-  with GitHub Actions enabled, the workflow runs the two steps a second time.
+  `infra/scripts/browser-plan.test.ts` and `tests/github-browser-workflow.test.ts`, and list the
+  four in `.seed/skip`. In `infra/scripts/test.ts`, delete the group that holds the last two and the
+  `browser-plan.test.ts` line in the `ignore` list above it. Left in place with GitHub Actions
+  enabled, the workflow runs the two steps a second time, and a private repository pays for the
+  minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
   condition of `.woodpecker/ci-browser.yml` and in `GITHUB_BROWSER_REPO`
   (`tests/woodpecker-when.ts`), and require the `browser` check in branch protection.

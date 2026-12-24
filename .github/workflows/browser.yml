@@ -1,6 +1,7 @@
 # `browser` and `e2e-smoke` of a pull request in spy4x/seed, on GitHub's machines. They are the steps
-# of those names in .woodpecker/ci-browser.yml, which skips them there and runs them for tags, the
-# nightly run and every product (docs/woodpecker-ci-setup.md, "The browser steps on GitHub").
+# of those names in .woodpecker/ci-browser.yml, which skips them there and runs them for tags and
+# for every product. The nightly run there has `browser` and, for `e2e-smoke`, the whole suite
+# (docs/woodpecker-ci-setup.md, "The browser steps on GitHub").
 # tests/github-browser-workflow.test.ts keeps the two in step. infra/scripts/browser-plan.ts picks
 # the jobs from the changed files. `browser` is the one check that stands for them all.
 #

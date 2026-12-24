@@ -44,6 +44,6 @@ if (import.meta.main) {
   if (!output) throw new Error(`GITHUB_OUTPUT is not set`)
   const changed = await changedFiles()
   const { pages, smoke } = plan(await Deno.readTextFile(`.woodpecker/ci-browser.yml`), changed)
-  console.log(`Changed: ${changed.join(`, `)}\npages=${pages}\nsmoke=${smoke}`)
+  console.log(`Changed: ${JSON.stringify(changed)}\npages=${pages}\nsmoke=${smoke}`)
   await Deno.writeTextFile(output, `pages=${pages}\nsmoke=${smoke}\n`, { append: true })
 }
