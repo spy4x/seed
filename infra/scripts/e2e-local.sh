@@ -329,6 +329,10 @@ export RATE_LIMITER_OTP_LIMIT=1000
 # Every guest spec comes from one loopback address, so they would share one guest budget.
 export GUEST_OPERATION_COMMANDS_PER_MINUTE=6000
 export GUEST_OPERATION_QUERIES_PER_MINUTE=30000
+# Referral links are off by default until their rewards land (#1418); e2e/referrals.e2e.ts needs them.
+export BILLING_REFERRALS=true
+export SPA_REFERRALS="$BILLING_REFERRALS"
+export SPA_BILLING_PROVIDER="${BILLING_PROVIDER:-}"
 
 log "migrating the database"
 timeout 300 deno task db:migrate
