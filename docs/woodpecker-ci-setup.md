@@ -85,8 +85,9 @@ step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow
 the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
-  Dockerfiles (every `deno install` of the pipelines does), beside `audit`, `secrets` and the
-  images, and writes the npm packages into the checkout's `node_modules`. The next stage runs
+  Dockerfiles (every `deno install` of the pipelines does, except in `ci.yml`'s `android` step;
+  in `ci-browser.yml` each attempt also stops after five minutes), beside `audit`, `secrets` and
+  the images, and writes the npm packages into the checkout's `node_modules`. The next stage runs
   `check`, `integration`, `backup-restore`, `alert-rules` and `runtimes` together. The first two
   also depend on `secrets`, which deepens the clone and fetches the target once. Both readers use
   the same history. `runtimes` works in a copy of the checkout (with the checkout's `node_modules`)
@@ -111,10 +112,11 @@ the host with it.
   package that pulls it in. When the package that pulls it in has no release with the fix, force
   the fixed version under `overrides` in `package.json`. Deno applies an override only when it
   resolves the package again: bump the parent in the same change or, when the parent has no newer
-  release, take its line out of each `deno.json`, run `deno install --lockfile-only`, put the lines
-  back and run it again. Today `node-html-parser` is forced to 9.0.22: `@preact/preset-vite` pulls
-  version 6 in through `vite-prerender-plugin`, and with it a `domutils` that has advisories. Drop
-  that override once `vite-prerender-plugin` asks for `node-html-parser` 9 or later.
+  release, take its line out of each `deno.json`, run `deno install --lockfile-only --frozen=false`,
+  put the lines back and run it again. Today `node-html-parser` is forced to 9.0.22:
+  `@preact/preset-vite` pulls version 6 in through `vite-prerender-plugin`, and with it a `domutils`
+  that has advisories. Drop that override once `vite-prerender-plugin` asks for `node-html-parser`
+  9 or later.
   `deno audit --ignore` cannot accept an advisory yet: it matches only CVE ids,
   which the npm registry does not send
   ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an
@@ -124,11 +126,15 @@ the host with it.
   request scans its own commits since it left the target branch, so a key added and then removed in
   the same pull request still fails it; every other event scans the whole history. The log
   shows each finding with its value redacted. Run it locally with `gitleaks git . --redact` (every
-  branch) or `gitleaks git . --redact --log-opts=origin/main..HEAD` (your branch, as CI does). To
-  allow a false positive, end its line with a `gitleaks:allow` comment; a finding in a commit that
-  is already pushed goes into `.gitleaksignore` instead, as the fingerprint gitleaks prints, under
-  a `#` comment that says why it is no secret. A real secret is revoked first: removing it from
-  the history does not help once it is public.
+  branch) or `gitleaks git . --redact --log-opts=origin/main..HEAD` (your branch, as CI does).
+  A fake value in a test must itself contain `fake` or `0123456789`; its variable's name does not
+  count. If it cannot, add the value to `.gitleaks.toml` as an anchored regex (`^…$`). That file
+  allows a finding only when both match: the file is a `.test.ts` or `.test.tsx` file, and the
+  value is listed. For any other false positive, a `gitleaks:allow` comment at the end of the line
+  still works in every file. `.gitleaksignore` is for other findings in commits that are already
+  pushed. Add the fingerprint gitleaks prints, under a `#` comment that says why it is no secret.
+  A fingerprint names one commit, so after a squash merge the new commit needs its own entry. A
+  real secret is revoked first: removing it from the history does not help once it is public.
 - `integration` runs `deno task test:integration --parallel`, four test files at a time, against a
   throw-away `postgres:19.0-alpine` service (user `tester`, password `ci-throwaway`, database
   `template_test`, reachable as host `postgres`) and a `valkey/valkey:8.1` service (password
@@ -188,8 +194,9 @@ the host with it.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
   reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
   scripts, the manifests and the lockfile):
-  `deno task e2e:local --smoke --max-failures=3`, the script a developer runs, against the Postgres
-  and Valkey services (`E2E_SERVICES=environment`). The set is `SMOKE_SPECS` in
+  `deno task e2e:local --smoke --workers=2 --max-failures=3`, the script a developer runs, against
+  the Postgres and Valkey services (`E2E_SERVICES=environment`). It runs two spec files at once, and
+  records no trace. The set is `SMOKE_SPECS` in
   `infra/scripts/e2e-local-plan.ts`: `auth-profile-ws-push.e2e.ts`, `sign-in-next.e2e.ts`,
   `notes.e2e.ts`, `profile-two-tabs.e2e.ts`, `groups-pages.e2e.ts`, `url-filters.e2e.ts` and
   `admin-jobs.e2e.ts`. A pull request that breaks sign-in, the profile, notes, the groups pages or

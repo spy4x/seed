@@ -98,6 +98,9 @@ Each sync is one pull request in the product, on its own branch.
    deno task check
    ```
 
+   If a task fails with "The lockfile is out of date", because the product's dependencies differ
+   from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
+
 ## When the patch does not apply
 
 | What you see                     | What to do                                                         |

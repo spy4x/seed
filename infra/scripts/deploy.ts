@@ -19,7 +19,8 @@
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
- * file does not set `ENV=prod`. It also stops when a
+ * file's `.age` file is newer and its values differ or cannot be compared (env-age.ts), with that
+ * flag too. It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
@@ -56,6 +57,7 @@
 import { error, log, success } from "./+lib.ts"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
+import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, readEnvFile } from "./env-file.ts"
 import { containerProvider } from "./proxy-network.ts"
 
@@ -536,7 +538,8 @@ async function run(step: DeployStep): Promise<number> {
 
 /**
  * Everything `deno task deploy` does before its first step runs: reads the command line, refuses
- * uncommitted changes, reads the commit and plans the steps from the env file.
+ * uncommitted changes and an outdated env file, reads the commit and plans the steps from the env
+ * file.
  *
  * @param argv The command line's arguments.
  * @param read Reads one env file; replaced in tests.
@@ -550,6 +553,7 @@ export async function prepareDeploy(
 ): Promise<DeployStep[]> {
   const { envFilePath, allowDirty } = parseDeployArgs(argv)
   await refuseUncommittedChanges(allowDirty, cwd)
+  await refuseOutdatedEnv(envFilePath, cwd)
   const commit = await readHeadCommit(cwd)
   if (!commit) log(`No commit found, so the SPA reports no release and no source map is uploaded.`)
   try {

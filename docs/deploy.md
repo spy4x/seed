@@ -106,6 +106,7 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    | -------------------------------------- | ------------------------------------------------------------------- |
    | `ENV`                                  | `prod`                                                              |
    | `PROJECT`                              | Your product's name, lowercase.                                     |
+   | `DB_NAME`                              | `app`. Not the development name, or `db:reset` refuses to run.      |
    | `DOMAIN`, `MPA_DOMAIN`, `ADMIN_DOMAIN` | The hosts from the DNS step.                                        |
    | `TRAEFIK_ACME_EMAIL`                   | A real address for certificate notices.                             |
    | `SSH_TO_SERVER`                        | `deploy@192.0.2.10`                                                 |

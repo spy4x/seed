@@ -12,6 +12,10 @@
  * again, is not listed and is not counted, but a later request with it can still be tied to its
  * owner and audited.
  *
+ * A row can also be a person's approval of an OAuth client. It names the client and has no hash, so
+ * {@link ApiTokenRows.find} never answers it, and {@link ApiTokenRows.findApproval} answers nothing
+ * else. Every other operation treats both kinds alike, so an approval ends wherever a token ends.
+ *
  * Every `auth_audits` row about a token names it in `identifier` as
  * `<id> group=<group id> access=<read|write>[ reason=<reason>] name=<name>`, written from the
  * token's own row in the statement that changes it. The name comes last because it is free text.
@@ -108,6 +112,8 @@ export interface ApiTokenAuditRequest {
 export interface FoundApiToken {
   token: LiveApiToken
   refused: Exclude<ApiTokenRefusalReason, "scope"> | null
+  /** The OAuth client the row approves; `null` for a personal token. */
+  oauthClientId: string | null
 }
 
 /** A token that may act now, with what its request needs to know about its owner. */
@@ -127,16 +133,22 @@ export type ApiTokenCreateOutcome =
   /** The person holds {@link API_TOKENS_MAX} live tokens already. */
   | { refused: "TOO_MANY_TOKENS" }
 
-/** The fields a new token row is written with. */
-export interface ApiTokenRowInput {
-  id: string
-  userId: number
-  groupId: string
-  name: string
-  hash: string
-  access: ApiTokenAccess
-  expiresAt: Date | null
-}
+/**
+ * The fields a new row is written with: a personal token's hash, or the client of an OAuth approval,
+ * which always expires.
+ */
+export type ApiTokenRowInput =
+  & {
+    id: string
+    userId: number
+    groupId: string
+    name: string
+    access: ApiTokenAccess
+  }
+  & (
+    | { hash: string; oauthClientId?: never; expiresAt: Date | null }
+    | { hash?: never; oauthClientId: string; expiresAt: Date }
+  )
 
 interface ApiTokenRow {
   id: string
@@ -179,6 +191,11 @@ export interface ApiTokenRows {
    */
   find(hash: string): Promise<FoundApiToken | null>
   /**
+   * The OAuth approval whose row id is `id`, a UUID, under the same rules as
+   * {@link ApiTokenRows.find}. `null` for a personal token's id: that id is no secret.
+   */
+  findApproval(id: string): Promise<FoundApiToken | null>
+  /**
    * Writes one `auth_audits` row of `eventType` for the owner of token `tokenId`, naming the token
    * from its row, with `reason` when there is one. Writes nothing when the row is gone.
    */
@@ -197,6 +214,27 @@ export interface ApiTokenRows {
 
 /** Binds the token operations to `sql`, a client or a transaction. */
 export function apiTokenRows(sql: postgres.Sql | postgres.TransactionSql): ApiTokenRows {
+  /** The one row `matches` picks, with every rule on whether it may act now. */
+  async function findWhere(
+    matches: postgres.PendingQuery<postgres.Row[]>,
+  ): Promise<FoundApiToken | null> {
+    const [row] = await sql<(LiveApiToken & Omit<FoundApiToken, "token">)[]>`
+      SELECT api_tokens.id, api_tokens.user_id, users.mfa AS user_mfa, api_tokens.group_id,
+        api_tokens.access, api_tokens.oauth_client_id,
+        CASE
+          WHEN api_tokens.revoked_at IS NOT NULL THEN 'revoked'
+          WHEN api_tokens.expires_at <= now() THEN 'expired'
+        END AS refused
+      FROM api_tokens
+      INNER JOIN users ON users.id = api_tokens.user_id AND users.deleted_at IS NULL
+        AND users.blocked_at IS NULL
+      WHERE ${matches}
+    `
+    if (!row) return null
+    const { refused, oauthClientId, ...token } = row
+    return { token, refused, oauthClientId }
+  }
+
   return {
     async create(input) {
       await sql`SELECT 1 FROM users WHERE id = ${input.userId} FOR UPDATE`
@@ -218,9 +256,11 @@ export function apiTokenRows(sql: postgres.Sql | postgres.TransactionSql): ApiTo
       if (count >= API_TOKENS_MAX) return { refused: "TOO_MANY_TOKENS" }
       const [row] = await sql<ApiTokenRow[]>`
         WITH inserted AS (
-          INSERT INTO api_tokens (id, user_id, group_id, name, token_hash, access, expires_at)
-          VALUES (${input.id}, ${input.userId}, ${input.groupId}, ${input.name}, ${input.hash},
-            ${input.access}, ${input.expiresAt})
+          INSERT INTO api_tokens (id, user_id, group_id, name, token_hash, oauth_client_id, access,
+            expires_at)
+          VALUES (${input.id}, ${input.userId}, ${input.groupId}, ${input.name},
+            ${input.hash ?? null}, ${input.oauthClientId ?? null}, ${input.access},
+            ${input.expiresAt})
           RETURNING *
         )
         SELECT inserted.id, inserted.name, inserted.group_id, groups.name AS group_name,
@@ -273,32 +313,10 @@ export function apiTokenRows(sql: postgres.Sql | postgres.TransactionSql): ApiTo
       return count
     },
 
-    async find(hash) {
-      const [row] = await sql<(LiveApiToken & { refused: FoundApiToken["refused"] })[]>`
-        SELECT api_tokens.id, api_tokens.user_id, users.mfa AS user_mfa, api_tokens.group_id,
-          api_tokens.access,
-          CASE
-            WHEN api_tokens.revoked_at IS NOT NULL THEN 'revoked'
-            WHEN api_tokens.expires_at <= now() THEN 'expired'
-          END AS refused
-        FROM api_tokens
-        INNER JOIN users ON users.id = api_tokens.user_id AND users.deleted_at IS NULL
-          AND users.blocked_at IS NULL
-        WHERE api_tokens.token_hash = ${hash}
-      `
-      return row
-        ? {
-          token: {
-            id: row.id,
-            userId: row.userId,
-            userMfa: row.userMfa,
-            groupId: row.groupId,
-            access: row.access,
-          },
-          refused: row.refused,
-        }
-        : null
-    },
+    find: (hash) => findWhere(sql`api_tokens.token_hash = ${hash}`),
+
+    findApproval: (id) =>
+      findWhere(sql`api_tokens.id = ${id} AND api_tokens.oauth_client_id IS NOT NULL`),
 
     async audit(tokenId, eventType, reason, request) {
       const { ip, userAgent } = auditRequest(request)

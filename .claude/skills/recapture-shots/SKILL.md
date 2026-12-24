@@ -38,24 +38,14 @@ listed in `apps/mpa/screenshots/README.md`, "What it does"; the README's are nam
 1. Work in a worktree on `main` with the change merged (Git Flow in the global rules), branch
    `docs/recapture-shots`.
 2. Check the tools: `command -v cwebp magick tar ffmpeg`.
-3. A fresh worktree has no `infra/envs/.env` and no `infra/configs/vapid.json`: follow the
-   README's "Quick start" (copy `.env.example`, set `KV_PASSWORD`, `deno task vapid-key:create`).
-   Keep `ENV=dev`, which the README pictures need. When another project already holds port 5432,
-   set `DB_HOST_PORT` in that `.env` to a free one, keeping its
-   `127.0.0.1:<port>` form so Postgres stays off the network (`127.0.0.1:55432`).
-4. Add `admin` to `COMPOSE_PROFILES` in `infra/envs/.env`, then from the worktree root run
-   `deno task proxy:start` and `deno task dev`. Both start detached Docker containers. When
-   `deno task dev` waits 60 s on its `docker compose --dry-run` check (#200) and then goes on, or
-   you do not want to wait, run what it would run:
-
-   ```bash
-   docker compose -f ./infra/compose/compose.shared.yml -f ./infra/compose/compose.dev.yml \
-     --env-file ./infra/envs/.env build deno-base
-   docker compose -f ./infra/compose/compose.shared.yml -f ./infra/compose/compose.dev.yml \
-     --env-file ./infra/envs/.env up -d --build
-   ```
-
-   Wait until `http://app.localhost` and `http://admin.localhost` answer.
+3. A fresh worktree has no `infra/envs/.env` and no `infra/configs/vapid.json`: run
+   `deno task init`, as the README's "Quick start" does. It writes both, with generated secrets.
+4. In `infra/envs/.env`, add `admin` to `COMPOSE_PROFILES`. Keep `ENV=dev`, which the README
+   pictures need. When another project already holds port 5432, set `DB_HOST_PORT` to a free one,
+   keeping its `127.0.0.1:<port>` form so Postgres stays off the network (`127.0.0.1:55432`).
+5. From the worktree root run `deno task dev`. It starts Traefik unless one runs, then the stack,
+   all in detached Docker containers. Wait until `http://app.localhost` and
+   `http://admin.localhost` answer.
 
 ## 3. Capture
 
