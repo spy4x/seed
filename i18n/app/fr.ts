@@ -866,6 +866,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",
+  "ReferralLink.title": "Inviter un ami",
+  "ReferralLink.description":
+    "Partagez votre lien. Quand un ami s’inscrit avec ce lien et paie, vous obtenez tous les deux un mois offert.",
+  "ReferralLink.label": "Votre lien de parrainage",
+  "ReferralLink.copy": "Copier le lien",
+  "ReferralLink.copied": "Lien copié",
   "HomeView.opening": "Ouverture de l’app…",
   "GroupBillingView.trialStarted": {
     "one": "Votre essai {plan} de {count} jour a commencé",
@@ -2358,6 +2364,7 @@ export default {
   "AuthScreen.sending": "Envoi…",
   "AuthScreen.orCreate": "ou créez un compte",
   "AuthScreen.createAccount": "Créer un compte",
+  "AuthScreen.connectSignIn": "Connectez-vous pour continuer à associer l’application.",
   "AuthScreen.continue": "Continuer",
   "AuthScreen.codeHint": "Six chiffres de votre application d’authentification.",
   "AuthScreen.forgotPassword": "Mot de passe oublié ?",

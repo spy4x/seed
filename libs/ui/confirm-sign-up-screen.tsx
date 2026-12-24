@@ -7,7 +7,7 @@ import { OAUTH_PROVIDER_NAMES, type PendingSignUp } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard } from "./auth-screen.tsx"
 import { useAppText } from "./i18n.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
+import { type Navigate, SCREEN_PATHS, ScreenForm, withNext } from "./progressive.tsx"
 
 /** The message shown when creating the account failed without one of its own, by its key. */
 export const CONFIRM_SIGN_UP_FAILURE = `ConfirmSignUpScreen.failed`
@@ -26,6 +26,8 @@ export interface ConfirmSignUpScreenProps {
   onBack: () => void
   /** "Create a new account": the app creates it and signs the person in. */
   onCreate: () => void
+  /** The page to return to after sign-in, already checked by the app. */
+  next?: string | null
   navigate?: Navigate
 }
 
@@ -36,7 +38,7 @@ export interface ConfirmSignUpScreenProps {
  * action and comes first; creating the account is the second one.
  */
 export function ConfirmSignUpScreen(
-  { pending, busy, error, onBack, onCreate, navigate }: ConfirmSignUpScreenProps,
+  { pending, busy, error, onBack, onCreate, next = null, navigate }: ConfirmSignUpScreenProps,
 ): JSX.Element {
   const message = useRef<HTMLDivElement>(null)
   const t = useAppText()
@@ -59,7 +61,7 @@ export function ConfirmSignUpScreen(
         description={t.t(`ConfirmSignUpScreen.gone`)}
         e2e="confirm-sign-up-gone"
       >
-        <Button href={SCREEN_PATHS.signIn} navigate={navigate} class="w-full">
+        <Button href={withNext(SCREEN_PATHS.signIn, next)} navigate={navigate} class="w-full">
           {t.t(`ConfirmSignUpScreen.backToSignIn`)}
         </Button>
       </AuthCard>

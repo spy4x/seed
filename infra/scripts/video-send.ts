@@ -278,7 +278,7 @@ export async function videoSend(
       const vtt = srtToVtt((await ports.files.readText(captionsPath)) ?? ``)
       await api(
         `PUT`,
-        `${videos}/video/captions${cut}`,
+        `${videos}/video/cut-captions${cut}`,
         new RawBody(new TextEncoder().encode(vtt), `text/vtt`),
       )
       ports.log(`video: wrote the captions of cut ${longCutVersion}.`)

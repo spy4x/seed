@@ -41,6 +41,8 @@ The deploy stops when one of the first two is empty.
 
 ## What a deploy does
 
+- It refuses an env file whose `.age` file is newer and holds other values, or cannot be read with
+  your key, and names what differs. Run `deno task env:decrypt`, which overwrites the plain files.
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
   or equals the public value of `infra/envs/.env.example`, or is a service's built-in password
   (`GRAFANA_PASS=admin`), and names each. Keep the example file: the check reads it.
@@ -66,9 +68,16 @@ The deploy stops when one of the first two is empty.
   the database container, Compose stops PgBouncer first and starts it again once Postgres is
   healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
   the deploy.
+- When the product does not start (say the API stops once while it boots), the deploy starts it
+  again every 10 seconds for up to 2 minutes. It does not retry after a failed migration or build.
+  After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
+  admin app on their own, so they are not left down, and the deploy still fails. The same happens in
+  development with `deno task compose up -d`.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
-  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
-  whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
+  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. On Docker only images
+  Compose built are removed, never one pulled by digest, such as those CI uses on the same host.
+  Images of services whose profile is off stay. A failed prune prints a warning and the deploy
+  still succeeds.
 
 - After the start it waits, up to 7 minutes, until the product's health checks stop reporting
   `starting`. A product service that is then `unhealthy` or still `starting` fails the deploy

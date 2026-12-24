@@ -73,6 +73,8 @@ export interface BillingSetup {
   promotionCodes: boolean
   /** Whether checkout collects tax with Stripe Tax (`BILLING_TAX`, default false). */
   tax: boolean
+  /** Whether groups get referral links (`BILLING_REFERRALS`, default false). */
+  referrals: boolean
 }
 
 /** What a process asks of {@link readBillingSetup}. */
@@ -110,9 +112,9 @@ export const MAX_GRACE_DAYS = 90
 /**
  * Reads `BILLING_PROVIDER` (`stripe`, `fake` or `off`) and builds the provider,
  * `BILLING_GRACE_DAYS`, a whole number of days from 0 to {@link MAX_GRACE_DAYS} (unset:
- * {@link DEFAULT_GRACE_DAYS}), `BILLING_TRIAL_REQUIRES_CARD`, `true` or `false` (unset: true),
- * `BILLING_PROMOTION_CODES`, `true` or `false` (unset: false), `BILLING_TAX`, `true` or
- * `false` (unset: false), and `BILLING_MANAGED_PAYMENTS`, `true` or `false` (unset: false).
+ * {@link DEFAULT_GRACE_DAYS}), `BILLING_TRIAL_REQUIRES_CARD`, `true` or `false` (unset: true), and
+ * `BILLING_PROMOTION_CODES`, `BILLING_TAX`, `BILLING_REFERRALS` and `BILLING_MANAGED_PAYMENTS`,
+ * each `true` or `false` (unset: false).
  *
  * - `STRIPE_PRICE_CREDITS`, optional, is the Stripe price of the sample product
  *   (`CREDITS_PRODUCT_ID`). Unset, Stripe sells nothing once and every purchase is `unknown_plan`.
@@ -133,9 +135,16 @@ export function readBillingSetup(
 ): BillingSetup {
   const graceDays = readGraceDays(env.get("BILLING_GRACE_DAYS"))
   const trialRequiresCard = readTrialRequiresCard(env.get("BILLING_TRIAL_REQUIRES_CARD"))
-  const promotionCodes = readPromotionCodes(env.get("BILLING_PROMOTION_CODES"))
-  const tax = readTax(env.get("BILLING_TAX"))
-  const managedPayments = readManagedPayments(env.get("BILLING_MANAGED_PAYMENTS"))
+  const promotionCodes = readOffByDefault(
+    `BILLING_PROMOTION_CODES`,
+    env.get("BILLING_PROMOTION_CODES"),
+  )
+  const referrals = readOffByDefault(`BILLING_REFERRALS`, env.get("BILLING_REFERRALS"))
+  const tax = readOffByDefault(`BILLING_TAX`, env.get("BILLING_TAX"))
+  const managedPayments = readOffByDefault(
+    `BILLING_MANAGED_PAYMENTS`,
+    env.get("BILLING_MANAGED_PAYMENTS"),
+  )
   const chosen = env.get("BILLING_PROVIDER") ?? (appEnv === "dev" ? "fake" : "off")
   switch (chosen) {
     case "off":
@@ -147,6 +156,7 @@ export function readBillingSetup(
         trialRequiresCard,
         promotionCodes,
         tax,
+        referrals,
       }
     case "fake":
       if (appEnv !== "dev") {
@@ -168,6 +178,7 @@ export function readBillingSetup(
         trialRequiresCard,
         promotionCodes,
         tax,
+        referrals,
       }
     case "stripe": {
       const yearly = sellsYearly(options.plans ?? PAID_PLANS)
@@ -208,6 +219,7 @@ export function readBillingSetup(
         trialRequiresCard,
         promotionCodes,
         tax,
+        referrals,
       }
     }
     default:
@@ -231,22 +243,11 @@ function readTrialRequiresCard(value: string | undefined): boolean {
   throw new BillingConfigError("BILLING_TRIAL_REQUIRES_CARD must be true or false")
 }
 
-function readPromotionCodes(value: string | undefined): boolean {
+/** Reads a `true` or `false` setting that is off when unset, and stops start-up on anything else. */
+function readOffByDefault(name: string, value: string | undefined): boolean {
   if (value === undefined || value === "false") return false
   if (value === "true") return true
-  throw new BillingConfigError("BILLING_PROMOTION_CODES must be true or false")
-}
-
-function readTax(value: string | undefined): boolean {
-  if (value === undefined || value === "false") return false
-  if (value === "true") return true
-  throw new BillingConfigError("BILLING_TAX must be true or false")
-}
-
-function readManagedPayments(value: string | undefined): boolean {
-  if (value === undefined || value === "false") return false
-  if (value === "true") return true
-  throw new BillingConfigError("BILLING_MANAGED_PAYMENTS must be true or false")
+  throw new BillingConfigError(`${name} must be true or false`)
 }
 
 function readGraceDays(value: string | undefined): number {

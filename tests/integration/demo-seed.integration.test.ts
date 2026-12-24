@@ -16,7 +16,8 @@ import {
 } from "../../apps/worker/demo/fake-data.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
-import { BILLING_AUDIT_EVENTS } from "@domain/billing"
+import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
+import { BILLING_AUDIT_EVENTS, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
 import { BLOG_PUBLISH_JOB } from "@domain/blog"
@@ -188,6 +189,23 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // A paying group's link, and the pending referrals the admin app lists on its billing page.
+    const referrals = await sql<{ referrer: string; referred: string; status: number }[]>`
+      SELECT referrer.name AS referrer, referred.name AS referred, r.status
+      FROM referrals r
+      JOIN groups referrer ON referrer.id = r.referrer_group_id
+      JOIN groups referred ON referred.id = r.referred_group_id
+      JOIN referral_links l ON l.group_id = r.referrer_group_id
+      ORDER BY r.created_at
+    `
+    expect([...referrals]).toEqual(
+      fakeReferrals(data).map((referral) => ({
+        referrer: data.groups[referral.referrer].name,
+        referred: data.groups[referral.referred].name,
+        status: ReferralStatus.Pending,
+      })),
+    )
+
     // The sample search counts: queries that found nothing, and picks in every position bucket.
     const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
       SELECT COUNT(*) FILTER (WHERE empty > 0)::int AS empty,

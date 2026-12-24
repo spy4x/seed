@@ -894,6 +894,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Хотите присоединиться к чужой группе? Попросите её владельца прислать ссылку-приглашение — платить не нужно.",
+  "ReferralLink.title": "Пригласите друга",
+  "ReferralLink.description":
+    "Поделитесь ссылкой. Когда друг зарегистрируется по ней и оплатит подписку, вы оба получите месяц бесплатно.",
+  "ReferralLink.label": "Ваша реферальная ссылка",
+  "ReferralLink.copy": "Скопировать ссылку",
+  "ReferralLink.copied": "Ссылка скопирована",
   "HomeView.opening": "Открываем приложение…",
   "GroupBillingView.trialStarted": {
     "one": "Начался пробный период {plan} на {count} день",
@@ -2382,6 +2388,7 @@ export default {
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.createAccount": "Создать аккаунт",
+  "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.continue": "Продолжить",
   "AuthScreen.codeHint": "Шесть цифр из приложения-аутентификатора.",
   "AuthScreen.forgotPassword": "Забыли пароль?",

@@ -437,6 +437,7 @@ describe("the API's app", () => {
         "/v1",
         createTokenApiRoute({
           authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
+          authenticateGrant: () => Promise.resolve(null),
           auditRefusal: () => Promise.resolve(),
           commandBus: new CommandBus(),
           queryBus,

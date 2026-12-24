@@ -38,6 +38,12 @@ blocked, deleted or added to the group since signing in is refused with 403 and 
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
 
+Below its history, a group's page lists its [referrals](billing.md#referrals): the group whose link
+brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
+it signed up and its status. Pending is the only status until the rewards land
+([#1418](https://github.com/spy4x/seed/issues/1418)). For a group without a subscription, open its
+page in Groups to see the same referral details.
+
 ## Give a paid plan free
 
 A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a

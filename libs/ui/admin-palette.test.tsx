@@ -166,7 +166,10 @@ function listed(): string[] {
 
 function text(row: Element): string {
   return [...row.querySelectorAll("span, div")]
-    .filter((part) => part.children.length === 0)
+    // A label with matched runs in `<mark>` still reads as one part; hidden words are not read.
+    .filter((part) =>
+      !part.hasAttribute("hidden") && [...part.children].every((child) => child.tagName === "MARK")
+    )
     .map((part) => part.textContent?.trim())
     .filter(Boolean)
     .join(" | ")

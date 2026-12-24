@@ -20,6 +20,10 @@ import { groupsStore } from "../state/groups.ts"
 import { toasts } from "../state/toasts.ts"
 import { preferencesState } from "../state/preferences.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
+import { Stack } from "@spy4x/preact-ui/layout"
+import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
+import { ReferralLink } from "@ui/referral-link.tsx"
+import { referralLink } from "../state/referral.ts"
 
 /** The query the checkout's success address carries, so the tab knows the owner just paid. */
 export const CHECKOUT_DONE = "checkout=done"
@@ -137,7 +141,7 @@ export function GroupBillingView(
     })
     track("upgraded")
   }, [landed])
-  return (
+  const panel = (
     <GroupBillingPanel
       groupId={groupId}
       groupName={groupName}
@@ -154,5 +158,14 @@ export function GroupBillingView(
       onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
       onPortal={() => void billingStore.portal(groupId)}
     />
+  )
+  // Only a billing manager gets the code while referrals are on.
+  const code = billing?.referralCode
+  if (!code) return panel
+  return (
+    <Stack>
+      {panel}
+      <ReferralLink link={referralLink(location.origin, code)} copy={copyToClipboard} />
+    </Stack>
   )
 }

@@ -163,6 +163,8 @@ export interface BillingRepository {
    * returned too; {@link giftIsActive} decides whether it still gives its plan.
    */
   giftOf(groupId: string): Promise<StoredGift | null>
+  /** The group's stable referral code, created on first use. */
+  referralCodeOf(groupId: string): Promise<string>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */

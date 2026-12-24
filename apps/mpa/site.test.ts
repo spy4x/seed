@@ -1446,7 +1446,11 @@ describe("the public website", () => {
     for (const plan of PLANS) {
       // Under the feature's h3 and the plans' own h4.
       expect(html).toContain(`>${plan.name}</h5>`)
-      expect(html).toContain(formatMoney(plan.amount, plan.currency))
+      // A whole price is drawn without cents.
+      const price = formatMoney(plan.amount, plan.currency, undefined, {
+        trailingZeroDisplay: `stripIfInteger`,
+      })
+      expect(html).toContain(`>${price}</span>`)
       expect(html).toContain(`name="planId" value="${plan.id}"`)
     }
     expect(html.match(/<form [^>]*action="\/pricing"[^>]*method="post"/g)).toHaveLength(
@@ -2464,7 +2468,7 @@ describe("the public website", () => {
     expect(xml).toMatch(new RegExp(`<loc>${site}/admin</loc>\\s*<video:video>`))
     expect(xml).toContain(`<video:content_loc>${site}/`)
     expect(xml).toContain(
-      `<video:publication_date>2026-12-04T12:50:36.000Z</video:publication_date>`,
+      `<video:publication_date>2026-12-23T10:57:00.000Z</video:publication_date>`,
     )
     const durations = [...xml.matchAll(/<video:duration>(\d+)<\/video:duration>/g)].map((m) =>
       +m[1]

@@ -400,12 +400,15 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     const before = Number((await toDo.textContent())!.split(" ")[0])
     // Reddit has no draft and this stack has no public origin to generate one.
     await ops.route("**/api/admin/blog/posts/*/sharing", async (route) => {
-      const response = await route.fetch()
-      const json = await response.json()
+      // The page asks: CI's Playwright process cannot resolve the admin host, the browser can.
+      const json = await ops.evaluate(
+        async (url) => await (await fetch(url)).json(),
+        route.request().url(),
+      )
       for (const item of json.rows) {
         if (item.channel.name === channel) item.text = `${slug}\n${"Long draft. ".repeat(80)}`
       }
-      await route.fulfill({ response, json })
+      await route.fulfill({ json })
     }, { times: 1 })
     await toDo.click()
     await expect(ops).toHaveURL(/\/blog\/[0-9a-f-]{36}\/sharing$/)

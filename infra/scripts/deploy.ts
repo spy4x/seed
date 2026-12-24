@@ -19,7 +19,8 @@
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
- * file does not set `ENV=prod`. It also stops when a
+ * file's `.age` file is newer and its values differ or cannot be compared (env-age.ts), with that
+ * flag too. It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
@@ -45,9 +46,10 @@
  * pending migrations before the API and the worker start, and a failed migration fails this step.
  * That task refuses a host port something else holds before it changes anything, and starts the
  * product before the optional services, then waits for the product's health checks, and fails when
- * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes
- * dangling images (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds
- * do not fill the server's disk; a failed prune only warns.
+ * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes dangling images
+ * (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds do not fill the
+ * server's disk; a failed prune only warns. On Docker it removes only images Compose built, because
+ * Docker also counts an image pulled by digest as dangling and CI on the same host pulls those.
  *
  * @module
  */
@@ -55,6 +57,7 @@
 import { error, log, success } from "./+lib.ts"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
+import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, readEnvFile } from "./env-file.ts"
 import { containerProvider } from "./proxy-network.ts"
 
@@ -496,10 +499,21 @@ export function planDeploy(
     { label: "Starting the app", command: "ssh", args: [server, remoteCommand] },
     // Each build leaves the previous images untagged; without this the server's disk fills over
     // months. Dangling ones only, never `--all`: an off profile's images stay for its next start.
+    // Docker also calls an image pulled by digest dangling, so without the filter each deploy
+    // deletes the images CI on the same host uses, gigabytes it then pulls again. Compose labels the
+    // images it builds: with its project, or, by its classic builder (no buildx), with that builder.
+    // Two commands, because an image must match every label filter of one prune. Podman keeps images
+    // pulled by digest, and not every compose tool it runs sets these labels.
     {
       label: "Removing unused images",
       command: "ssh",
-      args: [server, `${containerProvider(values)} image prune --force`],
+      args: [
+        server,
+        containerProvider(values) === "docker"
+          ? "docker image prune --force --filter label=com.docker.compose.project && " +
+            "docker image prune --force --filter label=com.docker.compose.image.builder=classic"
+          : "podman image prune --force",
+      ],
       optional: true,
     },
   ]
@@ -524,7 +538,8 @@ async function run(step: DeployStep): Promise<number> {
 
 /**
  * Everything `deno task deploy` does before its first step runs: reads the command line, refuses
- * uncommitted changes, reads the commit and plans the steps from the env file.
+ * uncommitted changes and an outdated env file, reads the commit and plans the steps from the env
+ * file.
  *
  * @param argv The command line's arguments.
  * @param read Reads one env file; replaced in tests.
@@ -538,6 +553,7 @@ export async function prepareDeploy(
 ): Promise<DeployStep[]> {
   const { envFilePath, allowDirty } = parseDeployArgs(argv)
   await refuseUncommittedChanges(allowDirty, cwd)
+  await refuseOutdatedEnv(envFilePath, cwd)
   const commit = await readHeadCommit(cwd)
   if (!commit) log(`No commit found, so the SPA reports no release and no source map is uploaded.`)
   try {
