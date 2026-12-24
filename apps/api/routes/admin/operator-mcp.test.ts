@@ -70,7 +70,7 @@ const ADA = {
   pictureState: null,
 }
 
-/** The route over fake stores and the real token limits, as `index.ts` mounts it. */
+/** The route over fake stores and the real token limits, as `mount.ts` mounts it. */
 function build(options: {
   limit?: number
   auditFails?: boolean
