@@ -101,7 +101,9 @@ first one and how to give a role.
 
 Compose serves the admin app at `ADMIN_DOMAIN` and sends that host's `/api` to the API. Traefik
 gets its certificate. In development, with the profile on, the app is at `http://admin.localhost`,
-the `ADMIN_DOMAIN` of `infra/envs/.env.example`.
+the `ADMIN_DOMAIN` of `infra/envs/.env.example`. The OAuth paths (`/authorize`, `/token`, `/revoke`
+and the two discovery files, `libs/platform/oauth-paths.ts`) go to the API on both hosts, and it
+answers 404 to them on `ADMIN_DOMAIN`.
 
 ## Without the SPA
 
@@ -124,7 +126,7 @@ Then:
   not renewed: it expires on its date.
 - The token API under `/api/v1`, its REST routes and MCP, answers 404 on `DOMAIN`, so a personal
   API token made before the switch stops working. An operator still lists and revokes tokens in
-  the admin panel.
+  the admin panel. The OAuth paths answer 404 there too.
 - The admin app's sign-in works as before. Its first operator comes from
   [`deno task operator:create`](operator-access.md#the-first-operator).
 

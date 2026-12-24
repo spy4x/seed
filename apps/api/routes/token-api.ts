@@ -21,7 +21,11 @@ import { ApiTokenAccess, ApiTokenError, type ApiTokenErrorCode } from "@domain/a
 import type { Actor } from "@domain/identity"
 import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { APIContext } from "../_types.ts"
-import type { MessageConstructor, TokenNeed } from "../cqrs/token-scope.ts"
+import {
+  ApiTokenReadOnlyError,
+  type MessageConstructor,
+  type TokenNeed,
+} from "../cqrs/token-scope.ts"
 import {
   codeForStatus,
   errorResponse,
@@ -96,8 +100,11 @@ export interface TokenApiDependencies extends TokenApiBuses {
    * the store fails.
    */
   authenticateGrant(c: Context, presented: string | undefined): Promise<LiveApiToken | null>
-  /** Audits that a live token was refused for its scope, within the audit budget. Never throws. */
-  auditRefusal(c: Context, tokenId: string, reason: "scope"): Promise<void>
+  /**
+   * Audits that a live token was refused for its scope, or an approval for its app's narrower scope
+   * alone, within the audit budget. Never throws.
+   */
+  auditRefusal(c: Context, tokenId: string, reason: "scope" | "read-scope"): Promise<void>
   /**
    * Spent per client address only by a request without a live token, so guessing costs a budget
    * and a live token never meets it. See {@link refuseWithoutToken}.
@@ -171,7 +178,8 @@ export function createTokenApiRoute(
   const answer: ErrorAnswer = async (c, error, otherwise) => {
     const token = c.get("apiToken")
     if (token && error instanceof ApiTokenError && error.code === "TOKEN_SCOPE") {
-      await dependencies.auditRefusal(c, token.id, "scope")
+      const readScope = token.readScope && error instanceof ApiTokenReadOnlyError
+      await dependencies.auditRefusal(c, token.id, readScope ? "read-scope" : "scope")
     }
     return error instanceof ApiTokenError ? tokenErrorResponse(c, error) : otherwise(c, error)
   }

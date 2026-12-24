@@ -234,6 +234,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `groupId`,
       `name`,
       `oauthClientId`,
+      `oauthLoopback`,
       `access`,
       `createdAt`,
       `expiresAt`,
@@ -241,7 +242,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `revokedAt`,
     ],
     rows: (sql, userId) =>
-      sql`SELECT id, group_id, name, oauth_client_id,
+      sql`SELECT id, group_id, name, oauth_client_id, oauth_loopback,
         CASE access WHEN 1 THEN 'read' ELSE 'read and write' END AS access,
         created_at, expires_at, last_used_at, revoked_at
       FROM api_tokens WHERE user_id = ${userId}

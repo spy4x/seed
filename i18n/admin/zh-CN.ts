@@ -176,6 +176,8 @@ export default {
   "AdminAuditEvent.apiTokenRevoked": "撤销了 API 令牌",
   "AdminAuditEvent.apiTokensPurged": "清除了过期的 API 令牌",
   "AdminAuditEvent.apiTokenRefused": "API 令牌被拒绝",
+  "AdminAuditEvent.appApproved": "批准了应用",
+  "AdminAuditEvent.appRevoked": "撤销了应用的访问权限",
   "AdminAuditEvent.methodLinked": "添加了登录方式",
   "AdminAuditEvent.methodUnlinked": "移除了登录方式",
   "AdminAuditEvent.addressTaken": "未验证的邮箱被他人占用",
