@@ -36,6 +36,10 @@ services:
         '-c',
         'max_wal_size=4GB', # Maximum size of WAL files
         '-c',
+        'checkpoint_timeout=15min', # Default 5min. The first change to a page after a checkpoint writes the whole page to the WAL, so fewer checkpoints write less. The cost: after a crash Postgres replays up to about 25 minutes of WAL (this interval, plus the 70% of it a checkpoint takes) before it accepts connections; nothing committed is lost
+        '-c',
+        'wal_compression=zstd', # Compresses those whole pages, for a little CPU time
+        '-c',
         'checkpoint_completion_target=0.7', # Spread checkpoints over time
         '-c',
         'autovacuum_vacuum_scale_factor=0.1', # Scale factor for vacuuming. 0.05-0.1 for tables with heavy write activity to trigger autovacuum earlier and avoid table bloat.
@@ -444,6 +448,8 @@ services:
       - '-storageDataPath=/storage'
       - '-retentionPeriod=14d'
       - '-httpListenAddr=:8428'
+      # Fewer small disk writes (default 5s); an unclean kill loses up to about two minutes of monitoring data.
+      - '-inmemoryDataFlushInterval=60s'
     deploy:
       resources:
         limits:
@@ -467,6 +473,8 @@ services:
       - '-storageDataPath=/storage'
       - '-retentionPeriod=14d'
       - '-httpListenAddr=:9428'
+      # Fewer small disk writes (default 5s); an unclean kill loses up to about two minutes of monitoring data.
+      - '-inmemoryDataFlushInterval=60s'
     deploy:
       resources:
         limits:
@@ -1012,6 +1020,7 @@ services:
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
       - BILLING_TAX=${BILLING_TAX:-}
+      - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
       - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
       # Catalog. Unset → off; see docs/catalog.md.
@@ -1123,6 +1132,13 @@ services:
       - 'traefik.http.routers.assetlinks-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.middlewares.api-prefix-${PROJECT}.addprefix.prefix=/api'
       - 'traefik.http.routers.assetlinks-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}'
+      # Where an app that connects over OAuth looks for the server: the paths of
+      # libs/platform/oauth-paths.ts go to the API in the same way.
+      - 'traefik.http.routers.oauth-${PROJECT}.rule=Host(`${DOMAIN}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))'
+      - 'traefik.http.routers.oauth-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.oauth-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.oauth-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.routers.oauth-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}'
     networks:
       - default
       - proxy
@@ -1187,6 +1203,7 @@ services:
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
       - BILLING_TAX=${BILLING_TAX:-}
+      - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
       - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
@@ -1288,6 +1305,8 @@ services:
       - SPA_GUEST=${GUEST_MODE:-}
       # The API's own switch, so `SIGN_UP=invite` also hides the sign-up form without an invitation.
       - SPA_SIGN_UP=${SIGN_UP:-}
+      - SPA_BILLING_PROVIDER=${BILLING_PROVIDER:-}
+      - SPA_REFERRALS=${BILLING_REFERRALS:-}
       # The website's host, for the legal pages the line under "Try it now" links to (#224).
       - SPA_SITE=${MPA_DOMAIN:-}
       # The bot check's public key (docs/bot-check.md); the secret one stays with the API.
@@ -1445,6 +1464,14 @@ services:
       - "traefik.http.routers.admin-api-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.admin-api-${PROJECT}.service=api-${PROJECT}"
       - "traefik.http.routers.admin-api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}"
+      # The OAuth paths are the app host's alone. Here they reach the API too, whose host gate
+      # answers 404, instead of the admin app's page. Not part of the API's own `oauth` router: an
+      # empty ADMIN_DOMAIN would break that whole rule.
+      - "traefik.http.routers.admin-oauth-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.priority=1000"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.entrypoints=web"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.service=api-${PROJECT}"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}"
       - "traefik.docker.network=proxy"
     networks:
       - default

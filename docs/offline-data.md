@@ -56,7 +56,7 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
   visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
   when the group's change sequence moved. It also pulls the copy of each other group whose sequence
-  moved, one at a time in the background.
+  moved, one at a time in the background, and asks the inbox for anything new.
 - **Local data:** `localReads` (the level 2 copies), `offlineNotes` and the sync line. With the
   module off, `localReads` reads from the server and keeps nothing, so no store has a second code
   path.

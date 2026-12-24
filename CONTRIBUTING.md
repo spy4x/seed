@@ -1,5 +1,11 @@
 # Contributing
 
+## Where to look
+
+- [AGENTS.md](AGENTS.md): the rules of this repository, for people and agents alike.
+- [docs/README.md](docs/README.md): every doc.
+- `deno task check`: lint, format, types and unit tests. It must pass.
+
 ## Rules
 
 - keep changes small

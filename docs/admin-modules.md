@@ -36,6 +36,7 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 | `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id`, `/blog/comments` | `/blog/*`              |
 | `contact-links` | `/contact-links`, `/contact-links/new`, `/contact-links/:id` | `/contact-links*`      |
 | `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id`, `/catalog/sources` and `/:id` | `/catalog*`, `GET /website-stats/items/:id` |
+| `feedback`      | `/feedback`                                                 | `/feedback*`           |
 | `audit`         | `/audit`                                                    | `/audit*`              |
 | `jobs`          | `/jobs`, `/jobs/:id`                                        | `/jobs*`               |
 | `imports`       | `/imports`                                                  | `GET /imports`         |

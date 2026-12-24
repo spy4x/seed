@@ -7,6 +7,7 @@ import { onboardingOperationsOnBuses } from "../features/onboarding/operations.t
 import { preferencesOperationsOnBuses } from "../features/preferences/operations.ts"
 import { weeklyDigestOperationsOnBuses } from "../features/weekly-digest/operations.ts"
 import { profileOperationsOnBuses } from "../features/profile/operations.ts"
+import { feedbackOperationsOnBuses } from "../features/feedback/operations.ts"
 import { pushOperationsOnBuses } from "../features/push/operations.ts"
 import { pictureOperationsOnBuses } from "../features/profile/picture.ts"
 import { createNotesOperations } from "../features/notes/switch.ts"
@@ -45,6 +46,7 @@ export const operations: Operations<Actor> = operationRateLimits.limit({
   ...onboardingOperationsOnBuses(buses),
   ...preferencesOperationsOnBuses(buses),
   ...weeklyDigestOperationsOnBuses(buses),
+  ...feedbackOperationsOnBuses(buses),
   ...pushOperationsOnBuses(buses),
   // Tags stay on with NOTES=false: a product tags its own records without the notes.
   ...tagOperationsOnBuses(buses),

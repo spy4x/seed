@@ -226,12 +226,15 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY id`,
   },
   {
-    // The token itself is never stored; its hash is left out too.
+    // The token itself is never stored; its hash is left out too. A row with an OAuth client is the
+    // person's approval of it; the client's own tokens (`mcp_oauth`) are left out.
     name: `api_tokens`,
     columns: [
       `id`,
       `groupId`,
       `name`,
+      `oauthClientId`,
+      `oauthLoopback`,
       `access`,
       `createdAt`,
       `expiresAt`,
@@ -239,7 +242,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `revokedAt`,
     ],
     rows: (sql, userId) =>
-      sql`SELECT id, group_id, name,
+      sql`SELECT id, group_id, name, oauth_client_id, oauth_loopback,
         CASE access WHEN 1 THEN 'read' ELSE 'read and write' END AS access,
         created_at, expires_at, last_used_at, revoked_at
       FROM api_tokens WHERE user_id = ${userId}
@@ -303,6 +306,15 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
         failure, created_at, committed_at, undone_at
       FROM imports
       WHERE user_id = ${userId} AND group_id IN (${memberOf(sql, userId)})
+      ORDER BY created_at, id`,
+  },
+  {
+    // The operator who marked it done is another person: left out, only when it was.
+    name: `feedback`,
+    columns: [`id`, `message`, `rating`, `mayQuote`, `page`, `createdAt`, `doneAt`],
+    rows: (sql, userId) =>
+      sql`SELECT id, message, rating, may_quote, page, created_at, done_at
+      FROM feedback WHERE user_id = ${userId}
       ORDER BY created_at, id`,
   },
   {

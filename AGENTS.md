@@ -10,14 +10,16 @@ the line in `CLAUDE.md` that names it.
 
 ```sh
 deno task check                       # lint, fmt, types and every unit test
+deno task guards                      # the fast checks that read the whole repository
 deno task fix                         # lint and fmt fixes
 deno task dev                         # the development stack in compose
 deno task e2e:local e2e/notes.e2e.ts  # one browser spec, on a stack of its own
-e2e/mpa/run.sh mvp.mpa.ts             # one MPA spec (e2e/mpa), which e2e:local never runs
+deno task e2e:mpa mvp.mpa.ts          # one MPA spec (e2e/mpa), which e2e:local never runs
 deno task test libs/ui/notes.test.tsx # one test file, with its group's grants
 ```
 
-[docs/development.md](docs/development.md) lists every task.
+[docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
+merge of `main`, before review.
 
 To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
 and run the task, such as `deno task mpa:build`:
@@ -97,8 +99,8 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
   test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  logs ([#1554](https://github.com/spy4x/seed/issues/1554),
-  [#1555](https://github.com/spy4x/seed/issues/1555)).
+  a check against `console.*` calls, and a doc on finding a failing request
+  ([#1555](https://github.com/spy4x/seed/issues/1555)).
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's

@@ -246,8 +246,11 @@ async function readLogin(
   return { userId, email }
 }
 
-/** Deletes the user `userId` and every row that references them or a group they own. */
-async function deleteUser(sql: Sql, userId: number): Promise<void> {
+/**
+ * Deletes the user `userId` and every row that references them or a group they own. A deadlock
+ * reruns the transaction, at most `reruns` times.
+ */
+async function deleteUser(sql: Sql, userId: number, reruns = 3): Promise<void> {
   await sql.begin(async (tx: Transaction) => {
     // A fresh fragment per statement: postgres.js runs a query object once.
     const owned = () =>
@@ -269,5 +272,10 @@ async function deleteUser(sql: Sql, userId: number): Promise<void> {
     await tx`DELETE FROM user_push_tokens WHERE user_id = ${userId}`
     // Deleting the auth user also deletes its keys, sessions, profile row and TOTP enrolment.
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
+  }).catch((error: unknown) => {
+    // A write still running for the same user can meet the delete. Postgres has rolled the whole
+    // transaction back, and the delete is safe to repeat.
+    if ((error as { code?: string }).code !== `40P01` || reruns === 0) throw error
+    return deleteUser(sql, userId, reruns - 1)
   })
 }

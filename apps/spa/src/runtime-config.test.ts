@@ -30,6 +30,22 @@ async function warned<T>(run: () => Promise<T>): Promise<{ result: T; warnings: 
 }
 
 describe("the SPA's runtime configuration", () => {
+  it("enables referral links only with billing and explicit opt-in", async () => {
+    for (
+      const [env, billingProvider, referrals, expected] of [
+        [`dev`, ``, `true`, true],
+        [`prod`, ``, `true`, false],
+        [`dev`, `off`, `true`, false],
+        [`prod`, `stripe`, `true`, true],
+        [`dev`, `fake`, `false`, false],
+        [`prod`, `stripe`, undefined, false],
+      ] as const
+    ) {
+      const body = JSON.stringify({ env, billingProvider, referrals })
+      expect((await loadRuntimeConfig(serving(body).fetcher)).referrals === true).toBe(expected)
+    }
+  })
+
   it("reads the environment label and the DSN from /config.json", async () => {
     const { fetcher, urls } = serving(
       `{"env":"stag","errorReportDsn":"https://k@tracker.example/1"}`,
