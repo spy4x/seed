@@ -105,7 +105,14 @@ export default {
   "ApiTokenMail.writeUntil": "Ele pode ler e alterar o grupo “{group}” e expira em {date}.",
   "ApiTokenMail.writeForever": "Ele pode ler e alterar o grupo “{group}” e não expira.",
   "ApiTokenMail.notYou":
-    "Se não foi você, revogue o token no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API.",
+    "Se não foi você, revogue o token no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API e o acesso de todos os apps.",
+  "AppApprovedMail.subject": "Um app foi aprovado para usar sua conta",
+  "AppApprovedMail.approved": "Em {when}, {app} foi aprovado para sua conta em {host}.",
+  "AppApprovedMail.read": "Ele pode ler o grupo “{group}” até {date}.",
+  "AppApprovedMail.write": "Ele pode ler e alterar o grupo “{group}” até {date}.",
+  "AppApprovedMail.data": "O que ele lê é enviado à empresa responsável pelo app.",
+  "AppApprovedMail.notYou":
+    "Se não foi você, revogue o acesso dele no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API e o acesso de todos os apps.",
   "BillingNoticeMail.paidPlan": "pago",
   "BillingNoticeMail.trialSubject": "Seu teste grátis do plano {plan} termina em {date}",
   "BillingNoticeMail.trialWhat":

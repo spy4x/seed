@@ -10,6 +10,42 @@ import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 /** The client the seeded approvals name: an OAuth client id is the URL of its metadata document. */
 export const OAUTH_CLIENT_ID = "https://client.example.org/client.json"
 
+/** The approval's row alone, one hour long, as the person's click on "Approve" writes it. */
+export async function createApproval(
+  sql: postgres.Sql,
+  {
+    userId,
+    groupId,
+    access = ApiTokenAccess.WRITE,
+    clientId = OAUTH_CLIENT_ID,
+    loopback = false,
+    expiresAt = Date.now() + 3_600_000,
+  }: {
+    userId: number
+    groupId: string
+    access?: ApiTokenAccess
+    clientId?: string
+    loopback?: boolean
+    expiresAt?: number
+  },
+): Promise<string> {
+  const id = uuidV7()
+  const result = await sql.begin((tx) =>
+    apiTokenRows(tx).create({
+      id,
+      userId,
+      groupId,
+      name: "Claude",
+      oauthClientId: clientId,
+      oauthLoopback: loopback,
+      access,
+      expiresAt: new Date(expiresAt),
+    })
+  )
+  if ("refused" in result) throw new Error(`the approval was refused: ${result.refused}`)
+  return id
+}
+
 /**
  * Seeds what a consent leaves behind: an approval of `userId` in `groupId`, and a grant with one
  * access and one refresh token whose subject is the approval. `token` changes the access token's
@@ -18,27 +54,15 @@ export const OAUTH_CLIENT_ID = "https://client.example.org/client.json"
  */
 export async function approveOAuthClient(
   sql: postgres.Sql,
-  { userId, groupId, access = ApiTokenAccess.WRITE, token = {} }: {
+  { userId, groupId, access, token = {} }: {
     userId: number
     groupId: string
     access?: ApiTokenAccess
     token?: Partial<AccessTokenRecord>
   },
 ): Promise<{ id: string; secret: string; refreshSecret: string }> {
-  const id = uuidV7()
   const expiresAt = Date.now() + 3_600_000
-  const result = await sql.begin((tx) =>
-    apiTokenRows(tx).create({
-      id,
-      userId,
-      groupId,
-      name: "Claude",
-      oauthClientId: OAUTH_CLIENT_ID,
-      access,
-      expiresAt: new Date(expiresAt),
-    })
-  )
-  if ("refused" in result) throw new Error(`the approval was refused: ${result.refused}`)
+  const id = await createApproval(sql, { userId, groupId, access, expiresAt })
 
   const record: AccessTokenRecord = {
     grantId: uuidV7(),
