@@ -30,13 +30,17 @@ const VERIFIER = "v".repeat(43)
 const HAND_MADE_CLIENT_ID = "0190c7a0-0000-7000-8000-000000000001"
 
 /** The library's authorization server over the store that keeps approvals true. */
-function oauthApp(sql: postgres.Sql): Hono {
+function oauthApp(
+  sql: postgres.Sql,
+  options: Partial<Parameters<typeof createAuthorizationServer>[0]> = {},
+): Hono {
   const { app } = createAuthorizationServer({
     issuer: "https://app.example.com",
     resources: [RESOURCE],
     store: new ApprovalOAuthStore({ sql }),
     scopes: ["read", "write"],
     confirmOwner: () => false,
+    ...options,
   })
   return new Hono().use(contextStorage()).route("/", app)
 }
@@ -62,10 +66,15 @@ async function group(sql: postgres.Sql, userId: number): Promise<string> {
 async function approve(
   sql: postgres.Sql,
   owner: Person,
-  { clientId = OAUTH_CLIENT_ID, loopback = false }: { clientId?: string; loopback?: boolean } = {},
+  { clientId = OAUTH_CLIENT_ID, loopback = false, mark = "" }: {
+    clientId?: string
+    loopback?: boolean
+    /** What the library puts before a credential of a client with a secret. */
+    mark?: string
+  } = {},
 ) {
   const id = await createApproval(sql, { ...owner, clientId, loopback })
-  const code = randomBase64Url(32)
+  const code = mark + randomBase64Url(32)
   await new PostgresOAuthStore({ sql }).saveCode(await sha256Hex(code), {
     grantId: uuidV7(),
     clientId,
@@ -225,6 +234,45 @@ Deno.test("a refresh token used twice ends the approval with its own reason, onc
     expect(await ended(sql)).toEqual([`${first.id} refresh-replay`])
     expect(await live(sql, first.id)).toEqual([])
     expect(await grantKnown(sql, access)).toBe(false)
+  })
+})
+
+Deno.test("a client with a secret keeps its refresh token, until the approval ends", async () => {
+  await withSchema(async (sql) => {
+    const clientId = HAND_MADE_CLIENT_ID
+    const client = { client_id: clientId, client_secret: "test-only-client-secret" }
+    const secretHash = await sha256Hex(client.client_secret)
+    const app = oauthApp(sql, {
+      confidentialClients: true,
+      clients: {
+        load: () =>
+          Promise.resolve({ clientId, clientName: "", redirectUris: [REDIRECT], secretHash }),
+      },
+    })
+    const { id, code } = await approve(sql, await person(sql, 1), { clientId, mark: "cs." })
+    const redeemed = await post(app, "/token", {
+      ...client,
+      grant_type: "authorization_code",
+      redirect_uri: REDIRECT,
+      code_verifier: VERIFIER,
+      code,
+    })
+    expect(redeemed.status).toBe(200)
+    const { refresh_token } = await redeemed.json()
+    const again = () =>
+      post(app, "/token", { ...client, grant_type: "refresh_token", refresh_token })
+
+    // Sent twice at once and once more: none of it counts as a stolen token.
+    for (const response of [...await Promise.all([again(), again()]), await again()]) {
+      expect(response.status).toBe(200)
+      expect((await response.json()).refresh_token).toBe(refresh_token)
+    }
+    expect(await ended(sql)).toEqual([])
+    expect(await live(sql, id)).toEqual([id])
+
+    expect((await post(app, "/revoke", { ...client, token: refresh_token })).status).toBe(200)
+    expect(await live(sql, id)).toEqual([])
+    expect((await again()).status).toBe(400)
   })
 })
 

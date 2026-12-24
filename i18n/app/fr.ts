@@ -2313,6 +2313,81 @@ export default {
   "AccountDelete.deleting": "Suppression…",
   "AccountDelete.blocked":
     "Vous êtes propriétaire de groupes que d’autres personnes utilisent ou paient encore. Réglez d’abord la situation de chacun, puis revenez.",
+  "ApprovalPage.pageTitle": "Associer {app} · {product}",
+  "ApprovalPage.title": "Associer {app} à {product} ?",
+  "ApprovalPage.selfNamed":
+    "Cette application se présente sous le nom « <name>{selfName}</name> ». Nous n’avons pas vérifié ce nom.",
+  "ApprovalPage.signedInAs": "Connecté en tant que",
+  "ApprovalPage.sendsBackTo": "Vous renvoie vers",
+  "ApprovalPage.thisComputer": "Cet ordinateur ({redirectHost})",
+  "ApprovalPage.accessEnds": "Fin de l’accès",
+  "ApprovalPage.accessEndsValue": "Le {date}, ou quand vous le révoquez",
+  "ApprovalPage.replaces":
+    "Vous avez approuvé {app} le {date}. Dès qu’elle se connectera de nouveau, cette approbation remplacera la précédente.",
+  "ApprovalPage.oneAccount":
+    "Un groupe fonctionne avec un seul compte {app}. Si vous en associez un deuxième au même groupe, le premier cessera de fonctionner.",
+  "ApprovalPage.oneGroup":
+    "Elle fonctionnera uniquement dans votre groupe « <name>{group}</name> ».",
+  "ApprovalPage.group": "Groupe",
+  "ApprovalPage.groupHint": "Elle fonctionnera uniquement dans ce groupe.",
+  "ApprovalPage.access": "Accès",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
+  "ApprovalPage.readOnlyHint": "Elle peut lire les notes du groupe. Elle ne peut rien modifier.",
+  "ApprovalPage.readWriteHint":
+    "Elle peut aussi ajouter et modifier des notes. Elle ne peut pas les supprimer.",
+  "ApprovalPage.readOnlyDataHint":
+    "Elle peut lire les données du groupe. Elle ne peut rien modifier.",
+  "ApprovalPage.readWriteDataHint": "Elle peut aussi ajouter et modifier les données du groupe.",
+  "ApprovalPage.cannot":
+    "Elle ne reçoit jamais votre mot de passe, votre profil ni vos autres groupes.",
+  "ApprovalPage.data":
+    "Ce que lit {app} est envoyé à l’entreprise qui propose l’application et traité selon les conditions de cette entreprise. Révoquer l’accès arrête toute nouvelle lecture, mais n’efface pas ce qui a déjà été envoyé.",
+  "ApprovalPage.loopbackTitle": "Vous associez un programme de votre ordinateur",
+  "ApprovalPage.loopback":
+    "Approuvez uniquement si vous utilisez {app} sur cet ordinateur en ce moment. Un autre programme pourrait se servir de son nom.",
+  "ApprovalPage.startedByYou":
+    "Approuvez uniquement si vous venez de lancer cette demande vous-même dans {app}. Si quelqu’un vous a envoyé ce lien, annulez.",
+  "ApprovalPage.password": "Votre mot de passe",
+  "ApprovalPage.passwordHint":
+    "L’application ne le voit jamais. Nous le demandons pour que personne d’autre ne puisse approuver une application à votre place.",
+  "ApprovalPage.code": "Code de votre application d’authentification",
+  "ApprovalPage.approve": "Approuver l’accès",
+  "ApprovalPage.cancel": "Annuler",
+  "ApprovalPage.groupMissing": "Choisissez le groupe dans lequel elle fonctionnera.",
+  "ApprovalPage.passwordMissing": "Saisissez votre mot de passe pour approuver l’accès.",
+  "ApprovalPage.codeMissing":
+    "Saisissez de nouveau votre mot de passe, puis le code de votre application d’authentification.",
+  "ApprovalPage.codeInvalid":
+    "Ce code n’a pas fonctionné. Saisissez de nouveau votre mot de passe, puis un nouveau code.",
+  "ApprovalPage.locked": "Trop de tentatives incorrectes. Patientez un peu, puis réessayez.",
+  "ApprovalPage.failed": "Un problème est survenu de notre côté. Rien n’a été approuvé. Réessayez.",
+  "ApprovalPage.expiredTitle": "Cette demande a expiré",
+  "ApprovalPage.expiredText":
+    "Rien n’a été approuvé ici. Retournez dans l’application et recommencez.",
+  "ApprovalPage.unknownTitle": "Nous ne reconnaissons pas cette application",
+  "ApprovalPage.unknownText":
+    "Vérifiez le Client ID saisi dans l’application. Si vous avez supprimé ses identifiants, créez-en de nouveaux.",
+  "ApprovalPage.unreachableTitle": "Nous n’avons pas pu vérifier cette application",
+  "ApprovalPage.unreachableText":
+    "{app} n’a pas envoyé les informations nécessaires. Patientez quelques minutes, puis recommencez depuis l’application.",
+  "ApprovalPage.redirectTitle": "L’adresse de redirection ne correspond pas",
+  "ApprovalPage.redirectText":
+    "Nous nous sommes arrêtés ici pour protéger vos données. Recommencez depuis l’application. Si le problème persiste, prévenez ses développeurs.",
+  "ApprovalPage.noGroupTitle": "Il vous faut d’abord un groupe",
+  "ApprovalPage.noGroupText":
+    "Une application fonctionne dans un groupe, et vous n’êtes dans aucun. Créez un groupe, puis recommencez depuis l’application.",
+  "ApprovalPage.noPasswordTitle": "Définissez d’abord un mot de passe",
+  "ApprovalPage.noPasswordText":
+    "Pour approuver une application, il faut votre mot de passe, et ce compte n’en a pas. Définissez-en un dans votre profil, puis recommencez depuis l’application.",
+  "ApprovalPage.limitTitle": "Vous avez atteint la limite de jetons et d’applications",
+  "ApprovalPage.limitText":
+    "Vous pouvez en avoir {max} à la fois. Révoquez un élément que vous n’utilisez plus, puis recommencez depuis l’application.",
+  "ApprovalPage.brokenTitle": "Ce lien est incomplet",
+  "ApprovalPage.brokenText":
+    "Retournez dans l’application et recommencez. N’utilisez pas un lien copié.",
+  "ApprovalPage.createGroup": "Créer un groupe",
+  "ApprovalPage.openTokens": "Ouvrir les jetons d’API",
+  "ApprovalPage.openProduct": "Ouvrir {product}",
   "AuthScreen.demoNote":
     "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.demoGuestNote":
@@ -2365,6 +2440,8 @@ export default {
   "AuthScreen.orCreate": "ou créez un compte",
   "AuthScreen.createAccount": "Créer un compte",
   "AuthScreen.connectSignIn": "Connectez-vous pour continuer à associer l’application.",
+  "AuthScreen.connectSignUp": "Créez un compte pour continuer à associer l’application.",
+  "AuthScreen.connectAgain": "Reconnectez-vous pour continuer à associer l’application.",
   "AuthScreen.continue": "Continuer",
   "AuthScreen.codeHint": "Six chiffres de votre application d’authentification.",
   "AuthScreen.forgotPassword": "Mot de passe oublié ?",

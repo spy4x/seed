@@ -20,13 +20,14 @@ export interface Pass {
   args: string[]
 }
 
-/** The specs that load a page with the network cut. */
+/** The specs that need the built SPA's service worker, most of them to load with no network. */
 export const OFFLINE_SPECS = [
   `offline.e2e.ts`,
   `local-data.e2e.ts`,
   `search-offline.e2e.ts`,
   `tags-offline.e2e.ts`,
   `notes-restore-offline.e2e.ts`,
+  `connect-app.e2e.ts`,
 ]
 
 /**

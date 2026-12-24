@@ -31,9 +31,8 @@ import { groupFileRateLimits } from "./services/group-file-rate-limits.ts"
 import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
-import { createTokenApiRoute } from "./routes/token-api.ts"
-import { createMcpGrants } from "./services/mcp-grants.ts"
-import { createMcpOptions, tokenApiResources } from "./services/token-api.ts"
+import { mountTokenApi } from "./routes/mount-token-api.ts"
+import { createMcpOptions } from "./services/token-api.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
 import {
@@ -251,6 +250,7 @@ const botCheck = createTurnstileCheck({
   setup: readTurnstileSetup(processEnv),
   hostnames: [config.webAppUrl, siteUrl].flatMap((url) => url ? [new URL(url).hostname] : []),
 })
+const totpFailures = createTotpFailures({ sql })
 app.route(
   "/auth",
   createAuthRoute({
@@ -258,7 +258,7 @@ app.route(
     emit,
     mutationGuards,
     rateLimits,
-    totpFailures: createTotpFailures({ sql }),
+    totpFailures,
     passwordFailures: createPasswordFailures({ sql }),
     // The same secret and `Secure` rule as the session cookie (`services/auth.ts`).
     signInDevice: createSignInDevice({
@@ -487,20 +487,18 @@ mountFeatureRoutes(app, {
   notes: config.notes,
   remindGuest: (userId, kind) => signIn.guests.remind(userId, kind),
 })
-// The only routes that accept a token, and they accept nothing else; `/v1/mcp` takes a personal
-// token or an OAuth grant. On whatever NOTES says: the
-// resource list (`features/token-api-resources.ts`) leaves the notes' routes out while they are off.
-app.route(
-  "/v1",
-  createTokenApiRoute({
-    commandBus,
-    queryBus,
-    authenticate: (c, presented) => apiTokens.authenticate(c, presented),
-    authenticateGrant: createMcpGrants({ sql, tokens: apiTokens, webAppUrl: config.webAppUrl }),
-    auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
-    ...mcpOptions,
-  }, tokenApiResources),
-)
+mountTokenApi(app, {
+  sql,
+  webAppUrl: config.webAppUrl,
+  commandBus,
+  queryBus,
+  signIn,
+  tokens: apiTokens,
+  totpFailures,
+  rateLimits,
+  notes: config.notes,
+  ...mcpOptions,
+})
 app.route(
   "/groups/:groupId/imports",
   createImportsRoute({
