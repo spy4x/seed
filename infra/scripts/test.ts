@@ -242,7 +242,7 @@ export const GROUPS: TestGroup[] = [
       `--allow-write=tests`,
       `--allow-run=bash`,
     ],
-    paths: [`tests/backup-and-e2e-scripts.test.ts`],
+    paths: [`tests/backup-and-e2e-scripts.test.ts`, `tests/runtimes-smoke.test.ts`],
   },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],
