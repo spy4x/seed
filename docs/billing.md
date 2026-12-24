@@ -200,20 +200,34 @@ price paid.
 
 Besides its subscription, a group can buy a product once, such as a pack of credits. The products
 are in `PRODUCTS` (`libs/domain/billing/products.ts`), each with its id, amount and currency; Seed
-ships one sample, `credits`. The group's owner sends
-`POST /api/groups/<id>/billing/purchase` with the product id and a quantity from 1 to 100, and gets
-Stripe's checkout page. A group on a paid plan or a gift may buy too.
+ships one sample, `credits`. A group on a paid plan or a gift may buy too.
+
+The group's **Billing** tab shows its owner every product that has a price id, with a **Buy** button
+that opens Stripe's checkout for one of it. Every member sees what the group has bought, the newest
+20 purchases first. The API takes a quantity from 1 to 100: the owner sends
+`POST /api/groups/<id>/billing/purchase` with the product id and the quantity, and gets Stripe's
+checkout page. An owner who comes back from Stripe sees that the payment is being confirmed until
+the purchase arrives. The admin panel lists the same purchases
+([Billing for operators](billing-operator.md#the-admin-panels-billing-pages)). The Android and iOS
+apps show no Billing tab.
 
 1. In Stripe's dashboard, create a product with a one-time price. Copy its price id into
-   `STRIPE_PRICE_CREDITS`. Without it the product cannot be bought.
-2. Add the events `checkout.session.completed` and `checkout.session.async_payment_succeeded` to
+   `STRIPE_PRICE_CREDITS`. Without it the product is not shown and cannot be bought.
+2. The price must be the amount and currency in `PRODUCTS`, tax included: the Billing tab shows the
+   amount from `PRODUCTS`, and Stripe charges its own price.
+3. Add the events `checkout.session.completed` and `checkout.session.async_payment_succeeded` to
    `stripe listen --events` and to the webhook endpoint.
+
+Consumer law on withdrawing from a purchase, and your terms of sale, are yours as the seller to
+meet: Seed's checkout asks the buyer for no consent.
 
 The webhook records each paid checkout once, in `billing_purchases`, for the group the checkout
 named. A second event about the same checkout, such as a delayed payment reported as completed and
 then as paid, records nothing more. A purchase that names no group of this app is logged as a
-warning and not recorded. The purchase never changes the group's Stripe customer or its plan. What
-a purchase gives the group is the product's to decide: Seed only records it.
+warning and not recorded. With the row, the webhook records `group.purchase.recorded` in the outbox,
+so every open page of the group shows the purchase without a reload. The purchase never changes the
+group's Stripe customer or its plan. What a purchase gives the group is the product's to decide:
+Seed only records it.
 
 ## Managed Payments
 
@@ -232,10 +246,13 @@ for every checkout, subscriptions and one-time purchases alike.
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
-2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events, on
-   the API release `2026-09-30.endive` (step 4 above says why). The dashboard creates an endpoint
-   on the latest release only; for another one, create the endpoint with the API and set its
-   `api_version`.
+2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` on the API release
+   `2026-09-30.endive` (step 4 above says why), with these seven events:
+   `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`,
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Without the last
+   two, a paid one-time purchase is never recorded. The dashboard creates an endpoint on the latest
+   release only; for another one, create the endpoint with the API and set its `api_version`.
 3. In `infra/envs/.env.prod`, set `BILLING_PROVIDER=stripe`, the live secret key, the endpoint's
    signing secret and the live price id.
 4. Deploy:
@@ -250,8 +267,8 @@ Keys live in the environment only. The tracked `infra/envs/.env.example` holds e
 
 With `ENV=dev` and no `BILLING_PROVIDER`, the API runs a provider that calls no network:
 
-- A checkout sends the browser straight back, as if paid. The plan changes only when a webhook
-  arrives.
+- A checkout sends the browser straight back, as if paid. The plan changes, and a one-time purchase
+  is listed, only when a webhook arrives.
 - The portal sends the browser back to the group's Billing tab.
 - Webhooks are verified exactly as Stripe's are, with the public secret
   `whsec_template_development_only`. The Pro price is `price_fake_pro`, unless `STRIPE_PRICE_PRO`
@@ -262,8 +279,9 @@ With `ENV=dev` and no `BILLING_PROVIDER`, the API runs a provider that calls no 
 **Never expose such a server to the internet.** Anyone can sign a webhook with that public secret.
 Production refuses the development provider, so the secret cannot sign a real event.
 
-The e2e test drives an upgrade this way. It posts a recorded `customer.subscription.created`,
-signed with that secret, to the webhook (`e2e/fixtures/billing.ts`).
+The e2e tests drive an upgrade and a one-time purchase this way. They post a recorded
+`customer.subscription.created` or `checkout.session.completed`, signed with that secret, to the
+webhook (`e2e/fixtures/billing.ts`).
 
 ## Next
 
