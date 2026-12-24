@@ -26,12 +26,18 @@
  * Every `apk add` tries three times, waiting 10 and then 30 seconds, so one transient DNS or
  * Alpine mirror drop does not fail the build.
  *
- * These tests read the Dockerfiles and pin those lines; they do not run them.
+ * Each of those attempts starts with `timeout 300`, so a download that hangs ends after five
+ * minutes and the next attempt runs. The Woodpecker pipelines' `deno install` and `deno cache`
+ * lines follow the same rule, and the Android step also fetches the Gradle distribution that way
+ * before its build.
+ *
+ * These tests read the Dockerfiles and the pipelines and pin those lines; they do not run them.
  */
 
 import { namesRegistry } from "./image-registry.ts"
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
+import { parse } from "@std/yaml"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
 
@@ -143,22 +149,24 @@ function unretriedCommands(dockerfile: string, command: RegExp, startsWith: RegE
 
 /**
  * Every `RUN` instruction that calls `deno install`, `deno i` or `deno cache` without retrying it
- * twice (three attempts, waiting 10 and then 30 seconds, with the same command on each attempt).
+ * twice (three attempts, waiting 10 and then 30 seconds, with the same command on each attempt,
+ * each starting with `timeout 300`).
  */
 export function unretriedInstalls(dockerfile: string): string[] {
   return unretriedCommands(
     dockerfile,
     /\bdeno\s+(install|i|cache)\b/,
-    /^deno\s+(install|i|cache)\b/,
+    /^timeout 300 deno\s+(install|i|cache)\b/,
   )
 }
 
 /**
  * Every `RUN` instruction that calls `apk add` without retrying it twice (three attempts, waiting
- * 10 and then 30 seconds, with the same `apk add` command on each attempt).
+ * 10 and then 30 seconds, with the same `apk add` command on each attempt, each starting with
+ * `timeout 300`).
  */
 export function unretriedApkAdds(dockerfile: string): string[] {
-  return unretriedCommands(dockerfile, /\bapk\s+add\b/, /^apk\s+add\b/)
+  return unretriedCommands(dockerfile, /\bapk\s+add\b/, /^timeout 300 apk\s+add\b/)
 }
 
 const read = (path: string) => Deno.readTextFile(`${ROOT}${path}`)
@@ -227,7 +235,7 @@ Deno.test(`every deno install and deno cache in every Dockerfile tries three tim
   }
   if (unretried.length > 0) {
     throw new Error(
-      `Every deno install and deno cache in a Dockerfile must retry twice (\`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\`) so a transient JSR or npm error does not fail the build. Update these lines:\n${
+      `Every deno install and deno cache in a Dockerfile must retry twice, each attempt limited to five minutes (\`timeout 300 <cmd> || { sleep 10; timeout 300 <cmd>; } || { sleep 30; timeout 300 <cmd>; }\`) so a dropped or hung JSR or npm download does not fail the build. Update these lines:\n${
         unretried.join(`\n`)
       }`,
     )
@@ -252,24 +260,30 @@ Deno.test(`every deno install and deno cache in every Dockerfile tries three tim
 
 Deno.test(`a deno install or deno cache is unretried without two identical fallback attempts`, () => {
   expect(unretriedInstalls(`
-    RUN deno cache --frozen apps/healthcheck.ts
-    RUN deno install --frozen
-    RUN deno cache --frozen apps/healthcheck.ts || { sleep 10; deno cache --frozen apps/healthcheck.ts; }
-    RUN deno cache --frozen a.ts || { sleep 10; deno cache a.ts; } || { sleep 30; deno cache --frozen a.ts; }
-    RUN echo hi && deno cache --frozen a.ts || { sleep 10; deno cache --frozen a.ts; } || { sleep 30; deno cache --frozen a.ts; }
-    RUN deno cache --frozen a.ts; true || { sleep 10; deno cache --frozen a.ts; true; } || { sleep 30; deno cache --frozen a.ts; true; }
-    RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
-    RUN deno cache --frozen apps/healthcheck.ts \\
-      || { sleep 10; deno cache --frozen apps/healthcheck.ts; } \\
-      || { sleep 30; deno cache --frozen apps/healthcheck.ts; }
+    RUN timeout 300 deno cache --frozen apps/healthcheck.ts
+    RUN timeout 300 deno install --frozen
+    RUN timeout 300 deno cache --frozen apps/healthcheck.ts || { sleep 10; timeout 300 deno cache --frozen apps/healthcheck.ts; }
+    RUN timeout 300 deno cache --frozen a.ts || { sleep 10; timeout 300 deno cache a.ts; } || { sleep 30; timeout 300 deno cache --frozen a.ts; }
+    RUN echo hi && timeout 300 deno cache --frozen a.ts || { sleep 10; timeout 300 deno cache --frozen a.ts; } || { sleep 30; timeout 300 deno cache --frozen a.ts; }
+    RUN timeout 300 deno cache --frozen a.ts; true || { sleep 10; timeout 300 deno cache --frozen a.ts; true; } || { sleep 30; timeout 300 deno cache --frozen a.ts; true; }
+    RUN deno i --frozen || { sleep 10; deno i --frozen; } || { sleep 30; deno i --frozen; }
+    RUN timeout 300 deno i --frozen || { sleep 10; deno i --frozen; } || { sleep 30; timeout 300 deno i --frozen; }
+    RUN timeout 600 deno i --frozen || { sleep 10; timeout 600 deno i --frozen; } || { sleep 30; timeout 600 deno i --frozen; }
+    RUN timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+    RUN timeout 300 deno cache --frozen apps/healthcheck.ts \\
+      || { sleep 10; timeout 300 deno cache --frozen apps/healthcheck.ts; } \\
+      || { sleep 30; timeout 300 deno cache --frozen apps/healthcheck.ts; }
     # RUN deno cache --frozen ignored.ts
   `)).toEqual([
-    `deno cache --frozen apps/healthcheck.ts`,
-    `deno install --frozen`,
-    `deno cache --frozen apps/healthcheck.ts || { sleep 10; deno cache --frozen apps/healthcheck.ts; }`,
-    `deno cache --frozen a.ts || { sleep 10; deno cache a.ts; } || { sleep 30; deno cache --frozen a.ts; }`,
-    `echo hi && deno cache --frozen a.ts || { sleep 10; deno cache --frozen a.ts; } || { sleep 30; deno cache --frozen a.ts; }`,
-    `deno cache --frozen a.ts; true || { sleep 10; deno cache --frozen a.ts; true; } || { sleep 30; deno cache --frozen a.ts; true; }`,
+    `timeout 300 deno cache --frozen apps/healthcheck.ts`,
+    `timeout 300 deno install --frozen`,
+    `timeout 300 deno cache --frozen apps/healthcheck.ts || { sleep 10; timeout 300 deno cache --frozen apps/healthcheck.ts; }`,
+    `timeout 300 deno cache --frozen a.ts || { sleep 10; timeout 300 deno cache a.ts; } || { sleep 30; timeout 300 deno cache --frozen a.ts; }`,
+    `echo hi && timeout 300 deno cache --frozen a.ts || { sleep 10; timeout 300 deno cache --frozen a.ts; } || { sleep 30; timeout 300 deno cache --frozen a.ts; }`,
+    `timeout 300 deno cache --frozen a.ts; true || { sleep 10; timeout 300 deno cache --frozen a.ts; true; } || { sleep 30; timeout 300 deno cache --frozen a.ts; true; }`,
+    `deno i --frozen || { sleep 10; deno i --frozen; } || { sleep 30; deno i --frozen; }`,
+    `timeout 300 deno i --frozen || { sleep 10; deno i --frozen; } || { sleep 30; timeout 300 deno i --frozen; }`,
+    `timeout 600 deno i --frozen || { sleep 10; timeout 600 deno i --frozen; } || { sleep 30; timeout 600 deno i --frozen; }`,
   ])
 })
 
@@ -298,25 +312,53 @@ Deno.test("the website's production image fetches esbuild in three attempts righ
   expect(lines[build - 1]).toBe(`${RETRIED_ESBUILD_FETCH} && rm /tmp/esbuild-fetch.js`)
 })
 
-Deno.test("every deno install of the Woodpecker pipelines tries three times, like the images", async () => {
-  const commands: string[] = []
+/** The shell lines of every step of a pipeline, comments dropped, by step name. */
+async function stepLines(file: string): Promise<[step: string, lines: string[]][]> {
+  const { steps } = parse(await read(`.woodpecker/${file}`)) as {
+    steps: Record<string, { commands?: string[] }>
+  }
+  return Object.entries(steps).map(([step, { commands = [] }]) => [
+    step,
+    commands.flatMap((block) => block.split(`\n`)).map((line) => line.trim())
+      .filter((line) => line !== `` && !line.startsWith(`#`)),
+  ])
+}
+
+Deno.test("every deno install and deno cache of the Woodpecker pipelines tries three times, like the images", async () => {
+  const seen: string[] = []
+  const bad: string[] = []
   for await (const entry of Deno.readDir(`${ROOT}.woodpecker`)) {
     if (!/\.yml(\.example)?$/.test(entry.name)) continue
-    const text = await read(`.woodpecker/${entry.name}`)
-    for (const line of text.split(`\n`)) {
-      const command = /^\s*-\s+(.*\bdeno (?:install|i)\b.*)$/.exec(line)?.[1]
-      // An attempt's five-minute deadline does not change how often the install is tried.
-      if (command) commands.push(`${entry.name}: ${command.replaceAll(`timeout 300 deno`, `deno`)}`)
+    for (const [step, lines] of await stepLines(entry.name)) {
+      for (const line of lines.filter((line) => /\bdeno\s+(install|i|cache)\b/.test(line))) {
+        seen.push(`${entry.name}/${step}`)
+        const run = `RUN ${line}`
+        if (unretriedInstalls(run).length + unfrozenInstalls(run).length > 0) {
+          bad.push(`${entry.name}/${step}: ${line}`)
+        }
+      }
     }
   }
-  // ci.yml's install step, at least, must be there to be checked.
-  expect(commands.some((line) => line.startsWith(`ci.yml: `))).toBe(true)
+  // ci.yml's install step and the Android step's block, at least, must be there to be checked.
+  expect(seen).toEqual(expect.arrayContaining([`ci.yml/install`, `ci.yml/android`]))
   expect(
-    commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`)),
-    `Every deno install of a Woodpecker pipeline tries three times, as the images do (docs/woodpecker-ci-setup.md); replace each command below with: ${
-      RETRIED_INSTALL.slice(4)
-    }`,
+    bad,
+    `Every deno install and deno cache of a Woodpecker pipeline runs with --frozen and tries three times, five minutes each, as the images do (docs/woodpecker-ci-setup.md); write each line below as \`timeout 300 <cmd> || { sleep 10; timeout 300 <cmd>; } || { sleep 30; timeout 300 <cmd>; }\`.`,
   ).toEqual([])
+})
+
+Deno.test("the Android step fetches the Gradle distribution in three limited attempts before its one build", async () => {
+  const lines = (await stepLines(`ci.yml`)).find(([step]) => step === `android`)![1]
+  const fetch = `./gradlew --version --no-daemon`
+  const attempts =
+    `timeout 300 ${fetch} || { sleep 10; timeout 300 ${fetch}; } || { sleep 30; timeout 300 ${fetch}; }`
+  const builds = lines.filter((line) => line.includes(`assembleDebug`))
+  expect(builds, `In .woodpecker/ci.yml, build the APK once: a failed build is not retried.`)
+    .toEqual([`./gradlew assembleDebug --no-daemon`])
+  expect(
+    lines.slice(0, lines.indexOf(builds[0])),
+    `In .woodpecker/ci.yml's android step, download Gradle before the build with: ${attempts}`,
+  ).toContain(attempts)
 })
 
 Deno.test(`every apk add in every Dockerfile tries three times`, async () => {
@@ -329,7 +371,7 @@ Deno.test(`every apk add in every Dockerfile tries three times`, async () => {
   }
   if (unretried.length > 0) {
     throw new Error(
-      `Every apk add in a Dockerfile must retry twice (\`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\`) so a transient DNS or mirror error does not fail the build. Update these lines:\n${
+      `Every apk add in a Dockerfile must retry twice, each attempt limited to five minutes (\`timeout 300 <cmd> || { sleep 10; timeout 300 <cmd>; } || { sleep 30; timeout 300 <cmd>; }\`) so a transient or hung DNS or mirror does not fail the build. Update these lines:\n${
         unretried.join(`\n`)
       }`,
     )
@@ -346,31 +388,37 @@ Deno.test(`every apk add in every Dockerfile tries three times`, async () => {
 
 Deno.test(`an apk add is unretried without two identical fallback attempts`, () => {
   expect(unretriedApkAdds(`
-    RUN apk add --no-cache vips-tools
-    RUN apk add --no-cache curl || { sleep 10; apk add --no-cache curl; }
-    RUN apk add --no-cache a b || { sleep 10; apk add --no-cache a; } || { sleep 30; apk add --no-cache a b; }
-    RUN echo hi && apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }
-    RUN apk add --no-cache vips-tools vips-heif \\
-      || { sleep 10; apk add --no-cache vips-tools vips-heif; } \\
-      || { sleep 30; apk add --no-cache vips-tools vips-heif; }
-    RUN apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }
+    RUN timeout 300 apk add --no-cache vips-tools
+    RUN timeout 300 apk add --no-cache curl || { sleep 10; timeout 300 apk add --no-cache curl; }
+    RUN timeout 300 apk add --no-cache a b || { sleep 10; timeout 300 apk add --no-cache a; } || { sleep 30; timeout 300 apk add --no-cache a b; }
+    RUN echo hi && timeout 300 apk add --no-cache curl || { sleep 10; timeout 300 apk add --no-cache curl; } || { sleep 30; timeout 300 apk add --no-cache curl; }
+    RUN apk add --no-cache git || { sleep 10; apk add --no-cache git; } || { sleep 30; apk add --no-cache git; }
+    RUN timeout 300 apk add --no-cache git || { sleep 10; timeout 300 apk add --no-cache git; } || { sleep 30; apk add --no-cache git; }
+    RUN timeout 600 apk add --no-cache git || { sleep 10; timeout 600 apk add --no-cache git; } || { sleep 30; timeout 600 apk add --no-cache git; }
+    RUN timeout 300 apk add --no-cache vips-tools vips-heif \\
+      || { sleep 10; timeout 300 apk add --no-cache vips-tools vips-heif; } \\
+      || { sleep 30; timeout 300 apk add --no-cache vips-tools vips-heif; }
+    RUN timeout 300 apk add --no-cache curl || { sleep 10; timeout 300 apk add --no-cache curl; } || { sleep 30; timeout 300 apk add --no-cache curl; }
     # RUN apk add --no-cache ignored
   `)).toEqual([
-    `apk add --no-cache vips-tools`,
-    `apk add --no-cache curl || { sleep 10; apk add --no-cache curl; }`,
-    `apk add --no-cache a b || { sleep 10; apk add --no-cache a; } || { sleep 30; apk add --no-cache a b; }`,
-    `echo hi && apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }`,
+    `timeout 300 apk add --no-cache vips-tools`,
+    `timeout 300 apk add --no-cache curl || { sleep 10; timeout 300 apk add --no-cache curl; }`,
+    `timeout 300 apk add --no-cache a b || { sleep 10; timeout 300 apk add --no-cache a; } || { sleep 30; timeout 300 apk add --no-cache a b; }`,
+    `echo hi && timeout 300 apk add --no-cache curl || { sleep 10; timeout 300 apk add --no-cache curl; } || { sleep 30; timeout 300 apk add --no-cache curl; }`,
+    `apk add --no-cache git || { sleep 10; apk add --no-cache git; } || { sleep 30; apk add --no-cache git; }`,
+    `timeout 300 apk add --no-cache git || { sleep 10; timeout 300 apk add --no-cache git; } || { sleep 30; apk add --no-cache git; }`,
+    `timeout 600 apk add --no-cache git || { sleep 10; timeout 600 apk add --no-cache git; } || { sleep 30; timeout 600 apk add --no-cache git; }`,
   ])
 })
 
 /** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
 const RETRIED_INSTALL =
-  `RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }`
+  `RUN timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }`
 
 /** Bundles one small file to download esbuild before the build: three attempts, as the install. */
 const ESBUILD_FETCH = `deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts`
 const RETRIED_ESBUILD_FETCH =
-  `RUN ${ESBUILD_FETCH} || { sleep 10; ${ESBUILD_FETCH}; } || { sleep 30; ${ESBUILD_FETCH}; }`
+  `RUN timeout 300 ${ESBUILD_FETCH} || { sleep 10; timeout 300 ${ESBUILD_FETCH}; } || { sleep 30; timeout 300 ${ESBUILD_FETCH}; }`
 
 /** The images of the API on Node and Bun. */
 const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.bun"]

@@ -128,11 +128,11 @@ steps:
     # the same time, and two installs into one node_modules would write the same files at once.
     # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git. A
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
-    # the run; every attempt keeps `--frozen`.
+    # the run; every attempt keeps `--frozen` and stops after five minutes.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: []
     commands:
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
 
   audit:
     # Fails when a package locked in deno.lock has a known advisory (#495), beside `install`: it
@@ -478,7 +478,9 @@ steps:
     # The step lives here, not in a workflow of its own, so the `[WIP]` rule and the
     # `pull_request_metadata` twins at the top hold for it without a copy, and a red build blocks
     # the merge through `ci/woodpecker/pr/ci`. A pull request builds it only when it changes the
-    # app, the task (deno.jsonc) or this file; a push to `main` always does.
+    # app, the task (deno.jsonc) or this file; a push to `main` always does. Unlike the task, the
+    # install and the Gradle distribution download are tried three times, five minutes each, so one
+    # dropped download does not fail the run; the build runs once, so a failed build is not retried.
     image: ghcr.io/cirruslabs/android-sdk:36@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31
     when:
       - event: pull_request
@@ -508,9 +510,10 @@ steps:
           links=$(find apps -type l -print -quit)
           test -z "$links"
           cd apps/android
-          deno install --frozen
+          timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
           deno run -A npm:@capacitor/cli@8.6.3 sync android
           cd android
+          timeout 300 ./gradlew --version --no-daemon || { sleep 10; timeout 300 ./gradlew --version --no-daemon; } || { sleep 30; timeout 300 ./gradlew --version --no-daemon; }
           ./gradlew assembleDebug --no-daemon
           echo 'APK: apps/android/android/app/build/outputs/apk/debug/app-debug.apk'
     depends_on: [install]
