@@ -106,6 +106,7 @@ AuthScreen.codeDescription	c307f88d59efd625
 AuthScreen.codeFailed	04de34072c93097a
 AuthScreen.codeHint	c8880d111c448d83
 AuthScreen.codeTitle	62fd9988e2dff052
+AuthScreen.connectSignIn	8cf4e1a0780afd7f
 AuthScreen.continue	31fbef162594de01
 AuthScreen.continueWith	9fa94be7fa6aace0
 AuthScreen.createAccount	798ca2ce18bf2038

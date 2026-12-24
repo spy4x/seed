@@ -21,7 +21,11 @@ import { ApiTokenAccess, ApiTokenError, type ApiTokenErrorCode } from "@domain/a
 import type { Actor } from "@domain/identity"
 import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { APIContext } from "../_types.ts"
-import type { MessageConstructor, TokenNeed } from "../cqrs/token-scope.ts"
+import {
+  ApiTokenReadOnlyError,
+  type MessageConstructor,
+  type TokenNeed,
+} from "../cqrs/token-scope.ts"
 import {
   codeForStatus,
   errorResponse,
@@ -90,8 +94,17 @@ export interface TokenMcpTool {
 export interface TokenApiDependencies extends TokenApiBuses {
   /** The live token a request presents, or `null`. Reads the database on every call. */
   authenticate(c: Context, presented: string | undefined): Promise<LiveApiToken | null>
-  /** Audits that a live token was refused for its scope, within the audit budget. Never throws. */
-  auditRefusal(c: Context, tokenId: string, reason: "scope"): Promise<void>
+  /**
+   * The approval behind the OAuth access token a request presents, as a live token, or `null`. Only
+   * `/mcp` asks, after {@link TokenApiDependencies.authenticate} knew no such token. Throws when
+   * the store fails.
+   */
+  authenticateGrant(c: Context, presented: string | undefined): Promise<LiveApiToken | null>
+  /**
+   * Audits that a live token was refused for its scope, or an approval for its app's narrower scope
+   * alone, within the audit budget. Never throws.
+   */
+  auditRefusal(c: Context, tokenId: string, reason: "scope" | "read-scope"): Promise<void>
   /**
    * Spent per client address only by a request without a live token, so guessing costs a budget
    * and a live token never meets it. See {@link refuseWithoutToken}.
@@ -132,9 +145,10 @@ const TOKEN_ERRORS: Record<ApiTokenErrorCode, { status: ContentfulStatusCode; me
 
 /**
  * The API for personal tokens, mounted at `/api/v1` whatever `NOTES` says: the only routes that
- * accept one, and the only thing they accept. A session cookie is ignored here, and a token is
- * ignored everywhere else, so a token can never reach an account action (password, address,
- * deletion, sessions, tokens). Send it as `Authorization: Bearer tpl_…`.
+ * accept one, and the only thing they accept, except that `/mcp` takes an OAuth token too. A session
+ * cookie is ignored here, and a token is ignored everywhere else, so a token can never reach an
+ * account action (password, address, deletion, sessions, tokens). Send it as
+ * `Authorization: Bearer tpl_…`.
  *
  * This is the shell; its routes come from `resources` (`features/token-api-resources.ts`), and a
  * path none of them serves answers 404 to a live token. Each request dispatches the same messages
@@ -147,7 +161,8 @@ const TOKEN_ERRORS: Record<ApiTokenErrorCode, { status: ContentfulStatusCode; me
  *
  * `POST /mcp` serves the resources' MCP tools (docs/mcp.md) behind the same token lookup, rate
  * limits and refusal audit: a tool dispatches the same messages with the same actor, and its
- * errors become the tool's error result in the same words.
+ * errors become the tool's error result in the same words. An OAuth access token issued for it acts
+ * as the approval it belongs to; the other routes refuse one as unknown.
  *
  * The token is read first. A request without a live token spends its address's budget
  * (`limitByIp`) and gets 429 once that is spent; a live token spends only its own (`limitByToken`),
@@ -163,29 +178,44 @@ export function createTokenApiRoute(
   const answer: ErrorAnswer = async (c, error, otherwise) => {
     const token = c.get("apiToken")
     if (token && error instanceof ApiTokenError && error.code === "TOKEN_SCOPE") {
-      await dependencies.auditRefusal(c, token.id, "scope")
+      const readScope = token.readScope && error instanceof ApiTokenReadOnlyError
+      await dependencies.auditRefusal(c, token.id, readScope ? "read-scope" : "scope")
     }
     return error instanceof ApiTokenError ? tokenErrorResponse(c, error) : otherwise(c, error)
   }
   const onError = (otherwise: ResourceErrorResponse): ErrorHandler<TokenApiContext> => {
     return (error, c) => answer(c, error, otherwise)
   }
+  /** Lets a request through with the live token `authenticate` answers, or refuses it. */
+  const accept = (
+    authenticate: TokenApiDependencies["authenticate"],
+  ): MiddlewareHandler<TokenApiContext> =>
+  async (c, next) => {
+    const token = await authenticate(c, bearerTokenFromHeaders(c.req.raw.headers))
+    if (!token) {
+      return await refuseWithoutToken(c, dependencies.limitByIp, () => {
+        c.header("WWW-Authenticate", `Bearer realm="api"`)
+        return tokenErrorResponse(c, new ApiTokenError("TOKEN_INVALID", "No live token"))
+      })
+    }
+    c.set("apiToken", token)
+    return await next()
+  }
   const mcp = createTokenMcpServer(dependencies, resources, answer)
   const app = new Hono<TokenApiContext>()
     .onError(onError(unhandledErrorResponse))
-    .use(async (c, next) => {
-      const token = await dependencies.authenticate(c, bearerTokenFromHeaders(c.req.raw.headers))
-      if (!token) {
-        return await refuseWithoutToken(c, dependencies.limitByIp, () => {
-          c.header("WWW-Authenticate", `Bearer realm="api"`)
-          return tokenErrorResponse(c, new ApiTokenError("TOKEN_INVALID", "No live token"))
-        })
-      }
-      c.set("apiToken", token)
-      return await next()
-    })
+    // Before the routes' own check, and answering every request itself: only this path takes a grant.
+    .all(
+      `/mcp`,
+      accept(async (c, presented) =>
+        await dependencies.authenticate(c, presented) ??
+          await dependencies.authenticateGrant(c, presented)
+      ),
+      dependencies.limitByToken,
+      (c) => serveMcp(c, mcp),
+    )
+    .use(accept(dependencies.authenticate))
     .use(dependencies.limitByToken)
-    .all(`/mcp`, (c) => serveMcp(c, mcp))
   for (const resource of resources) {
     // A Hono app's own `onError` answers for the routes it mounts: each resource's errors are its.
     app.route(

@@ -1132,6 +1132,13 @@ services:
       - 'traefik.http.routers.assetlinks-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.middlewares.api-prefix-${PROJECT}.addprefix.prefix=/api'
       - 'traefik.http.routers.assetlinks-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}'
+      # Where an app that connects over OAuth looks for the server: the paths of
+      # libs/platform/oauth-paths.ts go to the API in the same way.
+      - 'traefik.http.routers.oauth-${PROJECT}.rule=Host(`${DOMAIN}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))'
+      - 'traefik.http.routers.oauth-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.oauth-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.oauth-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.routers.oauth-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}'
     networks:
       - default
       - proxy
@@ -1457,6 +1464,14 @@ services:
       - "traefik.http.routers.admin-api-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.admin-api-${PROJECT}.service=api-${PROJECT}"
       - "traefik.http.routers.admin-api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}"
+      # The OAuth paths are the app host's alone. Here they reach the API too, whose host gate
+      # answers 404, instead of the admin app's page. Not part of the API's own `oauth` router: an
+      # empty ADMIN_DOMAIN would break that whole rule.
+      - "traefik.http.routers.admin-oauth-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.priority=1000"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.entrypoints=web"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.service=api-${PROJECT}"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}"
       - "traefik.docker.network=proxy"
     networks:
       - default

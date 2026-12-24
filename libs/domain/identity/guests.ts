@@ -188,6 +188,8 @@ export const GUEST_ANSWERS = {
   expired: "This choice has timed out. Add the sign-in method again.",
   unavailable: "That account cannot be signed in to right now.",
   notMoved: "The groups could not be moved. Your guest account was not changed. Try again.",
+  alreadyMember:
+    "That account is already a member of one of your groups, so your groups cannot be moved. Your guest account was not changed. Leave that group with the other account, then try again.",
   wrongWord: `Type "${GUEST_DELETE_WORD}" to confirm.`,
   notGuest: "Only a guest account can be deleted this way.",
 } as const

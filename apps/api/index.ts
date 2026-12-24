@@ -32,6 +32,7 @@ import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
+import { createMcpGrants } from "./services/mcp-grants.ts"
 import { createMcpOptions, tokenApiResources } from "./services/token-api.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
@@ -486,7 +487,8 @@ mountFeatureRoutes(app, {
   notes: config.notes,
   remindGuest: (userId, kind) => signIn.guests.remind(userId, kind),
 })
-// The only routes that accept a token, and they accept nothing else. On whatever NOTES says: the
+// The only routes that accept a token, and they accept nothing else; `/v1/mcp` takes a personal
+// token or an OAuth grant. On whatever NOTES says: the
 // resource list (`features/token-api-resources.ts`) leaves the notes' routes out while they are off.
 app.route(
   "/v1",
@@ -494,6 +496,7 @@ app.route(
     commandBus,
     queryBus,
     authenticate: (c, presented) => apiTokens.authenticate(c, presented),
+    authenticateGrant: createMcpGrants({ sql, tokens: apiTokens, webAppUrl: config.webAppUrl }),
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
     ...mcpOptions,
   }, tokenApiResources),

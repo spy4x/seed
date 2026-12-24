@@ -9,7 +9,7 @@ import {
   type WaitingPasswordSignUp,
 } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { AuthCard, providerStartPath } from "./auth-screen.tsx"
+import { AuthCard, providerStartPath, SignedInCard } from "./auth-screen.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, SCREEN_PATHS, withNext } from "./progressive.tsx"
 import { CodeSentence, CodeStep } from "./sign-in-code-screen.tsx"
@@ -68,16 +68,7 @@ export function SignUpCodeScreen(props: SignUpCodeScreenProps): JSX.Element {
   const t = useAppText()
 
   if (isSignedIn && !exists) {
-    return (
-      <AuthCard
-        title={t.t(`AuthScreen.signedInTitle`)}
-        description={t.t(`AuthScreen.signedInText`)}
-      >
-        <Button href={SCREEN_PATHS.profile} navigate={navigate} class="w-full">
-          {t.t(`AuthScreen.openProfile`)}
-        </Button>
-      </AuthCard>
-    )
+    return <SignedInCard next={next} navigate={navigate} />
   }
   if (exists) return <AccountExists {...props} account={exists} />
   if (pending === undefined) {

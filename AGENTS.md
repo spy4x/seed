@@ -10,6 +10,7 @@ the line in `CLAUDE.md` that names it.
 
 ```sh
 deno task check                       # lint, fmt, types and every unit test
+deno task guards                      # the fast checks that read the whole repository
 deno task fix                         # lint and fmt fixes
 deno task dev                         # the development stack in compose
 deno task e2e:local e2e/notes.e2e.ts  # one browser spec, on a stack of its own
@@ -17,7 +18,8 @@ deno task e2e:mpa mvp.mpa.ts          # one MPA spec (e2e/mpa), which e2e:local 
 deno task test libs/ui/notes.test.tsx # one test file, with its group's grants
 ```
 
-[docs/development.md](docs/development.md) lists every task.
+[docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
+merge of `main`, before review.
 
 To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
 and run the task, such as `deno task mpa:build`:
