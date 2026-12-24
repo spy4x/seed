@@ -54,9 +54,9 @@ const unknown = await mintApiToken(KEY, `tpu_`)
 const personal = await mintApiToken(KEY)
 
 /**
- * The API as `mount.ts` builds it around these routes: the admin host gate, the upload routes at
- * `/admin/blog`, then the operator area with a stand-in module and the approval routes. `session`
- * is what `parseAuth` would leave from the request's cookie. The token lookup is the real one over
+ * The API as `index.ts` and `mount.ts` build it around these routes: the admin host gate, the upload
+ * routes at `/admin/blog`, then the operator area with a stand-in module and the approval routes.
+ * one over a fake table.
  * a fake table.
  */
 function buildApp(session: APIContext["Variables"]["auth"] = null) {
