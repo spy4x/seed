@@ -154,6 +154,11 @@ export interface AuthScreenProps {
    */
   guest?: boolean
   /**
+   * An app's approval (`next`) sent a signed-in person back, so the form asks them to sign in
+   * again. Default: false.
+   */
+  signInAgain?: boolean
+  /**
    * Only invited people may sign up on this server (`SIGN_UP=invite`). Without an invitation in
    * `next`, sign-in drops "Create an account" for a line saying so, and sign-up draws that line
    * with the way back to sign-in instead of a form that could only fail. With one, both screens
@@ -289,7 +294,7 @@ export function AuthCard(
               tabIndex={focusTitle ? -1 : undefined}
               // Focus lands here from code (`focusTitle` or the route announcer), never from Tab,
               // so the heading draws no ring: the browser's outline would look like a control.
-              class="text-xl font-semibold focus:outline-hidden"
+              class="text-xl font-semibold wrap-anywhere focus:outline-hidden"
             >
               {title}
             </h1>
@@ -357,6 +362,7 @@ export function AuthScreen(
     passkeyBusy = false,
     passkeyAutofill = false,
     guest: guestOn = false,
+    signInAgain = false,
     inviteOnly = false,
     onEmailLink,
     botCheck,
@@ -366,12 +372,14 @@ export function AuthScreen(
 ): JSX.Element {
   const t = useAppText()
   const invited = screen !== "one-time-code" && isInvitationPath(next)
-  // The API refuses a guest whenever sign-up needs an invitation.
-  const guest = guestOn && !inviteOnly
+  const connecting = isApprovalPath(next)
+  // The API refuses a guest whenever sign-up needs an invitation, and an app's approval asks for a
+  // password, which a guest has not got.
+  const guest = guestOn && !inviteOnly && !connecting
   // Sign-up that would only be refused: the screens hide it and say why.
   const closed = inviteOnly && !invited
   const copy = invited ? { ...COPY[screen], ...INVITED_COPY[screen as AuthMode] } : COPY[screen]
-  const connecting = screen === "sign-in" && isApprovalPath(next)
+  const connectLine = signInAgain ? `AuthScreen.connectAgain` : `AuthScreen.connectSignIn`
   // What the login field holds, as typed: the link button sends it.
   const login = useRef(defaultLogin ?? "")
   const honeypot = useHoneypot()
@@ -385,11 +393,11 @@ export function AuthScreen(
         description={t.t(`AuthScreen.noCodeText`)}
       >
         <Button
-          href={isApprovalPath(next) ? withNext(SCREEN_PATHS.signIn, next) : SCREEN_PATHS.profile}
+          href={connecting ? withNext(SCREEN_PATHS.signIn, next) : SCREEN_PATHS.profile}
           navigate={navigate}
           class="w-full"
         >
-          {t.t(isApprovalPath(next) ? `AuthScreen.continue` : `AuthScreen.openProfile`)}
+          {t.t(connecting ? `AuthScreen.continue` : `AuthScreen.openProfile`)}
         </Button>
       </AuthCard>
     )
@@ -460,8 +468,8 @@ export function AuthScreen(
     <AuthCard
       title={t.t(copy.title)}
       description={t.t(
-        connecting
-          ? `AuthScreen.connectSignIn`
+        connecting && screen !== "one-time-code"
+          ? screen === "sign-up" ? `AuthScreen.connectSignUp` : connectLine
           : tryFirst
           ? `AuthScreen.tryFirst`
           : copy.description,

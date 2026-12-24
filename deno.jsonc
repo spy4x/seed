@@ -232,6 +232,10 @@
       "command": "deno run -N -E -R ./apps/worker/operator-create.ts",
       "description": "Creates an administrator with a password typed at a prompt, or makes a person one (docs/operator-access.md)"
     },
+    "approval:css": {
+      "command": "deno run --allow-env=NODE_ENV --allow-write=apps/api/services/approval-page-css.ts infra/scripts/approval-css.tsx",
+      "description": "Writes the styles of the page at /authorize, after its screen or the theme changed"
+    },
     "i18n:stamp": {
       "command": "deno run -R=i18n -W=i18n i18n/stamp.ts",
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
@@ -575,6 +579,9 @@
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
+    // Compiles the styles of the approval page the API draws (infra/scripts/approval-css.ts); the
+    // same version as the apps.
+    "tailwindcss": "npm:tailwindcss@4.1.18",
     "@preact/signals-core": "npm:@preact/signals-core@1.12.1",
 
     // shared

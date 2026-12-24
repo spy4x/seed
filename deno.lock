@@ -2456,6 +2456,7 @@
       "npm:preact-render-to-string@6.7.0",
       "npm:preact@10.29.8",
       "npm:source-map-js@1.2.2",
+      "npm:tailwindcss@4.1.18",
       "npm:wouter-preact@3.9.0"
     ],
     "packageJson": {

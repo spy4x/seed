@@ -61,6 +61,7 @@ const COOKIE_SECRET = "integration-test-only-cookie-secret-0123456789"
 const TOKEN_KEY = "integration-test-only-api-token-key-0123456789"
 const PASSWORD = "Passw0rd!"
 const WEB_APP_URL = "https://app.example.com"
+const RESOURCE_METADATA_URL = `${WEB_APP_URL}/.well-known/oauth-protected-resource/api/v1/mcp`
 const API = "http://app.example.com/api"
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
@@ -180,6 +181,7 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
     createTokenApiRoute({
       authenticate: (c, presented) => tokens.authenticate(c, presented),
       authenticateGrant: createMcpGrants({ sql, tokens, webAppUrl: WEB_APP_URL }),
+      resourceMetadataUrl: RESOURCE_METADATA_URL,
       commandBus: commands,
       queryBus: queries,
       limitByIp: passThrough,
@@ -406,7 +408,9 @@ Deno.test("a revoked or an expired token gets 401 from the MCP endpoint", async 
     for (const secret of [revoked.secret, expiring.secret]) {
       const refused = await mcp(app, secret, "tools/list")
       expect(refused.status).toBe(401)
-      expect(refused.headers.get("www-authenticate")).toBe(`Bearer realm="api"`)
+      expect(refused.headers.get("www-authenticate")).toBe(
+        `Bearer resource_metadata="${RESOURCE_METADATA_URL}"`,
+      )
     }
   })
 })
@@ -469,9 +473,12 @@ async function audited(sql: postgres.Sql, userId: number, eventType: AuthAuditEv
   return rows.map(({ identifier }) => identifier)
 }
 
-async function expectTokenInvalid(response: Response): Promise<void> {
+async function expectTokenInvalid(
+  response: Response,
+  challenge = `resource_metadata="${RESOURCE_METADATA_URL}"`,
+): Promise<void> {
   expect(response.status).toBe(401)
-  expect(response.headers.get("www-authenticate")).toBe(`Bearer realm="api"`)
+  expect(response.headers.get("www-authenticate")).toBe(`Bearer ${challenge}`)
   expect(await response.json()).toMatchObject({ error: { reason: "TOKEN_INVALID" } })
 }
 
@@ -693,12 +700,12 @@ Deno.test("an OAuth token is refused on the REST routes, where a personal token 
     const personal = await createToken(app, ada)
     const grant = await approveOAuthClient(app.sql, ada)
     expect((await mcp(app, grant.secret, "tools/list")).status).toBe(200)
-    await expectTokenInvalid(await listNotes(app, ada.groupId, grant.secret))
+    await expectTokenInvalid(await listNotes(app, ada.groupId, grant.secret), `realm="api"`)
     // The path is matched by the router, so nothing under it or near it is the endpoint.
     const near = await app.app.request(`${API}/v1/mcp/notes`, {
       headers: { authorization: `Bearer ${grant.secret}` },
     })
-    await expectTokenInvalid(near)
+    await expectTokenInvalid(near, `realm="api"`)
 
     expect((await mcp(app, personal.secret, "tools/list")).status).toBe(200)
     expect((await listNotes(app, ada.groupId, personal.secret)).status).toBe(200)

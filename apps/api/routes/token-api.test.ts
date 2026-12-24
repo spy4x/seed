@@ -21,6 +21,7 @@ import {
   OWNER,
   PING_RESOURCE,
   READER,
+  RESOURCE_METADATA_URL,
   tokenApiAppOn,
   TOKENS,
   VIEWER_WRITER,
@@ -418,7 +419,9 @@ describe("token API MCP endpoint", () => {
     const { app } = buildApp()
     const response = await mcp(app, undefined, LIST_TOOLS)
     expect(response.status).toBe(401)
-    expect(response.headers.get("www-authenticate")).toBe(`Bearer realm="api"`)
+    expect(response.headers.get("www-authenticate")).toBe(
+      `Bearer resource_metadata="${RESOURCE_METADATA_URL}"`,
+    )
     expect(await errorCode(response)).toBe("TOKEN_INVALID")
   })
 
