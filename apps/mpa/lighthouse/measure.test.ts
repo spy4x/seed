@@ -170,6 +170,9 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
           { code: second, loads: QUIET },
         )
         expect([code, calls]).toEqual([second, [FIRST, `sleep`, SECOND]])
+        expect(lines).toContain(
+          `host load 20 on 16 threads: busy, waiting up to 480 s for it to fall below 16`,
+        )
         expect(lines.filter((line) => line.startsWith(`host load `) && line.includes(`Lighthouse`)))
           .toEqual([
             `host load ${loads.at(-1)} on 16 threads after Lighthouse, peak ${Math.max(...loads)}`,
