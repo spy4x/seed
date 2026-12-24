@@ -193,8 +193,9 @@ the host with it.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
   reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
   scripts, the manifests and the lockfile):
-  `deno task e2e:local --smoke --max-failures=3`, the script a developer runs, against the Postgres
-  and Valkey services (`E2E_SERVICES=environment`). The set is `SMOKE_SPECS` in
+  `deno task e2e:local --smoke --workers=2 --max-failures=3`, the script a developer runs, against
+  the Postgres and Valkey services (`E2E_SERVICES=environment`). It runs two spec files at once, and
+  records no trace. The set is `SMOKE_SPECS` in
   `infra/scripts/e2e-local-plan.ts`: `auth-profile-ws-push.e2e.ts`, `sign-in-next.e2e.ts`,
   `notes.e2e.ts`, `profile-two-tabs.e2e.ts`, `groups-pages.e2e.ts`, `url-filters.e2e.ts` and
   `admin-jobs.e2e.ts`. A pull request that breaks sign-in, the profile, notes, the groups pages or
