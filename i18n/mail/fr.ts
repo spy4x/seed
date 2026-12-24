@@ -121,6 +121,12 @@ export default {
   "AppApprovedMail.data": "Ce qu’elle lit est envoyé à l’entreprise qui la propose.",
   "AppApprovedMail.notYou":
     "Si ce n’était pas vous, révoquez son accès dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API et l’accès de toutes les applications.",
+  "AppCredentialsMail.subject": "Nouveaux identifiants d’application sur votre compte {host}",
+  "AppCredentialsMail.created":
+    "Des identifiants nommés « {name} » ont été créés le {date}. Une application peut s’en servir pour demander l’accès à votre compte. Rien ne peut lire vos données tant que vous ne l’avez pas approuvé.",
+  "AppCredentialsMail.sendsBackTo": "L’application vous renverra vers {host}.",
+  "AppCredentialsMail.notYou":
+    "Si ce n’était pas vous, changez votre mot de passe et supprimez les identifiants dans votre profil.",
   "BillingNoticeMail.paidPlan": "payant",
   "BillingNoticeMail.trialSubject": "Votre essai du forfait {plan} se termine le {date}",
   "BillingNoticeMail.trialWhat":

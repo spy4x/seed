@@ -3,7 +3,11 @@ import { useEffect, useMemo } from "preact/hooks"
 import { useUrlFilters } from "@spy4x/preact-signals/use-url-filters"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { useLocation, useSearch } from "wouter-preact"
-import { canWrite } from "@domain/groups"
+import { canWrite, GroupRole } from "@domain/groups"
+import { GROUP_PATHS } from "@ui/progressive.tsx"
+import { isGuestSession } from "../state/guest.ts"
+import { sellingOn } from "../native-app.ts"
+import { type PlanRefusalSources, usePlanRefusals } from "./plan-refusals.ts"
 import { moveTargetsOf, NotesScreen } from "@ui/notes-screen.tsx"
 import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "@ui/notes-filter.ts"
 import { groupsStore } from "../state/groups.ts"
@@ -34,13 +38,19 @@ const FILTER_PARAMS = ["tag", "match", "author", "mine"]
  * in the address: `?q=`, `?tag=` (repeated, one per tag), `?match=all`, `?author=<userId>`,
  * `?mine=1`, `?sort=created|title` and `?dir=asc|desc`, the last only when it is not the order's
  * own direction. Writing happens on a note's own page, see `NoteEditorView`.
+ *
+ * A plan whose note cap is 0 gets no New note, Import, Restore or Undo of a delete, since each makes
+ * a note; its owner gets "Choose a plan" in the empty list instead, unless the app sells nothing (the
+ * iOS app) or the person is a guest, as on the overview. `planSources` is where that plan is read,
+ * which tests replace.
  */
-export function NotesView() {
+export function NotesView({ planSources }: { planSources?: PlanRefusalSources } = {}) {
   const [path, navigate] = useLocation()
   const t = useAppText()
   const store = notesStore
-  useUndoToast(store)
   const groupId = selectionStore.groupId.value
+  const refused = usePlanRefusals(groupId, planSources)
+  useUndoToast(store, !refused.notes)
   useEffect(() => {
     if (groupId) {
       void store.open(groupId, null)
@@ -140,6 +150,8 @@ export function NotesView() {
   const moveTargets = membership && canWrite(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
     : []
+  const choosePlan = refused.notes && membership?.role === GroupRole.OWNER && sellingOn() &&
+    !isGuestSession()
   return (
     <NotesScreen
       // Under the page header, which comes first on every page: the offline status, then the
@@ -154,9 +166,11 @@ export function NotesView() {
               onReview={(id) => reviewChanges(id, navigate)}
             />
           )}
-          <OnboardingView />
+          <OnboardingView planSources={planSources} />
         </>
       }
+      canCreate={!refused.notes}
+      choosePlanHref={choosePlan && groupId ? GROUP_PATHS.billing(groupId) : null}
       group={membership
         ? { id: membership.id, name: membership.name, canWrite: canWrite(membership.role) }
         : null}

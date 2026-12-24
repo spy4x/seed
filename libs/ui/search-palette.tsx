@@ -108,6 +108,11 @@ export interface SearchPaletteProps {
    * row or command names notes; the tag commands stay.
    */
   notes?: boolean
+  /**
+   * Whether the plan of `currentGroup` lets a note be made; left out, it does. `false` (its note cap
+   * is 0) leaves out every row that makes one, imports included.
+   */
+  newNote?: boolean
   /** Whether files are on; left out, they are. Off, no command uploads a file or exports data. */
   files?: boolean
   /**
@@ -153,6 +158,7 @@ export function paletteContext(
     canInstall: props.canInstall ?? false,
     twoFactor: props.twoFactor ?? false,
     notes: props.notes ?? true,
+    newNote: props.newNote ?? true,
     files: props.files ?? true,
   }
 }

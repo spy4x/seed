@@ -7,6 +7,11 @@ import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import type { TokenApiDependencies } from "../routes/token-api.ts"
 import type { ApiTokens } from "./api-tokens.ts"
 
+/** The address of the MCP endpoint, the one resource an OAuth token is issued for. */
+export function mcpResourceUrl(webAppUrl: string): string {
+  return new URL("/api/v1/mcp", webAppUrl).href
+}
+
 /** Options for {@link createMcpGrants}. */
 export interface McpGrantsOptions {
   /** The API's pool: it holds the approvals and the library's OAuth records. */
@@ -32,7 +37,7 @@ export function createMcpGrants(
 ): TokenApiDependencies["authenticateGrant"] {
   const verifier = createAccessTokenVerifier(new PostgresOAuthStore({ sql }))
   const approvals = apiTokenRows(sql)
-  const resource = new URL("/api/v1/mcp", webAppUrl).href
+  const resource = mcpResourceUrl(webAppUrl)
 
   return async (c, presented) => {
     if (presented === undefined) return null

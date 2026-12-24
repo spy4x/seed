@@ -96,7 +96,8 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     }
   }, [screen])
   const session = sessionState.value
-  const isSignedIn = useApprovalReturn(next, session.user !== null && !session.isMfaRequired)
+  const hasSession = session.user !== null && !session.isMfaRequired
+  const isSignedIn = useApprovalReturn(next, hasSession)
 
   // Passkeys: the button when the browser has them, and the autofill request that waits
   // for a pick in the login field while the sign-in page is open. The server's challenge lives
@@ -281,6 +282,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     <AuthScreen
       screen={screen}
       isSignedIn={isSignedIn}
+      signInAgain={hasSession && !isSignedIn}
       isMfaRequired={session.isMfaRequired}
       busy={busy}
       error={messageText(t, error)}

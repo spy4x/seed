@@ -438,6 +438,7 @@ describe("the API's app", () => {
         createTokenApiRoute({
           authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
           authenticateGrant: () => Promise.resolve(null),
+          resourceMetadataUrl: "https://app.example.com/.well-known/oauth-protected-resource",
           auditRefusal: () => Promise.resolve(),
           commandBus: new CommandBus(),
           queryBus,

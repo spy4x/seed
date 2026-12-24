@@ -170,8 +170,24 @@ describe("AuthScreen copy", () => {
     for (const next of [null, "/notes/abc", "/invite/abc", "/authorizeX?a=1"]) {
       expect(text(<AuthScreen {...authDefaults} next={next} />)).not.toContain(words)
     }
-    expect(text(<AuthScreen {...authDefaults} screen="sign-up" next="/authorize?state=1" />))
-      .not.toContain(words)
+    const signUp = text(
+      <AuthScreen {...authDefaults} guest screen="sign-up" next="/authorize?state=1" />,
+    )
+    expect(signUp).not.toContain(words)
+    expect(signUp).toContain(appEn["AuthScreen.connectSignUp"])
+    // The approval asks for a password, which a guest has not got.
+    expect(signUp).not.toContain(appEn["GuestScreens.tryNow"])
+  })
+
+  it("asks a person the approval sent back to sign in again, without a guest entry", () => {
+    const props = { ...authDefaults, guest: true, next: "/authorize?state=1" }
+    const first = text(<AuthScreen {...props} />)
+    const again = text(<AuthScreen {...props} signInAgain />)
+    expect(first).not.toContain(appEn["GuestScreens.tryWithout"])
+    expect(first).not.toContain(appEn["AuthScreen.connectAgain"])
+    expect(again).toContain(appEn["AuthScreen.connectAgain"])
+    expect(again).not.toContain(appEn["AuthScreen.connectSignIn"])
+    expect(again).not.toContain(appEn["GuestScreens.tryWithout"])
   })
 
   it("names each screen's own failure for an attempt that failed without a message", () => {
