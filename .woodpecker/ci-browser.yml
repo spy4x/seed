@@ -76,9 +76,10 @@ variables:
     - deno.lock
     - package.json
     - .woodpecker/ci-browser.yml
-  # The same for `browser`, without `e2e-local*`, plus the guides in docs/*.md: the website renders
-  # them and e2e/mpa/docs.mpa.ts tests them (a phone-width table, headings, links, code blocks),
-  # and the home page's demo video in media/demo/, which e2e/mpa/features.mpa.ts requests.
+  # The same for `browser`, of `e2e-local*` only the reclaim library its two scripts source, plus
+  # the guides in docs/*.md: the website renders them and e2e/mpa/docs.mpa.ts tests them (a
+  # phone-width table, headings, links, code blocks), and the home page's demo video in
+  # media/demo/, which e2e/mpa/features.mpa.ts requests.
   - &browser_paths
     - apps/**
     - libs/**
@@ -86,6 +87,8 @@ variables:
     - e2e/**
     - docs/*.md
     - media/demo/**
+    - infra/scripts/e2e-local-reclaim.sh
+    - infra/scripts/close-fds.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts

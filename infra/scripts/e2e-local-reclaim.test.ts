@@ -10,18 +10,19 @@ const SCRIPTS = new URL(`.`, import.meta.url).pathname
 const RUN = `template-e2e-local-run`
 const OWNER = `template-e2e-local-owner`
 
-/** A fake `podman`/`docker`: a container or an image is a file of `label=value` lines. */
+/** A fake `podman`/`docker`: a container, image or network is a file of `label=value` lines. */
 const ENGINE = `#!/usr/bin/env bash
 cd "\${0%/*}"
 echo "$*" >>calls
 verb=$1
 [ "$1" != image ] || verb="image-$2"
+[ "$1" != network ] || verb="network-$2"
 [ ! -e "fail-$verb" ] || exit 1
 [ ! -e "hang-$verb" ] || exec sleep 60
 value() { sed -n "s|^$2=||p" "$1"; }
-render() { # <file> <format>
+render() { # <file> <format> <where that kind keeps its labels>
   local out=\${2//'{{.Id}}'/\${1##*/}}
-  while [[ "$out" =~ \\{\\{index\\ .Config.Labels\\ \\"([^\\"]+)\\"\\}\\} ]]; do
+  while [[ "$out" =~ \\{\\{index\\ $3\\ \\"([^\\"]+)\\"\\}\\} ]]; do
     out=\${out/"\${BASH_REMATCH[0]}"/"$(value "$1" "\${BASH_REMATCH[1]}")"}
   done
   echo "$out"
@@ -39,11 +40,16 @@ matching() { # <folder> <filter>
 }
 case "$verb" in
   ps) matching containers "\${@: -1}" ;;
-  inspect) [ -f "containers/$4" ] && render "containers/$4" "$3" ;;
+  inspect) [ -f "containers/$4" ] && render "containers/$4" "$3" .Config.Labels ;;
   rm) [ -f "containers/$4" ] && rm -f "containers/$4" ;;
   image-ls) matching images "\${@: -1}" ;;
-  image-inspect) [ -f "images/$5" ] && render "images/$5" "$4" ;;
+  image-inspect) [ -f "images/$5" ] && render "images/$5" "$4" .Config.Labels ;;
   image-prune) matching images "\${@: -1}" | while read -r id; do rm -f "images/$id"; done ;;
+  network-ls) matching networks "\${@: -1}" ;;
+  network-inspect) [ -f "networks/$5" ] && render "networks/$5" "$4" .Labels ;;
+  # An engine keeps a network a container is still on.
+  network-prune) [ -n "$(matching containers "\${@: -1}")" ] ||
+    matching networks "\${@: -1}" | while read -r id; do rm -f "networks/$id"; done ;;
 esac
 `
 
@@ -79,7 +85,7 @@ container() { # <folder> <id> <run id, or empty> <owner, or empty> [name]
 async function scenario(body: string): Promise<string> {
   const dir = await Deno.makeTempDir()
   try {
-    for (const sub of [`bin/containers`, `bin/images`, `tmp`, `results`]) {
+    for (const sub of [`bin/containers`, `bin/images`, `bin/networks`, `tmp`, `results`]) {
       await Deno.mkdir(`${dir}/${sub}`, { recursive: true })
     }
     for (const [name, text] of [[`engine`, ENGINE], [`timeout`, TIMEOUT]]) {
@@ -131,6 +137,15 @@ e2e_local_reclaim "$DIR/bin/engine" "$DIR/results"
 [ -f "$DIR/bin/images/i1" ] && echo kept || echo removed
 `)
     expect(out, rule(`an image ${name} must be ${result}.`)).toBe(`${result}\n`)
+  })
+
+  Deno.test(`a network ${name} is ${result}`, async () => {
+    const out = await scenario(`
+container networks n1 "${run}" "${owner}"
+e2e_local_reclaim "$DIR/bin/engine" "$DIR/results"
+[ -f "$DIR/bin/networks/n1" ] && echo kept || echo removed
+`)
+    expect(out, rule(`a network ${name} must be ${result}.`)).toBe(`${result}\n`)
   })
 
   Deno.test(`temporary folders ${name} are ${result}`, async () => {
@@ -269,15 +284,43 @@ ls "$DIR/bin/images"
   expect(out, rule(`prune by the finished run's label only.`)).toBe(`live\nunlabelled\n`)
 })
 
+Deno.test(`a finished run's network goes after its container, and the others stay`, async () => {
+  const out = await scenario(`
+container containers c1 "$dead-1" "$E2E_OWNER"
+container networks finished "$dead-1" "$E2E_OWNER"
+container networks live "$$-1" "$E2E_OWNER"
+container networks unlabelled "" ""
+e2e_local_reclaim "$DIR/bin/engine" "$DIR/results"
+ls "$DIR/bin/networks"
+`)
+  expect(out, rule(`prune a finished run's network once its containers are gone.`)).toBe(
+    `live\nunlabelled\n`,
+  )
+})
+
+Deno.test(`an engine whose network ls fails is reported and still leaves folders reclaimed`, async () => {
+  const out = await scenario(`
+mkdir "$TMPDIR/template-e2e-local.abc"
+e2e_local_own "$TMPDIR/template-e2e-local.abc" "$dead-1"
+touch "$DIR/bin/fail-network-ls"
+e2e_local_reclaim "$DIR/bin/engine" "$DIR/results" && echo ok || echo failed
+ls "$TMPDIR"
+`)
+  expect(out, rule(`a network list that fails is reported and stops nothing else.`)).toBe(
+    `failed\n`,
+  )
+})
+
 Deno.test(`each engine call has a deadline, longer to remove and to prune`, async () => {
   const out = await scenario(`
 container containers c1 "$dead-1" "$E2E_OWNER"
 container images i1 "$dead-1" "$E2E_OWNER"
+container networks n1 "$dead-1" "$E2E_OWNER"
 e2e_local_reclaim "$DIR/bin/engine" "$DIR/results"
 tr '\\n' ' ' <"$DIR/bin/deadlines"
 `)
   expect(out, rule(`30 s for a call, 60 s to remove, 120 s to prune.`)).toBe(
-    `30 30 60 30 30 120 `,
+    `30 30 60 30 30 120 30 30 60 `,
   )
 })
 

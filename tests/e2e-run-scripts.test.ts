@@ -14,7 +14,8 @@ const read = (path: string) =>
 /** The script's lines that start Playwright: the root `e2e` task or the website's. */
 async function playwrightLines(path: string): Promise<string[]> {
   return (await read(path)).split(`\n`).filter((line) =>
-    /^deno task (--cwd apps\/mpa )?e2e\b/.test(line)
+    /^(without_inherited_fds env "\$E2E_RUN_MARK=\$RUN_ID" )?deno task (--cwd apps\/mpa )?e2e\b/
+      .test(line)
   )
 }
 

@@ -24,6 +24,8 @@
 # `FRONT_PORT` and `API_PORT` default to 8090 and 8000. `SITE_PORT`, where nginx answers, defaults
 # to 8002 for the container; the installed nginx listens on 8080, as `nginx.conf` says.
 # Arguments go to `playwright test` as they are: `e2e/spa/run.sh --repeat-each 5 preferences`.
+# A killed run removes nothing itself; the next one first removes what finished runs left
+# (infra/scripts/e2e-local-reclaim.sh), not its database.
 set -euo pipefail
 
 SPA_SERVER=${SPA_SERVER:-container}
@@ -59,6 +61,16 @@ if [ -e vapid.json ]; then
   echo "vapid.json exists in the repository root; move it away first"
   exit 1
 fi
+
+source infra/scripts/close-fds.sh
+source infra/scripts/e2e-local-reclaim.sh
+RUN_ID="$$-$RANDOM"
+LABELS=(--label "$E2E_RUN_LABEL=$RUN_ID" --label "$E2E_OWNER_LABEL=$E2E_OWNER")
+# What killed runs left. The engine only if this run uses it.
+ENGINE=""
+[ "$SPA_SERVER" != container ] || ENGINE=$CONTAINER
+e2e_local_reclaim "$ENGINE" "$PWD/e2e/results" ||
+  echo "$CONTAINER did not answer, so what finished runs left there stays; going on" >&2
 
 SCRATCH=$(mktemp -d)
 PIDS=()
@@ -143,14 +155,20 @@ else
   deno run -W=vapid.json infra/scripts/vapid-keys-create.ts vapid.json >/dev/null
 fi
 
-API_HOST=127.0.0.1 API_PORT="$API_PORT" deno run --allow-all apps/api/+main.ts \
-  >"$SCRATCH/api.log" 2>&1 &
+(
+  close_inherited_fds
+  exec env "$E2E_RUN_MARK=$RUN_ID" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
+    deno run --allow-all apps/api/+main.ts
+) >"$SCRATCH/api.log" 2>&1 &
 PIDS+=($!)
 wait_for api "${PIDS[-1]}" "http://127.0.0.1:$API_PORT/api/health"
 
 # The worker sends the mail with the code that proves an address; the spec reads it back through
 # /api/test/last-mail.
-deno run --allow-all apps/worker/+main.ts >"$SCRATCH/worker.log" 2>&1 &
+(
+  close_inherited_fds
+  exec env "$E2E_RUN_MARK=$RUN_ID" deno run --allow-all apps/worker/+main.ts
+) >"$SCRATCH/worker.log" 2>&1 &
 PIDS+=($!)
 for _ in $(seq 1 120); do
   grep -q "Worker started" "$SCRATCH/worker.log" && break
@@ -167,13 +185,15 @@ if [ "$SPA_SERVER" = container ]; then
   # BuildKit keeps no such images and does not know the option.
   LAYERS=()
   if "$CONTAINER" build --help 2>/dev/null | grep -q -- --layers; then LAYERS=(--layers=false); fi
-  "$CONTAINER" build --quiet "${LAYERS[@]}" --build-arg "DENO_VERSION=$DENO_VERSION" \
+  "$CONTAINER" build --quiet "${LAYERS[@]}" "${LABELS[@]}" \
+    --build-arg "DENO_VERSION=$DENO_VERSION" \
     --tag "$BASE_IMAGE" --file Dockerfile.base . >"$SCRATCH/base-image.log" 2>&1 ||
     { echo "the base image did not build"; tail -n 40 "$SCRATCH/base-image.log"; exit 1; }
-  "$CONTAINER" build --quiet "${LAYERS[@]}" --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+  "$CONTAINER" build --quiet "${LAYERS[@]}" "${LABELS[@]}" --build-arg "BASE_IMAGE=$BASE_IMAGE" \
     --tag "$SPA_IMAGE" --file apps/spa/dockerfile.prod . >"$SCRATCH/spa-image.log" 2>&1 ||
     { echo "the SPA image did not build"; tail -n 40 "$SCRATCH/spa-image.log"; exit 1; }
-  "$CONTAINER" run --detach --name "$SPA_CONTAINER" --publish "127.0.0.1:$SITE_PORT:8080" \
+  without_inherited_fds "$CONTAINER" run --detach --name "$SPA_CONTAINER" "${LABELS[@]}" \
+    --publish "127.0.0.1:$SITE_PORT:8080" \
     --env SPA_ENV=dev --env "SPA_ERROR_REPORT_DSN=$TRACKER_DSN" "$SPA_IMAGE" >/dev/null
   spa_log() { "$CONTAINER" logs "$SPA_CONTAINER" 2>&1 | tail -n 40; }
 else
@@ -192,7 +212,10 @@ else
   # The two scripts nginx's entrypoint runs in the image before nginx starts.
   SPA_ENV=dev SPA_ERROR_REPORT_DSN="$TRACKER_DSN" sh apps/spa/runtime-config.sh
   SPA_ENV=dev SPA_ERROR_REPORT_DSN="$TRACKER_DSN" sh apps/spa/csp-connect.sh
-  nginx -g "daemon off;" >"$SCRATCH/nginx.log" 2>&1 &
+  (
+    close_inherited_fds
+    exec env "$E2E_RUN_MARK=$RUN_ID" nginx -g "daemon off;"
+  ) >"$SCRATCH/nginx.log" 2>&1 &
   PIDS+=($!)
   spa_log() { tail -n 40 "$SCRATCH/nginx.log"; }
 fi
@@ -203,8 +226,11 @@ done
 curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:$SITE_PORT/" ||
   { echo "nginx did not answer within 60 s"; spa_log; exit 1; }
 
-deno run --allow-net --allow-env e2e/mpa/proxy.ts >"$SCRATCH/proxy.log" 2>&1 &
+(
+  close_inherited_fds
+  exec env "$E2E_RUN_MARK=$RUN_ID" deno run --allow-net --allow-env e2e/mpa/proxy.ts
+) >"$SCRATCH/proxy.log" 2>&1 &
 PIDS+=($!)
 wait_for proxy "${PIDS[-1]}" "$SPA_BASE_URL/config.json"
 
-deno task e2e --config=e2e/spa/playwright.config.ts "$@"
+without_inherited_fds env "$E2E_RUN_MARK=$RUN_ID" deno task e2e --config=e2e/spa/playwright.config.ts "$@"
