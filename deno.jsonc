@@ -602,6 +602,8 @@
     "playwright": "npm:playwright@1.57.0",
     // The website's browser tests check each page with axe-core (e2e/mpa).
     "@axe-core/playwright": "npm:@axe-core/playwright@4.13.0",
+    // The MCP project's own client, which e2e/connect-app.e2e.ts connects as an app does.
+    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@1.32.3",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
     "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@19.1.1",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`

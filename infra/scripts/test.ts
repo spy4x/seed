@@ -202,6 +202,11 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-run=deno`],
     paths: [`infra/scripts/blog-social.test.ts`],
   },
+  // Starts the browser tests' proxy between two servers of its own.
+  {
+    flags: [`--allow-net=127.0.0.1`, `--allow-read`, `--allow-run=deno`],
+    paths: [`tests/e2e-proxy.test.ts`],
+  },
   // Runs heavy.sh against fake limiters, and run-throwaway.sh and the reclaim of e2e-local.sh
   // against a fake container engine, in temp dirs.
   {
