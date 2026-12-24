@@ -13,7 +13,6 @@ import {
   afterSignUp,
   homePath,
   invitationTokenOf,
-  isApprovalPath,
   readNext,
   SCREEN_PATHS,
   withNext,
@@ -40,7 +39,7 @@ import {
   sentCodeFor,
 } from "../state/sign-in-code.ts"
 import { lastSignIn } from "../state/last-sign-in.ts"
-import { useApprovalReturn } from "../state/approval-return.ts"
+import { approvalIn, useApprovalReturn } from "../state/approval-return.ts"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
@@ -216,7 +215,7 @@ export function SignInCodeView() {
       lastSignIn.remember("link", answer.email)
       // An app's approval belongs to this page, not to the code: a page opened later without it
       // would finish the same waiting code and land on an approval nobody asked for there.
-      const to = isApprovalPath(next) ? next : answer.next
+      const to = approvalIn(next) ? next : answer.next
       location.href = answer.secondFactorPending
         ? withNext(SCREEN_PATHS.oneTimeCode, to)
         : guest && answer.created
@@ -228,9 +227,7 @@ export function SignInCodeView() {
     }
     setChecking(false)
     if ("guestTaken" in result) {
-      navigate(withNext(GUEST_PATHS.keepTaken, isApprovalPath(next) ? next : null), {
-        replace: true,
-      })
+      navigate(withNext(GUEST_PATHS.keepTaken, approvalIn(next)), { replace: true })
     } else if (result.dead) setDead(true)
     else setCodeError(codeFailureMessage(result, SIGN_IN_CODE_MESSAGES.checkFailed))
   }

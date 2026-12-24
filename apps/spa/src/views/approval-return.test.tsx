@@ -19,7 +19,7 @@ import { rememberKeep } from "../state/guest.ts"
 import { forgetApprovalSignIn } from "../state/approval-return.ts"
 import { AuthView } from "./AuthView.tsx"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
-import { GuestTakenView, KeepView } from "./GuestViews.tsx"
+import { GuestTakenView, KeepView, withKept } from "./GuestViews.tsx"
 import { ForgotPasswordView } from "./PasswordResetView.tsx"
 import { SignInCodeView } from "./SignInCodeView.tsx"
 import { SignUpCodeView } from "./SignUpCodeView.tsx"
@@ -474,6 +474,51 @@ describe(`a guest on the way to an app's approval`, () => {
       "GET /api/auth/password/sign-up": pendingSignUp,
       "POST /api/auth/password/sign-up/verify": () => Response.json({ guestTaken: true }),
     })
+    await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
+    expect(history.at(-1)).toBe(withNext(`/keep/taken`, APPROVAL))
+  })
+
+  it(`keeps the approval when the address typed on /keep belongs to another account`, async () => {
+    signedInAs(GUEST)
+    const history = await open(<SignUpCodeView />, withNext(`/sign-up/code`, withKept(APPROVAL)), {
+      "GET /api/auth/password/sign-up": pendingSignUp,
+      "POST /api/auth/password/sign-up/verify": () => Response.json({ guestTaken: true }),
+    })
+    await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
+    expect(history.at(-1)).toBe(withNext(`/keep/taken`, APPROVAL))
+  })
+
+  it(`goes on to the choice without an address when /keep carried no approval`, async () => {
+    const others = [
+      null,
+      `/notes`,
+      `/authorize/x?a=1`,
+      `//evil.example/authorize`,
+      `/api/authorize`,
+    ]
+    for (const other of others) {
+      signedInAs(GUEST)
+      const history = await open(<SignUpCodeView />, withNext(`/sign-up/code`, withKept(other)), {
+        "GET /api/auth/password/sign-up": pendingSignUp,
+        "POST /api/auth/password/sign-up/verify": () => Response.json({ guestTaken: true }),
+      })
+      await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
+      expect({ other, at: history.at(-1) }).toEqual({ other, at: `/keep/taken` })
+      await act(() => render(null, root))
+      root.remove()
+    }
+  })
+
+  it(`keeps the approval /keep carried on the mailed code page too, and leaves no copy with the code`, async () => {
+    signedInAs(GUEST)
+    const history = await open(<SignInCodeView />, withNext(`/sign-in/code`, withKept(APPROVAL)), {
+      "GET /api/auth/code": () => Response.json({ email: null }),
+      "POST /api/auth/code": () => Response.json({ ok: true }),
+      "POST /api/auth/code/verify": () => Response.json({ guestTaken: true }),
+    })
+    await type(`[data-e2e=sign-in-code-email]`, `ada@example.com`)
+    await submit(`[data-e2e=sign-in-code-email]`)
+    expect(Object.keys(posted[`/api/auth/code`] as object)).not.toContain(`next`)
     await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
     expect(history.at(-1)).toBe(withNext(`/keep/taken`, APPROVAL))
   })

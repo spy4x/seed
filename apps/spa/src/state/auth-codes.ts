@@ -7,7 +7,7 @@ import type {
 } from "@domain/identity"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { ErrorAnswer } from "@ui/message.ts"
-import { isApprovalPath } from "@ui/progressive.tsx"
+import { approvalIn } from "./approval-return.ts"
 import { languages } from "../i18n.ts"
 import { track } from "../analytics.ts"
 import { apiFetch } from "./api.ts"
@@ -106,7 +106,7 @@ export function requestSignInCode(
     email,
     // An app's approval stays in the page's address (`SignInCodeView`): the stored code would carry
     // it to whichever page finishes the code, and the API takes no `next` over 2048 characters.
-    ...(next === null || isApprovalPath(next) ? {} : { next }),
+    ...(next === null || approvalIn(next) ? {} : { next }),
     language: languages.translator.peek().language,
     [HONEYPOT_FIELD_NAME]: honeypot,
     ...spendBotCheck(),

@@ -36,7 +36,7 @@ import {
   sentCodeFor,
 } from "../state/sign-in-code.ts"
 import { readyAtOf } from "./SignInCodeView.tsx"
-import { useApprovalReturn } from "../state/approval-return.ts"
+import { approvalIn, useApprovalReturn } from "../state/approval-return.ts"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
@@ -109,9 +109,7 @@ export function SignUpCodeView() {
       return
     }
     if ("guestTaken" in answer) {
-      navigate(withNext(GUEST_PATHS.keepTaken, isApprovalPath(next) ? next : null), {
-        replace: true,
-      })
+      navigate(withNext(GUEST_PATHS.keepTaken, approvalIn(next)), { replace: true })
       return
     }
     if ("accountExists" in answer) {

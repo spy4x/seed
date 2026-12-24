@@ -8,9 +8,21 @@
  * replaces the session. The kept address is only ever compared, never opened.
  */
 import { useEffect, useState } from "preact/hooks"
-import { isApprovalPath } from "@ui/progressive.tsx"
+import { GUEST_PATHS } from "@ui/guest-keep-screens.tsx"
+import { isApprovalPath, readNext } from "@ui/progressive.tsx"
 
 const WENT_ON_KEY = `sign-in:went-on-to`
+
+/**
+ * The app's approval a checked `next` leads to, checked again: `next` itself, or the one inside the
+ * `/keep?…&next=` address a guest's e-mail step carries (`withKept`). `null` for any other page.
+ */
+export function approvalIn(next: string | null): string | null {
+  const inner = next?.startsWith(`${GUEST_PATHS.keep}?`)
+    ? readNext(new URLSearchParams(next.slice(GUEST_PATHS.keep.length)))
+    : next
+  return isApprovalPath(inner) ? inner : null
+}
 
 /**
  * Whether this tab may go on to `next`: not when it just did, and not when blocked storage cannot
