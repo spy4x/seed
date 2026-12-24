@@ -66,6 +66,8 @@ It holds only what is about the person or made by them, never another person's d
 - the OAuth clients they approved, listed with the API tokens under the client's id, without the
   client's own tokens;
 - the subscriptions of groups they own;
+- the plans an operator gave those groups free: the plan, when it was given, when it ends and when
+  it ended, never the operator, the reason or the note;
 - their newsletter subscriptions, without the unsubscribe key;
 - the imports they started in groups they still belong to: the file's name and size and what
   the import saved, never the file or its rows;

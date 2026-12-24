@@ -94,6 +94,8 @@ export type ApiTokenRevokeReason =
   | "code-replay"
   /** A newer approval of the same app for the same group was put to use. */
   | "replaced"
+  /** The credentials the approved app connects with were deleted. */
+  | "credentials-deleted"
 
 /** Why a request with a token was refused, as its audit row says it. */
 export type ApiTokenRefusalReason =
@@ -108,11 +110,13 @@ export type ApiTokenRefusalReason =
 
 /**
  * Which tokens a revoke ends: one token of a person, every token of a person, a person's tokens in
- * one group, every token of a group, or one approval of an OAuth client, never a personal token.
+ * one group, every token of a group, or, never a personal token, a person's approvals of one OAuth
+ * client or a single approval.
  */
 export type ApiTokenRevokeScope =
   | { userId: number; tokenId?: string; groupId?: string }
   | { groupId: string }
+  | { userId: number; oauthClientId: string }
   | { approvalId: string; oauthClientId: string }
 
 /** Where an audited token action came from. Both are cut to their column width. */
@@ -347,8 +351,8 @@ export function apiTokenRows(sql: postgres.Sql | postgres.TransactionSql): ApiTo
             AND (${userId}::int IS NULL OR user_id = ${userId})
             AND (${tokenId}::uuid IS NULL OR id = ${tokenId})
             AND (${groupId}::uuid IS NULL OR group_id = ${groupId})
-            AND (${approvalId}::uuid IS NULL
-              OR (id = ${approvalId} AND oauth_client_id = ${oauthClientId}))
+            AND (${approvalId}::uuid IS NULL OR id = ${approvalId})
+            AND (${oauthClientId}::text IS NULL OR oauth_client_id = ${oauthClientId})
           RETURNING id, user_id, group_id, access, name, oauth_client_id
         ),
         audited AS (

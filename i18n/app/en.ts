@@ -2072,6 +2072,7 @@ export default {
   "ApprovalPage.title": "Connect {app} to {product}?",
   "ApprovalPage.selfNamed":
     "It calls itself “<name>{selfName}</name>”. We have not checked that name.",
+  "ApprovalPage.ownCredentials": "You created these credentials on {date}.",
   "ApprovalPage.signedInAs": "Signed in as",
   "ApprovalPage.sendsBackTo": "Sends you back to",
   "ApprovalPage.thisComputer": "This computer ({redirectHost})",
@@ -2122,6 +2123,11 @@ export default {
   "ApprovalPage.redirectTitle": "The redirect address doesn't match",
   "ApprovalPage.redirectText":
     "We stopped here to keep your data safe. Connect again from the app. If this keeps happening, tell the people who make it.",
+  "ApprovalPage.redirectOwnText":
+    "We stopped here to keep your data safe. Delete these credentials, then create new ones with the exact address the app shows.",
+  "ApprovalPage.notYoursTitle": "These credentials belong to another account",
+  "ApprovalPage.notYoursText":
+    "Only the account that created them can approve them. If it's yours, sign in with it and connect again. If not, create your own credentials.",
   "ApprovalPage.noGroupTitle": "You need a group first",
   "ApprovalPage.noGroupText":
     "An app works in one group, and you're not in any. Create a group, then connect again from the app.",
