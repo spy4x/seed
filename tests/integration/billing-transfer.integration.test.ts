@@ -257,9 +257,10 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
 
       expect(await repository.leave(groupId, viewer)).toBe(true)
       // The leave queues a seat sync when the worker publishes it; the nightly drift check queues
-      // none for a handed-over subscription, and a sync queued anyway changes nothing.
+      // none for a handed-over subscription, and a sync queued anyway changes nothing. That one is
+      // dated a second back: two syncs queued in the same millisecond are one row.
       expect(await queueSeatDrift(sql, NOW, TEST_PLANS)).toBe(0)
-      await queueSeatSync(sql, groupId)
+      await queueSeatSync(sql, groupId, new Date(Date.now() - 1000))
       for (let round = 0; round < 3; round++) {
         expect((await processor.drainOnce()).failed).toBe(0)
       }

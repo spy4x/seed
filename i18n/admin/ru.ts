@@ -194,6 +194,8 @@ export default {
   "AdminAuditEvent.apiTokenRevoked": "API-токен отозван",
   "AdminAuditEvent.apiTokensPurged": "Удалён истёкший API-токен",
   "AdminAuditEvent.apiTokenRefused": "API-токен отклонён",
+  "AdminAuditEvent.appApproved": "Приложению разрешён доступ",
+  "AdminAuditEvent.appRevoked": "Доступ приложения отозван",
   "AdminAuditEvent.methodLinked": "Добавлен способ входа",
   "AdminAuditEvent.methodUnlinked": "Удалён способ входа",
   "AdminAuditEvent.addressTaken": "Неподтверждённый e-mail занят другим аккаунтом",

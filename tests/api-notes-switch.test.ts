@@ -34,9 +34,10 @@ Deno.test("the API's entry point hands the notes switch to its feature routes, a
 })
 
 Deno.test("the entry point mounts the token API whatever the notes switch says, with the one resource list", async () => {
-  const index = await read(`apps/api/index.ts`)
-  expect(index).toMatch(/^app\.route\(\s*"\/v1",\s*createTokenApiRoute\(/m)
-  expect(index).toMatch(/^ {2}\}, tokenApiResources\),$/m)
+  expect(await read(`apps/api/index.ts`)).toMatch(/^mountTokenApi\(app, \{$/m)
+  const mount = await read(`apps/api/routes/mount-token-api.ts`)
+  expect(mount).toMatch(/^ {2}app\.route\(\s*"\/v1",\s*createTokenApiRoute\(/m)
+  expect(mount).toMatch(/^ {4}\}, tokenApiResources\),$/m)
   expect(await read(`apps/api/features/notes/switch.ts`)).not.toContain(`createTokenApiRoute`)
   // The buses' gate reads the same list the route mounts.
   expect(await read(`apps/api/services/token-api.ts`)).toMatch(

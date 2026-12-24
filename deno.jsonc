@@ -47,6 +47,9 @@
     "./libs/ui"
   ],
   "nodeModulesDir": "auto",
+  // Frozen so that no command rewrites deno.lock unasked. A deliberate dependency change runs
+  // `deno install --frozen=false`.
+  "lock": { "frozen": true },
   "allowScripts": ["npm:@tailwindcss/oxide@4.1.18"],
   // `@deno/loader` 0.5.0, which the Vite dev servers resolve through, ignores the globs and matches
   // only exact names, so every @spy4x package in deno.lock is listed too.
@@ -229,6 +232,10 @@
       "command": "deno run -N -E -R ./apps/worker/operator-create.ts",
       "description": "Creates an administrator with a password typed at a prompt, or makes a person one (docs/operator-access.md)"
     },
+    "approval:css": {
+      "command": "deno run --allow-env=NODE_ENV --allow-write=apps/api/services/approval-page-css.ts infra/scripts/approval-css.tsx",
+      "description": "Writes the styles of the page at /authorize, after its screen or the theme changed"
+    },
     "i18n:stamp": {
       "command": "deno run -R=i18n -W=i18n i18n/stamp.ts",
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
@@ -246,7 +253,7 @@
       "description": "Lists outdated dependencies"
     },
     "deps:update": {
-      "command": "deno outdated -r -u -i",
+      "command": "deno outdated -r -u -i --frozen=false",
       "description": "Updates outdated dependencies, asking for each"
     },
     "linkedin:sign-in": {
@@ -399,6 +406,13 @@
       "command": "deno task test --no-check",
       "description": "Unit tests for check:all, which already runs ts:check"
     },
+    // The task shell expands the glob, so only the files directly under tests/ run, never
+    // tests/integration or other subfolders. The rest are folders, since a product deletes some of
+    // their test files, and a missing file named here would fail the task.
+    "guards": {
+      "command": "deno task test tests/*.test.ts i18n apps/mpa libs/server/blog",
+      "description": "Fast repo-wide checks: file sizes, boundaries, Compose and CI files, translations, the website and the blog. Run after the last merge of main, before review"
+    },
     "test:integration": {
       "command": "deno run --allow-run=deno,git --allow-env=CI_PIPELINE_EVENT,CI_COMMIT_TARGET_BRANCH infra/scripts/test-integration.ts",
       "description": "Integration tests against your Postgres and Valkey. Paths run only those files; none runs tests/integration"
@@ -449,20 +463,12 @@
       "description": "Opens the report of the last browser test run"
     },
     "fix": {
-      "command": "echo 'Fixes applied!'",
-      "description": "Run all fixes",
-      "dependencies": [
-        "lint:fix",
-        "fmt:fix"
-      ]
+      "command": "deno task lint:fix && deno task fmt:fix",
+      "description": "Run all fixes"
     },
     "fix-n-check": {
-      "command": "echo 'Fixes applied and checks passed!'",
-      "description": "Run all fixes and checks",
-      "dependencies": [
-        "fix",
-        "check"
-      ]
+      "command": "deno task fix && deno task check",
+      "description": "Run all fixes and checks"
     },
     // #endregion Checks
 
@@ -534,22 +540,23 @@
     // server check, a Postgres store for the quota meter, the trace of each sent email).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.154.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.154.0",
-    // 1.154.0 adds the Postgres store for MCP OAuth.
-    "@spy4x/server": "jsr:@spy4x/server@1.154.0",
+    "@spy4x/validation": "jsr:@spy4x/validation@1.157.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.157.0",
+    // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
+    "@spy4x/server": "jsr:@spy4x/server@1.157.0",
     "@spy4x/realtime": "jsr:@spy4x/realtime@1.150.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
-    // version check test; declared here so a bump's `deno install` keeps it in deno.lock
+    // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
+    // deno.lock
     "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.150.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.154.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.154.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.157.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.157.0",
     "@spy4x/billing": "jsr:@spy4x/billing@1.150.0",
     // preact-components 19.1.1 imports these as caret ranges (such as ^1.140.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.155.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.157.0",
     "@spy4x/search": "jsr:@spy4x/search@1.150.0",
 
     // apps/api
@@ -572,6 +579,9 @@
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
+    // Compiles the styles of the approval page the API draws (infra/scripts/approval-css.ts); the
+    // same version as the apps.
+    "tailwindcss": "npm:tailwindcss@4.1.18",
     "@preact/signals-core": "npm:@preact/signals-core@1.12.1",
 
     // shared
@@ -592,11 +602,13 @@
     "playwright": "npm:playwright@1.57.0",
     // The website's browser tests check each page with axe-core (e2e/mpa).
     "@axe-core/playwright": "npm:@axe-core/playwright@4.13.0",
+    // The MCP project's own client, which e2e/connect-app.e2e.ts connects as an app does.
+    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@1.32.3",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
     "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@19.1.1",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.154.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.157.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)

@@ -30,7 +30,9 @@ Deno.test("check:all checks each root once and keeps standalone test grants", as
     // Exercise the real check dependencies on a single test, without starting the full suite.
     tasks.test.command += ` ${file}`
     tasks["lint:check"].command = tasks["fmt:check"].command = "true"
-    await Deno.writeTextFile(`${cwd}/deno.json`, JSON.stringify({ tasks, exclude, test, imports }))
+    // The copy has no lockfile, which is what lets the repository use a version released today.
+    const config = { tasks, exclude, test, imports, minimumDependencyAge: "0" }
+    await Deno.writeTextFile(`${cwd}/deno.json`, JSON.stringify(config))
     const run = async (task: string) => {
       const { success, stdout, stderr } = await new Deno.Command("deno", {
         cwd,

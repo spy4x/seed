@@ -308,7 +308,8 @@ Deno.test("every deno install of the Woodpecker pipelines tries three times, lik
     const text = await read(`.woodpecker/${entry.name}`)
     for (const line of text.split(`\n`)) {
       const command = /^\s*-\s+(.*\bdeno (?:install|i)\b.*)$/.exec(line)?.[1]
-      if (command) commands.push(`${entry.name}: ${command}`)
+      // An attempt's five-minute deadline does not change how often the install is tried.
+      if (command) commands.push(`${entry.name}: ${command.replaceAll(`timeout 300 deno`, `deno`)}`)
     }
   }
   // ci.yml's install step, at least, must be there to be checked.

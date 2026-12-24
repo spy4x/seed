@@ -2311,7 +2311,7 @@ describe("the public website", () => {
       "/compare/create-t3-app": "2026-12-16T00:00:00.000Z",
       "/compare/bullet-train": "2026-12-16T00:00:00.000Z",
       "/compare/ixartz-saas-boilerplate": "2026-12-16T00:00:00.000Z",
-      "/docs/api": "2026-12-19T00:00:00.000Z",
+      "/docs/api": "2026-12-25T00:00:00.000Z",
       // With no history to read, as under `deno test`, the guides and the changelog carry the day
       // they were first published.
       "/docs": "2026-11-01T00:00:00.000Z",
@@ -2324,7 +2324,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-22T00:00:00.000Z",
+      "/privacy": "2026-12-25T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2468,7 +2468,7 @@ describe("the public website", () => {
     expect(xml).toMatch(new RegExp(`<loc>${site}/admin</loc>\\s*<video:video>`))
     expect(xml).toContain(`<video:content_loc>${site}/`)
     expect(xml).toContain(
-      `<video:publication_date>2026-12-04T12:50:36.000Z</video:publication_date>`,
+      `<video:publication_date>2026-12-23T10:57:00.000Z</video:publication_date>`,
     )
     const durations = [...xml.matchAll(/<video:duration>(\d+)<\/video:duration>/g)].map((m) =>
       +m[1]

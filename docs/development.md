@@ -34,10 +34,12 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
 | `test:runtime`               | Unit tests without type checking, paired with `ts:check` in `check:all`                         |
+| `guards`                     | Fast checks that read the whole repository; run after the last merge of `main`, before review   |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
 | `test:files`                 | The file store against a Garage container of its own                                            |
+| `test:runtimes`              | The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey ([policy](runtime-policy.md)) |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
 | `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman |
@@ -49,10 +51,14 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | **Apps**                     |                                                                                                 |
 | `build`                      | Builds the SPA for production                                                                   |
 | `api:dev`, `api:prod`        | Starts the API, with or without reloading on change. Compose runs them                          |
+| `server:build`               | Bundles the API, the worker, the migration and the healthcheck into `dist/server`               |
+| `api:node`, `api:bun`        | Runs the API on Node or Bun, from that bundle                                                   |
+| `worker:node`, `worker:bun`  | Runs the worker on Node or Bun, from that bundle                                                |
 | `spa:dev`, `spa:build`       | Starts or builds the SPA                                                                        |
 | `admin:dev`, `admin:build`   | Starts or builds the admin app                                                                  |
 | `mpa:dev`, `mpa:build`       | Starts or builds the public website                                                             |
 | `mpa:start`, `mpa:check`     | Serves the built website, or checks it                                                          |
+| `mpa:node`, `mpa:bun`        | Builds the website and serves it on Node or Bun                                                 |
 | `changelog`                  | Reads the git history into `apps/mpa/changelog.json` for `/changelog`                           |
 | `lighthouse`                 | Measures the built website against its Lighthouse budget                                        |
 | `android:build`              | Builds the Android app's debug APK ([guide](android.md))                                       |
@@ -68,11 +74,16 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `env:encrypt`, `env:decrypt` | Encrypts or decrypts the env files ([below](#env-files))                                        |
 | `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                            |
 | **Other**                    |                                                                                                 |
+| `approval:css`               | Rebuilds the styles of the page that approves an app, after its markup or the theme changes     |
 | `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))           |
 | `video:admin`                | Records the website's admin panel video from a local stack                                      |
 | `demo-video`                 | Records the README's demo video into `media/demo`                                               |
 | `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))         |
 | `video:test`                 | Runs `video:cut` end to end on a generated clip; needs ffmpeg ([guide](video.md))               |
+| `video:send`                 | Sends a `video:cut` folder to a blog post as a draft ([guide](video.md))                        |
+| `blog:cover`                 | Makes the SVG cover of one of Seed's own posts with an AI command-line tool ([guide](../libs/server/blog/seed-posts/README.md)) |
+| `blog:social`                | Prints the LinkedIn, Telegram and X texts of one of Seed's own posts ([guide](../libs/server/blog/seed-posts/README.md)) |
+| `agent-bench`                | Runs a standard task with a fresh Claude Code agent and records its cost ([guide](../bench/README.md)) |
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
 
 `init` generates these secrets (`SECRETS` in `infra/scripts/init.ts`): `KV_PASSWORD`,
@@ -87,6 +98,12 @@ limiter. Elsewhere, CI included, the command runs plainly. A call inside a slot,
 pre-push hook under `ship.sh`, runs at once, and a limiter that finds no slot in time exits 75.
 
 The video recorders, `video:admin` and `demo-video`, take a slot the same way.
+
+`deno.lock` is frozen (`lock.frozen` in `deno.jsonc`), so no command rewrites it unasked. A command
+that needs a package the lock lacks fails with "The lockfile is out of date". So does every
+`deno task` once a manifest change makes the lock out of date, such as a new package or version. To
+change the lock on purpose, run `deno task deps:update`, or `deno install --frozen=false` after
+editing a manifest by hand, and commit `deno.lock`.
 
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
@@ -129,8 +146,9 @@ Deno; a red format or lint check may then come from the version difference.
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes
 `deno.lock` or any `deno.json` or `deno.jsonc`, changes a path git quotes, or has no history shared
 with `origin/main`. It runs `deno install --frozen` with CI's three attempts (after 10 and 30
-seconds), and then each task `check:all` depends on, one after another, in CI's locale
-(`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has one (above).
+seconds; each stops after five minutes where the host has `timeout`), and then each task
+`check:all` depends on, one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all
+in one `heavy.sh` slot when the machine has one (above).
 It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
 its output with the red tasks and their failure lines, such as a failed test's name or a test
 group's `Stopped:` lines. When no
@@ -140,7 +158,8 @@ tasks in parallel and stops the rest when one fails, so its output may name no f
 
 The scoped check runs for any other code push, in seconds rather than the full check's minutes. It
 runs the same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of
-the changed `.ts` and `.tsx` files, and `deno task test` of each changed test file and of the
+the changed `.ts` and `.tsx` files together with the Deno and Vite types
+(`infra/scripts/scoped-types.d.ts`), and `deno task test` of each changed test file and of the
 `<name>.test.ts` or `<name>.test.tsx` next to each changed source file, deleted or not, in the same
 locale and on the working tree, without a `heavy.sh` slot. Test files under `tests/integration`,
 `tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part
@@ -203,8 +222,9 @@ that repository linked into Seed's workspace:
 2. Set every `@spy4x/preact-*` version in Seed to the checkout's version (the `version` in its
    `ui/deno.json`): the `jsr:` imports in `deno.jsonc` and the lint plugin in `apps/mpa/deno.json`
    and `libs/ui/deno.json`. Deno ignores a link whose version does not match.
-3. Run the task you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The
-   build then reads the checkout's files.
+3. Run `deno install --frozen=false`, since these edits make `deno.lock` out of date, then the task
+   you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The build then reads the
+   checkout's files.
 4. Undo all three edits before you commit, and restore `deno.lock` with
    `git checkout -- deno.lock`.
 
