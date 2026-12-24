@@ -50,6 +50,7 @@ import {
   GiftFacts,
   paidPlans,
 } from "./admin-group-gift.tsx"
+import { AdminReferralsSection } from "./admin-referrals.tsx"
 import { ADMIN_PATHS } from "./admin-frame.tsx"
 import {
   ADMIN_GROUP_PATHS,
@@ -529,6 +530,10 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       </div>
 
       {props.overview}
+
+      {detail.referrals && (
+        <AdminReferralsSection referrals={detail.referrals} navigate={navigate} />
+      )}
 
       {/* One row that scrolls sideways on a phone; the arrow keys still move between tabs. */}
       <Tabs
