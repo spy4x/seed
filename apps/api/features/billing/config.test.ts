@@ -70,6 +70,13 @@ describe("billing configuration", () => {
     expect(settings("true").tax).toBe(true)
   })
 
+  it("passes the products with a provider price on to the handlers", () => {
+    const products = [{ id: "credits", amount: 500, currency: "EUR" }]
+    const setup = readBillingSetup(createEnvReader({}), "dev", { webhooks: true })
+
+    expect(billingSettingsOf({ ...setup, products }).products).toEqual(products)
+  })
+
   describe("the API's plan clock, as the command bus and the billing read are wired", () => {
     const DAY = 24 * 60 * 60 * 1000
     const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
@@ -113,6 +120,7 @@ describe("billing configuration", () => {
           claimTrial: () => Promise.resolve(true),
           referralCodeOf: () => Promise.reject(new Error("referrals are off")),
           trialOf: () => Promise.resolve(null),
+          purchasesOf: () => Promise.resolve([]),
         },
         groups: { roleOf: () => Promise.resolve(GroupRole.OWNER) },
         provider: configured.provider,

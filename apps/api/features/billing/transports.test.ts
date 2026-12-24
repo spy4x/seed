@@ -140,6 +140,7 @@ function stack(
       handedOver: () => Promise.resolve(handedOver),
       giftOf: () => Promise.resolve(gift),
       referralCodeOf: (id: string) => Promise.resolve(`code of ${id}`),
+      purchasesOf: () => Promise.resolve([]),
     },
     groups,
     provider: enabled ? fakeProvider(recorder) : null,
@@ -751,6 +752,8 @@ describe("billing over REST", () => {
       period: null,
       gift: null,
       referralCode: null,
+      products: [],
+      purchases: [],
     })
     expect([checkout.status, await code(checkout)]).toEqual([404, "BILLING_DISABLED"])
   })

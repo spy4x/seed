@@ -8,6 +8,7 @@ import {
   type StoredSubscription,
 } from "./subscription.ts"
 import type { AdminBillingGift } from "./gift.ts"
+import type { GroupPurchase, PURCHASE_LIST_LIMIT } from "./purchases.ts"
 import type { AdminReferrals } from "./referral.ts"
 import { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey } from "./admin-fields.ts"
 
@@ -261,6 +262,8 @@ export interface AdminBillingDetail {
   graceDays: number
   /** The group's active gift of a paid plan, or `null`. */
   gift: AdminBillingGift | null
+  /** The newest {@link PURCHASE_LIST_LIMIT} one-time purchases, newest first. */
+  purchases: GroupPurchase[]
   referrals: AdminReferrals
 }
 

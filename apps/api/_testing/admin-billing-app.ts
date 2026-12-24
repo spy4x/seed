@@ -8,6 +8,7 @@ import {
   type AdminReferrals,
   BillingPeriod,
   BillingStatus,
+  type GroupPurchase,
   PRO_PLAN_ID,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
@@ -91,6 +92,7 @@ interface Setup {
   stored?: AdminBillingRecord
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
+  purchases?: GroupPurchase[]
   referrals?: AdminReferrals
   /** The claim's token; by default the fake hands `CLAIM_TOKEN` to `Claimed` and `Retry`. */
   token?: string | null
@@ -133,6 +135,7 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
         ? Promise.reject(new Error(`connection lost`))
         : (audits.push(row), Promise.resolve(true)),
     gift: () => Promise.resolve(setup.gift ?? null),
+    purchases: (groupId) => Promise.resolve(groupId === GROUP ? setup.purchases ?? [] : []),
     referrals: (groupId) =>
       Promise.resolve(
         groupId === GROUP && setup.referrals

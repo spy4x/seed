@@ -69,6 +69,8 @@ const billingJson = {
   period: 1,
   gift: null,
   referralCode: null,
+  products: [],
+  purchases: [],
 }
 
 describe("billing store", () => {

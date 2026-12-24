@@ -83,6 +83,7 @@ function detail(groupId: string, groupName: string): AdminBillingDetail {
     operatorIsMember: false,
     graceDays: 7,
     gift: null,
+    purchases: [],
     referrals: { referredBy: null, referrals: [] },
   }
 }

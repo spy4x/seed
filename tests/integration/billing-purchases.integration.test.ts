@@ -2,8 +2,9 @@
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { BillingEventType, type PurchaseEvent } from "@spy4x/billing"
-import { CREDITS_PRODUCT_ID } from "@domain/billing"
+import { BillingStatus, CREDITS_PRODUCT_ID, PRO_PLAN_ID, PURCHASE_LIST_LIMIT } from "@domain/billing"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
+import { readAdminGroup } from "@server/groups/admin-groups.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -97,6 +98,22 @@ async function purchases(sql: postgres.Sql): Promise<PurchaseRow[]> {
   `
 }
 
+/** The actor of each recorded purchase's change, the hint an open page reloads on. */
+async function purchaseChanges(sql: postgres.Sql, groupId: string): Promise<number[]> {
+  const rows = await sql<{ actorUserId: number }[]>`
+    SELECT actor_user_id FROM outbox_events
+    WHERE group_id = ${groupId} AND event_kind = 'group.purchase.recorded' ORDER BY id
+  `
+  return rows.map((row) => row.actorUserId)
+}
+
+async function nextSequence(sql: postgres.Sql, groupId: string): Promise<number> {
+  const [row] = await sql<{ next: number }[]>`
+    SELECT next_change_sequence::int AS next FROM groups WHERE id = ${groupId}
+  `
+  return row.next
+}
+
 Deno.test("one-time purchases against Postgres", async (t) => {
   await t.step("records a purchase for the group its reference names", async () => {
     await withSchema(async (sql) => {
@@ -186,6 +203,92 @@ Deno.test("one-time purchases against Postgres", async (t) => {
 
       expect(paid).toBe("duplicate")
       expect(await purchases(sql)).toHaveLength(1)
+    })
+  })
+
+  await t.step("tells the group's open pages about a purchase once, as its owner's change", async () => {
+    await withSchema(async (sql) => {
+      const groupId = await seedGroup(sql)
+      const billing = new PostgresBillingRepository(sql)
+      const before = await nextSequence(sql, groupId)
+
+      await billing.applyEvent(purchase({ id: "evt_completed", reference: groupId }))
+      await billing.applyEvent(purchase({ id: "evt_paid", reference: groupId }))
+
+      const [{ ownerUserId }] = await sql`SELECT owner_user_id FROM groups WHERE id = ${groupId}`
+      expect(await purchaseChanges(sql, groupId)).toEqual([ownerUserId])
+      expect(await nextSequence(sql, groupId)).toBe(before + 1)
+    })
+  })
+
+  await t.step("records a purchase paid for after the group was deleted, change included", async () => {
+    await withSchema(async (sql) => {
+      const groupId = await seedGroup(sql)
+      await sql`UPDATE groups SET deleted_at = now() WHERE id = ${groupId}`
+      const billing = new PostgresBillingRepository(sql)
+
+      const outcome = await billing.applyEvent(purchase({ id: "evt_1", reference: groupId }))
+
+      expect(outcome).toBe("applied")
+      expect(await billing.purchasesOf(groupId)).toHaveLength(1)
+      expect(await purchaseChanges(sql, groupId)).toHaveLength(1)
+    })
+  })
+
+  await t.step("lists the group's newest 20 purchases, the last recorded first, without the provider's ids", async () => {
+    await withSchema(async (sql) => {
+      const groupId = await seedGroup(sql)
+      const otherId = await seedGroup(sql)
+      const billing = new PostgresBillingRepository(sql)
+      await billing.applyEvent(
+        purchase({ id: "evt_other", checkoutId: "cs_other", reference: otherId }),
+      )
+      for (let i = 1; i <= 21; i++) {
+        await billing.applyEvent(
+          purchase({
+            id: `evt_${i}`,
+            checkoutId: `cs_${i}`,
+            reference: groupId,
+            customerId: "cus_1",
+          }),
+        )
+      }
+
+      const listed = await billing.purchasesOf(groupId)
+
+      const recorded = (await purchases(sql)).filter((row) => row.groupId === groupId)
+      expect(PURCHASE_LIST_LIMIT).toBe(20)
+      expect(listed.map((row) => row.id)).toEqual(recorded.slice(1).reverse().map((row) => row.id))
+      expect(listed[0]).toEqual({
+        id: recorded[20].id,
+        productId: CREDITS_PRODUCT_ID,
+        quantity: 3,
+        amount: 1500,
+        currency: "eur",
+        purchasedAt: "2026-12-01T10:00:00.000Z",
+      })
+      expect(await billing.purchasesOf(uuidV7())).toEqual([])
+    })
+  })
+
+  await t.step("shows an operator the purchases on the group's page only while it has no billing page", async () => {
+    await withSchema(async (sql) => {
+      const groupId = await seedGroup(sql)
+      const billing = new PostgresBillingRepository(sql)
+      await billing.applyEvent(purchase({ id: "evt_1", reference: groupId }))
+
+      const free = await readAdminGroup(sql, groupId, 0)
+      await sql`
+        INSERT INTO subscriptions (
+          group_id, provider_subscription_id, plan_id, status, provider_event_at, provider_event_rank
+        ) VALUES (${groupId}, 'sub_1', ${PRO_PLAN_ID}, ${BillingStatus.Active}, now(), 2)
+      `
+      const paying = await readAdminGroup(sql, groupId, 0)
+
+      expect(free?.purchases).toEqual(await billing.purchasesOf(groupId))
+      expect(free?.purchases).toHaveLength(1)
+      expect(paying?.billing).not.toBeNull()
+      expect(paying?.purchases).toBeNull()
     })
   })
 

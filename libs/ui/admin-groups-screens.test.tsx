@@ -496,6 +496,7 @@ const detail: AdminGroupDetail = {
     fileBytes: 2_500_000,
   },
   billing: null,
+  purchases: [],
   referrals: { referredBy: null, referrals: [] },
   members: [owner, colleague, editor],
   invitations: [

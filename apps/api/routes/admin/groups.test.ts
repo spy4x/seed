@@ -106,6 +106,7 @@ const detail: AdminGroupDetail = {
   },
   counts: { notes: 3, deletedNotes: 0, tags: 1, pendingInvitations: 1, files: 1, fileBytes: 700 },
   billing: null,
+  purchases: [],
   referrals: { referredBy: null, referrals: [] },
   members: [],
   invitations: [],
