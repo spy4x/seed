@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
+import { isOAuthPath } from "@platform/oauth-paths.ts"
 
 /** The operator area's routes, under the API's base path. */
 export const ADMIN_API_PREFIX = "/api/admin"
@@ -54,6 +55,11 @@ function isTokenApiPath(path: string): boolean {
   return path === TOKEN_API_PREFIX || path.startsWith(`${TOKEN_API_PREFIX}/`)
 }
 
+/** Whether `path` is where an OAuth path of the app's host reaches the API, under its base path. */
+function isOAuthApiPath(path: string): boolean {
+  return path.startsWith(`/api/`) && isOAuthPath(path.slice(`/api`.length))
+}
+
 /**
  * The path as the gate checks it: the decoded one the router matches (`/api/%61dmin` is the
  * operator area too), with repeated slashes collapsed and in lower case.
@@ -93,6 +99,7 @@ export function ignoresSession(
  *   guests and passkeys. Nobody can make or enter an account there, and the admin host keeps its
  *   own sign-in. The token API under `/api/v1`, REST and MCP, is 404 there too, so a token made
  *   before the switch stops working; an operator still lists and revokes it in the admin panel.
+ *   So are the OAuth paths (`isOAuthPath`), which would lead an app to that API.
  *   A session made before the switch is no session there ({@link ignoresSession}).
  *
  * - On the public demo (`isPublicDemoAdmin` given), a session of its shared admin account answers
@@ -122,7 +129,8 @@ export function createAdminHostGate(
     const allowed = onAdminHost
       ? isAdminApiPath(path) || ADMIN_HOST_AUTH_PATHS.includes(path)
       : !isAdminApiPath(path) &&
-        (spa || path === SIGN_OUT_PATH || !isAuthApiPath(path) && !isTokenApiPath(path))
+        (spa || path === SIGN_OUT_PATH ||
+          !isAuthApiPath(path) && !isTokenApiPath(path) && !isOAuthApiPath(path))
     if (!allowed) return errorResponse(c, `not_found`, { message: "Not found" })
     const userId = c.get(`auth`)?.user.id
     if (!onAdminHost && userId !== undefined && await isPublicDemoAdmin?.(userId)) {
