@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 /**
- * Runs `tests/runtimes/smoke.sh` against fake `deno`, `node`, `curl` and `sleep`: a failed run
- * prints the whole log of the process that failed, and a passing run prints no log.
+ * Runs `tests/runtimes/smoke.sh` against fake `deno`, `node`, `curl`, `openssl` and `sleep`: a
+ * failed run prints the whole log of the process that failed, and a passing run prints no log.
  */
 
 import { expect } from "@std/expect"
@@ -32,6 +32,7 @@ if [ $name = worker ] && [ "$SILENT" != worker ] && [ "$EXITS" != worker ]; then
 fi
 : >"$FAKE/printed-$name"
 [ "$EXITS" = $name ] || exec tail -f /dev/null`,
+  openssl: `echo fake`,
   // Answers only once the log is written, so a failed check finds all of it.
   curl: `case "\${!#}" in
   *:8000/*) name=api ;;
