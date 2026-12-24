@@ -34,6 +34,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
 | `test:runtime`               | Unit tests without type checking, paired with `ts:check` in `check:all`                         |
+| `guards`                     | Fast checks that read the whole repository; run after the last merge of `main`, before review   |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
@@ -156,7 +157,8 @@ tasks in parallel and stops the rest when one fails, so its output may name no f
 
 The scoped check runs for any other code push, in seconds rather than the full check's minutes. It
 runs the same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of
-the changed `.ts` and `.tsx` files, and `deno task test` of each changed test file and of the
+the changed `.ts` and `.tsx` files together with the Deno and Vite types
+(`infra/scripts/scoped-types.d.ts`), and `deno task test` of each changed test file and of the
 `<name>.test.ts` or `<name>.test.tsx` next to each changed source file, deleted or not, in the same
 locale and on the working tree, without a `heavy.sh` slot. Test files under `tests/integration`,
 `tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part

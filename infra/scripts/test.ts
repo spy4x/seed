@@ -64,6 +64,7 @@ export const GROUPS: TestGroup[] = [
       `apps/healthcheck.test.ts`,
       `libs`,
       `e2e/fixtures`,
+      `docs/screenshots`,
     ],
     ignore: TIMING_SENSITIVE,
   },
@@ -108,6 +109,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-admin.test.ts`,
       `tests/compose-api-env.test.ts`,
       `tests/compose-assetlinks.test.ts`,
+      `tests/compose-oauth.test.ts`,
       `tests/compose-deno-dir.test.ts`,
       `tests/compose-errors.test.ts`,
       `tests/compose-exposure.test.ts`,
@@ -187,7 +189,14 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
       `infra/scripts/test-capture.test.ts`,
+      `infra/scripts/browser-plan.test.ts`,
     ],
+  },
+  // Plans the GitHub browser jobs in a git repository of its own in a temp folder, and runs the
+  // script of the workflow's required check.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
+    paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline.
   {
@@ -276,6 +285,11 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
     paths: [`tests/pre-push-hook.test.ts`, `tests/pre-push-hook-install.test.ts`],
+  },
+  // The same fake push, and a real `deno check`.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    paths: [`tests/pre-push-hook-types.test.ts`],
   },
   // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
   {

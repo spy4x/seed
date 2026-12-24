@@ -7,12 +7,18 @@
  * on the app's host does in the compose stack. With `CONFIG_FILE` set, it answers `/config.json`
  * itself with that file while the file is there, and passes the request on while it is not: the
  * Vite dev server would serve the committed `apps/spa/public/config.json`, which no variable changes.
+ * With `CLIENT_ADDRESS` set to an IP address, the upstream is told that one in place of the address
+ * the proxy sees: the admin video's recording uses it (`docs/screenshots/admin-video.ts`).
+ * The OAuth paths go to the API with `/api` in front.
  *
  * It joins the two TCP connections instead of making a request of its own: it reads the head of
  * the first request to choose the upstream, rewrites that head (`forwardedHead`) and then copies
  * bytes both ways. A WebSocket handshake therefore reaches the API with the browser's own cookie
  * and subprotocol, and Vite's hot-reload socket works too.
  */
+
+import { apiRequestTarget } from "@platform/oauth-paths.ts"
+import { parseIp } from "@spy4x/net/ip"
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -37,34 +43,47 @@ export function parseHead(head: string): RequestHead {
   }
 }
 
+/** `CLIENT_ADDRESS` as set: undefined when unset or empty, and an error when it is not an address. */
+export function fixedAddress(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  if (!parseIp(value)) throw new Error(`CLIENT_ADDRESS must be an IP address, not "${value}"`)
+  return value
+}
+
 /**
  * The request head as the upstream gets it. `head` is everything up to and including the blank
  * line that ends the headers.
  *
  * - The client's own `X-Real-IP` and `X-Forwarded-For` are dropped and both are set to
- *   `clientAddress`, the address the proxy sees, so a client cannot choose the address the API
- *   records for it. Traefik does the same in the compose stack.
+ *   `fixed`, else to `clientAddress`, the address the proxy sees, so a client cannot choose the
+ *   address the API records for it. Traefik does the same in the compose stack.
  * - Every request gets `Connection: close`, so one connection never carries a second request,
  *   which would skip this rewrite and the routing. A WebSocket handshake gets
  *   `Connection: Upgrade, close`: the upgrade still happens, and an upstream that refuses it, as
  *   for a plain request that only claims to be a handshake, closes the connection.
+ * - An OAuth path in the request line gets `/api` in front, as Traefik's `api-prefix` adds it.
  *
  * Null when a line break of `head` is not CR LF: the proxy then closes the connection. The
  * upstream reads a bare line feed or carriage return as a line break too, so a header after one
  * would pass here as part of the line before it and reach the upstream as a header of its own.
  */
-export function forwardedHead(head: string, clientAddress: string): string | null {
+export function forwardedHead(
+  head: string,
+  clientAddress: string,
+  fixed?: string,
+): string | null {
   if (/\r(?!\n)|(?<!\r)\n/.test(head)) return null
-  const { isWebSocket } = parseHead(head)
+  const { isWebSocket, path } = parseHead(head)
   const [requestLine, ...headers] = head.split("\r\n").filter((line) => line !== "")
   const kept = headers.filter((line) =>
     !CLIENT_ADDRESS_HEADERS.test(line) && !/^connection\s*:/i.test(line)
   )
   return [
-    requestLine,
+    // A function, since a `$` in a replacement string is a pattern.
+    requestLine.replace(path, () => apiRequestTarget(path) ?? path),
     ...kept,
-    `X-Real-IP: ${clientAddress}`,
-    `X-Forwarded-For: ${clientAddress}`,
+    `X-Real-IP: ${fixed ?? clientAddress}`,
+    `X-Forwarded-For: ${fixed ?? clientAddress}`,
     isWebSocket ? "Connection: Upgrade, close" : "Connection: close",
     "",
     "",
@@ -82,7 +101,7 @@ export interface Upstreams {
 export function upstreamFor(path: string, upstreams: Upstreams): number {
   const under = (prefix: string) =>
     path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)
-  if (under("/api")) return upstreams.api
+  if (apiRequestTarget(path) !== null) return upstreams.api
   if (upstreams.files && under(`/${upstreams.files.bucket}`)) return upstreams.files.port
   return upstreams.spa
 }
@@ -170,13 +189,14 @@ async function handle(
   conn: Deno.TcpConn,
   upstreams: Upstreams,
   configFile: string | undefined,
+  clientAddress: string | undefined,
 ): Promise<void> {
   const read = await readThroughHead(conn)
   if (read === null) return conn.close()
   const end = headEnd(read)
   const head = decoder.decode(read.subarray(0, end))
   const { path } = parseHead(head)
-  const forwarded = forwardedHead(head, conn.remoteAddr.hostname)
+  const forwarded = forwardedHead(head, conn.remoteAddr.hostname, clientAddress)
   if (forwarded === null) return conn.close()
   const config = configFile && isConfigPath(path) ? await readIfThere(configFile) : null
   if (config !== null) {
@@ -220,9 +240,14 @@ if (import.meta.main) {
       : {}),
   }
   const configFile = Deno.env.get("CONFIG_FILE") || undefined
+  // e2e-local.sh grants no `--allow-env` for it, and reading it without one throws.
+  const granted = Deno.permissions.querySync({ name: "env", variable: "CLIENT_ADDRESS" })
+  const clientAddress = granted.state === "granted"
+    ? fixedAddress(Deno.env.get("CLIENT_ADDRESS"))
+    : undefined
   const listener = Deno.listen({ hostname: "127.0.0.1", port: port("FRONT_PORT") })
   for await (const conn of listener) {
-    handle(conn, upstreams, configFile).catch(() => {
+    handle(conn, upstreams, configFile, clientAddress).catch(() => {
       try {
         conn.close()
       } catch {
