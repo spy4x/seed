@@ -47,6 +47,9 @@ trap 'find "$PR_IS_MINE_STATE" -delete' EXIT
 # A migration merged since this PR's CI run can sort after one of its own, with no git conflict.
 git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main ||
   stop "Could not fetch main. Retry."
+# The test reads the files on disk, while GitHub merges the commit.
+changed=$(git status --porcelain -- libs/server/db/migrations tests/migration-names.test.ts)
+[[ -z $changed ]] || stop "Commit or undo the changes to the migrations and their test, then push."
 deno task test tests/migration-names.test.ts ||
   stop "Rename the migration as the test says, push and let CI run again."
 # Even a failed command can mean GitHub merged but its response was lost.

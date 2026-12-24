@@ -40,7 +40,8 @@ export function nameProblems(
   const problems = atBase.filter((name) => !inTree.includes(name)).map((name) =>
     `${name} is on main but has no file: a migration is never renamed or deleted.`
   )
-  // Each suggested name follows the one before it, so renamed files keep their order.
+  // Each suggested name follows the one before it, so renamed files keep their order, and is free,
+  // so the command never overwrites a file.
   let last = newest
   for (const name of [...inTree].sort()) {
     if (!NAME.test(name)) {
@@ -48,8 +49,10 @@ export function nameProblems(
         `${name} is not named YYYY_MM_DD_NNNN_words_in_snake_case.sql or .no_transaction.sql.`,
       )
     } else if (!onMain.includes(name) && name < newest) {
-      const number = String(Number(last.slice(11, 15)) + 1).padStart(4, "0")
-      last = `${last.slice(0, 11)}${number}${name.slice(15)}`
+      do {
+        const number = String(Number(last.slice(11, 15)) + 1).padStart(4, "0")
+        last = `${last.slice(0, 11)}${number}${name.slice(15)}`
+      } while (inTree.includes(last))
       problems.push(
         `${name} sorts before ${newest}, the newest migration on main. Run: mv ${FOLDER}/${name} ${FOLDER}/${last}`,
       )
@@ -122,6 +125,10 @@ Deno.test("a new migration that sorts before the newest one on main gets the com
   expect(nameProblems([A, B, early, index], [A, B], [A, B])).toEqual([
     tooEarly(early, "2026_10_28_0002_probe.sql"),
     tooEarly(index, "2026_10_28_0003_index.no_transaction.sql"),
+  ])
+  // A name already taken by another new file is skipped: `mv` would overwrite that file.
+  expect(nameProblems([A, B, early, "2026_10_28_0002_probe.sql"], [A, B], [A, B])).toEqual([
+    tooEarly(early, "2026_10_28_0003_probe.sql"),
   ])
 })
 

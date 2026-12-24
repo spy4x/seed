@@ -13,6 +13,10 @@ cat > "$HOME/git" <<'EOF'
 set -eu
 [[ -z ${fake_git:-} ]] || exit 2
 export fake_git=1
+if [[ "$*" == "status --porcelain -- libs/server/db/migrations tests/migration-names.test.ts" ]]; then
+  echo "${uncommitted:-}"
+  exit
+fi
 [[ $1 == fetch ]] || exec "$real_git" "$@"
 [[ "$*" == "fetch --quiet origin +refs/heads/main:refs/remotes/origin/main" && -z ${unfetched:-} ]]
 touch "$HOME/fetched"
@@ -61,6 +65,7 @@ blocked() {
   if merge "$@"; then echo "Unexpected merge of #$pr" >&2; exit 1; fi
 }
 unfetched=yes blocked
+uncommitted=" D libs/server/db/migrations/a.sql" blocked
 stale=yes blocked # A migration merged since CI now sorts after one of this pull request's.
 [[ ! -e $HOME/merged && ! -e $HOME/.local/state/seed-merge/last ]]
 interrupted=yes blocked
