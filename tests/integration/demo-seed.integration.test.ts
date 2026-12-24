@@ -15,7 +15,9 @@ import {
   fakeWorkspace,
 } from "../../apps/worker/demo/fake-data.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
-import { BILLING_AUDIT_EVENTS } from "@domain/billing"
+import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
+import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
+import { BILLING_AUDIT_EVENTS, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
 import { BLOG_PUBLISH_JOB } from "@domain/blog"
@@ -45,11 +47,13 @@ import {
 
 const withDemo = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, OPTIONS))
 
-Deno.test("the public demo's seed creates no administrator, operator history or backup", async () => {
+Deno.test("a null adminPassword skips the seed administrator, operator history and backup", async () => {
   await withSchema(async (sql) => {
     expect(await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)).toBe(true)
 
-    // The public demo has no administrator: its password would be public.
+    // The public demo creates its public and optional private administrators outside seedDemo.
+    const done = await sql`SELECT done_by AS "doneBy" FROM feedback WHERE done_at IS NOT NULL`
+    expect(done.map((row) => row.doneBy)).toEqual([null, null])
     expect(await sql`SELECT 1 FROM auth_keys WHERE email = ${DEV_ADMIN_EMAIL}`).toHaveLength(0)
     expect(await sql`SELECT 1 FROM users WHERE role >= ${UserRole.OPERATOR}`).toHaveLength(0)
     expect(
@@ -185,6 +189,23 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // A paying group's link, and the pending referrals the admin app lists on its billing page.
+    const referrals = await sql<{ referrer: string; referred: string; status: number }[]>`
+      SELECT referrer.name AS referrer, referred.name AS referred, r.status
+      FROM referrals r
+      JOIN groups referrer ON referrer.id = r.referrer_group_id
+      JOIN groups referred ON referred.id = r.referred_group_id
+      JOIN referral_links l ON l.group_id = r.referrer_group_id
+      ORDER BY r.created_at
+    `
+    expect([...referrals]).toEqual(
+      fakeReferrals(data).map((referral) => ({
+        referrer: data.groups[referral.referrer].name,
+        referred: data.groups[referral.referred].name,
+        status: ReferralStatus.Pending,
+      })),
+    )
+
     // The sample search counts: queries that found nothing, and picks in every position bucket.
     const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
       SELECT COUNT(*) FILTER (WHERE empty > 0)::int AS empty,
@@ -337,6 +358,24 @@ Deno.test("the demo seed fails when sign-up refuses an account that does not exi
     await expect(seedDemo(new AppDbBase({ sql }), sql, refused)).rejects.toThrow(SeedRefusedError)
 
     expect((await count(sql)).users).toBe(0)
+  })
+})
+
+Deno.test("the demo seed shows feedback, some new, some done by the administrator, one quotable", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+    const admin = await sql`SELECT id FROM users WHERE role = ${UserRole.ADMIN}`
+    const rows = await sql<{ done: boolean; doneBy: number | null; mayQuote: boolean }[]>`
+      SELECT done_at IS NOT NULL AS done, done_by AS "doneBy", may_quote AS "mayQuote"
+      FROM feedback ORDER BY created_at DESC
+    `
+    expect(rows.length).toBe(FAKE_FEEDBACK.length)
+    expect(rows.filter((row) => !row.done).length).toBeGreaterThan(0)
+    expect(rows.filter((row) => row.done).map((row) => row.doneBy)).toEqual([
+      admin[0].id,
+      admin[0].id,
+    ])
+    expect(rows.filter((row) => row.mayQuote).length).toBe(1)
   })
 })
 

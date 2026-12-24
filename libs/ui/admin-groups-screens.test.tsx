@@ -12,6 +12,7 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import { seedAutomaticLocale } from "@platform/i18n.ts"
+import { ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,
   type AdminGroupDetail,
@@ -495,6 +496,7 @@ const detail: AdminGroupDetail = {
     fileBytes: 2_500_000,
   },
   billing: null,
+  referrals: { referredBy: null, referrals: [] },
   members: [owner, colleague, editor],
   invitations: [
     {
@@ -661,12 +663,36 @@ describe(`one group in the admin app`, () => {
     expect(fact.querySelector(`a`)?.getAttribute(`href`)).toBe(`/users/45`)
   })
 
-  it(`links a group with a subscription to its customer in Billing, and a free one nowhere`, async () => {
+  it(`shows both ends of a free referral without a billing link`, async () => {
+    const createdAt = `2026-10-20T10:00:00.000Z`
+    const pending = { createdAt, status: ReferralStatus.Pending }
+    const other = { ...family, id: INVITATION_ID, name: `Acme` }
+    const referredBy = { ...pending, groupId: family.id, name: family.name }
+    const referrals = [{ ...pending, groupId: other.id, name: other.name }]
+    const from = { ...detail, referrals: { referredBy: null, referrals } }
+    const to = { ...detail, group: other, referrals: { referredBy, referrals: [] } }
+    const pages = [
+      [from, other, `admin-referral`],
+      [to, family, `admin-referred-by`],
+    ] as const
+    for (const [current, target, row] of pages) {
+      await mount(<AdminGroupScreen {...groupProps([], { detail: current })} />)
+      const entry = find(`[data-e2e=${row}]`)
+      expect(entry.querySelector(`a`)?.getAttribute(`href`)).toBe(`/groups/${target.id}`)
+      expect(entry.textContent).toContain(target.name)
+      expect(entry.textContent).toContain(FORMAT.date(createdAt))
+      expect(entry.textContent).toContain(`Pending`)
+      expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
+    }
+  })
+
+  it(`links only a group with a subscription to its customer in Billing`, async () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
     expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
     await act(() => render(null, root!))
     const paying = {
       ...detail,
+      referrals: null,
       billing: {
         planId: `pro`,
         status: 2,
@@ -675,6 +701,7 @@ describe(`one group in the admin app`, () => {
       },
     }
     await mount(<AdminGroupScreen {...groupProps([], { detail: paying })} />)
+    expect(has(`[data-e2e=admin-referrals]`)).toBe(false)
     expect(find(`[data-e2e=admin-group-billing]`).getAttribute(`href`))
       .toBe(`/billing/${family.id}`)
   })

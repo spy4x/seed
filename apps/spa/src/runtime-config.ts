@@ -23,6 +23,8 @@ import { CHANGES_WINDOW_MAX } from "@domain/groups"
  */
 const RuntimeConfigSchema = type({
   "env?": "string",
+  "billingProvider?": "string",
+  "referrals?": type("unknown").pipe((value): boolean => String(value) === "true"),
   "errorReportDsn?": "string",
   "realtime?": moduleSwitch("realtime"),
   "offline?": moduleSwitch("offline"),
@@ -93,6 +95,15 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = {}
  * request skips the browser's HTTP cache, and a missing, unreachable or invalid file gives the
  * defaults (and a console warning) rather than a blank page.
  */
-export function loadRuntimeConfig(fetcher?: typeof fetch): Promise<RuntimeConfig> {
-  return loadConfigFile(RuntimeConfigSchema, { defaults: DEFAULT_RUNTIME_CONFIG, fetcher })
+export async function loadRuntimeConfig(fetcher?: typeof fetch): Promise<RuntimeConfig> {
+  const config = await loadConfigFile(RuntimeConfigSchema, {
+    defaults: DEFAULT_RUNTIME_CONFIG,
+    fetcher,
+  })
+  // Match readBillingSetup: development alone defaults to the fake provider.
+  const provider = config.billingProvider || (config.env === `dev` ? `fake` : `off`)
+  if (config.referrals && provider !== `stripe` && provider !== `fake`) {
+    return { ...config, referrals: false }
+  }
+  return config
 }

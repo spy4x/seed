@@ -3,9 +3,11 @@ import { describe, it } from "@std/testing/bdd"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingGift,
+  type AdminReferrals,
   BILLING_AUDIT_EVENTS,
   BillingStatus,
   PRO_PLAN_ID,
+  ReferralStatus,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import { AdminBillingClaimOutcome } from "@server/billing/admin-billing.ts"
@@ -409,6 +411,30 @@ describe(`operator billing routes`, () => {
     expect((await response.json()).providerUrl).toBe(
       `https://dashboard.stripe.com/test/customers/cus_acme`,
     )
+  })
+
+  it(`sends the group's referrer and the groups it referred with its page`, async () => {
+    const referrals: AdminReferrals = {
+      referredBy: {
+        groupId: uuidV7(),
+        name: `Acme`,
+        status: ReferralStatus.Pending,
+        createdAt: `2026-10-20T10:00:00.000Z`,
+      },
+      referrals: [{
+        groupId: uuidV7(),
+        name: `Globex`,
+        status: ReferralStatus.Pending,
+        createdAt: `2026-11-01T10:00:00.000Z`,
+      }],
+    }
+    const { app } = buildApp({ referrals })
+    const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {
+      headers: { ...sameOriginHeaders },
+    })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).referrals).toEqual(referrals)
   })
 
   it(`sends the website's pricing page with the list, for the action of an empty list`, async () => {

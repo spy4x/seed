@@ -134,7 +134,10 @@ the host with it.
   `template_test`, reachable as host `postgres`) and a `valkey/valkey:8.1` service (password
   `ci-throwaway`, host `valkey`). It waits over TCP for both servers, see docs/handoff.md trap 3.
   The Postgres service runs with `fsync`, `synchronous_commit` and `full_page_writes` off: its data
-  is thrown away with the run.
+  is thrown away with the run. It keeps that data in memory when `/dev/shm` has 1 GiB free, else on
+  the agent's disk. Docker gives a container 64 MB there; to raise it, set
+  `WOODPECKER_BACKEND_DOCKER_LIMIT_SHM_SIZE=2147483648` (2 GiB, in bytes) on the agent. It applies
+  to every step and service, and used memory counts against `WOODPECKER_BACKEND_DOCKER_LIMIT_MEM`.
 - `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md). Pull requests and title edits run it for changes to the backup scripts
@@ -345,14 +348,14 @@ pushed. Setup:
    available to the `tag` event.
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
 3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
-   which kaniko pulls without a login. The other eight may be private ([releases](releases.md)).
+   which kaniko pulls without a login. The other nine may be private ([releases](releases.md)).
 
-Steps: `guard` (the tagged commit must be an ancestor of `main`), `build-base`, `publish-base`, then
-`build-api`, `build-spa`, `build-mpa` and `build-admin` in parallel, each followed by its
-`publish-*`. Kaniko builds into a tar file without any secret, and crane, the only step with the
-token, pushes it. A version without a pre-release suffix also gets `latest`. The worker and the
-migration run the API image, so there is no worker image. How to cut a release: [Publish a
-release](releases.md).
+Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
+image, each followed by its `publish-*`. `build-api`, `build-spa`, `build-mpa` and `build-admin`
+wait for `publish-base`, and the website's builds for `changelog`. Kaniko builds
+into a tar file without any secret, and crane, the only step with the token, pushes it. A version
+without a pre-release suffix also gets `latest`. The worker and the migration run the API image, so
+there is no worker image. How to cut a release: [Publish a release](releases.md).
 
 ## The CI image
 

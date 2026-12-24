@@ -12,6 +12,7 @@ import { track } from "../analytics.ts"
 import { apiFetch } from "./api.ts"
 import { spendBotCheck } from "./bot-check.ts"
 import { forgetOwedSignOut } from "./auth-owed-sign-out.ts"
+import { referralField } from "./referral.ts"
 
 /**
  * The message of a refused request, or `undefined` when the server failed: a 5xx answer, such as a
@@ -135,7 +136,11 @@ export async function verifySignInCode(
       `/api/auth/code/verify`,
       {
         method: `POST`,
-        body: JSON.stringify({ code, ...(invitation === null ? {} : { invitation }) }),
+        body: JSON.stringify({
+          code,
+          ...(invitation === null ? {} : { invitation }),
+          ...referralField(),
+        }),
       },
     )
   } catch (_unreachable) {

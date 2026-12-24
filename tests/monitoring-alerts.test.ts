@@ -11,6 +11,7 @@ import { expect } from "@std/expect"
 import { parse } from "@std/yaml"
 import { Hono } from "hono"
 import { applyBaseMiddleware } from "@spy4x/server/request-log/base-middleware"
+import { log } from "../apps/api/services/log.ts"
 
 const CONFIGS = new URL("../infra/configs/", import.meta.url)
 
@@ -26,22 +27,26 @@ interface AlertRules {
 }
 
 /**
- * The `-->` lines the API's base middleware writes for a 200, a 404 and a 500, in that order. The
- * API logs in colour in production, so colour is forced on here whatever the runner's `NO_COLOR`.
+ * The `-->` lines the API prints for a 200, a 404 and a 500, in that order: the base middleware's
+ * text through the API's own logger, so a change of either reaches Vector's pattern here. The API
+ * logs in colour in production, so colour is forced on here whatever the runner's `NO_COLOR`.
  */
 async function requestLogLines(): Promise<string[]> {
   const lines: string[] = []
   const app = new Hono().basePath("/api")
-  applyBaseMiddleware(app, { write: (...data) => lines.push(data.join(` `)) })
+  applyBaseMiddleware(app, { write: log })
   app.get("/ok", (c) => c.text(`ok`))
   app.get("/broken", () => {
     throw new Error(`broken on purpose`)
   })
   const noColor = Object.getOwnPropertyDescriptor(Deno, `noColor`)!
   Object.defineProperty(Deno, `noColor`, { value: false, configurable: true })
+  const printed = [console.log, console.error]
+  console.log = console.error = (line: string) => void lines.push(line)
   try {
     for (const path of [`/api/ok`, `/api/missing`, `/api/broken`]) await app.request(path)
   } finally {
+    ;[console.log, console.error] = printed
     Object.defineProperty(Deno, `noColor`, noColor)
   }
   return lines.filter((line) => line.includes(`-->`))
@@ -62,14 +67,17 @@ async function statusClassOf(line: string): Promise<string | null> {
 Deno.test("Vector's pattern reads the status class from the API's own log lines", async () => {
   const lines = await requestLogLines()
   expect(lines.length).toBe(3)
-  expect(lines[2]).toContain(`\x1b[31m500\x1b[0m`)
+  // In JSON the colour's escape character is written out as text.
+  expect(lines[2]).toContain(String.raw`\u001b[31m500\u001b[0m`)
 
   const coloured = await Promise.all(lines.map(statusClassOf))
   expect(coloured).toEqual([`2xx`, `4xx`, `5xx`])
   // The same lines as a logger without colour writes them.
-  // deno-lint-ignore no-control-regex
-  const plain = lines.map((line) => line.replace(/\x1b\[\d+m/g, ``))
+  const plain = lines.map((line) => line.replace(/\\u001b\[\d+m/g, ``))
   expect(await Promise.all(plain.map(statusClassOf))).toEqual([`2xx`, `4xx`, `5xx`])
+  // And as a plain text log writes them, with the escape character itself.
+  const raw = lines.map((line) => line.replaceAll(String.raw`\u001b`, `\x1b`))
+  expect(await Promise.all(raw.map(statusClassOf))).toEqual([`2xx`, `4xx`, `5xx`])
 })
 
 Deno.test("the ApiErrors rule asks for the metric and the status Vector makes of a 500", async () => {
