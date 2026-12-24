@@ -7,13 +7,16 @@ import { measure } from "./measure.ts"
 const CPUS = 16
 const ORIGIN = `http://127.0.0.1:40000`
 
-/** An entry of `assertion-results.json`, as @lhci/utils 0.15.1 writes a failed category. */
+/**
+ * An entry of `assertion-results.json`, copied from a run of @lhci/cli 0.15.1 whose performance
+ * budget was raised to 1.01 to make it fail.
+ */
 function entry(path: string, category = `performance`, level = `error`, passed = false) {
   return {
     name: `minScore`,
-    expected: 0.95,
-    actual: 0.73,
-    values: [0.73],
+    expected: 1.01,
+    actual: 0.99,
+    values: [0.99],
     operator: `>=`,
     passed,
     auditProperty: category,
