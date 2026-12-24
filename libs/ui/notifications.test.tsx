@@ -122,8 +122,9 @@ describe("notifications screen", () => {
       expect(link.className).toContain("min-h-14")
       expect(link.contains(item.querySelector("time"))).toBe(true)
     }
-    // `AppFrame` owns the page's width; the screen sets none. `max-w-full` only caps the header's title
-    // at the column.
+    // `AppFrame` owns the page's width; the screen sets none. The header's own widths, which only
+    // place its title, are the library's.
+    root.querySelector("[data-e2e=page-header]")!.remove()
     expect(root.innerHTML).not.toMatch(/\bmax-w-(?!full\b)|\bmx-auto\b/)
   })
 

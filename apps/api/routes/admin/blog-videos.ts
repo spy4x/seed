@@ -114,9 +114,10 @@ export function blogVideoErrorResponse(c: Context, error: unknown): Response {
  *   cut, `{ cutVersion, review }` (at most 4 MiB), → `{ video }`, in any status. The Short has none
  *   (400 `INVALID_REQUEST`); no cut is 404 `VIDEO_NOT_FOUND`; another current cut is 409
  *   `VIDEO_CUT_CHANGED`.
- * - `PUT /posts/:postId/videos/:kind/captions?cutVersion=<n>` stores the cut's WebVTT as the raw
- *   body (`text/vtt`, at most 1 MiB) → `{ video }`, only while cut `n` is a draft: an approved or
- *   published cut answers 409 `VIDEO_NOT_DRAFT`, so the token never demotes an approval.
+ * - `PUT /posts/:postId/videos/:kind/cut-captions?cutVersion=<n>` stores the cut's WebVTT as the
+ *   raw body (`text/vtt`, at most 1 MiB) → `{ video }`, only while cut `n` is a draft: an approved
+ *   or published cut answers 409 `VIDEO_NOT_DRAFT`, so the token never demotes an approval. It is
+ *   not named `captions`: these routes answer first and would take over the operator's upload.
  * - `PUT …/videos/:kind/thumbnail-candidates/:name?cutVersion=<n>` stores one of the long cut's
  *   six candidates (`thumb-1` … `thumb-3`, each also `-text`) as the raw body (`image/jpeg` or
  *   `image/png`, at most 2,000,000 bytes) → `{ video }`, in any status; a rerun replaces the
@@ -168,7 +169,7 @@ export function createBlogVideosRoute(
       const body = await readVideoBody(c, BLOG_VIDEO_REVIEW_BODY_MAX_BYTES)
       return c.json(await dependencies.videos.writeReview(targetOf(c), body))
     })
-    .put(`/posts/:postId/videos/:kind/captions`, gate, async (c) => {
+    .put(`/posts/:postId/videos/:kind/cut-captions`, gate, async (c) => {
       const target = targetOf(c)
       const cutVersion = cutVersionOf(c)
       const file = await readAsset(c, `captions`)

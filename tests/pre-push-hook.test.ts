@@ -100,6 +100,7 @@ for (
     [`lint:check`, `error[no-unused-vars]: \`x\` is never used\n  --> /w/a.ts:1:7`, `/w/a.ts:1:7`],
     [`fmt:check`, `from /w/a.ts:\n1 | -a\nerror: Found 1 not formatted file`, `not formatted`],
     [`ts:check`, `TS2322 [ERROR]: Type mismatch\n    at /w/a.ts:2:3`, `/w/a.ts:2:3`],
+    [`test:runtime`, `Stopped: a: killed by SIGKILL\nFailed: deno test a`, `Stopped: a: killed`],
     // When output matches no failure pattern, the refusal falls back to its last lines.
     [
       `test:runtime`,
@@ -127,8 +128,8 @@ Deno.test(`a stale deno.lock refuses the push before the check runs`, () =>
     repo.staleLock()
     const push = await repo.git([`push`, `origin`, `feature`], 0)
     expect(push.code).not.toBe(0)
-    expect(push.output).toContain(`Push refused: deno install --frozen failed`)
-    expect(push.output).toContain(`network or a stale deno.lock`)
+    expect(push.output).toContain(`--frozen failed three times (network or a stale deno.lock)`)
+    expect(push.output).toContain("run `deno install --frozen=false`")
     expect(await repo.installs()).toEqual([FROZEN_INSTALL, FROZEN_INSTALL, FROZEN_INSTALL])
     expect(await repo.sleeps()).toEqual([`10`, `30`])
     expect(await repo.calls()).toEqual([])

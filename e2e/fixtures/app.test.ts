@@ -9,9 +9,13 @@ type Outcome =
   | "throws while starting"
   | "throws, then a network change"
   | "blank after network change"
+  | "blank after network change, wait never settles"
+  | "boots despite a dropped stylesheet"
   | "blank after a network change of another origin"
   | "waits on a request"
   | "the worker's fetch failed"
+  | "boots after a late drop from the page before"
+  | "boots while the page before still drops a script"
 
 const APP = "http://app.localhost:8080"
 type Handler = (arg: never) => void
@@ -24,6 +28,7 @@ const fakeRequest = (url: string, errorText?: string, navigation = false, worker
   ({
     url: () => url,
     isNavigationRequest: () => navigation,
+    resourceType: () => (navigation ? "document" : url.endsWith(".css") ? "stylesheet" : "script"),
     failure: () => (errorText ? { errorText } : null),
     serviceWorker: () => (worker ? {} : null),
   }) as unknown as Request
@@ -39,23 +44,31 @@ function fakePage(outcomes: Outcome[]) {
     for (const handler of handlers.get(event) ?? []) (handler as (arg: unknown) => void)(arg)
   }
   const starts: string[] = []
+  const fail = (request: Request) => {
+    emit("request", request)
+    emit("requestfailed", request)
+  }
   const load = (start: string, url: string) => {
     starts.push(start)
+    if (outcomes[starts.length - 1] === "boots after a late drop from the page before") {
+      fail(fakeRequest(`${APP}/src/chunk.tsx`, "net::ERR_NETWORK_CHANGED"))
+    }
     const navigation = fakeRequest(`${APP}${url}`, undefined, true)
     emit("request", navigation)
     emit("requestfinished", navigation)
-    const fail = (request: Request) => {
-      emit("request", request)
-      emit("requestfailed", request)
-    }
     const outcome = outcomes[starts.length - 1]
-    if (outcome === "blank after network change") {
+    if (outcome?.startsWith("blank after network change")) {
       fail(fakeRequest(`${APP}/src/main.tsx`, "net::ERR_NETWORK_CHANGED"))
       emit("request", fakeRequest(`${APP}/src/app.css`))
       emit("console", {
         type: () => "error",
         text: () => "Failed to load resource: net::ERR_NETWORK_CHANGED",
       } as ConsoleMessage)
+    } else if (outcome === "boots while the page before still drops a script") {
+      // No "request" event: that script was asked for during the load before.
+      emit("requestfailed", fakeRequest(`${APP}/src/chunk.tsx`, "net::ERR_NETWORK_CHANGED"))
+    } else if (outcome === "boots despite a dropped stylesheet") {
+      fail(fakeRequest(`${APP}/src/app.css`, "net::ERR_NETWORK_CHANGED"))
     } else if (outcome === "blank after a network change of another origin") {
       fail(fakeRequest("https://fonts.example/a.css", "net::ERR_NETWORK_CHANGED"))
     } else if (outcome === "stays blank") {
@@ -86,20 +99,93 @@ function fakePage(outcomes: Outcome[]) {
   const context = listen("context:")
   const page = { ...listen(""), context: () => context, goto: (url: string) => load("goto", url) }
   const ready = {
-    waitFor: () =>
-      outcomes[starts.length - 1] === "boots"
+    waitFor: () => {
+      const outcome = outcomes[starts.length - 1]
+      if (outcome === "blank after network change, wait never settles") return new Promise(() => {})
+      return outcome?.startsWith("boots")
         ? Promise.resolve()
-        : Promise.reject(new Error("Timeout 10000ms exceeded")),
+        : Promise.reject(new Error("Timeout 10000ms exceeded"))
+    },
   }
   return {
     page: page as unknown as Page,
     ready: ready as unknown as Locator,
     click: (url: string) => load("click", url),
+    /** A network change drops a module script of the page that is already open. */
+    dropScript: () => fail(fakeRequest(`${APP}/src/chunk.tsx`, "net::ERR_NETWORK_CHANGED")),
     starts: () => starts,
     loads: () => starts.length,
     listeners: () => [...handlers.values()].reduce((sum, set) => sum + set.size, 0),
   }
 }
+
+/** Lets every promise that can settle do so: one turn of the event loop. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** How `run` stands after {@link settle}, so a wait that never ends fails an assertion. */
+async function stateOf(run: Promise<void>): Promise<string> {
+  let state = "still waiting"
+  run.then(() => (state = "booted"), (error) => (state = `threw ${error}`))
+  await settle()
+  return state
+}
+
+Deno.test("gotoApp loads again at once when a network change drops a module script", async () => {
+  const fake = fakePage(["blank after network change, wait never settles", "boots"])
+  expect(await stateOf(gotoApp(fake.page, "/sign-in", fake.ready))).toBe("booted")
+  expect(fake.loads()).toBe(2)
+})
+
+Deno.test("gotoApp loads the url without waiting for a click whose new page lost a script", async () => {
+  const fake = fakePage(["blank after network change, wait never settles", "boots"])
+  const run = gotoApp(fake.page, "/", fake.ready, async () => {
+    await fake.click("/")
+    await new Promise(() => {})
+  })
+  expect(await stateOf(run)).toBe("booted")
+  expect(fake.starts()).toEqual(["click", "goto"])
+})
+
+Deno.test("gotoApp lets a click finish when a script is dropped before its navigation", async () => {
+  const fake = fakePage(["boots", "boots"])
+  const answered = Promise.withResolvers<void>()
+  const run = gotoApp(fake.page, "/", fake.ready, async () => {
+    fake.dropScript()
+    await answered.promise
+    await fake.click("/")
+  })
+  await settle()
+  expect(fake.starts()).toEqual([])
+  answered.resolve()
+  expect(await stateOf(run)).toBe("booted")
+  expect(fake.starts()).toEqual(["click"])
+})
+
+Deno.test("gotoApp keeps a reload when the dead page's script fails before it navigates", async () => {
+  const fake = fakePage([
+    "blank after network change",
+    "boots after a late drop from the page before",
+    "boots",
+  ])
+  await gotoApp(fake.page, "/sign-in", fake.ready)
+  expect(fake.loads()).toBe(2)
+})
+
+Deno.test("gotoApp keeps a reload when the dead page's script fails after it navigates", async () => {
+  const fake = fakePage([
+    "blank after network change",
+    "boots while the page before still drops a script",
+    "boots",
+  ])
+  await gotoApp(fake.page, "/sign-in", fake.ready)
+  expect(fake.loads()).toBe(2)
+})
+
+Deno.test("gotoApp keeps the first load when a dropped stylesheet leaves the page booting", async () => {
+  const fake = fakePage(["boots despite a dropped stylesheet", "boots"])
+  await gotoApp(fake.page, "/sign-in", fake.ready)
+  expect(fake.loads()).toBe(1)
+})
 
 Deno.test("gotoApp loads the page again when a network change broke the first load", async () => {
   const fake = fakePage(["blank after network change", "boots"])

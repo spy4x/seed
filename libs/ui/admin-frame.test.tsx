@@ -201,7 +201,7 @@ describe("AdminShell", () => {
       find(`[data-e2e=rail-shell-rail] a[href="${href}"]`).closest("[data-rail-cell]")!
         .querySelector("[data-e2e=rail-shell-tooltip]")?.textContent
     await mount(shell(true))
-    expect([tip("/users"), tip("/groups")]).toEqual(["Users (G U)", "Groups"])
+    expect([tip("/users"), tip("/groups")]).toEqual(["Users (G then U)", "Groups"])
     await act(() => render(shell(false), root!))
     expect(tip("/users")).toBe("Users")
   })

@@ -15,10 +15,12 @@ const MAX_LOGGED = 30
 /**
  * Opens `url` and waits for `ready`, which proves the app booted. Only when a request to the
  * app's own origin failed with the network-change error during the attempt is the page loaded
- * again, up to three times. Any other failure, or the same failure on the last attempt, throws
- * at once, with the uncaught errors of the page, the failed requests, the requests still pending and
- * the console of the last attempt added to the message, so a red run explains itself without a
- * trace. An uncaught error can leave a page blank with every request answered.
+ * again, up to three times. A script that failed this way after the attempt's navigation request
+ * can leave the new page dead, so `open` and `ready` are then abandoned, except on the last attempt.
+ * Any other failure, or the same failure on the last attempt, throws at once, with the uncaught
+ * errors of the page, the failed requests, the requests still pending and the console of the last
+ * attempt added to the message, so a red run explains itself without a trace. An uncaught error can
+ * leave a page blank with every request answered.
  *
  * `open` makes the first load and defaults to `page.goto(url)`. Where the app loads `url` itself
  * after a click, the click is passed instead (see `submitAuthForm`); every later attempt is
@@ -31,6 +33,8 @@ export async function gotoApp(
   open: () => Promise<unknown> = () => page.goto(url),
 ): Promise<void> {
   let networkChanged = false
+  let scriptDropped = Promise.withResolvers<false>()
+  let navigated = false
   let appOrigin = ""
   let failed: string[] = []
   // Each request that has neither finished nor failed, with the time it started.
@@ -38,16 +42,23 @@ export async function gotoApp(
   let consoleLines: string[] = []
   let pageErrors: string[] = []
   const onRequest = (request: Request) => {
-    if (!appOrigin && request.isNavigationRequest()) appOrigin = new URL(request.url()).origin
+    if (request.isNavigationRequest()) {
+      appOrigin ||= new URL(request.url()).origin
+      navigated = true
+    }
     pending.set(request, Date.now())
   }
   const onFinished = (request: Request) => pending.delete(request)
   const onFailed = (request: Request) => {
-    pending.delete(request)
+    // False for a request of the page before, whose failure says nothing about the new page.
+    const ofThisAttempt = pending.delete(request)
     const errorText = request.failure()?.errorText
     failed.push(`${request.url()} ${errorText}`)
     if (errorText === NETWORK_CHANGED && new URL(request.url()).origin === appOrigin) {
       networkChanged = true
+      if (ofThisAttempt && navigated && request.resourceType() === "script") {
+        scriptDropped.resolve(false)
+      }
     }
   }
   // The service worker's own fetches reach only the context's listeners. When the worker answered a
@@ -71,14 +82,20 @@ export async function gotoApp(
   try {
     for (let attempt = 1;; attempt++) {
       networkChanged = false
+      scriptDropped = Promise.withResolvers()
+      navigated = false
       failed = []
       pending = new Map()
       consoleLines = []
       pageErrors = []
       try {
-        await (attempt === 1 ? open() : page.goto(url))
-        await ready.waitFor()
-        return
+        const booted = (attempt === 1 ? open() : page.goto(url))
+          .then(() => ready.waitFor())
+          .then(() => true)
+        // The race also handles a later rejection of what it abandons.
+        if (await (attempt < ATTEMPTS ? Promise.race([booted, scriptDropped.promise]) : booted)) {
+          return
+        }
       } catch (error) {
         if (!networkChanged || attempt === ATTEMPTS) {
           if (error instanceof Error) {

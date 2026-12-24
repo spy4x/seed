@@ -186,6 +186,8 @@ export default {
   "AdminAuditEvent.apiTokenRevoked": "API-Token widerrufen",
   "AdminAuditEvent.apiTokensPurged": "Abgelaufenes API-Token entfernt",
   "AdminAuditEvent.apiTokenRefused": "API-Token abgewiesen",
+  "AdminAuditEvent.appApproved": "App freigegeben",
+  "AdminAuditEvent.appRevoked": "Zugriff der App widerrufen",
   "AdminAuditEvent.methodLinked": "Anmeldemethode hinzugefügt",
   "AdminAuditEvent.methodUnlinked": "Anmeldemethode entfernt",
   "AdminAuditEvent.addressTaken": "Unbestätigte E-Mail-Adresse übernommen",
@@ -385,6 +387,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "Nicht erfasst",
   "AdminBillingCustomer.ownerEmail": "E-Mail-Adresse des Inhabers",
   "AdminBillingCustomer.group": "Gruppe",
+  "AdminReferrals.title": "Empfehlungen",
+  "AdminReferrals.referredBy": "Empfohlen von",
+  "AdminReferrals.empty": "Noch keine Empfehlungen.",
+  "AdminReferrals.pending": "Ausstehend",
+  "AdminReferrals.rewarded": "Belohnt",
+  "AdminReferrals.refused": "Abgelehnt",
+  "AdminReferrals.revoked": "Widerrufen",
   "AdminBillingCustomer.history": "Abrechnungsverlauf",
   "AdminBillingCustomer.nothingRecorded": "Noch keine Einträge.",
   "AdminBillingCustomer.historyNote":
@@ -1661,6 +1670,10 @@ export default {
   "AdminStats.previousSeries": {
     "one": "Vorheriger Tag",
     "other": "Vorherige {count} Tage",
+  },
+  "AdminStats.partialWeek": {
+    "one": "Der letzte Punkt umfasst nur {count} Tag.",
+    "other": "Der letzte Punkt umfasst nur {count} Tage.",
   },
   "AdminStats.chartLabel": {
     "one": "Besuche, letzter Tag",
