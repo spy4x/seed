@@ -54,7 +54,8 @@ e2e_local_images() { # <engine>
   done
   for run in $runs; do
     without_inherited_fds timeout 120 "$1" image prune --all --force \
-      --filter "label=$E2E_RUN_LABEL=$run" >/dev/null 2>&1 || true
+      --filter "label=$E2E_RUN_LABEL=$run" --filter "label=$E2E_OWNER_LABEL=$E2E_OWNER" \
+      >/dev/null 2>&1 || true
   done
 }
 
@@ -73,7 +74,8 @@ e2e_local_networks() { # <engine>
   done
   for run in $runs; do
     without_inherited_fds timeout 60 "$1" network prune --force \
-      --filter "label=$E2E_RUN_LABEL=$run" >/dev/null 2>&1 || true
+      --filter "label=$E2E_RUN_LABEL=$run" --filter "label=$E2E_OWNER_LABEL=$E2E_OWNER" \
+      >/dev/null 2>&1 || true
   done
 }
 

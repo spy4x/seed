@@ -27,29 +27,35 @@ render() { # <file> <format> <where that kind keeps its labels>
   done
   echo "$out"
 }
-matching() { # <folder> <filter>
-  local file
-  for file in "$1"/*; do
-    case "$2" in
-      label=*=*) grep -qxF -- "\${2#label=}" "$file" ;;
-      label=*) grep -q -- "^\${2#label=}=" "$file" ;;
-      name=*) grep -q -- "^name=\${2#name=}" "$file" ;;
-    esac 2>/dev/null && echo "\${file##*/}"
+matching() { # <folder> <arguments>: every label=… and name=… filter must hold, as engines AND them
+  local folder=$1 file arg ok
+  shift
+  for file in "$folder"/*; do
+    [ -e "$file" ] || continue
+    ok=true
+    for arg; do
+      case "$arg" in
+        label=*=*) grep -qxF -- "\${arg#label=}" "$file" || ok=false ;;
+        label=*) grep -q -- "^\${arg#label=}=" "$file" || ok=false ;;
+        name=*) grep -q -- "^name=\${arg#name=}" "$file" || ok=false ;;
+      esac
+    done
+    ! $ok || echo "\${file##*/}"
   done
   true
 }
 case "$verb" in
-  ps) matching containers "\${@: -1}" ;;
+  ps) matching containers "$@" ;;
   inspect) [ -f "containers/$4" ] && render "containers/$4" "$3" .Config.Labels ;;
   rm) [ -f "containers/$4" ] && rm -f "containers/$4" ;;
-  image-ls) matching images "\${@: -1}" ;;
+  image-ls) matching images "$@" ;;
   image-inspect) [ -f "images/$5" ] && render "images/$5" "$4" .Config.Labels ;;
-  image-prune) matching images "\${@: -1}" | while read -r id; do rm -f "images/$id"; done ;;
-  network-ls) matching networks "\${@: -1}" ;;
+  image-prune) matching images "$@" | while read -r id; do rm -f "images/$id"; done ;;
+  network-ls) matching networks "$@" ;;
   network-inspect) [ -f "networks/$5" ] && render "networks/$5" "$4" .Labels ;;
   # An engine keeps a network a container is still on.
-  network-prune) [ -n "$(matching containers "\${@: -1}")" ] ||
-    matching networks "\${@: -1}" | while read -r id; do rm -f "networks/$id"; done ;;
+  network-prune) [ -n "$(matching containers "$@")" ] ||
+    matching networks "$@" | while read -r id; do rm -f "networks/$id"; done ;;
 esac
 `
 
@@ -158,6 +164,18 @@ for dir in "$TMPDIR/template-e2e-local.abc" "$DIR/results/.local-1-1"; do
 done
 `)
     expect(out, rule(`folders ${name} must be ${result}.`)).toBe(`${result}\n${result}\n`)
+  })
+}
+
+for (const kind of [`image`, `network`]) {
+  Deno.test(`the ${kind} prune leaves another owner's ${kind} of the same run id`, async () => {
+    const out = await scenario(`
+container ${kind}s mine "$dead-1" "$E2E_OWNER"
+container ${kind}s theirs "$dead-1" "0@elsewhere/1"
+e2e_local_reclaim "$DIR/bin/engine" "$DIR/results"
+ls "$DIR/bin/${kind}s"
+`)
+    expect(out, rule(`filter the ${kind} prune by owner as well as run id.`)).toBe(`theirs\n`)
   })
 }
 
