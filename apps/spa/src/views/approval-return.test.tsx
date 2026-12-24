@@ -45,8 +45,10 @@ let tabKept: ReturnType<typeof memoryStorage> | null = memoryStorage()
 let loads: string[] = []
 const page = {
   hostname: `app.localhost`,
+  protocol: `http:`,
+  origin: `http://app.localhost`,
   get href() {
-    return ``
+    return `http://app.localhost/`
   },
   set href(to: string) {
     loads.push(to)
@@ -385,6 +387,11 @@ describe(`opening a sign-in page for an approval while signed in`, () => {
       expect(loads).toEqual([APPROVAL])
       expect(history).toHaveLength(1)
       expect(links()).toEqual([APPROVAL])
+      // A click the page takes over would go to the app's router, which has no such page.
+      const click = new window.MouseEvent(`click`, { bubbles: true, cancelable: true })
+      find(`a[href]`).dispatchEvent(click as unknown as Event)
+      expect(click.defaultPrevented).toBe(false)
+      expect(history).toHaveLength(1)
     })
   }
 
@@ -515,6 +522,29 @@ describe(`a guest on the way to an app's approval`, () => {
     await press(`input[value=move]`)
     await submit(`input[value=move]`)
     expect(loads).toEqual([withNext(`/totp`, APPROVAL)])
+  })
+
+  it(`leaves out an approval kept for another provider's attempt`, async () => {
+    signedInAs(GUEST)
+    rememberKeep({ method: `github`, next: APPROVAL })
+    await open(<GuestTakenView />, `/keep/taken`, {
+      "GET /api/auth/guest/switch": () =>
+        Response.json({
+          switch: {
+            method: `google`,
+            maskedEmail: `a***@example.com`,
+            needsPassword: false,
+            needsCode: false,
+            groups: [],
+            notes: 0,
+          },
+        }),
+      "POST /api/auth/guest/switch": () =>
+        Response.json({ secondFactorPending: true, movedGroups: 0 }),
+    })
+    await press(`input[value=move]`)
+    await submit(`input[value=move]`)
+    expect(loads).toEqual([`/profile?moved=0`])
   })
 
   it(`loads the approval from "Done" once the account is kept`, async () => {
