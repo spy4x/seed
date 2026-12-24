@@ -1095,8 +1095,10 @@ export default {
   "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
   "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
   "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
-  "PlanRefusalNotice.noMembersTitle": "Другие участники не входят в тариф группы {group}",
-  "PlanRefusalNotice.noMembersTitleUnnamed": "Другие участники не входят в тариф этой группы",
+  "PlanRefusalNotice.noMembersTitle":
+    "Тариф группы {group} не позволяет добавлять других участников",
+  "PlanRefusalNotice.noMembersTitleUnnamed":
+    "Тариф этой группы не позволяет добавлять других участников",
   "PlanRefusalNotice.noMembersText": "Чтобы добавлять участников, выберите тариф.",
   "PlanRefusalNotice.noFilesTitle": "Файлы не входят в тариф группы {group}",
   "PlanRefusalNotice.noFilesTitleUnnamed": "Файлы не входят в тариф этой группы",

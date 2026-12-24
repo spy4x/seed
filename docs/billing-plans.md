@@ -181,8 +181,8 @@ A plan refusal is **402 Payment Required**, so a client can tell it from a role 
 `reason` is `PLAN_FEATURE_MISSING` or `PLAN_LIMIT_REACHED`. `canUpgrade` is true only for the owner,
 who alone can change the plan. The socket answers the same ([api-errors.md](api-errors.md)). In the
 SPA, `PlanRefusalNotice` gives the owner a link to the Billing tab and tells anyone else to ask the
-owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has no
-paid plan, since a paid plan may set that cap too.
+owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has
+no paid plan, since a paid plan may set that cap too.
 
 ## Add a limit or a feature
 
