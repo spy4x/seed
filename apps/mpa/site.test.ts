@@ -1446,7 +1446,11 @@ describe("the public website", () => {
     for (const plan of PLANS) {
       // Under the feature's h3 and the plans' own h4.
       expect(html).toContain(`>${plan.name}</h5>`)
-      expect(html).toContain(formatMoney(plan.amount, plan.currency))
+      // A whole price is drawn without cents.
+      const price = formatMoney(plan.amount, plan.currency, undefined, {
+        trailingZeroDisplay: `stripIfInteger`,
+      })
+      expect(html).toContain(`>${price}</span>`)
       expect(html).toContain(`name="planId" value="${plan.id}"`)
     }
     expect(html.match(/<form [^>]*action="\/pricing"[^>]*method="post"/g)).toHaveLength(
