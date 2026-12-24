@@ -165,7 +165,7 @@ describe(`AppNewView`, () => {
       .toContain(`http://app.localhost/api/v1/mcp`)
   })
 
-  it(`leaves at once on Done when the secret was copied, and holds it nowhere`, async () => {
+  it(`leaves at once on Done when the secret was copied, and keeps it in no store, storage or address`, async () => {
     const { store, sent, location } = await page()
     await create()
     expect(sent.length).toBe(1)
@@ -175,7 +175,8 @@ describe(`AppNewView`, () => {
     await click(find(`[data-e2e=app-done]`))
     expect(location.history).toEqual([`/apps/new`, `/profile/api-tokens`])
     const kept = Object.values(store).map((part) => typeof part === `function` ? null : part.value)
-    expect(JSON.stringify(kept)).not.toContain(SECRET)
+    const places = [kept, location.history, { ...localStorage }, { ...sessionStorage }]
+    expect(JSON.stringify(places)).not.toContain(SECRET)
   })
 
   it(`asks on Done while the secret was never copied, whatever else was`, async () => {
