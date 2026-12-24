@@ -171,7 +171,7 @@ export function GroupBillingView(
   }, [landed])
   const buying = billingStore.buying.value
   return (
-    <Stack>
+    <Stack gap="lg">
       <GroupBillingPanel
         groupId={groupId}
         groupName={groupName}
