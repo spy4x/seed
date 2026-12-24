@@ -71,6 +71,8 @@ export enum GuestSwitchOutcome {
   CodeLocked = 7,
   /** That account's budget of switch attempts ran out, whichever guests spent it. */
   TargetLimited = 8,
+  /** That account is already a member of a group to be moved; nothing changed. */
+  AlreadyMember = 9,
 }
 
 /** The answer of {@link GuestOperations.switchTo}. */
@@ -87,6 +89,7 @@ export type GuestSwitchAnswer =
       | GuestSwitchOutcome.WrongPassword
       | GuestSwitchOutcome.WrongCode
       | GuestSwitchOutcome.Unavailable
+      | GuestSwitchOutcome.AlreadyMember
   }
 
 /** What {@link GuestOperations.deleteAccount} did. */
@@ -361,6 +364,7 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
         const movedGroups = body.choice === "move"
           ? await tx.guests.moveGroups(user.id, target.id)
           : 0
+        if (movedGroups === null) return { refused: GuestSwitchOutcome.AlreadyMember as const }
         if (!(await tx.guests.delete(user.id))) return { blockers: true as const }
         const started = await own.sessionsOver(tx.sessionStore).create({
           userId: target.id,

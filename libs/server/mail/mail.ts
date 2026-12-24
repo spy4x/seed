@@ -364,7 +364,7 @@ export function mailHtml(brand: MailBrand, body: string, t = translatorFor(`en`)
 }
 
 /** The app's host name, as every mail names the app. */
-function hostOf(brand: MailBrand): string {
+export function hostOf(brand: MailBrand): string {
   return new URL(brand.webAppUrl).host
 }
 
@@ -628,7 +628,7 @@ export interface ApiTokenCreatedMailInput {
 /**
  * The mail sent when a personal API token is created, so a token made by someone else in a stolen
  * session does not go unnoticed. It says which token and what it can do, and how to end it:
- * revoke it on the profile page, and change the password, which revokes every token.
+ * revoke it on the profile page, and change the password, which revokes every token and app.
  */
 export function apiTokenCreatedMail(
   brand: MailBrand,

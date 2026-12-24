@@ -13,7 +13,7 @@ import { PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
 import { AuthCard } from "./auth-screen.tsx"
 import { HoneypotField, honeypotOf } from "./honeypot.tsx"
 import { useAppText } from "./i18n.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
+import { type Navigate, SCREEN_PATHS, ScreenForm, withNext } from "./progressive.tsx"
 
 /** The messages shown when a step failed without one of its own, by their keys in `app`. */
 export const PASSWORD_RESET_FAILURES = {
@@ -52,6 +52,8 @@ export interface ForgotPasswordScreenProps {
   pending: boolean
   /** Called with the honeypot field's value, which the request carries (`./honeypot.tsx`). */
   onSubmit?: (honeypot: string) => void
+  /** The page to return to after sign-in, already checked by the app. */
+  next?: string | null
   navigate?: Navigate
   /** The bot check (docs/bot-check.md) before the submit button; left out, no widget. */
   botCheck?: TurnstileProps | null
@@ -63,7 +65,8 @@ export interface ForgotPasswordScreenProps {
  * address, so the code step that follows never says which.
  */
 export function ForgotPasswordScreen(
-  { email, onEmailChange, error, pending, onSubmit, navigate, botCheck }: ForgotPasswordScreenProps,
+  { email, onEmailChange, error, pending, onSubmit, next = null, navigate, botCheck }:
+    ForgotPasswordScreenProps,
 ): JSX.Element {
   const field = useFocusOnError(error)
   const t = useAppText()
@@ -79,7 +82,7 @@ export function ForgotPasswordScreen(
         count: PASSWORD_RESET_CODE_MINUTES,
       })}
       e2e="forgot-password"
-      after={<RememberedIt navigate={navigate} />}
+      after={<RememberedIt next={next} navigate={navigate} />}
     >
       <ScreenForm pending={pending} onSubmit={onSubmit && ((data) => onSubmit(honeypotOf(data)))}>
         <Stack>
@@ -117,12 +120,14 @@ export function ForgotPasswordScreen(
 }
 
 /** "Remembered it? Back to sign in", under every step of the reset. */
-export function RememberedIt({ navigate }: { navigate?: Navigate }): JSX.Element {
+export function RememberedIt(
+  { next = null, navigate }: { next?: string | null; navigate?: Navigate },
+): JSX.Element {
   const t = useAppText()
   return (
     <Rich
       parts={t.parts(`PasswordResetScreen.remembered`)}
-      tags={{ link: (text) => signInLink(text, navigate) }}
+      tags={{ link: (text) => signInLink(text, next, navigate) }}
     />
   )
 }
@@ -140,6 +145,8 @@ export interface ResetPasswordScreenProps {
   onSubmit?: () => void
   /** "Took too long? Ask for a new code": the app returns to the address, keeping it. */
   onStartOver: () => void
+  /** The page to return to after sign-in, already checked by the app. */
+  next?: string | null
   navigate?: Navigate
 }
 
@@ -157,6 +164,7 @@ export function ResetPasswordScreen(
     pending,
     onSubmit,
     onStartOver,
+    next = null,
     navigate,
   }: ResetPasswordScreenProps,
 ): JSX.Element {
@@ -171,7 +179,7 @@ export function ResetPasswordScreen(
       <Message
         title={t.t(`PasswordResetScreen.doneTitle`)}
         text={t.t(`PasswordResetScreen.done`)}
-        href={SCREEN_PATHS.signIn}
+        href={withNext(SCREEN_PATHS.signIn, next)}
         link={t.t(`PasswordResetScreen.signIn`)}
         navigate={navigate}
         e2e="reset-password-done"
@@ -249,9 +257,13 @@ export function ResetPasswordScreen(
   )
 }
 
-function signInLink(text: string, navigate?: Navigate): JSX.Element {
+function signInLink(text: string, next: string | null, navigate?: Navigate): JSX.Element {
   return (
-    <Link href={SCREEN_PATHS.signIn} navigate={navigate} class="pc-link font-medium">
+    <Link
+      href={withNext(SCREEN_PATHS.signIn, next)}
+      navigate={navigate}
+      class="pc-link font-medium"
+    >
       {text}
     </Link>
   )

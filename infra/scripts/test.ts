@@ -108,6 +108,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-admin.test.ts`,
       `tests/compose-api-env.test.ts`,
       `tests/compose-assetlinks.test.ts`,
+      `tests/compose-oauth.test.ts`,
       `tests/compose-deno-dir.test.ts`,
       `tests/compose-errors.test.ts`,
       `tests/compose-exposure.test.ts`,

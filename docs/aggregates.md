@@ -19,6 +19,8 @@ one group. Every member reads notes; an editor or above writes them.
   (`libs/server/groups/group-change-log.ts`). A write that races a removal is then refused.
 - **Every write moves the group's change sequence** and writes an outbox row, in the same
   transaction. That row becomes a hint on every member's socket: live updates need nothing else.
+  One exception: deleting an account, a guest's included, that empties authors moves the sequence
+  with no outbox row.
 - **Every command carries an idempotency key**, and every update and delete names the version it
   saw. A stale version gets a conflict with the current version.
 - **Screens are pure: props in, callbacks out** ("Three layers of UI" in `AGENTS.md`).

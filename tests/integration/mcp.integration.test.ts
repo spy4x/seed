@@ -1,5 +1,5 @@
 import { expect } from "@std/expect"
-import { Hono, type MiddlewareHandler } from "hono"
+import { Context, Hono, type MiddlewareHandler } from "hono"
 import postgres from "postgres"
 import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { createKvStore } from "@spy4x/platform/rate-limit"
@@ -9,7 +9,7 @@ import type { AccessTokenRecord } from "@spy4x/server/mcp-oauth"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import { GroupRole } from "@domain/groups"
-import { AuthAuditEventType } from "@domain/identity"
+import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { NoteCreateCommand, NoteGetQuery, NoteListQuery, NoteUpdateCommand } from "@domain/notes"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
@@ -18,7 +18,7 @@ import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { createActivityCursor } from "@server/groups/activity-cursor.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
-import { createSignIn } from "../../apps/api/services/sign-in.ts"
+import { type AppAuthState, createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens } from "../../apps/api/services/api-tokens.ts"
 import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
@@ -37,6 +37,10 @@ import {
 import { NOTE_TEXT_NOTICE } from "../../apps/api/features/notes/mcp-tools.ts"
 import { createApiTokensRoute } from "../../apps/api/routes/api-tokens.ts"
 import { createTokenApiRoute } from "../../apps/api/routes/token-api.ts"
+import {
+  AdminApiTokensOutcome,
+  createAdminApiTokens,
+} from "../../apps/api/routes/admin/api-tokens.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { testUsage } from "../../libs/domain/billing/test-plans.ts"
 import { approveOAuthClient, OAUTH_CLIENT_ID } from "./oauth-approval.ts"
@@ -472,16 +476,33 @@ async function expectTokenInvalid(response: Response): Promise<void> {
 }
 
 const READ_ONLY_GRANTS = [
-  { name: "without the write scope", access: ApiTokenAccess.WRITE, scope: "read" },
+  {
+    name: "without the write scope",
+    access: ApiTokenAccess.WRITE,
+    scope: "read",
+    audited: "read-scope",
+  },
   {
     name: "whose scope only contains the word write",
     access: ApiTokenAccess.WRITE,
     scope: "read rewrite write:all",
+    audited: "read-scope",
   },
-  { name: "without any scope", access: ApiTokenAccess.WRITE, scope: "" },
-  { name: "of a read-only approval", access: ApiTokenAccess.READ, scope: "read write" },
+  { name: "without any scope", access: ApiTokenAccess.WRITE, scope: "", audited: "read-scope" },
+  {
+    name: "of a read-only approval",
+    access: ApiTokenAccess.READ,
+    scope: "read write",
+    audited: "scope",
+  },
+  {
+    name: "of a read-only approval and without the write scope",
+    access: ApiTokenAccess.READ,
+    scope: "read",
+    audited: "scope",
+  },
 ]
-for (const { name, access, scope } of READ_ONLY_GRANTS) {
+for (const { name, access, scope, audited: reason } of READ_ONLY_GRANTS) {
   Deno.test(`an OAuth grant ${name} lists notes over MCP and is refused a create`, async () => {
     await withAda(async (app, ada) => {
       const writer = await createToken(app, ada)
@@ -493,6 +514,9 @@ for (const { name, access, scope } of READ_ONLY_GRANTS) {
       const refused = await callTool(app, grant.secret, "create_note", { title: "No", body: "" })
       expect(refused).toMatchObject({ isError: true, value: { reason: "TOKEN_SCOPE" } })
       expect(await noteTitles(app.sql)).toEqual(["Plan"])
+      const word = access === ApiTokenAccess.WRITE ? "write" : "read"
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_REFUSED))
+        .toEqual([`${grant.id} group=${ada.groupId} access=${word} reason=${reason} name=Claude`])
     })
   })
 }
@@ -602,6 +626,64 @@ for (const { name, token, after, reason } of REFUSED_GRANTS) {
           : [],
       )
       expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_USED)).toEqual([])
+    })
+  })
+}
+
+const ENDINGS: {
+  by: string
+  end: (app: App, ada: Person, id: string) => Promise<unknown>
+  reason: string
+}[] = [
+  {
+    by: "its owner",
+    end: (app, ada, id) =>
+      Promise.resolve(app.app.request(`${API}/tokens/${id}`, {
+        method: "DELETE",
+        headers: browser(ada.cookie),
+      })),
+    reason: "owner",
+  },
+  {
+    by: "an operator",
+    end: async (app, _ada, id) => {
+      const { userId } = await signUp(app, "ops@example.com")
+      await app.sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${userId}`
+      const actor = { user: { id: userId, role: UserRole.OPERATOR } } as AppAuthState
+      const service = createAdminApiTokens({ db: new AppDbBase({ sql: app.sql }) })
+      const outcome = await service.revoke(new Context(new Request(WEB_APP_URL)), actor, id)
+      expect(outcome).toBe(AdminApiTokensOutcome.Done)
+    },
+    reason: "operator:2",
+  },
+  {
+    by: "the group's deletion",
+    end: async (app, ada) => {
+      const groups = new PostgresGroupRepository(app.sql)
+      // A person keeps at least one group.
+      await groups.create({ id: uuidV7(), name: "Other" }, ada.userId)
+      await groups.softDelete(ada.groupId, ada.userId)
+    },
+    reason: "group-deleted",
+  },
+]
+for (const { by, end, reason } of ENDINGS) {
+  Deno.test(`an approval ended by ${by} refuses the app's next request`, async () => {
+    await withAda(async (app, ada) => {
+      const personal = await createToken(app, ada)
+      const grant = await approveOAuthClient(app.sql, ada)
+      expect((await mcp(app, grant.secret, "tools/list")).status).toBe(200)
+
+      await end(app, ada, grant.id)
+      await expectTokenInvalid(await mcp(app, grant.secret, "tools/list"))
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.APP_REVOKED))
+        .toEqual([`${grant.id} group=${ada.groupId} access=write reason=${reason} name=Claude`])
+      // A personal token that the same action ended keeps its own kind of row.
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_REVOKED)).toEqual(
+        reason === "group-deleted"
+          ? [`${personal.id} group=${ada.groupId} access=write reason=${reason} name=Assistant`]
+          : [],
+      )
     })
   })
 }

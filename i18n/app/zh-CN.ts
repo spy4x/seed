@@ -1877,6 +1877,7 @@ export default {
   "AuthScreen.sending": "正在发送…",
   "AuthScreen.orCreate": "或创建账号",
   "AuthScreen.createAccount": "创建账号",
+  "AuthScreen.connectSignIn": "登录后即可继续连接应用。",
   "AuthScreen.continue": "继续",
   "AuthScreen.codeHint": "身份验证器应用中的 6 位数字。",
   "AuthScreen.forgotPassword": "忘记密码？",

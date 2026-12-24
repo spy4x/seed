@@ -2113,6 +2113,7 @@ export default {
   "AuthScreen.sending": "Sending…",
   "AuthScreen.orCreate": "or create an account",
   "AuthScreen.createAccount": "Create account",
+  "AuthScreen.connectSignIn": "Sign in to continue connecting the app.",
   "AuthScreen.continue": "Continue",
   "AuthScreen.codeHint": "Six digits from your authenticator app.",
   "AuthScreen.forgotPassword": "Forgot your password?",
