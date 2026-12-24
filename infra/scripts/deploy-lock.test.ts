@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import { parse } from "@std/jsonc"
 import { fromFileUrl, join } from "@std/path"
+import { stub } from "@std/testing/mock"
 import { deployLockPath, withDeployLock } from "./deploy-lock.ts"
 import { readDeployTarget } from "./deploy.ts"
 
@@ -283,16 +284,18 @@ Deno.test("a deploy that waited too long names the lock file and what to check",
 Deno.test("a deploy whose wait ran out while its timers were late does not run", async () => {
   await inScratch(async (home) => {
     const path = lockOf(home, "h", "app")
+    using logged = stub(console, "log")
     let waited: Promise<string> | undefined
     await withDeployLock(path, async () => {
       waited = withDeployLock(path, () => Promise.resolve("ran"), SHORT)
         .catch((err: Error) => err.message)
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await waitFor("the first refusal", () => logged.calls.length > 0)
       // Blocks the event loop past the deadline, as a loaded machine can.
       const late = performance.now() + 2 * SHORT.waitMs
       while (performance.now() < late);
     })
     expect(await waited).toContain("Another deploy has held")
+    expect(await withDeployLock(path, () => Promise.resolve("ran"), SHORT)).toBe("ran")
   })
 })
 

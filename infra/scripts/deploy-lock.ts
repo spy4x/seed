@@ -45,34 +45,34 @@ export async function withDeployLock<T>(
 ): Promise<T> {
   const lock = new FileLock({ fs: denoFileSystem, path })
   const minutes = waitMs / 60_000
-  const deadline = performance.now() + waitMs
-  let announced = false
-  await retry(() => {
-    // By the clock, not by attempts: a loaded machine makes the attempts late.
-    if (announced && performance.now() >= deadline) {
+  // Set at the first refusal, and by the clock: a loaded machine makes the attempts late.
+  let deadline = Infinity
+  await retry(async () => {
+    const taken = await lock.tryAcquire()
+    // After the attempt, so one that ends past the deadline never runs `body`.
+    if (performance.now() >= deadline) {
+      await lock.release()
       throw new Error(
         `Another deploy has held ${path} for ${minutes} minutes. ` +
           `Check for a hung \`deno task deploy\` process.`,
       )
     }
-    return lock.acquire()
+    if (taken) return
+    if (deadline === Infinity) {
+      log(
+        `Another deploy of this app is running, waiting for it to finish ` +
+          `(up to ${minutes} minutes).`,
+      )
+      deadline = performance.now() + waitMs
+    }
+    throw new LockUnavailableError(path)
   }, {
     maxAttempts: Number.MAX_SAFE_INTEGER,
     minTimeout: intervalMs,
     maxTimeout: intervalMs,
     multiplier: 1,
     jitter: 0,
-    isRetriable: (err) => {
-      if (!(err instanceof LockUnavailableError)) return false
-      if (!announced) {
-        log(
-          `Another deploy of this app is running, waiting for it to finish ` +
-            `(up to ${minutes} minutes).`,
-        )
-      }
-      announced = true
-      return true
-    },
+    isRetriable: (err) => err instanceof LockUnavailableError,
   })
   try {
     return await body()
