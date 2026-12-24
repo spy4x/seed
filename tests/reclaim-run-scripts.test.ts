@@ -171,7 +171,7 @@ const made = (calls: string[][]) =>
 
 const NAMED = [THROWAWAY, FILES, BACKUP, SPA]
 
-for (const script of [THROWAWAY, FILES, BACKUP]) {
+for (const script of NAMED) {
   Deno.test(`${script.path} starts its containers without the caller's lock`, async () => {
     await withCheckout(async ({ command, calls }) => {
       const result = await finish(command(script))
