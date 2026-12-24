@@ -98,6 +98,13 @@ request, `deno task test` and `deno task test:integration` run only the test fil
 affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without Woodpecker's
 variables, runs them all by default.
 
+A group of a full run is killed after 15 minutes. A group that was killed, or ended without `deno
+test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno
+named. With `--parallel` Deno may not name the test that was running; run the printed command
+without it to see which one it was. A group that exits by itself while a process it started holds
+its output is waited on until the deadline and keeps its own exit status. A run of given files or
+folders has no deadline and prints a `Stopped:` line only when a signal ends it.
+
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
 test paths still run as given. Groups with broad read or process permissions always run in full.
@@ -122,7 +129,8 @@ with `origin/main`. It runs `deno install --frozen` with CI's three attempts (af
 seconds), and then each task `check:all` depends on, one after another, in CI's locale
 (`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has one (above).
 It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
-its output with the red tasks and their failure lines, such as a failed test's name. When no
+its output with the red tasks and their failure lines, such as a failed test's name or a test
+group's `Stopped:` lines. When no
 `heavy.sh` slot comes free within `HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task
 red, and asks you to push again later: the check did not run. `deno task check:all` runs those
 tasks in parallel and stops the rest when one fails, so its output may name no failure.

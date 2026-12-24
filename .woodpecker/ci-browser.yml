@@ -48,9 +48,11 @@ when:
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting.
+# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
+# match general `lane=*` agents, and tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 variables:
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
