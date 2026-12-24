@@ -617,7 +617,7 @@ describe("SearchPalette", () => {
     const tagQuery = listed()
 
     expect(asked).toEqual([])
-    expect(before).toEqual(["# Create", "New tag | In Home", "New group"])
+    expect(before).toEqual(["# Create", "New tag | In Home", "New group", "Connect an app"])
     for (const row of [...before, ...notesQuery, ...tagQuery]) {
       expect(row).not.toMatch(/^(# Notes|Notes|New note|Import notes)\b/)
     }
