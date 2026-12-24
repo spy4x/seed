@@ -4,8 +4,8 @@ import { stub } from "@std/testing/mock"
 import type { SignalsBundle } from "./bundle.ts"
 import { runSignals } from "./run.ts"
 
-const now = new Date(`2026-12-03T00:00:00Z`)
-const start = `2026-12-02T00:00:00.000Z`
+const now = new Date(`2026-12-03T09:30:00Z`)
+const start = `2026-12-02T09:30:00.000Z`
 const secret = `private-test-value`
 const settings = {
   PROJECT: `demo`,
@@ -208,9 +208,9 @@ Deno.test(`operations compare adjacent windows, rank scrubbed messages and count
   // `i:error` with no hits and no error, so only the exact text guards the count.
   const logs = result.urls.filter((url) => url.hostname === `logs.example.com`)
   expect(logs.map((url) => [url.searchParams.get(`query`), url.searchParams.get(`field`)])).toEqual(
-    Array(2).fill([
+    [`[${start}, 2026-12-03T09:30:00.000Z)`, `[2026-12-01T09:30:00.000Z, ${start})`].map((time) => [
       [
-        `project:="demo" AND (i(error) OR i(fatal))`,
+        `_time:${time} project:="demo" AND (i(error) OR i(fatal))`,
         `unpack_json from _msg fields (msg, level)`,
         `filter level:"" OR level:i(error) OR level:i(fatal)`,
         `format if (msg:"") "<_msg>" as msg`,
