@@ -17,9 +17,10 @@ const DEV_MODULE_PATHS = [`/@id`, `/@fs`, `/@vite`, `/src`, `/node_modules`]
  * because the app reads it before it renders. `/api` and `/ws` (the route Traefik sends to the API)
  * are never touched: the data comes from the offline layer's IndexedDB store, not from this cache.
  * Nor are the OAuth paths, which the API answers too: a person returning to `/authorize` must not
- * get the stored app page. On the dev server, neither are its modules. The cache is named after the build, so a deploy drops
- * the old one. It holds the shell only (page loads, `/assets/` files and these URLs), never a
- * person's file; a sign-out deletes anything else an older worker stored (`sw-cache.ts`).
+ * get the stored app page. On the dev server, neither are its modules. The cache is named after the
+ * build, so a deploy drops the old one. It holds the shell only (page loads, `/assets/` files and
+ * these URLs), never a person's file; a sign-out deletes anything else an older worker stored
+ * (`sw-cache.ts`).
  */
 export function shellOptions(buildId: string): OfflineShellOptions {
   return {
