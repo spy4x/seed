@@ -129,6 +129,8 @@ Deno.test(`a guest's request opens a transaction only when the session is due fo
 Deno.test(`a session that is missing, another user's, ended or a kept account's is not renewed`, async () => {
   await withGuest(async ({ sql, userId, sessionId, transactionsIn }) => {
     const otherId = await insertUser(sql)
+    // A guest too, so only the session's owner check can refuse them.
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${otherId}`
     const renew = (user: number, session: number) => async () =>
       expect(await renewGuestSession(sql, user, session, inTwoDays())).toBeNull()
     expect(await transactionsIn(renew(userId, sessionId + 1))).toBe(0)
