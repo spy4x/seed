@@ -3,7 +3,8 @@
  * The other scripts that start containers or servers (run-throwaway.sh, files/run.sh,
  * test-local.sh, e2e/spa/run.sh, e2e/mpa/run.sh) use `close-fds.sh` and `e2e-local-reclaim.sh` as
  * e2e-local.sh does. Each runs here from a copy of the checkout, with a fake container engine,
- * `deno`, `curl` and `openssl`, a `TMPDIR` of the test and a process mark of its own.
+ * `deno`, `curl`, `openssl` and `nginx`, a `TMPDIR` of the test and a process mark of its own.
+ * Fakes of the commands `SPA_SERVER=nginx` changes the system with keep it off /etc and /usr.
  */
 
 import { expect } from "@std/expect"
@@ -51,15 +52,30 @@ const DENO = `${LEAK}
 line=$(printf '%s\\t' "$leak" "\${${MARK}-}" "\${API_HOST-}" "$*"); echo "$line" >>"$D/deno"
 case "$*" in
   hold) echo $$ >>"$D/pids"; echo started; exec sleep 30 ;;
-  *"stack-database.ts create"*) [ ! -e "$D/no-database" ] || exit 1; echo stack_db ;;
+  *"stack-database.ts create"*) echo stack_db ;;
   *apps/worker/*) echo "Worker started"; exec sleep 30 ;;
   *+main.ts | *spa-shell.ts | *proxy.ts | serve*) exec sleep 30 ;;
   "task "*e2e*) # Playwright: wait for every server to have said it started.
-    for _ in $(seq 1 400); do
-      [ "$(grep -cE '(\\+main|spa-shell|proxy)\\.ts.$|serve ' "$D/deno")" -lt "$SERVERS" ] || break
-      sleep 0.05
-    done ;;
+    up() { [ "$(grep -cE '(\\+main|spa-shell|proxy)\\.ts.$|serve |nginx ' "$D/deno")" -ge "$SERVERS" ]; }
+    for _ in $(seq 1 400); do ! up || break; sleep 0.05; done
+    up || { echo "the $SERVERS servers did not all start" >&2; exit 1; } ;;
 esac`
+
+/** Logs its start as the \`deno\` fake does, and stays. */
+const NGINX = `${LEAK}
+line=$(printf '%s\\t' "$leak" "\${${MARK}-}" "\${API_HOST-}" "nginx $*"); echo "$line" >>"$D/deno"
+exec sleep 30`
+
+/** What \`SPA_SERVER=nginx\` needs: root, nginx, and nothing written under /etc or /usr. */
+const NGINX_HOST = {
+  id: `echo 0`,
+  cp: ``,
+  ln: ``,
+  mkdir: ``,
+  sh: ``,
+  find: `case "$1" in /etc/*) ;; *) exec /usr/bin/find "$@" ;; esac`,
+  nginx: NGINX,
+}
 
 interface Script {
   path: string
@@ -73,6 +89,8 @@ const BACKUP: Script = { path: `infra/backup/test-local.sh`, args: [] }
 const STACK_ENV = { DB_NAME: `test`, CONTAINER_PROVIDER: `engine` }
 const SPA: Script = { path: `e2e/spa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `3` } }
 const MPA: Script = { path: `e2e/mpa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `5` } }
+/** API, worker, nginx and proxy. */
+const SPA_NGINX: Script = { ...SPA, env: { ...STACK_ENV, SPA_SERVER: `nginx`, SERVERS: `4` } }
 
 async function bash(dir: string, script: string): Promise<string> {
   const { code, stdout, stderr } = await new Deno.Command(`bash`, {
@@ -104,7 +122,7 @@ async function withCheckout(
       await Deno.writeTextFile(copy, text.replace(`MARK=E2E_LOCAL_RUN`, `MARK=${MARK}`))
     }
     await Deno.mkdir(`${dir}/bin`)
-    const fakes = { engine: ENGINE, deno: DENO, curl: ``, openssl: `echo fake` }
+    const fakes = { engine: ENGINE, deno: DENO, curl: ``, openssl: `echo fake`, ...NGINX_HOST }
     for (const [name, body] of Object.entries(fakes)) {
       await Deno.writeTextFile(`${dir}/bin/${name}`, `#!/usr/bin/env bash\nD="${dir}"\n${body}\n`)
       await Deno.chmod(`${dir}/bin/${name}`, 0o755)
@@ -117,7 +135,9 @@ async function withCheckout(
     await Deno.mkdir(folder, { recursive: true })
     await bash(
       dir,
-      `source repo/infra/scripts/e2e-local-reclaim.sh; e2e_local_own '${folder}' ${dead.pid}-1`,
+      // The fake \`id\` is part of the owner the scripts read.
+      `PATH="$PWD/bin:$PATH"; source repo/infra/scripts/e2e-local-reclaim.sh
+e2e_local_own '${folder}' ${dead.pid}-1`,
     )
     await test({
       dir,
@@ -281,33 +301,22 @@ for (const script of [SPA, MPA]) {
 }
 
 Deno.test(`e2e/spa/run.sh with SPA_SERVER=nginx reclaims without a container engine`, async () => {
-  await withCheckout(async ({ dir, command, calls, leftover }) => {
-    // Root and an installed nginx are what the mode asks for. No database: the run stops right
-    // after the reclaim, before it would write under /etc.
-    for (const [name, body] of [[`id`, `echo 0`], [`nginx`, ``]]) {
-      await Deno.writeTextFile(`${dir}/bin/${name}`, `#!/usr/bin/env bash\n${body}\n`)
-      await Deno.chmod(`${dir}/bin/${name}`, 0o755)
-    }
-    await bash(
-      dir,
-      `export PATH="$PWD/bin:$PATH"; source repo/infra/scripts/e2e-local-reclaim.sh
-e2e_local_own tmp/template-e2e-local.old "$(cut -d- -f1 run-done)-1"`,
-    )
-    await Deno.writeTextFile(`${dir}/no-database`, ``)
-    const result = await finish(command({ ...SPA, env: { ...SPA.env, SPA_SERVER: `nginx` } }))
-    expect(result.code, result.stderr).not.toBe(0)
+  await withCheckout(async ({ command, calls, leftover }) => {
+    const result = await finish(command(SPA_NGINX))
+    expect(result.code, result.stderr).toBe(0)
     expect(await leftover(), `e2e/spa/run.sh: reclaim in both SPA_SERVER modes.`).toBe(false)
     expect(await calls(`engine`)).toEqual([])
   })
 })
 
-for (const script of [THROWAWAY, FILES, SPA, MPA]) {
-  Deno.test(`${script.path} runs its servers and tests without the lock, marked as its run's`, async () => {
+for (const script of [THROWAWAY, FILES, SPA, SPA_NGINX, MPA]) {
+  const mode = script.env?.SPA_SERVER ? ` with SPA_SERVER=${script.env.SPA_SERVER}` : ``
+  Deno.test(`${script.path}${mode} runs its servers and tests without the lock, marked as its run's`, async () => {
     await withCheckout(async ({ command, calls }) => {
       const result = await finish(command(script))
       expect(result.code, result.stderr).toBe(0)
       const started = (await calls(`deno`)).filter(([, , , args]) =>
-        /(\+main|spa-shell|proxy)\.ts$|^serve |^task .*e2e|^test |^final$/.test(args)
+        /(\+main|spa-shell|proxy)\.ts$|^serve |^nginx |^task .*e2e|^test |^final$/.test(args)
       )
       // The servers and Playwright, or the one command.
       expect(started).toHaveLength(script.env?.SERVERS ? Number(script.env.SERVERS) + 1 : 1)
@@ -319,28 +328,5 @@ for (const script of [THROWAWAY, FILES, SPA, MPA]) {
         if (args.includes(`apps/api`)) expect(apiHost).toBe(`127.0.0.1`)
       }
     })
-  })
-}
-
-// Also covers the start no test here reaches: nginx in `SPA_SERVER=nginx`.
-for (const [path, count] of [[SPA.path, 4], [MPA.path, 5]] as const) {
-  Deno.test(`${path} closes descriptors and sets the mark on every background start`, async () => {
-    const text = await Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
-    const lines = text.split(`\n`)
-    const starts = lines.flatMap((line, end) => {
-      if (!/(?<!&)&$/.test(line) || line.startsWith(`#`)) return []
-      const open = lines.slice(0, end).findLastIndex((l) => l.trim() === `(`)
-      return [lines.slice(open, end + 1).map((l) => l.trim()).join(`\n`)]
-    })
-    expect(starts).toHaveLength(count)
-    for (const start of starts) {
-      expect(
-        start,
-        `${path}: write a background start as "( close_inherited_fds; exec env ` +
-          `"$E2E_RUN_MARK=$RUN_ID" <command> ) >log 2>&1 &".`,
-      ).toMatch(
-        /^\(\nclose_inherited_fds\nexec env "\$E2E_RUN_MARK=\$RUN_ID" [^()]*\n\) >"\$SCRATCH\/[\w-]+\.log" 2>&1 &$/,
-      )
-    }
   })
 }
