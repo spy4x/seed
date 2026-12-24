@@ -221,6 +221,7 @@ describe("GroupEditorView", () => {
       period: null,
       gift: null,
       referralCode: null,
+      notesUsed: null,
     }
     const blocked = "group-transfer-why"
 

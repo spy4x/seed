@@ -11,6 +11,7 @@ import {
   BillingPurchaseCommand,
   type BillingRepository,
   BillingTrialQuery,
+  entitlementsOf,
   findPlan,
   FREE_PLAN_ID,
   giftIsActive,
@@ -49,6 +50,8 @@ export interface BillingHandlerDependencies {
   tax: boolean
   /** Whether groups get referral links (`BILLING_REFERRALS`). */
   referrals: boolean
+  /** How many live notes the group holds, the count its plan's note cap is checked against. */
+  countNotes: (groupId: string) => Promise<number>
   /** The current time; tests pass a fixed one. */
   now: () => Date
   /**
@@ -66,7 +69,8 @@ export interface BillingHandlerDependencies {
  * call, never from a cache.
  */
 export function createBillingGetHandler(
-  { billing, groups, provider, graceDays, referrals, now, plans }: BillingHandlerDependencies,
+  { billing, groups, provider, graceDays, referrals, countNotes, now, plans }:
+    BillingHandlerDependencies,
 ): QueryHandler<BillingGetQuery> {
   return async ({ data }) => {
     const role = await groups.roleOf(data.groupId, data.actor.userId)
@@ -84,23 +88,22 @@ export function createBillingGetHandler(
     const referralCode = provider && referrals && canManageBilling(role)
       ? await billing.referralCodeOf(data.groupId)
       : null
-    return {
-      billing: {
-        ...toGroupBilling(
-          subscription,
-          role,
-          provider !== null,
-          customerId !== null,
-          now(),
-          graceDays,
-          members,
-          handedOver,
-          plans,
-          gift,
-        ),
-        referralCode,
-      },
-    }
+    const view = toGroupBilling(
+      subscription,
+      role,
+      provider !== null,
+      customerId !== null,
+      now(),
+      graceDays,
+      members,
+      handedOver,
+      plans,
+      gift,
+    )
+    // A group with no note cap may hold any number of notes, so they are not counted.
+    const capped = entitlementsOf(view.planId, view.enabled, plans).limits.maxNotes !== null
+    const notesUsed = capped ? await countNotes(data.groupId) : null
+    return { billing: { ...view, referralCode, notesUsed } }
   }
 }
 

@@ -2,13 +2,20 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
+  assertRoomFor,
   FREE_PLAN_ID,
   NO_REFUSALS,
+  noteCapRefusalOf,
   type Plan,
+  type PlanError,
   planRefusalsOf,
   plansMayRefuse,
   PRO_PLAN_ID,
+  readGroupBilling,
+  toGroupBilling,
+  toPlanRefusal,
 } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import { TEST_FREE_PLAN, TEST_PLANS, TEST_PRO_PLAN, testLimits } from "./test-plans.ts"
 
 /** The test catalog with these limits on its free plan. */
@@ -49,5 +56,66 @@ describe("the actions a plan refuses", () => {
   it("make a catalog worth asking only when one of its plans has such a cap of 0", () => {
     expect(plansMayRefuse(NOTHING)).toBe(true)
     expect(plansMayRefuse(TEST_PLANS)).toBe(false)
+  })
+})
+
+describe("the refusal of one more note", () => {
+  const group = { enabled: true, planId: FREE_PLAN_ID, canManage: true }
+  /** Free with a cap of 10 notes, whatever the test catalog says. */
+  const TEN = plansWithFree(testLimits(null, { maxNotes: 10 }))
+  const refusal = {
+    code: "PLAN_LIMIT_REACHED",
+    entitlement: "maxNotes",
+    limit: 10,
+    canUpgrade: true,
+  }
+
+  it("starts when the group holds as many notes as its plan allows, and stays over the cap", () => {
+    expect(noteCapRefusalOf({ ...group, notesUsed: 9 }, TEN)).toBeNull()
+    expect(noteCapRefusalOf({ ...group, notesUsed: 10 }, TEN)).toEqual(refusal)
+    expect(noteCapRefusalOf({ ...group, notesUsed: 25 }, TEN)).toEqual(refusal)
+  })
+
+  it("is the one the server sends, for the owner and for another writer", () => {
+    for (const role of [GroupRole.OWNER, GroupRole.EDITOR]) {
+      for (const notesUsed of [9, 10, 11]) {
+        let sent = null
+        try {
+          assertRoomFor("maxNotes", 10, notesUsed, role)
+        } catch (error) {
+          sent = toPlanRefusal(error as PlanError)
+        }
+        const canManage = role === GroupRole.OWNER
+        expect(noteCapRefusalOf({ ...group, canManage, notesUsed }, TEN)).toEqual(sent)
+      }
+    }
+  })
+
+  it("holds for an empty group when the plan allows no note", () => {
+    expect(noteCapRefusalOf({ ...group, notesUsed: 0 }, NOTHING))
+      .toEqual({ ...refusal, limit: 0 })
+  })
+
+  it("is none with no note cap, with billing off, or when the count is not known", () => {
+    expect(noteCapRefusalOf({ ...group, planId: PRO_PLAN_ID, notesUsed: 99 }, TEN)).toBeNull()
+    expect(noteCapRefusalOf({ ...group, enabled: false, notesUsed: 99 }, TEN)).toBeNull()
+    expect(noteCapRefusalOf({ ...group, notesUsed: null }, TEN)).toBeNull()
+  })
+})
+
+describe("the note count in the billing's JSON", () => {
+  const view = toGroupBilling(null, GroupRole.OWNER, true, false, new Date(), 7, 1)
+  const read = (notesUsed: unknown) =>
+    readGroupBilling(JSON.parse(JSON.stringify({ ...view, notesUsed })))
+
+  it("is read back, 0 included", () => {
+    expect(read(0)?.notesUsed).toBe(0)
+    expect(read(10)?.notesUsed).toBe(10)
+  })
+
+  it("is not known when it is missing or no count, and the rest is still read", () => {
+    for (const sent of [undefined, null, -1, 1.5, "10"]) {
+      expect(read(sent)).toEqual({ ...view, notesUsed: null })
+    }
   })
 })

@@ -65,6 +65,11 @@ export interface NewNoteDialogProps {
   /** An add is on its way: the form is disabled and a second Enter is ignored. */
   pending: boolean
   errors: NewNoteErrors
+  /**
+   * The chosen group's plan has no room for one more note, said above the title before anything is
+   * added. The form stays usable: the server decides, and another group may have room.
+   */
+  full?: PlanRefusal | null
   /** The note the last add made, or `null`. */
   added: NewNoteAdded | null
   /** Add the note; with `openAfter` (Ctrl or ⌘ Enter), open it once it is made. */
@@ -183,6 +188,18 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                   />
                 </Field>
               )}
+              {/* Out of the flow while empty, so it adds no gap. */}
+              <div role="status" class="empty:absolute" data-e2e="new-note-full">
+                {props.full && !errors.plan && chosen && (
+                  <PlanRefusalNotice
+                    groupId={chosen.id}
+                    groupName={chosen.name}
+                    refusal={props.full}
+                    advance
+                    navigate={navigate}
+                  />
+                )}
+              </div>
               <Field
                 id="new-note-title"
                 label={t.t(`NewNote.titleLabel`)}

@@ -9,6 +9,7 @@ import { OnDay, useFormat, When } from "@spy4x/preact-ui/format"
 import { Textarea } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
+import type { PlanRefusal } from "@domain/billing"
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from "@domain/notes"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import {
@@ -73,6 +74,11 @@ export interface NoteEditorScreenProps {
   value: NoteDraft
   onChange?: (value: NoteDraft) => void
   errors: NoteFormErrors
+  /**
+   * On the create page, the group's plan has no room for one more note: said above the text before
+   * anything is saved. The form stays usable, as the server decides.
+   */
+  full?: PlanRefusal | null
   saving: boolean
   /** Saves or creates. */
   onSave?: () => void
@@ -399,6 +405,19 @@ function Editor(props: WithGroup): JSX.Element {
             <p id="note-title-error" class="text-sm text-danger" data-e2e="note-title-error">
               {messageText(t, errors.title)}
             </p>
+          )}
+          {!note && (
+            // Out of the flow while empty, so it adds no gap.
+            <div role="status" class="empty:absolute" data-e2e="note-full">
+              {props.full && !errors.plan && (
+                <PlanRefusalNotice
+                  groupId={group.id}
+                  refusal={props.full}
+                  advance
+                  navigate={navigate}
+                />
+              )}
+            </div>
           )}
           <NoteFields
             groupId={group.id}

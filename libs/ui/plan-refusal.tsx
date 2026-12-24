@@ -60,6 +60,11 @@ export interface PlanRefusalNoticeProps {
    * "This group".
    */
   groupName?: string
+  /**
+   * The notice comes before the person submits anything, so it leaves focus where they type. The
+   * caller draws it in a `role="status"` region that is on the page before it, which announces it.
+   */
+  advance?: boolean
   navigate?: Navigate
 }
 
@@ -67,13 +72,16 @@ export interface PlanRefusalNoticeProps {
  * Why the group's plan refused an action, shown where the action was. The owner gets an "Open the
  * Billing tab" link; anyone else is told to ask the owner, as only the owner can change the plan.
  * Where the screens may not sell (`useSelling`), it gives neither and says only what the plan allows.
- * Focus moves to the notice, so a keyboard or screen reader user hears it.
+ * Focus moves to the notice, so a keyboard or screen reader user hears it, unless it is an `advance`
+ * one.
  */
 export function PlanRefusalNotice(
-  { groupId, refusal, groupName, navigate }: PlanRefusalNoticeProps,
+  { groupId, refusal, groupName, advance = false, navigate }: PlanRefusalNoticeProps,
 ): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => box.current?.focus(), [refusal])
+  useEffect(() => {
+    if (!advance) box.current?.focus()
+  }, [refusal, advance])
   const t = useAppText()
   // A cap of 0 is no limit reached: the plan allows none of it, so the notice asks for a plan.
   const keys = refusal.limit === 0 ? NO_PLAN_KEYS : REFUSAL_KEYS[refusal.entitlement]

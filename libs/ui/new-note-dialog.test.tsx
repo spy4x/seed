@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
+import type { PlanRefusal } from "@domain/billing"
 import {
   CHOOSE_GROUP_ERROR,
   type NewNoteAdded,
@@ -148,6 +149,14 @@ const ADDED: NewNoteAdded = {
   onDevice: false,
 }
 
+/** The refusal of a group that holds the 10 notes its plan allows, as its owner gets it. */
+const FULL: PlanRefusal = {
+  code: "PLAN_LIMIT_REACHED",
+  entitlement: "maxNotes",
+  limit: 10,
+  canUpgrade: true,
+}
+
 describe("the New note dialog", () => {
   it("opens with the title focused and names the one group in a hint", async () => {
     await draw()
@@ -230,6 +239,47 @@ describe("the New note dialog", () => {
     expect(find("[data-e2e=new-note-added]").textContent).toContain(
       "Saved on this device. It'll sync when you're back online.",
     )
+  })
+
+  const notice = () => document.querySelector("[data-e2e=plan-refusal]")
+  const before = (first: Element, second: Element) =>
+    (first.compareDocumentPosition(second) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
+  it("says above the title that the group is full, in a live region that was there before", async () => {
+    const groups = [ACME, HOME]
+    const calls = await draw({ groups })
+    const region = find("[data-e2e=new-note-full]")
+    expect([region.getAttribute("role"), region.textContent]).toEqual(["status", ""])
+
+    await draw({ groups, full: FULL }, calls)
+    expect(find("[data-e2e=new-note-full]")).toBe(region)
+    expect(region.textContent).toContain("\u2068Acme\u2069 has reached its note limit")
+    expect(region.querySelector("a")?.getAttribute("href")).toBe(GROUP_PATHS.billing(ACME.id))
+    expect(before(notice()!, find("[data-e2e=new-note-title]"))).toBe(true)
+  })
+
+  it("leaves focus in the title when the full group's notice arrives, and the form usable", async () => {
+    const calls = await draw()
+    const title = find<HTMLInputElement>("[data-e2e=new-note-title]")
+    await draw({ full: FULL }, calls)
+    expect(notice()).not.toBeNull()
+    expect(focused()).toBe("new-note-title")
+    expect(title.value).toBe("Buy milk")
+    await submit()
+    expect(calls.adds).toEqual([false])
+  })
+
+  it("replaces the full group's notice with the refusal of an add", async () => {
+    const calls = await draw({ full: FULL })
+    await draw({ full: FULL, errors: { plan: FULL } }, calls)
+    expect(document.querySelectorAll("[data-e2e=plan-refusal]")).toHaveLength(1)
+    expect(before(find("[data-e2e=new-note-title]"), notice()!)).toBe(true)
+  })
+
+  it("tells a writer of a full group who is not its owner to ask the owner, with no button", async () => {
+    await draw({ full: { ...FULL, canUpgrade: false } })
+    expect(notice()!.querySelector("[data-e2e=plan-refusal-ask-owner]")).not.toBeNull()
+    expect(notice()!.querySelector("a, button")).toBeNull()
   })
 
   it("offers New group instead of the form when the person can write to no group", async () => {
