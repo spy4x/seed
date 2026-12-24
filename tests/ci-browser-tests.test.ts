@@ -695,7 +695,8 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
 })
 
 Deno.test("check and integration download their modules with two retries before they test", async () => {
-  // Their containers start with an empty Deno cache, and `deno test` never retries a download.
+  // Their containers start with an empty Deno cache. Deno itself retries a failed download at most
+  // once, and not when the connection drops.
   const retried =
     /^(timeout 300 deno cache --frozen .+?) \|\| \{ sleep 10; \1; \} \|\| \{ sleep 30; \1; \}$/
   for (
