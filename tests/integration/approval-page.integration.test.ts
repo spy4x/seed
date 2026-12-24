@@ -71,6 +71,7 @@ async function buildApp(
     },
   })
   const logged: unknown[] = []
+  const reported: unknown[] = []
   const app = await createApiApp({
     write: (...data) => void logged.push(...data),
     parseAuth: signIn.auth.parseAuth,
@@ -94,13 +95,11 @@ async function buildApp(
     totpFailures: createTotpFailures({ sql }),
     rateLimits: createAuthRateLimits({ ...generousLimits, ...limits }),
     notes: NOTES_ON,
-    reportError: (_c, error) => {
-      throw error
-    },
+    reportError: (_c, error) => void reported.push(error),
   })
   app.use("*", refuseViewWrites)
   app.route("/", oauth)
-  return { app, logged }
+  return { app, logged, reported }
 }
 
 interface Person {
@@ -364,6 +363,24 @@ Deno.test("an app that asks to read only cannot be given more by a changed form"
     expect(approved.status).toBe(302)
     const [row] = await sql<{ access: number }[]>`SELECT access FROM api_tokens`
     expect(row.access).toBe(ApiTokenAccess.READ)
+  })
+})
+
+Deno.test("an approval that fails halfway writes nothing, is reported, and can be sent again", async () => {
+  await withSchema(async (sql) => {
+    const app = await buildApp(sql)
+    const ada = await person(sql, "ada@example.com")
+    const path = await query()
+    const fields = await formOf(app, path, ada)
+    // The mail is the last thing written.
+    await sql`ALTER TABLE outbox_events RENAME TO outbox_events_away`
+    const failed = await post(app, path, fields, ada)
+    expect(failed.status).toBe(500)
+    expect(await shown(failed)).toContain("approval-error")
+    expect(app.reported.length).toBe(1)
+    expect(await written(sql)).toEqual(NOTHING)
+    await sql`ALTER TABLE outbox_events_away RENAME TO outbox_events`
+    expect((await post(app, path, fields, ada)).status).toBe(302)
   })
 })
 
