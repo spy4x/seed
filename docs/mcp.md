@@ -35,8 +35,9 @@ the first stops working. Connecting the same account again replaces its earlier 
 
 An app asks for approval in one of two ways: with [credentials a person created for
 it](token-api.md#credentials-for-an-app), or by publishing its own metadata document on a host the
-server trusts. The one trusted host is `claude.ai` alone (`apps/api/routes/mount-token-api.ts`). Claude Code uses it too,
-from your own computer, so the page then warns that any program there could have asked.
+server trusts. The one trusted host is `claude.ai` (`apps/api/routes/mount-token-api.ts`).
+Claude Code uses it too, from your own computer, so the page then warns that any program there could
+have asked.
 
 ## With a token
 

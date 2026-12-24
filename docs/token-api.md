@@ -671,13 +671,13 @@ token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>]
 built in SQL by `apiTokenAuditIdentifier`, so a row still says which token after the token's row is
 gone. No hash or part of a token is written. A revoke's reason is `owner`, `password-change`,
 `password-reset`, `membership-ended`, `group-deleted` or `operator:<id>`, and for an approval also
-`client`, `refresh-replay`, `code-replay`, `replaced` or `credentials-deleted`. A refused request (reason `revoked`,
-`expired` or `scope`, or `read-scope` when the approval allows the write and only the app's scope
-does not) writes at most one row per token and reason in five minutes
+`client`, `refresh-replay`, `code-replay`, `replaced` or `credentials-deleted`. A refused request
+(reason `revoked`, `expired` or `scope`, or `read-scope` when the approval allows the write and only
+the app's scope does not) writes at most one row per token and reason in five minutes
 (`REFUSAL_AUDIT_WINDOW_MS`); while Valkey is down it writes none. A token nobody holds has no owner
-and leaves no row. The purge writes one row per expired token; a revoked one already has its
-revoke row. App credentials have two events of their own: 53 when they are created, as
-`<id> name=<name>`, and 54 when they are deleted, as `<id> reason=<owner|operator:id> name=<name>`.
+and leaves no row. The purge writes one row per expired token; a revoked one already has its revoke
+row. App credentials have two events of their own: 53 when they are created, as `<id> name=<name>`,
+and 54 when they are deleted, as `<id> reason=<owner|operator:id> name=<name>`.
 
 ## Adding routes for a product
 

@@ -29,8 +29,7 @@ import { createGroupsRoute } from "./routes/groups.ts"
 import { createGroupFilesRoute } from "./routes/group-files.ts"
 import { groupFileRateLimits } from "./services/group-file-rate-limits.ts"
 import { createImportsRoute } from "./routes/imports.ts"
-import { createApiTokensRoute } from "./routes/api-tokens.ts"
-import { createAppCredentialsRoute } from "./routes/app-credentials.ts"
+import { mountApiTokens } from "./routes/mount-api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { mountTokenApi } from "./routes/mount-token-api.ts"
 import { createMcpOptions } from "./services/token-api.ts"
@@ -62,12 +61,6 @@ import { createOperatorTokens } from "./services/operator-tokens.ts"
 import { createAdminOperatorTokensRoute } from "./routes/admin/operator-tokens.ts"
 import { createBlogVideos } from "./services/blog-videos.ts"
 import { preferencesDefinition } from "@domain/identity"
-import {
-  type ApiTokensOptions,
-  createApiTokens,
-  passwordCheckedWrite,
-} from "./services/api-tokens.ts"
-import { createAppCredentials } from "./services/app-credentials.ts"
 import { createTokenRateLimits } from "./middlewares/token-rate-limits.ts"
 import { deriveSecret } from "@spy4x/platform/tokens"
 import {
@@ -293,43 +286,15 @@ const tokenRateLimits = createTokenRateLimits({
   onStoreError: (error) => log("error: API token rate limit store failed and was let pass", error),
 })
 // Personal tokens derive their hash key from the pepper. Rotating it voids tokens and passwords.
-const passwordChecks: Pick<
-  ApiTokensOptions,
-  "db" | "checkPassword" | "countPasswordCheck"
-> = {
+const apiTokens = mountApiTokens(app, {
   db,
-  checkPassword: async (tx, userId, password) =>
-    (await signIn.hasPassword(userId, tx))
-      ? await signIn.verifyPassword(userId, password, tx)
-      : null,
-  countPasswordCheck: signIn.countPasswordCheck,
-}
-const apiTokens = createApiTokens({
-  ...passwordChecks,
+  signIn,
+  mutationGuards,
+  rateLimits,
   key: await deriveSecret(config.authPepper, "api-tokens"),
   mayAuditRefusal: tokenRateLimits.refusalAudit,
   logError: (message, error) => log(message, error),
 })
-app.route(
-  "/tokens",
-  createApiTokensRoute({
-    auth: signIn.auth,
-    mutationGuards,
-    limit: rateLimits.normal,
-    passwordLimit: rateLimits.strictByUser,
-    tokens: apiTokens,
-  }),
-)
-app.route(
-  "/app-credentials",
-  createAppCredentialsRoute({
-    auth: signIn.auth,
-    mutationGuards,
-    limit: rateLimits.normal,
-    passwordLimit: rateLimits.strictByUser,
-    credentials: createAppCredentials({ db, checkedWrite: passwordCheckedWrite(passwordChecks) }),
-  }),
-)
 // A person's copy of their data: asked for here, built by the worker, kept in the file store.
 app.route(
   "/account/data-export",
