@@ -275,6 +275,18 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY subscriptions.group_id`,
   },
   {
+    // The operator's reason, notes and identity are left out.
+    name: `gifted_plans`,
+    columns: [`groupId`, `planId`, `givenAt`, `endsAt`, `endedAt`],
+    rows: (sql, userId) =>
+      sql`SELECT billing_gifts.group_id, billing_gifts.plan_id, billing_gifts.given_at,
+        billing_gifts.ends_at, billing_gifts.ended_at
+      FROM billing_gifts
+      JOIN group_members ON group_members.group_id = billing_gifts.group_id
+        AND group_members.user_id = ${userId} AND group_members.role = 4
+      ORDER BY billing_gifts.given_at, billing_gifts.id`,
+  },
+  {
     // The unsubscribe key is left out: it is a secret.
     name: `newsletters`,
     columns: [`list`, `email`, `subscribedAt`],
