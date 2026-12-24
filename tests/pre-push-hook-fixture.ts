@@ -121,7 +121,9 @@ export const call = (task: string, slot = ``) =>
 
 /** The scoped check's type check of `files`, outside any heavy.sh slot. */
 export const typeCheck = (...files: string[]) =>
-  `check --quiet ${files.join(` `)} LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR= SLOT=`
+  `check --quiet infra/scripts/scoped-types.d.ts ${
+    files.join(` `)
+  } LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR= SLOT=`
 
 /** The scoped check's run of the test files `files`. */
 export const testRun = (...files: string[]) => call(`test ${files.join(` `)}`)

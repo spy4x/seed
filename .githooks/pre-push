@@ -206,11 +206,13 @@ EOF
   for part in $parts; do run_part "$part" deno task "$part"; done
   # Split the lists on newlines only, and disable globbing so bracketed routes like `[code].ts`
   # stay literal.
+  # scoped-types.d.ts gives a file checked alone the Deno and Vite types the whole repository has.
   set -f
   IFS=$nl
   # shellcheck disable=SC2046
   [ -n "$ts" ] && parts="$parts ts:check" &&
-    run_part ts:check deno check --quiet $(printf '%s' "$ts" | LC_ALL=C sort -u)
+    run_part ts:check deno check --quiet infra/scripts/scoped-types.d.ts \
+      $(printf '%s' "$ts" | LC_ALL=C sort -u)
   # shellcheck disable=SC2046
   [ -n "$tests" ] && parts="$parts test" &&
     run_part test deno task test $(printf '%s' "$tests" | LC_ALL=C sort -u)
