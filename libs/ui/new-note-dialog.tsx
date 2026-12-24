@@ -125,6 +125,12 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
     added?.noteId,
   ])
 
+  // The dialog lies over every page, so a link out of it closes it first.
+  const leave = (href: string) => {
+    onClose()
+    navigate?.(href)
+  }
+
   const onKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
     if (!matchesHotkey(parseHotkey("mod+enter"), event, isApplePlatform())) return
     event.preventDefault()
@@ -150,10 +156,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
             <DialogActions>
               <Button
                 href={GROUP_PATHS.new}
-                navigate={(href) => {
-                  onClose()
-                  navigate?.(href)
-                }}
+                navigate={leave}
                 data-e2e="new-note-new-group"
               >
                 {t.t(`NewNote.newGroup`)}
@@ -196,7 +199,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                     groupName={chosen.name}
                     refusal={props.full}
                     advance
-                    navigate={navigate}
+                    navigate={leave}
                   />
                 )}
               </div>
@@ -269,7 +272,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                     groupId={chosen.id}
                     groupName={chosen.name}
                     refusal={errors.plan}
-                    navigate={navigate}
+                    navigate={leave}
                   />
                 )
                 : <ErrorState message={messageText(t, errors.form)} />}

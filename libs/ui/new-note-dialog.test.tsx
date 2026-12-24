@@ -98,6 +98,19 @@ function find<T extends Element = HTMLElement>(selector: string): T {
   return element as unknown as T
 }
 
+/** Clicks a link as a browser does, with the main button. */
+async function follow(link: Element): Promise<void> {
+  await act(() => {
+    link.dispatchEvent(
+      new window.MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      }) as unknown as Event,
+    )
+  })
+}
+
 /**
  * happy-dom names the form itself as the submitter of a bare `requestSubmit()`, where a browser
  * names none, and `FormData` then refuses it. This submits `form` as a browser does.
@@ -276,6 +289,15 @@ describe("the New note dialog", () => {
     expect(before(find("[data-e2e=new-note-title]"), notice()!)).toBe(true)
   })
 
+  it("closes on the way to the Billing tab, from the notice and from the refusal of an add", async () => {
+    const calls = await draw({ full: FULL })
+    await follow(notice()!.querySelector("a")!)
+    await draw({ errors: { plan: FULL } }, calls)
+    await follow(notice()!.querySelector("a")!)
+    expect(calls.closed).toBe(2)
+    expect(calls.navigated).toEqual([GROUP_PATHS.billing(ACME.id), GROUP_PATHS.billing(ACME.id)])
+  })
+
   it("tells a writer of a full group who is not its owner to ask the owner, with no button", async () => {
     await draw({ full: { ...FULL, canUpgrade: false } })
     expect(notice()!.querySelector("[data-e2e=plan-refusal-ask-owner]")).not.toBeNull()
@@ -290,15 +312,7 @@ describe("the New note dialog", () => {
     )
     const button = find<HTMLAnchorElement>("[data-e2e=new-note-new-group]")
     expect(button.getAttribute("href")).toBe(GROUP_PATHS.new)
-    await act(() => {
-      button.dispatchEvent(
-        new window.MouseEvent("click", {
-          bubbles: true,
-          cancelable: true,
-          button: 0,
-        }) as unknown as Event,
-      )
-    })
+    await follow(button)
     expect(calls.closed).toBe(1)
     expect(calls.navigated).toEqual([GROUP_PATHS.new])
   })
