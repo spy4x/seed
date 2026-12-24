@@ -135,6 +135,13 @@ A product's own personal-token API routes go into one list,
 product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip
 the file.
 
+## Seed's agent skills
+
+A product keeps Seed's skills in `.claude/skills/` for features, admin pages, syncs and deploys.
+Syncs bring Seed's later changes to them. Put your own skills in folders of their own there. A
+skill you rewrite or delete goes into `.seed/skip`. `recapture-shots` is for Seed's own pictures:
+edit it if you keep their recorders, else delete it, and list it in `.seed/skip` either way.
+
 ## Give back to Seed
 
 Code that any product built on Seed would need belongs in Seed. Code that any project could use

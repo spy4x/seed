@@ -9,6 +9,7 @@ from Seed, add features to it and check its own work.
 | ------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `AGENTS.md`         | The rules for any agent on the product: where UI code goes, how to add a feature, what must change together. |
 | `CLAUDE.md`         | `@AGENTS.md` for the same rules as every other agent, and `@AGENTS.seed.md`, which a product deletes.         |
+| `.claude/skills/`   | A short skill for a common job, such as a deploy. `AGENTS.md` names the jobs.                                 |
 | `docs/`             | The guides this site publishes. `docs/handoff.md` maps the repository and lists its traps.                    |
 | `/llms.txt`         | The website's summary for AI assistants: what the product is and every public page.                           |
 | `/llms-full.txt`    | Every published guide's Markdown in one text, in reading order.                                               |
