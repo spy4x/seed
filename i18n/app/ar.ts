@@ -2471,6 +2471,7 @@ export default {
   "AuthScreen.sending": "جارٍ الإرسال…",
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
   "AuthScreen.createAccount": "إنشاء حساب",
+  "AuthScreen.connectSignIn": "سجّل الدخول لمتابعة ربط التطبيق.",
   "AuthScreen.continue": "متابعة",
   "AuthScreen.codeHint": "ستة أرقام من تطبيق المصادقة.",
   "AuthScreen.forgotPassword": "نسيت كلمة المرور؟",
