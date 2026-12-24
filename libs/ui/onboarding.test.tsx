@@ -506,6 +506,34 @@ describe("first steps with the notes off", () => {
   })
 })
 
+describe("first steps under a plan that refuses actions", () => {
+  const ids = (refused: { notes?: boolean; members?: boolean }, guest = false) =>
+    onboardingSteps(ENGLISH, NONE, "g-1", undefined, guest, true, refused).map((step) => step.id)
+
+  it("leaves out the note step at a note cap of 0, whose welcome note the group never gets", () => {
+    expect(ids({ notes: true })).toEqual(["email", "invite", "notifications", "two-factor"])
+    expect(ids({ notes: true }, true)).toEqual(["keep"])
+  })
+
+  it("leaves out the invitation step at a member cap of 1", () => {
+    expect(ids({ members: true })).toEqual(["email", "note", "notifications", "two-factor"])
+  })
+
+  it("keeps every step when the plan refuses nothing", () => {
+    expect(ids({})).toEqual(["email", "note", "invite", "notifications", "two-factor"])
+  })
+
+  it("draws three steps and offers Finish once they are done, when the plan allows nothing", async () => {
+    const done = { ...NONE, emailVerified: true, notificationsOn: true, twoFactorOn: true }
+    const { calls } = await mount({ refused: { notes: true, members: true }, steps: done })
+
+    expect(stepLines().length).toBe(3)
+    await press("Finish")
+
+    expect(calls.log).toEqual(["dismiss"])
+  })
+})
+
 describe("first-steps card in another language", () => {
   it("shows no English outside the catalogs: an en-XA render of the card and the tour is all pseudo-language", async () => {
     await mount({ tourOpen: true, error: ONBOARDING_FAILURE }, PSEUDO)
