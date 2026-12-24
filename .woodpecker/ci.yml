@@ -154,11 +154,14 @@ steps:
     # Woodpecker has no per-event `depends_on`. A pull request's `deno task test` diffs against the
     # target branch that `secrets` fetches. On push and cron the wait costs nothing: `check` starts
     # only after every first-stage step ends, `secrets` included.
+    # This container starts with an empty Deno cache. The modules `deno task check` needs are
+    # downloaded first and retried twice, so one dropped download does not fail the run.
     depends_on: [install, secrets]
     commands:
       - |
           if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
              ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
+            timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts; }
             deno task check
           fi
 
@@ -233,6 +236,8 @@ steps:
             }
           }
           '
+      # The Deno cache is empty here too: the modules are downloaded first, as in `check`.
+      - timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel

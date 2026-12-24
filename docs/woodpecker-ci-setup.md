@@ -101,6 +101,8 @@ the host with it.
   selection shows instead of silently costing a full run. Test groups that read the source tree from
   disk or run a program always run whole. A push to `main`, a tag and the nightly run test
   everything.
+  Its container starts with an empty Deno cache, so it first downloads the modules with
+  `deno cache --frozen`, retried twice like `install`; `integration` does the same.
   CI has no `heavy.sh` limiter, so `check` runs at once ([development.md](development.md)).
 - `audit` runs `deno audit` beside `install`, on every event
   ([#495](https://github.com/spy4x/seed/issues/495)). It reads `deno.lock`, asks the npm registry

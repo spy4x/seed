@@ -686,9 +686,31 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   const wip = (parse(await read(WIP)) as { steps?: Record<string, Step> }).steps ?? {}
   expect(Object.keys(wip)).toEqual([`install`, `check`, `secrets`])
   // `check` has no reuse lookup: this workflow never runs on a title edit.
-  const expected: typeof ci = { ...ci, check: { ...ci.check, commands: [`deno task check`] } }
+  const [, body = ``] = /then\n(.*)\nfi/s.exec(ci.check.commands?.[0] ?? ``) ?? []
+  const commands = body.split(`\n`).map((line) => line.trim())
+  const expected: typeof ci = { ...ci, check: { ...ci.check, commands } }
   for (const name of [`install`, `check`, `secrets`]) {
     expect({ name, step: wip[name] }).toEqual({ name, step: expected[name] })
+  }
+})
+
+Deno.test("check and integration download their modules with two retries before they test", async () => {
+  // Their containers start with an empty Deno cache, and `deno test` never retries a download.
+  const retried =
+    /^(timeout 300 deno cache --frozen .+?) \|\| \{ sleep 10; \1; \} \|\| \{ sleep 30; \1; \}$/
+  for (
+    const [path, name, tests] of [
+      [CI, `check`, `deno task check`],
+      [CI, `integration`, `DENO_JOBS=4 deno task test:integration --parallel`],
+      [WIP, `check`, `deno task check`],
+    ]
+  ) {
+    const lines = ((await workflow(path)).steps?.[name].commands ?? [])
+      .flatMap((command) => command.split(`\n`)).map((line) => line.trim())
+    expect(
+      lines[lines.indexOf(tests) - 1],
+      `Put \`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\` right before \`${tests}\` in step ${name} of ${path}, with a \`timeout 300 deno cache --frozen\` command, so one dropped download does not fail the run (tests/ci-browser-tests.test.ts).`,
+    ).toMatch(retried)
   }
 })
 
