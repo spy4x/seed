@@ -283,6 +283,11 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
     paths: [`tests/pre-push-hook.test.ts`, `tests/pre-push-hook-install.test.ts`],
   },
+  // The same fake push, and a real `deno check`.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    paths: [`tests/pre-push-hook-types.test.ts`],
+  },
   // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`, `--allow-env=PATH`],

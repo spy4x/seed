@@ -92,6 +92,122 @@ describe("notifications store", () => {
     expect(calls[calls.length - 1]).toBe("count")
   })
 
+  it("a check with the page closed brings the bell's number up to date", async () => {
+    const store = createNotificationsStore(dependencies({ unreadCount: () => Promise.resolve(2) }))
+
+    await store.check()
+
+    expect(store.unreadCount.value).toBe(2)
+  })
+
+  /** An open inbox over a server list of `ids`, unread unless in `read`, answered two to a page. */
+  async function openInbox(ids: number[]) {
+    const server = { ids, read: new Set<number>(), answer: Promise.resolve() as Promise<void> }
+    const unread = () => server.ids.filter((id) => !server.read.has(id)).length
+    const store = createNotificationsStore(dependencies({
+      list: async ({ cursor }) => {
+        const rest = server.ids.slice(cursor === null ? 0 : server.ids.indexOf(Number(cursor)) + 1)
+        const page = {
+          notifications: rest.slice(0, 2).map((id) => row(id, server.read.has(id))),
+          nextCursor: rest.length > 2 ? String(rest[1]) : null,
+          unreadCount: unread(),
+        }
+        await server.answer
+        return page
+      },
+      markRead: (id) => {
+        server.read.add(Number(id))
+        return Promise.resolve(unread())
+      },
+    }))
+    await store.open()
+    return { store, server, shown: () => store.notifications.value.map((n) => n.id) }
+  }
+
+  it("a check of the open page keeps the loaded pages while nothing changed", async () => {
+    const { store, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+
+    await store.check()
+
+    expect(shown()).toEqual(["3", "2", "1"])
+  })
+
+  it("a check of the open page shows a new notification", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    server.ids = [4, 3, 2, 1]
+
+    await store.check()
+
+    expect(shown()).toEqual(["4", "3"])
+    expect(store.unreadCount.value).toBe(4)
+  })
+
+  it("a check shows a notification that came before older ones were loaded", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    server.ids = [4, 3, 2, 1]
+    await store.loadMore()
+
+    await store.check()
+
+    expect(shown()).toEqual(["4", "3"])
+  })
+
+  it("a check shows a new notification listed below the first one", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    server.ids = [3, 4, 2, 1]
+    await store.markRead("3")
+
+    await store.check()
+
+    expect(shown()).toEqual(["3", "4"])
+  })
+
+  it("a check brings the bell up to date with a read of a row not shown", async () => {
+    const { store, server } = await openInbox([3, 2, 1])
+    server.read.add(1)
+
+    await store.check()
+
+    expect(store.unreadCount.value).toBe(2)
+  })
+
+  it("a check shows a read made on another device before older ones were loaded", async () => {
+    const { store, server } = await openInbox([3, 2, 1])
+    server.read.add(2)
+    await store.loadMore()
+
+    await store.check()
+
+    expect(store.notifications.value.find((n) => n.id === "2")?.readAt).not.toBeNull()
+  })
+
+  it("drops a check's answer when a notification was marked read meanwhile", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    const answer = deferred<void>()
+    server.answer = answer.promise
+
+    const checking = store.check()
+    await store.markRead("3")
+    server.answer = Promise.resolve()
+    answer.resolve()
+    await checking
+
+    expect(shown()).toEqual(["3", "2", "1"])
+    expect(store.unreadCount.value).toBe(2)
+  })
+
+  it("a check that cannot reach the server leaves the open page as it is", async () => {
+    const { store, server, shown } = await openInbox([1])
+    server.answer = Promise.reject(new TypeError("Failed to fetch"))
+
+    await store.check()
+
+    expect(shown()).toEqual(["1"])
+    expect(store.error.value).toBeNull()
+  })
+
   it("shows a notification as read at once and takes the server's count for the bell", async () => {
     const answer = deferred<number>()
     const store = createNotificationsStore(dependencies({
