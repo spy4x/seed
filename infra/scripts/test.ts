@@ -44,11 +44,13 @@ const TIMING_SENSITIVE = [
 
 /**
  * libs/ui's interaction tests load happy-dom, whose WebSocket package reads the two WS_* variables;
- * the blog's tests read Seed's own posts.
+ * the blog's tests read Seed's own posts. The preload gives each file Web Lock names of its own, so
+ * a file that ends while it waits for a lock cannot hang the others.
  */
 const APP_FLAGS = [
   `--allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE`,
   `--allow-read=libs/server/blog/seed-posts`,
+  `--preload=infra/scripts/test-locks.ts`,
 ]
 
 export const GROUPS: TestGroup[] = [
@@ -210,6 +212,7 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
     paths: [
       `tests/check-types.test.ts`,
+      `tests/test-locks.test.ts`,
       `tests/db-reset-main.test.ts`,
       `tests/worker-demo-admins.test.ts`,
     ],
@@ -335,6 +338,7 @@ export const RUN_ALL = [
   `infra/scripts/db-migrate.ts`, // The migration test launches this in a subprocess.
   `infra/scripts/test.ts`,
   `infra/scripts/test-integration.ts`,
+  `infra/scripts/test-locks.ts`,
 ]
 
 /** Whether a change to `path` runs every test. */
@@ -344,12 +348,15 @@ export function runsAll(path: string): boolean {
 
 /**
  * Whether a pull request may run only the files of `group` whose imports reach a change: it runs no
- * program and reads nothing from disk but what `runsAll`, so its imports are all it depends on.
+ * program, and reads and preloads nothing from disk but what `runsAll`, so its imports are all it
+ * depends on.
  */
 export function selectable(group: TestGroup): boolean {
   return group.flags.every((flag) =>
     flag.startsWith(`--allow-env`) ||
-    flag.startsWith(`--allow-read=`) && flag.slice(`--allow-read=`.length).split(`,`).every(runsAll)
+    flag.startsWith(`--allow-read=`) &&
+      flag.slice(`--allow-read=`.length).split(`,`).every(runsAll) ||
+    flag.startsWith(`--preload=`) && runsAll(flag.slice(`--preload=`.length))
   )
 }
 
