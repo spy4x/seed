@@ -5,6 +5,7 @@ import {
   DEV_PRO_PRICE_ID,
   DEV_WEBHOOK_SECRET,
   proWebhook,
+  purchaseEvent,
   stripeSignature,
   subscriptionEvent,
   subscriptionWebhook,
@@ -34,6 +35,33 @@ Deno.test("subscriptionEvent is signed so that the Stripe adapter accepts it as 
       id: "evt_9",
       type: BillingEventType.SubscriptionUpdated,
       subscription: { reference: "group-1", planId: "pro", status: 3 },
+    },
+  })
+})
+
+Deno.test("purchaseEvent is signed so that the Stripe adapter reads the paid purchase it names", async () => {
+  const stripe = createStripeBilling({
+    secretKey: "sk_test_unused",
+    webhookSecret: DEV_WEBHOOK_SECRET,
+    plans: [{ planId: "pro", priceId: DEV_PRO_PRICE_ID }],
+    fetch: () => Promise.reject(new Error("no network")),
+  })
+  const body = purchaseEvent({ reference: "group-1", checkoutId: "cs_test_9", quantity: 3 })
+
+  const parsed = await stripe.parseEvent(new TextEncoder().encode(body), {
+    "Stripe-Signature": await stripeSignature(body),
+  })
+
+  expect(parsed).toMatchObject({
+    ok: true,
+    event: {
+      type: BillingEventType.PurchaseCompleted,
+      purchase: {
+        reference: "group-1",
+        checkoutId: "cs_test_9",
+        productId: "credits",
+        quantity: 3,
+      },
     },
   })
 })

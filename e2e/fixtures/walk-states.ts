@@ -136,6 +136,50 @@ export const WALK_STATES: Record<string, WalkState> = {
       return { cleanup: [operator] }
     },
   },
+  purchases: {
+    description: `the account owns a long-named Pro group with several purchases; :group is its id`,
+    async setup(ctx) {
+      const { BILLING_WEBHOOK_PATH, purchaseEvent, stripeSignature, subscriptionWebhook } =
+        await import(`./billing.ts`)
+      const group = await newGroup(
+        ctx.request,
+        ctx.appBase,
+        `Grandma Featherstonehaugh's Sunday Allotment and Beekeeping Society`,
+      )
+      // On a paid plan, so the admin app has a billing page for it.
+      await ok(
+        ctx.request.post(
+          `${ctx.appBase}${BILLING_WEBHOOK_PATH}`,
+          await subscriptionWebhook(group, `active`),
+        ),
+        `paid plan for ${group}`,
+      )
+      const day = 24 * 60 * 60
+      const now = Math.floor(Date.now() / 1000)
+      for (
+        const purchase of [
+          // A product no longer in the catalog shows its id.
+          { productId: `founding-member-credits-${`x`.repeat(40)}`, createdAt: now - 90 * day },
+          { quantity: 100, createdAt: now - 30 * day },
+          { quantity: 3, createdAt: now - day },
+          { createdAt: now },
+        ]
+      ) {
+        const data = purchaseEvent({ reference: group, ...purchase })
+        await ok(
+          ctx.request.post(`${ctx.appBase}${BILLING_WEBHOOK_PATH}`, {
+            headers: {
+              "content-type": `application/json`,
+              "stripe-signature": await stripeSignature(data),
+            },
+            data,
+          }),
+          `purchase for ${group}`,
+        )
+      }
+      return { params: { group } }
+    },
+  },
   member: {
     description: `the account is an editor of another new account's group; :group is its id`,
     async setup(ctx) {
