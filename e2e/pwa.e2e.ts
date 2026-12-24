@@ -155,7 +155,11 @@ test.describe("installable app", () => {
       const page = await context.newPage()
       await signIn(page, user, password)
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
-      await gotoApp(page, "/notes", page.locator("[data-e2e=note-new], [data-e2e=note-new-empty]"))
+      await gotoApp(
+        page,
+        "/notes",
+        page.locator("[data-e2e=note-new], [data-e2e=note-new-empty]").first(),
+      )
       const overflow = await page.evaluate(() => ({
         page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         body: document.body.scrollWidth - document.body.clientWidth,
