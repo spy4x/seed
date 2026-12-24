@@ -104,7 +104,12 @@ export function PlanRefusalNotice(
         tone="warning"
         title={title}
         action={selling && refusal.canUpgrade && (
-          <Button href={GROUP_PATHS.billing(groupId)} navigate={navigate} size="sm">
+          <Button
+            href={GROUP_PATHS.billing(groupId)}
+            navigate={navigate}
+            size="sm"
+            class="max-sm:min-h-11"
+          >
             {t.t(`PlanRefusalNotice.openBilling`)}
           </Button>
         )}

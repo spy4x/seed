@@ -312,10 +312,11 @@ describe("the New note dialog of a group at its note cap", () => {
     expect(notices()).toEqual([])
   })
 
-  it("drops an answer that comes after it closed", async () => {
+  it("drops an answer that comes after it closed, also when it is open again", async () => {
     const { answer } = await draw(dialog)
     await open()
     await act(() => newNoteStore.close())
+    await open()
     await answer(0, holding(CAP))
     expect(notices()).toEqual([])
   })
