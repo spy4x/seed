@@ -107,7 +107,7 @@ export const subscribeHandlers = define.handlers({
       const widgetFailed = form.has(BOT_CHECK_SHOWN)
       return renderSubscribe(ctx, {
         email: body.email,
-        // The footer's ticket, already aged, so the next press counts as a person's.
+        // The footer's ticket, older than this page: `static/bot-check.js` counts on that.
         ticket: body.ticket,
         sent: false,
         error: null,

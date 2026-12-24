@@ -62,7 +62,8 @@ checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`
   the address filled in, the widget below it, and a message, which takes focus: "One more step:
   once the bot check below passes, this page sends your sign-up by itself. If nothing happens,
   press Subscribe." That page, and no other, loads `apps/mpa/static/bot-check.js`, which the
-  widget calls when the check passes and which sends the form once. It does not send after Back or
+  widget calls when the check passes and which sends the form once, when the page is at
+  least two seconds old: the API mails nothing for a younger form. It does not send after Back or
   Forward, or when the visitor has changed the address: the button sends it then.
 - **Cloudflare's script does not load** (a blocker or a network filter): the web app's widget says
   "The bot check did not load. Reload the page to try again." at once. The website's subscribe

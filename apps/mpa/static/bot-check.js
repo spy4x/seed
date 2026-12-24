@@ -12,8 +12,16 @@
     if (performance.getEntriesByType("navigation")[0]?.type === "back_forward") return
     const form = document.querySelector(".cf-turnstile").closest("form")
     const email = form.elements.namedItem("email")
-    // Not an address the visitor is changing, which may be half typed: the button sends it.
-    if (email.value !== email.defaultValue) return
-    form.requestSubmit()
+    const send = () => {
+      // Not an address the visitor is changing, which may be half typed: the button sends it.
+      if (email.value === email.defaultValue) form.requestSubmit()
+    }
+    // The API mails nothing for a form ticket under two seconds old (SUBSCRIBE_TICKET_MIN_AGE_MS).
+    // The ticket came with the page before this one, so it is older than this page.
+    const wait = 2_000 - performance.now()
+    if (wait <= 0) return send()
+    const timer = setTimeout(send, wait)
+    // The visitor pressed the button meanwhile: a second post would spend the same token.
+    form.addEventListener("submit", () => clearTimeout(timer))
   }
 })()

@@ -77,10 +77,9 @@ function subscribePosts(page: Page): string[] {
 const email = () => `mpa-bot-check-${uuidV7().slice(-8)}@example.com`
 
 /** Types `address` into the footer's form on `path` and presses its button, once. */
-async function pressFooter(page: Page, address: string, path = "/", formAge = 0): Promise<void> {
+async function pressFooter(page: Page, address: string, path = "/"): Promise<void> {
   await page.goto(path)
   await page.locator("[data-e2e=footer-subscribe-email]").fill(address)
-  if (formAge) await page.waitForTimeout(formAge)
   await page.locator("[data-e2e=footer-subscribe-submit]").click()
 }
 
@@ -94,12 +93,14 @@ async function heldHandOff(context: BrowserContext, page: Page, address: string)
 }
 
 /**
- * Lets the check pass `times` over and returns how often that tried to submit a form.
+ * Lets the check pass `times` over, once the page is old enough to send at once, and returns how
+ * often that tried to submit a form.
  * `requestSubmit()` fires `submit`, or `invalid` for a form it cannot send, before it returns, so
  * the count is complete and no wait is needed.
  */
 function pass(page: Page, times = 1): Promise<number> {
-  return page.evaluate((times) => {
+  return page.evaluate(async (times) => {
+    await new Promise((done) => setTimeout(done, Math.max(0, 2_100 - performance.now())))
     let submits = 0
     const count = () => submits++
     addEventListener("submit", count, true)
@@ -125,8 +126,8 @@ test("one press on the home page's form ends at Check your inbox and mails the l
   const posts = subscribePosts(page)
   const address = email()
 
-  // The API mails only for a form opened at least two seconds before its post.
-  await pressFooter(page, address, "/", 2_000)
+  // At once, as with autofill: the API mails only for a form opened two seconds before its post.
+  await pressFooter(page, address)
 
   await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
   await expect(page).toHaveURL(`${SITE}/subscribe?state=sent`)
@@ -208,6 +209,24 @@ test("does not send an address the visitor has changed", async ({ context, page 
   expect(await pass(page)).toBe(0)
 
   await press(page)
+  expect(posts.length).toBe(2)
+})
+
+test("does not send a second time when the visitor presses the button first", async ({ context, page }) => {
+  const posts = subscribePosts(page)
+  await heldHandOff(context, page, email())
+  // The answer takes longer than the script waits, so its own send would fall due on this page.
+  await page.route("**/subscribe", async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 2_500))
+    await route.continue()
+  })
+
+  await page.evaluate(() => {
+    ;(globalThis as unknown as { passBotCheck: () => void }).passBotCheck()
+    document.querySelector<HTMLButtonElement>("[data-e2e=subscribe-submit]")!.click()
+  })
+
+  await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible({ timeout: 10_000 })
   expect(posts.length).toBe(2)
 })
 
