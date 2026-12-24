@@ -44,6 +44,11 @@ export PR_IS_MINE_STATE
 PR_IS_MINE_STATE=$(mktemp -d)
 trap 'find "$PR_IS_MINE_STATE" -delete' EXIT
 "$HOME/sync/code/dotfiles/tools/pr-is-mine.sh" "$repo" "$1" "$PWD"
+# A migration merged since this PR's CI run can sort after one of its own, with no git conflict.
+git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main ||
+  stop "Could not fetch main. Retry."
+deno task test tests/migration-names.test.ts ||
+  stop "Rename the migration as the test says, push and let CI run again."
 # Even a failed command can mean GitHub merged but its response was lost.
 echo "$1" > "$dir/attempt"
 mv "$dir/attempt" "$dir/last"

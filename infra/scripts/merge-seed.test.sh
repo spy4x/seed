@@ -1,10 +1,27 @@
 #!/usr/bin/env bash
 # Run from the repository root. All GitHub calls use fixtures in a private home.
 set -euo pipefail
+export real_git
+real_git=$(command -v git)
 export HOME
 HOME=$(mktemp -d)
 trap 'find "$HOME" -delete' EXIT
 mkdir -p "$HOME/sync/code/dotfiles/tools"
+# The fetch of main and the migration names test are faked, so this runs offline.
+cat > "$HOME/git" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+[[ -z ${fake_git:-} ]] || exit 2
+export fake_git=1
+[[ $1 == fetch ]] || exec "$real_git" "$@"
+[[ "$*" == "fetch --quiet origin +refs/heads/main:refs/remotes/origin/main" && -z ${unfetched:-} ]]
+touch "$HOME/fetched"
+EOF
+cat > "$HOME/deno" <<'EOF'
+#!/usr/bin/env bash
+[[ "$*" == "task test tests/migration-names.test.ts" && -e $HOME/fetched && -z ${stale:-} ]]
+EOF
+chmod +x "$HOME/git" "$HOME/deno"
 export PATH="$HOME:$PATH"
 export PR_IS_MINE_STATE="$HOME/old"
 mkdir "$PR_IS_MINE_STATE"
@@ -43,6 +60,9 @@ merge() { bash infra/scripts/merge-seed.sh "$pr" "$method" "$@"; }
 blocked() {
   if merge "$@"; then echo "Unexpected merge of #$pr" >&2; exit 1; fi
 }
+unfetched=yes blocked
+stale=yes blocked # A migration merged since CI now sorts after one of this pull request's.
+[[ ! -e $HOME/merged && ! -e $HOME/.local/state/seed-merge/last ]]
 interrupted=yes blocked
 moved=yes merged=false blocked
 [[ $(cat "$HOME/merged") == 1 ]]

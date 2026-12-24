@@ -1,205 +1,102 @@
 /// <reference lib="deno.ns" />
 /**
  * Holds migration file names to the rule in docs/aggregates.md ("Naming a migration"): a new
- * migration sorts after every migration already on `main`.
+ * migration sorts after every migration already on `main`, and one on `main` is never renamed or
+ * deleted.
  *
  * The runner applies files in name order and skips the ones a database has recorded. A new file
  * that sorts before an applied one therefore runs late on a developer's database and early on an
  * empty one, where the tables it changes do not exist yet (spy4x/template#351). The date in a name
  * is a counter, not the calendar: the names already run ahead of it.
  *
- * `ON_MAIN` is how this test knows what is on `main` without the network. Each pull request that
- * adds a migration appends its file name as the last line, and changes no other line. The test
- * cannot tell an appended line from an inserted one: a name put into the middle of the list, or a
- * file renamed or deleted together with its line, stays green. A reviewer reads the diff of the
- * list for that.
+ * What is on `main` comes from git, so run `git fetch origin main` first. A branch is compared with
+ * `origin/main` (new names) and with the commit it left main at (missing names), so being behind
+ * main fails nothing. When HEAD is already on main, the last commit is also compared with its first
+ * parent, which catches a pull request that landed out of order.
  */
 
 import { expect } from "@std/expect"
-import { fromFileUrl } from "@std/path"
+import { fromFileUrl, join } from "@std/path"
+import { gitAt } from "../apps/mpa/changelog-write.ts"
 
-const MIGRATIONS_DIR = fromFileUrl(new URL("../libs/server/db/migrations", import.meta.url))
-
-/** Every migration on `main`, oldest first. Append only: never insert, reorder, rename or remove. */
-const ON_MAIN: readonly string[] = [
-  "2026_01_26_0001_init.sql",
-  "2026_01_26_0002_auth_profiles_audit.sql",
-  "2026_01_27_0001_drop_user_profiles.sql",
-  "2026_08_18_0001_group_core.sql",
-  "2026_08_18_0002_personal_group_backfill.sql",
-  "2026_09_24_0001_auth_package_tables.sql",
-  "2026_09_30_0001_push_token_one_per_device.sql",
-  "2026_09_30_0002_totp_failure_counter.sql",
-  "2026_10_01_0001_idempotency_keys.sql",
-  "2026_10_02_0001_notes.sql",
-  "2026_10_03_0001_idempotency_claim_token.sql",
-  "2026_10_03_0002_outbox_jobs.sql",
-  "2026_10_04_0001_groups_ms_precision.sql",
-  "2026_10_05_0001_user_settings.sql",
-  "2026_10_06_0001_password_reset.sql",
-  "2026_10_07_0001_group_kind_removed.sql",
-  "2026_10_08_0001_audit_outlives_group.sql",
-  "2026_10_08_0002_email_verification.sql",
-  "2026_10_09_0001_audit_request_id_128.sql",
-  "2026_10_10_0001_auth_audit_identifier_320.sql",
-  "2026_10_11_0001_billing.sql",
-  "2026_10_12_0001_billing_grace_period.sql",
-  "2026_10_12_0002_group_invitations.sql",
-  "2026_10_13_0001_billing_trial_end.sql",
-  "2026_10_13_0002_group_single_owner.sql",
-  "2026_10_14_0001_subscription_quantity.sql",
-  "2026_10_15_0001_subscription_ever_active.sql",
-  "2026_10_16_0001_billing_handover.sql",
-  "2026_10_17_0001_subscribers.sql",
-  "2026_10_18_0001_group_appearance.sql",
-  "2026_10_19_0001_audit_activity.sql",
-  "2026_10_20_0001_account_deletion.sql",
-  "2026_10_22_0001_notifications.sql",
-  "2026_10_23_0001_notes_deleted_indexes.sql",
-  "2026_10_23_0002_auth_session_devices.sql",
-  "2026_10_24_0001_users_last_seen.sql",
-  "2026_10_25_0001_api_tokens.sql",
-  "2026_10_26_0001_starter_data.sql",
-  "2026_10_27_0001_tags.sql",
-  "2026_10_28_0001_api_tokens_purged_audit.sql",
-  "2026_10_29_0001_idempotency_claim_token_no_default.sql",
-  "2026_10_30_0001_api_token_hardening.sql",
-  "2026_11_01_0001_close_given_up_outbox_rows.sql",
-  "2026_11_02_0001_push_endpoint_2048.sql",
-  "2026_11_03_0001_users_onboarding.sql",
-  "2026_11_04_0001_sign_in_method_audit.sql",
-  "2026_11_05_0001_password_failures.sql",
-  "2026_11_06_0001_notifications_unread_purge.sql",
-  "2026_11_07_0001_sign_in_method_changes.sql",
-  "2026_11_08_0001_users_blocked.sql",
-  "2026_11_09_0001_admin_stats_indexes.sql",
-  "2026_11_12_0001_push_device_removed_audit.sql",
-  "2026_11_13_0001_newsletter_admin_audit.sql",
-  "2026_11_13_0002_admin_user_actions.sql",
-  "2026_11_14_0001_backup_status.sql",
-  "2026_11_16_0001_admin_billing.sql",
-  "2026_11_17_0001_sign_up_requests.sql",
-  "2026_11_18_0001_auth_audits_ip_index.no_transaction.sql",
-  "2026_11_18_0002_auth_audits_operator_index.no_transaction.sql",
-  "2026_11_18_0003_users_created_at_index.no_transaction.sql",
-  "2026_11_18_0004_users_last_seen_at_index.no_transaction.sql",
-  "2026_11_18_0005_users_blocked_index.no_transaction.sql",
-  "2026_11_20_0001_user_preferences.sql",
-  "2026_11_21_0001_password_check_failures.sql",
-  "2026_11_22_0001_note_search.sql",
-  "2026_11_23_0001_users_trial.sql",
-  "2026_11_24_0001_groups_imported_at.sql",
-  "2026_11_25_0001_auth_passkeys.sql",
-  "2026_11_26_0001_guest_accounts.sql",
-  "2026_11_27_0001_hex_colours.sql",
-  "2026_11_28_0001_outbox_cancelled_at.sql",
-  "2026_11_29_0001_sign_in_links.sql",
-  "2026_11_30_0001_blog_posts.sql",
-  "2026_12_01_0001_data_exports.sql",
-  "2026_12_04_0001_telegram.sql",
-  "2026_12_04_0002_note_attachments.sql",
-  "2026_12_05_0001_profile_pictures.sql",
-  "2026_12_06_0001_contact_links.sql",
-  "2026_12_06_0002_images.sql",
-  "2026_12_07_0001_catalog.sql",
-  "2026_12_08_0001_tracking_links.sql",
-  "2026_12_09_0001_mail_language.sql",
-  "2026_12_10_0001_blog_language.sql",
-  "2026_12_11_0001_push_token_session.sql",
-  "2026_12_11_0002_group_change_tombstones.sql",
-  "2026_12_12_0001_blog_reading_minutes.sql",
-  "2026_12_13_0001_blog_author_url.sql",
-  "2026_12_13_0002_blog_slug_redirects.sql",
-  "2026_12_14_0001_blog_post_revisions.sql",
-  "2026_12_14_0002_email_codes.sql",
-  "2026_12_14_0003_group_time_zone.sql",
-  "2026_12_14_0004_blog_publishing.sql",
-  "2026_12_15_0001_subscription_billing_period.sql",
-  "2026_12_15_0002_blog_sharing_channels.sql",
-  "2026_12_16_0001_blog_share_read_errors.sql",
-  "2026_12_16_0002_blog_auto_post.sql",
-  "2026_12_16_0003_imports.sql",
-  "2026_12_16_0004_audit_file_access_once.sql",
-  "2026_12_16_0005_import_options_review_choices.sql",
-  "2026_12_16_0006_import_keep.sql",
-  "2026_12_18_0001_post_videos.sql",
-  "2026_12_18_0002_blog_reading_minutes_cjk.sql",
-  "2026_12_19_0001_weekly_digests.sql",
-  "2026_12_20_0001_attachments_any_record.sql",
-  "2026_12_21_0001_billing_gifts.sql",
-  "2026_12_22_0001_import_needs_input.sql",
-  "2026_12_23_0001_billing_gift_endings.sql",
-  "2026_12_25_0001_passkey_backup_eligible.sql",
-  "2026_12_26_0001_file_uploads_cancelled.sql",
-  "2026_12_27_0001_profile_picture_images_backfill.sql",
-  "2026_12_29_0001_operator_tokens.sql",
-  "2027_01_02_0001_post_video_sends.sql",
-  "2027_01_03_0001_admin_billing_claim_token.sql",
-  "2027_01_04_0001_push_device_name.sql",
-  "2027_01_07_0001_post_video_review.sql",
-  "2027_01_09_0001_blog_comments.sql",
-  "2027_01_10_0001_push_messages.sql",
-  "2027_01_10_0001_weekly_digest_operator_audit.sql",
-  "2027_01_10_0002_blog_svg_covers.sql",
-  "2027_01_10_0003_outbox_request_trace.sql",
-  "2027_01_10_0004_subscriber_send_locks.sql",
-  "2027_01_11_0001_catalog_ai.sql",
-  "2027_01_14_0001_billing_duplicate_subscriptions.sql",
-  "2027_01_16_0001_search_counts.sql",
-  "2027_01_19_0001_view_as_sessions.sql",
-  "2027_01_22_0001_note_search_per_group.sql",
-  "2027_01_22_0002_post_video_thumbnail_candidates.sql",
-  "2027_01_23_0001_billing_purchases.sql",
-  "2027_01_25_0001_subscription_paid_dates.sql",
-  "2027_01_25_0002_post_video_send_attempted.sql",
-  "2027_01_26_0002_feedback.sql",
-  "2027_01_26_0004_mcp_oauth.sql",
-  "2027_01_26_0007_referrals.sql",
-]
+const ROOT = fromFileUrl(new URL("..", import.meta.url))
+const FOLDER = "libs/server/db/migrations"
+const MAIN = "refs/remotes/origin/main"
 
 // `.no_transaction.sql` is the runner's ending for a statement that cannot run in a transaction.
 const NAME = /^\d{4}_\d{2}_\d{2}_\d{4}_[a-z0-9]+(_[a-z0-9]+)*(\.no_transaction)?\.sql$/
 
 /**
- * What is wrong with the migration files `inTree`, given the names `onMain` in the order they were
- * added. One sentence per problem; empty when the names follow the rule.
+ * What is wrong with the migration files `inTree`, given the names `onMain` and the names `atBase`
+ * where the branch left main. One sentence per problem; empty when the names follow the rule.
  */
-export function nameProblems(inTree: readonly string[], onMain: readonly string[]): string[] {
-  const problems: string[] = []
-  const newest = onMain.at(-1) ?? ""
-  for (let i = 1; i < onMain.length; i++) {
-    if (!(onMain[i - 1] < onMain[i])) {
-      problems.push(`ON_MAIN: ${onMain[i]} is listed after ${onMain[i - 1]} but sorts before it.`)
-    }
-  }
-  for (const name of onMain) {
-    if (!inTree.includes(name)) {
-      problems.push(`${name} is on main but has no file: a migration is never renamed or deleted.`)
-    }
-  }
+export function nameProblems(
+  inTree: readonly string[],
+  onMain: readonly string[],
+  atBase: readonly string[],
+): string[] {
+  const newest = [...onMain].sort().at(-1)
+  if (!newest) return [`main has no migration, so there is nothing to compare with.`]
+  const problems = atBase.filter((name) => !inTree.includes(name)).map((name) =>
+    `${name} is on main but has no file: a migration is never renamed or deleted.`
+  )
+  // Each suggested name follows the one before it, so renamed files keep their order.
+  let last = newest
   for (const name of [...inTree].sort()) {
     if (!NAME.test(name)) {
       problems.push(
         `${name} is not named YYYY_MM_DD_NNNN_words_in_snake_case.sql or .no_transaction.sql.`,
       )
-    } else if (onMain.includes(name)) {
-      continue
-    } else if (name < newest) {
+    } else if (!onMain.includes(name) && name < newest) {
+      const number = String(Number(last.slice(11, 15)) + 1).padStart(4, "0")
+      last = `${last.slice(0, 11)}${number}${name.slice(15)}`
       problems.push(
-        `${name} sorts before ${newest}, the newest migration on main: rename it to sort after.`,
+        `${name} sorts before ${newest}, the newest migration on main. Run: mv ${FOLDER}/${name} ${FOLDER}/${last}`,
       )
-    } else {
-      problems.push(`${name} is new: append it as the last line of ON_MAIN in this test.`)
     }
   }
   return problems
 }
 
-Deno.test("every migration file is listed, and none sorts before the newest one on main", () => {
-  const inTree = [...Deno.readDirSync(MIGRATIONS_DIR)].map((entry) => entry.name)
-  expect(inTree.length).toBeGreaterThan(0)
+/** `nameProblems` for the repository in `root`, its files on disk against its git history. */
+export async function migrationProblems(root: string): Promise<string[]> {
+  const git = gitAt(root)
+  const namesAt = async (commit: string) =>
+    (await git(["ls-tree", "-z", "--name-only", `${commit}:${FOLDER}`])).split("\0").filter(Boolean)
+  const inTree = [...Deno.readDirSync(join(root, FOLDER))].map((entry) => entry.name)
+
+  let onMain: string[], atBase: string[], base: string, head: string
+  try {
+    onMain = await namesAt(MAIN)
+    base = (await git(["merge-base", MAIN, "HEAD"])).trim()
+    atBase = await namesAt(base)
+    head = (await git(["rev-parse", "HEAD"])).trim()
+  } catch (cause) {
+    throw new Error(
+      `Cannot compare with origin/main, so run \`git fetch origin +refs/heads/main:${MAIN}\` (add --unshallow in a shallow clone): ${
+        (cause as Error).message
+      }`,
+      { cause },
+    )
+  }
+  const problems = nameProblems(inTree, onMain, atBase)
+  if (base !== head) return problems
+
+  // HEAD is on main, so the comparison above finds nothing new in its last commit.
+  const parent = await git(["rev-parse", "--verify", "--quiet", "HEAD^"]).catch(() => undefined)
+  if (parent === undefined) {
+    if ((await git(["rev-parse", "--is-shallow-repository"])).trim() === "true") {
+      throw new Error("This shallow clone lacks HEAD's parent: run `git fetch --unshallow origin`.")
+    }
+    return problems
+  }
+  const before = await namesAt(parent.trim())
+  return [...new Set([...problems, ...nameProblems(inTree, before, before)])]
+}
+
+Deno.test("no migration on main is renamed or deleted, and a new one sorts after them all", async () => {
   expect(
-    nameProblems(inTree, ON_MAIN),
+    await migrationProblems(ROOT),
     `A new migration sorts after every migration on main (docs/aggregates.md, "Naming a migration"); fix each problem below as it says.`,
   ).toEqual([])
 })
@@ -207,35 +104,49 @@ Deno.test("every migration file is listed, and none sorts before the newest one 
 const A = "2026_10_27_0001_tags.sql"
 const B = "2026_10_28_0001_api_tokens_purged_audit.sql"
 
-Deno.test("a new migration that sorts before the newest one on main is refused", () => {
+/** The sentence for `name`, too early against `newest`, with the name it should take. */
+const tooEarly = (name: string, next: string, newest = B) =>
+  `${name} sorts before ${newest}, the newest migration on main. Run: mv libs/server/db/migrations/${name} libs/server/db/migrations/${next}`
+
+const gone = (name: string) =>
+  `${name} is on main but has no file: a migration is never renamed or deleted.`
+
+Deno.test("a new migration that sorts before the newest one on main gets the command that renames it", () => {
   // Today's date, while the names on main already run ahead of the calendar.
-  expect(nameProblems([A, B, "2026_10_12_0003_probe.sql"], [A, B])).toEqual([
-    `2026_10_12_0003_probe.sql sorts before ${B}, the newest migration on main: rename it to sort after.`,
+  const early = "2026_10_12_0003_probe.sql"
+  expect(nameProblems([A, B, early], [B, A], [A, B])).toEqual([
+    tooEarly(early, "2026_10_28_0002_probe.sql"),
   ])
-  // Between the two newest is still before the newest.
-  expect(nameProblems([A, B, "2026_10_27_0002_probe.sql"], [A, B])).toHaveLength(1)
+  // Two of them keep their order, and each keeps its words and ending.
+  const index = "2026_10_27_0002_index.no_transaction.sql"
+  expect(nameProblems([A, B, early, index], [A, B], [A, B])).toEqual([
+    tooEarly(early, "2026_10_28_0002_probe.sql"),
+    tooEarly(index, "2026_10_28_0003_index.no_transaction.sql"),
+  ])
 })
 
-Deno.test("a new migration that sorts after the newest one passes once it is appended", () => {
+Deno.test("a new migration that sorts after the newest one on main passes", () => {
   const next = "2026_10_30_0001_api_token_hardening.sql"
   const sameDay = "2026_10_28_0002_probe.no_transaction.sql"
-  expect(nameProblems([A, B, next], [A, B])).toEqual([
-    `${next} is new: append it as the last line of ON_MAIN in this test.`,
-  ])
-  expect(nameProblems([A, B, next], [A, B, next])).toEqual([])
-  expect(nameProblems([A, B, sameDay], [A, B, sameDay])).toEqual([])
+  expect(nameProblems([A, B, next, sameDay], [A, B], [A, B])).toEqual([])
 })
 
-Deno.test("a list that is out of order, or names a file that is gone, is refused", () => {
-  expect(nameProblems([A, B], [B, A])).toEqual([
-    `ON_MAIN: ${A} is listed after ${B} but sorts before it.`,
-  ])
-  expect(nameProblems([B], [A, B])).toEqual([
-    `${A} is on main but has no file: a migration is never renamed or deleted.`,
+Deno.test("a branch behind main fails only for a new file that sorts before main's newer one", () => {
+  const later = "2026_10_30_0001_later.sql"
+  const mine = "2026_10_29_0001_mine.sql"
+  expect(nameProblems([A, B], [A, B, later], [A, B])).toEqual([])
+  expect(nameProblems([A, B, mine], [A, B, later], [A, B])).toEqual([
+    tooEarly(mine, "2026_10_30_0002_mine.sql", later),
   ])
 })
 
-Deno.test("a name outside the pattern is refused", () => {
+Deno.test("a migration of the base commit that is renamed or deleted is refused", () => {
+  expect(nameProblems([B], [A, B], [A, B])).toEqual([gone(A)])
+  const renamed = "2026_10_29_0001_tags.sql"
+  expect(nameProblems([B, renamed], [A, B], [A, B])).toEqual([gone(A)])
+})
+
+Deno.test("a name outside the pattern is refused, also one already on main", () => {
   for (
     const name of [
       "2026_10_29_1_probe.sql",
@@ -243,8 +154,130 @@ Deno.test("a name outside the pattern is refused", () => {
       "2026_10_29_0001_Probe.sql",
     ]
   ) {
-    expect(nameProblems([A, name], [A])).toEqual([
-      `${name} is not named YYYY_MM_DD_NNNN_words_in_snake_case.sql or .no_transaction.sql.`,
-    ])
+    const problem =
+      `${name} is not named YYYY_MM_DD_NNNN_words_in_snake_case.sql or .no_transaction.sql.`
+    expect(nameProblems([A, name], [A], [A])).toEqual([problem])
+    expect(nameProblems([A, name], [A, name], [A])).toEqual([problem])
   }
 })
+
+Deno.test("a main without migrations is a failure, not a pass", () => {
+  expect(nameProblems([A], [], [])).toEqual([
+    "main has no migration, so there is nothing to compare with.",
+  ])
+})
+
+/** `git` in `cwd` with no inherited environment (a hook's `GIT_DIR`) or config. */
+async function run(cwd: string, ...args: string[]): Promise<void> {
+  const output = await new Deno.Command("git", {
+    args: ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args],
+    cwd,
+    clearEnv: true,
+    env: { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    stderr: "piped",
+  }).output()
+  if (!output.success) throw new Error(new TextDecoder().decode(output.stderr))
+}
+
+/** Writes the migration `name` in `repo` and commits it. */
+async function add(repo: string, name: string): Promise<void> {
+  await Deno.writeTextFile(join(repo, FOLDER, name), `-- ${name}\n`)
+  await run(repo, "add", "-A")
+  await run(repo, "commit", "-q", "-m", name)
+}
+
+/** Records `commit` as what was last fetched from origin's main. */
+const fetched = (repo: string, commit = "main") => run(repo, "update-ref", MAIN, commit)
+
+/** A throwaway repository with migration `A` on main. Deleted after `body`, also when it fails. */
+async function withRepo(body: (repo: string, scratch: string) => Promise<void>): Promise<void> {
+  const scratch = await Deno.makeTempDir({ dir: join(ROOT, "tests"), prefix: ".scratch-" })
+  try {
+    const repo = join(scratch, "repo")
+    await Deno.mkdir(join(repo, FOLDER), { recursive: true })
+    await run(repo, "init", "-q", "-b", "main")
+    await add(repo, A)
+    await body(repo, scratch)
+  } finally {
+    await Deno.remove(scratch, { recursive: true })
+  }
+}
+
+const FIRST = "2026_10_28_0001_first.sql"
+const SECOND = "2026_10_29_0001_second.sql"
+
+/** Branches `first` and `second` off main, each adding the migration of that name. */
+async function twoBranches(repo: string): Promise<void> {
+  await fetched(repo)
+  for (const [branch, name] of [["first", FIRST], ["second", SECOND]]) {
+    await run(repo, "switch", "-q", "-c", branch, "main")
+    await add(repo, name)
+  }
+  await run(repo, "switch", "-q", "main")
+}
+
+const merge = (repo: string, branch: string) => run(repo, "merge", "-q", "--no-ff", branch)
+
+Deno.test("two branches that each add a migration merge without a conflict and pass in order", () =>
+  withRepo(async (repo) => {
+    await twoBranches(repo)
+    await merge(repo, "first")
+    await fetched(repo)
+    expect(await migrationProblems(repo)).toEqual([])
+    // Behind main: main's newer file is not on this branch, and that is fine.
+    await run(repo, "switch", "-q", "second")
+    expect(await migrationProblems(repo)).toEqual([])
+    await merge(repo, "main")
+    expect(await migrationProblems(repo)).toEqual([])
+    await run(repo, "switch", "-q", "main")
+    await merge(repo, "second")
+    await fetched(repo)
+    expect(await migrationProblems(repo)).toEqual([])
+  }))
+
+Deno.test("a last commit on main that landed out of order is refused", () =>
+  withRepo(async (repo) => {
+    await twoBranches(repo)
+    await merge(repo, "second")
+    await merge(repo, "first")
+    await fetched(repo)
+    expect(await migrationProblems(repo)).toEqual([
+      tooEarly(FIRST, "2026_10_29_0002_first.sql", SECOND),
+    ])
+  }))
+
+Deno.test("an uncommitted new migration is checked", () =>
+  withRepo(async (repo) => {
+    await add(repo, B)
+    await fetched(repo)
+    const early = "2026_10_27_0002_probe.sql"
+    await Deno.writeTextFile(join(repo, FOLDER, early), "")
+    expect(await migrationProblems(repo)).toEqual([
+      tooEarly(early, "2026_10_28_0002_probe.sql"),
+    ])
+  }))
+
+Deno.test("a repository without origin/main, or with no history shared with it, fails", () =>
+  withRepo(async (repo) => {
+    const fix = "git fetch origin +refs/heads/main:refs/remotes/origin/main"
+    await expect(migrationProblems(repo)).rejects.toThrow(fix)
+    await fetched(repo)
+    await run(repo, "switch", "-q", "--orphan", "apart")
+    await Deno.mkdir(join(repo, FOLDER), { recursive: true })
+    await add(repo, B)
+    await expect(migrationProblems(repo)).rejects.toThrow(fix)
+  }))
+
+Deno.test("a root commit on main has no parent to compare with and passes", () =>
+  withRepo(async (repo) => {
+    await fetched(repo)
+    expect(await migrationProblems(repo)).toEqual([])
+  }))
+
+Deno.test("a shallow clone that lacks HEAD's parent fails", () =>
+  withRepo(async (repo, scratch) => {
+    await add(repo, B)
+    const clone = join(scratch, "clone")
+    await run(scratch, "clone", "-q", "--depth=1", `file://${repo}`, clone)
+    await expect(migrationProblems(clone)).rejects.toThrow("git fetch --unshallow origin")
+  }))
