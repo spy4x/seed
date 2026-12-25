@@ -51,6 +51,7 @@ ApiTokenNewView.leave	fc6e4a408d56be96
 ApiTokenNewView.leaveMessage	dcae9522b1cf59ce
 ApiTokenNewView.leaveTitle	41c923b4817b86fb
 ApiTokenNewView.stay	08fd1de4b04df4a2
+ApiTokens.alreadyEnded	51b606488bac9d39
 ApiTokens.appBadge	0d04bfeb7d64b71c
 ApiTokens.cancel	19766ed6ccb2f4a3
 ApiTokens.connectApp	bf6c07f870758424
@@ -78,9 +79,12 @@ ApiTokens.revokeTitle	164842b2611fd646
 ApiTokens.savedCopyBody	fe38fb3737619c82
 ApiTokens.savedCopyTitle	f3b98eed86898994
 ApiTokens.selfNamed	1a809da612a6e783
+ApiTokens.stillApproved	c6b7e66faee7a7c4
+AppCredentials.alreadyDeleted	8a437030e1a798af
 AppCredentials.cancel	19766ed6ccb2f4a3
 AppCredentials.created	4bb78b1508c08629
 AppCredentials.delete	49a479f751fee559
+AppCredentials.deleteFailed	47282154fc47555b
 AppCredentials.deleteMessage	18bc908ff4a0b794
 AppCredentials.deleteNamed	0d621d22bf5e0643
 AppCredentials.deleteTitle	856d9df7659c55b8
@@ -88,6 +92,7 @@ AppCredentials.failed	cb8c4bd16528e45a
 AppCredentials.redirect	13b515fd29ea3fbb
 AppCredentials.text	95f9d7c328a8e871
 AppCredentials.title	436f793662f0265a
+AppNewScreen.address	8be89710b2f1d0c5
 AppNewScreen.addressEnough	16dbec792c64ee71
 AppNewScreen.addressText	291e817c94e4afa0
 AppNewScreen.addressTitle	de9219d486cd4fe2
@@ -116,7 +121,7 @@ AppNewScreen.lostSecret	157791c20b7cafaf
 AppNewScreen.name	dcd1d5223f73b3a9
 AppNewScreen.nameHint	230cde6a403e3c18
 AppNewScreen.nameMissing	099f9079ba79b851
-AppNewScreen.next	be522f798fc18d1a
+AppNewScreen.next	28333e55c6eb0285
 AppNewScreen.noGroupText	303d9ce496fde825
 AppNewScreen.noPassword	a038c1def416114a
 AppNewScreen.offline	3a134bbf4f7d0b87

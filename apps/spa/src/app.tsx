@@ -26,6 +26,7 @@ import { notesStore } from "./state/notes.ts"
 import { tagsStore } from "./state/tags.ts"
 import { selectionStore } from "./state/selection.ts"
 import { benchmarkOpen } from "./state/demo.ts"
+import { UnbrokenClientIds } from "@ui/client-id.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import { useSiteText } from "@ui/site-text.ts"
 import { profileStore } from "./state/profile.ts"
@@ -470,14 +471,17 @@ export function App() {
             )
             : <Frame />}
           <Toastr
-            toasts={toasts.list.value}
+            toasts={toasts.list.value.map((toast) => ({
+              ...toast,
+              body: <UnbrokenClientIds text={toast.body} />,
+            }))}
             onDismiss={toasts.remove}
             // The stack sits at the bottom, clear of the page header's title and "More actions" menu.
             // On a phone it sits 1rem above the tab bar: the bar's 64 px row, its 1 px top
             // rule and the device's bottom inset. From `md` up, where the rail replaces the bar, it
-            // sits in the bottom right corner.
+            // sits in the bottom right corner. A name in a message may be one long word.
             corner="bottom-right"
-            class="max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
+            class="wrap-anywhere max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
             dataE2E="toasts"
           />
           <SWUpdater />

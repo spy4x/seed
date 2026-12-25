@@ -2423,7 +2423,10 @@ export default {
   "ApiTokens.emptyText":
     "أنشئ رمزًا مميزًا لبرنامج نصي، أو وصّل تطبيقًا مثل Claude أو Gemini. يعمل كل منهما في مجموعة واحدة.",
   "ApiTokens.revokeFailed": "تعذّر إلغاء «{name}». {reason}",
-  "ApiTokens.revokeNamed": "إلغاء <name>{name}</name>",
+  "ApiTokens.stillApproved":
+    "تمت الموافقة على التطبيق أكثر من مرة وما زال لديه وصول. ألغِ وصوله من القائمة.",
+  "ApiTokens.alreadyEnded": "لم يعد لدى «{name}» أي وصول. لم يبقَ شيء لإلغائه.",
+  "ApiTokens.revokeNamed": "إلغاء الوصول<name>: {name}</name>",
   "ApiTokens.appBadge": "تطبيق",
   "ApiTokens.selfNamed": "يسمّي نفسه «<name>{selfName}</name>»",
   "ApiTokens.passwordRevokes":
@@ -2446,6 +2449,8 @@ export default {
   "AppCredentials.text": "كل Client ID وClient secret أنشأتهما لتطبيق.",
   "AppCredentials.redirect": "يعيدك إلى <host>{redirectHost}</host>",
   "AppCredentials.created": "أُنشئت <date>{date}</date>",
+  "AppCredentials.deleteFailed": "تعذّر حذف «{name}». {reason}",
+  "AppCredentials.alreadyDeleted": "بيانات الاعتماد «{name}» محذوفة بالفعل.",
   "AppCredentials.deleteNamed": "حذف <name>{name}</name>",
   "AppCredentials.deleteTitle": "حذف بيانات الاعتماد «<name>{name}</name>»؟",
   "AppCredentials.deleteMessage":
@@ -2461,6 +2466,7 @@ export default {
   "AppNewScreen.noGroupText": "يعمل التطبيق في مجموعة واحدة، ولست عضوًا في أي مجموعة.",
   "AppNewScreen.addressTitle": "1. انسخ عنوان الخادم",
   "AppNewScreen.addressText": "ألصقه في التطبيق حيث يطلب عنوان الخادم أو عنوان URL.",
+  "AppNewScreen.address": "عنوان الخادم",
   "AppNewScreen.copyAddress": "نسخ العنوان",
   "AppNewScreen.addressEnough":
     "إذا لم يطلب التطبيق شيئًا آخر، فقد انتهيت هنا. سينقلك إلى صفحة توافق فيها عليه.",
@@ -2494,7 +2500,7 @@ export default {
   "AppNewScreen.copySecret": "نسخ Client secret",
   "AppNewScreen.copied": "تم النسخ",
   "AppNewScreen.copyFailed": "تعذّر النسخ. حدّد النص وانسخه بنفسك.",
-  "AppNewScreen.next": "ألصق كليهما في التطبيق ثم وصّله. سينقلك إلى صفحة توافق فيها عليه.",
+  "AppNewScreen.next": "ألصق القيم الثلاث في التطبيق ثم وصّله. سينقلك إلى صفحة توافق فيها عليه.",
   "AppNewScreen.lostSecret": "فقدت Client secret لاحقًا؟ احذف بيانات الاعتماد هذه وأنشئ بيانات جديدة.",
   "AppNewScreen.done": "تم",
   "AppNewView.leaveMessage":

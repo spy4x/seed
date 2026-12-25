@@ -43,6 +43,8 @@ import {
   UserMFAStatus,
   userProfileBaseSchema,
 } from "@domain/identity"
+import { rowName } from "@ui/api-tokens.tsx"
+import { credentialsName } from "@ui/app-credentials.tsx"
 import { SESSIONS_FAILURE } from "@ui/signed-in-devices.tsx"
 import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
@@ -511,13 +513,15 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
           credentials: credentials.credentials.value,
           error: credentials.errors.value.list,
           savedAt: credentials.savedAt.value,
-          deletingId: credentials.deletingId.value,
-          onDelete: (id) => {
-            const name = credentials.credentials.value?.find((one) => one.id === id)?.name ?? ``
-            void credentials.remove(id).then((deleted) => {
+          deletingIds: credentials.deletingIds.value,
+          deleteFailures: credentials.deleteFailures.value,
+          onDelete: (one) => {
+            const name = credentialsName(one, credentials.credentials.value ?? [])
+            void credentials.remove(one).then((deleted) => {
+              // The app's access ended with its credentials, so its row must go too, also when they
+              // turn out to be deleted already.
+              void tokens.load()
               if (deleted) {
-                // The app's access ended with its credentials, so its row must go too.
-                void tokens.load()
                 toasts.success({
                   title: t.t(`ProfileView.credentialsDeleted`),
                   body: t.t(`ProfileView.credentialsDeletedBody`, { name }),
@@ -534,15 +538,15 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         revokeFailures: tokens.revokeFailures.value,
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
-        onRevoke: (id) => {
-          const token = tokens.tokens.value?.find((one) => one.id === id)
-          void tokens.revoke(id).then((revoked) => {
-            if (token && revoked) {
+        onRevoke: (token) => {
+          const name = rowName(token, tokens.tokens.value ?? [])
+          void tokens.revoke(token).then((revoked) => {
+            if (revoked) {
               toasts.success({
                 title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
                 body: token.app
-                  ? t.t(`ProfileView.appRevokedBody`, { app: token.name })
-                  : t.t(`ProfileView.tokenRevokedBody`, { name: token.name }),
+                  ? t.t(`ProfileView.appRevokedBody`, { app: name })
+                  : t.t(`ProfileView.tokenRevokedBody`, { name }),
                 dataE2E: `api-token-revoked`,
               })
             }

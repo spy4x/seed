@@ -2,27 +2,30 @@ import type { JSX } from "preact"
 import { useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
-import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { APP_CREDENTIALS_MAX, type AppCredentials } from "@domain/api-tokens"
+import { nameWithClientId, UnbrokenClientIds } from "./client-id.tsx"
 import { useAppText } from "./i18n.ts"
-import type { Message } from "./message.ts"
+import { type Message, messageText } from "./message.ts"
+import { type RemovalFailure, RemovalFailures, useNextRowFocus } from "./row-removals.tsx"
 
 /** What the app hands the profile about the Client IDs a person created. */
 export interface AppCredentialsProps {
   /** Newest first; `null` while the list is not known yet. */
   credentials: readonly AppCredentials[] | null
-  /** Why the list could not be read or a delete failed. */
+  /** Why the list could not be read. */
   error: Message | null
   /** When the list was saved on this device, while it is that copy; `null` for the server's. */
   savedAt: number | null
-  /** The credentials being deleted. */
-  deletingId: string | null
+  /** The credentials being deleted: their own Delete is busy, the others stay usable. */
+  deletingIds: ReadonlySet<string>
+  /** The deletes that failed, each shown above the list by its row's name. */
+  deleteFailures: readonly RemovalFailure[]
   /** Deletes one set, after the person confirmed. */
-  onDelete: (id: string) => void
+  onDelete: (credentials: AppCredentials) => void
 }
 
 /**
@@ -52,13 +55,20 @@ export function redirectHost(redirectUri: string): string {
   return new URL(redirectUri).host
 }
 
+/** What a person knows a set by: its app's name, with its Client ID's start when another has it. */
+export function credentialsName(one: AppCredentials, all: readonly AppCredentials[]): string {
+  return all.some((other) => other.id !== one.id && other.name === one.name)
+    ? nameWithClientId(one.name, one.id)
+    : one.name
+}
+
 /**
  * "App credentials" on the profile: each Client ID the person created, with its app's name, where
  * it sends the person back to, its day and "Delete", which asks first. The secret is never shown
  * here. After a delete focus moves to the next row's Delete, or to `fallback` when none is left.
  */
 export function AppCredentialsGroup(
-  { credentials, deletingId, onDelete, fallback }: AppCredentialsProps & {
+  { credentials, deletingIds, deleteFailures, onDelete, fallback }: AppCredentialsProps & {
     /** What to focus when the last set was deleted. */
     fallback: () => HTMLElement | null | undefined
   },
@@ -67,10 +77,17 @@ export function AppCredentialsGroup(
   const format = useFormat()
   const [asking, setAsking] = useState<AppCredentials | null>(null)
   const list = useRef<HTMLElement | null>(null)
-  useFocusAfterRemoval(list, credentials?.map((one) => one.id) ?? null, deletingId, { fallback })
+  useNextRowFocus(list, fallback)
 
   return (
     <>
+      <RemovalFailures
+        failures={deleteFailures}
+        failed={(name, message) =>
+          t.t(`AppCredentials.deleteFailed`, { name, reason: messageText(t, message) ?? `` })}
+        gone={(name) => t.t(`AppCredentials.alreadyDeleted`, { name })}
+        dataE2E="app-credentials-delete-failed"
+      />
       {credentials !== null && credentials.length > 0 && (
         <SettingGroup
           title={t.t(`AppCredentials.title`)}
@@ -91,7 +108,8 @@ export function AppCredentialsGroup(
                   value={
                     <span class="flex flex-col items-start gap-1">
                       <span class="[overflow-wrap:anywhere]">
-                        {t.t(`AppNewScreen.clientId`)}: <code translate={false}>{one.id}</code>
+                        {t.t(`AppNewScreen.clientId`)}:{` `}
+                        <code dir="ltr" translate={false}>{one.id}</code>
                       </span>
                       <span class="[overflow-wrap:anywhere]">
                         <Rich
@@ -117,11 +135,14 @@ export function AppCredentialsGroup(
                       variant="ghost"
                       size="sm"
                       class={TOUCH_TARGET}
+                      busy={deletingIds.has(one.id)}
                       data-e2e={`app-credentials-delete-${one.id}`}
                       onClick={() => setAsking(one)}
                     >
                       <Rich
-                        parts={t.parts(`AppCredentials.deleteNamed`, { name: one.name })}
+                        parts={t.parts(`AppCredentials.deleteNamed`, {
+                          name: credentialsName(one, credentials),
+                        })}
                         tags={{
                           name: (text) => <span class="sr-only" translate={false}>{text}</span>,
                         }}
@@ -138,8 +159,16 @@ export function AppCredentialsGroup(
         <ConfirmDialog
           title={
             <Rich
-              parts={t.parts(`AppCredentials.deleteTitle`, { name: asking.name })}
-              tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
+              parts={t.parts(`AppCredentials.deleteTitle`, {
+                name: credentialsName(asking, credentials ?? []),
+              })}
+              tags={{
+                name: (text) => (
+                  <bdi translate={false}>
+                    <UnbrokenClientIds text={text} />
+                  </bdi>
+                ),
+              }}
             />
           }
           message={t.t(`AppCredentials.deleteMessage`)}
@@ -150,7 +179,7 @@ export function AppCredentialsGroup(
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null)
-            onDelete(asking.id)
+            onDelete(asking)
           }}
         />
       )}

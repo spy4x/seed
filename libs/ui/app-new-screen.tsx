@@ -365,11 +365,12 @@ function CopyValue(
 }
 
 /**
- * The Client ID and the Client secret, each with its own copy control, what to do with them and
- * Done. Focus moves to the first copy control, the one thing to do next.
+ * The server address, the Client ID and the Client secret, which the app asks for in one form, each
+ * with its own copy control, what to do with them and Done. Focus moves to the first copy control,
+ * the one thing to do next.
  */
 function CreatedCredentials(
-  { created, copy, onSecretCopied, onDone }: AppNewScreenProps & {
+  { address, created, copy, onSecretCopied, onDone }: AppNewScreenProps & {
     created: AppCredentialsCreateResponse
   },
 ): JSX.Element {
@@ -384,6 +385,13 @@ function CreatedCredentials(
         <Notice tone="warning" live={false} data-e2e="app-copy-now">
           {t.t(`AppNewScreen.copyNow`)}
         </Notice>
+        <CopyValue
+          label={t.t(`AppNewScreen.address`)}
+          text={address}
+          copy={copy}
+          copyLabel={t.t(`AppNewScreen.copyAddress`)}
+          dataE2E="app-address"
+        />
         <CopyValue
           label={t.t(`AppNewScreen.clientId`)}
           text={created.credentials.id}

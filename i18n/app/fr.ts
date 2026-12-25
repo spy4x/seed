@@ -2320,6 +2320,9 @@ export default {
   "ApiTokens.emptyText":
     "Créez un jeton pour un script, ou associez une application comme Claude ou Gemini. Chacun fonctionne dans un seul groupe.",
   "ApiTokens.revokeFailed": "Impossible de révoquer « {name} ». {reason}",
+  "ApiTokens.stillApproved":
+    "L’application a été approuvée plusieurs fois et a encore accès. Révoquez-la dans la liste.",
+  "ApiTokens.alreadyEnded": "« {name} » n’a plus accès à rien. Il n’y a plus rien à révoquer.",
   "ApiTokens.revokeNamed": "Révoquer <name>{name}</name>",
   "ApiTokens.appBadge": "Application",
   "ApiTokens.selfNamed": "Se présente sous le nom « <name>{selfName}</name> »",
@@ -2345,6 +2348,8 @@ export default {
     "Chaque Client ID et Client secret que vous avez créés pour une application.",
   "AppCredentials.redirect": "Vous renvoie vers <host>{redirectHost}</host>",
   "AppCredentials.created": "Créés le <date>{date}</date>",
+  "AppCredentials.deleteFailed": "Impossible de supprimer « {name} ». {reason}",
+  "AppCredentials.alreadyDeleted": "Les identifiants « {name} » sont déjà supprimés.",
   "AppCredentials.deleteNamed": "Supprimer <name>{name}</name>",
   "AppCredentials.deleteTitle": "Supprimer les identifiants « <name>{name}</name> » ?",
   "AppCredentials.deleteMessage":
@@ -2363,6 +2368,7 @@ export default {
   "AppNewScreen.addressTitle": "1. Copiez l’adresse du serveur",
   "AppNewScreen.addressText":
     "Collez-la dans l’application, là où elle demande une adresse de serveur ou une URL.",
+  "AppNewScreen.address": "Adresse du serveur",
   "AppNewScreen.copyAddress": "Copier l’adresse",
   "AppNewScreen.addressEnough":
     "Si l’application ne demande rien d’autre, vous avez terminé ici. Elle vous enverra vers une page où vous pourrez l’approuver.",
@@ -2401,7 +2407,7 @@ export default {
   "AppNewScreen.copied": "Copié",
   "AppNewScreen.copyFailed": "Impossible de copier. Sélectionnez le texte et copiez-le vous-même.",
   "AppNewScreen.next":
-    "Collez les deux dans l’application et associez-la. Elle vous enverra vers une page où vous pourrez l’approuver.",
+    "Collez les trois dans l’application et associez-la. Elle vous enverra vers une page où vous pourrez l’approuver.",
   "AppNewScreen.lostSecret":
     "Vous perdez le secret plus tard ? Supprimez ces identifiants et créez-en de nouveaux.",
   "AppNewScreen.done": "Terminé",
