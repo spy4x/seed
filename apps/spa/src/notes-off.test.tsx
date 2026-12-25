@@ -162,7 +162,7 @@ describe("the SPA with the notes off", () => {
     expect(quick(false)).toEqual([`quick-create-tag`, `quick-create-group`])
   })
 
-  it("offers the API token page, profile section and palette command, as with the notes on", () => {
+  it("offers the token and app pages, profile section and commands, as with the notes on", () => {
     const settings = (notes?: boolean) =>
       paletteCommands({
         t: ENGLISH,
@@ -177,16 +177,16 @@ describe("the SPA with the notes off", () => {
         benchmark: false,
         canInstall: false,
         notes,
-      }, () => {}).map((option) => option.id).filter((id) => id.includes(`api-tokens`))
+      }, () => {}).map((option) => option.id).filter((id) => /api-tokens|connect-app/.test(id))
     const offers = (notes: boolean) => ({
-      route: spaRoutePaths(notes).includes(`/tokens/new`),
-      signIn: isMembersOnlyPath(`/tokens/new`, notes),
+      routes: spaRoutePaths(notes).filter((path) => /^\/(tokens|apps)\/new$/.test(path)).length,
+      signIn: isMembersOnlyPath(`/tokens/new`, notes) && isMembersOnlyPath(`/apps/new`, notes),
       section: isProfileSection(`api-tokens`),
-      palette: settings(notes ? undefined : false).length > 0,
+      palette: settings(notes ? undefined : false).length,
     })
 
     // The token API stays on with the notes off: a product serves its own routes there.
-    expect(offers(true)).toEqual({ route: true, signIn: true, section: true, palette: true })
+    expect(offers(true)).toEqual({ routes: 2, signIn: true, section: true, palette: 2 })
     expect(offers(false)).toEqual(offers(true))
   })
 

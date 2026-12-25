@@ -193,6 +193,8 @@ export default {
   "AdminAuditEvent.apiTokenRefused": "Jeton d’API refusé",
   "AdminAuditEvent.appApproved": "Application approuvée",
   "AdminAuditEvent.appRevoked": "Accès de l’application révoqué",
+  "AdminAuditEvent.appCredentialsCreated": "Identifiants d’application créés",
+  "AdminAuditEvent.appCredentialsDeleted": "Identifiants d’application supprimés",
   "AdminAuditEvent.methodLinked": "Méthode de connexion ajoutée",
   "AdminAuditEvent.methodUnlinked": "Méthode de connexion retirée",
   "AdminAuditEvent.addressTaken": "Adresse e-mail non confirmée reprise",
@@ -1078,6 +1080,25 @@ export default {
   "AdminBlogUploadTokens.stay": "Rester",
   "AdminBlogUploadTokens.discardMessage":
     "Le jeton n’est pas encore créé, et ce que vous avez saisi sera perdu.",
+  "AdminAppCredentials.title": "Identifiants d’application",
+  "AdminAppCredentials.subtitle":
+    "Chaque Client ID et Client secret créés pour une application. Le secret n’est jamais affiché.",
+  "AdminAppCredentials.loading": "Chargement des identifiants d’application",
+  "AdminAppCredentials.none": "Aucun identifiant d’application pour l’instant",
+  "AdminAppCredentials.noneHint":
+    "Chacun les crée dans son profil, pour les applications qui demandent un Client ID et un Client secret.",
+  "AdminAppCredentials.pages": "Pages d’identifiants d’application",
+  "AdminAppCredentials.name": "Nom",
+  "AdminAppCredentials.clientId": "Client ID",
+  "AdminAppCredentials.redirect": "Adresse de redirection",
+  "AdminAppCredentials.created": "Création",
+  "AdminAppCredentials.delete": "Supprimer",
+  "AdminAppCredentials.deleteLabel": "Supprimer {name}",
+  "AdminAppCredentials.deleteTitle": "Supprimer ces identifiants d’application",
+  "AdminAppCredentials.deleteText":
+    "L’application qui utilise <name>{name}</name>, appartenant à <owner>{owner}</owner>, perd l’accès immédiatement. Cette action est irréversible, mais son propriétaire peut en créer de nouveaux.",
+  "AdminAppCredentials.deleting": "Suppression…",
+  "AdminAppCredentials.deleted": "{name} : identifiants supprimés.",
   "AdminOperatorTokens.title": "Jetons d’opérateur",
   "AdminOperatorTokens.subtitle":
     "Des jetons qui permettent à un agent de travailler dans le panneau d’administration.",
@@ -2376,6 +2397,7 @@ export default {
   "AdminSearch.on": "Activés",
   "AdminSearch.off": "Désactivés",
   "AdminShortcuts.newPost": "Nouvel article",
+  "AdminShortcuts.appCredentials": "Aller aux identifiants d’application",
   "AdminShortcuts.sharingChannels": "Aller aux canaux de partage",
   "AdminShortcuts.newUploadToken": "Nouveau jeton d’envoi",
   "AdminShortcuts.newOperatorToken": "Nouveau jeton d’opérateur",

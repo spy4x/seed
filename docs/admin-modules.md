@@ -17,6 +17,14 @@ Two registries list the same ids in the same order, the rail's order. A test on 
 them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin/+routes.test.ts`.
 `apps/api/routes/admin/registry.test.ts` checks which API modules each switch leaves in or out.
 
+`mountAdminArea` (`apps/api/routes/admin/mount.ts`) mounts every route under `/api/admin`: first the
+video upload routes and the operator MCP server, which take a token, then the modules and the other
+session routes. The earliest route that matches a request answers it, so a new route can take over
+the address of another. `apps/api/routes/admin/mount.test.ts` fails when one does and names both.
+It does not report a fixed address registered before a plain parameter, such as `/users/export.csv`
+before `/users/:id`, because that is usually meant. Write a parameter's fixed values into the route,
+as in `:asset{captions|thumbnail}`, and the test checks each of them.
+
 | Id              | Pages                                                       | API under `/api/admin` |
 | --------------- | ----------------------------------------------------------- | ---------------------- |
 | `dashboard`     | `/`                                                         | `GET /stats`           |
@@ -33,7 +41,7 @@ them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin
 | `jobs`          | `/jobs`, `/jobs/:id`                                        | `/jobs*`               |
 | `imports`       | `/imports`                                                  | `GET /imports`         |
 | `system`        | `/system`                                                   | `/system*`             |
-| `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new` | `/api-tokens*`, `/blog/upload-tokens*`, `/operator-tokens*` |
+| `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new`, `/api-tokens/apps` | `/api-tokens*`, `/app-credentials*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
 The `api-tokens` module also adds three tabs to a person's page: API tokens, Devices and
 Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload tokens page
@@ -41,7 +49,10 @@ Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload to
 tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`. Its
 operator tokens page (`/api-tokens/operator`, from the same menu) does the same for the tokens of
 [operator-access.md](operator-access.md#operator-tokens), whose API is
-`/api/admin/operator-tokens`; that API is a core route, served outside any module.
+`/api/admin/operator-tokens`; that API is a core route, served outside any module. Its app
+credentials page (`/api-tokens/apps`, from the same menu) lists the
+[credentials people created for an app](token-api.md#credentials-for-an-app), without any secret,
+and deletes them after a confirmation through `/api/admin/app-credentials`.
 
 **Optional modules.** An optional module is on only when the product turns it on. Its API module
 has `enabled(context)`, and its admin module has `optional: true`. When it is off, its routes are

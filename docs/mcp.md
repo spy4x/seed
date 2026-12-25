@@ -4,7 +4,8 @@ An AI assistant such as Claude can list, read, create and update the notes of on
 through the app's MCP endpoint. MCP (Model Context Protocol) is the standard way an assistant calls
 an app's tools. It gets in one of two ways, and can do what that access allows and nothing more:
 
-- **You approve it on a page of the app.** claude.ai connects this way, with OAuth: nothing to copy.
+- **You approve it on a page of the app.** claude.ai connects this way, with OAuth: you copy only
+  the address. Gemini does too, with a Client ID and a Client secret you create for it.
 - **You give it a personal API token.** For any client that lets you set a header.
 
 An operator's agent connects to the operator area's own server with an operator token instead:
@@ -27,20 +28,46 @@ account has none, so add one first in **Profile → Sign-in and security**.
 4. Type your password, and your one-time code if you use one, then choose **Approve access**.
 
 You land in claude.ai, connected. The approval ends after 90 days, and earlier when you revoke it in
-**Profile → API tokens**, change your password or leave the group. The list shows it as `claude.ai`,
-among your tokens, and it counts as one of your 25.
+**Profile → API tokens and apps**, change your password or leave the group. The list shows it as
+`claude.ai`, among your tokens, and it counts as one of your 25.
 
 A group works with one claude.ai account at a time: when you connect a second one to the same group,
 the first stops working. Connecting the same account again replaces its earlier approval.
 
-Only a client that publishes its own metadata document on a host the server trusts can ask for
-approval. That is `claude.ai` alone (`apps/api/routes/mount-token-api.ts`). Claude Code uses it too,
-from your own computer, so the page then warns that any program there could have asked.
+## Gemini
+
+Gemini asks for a Client ID and a Client secret as well as the address. You create both in the app,
+under **Profile → API tokens and apps → Connect an app**. Your app must be on the internet, on
+`https`, and your account needs a password. Keep Gemini's dialog open in its own tab: you copy one
+value from it and three into it. We have not tried these steps in Gemini yet.
+
+1. **Server address.** Copy it from "Connect an app" into Gemini's dialog.
+2. **Client ID.** Gemini's dialog shows a redirect address, on the host
+   `oauth-redirect.googleusercontent.com`. In "Connect an app", type a name, paste that address
+   exactly, type your password and choose **Create credentials**. Then copy the Client ID into
+   Gemini.
+3. **Client secret.** Copy it into Gemini. The app shows it once.
+4. Connect in Gemini. The approval page opens: check that it sends you back to
+   `oauth-redirect.googleusercontent.com`, choose the group and the access, type your password and
+   choose **Approve access**.
+5. Go back to the first Gemini tab and press **Connect** there, as people who use Gemini report.
+
+Gemini then appears among your tokens under the name you typed. Its credentials are listed below
+them, under "App credentials". Deleting the credentials disconnects Gemini at once. Revoking the
+approval, or changing your password, disconnects it too but keeps the credentials, so you can
+approve it again. A lost Client secret cannot be shown again: delete the credentials and create new
+ones.
+
+An app asks for approval in one of two ways: with [credentials a person created for
+it](token-api.md#credentials-for-an-app), or by publishing its own metadata document on a host the
+server trusts. The one trusted host is `claude.ai` (`apps/api/routes/mount-token-api.ts`).
+Claude Code uses it too, from your own computer, so the page then warns that any program there could
+have asked.
 
 ## With a token
 
-Create a token in the app: **Profile → API tokens → New token** ([API
-reference](token-api.md#quick-start)). Pick the group the assistant works in.
+Create a token in the app: **Profile → API tokens and apps → New token**
+([API reference](token-api.md#quick-start)). Pick the group the assistant works in.
 
 - A _Read only_ token lets the assistant list and read notes. It is refused every change.
 - A _Read and write_ token also lets it create and update notes. It never deletes one.

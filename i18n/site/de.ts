@@ -163,7 +163,8 @@ export default {
   "HomeStatus.billing": "Abrechnung pro Mitglied mit Testphasen, über Stripe",
   "HomeStatus.account":
     "Profilbild, Liste der angemeldeten Geräte, Download der eigenen Daten und Kontolöschung, die sich 7 Tage lang rückgängig machen lässt",
-  "HomeStatus.tokens": "Persönliche API-Tokens",
+  "HomeStatus.tokens":
+    "Persönliche API-Tokens und Anbindung von KI-Assistenten wie Claude oder Gemini",
   "HomeStatus.realtime": "Echtzeit, die Offline-App und Web-Push",
   "HomeStatus.digest":
     "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet",

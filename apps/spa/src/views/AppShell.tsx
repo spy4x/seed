@@ -36,6 +36,7 @@ import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { type ActionPages, pageCommands, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 import { spaRoutePaths } from "./spa-paths.ts"
+import { usePlanRefusals } from "./plan-refusals.ts"
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
 import { paletteRecent } from "@platform/palette-recent.ts"
@@ -277,6 +278,8 @@ export function AppShell(
   const billingGroupId = current && canManageBilling(current.role) && sellingOn()
     ? current.id
     : null
+  // `n` and the palette offer a note only where the selected group's plan lets one be made.
+  const newNote = !usePlanRefusals(current?.id ?? null).notes
   const rows = spaShortcutRows({
     navigate: guardNavigate(leaveGuard, navigate),
     openShortcuts: () => shortcutsOpen.value = true,
@@ -286,6 +289,7 @@ export function AppShell(
     overviewPage: overviewPageActions.value,
     benchmarkPage: benchmarkPageActions.value !== null,
     notes,
+    newNote,
   })
   useShortcuts(rows, singleKeys.on.value)
   // Asks before `select`, which empties the note editor's draft.
@@ -367,6 +371,7 @@ export function AppShell(
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
     benchmark: benchmarkOpen(),
     notes,
+    newNote,
     files: filesOn(),
     recent: paletteRecent,
   }

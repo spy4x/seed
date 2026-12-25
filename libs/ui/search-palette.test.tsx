@@ -617,7 +617,7 @@ describe("SearchPalette", () => {
     const tagQuery = listed()
 
     expect(asked).toEqual([])
-    expect(before).toEqual(["# Create", "New tag | In Home", "New group"])
+    expect(before).toEqual(["# Create", "New tag | In Home", "New group", "Connect an app"])
     for (const row of [...before, ...notesQuery, ...tagQuery]) {
       expect(row).not.toMatch(/^(# Notes|Notes|New note|Import notes)\b/)
     }
@@ -653,6 +653,18 @@ describe("SearchPalette", () => {
       `New tag: “${isolated("7")}” | In Home`,
       `New group: “${isolated("7")}”`,
     ])
+  })
+
+  it("offers no New note where the group's plan lets none be made, and still searches its notes", async () => {
+    const { asked } = await mount({ newNote: false })
+    await open()
+
+    const before = listed()
+    await fill("groceries")
+    await until(quickCreateListed)
+
+    expect([...before, ...listed()].filter((row) => row.startsWith("New note"))).toEqual([])
+    expect(asked).not.toEqual([])
   })
 
   it("does not search notes for a single character, but still matches groups", async () => {

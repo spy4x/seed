@@ -141,7 +141,7 @@ export default {
   "HomeStatus.attachments": "在笔记中添加图片和 PDF 附件，上限为各套餐的存储空间",
   "HomeStatus.billing": "通过 Stripe 按成员计费，支持试用期",
   "HomeStatus.account": "头像、已登录设备列表、下载个人数据，以及可在 7 天内撤销的账号删除",
-  "HomeStatus.tokens": "个人 API 令牌",
+  "HomeStatus.tokens": "个人 API 令牌，以及连接 Claude、Gemini 等 AI 助手",
   "HomeStatus.realtime": "实时同步、离线应用和 Web 推送",
   "HomeStatus.digest": "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭",
   "HomeStatus.telegram": "Telegram 机器人：在聊天中接收通知，在一个文件里编写你自己的命令",

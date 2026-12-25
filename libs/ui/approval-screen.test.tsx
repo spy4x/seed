@@ -63,6 +63,14 @@ describe("the approval page", () => {
       .toEqual(["groupId", "access", "password", "code", "approve", "deny"])
   })
 
+  it("says when the person created the credentials, in place of the name an app gives itself", () => {
+    const text = (props: Partial<ApprovalScreenProps>) => screen(props).textContent
+    expect(text({})).toContain("calls itself “Claude”")
+    const own = text({ app: "My bot", selfName: "My bot", credentialsCreated: "Jan 28, 2027" })
+    expect(own).toContain("You created these credentials on Jan 28, 2027")
+    expect(own).not.toContain("calls itself")
+  })
+
   it("lets Cancel through with nothing filled in, and Approve only with every choice made", () => {
     const root = screen()
     expect(root.querySelector("[value=deny]")!.hasAttribute("formnovalidate")).toBe(true)
@@ -141,6 +149,15 @@ describe("the approval page", () => {
     expect(pseudo(false)).not.toContain(title)
   })
 
+  it("leads to the person's credentials from each dead end that new ones would fix", () => {
+    const leads = Object.keys(APPROVAL_DEAD_ENDS).filter((kind) => {
+      const link = page(<ApprovalDeadEnd kind={kind as ApprovalDeadEndKind} app="claude.ai" />)
+        .querySelector("a[href='/profile/api-tokens']")
+      return link?.textContent?.trim() === "Open app credentials"
+    })
+    expect(leads).toEqual(["unknown", "redirectOwn", "notYours"])
+  })
+
   it("leaves no English outside the catalog, on the form and on every dead end", () => {
     const nodes = [
       <ApprovalScreen key="choice" {...PROPS} loopback error="locked" />,
@@ -150,6 +167,7 @@ describe("the approval page", () => {
         groups={[{ ...ONE[0], replaces: "Jan 1" }]}
         error="codeInvalid"
       />,
+      <ApprovalScreen key="own" {...PROPS} credentialsCreated="Jan 2" />,
       ...Object.keys(APPROVAL_DEAD_ENDS).map((kind) => (
         <ApprovalDeadEnd kind={kind as ApprovalDeadEndKind} app="claude.ai" />
       )),

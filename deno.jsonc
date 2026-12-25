@@ -261,10 +261,11 @@
       "description": "Signs in to LinkedIn for the blog's automatic posts and prints the three env lines (docs/blog.md)"
     },
     // reaches the configured Umami and Postgres, whose hosts vary, writes --out, which can be
-    // anywhere, and reads every env variable because the Postgres driver reads its own PG* ones.
+    // anywhere, reads SIGNALS_DIRECTION_FILE, which is anywhere too, and reads every env variable
+    // because the Postgres driver reads its own PG* ones.
     // It loads infra/envs/.env.signals when that file exists; a value already set wins.
     "signals": {
-      "command": "deno run --no-prompt -N -W -E --env-file=infra/envs/.env.signals libs/server/signals/signals-cli.ts",
+      "command": "deno run --no-prompt -N -R -W -E --env-file=infra/envs/.env.signals libs/server/signals/signals-cli.ts",
       "description": "Gathers the product's signals for a period into a scrubbed bundle: [--days 1] [--out <dir>] (docs/self-improving.md)"
     },
     "signals:notify": {
@@ -333,7 +334,7 @@
     },
     // the server builds the MPA image from the files sent, so the changelog is written first
     "deploy": {
-      "command": "deno task changelog && deno run -R --allow-run=git,rsync,ssh ./infra/scripts/deploy.ts",
+      "command": "deno task changelog && deno run -R \"-W=$HOME/.local/state/seed-deploy\" --allow-env=HOME --allow-run=git,rsync,ssh ./infra/scripts/deploy.ts",
       "description": "Writes the changelog, then copies the production files to the server and starts them"
     },
     "env:encrypt": {
@@ -544,20 +545,20 @@
     "@spy4x/platform": "jsr:@spy4x/platform@1.157.0",
     // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
     "@spy4x/server": "jsr:@spy4x/server@1.157.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.150.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.157.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
     // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
     // deno.lock
     "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.150.0",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.157.0",
     "@spy4x/email": "jsr:@spy4x/email@1.157.0",
     "@spy4x/net": "jsr:@spy4x/net@1.157.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.150.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.157.0",
     // preact-components 19.5.0 imports these as caret ranges (such as ^1.140.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
     "@spy4x/time": "jsr:@spy4x/time@1.157.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.150.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.157.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",

@@ -249,6 +249,15 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY created_at, id`,
   },
   {
+    // Whether the secret's digest is there is all a digest could say, so it is left out.
+    name: `app_credentials`,
+    columns: [`id`, `name`, `redirectUri`, `createdAt`],
+    rows: (sql, userId) =>
+      sql`SELECT id, name, redirect_uri, created_at
+      FROM app_credentials WHERE user_id = ${userId}
+      ORDER BY created_at, id`,
+  },
+  {
     // The groups the person owns are the ones they pay for.
     name: `subscriptions`,
     columns: [`groupId`, `planId`, `status`, `trialEnd`, `currentPeriodEnd`, `cancelAtPeriodEnd`],
@@ -264,6 +273,18 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       JOIN group_members ON group_members.group_id = subscriptions.group_id
         AND group_members.user_id = ${userId} AND group_members.role = 4
       ORDER BY subscriptions.group_id`,
+  },
+  {
+    // The operator's reason, notes and identity are left out.
+    name: `gifted_plans`,
+    columns: [`groupId`, `planId`, `givenAt`, `endsAt`, `endedAt`],
+    rows: (sql, userId) =>
+      sql`SELECT billing_gifts.group_id, billing_gifts.plan_id, billing_gifts.given_at,
+        billing_gifts.ends_at, billing_gifts.ended_at
+      FROM billing_gifts
+      JOIN group_members ON group_members.group_id = billing_gifts.group_id
+        AND group_members.user_id = ${userId} AND group_members.role = 4
+      ORDER BY billing_gifts.given_at, billing_gifts.id`,
   },
   {
     // The unsubscribe key is left out: it is a secret.

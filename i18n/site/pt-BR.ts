@@ -158,7 +158,8 @@ export default {
   "HomeStatus.billing": "Cobrança por membro com período de teste, pelo Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos conectados, download dos seus dados e exclusão da conta com 7 dias para desistir",
-  "HomeStatus.tokens": "Tokens de API pessoais",
+  "HomeStatus.tokens":
+    "Tokens de API pessoais e conexão de assistentes de IA como o Claude ou o Gemini",
   "HomeStatus.realtime": "Tempo real, app offline e notificações push na web",
   "HomeStatus.digest":
     "Um resumo semanal por e-mail do que mudou nos seus grupos, desligado até alguém ativar",

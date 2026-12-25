@@ -332,6 +332,8 @@ describe("adminPageTitle", () => {
     expect(adminPageTitle(modules, "/")).toBe(`Dashboard · Admin · ${PRODUCT_NAME}`)
     expect(adminPageTitle(modules, "/users")).toBe(`Users · Admin · ${PRODUCT_NAME}`)
     expect(adminPageTitle(modules, "/users/42")).toBe(`Users · Admin · ${PRODUCT_NAME}`)
+    expect(adminPageTitle(modules, "/users/new", "Admin", "New person"))
+      .toBe(`New person · Admin · ${PRODUCT_NAME}`)
     expect(adminPageTitle(modules, "/nowhere")).toBe(`Admin · ${PRODUCT_NAME}`)
   })
 })

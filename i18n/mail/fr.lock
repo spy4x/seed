@@ -18,6 +18,10 @@ AppApprovedMail.notYou	cb601ecfe3a2c6e5
 AppApprovedMail.read	0f5a637ef630be25
 AppApprovedMail.subject	987bfb63aa416c0e
 AppApprovedMail.write	04961fd319167d00
+AppCredentialsMail.created	99d35f8d317a3a12
+AppCredentialsMail.notYou	07214b027f300c5e
+AppCredentialsMail.sendsBackTo	32878c1638d4a1b2
+AppCredentialsMail.subject	76e16f158b597ba4
 BillingNoticeMail.paidPlan	268ad70eb5bc4737
 BillingNoticeMail.paymentFree	2d7739ea7e82c14f
 BillingNoticeMail.paymentKept	f9a36d8230221369
