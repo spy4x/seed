@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
+import { isOAuthPath } from "@platform/oauth-paths.ts"
 
 /** The operator area's routes, under the API's base path. */
 export const ADMIN_API_PREFIX = "/api/admin"
@@ -33,6 +34,9 @@ export const DEMO_ADMIN_ELSEWHERE = `This account signs in to the admin panel on
 /** Sign-out, the one account route the web app's host keeps without the SPA. */
 const SIGN_OUT_PATH = `/api/auth/sign-out`
 
+/** Opening a view replaces the app session. Never renew or clear a prior cookie on this request. */
+export const VIEW_AS_PATH = "/api/auth/view-as"
+
 /** The API that takes personal tokens, REST and MCP, under the API's base path. */
 const TOKEN_API_PREFIX = `/api/v1`
 
@@ -51,6 +55,11 @@ function isTokenApiPath(path: string): boolean {
   return path === TOKEN_API_PREFIX || path.startsWith(`${TOKEN_API_PREFIX}/`)
 }
 
+/** Whether `path` is where an OAuth path of the app's host reaches the API, under its base path. */
+function isOAuthApiPath(path: string): boolean {
+  return path.startsWith(`/api/`) && isOAuthPath(path.slice(`/api`.length))
+}
+
 /**
  * The path as the gate checks it: the decoded one the router matches (`/api/%61dmin` is the
  * operator area too), with repeated slashes collapsed and in lower case.
@@ -60,17 +69,19 @@ function gatePath(path: string): string {
 }
 
 /**
- * Whether the request's session counts as none: without the SPA, on every host but the admin
- * host, on every path but sign-out. `createApiApp` then does not read the session at all, so a
- * session from before the switch is neither marked as used nor, a guest's, renewed there; sign-out
- * still reads it, so it can end.
+ * Whether the request's session counts as none: when opening a view and, without the SPA,
+ * on every host but the admin host, on every path but sign-out. `createApiApp` then skips
+ * reading the session, so a session from before the switch is neither marked as used nor,
+ * for a guest, renewed there. Sign-out still reads it, so it can end.
  */
 export function ignoresSession(
   request: { url: string; path: string },
   adminHost: string | null,
   spa: boolean,
 ): boolean {
-  return !spa && !isAdminHost(request.url, adminHost) && gatePath(request.path) !== SIGN_OUT_PATH
+  const path = gatePath(request.path)
+  return path === VIEW_AS_PATH ||
+    !spa && !isAdminHost(request.url, adminHost) && path !== SIGN_OUT_PATH
 }
 
 /**
@@ -88,6 +99,7 @@ export function ignoresSession(
  *   guests and passkeys. Nobody can make or enter an account there, and the admin host keeps its
  *   own sign-in. The token API under `/api/v1`, REST and MCP, is 404 there too, so a token made
  *   before the switch stops working; an operator still lists and revokes it in the admin panel.
+ *   So are the OAuth paths (`isOAuthPath`), which would lead an app to that API.
  *   A session made before the switch is no session there ({@link ignoresSession}).
  *
  * - On the public demo (`isPublicDemoAdmin` given), a session of its shared admin account answers
@@ -117,7 +129,8 @@ export function createAdminHostGate(
     const allowed = onAdminHost
       ? isAdminApiPath(path) || ADMIN_HOST_AUTH_PATHS.includes(path)
       : !isAdminApiPath(path) &&
-        (spa || path === SIGN_OUT_PATH || !isAuthApiPath(path) && !isTokenApiPath(path))
+        (spa || path === SIGN_OUT_PATH ||
+          !isAuthApiPath(path) && !isTokenApiPath(path) && !isOAuthApiPath(path))
     if (!allowed) return errorResponse(c, `not_found`, { message: "Not found" })
     const userId = c.get(`auth`)?.user.id
     if (!onAdminHost && userId !== undefined && await isPublicDemoAdmin?.(userId)) {

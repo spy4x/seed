@@ -13,7 +13,7 @@ import { postVideoRows } from "@server/blog/post-videos.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Blog upload tokens and post videos (#1130) against a real Postgres: what the token rows keep and
+ * Blog upload tokens and post videos against a real Postgres: what the token rows keep and
  * audit, who a token still acts for, and how a finished upload replaces a post's cut. Needs
  * `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they
  * are missing rather than skipping.
@@ -456,5 +456,141 @@ Deno.test("post video rows", async (t) => {
         expect(after.title).toBe(`T`)
       },
     )
+
+    const cutOf = async (postId: string, kind = PostVideoKind.VIDEO) =>
+      await videos.upsertCompleted({
+        postId,
+        kind,
+        fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
+        contentType: `video/mp4`,
+        size: 10,
+      })
+    const queued = async (postId: string) =>
+      (await sql<{ objectKey: string }[]>`
+        SELECT object_key FROM file_deletions WHERE object_key LIKE ${`blog/videos/${postId}/%`}
+        ORDER BY object_key
+      `).map((row) => row.objectKey)
+    const candidatesOf = async (postId: string) =>
+      (await sql`SELECT thumbnail_candidates AS c FROM post_videos WHERE post_id = ${postId}`)[0].c
+
+    await t.step(
+      "writeCaptions points a draft's captions at the key, queues the replaced one and refuses another cut or an approved one",
+      async () => {
+        const postId = await newPost(sql, operator)
+        const kind = PostVideoKind.VIDEO
+        expect(await videos.writeCaptions(postId, kind, 1, `blog/videos/${postId}/c0.vtt`))
+          .toBeNull()
+        await cutOf(postId)
+        const a = `blog/videos/${postId}/a.vtt`
+        const b = `blog/videos/${postId}/b.vtt`
+
+        expect(await videos.writeCaptions(postId, kind, 1, a)).toMatchObject({ cutVersion: 1 })
+        expect(await videos.writeCaptions(postId, kind, 1, b)).toMatchObject({ cutVersion: 1 })
+        expect(await videos.writeCaptions(postId, kind, 2, `blog/videos/${postId}/x.vtt`))
+          .toEqual({ cutChanged: true })
+        await sql`
+          UPDATE post_videos SET status = ${PostVideoStatus.APPROVED}, approved_at = now()
+          WHERE post_id = ${postId}
+        `
+        expect(await videos.writeCaptions(postId, kind, 1, `blog/videos/${postId}/y.vtt`))
+          .toEqual({ notDraft: true })
+
+        const [row] = await sql`SELECT captions_key FROM post_videos WHERE post_id = ${postId}`
+        expect(row.captionsKey).toBe(b)
+        expect(await queued(postId)).toEqual([a])
+      },
+    )
+
+    await t.step(
+      "writeThumbnailCandidate sets one entry in any status, keeps the others and queues a replaced object",
+      async () => {
+        const postId = await newPost(sql, operator)
+        const kind = PostVideoKind.VIDEO
+        const key = (n: string) => `blog/videos/${postId}/${n}.jpg`
+        expect(await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-1`, key(`a`)))
+          .toBeNull()
+        await cutOf(postId)
+
+        await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-1`, key(`a`))
+        await sql`
+          UPDATE post_videos SET status = ${PostVideoStatus.PUBLISHED}, approved_at = now()
+          WHERE post_id = ${postId}
+        `
+        await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-2`, key(`b`))
+        expect(await queued(postId)).toEqual([])
+        await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-1`, key(`c`))
+
+        expect(await candidatesOf(postId)).toEqual({ "thumb-1": key(`c`), "thumb-2": key(`b`) })
+        expect(await queued(postId)).toEqual([key(`a`)])
+        expect(await videos.writeThumbnailCandidate(postId, kind, 2, `thumb-3`, key(`d`)))
+          .toEqual({ cutChanged: true })
+        expect(Object.keys(await candidatesOf(postId))).toHaveLength(2)
+      },
+    )
+
+    await t.step(
+      "parallel writes of different candidates keep every one",
+      async () => {
+        const postId = await newPost(sql, operator)
+        await cutOf(postId)
+        const names = [
+          `thumb-1`,
+          `thumb-2`,
+          `thumb-3`,
+          `thumb-1-text`,
+          `thumb-2-text`,
+          `thumb-3-text`,
+        ]
+
+        await Promise.all(names.map((name) =>
+          videos.writeThumbnailCandidate(
+            postId,
+            PostVideoKind.VIDEO,
+            1,
+            name,
+            `blog/videos/${postId}/${name}.jpg`,
+          )
+        ))
+
+        expect(Object.keys(await candidatesOf(postId)).sort()).toEqual([...names].sort())
+      },
+    )
+
+    await t.step(
+      "a new cut clears the candidates and queues their files, and deleting the row queues the rest",
+      async () => {
+        const postId = await newPost(sql, operator)
+        const kind = PostVideoKind.VIDEO
+        const key = (n: string) => `blog/videos/${postId}/${n}.jpg`
+        const first = await cutOf(postId)
+        await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-1`, key(`a`))
+        await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-2`, key(`b`))
+
+        const second = await cutOf(postId)
+
+        expect(second.cutVersion).toBe(2)
+        expect(await candidatesOf(postId)).toBeNull()
+        expect((await queued(postId)).filter((k) => k.endsWith(`.jpg`))).toEqual([
+          key(`a`),
+          key(`b`),
+        ])
+        await videos.writeThumbnailCandidate(postId, kind, 2, `thumb-3`, key(`c`))
+        await sql`DELETE FROM post_videos WHERE id = ${first.id}`
+        expect((await queued(postId)).filter((k) => k.endsWith(`.jpg`))).toEqual([
+          key(`a`),
+          key(`b`),
+          key(`c`),
+        ])
+      },
+    )
+
+    await t.step("the table refuses candidates on the Short", async () => {
+      const postId = await newPost(sql, operator)
+      await cutOf(postId, PostVideoKind.SHORT)
+
+      await expect(
+        videos.writeThumbnailCandidate(postId, PostVideoKind.SHORT, 1, `thumb-1`, `blog/x.jpg`),
+      ).rejects.toMatchObject({ code: `23514` })
+    })
   })
 })

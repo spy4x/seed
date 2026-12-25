@@ -1,0 +1,72 @@
+/// <reference lib="deno.ns" />
+import { expect } from "@std/expect"
+import { fromFileUrl } from "@std/path"
+import { changedFiles, plan } from "./browser-plan.ts"
+
+const read = (name: string) =>
+  Deno.readTextFile(fromFileUrl(new URL(`../../.woodpecker/${name}`, import.meta.url)))
+const WORKFLOWS = [await read(`ci-browser.yml`), await read(`ci.yml`)] as const
+
+const ALL = { lighthouse: true, pages: true, smoke: true, integration: true, runtimes: true }
+
+Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file matches`, () => {
+  const cases: [string, boolean, boolean, boolean, boolean, boolean][] = [
+    [`libs/ui/a.tsx`, true, true, true, true, true],
+    [`apps/spa/a.tsx`, false, true, true, true, false],
+    [`docs/capacity.md`, true, true, false, false, false],
+    [`infra/scripts/e2e-local.sh`, false, false, true, true, true],
+    [`infra/backup/backup.sh`, false, false, false, true, false],
+    [`README.md`, false, false, false, false, false],
+  ]
+  for (const [file, lighthouse, pages, smoke, integration, runtimes] of cases) {
+    expect({ file, ...plan(...WORKFLOWS, [file]) })
+      .toEqual({ file, lighthouse, pages, smoke, integration, runtimes })
+  }
+  expect(plan(...WORKFLOWS, [])).toEqual(ALL)
+})
+
+Deno.test(`a change to the GitHub workflow or to what plans it runs every job`, () => {
+  for (
+    const file of [
+      `.github/workflows/browser.yml`,
+      `infra/scripts/browser-plan.ts`,
+      `infra/scripts/woodpecker-path.ts`,
+    ]
+  ) expect({ file, ...plan(...WORKFLOWS, [file]) }).toEqual({ file, ...ALL })
+})
+
+Deno.test(`the changed files hold a moved file's old path too, and a non-ASCII name as it is`, async () => {
+  const dir = await Deno.makeTempDir()
+  const git = async (...args: string[]) => {
+    const { success, stderr } = await new Deno.Command(`git`, {
+      args: [`-c`, `user.name=t`, `-c`, `user.email=t@example.com`, ...args],
+      cwd: dir,
+    }).output()
+    if (!success) throw new Error(new TextDecoder().decode(stderr))
+  }
+  try {
+    await git(`init`, `-q`)
+    await git(`config`, `diff.renames`, `true`)
+    await Deno.mkdir(`${dir}/libs`)
+    await Deno.writeTextFile(`${dir}/libs/a.ts`, `export const a = 1\n`)
+    await git(`add`, `.`)
+    await git(`commit`, `-qm`, `one`)
+    await Deno.mkdir(`${dir}/infra`)
+    await git(`mv`, `libs/a.ts`, `infra/a.ts`)
+    await Deno.writeTextFile(`${dir}/café.md`, `a\n`)
+    await git(`add`, `.`)
+    await git(`commit`, `-qm`, `two`)
+    expect((await changedFiles(dir)).sort()).toEqual([`café.md`, `infra/a.ts`, `libs/a.ts`])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`a diff git cannot make fails the plan instead of skipping the jobs`, async () => {
+  const dir = await Deno.makeTempDir()
+  try {
+    await expect(changedFiles(dir)).rejects.toThrow(`git diff failed`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})

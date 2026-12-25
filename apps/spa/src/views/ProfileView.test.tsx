@@ -277,6 +277,38 @@ describe("ProfileView", () => {
     }
   })
 
+  it("forgets the password typed in the e-mail dialog when the section changes and comes back", async () => {
+    emailStore.status.value = { email: "ada@example.com", proven: true, pending: null }
+    const { go } = await open("/profile/account", ROUTED)
+    const click = (hook: string) =>
+      act(() => root!.querySelector<HTMLElement>(`[data-e2e=${hook}]`)!.click())
+
+    await click("email-change-open")
+    await typeInto("email-password", "hunter2")
+    expect(root!.querySelector<HTMLInputElement>("[data-e2e=email-password]")?.value)
+      .toBe("hunter2")
+
+    await go("/profile/security")
+    await go("/profile/account")
+    await click("email-change-open")
+
+    expect(root!.querySelector<HTMLInputElement>("[data-e2e=email-password]")?.value).toBe("")
+  })
+
+  it("changes section with the e-mail dialog shut without breaking the page", async () => {
+    emailStore.status.value = { email: "ada@example.com", proven: true, pending: null }
+    const { go } = await open("/profile/account", ROUTED)
+
+    await go("/profile/security")
+    await go("/profile/account")
+
+    expect(root!.querySelector("[data-e2e=email-change-open]")).not.toBe(null)
+    expect(
+      root!.querySelector<HTMLDialogElement>("dialog[data-e2e=email-change-dialog]")?.open ?? false,
+    )
+      .toBe(false)
+  })
+
   it("offers Set password on the confirmed-email toast of an account with no password, back on Sign-in and security", async () => {
     const { history } = await confirmCode({
       "/api/auth/methods": () => Response.json(PASSKEY_ONLY),
@@ -901,6 +933,115 @@ describe("ProfileView", () => {
       globalThis.fetch = refuse
       configureModules({})
     }
+  })
+
+  describe("revoking two apps and a token at once", () => {
+    const apps = ["one.example.org", "two.example.org", "Backup script"].map((name, index) => ({
+      id: `7b6d8d6c-1af5-4f04-8ae4-b1ee5d11100${index}`,
+      name,
+      groupId: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111009",
+      groupName: "Personal",
+      access: 1,
+      createdAt: "2026-10-01T10:00:00.000Z",
+      expiresAt: null,
+      lastUsedAt: null,
+      app: name === "Backup script" ? undefined : { host: name, selfName: null },
+    }))
+    const [one, two, script] = apps
+    const revokeOf = (id: string) =>
+      root!.querySelector<HTMLElement>(`[data-e2e=api-token-revoke-${id}]`)
+    const press = (button: Element | null | undefined) =>
+      act(() => {
+        button!.dispatchEvent(
+          new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event,
+        )
+      })
+    /** Presses Revoke on a row and confirms, each drawn before the next. */
+    const revoke = async (id: string) => {
+      revokeOf(id)!.focus()
+      await press(revokeOf(id))
+      await press(
+        Array.from(
+          globalThis.document.querySelectorAll("[data-e2e=api-token-revoke-confirm] button"),
+        ).find((button) => button.textContent?.startsWith("Revoke")),
+      )
+    }
+
+    /** Confirms every revoke before the server answers either, then lets it answer in turn. */
+    async function revokeAll(firstAnswer: () => Response) {
+      const refuse = globalThis.fetch
+      const sent: string[] = []
+      const live = new Set(apps)
+      const answers = new Map<string, () => void>()
+      globalThis.fetch = (input, init) => {
+        const url = String(input)
+        if (url.endsWith("/api/tokens")) {
+          return Promise.resolve(Response.json({ tokens: [...live] }))
+        }
+        const app = apps.find((each) => url.endsWith(`/api/tokens/${each.id}`))
+        if (!app || init?.method !== "DELETE") return refuse(input, init)
+        sent.push(app.name)
+        return new Promise((done) =>
+          answers.set(app.id, () => {
+            const answer = app === one ? firstAnswer() : Response.json({ ok: true })
+            if (answer.ok) live.delete(app)
+            done(answer)
+          })
+        )
+      }
+      try {
+        await open("/profile/api-tokens", ROUTED)
+        await settle()
+        for (const app of apps) await revoke(app.id)
+        const busy = apps.map((app) => revokeOf(app.id)?.getAttribute("aria-busy"))
+        for (const app of apps) {
+          answers.get(app.id)?.()
+          await settle()
+          await settle()
+        }
+        return {
+          sent,
+          busy,
+          rows: apps.filter((app) => revokeOf(app.id)).map((app) => app.name),
+          said: toasts.list.value.map((toast) => toast.body),
+          alerts: Array.from(
+            root!.querySelectorAll("[data-e2e=api-tokens] [role=alert]"),
+            (alert) => alert.textContent,
+          ).filter((text) => text?.includes("example.org")),
+        }
+      } finally {
+        globalThis.fetch = refuse
+      }
+    }
+
+    it("sends all, ends all and names each in a message of its own", async () => {
+      expect(await revokeAll(() => Response.json({ ok: true }))).toEqual({
+        sent: [one.name, two.name, script.name],
+        busy: ["true", "true", "true"],
+        rows: [],
+        said: [
+          `${one.name} can no longer use your group.`,
+          `${two.name} can no longer use your group.`,
+          `“${script.name}” no longer works.`,
+        ],
+        alerts: [],
+      })
+    })
+
+    it("keeps the first app with its failure when the server refuses it and ends the others", async () => {
+      const refusal = () =>
+        Response.json({ error: { code: "NO", message: "Not now." } }, { status: 409 })
+      expect(await revokeAll(refusal)).toEqual({
+        sent: [one.name, two.name, script.name],
+        busy: ["true", "true", "true"],
+        rows: [one.name],
+        said: [
+          `${two.name} can no longer use your group.`,
+          `“${script.name}” no longer works.`,
+        ],
+        alerts: [`Could not revoke “${one.name}”. Not now.`],
+      })
+    })
   })
 
   it("draws no picture row, data export, its read or the delete card's export link with files off, and draws them on", async () => {

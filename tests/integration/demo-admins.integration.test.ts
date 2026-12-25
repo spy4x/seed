@@ -30,6 +30,7 @@ import {
   OPTIONS,
   PASSWORD,
   PEPPER,
+  populatedOnce,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
@@ -41,6 +42,9 @@ import {
 const DEMO_ADMINS = { pepper: PEPPER, privatePassword: PASSWORD }
 /** Both administrators, as the worker asks for them with the private password set. */
 const BOTH = { privateAdmin: true, publicAdmin: true }
+const withAdmins = populatedOnce((sql) =>
+  resetDemo(sql, { subscribers: SUBSCRIBERS, admins: DEMO_ADMINS }, DAY)
+)
 
 Deno.test("the reset seeds the private administrator, who signs in with the API's pepper", async () => {
   await withSchema(async (sql) => {
@@ -113,8 +117,7 @@ Deno.test("a reset that stopped before its last step leaves the demo to be seede
 })
 
 Deno.test("the visitors' administrator's session cookie works on the admin host only", async () => {
-  await withSchema(async (sql) => {
-    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: DEMO_ADMINS }, DAY)
+  await withAdmins(async (sql) => {
     await signUpVisitor(sql, "visitor@example.net")
     const store = createPostgresAuthStore(sql)
     const signIn = createSignIn({
@@ -177,8 +180,7 @@ Deno.test("the visitors' administrator's session cookie works on the admin host 
 })
 
 Deno.test("with the administrators, any other operator still makes the worker seed again", async () => {
-  await withSchema(async (sql) => {
-    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: DEMO_ADMINS }, DAY)
+  await withAdmins(async (sql) => {
     await signUpVisitor(sql, "visitor@example.net")
     await new AppDbBase({ sql }).admin.setRoleByAddress(
       "visitor@example.net",
@@ -191,8 +193,7 @@ Deno.test("with the administrators, any other operator still makes the worker se
 })
 
 Deno.test("a demo whose private administrator's address holder is no admin is seeded again", async () => {
-  await withSchema(async (sql) => {
-    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: DEMO_ADMINS }, DAY)
+  await withAdmins(async (sql) => {
     // A viewer is no operator, so only the count of admins can tell the demo is broken.
     await new AppDbBase({ sql }).admin.setRoleByAddress(DEV_ADMIN_EMAIL, UserRole.VIEWER, "test")
     expect((await accountOf(sql, DEV_ADMIN_EMAIL)).role).toBe(UserRole.VIEWER)

@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from "preact"
+import { useMemo } from "preact/hooks"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Button, buttonClasses } from "@spy4x/preact-ui/button"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
@@ -16,7 +17,7 @@ import { Modal } from "@spy4x/preact-ui/modal"
 import { IconEllipsisVertical } from "@spy4x/preact-icons"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { PlanRefusal } from "@domain/billing"
-import { canMutateNotes, type GroupRole } from "@domain/groups"
+import { canWrite, type GroupRole } from "@domain/groups"
 import { useAppText } from "./i18n.ts"
 import type { Message } from "./message.ts"
 import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "./notes-filter.ts"
@@ -95,7 +96,7 @@ export function moveTargetsOf(
   currentGroupId: string,
 ): MoveTarget[] {
   return groups
-    .filter((group) => group.id !== currentGroupId && canMutateNotes(group.role))
+    .filter((group) => group.id !== currentGroupId && canWrite(group.role))
     .map((group) => ({ id: group.id, name: group.name }))
 }
 
@@ -139,6 +140,13 @@ export function NotesFilterBar(
   },
 ): JSX.Element {
   const t = useAppText()
+  const counts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const note of notes) {
+      for (const id of new Set(note.tagIds)) counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+    return counts
+  }, [notes])
   const menus: FilterBarMenu[] = []
   if (tags.length > 0) {
     menus.push({
@@ -149,7 +157,7 @@ export function NotesFilterBar(
       options: tags.map((tag) => ({
         value: tag.id,
         label: tag.name,
-        count: notes.filter((note) => note.tagIds?.includes(tag.id)).length,
+        count: counts.get(tag.id) ?? 0,
       })),
       value: filters.tagIds.filter((id) => tags.some((tag) => tag.id === id)),
       onChange: (tagIds) => onChange({ tagIds }),

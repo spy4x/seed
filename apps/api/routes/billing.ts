@@ -7,6 +7,8 @@ import {
   BillingGetQuery,
   BillingPeriod,
   BillingPortalCommand,
+  BillingPurchaseCommand,
+  billingPurchaseRequestSchema,
   type BillingRedirect,
   BillingTrialQuery,
   type GroupBilling,
@@ -23,6 +25,7 @@ export interface BillingRouteDependencies {
   get(query: BillingGetQuery): Promise<{ billing: GroupBilling }>
   checkout(command: BillingCheckoutCommand): Promise<BillingRedirect>
   portal(command: BillingPortalCommand): Promise<BillingRedirect>
+  purchase(command: BillingPurchaseCommand): Promise<BillingRedirect>
   /** The origin the browser sends; see `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
@@ -35,8 +38,10 @@ export interface BillingRouteDependencies {
  * - `POST /checkout` `{ planId, period? }` answers `{ url }`, the provider's checkout page: the owner
  *   only. `period` is a `BillingPeriod`, monthly when left out.
  * - `POST /portal` answers `{ url }`, the provider's portal: the owner only.
+ * - `POST /purchase` `{ productId, quantity? }` answers `{ url }`, the provider's checkout for one
+ *   product bought once: the owner only. `quantity` is one when left out.
  *
- * Both posts need the web app's origin and accept an `Idempotency-Key` header.
+ * Every post needs the web app's origin and accept an `Idempotency-Key` header.
  */
 export function createBillingRoute(dependencies: BillingRouteDependencies): Hono<APIContext> {
   const requireSameOrigin = createSameOriginMutationGuard<APIContext>({
@@ -67,6 +72,23 @@ export function createBillingRoute(dependencies: BillingRouteDependencies): Hono
             groupId: groupIdOf(c),
             planId: input.planId,
             period: input.period ?? BillingPeriod.Monthly,
+            idempotencyKey: c.req.header("idempotency-key"),
+          }),
+        ),
+      )
+    })
+    .post("/purchase", requireSameOrigin, async (c) => {
+      const input = billingPurchaseRequestSchema(await readJson(c))
+      if (input instanceof type.errors) {
+        throw new BillingFeatureError("INVALID_REQUEST", input.summary)
+      }
+      return c.json(
+        await dependencies.purchase(
+          new BillingPurchaseCommand({
+            actor: actorOf(c),
+            groupId: groupIdOf(c),
+            productId: input.productId,
+            quantity: input.quantity ?? 1,
             idempotencyKey: c.req.header("idempotency-key"),
           }),
         ),

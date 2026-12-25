@@ -198,6 +198,8 @@ describe("billing domain", () => {
         seatPrice: null,
         period: null,
         gift: null,
+        referralCode: null,
+        notesUsed: null,
       })
   })
 
@@ -232,6 +234,13 @@ describe("billing domain", () => {
     // A trial that converts at its end charges the card then: it renews, though it has an end.
     expect(handoverTrialDays(trial(), at(-2 * DAY), 7)).toBeNull()
     expect(handoverTrialDays(null, at(-DAY), 7)).toBeNull()
+  })
+
+  it("carries over a plan only the catalog it is given sells, which is PLANS unless a test passes its own", () => {
+    const team = cancelled({ planId: "team" })
+    const plans = [...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }]
+    expect(handoverTrialDays(team, at(-2 * DAY), 7)).toBeNull()
+    expect(handoverTrialDays(team, at(-2 * DAY), 7, plans)).toBe(2)
   })
 
   it("carries over a past-due plan only until its grace ends, not to the period's end", () => {
@@ -314,6 +323,18 @@ describe("billing domain", () => {
     for (const value of broken) {
       expect({ value, read: readGroupBilling(value) }).toEqual({ value, read: null })
     }
+  })
+
+  it("reads the referral code back, and none from an API that sends no such field", () => {
+    const view = toGroupBilling(trial(), GroupRole.OWNER, true, true, at(-DAY), 7, 3)
+    const code = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+    const json = JSON.parse(JSON.stringify({ ...view, referralCode: code }))
+    const { referralCode: _, ...older } = json
+
+    expect(view.referralCode).toBeNull()
+    expect(readGroupBilling(json)?.referralCode).toBe(code)
+    expect(readGroupBilling(older)?.referralCode).toBeNull()
+    expect(readGroupBilling({ ...json, referralCode: 5 })?.referralCode).toBeNull()
   })
 
   it("sells a catalog that starts with the free plan, which costs nothing and has no trial", () => {

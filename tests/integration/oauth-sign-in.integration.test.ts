@@ -55,7 +55,7 @@ import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Sign-in with Google and GitHub (#141) and the question before a provider signs anyone up (#142),
+ * Sign-in with Google and GitHub and the question before a provider signs anyone up,
  * through the real routes and sign-in against a real Postgres. The provider is a fake `fetch`: it
  * answers the token and profile requests from a table, and any other request fails the test, so
  * nothing here reaches the network.
@@ -192,7 +192,7 @@ function buildApp(
       appHandOff: memoryAppHandOff(),
     }),
   )
-  // "Try it now" (#224): a guest account signed in on the browser that asks.
+  // "Try it now": a guest account signed in on the browser that asks.
   app.post("/guest", async (c) => {
     const started = await signIn.guests.start(c, c.get("auth"))
     return c.json({ userId: "signedIn" in started ? started.signedIn.user.id : null })
@@ -1024,9 +1024,88 @@ Deno.test("a provider sign-in returns to the page it was started for, and never 
   })
 })
 
-Deno.test("a return page written into the flow's cookie by hand is checked again", async () => {
+/** An app's request to connect, with what a careless hop would change and a long `state`. */
+const APPROVAL = `/authorize?client_id=https%3A%2F%2Fapp.example%2Fclient.json` +
+  `&redirect_uri=https%3A%2F%2Fapp.example%2Fcb%3Fa%3D1%26b%3D2&scope=notes%3Aread+notes%3Awrite` +
+  `&state=${`aB3-_x`.repeat(400)}%2F%2B%3D`
+
+Deno.test("a provider's callback brings back an app's approval unchanged, however it ends", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
+    const start = async (visitor: ReturnType<typeof browser>) =>
+      (await visitor.get(`/auth/google/start?${new URLSearchParams({ next: APPROVAL })}`))
+        .headers.get("location")!
+    /** The page a redirect goes to and the `next` it carries, read as the page reads it. */
+    const landed = (response: Response) => {
+      const url = new URL(target(response), ORIGIN)
+      return { path: url.pathname, next: url.searchParams.get("next") }
+    }
+
+    const first = browser(app)
+    expect(landed(await first.through("google", "ada", await start(first))))
+      .toEqual({ path: "/sign-up/confirm", next: APPROVAL })
+    const user = await (await first.post("/auth/sign-up/confirm")).json()
+
+    const known = browser(app)
+    expect(target(await known.through("google", "ada", await start(known)))).toBe(APPROVAL)
+
+    const cancelled = browser(app)
+    expect(landed(await cancelled.through("google", "nobody", await start(cancelled))))
+      .toEqual({ path: "/sign-in", next: APPROVAL })
+
+    await sql`UPDATE users SET mfa = ${UserMFAStatus.CONFIGURED} WHERE id = ${user.id}`
+    const owing = browser(app)
+    expect(landed(await owing.through("google", "ada", await start(owing))))
+      .toEqual({ path: "/totp", next: APPROVAL })
+  })
+})
+
+Deno.test("a callback of another flow never takes the page of the one the cookie holds", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { ada: ADA })
+    const visitor = browser(app)
+    const abandoned = (await visitor.get("/auth/google/start")).headers.get("location")!
+    await visitor.get(`/auth/google/start?${new URLSearchParams({ next: APPROVAL })}`)
+
+    expect(target(await visitor.through("google", "ada", abandoned))).toBe("/sign-in?oauth=failed")
+  })
+})
+
+Deno.test("a page too long for the flow's cookie is dropped, and the sign-in still works", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { ada: ADA })
+    await provenPasswordAccount(app, browser(app), "ada@example.com")
+    const visitor = browser(app)
+    const next = `/authorize?state=${"a".repeat(4_000)}`
+    const started = await visitor.get(`/auth/google/start?${new URLSearchParams({ next })}`)
+
+    // Browsers take 4,096 characters of name and value, and drop a longer cookie without a word.
+    const kept = visitor.cookies.get("oauth_state_google")!
+    expect(kept.length + "oauth_state_google=".length).toBeLessThanOrEqual(4_096)
+    expect(target(await visitor.through("google", "ada", started.headers.get("location")!)))
+      .toBe("/")
+  })
+})
+
+Deno.test("a start that fails keeps the page it was asked for, unless another site's", async () => {
+  await withSchema(async (sql) => {
+    const visitor = browser(buildApp(sql, { ada: ADA }))
+    const refused = (next: string) =>
+      visitor.get(`/auth/google/start?${new URLSearchParams({ next, app: "not-a-challenge" })}`)
+
+    const answer = new URL(target(await refused(APPROVAL)), ORIGIN)
+    expect(answer.pathname).toBe("/sign-in")
+    expect(answer.searchParams.get("next")).toBe(APPROVAL)
+    expect(target(await refused("//evil.example/authorize"))).toBe("/sign-in?oauth=failed")
+  })
+})
+
+Deno.test("a return page written into the flow's cookie by hand is checked again", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, {
+      ada: ADA,
+      grace: { sub: "1002", email: "grace@example.com", verified: true },
+    })
     const first = browser(app)
     await first.through("google", "ada")
     await first.post("/auth/sign-up/confirm")
@@ -1041,6 +1120,16 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
       )
 
       expect(target(await visitor.through("google", "ada", started))).toBe("/")
+
+      // Nor does the new-account question carry it.
+      const stranger = browser(app)
+      const begun = (await stranger.get("/auth/google/start")).headers.get("location")!
+      const held = JSON.parse(decodeURIComponent(stranger.cookies.get("oauth_state_google")!))
+      stranger.cookies.set(
+        "oauth_state_google",
+        encodeURIComponent(JSON.stringify({ ...held, next })),
+      )
+      expect(target(await stranger.through("google", "grace", begun))).toBe("/sign-up/confirm")
     }
 
     // A page of the app written the same way is kept, so the loop above proves the check.

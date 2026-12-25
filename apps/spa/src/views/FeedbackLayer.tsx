@@ -1,0 +1,55 @@
+import { useEffect, useRef } from "preact/hooks"
+import { useLocation } from "wouter-preact"
+import { FeedbackDialog } from "@ui/feedback-dialog.tsx"
+import { useAppText } from "@ui/i18n.ts"
+import { feedbackStore } from "../state/feedback.ts"
+import { toasts } from "../state/toasts.ts"
+
+/**
+ * The Send feedback dialog over every signed-in page, wired to the feedback store. The page sent is
+ * the router's pathname. Once the dialog closes, `Modal` hands focus back to the element that had
+ * it; when nothing had it, as after `f` on the page itself, focus goes to `main`, so a keyboard
+ * user goes on from the page rather than from the top of the document.
+ */
+export function FeedbackLayer() {
+  const store = feedbackStore
+  const [location] = useLocation()
+  const t = useAppText()
+  const open = store.open.value
+  const wasOpen = useRef(open)
+
+  useEffect(() => {
+    const closed = wasOpen.current && !open
+    wasOpen.current = open
+    if (!closed) return
+    // After `Modal`'s own restore, which runs in its effect's cleanup.
+    const timer = setTimeout(() => {
+      const active = document.activeElement
+      if (active && active !== document.body) return
+      const main = document.querySelector(`main`)
+      if (!main) return
+      if (!main.hasAttribute(`tabindex`)) main.setAttribute(`tabindex`, `-1`)
+      main.focus()
+    })
+    return () => clearTimeout(timer)
+  }, [open])
+
+  return (
+    <FeedbackDialog
+      open={open}
+      onClose={store.close}
+      message={store.message.value}
+      onMessageChange={(message) => store.message.value = message}
+      rating={store.rating.value}
+      onRatingChange={(rating) => store.rating.value = rating}
+      mayQuote={store.mayQuote.value}
+      onMayQuoteChange={(mayQuote) => store.mayQuote.value = mayQuote}
+      pending={store.pending.value}
+      errors={store.errors.value}
+      onSend={async () => {
+        if (!await store.send(location)) return
+        toasts.success({ body: t.t(`Feedback.sent`), dataE2E: `feedback-sent` })
+      }}
+    />
+  )
+}

@@ -5,7 +5,8 @@
  * - **The wait.** A request soft-deletes the `users` row (the caller does that through its cached
  *   user methods, so the cache entry goes too) and writes one `account_deletions` row with
  *   `delete_after` {@link ACCOUNT_DELETION_GRACE_DAYS} days ahead, on the database clock. A
- *   soft-deleted person is already hidden from every group query and refused by sign-in.
+ *   soft-deleted person is hidden from every group query and refused by sign-in, except that a
+ *   group's members list shows them, and its owner or an admin may remove them.
  * - **What stops it.** A group the person owns that other active people still use, and any group
  *   of theirs whose subscription is not cancelled: deleting it would drop the others' content or
  *   leave the provider charging a card nobody can reach. The person hands the group over, removes
@@ -14,7 +15,8 @@
  * - **The delete for good.** First hands each group of theirs that sits in the bin and has another
  *   admin to that admin ({@link handOverBinnedGroups}), so its members keep it. Then removes the
  *   person's other owned groups (their notes, members, billing and invitations go with them), their
- *   outbox rows, then the auth user. Everything else that pointed
+ *   outbox rows, then the auth user. Notes and tags they wrote in a remaining group lose the author
+ *   and take a new change sequence, so devices pull them. Everything else that pointed
  *   at the person either goes with the auth user (keys, sessions, profile, settings, push devices,
  *   audit rows) or is emptied (authors of notes, who added a member, who acted in a group's audit
  *   log), so content in shared groups stays, by "Deleted user".
@@ -208,11 +210,11 @@ export async function isAccountDeletionWaiting(
  * Nothing happens when the request is gone (the person signed in) or not due yet. When something
  * stops it again, the request is kept for the nightly run and the account stays soft-deleted.
  *
- * Locks the password key first, then the request, then the `users` row, then owned `groups` in id
- * order. A password change and a password reset take the key before the user's row, a reset or a
- * sign-in removes the request before the row, and group writes (`lockActorRole`) take `users`
- * before `groups`, so each of them waits for this delete, or it for them, and Postgres never has
- * to abort one of the two as a deadlock.
+ * Locks the password key first, then the request, then the `users` row, then, in id order, the
+ * `groups` they own or wrote a note or tag in. A password change and a password reset take the key
+ * before the user's row, a reset or a sign-in removes the request before the row, and group writes
+ * (`lockActorRole`) take `users` before `groups`, so each of them waits for this delete, or it for
+ * them, and Postgres never has to abort one of the two as a deadlock.
  */
 export async function hardDeleteAccount(
   sql: postgres.Sql,
@@ -245,7 +247,7 @@ export async function hardDeleteAccount(
       await tx`DELETE FROM account_deletions WHERE id = ${deletionId}`
       return HardDeleteOutcome.NothingDue
     }
-    await tx`SELECT id FROM groups WHERE owner_user_id = ${userId} ORDER BY id FOR UPDATE`
+    await lockOwnedAndAuthoredGroups(tx, userId)
     if ((await accountDeletionBlockers(tx, userId)).length > 0) return HardDeleteOutcome.Blocked
     // Their group-change rows in other groups name them as actor; the rows of their own groups
     // go with those groups.
@@ -253,9 +255,78 @@ export async function hardDeleteAccount(
     await handOverBinnedGroups(tx, userId)
     await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
     await expireAccountDataExports(tx, userId)
+    await stampAuthoredRows(tx, userId)
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
     return HardDeleteOutcome.Deleted
   })
+}
+
+/**
+ * Locks the groups `userId` owns and those holding a note or tag they wrote, for a delete of their
+ * account: in one statement, so all are taken in id order.
+ */
+export async function lockOwnedAndAuthoredGroups(
+  tx: postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
+  await tx`
+    SELECT id FROM groups
+    WHERE owner_user_id = ${userId} OR id IN (
+      SELECT group_id FROM notes
+      WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
+      UNION
+      SELECT group_id FROM tags
+      WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
+    )
+    ORDER BY id
+    FOR UPDATE
+  `
+}
+
+/**
+ * Empties `userId` as author of every note and tag in the remaining groups and gives each row its
+ * group's next sequence, one per group, so devices pull it. No outbox row, which would need a live
+ * actor: devices see the higher sequence in the groups list at their next check.
+ *
+ * The author columns, `groups.created_by_user_id` included, are emptied here and not left to
+ * `ON DELETE SET NULL`: Postgres rechecks every foreign key of a row its transaction updates
+ * twice, which would lock another author's or the owner's `users` row after `groups` and deadlock
+ * against that person's deletion.
+ */
+export async function stampAuthoredRows(
+  tx: postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
+  await tx`
+    WITH stamped AS (
+      UPDATE groups
+      SET next_change_sequence = next_change_sequence + 1,
+        created_by_user_id = NULLIF(created_by_user_id, ${userId})
+      WHERE id IN (
+        SELECT group_id FROM notes
+        WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
+        UNION
+        SELECT group_id FROM tags
+        WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
+      )
+      RETURNING id, next_change_sequence - 1 AS sequence
+    ), stamped_notes AS (
+      UPDATE notes
+      SET change_sequence = stamped.sequence,
+        created_by_user_id = NULLIF(created_by_user_id, ${userId}),
+        updated_by_user_id = NULLIF(updated_by_user_id, ${userId})
+      FROM stamped
+      WHERE notes.group_id = stamped.id
+        AND (notes.created_by_user_id = ${userId} OR notes.updated_by_user_id = ${userId})
+    )
+    UPDATE tags
+    SET change_sequence = stamped.sequence,
+      created_by_user_id = NULLIF(created_by_user_id, ${userId}),
+      updated_by_user_id = NULLIF(updated_by_user_id, ${userId})
+    FROM stamped
+    WHERE tags.group_id = stamped.id
+      AND (tags.created_by_user_id = ${userId} OR tags.updated_by_user_id = ${userId})
+  `
 }
 
 /**

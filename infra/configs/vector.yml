@@ -20,16 +20,19 @@ sources:
 
 transforms:
   # The alerts count the API's requests from its request log (Deno's own OTLP metrics are in
-  # docs/stack.md, "Monitoring"), whose lines end like `--> GET /api/groups 200 3ms` (@spy4x/server/request-log; the status is wrapped
-  # in a colour code). One counter per status class, api_requests_total{status="2xx"} to "5xx".
-  # A change of that log format stops the counter, and with it the ApiErrors alert:
-  # tests/monitoring-alerts.test.ts runs this pattern over the lines the API's logger writes.
+  # docs/stack.md, "Monitoring"): one JSON line each, whose `msg` ends like
+  # `--> GET /api/groups 200 3ms` (@spy4x/server/request-log). The status is wrapped in a colour
+  # code, and JSON writes its escape character out as the text `\u001b`; the pattern reads the raw
+  # character of a plain text log too. One counter per status class,
+  # api_requests_total{status="2xx"} to "5xx". A change of that log format stops the counter, and
+  # with it the ApiErrors alert: tests/monitoring-alerts.test.ts runs this pattern over the lines
+  # the API's own logger prints.
   api_requests:
     type: remap
     inputs: [containers]
     source: |
       if .container_name != "${PROJECT}-api" { abort }
-      parsed, err = parse_regex(string!(.message), r'--> [A-Z]+ \S+ (?:\x1b\[\d+m)?(?<class>\d)\d\d')
+      parsed, err = parse_regex(string!(.message), r'--> [A-Z]+ \S+ (?:(?:\x1b|\\u001b)\[\d+m)?(?<class>\d)\d\d')
       if err != null { abort }
       . = { "status": string!(parsed.class) + "xx" }
   api_request_metrics:

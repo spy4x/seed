@@ -111,6 +111,7 @@ export function createOutboxProcessor(
   push: JobDeps["push"] = null,
   lane?: OutboxKindFilter,
   log: Logger = createLogger({ fields: { service: `worker` } }),
+  videoSenders: JobDeps["videoSenders"] = undefined,
 ): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
   const deps: JobDeps = {
@@ -132,6 +133,7 @@ export function createOutboxProcessor(
     autoPost,
     catalogPages,
     notes,
+    videoSenders,
     fetch: fetcher,
   }
   const kinds = jobs.map((job) => job.kind)
@@ -163,20 +165,36 @@ function jobFields(event: { id: string; eventKind: string }, trace?: EmailTrace)
 }
 
 /**
+ * Turns a logger into the line logger the job functions take: a line starting `error: ` is logged
+ * as an error, `warn: ` or `warning: ` as a warning, any other line as info, each without its
+ * prefix (Seed's convention for a plain text line's level).
+ */
+function lineLogger(log: Logger): (line: string) => void {
+  return (line) => {
+    const [, level, rest] = line.match(/^(error|warn|warning): (.*)$/s) ?? []
+    if (level === `error`) log.error(rest)
+    else if (level) log.warn(rest)
+    else log.info(line)
+  }
+}
+
+/**
  * A job's handler, built for each run with the run's logger (`JobDeps.log`), which carries the id
- * of the request that queued the run (`enqueueJob`). A mail job also gets a sender that stamps
- * every mail with that request's trace. A run no request queued logs without a `requestId` and
- * sends without a trace, and the SMTP sender makes a request id of its own.
+ * of the request that queued the run (`enqueueJob`), the row's id and its kind. The run's
+ * `mail.log` lines go through that logger too (`lineLogger`), for every job. A mail job also gets
+ * a sender that stamps every mail with that request's trace. A run no request queued logs without
+ * a `requestId` and sends without a trace, and the SMTP sender makes a request id of its own.
  */
 function tracedJob(job: JobDefinition, deps: JobDeps): JobHandler {
   const { sender } = deps.mail
   return async (event) => {
     const trace = await jobTrace(deps.sql, event.id)
-    const run: JobDeps = { ...deps, log: deps.log.child(jobFields(event, trace)) }
+    const log = deps.log.child(jobFields(event, trace))
+    const run: JobDeps = { ...deps, log, mail: { ...deps.mail, log: lineLogger(log) } }
     if (job.sendsMail) {
       const traced = sender &&
         { send: (message: EmailMessage) => sender.send({ ...message, trace }) }
-      run.mail = { ...deps.mail, sender: traced }
+      run.mail = { ...run.mail, sender: traced }
     }
     await job.handler(run)(event)
   }
