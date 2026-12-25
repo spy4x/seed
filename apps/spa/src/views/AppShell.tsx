@@ -35,6 +35,9 @@ import { selectionStore } from "../state/selection.ts"
 import { newNoteStore } from "../state/new-note.ts"
 import { feedbackStore } from "../state/feedback.ts"
 import { FeedbackLayer } from "./FeedbackLayer.tsx"
+import { SignInReviewNotice } from "@ui/auth/sign-in-review.tsx"
+import { signInReviewStore } from "../state/sign-in-review.ts"
+import { SignInReviewLayer } from "./SignInReviewLayer.tsx"
 import { tagsStore } from "../state/tags.ts"
 import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -428,6 +431,9 @@ export function AppShell(
             }}
           />
         )
+        // An operator viewing as the person cannot answer for them.
+        : signInReviewStore.review.value && !user.viewAs
+        ? <SignInReviewNotice onReview={() => void signInReviewStore.show()} />
         : location === profilePath("account") || location === SCREEN_PATHS.profile ||
             !showsEmailBanner(emailStore.status.value)
         ? undefined
@@ -452,6 +458,7 @@ export function AppShell(
       )}
       {notes && <NewNoteLayer navigate={navigate} />}
       <FeedbackLayer />
+      <SignInReviewLayer />
     </AppFrame>
   )
 }

@@ -475,7 +475,14 @@ describe("GroupEditorView move-all fallback", () => {
         // The first read finds a sign-in a moment ago; the read after the refusal finds none.
         const fresh = methodReads.push(url) === 1
         return Promise.resolve(Response.json({
-          methods: [{ id: 1, kind: "google", email: null, current: true, canUnlink: false }],
+          methods: [{
+            id: 1,
+            kind: "google",
+            email: null,
+            current: true,
+            canUnlink: false,
+            createdAt: "2026-10-12T09:00:00.000Z",
+          }],
           available: [],
           providerProofUntil: fresh ? "2999-01-01T00:00:00.000Z" : null,
           emailLink: false,

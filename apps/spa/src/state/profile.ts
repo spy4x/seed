@@ -57,7 +57,11 @@ export function createProfileStore(
         pushDevices.value = copy ? copy.value.devices : []
       },
     )
-    if (answer.fresh) sessionState.value = { ...sessionState.value, user: answer.value.user }
+    if (answer.fresh) {
+      // Only the session's own read says that an operator is viewing as the person.
+      const viewAs = sessionState.value.user?.viewAs
+      sessionState.value = { ...sessionState.value, user: { ...answer.value.user, viewAs } }
+    }
     pushDevices.value = answer.value.devices
   }
 

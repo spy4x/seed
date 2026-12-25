@@ -152,6 +152,9 @@ updates the demo in the same PR:
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
   authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
   none: a secret is shown once, so seeded ones could connect nothing.
+- **The sign-in review** (`users.sign_in_review_since`, set by a password reset until the person
+  reviews their other ways in) goes with the users. The seed writes none, because no seeded person
+  reset a password.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
   rest and seeded with sample queries over the last days (`apps/worker/demo/search-counts.ts`).
 - **The blog survives the wipe.** `blog_posts` is in `KEPT_TABLES`, because the posts on the
