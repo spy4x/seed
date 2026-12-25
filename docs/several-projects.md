@@ -83,7 +83,9 @@ the project's own website may name one. So a neighbour cannot pose as many visit
 sign-in limits, but it can still call the API as one.
 
 Behind Cloudflare's proxy, the API counts and records each visitor by their own address, with
-nothing to set up. Behind a tunnel or proxy that passes no client address on, every request reaches the API from the
+nothing to set up.
+
+Behind a tunnel or proxy that passes no client address on, every request reaches the API from the
 same address, so the per-address limits are one budget for every visitor. The password sign-in
 keeps the owner out of that budget, and out of the lock on their name that strangers' wrong
 passwords set off: a right password leaves a signed device cookie for that login, and the browser's
