@@ -11,6 +11,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  guestRefusalResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
@@ -88,10 +89,6 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
     status: 409,
     message: "The other group has no room for this group's tags",
   },
-  SUBSCRIPTION_RENEWS: {
-    status: 409,
-    message: "Cancel the group's subscription in the billing portal before transferring it",
-  },
   USER_NOT_ACTIVE: { status: 401, message: "Authentication required" },
 }
 
@@ -103,6 +100,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], GroupFeatureErrorCode>
 }
 
 export function groupErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   // Handing a group over asks for the password, which the account's lock may refuse to check:
   // the refusal says when to try again.
   if (error instanceof PasswordLockedError) {

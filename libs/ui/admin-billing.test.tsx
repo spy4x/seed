@@ -294,6 +294,16 @@ describe(`the admin billing list`, () => {
       />,
     )
     expect(find(`[data-e2e=admin-billing-list] h2`).textContent).toBe(`No group matches`)
+    // Paying is the default and only the search is set: nothing for Clear to clear.
+    expect(find(`[data-e2e=admin-billing-list]`).textContent).not.toContain(`Clear filters`)
+  })
+
+  it(`clears the status from the empty state as the bar does, keeping the search`, async () => {
+    const calls: unknown[][] = []
+    const trial = { ...ADMIN_BILLING_NO_FILTER, query: `zz`, status: `trial` as const }
+    await mount(<AdminBillingListScreen {...listProps(calls, { list: page([]), filter: trial })} />)
+    await click(`[data-e2e=admin-billing-list] button`)
+    expect(calls).toEqual([[`search`, { ...trial, status: `paying`, page: 1 }]])
   })
 
   it(`links each customer to its page with its status, date, amount and seats`, async () => {
@@ -452,6 +462,7 @@ function detail(overrides: Partial<AdminBillingDetail> = {}): AdminBillingDetail
     operatorIsMember: false,
     graceDays: 7,
     gift: null,
+    referrals: { referredBy: null, referrals: [] },
     ...overrides,
   }
 }
@@ -496,6 +507,12 @@ function item(dialog: string): HTMLButtonElement {
 }
 
 describe(`one customer in the admin app`, () => {
+  it(`shows the group's referrals below its history, and says when there are none`, async () => {
+    await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
+
+    expect(find(`[data-e2e=admin-referrals-empty]`).textContent).toBe(`No referrals yet.`)
+  })
+
   it(`shows the stored subscription, the last payment and the operator history`, async () => {
     await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
     const summary = find(`[data-e2e=admin-billing-summary]`).textContent

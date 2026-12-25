@@ -12,9 +12,9 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { Tabs } from "@spy4x/preact-ui/tabs"
 import {
   canManageInvitations,
-  canMutateNotes,
   canRename,
   canViewActivity,
+  canWrite,
   type GroupExportFormat,
   GroupRole,
 } from "@domain/groups"
@@ -395,7 +395,7 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
   }, [request])
 
   const canMoveAll = onMoveAll !== undefined && moveTargets.length > 0 &&
-    canMutateNotes(group.role)
+    canWrite(group.role)
   const menu = buildGroupMenu(t, {
     current,
     onSwitch,

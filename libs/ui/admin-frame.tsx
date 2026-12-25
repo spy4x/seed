@@ -134,7 +134,7 @@ export function AdminShell(
   // `/` focuses a list's own search field here, so only Ctrl K (⌘K) opens the palette.
   const entries = useSearchEntries(false, useAppText().t("Frame.search"))
   const hasSearch = search !== undefined
-  // Each module's `g` keys while they work, on its rail cell: "Users (G U)".
+  // Each module's `g` keys while they work, on its rail cell: "Users (G then U)".
   const keys = entryKeys(shortcuts?.rows ?? [], shortcuts?.singleKeys ?? true)
   return (
     <AppShell
@@ -180,16 +180,18 @@ export function AdminShell(
 /**
  * The browser tab's title for an admin page: `Users · Admin · Seed`, named after the entry whose
  * page it is or is under, so the tab itself says it is the operator area. A page under no entry
- * reads `Admin · Seed`. `tag` is "Admin" in the operator's language.
+ * reads `Admin · Seed`. `tag` is "Admin" in the operator's language, and `name` the page's own
+ * name when the entry's would mislead.
  */
 export function adminPageTitle(
   navItems: readonly Pick<AdminNavItem, "href" | "name">[],
   path: string,
   tag: string = ADMIN_TAG,
+  name?: string,
 ): string {
   const href = adminNavPath(navItems, path)
   const page = navItems.find((item) => item.href === href)?.name
-  return pageTitle(page, tag)
+  return pageTitle(name ?? page, tag)
 }
 
 /**

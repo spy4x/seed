@@ -36,7 +36,10 @@ const REQUIRED_SELECTORS = [
   ".\\[\\&\\:dir\\(rtl\\)\\]\\:\\[transform\\:scaleX\\(-1\\)\\]",
 ]
 
-/** Every file under the counted folders and the browser suites' folder, relative to the repository root (`repo-facts.ts`). */
+/**
+ * Every file under the counted folders and the browser suites' folder, relative to the repository
+ * root (`repo-facts.ts`).
+ */
 async function repositoryFiles(): Promise<string[]> {
   const root = fromFileUrl(new URL("../../", import.meta.url))
   const paths: string[] = []
@@ -92,7 +95,8 @@ export default defineConfig({
           : null,
       transform: (code, id) => id.endsWith(".md") ? `export default ${JSON.stringify(code)}` : null,
     },
-    // One id per Deno module, so a context loads once (spy4x/preact-components#785); before `deno()`.
+    // One id per Deno module, so a context loads once (spy4x/preact-components#785); before
+    // `deno()`.
     denoModuleIds(),
     // One id per npm file while a library checkout is linked (npm-file-ids.ts).
     npmFileIds(),

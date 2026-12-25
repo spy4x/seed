@@ -12,7 +12,8 @@ Seed ships two web apps over the same API, with different jobs.
 - **The MPA** (`apps/mpa`, Preact on `@spy4x/preact-server`, built with Vite:
   [the website's server](website-server.md)) is the product's public website. It holds the home
   page, pricing, the privacy and terms pages, the blog, the newsletter, the site search,
-  `robots.txt`, `sitemap.xml` and `llms.txt`. Its sign-in and sign-up links open the SPA.
+  `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. Its sign-in and sign-up links open
+  the SPA.
 
 In the SPA, people see each other's changes live over a WebSocket
 ([ADR 002](decisions/002-realtime-transport-and-sync.md)). It also works offline
@@ -27,9 +28,9 @@ the sections of Features, Pricing, Compare and the admin panel page. Without Jav
 leads to `/search?q=`, which lists the same results. A product changes what it finds in
 `apps/mpa/search.ts`: its list of pages with sections, and the extra words people search by.
 
-The website's end-to-end test runs in CI on every pull request. To run it locally, start Postgres
-and Valkey, then run `e2e/mpa/run.sh`; the script's header says what it needs. Its arguments go to
-Playwright, so `e2e/mpa/run.sh mvp.mpa.ts` runs one spec.
+The website's end-to-end test runs in CI on every pull request. To run it locally, run
+`deno task e2e:mpa`: it starts a Postgres and Valkey of its own and removes them when it ends. Its
+arguments go to Playwright, so `deno task e2e:mpa mvp.mpa.ts` runs one spec.
 
 ## Deploy the website
 
@@ -56,13 +57,13 @@ nowhere.
 Optional settings go with the website. `MPA_REDIRECT_RULE` sends other hosts, such as the
 `www` one, to `MPA_DOMAIN`
 ([Redirect other hosts](certificates.md#redirect-other-hosts-to-the-website)).
-`MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID` turn on visitor statistics ([Analytics](analytics.md)).
-`DEMO_ORIGIN` sends every try link to a demo on its own host
-([A demo on its own host](demo.md#a-demo-on-its-own-host)). `INDEXNOW_KEY`, which the worker reads too, tells search engines when a blog post or a catalog item changes
-([IndexNow](blog.md#indexnow)). `DEVTO_API_KEY`, read by the worker, copies each live post to
-Dev.to once ([the Dev.to cross-post](blog.md#the-devto-cross-post)); the Mastodon, Bluesky,
-Hashnode and LinkedIn keys post it there ([automatic posts](blog.md#automatic-posts)).
-[Settings](settings.md) lists them all.
+`MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID` turn on visitor statistics
+([Analytics](analytics.md)). `DEMO_ORIGIN` sends every try link to a demo on its own host
+([A demo on its own host](demo.md#a-demo-on-its-own-host)). `INDEXNOW_KEY`, which the worker reads
+too, tells search engines when a blog post or a catalog item changes ([IndexNow](blog.md#indexnow)).
+`DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once ([the Dev.to
+cross-post](blog.md#the-devto-cross-post)); the Mastodon, Bluesky, Hashnode and LinkedIn keys post
+it there ([automatic posts](blog.md#automatic-posts)). [Settings](settings.md) lists them all.
 
 The API accepts a form only from `DOMAIN`'s origin. The website first refuses any post that does
 not come from its own pages, then sends the post on to the API with `DOMAIN`'s origin.
@@ -75,8 +76,8 @@ methods, sessions, groups and audit trail.
 
 From there the operator blocks or unblocks the person, or ends all their sessions. A block refuses
 every way in (password, Google, GitHub and API tokens), ends the person's sessions and closes their
-open pages. Each action is confirmed in a dialog, asks for no password, and writes an audit event naming the operator.
-Nobody acts on themselves, or on someone whose role is theirs or higher.
+open pages. Each action is confirmed in a dialog, asks for no password, and writes an audit event
+naming the operator. Nobody acts on themselves, or on someone whose role is theirs or higher.
 
 The admin app runs on a host of its own, `ADMIN_DOMAIN`, so its session cookie belongs to that host
 alone. It signs in with a password and a code only, never Google or GitHub. The API answers the
@@ -100,7 +101,9 @@ first one and how to give a role.
 
 Compose serves the admin app at `ADMIN_DOMAIN` and sends that host's `/api` to the API. Traefik
 gets its certificate. In development, with the profile on, the app is at `http://admin.localhost`,
-the `ADMIN_DOMAIN` of `infra/envs/.env.example`.
+the `ADMIN_DOMAIN` of `infra/envs/.env.example`. The OAuth paths (`/authorize`, `/token`, `/revoke`
+and the two discovery files, `libs/platform/oauth-paths.ts`) go to the API on both hosts, and it
+answers 404 to them on `ADMIN_DOMAIN`.
 
 ## Without the SPA
 
@@ -123,7 +126,7 @@ Then:
   not renewed: it expires on its date.
 - The token API under `/api/v1`, its REST routes and MCP, answers 404 on `DOMAIN`, so a personal
   API token made before the switch stops working. An operator still lists and revokes tokens in
-  the admin panel.
+  the admin panel. The OAuth paths answer 404 there too.
 - The admin app's sign-in works as before. Its first operator comes from
   [`deno task operator:create`](operator-access.md#the-first-operator).
 

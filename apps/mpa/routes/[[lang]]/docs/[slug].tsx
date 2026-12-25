@@ -18,6 +18,7 @@ import {
   docNeighbours,
   DOCS_PATH,
   docsNavGroups,
+  PUBLISHED_GUIDES,
   PUBLISHED_IMAGES,
   readDoc,
   type SiteDoc,
@@ -55,6 +56,7 @@ const IMAGE_HEADERS = {
 /**
  * `/docs/<slug>`: one published guide of `docs/`, its links pointed at the website
  * (`rewriteDocLinks`), or one picture they draw (`PUBLISHED_IMAGES`, such as `architecture.svg`).
+ * `/docs/<slug>.md` answers the guide's file as it is, in Markdown, at every language's address.
  * Any other name, an internal doc included, answers 404. The pictures share this route because a
  * route of their own at `/docs/:file` would rank before this one and answer every guide with 404.
  */
@@ -64,6 +66,14 @@ export const handler = define.handlers({
     const image = PUBLISHED_IMAGES.get(slug)
     if (image !== undefined) {
       return new Response(image, { headers: IMAGE_HEADERS })
+    }
+    if (slug.endsWith(`.md`)) {
+      const guide = PUBLISHED_GUIDES.find((guide) => `${guide.slug}.md` === slug)
+      return guide
+        ? new Response(guide.text, {
+          headers: { "content-type": `text/markdown; charset=utf-8` },
+        })
+        : renderNotFound(ctx)
     }
     const localize = (path: string) => localePath(ctx.state.language, path)
     const doc = readDoc(slug, localize, apiDocsOn(ctx.state.notes))
@@ -80,6 +90,7 @@ export const handler = define.handlers({
             oneLanguage: true,
             ogType: `article`,
             jsonLd: docJsonLd(ctx.state.webAppOrigin, path, doc),
+            markdown: `${path}.md`,
           }}
         >
           <DocPage doc={doc} />

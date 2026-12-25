@@ -1,29 +1,35 @@
 import { useEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
+import { useQuery } from "../state/query.ts"
 import type { PendingSignUp } from "@domain/identity"
 import { AUTH_PATHS } from "@ui/auth-screen.tsx"
 import { CONFIRM_SIGN_UP_FAILURE, ConfirmSignUpScreen } from "@ui/confirm-sign-up-screen.tsx"
-import { afterSignUp, invitationTokenOf, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
+import {
+  afterSignUp,
+  homePath,
+  invitationTokenOf,
+  readNext,
+  SCREEN_PATHS,
+  withNext,
+} from "@ui/progressive.tsx"
 import { signUpMode } from "../state/demo.ts"
 import { useAppText } from "@ui/i18n.ts"
 import { confirmProviderSignUp } from "../state/auth.ts"
-import { readInvitationNext } from "../state/invitation-next.ts"
 import { cancelSignUp, readPendingSignUp } from "../state/sign-in-methods.ts"
+import { notesOn } from "../modules.ts"
 
 /**
  * Wires `ConfirmSignUpScreen`: reads the provider sign-up that waits, and answers it. Going back
  * forgets it and opens sign-in; creating the account reloads onto the app's home, as sign-up does,
- * or onto the invitation the person came from.
+ * or onto the page the sign-in was started for (`?next=`), such as an invitation.
  */
 export function ConfirmSignUpView() {
   const [, navigate] = useLocation()
+  const next = readNext(useQuery(), homePath(notesOn()))
   const t = useAppText()
   const [pending, setPending] = useState<PendingSignUp | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The invitation the sign-in or sign-up page was opened for: the account joins its group and
-  // opens its page. The API's redirect here carries no `next`.
-  const [next] = useState(readInvitationNext)
 
   useEffect(() => {
     let shown = true
@@ -53,9 +59,10 @@ export function ConfirmSignUpView() {
       setError(result.error || t.t(CONFIRM_SIGN_UP_FAILURE))
       return
     }
-    location.href = result.mfaRequired
-      ? withNext(AUTH_PATHS["one-time-code"], next)
-      : afterSignUp(next, signUpMode.value === `invite`)
+    // On an invite-only server the invitation is used up once the account exists: the second
+    // factor's page then opens the home, not the invitation's.
+    const after = afterSignUp(next, signUpMode.value === `invite`)
+    location.href = result.mfaRequired ? withNext(AUTH_PATHS["one-time-code"], after) : after
   }
 
   return (
@@ -65,6 +72,7 @@ export function ConfirmSignUpView() {
       error={error}
       onBack={() => void back()}
       onCreate={() => void create()}
+      next={next}
       navigate={navigate}
     />
   )

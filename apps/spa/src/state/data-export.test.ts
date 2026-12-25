@@ -41,6 +41,17 @@ describe(`data export store`, () => {
     expect(fresh.current.value).toBeNull()
   })
 
+  it(`settles a read that fails with no network, keeping an export it already had`, async () => {
+    const offline = store({}).data
+    await offline.load()
+    expect(offline.current.value).toBeNull()
+
+    const { data } = store({ latest: [{ ok: true, export: preparing }] })
+    await data.load()
+    await data.load()
+    expect(data.current.value).toEqual(preparing)
+  })
+
   it(`shows the export a request started, with no error`, async () => {
     const { data } = store({ request: [{ ok: true, export: preparing }] })
     await data.request()

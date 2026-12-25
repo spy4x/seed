@@ -243,6 +243,27 @@ describe(`the published guides`, () => {
   })
 })
 
+describe(`the guides' source`, () => {
+  it(`wraps every prose line of docs/*.md at 100 columns, outside fences, tables and pointers`, async () => {
+    const tooLong: string[] = []
+    for await (const { name, isFile } of Deno.readDir(`${ROOT}docs`)) {
+      if (!isFile || !name.endsWith(`.md`)) continue
+      const lines = (await Deno.readTextFile(`${ROOT}docs/${name}`)).split(`\n`)
+      let fenced = false
+      for (const [index, line] of lines.entries()) {
+        if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
+        else if (
+          !fenced && line.length > 100 && !line.trimStart().startsWith(`|`) &&
+          !line.startsWith(`> Also on the website:`) &&
+          // A line with no space after its indentation and marker cannot be wrapped.
+          /\s/.test(line.replace(/^\s*(?:>\s*)*(?:(?:[-*+]|\d+\.)\s+)?/, ``))
+        ) tooLong.push(`docs/${name}:${index + 1}`)
+      }
+    }
+    expect(tooLong.sort()).toEqual([])
+  })
+})
+
 describe(`firstSentence`, () => {
   it(`takes the first paragraph's first sentence as plain text, past headings and quotes`, () => {
     expect(

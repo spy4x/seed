@@ -6,11 +6,22 @@ import type { UserProfileGetResult } from "../../cqrs/queries.ts"
 import type { Actor } from "@domain/identity"
 import type { Operations } from "@spy4x/realtime/operations"
 import { expectNoPayload, parsePayload } from "@spy4x/realtime"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** What the profile socket requests need from the app. */
 export interface ProfileOperationDependencies {
   get(query: UserProfileGetQuery): Promise<UserProfileGetResult>
   update(command: UserProfileUpdateCommand): Promise<UserProfileUpdateResult>
+}
+
+/** {@link createProfileOperations} with each request dispatched on its bus. */
+export function profileOperationsOnBuses(
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createProfileOperations({
+    get: (query) => queryBus.execute(query),
+    update: (command) => commandBus.execute(command),
+  })
 }
 
 /**

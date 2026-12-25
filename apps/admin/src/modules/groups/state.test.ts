@@ -308,6 +308,141 @@ it(`signs the app out when a download answers 401, as every other call does`, as
   expect(state.files.value.notice).toBe(null)
 })
 
+const GIFT = {
+  id: `0199c3a0-0000-7000-8000-000000000009`,
+  planId: `pro`,
+  reason: `Family and friends`,
+  givenBy: `Olga Operator`,
+  givenAt: `2026-10-20T10:00:00.000Z`,
+  endsAt: null,
+}
+const GIFT_PATH = `/api/admin/billing/${GROUP_ID}/gift`
+
+it(`reads the group's gift, and leaves it unknown when billing is off or the read fails`, async () => {
+  for (
+    const [answer, shown] of [
+      [ok({ gift: GIFT }), GIFT],
+      [ok({ gift: null }), null],
+      [fail(404, `Billing is not set up`), undefined],
+      [fail(500, `Something went wrong`), undefined],
+    ] as const
+  ) {
+    const { request, calls } = fakeRequest((path) =>
+      path === GIFT_PATH ? Promise.resolve(answer) : undefined
+    )
+    const state = createGroupsState(request, createToastStore(), stayed)
+    await state.loadGift(GROUP_ID)
+    expect(calls).toEqual([`GET ${GIFT_PATH}`])
+    expect(state.gift.value).toEqual({ groupId: GROUP_ID, gift: shown })
+  }
+})
+
+it(`drops a gift answer for a group the page has left`, async () => {
+  let answerFirst: (value: AdminApiResult<unknown>) => void = () => {}
+  const OTHER = `0199c3a0-0000-7000-8000-00000000000a`
+  const { request } = fakeRequest((path) =>
+    path === GIFT_PATH
+      ? new Promise((resolve) => answerFirst = resolve)
+      : Promise.resolve(ok({ gift: null }))
+  )
+  const state = createGroupsState(request, createToastStore(), stayed)
+  const late = state.loadGift(GROUP_ID)
+  await state.loadGift(OTHER)
+  answerFirst(ok({ gift: GIFT }))
+  await late
+  expect(state.gift.value).toEqual({ groupId: OTHER, gift: null })
+})
+
+it(`keeps the newest gift read when an older read of the same group finishes last`, async () => {
+  const first = Promise.withResolvers<AdminApiResult<unknown>>()
+  let reads = 0
+  const { request } = fakeRequest(() =>
+    ++reads === 1 ? first.promise : Promise.resolve(ok({ gift: null }))
+  )
+  const state = createGroupsState(request, createToastStore(), stayed)
+  const late = state.loadGift(GROUP_ID)
+  await state.loadGift(GROUP_ID)
+  first.resolve(ok({ gift: GIFT }))
+  await late
+  expect(state.gift.value.gift).toBe(null)
+})
+
+it(`gives a gift with the dialog's key, kept for a retry and fresh for the next dialog, then shows it`, async () => {
+  let refuse = true
+  const { request, calls } = fakeRequest((path, init) => {
+    if (path === GIFT_PATH && init?.method === `POST`) {
+      return Promise.resolve(
+        refuse ? fail(409, `Cancel the subscription first`) : ok({ gift: GIFT }),
+      )
+    }
+    return path === GIFT_PATH ? Promise.resolve(ok({ gift: null })) : undefined
+  })
+  const toasts = createToastStore()
+  const { ports } = filePorts(() => new Response())
+  const state = createGroupsState(request, toasts, stayed, ports)
+  await state.loadGroup(GROUP_ID)
+  await state.loadGift(GROUP_ID)
+  const action = { kind: `gift`, planId: `pro`, reason: `Tester`, endsAt: null } as const
+
+  state.openDialog({ kind: `gift` })
+  await state.act(action)
+  expect(state.dialog.value).toEqual({
+    dialog: { kind: `gift` },
+    error: `Cancel the subscription first`,
+    pending: false,
+  })
+  refuse = false
+  await state.act({ ...action, endsAt: `2027-01-15T00:00:00.000Z` })
+  state.openDialog({ kind: `gift` })
+  await state.act(action)
+
+  expect(calls.filter((call) => call.startsWith(`POST`))).toEqual([
+    `POST ${GIFT_PATH} {"idempotencyKey":"id-1","planId":"pro","reason":"Tester"}`,
+    `POST ${GIFT_PATH} {"idempotencyKey":"id-1","planId":"pro","reason":"Tester","endsAt":"2027-01-15T00:00:00.000Z"}`,
+    `POST ${GIFT_PATH} {"idempotencyKey":"id-2","planId":"pro","reason":"Tester"}`,
+  ])
+  expect(state.gift.value).toEqual({ groupId: GROUP_ID, gift: GIFT })
+  expect(state.dialog.value).toEqual({ dialog: null, error: null, pending: false })
+  expect(toasts.list.value.map((toast) => toast.body)).toContain(
+    `⁨Family⁩ has the Pro plan free now.`,
+  )
+})
+
+it(`ends the gift with the dialog's key and the note, and shows the group with none`, async () => {
+  const { request, calls } = fakeRequest((path) =>
+    path === GIFT_PATH
+      ? Promise.resolve(ok({ gift: GIFT }))
+      : path.endsWith(`/end-gift`)
+      ? Promise.resolve(ok({ gift: null }))
+      : undefined
+  )
+  const toasts = createToastStore()
+  const { ports } = filePorts(() => new Response())
+  const state = createGroupsState(request, toasts, stayed, ports)
+  await state.loadGroup(GROUP_ID)
+  await state.loadGift(GROUP_ID)
+  state.openDialog({ kind: `endGift` })
+  await state.act({ kind: `endGift`, note: `Trial over` })
+  state.group.value = {
+    groupId: GROUP_ID,
+    detail: { ...detail, group: { ...detail.group, planId: GIFT.planId } },
+    error: null,
+  }
+  state.gift.value = { groupId: GROUP_ID, gift: GIFT }
+  state.openDialog({ kind: `endGift` })
+  await state.act({ kind: `endGift`, note: `` })
+  expect(state.group.value.detail).toBe(detail)
+
+  expect(calls.filter((call) => call.startsWith(`POST`))).toEqual([
+    `POST /api/admin/billing/${GROUP_ID}/end-gift {"idempotencyKey":"id-1","note":"Trial over"}`,
+    `POST /api/admin/billing/${GROUP_ID}/end-gift {"idempotencyKey":"id-2"}`,
+  ])
+  expect(state.gift.value).toEqual({ groupId: GROUP_ID, gift: null })
+  expect(toasts.list.value.map((toast) => toast.body)).toContain(
+    `The gift to ⁨Family⁩ has ended.`,
+  )
+})
+
 const OTHER_ID = `0199c3a0-0000-7000-8000-000000000004`
 const other = { ...detail, group: { id: OTHER_ID, name: `Work` } } as AdminGroupDetail
 const NO_DIALOG = { dialog: null, error: null, pending: false }
@@ -329,6 +464,28 @@ async function pendingPost() {
   await state.loadGroup(GROUP_ID)
   return { state, toasts, calls, answer: (value: AdminApiResult<unknown>) => answer(value) }
 }
+
+it(`sends a gift once and ignores its answer after leaving the dialog`, async () => {
+  for (const result of [ok({ gift: GIFT }), fail(409, `Refused`)]) {
+    const { state, toasts, calls, answer } = await pendingPost()
+    const action = { kind: `gift`, planId: `pro`, reason: `School`, endsAt: null } as const
+    state.openDialog({ kind: `gift` })
+    const late = state.act(action)
+    await state.act(action)
+    expect(calls.filter((call) => call.startsWith(`POST`))).toHaveLength(1)
+    state.leaveDialog()
+    await state.loadGroup(OTHER_ID)
+    state.openDialog({ kind: `transfer` })
+    answer(result)
+    await late
+    expect(state.dialog.value).toEqual({
+      dialog: { kind: `transfer` },
+      error: null,
+      pending: false,
+    })
+    expect(toasts.list.value).toEqual([])
+  }
+})
 
 it(`shows no error and no toast when the action of a group the page left fails`, async () => {
   const { state, toasts, answer } = await pendingPost()

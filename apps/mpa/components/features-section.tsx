@@ -24,9 +24,8 @@ export interface FeatureSectionProps {
   code: { label: string; href: string }
   /**
    * The feature's own page. With one, the whole text block is a link to it, its name the heading.
-   * `language` marks a page in another language.
    */
-  more?: { href: string; language?: string }
+  more?: { href: string }
   /** The picture or code window beside the text. Without one, the facts spread over two columns. */
   visual?: ComponentChildren
   /** More of the section under the text and the picture, across the section's full width. */
@@ -67,13 +66,12 @@ export function FeatureSection(
             ? (
               <a
                 href={more.href}
-                hreflang={more.language}
                 class="after:absolute after:inset-0 after:rounded-card group-hover:text-primary focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-focus"
                 data-e2e="feature-more-link"
               >
                 {title}
                 <IconArrowRight
-                  class="ms-2 inline size-5 align-[-0.125em] text-primary motion-safe:transition-transform motion-safe:group-hover:translate-x-1 rtl:motion-safe:group-hover:-translate-x-1"
+                  class="ms-2 inline size-5 align-[-0.125em] motion-safe:transition-transform motion-safe:group-hover:translate-x-1 rtl:motion-safe:group-hover:-translate-x-1"
                   aria-hidden="true"
                 />
               </a>

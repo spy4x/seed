@@ -121,10 +121,20 @@ from these steps.
    - delete the `readNotesOnDevice` import, and make the search's `deviceNotes` answer `[]`;
    - delete `useSignOut` and the `watchUnsentChanges`, `reviewConflicts` and `UnsentSignOut`
      imports, and pass `useSignOutNow()` as `onSignOut`.
-9. Delete `apps/spa/src/views/UnsentSignOut.tsx` and `apps/spa/src/views/UnsentSignOut.test.tsx`.
-10. In `apps/spa/src/views/NotesView.tsx`, `apps/spa/src/views/NoteEditorView.tsx` and
-    `apps/spa/src/views/TagsView.tsx`, delete the `OfflineStatus` import and element. In
-    `NoteEditorView.tsx`, also delete the `watchNotesQueue` import and the effect that calls it.
+9. Delete `apps/spa/src/views/UnsentSignOut.tsx`, `apps/spa/src/views/UnsentSignOut.test.tsx`,
+   `apps/spa/src/views/sign-out-check.ts` and `apps/spa/src/views/sign-out-check.test.ts`, and the
+   `createSignOutCheck` and `reviewChanges` imports of `AppShell.tsx`.
+10. In `apps/spa/src/views/NotesView.tsx`, `apps/spa/src/views/NoteEditorView.tsx`,
+    `apps/spa/src/views/TagsView.tsx` and `apps/spa/src/views/TagEditorView.tsx`, delete the
+    `OfflineStatus` import and element and the `reviewChanges` import. In `NoteEditorView.tsx`,
+    also delete the `watchNotesQueue` import and the effect that calls it. Nothing then imports
+    `apps/spa/src/views/review-changes.ts`. Delete it and
+    `apps/spa/src/views/review-changes.test.ts`.
+    In `TagEditorView.tsx` and `apps/spa/src/views/GroupEditorView.tsx`, delete the `currentLayer`
+    import and make the check that calls it `false`. In `apps/spa/src/notes-off.test.tsx`, delete
+    the test "gives the notes store no device copy or queue while it is off, and the tags store
+    keeps its own" and the `offlineNotes`, `offlineTags`, `NotesDependencies` and
+    `TagsDependencies` imports.
 11. Delete the specs `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`, `e2e/search-offline.e2e.ts`,
     `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`, and their names in
     `OFFLINE_SPECS` of `infra/scripts/e2e-local-plan.ts`.

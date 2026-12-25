@@ -28,7 +28,7 @@ Deno.test("every image in a workflow is pinned by its digest", async () => {
   }
 })
 
-Deno.test("a CI service runs its server as the entrypoint, with no shell around it", async () => {
+Deno.test("a CI service starts from an entrypoint list, never from commands", async () => {
   // A `commands` list runs under a shell that ignores the stop signal, so the run killed the
   // service after 20 s and showed it failed on a green pipeline.
   for (const path of [`ci.yml`, `ci-browser.yml`]) {
@@ -42,4 +42,12 @@ Deno.test("a CI service runs its server as the entrypoint, with no shell around 
       expect(Array.isArray(service.entrypoint), `${where} has no entrypoint list`).toBe(true)
     }
   }
+})
+
+Deno.test("the weekly image scan starts only on its own cron, never on a pull request", async () => {
+  const { when } = parse(await Deno.readTextFile(`${DIR}image-scan.yml`)) as { when: unknown }
+  expect(
+    when,
+    `.woodpecker/image-scan.yml must run only on the image-scan cron, or every pull request builds all the images: set when: [{ event: cron, cron: image-scan }].`,
+  ).toEqual([{ event: `cron`, cron: `image-scan` }])
 })
