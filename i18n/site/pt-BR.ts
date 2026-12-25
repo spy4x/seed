@@ -478,6 +478,8 @@ export default {
   "FeatureSignIn.fact2":
     "Cookies de sessão assinados e um histórico de auditoria de cada evento de login",
   "FeatureSignIn.fact3": "Tokens de API pessoais, guardados só como hashes com chave",
+  "FeatureSignIn.mcp":
+    "Um endpoint MCP, <code>/api/v1/mcp</code>: a pessoa aprova o Claude ou o Gemini para um grupo e pode revogar o acesso quando quiser. <guide>Como configurar</guide>",
   "FeatureSignIn.fact4":
     "Chaves de acesso: só a chave pública é guardada, e cada desafio de login vale uma vez",
   "FeatureSignIn.fact5":
@@ -848,7 +850,7 @@ export default {
   "AdminTour.systemText": "A saúde do banco de dados, do cache, da fila de tarefas e do backup.",
   "AdminTour.tokens": "Tokens de API",
   "AdminTour.tokensText":
-    "Todos os tokens de API, de quem são e quando foram usados pela última vez.",
+    "Todos os tokens de API e apps aprovados, de quem são e quando foram usados pela última vez.",
   "AdminTour.operator": "Operador",
   "AdminTour.operatorText":
     "O suporte do dia a dia: encontrar pessoas, encerrar sessões, enviar e-mails para redefinir a senha, gerenciar grupos.",

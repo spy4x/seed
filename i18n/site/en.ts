@@ -462,6 +462,8 @@ export default {
     "Passwords hashed with PBKDF2-SHA-256 through Web Crypto, 600,000 rounds by default",
   "FeatureSignIn.fact2": "Signed session cookies, and an audit trail of every sign-in event",
   "FeatureSignIn.fact3": "Personal API tokens, stored only as keyed hashes",
+  "FeatureSignIn.mcp":
+    "An MCP endpoint, <code>/api/v1/mcp</code>: a person approves Claude or Gemini for one group and can revoke it at any time. <guide>Set it up</guide>",
   "FeatureSignIn.fact4":
     "Passkeys: only the public key is stored, and each sign-in challenge works once",
   "FeatureSignIn.fact5":
@@ -821,7 +823,8 @@ export default {
   "AdminTour.system": "System",
   "AdminTour.systemText": "The health of the database, the cache, the job queue and the backup.",
   "AdminTour.tokens": "API tokens",
-  "AdminTour.tokensText": "Every API token, whose it is and when it was last used.",
+  "AdminTour.tokensText":
+    "Every API token and approved app, whose it is and when it was last used.",
   "AdminTour.operator": "Operator",
   "AdminTour.operatorText":
     "Day-to-day support: find people, end sessions, send password-reset emails, manage groups.",

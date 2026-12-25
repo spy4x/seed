@@ -464,6 +464,8 @@ export default {
   "FeatureSignIn.fact1": "パスワードはWeb CryptoのPBKDF2-SHA-256でハッシュ化（デフォルトで60万回）",
   "FeatureSignIn.fact2": "署名付きのセッションCookieと、すべてのログインイベントの監査ログ",
   "FeatureSignIn.fact3": "個人用APIトークンは鍵付きハッシュとしてのみ保存",
+  "FeatureSignIn.mcp":
+    "MCPエンドポイント<code>/api/v1/mcp</code>：ClaudeやGeminiを1つのグループに対して承認し、いつでも取り消せます。<guide>設定方法を見る</guide>",
   "FeatureSignIn.fact4": "パスキー：保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効",
   "FeatureSignIn.fact5":
     "メールのログインコード：8文字のコードでログインも登録もでき、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存",
@@ -808,7 +810,7 @@ export default {
   "AdminTour.system": "システム",
   "AdminTour.systemText": "データベース、キャッシュ、ジョブキュー、バックアップの状態。",
   "AdminTour.tokens": "APIトークン",
-  "AdminTour.tokensText": "すべてのAPIトークンと、その持ち主、最終使用日時。",
+  "AdminTour.tokensText": "すべてのAPIトークンと承認済みアプリ、その持ち主、最終使用日時。",
   "AdminTour.operator": "オペレーター",
   "AdminTour.operatorText":
     "日々のサポート：ユーザーの検索、セッションの終了、パスワード再設定メールの送信、グループの管理。",

@@ -481,6 +481,8 @@ export default {
   "FeatureSignIn.fact2":
     "Cookies de session signés, et une piste d’audit de chaque événement de connexion",
   "FeatureSignIn.fact3": "Jetons d’API personnels, stockés uniquement sous forme de hachages à clé",
+  "FeatureSignIn.mcp":
+    "Un point d’accès MCP, <code>/api/v1/mcp</code> : chacun approuve Claude ou Gemini pour un groupe et peut révoquer l’accès à tout moment. <guide>Comment le configurer</guide>",
   "FeatureSignIn.fact4":
     "Clés d’accès : seule la clé publique est stockée, et chaque défi de connexion ne fonctionne qu’une fois",
   "FeatureSignIn.fact5":
@@ -871,7 +873,7 @@ export default {
     "L’état de la base de données, du cache, de la file de tâches et de la sauvegarde.",
   "AdminTour.tokens": "Jetons d’API",
   "AdminTour.tokensText":
-    "Chaque jeton d’API, à qui il appartient et quand il a servi pour la dernière fois.",
+    "Chaque jeton d’API et chaque application approuvée, à qui ils appartiennent et quand ils ont servi pour la dernière fois.",
   "AdminTour.operator": "Opérateur",
   "AdminTour.operatorText":
     "Le support au quotidien : retrouver des personnes, fermer des sessions, envoyer des e-mails de réinitialisation du mot de passe, gérer les groupes.",

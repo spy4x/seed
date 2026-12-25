@@ -67,6 +67,14 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeatureSignIn.fact1`),
             t.t(`FeatureSignIn.fact2`),
             t.t(`FeatureSignIn.fact3`),
+            <span key="mcp">
+              {rich(`FeatureSignIn.mcp`, {
+                code: (text) => <code>{text}</code>,
+                guide: (text) => (
+                  <a href={source(`docs/mcp.md`)} class="text-primary underline">{text}</a>
+                ),
+              })}
+            </span>,
             t.t(`FeatureSignIn.fact4`),
             t.t(`FeatureSignIn.fact5`),
             t.t(`FeatureSignIn.fact6`),

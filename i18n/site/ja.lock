@@ -53,7 +53,7 @@ AdminTour.system	6725e7bbcd28f3a8
 AdminTour.systemText	d91cc14a172aa362
 AdminTour.title	1ff2227e32b041b9
 AdminTour.tokens	fa884c0e7a4a72f3
-AdminTour.tokensText	d5c75d80d224599e
+AdminTour.tokensText	b057956569422715
 AdminTour.transcriptEnglish	e0499ba0c745261e
 AdminTour.transcriptJump	f9c432d465c01a31
 AdminTour.transcriptTitle	e8a9d2dc6405499c
@@ -580,6 +580,7 @@ FeatureSignIn.fact5	3f3a1df4d1ad3905
 FeatureSignIn.fact6	8df58e5eff18b7ca
 FeatureSignIn.fact7	3a963371ee254b45
 FeatureSignIn.lead	c1f1ff2675820db7
+FeatureSignIn.mcp	4d6fba65b0d26e45
 FeatureSignIn.nav	1149809719f05a60
 FeatureSignIn.title	e9d3d56a1e0a0283
 FeatureTeams.alt	83cd8513adc53a7a
