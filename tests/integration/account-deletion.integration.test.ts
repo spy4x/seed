@@ -623,7 +623,7 @@ Deno.test("deleting one's own account", async (t) => {
         }
         expect(await state()).toEqual({ request: id, live: false, restores: 0 })
 
-        // The new password signs in, owade the code and restores nothing on its own.
+        // The new password signs in, owes the code and restores nothing on its own.
         const response = await app.request("/sign-in", {
           body: { login: "wade@example.com", password },
         })
