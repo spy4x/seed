@@ -1,12 +1,17 @@
 import type postgres from "postgres"
+import { enqueueJob } from "../jobs/jobs.ts"
+import { FEEDBACK_REPLY_MAIL_JOB } from "../jobs/feedback-reply-mail.ts"
+import { replyAddress } from "./reply-address.ts"
 import {
   ADMIN_FEEDBACK_PAGE_SIZE,
   type AdminFeedbackItem,
   type AdminFeedbackListResponse,
+  type AdminFeedbackReply,
   FEEDBACK_AUDIT_KINDS,
   FEEDBACK_ENTITY,
   FeedbackError,
   type FeedbackFields,
+  type FeedbackReplyRequest,
   type FeedbackStatus,
 } from "@domain/feedback"
 
@@ -26,13 +31,42 @@ interface ListRow extends FeedbackFields {
   firstName: string | null
   lastName: string | null
   email: string | null
+  replyTo: string | null
   total: number
+}
+
+/** One reply as Postgres answers it. */
+interface ReplyRow {
+  id: string
+  feedbackId: string
+  message: string
+  createdAt: Date
+  sentAt: Date | null
+  sentBy: number | null
+  firstName: string | null
+  lastName: string | null
+  email: string | null
 }
 
 /** The sign-in method whose subject is an address, as the people list reads it. */
 const PASSWORD_METHOD = `password`
 
-function toItem(row: ListRow): AdminFeedbackItem {
+/** A person's first and last name, or `null` for none set. */
+function nameOf(row: { firstName: string | null; lastName: string | null }): string | null {
+  return `${row.firstName ?? ``} ${row.lastName ?? ``}`.trim() || null
+}
+
+function toReply(row: ReplyRow): AdminFeedbackReply {
+  return {
+    id: row.id,
+    message: row.message,
+    createdAt: row.createdAt.toISOString(),
+    sentAt: row.sentAt?.toISOString() ?? null,
+    sender: row.sentBy === null ? null : { name: nameOf(row), email: row.email },
+  }
+}
+
+function toItem(row: ListRow, replies: readonly ReplyRow[]): AdminFeedbackItem {
   return {
     id: row.id,
     message: row.message,
@@ -41,11 +75,9 @@ function toItem(row: ListRow): AdminFeedbackItem {
     page: row.page,
     createdAt: row.createdAt.toISOString(),
     doneAt: row.doneAt?.toISOString() ?? null,
-    sender: {
-      id: row.userId,
-      name: `${row.firstName ?? ``} ${row.lastName ?? ``}`.trim() || null,
-      email: row.email,
-    },
+    sender: { id: row.userId, name: nameOf(row), email: row.email },
+    replyTo: row.replyTo,
+    replies: replies.filter((reply) => reply.feedbackId === row.id).map(toReply),
   }
 }
 
@@ -53,6 +85,7 @@ function toItem(row: ListRow): AdminFeedbackItem {
  * Feedback's reads and writes. {@link add} is the sender's; the rest are the admin app's, which
  * check no role: only the operator area calls them, behind its gate. A mark writes the change and
  * the operator's audit row in one transaction, and a mark that changes nothing writes neither.
+ * A reply writes its row, the audit row and the mail's job the same way.
  */
 export class PostgresFeedback {
   constructor(private readonly sql: postgres.Sql) {}
@@ -68,8 +101,9 @@ export class PostgresFeedback {
   }
 
   /**
-   * One page of `status`, newest first, with its sender and how many there are in all. With
-   * `seededOnly`, the public demo's administrator sees only messages the seed wrote (docs/demo.md).
+   * One page of `status`, newest first, with its sender, its replies and how many there are in all.
+   * With `seededOnly`, the public demo's administrator sees only messages the seed wrote
+   * (docs/demo.md).
    */
   async list(
     status: FeedbackStatus,
@@ -78,7 +112,8 @@ export class PostgresFeedback {
   ): Promise<AdminFeedbackListResponse> {
     const rows = await this.sql<ListRow[]>`
       SELECT f.id, f.message, f.rating, f.may_quote, f.page, f.created_at, f.done_at, f.user_id,
-        u.first_name, u.last_name, e.email, COUNT(*) OVER ()::int AS total
+        u.first_name, u.last_name, e.email, ${replyAddress(this.sql)} AS reply_to,
+        COUNT(*) OVER ()::int AS total
       ${this.shown(status, seededOnly)}
       ORDER BY f.created_at DESC, f.id DESC
       LIMIT ${ADMIN_FEEDBACK_PAGE_SIZE} OFFSET ${(page - 1) * ADMIN_FEEDBACK_PAGE_SIZE}
@@ -86,7 +121,23 @@ export class PostgresFeedback {
     // A page past the last has no row to carry the count, so it is counted apart, for the admin app
     // to show the last page instead.
     const total = rows[0]?.total ?? (page === 1 ? 0 : await this.count(status, seededOnly))
-    return { items: rows.map(toItem), status, page, pageSize: ADMIN_FEEDBACK_PAGE_SIZE, total }
+    const replies = await this.replies(rows.map((row) => row.id))
+    const items = rows.map((row) => toItem(row, replies))
+    return { items, status, page, pageSize: ADMIN_FEEDBACK_PAGE_SIZE, total }
+  }
+
+  /** The replies to the listed items, oldest first, each with the operator who sent it. */
+  private async replies(feedbackIds: readonly string[]): Promise<ReplyRow[]> {
+    if (feedbackIds.length === 0) return []
+    return await this.sql<ReplyRow[]>`
+      SELECT r.id, r.feedback_id, r.message, r.created_at, r.sent_at, r.sent_by, u.first_name,
+        u.last_name, e.email
+      FROM feedback_replies r
+      LEFT JOIN users u ON u.id = r.sent_by
+      ${this.joinAddress(this.sql`r.sent_by`)}
+      WHERE r.feedback_id IN ${this.sql(feedbackIds)}
+      ORDER BY r.created_at, r.id
+    `
   }
 
   /** Count only the items this administrator can see. */
@@ -102,16 +153,68 @@ export class PostgresFeedback {
     return this.sql`
       FROM feedback f
       JOIN users u ON u.id = f.user_id
-      LEFT JOIN LATERAL (
-        SELECT COALESCE(k.email, CASE WHEN k.method = ${PASSWORD_METHOD} THEN k.subject END) AS email
-        FROM auth_keys k
-        WHERE k.user_id = f.user_id
-        ORDER BY (k.method = ${PASSWORD_METHOD}) DESC, k.email IS NULL, k.id
-        LIMIT 1
-      ) e ON true
+      ${this.joinAddress(this.sql`f.user_id`)}
       WHERE (f.done_at IS NULL) = ${status === `new`}
         AND (${!seededOnly} OR f.seeded)
     `
+  }
+
+  /** Joins `e.email`, the address the account in `userId` signs in with, proven or not. */
+  private joinAddress(userId: postgres.Fragment) {
+    return this.sql`
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(k.email, CASE WHEN k.method = ${PASSWORD_METHOD} THEN k.subject END) AS email
+        FROM auth_keys k
+        WHERE k.user_id = ${userId}
+        ORDER BY (k.method = ${PASSWORD_METHOD}) DESC, k.email IS NULL, k.id
+        LIMIT 1
+      ) e ON true
+    `
+  }
+
+  /**
+   * Stores an operator's reply to the item and queues its mail. A reply sent again with the same id
+   * to the same item changes nothing, so a retry never mails twice. Throws `FEEDBACK_NOT_FOUND`
+   * for an unknown item, `FEEDBACK_NO_ADDRESS` when its sender has no proven address, and
+   * `FEEDBACK_REPLY_ID_TAKEN` when the id is a reply to another item.
+   */
+  async reply(id: string, reply: FeedbackReplyRequest, actor: FeedbackActor): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      // The lock keeps the item from being deleted before the reply's row refers to it.
+      const [item] = await tx<{ replyTo: string | null }[]>`
+        SELECT ${replyAddress(tx)} AS reply_to FROM feedback f WHERE f.id = ${id} FOR KEY SHARE
+      `
+      if (!item) throw new FeedbackError(`FEEDBACK_NOT_FOUND`, `This feedback does not exist.`)
+      const [stored] = await tx`
+        INSERT INTO feedback_replies (id, feedback_id, message, sent_by)
+        VALUES (${reply.id}, ${id}, ${reply.message}, ${actor.userId})
+        ON CONFLICT (id) DO NOTHING RETURNING id
+      `
+      if (!stored) {
+        const [same] = await tx`
+          SELECT 1 FROM feedback_replies WHERE id = ${reply.id} AND feedback_id = ${id}
+        `
+        if (same) return
+        throw new FeedbackError(
+          `FEEDBACK_REPLY_ID_TAKEN`,
+          `This id is already a reply to other feedback.`,
+        )
+      }
+      if (item.replyTo === null) {
+        throw new FeedbackError(
+          `FEEDBACK_NO_ADDRESS`,
+          `This person has no confirmed email address to reply to.`,
+        )
+      }
+      await tx`
+        INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id)
+        VALUES (
+          ${FEEDBACK_AUDIT_KINDS.replied}, ${actor.userId}, ${actor.requestId},
+          ${FEEDBACK_ENTITY}, ${id}
+        )
+      `
+      await enqueueJob(tx, FEEDBACK_REPLY_MAIL_JOB, reply.id, { inMs: 0 })
+    })
   }
 
   /**

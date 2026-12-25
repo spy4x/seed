@@ -114,6 +114,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "これはデモ用の管理者アカウントです。管理画面からログインしてください。",
   "Reason.DEMO_REFUSED": "公開デモの管理者アカウントではこの操作はできません。",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "このユーザーには、返信先となる確認済みのメールアドレスがありません。",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "返信を送信できませんでした。本文をコピーし、ページを再読み込みしてから、もう一度お試しください。",
   "Reason.FEEDBACK_NOT_FOUND": "このフィードバックはもう存在しません。",
   "Reason.FEEDBACK_RATE_LIMITED":
     "今日はたくさんのフィードバックを送信しました。明日もう一度お試しください。",

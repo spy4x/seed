@@ -151,6 +151,9 @@ export default {
     "Le forfait {plan} de « {group} » vous est offert, et cette offre se termine le <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "Le groupe reviendra ensuite à son propre forfait : le forfait Gratuit, sauf si vous vous abonnez sur la page du groupe.",
+  "FeedbackReplyMail.subject": "Réponse à votre retour sur {host}",
+  "FeedbackReplyMail.intro": "Voici notre réponse au retour que vous avez envoyé depuis {host} :",
+  "FeedbackReplyMail.yours": "Vous avez écrit :",
   "SubscriberConfirmMail.subject": "Confirmez votre abonnement à {host}",
   "SubscriberConfirmMail.asked":
     "Quelqu’un a inscrit cette adresse e-mail pour recevoir les nouvelles de {host}.",
