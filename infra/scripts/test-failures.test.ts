@@ -88,6 +88,19 @@ Deno.test(`a missing module lists the file that imports it`, () => {
   expect(listed(ran(output))).toEqual([`a/load.test.ts`])
 })
 
+for (
+  const error of [
+    `SyntaxError: Expression expected`,
+    `Import "nope" not a dependency\n  hint: If you want to use the npm package`,
+    `JSR package not found: @nope/none`,
+  ]
+) {
+  Deno.test(`a file that cannot load is listed: ${error.split(`\n`)[0]}`, () => {
+    const output = `error: ${error}\n    at file:///repo/a/load.test.ts:1:10\n`
+    expect(listed(ran(output))).toEqual([`a/load.test.ts`])
+  })
+}
+
 const KILLED = `------- output -------
 ./a/x.test.ts => printed ... FAILED (1ms)
 ----- output end -----

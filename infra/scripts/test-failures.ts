@@ -22,12 +22,13 @@ function section(lines: string[]): string[] | undefined {
   }
 }
 
+/** The line of an error that stops a group before any test runs. */
+const LOAD_ERROR =
+  /^error: (Type checking failed\.|Module not found |JSR package not found: |SyntaxError: |Import ")/
+
 /** The files under `cwd` that Deno named when it could not load or type check the group. */
 function unloaded(lines: string[], cwd: string): string[] {
-  const failed = lines.some((line) =>
-    line === `error: Type checking failed.` || line.startsWith(`error: Module not found `)
-  )
-  if (!failed) return []
+  if (!lines.some((line) => LOAD_ERROR.test(line))) return []
   const root = `${toFileUrl(cwd).href}/`
   const files = lines.flatMap((line) => {
     const file = line.match(/^\s+at (file:.*):\d+:\d+$/)?.[1]
