@@ -10,8 +10,7 @@ or connect to it without one, by your approval: [Connect an AI assistant](mcp.md
 ## Quick start
 
 1. In the app, open **Profile → API tokens and apps** and press **New token**. Pick the group,
-   the access
-   and how long it lasts, enter your password and press **Create token**.
+   the access and how long it lasts, enter your password and press **Create token**.
 2. Copy the token. It is shown once.
 3. Find the group's id: open the group in the app. The address reads `/groups/<group-id>/…`, and
    the id is the part right after `/groups/`.
@@ -53,8 +52,7 @@ The answer is the first page of notes:
 - Send it only in the `Authorization` header. Never put it in an address, a query string, code you
   commit, a chat or a support ticket. Nobody from the service will ask you for it.
 - If a token leaks, revoke it in **Profile → API tokens and apps**. It stops working at once.
-  Then create a
-  new one.
+  Then create a new one.
 
 ## Your token
 

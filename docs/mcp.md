@@ -39,7 +39,7 @@ the first stops working. Connecting the same account again replaces its earlier 
 Gemini asks for a Client ID and a Client secret as well as the address. You create both in the app,
 under **Profile → API tokens and apps → Connect an app**. Your app must be on the internet, on
 `https`, and your account needs a password. Keep Gemini's dialog open in its own tab: you copy one
-value from it and three into it.
+value from it and three into it. We have not tried these steps in Gemini yet.
 
 1. **Server address.** Copy it from "Connect an app" into Gemini's dialog.
 2. **Client ID.** Gemini's dialog shows a redirect address, on the host
@@ -50,8 +50,7 @@ value from it and three into it.
 4. Connect in Gemini. The approval page opens: check that it sends you back to
    `oauth-redirect.googleusercontent.com`, choose the group and the access, type your password and
    choose **Approve access**.
-5. Go back to the first Gemini tab and press **Connect** there. This step is reported by people who
-   use Gemini; we have not verified it ourselves.
+5. Go back to the first Gemini tab and press **Connect** there, as people who use Gemini report.
 
 Gemini then appears among your tokens under the name you typed. Its credentials are listed below
 them, under "App credentials". Deleting the credentials disconnects Gemini at once. Revoking the
