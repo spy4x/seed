@@ -376,6 +376,11 @@ function BlogVideoView(
         onUpload={(asset, file) => void state.upload(kind, asset, file)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}
+        edits={current ? state.edits() : null}
+        changesError={page.changesError}
+        onEdits={state.editTranscript}
+        onRequestChanges={() => void state.requestChanges()}
+        onCancelRequest={() => void state.cancelRequest()}
         fileUrl={state.fileUrl}
         navigate={context.navigate}
       />
