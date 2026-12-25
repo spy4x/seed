@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 /**
- * Every date and time the apps and `libs/ui` show goes through the one formatter (#163): ts-libs
+ * Every date and time the apps and `libs/ui` show goes through the one formatter: ts-libs
  * `createFormatters` (`@spy4x/time/format`), handed to the screens by preact-components'
  * `FormatContext` (`@spy4x/preact-ui/format`). It follows the person's region format, time zone and
  * clock. A direct `toLocaleString()`, `toLocaleDateString()`, `toLocaleTimeString()` or

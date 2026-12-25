@@ -38,11 +38,32 @@ blocked, deleted or added to the group since signing in is refused with 403 and 
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
 
+Below its history, a group's page lists its [referrals](billing.md#referrals): the group whose link
+brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
+it signed up and its status. Pending is the only status until the rewards land
+([#1418](https://github.com/spy4x/seed/issues/1418)). For a group without a subscription, open its
+page in Groups to see the same referral details.
+
 ## Give a paid plan free
 
 A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a
 support case. While it lasts, every plan check (limits, features, the Billing tab) reads the gift's
-plan. The admin API offers it; its page in the admin panel is not built yet.
+plan.
+
+In the admin panel, open the group's page: it shows the active gift (its plan, reason, the operator
+who gave it and its end date). The badge shows the gift's plan while it remains a group plan in
+the catalog. Otherwise it shows the group's underlying plan. The "More actions" menu
+offers:
+
+- **Give the paid plan free**, to a supervisor or above, when the group has no gift and no
+  subscription Stripe may still charge. Pick the plan (preselected when the catalog has one paid
+  plan), say why, and optionally choose an end date: the gift stops when that day starts in your
+  time zone.
+- **End the gift**, to any operator, after a confirmation, with an optional note.
+
+Neither is offered on a group in the trash, to an operator who owns or belongs to the group, or
+when billing is off. The public demo account can see gifts but cannot give or end them. The panel
+keeps both actions hidden until it can rule out that account. The panel calls the routes below.
 
 | Route                                   | What it does                                      | Who                  |
 | --------------------------------------- | ------------------------------------------------- | -------------------- |
@@ -50,9 +71,10 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 | `POST /admin/billing/:groupId/gift`     | Gives a paid plan, with a reason and an end date. | Supervisor and above |
 | `POST /admin/billing/:groupId/end-gift` | Ends the active gift now, with an optional note.  | Any operator         |
 
-- A gift needs a paid plan from the catalog and a reason of up to 200 characters. The end date is
-  optional, in the future, and at most 10 years away. Without one, the gift lasts until an operator
-  ends it.
+- A gift needs a paid group plan from the catalog
+  ([who pays for a plan](billing-plans.md#who-pays-for-a-plan)) and a reason of up to 200
+  characters. The end date is optional, in the future, and at most 10 years away. Without one, the
+  gift lasts until an operator ends it.
 - A group with a subscription that is not cancelled gets no gift (409): Stripe may still charge it.
   Cancel the group's subscription first. A group with an active gift gets no second one (409): end
   the first.
@@ -73,6 +95,9 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
   the rows that open Stripe (card, invoices). Once the gift ends, the tab offers checkout again.
   A checkout asked for anyway, from a stale page or over the API, is refused with 409
   `GIFTED_PLAN`, and the owner's trial stays unused.
+- A gift does not stop a checkout the owner already opened: the gift is checked only when the
+  checkout is opened. If they then pay, the group has the gift and a subscription Stripe charges.
+  The operator cancels the subscription or ends the gift. This is a known rare case, accepted.
 - Both actions write the audit log, a retry with the same key acts once, a duplicate sent while the
   first try is still running is refused, and an operator who owns or belongs to the group is
   refused, as for the actions above. The write itself reads the operator's role, block and
@@ -101,8 +126,11 @@ A Stripe customer holds the card, name, address and invoices of the owner who ch
 cannot move a subscription to another customer. So a transfer never gives the new owner the old
 owner's customer, and never charges the old owner's card again without their say:
 
-1. **A subscription that still renews blocks the transfer:** 409 `SUBSCRIPTION_RENEWS`. The owner
-   cancels it in the portal first, at the end of the paid period.
+1. **A subscription that still renews is cancelled at the end of its paid period.** The transfer
+   goes through and queues the worker's job `billing.handover-cancel`, which asks Stripe for the
+   cancel and retries with backoff while Stripe fails; Stripe's webhook then records it. A job the
+   worker gave up on leaves the subscription renewing: cancel it at its period's end in Stripe by
+   hand. The Jobs module refuses to cancel a waiting run of this job.
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
    or the old one. No later event of that customer takes the group back.
 3. **The group keeps its plan until the paid period ends.** Nothing is charged, and no seats change.

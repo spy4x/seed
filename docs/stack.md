@@ -55,17 +55,18 @@ Defined in `infra/compose/`:
   them as down while they are off. vmagent is not in this profile, so `host-monitoring` goes with
   `monitoring` or `telemetry`; alone it starts exporters nothing reads.
 - Images are pinned to a version tag, and PgBouncer's to a digest too, since every query passes
-  through it, as is GlitchTip's, which runs its own migrations on start; change a pin on purpose, not by a moving `latest`. The one moving tag is the nginx
-  base of the SPA and admin images (`nginx-unprivileged:stable-alpine`).
+  through it, as is GlitchTip's, which runs its own migrations on start; change a pin on purpose,
+  not by a moving `latest`. The one moving tag is the nginx base of the SPA and admin images
+  (`nginx-unprivileged:stable-alpine`).
 - Traefik router, service and middleware names all end in `-${PROJECT}`.
 
 ## Optional parts
 
 Seed needs only Postgres, PgBouncer, Valkey, the migration, the API, the worker and the SPA, the
 must-haves; production adds the one-shot `sourcemaps` upload, which does nothing until it is set
-up ("Source maps" below). Every other part has up to three modes, picked in the env file alone: **bundled**
-(this project runs it), **external** (the project uses an instance elsewhere, such as a stack
-shared by several projects on the host) and **off** (nothing of it runs and nothing retries).
+up ("Source maps" below). Every other part has up to three modes, picked in the env file alone:
+**bundled** (this project runs it), **external** (the project uses an instance elsewhere, such as a
+stack shared by several projects on the host) and **off** (nothing of it runs and nothing retries).
 
 | Part | Bundled | External | Off |
 | ---- | ------- | -------- | --- |
@@ -154,10 +155,10 @@ Prometheus names, and its `-remoteWrite.label=project=${PROJECT}` adds the `proj
 client chooses the HTTP method Deno records, so vmagent folds every non-standard method into
 `_OTHER` (`infra/configs/vmagent-relabel.yml`) and a client cannot create series at will; Deno
 itself keeps at most 2,000 label sets per metric per process, and after that new combinations go
-to an `otel_metric_overflow` series until the process restarts. Traces are off (`OTEL_TRACES_SAMPLER=always_off`)
-because Seed ships no trace store, and Deno's OTLP logs are off (`OTEL_DENO_CONSOLE=ignore`)
-because Vector already ships standard output to VictoriaLogs. `OTEL_DENO=false` turns all of it off.
-With `APP_RUNTIME` `node` or `bun` nothing is sent.
+to an `otel_metric_overflow` series until the process restarts. Traces are off
+(`OTEL_TRACES_SAMPLER=always_off`) because Seed ships no trace store, and Deno's OTLP logs are off
+(`OTEL_DENO_CONSOLE=ignore`) because Vector already ships standard output to VictoriaLogs.
+`OTEL_DENO=false` turns all of it off. With `APP_RUNTIME` `node` or `bun` nothing is sent.
 
 The env file alone picks one of three modes. The shippers are vmagent, Vector, Vector's socket
 proxy and the Postgres exporter; each is in both the `telemetry` and the `monitoring` profile.
@@ -166,11 +167,12 @@ proxy and the Postgres exporter; each is in both the `telemetry` and the `monito
 and `VM_REMOTE_WRITE_URL` and `VLOGS_URL` are empty. Compose then runs the shippers and
 VictoriaMetrics, VictoriaLogs, Grafana, vmalert and Alertmanager, and vmagent and Vector send to
 them. Grafana is on
-`127.0.0.1:3000` of the machine, with no public address (docs/operator-access.md, "Admin consoles"; user
-`admin`, password: the value of `GRAFANA_PASS` in the env file), with both data sources already
-there (`infra/configs/grafana-datasources.yml`); it downloads the VictoriaLogs data source plugin, at the
-version pinned in the Compose file, at its first start. Both databases keep 14 days, under
-`.volumes/victoriametrics` and `.volumes/victorialogs`.
+`127.0.0.1:3000` of the machine, with no public address (docs/operator-access.md, "Admin consoles";
+user `admin`, password: the value of `GRAFANA_PASS` in the env file), with both data sources already
+there (`infra/configs/grafana-datasources.yml`); it downloads the VictoriaLogs data source plugin,
+at the version pinned in the Compose file, at its first start. Both databases keep 14 days, under
+`.volumes/victoriametrics` and `.volumes/victorialogs`. They write new data to disk once a minute,
+so an unclean kill loses up to about two minutes of it.
 
 **External**: put `telemetry` in `COMPOSE_PROFILES` instead of `monitoring` and name the other
 server:
@@ -202,8 +204,9 @@ are then the other server's.
 **Off**: leave both `monitoring` and `telemetry` out of `COMPOSE_PROFILES`. None of these
 containers starts, nothing is collected and nothing retries. Deno's export finds no vmagent and
 drops its metrics silently, so `OTEL_DENO=false` is optional here. The six addresses and passwords,
-`MONITORING_NETWORK` and `VLOGS_SHIP` are not read. A project that ran another mode before removes the running ones once, as above, adding
-`vmagent vector socket-proxy postgres-prometheus-exporter` to the list.
+`MONITORING_NETWORK` and `VLOGS_SHIP` are not read. A project that ran another mode before removes
+the running ones once, as above, adding `vmagent vector socket-proxy postgres-prometheus-exporter`
+to the list.
 
 A project with `telemetry` but without the two addresses still runs: vmagent and Vector keep
 trying the bundled addresses, which do not exist, and nothing is stored.
@@ -343,7 +346,8 @@ It has no Linux capability and cannot gain one (`cap_drop: [ALL]`, `no-new-privi
 its file system is read-only. It runs as root, because the socket belongs to root and the number
 of its group differs from host to host; without capabilities, root opens the socket as its owner
 and can do little else. SELinux labelling is off for it (`label=disable`), as the socket has no
-label a container may use. Vector keeps the same limits, and still runs as root.
+label a container may use. Vector keeps the same limits, and runs as root in production and as the
+checkout's user (`DEV_USER`) in development, so it can read its config files.
 
 Not behind the proxy: Traefik (`infra/compose/compose.proxy.yml`) mounts the socket itself to
 read the containers' labels, and with the `host-monitoring` profile the two host exporters mount
@@ -412,7 +416,8 @@ app only needs a DSN.
 envelope format, about 270 lines and no dependency, instead of the 30 KB `@sentry/browser`.
 
 - The SPA reports `error` and `unhandledrejection` events and the errors its `ErrorBoundary`
-  catches (`libs/platform/error-reporting.ts`). The MPA's client scripts (`apps/mpa/islands/`) report no errors.
+  catches (`libs/platform/error-reporting.ts`). The MPA's client scripts (`apps/mpa/islands/`)
+  report no errors.
 - The API's base middleware (`applyBaseMiddleware` from `@spy4x/server/request-log/base-middleware`)
   logs and reports every error answered with status 500 or more, with the request id, the method and
   the path. That includes an error a route's own `onError` answered; the answer is unchanged. It
@@ -446,9 +451,9 @@ has an env file, set them by hand. The profile runs:
   when they are missing and sets the user's password from `GLITCHTIP_DB_PASS` on every start
   (`infra/configs/glitchtip-db.sql`).
 - `errors`, GlitchTip 7 pinned by digest: one process serves the site, takes the events and runs the
-  background jobs. It runs its own migrations on start, keeps its queue in Valkey database 1 (the app
-  uses 0), and opens at most 4 Postgres connections. Sign-up, new organizations and uptime checks
-  are off: Gatus watches uptime.
+  background jobs. It runs its own migrations on start, keeps its queue in Valkey database 1 (the
+  app uses 0), and opens at most 4 Postgres connections. Sign-up, new organizations and uptime
+  checks are off: Gatus watches uptime.
 
 `deno task errors:setup` signs nothing in and opens no port: it runs
 `infra/configs/glitchtip-setup.py` inside the `errors` container. That makes the superuser
@@ -457,8 +462,8 @@ has an env file, set them by hand. The profile runs:
 `ERROR_REPORT_DSN` and `SPA_ERROR_REPORT_DSN` into `infra/envs/.env` while they are empty, and keeps
 a value someone set. A second run changes nothing. The API's DSN names the container
 (`http://…@<PROJECT>-errors:8000/1`), so the API reports over the project's own network; the SPA's
-names `ERRORS_DOMAIN`. Apply the DSNs with `deno task compose up -d`. On a server, run the task in the
-deployed checkout, then copy the two lines into `infra/envs/.env.prod`: the next
+names `ERRORS_DOMAIN`. Apply the DSNs with `deno task compose up -d`. On a server, run the task in
+the deployed checkout, then copy the two lines into `infra/envs/.env.prod`: the next
 `deno task deploy` replaces the server's env file with it.
 
 Not bundled: email (GlitchTip sends no alert mail until you set its `EMAIL_URL`), and GlitchTip's
@@ -531,9 +536,12 @@ vertical, through per-service resource limits.
 
 CI is Woodpecker: `.woodpecker/ci.yml` on every pull request, push to `main`, version tag and
 nightly cron run on `main`, and the browser steps in `.woodpecker/ci-browser.yml`, at the same
-time, on all of them but a push to `main`. Their steps are listed once, in [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also
-publishes the images (`.woodpecker/release.yml`). A product can deploy every push to `main`
-(`.woodpecker/deploy.yml.example`).
+time, on all of them but a push to `main`. Their steps are listed once, in
+[woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also publishes the images
+(`.woodpecker/release.yml`). A product can deploy every push to `main`
+(`.woodpecker/deploy.yml.example`). A weekly cron scans the images for CVEs
+(`.woodpecker/image-scan.yml`). In Seed's own repository, a pull request's `browser` and
+`e2e-smoke` run in GitHub Actions instead (`.github/workflows/browser.yml`).
 
 ## Conventions worth keeping
 

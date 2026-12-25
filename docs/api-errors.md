@@ -33,6 +33,10 @@ You need:
 | `details`   | no     | JSON a client acts on, such as the plan a refusal names                       |
 | `requestId` | no     | The request log's id, to find this request in the logs                        |
 
+An OAuth refusal on `/token` and `/revoke` (`apps/api/routes/mcp-oauth.ts`) has OAuth's shape
+instead, `{ "error", "error_description" }`, because an OAuth client reads no other. A 429 or a 500
+there keeps the body above.
+
 Nothing else rides in the body. `apiErrorBodySchema` in `libs/domain/errors` is closed, and the
 API tests read every error through it (`apps/api/_testing/api-error.ts`).
 
@@ -60,8 +64,8 @@ A route that keeps an older status, such as 402 for a plan refusal, passes it be
 
 ## Reasons
 
-`ErrorReason` (`libs/domain/errors/+lib.ts`) is the closed union of every feature's error codes,
-such as `NoteErrorCode` and `GroupErrorCode`. It also holds the API's own few
+`ErrorReason` (`libs/domain/errors/+lib.ts`) is the closed union of every feature's error codes.
+They come from types such as `NoteErrorCode` and `GroupErrorCode`. It also holds the API's own few
 (`API_ERROR_REASONS`). The compiler refuses a reason that is not on it.
 
 A refusal of the shared middleware has no reason: a session guard, the `Origin` check or a rate
@@ -81,8 +85,12 @@ over REST or the socket, is refused with that reason.
 A schema's errors come from `fieldErrors` in `@spy4x/validation`, never from arktype's `.summary`.
 The `errors` catalog (`i18n/errors/en.ts`, `Field.*`) has a sentence for each code.
 
-`values` holds the rule: `rule`, `exclusive`, or `min` and `max` for a range. For
-`unknownLanguage` it holds the language tag the request sent.
+`values` holds the rule:
+
+- `rule` or `exclusive`;
+- `min` and `max`, for a range.
+
+For `unknownLanguage` it holds the language tag the request sent.
 
 ## Build one
 

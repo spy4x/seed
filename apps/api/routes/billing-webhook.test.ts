@@ -163,6 +163,35 @@ describe("the billing webhook", () => {
     expect(logged).toEqual(["warn: billing event bills a price no plan maps to"])
   })
 
+  it("logs a purchase that names no group of this app as a warning and answers 200", async () => {
+    const event: BillingEvent = {
+      id: "evt_purchase",
+      type: BillingEventType.PurchaseCompleted,
+      occurredAt: new Date("2026-12-01T10:00:00Z"),
+      purchase: {
+        checkoutId: "cs_1",
+        productId: "credits",
+        quantity: 1,
+        customerId: null,
+        paymentId: "pi_1",
+        reference: null,
+        amount: 500,
+        currency: "eur",
+        decimals: 2,
+      },
+    }
+    const { logged, details, post } = webhook({
+      apply: () => Promise.resolve("ignored"),
+      provider: (fake) => ({ ...fake, parseEvent: () => Promise.resolve({ ok: true, event }) }),
+    })
+
+    const response = await post("{}", "t=1,v1=unchecked")
+
+    expect(response.status).toBe(200)
+    expect(logged).toEqual(["warn: billing purchase names no group"])
+    expect(details).toEqual([{ eventId: "evt_purchase", checkoutId: "cs_1" }])
+  })
+
   describe("re-reading the subscription from the provider", () => {
     const statusOf = (event: BillingEvent) => "subscription" in event && event.subscription.status
     const read = (answer: BillingProvider["readSubscription"]) =>

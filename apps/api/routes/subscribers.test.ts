@@ -301,6 +301,22 @@ describe(`POST /api/subscribers`, () => {
     )
   })
 
+  it(`spends none of the site's hourly share on an address over its own budget`, async () => {
+    const { app, confirmMails } = buildApp()
+    // One address asks as often as the whole site may mail, then as many strangers ask once each.
+    const emails = [
+      ...Array.from({ length: SUBSCRIBE_MAILS_SITE_WIDE }, () => `ada@example.com`),
+      ...Array.from({ length: SUBSCRIBE_MAILS_SITE_WIDE }, (_, n) => `stranger${n}@example.com`),
+    ]
+    for (const [attempt, email] of emails.entries()) {
+      const headers = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.${attempt + 1}` }
+      await subscribe(app, { email, list: `news` }, headers)
+    }
+
+    const toStrangers = confirmMails.filter(([, email]) => email !== `ada@example.com`)
+    expect(toStrangers.length).toBe(SUBSCRIBE_MAILS_SITE_WIDE - SUBSCRIBE_MAILS_PER_RECIPIENT)
+  })
+
   it(`warns in the log, without an address, when the site's last confirm mail of the hour is queued`, async () => {
     const { app, confirmMails, logged } = buildApp()
     const logAfter: number[] = []

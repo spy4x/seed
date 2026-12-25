@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import {
   DEFAULT_PREFERENCES,
+  intlLanguageTag,
   LANGUAGES,
   type Preferences,
   preferencesDefinition,
@@ -134,3 +135,11 @@ Deno.test(`preferences: refuses a language off the list, so it can never pick a 
     expect(Object.keys(result.error.errors)).toEqual([`language`])
   }
 })
+
+for (
+  const [language, tag] of [[`zh-CN`, `zh-Hans`], [`de`, `de`], [`pt-BR`, `pt-BR`]] as const
+) {
+  Deno.test(`intlLanguageTag: reads ${language} as ${tag}`, () => {
+    expect(intlLanguageTag(language)).toBe(tag)
+  })
+}

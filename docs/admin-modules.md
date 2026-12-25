@@ -17,6 +17,14 @@ Two registries list the same ids in the same order, the rail's order. A test on 
 them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin/+routes.test.ts`.
 `apps/api/routes/admin/registry.test.ts` checks which API modules each switch leaves in or out.
 
+`mountAdminArea` (`apps/api/routes/admin/mount.ts`) mounts every route under `/api/admin`: first the
+video upload routes and the operator MCP server, which take a token, then the modules and the other
+session routes. The earliest route that matches a request answers it, so a new route can take over
+the address of another. `apps/api/routes/admin/mount.test.ts` fails when one does and names both.
+It does not report a fixed address registered before a plain parameter, such as `/users/export.csv`
+before `/users/:id`, because that is usually meant. Write a parameter's fixed values into the route,
+as in `:asset{captions|thumbnail}`, and the test checks each of them.
+
 | Id              | Pages                                                       | API under `/api/admin` |
 | --------------- | ----------------------------------------------------------- | ---------------------- |
 | `dashboard`     | `/`                                                         | `GET /stats`           |
@@ -28,11 +36,12 @@ them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin
 | `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id`, `/blog/comments` | `/blog/*`              |
 | `contact-links` | `/contact-links`, `/contact-links/new`, `/contact-links/:id` | `/contact-links*`      |
 | `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id`, `/catalog/sources` and `/:id` | `/catalog*`, `GET /website-stats/items/:id` |
+| `feedback`      | `/feedback`                                                 | `/feedback*`           |
 | `audit`         | `/audit`                                                    | `/audit*`              |
 | `jobs`          | `/jobs`, `/jobs/:id`                                        | `/jobs*`               |
 | `imports`       | `/imports`                                                  | `GET /imports`         |
 | `system`        | `/system`                                                   | `/system*`             |
-| `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new` | `/api-tokens*`, `/blog/upload-tokens*`, `/operator-tokens*` |
+| `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new`, `/api-tokens/apps` | `/api-tokens*`, `/app-credentials*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
 The `api-tokens` module also adds three tabs to a person's page: API tokens, Devices and
 Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload tokens page
@@ -40,7 +49,10 @@ Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload to
 tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`. Its
 operator tokens page (`/api-tokens/operator`, from the same menu) does the same for the tokens of
 [operator-access.md](operator-access.md#operator-tokens), whose API is
-`/api/admin/operator-tokens`; that API is a core route, served outside any module.
+`/api/admin/operator-tokens`; that API is a core route, served outside any module. Its app
+credentials page (`/api-tokens/apps`, from the same menu) lists the
+[credentials people created for an app](token-api.md#credentials-for-an-app), without any secret,
+and deletes them after a confirmation through `/api/admin/app-credentials`.
 
 **Optional modules.** An optional module is on only when the product turns it on. Its API module
 has `enabled(context)`, and its admin module has `optional: true`. When it is off, its routes are
@@ -114,14 +126,21 @@ A module answers counts and account facts only, never a note's text or any other
 content.
 
 One exception helps the operator remove abusive content. A group's Files tab shows each file's name
-and the title of its note. The operator can open or download the file through the admin API, since
+and the title of its record (a note, or a product's own kind). The operator can open or
+download the file through the admin API, since
 the admin host's `img-src 'self'` cannot load the file store.
-With the notes off (`NOTES=false`), the group's file and overview widget routes are not mounted
-and answer 404, since every widget counts notes and the files tab is tied to the notes' module,
-whatever other attachment kind a product serves. `GET
-/api/admin/modules` lists the id `notes` only while they are on, so the admin app then asks for
-neither: the group page shows the member overview's empty card, no Files tab and no note or file
-counts (the tag count stays), and an address with `?tab=files` opens Members. The dashboard, the
+The group's file routes and Files tab follow the attachment kinds the API serves (the notes' kind
+and any a product registers), not the notes: they are mounted, and shown, while at least one kind is
+served, and `GET /api/admin/modules` lists the id `attachments` then. Each file row carries its
+record's title, whatever the kind. With the notes on, the kind is served, so nothing changes.
+
+With the notes off (`NOTES=false`), the group's overview widget route is not mounted and answers
+404, since every widget counts notes. `GET /api/admin/modules` lists the id `notes` only while they
+are on, so the admin app then asks for no widget: the group page shows the member overview's empty
+card and no note count (the tag count stays). With no other kind served, the file routes answer 404
+too, and the page shows no Files tab or file count, and an address with `?tab=files` opens Members;
+with a product's own kind served, the Files tab stays and lists that kind's files, which the
+operator can open, download and remove, audited as ever. The dashboard, the
 group list and the audit log's event filter leave the notes out too; the filter keeps the tag
 events. Until that list is read, the group page draws the note widgets as
 loading and asks for nothing of the notes, and every page draws as with the notes on.

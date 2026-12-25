@@ -180,7 +180,7 @@ export function AdminCatalogScreen(props: AdminCatalogScreenProps): JSX.Element 
   const { catalog, navigate } = props
   const t = useAdminText()
   return (
-    <div class="flex flex-col gap-8">
+    <div class="flex flex-col gap-4">
       <PageHeader
         title={t.t(`AdminCatalog.title`)}
         subtitle={catalog ? catalogSettingsLine(t, catalog.settings) : t.t(`AdminCatalog.subtitle`)}
@@ -287,7 +287,9 @@ function CatalogList(
   const categories = new Map(catalog.categories.map((category) => [category.id, category]))
   const languages = catalog.settings.languages
   const view = filterCatalogItems(catalog, filter)
-  const filtered = filter.query !== `` || filter.status !== null || filter.soldOut
+  const showSoldOut = view.counts.soldOut > 0 || filter.soldOut
+  /** The bar's Clear and the empty state's: the menus and the toggle go, the search stays. */
+  const clear = () => onFilter({ ...filter, status: null, soldOut: false })
   const t = useAdminText()
   const count = t.t(`AdminCatalog.count`, { count: view.items.length })
   const status = (value: CatalogItemStatus) => ({
@@ -314,14 +316,16 @@ function CatalogList(
             value: filter.status,
             onChange: (value) => onFilter({ ...filter, status: value as CatalogItemStatus | null }),
           }]}
-          toggles={[{
-            id: `sold-out`,
-            label: t.t(`AdminCatalog.chipSoldOut`, { count: view.counts.soldOut }),
-            pressed: filter.soldOut,
-            onChange: (soldOut) => onFilter({ ...filter, soldOut }),
-          }]}
-          togglesLabel={t.t(`AdminCatalog.stock`)}
-          onClear={() => onFilter({ ...filter, status: null, soldOut: false })}
+          {...showSoldOut && {
+            toggles: [{
+              id: `sold-out`,
+              label: t.t(`AdminCatalog.chipSoldOut`, { count: view.counts.soldOut }),
+              pressed: filter.soldOut,
+              onChange: (soldOut: boolean) => onFilter({ ...filter, soldOut }),
+            }],
+            togglesLabel: t.t(`AdminCatalog.stock`),
+          }}
+          onClear={clear}
           clearLabel={t.t(`AdminCatalog.clearFilters`)}
           count={<span data-e2e="catalog-count">{count}</span>}
         />
@@ -334,11 +338,11 @@ function CatalogList(
               headingLevel={2}
               title={t.t(`AdminCatalog.nothingTitle`)}
               description={t.t(`AdminCatalog.nothingText`)}
-              action={filtered && (
+              action={(filter.status !== null || filter.soldOut) && (
                 <Button
                   variant="ghost"
                   data-e2e="catalog-clear"
-                  onClick={() => onFilter(ADMIN_CATALOG_NO_FILTER)}
+                  onClick={clear}
                 >
                   {t.t(`AdminCatalog.clearFilters`)}
                 </Button>

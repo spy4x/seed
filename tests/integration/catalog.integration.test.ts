@@ -39,7 +39,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The catalog (#466) against a real Postgres with every migration applied: the admin's writes and
+ * The catalog against a real Postgres with every migration applied: the admin's writes and
  * their audit rows, the version check, retried creates, colours, sizes and sold-out sizes, photos
  * and their images, categories, and what the public website may read.
  *
@@ -363,6 +363,30 @@ Deno.test(`a photo is ready for the admin once its narrowest width is stored, be
     })
     expect((await catalog.listItems())[0].coverId).toBe(photo)
     expect((await readPublicItem(sql, `zip-jacket`))!.photos).toEqual([])
+  })
+})
+
+Deno.test(`the admin catalog serves neither a thumbnail nor a full image for a profile picture`, async () => {
+  await withSchema(async (sql) => {
+    const files = {
+      put: () => Promise.resolve(),
+      delete: () => Promise.resolve(),
+      read: () => Promise.resolve(new Uint8Array([1])),
+    }
+    const settings = { currency: `USD`, languages: [`en`] }
+    const catalog = createAdminCatalog(sql, { settings, files })
+    const picture = uuidV7()
+    await sql`
+      INSERT INTO images (id, object_key, processed_at)
+      VALUES (${picture}, ${`pictures/${picture}`}, now())
+    `
+    await sql`
+      INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+      VALUES (${`pictures/${picture}/480.webp`}, ${picture}, 'image/webp', 480, 480)
+    `
+
+    expect(await catalog.photoFile(picture, `thumbnail`)).toBeNull()
+    expect(await catalog.photoFile(picture, `full`)).toBeNull()
   })
 })
 
@@ -839,12 +863,15 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
         soldOut: [{ colourId: null, sizeId: short }],
       }).fields,
     )
-    // Colours only, all sold out.
-    const green = uuidV7()
+    // Colours only: the green is sold out, the grey not.
+    const [green, grey] = [uuidV7(), uuidV7()]
     await publish(
       jacket({
         slug: `scarf`,
-        colours: [{ id: green, name: { en: `Green` }, swatch: `#00aa00` }],
+        colours: [
+          { id: green, name: { en: `Green` }, swatch: `#00aa00` },
+          { id: grey, name: { en: `Grey` }, swatch: `#888888` },
+        ],
         sizes: [],
         soldOut: [{ colourId: green, sizeId: null }],
       }).fields,
@@ -858,10 +885,18 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
       colours: [],
     })
     expect(bySlug.get(`scarf`)).toMatchObject({
-      stock: `sold-out`,
+      stock: `some-sold-out`,
       sizes: [],
-      colours: [{ name: { en: `Green` }, swatch: `#00aa00`, soldOut: true }],
+      colours: [
+        { name: { en: `Green` }, swatch: `#00aa00`, soldOut: true },
+        { name: { en: `Grey` }, swatch: `#888888`, soldOut: false },
+      ],
     })
+    const scarf = await readPublicItem(sql, `scarf`)
+    expect(scarf?.colours.map(({ id, soldOut }) => ({ id, soldOut }))).toEqual([
+      { id: green, soldOut: true },
+      { id: grey, soldOut: false },
+    ])
     expect(three.queries).toBe(one.queries)
     expect(three.queries).toBe(5)
   })

@@ -92,6 +92,10 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.API_TOKEN_REVOKED]: "warning",
   [AuthAuditEventType.API_TOKENS_PURGED]: "neutral",
   [AuthAuditEventType.API_TOKEN_REFUSED]: "warning",
+  [AuthAuditEventType.APP_APPROVED]: "neutral",
+  [AuthAuditEventType.APP_REVOKED]: "warning",
+  [AuthAuditEventType.APP_CREDENTIALS_CREATED]: "neutral",
+  [AuthAuditEventType.APP_CREDENTIALS_DELETED]: "warning",
   [AuthAuditEventType.SIGN_IN_METHOD_LINKED]: "neutral",
   [AuthAuditEventType.SIGN_IN_METHOD_UNLINKED]: "warning",
   [AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN]: "warning",
@@ -118,6 +122,7 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: "neutral",
   [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: "warning",
   [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: "neutral",
   [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: "warning",
   [AuthAuditEventType.VIEW_AS_STARTED]: "warning",
   [AuthAuditEventType.VIEW_AS_ENDED]: "neutral",
@@ -145,6 +150,10 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.API_TOKEN_REVOKED]: `AdminAuditEvent.apiTokenRevoked`,
   [AuthAuditEventType.API_TOKENS_PURGED]: `AdminAuditEvent.apiTokensPurged`,
   [AuthAuditEventType.API_TOKEN_REFUSED]: `AdminAuditEvent.apiTokenRefused`,
+  [AuthAuditEventType.APP_APPROVED]: `AdminAuditEvent.appApproved`,
+  [AuthAuditEventType.APP_REVOKED]: `AdminAuditEvent.appRevoked`,
+  [AuthAuditEventType.APP_CREDENTIALS_CREATED]: `AdminAuditEvent.appCredentialsCreated`,
+  [AuthAuditEventType.APP_CREDENTIALS_DELETED]: `AdminAuditEvent.appCredentialsDeleted`,
   [AuthAuditEventType.SIGN_IN_METHOD_LINKED]: `AdminAuditEvent.methodLinked`,
   [AuthAuditEventType.SIGN_IN_METHOD_UNLINKED]: `AdminAuditEvent.methodUnlinked`,
   [AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN]: `AdminAuditEvent.addressTaken`,
@@ -171,6 +180,7 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: `AdminAuditEvent.operatorTokenCreated`,
   [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: `AdminAuditEvent.operatorTokenRevoked`,
   [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: `AdminAuditEvent.operatorTokenRefused`,
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: `AdminAuditEvent.operatorTokenMcpCall`,
   [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: `AdminAuditEvent.weeklyDigestOff`,
   [AuthAuditEventType.VIEW_AS_STARTED]: `AdminAuditEvent.viewAsStarted`,
   [AuthAuditEventType.VIEW_AS_ENDED]: `AdminAuditEvent.viewAsEnded`,
@@ -699,7 +709,7 @@ function Overview({ detail, now }: { detail: AdminUserDetail; now: Date }): JSX.
               ? (
                 <Rich
                   parts={t.parts(`AdminUser.trialUsed`)}
-                  tags={{ when: () => <When at={detail.trialUsedAt!} /> }}
+                  tags={{ when: () => <OnDay at={detail.trialUsedAt!} /> }}
                 />
               )
               : t.t(`AdminUser.trialNotUsed`)}
