@@ -1297,6 +1297,10 @@ export default {
   "AdminCatalog.linkCopied": "نُسخ الرابط",
   "AdminCatalog.copyFailed": "تعذّر نسخ الرابط",
   "AdminCatalog.copyFailedText": "حدّده في القائمة وانسخه بنفسك.",
+  "AdminCatalog.postNotWritten": "تعذّرت كتابة المنشور",
+  "AdminCatalog.textCopied": "تم نسخ النص",
+  "AdminCatalog.copyTextFailed": "تعذّر نسخ النص",
+  "AdminCatalog.copyTextFailedText": "حدّده في المربع وانسخه بنفسك.",
   "AdminCatalog.doneSourceSaved": "حُفظ المصدر.",
   "AdminCatalog.doneSourceAdded": "أُضيف المصدر.",
   "AdminCatalog.doneSourceDeleted": "حُذف المصدر.",
@@ -1417,6 +1421,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "نسخ رابط {name}",
   "AdminCatalogItem.copying": "جارٍ النسخ…",
   "AdminCatalogItem.copyLink": "نسخ الرابط",
+  "AdminCatalogItem.writePostFor": "كتابة منشور لـ {name}",
+  "AdminCatalogItem.writing": "جارٍ الكتابة…",
+  "AdminCatalogItem.writePost": "كتابة منشور",
+  "AdminCatalogItem.postFor": "منشور {name}",
+  "AdminCatalogItem.copyText": "نسخ النص",
   "AdminCatalogItem.description": "الوصف (اختياري)",
   "AdminCatalogItem.material": "الخامة (اختياري)",
   "AdminCatalogItem.fit": "القَصّة (اختياري)",
@@ -1504,6 +1513,9 @@ export default {
   "AdminCatalogSource.slug": "وسم المصدر",
   "AdminCatalogSource.slugHint":
     "تميّز الإحصاءات مصادرك به: أحرف لاتينية صغيرة وأرقام وشرطات. يتبع الاسم تلقائيًا إلى أن تغيّره.",
+  "AdminCatalogSource.tone": "نبرة المنشورات (اختياري)",
+  "AdminCatalogSource.toneHint":
+    "كيف ينبغي أن تبدو المنشورات الخاصة بهذا المكان، مثل: عفوية، بالفيتنامية، مع رموز تعبيرية.",
   "AdminCatalogSource.linksNote": {
     "zero": "تبقى روابطه كما هي، ويُحتسب الوسم الجديد من الزيارة التالية.",
     "one": "يبقى رابطه كما هو، ويُحتسب الوسم الجديد من الزيارة التالية.",
