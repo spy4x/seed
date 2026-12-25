@@ -377,7 +377,7 @@ export function ApprovalDeadEnd(
   const { title, text, button } = APPROVAL_DEAD_ENDS[kind]
   return (
     <ApprovalFrame>
-      <div class="wrap-anywhere" data-e2e={`approval-${kind}`}>
+      <div data-e2e={`approval-${kind}`}>
         <EmptyState
           headingLevel={1}
           title={t.t(title)}
@@ -395,9 +395,16 @@ export function ApprovalDeadEnd(
   )
 }
 
-/** The signed-out pages' frame, without its two controls, which need the app. */
+/**
+ * The signed-out pages' frame, without its two controls, which need the app. A long name without
+ * spaces breaks inside it instead of widening the page.
+ */
 function ApprovalFrame({ children }: { children: ComponentChildren }): JSX.Element {
-  return <PublicFrame canSignOut={false} onSignOut={() => {}}>{children}</PublicFrame>
+  return (
+    <PublicFrame canSignOut={false} onSignOut={() => {}}>
+      <div class="wrap-anywhere">{children}</div>
+    </PublicFrame>
+  )
 }
 
 /** A name someone typed keeps its own direction and cannot turn the sentence around it. */
