@@ -1224,6 +1224,17 @@ export default {
     "Канал уже отправил этот вариант, поэтому файлы заблокированы.",
   "AdminBlogVideo.doneCaptions": "Субтитры сохранены.",
   "AdminBlogVideo.doneThumbnail": "Обложка сохранена.",
+  "AdminBlogVideo.transcript": "Расшифровка",
+  "AdminBlogVideo.transcriptHint":
+    "Выберите предложение, чтобы перейти к нему в плеере. Зачёркнутые фрагменты вырезаны.",
+  "AdminBlogVideo.noTranscript":
+    "У этого монтажа нет расшифровки. Чтобы добавить её, отправьте монтаж ещё раз командой deno task video:send.",
+  "AdminBlogVideo.cutFor": "Вырезано: {reason}",
+  "AdminBlogVideo.reasonSilence": "пауза",
+  "AdminBlogVideo.reasonFiller": "слова-паразиты",
+  "AdminBlogVideo.reasonRetake": "дальше есть новый дубль",
+  "AdminBlogVideo.reasonOffTopic": "отступление от темы",
+  "AdminBlogVideo.reasonUnknown": "причина не указана",
   "AdminCatalog.doneItemSaved": "Товар сохранён.",
   "AdminCatalog.doneDraftSaved": "Черновик сохранён. Добавьте фото и опубликуйте товар.",
   "AdminCatalog.doneItemDeleted": "Товар удалён.",

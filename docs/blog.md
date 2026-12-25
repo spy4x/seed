@@ -599,6 +599,9 @@ A saved post's settings link to its video page, `/blog/<id>/video` in the admin 
 in the address (`?kind=short`). For each kind it shows the cut's status and number, then:
 
 - **No cut yet:** how to send one, with `deno task video:send`.
+- **The long video's transcript,** under its player: kept sentences with their time in the cut,
+  which move the player there, and removed passages struck through with the editor's reason and
+  note. A cut without review material says so.
 - **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
   one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
@@ -612,10 +615,8 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the
-post page ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on
-this page ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has
-a video and a Short ([demo.md](demo.md)).
+Next: showing it on the post page ([#1196](https://github.com/spy4x/seed/issues/1196)). The demo's
+welcome post already has a video and a Short ([demo.md](demo.md)).
 
 ## On the public website
 
