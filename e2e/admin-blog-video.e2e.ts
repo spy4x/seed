@@ -81,6 +81,7 @@ async function requestAndCancelChanges(ops: Page, language: (code: string) => Pr
     await expect(part("request")).toHaveCount(0)
   }
   await language("en")
+  await ops.setViewportSize({ width: 1440, height: 900 })
 
   await expect(part("approve")).toBeEnabled()
   await row(/Drop that\./).focus()
