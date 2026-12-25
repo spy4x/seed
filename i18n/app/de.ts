@@ -745,7 +745,8 @@ export default {
   "GroupBillingPanel.paymentMethodText": "Die Karte, die Stripe für diesen Tarif belastet.",
   "GroupBillingPanel.changeCard": "Karte ändern",
   "GroupBillingPanel.invoices": "Rechnungen",
-  "GroupBillingPanel.invoicesText": "Alle Rechnungen und Belege zum Ansehen oder Herunterladen.",
+  "GroupBillingPanel.invoicesText":
+    "Rechnungen und Belege für den Tarif zum Ansehen oder Herunterladen.",
   "GroupBillingPanel.viewInvoices": "Rechnungen ansehen",
   "GroupBillingPanel.cancelTitle": "{plan} kündigen",
   "GroupBillingPanel.cancelFree": "Wenn du vor dem {date} kündigst, zahlst du nichts.",
@@ -814,6 +815,26 @@ export default {
   "ReferralLink.label": "Dein Empfehlungslink",
   "ReferralLink.copy": "Link kopieren",
   "ReferralLink.copied": "Link kopiert",
+  "GroupPurchases.title": "Einmalkäufe",
+  "GroupPurchases.description":
+    "Du zahlst jeweils nur einmal. Ein Kauf verlängert sich nicht und ändert den Tarif nicht.",
+  "GroupPurchases.bought": "Das hat <group>{group}</group> gekauft.",
+  "GroupPurchases.boughtMember":
+    "Das hat <group>{group}</group> gekauft. Nur der Inhaber der Gruppe kann etwas kaufen.",
+  "GroupPurchases.buy": "Kaufen",
+  "GroupPurchases.buyLabel": "{product} kaufen (öffnet Stripe)",
+  "GroupPurchases.total": "Stripe zeigt dir den Gesamtbetrag, bevor du bezahlst.",
+  "GroupPurchases.history": "Bisherige Käufe",
+  "GroupPurchases.confirming":
+    "Stripe muss deine Zahlung noch bestätigen. Das dauert meist nur Sekunden, bei manchen Zahlungsarten aber Tage. Sobald sie bestätigt ist, erscheint dein Kauf hier. Du musst nicht noch einmal bezahlen.",
+  "GroupPurchases.confirmed": "Kauf bestätigt",
+  "PurchaseList.credits": "Guthabenpaket",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Anzahl: {count}",
+  "PurchaseList.limit": {
+    "one": "Nur der neueste Kauf wird angezeigt.",
+    "other": "Nur die neuesten {count} Käufe werden angezeigt.",
+  },
   "HomeView.opening": "App wird geöffnet …",
   "GroupBillingView.trialStarted": {
     "one": "Deine {count}-tägige Testphase für {plan} hat begonnen",
@@ -1018,9 +1039,9 @@ export default {
     "Ein Token öffnet dieses Konto von außerhalb des Browsers. Füge zuerst eine Anmeldemethode hinzu.",
   "GuestProfile.uploadTitle": "Zum Importieren brauchst du eine Anmeldemethode",
   "GuestProfile.uploadText": "Füge deinem Konto zuerst eine hinzu und importiere dann die Datei.",
-  "GuestProfile.billingTitle": "Für bezahlte Tarife brauchst du eine Anmeldemethode",
+  "GuestProfile.billingTitle": "Zum Bezahlen brauchst du eine Anmeldemethode",
   "GuestProfile.billingText":
-    "Tarife werden einem Konto berechnet, bei dem du dich jederzeit wieder anmelden kannst. Füge zuerst eine Anmeldemethode hinzu.",
+    "Zahlungen gehören zu einem Konto, bei dem du dich jederzeit wieder anmelden kannst. Füge zuerst eine Anmeldemethode hinzu.",
   "GuestProfile.telegramTitle": "Für Telegram brauchst du eine Anmeldemethode",
   "GuestProfile.telegramText":
     "Ein verknüpfter Chat handelt von außerhalb des Browsers in deinem Namen. Füge zuerst eine Anmeldemethode hinzu.",

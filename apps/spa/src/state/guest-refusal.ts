@@ -11,7 +11,7 @@ export const guestRefusal = signal<GuestLimitedAction | "other" | null>(null)
 export function refusedAction(path: string): GuestLimitedAction | null {
   const parts = new URL(path, "http://app.invalid").pathname.split("/")
   if (parts.includes("invitations")) return "invite"
-  if (parts.includes("checkout")) return "billing"
+  if (parts.includes("checkout") || parts.includes("purchase")) return "billing"
   if (parts.includes("import") || parts.includes("imports")) return "upload"
   if (parts.includes("tokens")) return "api-token"
   if (parts.includes("push")) return "push"

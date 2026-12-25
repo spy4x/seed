@@ -27,17 +27,17 @@ export function planClockOf(setup: Pick<BillingSetup, "graceDays">): PlanClock {
 
 /**
  * The settings the billing handlers take from the setup: the {@link PlanClock}, whether a trial
- * asks for a card, whether checkout takes a promotion code or collects tax, and whether groups
- * get referral links. The API spreads these settings into the handlers.
+ * asks for a card, whether checkout takes a promotion code or collects tax, whether groups get
+ * referral links, and the products on sale. The API spreads these settings into the handlers.
  */
 export function billingSettingsOf(
   setup: Pick<
     BillingSetup,
-    "graceDays" | "trialRequiresCard" | "promotionCodes" | "tax" | "referrals"
+    "graceDays" | "trialRequiresCard" | "promotionCodes" | "tax" | "referrals" | "products"
   >,
 ): Pick<
   BillingHandlerDependencies,
-  "graceDays" | "now" | "trialRequiresCard" | "promotionCodes" | "tax" | "referrals"
+  "graceDays" | "now" | "trialRequiresCard" | "promotionCodes" | "tax" | "referrals" | "products"
 > {
   return {
     ...planClockOf(setup),
@@ -45,6 +45,7 @@ export function billingSettingsOf(
     promotionCodes: setup.promotionCodes,
     tax: setup.tax,
     referrals: setup.referrals,
+    products: setup.products,
   }
 }
 

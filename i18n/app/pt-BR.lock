@@ -449,7 +449,7 @@ GroupBillingPanel.finePrintYear	5c1cf532d1ad58cc
 GroupBillingPanel.gift	47fe6e51213a6646
 GroupBillingPanel.giftNoEnd	dcf57586c42b8ffc
 GroupBillingPanel.invoices	b80355750958f901
-GroupBillingPanel.invoicesText	29be11c6a8991b23
+GroupBillingPanel.invoicesText	d20791ce67873cee
 GroupBillingPanel.joinInstead	751ce5e38e2577c5
 GroupBillingPanel.loading	2621121372b8d6f8
 GroupBillingPanel.monthly	9b11f6b707d2a03e
@@ -715,6 +715,16 @@ GroupPicker.menu	4e8d467dd755ee8e
 GroupPicker.new	df796c655f6f5ed4
 GroupPicker.sheetHeading	34ca0e76608842ff
 GroupPicker.tip	7de5ae49b9765b99
+GroupPurchases.bought	84c89dac967ae3cb
+GroupPurchases.boughtMember	8ee522808315d0b8
+GroupPurchases.buy	64e3cb0e4960ba69
+GroupPurchases.buyLabel	c18cce1e7b41dce6
+GroupPurchases.confirmed	00e2858a95ab0031
+GroupPurchases.confirming	1c22a40c36745ee3
+GroupPurchases.description	0c12105ac012b12d
+GroupPurchases.history	3cbb5966fdfa8ebd
+GroupPurchases.title	f890dbfcc356a77c
+GroupPurchases.total	76df9b6f20d6f078
 GroupSpreadsheets.notSpreadsheets	cadd23232e3de41d
 GroupSpreadsheets.readme	541e4f79676f4022
 GroupTransfer.cancel	19766ed6ccb2f4a3
@@ -756,8 +766,8 @@ Groups.title	39bbb719fa2b9d22
 GuestProfile.accountType	dac7998fba76f342
 GuestProfile.apiTokenText	c17491e0f31a07bd
 GuestProfile.apiTokenTitle	4c5929f196379009
-GuestProfile.billingText	d9a627cecde2330d
-GuestProfile.billingTitle	71ca83b64139987f
+GuestProfile.billingText	725dae3446ae2bd0
+GuestProfile.billingTitle	98783585b0f30e87
 GuestProfile.danger	fd8b8dae44216610
 GuestProfile.deleteForGood	1c92e637ec2ba65b
 GuestProfile.deleteSummary	f699d066c775376d
@@ -1554,6 +1564,10 @@ ProviderProof.needed	0356907757c84d7d
 ProviderProof.passkey	a69520b2093a4e84
 ProviderProof.passkeyAgain	da73824fb7be351c
 ProviderProof.providerAgain	4a8a249dfcda6e7b
+PurchaseList.credits	83c46e1c3b7760a2
+PurchaseList.limit	9d1acbd218feecbe
+PurchaseList.quantity	11dd8c6357027229
+PurchaseList.times	8f5a16b1b0a76061
 ReferralLink.copied	d12860c21e78baa5
 ReferralLink.copy	dbf362d4f210c780
 ReferralLink.description	4820669fcad088d5

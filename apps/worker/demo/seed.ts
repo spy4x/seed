@@ -40,6 +40,7 @@ import {
   writePeople,
 } from "./history.ts"
 import { writeReferrals } from "./referrals.ts"
+import { writePurchases } from "./purchases.ts"
 import { seedSampleCatalog } from "@server/catalog/sample-catalog.ts"
 
 /** Who the audit rows of the seeded roles name. */
@@ -145,6 +146,7 @@ export async function seedDemo(
   )
   const subscriptions = await writeBilling(sql, data, groupIds, at)
   await writeReferrals(sql, data, groupIds, at)
+  await writePurchases(sql, data, groupIds, at)
   if (options.subscribers) await writeNewsletter(sql, data, options.subscribers, at)
   await writeFeedback(sql, userIds, admin?.id ?? null, at)
   // The shop's sample items, for a product that turns the catalog on (docs/catalog.md).

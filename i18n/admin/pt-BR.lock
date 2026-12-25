@@ -1752,6 +1752,9 @@ AdminPreferences.timeZone	b9fe1464783e1c0d
 AdminPreferences.title	4f9555cd54eade38
 AdminPreferences.zoneNow	b0286af0cc38bdfa
 AdminPreferences.zoneSignedUp	02823cafa830bcf6
+AdminPurchases.empty	229c89d41fc59544
+AdminPurchases.refund	bd7c8679c721407a
+AdminPurchases.title	f890dbfcc356a77c
 AdminReferrals.empty	5d3635035bb22fff
 AdminReferrals.pending	331551b0de4157c9
 AdminReferrals.referredBy	cec31b96e7b9f745
@@ -2048,3 +2051,7 @@ AdminUsers.subtitle	29ab3533a217b14d
 AdminUsers.title	6b0cc904d081a8c1
 AdminUsers.withSignIn	66a96b059abfe8fa
 AdminUsers.you	08b041935798fbf6
+PurchaseList.credits	83c46e1c3b7760a2
+PurchaseList.limit	f7a34272f6eaa7dd
+PurchaseList.quantity	11dd8c6357027229
+PurchaseList.times	8f5a16b1b0a76061

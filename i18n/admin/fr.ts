@@ -395,6 +395,20 @@ export default {
   "AdminBillingCustomer.notRecorded": "Non enregistré",
   "AdminBillingCustomer.ownerEmail": "Adresse e-mail du propriétaire",
   "AdminBillingCustomer.group": "Groupe",
+  "AdminPurchases.title": "Achats ponctuels",
+  "AdminPurchases.empty": "Aucun achat pour l’instant.",
+  "AdminPurchases.refund":
+    "Remboursez un achat dans Stripe. Un remboursement effectué là-bas n’apparaît pas ici.",
+  "PurchaseList.credits": "Pack de crédits",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Quantité\u00a0: {count}",
+  "PurchaseList.limit": {
+    "one": "Seul {count} achat est affiché, le plus récent.Les plus anciens sont dans Stripe.",
+    "many":
+      "Les {count} d’achats les plus récents sont affichés. Les plus anciens sont dans Stripe.",
+    "other":
+      "Les {count} achats les plus récents sont affichés. Les plus anciens sont dans Stripe.",
+  },
   "AdminReferrals.title": "Parrainages",
   "AdminReferrals.referredBy": "Parrainé par",
   "AdminReferrals.empty": "Aucun parrainage pour l’instant.",

@@ -16,6 +16,7 @@ import {
 } from "../../apps/worker/demo/fake-data.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
+import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
 import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
 import { BILLING_AUDIT_EVENTS, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
@@ -205,6 +206,21 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         status: ReferralStatus.Pending,
       })),
     )
+    // One-time purchases, for the billing page and for the page of a group without one. The lists
+    // sort by id, so the ids follow the dates.
+    const purchases = await sql<{ name: string; quantity: number; amount: number; at: Date }[]>`
+      SELECT g.name, p.quantity, p.amount::int AS amount, p.purchased_at AS at
+      FROM billing_purchases p JOIN groups g ON g.id = p.group_id ORDER BY p.id
+    `
+    expect(purchases.map(({ name, quantity, amount }) => ({ name, quantity, amount }))).toEqual(
+      fakePurchases(data).map(({ group, product, quantity }) => ({
+        name: data.groups[group].name,
+        quantity,
+        amount: product.amount * quantity,
+      })),
+    )
+    const times = purchases.map(({ at }) => at.getTime())
+    expect(times).toEqual(times.toSorted((a, b) => a - b))
 
     // The sample search counts: queries that found nothing, and picks in every position bucket.
     const [searches] = await sql<{ empty: number; first: number; last: number }[]>`

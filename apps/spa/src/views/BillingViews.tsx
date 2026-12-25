@@ -8,10 +8,12 @@ import {
   type GroupBilling,
   type Plan,
   PLANS,
+  purchaseLanded,
 } from "@domain/billing"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { Formatters } from "@spy4x/time/format"
 import { GroupBillingPanel, planName } from "@ui/billing-screen.tsx"
+import { GroupPurchases } from "@ui/group-purchases.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import { GROUP_PATHS } from "@ui/progressive.tsx"
 import { track } from "../analytics.ts"
@@ -28,14 +30,28 @@ import { referralLink } from "../state/referral.ts"
 /** The query the checkout's success address carries, so the tab knows the owner just paid. */
 export const CHECKOUT_DONE = "checkout=done"
 
-/** The query that keeps the yearly choice, so a reload or the checkout's cancel link keeps it. */
-export const YEARLY_QUERY = "period=year"
-
 /** The period the address chose: yearly with `?period=year`, else monthly. */
 export function periodFromSearch(search: string): BillingPeriod {
   return new URLSearchParams(search).get("period") === "year"
     ? BillingPeriod.Yearly
     : BillingPeriod.Monthly
+}
+
+/**
+ * The tab's address for `period`, so a reload keeps a yearly choice. Of the current `search` it keeps only the wait for a one-time
+ * purchase, so choosing a period does not end it.
+ */
+export function billingAddress(groupId: string, period: BillingPeriod, search = ""): string {
+  const current = new URLSearchParams(search)
+  const query = new URLSearchParams()
+  if (current.get("purchase") === "done") {
+    query.set("purchase", "done")
+    const after = current.get("after")
+    if (after !== null) query.set("after", after)
+  }
+  if (period === BillingPeriod.Yearly) query.set("period", "year")
+  const path = GROUP_PATHS.billing(groupId)
+  return query.size > 0 ? `${path}?${query}` : path
 }
 
 /**
@@ -107,7 +123,9 @@ export function checkoutLanded(billing: GroupBilling | null): boolean {
  * The group page's Billing tab, wired to the billing store. Back from the provider's
  * checkout (`?checkout=done`), the address loses its query at once, so a reload does not say it
  * again, and a toast says "You're on Pro" as soon as the provider's webhook has landed the
- * checkout (`checkoutLanded`).
+ * checkout (`checkoutLanded`). Back from a one-time purchase (`?purchase=done`), the address keeps
+ * its query until the purchase arrives, since some payment methods take days and a reload must
+ * still say so; then one toast says it is confirmed.
  */
 export function GroupBillingView(
   { groupId, groupName, memberCount, ownerName }: {
@@ -127,10 +145,20 @@ export function GroupBillingView(
     if (search.includes(CHECKOUT_DONE)) navigate(GROUP_PATHS.billing(groupId), { replace: true })
   }, [search])
   const period = periodFromSearch(search)
-  const choose = (next: BillingPeriod) => {
-    const path = GROUP_PATHS.billing(groupId)
-    navigate(next === BillingPeriod.Yearly ? `${path}?${YEARLY_QUERY}` : path, { replace: true })
-  }
+  const choose = (next: BillingPeriod) =>
+    navigate(billingAddress(groupId, next, search), { replace: true })
+  const query = new URLSearchParams(search)
+  const paidOnce = query.get("purchase") === "done" && billing?.canManage === true
+  const purchased = paidOnce && purchaseLanded(billing.purchases, query.get("after"))
+  useEffect(() => {
+    if (!purchased) return
+    toasts.success({
+      title: t.t(`GroupPurchases.confirmed`),
+      body: t.t(`GroupBillingView.paidText`, { group: isolate(groupName) }),
+      dataE2E: "purchase-confirmed",
+    })
+    navigate(billingAddress(groupId, period), { replace: true })
+  }, [purchased])
   const landed = checkoutLanded(billing)
   useEffect(() => {
     if (!waiting.current || !landed || billing === null) return
@@ -141,31 +169,41 @@ export function GroupBillingView(
     })
     track("upgraded")
   }, [landed])
-  const panel = (
-    <GroupBillingPanel
-      groupId={groupId}
-      groupName={groupName}
-      billing={billing}
-      memberCount={memberCount}
-      ownerName={ownerName}
-      trial={billingStore.trial.value}
-      confirming={waiting.current && !landed}
-      error={error}
-      errorId={errorId}
-      pending={billingStore.pending.value}
-      period={period}
-      onPeriod={choose}
-      onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
-      onPortal={() => void billingStore.portal(groupId)}
-    />
-  )
-  // Only a billing manager gets the code while referrals are on.
-  const code = billing?.referralCode
-  if (!code) return panel
+  const buying = billingStore.buying.value
   return (
-    <Stack>
-      {panel}
-      <ReferralLink link={referralLink(location.origin, code)} copy={copyToClipboard} />
+    <Stack gap="lg">
+      <GroupBillingPanel
+        groupId={groupId}
+        groupName={groupName}
+        billing={billing}
+        memberCount={memberCount}
+        ownerName={ownerName}
+        trial={billingStore.trial.value}
+        confirming={waiting.current && !landed}
+        error={error}
+        errorId={errorId}
+        pending={billingStore.pending.value && buying === null}
+        period={period}
+        onPeriod={choose}
+        onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
+        onPortal={() => void billingStore.portal(groupId)}
+      />
+      {billing && (
+        <GroupPurchases
+          billing={billing}
+          groupName={groupName}
+          confirming={paidOnce && !purchased}
+          buying={buying}
+          onBuy={(productId) => void billingStore.purchase(groupId, productId)}
+        />
+      )}
+      {/* Only a billing manager gets the code while referrals are on. */}
+      {billing?.referralCode && (
+        <ReferralLink
+          link={referralLink(location.origin, billing.referralCode)}
+          copy={copyToClipboard}
+        />
+      )}
     </Stack>
   )
 }

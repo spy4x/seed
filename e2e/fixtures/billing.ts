@@ -88,6 +88,47 @@ export function subscriptionEvent(input: SubscriptionEventInput): string {
   })
 }
 
+export interface PurchaseEventInput {
+  /** The group the checkout was for. */
+  reference: string
+  checkoutId?: string
+  productId?: string
+  quantity?: number
+  /** What was paid in total, in cents. */
+  amount?: number
+  createdAt?: number
+}
+
+/** A paid one-time checkout, `checkout.session.completed`, as the JSON Stripe sends. */
+export function purchaseEvent(input: PurchaseEventInput): string {
+  const quantity = input.quantity ?? 1
+  return JSON.stringify({
+    id: `evt_${uuidV7().replace(/-/g, "")}`,
+    object: "event",
+    api_version: "2026-09-30.endive",
+    created: input.createdAt ?? Math.floor(Date.now() / 1000),
+    data: {
+      object: {
+        id: input.checkoutId ?? `cs_test_${uuidV7().replace(/-/g, "")}`,
+        object: "checkout.session",
+        amount_total: input.amount ?? 500 * quantity,
+        client_reference_id: input.reference,
+        currency: "eur",
+        customer: null,
+        metadata: {
+          spy4x_product_id: input.productId ?? "credits",
+          spy4x_quantity: String(quantity),
+        },
+        mode: "payment",
+        payment_intent: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
+        payment_status: "paid",
+      },
+    },
+    livemode: false,
+    type: "checkout.session.completed",
+  })
+}
+
 let lastEventTime = 0
 
 /**

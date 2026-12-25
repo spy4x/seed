@@ -31,9 +31,10 @@ function billingPath(groupId: string, action = ""): string {
 }
 
 /**
- * One group's plan, and the two ways its owner changes it: the provider's checkout and its portal.
- * Both leave the app for the provider's page; the plan itself changes when the provider's webhook
- * arrives, and the page reads it again when the group's change sequence moves.
+ * One group's plan and purchases, and the three ways its owner changes them: the provider's
+ * checkout, its portal and a one-time purchase. All leave the app for the provider's page; the plan
+ * or the purchases change when the provider's webhook arrives, and the page reads them again when
+ * the group's change sequence moves.
  *
  * `leave` opens the provider's page; tests pass a stand-in for `location.assign`. The plan last
  * read is kept on the device (`device`) and shown when the server is unreachable; checkout and the
@@ -56,10 +57,14 @@ export function createBillingStore(
    */
   const error = signal<{ groupId: string; message: Message; id: number } | null>(null)
   let refusals = 0
-  /** A checkout or portal call is in flight. */
+  /** A checkout, portal or purchase call is in flight. */
   const pending = signal(false)
+  /** The product the purchase in flight is for, so only its button shows that Stripe is opening. */
+  const buying = signal<string | null>(null)
   page.addEventListener(`pageshow`, (event) => {
-    if ((event as PageTransitionEvent).persisted) pending.value = false
+    if (!(event as PageTransitionEvent).persisted) return
+    pending.value = false
+    buying.value = null
   })
 
   /** Counts reads: only the latest one writes, so a slow answer for a group left is dropped. */
@@ -151,6 +156,14 @@ export function createBillingStore(
     return open(groupId, "/portal", PORTAL_UNREACHABLE)
   }
 
+  /** Opens the provider's checkout for one of `productId`, paid once. */
+  async function purchase(groupId: string, productId: string): Promise<void> {
+    if (pending.value) return
+    buying.value = productId
+    await open(groupId, "/purchase", CHECKOUT_UNREACHABLE, { productId })
+    if (!pending.value) buying.value = null
+  }
+
   /** The person's own trial, for the create-group page; `null` until read or when unreadable. */
   const trial = signal<PersonTrial | null>(null)
 
@@ -168,10 +181,23 @@ export function createBillingStore(
     current.value = null
     error.value = null
     pending.value = false
+    buying.value = null
     trial.value = null
   }
 
-  return { current, error, pending, trial, load, loadTrial, checkout, portal, reset }
+  return {
+    current,
+    error,
+    pending,
+    buying,
+    trial,
+    load,
+    loadTrial,
+    checkout,
+    portal,
+    purchase,
+    reset,
+  }
 }
 
 /** The app's billing store. */

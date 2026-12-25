@@ -19,6 +19,8 @@ import {
   PAID_PLANS,
   type Plan,
   PRO_PLAN_ID,
+  type Product,
+  PRODUCTS,
 } from "@domain/billing"
 import { currencyDecimals } from "@spy4x/platform/universal/money"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -75,6 +77,8 @@ export interface BillingSetup {
   tax: boolean
   /** Whether groups get referral links (`BILLING_REFERRALS`, default false). */
   referrals: boolean
+  /** The products of the catalog with a provider price: the only ones on sale. */
+  products: readonly Product[]
 }
 
 /** What a process asks of {@link readBillingSetup}. */
@@ -157,6 +161,7 @@ export function readBillingSetup(
         promotionCodes,
         tax,
         referrals,
+        products: [],
       }
     case "fake":
       if (appEnv !== "dev") {
@@ -179,6 +184,7 @@ export function readBillingSetup(
         promotionCodes,
         tax,
         referrals,
+        products: pricedProducts(productRefs(FAKE_CREDITS_PRICE_ID)),
       }
     case "stripe": {
       const yearly = sellsYearly(options.plans ?? PAID_PLANS)
@@ -199,6 +205,7 @@ export function readBillingSetup(
           `BILLING_PROVIDER=stripe needs ${missing.join(", ")} (see docs/billing.md)`,
         )
       }
+      const products = productRefs(env.get("STRIPE_PRICE_CREDITS"))
       return {
         mode: BillingMode.Stripe,
         provider: createStripeBilling({
@@ -210,7 +217,7 @@ export function readBillingSetup(
             env.get("STRIPE_PRICE_PRO")!,
             yearly ? env.get("STRIPE_PRICE_PRO_YEARLY")! : null,
           ),
-          products: productRefs(env.get("STRIPE_PRICE_CREDITS")),
+          products,
           managedPayments,
           fetch: options.fetch,
         }),
@@ -220,6 +227,7 @@ export function readBillingSetup(
         promotionCodes,
         tax,
         referrals,
+        products: pricedProducts(products),
       }
     }
     default:
@@ -288,6 +296,11 @@ function productRefs(creditsPriceId: string | undefined): ProductRef[] {
   return creditsPriceId === undefined
     ? []
     : [{ productId: CREDITS_PRODUCT_ID, priceId: creditsPriceId }]
+}
+
+/** The products of the catalog the provider has a price for. */
+function pricedProducts(refs: readonly ProductRef[]): Product[] {
+  return PRODUCTS.filter((product) => refs.some((ref) => ref.productId === product.id))
 }
 
 /**

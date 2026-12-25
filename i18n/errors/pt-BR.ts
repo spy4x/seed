@@ -234,7 +234,8 @@ export default {
     "Os tokens deste mês para escrever publicações acabaram. Tente novamente mais tarde.",
   "Reason.AI_FAILED": "O modelo não escreveu a publicação. Tente novamente mais tarde.",
   "Reason.UNKNOWN_PLAN": "Este plano não existe.",
-  "Reason.UNKNOWN_PRODUCT": "Este produto não existe.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Este produto não está mais à venda. Recarregue a página para ver o que você pode comprar.",
   "Reason.UPLOADS_PENDING": "Espere os envios em andamento terminarem.",
   "Reason.UPLOAD_BUDGET": "Você chegou ao limite de envios por hora. Tente de novo mais tarde.",
   "Reason.UPLOAD_NOT_FOUND": "Este envio não existe mais.",

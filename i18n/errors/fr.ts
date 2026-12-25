@@ -251,7 +251,8 @@ export default {
     "Les jetons de ce mois pour écrire des publications sont épuisés. Réessayez plus tard.",
   "Reason.AI_FAILED": "Le modèle n’a pas écrit la publication. Réessayez plus tard.",
   "Reason.UNKNOWN_PLAN": "Ce forfait n’existe pas.",
-  "Reason.UNKNOWN_PRODUCT": "Ce produit n’existe pas.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Ce produit n’est plus en vente. Rechargez la page pour voir ce que vous pouvez acheter.",
   "Reason.UPLOADS_PENDING": "Attendez d’abord la fin des imports en cours.",
   "Reason.UPLOAD_BUDGET": "Vous avez atteint la limite d’imports par heure. Réessayez plus tard.",
   "Reason.UPLOAD_NOT_FOUND": "Cet import n’existe plus.",

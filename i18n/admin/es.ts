@@ -394,6 +394,18 @@ export default {
   "AdminBillingCustomer.notRecorded": "Sin registrar",
   "AdminBillingCustomer.ownerEmail": "Correo electrónico del propietario",
   "AdminBillingCustomer.group": "Grupo",
+  "AdminPurchases.title": "Compras únicas",
+  "AdminPurchases.empty": "Aún no hay compras.",
+  "AdminPurchases.refund":
+    "Las compras se reembolsan en Stripe. Un reembolso hecho allí no aparece aquí.",
+  "PurchaseList.credits": "Paquete de créditos",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Cantidad: {count}",
+  "PurchaseList.limit": {
+    "one": "Solo se muestra la compra más reciente. Las anteriores están en Stripe.",
+    "many": "Se muestran los {count} de compras más recientes. Las anteriores están en Stripe.",
+    "other": "Se muestran las {count} compras más recientes. Las anteriores están en Stripe.",
+  },
   "AdminReferrals.title": "Referidos",
   "AdminReferrals.referredBy": "Referido por",
   "AdminReferrals.empty": "Todavía no hay referidos.",

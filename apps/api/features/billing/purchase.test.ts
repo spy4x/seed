@@ -1,14 +1,16 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
-import { CommandBus } from "@spy4x/platform/cqrs"
+import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import type { BillingProvider, PurchaseCheckoutRequest } from "@spy4x/billing"
 import { GroupRole } from "@domain/groups"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
 import {
+  BillingGetQuery,
   BillingPeriod,
   BillingPurchaseCommand,
   BillingStatus,
+  type GroupPurchase,
   type Product,
   type StoredGift,
   type StoredSubscription,
@@ -20,11 +22,12 @@ import { roles } from "../../_testing/memory-notes.ts"
 import { apiError } from "../../_testing/api-error.ts"
 import type { APIContext } from "../../_types.ts"
 import { createBillingRoute } from "../../routes/billing.ts"
-import { createBillingPurchaseHandler } from "./handlers.ts"
+import { createBillingGetHandler, createBillingPurchaseHandler } from "./handlers.ts"
 
 /**
- * `POST /groups/:groupId/billing/purchase` over the real handler on a bus with the session gate, as
- * the API wires it. Only the repository and the provider are stand-ins.
+ * `POST /groups/:groupId/billing/purchase`, and what `GET /groups/:groupId/billing` says about
+ * products and purchases, over the real handlers on buses with the session gate, as the API wires
+ * them. Only the repository and the provider are stand-ins.
  */
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
@@ -35,6 +38,25 @@ const VIEWER = 4
 const STRANGER = 5
 const NOW = new Date("2026-10-01T10:00:00Z")
 const PRODUCTS: readonly Product[] = [{ id: "credits", amount: 500, currency: "EUR" }]
+/** The group's purchases, newest first, as the repository answers them. */
+const BOUGHT: GroupPurchase[] = [
+  {
+    id: "019b0000-0000-7000-8000-000000000002",
+    productId: "credits",
+    quantity: 3,
+    amount: 1500,
+    currency: "eur",
+    purchasedAt: "2026-09-02T10:00:00.000Z",
+  },
+  {
+    id: "019b0000-0000-7000-8000-000000000001",
+    productId: "credits",
+    quantity: 1,
+    amount: 500,
+    currency: "eur",
+    purchasedAt: "2026-09-01T10:00:00.000Z",
+  },
+]
 
 type Answer = Awaited<ReturnType<Required<BillingProvider>["createPurchaseCheckout"]>>
 
@@ -49,6 +71,8 @@ function stack(
     promotionCodes = false,
     tax = false,
     guest = false,
+    products = PRODUCTS,
+    bought = [],
   }: {
     enabled?: boolean
     customer?: string | null
@@ -62,10 +86,14 @@ function stack(
     tax?: boolean
     /** The caller is a guest, whom the command bus refuses before the handler. */
     guest?: boolean
+    /** The products with a provider price. */
+    products?: readonly Product[]
+    bought?: GroupPurchase[]
   } = {},
 ) {
   const purchases: PurchaseCheckoutRequest[] = []
   const logged: string[] = []
+  const reads: string[] = []
   const groups = roles({
     [`${groupId}:${OWNER}`]: GroupRole.OWNER,
     [`${groupId}:${ADMIN}`]: GroupRole.ADMIN,
@@ -86,38 +114,43 @@ function stack(
       }
       : {}),
   }
+  const dependencies = {
+    billing: {
+      claimTrial: () => Promise.reject(new Error("a purchase claims no trial")),
+      trialOf: () => Promise.resolve(null),
+      get: () => Promise.resolve(subscription),
+      lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
+      customerOf: () => Promise.resolve(customer),
+      membersOf: () => Promise.resolve(1),
+      handedOver: () => Promise.resolve(false),
+      giftOf: () => Promise.resolve(gift),
+      referralCodeOf: () => Promise.reject(new Error("a purchase reads no referral code")),
+      purchasesOf: (id: string) => {
+        reads.push(id)
+        return Promise.resolve(bought)
+      },
+    },
+    groups,
+    provider: enabled ? provider : null,
+    webAppUrl: "https://app.example.com",
+    log: (message: string) => logged.push(message),
+    graceDays: 7,
+    trialRequiresCard: true,
+    promotionCodes,
+    tax,
+    referrals: false,
+    now: () => NOW,
+    products,
+  }
   const commands = new CommandBus()
   commands.use(createSessionGate([]))
   commands.use(createGuestGate({ isGuest: () => Promise.resolve(guest) }))
-  commands.register(
-    BillingPurchaseCommand,
-    createBillingPurchaseHandler({
-      billing: {
-        claimTrial: () => Promise.reject(new Error("a purchase claims no trial")),
-        trialOf: () => Promise.resolve(null),
-        get: () => Promise.resolve(subscription),
-        lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
-        customerOf: () => Promise.resolve(customer),
-        membersOf: () => Promise.resolve(1),
-        handedOver: () => Promise.resolve(false),
-        giftOf: () => Promise.resolve(gift),
-        referralCodeOf: () => Promise.reject(new Error("a purchase reads no referral code")),
-      },
-      groups,
-      provider: enabled ? provider : null,
-      webAppUrl: "https://app.example.com",
-      log: (message) => logged.push(message),
-      graceDays: 7,
-      trialRequiresCard: true,
-      promotionCodes,
-      tax,
-      referrals: false,
-      now: () => NOW,
-      products: PRODUCTS,
-    }),
-  )
+  commands.register(BillingPurchaseCommand, createBillingPurchaseHandler(dependencies))
+  const queries = new QueryBus()
+  queries.use(createSessionGate([]))
+  queries.register(BillingGetQuery, createBillingGetHandler(dependencies))
   const route = createBillingRoute({
-    get: () => Promise.reject(new Error("not used")),
+    get: (query) => queries.execute(query),
     checkout: () => Promise.reject(new Error("not used")),
     portal: () => Promise.reject(new Error("not used")),
     purchase: (command) => commands.execute(command),
@@ -151,7 +184,13 @@ function stack(
       body: JSON.stringify(body),
     })
   }
-  return { purchases, logged, buy }
+  const read = (userId: number) => {
+    caller = userId
+    return app.request(`http://local/groups/${groupId}/billing`, {
+      headers: { cookie: "sessionIdToken=1:token" },
+    })
+  }
+  return { purchases, logged, reads, buy, read }
 }
 
 async function code(response: Response): Promise<string> {
@@ -173,6 +212,16 @@ describe("buying a product once over REST", () => {
       cancelUrl: `https://app.example.com/groups/${groupId}/billing`,
       reference: groupId,
     }])
+  })
+
+  it("names the newest purchase in the return address, so the page can tell the new one from it", async () => {
+    const { purchases, buy } = stack({ bought: BOUGHT })
+
+    await buy(OWNER, { productId: "credits" })
+
+    expect(purchases[0].successUrl).toBe(
+      `https://app.example.com/groups/${groupId}/billing?purchase=done&after=${BOUGHT[0].id}`,
+    )
   })
 
   it("bills the group's existing customer and passes the quantity asked for", async () => {
@@ -318,5 +367,47 @@ describe("buying a product once over REST", () => {
         .toEqual([400, "INVALID_REQUEST"])
     }
     expect(purchases).toEqual([])
+  })
+})
+
+describe("reading what a group can buy and has bought", () => {
+  const readOf = async (response: Response) => (await response.json()).billing
+
+  it("shows the owner the products on sale and the purchases", async () => {
+    const { read } = stack({ bought: BOUGHT })
+
+    expect(await readOf(await read(OWNER))).toMatchObject({ products: PRODUCTS, purchases: BOUGHT })
+  })
+
+  for (
+    const [name, userId] of [["admin", ADMIN], ["editor", EDITOR], ["viewer", VIEWER]] as const
+  ) {
+    it(`shows the group's ${name} the purchases and no product`, async () => {
+      const { read } = stack({ bought: BOUGHT })
+
+      expect(await readOf(await read(userId))).toMatchObject({ products: [], purchases: BOUGHT })
+    })
+  }
+
+  it("shows the owner no product while none has a provider price", async () => {
+    const { read } = stack({ products: [], bought: BOUGHT })
+
+    expect(await readOf(await read(OWNER))).toMatchObject({ products: [], purchases: BOUGHT })
+  })
+
+  it("answers a stranger as if the group did not exist and reads no purchase", async () => {
+    const { read, reads } = stack({ bought: BOUGHT })
+
+    const response = await read(STRANGER)
+
+    expect([response.status, await code(response)]).toEqual([404, "GROUP_NOT_FOUND"])
+    expect(reads).toEqual([])
+  })
+
+  it("shows nothing and reads no purchase while billing is off", async () => {
+    const { read, reads } = stack({ enabled: false, bought: BOUGHT })
+
+    expect(await readOf(await read(OWNER))).toMatchObject({ products: [], purchases: [] })
+    expect(reads).toEqual([])
   })
 })

@@ -239,7 +239,8 @@ export default {
     "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
   "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
-  "Reason.UNKNOWN_PRODUCT": "Este producto no existe.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Este producto ya no está a la venta. Recarga la página para ver qué puedes comprar.",
   "Reason.UPLOADS_PENDING": "Espera a que terminen de subirse los archivos.",
   "Reason.UPLOAD_BUDGET": "Llegaste al límite de subidas por hora. Vuelve a intentarlo más tarde.",
   "Reason.UPLOAD_NOT_FOUND": "Esta subida ya no existe.",

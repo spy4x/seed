@@ -9,9 +9,10 @@ import type { BillingRepository } from "./commands.ts"
  * @module
  */
 
-/** The outbox event kind a plan change is recorded under, on the group's change log. */
+/** The outbox event kinds of a plan change and a recorded purchase, on the group's change log. */
 export const BILLING_EVENTS = {
   planChanged: "group.plan.changed",
+  purchaseRecorded: "group.purchase.recorded",
 } as const
 
 /**

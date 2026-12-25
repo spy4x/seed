@@ -41,6 +41,7 @@ import {
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import { ADMIN_GROUP_PATHS, adminGroupPersonName } from "./admin-groups-list.tsx"
+import { AdminPurchasesSection } from "./admin-purchases.tsx"
 import { AdminReferralsSection } from "./admin-referrals.tsx"
 import {
   ADMIN_BILLING_PATHS,
@@ -428,6 +429,7 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
           )}
         </p>
       </section>
+      <AdminPurchasesSection purchases={detail.purchases} />
       <AdminReferralsSection referrals={detail.referrals} navigate={navigate} />
 
       {props.dialog && <ActionDialog {...props} dialog={props.dialog} detail={detail} />}

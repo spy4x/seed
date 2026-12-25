@@ -199,6 +199,8 @@ describe("billing domain", () => {
         period: null,
         gift: null,
         referralCode: null,
+        products: [],
+        purchases: [],
       })
   })
 

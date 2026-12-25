@@ -821,7 +821,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "Карта, с которой Stripe списывает оплату за тариф.",
   "GroupBillingPanel.changeCard": "Сменить карту",
   "GroupBillingPanel.invoices": "Счета",
-  "GroupBillingPanel.invoicesText": "Все счета и чеки — посмотреть или скачать.",
+  "GroupBillingPanel.invoicesText": "Счета и чеки за тариф — посмотреть или скачать.",
   "GroupBillingPanel.viewInvoices": "Открыть счета",
   "GroupBillingPanel.cancelTitle": "Отменить {plan}",
   "GroupBillingPanel.cancelFree": "Если отмените до {date}, деньги не спишутся.",
@@ -900,6 +900,27 @@ export default {
   "ReferralLink.label": "Ваша реферальная ссылка",
   "ReferralLink.copy": "Скопировать ссылку",
   "ReferralLink.copied": "Ссылка скопирована",
+  "GroupPurchases.title": "Разовые покупки",
+  "GroupPurchases.description": "Вы платите один раз. Покупка не продлевается и не меняет тариф.",
+  "GroupPurchases.bought": "Покупки группы <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "Покупки группы <group>{group}</group>. Покупать может только владелец группы.",
+  "GroupPurchases.buy": "Купить",
+  "GroupPurchases.buyLabel": "Купить: {product} (откроется Stripe)",
+  "GroupPurchases.total": "Stripe покажет итоговую сумму до оплаты.",
+  "GroupPurchases.history": "История покупок",
+  "GroupPurchases.confirming":
+    "Ждём, когда Stripe подтвердит оплату. Обычно это занимает несколько секунд, но при некоторых способах оплаты — несколько дней. Покупка появится здесь после подтверждения. Платить ещё раз не нужно.",
+  "GroupPurchases.confirmed": "Покупка подтверждена",
+  "PurchaseList.credits": "Пакет кредитов",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Количество: {count}",
+  "PurchaseList.limit": {
+    "one": "Показана {count} последняя покупка.",
+    "few": "Показаны {count} последние покупки.",
+    "many": "Показаны {count} последних покупок.",
+    "other": "Показаны {count} последней покупки.",
+  },
   "HomeView.opening": "Открываем приложение…",
   "GroupBillingView.trialStarted": {
     "one": "Начался пробный период {plan} на {count} день",
@@ -1117,9 +1138,9 @@ export default {
     "Токен открывает доступ к аккаунту не из браузера. Сначала добавьте способ входа.",
   "GuestProfile.uploadTitle": "Для импорта нужен способ входа",
   "GuestProfile.uploadText": "Сначала добавьте способ входа, а потом импортируйте файл.",
-  "GuestProfile.billingTitle": "Для платных тарифов нужен способ входа",
+  "GuestProfile.billingTitle": "Для оплаты нужен способ входа",
   "GuestProfile.billingText":
-    "Тариф привязан к аккаунту, в который всегда можно снова войти. Сначала добавьте способ входа.",
+    "Платежи привязаны к аккаунту, в который всегда можно снова войти. Сначала добавьте способ входа.",
   "GuestProfile.telegramTitle": "Для Telegram нужен способ входа",
   "GuestProfile.telegramText":
     "Привязанный чат действует от вашего имени не из браузера. Сначала добавьте способ входа.",
