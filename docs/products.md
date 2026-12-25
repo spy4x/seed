@@ -88,8 +88,8 @@ with nothing to change. Choose what happens to `.github/workflows/browser.yml`:
   minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
   conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml` and in
-  `GITHUB_BROWSER_REPO`
-  (`tests/woodpecker-when.ts`), and require the `browser` check in branch protection.
+  `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
+  protection.
 
 ## Take Seed's changes
 

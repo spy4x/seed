@@ -8,7 +8,7 @@
 # (https://github.com/spy4x/ringmaster-prototype/issues/297).
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
-# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets
+# `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the pull request's title on `pull_request` and
 # `pull_request_metadata`. Removing `[WIP]` from the title is a `pull_request_metadata` event with
 # the reason `edited`, so it starts this workflow and ci-browser.yml without a push; every step

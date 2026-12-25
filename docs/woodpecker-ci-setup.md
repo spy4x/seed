@@ -27,10 +27,9 @@ until it merges `main`, so it cannot merge before that.
 
 A pull request whose title starts with `[WIP]` runs `.woodpecker/wip.yml` instead: `install`,
 `check` and `secrets` only, copies of `ci.yml`'s steps, reported as `ci/woodpecker/pr/wip` (in
-`spy4x/seed`, `secrets` only). While
-the pull request changes no file, as with only the empty commit that claims an issue, it runs
-nothing (`on_empty: false`). Removing `[WIP]`
-from the title starts `ci.yml` and `ci-browser.yml` without a new push (Woodpecker's
+`spy4x/seed`, `secrets` only). While the pull request changes no file, as with only the empty
+commit that claims an issue, it runs nothing (`on_empty: false`). Removing `[WIP]` from the title
+starts `ci.yml` and `ci-browser.yml` without a new push (Woodpecker's
 `pull_request_metadata` event with the reason `edited`), and every later push runs them too. A
 commit pushed while the title starts with `[WIP]` has neither `ci/woodpecker/pr/ci` nor
 `ci/woodpecker/pr/ci-browser`, which branch protection requires, so it cannot merge. Putting
@@ -361,10 +360,9 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
 ## Pull request steps on GitHub
 
 For a pull request of `spy4x/seed`, `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration`
-and `runtimes` run in GitHub Actions
-(`.github/workflows/browser.yml`), free for a public repository, instead of
-Woodpecker: the pull request conditions of those steps in `ci-browser.yml` and `ci.yml` carry
-`CI_REPO != "spy4x/seed"`. The secret scan (`secrets`), `backup-restore`, `alert-rules`, tags,
+and `runtimes` run in GitHub Actions (`.github/workflows/browser.yml`), free for a public
+repository, instead of Woodpecker: the pull request conditions of those steps in `ci-browser.yml`
+and `ci.yml` carry `CI_REPO != "spy4x/seed"`. The secret scan (`secrets`), `backup-restore`, `alert-rules`, tags,
 pushes to `main` and the nightly run stay on Woodpecker, and `ci/woodpecker/pr/ci` and
 `ci/woodpecker/pr/ci-browser` still report. Those two statuses say nothing about `check` or
 `lighthouse`: the GitHub check `browser` does.

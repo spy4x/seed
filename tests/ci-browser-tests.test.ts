@@ -42,7 +42,15 @@ import {
   type TaskDefinition,
   tasksRunningDenoInstall,
 } from "./ci-stage-install.ts"
-import { blockingSteps, list, runs, runsFor, stages, type Step } from "./woodpecker-when.ts"
+import {
+  blockingSteps,
+  GITHUB_BROWSER_REPO,
+  list,
+  runs,
+  runsFor,
+  stages,
+  type Step,
+} from "./woodpecker-when.ts"
 
 const ROOT = new URL("../", import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
@@ -705,7 +713,7 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   // repository with `check`, its one reader here.
   const [, body = ``] = /then\n(.*)\nfi/s.exec(ci.check.commands?.[0] ?? ``) ?? []
   const commands = body.split(`\n`).map((line) => line.trim())
-  const install = { ...ci.install, when: [{ evaluate: `CI_REPO != "spy4x/seed"` }] }
+  const install = { ...ci.install, when: [{ evaluate: `CI_REPO != "${GITHUB_BROWSER_REPO}"` }] }
   const expected: typeof ci = { ...ci, install, check: { ...ci.check, commands } }
   for (const name of [`install`, `check`, `secrets`]) {
     expect({ name, step: wip[name] }).toEqual({ name, step: expected[name] })
