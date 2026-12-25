@@ -23,6 +23,7 @@ import {
   BillingStatus,
   findPlan,
   FREE_PLAN_ID,
+  freePlanAllowsNothing,
   type GroupBilling,
   isGroupPlan,
   needsFirstPlan,
@@ -73,14 +74,16 @@ function day(format: Formatters, date: Date): string {
 
 /**
  * What the owner reads about a failed payment: by when to change the card, or that the group has
- * dropped to the free plan until they do. The other notices (a trial or a cancelled plan that ends
- * soon) say what the tab's plan text already says, so only this one is drawn.
+ * dropped to the free plan until they do, which is no plan at all when `paidOnly`. The other notices
+ * (a trial or a cancelled plan that ends soon) say what the tab's plan text already says, so only
+ * this one is drawn.
  */
 export function paymentFailedText(
   t: Translator<string>,
   format: Formatters,
   notice: BillingNotice,
   plan: string,
+  paidOnly: boolean,
 ): string {
   return notice.daysLeft > 0
     ? t.t(`GroupBillingPanel.paymentFailed`, {
@@ -88,7 +91,10 @@ export function paymentFailedText(
       date: day(format, notice.at),
       plan,
     })
-    : t.t(`GroupBillingPanel.paymentFailedFree`, { plan })
+    : t.t(
+      paidOnly ? `GroupBillingPanel.paymentFailedNoPlan` : `GroupBillingPanel.paymentFailedFree`,
+      { plan },
+    )
 }
 
 /** Which of the tab's states a group's billing is in; `data-state` names it for the tests. */
@@ -161,8 +167,8 @@ export interface GroupBillingPanelProps {
   plan?: Plan
   /**
    * The plan catalog that decides whether the free plan allows nothing, which turns a new owner's
-   * free state into the start state, and which plan the tab offers when `plan` is left out: `PLANS`
-   * unless a test passes its own.
+   * free state into the start state and names no free plan to anyone, and which plan the tab offers
+   * when `plan` is left out: `PLANS` unless a test passes its own.
    */
   plans?: readonly Plan[]
   /** The billing period a free group's owner has chosen for checkout; monthly when unset. */
@@ -251,6 +257,8 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const owner = billing.canManage
   /** A new owner under a free plan that allows nothing: the card asks them to start the plan. */
   const start = state === BillingState.FREE && needsFirstPlan(billing, props.plans)
+  /** The free plan allows nothing, so the card calls it no plan and speaks of no upgrade from it. */
+  const paidOnly = state !== BillingState.OFF && freePlanAllowsNothing(props.plans)
   const t = useAppText()
   const format = useFormat()
   const pro = paid.name
@@ -423,7 +431,9 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           if (!pending) onCheckout?.(paid.id, chosen)
         }}
       >
-        {withTrial ? t.t(`GroupBillingPanel.startTrial`, { count: paid.trialDays }) : start
+        {withTrial
+          ? t.t(`GroupBillingPanel.startTrial`, { count: paid.trialDays })
+          : paidOnly
           ? t.t(
             yearly
               ? `GroupBillingPanel.continueToPaymentYear`
@@ -432,7 +442,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           : t.t(yearly ? `GroupBillingPanel.upgradeYear` : `GroupBillingPanel.upgrade`, {
             plan: pro,
           })} {opensStripe}
-        {start && <IconArrowUpRight class="size-4" aria-hidden="true" />}
+        <IconArrowUpRight class="size-4" aria-hidden="true" />
       </Button>
     )
     // What a yearly checkout takes and renews at, the amount named twice; a per-member plan whose
@@ -528,8 +538,14 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     body = (
       <p data-e2e="billing-ending">
         {periodEnd
-          ? t.t(`GroupBillingPanel.ending`, { plan: name, date: periodEnd })
-          : t.t(`GroupBillingPanel.endingNoDate`, { plan: name })}
+          ? t.t(paidOnly ? `GroupBillingPanel.endingNoPlan` : `GroupBillingPanel.ending`, {
+            plan: name,
+            date: periodEnd,
+          })
+          : t.t(
+            paidOnly ? `GroupBillingPanel.endingNoDateNoPlan` : `GroupBillingPanel.endingNoDate`,
+            { plan: name },
+          )}
       </p>
     )
     action = (
@@ -543,6 +559,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
         }}
       >
         {t.t(`GroupBillingPanel.renew`, { plan: name })} {opensStripe}
+        <IconArrowUpRight class="size-4" aria-hidden="true" />
       </Button>
     )
   } else if (
@@ -550,7 +567,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   ) {
     body = (
       <Notice tone="warning" data-e2e="billing-notice" data-kind={billing.notice.kind}>
-        {paymentFailedText(t, format, billing.notice, pro)}
+        {paymentFailedText(t, format, billing.notice, pro, paidOnly)}
       </Notice>
     )
   }
@@ -562,6 +579,8 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           <Rich
             parts={start
               ? t.parts(`GroupBillingPanel.startHeading`, { plan: pro })
+              : paidOnly && billing.planId === FREE_PLAN_ID
+              ? t.parts(`GroupBillingPanel.noPlan`)
               : t.parts(`GroupBillingPanel.planHeading`, { plan: name })}
             tags={{ plan: (text) => <span data-e2e="billing-plan-name">{text}</span> }}
           />{" "}

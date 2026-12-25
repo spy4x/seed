@@ -8,7 +8,9 @@ owner gets on the way.
 ## Checkout and webhooks
 
 1. The owner opens the group's **Billing** tab and presses **Start 14-day free trial**, or
-   **Upgrade to Pro** once their trial is used.
+   **Upgrade to Pro** once their trial is used. In a product whose free plan allows nothing, the
+   second button is **Continue to payment**, and the tab never names the free plan: a new owner
+   reads "Start with Pro", a group whose plan has ended "No plan".
 2. The API opens a Stripe checkout with the group's id as its reference.
 3. Stripe takes the card and returns the browser to `/groups/:groupId/billing?checkout=done`. The
    tab says Stripe is confirming the plan.
@@ -122,7 +124,8 @@ The owner gets three mails. Other members get none.
 
 While a payment has failed, the Billing tab also shows the owner a warning with the grace period's
 end. A failed trial has no grace, so its warning and mail say the group is already on Free and that
-updating the card brings the plan back.
+updating the card brings the plan back. In a product whose free plan allows nothing, the warning
+says the group no longer has a plan.
 
 The webhook queues each mail in the outbox, in the transaction that stores the event. A repeated or
 reordered event queues nothing twice. When a mail's job runs, the worker sends it only if it still
