@@ -2,11 +2,12 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
-import { signUpWithCode } from "./fixtures/sign-up.ts"
+import { lastMail, signUpWithCode } from "./fixtures/sign-up.ts"
 
 /**
- * The Feedback page of the operator area: a person sends feedback from the app with `f`,
- * an operator finds it under New, marks it done, finds it under Done and marks it as new again.
+ * The Feedback page of the operator area: a person sends feedback from the app with `f`, an
+ * operator finds it under New, answers it by e-mail, marks it done, finds it under Done and marks
+ * it as new again.
  */
 
 const appBase = "http://app.localhost"
@@ -34,7 +35,7 @@ async function openFeedback(admin: BrowserContext, email: string): Promise<Page>
   return ops
 }
 
-test("an operator marks feedback sent from the app done, then new again", async ({ browser, page, request }) => {
+test("an operator answers feedback sent from the app, marks it done, then new again", async ({ browser, page, request }) => {
   const operatorEmail = address("ops")
   const senderEmail = address("sender")
   // A message of this run only, so other runs' feedback on the same stack is left out.
@@ -76,6 +77,34 @@ test("an operator marks feedback sent from the app done, then new again", async 
     await expect(item.locator("[data-e2e=admin-feedback-sender]")).toContainText(senderEmail)
     await expect(item.locator("[data-e2e=admin-feedback-rating]")).toHaveText("5 / 5")
     await expect(item).toContainText("May quote")
+
+    // Escape closes the reply dialog, hands focus back to the button and keeps the text.
+    const reply = `Glad it helps ${uuidV7().slice(-8)}`
+    const replyDialog = ops.locator("[data-e2e=admin-feedback-reply-dialog]")
+    await item.locator("[data-e2e=admin-feedback-reply]").click()
+    await expect(replyDialog).toContainText(senderEmail)
+    await expect(replyDialog).toContainText(text)
+    await expect(replyDialog.locator("[data-e2e=admin-feedback-reply-message]")).toBeFocused()
+    await ops.keyboard.type(reply)
+    await ops.keyboard.press("Escape")
+    await expect(replyDialog).toBeHidden()
+    await expect(item.locator("[data-e2e=admin-feedback-reply]")).toBeFocused()
+
+    // Sending shows the reply and its sender on the item, which stays under New.
+    await ops.keyboard.press("Enter")
+    await expect(replyDialog.locator("[data-e2e=admin-feedback-reply-message]")).toHaveValue(reply)
+    await replyDialog.locator("[data-e2e=admin-feedback-reply-send]").click()
+    await expect(ops.locator("[data-e2e=toasts]")).toContainText("Your reply is on its way.")
+    await expect(replyDialog).toBeHidden()
+    const sent = item.locator("[data-e2e=admin-feedback-reply-item]")
+    await expect(sent).toContainText(reply)
+    await expect(sent).toContainText(operatorEmail)
+
+    // The worker mails the person the answer and their own message.
+    await expect.poll(async () => {
+      const mail = await lastMail(request, `${appBase}/api/test/last-mail`, senderEmail)
+      return mail?.text.includes(reply) && mail.text.includes(text)
+    }, { timeout: 20_000, message: "the worker mails the reply" }).toBe(true)
 
     // Mark done moves it from New to Done.
     await item.locator("[data-e2e=admin-feedback-mark]").click()

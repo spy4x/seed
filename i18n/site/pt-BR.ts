@@ -683,7 +683,7 @@ export default {
   "FeatureAdmin.fact3":
     "Ações arriscadas pedem confirmação, e toda ação fica registrada no registro de auditoria",
   "FeatureAdmin.fact4":
-    "Feedback no app: as pessoas apertam F e a mensagem fica esperando no painel",
+    "Feedback no app: as pessoas apertam F e você responde por e-mail direto do painel",
   "FeatureAdmin.notYet1": "Entrar como uma pessoa para ver o que ela vê",
   "FeatureAdmin.code": "Ler o código do painel",
   "FeatureDeploy.nav": "Deploy e monitoramento",
@@ -836,7 +836,8 @@ export default {
   "AdminTour.contactLinks": "Links de contato",
   "AdminTour.contactLinksText": "Onde as pessoas falam com você, no rodapé do site, sem deploy.",
   "AdminTour.feedback": "Feedback",
-  "AdminTour.feedbackText": "O que as pessoas mandam pelo app, com a página e a nota.",
+  "AdminTour.feedbackText":
+    "O que as pessoas mandam pelo app, com a página e a nota. Dá para responder por e-mail.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText": "Uma loja opcional: itens, preços, tamanhos, fotos e links curtos.",
   "AdminTour.audit": "Registro de auditoria",

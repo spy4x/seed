@@ -343,6 +343,7 @@ const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 mountAdminArea(app, {
   context: {
     db,
+    demo: config.demo,
     sql,
     billing: billingSetup,
     resetByAddress: rateLimits.resetByAddress,
