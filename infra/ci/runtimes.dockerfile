@@ -1,5 +1,5 @@
 # The image the `runtimes` step in .woodpecker/ci.yml runs in: the Node image with the Deno and Bun
-# releases and unzip, so the step downloads and installs nothing. .woodpecker/ci-image.yml builds
+# releases and unzip, so the step downloads none of them. .woodpecker/ci-image.yml builds
 # and publishes it on a `ci-image-<n>` tag, as the tag `runtimes-<n>` of the CI image's repository
 # (docs/woodpecker-ci-setup.md, "The CI image"). A change here takes effect only when you publish a
 # new tag and pin its digest in the step and in its copy, the `runtimes` job of
