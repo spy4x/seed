@@ -211,6 +211,16 @@ export interface CatalogShareLinksState {
   copying: string | null
   /** Makes the source's link when it has none, then copies it. */
   onCopy: (sourceId: string) => void
+  /** Whether "Write a post" is offered (`AdminCatalogResponse.posts`). */
+  posts: boolean
+  /** The source whose post is being written. */
+  writing: string | null
+  /** The post written for each source, by source id. */
+  texts: Readonly<Record<string, string>>
+  /** Writes the item's post for the source. */
+  onWrite: (sourceId: string) => void
+  /** Copies the source's written post. */
+  onCopyText: (sourceId: string) => void
   /**
    * The item's numbers over the last 30 days, `loading` until they come. Left out, the card
    * shows no numbers. The links work in every state.

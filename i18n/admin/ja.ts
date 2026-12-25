@@ -1164,6 +1164,10 @@ export default {
   "AdminCatalog.linkCopied": "リンクをコピーしました",
   "AdminCatalog.copyFailed": "リンクをコピーできませんでした",
   "AdminCatalog.copyFailedText": "一覧でリンクを選択して、手動でコピーしてください。",
+  "AdminCatalog.postNotWritten": "投稿文を作成できませんでした",
+  "AdminCatalog.textCopied": "文章をコピーしました",
+  "AdminCatalog.copyTextFailed": "文章をコピーできませんでした",
+  "AdminCatalog.copyTextFailedText": "枠内の文章を選択して、手動でコピーしてください。",
   "AdminCatalog.doneSourceSaved": "ソースを保存しました。",
   "AdminCatalog.doneSourceAdded": "ソースを追加しました。",
   "AdminCatalog.doneSourceDeleted": "ソースを削除しました。",
@@ -1269,6 +1273,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "{name}のリンクをコピー",
   "AdminCatalogItem.copying": "コピー中…",
   "AdminCatalogItem.copyLink": "リンクをコピー",
+  "AdminCatalogItem.writePostFor": "{name}向けの投稿文を作成",
+  "AdminCatalogItem.writing": "作成中…",
+  "AdminCatalogItem.writePost": "投稿文を作成",
+  "AdminCatalogItem.postFor": "{name}向けの投稿文",
+  "AdminCatalogItem.copyText": "文章をコピー",
   "AdminCatalogItem.description": "説明（任意）",
   "AdminCatalogItem.material": "素材（任意）",
   "AdminCatalogItem.fit": "シルエット（任意）",
@@ -1355,6 +1364,9 @@ export default {
   "AdminCatalogSource.slug": "ソースタグ",
   "AdminCatalogSource.slugHint":
     "統計はこのタグでソースを区別します。小文字の英字、数字、ハイフンを使います。変更するまでは名前に合わせて自動で入力されます。",
+  "AdminCatalogSource.tone": "投稿のトーン（任意）",
+  "AdminCatalogSource.toneHint":
+    "この投稿先に合う文体を書いてください。例: くだけた調子、ベトナム語、絵文字あり。",
   "AdminCatalogSource.linksNote": {
     "other": "{count}件のリンクはそのまま使えます。新しいタグは次の訪問から集計されます。",
   },

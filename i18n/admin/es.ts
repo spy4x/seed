@@ -1249,6 +1249,10 @@ export default {
   "AdminCatalog.linkCopied": "Enlace copiado",
   "AdminCatalog.copyFailed": "No se pudo copiar el enlace",
   "AdminCatalog.copyFailedText": "Selecciónalo en la lista y cópialo a mano.",
+  "AdminCatalog.postNotWritten": "No se escribió la publicación",
+  "AdminCatalog.textCopied": "Texto copiado",
+  "AdminCatalog.copyTextFailed": "No se pudo copiar el texto",
+  "AdminCatalog.copyTextFailedText": "Selecciónalo en el cuadro y cópialo a mano.",
   "AdminCatalog.doneSourceSaved": "Fuente guardada.",
   "AdminCatalog.doneSourceAdded": "Fuente añadida.",
   "AdminCatalog.doneSourceDeleted": "Fuente eliminada.",
@@ -1366,6 +1370,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "Copiar el enlace de {name}",
   "AdminCatalogItem.copying": "Copiando…",
   "AdminCatalogItem.copyLink": "Copiar enlace",
+  "AdminCatalogItem.writePostFor": "Escribir una publicación para {name}",
+  "AdminCatalogItem.writing": "Escribiendo…",
+  "AdminCatalogItem.writePost": "Escribir publicación",
+  "AdminCatalogItem.postFor": "Publicación para {name}",
+  "AdminCatalogItem.copyText": "Copiar texto",
   "AdminCatalogItem.description": "Descripción (opcional)",
   "AdminCatalogItem.material": "Material (opcional)",
   "AdminCatalogItem.fit": "Corte (opcional)",
@@ -1454,6 +1463,9 @@ export default {
   "AdminCatalogSource.slug": "Etiqueta de la fuente",
   "AdminCatalogSource.slugHint":
     "Con ella, Estadísticas distingue tus fuentes: minúsculas, números y guiones. Sigue al nombre hasta que la cambies.",
+  "AdminCatalogSource.tone": "Tono de las publicaciones (opcional)",
+  "AdminCatalogSource.toneHint":
+    "Cómo deben sonar las publicaciones de este lugar, por ejemplo: informal, en vietnamita, con emojis.",
   "AdminCatalogSource.linksNote": {
     "one": "Su enlace no cambia; la nueva etiqueta cuenta desde la próxima visita.",
     "many": "Sus {count} enlaces no cambian; la nueva etiqueta cuenta desde la próxima visita.",

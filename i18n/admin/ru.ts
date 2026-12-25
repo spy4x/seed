@@ -1265,6 +1265,10 @@ export default {
   "AdminCatalog.linkCopied": "Ссылка скопирована",
   "AdminCatalog.copyFailed": "Не удалось скопировать ссылку",
   "AdminCatalog.copyFailedText": "Выделите её в списке и скопируйте вручную.",
+  "AdminCatalog.postNotWritten": "Пост не написан",
+  "AdminCatalog.textCopied": "Текст скопирован",
+  "AdminCatalog.copyTextFailed": "Не удалось скопировать текст",
+  "AdminCatalog.copyTextFailedText": "Выделите его в поле и скопируйте вручную.",
   "AdminCatalog.doneSourceSaved": "Источник сохранён.",
   "AdminCatalog.doneSourceAdded": "Источник добавлен.",
   "AdminCatalog.doneSourceDeleted": "Источник удалён.",
@@ -1383,6 +1387,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "Скопировать ссылку для {name}",
   "AdminCatalogItem.copying": "Копируем…",
   "AdminCatalogItem.copyLink": "Скопировать ссылку",
+  "AdminCatalogItem.writePostFor": "Написать пост для {name}",
+  "AdminCatalogItem.writing": "Пишем…",
+  "AdminCatalogItem.writePost": "Написать пост",
+  "AdminCatalogItem.postFor": "Пост для {name}",
+  "AdminCatalogItem.copyText": "Скопировать текст",
   "AdminCatalogItem.description": "Описание (необязательно)",
   "AdminCatalogItem.material": "Материал (необязательно)",
   "AdminCatalogItem.fit": "Посадка (необязательно)",
@@ -1471,6 +1480,9 @@ export default {
   "AdminCatalogSource.slug": "Метка источника",
   "AdminCatalogSource.slugHint":
     "По этой метке статистика различает источники: строчные латинские буквы, цифры и дефисы. Меняется вслед за названием, пока вы не измените её вручную.",
+  "AdminCatalogSource.tone": "Тон постов (необязательно)",
+  "AdminCatalogSource.toneHint":
+    "Как должны звучать посты для этого места, например: без формальностей, на вьетнамском, эмодзи можно.",
   "AdminCatalogSource.linksNote": {
     "one": "Его {count} ссылка не изменится, а новая метка начнёт считаться со следующего визита.",
     "few": "Его {count} ссылки не изменятся, а новая метка начнёт считаться со следующего визита.",

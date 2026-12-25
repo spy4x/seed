@@ -233,7 +233,7 @@ export default {
   "HomeFeatures.websiteTitle": "Site público",
   "HomeFeatures.websiteLink": "O que vem no site",
   "HomeFeatures.websiteText":
-    "Este site é o exemplo: página inicial, preços, páginas legais e uma newsletter, em nove idiomas.",
+    "Este site é o exemplo: página inicial, preços, páginas legais, um blog com comentários que você aprova antes de aparecerem e uma newsletter, em nove idiomas.",
   "HomeFeatures.all": "Todos os recursos, com capturas de tela e status",
   "HomeServer.text":
     "O Docker Compose sobe a API, o worker, o app web, o Postgres, o Valkey e o Traefik com certificados automáticos. Métricas e logs vão para o VictoriaMetrics e o VictoriaLogs, com o Grafana por cima, e um contêiner de backup salva uma cópia criptografada do banco todo dia. Nada é cobrado por requisição, então um pico de acessos não custa nada a mais.",
@@ -711,7 +711,7 @@ export default {
   "FeatureWebsite.fact3":
     "Uma newsletter com confirmação por e-mail, cancelamento com um clique e e-mails no idioma de quem lê",
   "FeatureWebsite.fact4":
-    "Um blog escrito no painel de administração, com posts em cada idioma e suas traduções, tópicos, figuras interativas que o leitor pode testar, feed RSS, dados estruturados de artigo, links antigos que redirecionam quando a URL de um post muda, capas nas listas, uma cópia opcional no Dev.to que aponta o post como original, publicação automática no Telegram, Mastodon, Bluesky, Hashnode e LinkedIn e um aviso ao IndexNow, desligado até você definir a chave, para que o Bing e outros buscadores saibam na hora de um post novo ou alterado",
+    "Um blog escrito no painel de administração, com posts em cada idioma e suas traduções, tópicos, figuras interativas que o leitor pode testar, comentários que um operador aprova antes de aparecerem abaixo dos posts, feed RSS, dados estruturados de artigo, links antigos que redirecionam quando a URL de um post muda, capas nas listas, uma cópia opcional no Dev.to que aponta o post como original, publicação automática no Telegram, Mastodon, Bluesky, Hashnode e LinkedIn e um aviso ao IndexNow, desligado até você definir a chave, para que o Bing e outros buscadores saibam na hora de um post novo ou alterado",
   "FeatureWebsite.fact5":
     "Links de contato definidos no painel de administração, exibidos no rodapé e nos dados estruturados",
   "FeatureWebsite.fact6":
@@ -832,7 +832,7 @@ export default {
   "AdminTour.newsletterText": "Quem assinou e o que foi enviado. Exporte a lista em CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Posts do site em cada idioma, do rascunho à publicação, divulgados automaticamente nos seus canais.",
+    "Posts do site em cada idioma, do rascunho à publicação, divulgados automaticamente nos seus canais. Os comentários dos leitores esperam sua aprovação.",
   "AdminTour.contactLinks": "Links de contato",
   "AdminTour.contactLinksText": "Onde as pessoas falam com você, no rodapé do site, sem deploy.",
   "AdminTour.feedback": "Feedback",
@@ -1103,6 +1103,7 @@ export default {
   "Blog.morePosts": "Mais posts",
   "Blog.comments": "Comentários",
   "Blog.commentByNobody": "Um leitor",
+  "Blog.writeComment": "Escrever um comentário",
   "Blog.breadcrumb": "Trilha de navegação",
   "PostFigure.noScript": "Mostrado com os números do post. Ative o JavaScript para testar os seus.",
   "PostFigure.rssLink": "Teste no site: {link}",

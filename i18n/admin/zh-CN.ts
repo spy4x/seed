@@ -1106,6 +1106,10 @@ export default {
   "AdminCatalog.linkCopied": "链接已复制",
   "AdminCatalog.copyFailed": "无法复制链接",
   "AdminCatalog.copyFailedText": "请在列表中选中链接，手动复制。",
+  "AdminCatalog.postNotWritten": "帖子没有写成",
+  "AdminCatalog.textCopied": "文本已复制",
+  "AdminCatalog.copyTextFailed": "无法复制文本",
+  "AdminCatalog.copyTextFailedText": "请在文本框中选中文本，手动复制。",
   "AdminCatalog.doneSourceSaved": "来源已保存。",
   "AdminCatalog.doneSourceAdded": "来源已添加。",
   "AdminCatalog.doneSourceDeleted": "来源已删除。",
@@ -1205,6 +1209,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "复制{name}的链接",
   "AdminCatalogItem.copying": "正在复制…",
   "AdminCatalogItem.copyLink": "复制链接",
+  "AdminCatalogItem.writePostFor": "为{name}写帖子",
+  "AdminCatalogItem.writing": "正在撰写…",
+  "AdminCatalogItem.writePost": "写帖子",
+  "AdminCatalogItem.postFor": "{name}的帖子",
+  "AdminCatalogItem.copyText": "复制文本",
   "AdminCatalogItem.description": "描述（选填）",
   "AdminCatalogItem.material": "材质（选填）",
   "AdminCatalogItem.fit": "版型（选填）",
@@ -1287,6 +1296,9 @@ export default {
   "AdminCatalogSource.slug": "来源标识",
   "AdminCatalogSource.slugHint":
     "统计用它区分你的来源：小写字母、数字和连字符。在你手动修改之前，它会跟随名称自动更新。",
+  "AdminCatalogSource.tone": "帖子语气（选填）",
+  "AdminCatalogSource.toneHint":
+    "这个来源的帖子应该是什么语气，例如：轻松随意、用越南语、可以用表情符号。",
   "AdminCatalogSource.linksNote": {
     "other": "它的 {count} 条链接保持不变；新标识从下一次访问开始统计。",
   },
