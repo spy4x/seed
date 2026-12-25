@@ -281,7 +281,7 @@ const SECTION_ALIASES: Record<ProfileSectionId, readonly string[]> = {
   appearance: [`look`, `colors`, `внешний вид`, `оформление`],
   notifications: [`push`, `email notifications`, `уведомления`, `оповещения`],
   "api-tokens": [
-    `token`,
+    `delete credentials`,
     `api key`,
     `access token`,
     `client id`,

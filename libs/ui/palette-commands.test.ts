@@ -147,6 +147,11 @@ describe(`the palette's commands`, () => {
     }
   })
 
+  it(`find the credentials' place in the profile by what a person wants to do`, () => {
+    const found = matchCommands(paletteCommands(context(), () => {}), `delete credentials`)[0]
+    expect(found?.id).toBe(`action-settings-api-tokens`)
+  })
+
   it(`offer Activity only while the rail shows it, and opens that group's`, () => {
     expect(labels()).not.toContain(`Activity`)
     const activity = paletteCommands(context({ activityGroupId: HOME.id }), () => {})
