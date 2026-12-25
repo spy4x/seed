@@ -47,6 +47,7 @@ function FeedbackView({ context }: { context: AdminContext }): JSX.Element {
   useEffect(() => {
     void state.load(view)
   }, [view, context])
+  const replying = state.replying.value
   return (
     <AdminFeedbackScreen
       status={view.status}
@@ -57,12 +58,25 @@ function FeedbackView({ context }: { context: AdminContext }): JSX.Element {
       onPage={(page) => context.navigate(feedbackHref({ ...view, page }))}
       onMark={(item, done) => void state.mark(item, done)}
       onRetry={() => void state.load(view)}
+      onReply={state.showReply}
+      reply={{
+        item: replying,
+        onClose: () => state.showReply(null),
+        message: replying ? state.drafts.value[replying.id] ?? `` : ``,
+        onMessageChange: state.writeReply,
+        pending: state.sending.value,
+        errors: state.replyErrors.value,
+        onSend: () => void state.sendReply(),
+      }}
       navigate={context.navigate}
     />
   )
 }
 
-/** What people sent with "Send feedback" in the app: new and done, with marking either way. */
+/**
+ * What people sent with "Send feedback" in the app: new and done, with marking either way and a
+ * reply by e-mail.
+ */
 export const feedbackModule: AdminModule = {
   id: `feedback`,
   nav: { name: `AdminNav.feedback`, href: PATH, Icon: IconLightBulb },

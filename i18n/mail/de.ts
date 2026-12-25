@@ -142,6 +142,10 @@ export default {
     "Der Tarif {plan} von „{group}“ ist ein Geschenk und kostet nichts. Das Geschenk endet am <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "Danach kehrt die Gruppe zu ihrem eigenen Tarif zurück: dem kostenlosen, es sei denn, du schließt auf der Seite der Gruppe ein Abo ab.",
+  "FeedbackReplyMail.subject": "Antwort auf dein Feedback zu {host}",
+  "FeedbackReplyMail.intro":
+    "Hier ist unsere Antwort auf das Feedback, das du uns von {host} geschickt hast:",
+  "FeedbackReplyMail.yours": "Du hast geschrieben:",
   "SubscriberConfirmMail.subject": "Bestätige dein Abo des Newsletters von {host}",
   "SubscriberConfirmMail.asked":
     "Jemand hat diese E-Mail-Adresse für Neuigkeiten von {host} angemeldet.",
