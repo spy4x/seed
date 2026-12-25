@@ -101,7 +101,7 @@ and the worker drops subscriber jobs.
   password sign-up, the sign-in code and forgot password) carries a honeypot field. A post with
   the field missing or filled gets the usual 400 and no mail. **A new form of that kind needs it
   too**: `honeypotSchema` (`@domain/identity`) in its route's schema, and `honeypotField()`
-  (`@spy4x/preact-ui/honeypot`) in its form, read with `libs/ui/honeypot.tsx` in the SPA.
+  (`@spy4x/preact-ui/honeypot`) in its form, read with `libs/ui/shell/honeypot.tsx` in the SPA.
 - **Form tickets.** The newsletter forms also post a `ticket`: the MPA asks
   `GET /api/subscribers/ticket` for one on each page view, and the SPA when its form opens. The
   ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails

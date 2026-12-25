@@ -1,5 +1,5 @@
 import { expect } from "@std/expect"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { ADMIN_MODULES } from "../admin/src/modules/registry.ts"
 import { ADMIN_TOUR_MODULES } from "./admin-modules.ts"
 

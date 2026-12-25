@@ -17,8 +17,8 @@ import {
   type BlogChannelFormErrors,
   type BlogChannelFormValue,
   channelForm,
-} from "@ui/admin-blog-channels.tsx"
-import type { BlogShareChange } from "@ui/admin-blog-sharing.tsx"
+} from "@ui/admin/blog-channels.tsx"
+import type { BlogShareChange } from "@ui/admin/blog-sharing.tsx"
 import { type AdminApiResult, type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

@@ -12,8 +12,8 @@ import type {
   AdminBlogVideoAction,
   AdminBlogVideoErrors,
   AdminBlogVideoForm,
-} from "@ui/admin-blog-video.tsx"
-import { fieldTexts } from "@ui/message.ts"
+} from "@ui/admin/blog-video.tsx"
+import { fieldTexts } from "@ui/shell/message.ts"
 import { type AdminApiResult, type AdminFetch, attempt, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

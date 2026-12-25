@@ -7,7 +7,7 @@ import {
   adminImportFilterQuery,
   parseAdminImportFilter,
 } from "@domain/imports"
-import { ADMIN_IMPORTS_PATH, AdminImportsScreen } from "@ui/admin-imports-screen.tsx"
+import { ADMIN_IMPORTS_PATH, AdminImportsScreen } from "@ui/admin/imports-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createImportsState, type ImportsState } from "./state.ts"
 

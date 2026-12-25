@@ -26,7 +26,7 @@ import { useSite } from "../../use-site.tsx"
 import { define } from "../../utils.ts"
 import type { Language } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /**
  * The day this page's prices or wording last changed: the hero's "Updated" line and the sitemap's

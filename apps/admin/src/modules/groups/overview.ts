@@ -1,8 +1,8 @@
 import { signal } from "@preact/signals"
 import type { DateRange } from "@spy4x/time/date"
 import { operatorWidgets, type WidgetDefinition } from "@domain/groups"
-import type { OverviewWidgetLoad } from "@ui/overview-screen.tsx"
-import { OVERVIEW_WIDGETS } from "@ui/overview-widgets.ts"
+import type { OverviewWidgetLoad } from "@ui/overview/overview-screen.tsx"
+import { OVERVIEW_WIDGETS } from "@ui/overview/overview-widgets.ts"
 import type { AdminFetch } from "../../state.ts"
 
 /** The group, the days and the zone the admin group page's widgets show. */

@@ -6,15 +6,15 @@ import {
   ProfileScreen,
   type ProfileValues,
   type TotpEnrolment,
-} from "@ui/profile-screen.tsx"
+} from "@ui/profile/profile-screen.tsx"
 import {
   isProfileSection,
   profilePath,
   type ProfileSectionId,
   SCREEN_PATHS,
-} from "@ui/progressive.tsx"
-import { TwoFactorProof } from "@ui/two-factor.ts"
-import { useAppText } from "@ui/i18n.ts"
+} from "@ui/shell/progressive.tsx"
+import { TwoFactorProof } from "@ui/auth/two-factor.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import {
   changePassword,
   endOtherSessions,
@@ -43,10 +43,10 @@ import {
   UserMFAStatus,
   userProfileBaseSchema,
 } from "@domain/identity"
-import { rowName } from "@ui/api-tokens.tsx"
-import { credentialsName } from "@ui/app-credentials.tsx"
-import { SESSIONS_FAILURE } from "@ui/signed-in-devices.tsx"
-import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/sign-in-methods.tsx"
+import { rowName } from "@ui/tokens/api-tokens.tsx"
+import { credentialsName } from "@ui/tokens/app-credentials.tsx"
+import { SESSIONS_FAILURE } from "@ui/profile/signed-in-devices.tsx"
+import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/auth/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
 import { appCredentialsHttp, createAppCredentialsStore } from "../state/app-credentials.ts"
 import { siteOrigin } from "../state/demo.ts"
@@ -60,7 +60,7 @@ import { passwordChangedMessage } from "./password-changed-message.ts"
 import { isProviderProofFresh, withPasskeyProof } from "./provider-proof-fresh.ts"
 import { supportsPasskeys } from "@spy4x/platform/browser/passkey"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { providerProofOf } from "@ui/provider-proof.tsx"
+import { providerProofOf } from "@ui/auth/provider-proof.tsx"
 import { createDevicesStore } from "../state/devices.ts"
 import { createSignInMethodsStore } from "../state/sign-in-methods.ts"
 import { filesOn, localReads, notesOn } from "../modules.ts"

@@ -1,6 +1,6 @@
 import type { ThemePreference } from "@domain/identity"
-import { GROUP_PATHS, NOTE_PATHS, TAG_PATHS } from "@ui/progressive.tsx"
-import type { SearchChoice } from "@ui/search-palette.tsx"
+import { GROUP_PATHS, NOTE_PATHS, TAG_PATHS } from "@ui/shell/progressive.tsx"
+import type { SearchChoice } from "@ui/shell/search-palette.tsx"
 
 /** What {@link runChoice} drives: the shell's own functions, the ones its buttons and keys call. */
 export interface ChoicePorts {

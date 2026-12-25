@@ -9,8 +9,8 @@ import {
   type DataExportJson,
   UserRole,
 } from "@domain/identity"
-import type { AdminAction, AdminActionInput } from "@ui/admin-user-screen.tsx"
-import { adminUserName } from "@ui/admin-users-screen.tsx"
+import type { AdminAction, AdminActionInput } from "@ui/admin/user-screen.tsx"
+import { adminUserName } from "@ui/admin/users-screen.tsx"
 import { type AdminFetch, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

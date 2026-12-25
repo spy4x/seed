@@ -6,7 +6,7 @@ import { isApplePlatform } from "@spy4x/platform/browser/hotkeys"
 import type { notesStore } from "../state/notes.ts"
 import { toasts } from "../state/toasts.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** The key that takes a deleted note back while its toast shows. */

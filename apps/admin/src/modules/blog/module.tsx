@@ -8,17 +8,17 @@ import {
   ADMIN_BLOG_PATHS,
   type AdminBlogFilter,
   AdminBlogListScreen,
-} from "@ui/admin-blog-list.tsx"
-import { AdminBlogCommentsScreen } from "@ui/admin-blog-comments.tsx"
-import { AdminBlogEditorScreen } from "@ui/admin-blog-editor.tsx"
+} from "@ui/admin/blog-list.tsx"
+import { AdminBlogCommentsScreen } from "@ui/admin/blog-comments.tsx"
+import { AdminBlogEditorScreen } from "@ui/admin/blog-editor.tsx"
 import {
   ADMIN_BLOG_SHARING_PATHS,
   AdminBlogChannelScreen,
   AdminBlogChannelsScreen,
-} from "@ui/admin-blog-channels.tsx"
-import { AdminBlogSharingScreen } from "@ui/admin-blog-sharing.tsx"
-import { ADMIN_BLOG_VIDEO_PATH, AdminBlogVideoScreen } from "@ui/admin-blog-video.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/blog-channels.tsx"
+import { AdminBlogSharingScreen } from "@ui/admin/blog-sharing.tsx"
+import { ADMIN_BLOG_VIDEO_PATH, AdminBlogVideoScreen } from "@ui/admin/blog-video.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type BlogState, createBlogState } from "./state.ts"
 import { type BlogCommentsState, createBlogCommentsState } from "./comments-state.ts"

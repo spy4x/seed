@@ -175,7 +175,7 @@ Deno.test("still sends what the images need", async () => {
   for (
     const path of [
       "apps/api/index.ts",
-      "libs/ui/frame.tsx",
+      "libs/ui/shell/frame.tsx",
       "infra/scripts/db-migrate.ts",
       "deno.lock",
       // deno install --frozen compares deno.lock with the npm overrides in package.json.

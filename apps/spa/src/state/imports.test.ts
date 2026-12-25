@@ -7,8 +7,8 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 import {
   createImportsStore,
   IMPORT_CHECK_DELAY_MS,

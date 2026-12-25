@@ -208,7 +208,7 @@ une file et part quand la connexion revient.
 ## Pourquoi toutes les commandes tiennent-elles dans une seule liste pure ?
 
 Tout le registre tient dans
-[`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
+[`libs/ui/shell/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.ts).
 C’est une fonction pure : l’état de l’app entre (qui vous êtes, quel groupe, en ligne ou non), une
 liste d’options sort. Pas de store, pas de `fetch`, pas de routeur. Une commande, c’est une entrée :
 
@@ -246,7 +246,7 @@ Comme elle est pure, elle se teste à peu de frais : pas de navigateur, juste un
 des lignes en sortie. Les tests se lisent comme la liste des fonctionnalités, par exemple « put Go
 to Notes first for notse and заметки » et « keep each command the server must run listed offline,
 dimmed with why, and dim none online ». Ils sont dans
-[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
+[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.test.ts).
 
 Le panneau d’administration a la même palette. Ses commandes forment une seconde liste de 268
 lignes, et tout le reste est partagé.
@@ -274,7 +274,7 @@ export interface PaletteRecord {
 
 Une source, c’est un titre plus une fonction qui renvoie les enregistrements que l’appareil
 détient à cet instant
-([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/search-palette.tsx)).
+([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/search-palette.tsx)).
 Ils sont comparés sur l’appareil par le même moteur que les commandes, donc une facture profite
 gratuitement de la tolérance aux fautes et à la disposition de clavier, en ligne ou non. Un piège :
 la fonction est appelée à chaque frappe, elle doit donc répondre depuis la mémoire, et renvoyer les

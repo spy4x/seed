@@ -2,7 +2,7 @@ import type { JSX } from "preact"
 import { useEffect, useMemo } from "preact/hooks"
 import { useSearch } from "wouter-preact"
 import { IconLightBulb } from "@spy4x/preact-icons"
-import { AdminFeedbackScreen } from "@ui/admin-feedback-screen.tsx"
+import { AdminFeedbackScreen } from "@ui/admin/feedback-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createFeedbackState, type FeedbackState, type FeedbackView } from "./state.ts"
 

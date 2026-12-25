@@ -19,8 +19,8 @@ import type {
   AdminBillingDialogKind,
   AdminBillingPaymentView,
   AdminBillingWaiting,
-} from "@ui/admin-billing-detail.tsx"
-import { billingDate } from "@ui/admin-billing-list.tsx"
+} from "@ui/admin/billing-detail.tsx"
+import { billingDate } from "@ui/admin/billing-list.tsx"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { adminText } from "../../i18n.ts"

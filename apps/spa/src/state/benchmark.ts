@@ -6,7 +6,7 @@ import {
   type BenchmarkStepId,
   type BenchmarkStoppedRun,
   withinBudget,
-} from "@ui/benchmark-screen.tsx"
+} from "@ui/groups/benchmark-screen.tsx"
 import { isProxyAnswer, isRefusal, isUnreachable } from "@spy4x/realtime/read-cache"
 import { type } from "arktype"
 

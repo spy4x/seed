@@ -2,9 +2,9 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import { GUEST_REFUSAL_CODE, type User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
-import { EMPTY_INVITATION_DRAFT } from "@ui/group-invitations.tsx"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { EMPTY_INVITATION_DRAFT } from "@ui/groups/group-invitations.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { createInvitationsStore, type InvitationFetch } from "./invitations.ts"

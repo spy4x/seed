@@ -1,6 +1,6 @@
 import { type RenderedMarkdown, renderMarkdown } from "@spy4x/platform/universal/markdown"
 import source from "../../docs/token-api.md" with { type: "text" }
-import { API_DOCS_PATH } from "@ui/progressive.tsx"
+import { API_DOCS_PATH } from "@ui/shell/progressive.tsx"
 import { SITE_NAME } from "./brand.ts"
 
 export { API_DOCS_PATH }

@@ -108,7 +108,7 @@ Deno.test(`file size: no change adds a test file over the limit`, async () => {
 })
 
 Deno.test(`file size: counts TypeScript outside the translation catalogs`, () => {
-  expect(counted(`libs/ui/notes-screen.tsx`)).toBe(true)
+  expect(counted(`libs/ui/notes/notes-screen.tsx`)).toBe(true)
   expect(counted(`apps/api/index.ts`)).toBe(true)
   expect(counted(`i18n/app/en.ts`)).toBe(false)
   expect(counted(`apps/spa/src/i18n/en.ts`)).toBe(false)
@@ -118,7 +118,7 @@ Deno.test(`file size: counts TypeScript outside the translation catalogs`, () =>
 
 Deno.test(`file size: tells test files from source by their suffix`, () => {
   expect(isTest(`tests/file-size.test.ts`)).toBe(true)
-  expect(isTest(`libs/ui/notes.test.tsx`)).toBe(true)
+  expect(isTest(`libs/ui/notes/notes.test.tsx`)).toBe(true)
   expect(isTest(`e2e/notes.e2e.ts`)).toBe(true)
   expect(isTest(`e2e/mpa/mvp.mpa.ts`)).toBe(true)
   expect(isTest(`e2e/notes.spa.ts`)).toBe(true)

@@ -7,9 +7,9 @@ import {
   type AppCredentialsListResponse,
   parseAppCredentialsCreateRequest,
 } from "@domain/api-tokens"
-import { APP_CREDENTIALS_MESSAGES, credentialsName } from "@ui/app-credentials.tsx"
-import type { AppNewFormErrors, AppNewFormValues } from "@ui/app-new-screen.tsx"
-import type { Message } from "@ui/message.ts"
+import { APP_CREDENTIALS_MESSAGES, credentialsName } from "@ui/tokens/app-credentials.tsx"
+import type { AppNewFormErrors, AppNewFormValues } from "@ui/tokens/app-new-screen.tsx"
+import type { Message } from "@ui/shell/message.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { apiFetch } from "./api.ts"
 import { type ApiTokensResult, call } from "./api-tokens.ts"
