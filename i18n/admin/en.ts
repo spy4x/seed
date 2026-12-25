@@ -1180,6 +1180,10 @@ export default {
   "AdminCatalog.linkCopied": "Link copied",
   "AdminCatalog.copyFailed": "Couldn't copy the link",
   "AdminCatalog.copyFailedText": "Select it in the list and copy it yourself.",
+  "AdminCatalog.postNotWritten": "The post wasn't written",
+  "AdminCatalog.textCopied": "Text copied",
+  "AdminCatalog.copyTextFailed": "Couldn't copy the text",
+  "AdminCatalog.copyTextFailedText": "Select it in the box and copy it yourself.",
   "AdminCatalog.doneSourceSaved": "Source saved.",
   "AdminCatalog.doneSourceAdded": "Source added.",
   "AdminCatalog.doneSourceDeleted": "Source deleted.",
@@ -1290,6 +1294,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "Copy link for {name}",
   "AdminCatalogItem.copying": "Copying…",
   "AdminCatalogItem.copyLink": "Copy link",
+  "AdminCatalogItem.writePostFor": "Write a post for {name}",
+  "AdminCatalogItem.writing": "Writing…",
+  "AdminCatalogItem.writePost": "Write a post",
+  "AdminCatalogItem.postFor": "Post for {name}",
+  "AdminCatalogItem.copyText": "Copy text",
   "AdminCatalogItem.description": "Description (optional)",
   "AdminCatalogItem.material": "Material (optional)",
   "AdminCatalogItem.fit": "Fit (optional)",
@@ -1374,6 +1383,9 @@ export default {
   "AdminCatalogSource.slug": "Source tag",
   "AdminCatalogSource.slugHint":
     "Stats tells your sources apart by it: lowercase letters, digits and hyphens. It follows the name until you change it.",
+  "AdminCatalogSource.tone": "Tone of posts (optional)",
+  "AdminCatalogSource.toneHint":
+    "How posts for this place should sound, such as: casual, in Vietnamese, emoji ok.",
   "AdminCatalogSource.linksNote": {
     "one": "Its link stays the same; the new tag counts from the next visit.",
     "other": "Its {count} links stay the same; the new tag counts from the next visit.",

@@ -133,6 +133,11 @@ function ItemView(
             links: editor.links,
             copying: editor.copying,
             onCopy: (sourceId) => void state.copyLink(sourceId),
+            posts: catalog.posts,
+            writing: editor.writing,
+            texts: editor.texts,
+            onWrite: (sourceId) => void state.writePost(sourceId),
+            onCopyText: (sourceId) => void state.copyPost(sourceId),
             stats: editor.stats,
           }
           : undefined}
