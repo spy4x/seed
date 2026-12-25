@@ -18,7 +18,7 @@ import type {
 } from "@domain/blog"
 import { BLOG_SLUG_MAX_LENGTH } from "@domain/blog"
 import { useState } from "preact/hooks"
-import { LANGUAGES } from "@domain/identity"
+import { type Language, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { languageName } from "@spy4x/preact-ui/language-picker"
 import {
   ADMIN_BLOG_NO_FILTER,
@@ -588,6 +588,17 @@ describe("the blog editor", () => {
         coverAlt: "A seedling",
       }],
     ])
+  })
+
+  it("offers the website's languages, and a post's own when the website no longer serves it (#2757)", async () => {
+    const offered = () =>
+      [...find<HTMLSelectElement>("select[data-e2e=admin-blog-language]").options]
+        .map((option) => option.value)
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(offered()).toEqual([...SITE_LANGUAGES])
+    const value = { ...blogDraftOf(saved), language: "nds" as Language }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
+    expect(offered()).toEqual([...SITE_LANGUAGES, "nds"])
   })
 
   it("groups the settings under four headings, in the order focus follows (#733)", async () => {
