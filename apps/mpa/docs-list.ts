@@ -76,20 +76,12 @@ export const DOCS_INDEX = {
 }
 
 /**
- * The pictures the published guides draw, by file name: the website serves each at
- * `/docs/<name>` (`routes/[[lang]]/docs/[slug].tsx`), and its file is `docs/<name>`.
- */
-export const PUBLISHED_IMAGES: ReadonlyMap<string, string> = new Map([
-  [`architecture.svg`, architectureSvg],
-])
-
-/**
  * The guides the website publishes, in the groups and order of `docs/README.md`. Every other file
  * under `docs/` stays in the repository only: the handoff, the design and product documents, the
  * decisions, the once-per-server upgrade, the CI setup and the runtime policy. A file listed here
  * needs its import above and its line in `.dockerignore` and `infra/deploy/include.txt`
  * (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all three). A picture a guide draws
- * is listed in `PUBLISHED_IMAGES` and has the same two lines.
+ * goes in its `pictures` and has the same two lines.
  */
 export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
   {
@@ -308,6 +300,7 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
         file: `docs/architecture.md`,
         slug: `architecture`,
         text: architecture,
+        pictures: { "architecture.svg": architectureSvg },
         summary: `How the apps, services and libraries fit together, and what each owns.`,
       },
       {

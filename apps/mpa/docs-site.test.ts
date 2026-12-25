@@ -32,7 +32,10 @@ const guide = (file: string, slug: string, text = `# ${slug}\n`) => ({
 const GUIDES = [{
   title: `Guides`,
   docs: [
-    guide(`docs/fixture-install.md`, `install`, `# Install\n\n## Releases\n`),
+    {
+      ...guide(`docs/fixture-install.md`, `install`, `# Install\n\n## Releases\n`),
+      pictures: { "fixture.svg": `<svg/>` },
+    },
     guide(`docs/fixture-models.md`, `models`, `# Models\n\n## 2. Database: \`libs/server/db/\`\n`),
   ],
 }]
@@ -52,9 +55,9 @@ describe(`rewriteDocLinks`, () => {
     const picture = (src: string, localize = english, self?: string) =>
       rewriteDocLinks(`<p><img src="${src}" alt="x"></p>`, localize, self, GUIDES)
 
-    expect(picture(`architecture.svg`)).toBe(`<p><img src="/docs/architecture.svg" alt="x"></p>`)
-    expect(picture(`./architecture.svg`, german, `install`)).toBe(
-      `<p><img src="/docs/architecture.svg" alt="x"></p>`,
+    expect(picture(`fixture.svg`)).toBe(`<p><img src="/docs/fixture.svg" alt="x"></p>`)
+    expect(picture(`./fixture.svg`, german, `install`)).toBe(
+      `<p><img src="/docs/fixture.svg" alt="x"></p>`,
     )
     for (
       const src of [`https://example.com/a.svg`, `data:image/svg+xml,x`, `//example.com/a.svg`]
@@ -64,16 +67,8 @@ describe(`rewriteDocLinks`, () => {
   })
 
   it(`points a link to a published picture at /docs/<file>, in no language, and any other picture at GitHub`, () => {
-    expect(rewrite(`architecture.svg`, german)).toBe(
-      `<p><a href="/docs/architecture.svg">x</a></p>`,
-    )
+    expect(rewrite(`fixture.svg`, german)).toBe(`<p><a href="/docs/fixture.svg">x</a></p>`)
     expect(rewrite(`x.svg`, german)).toContain(`href="${REPOSITORY_URL}/blob/main/docs/x.svg"`)
-  })
-
-  it(`links the Architecture diagram to its full-size file`, () => {
-    expect(readDoc(`architecture`, german)!.html).toMatch(
-      /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
-    )
   })
 
   it(`points the API reference's file at its page`, () => {

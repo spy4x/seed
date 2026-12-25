@@ -136,7 +136,8 @@ Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
 nothing else:
 
-- each guide's import, file, address and line on the index, in groups;
+- each guide's import, file, address and line on the index, in groups, and, optionally, the
+  `pictures` it draws;
 - `DOCS_INDEX`, the index's title, description and intro.
 
 The index puts the list's first guide above the groups. `docs-site.ts`, the index page and the
@@ -151,11 +152,13 @@ tests read everything from that list and stay Seed's, so the product keeps takin
    `docs/…` lines in `/infra/deploy/include.txt`. Keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
    since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
-   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes
-   these two lists may conflict; keep the product's lines.
+   fails when a file `.dockerignore` lets in is missing from `include.txt`. A picture needs the
+   same two lines as its guide. A sync that changes these two lists may conflict; keep the
+   product's lines.
 4. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the
    Lighthouse step's `path` list. Put it next to `docs/*.md`, so a pull request that changes a guide
-   measures the site.
+   measures the site. A picture must sit directly in `docs/`, not in a subfolder, since the site
+   serves it at `/docs/<name>`; `docs/*.svg` is already in that list.
 
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import
 and its lines in both deploy lists.

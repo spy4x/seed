@@ -1794,6 +1794,12 @@ describe("the public website", () => {
     }
   })
 
+  it("links the Architecture diagram to its full-size file", () => {
+    expect(readDoc("architecture", (path) => `/de${path}`)!.html).toMatch(
+      /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
+    )
+  })
+
   it("answers 404 for a picture no published guide draws", async () => {
     const response = await handler(new Request(`${site}/docs/no-such-picture.svg`), info)
     expect(response.status).toBe(404)

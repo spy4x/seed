@@ -78,9 +78,9 @@ its own list names a changed file; the images only when one of their own files c
 `browser` and `e2e-smoke` use include lists in `ci-browser.yml` (`browser_paths` and `smoke_paths`)
 instead: a pull request that changes none of the files they read, such as only `infra/backup/`,
 skips them, and one that changes a file under `apps/`, `libs/`, `i18n/` or `e2e/` runs both.
-`browser` also runs when a guide in `docs/*.md` changed, because the website renders the guides and
-`e2e/mpa/docs.mpa.ts` tests them. A new file either step reads goes into its list. `ci-browser.yml`
-still runs `ready`.
+`browser` also runs when a guide in `docs/*.md` or a picture in `docs/*.svg` changed, because the
+website renders them and `e2e/mpa/docs.mpa.ts` tests the guides. A new file either step reads goes
+into its list. `ci-browser.yml` still runs `ready`.
 
 Woodpecker runs the steps of a workflow in stages: a step starts only when the whole stage before
 it has ended, so a workflow's wall time is the slowest step of each stage, added up, and the

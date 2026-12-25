@@ -4,9 +4,9 @@ import { readingMinutes } from "@spy4x/platform/universal/text"
 import { API_DOCS_PATH } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import { CHANGELOG } from "./changelog.ts"
-import { DOCS_INDEX, PUBLISHED_DOCS, PUBLISHED_IMAGES } from "./docs-list.ts"
+import { DOCS_INDEX, PUBLISHED_DOCS } from "./docs-list.ts"
 
-export { DOCS_INDEX, PUBLISHED_DOCS, PUBLISHED_IMAGES }
+export { DOCS_INDEX, PUBLISHED_DOCS }
 
 /** The docs' index. */
 export const DOCS_PATH = `/docs`
@@ -21,6 +21,8 @@ export interface PublishedDoc {
   summary: string
   /** Its Markdown, imported `with { type: "text" }`. */
   text: string
+  /** The SVG pictures it draws, by file name in `docs/`, each imported `with { type: "text" }`. */
+  pictures?: Readonly<Record<string, string>>
 }
 
 /** One group of the docs' index and side list, such as `Get started`. */
@@ -53,6 +55,14 @@ export interface SiteDoc {
 /** Every published guide, in reading order. */
 export const PUBLISHED_GUIDES: readonly PublishedDoc[] = PUBLISHED_DOCS.flatMap(({ docs }) => docs)
 
+/**
+ * The pictures the published guides draw, by file name: the website serves each at
+ * `/docs/<name>` (`routes/[[lang]]/docs/[slug].tsx`), and its file is `docs/<name>`.
+ */
+export const PUBLISHED_IMAGES: ReadonlyMap<string, string> = new Map(
+  PUBLISHED_GUIDES.flatMap(({ pictures }) => Object.entries(pictures ?? {})),
+)
+
 /** Every published slug, in reading order. */
 export const DOC_SLUGS: readonly string[] = PUBLISHED_GUIDES.map(({ slug }) => slug)
 
@@ -77,7 +87,7 @@ const EXTERNAL_MARK =
  * `apiDocs` is on (`apiDocsOn`), an anchor in the page stays, and any other file
  * of the repository goes to that file on GitHub at `main`, marked as leaving the site. Links to
  * other sites are left alone. A relative picture, or a link to one, goes to `/docs/<file>`, at that
- * address in every language, where the website serves it (`PUBLISHED_IMAGES`).
+ * address in every language, where the website serves it (a guide's `pictures`).
  */
 export function rewriteDocLinks(
   html: string,
@@ -87,6 +97,7 @@ export function rewriteDocLinks(
   apiDocs = true,
 ): string {
   const guides = groups.flatMap(({ docs }) => docs)
+  const pictures = new Set(guides.flatMap(({ pictures }) => Object.keys(pictures ?? {})))
   const own = guides.find(({ slug }) => slug === self)
   const base = new URL(own?.file ?? `docs/`, `https://repo.invalid/`)
   return html.replace(/<img src="([^"]*)"/g, (img, src: string) => {
@@ -107,7 +118,7 @@ export function rewriteDocLinks(
         return `<a href="${localize(`${DOCS_PATH}/${doc.slug}`)}${hash}"${rest}>${text}</a>`
       }
       const picture = path.slice(`docs/`.length)
-      if (path.startsWith(`docs/`) && PUBLISHED_IMAGES.has(picture)) {
+      if (path.startsWith(`docs/`) && pictures.has(picture)) {
         return `<a href="${DOCS_PATH}/${picture}"${rest}>${text}</a>`
       }
       if (apiDocs && path === `docs/token-api.md`) {
