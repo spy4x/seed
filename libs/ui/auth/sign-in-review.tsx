@@ -92,8 +92,8 @@ export function SignInReviewDialog(
       cancelLabel={t.t(`EmailScreen.close`)}
       dataE2E="sign-in-review-dialog"
     >
-      {/* Mounted only while open: closing forgets the typed password. */}
-      {open && (loadFailed ? <LoadFailed loading={loading} onRetry={onRetry} /> : loading || !review
+      {/* `Modal` drops this when it closes, and the typed password with it. */}
+      {loadFailed ? <LoadFailed loading={loading} onRetry={onRetry} /> : loading || !review
         ? (
           <p
             tabIndex={-1}
@@ -104,7 +104,7 @@ export function SignInReviewDialog(
             {t.t(`SignInMethods.loading`)}
           </p>
         )
-        : <ReviewForm review={review} onClose={onClose} {...answer} />)}
+        : <ReviewForm review={review} onClose={onClose} {...answer} />}
     </Modal>
   )
 }
