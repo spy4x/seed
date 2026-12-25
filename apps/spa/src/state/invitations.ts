@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { batch, signal } from "@preact/signals"
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import type { GroupRole } from "@domain/groups"
 import {
@@ -144,8 +144,10 @@ export function createInvitationsStore(
   const creating = signal(false)
   const createError = signal<InvitationFailure | null>(null)
   const created = signal<CreatedInvitation | null>(null)
-  const revokingId = signal<string | null>(null)
-  const revokeError = signal<{ invitationId: string; message: Message } | null>(null)
+  /** The invitations being revoked. */
+  const revokingIds = signal<ReadonlySet<string>>(new Set())
+  /** Why each refused revoke failed, by its invitation, until that one is tried again. */
+  const revokeErrors = signal<ReadonlyMap<string, Message>>(new Map())
   let reads = 0
 
   /** Reads the open group's pending invitations. A viewer or editor gets an error, never shown. */
@@ -213,21 +215,31 @@ export function createInvitationsStore(
     return true
   }
 
-  /** Revokes one pending invitation. */
+  /**
+   * Revokes one pending invitation. Revokes of different ones run side by side; only a repeat for
+   * one still being revoked is refused.
+   */
   async function revoke(invitationId: string): Promise<boolean> {
     const id = groupId.value
-    if (id === null || revokingId.value !== null) return false
-    revokingId.value = invitationId
-    revokeError.value = null
+    if (id === null || revokingIds.value.has(invitationId)) return false
+    batch(() => {
+      revokingIds.value = new Set([...revokingIds.value, invitationId])
+      revokeErrors.value = new Map([...revokeErrors.value].filter(([one]) => one !== invitationId))
+    })
     const result = await call("DELETE", groupPath(id, `/${encodeURIComponent(invitationId)}`))
-    revokingId.value = null
     if (groupId.value !== id) return false
-    if (!result.ok) {
-      revokeError.value = { invitationId, message: result.failure.message }
-      return false
-    }
-    invitations.value = invitations.value?.filter((row) => row.id !== invitationId) ?? null
-    return true
+    batch(() => {
+      revokingIds.value = new Set([...revokingIds.value].filter((one) => one !== invitationId))
+      if (result.ok) {
+        invitations.value = invitations.value?.filter((row) => row.id !== invitationId) ?? null
+      } else {
+        revokeErrors.value = new Map([...revokeErrors.value, [
+          invitationId,
+          result.failure.message,
+        ]])
+      }
+    })
+    return result.ok
   }
 
   function closeGroup(): void {
@@ -240,8 +252,8 @@ export function createInvitationsStore(
     creating.value = false
     createError.value = null
     created.value = null
-    revokingId.value = null
-    revokeError.value = null
+    revokingIds.value = new Set()
+    revokeErrors.value = new Map()
   }
 
   // The invited person's side.
@@ -340,8 +352,8 @@ export function createInvitationsStore(
     creating,
     createError,
     created,
-    revokingId,
-    revokeError,
+    revokingIds,
+    revokeErrors,
     open,
     refresh,
     create,

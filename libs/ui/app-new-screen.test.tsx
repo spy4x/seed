@@ -226,17 +226,18 @@ describe(`The credentials just created`, () => {
       .toContain(`Copy the Client secret now. You won't be able to see it again.`)
   })
 
-  it(`focus the ID's copy control, and each value is copied by its own`, async () => {
+  it(`focus the address's copy control, and each value is copied by its own`, async () => {
     const calls: unknown[][] = []
     await mount(<AppNewScreen {...pageProps(calls)} />)
     await mount(<AppNewScreen {...pageProps(calls, { created: CREATED })} />)
 
-    expect(document.activeElement?.getAttribute(`aria-label`)).toBe(`Copy Client ID`)
+    expect(document.activeElement?.getAttribute(`aria-label`)).toBe(`Copy address`)
     expect(count(`form`)).toBe(0)
+    await click(`[data-e2e=app-address] button`)
     await click(`[data-e2e=app-client-id] button`)
-    expect(calls).toEqual([[`copy`, CREATED.credentials.id]])
+    expect(calls).toEqual([[`copy`, ADDRESS], [`copy`, CREATED.credentials.id]])
     await click(`[data-e2e=app-client-secret] button`)
-    expect(calls.slice(1)).toEqual([[`copy`, CREATED.secret], [`secret copied`]])
+    expect(calls.slice(2)).toEqual([[`copy`, CREATED.secret], [`secret copied`]])
     expect(find(`[data-e2e=app-client-secret] [role=status]`).textContent).toBe(`Copied`)
     await click(`[data-e2e=app-done]`)
     expect(calls.at(-1)).toEqual([`done`])

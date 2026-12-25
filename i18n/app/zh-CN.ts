@@ -1845,6 +1845,8 @@ export default {
   "ApiTokens.emptyText":
     "为脚本创建令牌，或连接 Claude、Gemini 等应用。每一个都只在一个群组中使用。",
   "ApiTokens.revokeFailed": "无法撤销“{name}”。{reason}",
+  "ApiTokens.stillApproved": "该应用曾多次获得批准，仍有访问权限。请在列表中撤销。",
+  "ApiTokens.alreadyEnded": "“{name}”已没有访问权限，无需再撤销。",
   "ApiTokens.revokeNamed": "撤销<name>{name}</name>",
   "ApiTokens.appBadge": "应用",
   "ApiTokens.selfNamed": "自称“<name>{selfName}</name>”",
@@ -1867,6 +1869,8 @@ export default {
   "AppCredentials.text": "你为应用创建的每组 Client ID 和 Client secret。",
   "AppCredentials.redirect": "将你带回 <host>{redirectHost}</host>",
   "AppCredentials.created": "创建于<date>{date}</date>",
+  "AppCredentials.deleteFailed": "无法删除“{name}”。{reason}",
+  "AppCredentials.alreadyDeleted": "凭据“{name}”已被删除。",
   "AppCredentials.deleteNamed": "删除<name>{name}</name>",
   "AppCredentials.deleteTitle": "删除凭据“<name>{name}</name>”？",
   "AppCredentials.deleteMessage":
@@ -1882,6 +1886,7 @@ export default {
   "AppNewScreen.noGroupText": "应用在一个群组中使用，而你还没有加入任何群组。",
   "AppNewScreen.addressTitle": "1. 复制服务器地址",
   "AppNewScreen.addressText": "将它粘贴到应用中要求填写服务器地址或 URL 的位置。",
+  "AppNewScreen.address": "服务器地址",
   "AppNewScreen.copyAddress": "复制地址",
   "AppNewScreen.addressEnough": "如果应用没有要求其他信息，到这里就完成了。它会带你前往批准页面。",
   "AppNewScreen.credentialsTitle": "2. 如果应用要求，请创建凭据",
@@ -1913,7 +1918,7 @@ export default {
   "AppNewScreen.copySecret": "复制 Client secret",
   "AppNewScreen.copied": "已复制",
   "AppNewScreen.copyFailed": "无法复制。请选中文本后手动复制。",
-  "AppNewScreen.next": "将两者粘贴到应用中并连接。它会带你前往批准页面。",
+  "AppNewScreen.next": "将三者都粘贴到应用中并连接。它会带你前往批准页面。",
   "AppNewScreen.lostSecret": "以后丢失了 secret？删除这些凭据并创建新的。",
   "AppNewScreen.done": "完成",
   "AppNewView.leaveMessage":

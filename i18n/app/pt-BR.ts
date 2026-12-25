@@ -2239,6 +2239,9 @@ export default {
   "ApiTokens.emptyText":
     "Crie um token para um script ou conecte um app como o Claude ou o Gemini. Cada um funciona em um grupo.",
   "ApiTokens.revokeFailed": "Não foi possível revogar “{name}”. {reason}",
+  "ApiTokens.stillApproved":
+    "O app foi aprovado mais de uma vez e ainda tem acesso. Revogue-o na lista.",
+  "ApiTokens.alreadyEnded": "“{name}” não tem mais acesso. Não há mais nada para revogar.",
   "ApiTokens.revokeNamed": "Revogar <name>{name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Apresenta-se como “<name>{selfName}</name>”",
@@ -2262,6 +2265,8 @@ export default {
   "AppCredentials.text": "Cada Client ID e Client secret que você criou para um app.",
   "AppCredentials.redirect": "Leva você de volta para <host>{redirectHost}</host>",
   "AppCredentials.created": "Criadas: <date>{date}</date>",
+  "AppCredentials.deleteFailed": "Não foi possível excluir “{name}”. {reason}",
+  "AppCredentials.alreadyDeleted": "As credenciais “{name}” já foram excluídas.",
   "AppCredentials.deleteNamed": "Excluir <name>{name}</name>",
   "AppCredentials.deleteTitle": "Excluir as credenciais “<name>{name}</name>”?",
   "AppCredentials.deleteMessage":
@@ -2278,6 +2283,7 @@ export default {
   "AppNewScreen.noGroupText": "Um app funciona em um grupo, e você não está em nenhum.",
   "AppNewScreen.addressTitle": "1. Copie o endereço do servidor",
   "AppNewScreen.addressText": "Cole no app, onde ele pedir o endereço do servidor ou uma URL.",
+  "AppNewScreen.address": "Endereço do servidor",
   "AppNewScreen.copyAddress": "Copiar endereço",
   "AppNewScreen.addressEnough":
     "Se o app não pedir mais nada, você já terminou aqui. Ele vai levar você a uma página para você aprová-lo.",
@@ -2315,7 +2321,7 @@ export default {
   "AppNewScreen.copied": "Copiado",
   "AppNewScreen.copyFailed": "Não foi possível copiar. Selecione o texto e copie você mesmo.",
   "AppNewScreen.next":
-    "Cole os dois no app e conecte. Ele vai levar você a uma página para você aprová-lo.",
+    "Cole os três no app e conecte. Ele vai levar você a uma página para você aprová-lo.",
   "AppNewScreen.lostSecret": "Se perder o secret depois, exclua estas credenciais e crie outras.",
   "AppNewScreen.done": "Concluir",
   "AppNewView.leaveMessage":

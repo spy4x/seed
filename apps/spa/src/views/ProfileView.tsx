@@ -43,6 +43,7 @@ import {
   UserMFAStatus,
   userProfileBaseSchema,
 } from "@domain/identity"
+import { rowName } from "@ui/api-tokens.tsx"
 import { SESSIONS_FAILURE } from "@ui/signed-in-devices.tsx"
 import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
@@ -511,7 +512,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
           credentials: credentials.credentials.value,
           error: credentials.errors.value.list,
           savedAt: credentials.savedAt.value,
-          deletingId: credentials.deletingId.value,
+          deletingIds: credentials.deletingIds.value,
+          deleteFailures: credentials.deleteFailures.value,
           onDelete: (id) => {
             const name = credentials.credentials.value?.find((one) => one.id === id)?.name ?? ``
             void credentials.remove(id).then((deleted) => {
@@ -535,14 +537,16 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
         onRevoke: (id) => {
-          const token = tokens.tokens.value?.find((one) => one.id === id)
+          const list = tokens.tokens.value ?? []
+          const token = list.find((one) => one.id === id)
+          const name = token && rowName(token, list)
           void tokens.revoke(id).then((revoked) => {
-            if (token && revoked) {
+            if (name && revoked) {
               toasts.success({
                 title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
                 body: token.app
-                  ? t.t(`ProfileView.appRevokedBody`, { app: token.name })
-                  : t.t(`ProfileView.tokenRevokedBody`, { name: token.name }),
+                  ? t.t(`ProfileView.appRevokedBody`, { app: name })
+                  : t.t(`ProfileView.tokenRevokedBody`, { name }),
                 dataE2E: `api-token-revoked`,
               })
             }

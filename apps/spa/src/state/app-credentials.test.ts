@@ -168,7 +168,7 @@ describe(`App credentials store: create`, () => {
 
 describe(`App credentials store: delete`, () => {
   it(`takes the row away in the same update that ends the delete`, async () => {
-    const seen: [string | null, number | undefined][] = []
+    const seen: [string[], number | undefined][] = []
     let left = [gemini, other]
     const credentials = store({
       list: () => Promise.resolve({ ok: true, data: { credentials: left } }),
@@ -178,12 +178,12 @@ describe(`App credentials store: delete`, () => {
       },
     })
     await credentials.load()
-    credentials.deletingId.subscribe((id) => {
-      seen.push([id, credentials.credentials.peek()?.length])
+    credentials.deletingIds.subscribe((ids) => {
+      seen.push([[...ids], credentials.credentials.peek()?.length])
     })
 
     expect(await credentials.remove(gemini.id)).toBe(true)
-    expect(seen).toEqual([[null, 2], [gemini.id, 2], [null, 1]])
+    expect(seen).toEqual([[[], 2], [[gemini.id], 2], [[], 1]])
   })
 
   it(`drops the row even when the list cannot be read again`, async () => {
@@ -200,23 +200,45 @@ describe(`App credentials store: delete`, () => {
     expect(credentials.credentials.value).toEqual([other])
   })
 
-  it(`keeps the list and says why when the delete is refused`, async () => {
+  it(`keeps the list and says why, by the row's name, when the delete is refused`, async () => {
     const credentials = store({
-      remove: () => Promise.resolve(refusal(`CREDENTIALS_NOT_FOUND`)),
+      remove: () => Promise.resolve({ ok: false, error: `Not now` }),
     })
     await credentials.load()
     expect(await credentials.remove(gemini.id)).toBe(false)
 
     expect(credentials.credentials.value).toEqual([gemini, other])
-    expect(credentials.errors.value.list).not.toBeNull()
-    expect(credentials.deletingId.value).toBeNull()
+    expect(credentials.deleteFailures.value)
+      .toEqual([{ id: gemini.id, name: `Gemini`, message: { text: `Not now` } }])
+    expect(credentials.deletingIds.value.size).toBe(0)
   })
 
-  it(`sends one request when Delete is pressed again while one runs`, async () => {
+  it(`says the credentials are gone when a refused delete's row is no longer listed`, async () => {
+    let left = [gemini, other]
+    const credentials = store({
+      list: () => Promise.resolve({ ok: true, data: { credentials: left } }),
+      remove: () => {
+        left = [other]
+        return Promise.resolve(refusal(`CREDENTIALS_NOT_FOUND`))
+      },
+    })
+    await credentials.load()
+    await credentials.remove(gemini.id)
+    expect(credentials.deleteFailures.value)
+      .toEqual([{ id: gemini.id, name: `Gemini`, message: null }])
+  })
+
+  // https://github.com/spy4x/seed/issues/2611
+  it(`deletes a second set while the first delete runs, and sends a repeat once`, async () => {
     const calls: unknown[][] = []
     const credentials = store({}, calls)
-    const both = await Promise.all([credentials.remove(gemini.id), credentials.remove(other.id)])
-    expect(calls.filter(([name]) => name === `remove`)).toEqual([[`remove`, gemini.id]])
-    expect(both).toEqual([true, false])
+    await credentials.load()
+    const all = await Promise.all(
+      [gemini.id, other.id, gemini.id].map((id) => credentials.remove(id)),
+    )
+    expect(calls.filter(([name]) => name === `remove`))
+      .toEqual([[`remove`, gemini.id], [`remove`, other.id]])
+    expect(all).toEqual([true, true, false])
+    expect(credentials.credentials.value).toEqual([])
   })
 })

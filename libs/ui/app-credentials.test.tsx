@@ -75,7 +75,8 @@ async function section(
             credentials: [first, second, third],
             error: null,
             savedAt: null,
-            deletingId: null,
+            deletingIds: new Set(),
+            deleteFailures: [],
             onDelete: () => {},
             ...credentials,
           }}
@@ -144,13 +145,13 @@ describe(`App credentials on the profile`, () => {
   it(`move focus to the next row's Delete, and to Connect an app after the last`, async () => {
     await section({})
     deleteButton(second).focus()
-    await section({ deletingId: second.id })
+    await section({ deletingIds: new Set([second.id]) })
     await section({ credentials: [first, third] })
     expect(focused()).toBe(`app-credentials-delete-${third.id}`)
 
     await section({ credentials: [first] })
     deleteButton(first).focus()
-    await section({ credentials: [first], deletingId: first.id })
+    await section({ credentials: [first], deletingIds: new Set([first.id]) })
     await section({ credentials: [] })
     expect(focused()).toBe(`app-connect-open`)
   })
@@ -158,11 +159,26 @@ describe(`App credentials on the profile`, () => {
   it(`keep the list and the focus when a delete fails, and say why above it`, async () => {
     await section({})
     deleteButton(second).focus()
-    await section({ deletingId: second.id })
-    await section({ error: APP_CREDENTIALS_MESSAGES.failed })
+    await section({ deletingIds: new Set([second.id]) })
+    await section({
+      deleteFailures: [{ id: second.id, name: `Helper`, message: APP_CREDENTIALS_MESSAGES.failed }],
+    })
     expect(focused()).toBe(`app-credentials-delete-${second.id}`)
-    expect(find(`[data-e2e=api-tokens]`).textContent)
-      .toContain(`Could not load or delete your app credentials.`)
+    expect(find(`[data-e2e=app-credentials-delete-failed-${second.id}][role=alert]`).textContent)
+      .toBe(`Could not delete “Helper”. Could not load or delete your app credentials. Try again.`)
+  })
+
+  it(`say that credentials deleted elsewhere are gone, as a status and no error`, async () => {
+    await section({ deleteFailures: [{ id: second.id, name: `Helper`, message: null }] })
+    const line = find(`[data-e2e=app-credentials-delete-failed-${second.id}]`)
+    expect(line.getAttribute(`role`)).toBe(`status`)
+    expect(line.textContent).toBe(`The credentials “Helper” are already deleted.`)
+  })
+
+  it(`show only the deleted row's button busy`, async () => {
+    await section({ deletingIds: new Set([second.id]) })
+    expect(deleteButton(second).getAttribute(`aria-busy`)).toBe(`true`)
+    expect(deleteButton(third).getAttribute(`aria-busy`)).toBeNull()
   })
 
   it(`say once that the server is away when both lists fail alike`, async () => {

@@ -335,6 +335,57 @@ describe("API tokens store", () => {
     void tokens.revoke(token.id)
     expect(failures(tokens)).toEqual([])
   })
+
+  describe("a refused revoke of an approval the list has no more", () => {
+    const approval = (id: string, clientId: string, inGroup = groupId): ApiToken => ({
+      ...token,
+      id,
+      name: "Gemini",
+      groupId: inGroup,
+      app: { host: "oauth.example.com", selfName: null, clientId },
+    })
+    const old = approval("old", "0197a3c2-5b1e-7f04-8ae4-b1ee5d111009")
+    const newer = approval("new", "0197a3c2-5b1e-7f04-8ae4-b1ee5d111009")
+
+    /** A page that still shows `old`, which the server replaced: its list is `listed` now. */
+    async function replaced(listed: ApiToken[]) {
+      let list = [old]
+      const tokens = store({
+        list: () => Promise.resolve({ ok: true, data: { tokens: list } }),
+        revoke: (id) => {
+          const known = list.some((one) => one.id === id) && id !== old.id
+          list = known ? list.filter((one) => one.id !== id) : listed
+          return Promise.resolve(
+            known ? { ok: true, data: null } : { ok: false, error: "Token not found" },
+          )
+        },
+      })
+      await tokens.load()
+      expect(await tokens.revoke(old.id)).toBe(false)
+      return tokens
+    }
+
+    it("says the app has no access when nothing of it is left", async () => {
+      expect(failures(await replaced([other]))).toEqual([["Gemini", null]])
+    })
+
+    it("says the app still has access while a newer approval stands, until that one is revoked", async () => {
+      const tokens = await replaced([newer, other])
+      expect(failures(tokens)).toEqual([[
+        "Gemini",
+        "The app was approved more than once and still has access. Revoke it in the list.",
+      ]])
+
+      expect(await tokens.revoke(newer.id)).toBe(true)
+      expect(failures(tokens)).toEqual([["Gemini", null]])
+    })
+
+    it("counts neither another app of the name nor the same app in another group", async () => {
+      const namesake = approval("namesake", "0197a3c2-5b1e-7f04-8ae4-b1ee5d11100a")
+      const elsewhere = approval("elsewhere", old.app!.clientId!, "another group")
+      expect(failures(await replaced([namesake, elsewhere]))).toEqual([["Gemini", null]])
+    })
+  })
 })
 
 describe("API tokens list", () => {
