@@ -87,16 +87,17 @@ deno task test apps/api/features/projects
 
 ## 6. The screens
 
-1. Copy `libs/ui/notes-screen.tsx` (the list page) and `note-editor-screen.tsx` (the editor page).
-2. Add the pages' paths to `libs/ui/progressive.tsx`, as `NOTE_PATHS` does.
-3. Copy the notes' interaction tests from `libs/ui/notes.test.tsx`.
+1. Copy `libs/ui/notes/notes-screen.tsx` (the list page) and `note-editor-screen.tsx` (the editor page)
+   into a folder of their own in `libs/ui`.
+2. Add the pages' paths to `libs/ui/shell/progressive.tsx`, as `NOTE_PATHS` does.
+3. Copy the notes' interaction tests from `libs/ui/notes/notes.test.tsx`.
 
 ## 7. The SPA
 
 1. Copy the store, `apps/spa/src/state/notes.ts`, with its test.
 2. Copy `views/NotesView.tsx` and `views/NoteEditorView.tsx`.
 3. Add the routes to `views/spa-paths.ts`, and say what each draws in `PAGES` in `app.tsx`.
-4. Add the list to the icon rail, next to the notes entry in `libs/ui/frame.tsx`. Its label is a
+4. Add the list to the icon rail, next to the notes entry in `libs/ui/shell/frame.tsx`. Its label is a
    key in every `i18n/app/*.ts`.
 
 Check it:

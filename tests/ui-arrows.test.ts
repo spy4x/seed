@@ -60,7 +60,7 @@ Deno.test("no libs/ui code draws a plain arrow character", async () => {
     throw new Error(
       `A plain arrow character in libs/ui code points the same way in a mirrored (Arabic) ` +
         `page. Use an icon from @spy4x/preact-icons (such as IconArrowRight, as ` +
-        `admin-job-detail.tsx does), which the right-to-left layout mirrors; a text arrow, if ` +
+        `admin/job-detail.tsx does), which the right-to-left layout mirrors; a text arrow, if ` +
         `one is wanted, belongs in the translation catalog. Found:\n${found.join(`\n`)}`,
     )
   }

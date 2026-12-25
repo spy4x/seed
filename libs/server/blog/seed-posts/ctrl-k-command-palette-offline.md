@@ -197,7 +197,7 @@ goes out when the connection is back.
 ## Why keep every command in one pure list?
 
 The whole registry is
-[`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
+[`libs/ui/shell/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.ts).
 It is a pure function: the app's state goes in (who you are, which group, online or not), a list of
 options comes out. No store, no `fetch`, no router. A command is one entry:
 
@@ -233,7 +233,7 @@ implementation of "create a note" that drifts from the real one.
 Because it is pure, it is cheap to test: no browser, just state in and rows out. The tests read like
 the feature list, for example "put Go to Notes first for notse and заметки" and "keep each command
 the server must run listed offline, dimmed with why, and dim none online". They are in
-[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
+[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.test.ts).
 
 The admin panel has the same palette. Its commands are a second list of 268 lines, and
 everything else is shared.
@@ -259,7 +259,7 @@ export interface PaletteRecord {
 ```
 
 A source is a heading plus a function that returns the records the device holds now
-([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/search-palette.tsx)).
+([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/search-palette.tsx)).
 They are matched on the device by the same matcher as the commands, so an invoice gets typo and
 layout forgiveness for free, online or not. One catch: the function is called on every keystroke,
 so it must answer from memory, and it should return the same objects while nothing changed. The

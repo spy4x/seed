@@ -203,5 +203,5 @@ The admin Stats page will show each event as a share of `signed-up`
 | The app's events: where they fire             | `apps/spa/src/state/auth.ts`, `apps/spa/src/state/auth-codes.ts`, `apps/spa/src/state/onboarding.ts`, `apps/spa/src/views/BillingViews.tsx`, `apps/spa/src/views/GuestViews.tsx` |
 | The app's policy origin                       | `apps/spa/csp-connect.sh`                |
 | The admin Stats page: reads and cache         | `apps/api/services/website-stats.ts`, `apps/api/routes/admin/stats.ts` |
-| The admin Stats page: the screen              | `libs/ui/admin-stats-screen.tsx`, `apps/admin/src/modules/stats/` |
+| The admin Stats page: the screen              | `libs/ui/admin/stats-screen.tsx`, `apps/admin/src/modules/stats/` |
 | Tests                                         | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `apps/mpa/islands/site-search.test.ts`, `e2e/mpa/analytics.mpa.ts` |

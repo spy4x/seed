@@ -15,7 +15,7 @@ deno task fix                         # lint and fmt fixes
 deno task dev                         # the development stack in compose
 deno task e2e:local e2e/notes.e2e.ts  # one browser spec, on a stack of its own
 deno task e2e:mpa mvp.mpa.ts          # one MPA spec (e2e/mpa), which e2e:local never runs
-deno task test libs/ui/notes.test.tsx # one test file, with its group's grants
+deno task test libs/ui/notes/notes.test.tsx # one test file, with its group's grants
 ```
 
 [docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
@@ -49,7 +49,7 @@ and the newsletter. It has no session, links to the SPA for sign-in and sign-up,
 **The MPA's pages work without JavaScript.** Every page is rendered on the server, and every action
 is a real `<form method="post" action="…">` or `<a href="…">`. The newsletter screens keep that
 rule because the MPA renders them; their form actions are listed in `FORM_ACTIONS`
-(`libs/ui/progressive.tsx`).
+(`libs/ui/shell/progressive.tsx`).
 
 Every `libs/ui` component follows this contract. A part marked **open** is not met yet; its issue
 says what is missing. Do not copy the gap into a new screen.
@@ -60,7 +60,7 @@ says what is missing. Do not copy the gap into a new screen.
   `location` at render, no import from an app. Links take an optional `navigate` port instead of a
   router. `tests/ui-boundary.test.ts` walks `libs/ui` and runs preact-components' rule
   (`@spy4x/preact-system/boundary`) over every module, with this repository's app aliases.
-- **Built on preact-components' forms.** A form here is `ScreenForm` (`libs/ui/progressive.tsx`):
+- **Built on preact-components' forms.** A form here is `ScreenForm` (`libs/ui/shell/progressive.tsx`):
   `EnhancedForm` with its status taken from the screen's `pending` prop, so a pending form is
   disabled and refuses a second submit. A form takes its submit over with `onSubmit`; only the
   newsletter's pass `action` too. A screen whose whole form the library already has draws that
@@ -79,9 +79,9 @@ says what is missing. Do not copy the gap into a new screen.
   A message the API ties to no field stays under its form.
 - **`data-e2e` hooks stay**, so the e2e page objects keep working.
 - **Tested.** Each screen has an interaction test that types, submits through its callback and
-  checks where focus goes, in a happy-dom page (`libs/ui/*.test.tsx`, such as
+  checks where focus goes, in a happy-dom page (`libs/ui/*/*.test.tsx`, such as
   `interactions.test.tsx` and `notes.test.tsx`). The newsletter screens also have a server-render
-  test that finds a working form or link for every action (`libs/ui/screens.test.tsx`). Test a
+  test that finds a working form or link for every action (`libs/ui/shell/screens.test.tsx`). Test a
   dialog's hotkey from inside the dialog: happy-dom does not match `dialog:modal`, so a test from
   outside can pass while a browser behaves differently.
 

@@ -43,7 +43,7 @@ may not (App Review guidelines 3.1.1, 3.1.1(a) and 3.1.3,
 anywhere: people subscribe on the website and sign in to the app with their account.
 The Android app sells nothing the same way, with its own marker
 ([The Android app](android.md#the-app-sells-nothing)), so this section holds for both. With the
-marker in the user agent, the SPA's root turns `SellingContext` (`libs/ui/selling.ts`) off, and:
+marker in the user agent, the SPA's root turns `SellingContext` (`libs/ui/billing/selling.ts`) off, and:
 
 - the group page has no Billing tab, and its member count is no longer a link to it;
 - `/groups/:id/billing` and `/groups/:id/pricing` open the group's General tab instead;
@@ -115,7 +115,7 @@ Signing and uploading happen by hand in Xcode, so no certificate reaches CI or t
    policy's address (the website's `/privacy`), then submit the build for review.
 
 Apple requires that an app which lets people create an account also lets them delete it from inside
-the app. The SPA does: Profile has a "Delete account" section (`libs/ui/account-delete.tsx`), which
+the app. The SPA does: Profile has a "Delete account" section (`libs/ui/profile/account-delete.tsx`), which
 deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS` in
 `libs/domain/identity/auth.ts`). Name it in the review notes.
 

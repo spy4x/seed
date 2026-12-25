@@ -160,11 +160,11 @@ The worker needs no change: a note's outbox row names its group.
 
 | File                     | What it holds                                                         |
 | ------------------------ | --------------------------------------------------------------------- |
-| `progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
-| `notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
-| `note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
-| `notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
-| `frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
+| `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
+| `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
+| `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
+| `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
+| `shell/frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
 
 An aggregate has a **list page** and an **editor page**. The list's "New note" and each title are
 links; a viewer gets no "New note". Everything that writes is on the editor page, which shows Save
@@ -236,7 +236,7 @@ example of a whole field change.
 6. **SPA.** The store (`apps/spa/src/state/notes.ts`) and the device's copy and queue.
    They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`,
    over the shared `aggregate-collection.ts` and `aggregate-cache.ts`.
-7. **Screens and words.** `libs/ui/note-editor-screen.tsx` and `libs/ui/notes-screen.tsx`; each new
+7. **Screens and words.** `libs/ui/notes/note-editor-screen.tsx` and `libs/ui/notes/notes-screen.tsx`; each new
    message in `i18n/app/en.ts` ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
 8. **Admin and demo.** The admin counterpart when the aggregate has one, and the demo's sample data
    (`apps/worker/demo/seed.ts`, `fake-data.ts`; [the demo](demo.md#when-the-database-changes)).

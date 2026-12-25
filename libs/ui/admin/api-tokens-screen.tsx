@@ -36,13 +36,13 @@ import { useAdminText } from "../shell/i18n.ts"
 /** The page's address in the admin app. */
 export const ADMIN_API_TOKENS_PATH = "/api-tokens"
 
-/** The blog upload tokens page (`admin-blog-upload-tokens.tsx`), reached from this page's menu. */
+/** The blog upload tokens page (`admin/blog-upload-tokens.tsx`), reached from this page's menu. */
 export const ADMIN_BLOG_UPLOAD_TOKENS_PATH = "/api-tokens/upload"
 
-/** The operator tokens page (`admin-operator-tokens.tsx`), reached from this page's menu. */
+/** The operator tokens page (`admin/operator-tokens.tsx`), reached from this page's menu. */
 export const ADMIN_OPERATOR_TOKENS_PATH = "/api-tokens/operator"
 
-/** The app credentials page (`admin-app-credentials.tsx`), reached from this page's menu. */
+/** The app credentials page (`admin/app-credentials.tsx`), reached from this page's menu. */
 export const ADMIN_APP_CREDENTIALS_PATH = `/api-tokens/apps`
 
 /** What each state is called, in the state menu and on its badge. */
