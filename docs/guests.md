@@ -55,11 +55,14 @@ These actions answer 403 with the code `forbidden` and the reason `GUEST_NEEDS_S
 - adding a push device;
 - making API tokens, and so using the token API;
 - importing a group, or uploading a file to import records into one;
-- checkout (paying for a plan);
+- checkout (paying for a plan or a one-time purchase);
 - linking Telegram.
 
 The SPA keeps every button. Pressing one shows the refusal with a "Keep your account" button. The
-API enforces the limits, not the screens.
+API enforces the limits, not the screens: the command bus's guest gate
+(`apps/api/cqrs/guest-gate.ts`) refuses inviting, push, imports and checkout over REST and the
+socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`) refuses the routes
+that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
 
@@ -87,6 +90,8 @@ Nothing changes until the person picks one of three choices on `/keep/taken`:
 
 Nothing is ever merged without that choice. By e-mail address, the move asks for that account's
 password first, and for its two-factor code when it has one.
+The move is refused, and nothing changes, when that account is already a member of one of the
+groups to be moved.
 
 ## Reminders
 
@@ -128,6 +133,11 @@ Support never restores a guest account: nothing proves whose it was.
   password, so a copy of it, on a shared computer say, stops working once the account is kept.
 - Keeping by a method another account owns never signs the guest in to that account without its
   password and code. A provider sign-in proves the provider account.
+- The switch counts guesses on the other account, not on the guest
+  ([#1696](https://github.com/spy4x/seed/issues/1696)): every guest that asks to switch to it
+  shares one strict budget of attempts, and its wrong two-factor codes lock it as they do at
+  sign-in. Opening fresh guest accounts buys no fresh guesses. An account blocked, deleted or
+  given a two-factor code after the checks is not switched to.
 - Every guest on one client address shares one operation budget: 60 writes and 300 reads a minute
   by default. Opening more guest accounts gives a script no more writes.
 - Behind Cloudflare's proxy, every guest that comes through one Cloudflare edge shares that budget

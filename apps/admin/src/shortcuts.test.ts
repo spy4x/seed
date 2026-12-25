@@ -14,6 +14,8 @@ import { adminText } from "./i18n.ts"
 
 /** The blog's own pages' `g` sequences, next to the modules'. */
 const BLOG_PAGE_KEYS = new Set(["g h", "g n"])
+/** The app credentials page, reached from the API tokens page's menu, has a g sequence of its own. */
+const APPS_KEYS = `g r`
 
 function rows(path: string, modules = ADMIN_MODULES) {
   const seen = { navigated: [] as string[], filters: 0, shortcuts: 0 }
@@ -31,7 +33,9 @@ function rows(path: string, modules = ADMIN_MODULES) {
 describe("admin keyboard shortcuts", () => {
   it("has one distinct g sequence per module, named and aimed as its rail entry", () => {
     const { list, seen } = rows("/")
-    const goTo = list.filter((row) => row.keys.startsWith("g ") && !BLOG_PAGE_KEYS.has(row.keys))
+    const goTo = list.filter((row) =>
+      row.keys.startsWith("g ") && !BLOG_PAGE_KEYS.has(row.keys) && row.keys !== APPS_KEYS
+    )
     expect(goTo.map((row) => row.description)).toEqual(
       ADMIN_MODULES.map((m) => adminText().t(m.nav.name)),
     )
@@ -68,6 +72,13 @@ describe("admin keyboard shortcuts", () => {
     const shown = ADMIN_MODULES.slice(0, 2)
     const goTo = rows("/", shown).list.filter((row) => row.keys.startsWith("g "))
     expect(goTo.map((row) => row.description)).toEqual(shown.map((m) => adminText().t(m.nav.name)))
+  })
+
+  it("opens the app credentials with g r while the API tokens module is shown", () => {
+    const row = (modules?: AdminModule[]) =>
+      rows("/", modules).list.find((row) => row.keys === APPS_KEYS)
+    expect(row()?.href).toBe("/api-tokens/apps")
+    expect(row(ADMIN_MODULES.filter((module) => module.id !== "api-tokens"))).toBe(undefined)
   })
 
   it("binds / to the list's search only on a list page", () => {
@@ -181,7 +192,7 @@ describe("the admin palette and the keyboard shortcuts", () => {
   it("opens the same page from each Go to command as from its g shortcut", () => {
     const { list, seen, commands } = commandsFor("/")
     const goTo = list.filter((row) => row.keys.startsWith("g "))
-    expect(goTo.length).toBe(ADMIN_MODULES.length + BLOG_PAGE_KEYS.size)
+    expect(goTo.length).toBe(ADMIN_MODULES.length + BLOG_PAGE_KEYS.size + 1)
     for (const row of goTo) {
       row.run!()
       const command = commands.find((command) => command.shortcut === row.keys)

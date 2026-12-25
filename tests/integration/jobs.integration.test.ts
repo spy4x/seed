@@ -16,16 +16,10 @@ import {
   OUTBOX_CLEANUP_JOB,
   traceJobsFrom,
 } from "@server/jobs/jobs.ts"
-import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
-import {
-  defineJob,
-  type JobDefinition,
-  type JobDeps,
-  JOBS,
-  SLOW_JOB_KINDS,
-} from "@server/jobs/registry.ts"
+import { defineJob, type JobDeps, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import { BLOG_SHARE_READ_JOB, BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from "@domain/blog"
 import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
@@ -130,42 +124,15 @@ function mailOff(sql: postgres.Sql) {
   return { store: createPostgresAuthStore(sql), sender: null, brand: BRAND, log: () => {} }
 }
 
-/** A logger that keeps its lines, parsed. */
-function capturingLogger() {
-  const lines: Record<string, unknown>[] = []
-  const log = createLogger({ write: (line) => lines.push(JSON.parse(line)) })
-  return { lines, log }
-}
+/** The failed-attempt lines among `lines`, apart from what the jobs themselves logged. */
+const failureLines = (lines: Record<string, unknown>[]) =>
+  lines.filter((line) => String(line.msg).startsWith(`outbox row `))
 
 /** Waits until `ready()` holds: the processor never awaits its failed-attempt callback. */
 async function until(ready: () => boolean): Promise<void> {
   const deadline = Date.now() + 3_000
   while (!ready() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
   expect(ready()).toBe(true)
-}
-
-/** The worker's processor over `jobs`, writing its job lines to `log`. */
-function loggingProcessor(
-  sql: postgres.Sql,
-  mail: Parameters<typeof createOutboxProcessor>[1],
-  log: Logger,
-  jobs: readonly JobDefinition[] = JOBS,
-) {
-  return createOutboxProcessor(
-    sql,
-    mail,
-    null,
-    null,
-    0,
-    true,
-    null,
-    jobs,
-    ...[undefined, undefined, undefined, undefined, undefined] as const,
-    ...[undefined, undefined, undefined, undefined, undefined] as const,
-    null,
-    undefined,
-    log,
-  )
 }
 
 /** A sender that keeps what it is given, and fails while `failing` is set. */
@@ -742,6 +709,34 @@ Deno.test("the nightly cleanup and its fixed job id", async (t) => {
     })
 
     await t.step(
+      "a cleanup's lines are JSON lines with the cleanup row's id and kind",
+      async () => {
+        await sql`
+        INSERT INTO password_reset_requests (id, email, created_at, expires_at)
+        VALUES (${uuidV7()}, 'old@example.com', now() - interval '25 hours', now())
+      `
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
+        await skipWait(sql)
+        const [{ id }] = await sql<{ id: string }[]>`
+        SELECT id FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB} AND processed_at IS NULL
+      `
+        const { lines, log } = capturingLogger()
+
+        await loggingProcessor(sql, mailOff(sql), log, CLEANUP_ONLY).drainOnce()
+
+        expect(lines).toContainEqual(
+          expect.objectContaining({
+            level: `info`,
+            msg: `Removed 1 old password reset request(s)`,
+            jobId: id,
+            kind: OUTBOX_CLEANUP_JOB,
+          }),
+        )
+        await sql`DELETE FROM outbox_events`
+      },
+    )
+
+    await t.step(
       "a chain stored under the old id is found, runs, and no second chain starts beside it",
       async () => {
         await sql`
@@ -840,14 +835,14 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
       }
 
       expect(attempts).toBe(JOB_RETRY.maxAttempts)
-      await until(() => lines.length === JOB_RETRY.maxAttempts)
+      await until(() => failureLines(lines).length === JOB_RETRY.maxAttempts)
       const about = `outbox row ${PASSWORD_RESET_MAIL_JOB} (${JOB_AGGREGATE} ${id})`
-      expect(lines[0]).toMatchObject({
+      expect(failureLines(lines)[0]).toMatchObject({
         level: "warn",
         msg: `${about} failed at publish, attempt 1 of ${JOB_RETRY.maxAttempts}: Error`,
         kind: PASSWORD_RESET_MAIL_JOB,
       })
-      expect(lines.at(-1)).toMatchObject({
+      expect(failureLines(lines).at(-1)).toMatchObject({
         level: "error",
         msg: `${about} abandoned at publish after ${JOB_RETRY.maxAttempts} attempts: Error`,
       })
@@ -871,13 +866,8 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
           INSERT INTO groups (id, name, owner_user_id, created_by_user_id, deleted_at)
           VALUES (${uuidV7()}, 'expired', ${userId}, ${userId}, now() - interval '31 days')
         `
-        const logged: string[] = []
         const { lines, log } = capturingLogger()
-        const processor = loggingProcessor(
-          sql,
-          { ...mailOff(sql), log: (line) => logged.push(line) },
-          log,
-        )
+        const processor = loggingProcessor(sql, mailOff(sql), log)
         await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
         await skipWait(sql)
         // The second step of the cleanup reads this table; the group purge runs five steps later.
@@ -887,12 +877,14 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
 
         expect(result).toEqual({ claimed: 1, published: 0, failed: 1 })
         expect(await sql`SELECT 1 FROM groups WHERE name = 'expired'`).toEqual([])
-        expect(logged[0]).toBe(
-          `error: nightly cleanup step "remove old password reset requests" failed: ` +
-            `relation "password_reset_requests" does not exist`,
-        )
-        await until(() => lines.length === 1)
         expect(lines[0]).toMatchObject({
+          level: `error`,
+          msg: `nightly cleanup step "remove old password reset requests" failed: ` +
+            `relation "password_reset_requests" does not exist`,
+          kind: OUTBOX_CLEANUP_JOB,
+        })
+        await until(() => lines.some((line) => line.level === `warn`))
+        expect(lines.find((line) => line.level === `warn`)).toMatchObject({
           level: `warn`,
           msg: `outbox row ${OUTBOX_CLEANUP_JOB} (${JOB_AGGREGATE} ${JOB_AGGREGATE_ID}) ` +
             `failed at publish, attempt 1 of ${JOB_RETRY.maxAttempts}: Error`,
@@ -916,8 +908,8 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
         const result = await processor.drainOnce()
 
         expect(result).toEqual({ claimed: 1, published: 0, failed: 1 })
-        await until(() => lines.length === 1)
-        expect(lines[0]).toMatchObject({
+        await until(() => failureLines(lines).length === 1)
+        expect(failureLines(lines)[0]).toMatchObject({
           level: `error`,
           msg: `outbox row ${OUTBOX_CLEANUP_JOB} (${JOB_AGGREGATE} ${JOB_AGGREGATE_ID}) ` +
             `abandoned at publish after ${JOB_RETRY.maxAttempts} attempts: Error`,
@@ -1203,11 +1195,47 @@ Deno.test("the worker's lines for a job carry its job id, kind and request id", 
       label: `Log test failing`,
       handler: () => () => Promise.reject(new Error(`broken`)),
     })
+    const talking = defineJob({
+      kind: `log.test-talking`,
+      label: `Log test talking`,
+      handler: (deps) => () => {
+        for (const line of [`error: x`, `warn: y`, `warning: z`, `Sent w`]) deps.mail.log(line)
+        return Promise.resolve()
+      },
+    })
     const queue = async (kind: string, from: string | undefined) => {
       traceJobsFrom(() => from)
       return await enqueueJob(sql, kind, uuidV7(), { inMs: 0 })
     }
     try {
+      await t.step(
+        "a job's mail.log lines are logged at the level their prefix names, with the request id, job id and kind",
+        async () => {
+          const { lines, log } = capturingLogger()
+          const id = await queue(talking.kind, requestId)
+          await loggingProcessor(sql, mailOff(sql), log, [talking]).drainOnce()
+          const fields = { requestId, jobId: id, kind: talking.kind }
+          expect(lines).toEqual([
+            expect.objectContaining({ level: `error`, msg: `x`, ...fields }),
+            expect.objectContaining({ level: `warn`, msg: `y`, ...fields }),
+            expect.objectContaining({ level: `warn`, msg: `z`, ...fields }),
+            expect.objectContaining({ level: `info`, msg: `Sent w`, ...fields }),
+          ])
+        },
+      )
+
+      await t.step(
+        "a job no request queued logs its mail.log lines without a request id",
+        async () => {
+          const { lines, log } = capturingLogger()
+          const id = await queue(talking.kind, undefined)
+          await loggingProcessor(sql, mailOff(sql), log, [talking]).drainOnce()
+          expect(lines).toHaveLength(4)
+          expect(lines[3]).toMatchObject({ level: `info`, msg: `Sent w`, jobId: id })
+          expect(lines.flatMap((line) => Object.keys(line))).not.toContain(`requestId`)
+        },
+      )
+
       await t.step("a job from a request logs its request id, job id and kind", async () => {
         const { lines, log } = capturingLogger()
         const id = await queue(ok.kind, requestId)

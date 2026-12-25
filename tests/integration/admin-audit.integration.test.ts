@@ -22,7 +22,7 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's audit log (#429) against a real Postgres with every migration applied: both
+ * The operator area's audit log against a real Postgres with every migration applied: both
  * tables as one list, its keyset pages across entries written in the same microsecond, each
  * filter, and that a group entry's details never leave the database.
  *

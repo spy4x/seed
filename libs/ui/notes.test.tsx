@@ -69,6 +69,17 @@ function find<T extends Element = HTMLElement>(selector: string): T {
   return element as unknown as T
 }
 
+/**
+ * happy-dom names the form itself as the submitter of a bare `requestSubmit()`, where a browser
+ * names none, and `FormData` then refuses it. This submits `form` as a browser does.
+ */
+function submitAsABrowser(form: HTMLFormElement): void {
+  form.requestSubmit = () =>
+    void form.dispatchEvent(
+      new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+    )
+}
+
 /** Whether the page draws the app's intro (`<section data-e2e="intro">`) right after its header. */
 function introFollowsHeader(): boolean {
   return find("[data-e2e=page-header]").nextElementSibling === find("[data-e2e=intro]")
@@ -214,8 +225,8 @@ describe("NotesScreen", () => {
     expect(html).toMatch(/<h1\b[^>]*><span\b[^>]*>Notes<\/span><\/h1>/)
     expect(html).toMatch(/data-e2e="notes-group"[^>]*>Team</)
     expect(tagOf(html, "note-new")).toContain(`href="${NOTE_PATHS.new}"`)
-    // The button is an icon on a phone; its name stays "New note" for a screen reader.
-    expect(html).toContain(`<span class="sr-only sm:not-sr-only">New note</span>`)
+    // The button's words show at every width, a phone's too.
+    expect(html).toMatch(/<span class="(?![^"]*sr-only)[^"]*">New note<\/span>/)
     expect(html).toContain(`aria-label="More actions"`)
   })
 
@@ -315,6 +326,44 @@ describe("NotesScreen", () => {
     expect(html).not.toContain(`data-e2e="note-list"`)
   })
 
+  it("offers no New note, in the header or the empty list, when the plan's note cap is 0", () => {
+    const html = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} canCreate={false} singleKeys />,
+    )
+
+    expect(html).toMatch(/>No notes yet</)
+    expect(html).not.toContain(`data-e2e="note-new"`)
+    expect(html).not.toContain(`data-e2e="note-new-empty"`)
+    expect(html).not.toContain(`data-e2e="notes-choose-plan"`)
+    expect(html).not.toContain("Notes you write here")
+    expect(html).not.toContain(`aria-keyshortcuts`)
+  })
+
+  it("offers the owner Choose a plan in the empty list in place of New note, when the cap is 0", () => {
+    const billing = "/groups/g-1/billing"
+    const html = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} canCreate={false} choosePlanHref={billing} />,
+    )
+
+    expect(tagOf(html, "notes-choose-plan")).toContain(`href="${billing}"`)
+    expect(tagOf(html, "notes-choose-plan")).toContain("min-h-11")
+    expect(html).toContain("Choose a plan to start adding.")
+    expect(html).not.toContain(`data-e2e="note-new"`)
+    // A link the app passes while the plan allows notes is not drawn: New note is.
+    const allowed = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} choosePlanHref={billing} />,
+    )
+    expect(allowed).toContain(`data-e2e="note-new-empty"`)
+    expect(allowed).not.toContain(`data-e2e="notes-choose-plan"`)
+  })
+
+  it("lists the notes with no New note when the plan's note cap is 0", () => {
+    const html = renderToString(<NotesScreen {...listDefaults} canCreate={false} />)
+
+    expect(html).toContain("Groceries")
+    expect(html).not.toContain(`data-e2e="note-new"`)
+  })
+
   it("keeps the header's New note the page's one filled button, with the empty list's New note quieter", () => {
     const html = renderToString(<NotesScreen {...listDefaults} notes={[]} />)
 
@@ -366,6 +415,13 @@ describe("NotesScreen", () => {
 
     await rerender(<NotesScreen {...listDefaults} group={viewerOfTeam} />)
     // The menu stays open across the new props, so its other items still show.
+    expect(count("[data-e2e=notes-tags]")).toBe(1)
+    expect(count("[data-e2e=notes-import]")).toBe(0)
+  })
+
+  it("offers no Import notes in the menu when the plan's note cap is 0, and keeps the tags", async () => {
+    await mount(<NotesScreen {...listDefaults} canCreate={false} />)
+    await click("[data-e2e=notes-menu]")
     expect(count("[data-e2e=notes-tags]")).toBe(1)
     expect(count("[data-e2e=notes-import]")).toBe(0)
   })
@@ -978,6 +1034,13 @@ describe("NotesScreen deleted notes", () => {
     expect(html).not.toContain(`data-e2e="note-restore"`)
   })
 
+  it("shows the deleted notes with no Restore when the plan's note cap is 0", () => {
+    const html = renderToString(<NotesScreen {...deletedDefaults} canCreate={false} />)
+
+    expect(html).toContain("Trip")
+    expect(html).not.toContain(`data-e2e="note-restore"`)
+  })
+
   it("disables every Restore while one note is being restored", async () => {
     await mount(<NotesScreen {...deletedDefaults} restoring={trip.id} />)
 
@@ -1365,6 +1428,7 @@ describe("NoteEditorScreen in the browser", () => {
     await type("[data-e2e=note-title]", "Trip\nto Japan")
     expect(change.calls).toEqual([[{ title: "Trip to Japan", body: "" }]])
 
+    submitAsABrowser(find("[data-e2e=note-title]").closest("form")!)
     const enter = new window.KeyboardEvent("keydown", {
       key: "Enter",
       bubbles: true,

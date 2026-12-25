@@ -230,11 +230,18 @@ function renderSubscribe(
                       </p>
                     )}
                     <input type="hidden" name={BOT_CHECK_SHOWN} value="1" />
-                    {turnstileField(ctx.state.botCheckSiteKey, {
-                      action: BOT_CHECK_ACTIONS.subscribe,
-                      language: ctx.state.language,
-                      label: t.t(`Turnstile.label`),
-                    })}
+                    {/* Without JavaScript the noscript line below is the only message. */}
+                    <div class="noscript:[&_[role=alert]]:hidden">
+                      {turnstileField(ctx.state.botCheckSiteKey, {
+                        action: BOT_CHECK_ACTIONS.subscribe,
+                        language: ctx.state.language,
+                        label: t.t(`Turnstile.label`),
+                        // Empty where this page draws its own line, so no message shows twice.
+                        loadError: page.noScript || page.botCheckError
+                          ? ``
+                          : t.t(`Turnstile.loadError`),
+                      })}
+                    </div>
                     {page.botCheckError && (
                       // Under the widget, and focused: the page loads again with nothing else
                       // focused, so a screen reader starts here.

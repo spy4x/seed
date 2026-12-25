@@ -10,12 +10,15 @@ import {
   type OutboxLock,
   type OutboxStore,
 } from "@spy4x/realtime/outbox"
-import { createMemoryNotesCache } from "./memory-notes-cache.ts"
-import type { NoteEntry, NotePayload, NotesCache } from "./notes-cache.ts"
+import {
+  createMemoryNotesCache,
+  type NoteEntry,
+  type NotePayload,
+  type NotesCache,
+} from "./notes-cache.ts"
 import { notesCollection } from "./notes-collection.ts"
-import { createMemoryTagsCache } from "./memory-tags-cache.ts"
 import { tagsCollection } from "./tags-collection.ts"
-import type { TagPayload } from "./tags-cache.ts"
+import { createMemoryTagsCache, type TagPayload } from "./tags-cache.ts"
 import type { TagItem } from "../state/tags.ts"
 import { englishText } from "@ui/message.ts"
 
@@ -532,7 +535,7 @@ describe("outbox conflicts found after a reconnect", () => {
     const { outbox, store } = await staleUpdate()
     await outbox.useTheirs(outbox.entries()[0])
     expect(outbox.entries()).toEqual([])
-    expect((await store.readNotes(groupId)).map((n) => n.title)).toEqual(["Theirs"])
+    expect((await store.read(groupId)).map((n) => n.title)).toEqual(["Theirs"])
   })
 
   it("keeps an edit of a note deleted on the server as a conflict with no server note", async () => {
@@ -802,7 +805,7 @@ describe("notes outbox wiring", () => {
 
   it("removes a note from the local copy once the server took its delete", async () => {
     const h = harness()
-    await h.store.putNote(note("n"))
+    await h.store.put(note("n"))
     h.state.server = () => ({})
     await h.outbox.submit({
       kind: "delete",
@@ -810,12 +813,12 @@ describe("notes outbox wiring", () => {
       payload: { groupId, title: "n", body: "" },
       version: 1,
     })
-    expect(await h.store.readNotes(groupId)).toEqual([])
+    expect(await h.store.read(groupId)).toEqual([])
   })
 
   it("removes a note deleted on the server from the local copy when I use the server's", async () => {
     const h = harness()
-    await h.store.putNote(note("n"))
+    await h.store.put(note("n"))
     h.offline()
     await h.outbox.submit({
       kind: "update",
@@ -830,6 +833,6 @@ describe("notes outbox wiring", () => {
     h.state.online = true
     await h.outbox.flush()
     await h.outbox.useTheirs(h.outbox.entries()[0])
-    expect(await h.store.readNotes(groupId)).toEqual([])
+    expect(await h.store.read(groupId)).toEqual([])
   })
 })

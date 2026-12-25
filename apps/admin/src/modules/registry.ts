@@ -12,6 +12,7 @@ import { blogModule } from "./blog/module.tsx"
 import { catalogModule } from "./catalog/module.tsx"
 import { contactLinksModule } from "./contact-links/module.tsx"
 import { dashboardModule } from "./dashboard/module.tsx"
+import { feedbackModule } from "./feedback/module.tsx"
 import { groupsModule } from "./groups/module.tsx"
 import { importsModule } from "./imports/module.tsx"
 import { jobsModule } from "./jobs/module.tsx"
@@ -31,6 +32,7 @@ export const ADMIN_MODULES: readonly AdminModule[] = [
   blogModule,
   contactLinksModule,
   catalogModule,
+  feedbackModule,
   auditModule,
   jobsModule,
   importsModule,

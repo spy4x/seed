@@ -364,7 +364,7 @@ async function readAndStore(
     await sql`
       UPDATE blog_post_shares SET read_error = ${String(problem).slice(0, 500)},
         read_failed_at = ${now}
-      WHERE id = ${share.id} AND url = ${share.url}
+      WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
     `
     return
   }
@@ -449,7 +449,7 @@ export function blogShareReadJob(deps: BlogShareResultsJobDeps): JobHandler {
       await sql`
         UPDATE blog_post_shares
         SET read_error = ${setup.missing[share.kind] ?? `no reader`}, read_failed_at = ${now}
-        WHERE id = ${share.id} AND url = ${share.url}
+        WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
       `
       return
     }

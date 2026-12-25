@@ -121,7 +121,12 @@ function ComparePageBody(
             caption={t.t(`ComparePage.caption`, { product: page.product, date: checkedOn })}
             products={[SITE_NAME, page.product]}
             rows={pageRows(site, page)}
+            method={t.t(`ComparePage.method`, {
+              heading: t.t(`ComparePage.factsTitle`, { product: page.product }),
+            })}
+            fit={t.t(`ComparePage.fit`)}
             day={page.checkedOn}
+            class="max-w-3xl"
           />
           <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
             <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>

@@ -20,13 +20,14 @@ export interface Pass {
   args: string[]
 }
 
-/** The specs that load a page with the network cut. */
+/** The specs that need the built SPA's service worker, most of them to load with no network. */
 export const OFFLINE_SPECS = [
   `offline.e2e.ts`,
   `local-data.e2e.ts`,
   `search-offline.e2e.ts`,
   `tags-offline.e2e.ts`,
   `notes-restore-offline.e2e.ts`,
+  `connect-app.e2e.ts`,
 ]
 
 /**
@@ -44,6 +45,7 @@ export const SMOKE_SPECS = [
   `profile-two-tabs.e2e.ts`, // the profile saved in one tab shows in another
   `groups-pages.e2e.ts`, // a group created, renamed, deleted and restored
   `url-filters.e2e.ts`, // the address filters of the pinned library follow back and forward
+  `admin-jobs.e2e.ts`, // an operator runs the nightly cleanup in the admin app and opens its run
 ]
 
 /** The argument that stands for the specs of {@link SMOKE_SPECS}. */
@@ -102,6 +104,22 @@ export function planPasses(
 }
 
 /**
+ * Why `e2e:local` cannot take these arguments: one names a website spec (`*.mpa.ts`, or the
+ * `e2e/mpa` folder), which no pass sees. The message holds the `e2e:mpa` command to run instead.
+ * An option (`--config=…`) is not read as a spec.
+ */
+export function websiteSpecRefusal(args: string[]): string | undefined {
+  const named = args.filter((arg) =>
+    !arg.startsWith(`-`) && /(\.mpa\.ts(:\d+)*|(^|\/)e2e\/mpa\/?)$/.test(arg)
+  )
+  if (named.length === 0) return undefined
+  // The folder asks for every website spec, so it takes no spec name with it.
+  const specs = named.every((arg) => arg.includes(`.mpa.ts`)) ? named.map(baseName) : []
+  return `e2e:local never runs the website specs (${named.join(`, `)}); ` +
+    `run: ${[`deno task e2e:mpa`, ...specs].join(` `)}`
+}
+
+/**
  * The plan as `e2e-local.sh` reads it: a `pass <server> <specs>` line for each pass, followed by
  * one `arg <argument>` line for each of its arguments.
  */
@@ -120,6 +138,11 @@ if (import.meta.main) {
   }
   if (args.some((arg) => /[\r\n]/.test(arg))) {
     console.error(`an argument holds a line break`)
+    Deno.exit(1)
+  }
+  const refusal = websiteSpecRefusal(args)
+  if (refusal) {
+    console.error(refusal)
     Deno.exit(1)
   }
   const isSpecFile = (path: string): boolean => {

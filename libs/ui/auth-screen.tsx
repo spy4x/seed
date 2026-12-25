@@ -7,7 +7,13 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import { OAUTH_PROVIDER_NAMES, type OAuthProviderId, type SignInMethod } from "@domain/identity"
-import { isInvitationPath, type Navigate, SCREEN_PATHS, withNext } from "./progressive.tsx"
+import {
+  isApprovalPath,
+  isInvitationPath,
+  type Navigate,
+  SCREEN_PATHS,
+  withNext,
+} from "./progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
 import { useHoneypot } from "./honeypot.tsx"
@@ -148,6 +154,11 @@ export interface AuthScreenProps {
    */
   guest?: boolean
   /**
+   * An app's approval (`next`) sent a signed-in person back, so the form asks them to sign in
+   * again. Default: false.
+   */
+  signInAgain?: boolean
+  /**
    * Only invited people may sign up on this server (`SIGN_UP=invite`). Without an invitation in
    * `next`, sign-in drops "Create an account" for a line saying so, and sign-up draws that line
    * with the way back to sign-in instead of a form that could only fail. With one, both screens
@@ -283,7 +294,7 @@ export function AuthCard(
               tabIndex={focusTitle ? -1 : undefined}
               // Focus lands here from code (`focusTitle` or the route announcer), never from Tab,
               // so the heading draws no ring: the browser's outline would look like a control.
-              class="text-xl font-semibold focus:outline-hidden"
+              class="text-xl font-semibold wrap-anywhere focus:outline-hidden"
             >
               {title}
             </h1>
@@ -298,16 +309,28 @@ export function AuthCard(
   )
 }
 
-/** A signed-out page that has nothing to ask: a heading, a sentence and the way onward. */
-function Done(
-  { title, text, navigate }: { title: string; text: string; navigate?: Navigate },
+/**
+ * What a sign-in page shows a signed-in person: the way on to the app's approval that `next` asks
+ * for, as a page load, or else that there is nothing to do here and the way to the profile.
+ */
+export function SignedInCard(
+  { next = null, navigate, e2e }: { next?: string | null; navigate?: Navigate; e2e?: string },
 ): JSX.Element {
   const t = useAppText()
+  const approval = isApprovalPath(next)
   return (
-    <AuthCard title={title} description={text}>
-      <Button href={SCREEN_PATHS.profile} navigate={navigate} class="w-full">
-        {t.t(`AuthScreen.openProfile`)}
-      </Button>
+    <AuthCard
+      title={t.t(`AuthScreen.signedInTitle`)}
+      description={approval ? undefined : t.t(`AuthScreen.signedInText`)}
+      e2e={e2e}
+    >
+      {approval
+        ? <Button href={next} class="w-full">{t.t(`AuthScreen.continue`)}</Button>
+        : (
+          <Button href={SCREEN_PATHS.profile} navigate={navigate} class="w-full">
+            {t.t(`AuthScreen.openProfile`)}
+          </Button>
+        )}
     </AuthCard>
   )
 }
@@ -339,6 +362,7 @@ export function AuthScreen(
     passkeyBusy = false,
     passkeyAutofill = false,
     guest: guestOn = false,
+    signInAgain = false,
     inviteOnly = false,
     onEmailLink,
     botCheck,
@@ -348,11 +372,14 @@ export function AuthScreen(
 ): JSX.Element {
   const t = useAppText()
   const invited = screen !== "one-time-code" && isInvitationPath(next)
-  // The API refuses a guest whenever sign-up needs an invitation.
-  const guest = guestOn && !inviteOnly
+  const connecting = isApprovalPath(next)
+  // The API refuses a guest whenever sign-up needs an invitation, and an app's approval asks for a
+  // password, which a guest has not got.
+  const guest = guestOn && !inviteOnly && !connecting
   // Sign-up that would only be refused: the screens hide it and say why.
   const closed = inviteOnly && !invited
   const copy = invited ? { ...COPY[screen], ...INVITED_COPY[screen as AuthMode] } : COPY[screen]
+  const connectLine = signInAgain ? `AuthScreen.connectAgain` : `AuthScreen.connectSignIn`
   // What the login field holds, as typed: the link button sends it.
   const login = useRef(defaultLogin ?? "")
   const honeypot = useHoneypot()
@@ -361,22 +388,23 @@ export function AuthScreen(
 
   if (screen === "one-time-code" && !isMfaRequired) {
     return (
-      <Done
+      <AuthCard
         title={t.t(`AuthScreen.noCodeTitle`)}
-        text={t.t(`AuthScreen.noCodeText`)}
-        navigate={navigate}
-      />
+        description={t.t(`AuthScreen.noCodeText`)}
+      >
+        <Button
+          href={connecting ? withNext(SCREEN_PATHS.signIn, next) : SCREEN_PATHS.profile}
+          navigate={navigate}
+          class="w-full"
+        >
+          {t.t(connecting ? `AuthScreen.continue` : `AuthScreen.openProfile`)}
+        </Button>
+      </AuthCard>
     )
   }
 
   if (screen !== "one-time-code" && isSignedIn) {
-    return (
-      <Done
-        title={t.t(`AuthScreen.signedInTitle`)}
-        text={t.t(`AuthScreen.signedInText`)}
-        navigate={navigate}
-      />
-    )
+    return <SignedInCard next={next} navigate={navigate} />
   }
 
   const linkTo = (path: string, key: string) => (
@@ -439,7 +467,13 @@ export function AuthScreen(
   const card = (
     <AuthCard
       title={t.t(copy.title)}
-      description={t.t(tryFirst ? `AuthScreen.tryFirst` : copy.description)}
+      description={t.t(
+        connecting && screen !== "one-time-code"
+          ? screen === "sign-up" ? `AuthScreen.connectSignUp` : connectLine
+          : tryFirst
+          ? `AuthScreen.tryFirst`
+          : copy.description,
+      )}
       below={guest && screen === "sign-in" && !invited && (
         <NoAccountYet demo={demo} navigate={navigate} next={next} />
       )}
@@ -475,7 +509,11 @@ export function AuthScreen(
         footer={screen === "sign-in"
           ? (
             <p class="text-center text-sm">
-              <Link href={SCREEN_PATHS.forgotPassword} navigate={navigate} class="pc-link">
+              <Link
+                href={withNext(SCREEN_PATHS.forgotPassword, next)}
+                navigate={navigate}
+                class="pc-link"
+              >
                 {t.t(`AuthScreen.forgotPassword`)}
               </Link>
             </p>

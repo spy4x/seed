@@ -8,6 +8,7 @@ import { createTokenApiRoute } from "./routes/token-api.ts"
 import { createApiApp } from "./app.ts"
 import { createNotesRoute, type NotesRouteDependencies } from "./routes/notes.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
+import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
 import type { APIContext } from "./_types.ts"
 import { apiError } from "./_testing/api-error.ts"
 import { isUuid } from "@spy4x/platform/universal/uuid"
@@ -289,6 +290,40 @@ describe("the API's app", () => {
     expect(await status("http://local/api/notifications")).toBe(200)
   })
 
+  it("serves the operator MCP server on the admin host only", async () => {
+    const app = await createApiApp({
+      write: () => {},
+      parseAuth: async (_c, next) => await next(),
+      adminHost: "admin.local",
+      isProxyPeer: noProxy,
+    })
+    const unused = () => Promise.reject(new Error("not part of this test"))
+    const pass = async (_c: Context, next: () => Promise<void>) => await next()
+    app.route(
+      "/admin/mcp",
+      createOperatorMcpRoute({
+        lookup: () => Promise.resolve(null),
+        audit: unused,
+        isPublicDemoAdmin: undefined,
+        jobs: { list: unused, retry: unused },
+        users: { list: unused },
+        system: unused,
+        groups: unused,
+        recentAudit: unused,
+        stats: unused,
+        limitByIp: pass,
+        limitByToken: pass,
+        reportError: () => {},
+      }),
+    )
+    const status = async (url: string) =>
+      (await app.request(url, { method: "POST", headers: { authorization: "Bearer tpo_x" } }))
+        .status
+
+    expect(await status("http://local/api/admin/mcp")).toBe(404)
+    expect(await status("http://admin.local/api/admin/mcp")).toBe(401)
+  })
+
   it("answers 404 to the operator area spelled with percent-escapes on another host", async () => {
     const app = await createApiApp({
       write: () => {},
@@ -402,6 +437,8 @@ describe("the API's app", () => {
         "/v1",
         createTokenApiRoute({
           authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
+          authenticateGrant: () => Promise.resolve(null),
+          resourceMetadataUrl: "https://app.example.com/.well-known/oauth-protected-resource",
           auditRefusal: () => Promise.resolve(),
           commandBus: new CommandBus(),
           queryBus,

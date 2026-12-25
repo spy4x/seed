@@ -41,6 +41,21 @@ export interface AdminGroupStats {
   active: AdminStatChange
   /** Of those, groups with two or more different active people in the same 7 days. */
   activeTogether: AdminStatChange
+  /**
+   * Groups paying now: their subscription has paid at least once and is active or past due. A
+   * trial, a gifted plan and an ended subscription do not pay.
+   */
+  paying: number
+  /**
+   * Groups whose subscription first became active in the last 7 days, and in the 7 days before,
+   * whatever its status now. One that paid before this was recorded never counts.
+   */
+  newPaying: AdminStatChange
+  /**
+   * Groups whose paid subscription was cancelled in the last 7 days, and in the 7 days before. A
+   * trial that ended without paying does not count.
+   */
+  cancelled: AdminStatChange
   /** {@link ADMIN_COHORT_COUNT} sign-up weeks, oldest first, ending with the current week. */
   cohorts: AdminGroupCohort[]
 }

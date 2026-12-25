@@ -7,6 +7,9 @@ import type {
   RenderedBlogBody,
 } from "@domain/blog"
 
+/** How every body is rendered. */
+const RENDER_OPTIONS = { linkImages: true }
+
 /**
  * Renders a post's Markdown to HTML that is safe to put on the public page, split around its
  * component tags, with its headings for "On this page", the tag lines the parser could not
@@ -14,11 +17,13 @@ import type {
  * (the public post, the RSS feed, the admin preview) renders it here, so they all agree.
  *
  * This is the only place that turns Markdown into HTML. `renderMarkdownSegments` escapes raw HTML,
- * keeps only `http`, `https`, `mailto` and relative addresses, and gives every heading an id. It
- * checks no component: `checkBlogFigure` does, against the components that exist.
+ * keeps only `http`, `https`, `mailto` and relative addresses, and gives every heading an id. A
+ * picture with alt text and an `https:` or root-relative address links to its own file
+ * (`RENDER_OPTIONS`). It checks no component: `checkBlogFigure` does, against the components that
+ * exist.
  */
 export function renderBlogBody(markdown: string): RenderedBlogBody {
-  const { segments, headings, problems } = renderMarkdownSegments(markdown)
+  const { segments, headings, problems } = renderMarkdownSegments(markdown, RENDER_OPTIONS)
   return { segments, headings, problems: problems.map(toBlogProblem), ...blogBodyLength(markdown) }
 }
 
@@ -35,7 +40,7 @@ export function renderBlogPreview(markdown: string): BlogPreviewBody {
   if (body.problems.length === 0) return body
   const lines = markdown.replace(/\r\n|\r/g, `\n`).split(`\n`)
   for (const { line } of body.problems) lines[line - 1] = `\n<${MARKER} at={${line}} />\n`
-  const marked = renderMarkdownSegments(lines.join(`\n`)).segments
+  const marked = renderMarkdownSegments(lines.join(`\n`), RENDER_OPTIONS).segments
   // The markers shifted the lines below them; the first render's components keep the true ones.
   const components = body.segments.filter((segment) => segment.kind === `component`)
   let next = 0
