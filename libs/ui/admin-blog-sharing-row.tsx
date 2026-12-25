@@ -175,7 +175,7 @@ export function ShareRow(
                       >
                         {t.t(`AdminBlogSharing.enterResults`)}
                       </DropdownItem>
-                      {BLOG_READ_KINDS.has(channel.kind) && (
+                      {BLOG_READ_KINDS.has(channel.kind) && share.url !== null && (
                         <DropdownItem
                           disabled={busy || row.reading}
                           dataE2E="blog-share-read-now"
@@ -284,6 +284,12 @@ export function ShareRow(
           error={error}
           onPost={(url) => onChange({ channelIds: ids, status: `posted`, url })}
         />
+      )}
+
+      {error !== null && state !== `todo` && state !== `suggested` && (
+        <p class="text-sm text-danger wrap-anywhere" role="alert" data-e2e="blog-share-error">
+          {error}
+        </p>
       )}
 
       {state === `posted` && share?.status === `posted` && <Results row={row} visits={visits} />}
@@ -511,7 +517,8 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
       </dl>
       {row.reading
         ? (
-          <p class="text-xs text-muted" data-e2e="blog-share-reading">
+          <p class="flex items-center gap-2 text-xs text-muted" data-e2e="blog-share-reading">
+            <IconSpinner class="size-4 shrink-0 motion-reduce:animate-none" aria-hidden="true" />
             {t.t(`AdminBlogSharing.reading`)}
           </p>
         )

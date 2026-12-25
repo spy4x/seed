@@ -411,6 +411,29 @@ describe("the sharing checklist", () => {
     }
   })
 
+  it("offers no Read numbers now on a posted row with no link", async () => {
+    const rows = [rowOf(DEVTO, "posted", { share: shareOf(DEVTO.id, { url: null }) })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(DEVTO)))
+    expect(rowFor(DEVTO).querySelector("[data-e2e=blog-share-read-now]") === null).toBe(true)
+  })
+
+  it("says why a change to a posted row was refused, in an alert on that row", async () => {
+    const rowErrors = { [DEVTO.id]: "This copy has no link to read." }
+    await mount(<AdminBlogSharingScreen {...props([], { rowErrors })} />)
+    expect(rowFor(DEVTO).querySelector("[role=alert]")?.textContent).toBe(
+      "This copy has no link to read.",
+    )
+  })
+
+  it("says a todo row's refusal once, at its link field", async () => {
+    const rowErrors = { [REDDIT.id]: "That link is not a web address." }
+    await mount(<AdminBlogSharingScreen {...props([], { rowErrors })} />)
+    const text = rowFor(REDDIT).textContent ?? ""
+    expect(text.split("That link is not a web address.").length - 1).toBe(1)
+    expect(rowFor(REDDIT).querySelector("[data-e2e=blog-share-error]") === null).toBe(true)
+  })
+
   it("says Reading numbers… in place of the numbers' date while the row is reading, and disables the item", async () => {
     const rows = [{ ...ROWS[3], reading: true }]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)

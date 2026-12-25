@@ -322,13 +322,15 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
   the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
   a host taken from the database, and only to the instance in the channel's address.
-- **Read numbers now.** A posted row of these kinds has "Read numbers now" in its menu. It queues
-  a one-off `blog.share-read` job (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202;
-  asking twice while one waits queues one) that reads that copy at once, whatever the schedule
-  above says, and stores the reading as the hourly job does. The row says "Reading numbers…" and
-  the checklist reads itself every 5 seconds until the job is done. A kind with no reader here
-  shows why on the row as its failed read, as the next item does. The hourly job's schedule does
-  not change. Each ask writes a `blog.share_read_asked` audit row.
+- **Read numbers now.** A posted row of these kinds with a link has "Read numbers now" in its
+  menu. It queues a one-off `blog.share-read` job
+  (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202; asking twice while one waits
+  queues one). The job reads that copy whatever the schedule above says, but it may wait behind
+  other jobs. The reading is stored as the hourly job's (`source = 'job'`), so it counts as the
+  copy's last read: the next automatic read comes a day later, or a week for an older copy. The
+  row says "Reading numbers…" and the checklist reads itself every 5 seconds until the job is
+  done. A refused ask shows why on the row. A kind with no reader here shows why as its failed
+  read, as the next item does. Each ask writes a `blog.share_read_asked` audit row.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
