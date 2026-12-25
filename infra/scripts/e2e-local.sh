@@ -8,6 +8,8 @@
 #   deno task e2e:local -g "signing another"     tests whose title matches
 #   deno task e2e:local --smoke                  the smoke set: the specs CI runs on a pull request
 #                                                (`SMOKE_SPECS` of `e2e-local-plan.ts`)
+#   deno task e2e:local --smoke --changed        CI's command: also each `e2e/*.e2e.ts` named in
+#                                                `CI_PIPELINE_FILES`, a JSON array of changed files
 #
 # What it starts, each on a spare loopback port, and removes again when it ends or is stopped:
 #   - Postgres and Valkey containers named `template-e2e-…`, with `CONTAINER_PROVIDER` (`podman`
@@ -118,7 +120,7 @@ command -v deno >/dev/null || { echo "e2e:local needs deno"; exit 1; }
 PASS_SERVER=()
 PASS_SPECS=()
 PASS_ARGS=() # the arguments of a pass, one per line
-PLAN=$(deno run --allow-read infra/scripts/e2e-local-plan.ts "${E2E_SPA:-}" "$@")
+PLAN=$(deno run --allow-read --allow-env=CI_PIPELINE_FILES infra/scripts/e2e-local-plan.ts "${E2E_SPA:-}" "$@")
 while IFS= read -r line; do
   case "$line" in
     "pass "*)

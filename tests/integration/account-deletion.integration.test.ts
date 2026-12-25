@@ -537,7 +537,7 @@ Deno.test("deleting one's own account", async (t) => {
       },
     )
     await t.step(
-      "a password reset while waiting drops an unproven second factor, so the password restores",
+      "a password reset while waiting drops an unproven second factor and restores the account",
       async () => {
         const uma = await signUp(app, "uma")
         await sql`UPDATE users SET mfa = ${UserMFAStatus.CONFIGURED} WHERE id = ${uma.id}`
@@ -552,6 +552,9 @@ Deno.test("deleting one's own account", async (t) => {
           body: { email: issued.email, code: issued.code, password: PASSWORD },
         })
         expect(reset.status).toBe(200)
+        // Live before any sign-in: the reset itself restores it.
+        expect(await sql`SELECT 1 FROM users WHERE id = ${uma.id} AND deleted_at IS NULL`)
+          .toHaveLength(1)
         const response = await signIn(app, "uma")
 
         expect(response.status).toBe(200)
@@ -586,6 +589,88 @@ Deno.test("deleting one's own account", async (t) => {
           WHERE user_id = ${val.id} AND event_type = ${AuthAuditEventType.ACCOUNT_RESTORED}
         `
         expect(audit.count).toBe(1)
+      },
+    )
+
+    await t.step(
+      "a password reset while waiting with two-factor on leaves the deletion to the code",
+      async () => {
+        const wade = await signUp(app, "wade")
+        await proveAddress(sql, wade.id, "wade")
+        await sql`UPDATE users SET mfa = ${UserMFAStatus.CONFIGURED} WHERE id = ${wade.id}`
+        await sql`
+          INSERT INTO user_totp (user_id, secret, confirmed_at)
+          VALUES (${wade.id}, ${TOTP_SECRET}, now())
+        `
+        const { id } = await requestDeletion(app, sql, wade)
+        const issued = (await issuePasswordReset(app.db.authStore, "wade@example.com"))!
+        const password = "N3w-Passw0rd"
+
+        const reset = await app.request("/reset", {
+          body: { email: issued.email, code: issued.code, password },
+        })
+
+        expect(reset.status).toBe(200)
+        const state = async () => {
+          const [row] = await sql<{ request: string | null; live: boolean; restores: number }[]>`
+            SELECT
+              (SELECT id FROM account_deletions WHERE user_id = ${wade.id}) AS request,
+              (SELECT deleted_at IS NULL FROM users WHERE id = ${wade.id}) AS live,
+              (SELECT count(*)::int FROM auth_audits WHERE user_id = ${wade.id}
+                AND event_type = ${AuthAuditEventType.ACCOUNT_RESTORED}) AS restores
+          `
+          return row
+        }
+        expect(await state()).toEqual({ request: id, live: false, restores: 0 })
+
+        // The new password signs in, owade the code and restores nothing on its own.
+        const response = await app.request("/sign-in", {
+          body: { login: "wade@example.com", password },
+        })
+        expect(response.status).toBe(200)
+        const cookie = cookieOf(response)
+        expect((await app.request("/strong", { body: {}, cookie })).status).toBe(401)
+        expect(await state()).toEqual({ request: id, live: false, restores: 0 })
+
+        const right = await app.request("/totp/check", {
+          body: { otp: totpCode(Date.now()) },
+          cookie,
+        })
+        expect(right.status).toBe(200)
+        expect(await state()).toEqual({ request: null, live: true, restores: 1 })
+        expect((await app.request("/strong", { body: {}, cookie })).status).toBe(200)
+      },
+    )
+
+    await t.step(
+      "a password reset while waiting restores an account whose two-factor set-up is unfinished",
+      async () => {
+        const xena = await signUp(app, "xena")
+        await proveAddress(sql, xena.id, "xena")
+        await sql`
+          UPDATE users SET mfa = ${UserMFAStatus.CONFIGURATION_NOT_FINISHED} WHERE id = ${xena.id}
+        `
+        await sql`INSERT INTO user_totp (user_id, secret) VALUES (${xena.id}, ${TOTP_SECRET})`
+        await requestDeletion(app, sql, xena)
+        const issued = (await issuePasswordReset(app.db.authStore, "xena@example.com"))!
+
+        const reset = await app.request("/reset", {
+          body: { email: issued.email, code: issued.code, password: PASSWORD },
+        })
+
+        expect(reset.status).toBe(200)
+        const [state] = await sql<{ waiting: number; live: boolean; mfa: number; rows: number }[]>`
+          SELECT deleted_at IS NULL AS live, mfa,
+            (SELECT count(*)::int FROM account_deletions WHERE user_id = ${xena.id}) AS waiting,
+            (SELECT count(*)::int FROM user_totp WHERE user_id = ${xena.id}) AS rows
+          FROM users WHERE id = ${xena.id}
+        `
+        expect(state).toEqual({
+          waiting: 0,
+          live: true,
+          mfa: UserMFAStatus.NOT_CONFIGURED,
+          rows: 0,
+        })
       },
     )
 

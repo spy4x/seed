@@ -28,11 +28,15 @@ export const TOTP_NEEDS_PROVEN_EMAIL = "Verify your e-mail address before you tu
 /** The authenticator-app operations the routes call. */
 export interface TotpOperations {
   /**
-   * Starts authenticator-app enrolment, or returns the unfinished one. The caller checks the
-   * password, or the provider sign-in of an account without one, first.
+   * Starts authenticator-app enrolment with a new secret, which replaces the one of an unfinished
+   * enrolment. The caller checks the password, or the provider sign-in of an account without one,
+   * first.
    */
   connectTotpStart(state: AppAuthState): Promise<TotpConnectStart>
-  /** Finishes enrolment with a code; signs out every other session of the user. */
+  /**
+   * Finishes enrolment with a code; signs out every other session of the user. `false`, and nothing
+   * changed, when the code is wrong or the enrolment was replaced or removed meanwhile.
+   */
   connectTotpFinish(state: AppAuthState, code: string): Promise<boolean>
   /** Gives the second factor for this session. A code is never accepted twice. */
   checkTotp(c: Context, state: AppAuthState, code: string): Promise<boolean>
@@ -63,23 +67,20 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
         return { error: TOTP_NEEDS_PROVEN_EMAIL, qrcode: null, secret: null }
       }
 
-      const existing = await db.userTotp.find(user.id)
-      let secret: string
-      if (existing && existing.confirmedAt === null) {
-        secret = existing.secret
-      } else {
-        secret = generateTotpSecret()
-        const saved = await db.begin(async (tx) => {
-          if (!(await tx.userTotp.savePending(user.id, secret))) return false
-          await tx.user.updateOne({
-            id: user.id,
-            data: { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED },
-          })
-          return true
+      const secret = generateTotpSecret()
+      const saved = await db.begin(async (tx) => {
+        // The user's row first, then the enrolment's: the order a reset and a password change take
+        // them in, here and in the two transactions below.
+        await tx.lockUser(user.id)
+        if (!(await tx.userTotp.savePending(user.id, secret))) return false
+        await tx.user.updateOne({
+          id: user.id,
+          data: { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED },
         })
-        if (!saved) {
-          return { error: "OTP already activated for your account", qrcode: null, secret: null }
-        }
+        return true
+      })
+      if (!saved) {
+        return { error: "OTP already activated for your account", qrcode: null, secret: null }
       }
       const { qrCodeSvg } = totpEnrolment(secret, {
         issuer: accountPart(options.totpIssuer, "App"),
@@ -106,7 +107,8 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
       if (step === null) return false
       try {
         return await db.begin(async (tx) => {
-          if (!(await tx.userTotp.confirm(user.id, step))) return false
+          await tx.lockUser(user.id)
+          if (!(await tx.userTotp.confirm(user.id, enrolment.secret, step))) return false
           await tx.user.updateOne({ id: user.id, data: { mfa: UserMFAStatus.CONFIGURED } })
           await sessionsOver(tx.sessionStore).completeSecondFactor(session.id)
           await signOutOthers(tx, user.id, session.id)
@@ -138,6 +140,7 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
       if (user.mfa === UserMFAStatus.NOT_CONFIGURED) return false
       try {
         return await db.begin(async (tx) => {
+          await tx.lockUser(user.id)
           if (!(await tx.userTotp.deleteConfirmed(user.id))) return false
           await tx.user.updateOne({ id: user.id, data: { mfa: UserMFAStatus.NOT_CONFIGURED } })
           // Sessions still waiting for the removed factor would be refused for good otherwise.

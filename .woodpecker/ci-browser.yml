@@ -264,7 +264,10 @@ steps:
 
   e2e-smoke:
     # The product's browser tests a pull request must pass: the smoke set, `SMOKE_SPECS` in
-    # infra/scripts/e2e-local-plan.ts (sign-in, the profile, notes, groups). The script is the one
+    # infra/scripts/e2e-local-plan.ts (sign-in, the profile, notes, groups), and every `e2e/*.e2e.ts`
+    # the pull request changes (`--changed` reads `CI_PIPELINE_FILES`; past 500 changed files
+    # Woodpecker sets none, and the smoke set runs alone). A changed spec that needs the built SPA
+    # gets it from this container's nginx (`E2E_BUILT`). The script is the one
     # `deno task e2e:local` runs on a developer's machine. `E2E_SERVICES=environment` makes it use
     # the Postgres service and its own `valkey-smoke` service below instead of starting
     # containers, in a database of its own (`template_e2e_app_<id>`, dropped at its end); it waits
@@ -294,19 +297,22 @@ steps:
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
+      E2E_BUILT: nginx
+      E2E_LOCAL_TIMEOUT: "1800"
     commands:
       - deno --version
       # Chromium resolves *.localhost itself. The requests a spec makes outside the browser ask the
       # system resolver, which in this container does not know the name.
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       # Playwright stops after three failed tests. When sign-in itself is broken every test fails,
-      # each after 30 s, and the step would otherwise run into the script's limit of 25 minutes.
+      # each after 30 s, and the step would otherwise run into the script's limit of 30 minutes.
       # Two workers run two spec files at once; the tests within a file stay in order.
-      - deno task e2e:local --smoke --workers=2 --max-failures=3
+      - deno task e2e:local --smoke --changed --workers=2 --max-failures=3
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
-    # for both. They share the checkout and nothing else that clashes: the script keeps the web
-    # push keys in a scratch folder of its own (`VAPID_KEYS_PATH`) and its Playwright output under
-    # e2e/results/.local-<run>, and its worker uses `valkey-smoke`. `lighthouse` waits for it.
+    # for both. They share the checkout: the script keeps the web push keys in a scratch folder of
+    # its own (`VAPID_KEYS_PATH`) and its Playwright output under e2e/results/.local-<run>, and its
+    # worker uses `valkey-smoke`. Both build into apps/spa/dist when the change holds a spec that
+    # needs the built SPA, so there the two builds can meet. `lighthouse` waits for it.
     depends_on: []
 
   e2e-full:
