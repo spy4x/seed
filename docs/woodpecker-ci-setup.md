@@ -86,8 +86,8 @@ step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow
 the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
-  Dockerfiles (every `deno install` of the pipelines does, except in `ci.yml`'s `android` step;
-  in `ci-browser.yml` each attempt also stops after five minutes), beside `audit`, `secrets` and
+  Dockerfiles (every `deno install` of the pipelines does, the one in `ci.yml`'s `android` step
+  included, and each attempt stops after five minutes), beside `audit`, `secrets` and
   the images, and writes the npm packages into the checkout's `node_modules`. The next stage runs
   `check`, `integration`, `backup-restore`, `alert-rules` and `runtimes` together. The first two
   also depend on `secrets`, which deepens the clone and fetches the target once. Both readers use
@@ -189,9 +189,10 @@ the host with it.
   a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
   (no login, no secret, gone with the run) and the others pull it from there and push nothing.
 - `android` runs the [Android build](android.md) alongside `check` in the Android SDK image.
-  It copies only `apps/android` to a temporary directory and deletes it on exit. A push to `main`
-  always builds it, the nightly run and a tag never, and a pull request only when it changes
-  `apps/android`, `deno.jsonc` or `ci.yml`.
+  It copies only `apps/android` to a temporary directory and deletes it on exit. Its install and
+  Gradle distribution download are tried three times, five minutes each; the build runs once.
+  A push to `main` always builds it, the nightly run and a tag never, and a pull
+  request only when it changes `apps/android`, `deno.jsonc` or `ci.yml`.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
   reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
   scripts, the manifests and the lockfile):
