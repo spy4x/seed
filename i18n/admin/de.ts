@@ -1173,7 +1173,7 @@ export default {
     "Der Schnitt wird wieder ein Entwurf, und seine wartenden Sendungen stoppen. Du kannst ihn später erneut freigeben.",
   "AdminBlogVideo.withdrawConfirm": "Zurückziehen",
   "AdminBlogVideo.withdrawing": "Wird zurückgezogen…",
-  "AdminBlogVideo.leaveMessage": "Deine Änderungen am Text des Schnitts gehen verloren.",
+  "AdminBlogVideo.leaveMessage": "Deine Änderungen am Text oder am Transkript gehen verloren.",
   "AdminBlogVideo.startInvalid": "Gib eine ganze Zahl von Sekunden an.",
   "AdminBlogVideo.doneSaved": "Entwurf gespeichert.",
   "AdminBlogVideo.doneApproved": "Freigegeben und geplant.",
@@ -1205,6 +1205,63 @@ export default {
   "AdminBlogVideo.reasonRetake": "später neu gesprochen",
   "AdminBlogVideo.reasonOffTopic": "Abschweifung",
   "AdminBlogVideo.reasonUnknown": "kein Grund angegeben",
+  "AdminBlogVideo.draftHintEdit":
+    "Prüfe den Schnitt, seinen Text und seine Zeit. Gib ihn dann frei oder fordere im Transkript Änderungen an.",
+  "AdminBlogVideo.transcriptEditHint":
+    "Wähle eine Zeile, um sie zu entfernen oder wiederherzustellen oder um festzulegen, wo der Short beginnt und endet. Der Player springt mit dorthin. Durchgestrichene Stellen werden entfernt.",
+  "AdminBlogVideo.transcriptKeys":
+    "Mit den Pfeiltasten wechselst du zwischen den Zeilen. R entfernt oder stellt wieder her, S setzt den Anfang des Shorts, E sein Ende.",
+  "AdminBlogVideo.remove": "Entfernen",
+  "AdminBlogVideo.restore": "Wiederherstellen",
+  "AdminBlogVideo.shortStart": "Short ab hier",
+  "AdminBlogVideo.shortEnd": "Short bis hier",
+  "AdminBlogVideo.shortStarts": "Short beginnt",
+  "AdminBlogVideo.shortEnds": "Short endet",
+  "AdminBlogVideo.inShort": "Im Short",
+  "AdminBlogVideo.willRestore": "Wird wiederhergestellt",
+  "AdminBlogVideo.willRemove": "Wird entfernt",
+  "AdminBlogVideo.silenceFixed": "Sprechpausen werden immer entfernt.",
+  "AdminBlogVideo.shortLength": "Short: {seconds} s ({min} bis {max} s)",
+  "AdminBlogVideo.shortTooShort": "Short: {seconds} s. Zu kurz, er braucht mindestens {min} s.",
+  "AdminBlogVideo.shortTooLong": "Short: {seconds} s. Zu lang, er darf höchstens {max} s dauern.",
+  "AdminBlogVideo.changesPending": {
+    "one": "{count} Änderung noch nicht angefordert",
+    "other": "{count} Änderungen noch nicht angefordert",
+  },
+  "AdminBlogVideo.changesOpen": {
+    "one": "{count} Änderung angefordert",
+    "other": "{count} Änderungen angefordert",
+  },
+  "AdminBlogVideo.requestChanges": "Änderungen anfordern",
+  "AdminBlogVideo.updateRequest": "Anfrage aktualisieren",
+  "AdminBlogVideo.requesting": "Wird angefordert …",
+  "AdminBlogVideo.discardChanges": "Änderungen verwerfen",
+  "AdminBlogVideo.discardTitle": "Änderungen verwerfen?",
+  "AdminBlogVideo.discardMessage":
+    "Das Transkript wird auf den zuletzt gespeicherten Stand zurückgesetzt.",
+  "AdminBlogVideo.changesRequested": "Änderungen angefordert",
+  "AdminBlogVideo.requestedHint":
+    "Erstelle als Nächstes auf dem Computer mit der Aufnahme einen neuen Schnitt mit diesen Änderungen und sende ihn. Der neue Schnitt ersetzt Titel, Beschreibung und Kapitel.",
+  "AdminBlogVideo.requestedHintShort":
+    "Das Video und dieser Short warten auf einen neuen Schnitt. Die angeforderten Änderungen stehen im Transkript im Tab „Video“.",
+  "AdminBlogVideo.cancelRequest": "Anfrage abbrechen",
+  "AdminBlogVideo.cancellingRequest": "Wird abgebrochen …",
+  "AdminBlogVideo.cancelRequestTitle": "Anfrage abbrechen?",
+  "AdminBlogVideo.cancelRequestMessage":
+    "Die angeforderten Änderungen gehen verloren. Das Video und sein Short können dann so freigegeben werden, wie sie sind.",
+  "AdminBlogVideo.keepRequest": "Anfrage behalten",
+  "AdminBlogVideo.approveWaits":
+    "Warte zum Freigeben auf den neuen Schnitt oder brich die Anfrage ab.",
+  "AdminBlogVideo.goToRequest": "Zur Anfrage",
+  "AdminBlogVideo.approveUnrequested":
+    "Fordere vor dem Freigeben deine Änderungen am Transkript an oder verwirf sie.",
+  "AdminBlogVideo.goToTranscript": "Zum Transkript",
+  "AdminBlogVideo.titleOptions": "Titelvorschläge",
+  "AdminBlogVideo.nothingLeft":
+    "Vom Video bliebe nichts übrig. Behalte mindestens einen Satz oder stelle einen wieder her.",
+  "AdminBlogVideo.doneRequested":
+    "Änderungen angefordert. Die Freigabe wartet auf einen neuen Schnitt.",
+  "AdminBlogVideo.doneRequestCancelled": "Anfrage abgebrochen.",
   "AdminCatalog.doneItemSaved": "Artikel gespeichert.",
   "AdminCatalog.doneDraftSaved":
     "Entwurf gespeichert. Füge Fotos hinzu und veröffentliche ihn dann.",
