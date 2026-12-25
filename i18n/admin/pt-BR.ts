@@ -1219,9 +1219,9 @@ export default {
   "AdminBlogVideo.reasonOffTopic": "fora do assunto",
   "AdminBlogVideo.reasonUnknown": "motivo não informado",
   "AdminBlogVideo.draftHintEdit":
-    "Confira o corte, o texto e o horário. Depois, aprove-o ou peça alterações na transcrição.",
+    "Confira o corte, o texto e o horário. Depois, aprove o corte ou peça alterações na transcrição.",
   "AdminBlogVideo.transcriptEditHint":
-    "Selecione uma linha para removê-la ou restaurá-la, ou para definir onde o Short começa e termina. O player também vai até ela. Os trechos riscados foram removidos.",
+    "Selecione uma linha para removê-la ou restaurá-la, ou para definir onde o Short começa e termina. O player também vai até ela. Os trechos riscados são removidos.",
   "AdminBlogVideo.transcriptKeys":
     "Use as setas para passar de uma linha a outra. R remove ou restaura, S começa o Short, E o encerra.",
   "AdminBlogVideo.remove": "Remover",

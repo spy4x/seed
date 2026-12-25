@@ -247,7 +247,7 @@ export default {
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
   "Reason.VIDEO_ALREADY_SENT": "Um canal já enviou este vídeo, então ele não pode ser retirado.",
   "Reason.VIDEO_CHANGES_REQUESTED":
-    "Há alterações solicitadas para o vídeo desta publicação. Envie uma nova versão ou cancele a solicitação e depois aprove.",
+    "Há alterações pedidas para o vídeo deste post. Envie um novo corte ou cancele o pedido e depois aprove.",
   "Reason.VIDEO_CUT_CHANGED":
     "Chegou uma nova versão depois que você viu esta. Veja a nova e depois aprove.",
   "Reason.VIDEO_NOT_APPROVED": "Este vídeo é um rascunho, então não há aprovação para retirar.",

@@ -1214,7 +1214,7 @@ export default {
   "AdminBlogVideo.doneThumbnail": "Miniatura guardada.",
   "AdminBlogVideo.transcript": "Transcripción",
   "AdminBlogVideo.transcriptHint":
-    "Selecciona una frase para llevar el reproductor a ese momento, o muévete entre frases con las teclas de flecha. Los fragmentos tachados se eliminaron.",
+    "Selecciona una frase para llevar el reproductor a ese momento, o muévete entre frases con las teclas de flecha. Los fragmentos tachados se quitaron.",
   "AdminBlogVideo.noTranscript":
     "Este montaje no tiene transcripción. Vuelve a enviarlo con deno task video:send para añadirla.",
   "AdminBlogVideo.noSpeech": "Esta grabación no tiene voz, así que no hay transcripción.",
@@ -1229,7 +1229,7 @@ export default {
   "AdminBlogVideo.transcriptEditHint":
     "Selecciona una fila para quitarla o restaurarla, o para fijar dónde empieza y termina el Short. El reproductor también salta a ese momento. Los fragmentos tachados se quitan.",
   "AdminBlogVideo.transcriptKeys":
-    "Las teclas de flecha mueven entre filas. R quita o restaura, S marca el inicio del Short y E marca el final.",
+    "Usa las teclas de flecha para moverte entre filas. R quita o restaura, S marca el inicio del Short y E marca el final.",
   "AdminBlogVideo.remove": "Quitar",
   "AdminBlogVideo.restore": "Restaurar",
   "AdminBlogVideo.shortStart": "Iniciar Short aquí",

@@ -1077,7 +1077,7 @@ export default {
   "AdminBlogVideo.doneThumbnail": "缩略图已保存。",
   "AdminBlogVideo.transcript": "文字稿",
   "AdminBlogVideo.transcriptHint":
-    "选择一句话，播放器就会跳到那里，也可以用方向键在句子之间移动。划掉的部分已被剪掉。",
+    "选择一句话，播放器就会跳到那里，也可以用方向键在句子之间移动。划掉的部分已被移除。",
   "AdminBlogVideo.noTranscript":
     "这一版没有文字稿。用 deno task video:send 重新发送这一版即可添加。",
   "AdminBlogVideo.noSpeech": "这段录制中没有说话声，所以没有文字稿。",

@@ -265,7 +265,7 @@ export default {
   "Reason.VIDEO_ALREADY_SENT":
     "Ein Kanal hat dieses Video schon gesendet, deshalb lässt es sich nicht zurückziehen.",
   "Reason.VIDEO_CHANGES_REQUESTED":
-    "Für das Video dieses Beitrags sind Änderungen angefordert. Lade eine neue Fassung hoch oder brich die Anforderung ab und gib es dann frei.",
+    "Für das Video dieses Beitrags sind Änderungen angefordert. Sende einen neuen Schnitt oder brich die Anfrage ab und gib das Video dann frei.",
   "Reason.VIDEO_CUT_CHANGED":
     "Seit du diese Fassung angesehen hast, ist eine neue gekommen. Sieh dir die neue an und gib sie dann frei.",
   "Reason.VIDEO_NOT_APPROVED":
