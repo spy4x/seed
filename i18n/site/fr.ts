@@ -161,7 +161,7 @@ export default {
   "HomeStatus.account":
     "Une photo de profil, la liste des appareils connectés, le téléchargement de vos propres données, et la suppression du compte avec 7 jours pour revenir en arrière",
   "HomeStatus.tokens":
-    "Jetons d’API personnels et connexion d’assistants IA comme Claude ou Gemini",
+    "Jetons d’API personnels, et de quoi associer des assistants IA comme Claude ou Gemini",
   "HomeStatus.realtime": "Le temps réel, l’application hors ligne et les notifications push web",
   "HomeStatus.digest":
     "Un résumé hebdomadaire par e-mail de ce qui a changé dans vos groupes, désactivé tant qu’une personne ne l’active pas",

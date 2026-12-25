@@ -13,13 +13,18 @@ import { memoryLocation } from "wouter-preact/memory-location"
 import type { AppCredentialsCreateRequest } from "@domain/api-tokens"
 import { GroupRole } from "@domain/groups"
 import type { SignInMethod, User } from "@domain/identity"
+import { guardNavigate } from "@platform/leave.ts"
+import { pageTitle } from "@ui/brand.ts"
 import { ENGLISH } from "@ui/i18n-testing.ts"
 import { APP_CREDENTIALS_MESSAGES } from "@ui/app-credentials.tsx"
 import { createAppCredentialsStore } from "../state/app-credentials.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { sessionState } from "../state/session.ts"
 import type { SignInMethodsHttp } from "../state/sign-in-methods.ts"
 import { AppNewView } from "./AppNewView.tsx"
+import { type ChoicePorts, runChoice } from "./palette-choice.ts"
+import { spaShortcutRows } from "./shortcuts.ts"
 
 const window = new Window({ url: `http://app.localhost/apps/new` })
 const own = {
@@ -78,15 +83,19 @@ const credentials = {
 }
 const PASSWORD: SignInMethod[] = [{ kind: `password` } as SignInMethod]
 
-/** The page at `/apps/new` for an account with these sign-in methods; `null`: they cannot be read. */
+/**
+ * The page at `/apps/new` for an account with these sign-in methods; `null`: they cannot be read. With
+ * `lost` the answer to a create never arrives.
+ */
 async function page(
-  { kinds = PASSWORD as SignInMethod[] | null, copy = (): boolean => true } = {},
+  { kinds = PASSWORD as SignInMethod[] | null, copy = (): boolean => true, lost = false } = {},
 ) {
   const sent: AppCredentialsCreateRequest[] = []
   const store = createAppCredentialsStore({
     list: () => Promise.resolve({ ok: true, data: { credentials: [] } }),
     create: (request) => {
       sent.push(request)
+      if (lost) return Promise.reject(new TypeError(`Failed to fetch`))
       return Promise.resolve({ ok: true, data: { credentials, secret: SECRET } })
     },
     remove: () => Promise.resolve({ ok: true, data: null }),
@@ -132,20 +141,18 @@ async function click(element: HTMLElement): Promise<void> {
   })
 }
 
+async function type(name: string, value: string): Promise<void> {
+  const field = find(`[name=${name}]`) as HTMLInputElement
+  field.value = value
+  await act(() => {
+    field.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
+  })
+}
+
 async function create(): Promise<void> {
-  for (
-    const [name, value] of [
-      [`name`, `Gemini`],
-      [`redirectUri`, credentials.redirectUri],
-      [`password`, `correct horse`],
-    ]
-  ) {
-    const field = find(`[name=${name}]`) as HTMLInputElement
-    field.value = value
-    await act(() => {
-      field.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
-    })
-  }
+  await type(`name`, `Gemini`)
+  await type(`redirectUri`, credentials.redirectUri)
+  await type(`password`, `correct horse`)
   await act(async () => {
     find(`[name=name]`).closest(`form`)!.dispatchEvent(
       new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }) as unknown as Event,
@@ -193,6 +200,66 @@ describe(`AppNewView`, () => {
     await click(find(`[data-e2e=app-done]`))
     await click(dialogButton(`Leave`))
     expect(location.history.at(-1)).toBe(`/profile/api-tokens`)
+  })
+
+  it(`asks before a g shortcut or a palette pick takes an uncopied secret away`, async () => {
+    const { location } = await page()
+    await create()
+    // The shell's own ways to leave from code, wired as `AppShell` wires them.
+    const go = guardNavigate(leaveGuard, location.navigate)
+    const shortcut = spaShortcutRows({
+      navigate: go,
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      openFeedback: () => {},
+      activityGroupId: null,
+    }).find((row) => row.keys === `g t`)!
+    const pick = () =>
+      runChoice(
+        { kind: `page`, href: `/tags` },
+        { navigate: location.navigate, leave: leaveGuard.navigate } as unknown as ChoicePorts,
+      )
+    for (const leave of [() => shortcut.run!(), pick]) {
+      await act(async () => {
+        await leave()
+      })
+      expect(find(`dialog`).textContent).toContain(`Leave without copying?`)
+      expect(location.history).toEqual([`/apps/new`])
+      await click(dialogButton(`Stay`))
+      expect(find(`[data-e2e=app-client-secret]`).textContent).toContain(SECRET)
+    }
+    await act(() => shortcut.run!())
+    await click(dialogButton(`Leave`))
+    expect(location.history).toEqual([`/apps/new`, `/tags`])
+  })
+
+  it(`asks before a filled-in form is left, and not before an empty one`, async () => {
+    const { location } = await page()
+    const go = guardNavigate(leaveGuard, location.navigate)
+    await type(`name`, `Gemini`)
+    await act(() => go(`/tags`))
+    expect(find(`dialog`).textContent).toContain(`You haven't created these credentials yet.`)
+    expect(location.history).toEqual([`/apps/new`])
+
+    await click(dialogButton(`Keep editing`))
+    expect((find(`[name=name]`) as HTMLInputElement).value).toBe(`Gemini`)
+    await type(`name`, ``)
+    await act(() => go(`/tags`))
+    expect(location.history).toEqual([`/apps/new`, `/tags`])
+  })
+
+  it(`names the tab after the credentials to copy once they exist`, async () => {
+    await page()
+    await create()
+    expect(document.title).toBe(pageTitle(`Copy your credentials`))
+  })
+
+  it(`says a lost answer may have created credentials, and shows where to look`, async () => {
+    await page({ lost: true })
+    await create()
+    expect(find(`[data-e2e=app-error]`).textContent)
+      .toContain(`The credentials may have been created`)
+    expect(find(`[data-e2e=app-error-list]`).getAttribute(`href`)).toBe(`/profile/api-tokens`)
   })
 
   it(`offers a password instead of the form to an account that has none`, async () => {

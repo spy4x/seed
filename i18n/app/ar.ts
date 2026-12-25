@@ -1949,8 +1949,8 @@ export default {
   "ProfileView.tokensRevoked": {
     "zero": "لم يُلغَ أي رمز API مميز أو تطبيق.",
     "one": "أُلغي رمز API مميز أو تطبيق واحد.",
-    "two": "أُلغي رمزان مميزان أو تطبيقان.",
-    "few": "أُلغيت {count} من رموز API المميزة والتطبيقات.",
+    "two": "أُلغي اثنان من رموز API المميزة والتطبيقات.",
+    "few": "أُلغي {count} من رموز API المميزة والتطبيقات.",
     "many": "أُلغي {count} من رموز API المميزة والتطبيقات.",
     "other": "أُلغي {count} من رموز API المميزة والتطبيقات.",
   },
@@ -2379,7 +2379,7 @@ export default {
   "ApiTokens.loading": "جارٍ تحميل رموزك المميزة وتطبيقاتك…",
   "ApiTokens.emptyTitle": "لم تمنح أي وصول بعد",
   "ApiTokens.emptyText":
-    "أنشئ رمزًا مميزًا لبرنامج نصي، أو وصّل تطبيقًا مثل Claude أو Gemini. يعمل كل منها في مجموعة واحدة.",
+    "أنشئ رمزًا مميزًا لبرنامج نصي، أو وصّل تطبيقًا مثل Claude أو Gemini. يعمل كل منهما في مجموعة واحدة.",
   "ApiTokens.revokeNamed": "إلغاء <name>{name}</name>",
   "ApiTokens.passwordRevokes":
     "تغيير كلمة المرور أو إعادة تعيينها يلغي كل الرموز المميزة والتطبيقات.",
@@ -2396,6 +2396,7 @@ export default {
   "AppCredentials.title": "بيانات اعتماد التطبيقات",
   "AppCredentials.text": "كل Client ID وClient secret أنشأتهما لتطبيق.",
   "AppCredentials.redirect": "يعيدك إلى <host>{redirectHost}</host>",
+  "AppCredentials.created": "أُنشئت <date>{date}</date>",
   "AppCredentials.deleteNamed": "حذف <name>{name}</name>",
   "AppCredentials.deleteTitle": "حذف بيانات الاعتماد «<name>{name}</name>»؟",
   "AppCredentials.deleteMessage":
@@ -2431,8 +2432,10 @@ export default {
   "AppNewScreen.create": "إنشاء بيانات الاعتماد",
   "AppNewScreen.creating": "جارٍ الإنشاء…",
   "AppNewScreen.limit":
-    "يمكنك امتلاك {max} مجموعات من بيانات الاعتماد في وقت واحد. احذف واحدة لم تعد تستخدمها، ثم حاول مجددًا.",
+    "الحد الأقصى لبيانات الاعتماد في وقت واحد هو {max}. احذف بيانات لم تعد تستخدمها، ثم حاول مجددًا.",
   "AppNewScreen.createFailed": "تعذّر إنشاء بيانات الاعتماد. حاول مجددًا.",
+  "AppNewScreen.answerLost":
+    "لم يصل رد من الخادم. ربما أُنشئت بيانات الاعتماد، لذا تحقق من ملفك الشخصي قبل المحاولة مجددًا.",
   "AppNewScreen.offline": "تحتاج إلى اتصال لإنشاء بيانات الاعتماد. حاول مجددًا عند عودة الاتصال.",
   "AppNewScreen.copyTitle": "انسخ بيانات اعتمادك",
   "AppNewScreen.copyNow": "انسخ Client secret الآن. لن تتمكن من رؤيته مرة أخرى.",
@@ -2442,7 +2445,7 @@ export default {
   "AppNewScreen.copySecret": "نسخ Client secret",
   "AppNewScreen.copied": "تم النسخ",
   "AppNewScreen.copyFailed": "تعذّر النسخ. حدّد النص وانسخه بنفسك.",
-  "AppNewScreen.next": "ألصق كليهما في التطبيق ثم اتصل. سينقلك إلى صفحة توافق فيها عليه.",
+  "AppNewScreen.next": "ألصق كليهما في التطبيق ثم وصّله. سينقلك إلى صفحة توافق فيها عليه.",
   "AppNewScreen.lostSecret": "فقدت Client secret لاحقًا؟ احذف بيانات الاعتماد هذه وأنشئ بيانات جديدة.",
   "AppNewScreen.done": "تم",
   "AppNewView.leaveMessage":

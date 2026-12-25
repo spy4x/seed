@@ -73,6 +73,7 @@ ApiTokens.revokeTitle	164842b2611fd646
 ApiTokens.savedCopyBody	fe38fb3737619c82
 ApiTokens.savedCopyTitle	f3b98eed86898994
 AppCredentials.cancel	19766ed6ccb2f4a3
+AppCredentials.created	4bb78b1508c08629
 AppCredentials.delete	49a479f751fee559
 AppCredentials.deleteMessage	18bc908ff4a0b794
 AppCredentials.deleteNamed	0d621d22bf5e0643
@@ -84,6 +85,7 @@ AppCredentials.title	436f793662f0265a
 AppNewScreen.addressEnough	16dbec792c64ee71
 AppNewScreen.addressText	291e817c94e4afa0
 AppNewScreen.addressTitle	de9219d486cd4fe2
+AppNewScreen.answerLost	b7cf28655c8e3177
 AppNewScreen.back	7fe84f3cfc21d605
 AppNewScreen.cancel	19766ed6ccb2f4a3
 AppNewScreen.clientId	8726db013948f070

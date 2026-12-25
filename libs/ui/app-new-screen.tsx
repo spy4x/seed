@@ -262,6 +262,21 @@ function CreateForm(
             />
           </Field>
           <ErrorState focusOnAppear message={messageText(t, errors.form)} dataE2E="app-error" />
+          {(errors.form === APP_CREDENTIALS_MESSAGES.limit ||
+            errors.form === APP_CREDENTIALS_MESSAGES.answerLost) && (
+              // Both messages send the person to the list of their credentials.
+              <div class="text-center">
+                <Button
+                  href={profilePath(`api-tokens`)}
+                  navigate={navigate}
+                  variant="outline"
+                  class="min-h-11 sm:min-h-9"
+                  data-e2e="app-error-list"
+                >
+                  {t.t(`ApprovalPage.openTokens`)}
+                </Button>
+              </div>
+            )}
           {
             // On a phone the primary button is on top at full width, Cancel under it; from `sm` up
             // they are a row at the right, the primary button last.
@@ -364,7 +379,9 @@ function CreatedCredentials(
   return (
     <div ref={box} class={FORM_WIDTH}>
       <Stack>
-        <p class="text-sm">{t.t(`AppNewScreen.copyNow`)}</p>
+        <Notice tone="warning" live={false} data-e2e="app-copy-now">
+          {t.t(`AppNewScreen.copyNow`)}
+        </Notice>
         <CopyValue
           label={t.t(`AppNewScreen.clientId`)}
           text={created.credentials.id}

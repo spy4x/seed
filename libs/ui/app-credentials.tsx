@@ -3,6 +3,7 @@ import { useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
+import { useFormat } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
@@ -40,6 +41,8 @@ export const APP_CREDENTIALS_MESSAGES = {
   passwordMissing: `AppNewScreen.passwordMissing`,
   /** The person has as many as one person may have. */
   limit: { key: `AppNewScreen.limit`, values: { max: APP_CREDENTIALS_MAX } },
+  /** No answer to a create came back, so the server may have made the credentials. */
+  answerLost: `AppNewScreen.answerLost`,
   /** A create was tried offline. */
   offline: `AppNewScreen.offline`,
 } as const
@@ -51,8 +54,8 @@ export function redirectHost(redirectUri: string): string {
 
 /**
  * "App credentials" on the profile: each Client ID the person created, with its app's name, where
- * it sends the person back to and "Delete", which asks first. The secret is never shown here. After
- * a delete focus moves to the next row's Delete, or to `fallback` when none is left.
+ * it sends the person back to, its day and "Delete", which asks first. The secret is never shown
+ * here. After a delete focus moves to the next row's Delete, or to `fallback` when none is left.
  */
 export function AppCredentialsGroup(
   { credentials, deletingId, onDelete, fallback }: AppCredentialsProps & {
@@ -61,6 +64,7 @@ export function AppCredentialsGroup(
   },
 ): JSX.Element | null {
   const t = useAppText()
+  const format = useFormat()
   const [asking, setAsking] = useState<AppCredentials | null>(null)
   const list = useRef<HTMLElement | null>(null)
   useFocusAfterRemoval(list, credentials?.map((one) => one.id) ?? null, deletingId, { fallback })
@@ -95,6 +99,14 @@ export function AppCredentialsGroup(
                             redirectHost: redirectHost(one.redirectUri),
                           })}
                           tags={{ host: (text) => <bdi translate={false}>{text}</bdi> }}
+                        />
+                      </span>
+                      <span>
+                        <Rich
+                          parts={t.parts(`AppCredentials.created`, {
+                            date: format.date(one.createdAt),
+                          })}
+                          tags={{ date: (text) => <time dateTime={one.createdAt}>{text}</time> }}
                         />
                       </span>
                     </span>

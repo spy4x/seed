@@ -2051,6 +2051,7 @@ export default {
   "AppCredentials.title": "App credentials",
   "AppCredentials.text": "Each Client ID and Client secret you created for an app.",
   "AppCredentials.redirect": "Sends you back to <host>{redirectHost}</host>",
+  "AppCredentials.created": "Created <date>{date}</date>",
   "AppCredentials.deleteNamed": "Delete <name>{name}</name>",
   "AppCredentials.deleteTitle": "Delete the credentials “<name>{name}</name>”?",
   "AppCredentials.deleteMessage":
@@ -2089,6 +2090,8 @@ export default {
   "AppNewScreen.limit":
     "You can have {max} sets of credentials at a time. Delete one you no longer use, then try again.",
   "AppNewScreen.createFailed": "Could not create the credentials. Try again.",
+  "AppNewScreen.answerLost":
+    "No answer from the server. The credentials may have been created, so check your profile before you try again.",
   "AppNewScreen.offline":
     "You need a connection to create credentials. Try again when you're back online.",
   "AppNewScreen.copyTitle": "Copy your credentials",

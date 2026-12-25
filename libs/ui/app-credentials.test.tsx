@@ -106,13 +106,16 @@ const dialogButton = (label: string) =>
 const focused = () => document.activeElement?.getAttribute(`data-e2e`)
 
 describe(`App credentials on the profile`, () => {
-  it(`show each name, Client ID and the host it sends the person back to`, async () => {
+  it(`show each name, Client ID, the host it sends the person back to and its day`, async () => {
     await section({})
     const row = find(`[data-e2e=app-credentials-${first.id}]`).textContent
     expect(row).toContain(`Gemini`)
     expect(row).toContain(first.id)
     expect(row).toContain(`Sends you back to oauth.example.com`)
     expect(row).not.toContain(`some-project`)
+    expect(row).toContain(`Created `)
+    expect(find(`[data-e2e=app-credentials-${first.id}] time`).getAttribute(`datetime`))
+      .toBe(first.createdAt)
   })
 
   it(`have no group when there are none`, async () => {

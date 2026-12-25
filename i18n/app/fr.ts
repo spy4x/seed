@@ -2290,6 +2290,7 @@ export default {
   "AppCredentials.text":
     "Chaque Client ID et Client secret que vous avez créés pour une application.",
   "AppCredentials.redirect": "Vous renvoie vers <host>{redirectHost}</host>",
+  "AppCredentials.created": "Créés <date>{date}</date>",
   "AppCredentials.deleteNamed": "Supprimer <name>{name}</name>",
   "AppCredentials.deleteTitle": "Supprimer les identifiants « <name>{name}</name> » ?",
   "AppCredentials.deleteMessage":
@@ -2310,7 +2311,7 @@ export default {
     "Collez-la dans l’application, là où elle demande une adresse de serveur ou une URL.",
   "AppNewScreen.copyAddress": "Copier l’adresse",
   "AppNewScreen.addressEnough":
-    "Si l’application ne demande rien d’autre, vous avez terminé ici. Elle vous enverra vers une page où vous l’approuvez.",
+    "Si l’application ne demande rien d’autre, vous avez terminé ici. Elle vous enverra vers une page où vous pourrez l’approuver.",
   "AppNewScreen.credentialsTitle": "2. Créez des identifiants, si l’application en demande",
   "AppNewScreen.credentialsText":
     "Certaines applications, comme Gemini, demandent aussi un Client ID et un Client secret.",
@@ -2333,8 +2334,10 @@ export default {
   "AppNewScreen.limit":
     "Vous pouvez avoir {max} jeux d’identifiants à la fois. Supprimez-en un que vous n’utilisez plus, puis réessayez.",
   "AppNewScreen.createFailed": "Impossible de créer les identifiants. Réessayez.",
+  "AppNewScreen.answerLost":
+    "Le serveur n’a pas répondu. Les identifiants ont peut-être été créés : vérifiez votre profil avant de réessayer.",
   "AppNewScreen.offline":
-    "Il vous faut une connexion pour créer des identifiants. Réessayez une fois de nouveau en ligne.",
+    "Il vous faut une connexion pour créer des identifiants. Réessayez une fois de retour en ligne.",
   "AppNewScreen.copyTitle": "Copiez vos identifiants",
   "AppNewScreen.copyNow": "Copiez le Client secret maintenant. Vous ne pourrez plus le revoir.",
   "AppNewScreen.clientId": "Client ID",
@@ -2344,7 +2347,7 @@ export default {
   "AppNewScreen.copied": "Copié",
   "AppNewScreen.copyFailed": "Impossible de copier. Sélectionnez le texte et copiez-le vous-même.",
   "AppNewScreen.next":
-    "Collez les deux dans l’application et connectez-la. Elle vous enverra vers une page où vous l’approuvez.",
+    "Collez les deux dans l’application et associez-la. Elle vous enverra vers une page où vous pourrez l’approuver.",
   "AppNewScreen.lostSecret":
     "Vous perdez le secret plus tard ? Supprimez ces identifiants et créez-en de nouveaux.",
   "AppNewScreen.done": "Terminé",

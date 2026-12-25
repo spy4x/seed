@@ -2,9 +2,9 @@
  * An app connects to the MCP endpoint over OAuth, with nothing stubbed: the client is the MCP
  * project's own. In the first test it knows the endpoint's address alone, and it names itself with
  * the metadata document Claude Code publishes, which the API loads from claude.ai (so that test
- * needs the internet). In the second it signs in with the credentials a person created for it.
- * There the person has used the app before, so a service worker answers their navigations: the approval
- * page has to reach the API through it, both on the way out and back from sign-in.
+ * needs the internet). There the person has used the app before, so a service worker answers their
+ * navigations: the approval page has to reach the API through it, both on the way out and back from
+ * sign-in. In the second test it signs in with the credentials a person created for it.
  */
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
@@ -174,6 +174,7 @@ test("a person creates credentials for an app, it connects with them, and deleti
     }
     await page.locator("[data-e2e=app-done]").click()
     await expect(page.getByRole("button", { name: "Delete My assistant" })).toBeVisible()
+    await expect(page).toHaveTitle(/^Profile/)
 
     const { kept, oauth } = provider(redirectUrl, state, client)
     const first = connect(oauth)

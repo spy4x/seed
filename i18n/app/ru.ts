@@ -1879,10 +1879,10 @@ export default {
   "ProfileView.profileSavedBody": "Изменения в профиле сохранены.",
   "ProfileView.passwordChanged": "Пароль изменён",
   "ProfileView.tokensRevoked": {
-    "one": "Отозван доступ: {count} токен или приложение.",
-    "few": "Отозван доступ: {count} токена и приложения.",
-    "many": "Отозван доступ: {count} токенов и приложений.",
-    "other": "Отозван доступ: {count} токена и приложения.",
+    "one": "Отозван {count} API-токен или приложение.",
+    "few": "Отозваны API-токены и приложения: {count}.",
+    "many": "Отозваны API-токены и приложения: {count}.",
+    "other": "Отозваны API-токены и приложения: {count}.",
   },
   "ProfileView.usePassword": "При следующем входе используйте новый пароль.",
   "ProfileView.passwordSet": "Пароль задан",
@@ -2301,7 +2301,7 @@ export default {
   "ApiTokens.loading": "Загружаем токены и приложения…",
   "ApiTokens.emptyTitle": "Доступ пока никому не выдан",
   "ApiTokens.emptyText":
-    "Создайте токен для скрипта или подключите приложение, например Claude или Gemini. Каждый работает в одной группе.",
+    "Создайте токен для скрипта или подключите приложение, например Claude или Gemini. И токен, и приложение работают только в одной группе.",
   "ApiTokens.revokeNamed": "Отозвать <name>{name}</name>",
   "ApiTokens.passwordRevokes":
     "Если сменить или сбросить пароль, все токены и приложения будут отозваны.",
@@ -2319,6 +2319,7 @@ export default {
   "AppCredentials.title": "Учётные данные приложений",
   "AppCredentials.text": "Все Client ID и Client secret, которые вы создали для приложений.",
   "AppCredentials.redirect": "Возвращает вас на <host>{redirectHost}</host>",
+  "AppCredentials.created": "Созданы <date>{date}</date>",
   "AppCredentials.deleteNamed": "Удалить <name>{name}</name>",
   "AppCredentials.deleteTitle": "Удалить учётные данные «<name>{name}</name>»?",
   "AppCredentials.deleteMessage":
@@ -2350,9 +2351,10 @@ export default {
   "AppNewScreen.redirectHint":
     "Приложение показывает его, часто под названием «Redirect URI». Скопируйте его точно.",
   "AppNewScreen.redirectMissing": "Введите адрес перенаправления, который показывает приложение.",
-  "AppNewScreen.redirectInvalid": "Введите полный адрес, начиная с https://.",
+  "AppNewScreen.redirectInvalid": "Введите полный адрес, который начинается с https://.",
   "AppNewScreen.password": "Ваш пароль",
-  "AppNewScreen.passwordHint": "Подтверждает, что это вы, перед созданием учётных данных.",
+  "AppNewScreen.passwordHint":
+    "Нужен, чтобы убедиться, что это вы, прежде чем создать учётные данные.",
   "AppNewScreen.passwordMissing": "Введите пароль, чтобы создать учётные данные.",
   "AppNewScreen.noPassword": "У этого аккаунта нет пароля. Сначала задайте его в профиле.",
   "AppNewScreen.cancel": "Отмена",
@@ -2361,8 +2363,10 @@ export default {
   "AppNewScreen.limit":
     "Одновременно можно иметь не больше {max} пар учётных данных. Удалите ненужную и попробуйте ещё раз.",
   "AppNewScreen.createFailed": "Не удалось создать учётные данные. Попробуйте ещё раз.",
+  "AppNewScreen.answerLost":
+    "Сервер не ответил. Возможно, учётные данные уже созданы: проверьте профиль, прежде чем пробовать снова.",
   "AppNewScreen.offline":
-    "Чтобы создать учётные данные, нужно подключение. Попробуйте ещё раз, когда сеть появится.",
+    "Чтобы создать учётные данные, нужен интернет. Попробуйте, когда снова будете в сети.",
   "AppNewScreen.copyTitle": "Скопируйте учётные данные",
   "AppNewScreen.copyNow": "Скопируйте Client secret сейчас. Посмотреть его снова не получится.",
   "AppNewScreen.clientId": "Client ID",
@@ -2372,7 +2376,7 @@ export default {
   "AppNewScreen.copied": "Скопировано",
   "AppNewScreen.copyFailed": "Не удалось скопировать. Выделите текст и скопируйте его вручную.",
   "AppNewScreen.next":
-    "Вставьте оба значения в приложение и подключитесь. Оно откроет страницу, где вы его разрешите.",
+    "Вставьте оба значения в приложение и подключите его. Оно откроет страницу, где вы его разрешите.",
   "AppNewScreen.lostSecret": "Потеряете secret? Удалите эти учётные данные и создайте новые.",
   "AppNewScreen.done": "Готово",
   "AppNewView.leaveMessage":

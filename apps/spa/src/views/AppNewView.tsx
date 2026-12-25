@@ -2,10 +2,11 @@ import { useEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { createLeaveGuard, UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
+import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import type { AppCredentialsCreateResponse } from "@domain/api-tokens"
 import { APP_CREDENTIALS_MESSAGES } from "@ui/app-credentials.tsx"
 import { AppNewScreen, type AppNewScreenProps } from "@ui/app-new-screen.tsx"
+import { pageTitle } from "@ui/brand.ts"
 import { GuestRefusalDialog } from "@ui/guest-profile.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import { profilePath } from "@ui/progressive.tsx"
@@ -19,6 +20,7 @@ import {
 import { siteOrigin } from "../state/demo.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isGuestSession } from "../state/guest.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { createSignInMethodsStore, type SignInMethodsHttp } from "../state/sign-in-methods.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { isSpaPath } from "./spa-paths.ts"
@@ -41,7 +43,6 @@ export function AppNewView(
   const t = useAppText()
   const [store] = useState(() => given ?? createAppCredentialsStore(appCredentialsHttp, localReads))
   const [methods] = useState(() => createSignInMethodsStore(http))
-  const [leaveGuard] = useState(createLeaveGuard)
   const [created, setCreated] = useState<AppCredentialsCreateResponse | null>(null)
   const [secretCopied, setSecretCopied] = useState(false)
   // A submit while offline sends nothing and says why under the form, in the notice's words.
@@ -52,6 +53,10 @@ export function AppNewView(
   useEffect(() => {
     if (!guest) void methods.load()
   }, [guest])
+  // The page's new heading names the tab too; the next page's own title replaces it.
+  useEffect(() => {
+    if (created) document.title = pageTitle(t.t(`AppNewScreen.copyTitle`))
+  }, [created, t])
 
   // A guest has no password to confirm credentials with: the refusal shows at once.
   if (guest) {

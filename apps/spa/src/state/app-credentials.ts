@@ -175,10 +175,14 @@ export function createAppCredentialsStore(
           values.value = EMPTY_FORM
           return result.data
         }
-        const message = refusalMessage(result, APP_CREDENTIALS_MESSAGES.createFailed)
+        // A proxy's own 502 or 504 is no refusal: the API behind it may have answered.
+        const message = result.code || (result.status ?? 0) < 502
+          ? refusalMessage(result, APP_CREDENTIALS_MESSAGES.createFailed)
+          : APP_CREDENTIALS_MESSAGES.answerLost
         failed[result.code === `PASSWORD_INVALID` ? `password` : `form`] = message
-      } catch (cause) {
-        failed.form = failureMessage(cause, APP_CREDENTIALS_MESSAGES.createFailed)
+      } catch {
+        // The connection broke or the time ran out, perhaps after the API created them.
+        failed.form = APP_CREDENTIALS_MESSAGES.answerLost
       } finally {
         creating.value = false
       }

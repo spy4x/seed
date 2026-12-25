@@ -136,7 +136,24 @@ describe(`App credentials store: create`, () => {
 
     expect(credentials.credentials.value).toEqual([gemini, other])
     expect(credentials.values.value.password).toBe(``)
-    expect(english(credentials.errors.value.form)).toBe(`Can't reach the server. Try again.`)
+    expect(english(credentials.errors.value.form)).toBe(
+      `No answer from the server. The credentials may have been created, so check your profile before you try again.`,
+    )
+  })
+
+  it(`takes a timeout and a proxy's answer for a lost one, but no refusal`, async () => {
+    const proxy = { ok: false as const, error: `Bad gateway`, status: 502 }
+    for (
+      const [create, lost] of [
+        [() => Promise.reject(new DOMException(`Late`, `TimeoutError`)), true],
+        [() => Promise.resolve(proxy), true],
+        [() => Promise.resolve({ ...refusal(`X`), status: 503 }), false],
+      ] as const
+    ) {
+      const credentials = fill(store({ create }))
+      await credentials.create()
+      expect(credentials.errors.value.form === APP_CREDENTIALS_MESSAGES.answerLost).toBe(lost)
+    }
   })
 
   it(`names the limit under the form`, async () => {

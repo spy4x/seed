@@ -1823,6 +1823,7 @@ export default {
   "AppCredentials.title": "应用凭据",
   "AppCredentials.text": "你为应用创建的每组 Client ID 和 Client secret。",
   "AppCredentials.redirect": "将你带回 <host>{redirectHost}</host>",
+  "AppCredentials.created": "创建于<date>{date}</date>",
   "AppCredentials.deleteNamed": "删除<name>{name}</name>",
   "AppCredentials.deleteTitle": "删除凭据“<name>{name}</name>”？",
   "AppCredentials.deleteMessage":
@@ -1839,7 +1840,7 @@ export default {
   "AppNewScreen.addressTitle": "1. 复制服务器地址",
   "AppNewScreen.addressText": "将它粘贴到应用中要求填写服务器地址或 URL 的位置。",
   "AppNewScreen.copyAddress": "复制地址",
-  "AppNewScreen.addressEnough": "如果应用没有要求其他信息，这里就完成了。它会带你前往批准页面。",
+  "AppNewScreen.addressEnough": "如果应用没有要求其他信息，到这里就完成了。它会带你前往批准页面。",
   "AppNewScreen.credentialsTitle": "2. 如果应用要求，请创建凭据",
   "AppNewScreen.credentialsText":
     "有些应用（例如 Gemini）还会要求填写 Client ID 和 Client secret。",
@@ -1859,6 +1860,7 @@ export default {
   "AppNewScreen.creating": "正在创建…",
   "AppNewScreen.limit": "你最多可以同时拥有 {max} 组凭据。请删除一组不再使用的凭据，然后重试。",
   "AppNewScreen.createFailed": "无法创建凭据。请重试。",
+  "AppNewScreen.answerLost": "服务器没有响应。凭据可能已创建，请先查看个人资料，再决定是否重试。",
   "AppNewScreen.offline": "创建凭据需要网络连接。恢复连接后请重试。",
   "AppNewScreen.copyTitle": "复制你的凭据",
   "AppNewScreen.copyNow": "请立即复制 Client secret。之后将无法再次查看。",

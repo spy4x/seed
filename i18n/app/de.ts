@@ -2168,6 +2168,7 @@ export default {
   "AppCredentials.text":
     "Jede Client ID und jedes Client secret, die du für eine App erstellt hast.",
   "AppCredentials.redirect": "Leitet dich zurück zu <host>{redirectHost}</host>",
+  "AppCredentials.created": "Erstellt <date>{date}</date>",
   "AppCredentials.deleteNamed": "Löschen<name>: {name}</name>",
   "AppCredentials.deleteTitle": "Zugangsdaten „<name>{name}</name>“ löschen?",
   "AppCredentials.deleteMessage":
@@ -2212,6 +2213,8 @@ export default {
     "Du kannst höchstens {max} Paare von Zugangsdaten gleichzeitig haben. Lösche eines, das du nicht mehr brauchst, und versuche es noch einmal.",
   "AppNewScreen.createFailed":
     "Die Zugangsdaten konnten nicht erstellt werden. Versuche es noch einmal.",
+  "AppNewScreen.answerLost":
+    "Keine Antwort vom Server. Die Zugangsdaten wurden möglicherweise erstellt. Sieh in deinem Profil nach, bevor du es noch einmal versuchst.",
   "AppNewScreen.offline":
     "Du brauchst eine Verbindung, um Zugangsdaten zu erstellen. Versuche es noch einmal, wenn du wieder online bist.",
   "AppNewScreen.copyTitle": "Kopiere deine Zugangsdaten",
@@ -2229,7 +2232,7 @@ export default {
     "Das Secret später verloren? Lösche diese Zugangsdaten und erstelle neue.",
   "AppNewScreen.done": "Fertig",
   "AppNewView.leaveMessage":
-    "Du kannst das Client secret nicht noch einmal ansehen. Ohne es musst du diese Zugangsdaten löschen und neue erstellen.",
+    "Du kannst das Client secret nicht noch einmal ansehen. Ohne das Secret musst du diese Zugangsdaten löschen und neue erstellen.",
   "AppNewView.discardMessage": "Du hast diese Zugangsdaten noch nicht erstellt.",
   "AccountDelete.members":
     "Andere nutzen sie noch. Übertrage sie oder entferne die anderen Mitglieder.",
@@ -2309,7 +2312,7 @@ export default {
     "Hier wurde nichts freigegeben. Geh zurück zur App und verbinde sie noch einmal.",
   "ApprovalPage.unknownTitle": "Wir kennen diese App nicht",
   "ApprovalPage.unknownText":
-    "Prüfe die Client-ID, die du in der App eingegeben hast. Hast du ihre Zugangsdaten gelöscht, erstelle neue.",
+    "Prüfe die Client ID, die du in der App eingegeben hast. Hast du ihre Zugangsdaten gelöscht, erstelle neue.",
   "ApprovalPage.unreachableTitle": "Wir konnten diese App nicht prüfen",
   "ApprovalPage.unreachableText":
     "{app} hat die nötigen Angaben nicht gesendet. Warte ein paar Minuten und verbinde dich dann in der App noch einmal.",

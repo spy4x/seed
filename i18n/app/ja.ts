@@ -1990,8 +1990,9 @@ export default {
   "ApiTokens.neverUsed": "未使用",
   "AppCredentials.title": "アプリの認証情報",
   "AppCredentials.text": "アプリ用に作成したClient IDとClient secretです。",
-  "AppCredentials.redirect": "戻り先: <host>{redirectHost}</host>",
-  "AppCredentials.deleteNamed": "削除<name>: {name}</name>",
+  "AppCredentials.redirect": "戻り先：<host>{redirectHost}</host>",
+  "AppCredentials.created": "<date>{date}</date>に作成",
+  "AppCredentials.deleteNamed": "削除<name>：{name}</name>",
   "AppCredentials.deleteTitle": "認証情報「<name>{name}</name>」を削除しますか？",
   "AppCredentials.deleteMessage":
     "これを使っているアプリはすぐにアクセスできなくなります。元に戻せませんが、新しく作成できます。",
@@ -2032,6 +2033,8 @@ export default {
   "AppNewScreen.limit":
     "認証情報は同時に{max}組まで作成できます。使わなくなったものを削除してから、もう一度お試しください。",
   "AppNewScreen.createFailed": "認証情報を作成できませんでした。もう一度お試しください。",
+  "AppNewScreen.answerLost":
+    "サーバーから応答がありません。認証情報はすでに作成されている可能性があります。もう一度試す前に、プロフィールを確認してください。",
   "AppNewScreen.offline":
     "認証情報を作成するには接続が必要です。オンラインに戻ってから、もう一度お試しください。",
   "AppNewScreen.copyTitle": "認証情報をコピーする",

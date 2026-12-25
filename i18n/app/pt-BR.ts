@@ -2213,6 +2213,7 @@ export default {
   "AppCredentials.title": "Credenciais de apps",
   "AppCredentials.text": "Cada Client ID e Client secret que você criou para um app.",
   "AppCredentials.redirect": "Leva você de volta para <host>{redirectHost}</host>",
+  "AppCredentials.created": "Criadas: <date>{date}</date>",
   "AppCredentials.deleteNamed": "Excluir <name>{name}</name>",
   "AppCredentials.deleteTitle": "Excluir as credenciais “<name>{name}</name>”?",
   "AppCredentials.deleteMessage":
@@ -2231,7 +2232,7 @@ export default {
   "AppNewScreen.addressText": "Cole no app, onde ele pedir o endereço do servidor ou uma URL.",
   "AppNewScreen.copyAddress": "Copiar endereço",
   "AppNewScreen.addressEnough":
-    "Se o app não pedir mais nada, você já terminou aqui. Ele vai levar você a uma página onde você o aprova.",
+    "Se o app não pedir mais nada, você já terminou aqui. Ele vai levar você a uma página para você aprová-lo.",
   "AppNewScreen.credentialsTitle": "2. Crie credenciais, se o app pedir",
   "AppNewScreen.credentialsText":
     "Alguns apps, como o Gemini, também pedem um Client ID e um Client secret.",
@@ -2253,6 +2254,8 @@ export default {
   "AppNewScreen.limit":
     "Você pode ter {max} conjuntos de credenciais ao mesmo tempo. Exclua um que não usa mais e tente de novo.",
   "AppNewScreen.createFailed": "Não foi possível criar as credenciais. Tente de novo.",
+  "AppNewScreen.answerLost":
+    "O servidor não respondeu. As credenciais podem ter sido criadas: confira seu perfil antes de tentar de novo.",
   "AppNewScreen.offline":
     "Você precisa de conexão para criar credenciais. Tente de novo quando estiver online.",
   "AppNewScreen.copyTitle": "Copie suas credenciais",
@@ -2264,8 +2267,8 @@ export default {
   "AppNewScreen.copied": "Copiado",
   "AppNewScreen.copyFailed": "Não foi possível copiar. Selecione o texto e copie você mesmo.",
   "AppNewScreen.next":
-    "Cole os dois no app e conecte. Ele vai levar você a uma página onde você o aprova.",
-  "AppNewScreen.lostSecret": "Perdeu o secret depois? Exclua estas credenciais e crie outras.",
+    "Cole os dois no app e conecte. Ele vai levar você a uma página para você aprová-lo.",
+  "AppNewScreen.lostSecret": "Se perder o secret depois, exclua estas credenciais e crie outras.",
   "AppNewScreen.done": "Concluir",
   "AppNewView.leaveMessage":
     "Você não vai conseguir ver o Client secret de novo. Sem ele, vai precisar excluir estas credenciais e criar outras.",

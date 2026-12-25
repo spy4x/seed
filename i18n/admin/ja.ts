@@ -995,7 +995,7 @@ export default {
     "トークンはまだ作成されておらず、入力した内容は失われます。",
   "AdminAppCredentials.title": "アプリの認証情報",
   "AdminAppCredentials.subtitle":
-    "ユーザーがアプリ用に作成したClient IDとClient secretです。secretは表示されません。",
+    "ユーザーがアプリ用に作成したClient IDとClient secretです。secretが表示されることはありません。",
   "AdminAppCredentials.loading": "アプリの認証情報を読み込んでいます",
   "AdminAppCredentials.none": "アプリの認証情報はまだありません",
   "AdminAppCredentials.noneHint":

@@ -1802,7 +1802,7 @@ export default {
   "ProfileView.profileSavedBody": "Tu perfil se actualizó.",
   "ProfileView.passwordChanged": "Contraseña cambiada",
   "ProfileView.tokensRevoked": {
-    "one": "Se revocó tu token de API o app.",
+    "one": "Se revocó tu token de API o tu app.",
     "many": "Se revocaron tus {count} tokens de API y apps.",
     "other": "Se revocaron tus {count} tokens de API y apps.",
   },
@@ -2228,6 +2228,7 @@ export default {
   "AppCredentials.title": "Credenciales de apps",
   "AppCredentials.text": "Cada Client ID y Client secret que creaste para una app.",
   "AppCredentials.redirect": "Te devuelve a <host>{redirectHost}</host>",
+  "AppCredentials.created": "Creadas: <date>{date}</date>",
   "AppCredentials.deleteNamed": "Eliminar <name>{name}</name>",
   "AppCredentials.deleteTitle": "¿Eliminar las credenciales «<name>{name}</name>»?",
   "AppCredentials.deleteMessage":
@@ -2246,7 +2247,7 @@ export default {
   "AppNewScreen.addressText": "Pégala en la app donde pida la dirección del servidor o una URL.",
   "AppNewScreen.copyAddress": "Copiar dirección",
   "AppNewScreen.addressEnough":
-    "Si la app no pide nada más, aquí has terminado. Te llevará a una página donde la apruebas.",
+    "Si la app no pide nada más, aquí has terminado. Te llevará a una página donde podrás aprobarla.",
   "AppNewScreen.credentialsTitle": "2. Crea credenciales, si la app las pide",
   "AppNewScreen.credentialsText":
     "Algunas apps, como Gemini, también piden un Client ID y un Client secret.",
@@ -2267,6 +2268,8 @@ export default {
   "AppNewScreen.limit":
     "Puedes tener {max} juegos de credenciales a la vez. Elimina uno que ya no uses y vuelve a intentarlo.",
   "AppNewScreen.createFailed": "No se pudieron crear las credenciales. Vuelve a intentarlo.",
+  "AppNewScreen.answerLost":
+    "El servidor no respondió. Puede que las credenciales se hayan creado: revisa tu perfil antes de volver a intentarlo.",
   "AppNewScreen.offline":
     "Necesitas conexión para crear credenciales. Vuelve a intentarlo cuando la recuperes.",
   "AppNewScreen.copyTitle": "Copia tus credenciales",
@@ -2278,9 +2281,9 @@ export default {
   "AppNewScreen.copied": "Copiado",
   "AppNewScreen.copyFailed": "No se pudo copiar. Selecciona el texto y cópialo tú.",
   "AppNewScreen.next":
-    "Pega ambos en la app y conéctala. Te llevará a una página donde la apruebas.",
+    "Pega ambos en la app y conéctala. Te llevará a una página donde podrás aprobarla.",
   "AppNewScreen.lostSecret":
-    "¿Pierdes el secret más adelante? Elimina estas credenciales y crea otras.",
+    "Si pierdes el secret más adelante, elimina estas credenciales y crea otras.",
   "AppNewScreen.done": "Listo",
   "AppNewView.leaveMessage":
     "No podrás volver a ver el Client secret. Sin él, tendrás que eliminar estas credenciales y crear otras.",
