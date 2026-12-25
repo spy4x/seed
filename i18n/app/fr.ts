@@ -47,6 +47,34 @@ export default {
   "AttachmentMessages.remove":
     "Impossible de retirer {name}. Vérifiez votre connexion et réessayez.",
   "AttachmentMessages.linkExpired": "Ce lien a expiré. Réessayez.",
+  "BlogComment.title": "Écrire un commentaire",
+  "BlogComment.loading": "Chargement de l’article…",
+  "BlogComment.loadFailed":
+    "Impossible de charger l’article. Vérifiez votre connexion et réessayez.",
+  "BlogComment.retry": "Réessayer",
+  "BlogComment.gone": "Cet article n’est plus disponible.",
+  "BlogComment.field": "Votre commentaire",
+  "BlogComment.hint": "Une personne lit chaque commentaire avant qu’il apparaisse.",
+  "BlogComment.send": "Envoyer",
+  "BlogComment.sending": "Envoi…",
+  "BlogComment.back": "Retour à l’article",
+  "BlogComment.sentTitle": "Votre commentaire est en attente d’approbation",
+  "BlogComment.sentText": "Il s’affichera sous l’article une fois approuvé.",
+  "BlogComment.tooMany": {
+    "one":
+      "Vous avez envoyé plusieurs commentaires en peu de temps. Réessayez dans {count} minute.",
+    "many":
+      "Vous avez envoyé plusieurs commentaires en peu de temps. Réessayez dans {count} minutes.",
+    "other":
+      "Vous avez envoyé plusieurs commentaires en peu de temps. Réessayez dans {count} minutes.",
+  },
+  "BlogComment.offlineTitle": "Vous êtes hors ligne",
+  "BlogComment.offline":
+    "Il vous faut une connexion pour envoyer un commentaire. Votre texte reste ici jusqu’à votre retour en ligne.",
+  "BlogComment.discardTitle": "Abandonner votre commentaire ?",
+  "BlogComment.discardMessage": "Vous ne l’avez pas encore envoyé.",
+  "BlogComment.discardLeave": "Abandonner le commentaire",
+  "BlogComment.discardStay": "Continuer à écrire",
   "Frame.overview": "Accueil",
   "Frame.notes": "Notes",
   "Frame.activity": "Activité",
@@ -718,6 +746,7 @@ export default {
   "InvitationNew.discardLeave": "Abandonner les modifications",
   "InvitationNew.discardStay": "Continuer à modifier",
   "GroupBillingPanel.planFree": "Gratuit",
+  "GroupBillingPanel.noPlan": "<plan>Aucun forfait</plan>",
   "GroupBillingPanel.paymentFailed": {
     "one":
       "Un paiement a échoué. Pour conserver {plan}, mettez à jour votre carte avec « Changer de carte » d’ici {count} jour, avant le {date}.",
@@ -728,6 +757,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "Un paiement a échoué : le groupe est donc passé au forfait Gratuit. Mettez à jour votre carte avec « Changer de carte » pour retrouver {plan}.",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "Un paiement a échoué : le groupe n’a donc plus de forfait. Mettez à jour votre carte avec « Changer de carte » pour retrouver {plan}.",
   "GroupBillingPanel.offline": "Impossible de joindre le serveur. Réessayez.",
   "GroupBillingPanel.unreadable": "Impossible de charger le forfait",
   "GroupBillingPanel.unsafePage":
@@ -784,6 +815,10 @@ export default {
     "{plan} se termine le {date}. Le groupe passera ensuite au forfait Gratuit.",
   "GroupBillingPanel.endingNoDate":
     "{plan} se termine à la fin de la période en cours. Le groupe passera ensuite au forfait Gratuit.",
+  "GroupBillingPanel.endingNoPlan":
+    "{plan} se termine le {date}. Le groupe n’aura ensuite plus de forfait.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "{plan} se termine à la fin de la période en cours. Le groupe n’aura ensuite plus de forfait.",
   "GroupBillingPanel.renew": "Renouveler {plan}",
   "GroupBillingPanel.gift": "Ce forfait vous est offert jusqu’au {date}.",
   "GroupBillingPanel.giftNoEnd": "Ce forfait vous est offert, sans date de fin.",
@@ -1100,6 +1135,9 @@ export default {
   "GuestProfile.telegramTitle": "Telegram nécessite une méthode de connexion",
   "GuestProfile.telegramText":
     "Une conversation associée agit en votre nom depuis l’extérieur du navigateur. Ajoutez d’abord une méthode de connexion.",
+  "GuestProfile.commentTitle": "Les commentaires nécessitent une méthode de connexion",
+  "GuestProfile.commentText":
+    "Ajoutez-en d’abord une à votre compte, puis écrivez votre commentaire.",
   "GuestProfile.otherTitle": "Cette action nécessite une méthode de connexion",
   "GuestProfile.otherText": "Ajoutez-en d’abord une à votre compte, puis réessayez.",
   "GuestProfile.notNow": "Pas maintenant",

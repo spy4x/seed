@@ -38,6 +38,28 @@ export default {
   "AttachmentMessages.notReallyGif": "{name}は実際にはGIF画像ではないため、添付されませんでした。",
   "AttachmentMessages.remove": "{name}を外せませんでした。接続を確認して、もう一度お試しください。",
   "AttachmentMessages.linkExpired": "このリンクは期限切れです。もう一度お試しください。",
+  "BlogComment.title": "コメントを書く",
+  "BlogComment.loading": "記事を読み込んでいます…",
+  "BlogComment.loadFailed": "記事を読み込めませんでした。接続を確認して、もう一度お試しください。",
+  "BlogComment.retry": "再試行",
+  "BlogComment.gone": "この記事はもうありません。",
+  "BlogComment.field": "コメント",
+  "BlogComment.hint": "コメントは、担当者が1件ずつ読んでから表示されます。",
+  "BlogComment.send": "送信",
+  "BlogComment.sending": "送信しています…",
+  "BlogComment.back": "記事に戻る",
+  "BlogComment.sentTitle": "コメントは承認待ちです",
+  "BlogComment.sentText": "承認されると、記事の下に表示されます。",
+  "BlogComment.tooMany": {
+    "other": "短い時間に何件もコメントを送信しました。{count}分後にもう一度お試しください。",
+  },
+  "BlogComment.offlineTitle": "オフラインです",
+  "BlogComment.offline":
+    "コメントの送信にはインターネット接続が必要です。書いた内容は、オンラインに戻るまでここに残ります。",
+  "BlogComment.discardTitle": "コメントを破棄しますか？",
+  "BlogComment.discardMessage": "このコメントはまだ送信されていません。",
+  "BlogComment.discardLeave": "コメントを破棄",
+  "BlogComment.discardStay": "書き続ける",
   "Frame.overview": "概要",
   "Frame.notes": "メモ",
   "Frame.activity": "アクティビティ",
@@ -602,12 +624,15 @@ export default {
   "InvitationNew.discardLeave": "変更を破棄",
   "InvitationNew.discardStay": "編集を続ける",
   "GroupBillingPanel.planFree": "無料",
+  "GroupBillingPanel.noPlan": "<plan>プランなし</plan>",
   "GroupBillingPanel.paymentFailed": {
     "other":
       "支払いに失敗しました。{plan}を続けるには、{count}日以内（{date}まで）に「カードを変更」からカード情報を更新してください。",
   },
   "GroupBillingPanel.paymentFailedFree":
     "支払いに失敗したため、グループは無料プランに切り替わりました。{plan}に戻すには、「カードを変更」からカード情報を更新してください。",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "支払いに失敗したため、グループに有効なプランがなくなりました。{plan}に戻すには、「カードを変更」からカード情報を更新してください。",
   "GroupBillingPanel.offline": "サーバーに接続できません。もう一度お試しください。",
   "GroupBillingPanel.unreadable": "プランを読み込めませんでした",
   "GroupBillingPanel.unsafePage":
@@ -655,6 +680,10 @@ export default {
     "{plan}は{date}に終了し、その後グループは無料プランに切り替わります。",
   "GroupBillingPanel.endingNoDate":
     "{plan}は今の期間の終わりに終了し、その後グループは無料プランに切り替わります。",
+  "GroupBillingPanel.endingNoPlan":
+    "{plan}は{date}に終了し、その後グループに有効なプランはなくなります。",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "{plan}は今の期間の終わりに終了し、その後グループに有効なプランはなくなります。",
   "GroupBillingPanel.renew": "{plan}を更新",
   "GroupBillingPanel.gift": "このプランは{date}までギフトとして提供されています。",
   "GroupBillingPanel.giftNoEnd": "このプランはギフトとして提供されています。終了日はありません。",
@@ -928,6 +957,9 @@ export default {
   "GuestProfile.telegramTitle": "Telegramにはログイン方法が必要です",
   "GuestProfile.telegramText":
     "連携したチャットは、ブラウザの外から本人として操作します。先にログイン方法を追加してください。",
+  "GuestProfile.commentTitle": "コメントするにはログイン方法が必要です",
+  "GuestProfile.commentText":
+    "先にアカウントにログイン方法を追加してから、コメントを書いてください。",
   "GuestProfile.otherTitle": "この操作にはログイン方法が必要です",
   "GuestProfile.otherText": "先にアカウントにログイン方法を追加してから、もう一度お試しください。",
   "GuestProfile.notNow": "今はしない",

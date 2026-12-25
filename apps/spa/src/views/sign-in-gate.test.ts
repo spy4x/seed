@@ -34,6 +34,12 @@ describe("where a visit goes before sign-in is finished", () => {
     expect(signInRedirect("/notifications", "", signedOut)).toBe("/sign-in?next=%2Fnotifications")
   })
 
+  it('brings a reader from the website\'s "Write a comment" link back to the same post', () => {
+    expect(signInRedirect("/blog/cron-jobs/comment", "", signedOut)).toBe(
+      "/sign-in?next=%2Fblog%2Fcron-jobs%2Fcomment",
+    )
+  })
+
   it("leaves a notes address alone with the notes off, and sends a tags or new token address to sign-in", () => {
     for (const path of ["/notes", "/notes/abc"]) {
       expect(signInRedirect(path, "", signedOut, false), path).toBe(null)

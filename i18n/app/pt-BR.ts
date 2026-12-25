@@ -44,6 +44,31 @@ export default {
   "AttachmentMessages.remove":
     "Não foi possível remover {name}. Confira sua conexão e tente de novo.",
   "AttachmentMessages.linkExpired": "Este link expirou. Tente de novo.",
+  "BlogComment.title": "Escrever um comentário",
+  "BlogComment.loading": "Carregando o post…",
+  "BlogComment.loadFailed":
+    "Não foi possível carregar o post. Confira sua conexão e tente de novo.",
+  "BlogComment.retry": "Tentar de novo",
+  "BlogComment.gone": "Este post não está mais aqui.",
+  "BlogComment.field": "Seu comentário",
+  "BlogComment.hint": "Uma pessoa lê cada comentário antes de ele aparecer.",
+  "BlogComment.send": "Enviar",
+  "BlogComment.sending": "Enviando…",
+  "BlogComment.back": "Voltar ao post",
+  "BlogComment.sentTitle": "Seu comentário está aguardando aprovação",
+  "BlogComment.sentText": "Ele aparece abaixo do post assim que for aprovado.",
+  "BlogComment.tooMany": {
+    "one": "Você enviou vários comentários em pouco tempo. Tente de novo em {count} minuto.",
+    "many": "Você enviou vários comentários em pouco tempo. Tente de novo em {count} de minutos.",
+    "other": "Você enviou vários comentários em pouco tempo. Tente de novo em {count} minutos.",
+  },
+  "BlogComment.offlineTitle": "Você está offline",
+  "BlogComment.offline":
+    "Você precisa de conexão para enviar um comentário. Seu texto fica aqui até você estar online de novo.",
+  "BlogComment.discardTitle": "Descartar o comentário?",
+  "BlogComment.discardMessage": "Você ainda não enviou este comentário.",
+  "BlogComment.discardLeave": "Descartar",
+  "BlogComment.discardStay": "Continuar escrevendo",
   "Frame.overview": "Visão geral",
   "Frame.notes": "Notas",
   "Frame.activity": "Atividade",
@@ -693,6 +718,7 @@ export default {
   "InvitationNew.discardLeave": "Descartar",
   "InvitationNew.discardStay": "Continuar editando",
   "GroupBillingPanel.planFree": "Gratuito",
+  "GroupBillingPanel.noPlan": "<plan>Sem plano</plan>",
   "GroupBillingPanel.paymentFailed": {
     "one":
       "Um pagamento não foi aprovado. Para continuar no {plan}, atualize o cartão em Trocar cartão até {date} (daqui a {count} dia).",
@@ -703,6 +729,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "Um pagamento não foi aprovado, e o grupo voltou para o plano gratuito. Atualize seu cartão em Trocar cartão para voltar ao {plan}.",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "Um pagamento não foi aprovado, e o grupo ficou sem plano. Atualize seu cartão em Trocar cartão para voltar ao {plan}.",
   "GroupBillingPanel.offline": "Não foi possível falar com o servidor. Tente de novo.",
   "GroupBillingPanel.unreadable": "Não foi possível carregar o plano",
   "GroupBillingPanel.unsafePage":
@@ -757,6 +785,9 @@ export default {
     "O {plan} termina em {date}. Depois, o grupo volta para o plano gratuito.",
   "GroupBillingPanel.endingNoDate":
     "O {plan} termina junto com este período. Depois, o grupo volta para o plano gratuito.",
+  "GroupBillingPanel.endingNoPlan": "O {plan} termina em {date}. Depois, o grupo fica sem plano.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "O {plan} termina junto com este período. Depois, o grupo fica sem plano.",
   "GroupBillingPanel.renew": "Renovar o {plan}",
   "GroupBillingPanel.gift": "Este plano é um presente até {date}.",
   "GroupBillingPanel.giftNoEnd": "Este plano é um presente, sem data de término.",
@@ -1061,6 +1092,8 @@ export default {
   "GuestProfile.telegramTitle": "Para usar o Telegram, adicione uma forma de entrar",
   "GuestProfile.telegramText":
     "Um chat vinculado age em seu nome fora do navegador. Adicione uma forma de entrar primeiro.",
+  "GuestProfile.commentTitle": "Para comentar, adicione uma forma de entrar",
+  "GuestProfile.commentText": "Adicione uma à sua conta e depois escreva seu comentário.",
   "GuestProfile.otherTitle": "Para isso, adicione uma forma de entrar",
   "GuestProfile.otherText": "Adicione uma à sua conta e tente de novo.",
   "GuestProfile.notNow": "Agora não",

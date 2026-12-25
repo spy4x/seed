@@ -44,6 +44,32 @@ export default {
   "AttachmentMessages.notReallyGif": "الملف {name} ليس صورة GIF فعلًا، لذا لم نُرفقه.",
   "AttachmentMessages.remove": "تعذّرت إزالة {name}. تحقّق من اتصالك وحاول مجددًا.",
   "AttachmentMessages.linkExpired": "انتهت صلاحية هذا الرابط. حاول مجددًا.",
+  "BlogComment.title": "اكتب تعليقًا",
+  "BlogComment.loading": "جارٍ تحميل المقال…",
+  "BlogComment.loadFailed": "تعذّر تحميل المقال. تحقّق من اتصالك وحاول مجددًا.",
+  "BlogComment.retry": "حاول مجددًا",
+  "BlogComment.gone": "لم يعد هذا المقال موجودًا.",
+  "BlogComment.field": "تعليقك",
+  "BlogComment.hint": "يقرأ شخص كل تعليق قبل ظهوره.",
+  "BlogComment.send": "إرسال",
+  "BlogComment.sending": "جارٍ الإرسال…",
+  "BlogComment.back": "العودة إلى المقال",
+  "BlogComment.sentTitle": "تعليقك بانتظار الموافقة",
+  "BlogComment.sentText": "سيظهر تحت المقال بعد الموافقة عليه.",
+  "BlogComment.tooMany": {
+    "zero": "أرسلت عدة تعليقات في وقت قصير. حاول مجددًا بعد أقل من دقيقة.",
+    "one": "أرسلت عدة تعليقات في وقت قصير. حاول مجددًا بعد دقيقة واحدة.",
+    "two": "أرسلت عدة تعليقات في وقت قصير. حاول مجددًا بعد دقيقتين.",
+    "few": "أرسلت عدة تعليقات في وقت قصير. حاول مجددًا بعد {count} دقائق.",
+    "many": "أرسلت عدة تعليقات في وقت قصير. حاول مجددًا بعد {count} دقيقة.",
+    "other": "أرسلت عدة تعليقات في وقت قصير. حاول مجددًا بعد {count} دقيقة.",
+  },
+  "BlogComment.offlineTitle": "أنت دون اتصال",
+  "BlogComment.offline": "إرسال التعليق يحتاج إلى اتصال. سيبقى نصك هنا حتى تعود متصلًا.",
+  "BlogComment.discardTitle": "تجاهل تعليقك؟",
+  "BlogComment.discardMessage": "لم ترسله بعد.",
+  "BlogComment.discardLeave": "تجاهل التعليق",
+  "BlogComment.discardStay": "متابعة الكتابة",
   "Frame.overview": "نظرة عامة",
   "Frame.notes": "الملاحظات",
   "Frame.activity": "النشاط",
@@ -800,6 +826,7 @@ export default {
   "InvitationNew.discardLeave": "تجاهل التغييرات",
   "InvitationNew.discardStay": "متابعة التعديل",
   "GroupBillingPanel.planFree": "مجانية",
+  "GroupBillingPanel.noPlan": "<plan>بلا خطة</plan>",
   "GroupBillingPanel.paymentFailed": {
     "zero":
       "تعذّرت عملية دفع. للإبقاء على خطة {plan}، حدّث بطاقتك عبر «تغيير البطاقة» اليوم، قبل {date}.",
@@ -816,6 +843,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "تعذّرت عملية دفع، فانتقلت المجموعة إلى الخطة المجانية. حدّث بطاقتك عبر «تغيير البطاقة» لتستعيد خطة {plan}.",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "تعذّرت عملية دفع، فأصبحت المجموعة بلا خطة. حدّث بطاقتك عبر «تغيير البطاقة» لتستعيد خطة {plan}.",
   "GroupBillingPanel.offline": "تعذّر الوصول إلى الخادم. حاول مجددًا.",
   "GroupBillingPanel.unreadable": "تعذّر تحميل الخطة",
   "GroupBillingPanel.unsafePage": "أرسل مزوّد الدفع عنوانًا لن يفتحه هذا التطبيق.",
@@ -881,6 +910,9 @@ export default {
   "GroupBillingPanel.ending": "تنتهي خطة {plan} في {date}، ثم تنتقل المجموعة إلى الخطة المجانية.",
   "GroupBillingPanel.endingNoDate":
     "تنتهي خطة {plan} مع نهاية هذه الفترة، ثم تنتقل المجموعة إلى الخطة المجانية.",
+  "GroupBillingPanel.endingNoPlan": "تنتهي خطة {plan} في {date}، ثم تصبح المجموعة بلا خطة.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "تنتهي خطة {plan} مع نهاية هذه الفترة، ثم تصبح المجموعة بلا خطة.",
   "GroupBillingPanel.renew": "تجديد خطة {plan}",
   "GroupBillingPanel.gift": "هذه الخطة هدية حتى {date}.",
   "GroupBillingPanel.giftNoEnd": "هذه الخطة هدية بلا تاريخ انتهاء.",
@@ -1196,6 +1228,8 @@ export default {
   "GuestProfile.telegramTitle": "Telegram يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.telegramText":
     "المحادثة المرتبطة تتصرف باسمك من خارج المتصفح. أضف طريقة تسجيل دخول أولًا.",
+  "GuestProfile.commentTitle": "التعليقات تحتاج إلى طريقة تسجيل دخول",
+  "GuestProfile.commentText": "أضف طريقة إلى حسابك أولًا، ثم اكتب تعليقك.",
   "GuestProfile.otherTitle": "هذا يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.otherText": "أضف طريقة إلى حسابك أولًا، ثم حاول مجددًا.",
   "GuestProfile.notNow": "ليس الآن",

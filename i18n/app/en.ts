@@ -37,6 +37,29 @@ export default {
   "AttachmentMessages.notReallyGif": "{name} isn't really a GIF image, so it wasn't attached.",
   "AttachmentMessages.remove": "Could not remove {name}. Check your connection and try again.",
   "AttachmentMessages.linkExpired": "This link expired. Try again.",
+  "BlogComment.title": "Write a comment",
+  "BlogComment.loading": "Loading the post…",
+  "BlogComment.loadFailed": "We couldn't load the post. Check your connection and try again.",
+  "BlogComment.retry": "Try again",
+  "BlogComment.gone": "This post is not there any more.",
+  "BlogComment.field": "Your comment",
+  "BlogComment.hint": "A person reads each comment before it appears.",
+  "BlogComment.send": "Send",
+  "BlogComment.sending": "Sending…",
+  "BlogComment.back": "Back to the post",
+  "BlogComment.sentTitle": "Your comment is waiting for approval",
+  "BlogComment.sentText": "It shows under the post once it is approved.",
+  "BlogComment.tooMany": {
+    "one": "You've sent several comments in a short time. Try again in {count} minute.",
+    "other": "You've sent several comments in a short time. Try again in {count} minutes.",
+  },
+  "BlogComment.offlineTitle": "You're offline",
+  "BlogComment.offline":
+    "You need a connection to send a comment. Your text stays here until you're back online.",
+  "BlogComment.discardTitle": "Discard your comment?",
+  "BlogComment.discardMessage": "You haven't sent it yet.",
+  "BlogComment.discardLeave": "Discard comment",
+  "BlogComment.discardStay": "Keep writing",
   "Frame.overview": "Overview",
   "Frame.notes": "Notes",
   "Frame.activity": "Activity",
@@ -637,6 +660,7 @@ export default {
   "InvitationNew.discardLeave": "Discard changes",
   "InvitationNew.discardStay": "Keep editing",
   "GroupBillingPanel.planFree": "Free",
+  "GroupBillingPanel.noPlan": "<plan>No plan</plan>",
   "GroupBillingPanel.paymentFailed": {
     "one":
       "A payment failed. To keep {plan}, update your card with Change card within {count} day, by {date}.",
@@ -645,6 +669,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "A payment failed, so the group moved to the free plan. Update your card with Change card to get {plan} back.",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "A payment failed, so the group no longer has a plan. Update your card with Change card to get {plan} back.",
   "GroupBillingPanel.offline": "Can't reach the server. Try again.",
   "GroupBillingPanel.unreadable": "Could not load the plan",
   "GroupBillingPanel.unsafePage": "The payment provider sent back an address this app won't open.",
@@ -694,6 +720,9 @@ export default {
   "GroupBillingPanel.ending": "{plan} ends on {date}. Then the group moves to the free plan.",
   "GroupBillingPanel.endingNoDate":
     "{plan} ends when this period does. Then the group moves to the free plan.",
+  "GroupBillingPanel.endingNoPlan": "{plan} ends on {date}. Then the group has no plan.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "{plan} ends when this period does. Then the group has no plan.",
   "GroupBillingPanel.renew": "Renew {plan}",
   "GroupBillingPanel.gift": "This plan is a gift until {date}.",
   "GroupBillingPanel.giftNoEnd": "This plan is a gift, with no end date.",
@@ -976,6 +1005,8 @@ export default {
   "GuestProfile.telegramTitle": "Telegram needs a sign-in method",
   "GuestProfile.telegramText":
     "A linked chat acts as you from outside the browser. Add a sign-in method first.",
+  "GuestProfile.commentTitle": "Comments need a sign-in method",
+  "GuestProfile.commentText": "Add one to your account first, then write your comment.",
   "GuestProfile.otherTitle": "This needs a sign-in method",
   "GuestProfile.otherText": "Add one to your account first, then try again.",
   "GuestProfile.notNow": "Not now",

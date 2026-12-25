@@ -104,6 +104,7 @@ function sharing(fields: Partial<PostSharing> = {}): PostSharing {
     original: new Map(),
     results: new Map(),
     posting: new Set(),
+    reading: new Set(),
     ...fields,
   }
 }
@@ -141,6 +142,7 @@ function buildApp(
     deleteChannel: write(`deleteChannel`, undefined),
     setShares: write(`setShares`, undefined),
     retryShare: write(`retryShare`, undefined),
+    readShareNow: write(`readShareNow`, undefined),
     enterResults: write(`enterResults`, {
       readAt: NOW,
       source: `hand` as const,
@@ -214,6 +216,7 @@ const ROUTES: { method: string; path: string; body?: unknown }[] = [
     body: { views: 3, reactions: null, comments: null, score: null },
   },
   { method: `POST`, path: `/posts/${POST_ID}/shares/${TELEGRAM_ID}/retry`, body: {} },
+  { method: `POST`, path: `/posts/${POST_ID}/shares/${REDDIT_ID}/read`, body: {} },
 ]
 
 describe(`operator area: sharing routes`, () => {
@@ -346,6 +349,45 @@ describe(`operator area: sharing routes`, () => {
       app,
       `POST`,
       `/posts/${POST_ID}/shares/${TELEGRAM_ID}/retry`,
+      {},
+      { ...crossSiteHeaders },
+    )
+
+    expect(response.status).toBe(403)
+    expect(calls).toEqual([])
+  })
+
+  it(`queues a reading of a copy's numbers with the post, the channel and the operator as actor`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/posts/${POST_ID}/shares/${REDDIT_ID}/read`, {})
+
+    expect(response.status).toBe(202)
+    expect(await response.json()).toEqual({ queued: true })
+    expect(calls).toEqual([[`readShareNow`, POST_ID, REDDIT_ID, ACTOR]])
+  })
+
+  it(`refuses a reading on a kind nobody reads with 409 and on a copy not posted with 404`, async () => {
+    for (const [code, status] of [[`NOT_READABLE`, 409], [`SHARE_NOT_FOUND`, 404]] as const) {
+      const fail = new BlogSharingError(code, `Refused.`)
+      const { app } = buildApp(operator(), { fail })
+      const response = await request(
+        app,
+        `POST`,
+        `/posts/${POST_ID}/shares/${TELEGRAM_ID}/read`,
+        {},
+      )
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(code)
+    }
+  })
+
+  it(`refuses a cross-site reading with 403 and queues nothing`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(
+      app,
+      `POST`,
+      `/posts/${POST_ID}/shares/${REDDIT_ID}/read`,
       {},
       { ...crossSiteHeaders },
     )
@@ -512,6 +554,12 @@ describe(`sharingRows`, () => {
     ])
     expect(rows[0].submitUrl).toContain(`reddit.com/r/selfhosted/submit`)
     expect(rows[1].text).toContain(`${SITE}/blog/hello`)
+  })
+
+  it(`marks only the row whose numbers are being read as reading`, () => {
+    const read = sharing({ reading: new Set([REDDIT_ID]) })
+
+    expect(sharingRows(read, SITE, OFF).rows.map((row) => row.reading)).toEqual([true, false])
   })
 
   it(`marks only the row whose automatic post waits for a job as posting`, () => {
