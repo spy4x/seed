@@ -11,7 +11,7 @@ import { Router } from "wouter-preact"
 import type { User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
-import { OVERVIEW_WIDGETS, overviewWidgets } from "@ui/overview-widgets.ts"
+import { OVERVIEW_WIDGETS, overviewWidgets } from "@ui/overview/overview-widgets.ts"
 import {
   homePath,
   isProfileSection,
@@ -19,7 +19,7 @@ import {
   OVERVIEW_PATHS,
   readNext,
   TAG_PATHS,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import { configureModules, notesOn, offlineNotes, offlineTags } from "./modules.ts"
 import { loadRuntimeConfig } from "./runtime-config.ts"
 import { AppShell } from "./views/AppShell.tsx"
@@ -32,10 +32,10 @@ import { newNoteStore } from "./state/new-note.ts"
 import type { NotesDependencies } from "./state/notes.ts"
 import type { TagsDependencies } from "./state/tags.ts"
 import { createOnboardingStore } from "./state/onboarding.ts"
-import { onboardingSteps, tourSteps } from "@ui/onboarding-card.tsx"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { paletteCommands, quickCreateRows } from "@ui/palette-commands.ts"
-import { GroupBillingPanel } from "@ui/billing-screen.tsx"
+import { onboardingSteps, tourSteps } from "@ui/overview/onboarding-card.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { paletteCommands, quickCreateRows } from "@ui/shell/palette-commands.ts"
+import { GroupBillingPanel } from "@ui/billing/billing-screen.tsx"
 import {
   BillingPeriod,
   BillingStatus,

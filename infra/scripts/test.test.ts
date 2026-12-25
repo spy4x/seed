@@ -265,7 +265,7 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
   // The website's other files run in the group that leaves this one out.
   const website = groupOf(`./apps/mpa/routes/index.test.ts`)!
   expect(website.ignore).toEqual([`apps/mpa/changelog-start.test.ts`])
-  expect(groupOf(`libs/ui/notes.test.tsx`)).toBe(GROUPS[0])
+  expect(groupOf(`libs/ui/notes/notes.test.tsx`)).toBe(GROUPS[0])
   expect(groupOf(`tests/no-uuid-v4.test.ts`)!.flags).toContain(
     `--allow-run=git`,
   )
@@ -277,7 +277,7 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
 Deno.test("names the test files no group runs, but not those another task runs", () => {
   expect(ungrouped([
     `./tests/x.test.ts`,
-    `./libs/ui/notes.test.tsx`,
+    `./libs/ui/notes/notes.test.tsx`,
     `./tests/integration/notes.test.ts`,
     `./tests/files/store.test.ts`,
     `./infra/scripts/video-cut-flow.test.ts`,

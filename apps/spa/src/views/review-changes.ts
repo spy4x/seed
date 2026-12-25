@@ -1,4 +1,4 @@
-import { homePath, TAG_PATHS } from "@ui/progressive.tsx"
+import { homePath, TAG_PATHS } from "@ui/shell/progressive.tsx"
 import { notesOn, reviewConflicts } from "../modules.ts"
 import { selectionStore } from "../state/selection.ts"
 

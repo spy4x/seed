@@ -1,5 +1,5 @@
 import { supportsPasskeys } from "@spy4x/platform/browser/passkey"
-import type { ProviderProof } from "@ui/provider-proof.tsx"
+import type { ProviderProof } from "@ui/auth/provider-proof.tsx"
 import type { SignInMethodsStore } from "../state/sign-in-methods.ts"
 
 /**

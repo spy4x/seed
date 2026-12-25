@@ -2,9 +2,9 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { ApiResult } from "@spy4x/platform/api"
 import { BillingPeriod } from "@domain/billing"
-import { BILLING_MESSAGES } from "@ui/billing-screen.tsx"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { BILLING_MESSAGES } from "@ui/billing/billing-screen.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { type BillingFetch, createBillingStore, readBillingNow } from "./billing.ts"

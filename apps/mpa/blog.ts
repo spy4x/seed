@@ -15,7 +15,7 @@ import type { MpaConfig } from "./config.ts"
 import { SITE_NAME } from "./brand.ts"
 import { define } from "./utils.ts"
 import { localePath, pathLanguage } from "./languages.ts"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /** The blog's index page. */
 export const BLOG_PATH = `/blog`

@@ -13,7 +13,7 @@ import type { ResponsiveImageVariant } from "@spy4x/platform/universal/srcset"
 import type { Api } from "./api.ts"
 import { DEFAULT_LANGUAGE, SITE_LANGUAGES } from "./languages.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /** The catalog's page: every category and every published item. */
 export const CATALOG_PATH = `/catalog`

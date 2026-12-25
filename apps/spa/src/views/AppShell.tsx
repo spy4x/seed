@@ -6,17 +6,21 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { AppFrame, type ConnectionStatus, PublicFrame as PublicFrameScreen } from "@ui/frame.tsx"
-import { EmailBanner, showsEmailBanner } from "@ui/email-screen.tsx"
+import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import {
+  AppFrame,
+  type ConnectionStatus,
+  PublicFrame as PublicFrameScreen,
+} from "@ui/shell/frame.tsx"
+import { EmailBanner, showsEmailBanner } from "@ui/profile/email-screen.tsx"
 import {
   paletteContext,
   type SearchChoice,
   SearchPalette,
   type SearchPaletteProps,
-} from "@ui/search-palette.tsx"
-import { paletteCommands } from "@ui/palette-commands.ts"
-import { NewNoteDialog } from "@ui/new-note-dialog.tsx"
+} from "@ui/shell/search-palette.tsx"
+import { paletteCommands } from "@ui/shell/palette-commands.ts"
+import { NewNoteDialog } from "@ui/notes/new-note-dialog.tsx"
 import { emailStore } from "../state/email.ts"
 import { signOut } from "../state/auth.ts"
 import { groupsStore } from "../state/groups.ts"
@@ -55,7 +59,7 @@ import { shellUser } from "./shell-user.ts"
 import { UnsentSignOut } from "./UnsentSignOut.tsx"
 import { reviewChanges } from "./review-changes.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"
-import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/guest-screens.tsx"
+import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/auth/guest-screens.tsx"
 import {
   hideGuestBanner,
   isGuestBannerHidden,
@@ -64,14 +68,14 @@ import {
 } from "../state/guest.ts"
 import { benchmarkOpen, benchmarkPageActions, demoMode } from "../state/demo.ts"
 import { guestRefusal } from "../state/guest-refusal.ts"
-import { GuestRefusalDialog } from "@ui/guest-profile.tsx"
+import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
 import { overviewPageActions } from "./OverviewView.tsx"
 import { themeStore } from "../state/theme.ts"
 import { install } from "../install.ts"
 import { noteEditorPageActions } from "./NoteEditorView.tsx"
 import { tagEditorPageActions } from "./TagEditorView.tsx"
 import { groupEditorPageActions } from "./GroupEditorView.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 
 /**
  * The open note, tag or group page's palette actions. With the notes off (`notes`), no note page

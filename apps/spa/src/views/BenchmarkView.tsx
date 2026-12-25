@@ -12,10 +12,10 @@ import {
   type BenchmarkScreenProps,
   type BenchmarkStep,
   type BenchmarkStoppedRun,
-} from "@ui/benchmark-screen.tsx"
-import { filterNotes, NO_NOTE_FILTERS, noteSearch } from "@ui/notes-filter.ts"
-import { NotesScreen } from "@ui/notes-screen.tsx"
-import type { TagRow } from "@ui/tag-parts.tsx"
+} from "@ui/groups/benchmark-screen.tsx"
+import { filterNotes, NO_NOTE_FILTERS, noteSearch } from "@ui/notes/notes-filter.ts"
+import { NotesScreen } from "@ui/notes/notes-screen.tsx"
+import type { TagRow } from "@ui/notes/tag-parts.tsx"
 import { benchmarkLocalData, callQuery } from "../modules.ts"
 import {
   browserRecord,

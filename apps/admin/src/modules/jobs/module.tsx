@@ -8,8 +8,8 @@ import {
   AdminJobScreen,
   AdminJobsScreen,
   type AdminJobsTab,
-} from "@ui/admin-jobs-screen.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/jobs-screen.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createJobsState, type JobsState } from "./state.ts"
 

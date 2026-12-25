@@ -40,7 +40,7 @@ const own = Object.fromEntries(
 
 beforeAll(() => {
   // Preact draws into `document`, the router reads `location` and `history`, and the library's
-  // tour needs the rest (see `libs/ui/onboarding.test.tsx`).
+  // tour needs the rest (see `libs/ui/overview/onboarding.test.tsx`).
   Object.assign(
     globalThis,
     Object.fromEntries(NAMES.map((name) => {

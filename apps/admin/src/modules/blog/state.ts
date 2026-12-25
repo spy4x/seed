@@ -12,9 +12,9 @@ import {
   type BlogRevisionListResponse,
   type BlogTopic,
 } from "@domain/blog"
-import { type BlogHistoryState, NO_BLOG_HISTORY } from "@ui/admin-blog-history.tsx"
-import type { AdminBlogFilter } from "@ui/admin-blog-list.tsx"
-import { fieldTexts } from "@ui/message.ts"
+import { type BlogHistoryState, NO_BLOG_HISTORY } from "@ui/admin/blog-history.tsx"
+import type { AdminBlogFilter } from "@ui/admin/blog-list.tsx"
+import { fieldTexts } from "@ui/shell/message.ts"
 import {
   BLOG_FIELD_ORDER,
   type BlogDialog,
@@ -29,7 +29,7 @@ import {
   emptyBlogDraft,
   followTitle,
   sameBlogDraft,
-} from "@ui/admin-blog-editor.tsx"
+} from "@ui/admin/blog-editor.tsx"
 import type { Formatters } from "@spy4x/time/format"
 import { type AdminApiResult, type AdminFetch, post as postBody } from "../../state.ts"
 import { adminText } from "../../i18n.ts"

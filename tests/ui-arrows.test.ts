@@ -30,7 +30,7 @@ Deno.test("no libs/ui code draws a plain arrow character", async () => {
   ) {
     files++
     const path = relative(root.pathname, entry.path)
-    if (path === `libs/ui/auth-screen.tsx`) sawAuthScreen = true
+    if (path === `libs/ui/auth/auth-screen.tsx`) sawAuthScreen = true
     let inBlock = false
     const lines = (await Deno.readTextFile(entry.path)).split(`\n`)
     lines.forEach((raw, index) => {

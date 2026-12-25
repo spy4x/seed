@@ -1,9 +1,9 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { AppCredentials } from "@domain/api-tokens"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { APP_CREDENTIALS_MESSAGES } from "@ui/app-credentials.tsx"
-import { messageText } from "@ui/message.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { APP_CREDENTIALS_MESSAGES } from "@ui/tokens/app-credentials.tsx"
+import { messageText } from "@ui/shell/message.ts"
 import { type AppCredentialsDependencies, createAppCredentialsStore } from "./app-credentials.ts"
 import { memoryReads } from "./memory-reads.ts"
 

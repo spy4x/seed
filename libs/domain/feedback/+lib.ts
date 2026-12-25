@@ -177,7 +177,7 @@ export function parseFeedback(input: FeedbackSendRequest): FeedbackFields {
 
 // #region Audit
 // Every operator change writes one `audit_events` row on the operator, with the item as its
-// entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 /** The `audit_events.entity_type` of a feedback item. */
 export const FEEDBACK_ENTITY = `feedback`

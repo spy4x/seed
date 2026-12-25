@@ -20,7 +20,7 @@ import { notesCollection } from "./notes-collection.ts"
 import { tagsCollection } from "./tags-collection.ts"
 import { createMemoryTagsCache, type TagPayload } from "./tags-cache.ts"
 import type { TagItem } from "../state/tags.ts"
-import { englishText } from "@ui/message.ts"
+import { englishText } from "@ui/shell/message.ts"
 
 const groupId = "g-1"
 
