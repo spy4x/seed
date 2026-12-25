@@ -6,8 +6,9 @@
  * The rule every section keeps: a row is in the export only when it is about the person or was
  * made by them, and it carries no other person's data and no secret. In a shared group that means
  * the notes and tags the person created, never the ones others wrote; the person's groups by name
- * and role, never their members. No column holds a password, a token, a hash, a key or another
- * person's address or id.
+ * and role, never their members. An operator's reply to the person's feedback is written to them,
+ * so it is in, also before its mail is sent, without the operator. No column holds a password, a
+ * token, a hash, a key or another person's address or id.
  *
  * @module
  */
@@ -338,6 +339,16 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       sql`SELECT id, message, rating, may_quote, page, created_at, done_at
       FROM feedback WHERE user_id = ${userId}
       ORDER BY created_at, id`,
+  },
+  {
+    // The answers to the person's feedback. The operator who wrote one is another person: left out.
+    name: `feedback_replies`,
+    columns: [`id`, `feedbackId`, `message`, `createdAt`, `sentAt`],
+    rows: (sql, userId) =>
+      sql`SELECT r.id, r.feedback_id, r.message, r.created_at, r.sent_at
+      FROM feedback_replies r JOIN feedback f ON f.id = r.feedback_id
+      WHERE f.user_id = ${userId}
+      ORDER BY r.created_at, r.id`,
   },
   {
     name: `data_exports`,

@@ -201,11 +201,13 @@ updates the demo in the same PR:
 - **The contact links survive the wipe** for the same reason: `contact_links` holds the
   website's real contact channels, and the demo seeds none. `deno task db:seed` in development
   adds three sample links (`libs/server/contact-links/sample-links.ts`).
-- **Feedback is wiped and seeded again.** The wipe empties `feedback` like every other table,
-  and the seed writes four messages from the fake people (`apps/worker/demo/feedback.ts`): two
-  new and two done, one of them with the consent to be quoted, so the admin Feedback list shows
-  both of its filters. The public administrator sees only these seeded messages, even when a
-  real sender uses an example address. In development a done item names the administrator.
+- **Feedback is wiped and seeded again.** The wipe empties `feedback` and `feedback_replies` like
+  every other table, and the seed writes four messages from the fake people
+  (`apps/worker/demo/feedback.ts`): two new and two done, one of them with the consent to be
+  quoted and one with a reply shown as sent, so the admin Feedback list shows both of its filters.
+  Nobody can reply in a demo: the form opens, and the send is refused to every administrator. The
+  public administrator sees only these seeded messages, even when a real sender uses an example
+  address. In development a done item names the administrator.
   The public demo creates its public and optional private administrators separately and passes
   `adminPassword: null` to the seed, so `done_by` stays null.
 - **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes` and

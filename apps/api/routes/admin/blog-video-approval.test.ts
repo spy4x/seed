@@ -25,6 +25,7 @@ import { apiError } from "../../_testing/api-error.ts"
 import type { BlogVideoApproval } from "../../services/blog-video-approval.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { BLOG_VIDEO_CHUNK_MAX_BYTES, createBlogVideoApprovalRoutes } from "./blog-video-approval.ts"
+import { BLOG_VIDEO_REVIEW_BODY_MAX_BYTES } from "./blog-videos.ts"
 
 const POST_ID = `01a1658a-5fe7-7ab6-8e4a-0ad1c6ed7100`
 const ACTOR = { userId: 7, requestId: `req-test-1` }
@@ -52,6 +53,7 @@ const VIDEO: PostVideoDetail = {
     shorts: [],
     titles: [],
   },
+  changesRequested: null,
   publishAt: null,
   captions: false,
   thumbnail: false,
@@ -78,6 +80,8 @@ function buildApp(
     editDraft: answer(`editDraft`),
     approve: answer(`approve`),
     withdraw: answer(`withdraw`),
+    requestChanges: answer(`requestChanges`),
+    cancelChanges: answer(`cancelChanges`),
     replaceAsset: answer(`replaceAsset`),
     readFile(postId, kind, pick) {
       calls.push([`readFile`, postId, kind])
@@ -120,6 +124,7 @@ function request(
 
 const BASE = `/posts/${POST_ID}/videos`
 const TEXT = { title: `A title`, description: `Words`, chapters: [] }
+const CHANGES = { cutVersion: 1, cuts: [], short: { start: 20, end: 60 } }
 const bytes = (text: string) => new TextEncoder().encode(text)
 const VTT = bytes(`WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n`)
 const SRT = bytes(`1\n00:00:00,000 --> 00:00:01,000\nHello\n`)
@@ -134,6 +139,8 @@ const ROUTES: { method: string; path: string; body?: unknown; type?: string; ok?
   { method: `PUT`, path: `${BASE}/video`, body: TEXT },
   { method: `POST`, path: `${BASE}/video/approve`, body: { cutVersion: 1 } },
   { method: `POST`, path: `${BASE}/video/withdraw` },
+  { method: `PUT`, path: `${BASE}/video/changes`, body: CHANGES },
+  { method: `DELETE`, path: `${BASE}/video/changes` },
   { method: `PUT`, path: `${BASE}/video/captions`, body: VTT, type: `text/vtt` },
   { method: `PUT`, path: `${BASE}/video/thumbnail`, body: PNG, type: `image/png` },
 ]
@@ -348,14 +355,66 @@ describe(`operator area: video approval routes`, () => {
     await request(app, `PUT`, `${BASE}/short`, TEXT)
     await request(app, `POST`, `${BASE}/video/approve`, { cutVersion: 2 })
     await request(app, `POST`, `${BASE}/short/withdraw`)
+    const changed = await request(app, `PUT`, `${BASE}/video/changes`, CHANGES)
+    const cancelled = await request(app, `DELETE`, `${BASE}/short/changes`)
 
+    expect([await changed.json(), await cancelled.json()]).toEqual([
+      { video: VIDEO },
+      { video: VIDEO },
+    ])
     expect(calls).toEqual([
       [`list`, POST_ID],
       [`editDraft`, POST_ID, PostVideoKind.SHORT, TEXT, ACTOR],
       [`approve`, POST_ID, PostVideoKind.VIDEO, { cutVersion: 2 }, ACTOR],
       [`withdraw`, POST_ID, PostVideoKind.SHORT, ACTOR],
+      [`requestChanges`, POST_ID, PostVideoKind.VIDEO, CHANGES, ACTOR],
+      [`cancelChanges`, POST_ID, PostVideoKind.SHORT, ACTOR],
     ])
   })
+
+  it(`takes a requested change over the draft's cap and refuses one over ${BLOG_VIDEO_REVIEW_BODY_MAX_BYTES} bytes with 400`, async () => {
+    const { app, calls } = buildApp()
+    const put = (pad: number) =>
+      request(app, `PUT`, `${BASE}/video/changes`, { pad: `x`.repeat(pad) })
+    expect((await put(1024 * 1024)).status).toBe(200)
+    const refused = await put(BLOG_VIDEO_REVIEW_BODY_MAX_BYTES)
+
+    expect([refused.status, (await apiError(refused)).reason]).toEqual([400, `INVALID_REQUEST`])
+    expect(calls).toHaveLength(1)
+  })
+
+  it(`refuses a requested change and its cancel for a kind other than video or short with 400`, async () => {
+    const { app, calls } = buildApp()
+    for (const [method, body] of [[`PUT`, CHANGES], [`DELETE`, undefined]] as const) {
+      const response = await request(app, method, `${BASE}/film/changes`, body)
+
+      expect([response.status, (await apiError(response)).reason]).toEqual([400, `INVALID_REQUEST`])
+    }
+    expect(calls).toEqual([])
+  })
+
+  it(`answers a requested change the service refuses with 400 and the field it names`, async () => {
+    const error = new BlogVideoError(`INVALID_REQUEST`, `Refused`, {
+      short: { code: `min`, values: { rule: 30 } },
+    })
+    const { app } = buildApp(undefined, error)
+    const response = await request(app, `PUT`, `${BASE}/video/changes`, CHANGES)
+
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain(`"short"`)
+  })
+
+  for (const kind of [`video`, `short`]) {
+    it(`answers approve of the ${kind} while changes are requested with 409 VIDEO_CHANGES_REQUESTED`, async () => {
+      const { app } = buildApp(undefined, new BlogVideoError(`VIDEO_CHANGES_REQUESTED`, `Refused`))
+      const response = await request(app, `POST`, `${BASE}/${kind}/approve`, { cutVersion: 1 })
+
+      expect([response.status, (await apiError(response)).reason]).toEqual([
+        409,
+        `VIDEO_CHANGES_REQUESTED`,
+      ])
+    })
+  }
 
   it(`refuses an operator's cross-site approve with 403 and calls nothing`, async () => {
     const { app, calls } = buildApp()
@@ -508,6 +567,7 @@ describe(`operator area: video approval routes`, () => {
     const code of [
       `VIDEO_NOT_DRAFT`,
       `VIDEO_CUT_CHANGED`,
+      `VIDEO_NO_REVIEW`,
       `VIDEO_NOT_APPROVED`,
       `VIDEO_ALREADY_SENT`,
     ] as const

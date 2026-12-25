@@ -15,6 +15,7 @@ import type { BlogVideoApproval } from "../../services/blog-video-approval.ts"
 import {
   BLOG_VIDEO_BODY_MAX_BYTES,
   BLOG_VIDEO_DRAFT_BODY_MAX_BYTES,
+  BLOG_VIDEO_REVIEW_BODY_MAX_BYTES,
   blogVideoErrorResponse,
   readAsset,
   readVideoBody,
@@ -34,7 +35,8 @@ export interface BlogVideoApprovalRouteDependencies {
  * The operator's routes of a post's video and Short (docs/blog.md, "Approval"), mounted inside
  * the operator area, behind its session gate: an upload token opens none of them.
  *
- * - `GET /blog/posts/:id/videos` → `{ videos }`: each cut with its text, review, publish time and sends.
+ * - `GET /blog/posts/:id/videos` → `{ videos }`: each cut with its text, review, requested
+ *   change, publish time and sends.
  * - `PUT /blog/posts/:id/videos/:kind` writes a draft's `{ title, description, chapters,
  *   publishAt? }` → `{ video }`; an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
  * - `GET …/:kind/file` answers the cut's bytes for the screen's player: 206 with `Content-Range`
@@ -42,7 +44,13 @@ export interface BlogVideoApprovalRouteDependencies {
  *   No `Range`, a malformed one and several ranges all count as `bytes=0-`. 404 `POST_NOT_FOUND`,
  *   404 `VIDEO_NOT_FOUND` (also for a file the store lost), 409 `FILES_OFF`.
  * - `POST …/:kind/approve` approves `{ cutVersion, publishAt? }` and queues its sends; another
- *   cut answers 409 `VIDEO_CUT_CHANGED`.
+ *   cut answers 409 `VIDEO_CUT_CHANGED`; while changes to the post's video are requested, either
+ *   kind answers 409 `VIDEO_CHANGES_REQUESTED`.
+ * - `PUT …/:kind/changes` keeps `{ cutVersion, cuts, short }` (at most 4 MiB) on the long video as
+ *   the edit list of its next cut → `{ video }`. 400 `INVALID_REQUEST` for a list `video:cut` would
+ *   refuse, 409 `VIDEO_NOT_DRAFT`, 409 `VIDEO_CUT_CHANGED`, 409 `VIDEO_NO_REVIEW` (always for a
+ *   Short). A new cut of either kind clears it.
+ * - `DELETE …/:kind/changes` cancels the request → `{ video }`, also when there is none.
  * - `POST …/:kind/withdraw` makes it a draft again; 409 `VIDEO_ALREADY_SENT` once a channel sent it.
  * - `PUT …/:kind/captions` (raw WebVTT, `text/vtt`, at most 1 MiB) and `PUT …/:kind/thumbnail`
  *   (raw `image/jpeg` or `image/png`, at most 2,000,000 bytes) replace the cut's file → `{ video }`;
@@ -103,6 +111,13 @@ export function createBlogVideoApprovalRoutes(
     .post(`${one}/approve`, limit, async (c) => {
       const body = await readVideoBody(c, BLOG_VIDEO_BODY_MAX_BYTES)
       return c.json(await approval.approve(postIdOf(c), kindOf(c), body, actorOf(c)))
+    })
+    .put(`${one}/changes`, limit, async (c) => {
+      const body = await readVideoBody(c, BLOG_VIDEO_REVIEW_BODY_MAX_BYTES)
+      return c.json(await approval.requestChanges(postIdOf(c), kindOf(c), body, actorOf(c)))
+    })
+    .delete(`${one}/changes`, limit, async (c) => {
+      return c.json(await approval.cancelChanges(postIdOf(c), kindOf(c), actorOf(c)))
     })
     .post(`${one}/withdraw`, limit, async (c) => {
       return c.json(await approval.withdraw(postIdOf(c), kindOf(c), actorOf(c)))
