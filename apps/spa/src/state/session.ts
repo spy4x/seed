@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals"
 import type { User } from "@domain/identity"
-export type SessionUser = User
+/** The signed-in person; `viewAs` is set while an operator views the app as them, read-only. */
+export type SessionUser = User & { viewAs?: { operatorId: number } }
 /** What the API answers with (202) while the session still owes its one-time code. */
 export type PendingSecondFactor = { secondFactor: "Pending" }
 

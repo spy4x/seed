@@ -489,6 +489,7 @@ const password: SignInMethod = {
   email: "ada@example.com",
   current: true,
   canUnlink: false,
+  createdAt: "2026-10-01T09:00:00.000Z",
 }
 const google: SignInMethod = {
   id: 8,
@@ -496,6 +497,7 @@ const google: SignInMethod = {
   email: "ada@example.com",
   current: false,
   canUnlink: true,
+  createdAt: "2026-10-12T09:00:00.000Z",
 }
 
 /** The card with a password and Google, recording what the app was asked to do. */
@@ -555,6 +557,14 @@ describe("SignInMethods", () => {
 
     expect(find("[data-e2e=sign-in-method-password]").querySelectorAll("button").length).toBe(0)
     expect(find("[data-e2e=sign-in-method-unlink-google]").textContent).toBe("Unlink Google")
+  })
+
+  it("says when a linked account was added", async () => {
+    await mount(<SignInMethods {...methodsProps([])} />)
+
+    expect(find("[data-e2e=sign-in-method-google] time").getAttribute("datetime"))
+      .toBe("2026-10-12T09:00:00.000Z")
+    expect(document.querySelectorAll("[data-e2e=sign-in-method-password] time").length).toBe(0)
   })
 
   it("says why the only method has no Unlink", async () => {
@@ -892,6 +902,7 @@ describe("ProfileScreen for an account without a password", () => {
       email: null,
       current: true,
       canUnlink: false,
+      createdAt: "2026-10-21T09:00:00.000Z",
       passkey: { name: "Chrome on macOS", createdAt: "2026-10-21T09:00:00.000Z", lastUsedAt: null },
     }
     let pressed = 0

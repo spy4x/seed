@@ -410,6 +410,7 @@ describe("the profile page", () => {
     email: "gia@example.com",
     current: true,
     canUnlink: false,
+    createdAt: "2026-10-12T09:00:00.000Z",
   }
 
   it("reads the account's sign-in methods and lists them", async () => {

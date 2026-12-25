@@ -33,6 +33,7 @@ import { ConfirmSignUpScreen } from "./confirm-sign-up-screen.tsx"
 import { SignUpCodeScreen } from "./sign-up-code-screen.tsx"
 import { CodeStep, DeadCode, SignInCodeScreen } from "./sign-in-code-screen.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
+import { SignInReviewDialog, SignInReviewNotice } from "./sign-in-review.tsx"
 import { ProfileScreen, type ProfileScreenProps } from "../profile/profile-screen.tsx"
 import {
   GuestBanner,
@@ -190,8 +191,22 @@ const profile: ProfileScreenProps = {
   },
   methods: {
     methods: [
-      { id: 1, kind: `password`, email: `ada@example.com`, current: false, canUnlink: false },
-      { id: 2, kind: `google`, email: `ada@example.com`, current: true, canUnlink: true },
+      {
+        id: 1,
+        kind: `password`,
+        email: `ada@example.com`,
+        current: false,
+        canUnlink: false,
+        createdAt: `2026-10-01T09:00:00.000Z`,
+      },
+      {
+        id: 2,
+        kind: `google`,
+        email: `ada@example.com`,
+        current: true,
+        canUnlink: true,
+        createdAt: `2026-10-12T09:00:00.000Z`,
+      },
     ],
     available: [`github`],
     pending: false,
@@ -449,6 +464,45 @@ const screens: Record<string, VNode> = {
       pending={false}
       onStartOver={nothing}
     />
+  ),
+  "sign-in review": (
+    <>
+      <SignInReviewNotice onReview={nothing} />
+      <SignInReviewDialog
+        open
+        review={{
+          resetAt: `2026-12-26T09:00:00.000Z`,
+          methods: [
+            {
+              id: 1,
+              kind: `google`,
+              email: `ada@example.com`,
+              current: true,
+              createdAt: `2026-12-26T09:00:00.000Z`,
+            },
+            {
+              id: 2,
+              kind: `passkey`,
+              email: null,
+              current: false,
+              createdAt: `2026-12-26T09:00:00.000Z`,
+              passkey: {
+                name: `ada@example.com`,
+                createdAt: `2026-12-26T09:00:00.000Z`,
+                lastUsedAt: null,
+              },
+            },
+          ],
+        }}
+        loading={false}
+        loadFailed={false}
+        pending={null}
+        error={`SignInReview.failed`}
+        onRetry={nothing}
+        onAnswer={nothing}
+        onClose={nothing}
+      />
+    </>
   ),
   "profile account": <ProfileScreen {...profile} />,
   "profile security": <ProfileScreen {...profile} section="security" />,

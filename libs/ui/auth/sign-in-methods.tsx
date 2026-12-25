@@ -536,13 +536,13 @@ export function SignInMethods(
 }
 
 /**
- * The method's address, or a passkey's name (renamed in place) and dates; whether this device
- * used it; and why the only one has no "Unlink" or "Remove".
+ * The method's address, or a passkey's name (renamed in place), and its dates; whether this device
+ * used it; and why the only one has no "Unlink" or "Remove", on a list that says which one that is.
  */
-function MethodDetails(
-  { method, pending, onRename }: {
-    method: SignInMethod
-    pending: boolean
+export function MethodDetails(
+  { method, pending = false, onRename }: {
+    method: Omit<SignInMethod, "canUnlink"> & Partial<Pick<SignInMethod, "canUnlink">>
+    pending?: boolean
     onRename?: (methodId: number, name: string) => Promise<void>
   },
 ): JSX.Element {
@@ -570,9 +570,9 @@ function MethodDetails(
               </span>
             )
             : (
-              <span class="font-medium break-words text-foreground" translate={false}>
+              <bdi class="font-medium wrap-anywhere text-foreground" translate={false}>
                 {passkey.name}
-              </span>
+              </bdi>
             )}
           <span data-e2e="passkey-dates">
             <Rich
@@ -587,10 +587,21 @@ function MethodDetails(
           </span>
         </>
       )}
-      {method.email && <span data-e2e="sign-in-method-email" translate={false}>{method.email}
-      </span>}
-      {!method.email && !passkey && method.kind !== "password" && (
-        <span>{t.t(`SignInMethods.linkedAccount`)}</span>
+      {method.email && (
+        <bdi class="wrap-anywhere" data-e2e="sign-in-method-email" translate={false}>
+          {method.email}
+        </bdi>
+      )}
+      {!passkey && method.kind !== "password" && (
+        <>
+          {!method.email && <span>{t.t(`SignInMethods.linkedAccount`)}</span>}
+          <span>
+            <Rich
+              parts={t.parts(`SignInMethods.addedLinked`)}
+              tags={{ added: () => <OnDay at={method.createdAt} /> }}
+            />
+          </span>
+        </>
       )}
       {method.current && (
         <Badge
@@ -599,7 +610,7 @@ function MethodDetails(
           variant="outline"
         />
       )}
-      {!method.canUnlink && method.kind !== "password" && (
+      {method.canUnlink === false && method.kind !== "password" && (
         <span>
           {t.t(
             method.kind === "passkey" ? `SignInMethods.onlyPasskey` : `SignInMethods.onlyLinked`,

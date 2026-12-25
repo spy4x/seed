@@ -1734,12 +1734,39 @@ export default {
   "SignInMethods.passkeyName": "パスキーの名前",
   "SignInMethods.addedUsed": "<added></added>に追加 · 最終使用<used></used>",
   "SignInMethods.addedUnused": "<added></added>に追加 · 未使用",
+  "SignInMethods.addedLinked": "<added></added>に追加",
   "SignInMethods.usedHere": "このデバイスで使用中",
   "SignInMethods.linkedAccount": "連携済みのアカウント",
   "SignInMethods.onlyPasskey": "これが唯一のログイン方法のため、削除できません。",
   "SignInMethods.onlyLinked": "これが唯一のログイン方法のため、連携を解除できません。",
   "SignInMethods.passkeyNotSaved": "パスキーを保存できませんでした。もう一度お試しください。",
   "SignInMethods.passkeyOnDevice": "このデバイスには、このアカウントのパスキーがすでにあります。",
+  "SignInReview.notice":
+    "パスワードを再設定しました。このアカウントの他のログイン方法は引き続き使えます。",
+  "SignInReview.review": "確認",
+  "SignInReview.title": "他のログイン方法",
+  "SignInReview.intro":
+    "<date></date>にパスワードを再設定しました。ここにあるものを使うと、パスワードなしで今もこのアカウントにログインできます。すべて自分で追加したものであれば、そのまま残せます。そうでなければ削除してください。",
+  "SignInReview.someInSecurity": "「セキュリティ」で一部だけ削除",
+  "SignInReview.removing":
+    "削除すると、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードは引き続き使えます。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+  "SignInReview.removingCurrent":
+    "削除すると、このデバイスを含め、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードでもう一度ログインしてください。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+  "SignInReview.passkeysToo": "削除したパスキーは、パスワードマネージャーからも削除してください。",
+  "SignInReview.passwordHint":
+    "新しいパスワードを入力してください。他の人が代わりに決められないよう、どちらを選ぶ場合も必要です。",
+  "SignInReview.removeAll": "すべて削除",
+  "SignInReview.removeBusy": "削除しています…",
+  "SignInReview.keepAll": "すべて残す",
+  "SignInReview.keepBusy": "保存しています…",
+  "SignInReview.failed": "選択内容を保存できませんでした。もう一度お試しください。",
+  "SignInReview.removed": "アカウントから削除しました",
+  "SignInReview.removedBody":
+    "この方法でログインしていたデバイスはログアウトされました。パスワードは引き続き使えます。",
+  "SignInReview.removedHere":
+    "このデバイスもログアウトされました。パスワードでログインしてください。",
+  "SignInReview.kept": "何も削除していません",
+  "SignInReview.keptBody": "ログイン方法はプロフィールでいつでも削除できます。",
   "SignUpCodeScreen.checkFailed": "コードを確認できませんでした",
   "SignUpCodeScreen.offline": "サーバーに接続できません。もう一度お試しください。",
   "SignUpCodeScreen.title": "受信トレイを確認してください",

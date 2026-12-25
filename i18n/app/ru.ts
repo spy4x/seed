@@ -2030,12 +2030,38 @@ export default {
   "SignInMethods.passkeyName": "Название ключа доступа",
   "SignInMethods.addedUsed": "Добавлен <added></added> · последний вход <used></used>",
   "SignInMethods.addedUnused": "Добавлен <added></added> · ещё не использовался",
+  "SignInMethods.addedLinked": "Добавлен <added></added>",
   "SignInMethods.usedHere": "Использован на этом устройстве",
   "SignInMethods.linkedAccount": "Привязанный аккаунт",
   "SignInMethods.onlyPasskey": "Это ваш единственный способ входа, поэтому его нельзя убрать.",
   "SignInMethods.onlyLinked": "Это ваш единственный способ входа, поэтому его нельзя отвязать.",
   "SignInMethods.passkeyNotSaved": "Не удалось сохранить ключ доступа. Попробуйте ещё раз.",
   "SignInMethods.passkeyOnDevice": "На этом устройстве уже есть ключ доступа к вашему аккаунту.",
+  "SignInReview.notice":
+    "Вы сбросили пароль. Другие способы входа в ваш аккаунт по-прежнему работают.",
+  "SignInReview.review": "Проверить",
+  "SignInReview.title": "Другие способы входа",
+  "SignInReview.intro":
+    "<date></date> вы сбросили пароль. Всё, что есть в этом списке, по-прежнему позволяет войти в ваш аккаунт без него. Если всё это добавили вы сами, можете оставить. Если нет, уберите.",
+  "SignInReview.someInSecurity": "Убрать только некоторые в разделе «Безопасность»",
+  "SignInReview.removing":
+    "Если убрать, сеанс завершится на всех устройствах, где входили любым из этих способов. Пароль продолжит работать. Чтобы снова пользоваться ключом доступа или привязанным аккаунтом, добавьте его заново в профиле.",
+  "SignInReview.removingCurrent":
+    "Если убрать, сеанс завершится на всех устройствах, где входили любым из этих способов, и на этом тоже. Войдите снова с паролем. Чтобы опять пользоваться ключом доступа или привязанным аккаунтом, добавьте его заново в профиле.",
+  "SignInReview.passkeysToo": "Удалите убранные ключи доступа и из менеджера паролей.",
+  "SignInReview.passwordHint":
+    "Введите новый пароль. Он нужен в обоих случаях, чтобы никто другой не решил за вас.",
+  "SignInReview.removeAll": "Убрать все",
+  "SignInReview.removeBusy": "Убираем…",
+  "SignInReview.keepAll": "Оставить все",
+  "SignInReview.keepBusy": "Сохраняем…",
+  "SignInReview.failed": "Не удалось сохранить ваш выбор. Попробуйте ещё раз.",
+  "SignInReview.removed": "Убрано из вашего аккаунта",
+  "SignInReview.removedBody":
+    "На устройствах, где входили этими способами, сеанс завершён. Пароль по-прежнему работает.",
+  "SignInReview.removedHere": "На этом устройстве сеанс тоже завершён. Войдите с паролем.",
+  "SignInReview.kept": "Ничего не убрано",
+  "SignInReview.keptBody": "Убрать способ входа можно в любой момент в профиле.",
   "SignUpCodeScreen.checkFailed": "Не удалось проверить код",
   "SignUpCodeScreen.offline": "Сервер недоступен. Попробуйте ещё раз.",
   "SignUpCodeScreen.title": "Проверьте почту",

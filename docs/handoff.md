@@ -191,7 +191,9 @@ key's `subject` is the username and its `email` is `NULL`. Code must not assume 
 address; such an account cannot ask for a reset code until it adds one. The rest of sign-in
 (password reset, sign-in codes, proving and changing an address, Google and GitHub, passkeys,
 wrong-password counts) is described at the top of each sign-in service in `apps/api/services/` and
-in the auth routes (`apps/api/routes/auth*.ts`). How mail is sent, or not, without SMTP:
+in the auth routes (`apps/api/routes/auth*.ts`). After a reset, the account keeps its other ways in
+and the SPA asks the person to keep or remove them all: `libs/server/auth/sign-in-review.ts` says
+which count. How mail is sent, or not, without SMTP:
 `libs/server/mail/mail.ts`.
 
 ### 9. A full-stack e2e spec loads pages through the stack fixture

@@ -1056,7 +1056,14 @@ describe("ProfileScreen", () => {
     (find(selector).getAttribute("aria-describedby") ?? "").split(" ")
       .map((id) => document.getElementById(id)?.textContent)
 
-  const google = { id: 2, kind: "google", email: null, current: true, canUnlink: false } as const
+  const google = {
+    id: 2,
+    kind: "google",
+    email: null,
+    current: true,
+    canUnlink: false,
+    createdAt: "2026-10-12T09:00:00.000Z",
+  } as const
   /** The sign-in methods of an account with no password, which signs in with Google only. */
   const googleOnly = {
     methods: [google],
@@ -1166,6 +1173,7 @@ describe("ProfileScreen", () => {
       email: "ada@example.com",
       current: true,
       canUnlink: false,
+      createdAt: "2026-10-01T09:00:00.000Z",
     } as const
     await mount(
       <ProfileScreen

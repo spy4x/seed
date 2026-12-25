@@ -1946,6 +1946,7 @@ export default {
   "SignInMethods.passkeyName": "Nombre de la llave de acceso",
   "SignInMethods.addedUsed": "Añadida el <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Añadida el <added></added> · Sin usar todavía",
+  "SignInMethods.addedLinked": "Añadida el <added></added>",
   "SignInMethods.usedHere": "Usada en este dispositivo",
   "SignInMethods.linkedAccount": "Cuenta vinculada",
   "SignInMethods.onlyPasskey":
@@ -1954,6 +1955,34 @@ export default {
     "Es tu único método de inicio de sesión, así que no puedes desvincularlo.",
   "SignInMethods.passkeyNotSaved": "No se pudo guardar la llave de acceso. Vuelve a intentarlo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
+  "SignInReview.notice":
+    "Restableciste tu contraseña. Las otras formas de iniciar sesión en tu cuenta siguen funcionando.",
+  "SignInReview.review": "Revisar",
+  "SignInReview.title": "Otras formas de iniciar sesión",
+  "SignInReview.intro":
+    "Restableciste tu contraseña el <date></date>. Con todo lo que aparece aquí aún se puede iniciar sesión en tu cuenta sin ella. Si añadiste todo tú, puedes conservarlo. Si no, quítalo.",
+  "SignInReview.someInSecurity": "Quitar solo algunas en Seguridad",
+  "SignInReview.removing":
+    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista. Tu contraseña sigue funcionando. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+  "SignInReview.removingCurrent":
+    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista, incluido este. Vuelve a iniciar sesión con tu contraseña. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+  "SignInReview.passkeysToo":
+    "Borra también de tu gestor de contraseñas las llaves de acceso que quites.",
+  "SignInReview.passwordHint":
+    "Usa tu contraseña nueva. La pedimos en ambos casos para que nadie más pueda decidir por ti.",
+  "SignInReview.removeAll": "Quitar todas",
+  "SignInReview.removeBusy": "Quitando…",
+  "SignInReview.keepAll": "Conservar todas",
+  "SignInReview.keepBusy": "Guardando…",
+  "SignInReview.failed": "No se pudo guardar tu decisión. Vuelve a intentarlo.",
+  "SignInReview.removed": "Quitadas de tu cuenta",
+  "SignInReview.removedBody":
+    "Se cerró la sesión en los dispositivos que entraron así. Tu contraseña sigue funcionando.",
+  "SignInReview.removedHere":
+    "También se cerró la sesión en este dispositivo. Inicia sesión con tu contraseña.",
+  "SignInReview.kept": "No se quitó nada",
+  "SignInReview.keptBody":
+    "Puedes quitar un método de inicio de sesión cuando quieras desde tu perfil.",
   "SignUpCodeScreen.checkFailed": "No se pudo comprobar el código",
   "SignUpCodeScreen.offline": "No se puede conectar con el servidor. Vuelve a intentarlo.",
   "SignUpCodeScreen.title": "Revisa tu bandeja de entrada",

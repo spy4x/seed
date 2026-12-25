@@ -1895,6 +1895,7 @@ export default {
   "SignInMethods.passkeyName": "Name des Passkeys",
   "SignInMethods.addedUsed": "Hinzugefügt <added></added> · Zuletzt genutzt <used></used>",
   "SignInMethods.addedUnused": "Hinzugefügt <added></added> · Noch nicht genutzt",
+  "SignInMethods.addedLinked": "Hinzugefügt <added></added>",
   "SignInMethods.usedHere": "Auf diesem Gerät genutzt",
   "SignInMethods.linkedAccount": "Verknüpftes Konto",
   "SignInMethods.onlyPasskey":
@@ -1904,6 +1905,32 @@ export default {
   "SignInMethods.passkeyNotSaved":
     "Der Passkey konnte nicht gespeichert werden. Versuche es noch einmal.",
   "SignInMethods.passkeyOnDevice": "Dieses Gerät hat schon einen Passkey für dein Konto.",
+  "SignInReview.notice":
+    "Du hast dein Passwort zurückgesetzt. Andere Anmeldemethoden für dein Konto funktionieren weiterhin.",
+  "SignInReview.review": "Prüfen",
+  "SignInReview.title": "Andere Anmeldemethoden",
+  "SignInReview.intro":
+    "Du hast dein Passwort am <date></date> zurückgesetzt. Mit allem, was hier steht, kann man sich weiterhin ohne Passwort bei deinem Konto anmelden. Wenn du alles selbst hinzugefügt hast, kannst du es behalten. Wenn nicht, entferne es.",
+  "SignInReview.someInSecurity": "Nur einzelne unter „Sicherheit“ entfernen",
+  "SignInReview.removing":
+    "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben. Dein Passwort funktioniert weiterhin. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
+  "SignInReview.removingCurrent":
+    "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben – auch dieses. Melde dich danach mit deinem Passwort wieder an. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
+  "SignInReview.passkeysToo": "Lösche entfernte Passkeys auch aus deinem Passwortmanager.",
+  "SignInReview.passwordHint":
+    "Gib dein neues Passwort ein. Beides geht nur damit, damit niemand sonst für dich entscheiden kann.",
+  "SignInReview.removeAll": "Alle entfernen",
+  "SignInReview.removeBusy": "Wird entfernt …",
+  "SignInReview.keepAll": "Alle behalten",
+  "SignInReview.keepBusy": "Wird gespeichert …",
+  "SignInReview.failed": "Deine Auswahl konnte nicht gespeichert werden. Versuche es noch einmal.",
+  "SignInReview.removed": "Aus deinem Konto entfernt",
+  "SignInReview.removedBody":
+    "Die Geräte, die sich damit angemeldet hatten, wurden abgemeldet. Dein Passwort funktioniert weiterhin.",
+  "SignInReview.removedHere":
+    "Auch dieses Gerät wurde abgemeldet. Melde dich mit deinem Passwort an.",
+  "SignInReview.kept": "Nichts wurde entfernt",
+  "SignInReview.keptBody": "Du kannst Anmeldemethoden jederzeit in deinem Profil entfernen.",
   "SignUpCodeScreen.checkFailed": "Der Code konnte nicht geprüft werden",
   "SignUpCodeScreen.offline": "Der Server ist nicht erreichbar. Versuche es noch einmal.",
   "SignUpCodeScreen.title": "Schau in dein Postfach",

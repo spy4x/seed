@@ -9,7 +9,14 @@ const method = (
   kind: SignInMethod["kind"],
   current: boolean,
   email: string | null,
-): SignInMethod => ({ id: 1, kind, email, current, canUnlink: false })
+): SignInMethod => ({
+  id: 1,
+  kind,
+  email,
+  current,
+  canUnlink: false,
+  createdAt: "2026-10-12T09:00:00.000Z",
+})
 
 const signedIn = { user: { id: 1 }, isMfaRequired: false }
 

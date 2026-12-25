@@ -133,7 +133,7 @@ export function TryScreen({ state, onRetry, navigate }: TryScreenProps): JSX.Ele
 }
 
 /** Focuses the page's first heading, making it focusable first; nothing when there is none. */
-function focusPageHeading(page: Document): void {
+export function focusPageHeading(page: Document): void {
   const heading = page.querySelector<HTMLElement>("main h1") ?? page.querySelector("h1")
   if (!heading) return
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1

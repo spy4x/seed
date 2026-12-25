@@ -51,6 +51,18 @@ describe("profile store", () => {
     expect(store.pushDevices.value.map((d) => d.deviceId)).toEqual(["phone"])
   })
 
+  it("still knows an operator views as the person after the profile is read again", async () => {
+    const { store } = harness()
+    sessionState.value = {
+      ...sessionState.value,
+      user: { ...user("Ada"), viewAs: { operatorId: 2 } },
+    }
+
+    await store.refresh()
+
+    expect(sessionState.value.user?.viewAs).toEqual({ operatorId: 2 })
+  })
+
   it("saves the profile as a profile.update command and shows the saved name", async () => {
     const { store, commands } = harness()
 
