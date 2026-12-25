@@ -146,6 +146,7 @@ afterEach(async () => {
   root = null
   newNoteStore.reset()
   notesStore.createErrors.value = { title: null, form: null }
+  notesStore.creating.value = false
   groupsStore.groups.value = []
   groupsStore.loading.value = true
   selectionStore.groupId.value = null
@@ -234,6 +235,19 @@ describe("the New note page of a group at its note cap", () => {
     expect(notices()).toHaveLength(1)
     expect(document.querySelector("[data-e2e=note-full]")!.textContent).toBe("")
     expect(document.activeElement?.getAttribute("data-e2e")).toBe("plan-refusal")
+  })
+
+  it("stays out of the way while a refused save is sent again", async () => {
+    const { answer } = await draw(editor())
+    await answer(0, holding(CAP))
+    await act(() => {
+      notesStore.creating.value = true
+    })
+    expect(notices()).toEqual([])
+    await act(() => {
+      notesStore.creating.value = false
+    })
+    expect(notices()).toHaveLength(1)
   })
 
   it("drops the answer about a group the person has left", async () => {

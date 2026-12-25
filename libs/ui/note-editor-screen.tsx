@@ -409,7 +409,7 @@ function Editor(props: WithGroup): JSX.Element {
           {!note && (
             // Out of the flow while empty, so it adds no gap.
             <div role="status" class="empty:absolute" data-e2e="note-full">
-              {props.full && !errors.plan && (
+              {props.full && !errors.plan && !saving && (
                 <PlanRefusalNotice
                   groupId={group.id}
                   refusal={props.full}

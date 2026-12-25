@@ -193,7 +193,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
               )}
               {/* Out of the flow while empty, so it adds no gap. */}
               <div role="status" class="empty:absolute" data-e2e="new-note-full">
-                {props.full && !errors.plan && chosen && (
+                {props.full && !errors.plan && !pending && chosen && (
                   <PlanRefusalNotice
                     groupId={chosen.id}
                     groupName={chosen.name}

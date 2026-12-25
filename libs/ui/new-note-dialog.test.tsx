@@ -289,6 +289,11 @@ describe("the New note dialog", () => {
     expect(before(find("[data-e2e=new-note-title]"), notice()!)).toBe(true)
   })
 
+  it("shows no early notice while an add is sent, so a retry moves no field", async () => {
+    await draw({ full: FULL, pending: true })
+    expect(document.querySelectorAll("[data-e2e=plan-refusal]").length).toBe(0)
+  })
+
   it("closes on the way to the Billing tab, from the notice and from the refusal of an add", async () => {
     const calls = await draw({ full: FULL })
     await follow(notice()!.querySelector("a")!)
