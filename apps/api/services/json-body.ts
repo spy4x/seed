@@ -35,7 +35,13 @@ export async function readFeatureJson(
       maxBytes: MAX_JSON_BODY_BYTES,
       requireJsonContentType: true,
       toError: ({ status }) =>
-        refused = invalid(status === 415 ? JSON_BODY_WRONG_TYPE : "Request body must be JSON"),
+        refused = invalid(
+          status === 415
+            ? JSON_BODY_WRONG_TYPE
+            : status === 413
+            ? "Request body is too large"
+            : "Request body must be JSON",
+        ),
     })
   } catch (_error) {
     throw refused ?? invalid("Request body must be JSON")

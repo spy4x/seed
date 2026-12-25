@@ -105,7 +105,7 @@ describe("readFeatureJson", () => {
     const response = await post(jsonOfSize(MAX_JSON_BODY_BYTES + 1), "application/json")
 
     expect(response.status).toBe(422)
-    expect(await response.text()).toBe("Request body must be JSON")
+    expect(await response.text()).toBe("Request body is too large")
   })
 
   it("refuses a body whose upload breaks part-way in the feature's error", async () => {
