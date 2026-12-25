@@ -4,12 +4,12 @@ import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { sendCut, sendReview, WEBM } from "./fixtures/blog-video.ts"
+import { sendCut, sendReview, TITLES, WEBM } from "./fixtures/blog-video.ts"
 
 /**
  * A post's video page in the admin app: a cut arrives through an upload token, as
- * `deno task video:send` sends it, and the operator edits its title, approves it and withdraws
- * the approval, on a desktop and on a phone's width.
+ * `deno task video:send` sends it, and the operator requests changes to it, edits its title,
+ * approves it and withdraws the approval, on a desktop and on a phone's width.
  */
 
 const appBase = "http://app.localhost"
@@ -48,9 +48,106 @@ async function expectNoAxeViolations(page: Page) {
     .toEqual([])
 }
 
+/** Every language of the admin app. */
+const LANGUAGES = ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "ru", "zh-CN"]
+
+/**
+ * On the video's tab of an open draft: the operator restores the removed passage and moves the
+ * Short's start with the keyboard, requests both, takes a suggested title and cancels the request.
+ * Each step is read again from the server. `language` opens the page in a language.
+ */
+async function requestAndCancelChanges(ops: Page, language: (code: string) => Promise<void>) {
+  const part = (name: string) => ops.locator(`[data-e2e=admin-blog-video-${name}]`)
+  const row = (name: RegExp) => part("transcript").getByRole("button", { name })
+  const shot = (name: string) =>
+    ops.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true })
+  const shots = async (name: string) => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await ops.emulateMedia({ colorScheme })
+      for (const width of [360, 390, 1440]) {
+        await ops.setViewportSize({ width, height: 900 })
+        await shot(`${name}-${colorScheme}-${width}`)
+      }
+    }
+    await ops.emulateMedia({ colorScheme: "light" })
+  }
+
+  // In every language each button of the footer fits a phone and can be pressed.
+  for (const code of LANGUAGES) {
+    await language(code)
+    await ops.setViewportSize({ width: 390, height: 800 })
+    await row(/Drop that\./).focus()
+    await ops.keyboard.press("r")
+    await ops.keyboard.press("ArrowDown")
+    for (const name of ["toggle", "short-start", "short-end", "discard", "request"]) {
+      await part(name).click({ trial: true })
+      expect(
+        await part(name).evaluate((button) => button.scrollWidth - button.clientWidth),
+        `${name} is cut off in ${code}`,
+      ).toBeLessThanOrEqual(0)
+    }
+    expect(await ops.evaluate(() => document.documentElement.scrollWidth), code)
+      .toBeLessThanOrEqual(390)
+    if (code === "ar") await shots("edited-ar")
+    await ops.keyboard.press("ArrowUp")
+    await ops.keyboard.press("r")
+    await expect(part("request")).toHaveCount(0)
+  }
+  await language("en")
+
+  await expect(part("approve")).toBeEnabled()
+  await row(/Drop that\./).focus()
+  await ops.keyboard.press("r")
+  await expect(row(/Drop that\./)).toContainText("Will be restored")
+  await ops.keyboard.press("ArrowDown")
+  await ops.keyboard.press("s")
+  await expect(row(/Seek here\./)).toContainText("Short starts")
+  await expect(part("changes-count")).toHaveText("2 changes not requested yet")
+  await expect(part("approve")).toBeDisabled()
+  await shots("edited-en")
+  await expectNoAxeViolations(ops)
+  await part("request").click()
+  await expect(part("status")).toContainText("Changes requested")
+  await expect(part("status")).toBeFocused()
+
+  await ops.reload()
+  await expect(part("status")).toContainText("Changes requested")
+  await expect(part("approve")).toBeDisabled()
+  await expect(row(/Drop that\./)).toContainText("Will be restored")
+  await expect(row(/Seek here\./)).toContainText("Short starts")
+  await expect(part("changes-count")).toHaveText("2 changes requested")
+  await shots("requested-en")
+  await expectNoAxeViolations(ops)
+
+  // The Short waits too, and leads back to the request.
+  await ops.getByRole("tab", { name: /Short/ }).click()
+  await expect(part("status")).toContainText("Changes requested")
+  await expect(part("approve")).toBeDisabled()
+  await shots("requested-short-en")
+  await part("approve-go").click()
+  await expect(part("transcript")).toBeVisible()
+  await expect(part("status")).toBeFocused()
+
+  // A suggested title fills the field, and Save draft stores it while the request is open.
+  await part("title-option").filter({ hasText: TITLES[1] }).click()
+  await expect(part("title-field")).toHaveValue(TITLES[1])
+  await part("save").click()
+  await expect(ops.locator("[data-e2e=toasts]")).toContainText("Draft saved.")
+  await ops.reload()
+  await expect(part("title-field")).toHaveValue(TITLES[1])
+
+  await part("cancel-request").click()
+  await part("changes-confirm").click()
+  await expect(part("status")).toContainText("Draft")
+  await expect(part("status")).toBeFocused()
+  await ops.reload()
+  await expect(part("approve")).toBeEnabled()
+  await expect(row(/Drop that\./)).not.toContainText("Will be restored")
+}
+
 test("an operator edits a sent cut's title, approves it and withdraws the approval", async ({ browser, request }) => {
-  // Sign-up, a saved post, an upload token, a multipart upload and two axe scans.
-  test.setTimeout(120_000)
+  // Sign-up, a saved post, two uploads, a request for changes, every language and four axe scans.
+  test.setTimeout(300_000)
   const email = `e2e-blog-video-${uuidV7().slice(-8)}@example.com`
   let admin: BrowserContext | null = null
   try {
@@ -92,6 +189,7 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     )
 
     const secret = await sendCut(ops, request, postId, password)
+    await sendCut(ops, request, postId, password, "short")
     const ranged = ops.waitForResponse((response) =>
       response.url().includes(`/videos/video/file?v=1`) && response.status() === 206
     )
@@ -122,7 +220,7 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     await expect(note).toContainText("This cut has no transcript.")
     const word = (text: string, start: number) => ({ text, start, end: start + 0.4 })
     await sendReview(ops, postId, secret, {
-      recordingSeconds: 3.5,
+      recordingSeconds: 42,
       words: [
         word("Keep", 0),
         word("this.", 0.1),
@@ -130,14 +228,17 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
         word("that.", 1),
         word("Seek", 1.6),
         word("here.", 2),
+        word("Stay.", 10),
+        word("Then", 20),
+        word("go.", 20.5),
       ],
-      keeps: [{ start: 0, end: 0.5 }, { start: 1.5, end: 3 }],
+      keeps: [{ start: 0, end: 0.5 }, { start: 1.5, end: 42 }],
       cuts: [{ start: 0.5, end: 1.5, reason: "retake", note: "Said again below." }],
     })
     await ops.reload()
     const transcript = ops.locator("[data-e2e=admin-blog-video-transcript]")
     await expect(transcript.locator("del")).toHaveText("Drop that.")
-    await expect(transcript).toContainText("Cut: retake")
+    await expect(transcript).toContainText("Removed: retake")
     await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.duration)).toBe(2)
     const sentence = transcript.getByRole("button", { name: /Seek here\./ })
     const time = () => player.evaluate((video: HTMLVideoElement) => video.currentTime)
@@ -149,11 +250,14 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     await expect(sentence).toBeFocused()
     await expectNoAxeViolations(ops)
 
-    // The transcript is one Tab stop: the arrows move inside it, Tab leaves it.
+    // The rows are one Tab stop: the arrows move inside them, removed ones too, and Tab leaves them.
     const first = transcript.getByRole("button", { name: /Keep this\./ })
-    const inside = () => transcript.evaluate((box) => box.contains(document.activeElement))
+    const inside = () =>
+      transcript.getByRole("list").evaluate((box) => box.contains(document.activeElement))
     await player.evaluate((video: HTMLVideoElement) => video.currentTime = 0)
     await first.focus()
+    await ops.keyboard.press("ArrowDown")
+    await expect(transcript.getByRole("button", { name: /Drop that\./ })).toBeFocused()
     await ops.keyboard.press("ArrowDown")
     await expect(sentence).toBeFocused()
     await ops.keyboard.press("Enter")
@@ -184,11 +288,13 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     }
     await language("ar")
     const editorNote = removed.getByText("Said again below.")
-    const reason = (await removed.getByText("محذوف").boundingBox())!
+    const reason = (await removed.getByText("مُزال").boundingBox())!
     expect((await editorNote.boundingBox())!.y).toBeGreaterThanOrEqual(reason.y + reason.height - 1)
     expect(await editorNote.evaluate((el) => getComputedStyle(el).direction)).toBe("ltr")
     await language("en")
-    await expect(transcript).toContainText("Cut: retake")
+    await expect(transcript).toContainText("Removed: retake")
+
+    await requestAndCancelChanges(ops, language)
 
     // Captions and a thumbnail are stored and shown as added; a file of the wrong kind shows the
     // server's refusal next to its row, and the other row keeps its state.
