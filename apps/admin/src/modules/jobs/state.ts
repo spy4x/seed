@@ -9,7 +9,7 @@ import {
   type AdminJobRetryAllResponse,
   type AdminRepeatingJob,
 } from "@domain/identity"
-import type { AdminJobAction, AdminJobsConfirm } from "@ui/admin-jobs-screen.tsx"
+import type { AdminJobAction, AdminJobsConfirm } from "@ui/admin/jobs-screen.tsx"
 import { type AdminFetch, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

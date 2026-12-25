@@ -114,6 +114,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "これはデモ用の管理者アカウントです。管理画面からログインしてください。",
   "Reason.DEMO_REFUSED": "公開デモの管理者アカウントではこの操作はできません。",
+  "Reason.FEEDBACK_NOT_FOUND": "このフィードバックはもう存在しません。",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "今日はたくさんのフィードバックを送信しました。明日もう一度お試しください。",
   "Reason.FILE_CONTENT": "ファイルの中身が種類と一致しません。",
   "Reason.FILE_MISSING": "ファイルが届きませんでした。ファイルを選んで、もう一度お試しください。",
   "Reason.FILE_TOO_LARGE": "ファイルが大きすぎます。",
@@ -151,6 +154,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
   "Reason.NAME_TAKEN": "この名前はほかのチャンネルで使われています。",
@@ -162,6 +166,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "この記事はすでに公開されています。",
   "Reason.NOT_AUTOMATIC":
     "このチャンネルは自動で投稿しません。先に「自動で投稿する」をオンにしてください。",
+  "Reason.NOT_READABLE": "このチャンネルの数値は読み取れません。",
   "Reason.NOT_PUBLISHED": "まだ公開されていません。",
   "Reason.NOT_SCHEDULED": "この記事は予約されていません。",
   "Reason.NO_SUBSCRIPTION": "このグループにはサブスクリプションがありません。",
@@ -201,7 +206,6 @@ export default {
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",
   "Reason.SLUG_UNCHANGED": "すでにそのアドレスになっています。",
   "Reason.SOURCE_NOT_FOUND": "このソースはもう存在しません。",
-  "Reason.SUBSCRIPTION_RENEWS": "グループを譲渡する前に、サブスクリプションを解約してください。",
   "Reason.TAG_LIMIT_REACHED":
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",
@@ -209,11 +213,14 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "このトークンはすでに無効にされています。",
   "Reason.TOKEN_INVALID": "このトークンは存在しないか、取り消されたか、期限切れです。",
   "Reason.TOKEN_NOT_FOUND": "このトークンはもう存在しません。",
+  "Reason.CREDENTIALS_NOT_FOUND": "この認証情報はもう存在しません。",
   "Reason.TOKEN_SCOPE": "このトークンにはこの操作の権限がありません。",
   "Reason.TOO_MANY": "上限に達しています。先に1つ削除してください。",
   "Reason.TOO_MANY_CHANNELS": "これ以上チャンネルを追加できません。先に1つ削除してください。",
   "Reason.TOO_MANY_LINKS": "これ以上リンクを追加できません。先に1つ外してください。",
   "Reason.TOO_MANY_TOKENS": "これ以上トークンを追加できません。先に1つ取り消してください。",
+  "Reason.TOO_MANY_CREDENTIALS":
+    "これ以上認証情報を追加できません。先に不要なものを削除してください。",
   "Reason.TOO_SOON": "前回のリクエストから1日経っていません。明日もう一度お試しください。",
   "Reason.FILES_OFF":
     "このサーバーではファイル機能が設定されていないため、アップロードもダウンロードもできません。",
@@ -223,6 +230,7 @@ export default {
     "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
+  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",

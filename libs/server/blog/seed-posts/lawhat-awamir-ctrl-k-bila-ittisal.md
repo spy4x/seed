@@ -189,7 +189,7 @@ New note وNew tag ليسا في تلك القائمة. هما يعملان دو
 ## لماذا تُجمع الأوامر كلها في قائمة نقية واحدة؟
 
 السجل كله هو
-[`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
+[`libs/ui/shell/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.ts).
 إنه دالة نقية: حالة التطبيق تدخل (من أنت، وأي مجموعة، ومتصل أم لا)، وقائمة خيارات تخرج. لا store، ولا
 `fetch`، ولا router. الأمر مدخل واحد:
 
@@ -224,7 +224,7 @@ function kbdOf(shortcuts: readonly ShortcutRow[], key: string): string | undefin
 ولأنها نقية فاختبارها رخيص: لا متصفح، فقط حالة تدخل وصفوف تخرج. الاختبارات تُقرأ كقائمة الميزات، مثل
 «put Go to Notes first for notse and заметки» و«keep each command the server must run listed offline,
 dimmed with why, and dim none online». تجدها في
-[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
+[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.test.ts).
 
 وفي لوحة الإدارة لوحة الأوامر نفسها. أوامرها قائمة ثانية من 268 سطرًا، وكل ما عدا ذلك مشترك.
 
@@ -249,7 +249,7 @@ export interface PaletteRecord {
 ```
 
 المصدر عنوان ودالة تعيد السجلات التي يحتفظ بها الجهاز الآن
-([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/search-palette.tsx)). تُطابَق
+([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/search-palette.tsx)). تُطابَق
 على الجهاز بالمطابِق نفسه الذي يطابق الأوامر، فتحصل الفاتورة على مسامحة الأخطاء الإملائية والتخطيط
 مجانًا، متصلًا كنت أم لا. فخ واحد: الدالة تُستدعى مع كل ضغطة مفتاح، لذا يجب أن تجيب من الذاكرة، وأن تعيد
 الكائنات نفسها ما دام لم يتغيّر شيء. يجهّز المطابِق كل كائن مرة واحدة ويعيد استخدام ذلك العمل.

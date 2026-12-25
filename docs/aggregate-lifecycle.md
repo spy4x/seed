@@ -1,7 +1,5 @@
 # Delete, move and export an aggregate
 
-> Also on the website: [seedsaas.com/docs/aggregate-lifecycle](https://seedsaas.com/docs/aggregate-lifecycle).
-
 This page gives an aggregate restore after delete, a move to another group, and a place in the
 group's file and the person's data export. Each section copies the notes files that do the same.
 
@@ -23,8 +21,10 @@ mention `restore`.
    change. `list` takes `deleted` and pages the deleted rows by the same cursor.
 3. **Handler and gate.** A restore needs edit rights, like a delete. `needsRoom` reserves room for
    one row, because a restore adds a live row as a create does.
-4. **Transports.** Add `POST /:id/restore` with an empty body, `?deleted=true` on the list, the
-   socket command `<kind>.restore` and the `deleted` flag of `<kind>.list`.
+4. **Transports.** Add these:
+   - `POST /:id/restore` with an empty body.
+   - `?deleted=true` on the list.
+   - The socket command `<kind>.restore` and the `deleted` flag of `<kind>.list`.
 5. **Purge.** The worker's nightly cleanup (`libs/server/jobs/cleanup.ts`) calls a
    `purgeDeleted<Kind>`. It hard-deletes rows deleted longer ago than the restore window, and takes
    `now` as a parameter so a test sets the clock. Notes keep 30 days (`NOTE_RESTORE_DAYS`).
@@ -80,9 +80,9 @@ one (`group.moveAll`). One transaction moves every registered aggregate. An aggr
 register stays behind and is lost with the group. Import records move too (`importMovable`, every
 status), so a saved import's Undo works in the target.
 
-1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`): a `kind` and
-   `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns how
-   many moved. Stamp the rows with `context.changeSequence`.
+1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
+   and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
+   how many moved. Stamp the rows with `context.changeSequence`.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
 3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
@@ -102,9 +102,10 @@ The owner of a group downloads it as one JSON file, and anyone who may create a 
 from such a file. The file holds one list per registered aggregate, keyed by its `kind`. An
 aggregate that does not register is left out of every export.
 
-The owner can also download the group as spreadsheets (`GET /api/groups/:groupId/export?format=csv`):
-a ZIP with one `<kind>.csv` per aggregate that has a `csv` part, and a `README.txt` that names the
-ones without. Nothing imports it; it is for a person to open.
+The owner can also download the group as spreadsheets
+(`GET /api/groups/:groupId/export?format=csv`). The download is a ZIP with one `<kind>.csv` per
+aggregate that has a `csv` part, and a `README.txt` that names the ones without. Nothing imports it;
+it is for a person to open.
 
 1. **Domain.** Write the entry's arktype schema and a parser that reuses the aggregate's field
    rules (`noteExportEntrySchema` and `parseNoteExportEntry`). An entry has an `id`, what a person
@@ -124,10 +125,11 @@ ones without. Nothing imports it; it is for a person to open.
    nothing. Seed's own `tests/integration/group-files.integration.test.ts` reads the registry and
    expects a new aggregate's part empty, so a product tests its aggregate in a file of its own and
    leaves Seed's unedited.
-6. **Spreadsheet.** Give it a `csv` part: the columns of `CsvColumn` (`@spy4x/platform/universal/csv`),
-   each a field of the entry, its `header` an `app` catalog key such as `NoteSpreadsheet.title`
-   (add the key to `i18n/app/*.ts` in every language, `i18n/TRANSLATING.md`), and a `format` for a
-   field that is not text: a date as its ISO 8601 text, a list joined into one cell. The writer
+6. **Spreadsheet.** Give it a `csv` part with the columns of `CsvColumn`
+   (`@spy4x/platform/universal/csv`), each a field of the entry. A column's `header` is an `app`
+   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/*.ts` in every language
+   (`i18n/TRANSLATING.md`). A column has a `format` for a field that is not text: a date as its
+   ISO 8601 text, a list joined into one cell. The writer
    adds the byte order mark and guards every text cell against spreadsheet formulas; never write a
    second guard. Without a `csv` part the aggregate is listed in the ZIP's `README.txt` as not
    available as a spreadsheet. When the entry is not enough for a person to read, give the `csv`

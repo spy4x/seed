@@ -1,7 +1,7 @@
 import { computed, signal } from "@preact/signals"
 import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
@@ -107,7 +107,7 @@ const PAGE_LIMIT = 100
 
 /**
  * What the store says went wrong, as keys of the `app` catalog: the screen shows each in the
- * person's language (`libs/ui/message.ts`).
+ * person's language (`libs/ui/shell/message.ts`).
  */
 export const NOTE_MESSAGES = {
   titleRequired: `NoteMessages.titleRequired`,
@@ -766,6 +766,8 @@ const offlineDependencies = offlineNotes(onlineNotes, currentLayer)
  * with the offline layer running, served from the device first and queued while offline.
  */
 export const notesStore = createNotesStore(offlineDependencies)
+
+export { notesOnDeviceVersion } from "../modules.ts"
 
 /** A group's notes on this device with the queued writes applied, as the notes list reads them. */
 export async function readNotesOnDevice(groupId: string): Promise<readonly NoteItem[]> {

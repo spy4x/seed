@@ -2,8 +2,8 @@ import { signal } from "@preact/signals"
 import { apiFetch } from "@spy4x/platform/api"
 import { canOpenAdmin, type EmailStatus, type User } from "@domain/identity"
 import type { AuthCredentials } from "@spy4x/preact-system/auth-form"
-import type { AdminOperator } from "@ui/admin-user-screen.tsx"
-import { type ErrorAnswer, errorText, translatedError } from "@ui/message.ts"
+import type { AdminOperator } from "@ui/admin/user-screen.tsx"
+import { type ErrorAnswer, errorText, translatedError } from "@ui/shell/message.ts"
 import { adminText } from "./i18n.ts"
 import { type PaletteRecent, paletteRecent } from "@platform/palette-recent.ts"
 import { browserStorage } from "@spy4x/platform/browser/storage"
@@ -123,15 +123,24 @@ export interface DemoAdminCredentials {
   password: string
 }
 
-/**
- * The public demo's admin account, or `null` outside the demo or when the API cannot be reached:
- * the sign-in page then shows no demo notice.
- */
-export async function readDemoAdmin(request: AdminFetch): Promise<DemoAdminCredentials | null> {
+/** A private installation answers null. A failed read leaves the demo status unknown. */
+export async function readDemoAdmin(
+  request: AdminFetch,
+): Promise<DemoAdminCredentials | null | undefined> {
   const answer = await attempt(() =>
     request<{ admin: DemoAdminCredentials | null }>(`/api/auth/demo`)
   )
-  return answer.ok ? answer.data.admin : null
+  return answer.ok ? answer.data.admin : undefined
+}
+
+/** Only a demo installation needs the operator's email to identify its public account. */
+export function isDemoAdmin(
+  admin: DemoAdminCredentials | null | undefined,
+  email: string | null,
+): boolean | undefined {
+  if (admin === null) return false
+  if (!admin || !email) return undefined
+  return email.toLowerCase() === admin.email.toLowerCase()
 }
 
 /** Runs `call`, turning a thrown error (the network is down) into a failed answer. */

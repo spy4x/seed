@@ -2,7 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { type } from "arktype"
 import { renderToString } from "preact-render-to-string"
-import { TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
+import { PLANS, PRO_PLAN_ID } from "@domain/billing"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { renderBlogBody } from "@server/blog/render.ts"
 import { readSeedPosts } from "@server/blog/seed-posts.ts"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
@@ -15,7 +16,12 @@ import {
   resolveBody,
 } from "./post-figures.tsx"
 import { figureCatalog, siteTranslator } from "./languages.ts"
-import { PRO_MAX_MEMBERS, PRO_PRICE } from "./islands/post/CostCalculator.tsx"
+import {
+  fallback as costFallback,
+  monthlyCost,
+  PRO_MAX_MEMBERS,
+  PRO_PRICE,
+} from "./islands/post/CostCalculator.tsx"
 import HostingCost, {
   fallback as hostingFallback,
   managedMonthly,
@@ -104,6 +110,16 @@ describe(`feedHtml`, () => {
     )
   })
 
+  it(`makes both addresses of a linked picture absolute`, () => {
+    const html = `<a href="/shots/a.png"><img src="/shots/a.png" alt="A"></a>`
+    const { parts } = resolveBody([{ kind: `html`, html }], [], figures)
+
+    expect(feedHtml(parts, `https://www.example.com/blog/a`, t)).toBe(
+      `<a href="https://www.example.com/shots/a.png">` +
+        `<img src="https://www.example.com/shots/a.png" alt="A"></a>`,
+    )
+  })
+
   it(`makes every relative link and image address absolute, and leaves the rest of the HTML alone (#416)`, () => {
     const html = `<p>See <a href="/docs/x" title="T">docs</a>, <a href="#part">this</a>, ` +
       `<a href="other-post">that</a>, <a href="https://example.org/a?b=1&amp;c=2">out</a> and ` +
@@ -148,11 +164,17 @@ describe(`Seed's own posts`, () => {
 })
 
 describe(`CostCalculator`, () => {
-  it(`uses Seed's own Pro plan, as the test catalog keeps it: its price per member and its most members`, () => {
-    const pro = TEST_PRO_PLAN
+  it(`prices the figure and its feed sentence with Pro as PLANS sells it: per member, up to its most members`, () => {
+    const pro = PLANS.find((plan) => plan.id === PRO_PLAN_ID)
+    if (!pro) throw new Error(`PLANS has no Pro plan`)
+    const money = (amount: number) => formatMoney(amount, pro.currency, `en`)
 
     expect(PRO_PRICE).toEqual({ amount: pro.amount, currency: pro.currency })
     expect(PRO_MAX_MEMBERS).toBe(pro.entitlements.limits.maxMembers)
+    expect(monthlyCost(4)).toBe(4 * pro.amount)
+    const sentence = costFallback({ members: 4 }, siteTranslator(`en`))
+    expect(sentence).toContain(money(4 * pro.amount))
+    expect(sentence).toContain(money(pro.amount))
   })
 })
 

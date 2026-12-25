@@ -9,6 +9,21 @@ Deno.test(`redacts e-mail addresses`, () => {
   expect(scrubText(`from ann.lee+x@mail.example.com today`)).toBe(`from <REDACTED:EMAIL> today`)
 })
 
+Deno.test(`leaves no tail of a webhook secret or restricted key`, () => {
+  for (const tail of [`+tail/x=`, `/tail`, `_tail`, `-tail`]) {
+    for (const start of [`whsec_`, `rk_live_`]) {
+      expect(scrubText(`secret=${start}abcdefgh12${tail}`)).toBe(`secret=<REDACTED:SECRET>`)
+    }
+    expect(scrubText(`got whsec_abcdefgh12${tail} here`)).toBe(`got <REDACTED:SECRET> here`)
+  }
+})
+
+Deno.test(`redacts every e-mail address of a joined list`, () => {
+  for (const joint of [`%2C`, `%20`, `+`, `-`, `_`, `,`]) {
+    expect(scrubText(`to=ann@example.com${joint}bob@example.org`)).not.toMatch(/ann|bob|example/)
+  }
+})
+
 Deno.test(`redacts IPv4 and IPv6 addresses, and leaves times and code alone`, () => {
   expect(scrubText(`client 203.0.113.7 refused`)).toBe(`client <REDACTED:IP> refused`)
   expect(scrubText(`from 2001:db8:85a3:0:0:8a2e:370:7334 now`)).toBe(`from <REDACTED:IP> now`)
@@ -51,6 +66,64 @@ Deno.test(`redacts the password in a URL whose user name is empty`, () => {
   expect(scrubText(`redis://:s3cret@cache:6379 refused`)).toBe(
     `redis://<REDACTED:URL_CREDENTIALS>@cache:6379 refused`,
   )
+})
+
+Deno.test(`leaves a URL with a port and an at sign in its query unchanged`, () => {
+  expect(scrubText(`http://host:8080/a?x=a@b`)).toBe(`http://host:8080/a?x=a@b`)
+})
+
+Deno.test(`still redacts the credentials of a URL that has a port and an at sign in its query`, () => {
+  expect(scrubText(`http://u:pw@host:8080/a?x=a@b`)).toBe(
+    `http://<REDACTED:URL_CREDENTIALS>@b`,
+  )
+})
+
+Deno.test(`redacts GitHub, Stripe and Slack tokens by their prefix`, () => {
+  const cases: [string, string][] = [
+    [`ghp_abcdefghijklmnopqrstuvwxyz0123456789`, `<REDACTED:SECRET>`],
+    [`github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz`, `<REDACTED:SECRET>`],
+    [`sk_live_51Habcdefghijklmn`, `<REDACTED:SECRET>`], // gitleaks:allow
+    [`sk_test_51Habcdefghijklmn`, `<REDACTED:SECRET>`], // gitleaks:allow
+    [`xoxb-123-456-abc`, `<REDACTED:SECRET>`],
+    [
+      `failed with ghp_abcdefghijklmnopqrstuvwxyz0123456789 today`,
+      `failed with <REDACTED:SECRET> today`,
+    ],
+  ]
+  for (const [text, expected] of cases) {
+    expect(scrubText(text), text).toBe(expected)
+    expect(scrubText(expected), text).toBe(expected)
+  }
+})
+
+Deno.test(`redacts Stripe's restricted keys and webhook secrets by their prefix`, () => {
+  for (const prefix of [`rk_live`, `rk_test`, `whsec`]) {
+    expect(scrubText(`failed for ${prefix}_${`a1B2`.repeat(5)} today`)).toBe(
+      `failed for <REDACTED:SECRET> today`,
+    )
+  }
+})
+
+Deno.test(`scrubs the longest log message in well under a second, whatever it repeats`, () => {
+  for (const part of [`key.`, `token-`, `a.`, `a@`, `eyJa.`, `a://b:c`]) {
+    const start = performance.now()
+    scrubText(part.repeat(4_096).slice(0, 4_096))
+    expect(performance.now() - start, part).toBeLessThan(1_000)
+  }
+})
+
+Deno.test(`leaves a token prefix with too short a body alone`, () => {
+  expect(scrubText(`ghp_abc sk_live_123 xoxb-1`)).toBe(`ghp_abc sk_live_123 xoxb-1`)
+})
+
+Deno.test(`redacts a code query parameter, and leaves names that end in code alone`, () => {
+  expect(scrubText(`/cb?code=abc123&state=x`)).toBe(`/cb?code=<REDACTED:SECRET>&state=x`)
+  expect(scrubText(`/cb?a=1&code=abc#top`)).toBe(`/cb?a=1&code=<REDACTED:SECRET>#top`)
+  expect(scrubText(`statusCode=500 zipcode=12345 ?statuscode=1`)).toBe(
+    `statusCode=500 zipcode=12345 ?statuscode=1`,
+  )
+  const once = scrubText(`/cb?code=abc&state=x`)
+  expect(scrubText(once)).toBe(once)
 })
 
 Deno.test(`redacts Basic authorization and a JSON-quoted secret`, () => {

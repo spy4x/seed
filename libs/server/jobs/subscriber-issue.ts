@@ -13,7 +13,7 @@ import {
 } from "@spy4x/email/letter"
 import { escapeHtml } from "@spy4x/email/html"
 import { DEFAULT_LANGUAGE, type Language } from "@domain/identity"
-import { PRODUCT_NAME } from "@ui/brand.ts"
+import { PRODUCT_NAME } from "@ui/shell/brand.ts"
 import { type MailBrand, translatorFor } from "../mail/mail.ts"
 import { enqueueJob } from "./jobs.ts"
 import { SUBSCRIBER_SEND_ISSUE_JOB } from "./subscriber-mail.ts"

@@ -4,11 +4,11 @@ import type {
   AccountDeleteErrors,
   AccountDeleteProps,
   AccountDeleteValues,
-} from "@ui/account-delete.tsx"
-import type { GuestAccountDeleteProps } from "@ui/guest-profile.tsx"
-import { useAppText } from "@ui/i18n.ts"
-import { type Message, messageText } from "@ui/message.ts"
-import { SCREEN_PATHS } from "@ui/progressive.tsx"
+} from "@ui/profile/account-delete.tsx"
+import type { GuestAccountDeleteProps } from "@ui/profile/guest-profile.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { type Message, messageText } from "@ui/shell/message.ts"
+import { SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { filesOn } from "../modules.ts"
 import { deleteAccount, readAccountDeletionBlockers } from "../state/auth.ts"
 import { deleteGuestAccount, isGuestSession } from "../state/guest.ts"

@@ -101,7 +101,20 @@ export default {
   "ApiTokenMail.writeForever":
     "このトークンはグループ「{group}」を閲覧・変更でき、有効期限はありません。",
   "ApiTokenMail.notYou":
-    "ご自身でない場合は、プロフィールでトークンを取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンが取り消されます。",
+    "ご自身でない場合は、プロフィールでトークンを取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンとアプリのアクセス権が取り消されます。",
+  "AppApprovedMail.subject": "アカウントでアプリの利用が承認されました",
+  "AppApprovedMail.approved": "{when}に、{host}のアカウントで{app}の利用が承認されました。",
+  "AppApprovedMail.read": "このアプリは{date}までグループ「{group}」を閲覧できます。",
+  "AppApprovedMail.write": "このアプリは{date}までグループ「{group}」を閲覧・変更できます。",
+  "AppApprovedMail.data": "アプリが読み取った内容は、アプリの提供会社に送信されます。",
+  "AppApprovedMail.notYou":
+    "ご自身でない場合は、プロフィールでアプリのアクセス権を取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンとアプリのアクセス権が取り消されます。",
+  "AppCredentialsMail.subject": "{host}のアカウントに新しいアプリの認証情報が作成されました",
+  "AppCredentialsMail.created":
+    "{date}に「{name}」という名前の認証情報が作成されました。アプリはこれを使って、アカウントへのアクセスを求めることができます。あなたが承認するまで、データが読み取られることはありません。",
+  "AppCredentialsMail.sendsBackTo": "アプリは{host}に戻ります。",
+  "AppCredentialsMail.notYou":
+    "ご自身でない場合は、パスワードを変更し、プロフィールで認証情報を削除してください。",
   "BillingNoticeMail.paidPlan": "有料",
   "BillingNoticeMail.trialSubject": "{plan}プランの無料トライアルは{date}に終了します",
   "BillingNoticeMail.trialWhat":
@@ -141,7 +154,7 @@ export default {
   "SubscriberIssue.inShort": "要点",
   "WeeklyDigestMail.subject": "今週のグループの動き",
   "WeeklyDigestMail.intro":
-    "前回のまとめ以降に、{host}のあなたのグループでほかのメンバーが行ったことです。",
+    "前回のダイジェスト以降に、{host}のグループであった、ほかのメンバーの動きをお知らせします。",
   "WeeklyDigestMail.group": "<strong>{group}</strong>：{changes}",
   "WeeklyDigestMail.created": {
     "other": "新しいメモ{count}件",
@@ -153,10 +166,10 @@ export default {
     "other": "新しいメンバー{count}人",
   },
   "WeeklyDigestMail.more": {
-    "other": "ほかに{count}件のグループにも動きがありました。",
+    "other": "ほかに{count}グループにも動きがありました。",
   },
   "WeeklyDigestMail.allGroups": "すべてのグループを見る",
   "WeeklyDigestMail.why":
-    "このメールは、週次まとめをオンにした方にお送りしています。ワンクリックでオフにできます：",
-  "WeeklyDigestMail.unsubscribe": "週次まとめをオフにする",
+    "このメールは、週次ダイジェストをオンにした方にお送りしています。ワンクリックでオフにできます：",
+  "WeeklyDigestMail.unsubscribe": "週次ダイジェストをオフにする",
 } satisfies Catalog

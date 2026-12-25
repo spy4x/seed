@@ -224,8 +224,8 @@ describe("the saved notes and tags and the answer of the server", () => {
         answer = 403
         await list.read(layer).catch(() => {})
 
-        expect((await layer.cache.readNotes(other)).map((n) => n.id)).toEqual(["n-2"])
-        expect((await layer.tagsCache.readTags(other)).map((t) => t.id)).toEqual(["t-2"])
+        expect((await layer.cache.read(other)).map((n) => n.id)).toEqual(["n-2"])
+        expect((await layer.tagsCache.read(other)).map((t) => t.id)).toEqual(["t-2"])
       })
     })
   }

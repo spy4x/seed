@@ -9,8 +9,8 @@ import {
   PLANS,
 } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GROUP_PATHS, homePath, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { GROUP_PATHS, homePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -39,6 +39,23 @@ export interface Landing {
   notes?: boolean
   /** Whether the app may sell; left out, it may. Off (the native apps), the Billing tab never opens. */
   selling?: boolean
+}
+
+/**
+ * Whether the overview tells the person to choose a plan: they own the group, the free plan allows
+ * nothing, they are no guest and every group they belong to is their own, as in
+ * {@link landingPath}.
+ */
+export function asksForFirstPlan(
+  { role, groups, guest, plans = PLANS }: {
+    role: GroupRole | undefined
+    groups: NonNullable<Landing["groups"]>
+    guest: boolean
+    plans?: readonly Plan[]
+  },
+): boolean {
+  return role === GroupRole.OWNER && freePlanAllowsNothing(plans) && !guest &&
+    groups.every((group) => group.role === GroupRole.OWNER)
 }
 
 /**

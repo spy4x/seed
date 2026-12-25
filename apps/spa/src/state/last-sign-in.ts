@@ -1,6 +1,6 @@
 import { createLastSignIn, type LastSignInStore } from "@spy4x/platform/browser/last-sign-in"
 import { oauthProviderId, type SignInMethod } from "@domain/identity"
-import type { LastSignInHint } from "@ui/auth-screen.tsx"
+import type { LastSignInHint } from "@ui/auth/auth-screen.tsx"
 import { signInMethodsHttp } from "./sign-in-methods.ts"
 
 /**

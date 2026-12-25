@@ -10,6 +10,7 @@ import {
   createPostgresSubscriberStore,
 } from "@spy4x/server/subscribers/postgres"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import {
   enqueueSubscriberMail,
   rememberSubscriberLanguage,
@@ -17,6 +18,7 @@ import {
   SUBSCRIBER_CONFIRM_MAIL_JOB,
   SUBSCRIBER_SEND_ISSUE_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,
+  subscriberConfirmMail,
   subscriberSendIssueJob,
 } from "@server/jobs/subscriber-mail.ts"
 import { queueSubscriberIssue, renderSubscriberIssue } from "@server/jobs/subscriber-issue.ts"
@@ -29,6 +31,7 @@ import {
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { DEFAULT_LANGUAGE, isSiteLanguage, LANGUAGES } from "@domain/identity"
 import { expectVersion7Ids } from "./ids.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
@@ -171,17 +174,46 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
   })
 })
 
+Deno.test(`a confirm link opens a page the website serves, in every language (#2757)`, async () => {
+  await withSchema(async (sql) => {
+    const setup = { ...SETUP, siteUrl: `https://www.example.com` }
+    const sender = recordingSender()
+    const processor = createOutboxProcessor(
+      sql,
+      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      null,
+      setup,
+    )
+    for (const language of LANGUAGES) {
+      const to = `${language.toLowerCase()}@example.com`
+      await enqueueSubscriberMail(sql, SUBSCRIBER_CONFIRM_MAIL_JOB, `news`, to, language)
+      await processor.drainOnce()
+
+      const mail = sender.sent.at(-1)!
+      expect(mail.to).toBe(to)
+      // The words stay in the language asked for, whatever the website serves.
+      expect(mail.subject).toBe(
+        subscriberConfirmMail(BRAND, { to, link: setup.siteUrl, language }).subject,
+      )
+      const prefix = isSiteLanguage(language) && language !== DEFAULT_LANGUAGE ? `/${language}` : ``
+      linkIn(mail, `${setup.siteUrl}${prefix}/subscribe/confirm?`)
+    }
+  })
+})
+
 Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async (t) => {
   await withSchema(async (sql) => {
     const store = createPostgresSubscriberStore(sql, { listId: `news` })
     const crypto = await createListCrypto(SETUP, `news`)
     const sender = recordingSender()
     const logged: string[] = []
-    const processor = createOutboxProcessor(
+    const { lines: jobLines, log } = capturingLogger()
+    const processor = loggingProcessor(
       sql,
-      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: (l) => logged.push(l) },
-      null,
-      SETUP,
+      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      log,
+      undefined,
+      { subscribers: SETUP },
     )
     const count = async (table: string) =>
       (await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM ${sql(table)}`)[0].count
@@ -287,8 +319,9 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
         const entry = await createPostgresSendLog(sql, { listId: `news` }).find(`2026-10-first`)
         expect(entry?.recipients?.length).toBe(3)
         expect(entry?.audience?.length).toBe(3)
-        expect(lines.length).toBeGreaterThan(0)
-        expect([...lines, ...logged].join(`\n`)).not.toMatch(/[a-c]@seed\.test/)
+        expect(jobLines.length).toBeGreaterThan(0)
+        expect([...lines, ...logged, ...jobLines.map((line) => JSON.stringify(line))].join(`\n`))
+          .not.toMatch(/[a-c]@seed\.test/)
       },
     )
 
@@ -318,8 +351,11 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
 
         expect(sender.sent.length).toBe(sentBefore)
         expect(await count(`subscription_requests`)).toBe(1)
-        expect(logged).toContain(
-          `error: a ${SUBSCRIBER_CONFIRM_MAIL_JOB} mail was not sent and will be retried`,
+        expect(jobLines).toContainEqual(
+          expect.objectContaining({
+            level: `error`,
+            msg: `a ${SUBSCRIBER_CONFIRM_MAIL_JOB} mail was not sent and will be retried`,
+          }),
         )
 
         sender.refuse.clear()

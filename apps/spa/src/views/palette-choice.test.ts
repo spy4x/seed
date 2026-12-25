@@ -1,7 +1,7 @@
 /** `runChoice`: what the shell does with each palette pick. */
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { SearchChoice } from "@ui/search-palette.tsx"
+import type { SearchChoice } from "@ui/shell/search-palette.tsx"
 import { type ChoicePorts, runChoice } from "./palette-choice.ts"
 
 const HOME = `0190a000-0000-7000-8000-000000000001`
@@ -39,6 +39,7 @@ async function run(choice: SearchChoice, refused = false, stay = false): Promise
     runPageCommand: record(`runPageCommand`),
     setTheme: record(`setTheme`),
     openShortcuts: record(`openShortcuts`),
+    openFeedback: record(`openFeedback`),
     signOut: record(`signOut`),
     install: record(`install`),
   }
@@ -58,6 +59,10 @@ describe(`runChoice`, () => {
     expect(await run({ kind: `group-settings`, groupId: STUDIO })).toEqual([
       `navigate /groups/${STUDIO}`,
     ])
+  })
+
+  it(`opens the Send feedback dialog through the same port as f`, async () => {
+    expect(await run({ kind: `feedback` })).toEqual([`openFeedback`])
   })
 
   it(`signs out through the shell's sign-out port, never on its own`, async () => {

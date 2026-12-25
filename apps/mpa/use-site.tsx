@@ -2,7 +2,7 @@ import type { ComponentChildren, JSX } from "preact"
 import type { Language } from "@domain/identity"
 import type { MessageValues, Translator } from "@spy4x/platform/universal/i18n"
 import { I18nContext, Rich } from "@spy4x/preact-ui/i18n"
-import { useSiteText } from "@ui/site-text.ts"
+import { useSiteText } from "@ui/newsletter/site-text.ts"
 import { DEFAULT_LANGUAGE, isSiteLanguage, localePath, siteTranslator } from "./languages.ts"
 
 /**

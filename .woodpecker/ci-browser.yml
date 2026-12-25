@@ -8,9 +8,13 @@
 # pull request and a tag skip `e2e-full`.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead, and neither this workflow
-# nor ci.yml. The filter below is ci.yml's (the top of ci.yml says how it works): a title edit that
-# drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on `pull_request` has a
-# twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
+# nor ci.yml.
+#
+# In spy4x/seed itself, a pull request's `browser`, `lighthouse` and `e2e-smoke` run on GitHub
+# instead (.github/workflows/browser.yml, which reads their `path` lists here). A product built on
+# Seed runs them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title
+# edit that drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on
+# `pull_request` has a twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
 # `ci/woodpecker/pr/ci-browser`, so a commit pushed while the title starts with `[WIP]` cannot
 # merge.
 #
@@ -25,8 +29,8 @@
 # downloads none of them. That Dockerfile holds their versions. A new image is pinned below by its
 # tag and digest (docs/woodpecker-ci-setup.md, "The CI image").
 #
-# YAML anchors do not cross files, so `markdown_only`, `postgres` and `valkey` are copies of
-# ci.yml's: ci.yml is the source.
+# YAML anchors do not cross files, so `postgres` and `valkey` are copies of ci.yml's: ci.yml is
+# the source.
 
 when:
   - event: pull_request
@@ -48,48 +52,77 @@ when:
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting.
+# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
+# match general `lane=*` agents, and tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 variables:
-  # Markdown that only `check` (in ci.yml), Lighthouse and the browser tests read. A pull request
-  # that changes only these skips `e2e-smoke`. A copy of ci.yml's list.
-  - &markdown_only
-    - "*.md"
-    - "**/README.md"
-    - docs/**/*.md
-    - i18n/*.md
-    - .github/**
-    - .claude/**
-  # The same without the guides in docs/*.md, for `browser`: the website renders them and
-  # e2e/mpa/docs.mpa.ts tests them (a phone-width table, headings, links, code blocks).
-  - &internal_markdown
-    - "*.md"
-    - "**/README.md"
-    - docs/*/**/*.md
-    - i18n/*.md
-    - .github/**
-    - .claude/**
+  # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
+  # `deno task e2e:local` runs (infra/scripts/e2e-local*, close-fds.sh, heavy.sh) and those it
+  # starts (the migration, the web push keys, the run's own database), the manifests, the lockfile
+  # and this file. A pull request that changes none of them (a backup script, a guide) skips
+  # `e2e-smoke`.
+  - &smoke_paths
+    - apps/**
+    - libs/**
+    - i18n/**
+    - e2e/**
+    - infra/scripts/e2e-local*
+    - infra/scripts/close-fds.sh
+    - infra/scripts/heavy.sh
+    - infra/scripts/db-migrate.ts
+    - infra/scripts/vapid-keys-create.ts
+    - tests/stack-database.ts
+    - playwright.config.ts
+    - deno.jsonc
+    - deno.lock
+    - package.json
+    - .woodpecker/ci-browser.yml
+  # The same for `browser`, of `e2e-local*` only the reclaim library its two scripts source, plus
+  # the guides in docs/*.md: the website renders them and e2e/mpa/docs.mpa.ts tests them (a
+  # phone-width table, headings, links, code blocks), and the home page's demo video in
+  # media/demo/, which e2e/mpa/features.mpa.ts requests.
+  - &browser_paths
+    - apps/**
+    - libs/**
+    - i18n/**
+    - e2e/**
+    - docs/*.md
+    - media/demo/**
+    - infra/scripts/e2e-local-reclaim.sh
+    - infra/scripts/close-fds.sh
+    - infra/scripts/heavy.sh
+    - infra/scripts/db-migrate.ts
+    - infra/scripts/vapid-keys-create.ts
+    - tests/stack-database.ts
+    - playwright.config.ts
+    - deno.jsonc
+    - deno.lock
+    - package.json
+    - .woodpecker/ci-browser.yml
   # Every `pull_request` condition here and in the steps has a `pull_request_metadata` twin with
   # the same `path` (see the top). Woodpecker applies `path` to both events, and GitHub lists the
   # pull request's changed files on both; were none listed, the step would run, which is safe.
   - &browser_when
     - event: pull_request
-      path:
-        exclude: *internal_markdown
+      path: *browser_paths
+      # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
+      evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     - event: pull_request_metadata
-      path:
-        exclude: *internal_markdown
+      path: *browser_paths
+      evaluate: *not_on_github
     - event: cron
     - event: tag
 
 steps:
   ready:
-    # Runs on every event of this workflow, whatever changed: a pull request that changes only
-    # Markdown skips every other step here, and a workflow left with no step posts no status, so
-    # the `ci/woodpecker/pr/ci-browser` check branch protection requires would never arrive. The
-    # image is the one `check` in ci.yml pulls, so the host has it and the step takes seconds.
+    # Runs on every event of this workflow, whatever changed: a pull request that changes no file
+    # the browser steps read (only a backup script, say) skips every other step here, and a
+    # workflow left with no step posts no status, so the `ci/woodpecker/pr/ci-browser` check branch
+    # protection requires would never arrive. The image is the one `check` in ci.yml pulls, so the
+    # host has it and the step takes seconds.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     commands:
       - echo "ci-browser runs the browser steps whose files changed"
@@ -99,14 +132,14 @@ steps:
     # - e2e-mpa: the MPA's browser tests. With JavaScript turned off, a visitor subscribes to the
     #   newsletter, confirms and unsubscribes through the mailed links. e2e/mpa/run.sh migrates,
     #   starts the API, the worker and the MPA, on a host apart from the app's, in a database of
-    #   its own (`template_e2e`). `DB_NAME` below is only the database the scripts connect to
-    #   first.
+    #   its own (`template_e2e_<id>`, made for the run and dropped at its end). `DB_NAME` below
+    #   is only the database the scripts connect to.
     # - e2e-spa: the SPA behind nginx, as production serves it: the security headers nginx.conf
     #   adds, and a signed-in walk that fails on anything the content security policy refuses.
     #   Vite, which the other e2e runs use, sends no such headers. Steps have no container tool, so
     #   e2e/spa/run.sh installs the built SPA into this container's own nginx
     #   (`SPA_SERVER=nginx`) instead of building the image, in a database of its own
-    #   (`template_e2e_spa`).
+    #   (`template_e2e_spa_<id>`, made and dropped the same way).
     # Run these scripts in sequence. Both write vapid.json in the repository root and start a
     # worker on the one `valkey` service, where a worker would take another stack's jobs. A failed
     # e2e-mpa ends the step, so e2e-spa does not run.
@@ -123,7 +156,7 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       - deno --version
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
       # Postgres first runs a temporary server that listens on a unix socket only, so a TCP
       # connection means the real one is up (docs/handoff.md, trap 3). Valkey has no such phase.
       - |
@@ -143,7 +176,12 @@ steps:
             }
           }
           '
-      - e2e/mpa/run.sh
+      # On pull requests run two website files at once. Tests within a file stay in order.
+      - |
+          case "$${CI_PIPELINE_EVENT}" in
+            pull_request | pull_request_metadata) e2e/mpa/run.sh --workers=2 ;;
+            *) e2e/mpa/run.sh ;;
+          esac
       - SPA_SERVER=nginx e2e/spa/run.sh
     depends_on: []
 
@@ -157,53 +195,62 @@ steps:
     # `e2e-full`, because lab performance falls when other work shares the CPU: beside
     # `integration`, the home page scored 0.74 to 0.97 on code that scores 0.99 on an idle
     # machine. ci.yml's steps run in another workflow and may still share the host with it. Reuse
-    # the browser build in this checkout when that step ran. Other jobs on the host
-    # count too, so the full run waits up to 8 minutes for the host's 1-minute load to fall below
-    # its thread count, then measures either way, and prints the load when it ends (#1702).
+    # the browser build in this checkout when that step ran. Wait for the host's 1-minute load to
+    # fall below its thread count, up to 8 minutes for a full run and 3 for a pull request's quick
+    # run. Measure either way and print the load at the end and its peak (spy4x/seed#1702). When
+    # only performance failed and the host was busy, wait again and measure the failed pages once
+    # more; that result decides (spy4x/seed#1710, spy4x/seed#2533).
     # A pull request measures only the pages in apps/mpa/lighthouse/quick.ts, one run each
-    # (`LIGHTHOUSE_PAGES=quick`, #876), against the same scores: 1.3 minutes in its first run
-    # (#877). The nightly run and a tag measure every page three times, which took a median of
-    # 13.4 minutes: the full run is nightly, so a speed regression shows on `main` within a day.
+    # (`LIGHTHOUSE_PAGES=quick`, spy4x/seed#876), against the same scores: 1.3 minutes in its first
+    # run (spy4x/seed#877). The nightly run and a tag measure every page three times, which took a
+    # median of 13.4 minutes: the full run is nightly, so a speed regression shows on `main` within
+    # a day.
     # A pull request runs it only when it changes a file the built website comes from (#821): the
-    # MPA, what its module graph imports (libs/ui, libs/domain, four libs/server members, the
-    # catalogs, the guides docs-list.ts publishes), the two API files of its stand-in blog API, and
-    # the manifests, the lockfile and this file. The nightly run and a tag always run it. Woodpecker
-    # applies `path` to pull requests and pushes only, and runs the step when the forge lists no
-    # changed file.
+    # MPA, what its module graph imports (libs/ui, libs/domain, the libs/server folders and files
+    # it loads, the catalogs, the guides docs-list.ts publishes), the two API files of its stand-in
+    # blog API, and the manifests, the lockfile and this file (tests/ci-lighthouse-paths.test.ts).
+    # The nightly run and a tag always run it. Woodpecker applies `path` to pull requests and
+    # pushes only, and runs the step when the forge lists no changed file.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
+      # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
       - event: pull_request
+        evaluate: *not_on_github
         path: &lighthouse_paths
           - apps/mpa/**
           - libs/ui/**
           - libs/domain/**
+          - libs/platform/oauth-paths.ts
+          - libs/server/auth/demo-accounts.ts
           - libs/server/blog/**
+          - libs/server/files/files.ts
           - libs/server/jobs/**
           - libs/server/mail/**
+          - libs/server/notes/setup.ts
           - libs/server/subscribers/**
           - apps/api/routes/blog.ts
           - apps/api/services/error-response.ts
           - i18n/**
           - docs/*.md
-          - deno.json
           - deno.jsonc
           - deno.lock
           - package.json
           - .woodpecker/ci-browser.yml
       - event: pull_request_metadata
         path: *lighthouse_paths
+        evaluate: *not_on_github
       - event: cron
       - event: tag
     commands:
       - deno --version
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
       - test -f apps/mpa/dist/server.js || deno task mpa:build
       # The commands share one shell, so the variable reaches the next one.
       - case "$${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac
       - deno task lighthouse
     # After `ready`, which always runs, so Lighthouse never shares a stage with it, and after
-    # `browser` and `e2e-smoke` when they run: a pull request that changes only i18n/*.md skips
-    # `browser`, the nightly run skips `e2e-smoke`, and Woodpecker drops an optional dependency on
+    # `browser` and `e2e-smoke` when they run: a pull request that changes only a backup script
+    # skips `browser` and `e2e-smoke`, the nightly run skips `e2e-smoke`, and Woodpecker drops an optional dependency on
     # a skipped step instead of failing the pipeline.
     depends_on:
       - ready
@@ -217,20 +264,20 @@ steps:
     # infra/scripts/e2e-local-plan.ts (sign-in, the profile, notes, groups). The script is the one
     # `deno task e2e:local` runs on a developer's machine. `E2E_SERVICES=environment` makes it use
     # the Postgres service and its own `valkey-smoke` service below instead of starting
-    # containers, in a database of its own (`template_e2e_app`); it waits for both itself. It
-    # starts the API, the worker, the Vite dev server and a proxy that serves them at
-    # http://app.localhost:<port>. A tag runs the set
-    # too, because release.yml waits for this workflow. A pull request that changes only the Markdown
-    # in `markdown_only` at the top skips it: the smoke set opens no guide. The nightly run skips
-    # it, because its `e2e-full` runs every spec of the set.
+    # containers, in a database of its own (`template_e2e_app_<id>`, dropped at its end); it waits
+    # for both itself. It starts the API, the worker, the Vite dev server and a proxy that serves
+    # them at http://app.localhost:<port>. A tag runs the set
+    # too, because release.yml waits for this workflow. A pull request runs it only when it changes a
+    # file in `smoke_paths` at the top. The smoke set opens no guide and reads no backup script.
+    # The nightly run skips it, because its `e2e-full` runs every spec of the set.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
       - event: pull_request
-        path:
-          exclude: *markdown_only
+        path: *smoke_paths
+        evaluate: *not_on_github
       - event: pull_request_metadata
-        path:
-          exclude: *markdown_only
+        path: *smoke_paths
+        evaluate: *not_on_github
       - event: tag
     environment:
       DB_HOST: postgres
@@ -251,7 +298,8 @@ steps:
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       # Playwright stops after three failed tests. When sign-in itself is broken every test fails,
       # each after 30 s, and the step would otherwise run into the script's limit of 25 minutes.
-      - deno task e2e:local --smoke --max-failures=3
+      # Two workers run two spec files at once; the tests within a file stay in order.
+      - deno task e2e:local --smoke --workers=2 --max-failures=3
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
     # for both. They share the checkout and nothing else that clashes: the script keeps the web
     # push keys in a scratch folder of its own (`VAPID_KEYS_PATH`) and its Playwright output under
@@ -280,15 +328,18 @@ steps:
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
       E2E_BUILT: nginx
-      # The deadline of one Playwright pass, in seconds. The first pass runs the whole suite on one
+      # The deadline of the first Playwright pass, in seconds. It runs the whole suite on one
       # Playwright worker in about 35 minutes, and each test that keeps failing adds about 3 for its
       # retries. The 15 minutes to spare leave room for about five such tests, so a bad night still
       # ends in Playwright's report rather than a killed run. One local trial with two workers, on a
       # loaded machine, took 36.5 minutes and failed 13 tests that pass on one worker here; two
       # workers are untested in CI. This step starts 18 to 23 minutes in, and its setup and the
-      # offline pass after this one take up to 8, so a run to this deadline ends by about minute 81.
+      # offline pass after this one take up to 8 (that pass has its own 5-minute deadline,
+      # `E2E_OFFLINE_TIMEOUT`, at its default), so a run to this deadline ends by about minute 81.
       # On a busy host Lighthouse first waits up to 8 minutes for it to calm down (#1702), so such
-      # a run ends by about minute 89, inside the 90 minutes below. A longer wait does not fit.
+      # a run ends by about minute 89, inside the 90 minutes below. A second Lighthouse measurement
+      # (#2533) comes on top: a suite that then reaches this deadline is killed without its report.
+      # It runs only after a failed first one, which used to skip this step.
       # The repository's Woodpecker timeout, set on the CI server rather than in this file, is 90
       # minutes (#751). A product built on Seed that takes this value needs the same timeout.
       E2E_LOCAL_TIMEOUT: "3000"
@@ -313,16 +364,12 @@ services:
       POSTGRES_PASSWORD: ci-throwaway
       POSTGRES_DB: template_test
     entrypoint:
-      [
-        docker-entrypoint.sh,
-        postgres,
-        -c,
-        fsync=off,
-        -c,
-        synchronous_commit=off,
-        -c,
-        full_page_writes=off,
-      ]
+      - sh
+      - -c
+      - |
+          if [ "$(stat -f -c %a /dev/shm)" -ge 262144 ]; then export PGDATA=/dev/shm/postgres; fi
+          exec docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off \
+            -c full_page_writes=off -c max_wal_size=256MB
   # Snapshots off (`--save ""`), as in ci.yml. Both services run in the shared workspace and saved
   # their snapshots there under the same temporary name (`temp-16.rdb`, after the same process
   # id), so one's rename could find the file gone; Valkey then refused every write until its next

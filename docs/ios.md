@@ -43,14 +43,16 @@ may not (App Review guidelines 3.1.1, 3.1.1(a) and 3.1.3,
 anywhere: people subscribe on the website and sign in to the app with their account.
 The Android app sells nothing the same way, with its own marker
 ([The Android app](android.md#the-app-sells-nothing)), so this section holds for both. With the
-marker in the user agent, the SPA's root turns `SellingContext` (`libs/ui/selling.ts`) off, and:
+marker in the user agent, the SPA's root turns `SellingContext` (`libs/ui/billing/selling.ts`) off,
+and:
 
 - the group page has no Billing tab, and its member count is no longer a link to it;
 - `/groups/:id/billing` and `/groups/:id/pricing` open the group's General tab instead;
 - the home page never sends a new owner to the Billing tab, and the overview shows no "Choose a
   plan" notice;
 - a plan refusal says only what the plan allows: no "Open the Billing tab" button, no "Ask the
-  owner to upgrade", and no "Choose a plan" under a plan that allows nothing;
+  owner to upgrade", and no "Choose a plan" under a plan that allows nothing, neither in a refusal
+  nor in the empty notes list;
 - the create page says nothing about a trial, and the invitation form does not ask for a paid plan
   when it offers viewers only;
 - in account deletion, a group held by its plan is named without a link to its Billing tab;
@@ -114,9 +116,9 @@ Signing and uploading happen by hand in Xcode, so no certificate reaches CI or t
    policy's address (the website's `/privacy`), then submit the build for review.
 
 Apple requires that an app which lets people create an account also lets them delete it from inside
-the app. The SPA does: Profile has a "Delete account" section (`libs/ui/account-delete.tsx`), which
-deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS` in
-`libs/domain/identity/auth.ts`). Name it in the review notes.
+the app. The SPA does: Profile has a "Delete account" section
+(`libs/ui/profile/account-delete.tsx`), which deletes the account after a grace period of 7 days
+(`ACCOUNT_DELETION_GRACE_DAYS` in `libs/domain/identity/auth.ts`). Name it in the review notes.
 
 ## Known gaps
 
@@ -127,8 +129,8 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 - **Offline is what the SPA's service worker already keeps.** The first start needs the network;
   after that the app opens what the hosted SPA cached ([Offline in the SPA](offline.md)).
 - **No push notifications.** The app shows the SPA's live updates while it is open.
-- **No subscribing in the app.** People subscribe on the website ([The app sells nothing](#the-app-sells-nothing)),
-  and an owner of a group billed per member invites there too.
+- **No subscribing in the app.** People subscribe on the website ([The app sells
+  nothing](#the-app-sells-nothing)), and an owner of a group billed per member invites there too.
 - **Apple may refuse a wrapper.** App Review guideline 4.2, "Minimum Functionality", rejects apps
   that are little more than a website. If it refuses this one, the next step is to ship the SPA's
   files inside the app, which needs sign-in without cookies first
@@ -138,4 +140,6 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 
 - [Start a product](start-a-product.md): everything else a product renames.
 - [The Android app](android.md): the same wrapper for Google Play.
-- [How to turn your web app into Android and iOS apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the hosted SPA, and what the stores may say.
+- [How to turn your web app into Android and iOS
+  apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the
+  hosted SPA, and what the stores may say.

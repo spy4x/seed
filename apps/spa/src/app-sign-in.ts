@@ -21,9 +21,9 @@ import {
   OAUTH_NOTICE_PARAM,
   type OAuthProviderId,
 } from "@domain/identity"
-import { authFailureKey, providerStartPath } from "@ui/auth-screen.tsx"
-import type { Message } from "@ui/message.ts"
-import { checkedNext, type Navigate, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { authFailureKey, providerStartPath } from "@ui/auth/auth-screen.tsx"
+import type { Message } from "@ui/shell/message.ts"
+import { checkedNext, type Navigate, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { apiFetch } from "./state/api.ts"
 
 /** Where the verifier of the sign-in in flight waits, in `localStorage`. */

@@ -7,7 +7,13 @@ import { TagError } from "@domain/tags"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { APIContext } from "../../_types.ts"
 import { PasswordLockedError, passwordLockedMessage } from "../../services/password-locked.ts"
-import { codeForStatus, errorResponse, fieldsOf } from "../../services/error-response.ts"
+import {
+  codeForStatus,
+  errorResponse,
+  fieldsOf,
+  guestRefusalResponse,
+  VIEW_ONLY_MESSAGE,
+} from "../../services/error-response.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
 
 export type GroupFeatureErrorCode =
@@ -22,6 +28,7 @@ export type GroupFeatureErrorCode =
   | PlanErrorCode
   | "REQUEST_ORIGIN_INVALID"
   | "TAG_LIMIT_REACHED"
+  | "VIEW_ONLY"
 
 export class GroupFeatureError extends Error {
   constructor(
@@ -74,16 +81,13 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
   PLAN_FEATURE_MISSING: { status: 402, message: "The group's plan does not include this" },
   PLAN_LIMIT_REACHED: { status: 402, message: "The group has reached its plan's limit" },
   MFA_REQUIRED: { status: 401, message: "Complete MFA to access groups" },
+  VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   ROLE_INSUFFICIENT: { status: 403, message: "Group role is insufficient" },
   SAME_GROUP: { status: 400, message: "The data is in that group already" },
   TAG_LIMIT_REACHED: {
     status: 409,
     message: "The other group has no room for this group's tags",
-  },
-  SUBSCRIPTION_RENEWS: {
-    status: 409,
-    message: "Cancel the group's subscription in the billing portal before transferring it",
   },
   USER_NOT_ACTIVE: { status: 401, message: "Authentication required" },
 }
@@ -96,6 +100,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], GroupFeatureErrorCode>
 }
 
 export function groupErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   // Handing a group over asks for the password, which the account's lock may refuse to check:
   // the refusal says when to try again.
   if (error instanceof PasswordLockedError) {

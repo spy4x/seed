@@ -4,7 +4,7 @@ import type { Actor } from "@domain/identity"
 import type { ImportKindLimits } from "@domain/imports"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
-import { canMutateNotes, canRead, GroupRole, plainEntryProblem } from "@domain/groups"
+import { canRead, canWrite, GroupRole, plainEntryProblem } from "@domain/groups"
 import { fieldErrors } from "@spy4x/validation"
 import { NoteError } from "./errors.ts"
 
@@ -320,7 +320,7 @@ export function assertCanReadNotes(role: GroupRole | null): void {
 /** Throws unless `role` may create, update or delete the group's notes: editor or above. */
 export function assertCanWriteNotes(role: GroupRole | null): void {
   assertCanReadNotes(role)
-  if (!canMutateNotes(role!)) {
+  if (!canWrite(role!)) {
     throw new NoteError("ROLE_INSUFFICIENT", "Only an editor can change notes")
   }
 }
@@ -551,7 +551,7 @@ export interface NoteSearchPayload {
 /**
  * The live notes, in every group the actor is a member of now (or in `groupId` alone), whose title
  * or body hold every word of the text, each as a word or the start of one; at most
- * {@link NOTE_SEARCH_LIMIT}, best first.
+ * {@link NOTE_SEARCH_LIMIT}, the best of the newest 2,000 matches across those groups.
  */
 export class NoteSearchQuery implements Query<NoteSearchPayload, { notes: NoteSearchHit[] }> {
   __resultType?: { notes: NoteSearchHit[] }
@@ -615,7 +615,8 @@ export interface NoteRepository {
   groupIdOfForMember(id: string, userId: number): Promise<string | null>
   /**
    * The live notes matching `text` in the groups the user is an active member of, at most `limit`,
-   * best first. Membership is part of the one query that finds them, never a filter after it.
+   * the best of the newest 2,000 matches across those groups. Membership is part of the one query
+   * that finds them, never a filter after it.
    * With `groupId`, only that group's notes, and none when the user is not a member of it.
    */
   searchForMember(

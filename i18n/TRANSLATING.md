@@ -128,6 +128,12 @@ sentence needs another grammatical form of it.
 | past due                | просрочен                 | pago vencido                | überfällig               | em atraso                         | متأخر السداد              | 已逾期          | 支払い期限超過                  | impayé                    |
 | refund                  | вернуть платёж            | reembolsar                  | erstatten                | reembolsar                        | استرداد المبلغ            | 退款            | 返金                            | rembourser                |
 | revoke (token)          | отозвать                  | revocar                     | widerrufen               | revogar                           | إلغاء                     | 撤销            | 取り消す                        | révoquer                  |
+| app (that connects)     | приложение                | app                         | App                      | app                               | تطبيق                     | 应用            | アプリ                          | application               |
+| connect (an app)        | подключить                | conectar                    | verbinden                | conectar                          | توصيل                     | 连接            | 接続する                        | associer                  |
+| credentials (of an app) | учётные данные            | credenciales                | Zugangsdaten             | credenciais                       | بيانات الاعتماد           | 凭据            | 認証情報                        | identifiants              |
+| redirect address        | адрес перенаправления     | dirección de redirección    | Weiterleitungsadresse    | endereço de redirecionamento      | عنوان إعادة التوجيه       | 重定向地址      | リダイレクト先のアドレス        | adresse de redirection    |
+| approve / approval      | разрешить / разрешение    | aprobar / aprobación        | freigeben / Freigabe     | aprovar / aprovação               | الموافقة على / موافقة     | 批准            | 承認する / 承認                 | approuver / approbation   |
+| access (of an app)      | доступ                    | acceso                      | Zugriff                  | acesso                            | وصول                      | 访问权限        | アクセス権                      | accès                     |
 | block (a person)        | заблокировать             | bloquear                    | sperren                  | bloquear                          | حظر                       | 封禁            | ブロック                        | bloquer                   |
 | sign-in method          | способ входа              | método de inicio de sesión  | Anmeldemethode           | forma de entrar                   | طريقة تسجيل الدخول        | 登录方式        | ログイン方法                    | méthode de connexion      |
 | trash                   | корзина                   | papelera                    | Papierkorb               | lixeira                           | سلة المهملات              | 回收站          | ゴミ箱                          | corbeille                 |
@@ -155,9 +161,11 @@ typed non-breaking space as a plain one, so add it with GNU sed on the line you 
 `sed -i '<line>s/ \([:;!?]\)/\xc2\xa0\1/g' i18n/<namespace>/fr.ts`. Then run
 `deno task test i18n/i18n.test.ts`: it names every French key that still has a plain space there.
 
-Chinese and Japanese use full-width punctuation (，。：！？) and no space between words; a Latin
-word or a `{placeholder}` inside the sentence takes no added space either, except where the
-language's apps commonly put one.
+Chinese and Japanese use full-width punctuation (，。：！？) and no space between words. Japanese adds
+no space around a Latin word, a number or a `{placeholder}` either. Simplified Chinese puts a
+half-width space between Chinese and a Latin word or a number ("按 Enter", "过去 24 小时"), and
+around a placeholder whose value is Latin text or a number; none around one that holds Chinese
+words, a date or a person's name. This is the rule of preact-components' `TRANSLATING.md`.
 
 The operator area (`admin`) speaks of the person whose account it shows in the third person.
 

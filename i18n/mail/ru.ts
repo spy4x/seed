@@ -112,7 +112,21 @@ export default {
   "ApiTokenMail.writeUntil": "Он может читать и изменять группу «{group}» и действует до {date}.",
   "ApiTokenMail.writeForever": "Он может читать и изменять группу «{group}» и действует бессрочно.",
   "ApiTokenMail.notYou":
-    "Если это были не вы, отзовите токен в профиле и смените пароль. При смене пароля отзываются все API-токены.",
+    "Если это были не вы, отзовите токен в профиле и смените пароль. При смене пароля отзываются все API-токены и доступ всех приложений.",
+  "AppApprovedMail.subject": "Приложению разрешён доступ к вашему аккаунту",
+  "AppApprovedMail.approved":
+    "{when} приложению {app} разрешён доступ к вашему аккаунту на {host}.",
+  "AppApprovedMail.read": "Оно может читать группу «{group}» до {date}.",
+  "AppApprovedMail.write": "Оно может читать и изменять группу «{group}» до {date}.",
+  "AppApprovedMail.data": "Всё, что оно читает, отправляется компании, которой оно принадлежит.",
+  "AppApprovedMail.notYou":
+    "Если это были не вы, отзовите его доступ в профиле и смените пароль. При смене пароля отзываются все API-токены и доступ всех приложений.",
+  "AppCredentialsMail.subject": "Новые учётные данные приложения в вашем аккаунте на {host}",
+  "AppCredentialsMail.created":
+    "Учётные данные «{name}» созданы {date}. С ними приложение может запросить доступ к вашему аккаунту. Пока вы его не разрешите, никто не прочитает ваши данные.",
+  "AppCredentialsMail.sendsBackTo": "Приложение вернёт вас на {host}.",
+  "AppCredentialsMail.notYou":
+    "Если это были не вы, смените пароль и удалите эти учётные данные в профиле.",
   "BillingNoticeMail.paidPlan": "платный",
   "BillingNoticeMail.trialSubject": "Пробный период тарифа {plan} закончится {date}",
   "BillingNoticeMail.trialWhat":
@@ -150,7 +164,8 @@ export default {
   "SubscriberIssue.readPost": "Читать пост",
   "SubscriberIssue.inShort": "Коротко",
   "WeeklyDigestMail.subject": "Ваша неделя в группах",
-  "WeeklyDigestMail.intro": "Вот что сделали другие в ваших группах на {host} с прошлой сводки.",
+  "WeeklyDigestMail.intro":
+    "Вот что сделали другие участники в ваших группах на {host} с прошлой сводки.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} новая заметка",
@@ -171,13 +186,13 @@ export default {
     "other": "{count} человека присоединились",
   },
   "WeeklyDigestMail.more": {
-    "one": "И изменения ещё в {count} группе.",
-    "few": "И изменения ещё в {count} группах.",
-    "many": "И изменения ещё в {count} группах.",
-    "other": "И изменения ещё в {count} группы.",
+    "one": "Есть изменения ещё в {count} группе.",
+    "few": "Есть изменения ещё в {count} группах.",
+    "many": "Есть изменения ещё в {count} группах.",
+    "other": "Есть изменения ещё в {count} группы.",
   },
-  "WeeklyDigestMail.allGroups": "Все ваши группы",
+  "WeeklyDigestMail.allGroups": "Открыть все группы",
   "WeeklyDigestMail.why":
-    "Вы получаете это письмо, потому что включили еженедельную сводку. Выключить её можно в один клик:",
-  "WeeklyDigestMail.unsubscribe": "Выключить еженедельную сводку",
+    "Вы получаете это письмо, потому что включили недельную сводку. Выключить её можно в один клик:",
+  "WeeklyDigestMail.unsubscribe": "Выключить недельную сводку",
 } satisfies Catalog

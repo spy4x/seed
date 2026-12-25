@@ -12,16 +12,19 @@ import { CtaBand } from "../../components/cta-band.tsx"
 import { NotYetList } from "../../components/features-section.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import {
+  PERSON_JSON_LD,
   REPOSITORY_URL,
+  SITE_AUTHOR,
   siteBreadcrumbsJsonLd,
   SiteFrame,
   type SitePageHead,
   softwareId,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { define } from "../../utils.ts"
 import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "../../languages.ts"
 import { useSite } from "../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Language } from "@domain/identity"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -42,8 +45,8 @@ export function adminHero(t: Translator<string>): { title: string; lead: string 
 /** The hero in English, for the video sitemap, which lists the English page only. */
 export const ADMIN_HERO = adminHero(siteEnglishText())
 
-/** The day this page last changed, for the sitemap's `lastmod`. */
-export const ADMIN_UPDATED = `2026-10-28`
+/** The day this page last changed: the sitemap's `lastmod`, the hero's date and the JSON-LD's. */
+export const ADMIN_UPDATED = `2026-12-25`
 
 /** The admin app's code on GitHub. */
 const ADMIN_CODE = {
@@ -67,11 +70,13 @@ const GUARANTEES = [
 
 const NOT_YET = [`AdminTour.notYetImpersonate`] as const
 
-/** The page's structured data: the video, its transcript, and the page's place under the home. */
+/** The page's structured data: the page, its author, the video and the page's place under the home. */
 function adminJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
   const url = `${origin}${localePath(language, `/admin`)}`
   const hero = adminHero(t)
   return [
+    webPageJsonLd(origin, language, `/admin`, adminHead(t), ADMIN_UPDATED),
+    PERSON_JSON_LD,
     {
       "@type": `VideoObject`,
       "@id": `${url}#video`,
@@ -124,12 +129,18 @@ function Hero(): JSX.Element {
   const hero = adminHero(t)
   return (
     <PageHero
-      class="site-glow"
+      class="site-glow lg:[&>div]:py-8"
       eyebrow={t.t(`AdminTour.crumb`)}
       title={hero.title}
       lead={hero.lead}
+      author={SITE_AUTHOR}
+      updated={ADMIN_UPDATED}
     >
-      <div class="mt-4 flex w-full max-w-5xl flex-col gap-2">
+      {
+        /* From `lg` the player is as wide as the first screen is tall (16:10, less the page above
+        it), so its control bar shows without scrolling, never narrower than 40rem. */
+      }
+      <div class="mt-4 flex w-full max-w-5xl flex-col gap-2 lg:mt-0 lg:max-w-[max(40rem,min(64rem,calc((100svh_-_30rem)_*_1.6)))]">
         <AdminVideoPlayer />
         <div class="flex flex-col gap-x-6 sm:flex-row sm:items-center sm:justify-between">
           <p class="pt-2 text-sm text-muted text-pretty sm:pt-0" data-e2e="admin-video-meta">

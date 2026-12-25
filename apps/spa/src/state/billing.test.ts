@@ -2,12 +2,12 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { ApiResult } from "@spy4x/platform/api"
 import { BillingPeriod } from "@domain/billing"
-import { BILLING_MESSAGES } from "@ui/billing-screen.tsx"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { BILLING_MESSAGES } from "@ui/billing/billing-screen.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
-import { createBillingStore } from "./billing.ts"
+import { type BillingFetch, createBillingStore, readBillingNow } from "./billing.ts"
 import type { LocalReads } from "../modules.ts"
 import { memoryReads } from "./memory-reads.ts"
 
@@ -18,6 +18,38 @@ interface Call {
   method: string
   body: unknown
 }
+
+describe("the billing read for one question", () => {
+  /** Reads the group's billing from a server that answers `answer`. */
+  const readNow = (answer: () => Promise<unknown>) => {
+    const urls: string[] = []
+    const fetch = (<T>(url: string) => {
+      urls.push(url)
+      return answer() as Promise<ApiResult<T>>
+    }) as BillingFetch
+    return readBillingNow(groupId, fetch).then((billing) => ({ urls, billing }))
+  }
+
+  it("answers what the server says now", async () => {
+    const data = { billing: { ...billingJson, notesUsed: 4 } }
+    const { urls, billing } = await readNow(() => Promise.resolve({ ok: true, status: 200, data }))
+    expect(urls).toEqual([`/api/groups/${groupId}/billing`])
+    expect(billing?.notesUsed).toBe(4)
+  })
+
+  it("answers nothing when the server refuses, cannot be reached or cannot be understood", async () => {
+    const error = { code: "not_found", message: "Group not found" }
+    for (
+      const answer of [
+        () => Promise.resolve({ ok: false, status: 404, error }),
+        () => Promise.reject(new Error("offline")),
+        () => Promise.resolve({ ok: true, status: 200, data: { billing: {} } }),
+      ]
+    ) {
+      expect((await readNow(answer)).billing).toBeNull()
+    }
+  })
+})
 
 /** A store over a fake `apiFetch` that answers each call with the next of `answers`. */
 function harness(...answers: (ApiResult<unknown> | Error)[]) {
@@ -68,6 +100,8 @@ const billingJson = {
   seatPrice: { seats: 3, amount: 900, currency: "EUR", period: 1 },
   period: 1,
   gift: null,
+  referralCode: null,
+  notesUsed: null,
 }
 
 describe("billing store", () => {
@@ -252,6 +286,7 @@ describe("billing store", () => {
       enabled: true,
       used: true,
       groupId: "019a0000-0000-7000-8000-000000000001",
+      groupName: "Family",
       days: 14,
     }
     const { store, calls } = harness(

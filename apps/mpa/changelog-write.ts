@@ -6,8 +6,10 @@
  * image: the image has no `.git`, so the history is read here, outside it.
  *
  * Every first-parent commit after `CHANGELOG_START` (`changelog-overrides.ts`; the whole history
- * when `null`) becomes an entry when its type is `feat` or `fix` (`parseSubject`); each published
- * doc gets the date of its last commit. A start commit the history does not contain is an error.
+ * when `null`) becomes an entry when its type is `feat` or `fix` (`parseSubject`); a GitHub merge
+ * commit ("Merge pull request #N from …") is read from its body's first line, as pull request N.
+ * Each published doc gets the date of its last commit. A start commit the history does not contain
+ * is an error.
  *
  * A shallow clone, as CI makes, holds only a few commits. The task fetches the whole history
  * first, and stops with an error when it cannot, or when the commits it read have no change at
@@ -15,7 +17,7 @@
  *
  * @module
  */
-import { fromFileUrl } from "@std/path"
+import { fromFileUrl, join } from "@std/path"
 import { CHANGELOG_START } from "./changelog-overrides.ts"
 import { type ChangelogData, type ChangelogEntry, parseSubject } from "./changelog.ts"
 import { PUBLISHED_GUIDES } from "./docs-site.ts"
@@ -26,10 +28,19 @@ export type Git = (args: string[]) => Promise<string>
 const ROOT = fromFileUrl(new URL(`../../`, import.meta.url))
 const OUTPUT = fromFileUrl(new URL(`./changelog.json`, import.meta.url))
 
-/** `git` run for real, in the repository at `cwd`. */
+/**
+ * `git` run for real, in the repository at `cwd`. A git hook exports `GIT_DIR`, which would make
+ * git read another repository, so the flags name this one; they win over the environment. The
+ * environment is otherwise kept, as CI's global git config and `fetch` credentials need it.
+ */
 export function gitAt(cwd: string): Git {
+  const where = [`--git-dir=${join(cwd, `.git`)}`, `--work-tree=${join(cwd)}`]
   return async (args) => {
-    const output = await new Deno.Command(`git`, { args, cwd, stderr: `piped` }).output()
+    const output = await new Deno.Command(`git`, {
+      args: [...where, ...args],
+      cwd,
+      stderr: `piped`,
+    }).output()
     if (!output.success) {
       throw new Error(
         `git ${args.join(` `)} failed: ${new TextDecoder().decode(output.stderr).trim()}`,
@@ -41,6 +52,10 @@ export function gitAt(cwd: string): Git {
 
 /** One field separator git never writes in a subject. */
 const SEP = `\x1f`
+/** Ends each commit's record, since a body spans lines. */
+const RS = `\x1e`
+/** The subject GitHub gives a merge commit; its body's first line holds the change. */
+const MERGE = /^Merge pull request #(\d+) from /
 
 /**
  * The changelog of the checked-out commit, read through `git`: the first-parent commits after
@@ -68,11 +83,13 @@ export async function readChangelog(
     }
   }
   const range = start === null ? `HEAD` : `${start}..HEAD`
-  const log = await git([`log`, `--first-parent`, `--format=%cI${SEP}%s`, range])
-  const entries: ChangelogEntry[] = log.split(`\n`).flatMap((line) => {
-    const [date, subject] = line.split(SEP)
+  const log = await git([`log`, `--first-parent`, `--format=%cI${SEP}%s${SEP}%b${RS}`, range])
+  const entries: ChangelogEntry[] = log.split(RS).flatMap((record) => {
+    const [date, subject, body = ``] = record.trimStart().split(SEP)
     if (!date || subject === undefined) return []
-    const entry = parseSubject(subject, new Date(date).toISOString())
+    const merge = MERGE.exec(subject)
+    const change = merge ? `${body.split(`\n`)[0]} (#${merge[1]})` : subject
+    const entry = parseSubject(change, new Date(date).toISOString())
     return entry ? [entry] : []
   })
   if (ci && entries.length === 0) {

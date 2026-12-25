@@ -3,8 +3,8 @@ import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { PRODUCT_NAME } from "../libs/ui/brand.ts"
-import { TOUR_TARGETS } from "../libs/ui/tour-targets.ts"
+import { PRODUCT_NAME } from "../libs/ui/shell/brand.ts"
+import { TOUR_TARGETS } from "../libs/ui/overview/tour-targets.ts"
 
 /**
  * The SPA and the admin draw the same frame, the library's `AppShell`: at 1440 px the same
