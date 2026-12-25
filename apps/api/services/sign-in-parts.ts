@@ -48,10 +48,10 @@ export interface SignInParts {
   hasSecondFactor(user: User): boolean
   /** Records that a session was used, without making the caller wait. */
   touchSession(sessionId: number, userId: number): void
-  /** What `secondFactorFor` answers for the auth user's `users` row. */
+  /** What `secondFactorFor` answers for the auth user's `users` row, read over `over`. */
   secondFactorFrom(
     decide: (user: User | null) => SecondFactorStatus,
-  ): (authUser: { id: number }) => Promise<SecondFactorStatus>
+  ): (over: AppDbBase, authUser: { id: number }) => Promise<SecondFactorStatus>
   /** The package's password provider, by address, with the sign-in's hasher. */
   passwordsOver(
     options: Pick<PasswordSignInOptions, "store" | "sessions"> & Partial<PasswordSignInOptions>,

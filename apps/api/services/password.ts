@@ -109,17 +109,18 @@ export function createPasswordOperations(own: SignInParts): PasswordOperations {
     deviceOf,
     unlinkTelegramOf,
   } = own
-  // Password change: the session that changed it already gave the second factor. Built over the
-  // change's transaction, so the new password and the new session join it.
+  // Password change: the session that changed it already gave the second factor.
+  const secondFactorAtChange = secondFactorFrom((user) =>
+    user?.mfa === UserMFAStatus.CONFIGURED
+      ? SecondFactorStatus.Completed
+      : SecondFactorStatus.NotRequired
+  )
+  // Built over the change's transaction, so the new password and the new session join it.
   const changePasswordsOver = (tx: AppDbBase) =>
     passwordsOver({
       store: tx.authStore,
       sessions: sessionsOver(tx.sessionStore),
-      secondFactorFor: secondFactorFrom((user) =>
-        user?.mfa === UserMFAStatus.CONFIGURED
-          ? SecondFactorStatus.Completed
-          : SecondFactorStatus.NotRequired
-      ),
+      secondFactorFor: (user) => secondFactorAtChange(tx, user),
     })
   return {
     async changePassword(c, { user, session: current }, password, newPassword, endOthers = true) {
