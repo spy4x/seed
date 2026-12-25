@@ -1,7 +1,7 @@
 /** `runChoice`: what the shell does with each palette pick. */
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { SearchChoice } from "@ui/search-palette.tsx"
+import type { SearchChoice } from "@ui/shell/search-palette.tsx"
 import { type ChoicePorts, runChoice } from "./palette-choice.ts"
 
 const HOME = `0190a000-0000-7000-8000-000000000001`

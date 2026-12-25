@@ -24,14 +24,16 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * A cut's captions and thumbnail against a real Postgres: which cut states take a new
  * file, what a replace does to an approval, which stored objects are kept, queued for deletion or
  * deleted, and that the `blog.video-send` job hands the kept keys to the sender. The file store is
- * an in-memory fake. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in
+ * an in-memory fake. Also a requested change to the cut: what it stores, blocks and records, and
+ * what clears it. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in
  * docs/handoff.md); it fails when they are missing rather than skipping.
  */
 
 const VIDEO = PostVideoKind.VIDEO
+const SHORT = PostVideoKind.SHORT
 const KINDS = {
   [VIDEO]: new Set<BlogChannelKind>([`telegram`]),
-  [PostVideoKind.SHORT]: new Set<BlogChannelKind>(),
+  [SHORT]: new Set<BlogChannelKind>(),
 }
 const AT = new Date(`2030-03-01T09:00:00.000Z`)
 const VTT = { bytes: new TextEncoder().encode(`WEBVTT\n`), contentType: `text/vtt` }
@@ -97,15 +99,7 @@ async function setup(sql: postgres.Sql) {
   }
   const actor = { userId, requestId: `req-${postId}` }
   await new PostgresBlogRepository(sql).create(postId, fields, actor)
-  const video = await sql.begin((tx) =>
-    postVideoRows(tx).upsertCompleted({
-      postId,
-      kind: VIDEO,
-      fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
-      contentType: `video/mp4`,
-      size: 1000,
-    })
-  )
+  const video = await newCut(sql, postId, VIDEO)
   const channelId = uuidV7()
   await sql`
     INSERT INTO blog_channels (id, name, kind, address, utm_source, languages)
@@ -120,6 +114,18 @@ async function setup(sql: postgres.Sql) {
     channelKinds: KINDS,
   })
   return { postId, videoId: video.id, actor, approval, files }
+}
+
+async function newCut(sql: postgres.Sql, postId: string, kind: PostVideoKind) {
+  return await sql.begin((tx) =>
+    postVideoRows(tx).upsertCompleted({
+      postId,
+      kind,
+      fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
+      contentType: `video/mp4`,
+      size: 1000,
+    })
+  )
 }
 
 type Context = Awaited<ReturnType<typeof setup>>
@@ -167,6 +173,168 @@ async function auditKinds(sql: postgres.Sql): Promise<string[]> {
   `
   return rows.map((r) => r.eventKind)
 }
+
+const REVIEW = {
+  recordingSeconds: 100,
+  words: [{ start: 0, end: 1, text: `Hello` }],
+  keeps: [{ start: 0, end: 100 }],
+  cuts: [],
+  chapters: [{ start: 0, title: `Start` }],
+  shorts: [{ start: 20, end: 60, title: `The short` }],
+  titles: [],
+}
+const CHANGES = {
+  cutVersion: 1,
+  cuts: [{ start: 5, end: 6, reason: `filler` as const }],
+  short: { start: 10, end: 50 },
+}
+const CHANGED_LIST = {
+  cuts: CHANGES.cuts,
+  chapters: REVIEW.chapters,
+  shorts: [{ start: 10, end: 50, title: `The short` }],
+}
+
+/** A post with both cuts as drafts, the long one with its review and a requested change. */
+async function requestedChange(sql: postgres.Sql) {
+  const context = await setup(sql)
+  const { postId, actor, approval } = context
+  await newCut(sql, postId, SHORT)
+  await postVideoRows(sql).writeReview(postId, VIDEO, 1, REVIEW)
+  const { video } = await approval.requestChanges(postId, VIDEO, CHANGES, actor)
+  return { ...context, video }
+}
+
+/** The audit rows of requested and cancelled changes, oldest first. */
+async function changeAudits(sql: postgres.Sql) {
+  return await sql`
+    SELECT event_kind, actor_user_id, entity_id, details FROM audit_events
+    WHERE event_kind IN (${BLOG_VIDEO_AUDIT_KINDS.changesRequested},
+      ${BLOG_VIDEO_AUDIT_KINDS.changesCancelled})
+    ORDER BY id
+  `
+}
+
+/** Resolves once a query of this test's database waits for a lock; fails after 10 seconds. */
+async function lockWait(sql: postgres.Sql): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    const rows = await sql`
+      SELECT 1 FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'
+    `
+    if (rows.length > 0) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error(`No query waited for the long video's row`)
+}
+
+for (const [name, arriving] of [[`video`, VIDEO], [`Short`, SHORT]] as const) {
+  Deno.test(`changes: neither kind is approved while they are requested, until a new ${name} arrives`, async () => {
+    await withSchema(async (sql) => {
+      const { postId, actor, approval, video } = await requestedChange(sql)
+      expect(video.changesRequested).toEqual(CHANGED_LIST)
+      const approve = (kind: PostVideoKind, cutVersion: number) =>
+        refusal(approval.approve(postId, kind, { cutVersion }, actor))
+      expect(await approve(VIDEO, 2)).toBe(`VIDEO_CUT_CHANGED`)
+      expect(await approve(VIDEO, 1)).toBe(`VIDEO_CHANGES_REQUESTED`)
+      expect(await approve(SHORT, 1)).toBe(`VIDEO_CHANGES_REQUESTED`)
+
+      await newCut(sql, postId, arriving)
+
+      const { videos } = await approval.list(postId)
+      expect(videos.map((v) => v.changesRequested)).toEqual([null, null])
+      expect(await approve(VIDEO, videos[0].cutVersion)).toBeNull()
+      expect(await approve(SHORT, videos[1].cutVersion)).toBeNull()
+    })
+  })
+}
+
+Deno.test(`changes: a second request replaces the first, and a review, text or captions sent again keep it`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await requestedChange(sql)
+    await approval.requestChanges(postId, VIDEO, { ...CHANGES, cuts: [] }, actor)
+    await postVideoRows(sql).writeReview(postId, VIDEO, 1, REVIEW)
+    const text = { title: `Edited`, description: `Words`, chapters: [] }
+    await approval.editDraft(postId, VIDEO, text, actor)
+    const { video } = await approval.replaceAsset(postId, VIDEO, `captions`, VTT, actor)
+    expect(video.changesRequested).toEqual({ ...CHANGED_LIST, cuts: [] })
+  })
+})
+
+Deno.test(`changes: a cancel lets the cut be approved, and each write leaves one audit row without the list`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await requestedChange(sql)
+    const { video } = await approval.cancelChanges(postId, VIDEO, actor)
+    expect(video.changesRequested).toBeNull()
+    // Nothing is requested any more, and never on a Short: both answer and write no audit row.
+    await approval.cancelChanges(postId, VIDEO, actor)
+    await approval.cancelChanges(postId, SHORT, actor)
+    const row = {
+      actorUserId: actor.userId,
+      entityId: postId,
+      details: { slug: `post-${postId.slice(-8)}`, kind: VIDEO, cutVersion: 1 },
+    }
+    expect([...await changeAudits(sql)]).toEqual([
+      { eventKind: BLOG_VIDEO_AUDIT_KINDS.changesRequested, ...row },
+      { eventKind: BLOG_VIDEO_AUDIT_KINDS.changesCancelled, ...row },
+    ])
+    expect(await refusal(approval.approve(postId, VIDEO, { cutVersion: 1 }, actor))).toBeNull()
+  })
+})
+
+Deno.test(`changes: a request is refused for the body, no cut, no draft, another cut, then no review`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, videoId, actor, approval } = await setup(sql)
+    const ask = (kind: PostVideoKind, extra: Record<string, unknown> = {}) =>
+      refusal(approval.requestChanges(postId, kind, { ...CHANGES, ...extra }, actor))
+    expect(await ask(VIDEO, { extra: 1 })).toBe(`INVALID_REQUEST`)
+    expect(await ask(SHORT)).toBe(`VIDEO_NOT_FOUND`)
+    expect(await refusal(approval.cancelChanges(postId, SHORT, actor))).toBe(`VIDEO_NOT_FOUND`)
+    await newCut(sql, postId, SHORT)
+    expect(await ask(SHORT)).toBe(`VIDEO_NO_REVIEW`)
+    expect(await ask(VIDEO)).toBe(`VIDEO_NO_REVIEW`)
+    expect(await ask(VIDEO, { cutVersion: 2 })).toBe(`VIDEO_CUT_CHANGED`)
+    await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+    expect(await ask(VIDEO, { cutVersion: 2 })).toBe(`VIDEO_NOT_DRAFT`)
+    await approval.withdraw(postId, VIDEO, actor)
+    await postVideoRows(sql).writeReview(postId, VIDEO, 1, REVIEW)
+    expect(await ask(VIDEO, { short: { start: 10, end: 20 } })).toBe(`INVALID_REQUEST`)
+    expect(await changeAudits(sql)).toHaveLength(0)
+
+    // The table holds the rule too: a request only on the long video's draft.
+    const check = { constraint_name: `post_videos_changes_requested_check` }
+    await expect(sql`UPDATE post_videos SET changes_requested = '{}' WHERE kind = ${SHORT}`)
+      .rejects.toMatchObject(check)
+    await expect(sql`
+      UPDATE post_videos SET changes_requested = '{}', status = 2, approved_at = now()
+      WHERE id = ${videoId}
+    `).rejects.toMatchObject(check)
+  })
+})
+
+Deno.test(`changes: a new Short and a Short's approval wait for the long video before locking their own row`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await setup(sql)
+    await newCut(sql, postId, SHORT)
+    for (
+      const write of [
+        () => newCut(sql, postId, SHORT),
+        () => approval.approve(postId, SHORT, { cutVersion: 2 }, actor),
+      ]
+    ) {
+      const waiting = await sql.begin(async (tx) => {
+        await tx`SELECT 1 FROM post_videos WHERE post_id = ${postId} AND kind = ${VIDEO} FOR UPDATE`
+        const written = write()
+        await lockWait(sql)
+        // Fails at once if the write already holds the Short's row.
+        await tx`
+          SELECT 1 FROM post_videos WHERE post_id = ${postId} AND kind = ${SHORT} FOR UPDATE NOWAIT
+        `
+        return { written }
+      })
+      await waiting.written
+    }
+  })
+})
 
 Deno.test(`assets: a post that does not exist is refused with POST_NOT_FOUND and nothing is stored`, async () => {
   await withSchema(async (sql) => {

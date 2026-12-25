@@ -8,7 +8,7 @@
 # (https://github.com/spy4x/ringmaster-prototype/issues/297).
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
-# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets
+# `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the pull request's title on `pull_request` and
 # `pull_request_metadata`. Removing `[WIP]` from the title is a `pull_request_metadata` event with
 # the reason `edited`, so it starts this workflow and ci-browser.yml without a push; every step
@@ -39,6 +39,9 @@
 # `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
 # start from the base it pushes to the `registry` service, so they form the second stage. A release
 # tag runs none of the images: release.yml builds them.
+# In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
+# (.github/workflows/browser.yml, which reads the last two's `path` lists here). Tags, the nightly
+# run and every product built on Seed run them here, and `check` runs on a push to `main` too.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -65,9 +68,11 @@ when:
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting.
+# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
+# match general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 variables:
   # Markdown that only `check`, Lighthouse and the browser tests read. A pull request that
@@ -91,9 +96,13 @@ variables:
     - event: pull_request
       path:
         exclude: *markdown_only
+      # Seed's own pull requests run `integration` on GitHub (.github/workflows/browser.yml), and
+      # `runtimes` and `check` too.
+      evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     - event: pull_request_metadata
       path:
         exclude: *markdown_only
+      evaluate: *not_on_github
     - event: cron
     - event: tag
   # When the image steps and the `registry` service run: see image-node.
@@ -128,11 +137,11 @@ steps:
     # the same time, and two installs into one node_modules would write the same files at once.
     # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git. A
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
-    # the run; every attempt keeps `--frozen`.
+    # the run; every attempt keeps `--frozen` and stops after five minutes.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: []
     commands:
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
 
   audit:
     # Fails when a package locked in deno.lock has a known advisory (#495), beside `install`: it
@@ -152,11 +161,22 @@ steps:
     # Woodpecker has no per-event `depends_on`. A pull request's `deno task test` diffs against the
     # target branch that `secrets` fetches. On push and cron the wait costs nothing: `check` starts
     # only after every first-stage step ends, `secrets` included.
-    depends_on: [install, secrets]
+    # This container starts with an empty Deno cache. The modules `deno task check` needs are
+    # downloaded first and retried twice, so one dropped download does not fail the run.
+    # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml).
+    when:
+      - event: [push, tag, cron]
+      - event: [pull_request, pull_request_metadata]
+        evaluate: *not_on_github
+    depends_on:
+      - name: install
+        optional: true
+      - secrets
     commands:
       - |
           if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
              ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
+            timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
             deno task check
           fi
 
@@ -195,6 +215,8 @@ steps:
             if [ -n "$${deep}" ]; then git fetch --no-tags $${deep} origin "$${CI_COMMIT_SHA}"; fi
             range=HEAD
           fi
+          # The migration names test, in step `check`, reads main's names from origin/main.
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
           echo "Scanning $${range}"
           gitleaks git --redact --verbose --no-banner --log-opts="$${range}" .
 
@@ -231,6 +253,8 @@ steps:
             }
           }
           '
+      # The Deno cache is empty here too: the modules are downloaded first, as in `check`.
+      - timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel
@@ -289,13 +313,14 @@ steps:
 
   runtimes:
     # Starts the API, the worker and the website on Deno, Node and Bun, and checks each answers
-    # (tests/runtimes/smoke.sh, #623). The Node image gets Deno and Bun from their release zips,
-    # checked against their SHA-256. The script works in its own copy of the checkout, so it runs
-    # beside the other steps of its stage without sharing a build or vapid.json. A pull request
-    # runs it only when it changes a file the three programs read (the list below); the nightly run
-    # and a tag always run it, and a push to `main` never does. Like `stack_when`, it skips a
-    # pull request that changes only Markdown (`markdown_only`).
-    image: docker.io/library/node:26.13.0-bookworm@sha256:fa52d1669505e29b58c042875b1d65c229e0787a3610fd52869b22b68e480853
+    # (tests/runtimes/smoke.sh, #623). It runs in the image built from infra/ci/runtimes.dockerfile
+    # (published by ci-image.yml, pinned by digest), which holds Node, Deno, Bun and unzip. The
+    # script works in its own copy of the checkout, so it runs beside the other steps of its stage
+    # without sharing a build or vapid.json. A pull request runs it only when it changes a file the
+    # three programs read (the list below); the nightly run and a tag always run it, and a push to
+    # `main` never does. Like `stack_when`, it skips a pull request that changes only Markdown
+    # (`markdown_only`).
+    image: antonshubin/template-ci:runtimes-2@sha256:73596c7c9c3d722cc349fca9e42b8a5a778c6067fad8dc40e84dc1d173eeda33
     when:
       - event: pull_request
         path: &runtimes_path
@@ -316,8 +341,10 @@ steps:
             - .woodpecker/ci.yml
             - infra/ci/runtimes.dockerfile
           exclude: *markdown_only
+        evaluate: *not_on_github
       - event: pull_request_metadata
         path: *runtimes_path
+        evaluate: *not_on_github
       - event: cron
       - event: tag
     environment:
@@ -330,15 +357,6 @@ steps:
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
     commands:
-      - |
-          apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
-          echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /tmp/deno.zip" | sha256sum -c -
-          unzip -q -o /tmp/deno.zip -d /usr/local/bin
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-linux-x64.zip
-          echo "bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c  /tmp/bun.zip" | sha256sum -c -
-          unzip -q -o -j /tmp/bun.zip bun-linux-x64/bun -d /usr/local/bin
-          chmod +x /usr/local/bin/deno /usr/local/bin/bun
       - deno --version && node --version && bun --version
       # smoke.sh copies the checkout with git, which refuses a repository another user owns.
       - git config --global --add safe.directory "$$PWD"
@@ -478,7 +496,9 @@ steps:
     # The step lives here, not in a workflow of its own, so the `[WIP]` rule and the
     # `pull_request_metadata` twins at the top hold for it without a copy, and a red build blocks
     # the merge through `ci/woodpecker/pr/ci`. A pull request builds it only when it changes the
-    # app, the task (deno.jsonc) or this file; a push to `main` always does.
+    # app, the task (deno.jsonc) or this file; a push to `main` always does. Unlike the task, the
+    # install and the Gradle distribution download are tried three times, five minutes each, so one
+    # dropped download does not fail the run; the build runs once, so a failed build is not retried.
     image: ghcr.io/cirruslabs/android-sdk:36@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31
     when:
       - event: pull_request
@@ -508,9 +528,10 @@ steps:
           links=$(find apps -type l -print -quit)
           test -z "$links"
           cd apps/android
-          deno install --frozen
+          timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
           deno run -A npm:@capacitor/cli@8.6.3 sync android
           cd android
+          timeout 300 ./gradlew --version --no-daemon || { sleep 10; timeout 300 ./gradlew --version --no-daemon; } || { sleep 30; timeout 300 ./gradlew --version --no-daemon; }
           ./gradlew assembleDebug --no-daemon
           echo 'APK: apps/android/android/app/build/outputs/apk/debug/app-debug.apk'
     depends_on: [install]

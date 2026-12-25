@@ -118,6 +118,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
   "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
+  "Reason.FEEDBACK_NO_ADDRESS": "This person has no confirmed email address to reply to.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Couldn't send the reply. Copy your text, reload the page and try again.",
   "Reason.FEEDBACK_NOT_FOUND": "This feedback no longer exists.",
   "Reason.FEEDBACK_RATE_LIMITED": "You've sent a lot of feedback today. Try again tomorrow.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
@@ -168,6 +171,7 @@ export default {
   "Reason.NOTIFICATION_NOT_FOUND": "This notification no longer exists.",
   "Reason.NOT_DRAFT_OR_SCHEDULED": "This post is already published.",
   "Reason.NOT_AUTOMATIC": "This channel doesn't post by itself. Turn on Post automatically first.",
+  "Reason.NOT_READABLE": "Numbers can't be read from this channel.",
   "Reason.NOT_PUBLISHED": "This isn't published.",
   "Reason.NOT_SCHEDULED": "This post isn't scheduled.",
   "Reason.NO_SUBSCRIPTION": "This group has no subscription.",
@@ -210,11 +214,13 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "This token was already revoked.",
   "Reason.TOKEN_INVALID": "This token is missing, revoked or expired.",
   "Reason.TOKEN_NOT_FOUND": "This token no longer exists.",
+  "Reason.CREDENTIALS_NOT_FOUND": "These credentials no longer exist.",
   "Reason.TOKEN_SCOPE": "This token isn't allowed to do this.",
   "Reason.TOO_MANY": "This is full. Delete one first.",
   "Reason.TOO_MANY_CHANNELS": "There's no room for more channels. Delete one first.",
   "Reason.TOO_MANY_LINKS": "There's no room for more links. Remove one first.",
   "Reason.TOO_MANY_TOKENS": "There's no room for more tokens. Revoke one first.",
+  "Reason.TOO_MANY_CREDENTIALS": "There's no room for more credentials. Delete some first.",
   "Reason.TOO_SOON": "You asked for this less than a day ago. Try again tomorrow.",
   "Reason.FILES_OFF":
     "Files aren't set up on this server, so nothing can be uploaded or downloaded.",
@@ -231,11 +237,15 @@ export default {
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
   "Reason.VIDEO_ALREADY_SENT": "A channel already sent this video, so it can't be withdrawn.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Changes to this post's video are requested. Send a new cut or cancel the request, then approve.",
   "Reason.VIDEO_CUT_CHANGED":
     "A new cut arrived since you watched this one. Watch the new cut, then approve it.",
   "Reason.VIDEO_NOT_APPROVED": "This video is a draft, so there is no approval to withdraw.",
   "Reason.VIDEO_NOT_DRAFT":
     "This video is approved or published. Upload a new cut to change its text.",
+  "Reason.VIDEO_NO_REVIEW":
+    "This cut has no review, so its cuts can't be changed here. Send the video again with its review.",
   "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",
   "Reason.expired": "This link has expired.",
   "Reason.invalid": "This link isn't valid.",

@@ -19,6 +19,8 @@ one group. Every member reads notes; an editor or above writes them.
   (`libs/server/groups/group-change-log.ts`). A write that races a removal is then refused.
 - **Every write moves the group's change sequence** and writes an outbox row, in the same
   transaction. That row becomes a hint on every member's socket: live updates need nothing else.
+  One exception: deleting an account, a guest's included, that empties authors moves the sequence
+  with no outbox row.
 - **Every command carries an idempotency key**, and every update and delete names the version it
   saw. A stale version gets a conflict with the current version.
 - **Screens are pure: props in, callbacks out** ("Three layers of UI" in `AGENTS.md`).
@@ -63,18 +65,32 @@ migrations on every start.
    is a counter, not the calendar, so never use today's date.
 3. Name the file `YYYY_MM_DD_NNNN_words_in_snake_case.sql`. A statement that cannot run in a
    transaction ends in `.no_transaction.sql`.
-4. Append the name as the last line of `ON_MAIN` in `tests/migration-names.test.ts`.
 
 The runner applies files in name order, so a file that sorts too early breaks an empty database.
-When another pull request merges a migration first, rename yours past it. Never rename one on
-`main`: databases know it by its name.
+`tests/migration-names.test.ts` compares your files with `origin/main`, so run
+`git fetch origin main` first. When another pull request merges a migration first, rename yours
+past it with the command the test prints. Never rename one on `main`: databases know it by its
+name.
+
+A development database that already ran the old name stops the next migration run with
+`MigrationRenamedError`, as long as the file's body is unchanged. Either recreate the database
+([`deno task db:reset`](local-stack.md#reset-the-database)), or give its history row the new name.
+The table records names without `.sql` or `.no_transaction.sql`:
+
+```sql
+UPDATE migrations SET name = '<new>' WHERE name = '<old>';
+```
+
+The runner then skips the file: it matches a row by name and checksum, and checks no order. If you
+also changed the body, the runner raises no rename error and runs the file as a new migration, so
+recreate the database.
 
 ### 3. Repository: `libs/server/notes/`
 
 | File                          | What it holds                                                         |
 | ----------------------------- | --------------------------------------------------------------------- |
 | `postgres-note-repository.ts` | Reads and writes. Each write calls `recordGroupChange`. It checks no role |
-| `note-list-cursor.ts`         | The signed paging cursor, bound to the user and the group             |
+| `note-list-cursor.ts`         | The signed paging cursor, built by `createListCursor`, bound to the user and the group |
 | `deno.json`                   | Workspace member: register it and add an `@server/notes/` alias       |
 
 `recordGroupChange` (`libs/server/groups/group-change-log.ts`) moves the sequence and writes the
@@ -102,7 +118,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
 | `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
-| `apps/api/services/note-list-cursor.ts` | The cursor codec for the socket and token API, keyed from the cookie secret |
+| `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here |
 | `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
 | `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
 | `apps/api/features/notes/mcp-tools.ts`  | The notes' MCP tools for the token API. Only for an aggregate agents reach over MCP |
@@ -144,11 +160,11 @@ The worker needs no change: a note's outbox row names its group.
 
 | File                     | What it holds                                                         |
 | ------------------------ | --------------------------------------------------------------------- |
-| `progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
-| `notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
-| `note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
-| `notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
-| `frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
+| `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
+| `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
+| `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
+| `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
+| `shell/frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
 
 An aggregate has a **list page** and an **editor page**. The list's "New note" and each title are
 links; a viewer gets no "New note". Everything that writes is on the editor page, which shows Save
@@ -206,8 +222,7 @@ existing field touches, run `git grep -c -w tagIds`; the group time zone (#785) 
 example of a whole field change.
 
 1. **Migration.** A new file in `libs/server/db/migrations/` ("Naming a migration" above), and the
-   same column in `libs/server/db/schema.sql`. Append the file's name to `ON_MAIN` in
-   `tests/migration-names.test.ts`.
+   same column in `libs/server/db/schema.sql`.
 2. **Domain.** The field on `Note` and in the two payload schemas, all in
    `libs/domain/notes/+lib.ts`. The schemas are `noteCreatePayloadSchema` and
    `noteUpdatePayloadSchema`.
@@ -221,8 +236,9 @@ example of a whole field change.
 6. **SPA.** The store (`apps/spa/src/state/notes.ts`) and the device's copy and queue.
    They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`,
    over the shared `aggregate-collection.ts` and `aggregate-cache.ts`.
-7. **Screens and words.** `libs/ui/note-editor-screen.tsx` and `libs/ui/notes-screen.tsx`; each new
-   message in `i18n/app/en.ts` ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
+7. **Screens and words.** `libs/ui/notes/note-editor-screen.tsx` and
+   `libs/ui/notes/notes-screen.tsx`; each new message in `i18n/app/en.ts`
+   ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
 8. **Admin and demo.** The admin counterpart when the aggregate has one, and the demo's sample data
    (`apps/worker/demo/seed.ts`, `fake-data.ts`; [the demo](demo.md#when-the-database-changes)).
 9. **Tests.** The tests next to each file above, `tests/integration/notes.integration.test.ts` for

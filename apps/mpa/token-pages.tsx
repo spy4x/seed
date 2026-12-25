@@ -1,12 +1,12 @@
 import type { JSX } from "preact"
 import type { Context } from "@spy4x/preact-server"
 import type { SubscriptionConfirmState, UnsubscribeState } from "@domain/subscribers"
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import {
   type LocalizePath,
   SubscriptionConfirmScreen,
   UnsubscribeScreen,
-} from "@ui/subscribe-screen.tsx"
+} from "@ui/newsletter/subscribe-screen.tsx"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { readFormBody } from "@spy4x/server/http/bounded-body"
 import type { ApiAnswer } from "./api.ts"

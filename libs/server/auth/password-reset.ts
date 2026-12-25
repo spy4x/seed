@@ -110,7 +110,8 @@ export const PASSWORD_FORGOT_PATH = "/forgot-password"
  * The account a reset reaches through `email`, already normalised: a live one whose password key
  * signs in with that address, or `null`. A username account whose username happens to look like an
  * address is none: that name was never claimed as an address, so its owner may not hold the
- * mailbox. An account waiting to be deleted is one: its reset restores it.
+ * mailbox. An account waiting to be deleted is one: its reset restores it, unless it keeps a second
+ * factor, when the reset sets the password and the sign-in that gives the code restores it.
  */
 export async function resettableAccount(store: AuthStore, email: string): Promise<number | null> {
   const key = await store.findKey(PASSWORD_METHOD, email)
@@ -142,7 +143,8 @@ export interface IssuedPasswordReset {
  * code either: that name was never claimed as an address, so its owner may not hold the mailbox.
  *
  * An account waiting to be deleted gets a code: a deletion request soft-deletes the `users`
- * profile, never the sign-in record read here, and the completed reset restores the account.
+ * profile, never the sign-in record read here. The completed reset restores the account, or, when
+ * it keeps a second factor, leaves that to the sign-in that gives the code.
  */
 export async function issuePasswordReset(
   store: AuthStore,

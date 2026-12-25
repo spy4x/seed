@@ -218,7 +218,7 @@ export async function encodeAdminVideo(
   }
   // The posters go through the scratch folder too, so a failed run changes no committed file.
   const posters = [
-    `admin-panel-poster-${POSTER.width}.webp`,
+    `admin-panel-users-${POSTER.width}.webp`,
     `admin-panel-poster-${OUTPUT.width}.webp`,
     `admin-panel-poster-${PHONE_POSTER.width}.webp`,
   ]

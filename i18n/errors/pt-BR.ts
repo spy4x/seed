@@ -127,6 +127,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Esta é a conta de administrador da demo. Entre com ela no painel de administração, não aqui.",
   "Reason.DEMO_REFUSED": "A conta de administrador da demo pública não pode fazer isso.",
+  "Reason.FEEDBACK_NO_ADDRESS": "Esta pessoa não tem um e-mail confirmado para receber a resposta.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Não foi possível enviar a resposta. Copie o texto, recarregue a página e tente de novo.",
   "Reason.FEEDBACK_NOT_FOUND": "Este feedback não existe mais.",
   "Reason.FEEDBACK_RATE_LIMITED": "Você já enviou muito feedback hoje. Tente de novo amanhã.",
   "Reason.FILE_CONTENT": "O conteúdo deste arquivo não corresponde ao tipo dele.",
@@ -175,6 +178,7 @@ export default {
   "Reason.NOTIFICATION_NOT_FOUND": "Esta notificação não existe mais.",
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Este post já foi publicado.",
   "Reason.NOT_AUTOMATIC": "Este canal não publica sozinho. Ative Publicar automaticamente antes.",
+  "Reason.NOT_READABLE": "Não é possível ler os números deste canal.",
   "Reason.NOT_PUBLISHED": "Isto não está publicado.",
   "Reason.NOT_SCHEDULED": "Este post não está agendado.",
   "Reason.NO_SUBSCRIPTION": "Este grupo não tem assinatura.",
@@ -217,11 +221,13 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "Este token já foi revogado.",
   "Reason.TOKEN_INVALID": "Este token está faltando, foi revogado ou expirou.",
   "Reason.TOKEN_NOT_FOUND": "Este token não existe mais.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Estas credenciais não existem mais.",
   "Reason.TOKEN_SCOPE": "Este token não tem permissão para isto.",
   "Reason.TOO_MANY": "Não cabe mais nada aqui. Exclua um antes.",
   "Reason.TOO_MANY_CHANNELS": "Não cabem mais canais. Exclua um antes.",
   "Reason.TOO_MANY_LINKS": "Não cabem mais links. Remova um antes.",
   "Reason.TOO_MANY_TOKENS": "Não cabem mais tokens. Revogue um antes.",
+  "Reason.TOO_MANY_CREDENTIALS": "Não cabem mais credenciais. Exclua algumas antes.",
   "Reason.TOO_SOON": "Você pediu isto há menos de um dia. Tente de novo amanhã.",
   "Reason.FILES_OFF":
     "Os arquivos não estão configurados neste servidor, então não dá para enviar nem baixar nada.",
@@ -240,11 +246,15 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Esta conta não está ativa.",
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
   "Reason.VIDEO_ALREADY_SENT": "Um canal já enviou este vídeo, então ele não pode ser retirado.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Há alterações solicitadas para o vídeo desta publicação. Envie uma nova versão ou cancele a solicitação e depois aprove.",
   "Reason.VIDEO_CUT_CHANGED":
     "Chegou uma nova versão depois que você viu esta. Veja a nova e depois aprove.",
   "Reason.VIDEO_NOT_APPROVED": "Este vídeo é um rascunho, então não há aprovação para retirar.",
   "Reason.VIDEO_NOT_DRAFT":
     "Este vídeo já foi aprovado ou publicado. Envie uma nova versão para mudar o texto.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Esta versão não tem revisão, então os cortes não podem ser alterados aqui. Envie o vídeo de novo com a revisão.",
   "Reason.VIDEO_NOT_FOUND": "Este post ainda não tem um vídeo deste tipo. Envie um primeiro.",
   "Reason.expired": "Este link expirou.",
   "Reason.invalid": "Este link não é válido.",

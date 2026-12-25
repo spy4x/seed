@@ -19,7 +19,8 @@ screens were redesigned against these rules in October 2026.
    in both modes, never a one-field dialog for create and another form for edit. Notes and groups
    are the examples ([aggregates.md](../aggregates.md), step 6). An entity that is never edited
    gets a create-only page at the same kind of address: an API token at `/tokens/new`, an
-   invitation at `/groups/:groupId/invitations/new`. Creating something is never a dialog. Any
+   app's credentials at `/apps/new`, an invitation at `/groups/:groupId/invitations/new`. Creating
+   something is never a dialog. Any
    other form is closed until the person presses the button for it: a `Modal` for a short form
    (change password), or `InlineEdit` for one value. A name is two fields, so the profile edits it
    in a `Modal`.
@@ -48,8 +49,8 @@ screens were redesigned against these rules in October 2026.
 7. **One page header on every signed-in page** (`PageHeader` from `@spy4x/preact-ui/page-header`): the page
    title (h1) on the left; the primary action and, if needed, one overflow `Dropdown` ("More
    actions", a three-dots icon button with that accessible name) on the right. On a phone the title
-   stays on one line, truncating if it must, and the actions stay beside it as icon buttons with
-   accessible names — never stacked awkwardly under a two-line title. The signed-out screens
+   takes at most two lines, and the actions keep their labels beside it, moving together to a row
+   of their own when they would leave a long title too little room. The signed-out screens
    (sign-in, sign-up, password reset, the newsletter) are a centred card with the `h1` inside its
    header instead.
 8. **Mobile first.** Design the 375 px layout first; touch targets at least 44 px; nothing scrolls
@@ -65,7 +66,7 @@ screens were redesigned against these rules in October 2026.
     its `PageHeader`. `AppFrame` and `AdminShell` are thin wrappers over the library's `AppShell`;
     no app draws `RailShell` itself (`tests/ui-boundary.test.ts`). From `md` the frame is a 72 px
     rail of 48 px icon cells, each named by a tooltip on hover and focus, which adds the cell's
-    `g` keys while they work ("Notes (G N)"), and the page's column is
+    `g` keys while they work ("Notes (G then N)"), and the page's column is
     centred in the rest of the window. The rail's top is the group switcher: a 40 px tile with the
     current group's mark or initial in a `RailCell`, with the rail's own tooltip (the group and the
     person's role) and focus ring, opening a short menu of checked items (`DropdownItem checked`)

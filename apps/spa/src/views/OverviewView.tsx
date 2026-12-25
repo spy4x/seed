@@ -8,10 +8,14 @@ import { rangeFromSearch, rangeToSearch } from "@spy4x/preact-ui/date-range-sear
 import { canWrite, type CountWidgetResult, groupTimeZone } from "@domain/groups"
 import { needsFirstPlan } from "@domain/billing"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
-import { OVERVIEW_DEFAULT_PRESET, OVERVIEW_PRESETS, OverviewScreen } from "@ui/overview-screen.tsx"
-import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview-widgets.ts"
-import { GROUP_PATHS, OVERVIEW_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import {
+  OVERVIEW_DEFAULT_PRESET,
+  OVERVIEW_PRESETS,
+  OverviewScreen,
+} from "@ui/overview/overview-screen.tsx"
+import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview/overview-widgets.ts"
+import { GROUP_PATHS, OVERVIEW_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { singleKeys } from "@platform/shortcuts.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"

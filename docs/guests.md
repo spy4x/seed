@@ -56,10 +56,12 @@ These actions answer 403 with the code `forbidden` and the reason `GUEST_NEEDS_S
 - making API tokens, and so using the token API;
 - importing a group, or uploading a file to import records into one;
 - checkout (paying for a plan or a one-time purchase);
-- linking Telegram.
+- linking Telegram;
+- commenting on a blog post.
 
-The SPA keeps every button. Pressing one shows the refusal with a "Keep your account" button. The
-API enforces the limits, not the screens: the command bus's guest gate
+Most screens of the SPA keep the button, and pressing it shows the refusal with a "Keep your
+account" button. The page that writes a comment shows that refusal in place of its form. The API
+enforces the limits, not the screens: the command bus's guest gate
 (`apps/api/cqrs/guest-gate.ts`) refuses inviting, push, imports and checkout over REST and the
 socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`) refuses the routes
 that send no command.
@@ -90,6 +92,8 @@ Nothing changes until the person picks one of three choices on `/keep/taken`:
 
 Nothing is ever merged without that choice. By e-mail address, the move asks for that account's
 password first, and for its two-factor code when it has one.
+The move is refused, and nothing changes, when that account is already a member of one of the
+groups to be moved.
 
 ## Reminders
 

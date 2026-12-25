@@ -150,6 +150,7 @@ function stack(
     promotionCodes,
     tax,
     referrals,
+    countNotes: () => Promise.resolve(0),
     now: () => now,
     plans,
   }
@@ -751,6 +752,7 @@ describe("billing over REST", () => {
       period: null,
       gift: null,
       referralCode: null,
+      notesUsed: null,
     })
     expect([checkout.status, await code(checkout)]).toEqual([404, "BILLING_DISABLED"])
   })

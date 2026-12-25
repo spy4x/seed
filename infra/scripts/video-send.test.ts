@@ -114,13 +114,13 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
       reviews.push(body)
       return json({ video })
     }
-    m = path.match(/^\/posts\/[^/]+\/videos\/video\/(captions|thumbnail-candidates\/[^/]+)$/)
+    m = path.match(/^\/posts\/[^/]+\/videos\/video\/(cut-captions|thumbnail-candidates\/[^/]+)$/)
     if (m && method === `PUT`) {
       const video = videos.get(1)
       if (!video) return refuse(404, `VIDEO_NOT_FOUND`)
       const cutVersion = Number(url.searchParams.get(`cutVersion`))
       if (cutVersion !== video.cutVersion) return refuse(409, `VIDEO_CUT_CHANGED`)
-      if (m[1] === `captions` && video.status !== 1) return refuse(409, `VIDEO_NOT_DRAFT`)
+      if (m[1] === `cut-captions` && video.status !== 1) return refuse(409, `VIDEO_NOT_DRAFT`)
       const headers = new Headers(init?.headers)
       assets.push({
         path: m[1],
@@ -362,7 +362,7 @@ describe(`video:send`, () => {
 
     expect(server.assets.map((a) => ({ ...a, bytes: new TextDecoder().decode(a.bytes) }))).toEqual([
       {
-        path: `captions`,
+        path: `cut-captions`,
         cutVersion: 1,
         contentType: `text/vtt`,
         bytes: `WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\nHello\n`,

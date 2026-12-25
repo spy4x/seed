@@ -41,7 +41,8 @@ a file that exists stay as they are.
 
 Both flags apply only when `init` creates the env file.
 
-`dev` starts Traefik, unless a container named `traefik` already runs. Then it builds the
+`dev` creates the web push keys when `infra/configs/vapid.json` is missing, and starts Traefik,
+unless a container named `traefik` already runs. Then it builds the
 images, so none is left over from an older checkout, and starts Postgres, Valkey, the API, the
 worker, the SPA and the services in `COMPOSE_PROFILES`. Every routed service joins a Docker network
 named `proxy`, which `dev` creates when it is missing.
@@ -140,6 +141,17 @@ stack running, it says so and still exits 0: the database is reset.
 Run it from your machine, not inside the API container. There `DB_HOST` is
 `<PROJECT>-pgbouncer`, because the API reaches Postgres through PgBouncer, and the reset refuses
 that host.
+
+The example file names the development database `app_dev`, so it differs from production's `app`.
+Postgres creates `DB_NAME` only on an empty volume, so a volume made under another name has no
+`app_dev`. To move over:
+
+1. Set `DB_NAME=app_dev` in `infra/envs/.env`.
+2. Run `deno task compose up -d --wait db`. It returns once Postgres answers.
+3. Run `db:reset` as above. It creates `app_dev` with sample data.
+4. Run `deno task dev`. Before step 3 its `migrate` service would fail: the database is missing.
+
+The old `app` database stays in the volume, with its data.
 
 ## Stop
 

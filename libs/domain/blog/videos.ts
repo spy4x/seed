@@ -2,6 +2,7 @@ import { type } from "arktype"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { BlogChannelKind } from "./sharing.ts"
+import type { PostVideoEditList } from "./video-edit-list.ts"
 
 /**
  * A blog post's video and Short (docs/blog.md, "Videos"): at most one of each per post, uploaded
@@ -246,7 +247,7 @@ export function parsePostVideoApprove(body: unknown): PostVideoApproval {
 }
 
 /** The body arktype read, or `INVALID_REQUEST` with its field errors. */
-function checked<T>(result: T | type.errors): T {
+export function checked<T>(result: T | type.errors): T {
   if (result instanceof type.errors) {
     throw new BlogVideoError(`INVALID_REQUEST`, result.summary, fieldErrors(result))
   }
@@ -257,7 +258,7 @@ function checked<T>(result: T | type.errors): T {
  * Throws `INVALID_REQUEST` naming `field` when `value` holds a character it must not. A
  * `multiline` value may hold line breaks and tabs.
  */
-function refuseUnsafe(field: string, value: string, multiline = false): void {
+export function refuseUnsafe(field: string, value: string, multiline = false): void {
   if (hasUnsafeTextCharacters(value, { multiline })) {
     throw new BlogVideoError(`INVALID_REQUEST`, `${field} holds a character it must not`, {
       [field]: { code: `unsafeCharacters` },
@@ -297,7 +298,14 @@ export const POST_VIDEO_CUT_REASONS = [`silence`, `filler`, `retake`, `off-topic
 export type PostVideoCutReason = (typeof POST_VIDEO_CUT_REASONS)[number]
 
 const reviewText = `0 < string <= ${POST_VIDEO_REVIEW_MAX_TEXT}`
-const reviewRange = { start: `number >= 0`, end: `number >= 0`, "+": `reject` } as const
+/** The fields of a time range in a review or a requested change. */
+export const reviewRange = { start: `number >= 0`, end: `number >= 0`, "+": `reject` } as const
+/** One cut of a review or a requested change. */
+export const reviewCutSchema = type({
+  ...reviewRange,
+  reason: type.enumerated(...POST_VIDEO_CUT_REASONS),
+  "note?": `string <= ${POST_VIDEO_REVIEW_MAX_NOTE}`,
+})
 
 /**
  * `PUT …/videos/:kind/review`: what `video:cut` knows about the cut `cutVersion` of the long video,
@@ -313,11 +321,7 @@ export const postVideoReviewSchema = type({
     words: type({ ...reviewRange, text: reviewText }).array()
       .atMostLength(POST_VIDEO_REVIEW_MAX_WORDS),
     keeps: type(reviewRange).array().atLeastLength(1).atMostLength(POST_VIDEO_REVIEW_MAX_KEEPS),
-    cuts: type({
-      ...reviewRange,
-      reason: type.enumerated(...POST_VIDEO_CUT_REASONS),
-      "note?": `string <= ${POST_VIDEO_REVIEW_MAX_NOTE}`,
-    }).array().atMostLength(POST_VIDEO_REVIEW_MAX_CUTS),
+    cuts: reviewCutSchema.array().atMostLength(POST_VIDEO_REVIEW_MAX_CUTS),
     chapters: type({ start: `number >= 0`, title: reviewText, "+": `reject` }).array()
       .atMostLength(POST_VIDEO_REVIEW_MAX_CHAPTERS),
     shorts: type({ ...reviewRange, title: reviewText }).array()
@@ -385,7 +389,7 @@ export const BLOG_VIDEO_SEND_JOB = `blog.video-send`
 /**
  * Which channel kinds take each kind of video: an approval queues one send for each channel of
  * these kinds that lists the post. The video's is empty until the YouTube upload
- * (spy4x/seed#1133) lands; the Short goes to Telegram, and the other social networks
+ * (spy4x/seed#1778) lands; the Short goes to Telegram, and the other social networks
  * (spy4x/seed#1134) add their kinds here.
  */
 export const BLOG_VIDEO_CHANNEL_KINDS: Readonly<
@@ -423,6 +427,8 @@ export interface PostVideoChapter {
 export interface PostVideoDetail extends PostVideo {
   /** The current cut's review, null for a Short or a cut without review material. */
   review: PostVideoReviewRequest[`review`] | null
+  /** The edit list an operator asked for; nothing of the post is approved while set. Null on a Short. */
+  changesRequested: PostVideoEditList | null
   title: string | null
   description: string | null
   chapters: PostVideoChapter[]
@@ -441,6 +447,8 @@ export const BLOG_VIDEO_AUDIT_KINDS = {
   draftEdited: `blog.video_draft_edited`,
   approved: `blog.video_approved`,
   withdrawn: `blog.video_withdrawn`,
+  changesRequested: `blog.video_changes_requested`,
+  changesCancelled: `blog.video_changes_cancelled`,
   captionsReplaced: `blog.video_captions_replaced`,
   thumbnailReplaced: `blog.video_thumbnail_replaced`,
 } as const
@@ -498,6 +506,10 @@ export type BlogVideoErrorCode =
   | `VIDEO_NOT_DRAFT`
   /** The cut the operator approved is no longer the current one. */
   | `VIDEO_CUT_CHANGED`
+  /** An operator asked for changes to the post's video: neither it nor its Short is approved. */
+  | `VIDEO_CHANGES_REQUESTED`
+  /** The cut has no review to make a changed edit list from; a Short never has one. */
+  | `VIDEO_NO_REVIEW`
   /** A channel already sent the cut, so it cannot be withdrawn. */
   | `VIDEO_ALREADY_SENT`
   /** A withdraw of a draft: there is no approval to take back. */

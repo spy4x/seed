@@ -5,9 +5,9 @@ import {
   type EmailChangeProps,
   type EmailMessages,
   type EmailValues,
-} from "@ui/email-screen.tsx"
-import { useAppText } from "@ui/i18n.ts"
-import { type Navigate, profilePath } from "@ui/progressive.tsx"
+} from "@ui/profile/email-screen.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { type Navigate, profilePath } from "@ui/shell/progressive.tsx"
 import { emailStore } from "../state/email.ts"
 import { toasts } from "../state/toasts.ts"
 

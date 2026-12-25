@@ -20,9 +20,10 @@ The command makes the person an administrator. When nobody signs in with the add
 the account with its address proven. It needs no mail, so it works for a product without mail or
 without sign-up.
 
-When somebody already signs in with the address, it only makes them an administrator; their
-password stays. Running it again changes nothing. Each role change writes an audit row on the person
-naming `cli:operator-create`.
+When somebody already signs in with the address, it makes them an administrator and proves their
+address; their password stays. So if a run stops halfway, run it again to finish it. Running it
+again after that changes nothing. Each role change writes an audit row on the person naming
+`cli:operator-create`.
 
 From a script, send the password as the first line of standard input, and add `-T` so Compose gives
 the command no terminal. Keep the password out of the command line, where the shell history and

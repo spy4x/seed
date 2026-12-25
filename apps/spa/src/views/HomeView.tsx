@@ -9,8 +9,8 @@ import {
   PLANS,
 } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GROUP_PATHS, homePath, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { GROUP_PATHS, homePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { selectionStore } from "../state/selection.ts"

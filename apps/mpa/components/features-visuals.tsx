@@ -100,7 +100,7 @@ const AGGREGATE_FILES = [
   `libs/server/notes/`,
   `apps/api/features/notes/handlers.ts`,
   `apps/api/features/notes/operations.ts`,
-  `libs/ui/notes-screen.tsx`,
+  `libs/ui/notes/notes-screen.tsx`,
   `apps/spa/src/state/notes.ts`,
   `e2e/notes.e2e.ts`,
 ] as const

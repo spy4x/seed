@@ -10,7 +10,7 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
  * person to a new device and into the admin app, and an operator sees it on the person's screen.
  * The preferences' Language row and the operator's menu switch the page at once. An empty
  * required field's message comes in the app's language, not the browser's.
- * The screens' own switching at once is covered by `libs/ui/i18n.test.tsx`.
+ * The screens' own switching at once is covered by `libs/ui/shell/i18n.test.tsx`.
  */
 
 const appBase = "http://app.localhost"

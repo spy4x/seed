@@ -12,10 +12,12 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/public-blog.ts`          | The website's reads: live posts only.                                                 |
 | `libs/server/blog/blog-publish-job.ts`     | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs. |
 | `libs/server/blog/blog-crosspost-job.ts`   | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)). |
-| `libs/domain/blog/sharing.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
-| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers ([below](#sharing-results)). |
+| `libs/domain/blog/sharing.ts`, `libs/domain/blog/share-jobs.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
+| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)). |
 | `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
 | `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
+| `libs/domain/blog/images.ts`, `libs/server/blog/blog-images.ts`, `apps/api/routes/admin/blog-images.ts` | Images in a post: their types and addresses, storing and reading them, and the admin's upload and preview routes ([below](#images-in-a-post)). |
+| `libs/ui/admin/blog-image.tsx`, `apps/mpa/routes/blog/images/` | The editor's "Insert image" dialog, and the website's address of each image. |
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
 | `libs/server/blog/render.ts`               | Markdown to safe HTML and the reading time. The only place a body is rendered.        |
 | `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
@@ -25,9 +27,10 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
+| `libs/domain/blog/video-edit-list.ts`      | The edit list of a requested change to a cut, with the limits `video:cut` shares ([below](#approval)). |
 | `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts` | A video's approval, its sends and the `blog.video-send` job ([below](#approval)). |
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
-| `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
+| `libs/ui/admin/blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
 | `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)). |
 | `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts` | The public pages, below.                                                             |
@@ -52,7 +55,7 @@ Operators write posts in the admin app; the public website shows the published o
 
 ## Languages and translations
 
-Every post has a `language`, one of the languages the apps ship (`LANGUAGES`), and may name the
+Every post has a `language`, one the website serves (`SITE_LANGUAGES`), and may name the
 post it translates in `translation_of` (#527). A translation names the original, never another
 translation, and in another language; a post has at most one translation per language. The
 editor's Language and "Translation of" fields set both; anything else is refused with
@@ -266,12 +269,48 @@ The channels list and the LinkedIn row show when the sign-in runs out and warn 1
 API sends the admin only that date. Past it, the channel stays manual until you sign in again
 (`LINKEDIN_REDIRECT_PORT` picks another port than 8789).
 
+### YouTube
+
+A YouTube channel is posted to by hand for now. Signing in gets the keys the video upload
+([#1778](https://github.com/spy4x/seed/issues/1778)) will use; until it lands, nothing on the
+server reads them.
+
+1. In a Google Cloud project, enable the YouTube Data API v3 and the YouTube Analytics API.
+2. Set up the project's OAuth consent screen for external users and publish the app, so its status
+   is "In production". While it is "Testing", the sign-in stops working after 7 days.
+3. Create an OAuth client of the type "Web application" with the redirect URI
+   `http://127.0.0.1:8790/callback`.
+4. On your own computer, run these lines one at a time. The first waits, showing nothing, for you to
+   paste the client secret and press Enter, which keeps it out of the shell's history:
+
+   ```bash
+   read -rs YOUTUBE_CLIENT_SECRET
+   export YOUTUBE_CLIENT_SECRET
+   YOUTUBE_CLIENT_ID=… deno task youtube:sign-in
+   unset YOUTUBE_CLIENT_SECRET
+   ```
+
+   Open the address it prints and sign in. Google warns that the app is unverified; continue past
+   it, since the app is yours.
+5. Check the channel it prints: that is where the videos will go. To use another one, run
+   step 4 again and pick that channel.
+6. Paste the three lines it prints (`YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`,
+   `YOUTUBE_REFRESH_TOKEN`) into the server's env file.
+
+The sign-in asks for three scopes: `youtube.upload` uploads videos, `youtube.force-ssl` manages
+captions, and `yt-analytics.readonly` reads the numbers. `youtube.force-ssl` can also edit and
+delete the channel's videos, so guard the refresh token like a password. It has no end date, but
+it stops working once unused for six months or when you remove the app's access in your Google
+account; then sign in again. `YOUTUBE_REDIRECT_PORT` picks another port than 8790: change the
+redirect URI to match.
+
 ## Sharing channels
 
 The channels page (`/blog/channels`) lists the places posts go: Dev.to, Telegram, Mastodon,
-Bluesky, Hashnode, LinkedIn, X, Reddit, Hacker News, a newsletter or anything else. Each channel
-takes one or more languages and either every live post or only those from the day it was added.
-A channel with shares is archived, never deleted; one without can be deleted after a confirmation.
+Bluesky, Hashnode, LinkedIn, YouTube, X, Reddit, Hacker News, a newsletter or anything else. Each
+channel takes one or more languages and either every live post or only those from the day it
+was added. A channel with shares is archived, never deleted; one without can be deleted after a
+confirmation.
 
 Each live post has a checklist (`/blog/:id/sharing`), reached from the blog list's Sharing column,
 its "Needs sharing" chip (`?sharing=todo`) and the editor's summary. A channel is **to do** for a
@@ -288,7 +327,8 @@ and `e` enters its numbers.
   The post's canonical address and the Dev.to `canonical_url` stay clean.
 - **Results are counts only:** views, reactions, comments and score, read by a job
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
-  shows, with when it was read and whether by hand; an unknown number shows as "–".
+  shows, with when it was read and whether by hand; an unknown number shows as "–". A posted
+  row's menu has "Read numbers now" to ask for new ones.
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
   show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
@@ -321,6 +361,15 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
   the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
   a host taken from the database, and only to the instance in the channel's address.
+- **Read numbers now.** A posted row of these kinds with a link has "Read numbers now" in its
+  menu. It queues a one-off `blog.share-read` job
+  (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202; asking twice while one waits
+  queues one). The job reads that copy whatever the schedule above says, but it may wait behind
+  other jobs. The reading is stored as the hourly job's (`source = 'job'`), so it counts as the
+  copy's last read: the next automatic read comes a day later, or a week for an older copy. The
+  row says "Reading numbers…" and the checklist reads itself every 5 seconds until the job is
+  done. A refused ask shows why on the row. A kind with no reader here shows why as its failed
+  read, as the next item does. Each ask writes a `blog.share_read_asked` audit row.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
@@ -340,6 +389,33 @@ the title. Nothing is posted for you. The links point at the website's host in `
 `https`: `MPA_DOMAIN=www.example.com deno task blog:social <slug>`. Without it, or with a scheme in
 it, the task stops with an error instead.
 
+## Images in a post
+
+On the editor's Write tab, "Insert image" beside the body opens a dialog: a JPEG, PNG, WebP or HEIC
+file up to 20 MB, and a required description that becomes the image's alt text. The dialog refuses
+another type or a larger file in words before anything is sent. Submit uploads the image and puts
+`![description](/blog/images/<id>/widest.webp)` in a paragraph of its own: over the selection, at
+the cursor, or at the end when the body never had focus. The dialog then closes and the cursor
+stands just after the image. The public demo's admin does not see the control.
+
+- **Upload.** The app makes the image's id (a UUID v7) and sends the raw bytes to
+  `POST /api/admin/blog/images?id=<id>` with the type as `content-type`. The API checks that the
+  bytes are that type, stores the original, queues it for processing and writes an audit row
+  (`blog.image_uploaded`). A retry with the same id answers the same and stores nothing. With file
+  storage off it answers 409 `FILES_OFF`.
+- **Processing.** The image becomes an `images` row and goes through the photo jobs
+  ([Process photos](file-uploads.md#process-photos)): AVIF and WebP widths with no EXIF or location,
+  then the original is deleted. No address ever serves the original.
+- **Public address.** The website serves `/blog/images/<id>/<file>`: `widest.webp`, the widest
+  width made so far, or one width such as `960.avif`. It works from the first width on and is cached
+  for a minute until every width exists, then for a day. An image is public by its address, even
+  while only a draft names it. The RSS feed and the Dev.to cross-post make the address absolute.
+- **Preview.** The admin's host does not serve the website's paths, so the Preview tab points each
+  picture's `/blog/images/` address at `GET /api/admin/blog/images/<id>`. On the
+  website such a picture links to its full-size file; in Preview it does not.
+- **Errors.** The API's codes are the photo codes: `PHOTO_TYPE` (415), `PHOTO_TOO_LARGE` (413),
+  `PHOTO_CONTENT` (400, the bytes are not the type) and `PHOTO_NOT_FOUND` (404).
+
 ## Covers and link previews
 
 A post's cover shows at the top of the post, at its real size, and beside it in the blog's list
@@ -350,7 +426,8 @@ and in "Read next": the first row of `/blog` loads at once, the others lazily.
   at `/blog/covers/<file>` with a Content-Security-Policy that blocks script; a translation shares
   its original's. How to make one: that folder's `README.md`. A product that has not redrawn its
   covers yet keeps WebP files in three widths, which the pages draw with a `srcset`.
-- **A post written in the admin** names an `https://` picture as its cover.
+- **A post written in the admin** names an `https://` picture as its cover. An image uploaded from
+  the editor goes in the body, not the cover ([above](#images-in-a-post)).
 - **The link preview.** Each of Seed's own posts has a card, 1200×630: "Seed blog", the title and
   the reading time on the left, the cover on the right (mirrored in Arabic), one per language. A
   title is never cut: it shrinks, or the post's shorter `seoTitle` takes its place, and a title
@@ -379,7 +456,8 @@ website does not show them yet.
   The store checks the size and the first bytes once the parts are joined; a file that fails is
   deleted.
 - **A new cut** becomes the post's draft of its kind: `cut_version` goes up by one and an approval
-  of the old cut and its review are cleared.
+  of the old cut and its review are cleared. A new cut of either kind also clears the
+  [change requested](#approval) to the post's video.
 
 ### The upload token
 
@@ -452,8 +530,9 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   Only operator video details include `review`. It is `null` for a Short or a cut without a review.
   Upload-token summaries omit the field.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
-  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
-  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/cut-captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`. The
+  address is not `captions` because it would take over the operator's upload below.
   `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
   (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
   most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
@@ -469,10 +548,12 @@ them. `:kind` is `video` or `short`.
 
 | Route                                       | What                                                                                                                   |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, publish time and sends.                                        |
+| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, requested change, publish time and sends.                      |
 | `GET /blog/posts/:id/videos/:kind/file`     | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
 | `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
-| `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
+| `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`; while changes to the post's video are requested, either kind answers 409 `VIDEO_CHANGES_REQUESTED`. |
+| `PUT /blog/posts/:id/videos/:kind/changes` | `{ cutVersion, cuts, short }`: asks for another cut of the long video, instead of approving this one. |
+| `DELETE /blog/posts/:id/videos/:kind/changes` | Cancels the request. With nothing requested it answers the video all the same. |
 | `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
 | `PUT /blog/posts/:id/videos/:kind/captions`  | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                             |
 | `PUT /blog/posts/:id/videos/:kind/thumbnail` | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.   |
@@ -488,6 +569,24 @@ them. `:kind` is `video` or `short`.
   409 `VIDEO_ALREADY_SENT` and the new file is deleted. Files off answer 409 `FILES_OFF`. Each
   replace writes one audit row (`blog.video_captions_replaced`, `blog.video_thumbnail_replaced`).
 
+- **A requested change.** `cuts` are the ranges to remove (`{ start, end, reason, note? }`, at most
+  2,000) and `short` is the Short's passage (`{ start, end }`), all in recording seconds. They
+  replace the edit-list cuts of the cut in `cutVersion`; the silences are not among them, since
+  `video:cut` finds those itself. The server adds the chapters, the Short's title and, when there
+  are three, the title options from the cut's review, and stores the whole list as the video's
+  `changesRequested`, in the shape of `edit-list.json` ([video.md](video.md#changing-the-cut)). It
+  answers `{ video }`; asking again replaces the request.
+  - A list `video:cut` would refuse answers 400 `INVALID_REQUEST` with the field: a range outside
+    the recording, cuts out of order or overlapping, nothing left, or a Short that is not 30–55
+    seconds after the cuts and the silences. The body is at most 4 MiB.
+  - Only a draft takes a request (409 `VIDEO_NOT_DRAFT`), and a stale `cutVersion` answers 409
+    `VIDEO_CUT_CHANGED`. A cut without a review, or one whose review holds no first chapter at 0 or
+    not exactly one Short, answers 409 `VIDEO_NO_REVIEW`; so does a Short, which never has one.
+  - While it is set, neither the video nor the Short is approved: both files come from one edit
+    list. A new cut of either kind clears it, since a change to the Short's passage alone brings
+    only a new Short. A cancel clears it too.
+  - A request and a cancel each write one audit row (`blog.video_changes_requested`,
+    `blog.video_changes_cancelled`), without the list.
 - **Only a draft is edited.** To change an approved cut's text, withdraw it first, then approve it
   again. A new cut is always a draft.
 - **The publish time** is the one the approval sends, else the one set on the draft, else the
@@ -510,7 +609,7 @@ them. `:kind` is `video` or `short`.
   `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
 - **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
   kind for the video, until the YouTube upload
-  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the other social networks
+  ([#1778](https://github.com/spy4x/seed/issues/1778)) and the other social networks
   ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). The
   worker adds the Telegram sender when the bot, file storage and `MPA_DOMAIN` are set; without
   them a Telegram send fails with "No sender for telegram channels".
@@ -518,10 +617,13 @@ them. `:kind` is `video` or `short`.
 ### The video page
 
 A saved post's settings link to its video page, `/blog/<id>/video` in the admin app
-(`libs/ui/admin-blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
+(`libs/ui/admin/blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
 in the address (`?kind=short`). For each kind it shows the cut's status and number, then:
 
 - **No cut yet:** how to send one, with `deno task video:send`.
+- **The long video's transcript,** under its player: kept sentences with their time in the cut,
+  which move the player there, and removed passages struck through with the editor's reason and
+  note. A cut without review material says so.
 - **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
   one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
@@ -535,10 +637,8 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the
-post page ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on
-this page ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has
-a video and a Short ([demo.md](demo.md)).
+Next: showing it on the post page ([#1196](https://github.com/spy4x/seed/issues/1196)). The demo's
+welcome post already has a video and a Short ([demo.md](demo.md)).
 
 ## On the public website
 
@@ -564,10 +664,10 @@ post's language, and the page names its live translations as `hreflang` alternat
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a
 language without one to its home page, never to its empty blog (#530). A post in a language the
-apps no longer ship is left out of every public read, so dropping a language from `LANGUAGES` hides
-its posts instead of failing the blog. The Blog link shows on a language's pages only while that
-language has one, and the sitemap lists each language's index and each post once, at its own
-address.
+website does not serve is left out of every public read, so cutting a language from
+`SITE_LANGUAGES` hides its posts instead of failing the blog. The Blog link shows on a
+language's pages only while that language has one, and the sitemap lists each language's index
+and each post once, at its own address.
 
 The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
 its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
@@ -606,12 +706,15 @@ hides one figure and leaves the rest of the post as written.
 ## Markdown
 
 Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.ts`), which calls
-`renderMarkdown` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with raw
-HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
-headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
-230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
-The editor's length line counts the same way and says "characters" instead of "words" when the
-post's Chinese and Japanese characters outnumber its other words.
+`renderMarkdownSegments` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with
+raw HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
+headings. A picture with alt text and an `https:` or root-relative (`/…`) address links to its own
+file, so a reader can open it at full size; any other picture, and one already inside a link, is
+left as written. The reading time is
+`readingMinutes` from `@spy4x/platform/universal/text`: words at 230 a minute, and Chinese and
+Japanese, which put no spaces between words, by their characters. The editor's length line counts
+the same way and says "characters" instead of "words" when the post's Chinese and Japanese
+characters outnumber its other words.
 The `reading_minutes` column that the index and the post page read is the same count in SQL
 (`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
 `tests/integration/blog.integration.test.ts` checks that they agree.
@@ -657,9 +760,11 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 A signed-in person may comment on a live post; an operator reads every comment before anyone else
 does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
 opened from the blog list's "More actions" menu) are built, and the website's post page shows
-the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, no
-section when there is none, and the page still renders when the comments API fails). The reader's
-form comes next ([#2028](https://github.com/spy4x/seed/issues/2028)).
+the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, and the
+page still renders when the comments API fails) and always a "Write a comment" link. The website
+has no session, so the link opens the app's page `/blog/:slug/comment`
+(`apps/spa/src/views/BlogCommentView.tsx`), which sends a signed-out reader to sign in and back.
+After Send it says that the comment waits for approval, never that it is published.
 
 - **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
   `pending`, and only `approved` comments are ever answered publicly.
@@ -676,9 +781,9 @@ form comes next ([#2028](https://github.com/spy4x/seed/issues/2028)).
   `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
   (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
   demo's admin may read the queue but not moderate. The routes are served beside the blog
-  module's routes (`apps/api/index.ts`), not in `ADMIN_API_MODULES`, and the blog module's
-  `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
-  latter after a confirmation) on each comment, whose text is shown as plain text.
+  module's routes (`apps/api/routes/admin/mount.ts`), not in `ADMIN_API_MODULES`, and the blog
+  module's `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and
+  Remove (the latter after a confirmation) on each comment, whose text is shown as plain text.
 - A deleted post or person takes their comments with them.
 
 ## Demo and development

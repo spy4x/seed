@@ -16,6 +16,11 @@ when:
   - event: cron
     cron: image-scan
 
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
 variables:
   - &kaniko
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
@@ -92,7 +97,7 @@ steps:
     <<: *deno
     depends_on: [scan]
     commands:
-      - deno cache --frozen infra/scripts/osv-gate.ts || { sleep 10; deno cache --frozen infra/scripts/osv-gate.ts; } || { sleep 30; deno cache --frozen infra/scripts/osv-gate.ts; }
+      - timeout 300 deno cache --frozen infra/scripts/osv-gate.ts || { sleep 10; timeout 300 deno cache --frozen infra/scripts/osv-gate.ts; } || { sleep 30; timeout 300 deno cache --frozen infra/scripts/osv-gate.ts; }
       - deno run --frozen --allow-read infra/scripts/osv-gate.ts image-scan/*.json
 
   audit:

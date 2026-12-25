@@ -1,5 +1,5 @@
 import { type } from "arktype"
-import { createKeysetCursorCodec, KeysetCursorError } from "@spy4x/platform/keyset-cursor"
+import { createListCursor } from "@server/cursors/list-cursor.ts"
 import { NotificationError, type NotificationPageKey } from "@domain/notifications"
 
 /** Signs and verifies the paging cursors of a person's inbox. */
@@ -20,23 +20,15 @@ const pageKeySchema = type({ "id": /^[1-9][0-9]{0,18}$/, "+": "reject" })
  * @throws {TokenError} When the cookie secret is shorter than 32 printable characters.
  */
 export async function createNotificationCursor(cookieSecret: string): Promise<NotificationCursor> {
-  const codec = await createKeysetCursorCodec({
+  const cursor = await createListCursor({
     secret: cookieSecret,
     purpose: "notifications.inbox",
     scope: ["userId"],
     pageKey: pageKeySchema,
+    invalid: () => new NotificationError("INVALID_CURSOR", "Notification cursor is invalid"),
   })
   return {
-    encode: (userId, pageKey) => codec.encode(pageKey, { userId }),
-    async decode(cursor, userId) {
-      try {
-        return await codec.decode(cursor, { userId })
-      } catch (error) {
-        if (error instanceof KeysetCursorError) {
-          throw new NotificationError("INVALID_CURSOR", "Notification cursor is invalid")
-        }
-        throw error
-      }
-    },
+    encode: (userId, pageKey) => cursor.encode(pageKey, { userId }),
+    decode: (c, userId) => cursor.decode(c, { userId }),
   }
 }

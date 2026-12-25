@@ -12,7 +12,7 @@ describe("the repository's test count", () => {
   it("counts the .test.ts and .test.tsx files of the apps and libraries", () => {
     expect(countTestFiles([
       `apps/api/routes/notes.test.ts`,
-      `libs/ui/notes.test.tsx`,
+      `libs/ui/notes/notes.test.tsx`,
       `apps/mpa/site.test.ts`,
       `apps/api/routes/notes.ts`,
     ])).toBe(3)

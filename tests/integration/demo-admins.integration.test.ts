@@ -96,6 +96,26 @@ Deno.test("the reset seeds the visitors' administrator with its published passwo
   })
 })
 
+Deno.test("a reset that stopped before its last step leaves the demo to be seeded again", async () => {
+  await withSchema(async (sql) => {
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: DEMO_ADMINS }, DAY)
+    expect(await isDemoSeeded(sql, DAY, BOTH)).toBe(true)
+
+    // The population exists, but the marker, written last, does not: the reset died part-way.
+    await sql`DELETE FROM demo_seeds`
+    expect(await isDemoSeeded(sql, DAY, BOTH)).toBe(false)
+
+    // A marker of another day's seed is no marker for this day.
+    await sql`INSERT INTO demo_seeds (data_seed) VALUES (${demoDataSeed(DAY) + 1})`
+    expect(await isDemoSeeded(sql, DAY, BOTH)).toBe(false)
+
+    // A reset writes its day's marker twice without error, and the demo counts as seeded.
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: DEMO_ADMINS }, DAY)
+    expect(await isDemoSeeded(sql, DAY, BOTH)).toBe(true)
+    expect(await sql`SELECT 1 FROM demo_seeds`).toHaveLength(1)
+  })
+})
+
 Deno.test("the visitors' administrator's session cookie works on the admin host only", async () => {
   await withAdmins(async (sql) => {
     await signUpVisitor(sql, "visitor@example.net")
@@ -264,8 +284,9 @@ Deno.test("what a visitor can start with a seeded address between the wipe and t
 
     await createAdmin(db, sql, PEPPER, PASSWORD)
     expect(await seedDemo(db, sql, options)).toBe(true)
+    await sql`INSERT INTO demo_seeds (data_seed) VALUES (${options.dataSeed})`
 
-    // The day's population and the private administrator are there, so the worker is done.
+    // The day's population, the private administrator and the marker are there: the worker is done.
     expect(await isDemoSeeded(sql, DAY, { privateAdmin: true, publicAdmin: false })).toBe(true)
     const owners = await sql<{ userId: number }[]>`
       SELECT user_id FROM auth_keys WHERE method = 'password' AND subject IN ${

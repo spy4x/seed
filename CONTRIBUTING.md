@@ -1,15 +1,13 @@
 # Contributing
 
-## Rules
-
-- keep changes small
-- prefer Deno stdlib
-- money as ints, enums start at 1
-- no secrets in repo
-
-## Workflow
-
-1. read README + docs
-2. open/update issues
-3. implement in small PRs
-4. run checks: `deno task check`
+- Read [AGENTS.md](AGENTS.md) first: its rules hold for people and agents alike.
+  [docs/handoff.md](docs/handoff.md) holds the conventions and traps, and
+  [docs/README.md](docs/README.md) lists every doc.
+- Small tasks carry the label
+  [good first agent task](https://github.com/spy4x/seed/labels/good%20first%20agent%20task).
+- Propose a task with the
+  ["Agent task" template](https://github.com/spy4x/seed/issues/new?template=agent-task.md). A
+  maintainer adds the label once its checks are clear.
+- One task per small pull request. `deno task check` passes, and the pull request links its issue.
+- No secrets in the repository.
+- Only the owner merges pull requests from outside.

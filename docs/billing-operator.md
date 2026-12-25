@@ -95,6 +95,9 @@ keeps both actions hidden until it can rule out that account. The panel calls th
   the rows that open Stripe (card, invoices). Once the gift ends, the tab offers checkout again.
   A checkout asked for anyway, from a stale page or over the API, is refused with 409
   `GIFTED_PLAN`, and the owner's trial stays unused.
+- A gift does not stop a checkout the owner already opened: the gift is checked only when the
+  checkout is opened. If they then pay, the group has the gift and a subscription Stripe charges.
+  The operator cancels the subscription or ends the gift. This is a known rare case, accepted.
 - Both actions write the audit log, a retry with the same key acts once, a duplicate sent while the
   first try is still running is refused, and an operator who owns or belongs to the group is
   refused, as for the actions above. The write itself reads the operator's role, block and

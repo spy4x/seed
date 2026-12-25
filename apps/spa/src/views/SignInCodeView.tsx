@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks"
-import { useLocation, useSearch } from "wouter-preact"
+import { useLocation } from "wouter-preact"
+import { useQuery } from "../state/query.ts"
 import {
   MAILED_CODE_COOLDOWN_SECONDS,
   SIGN_IN_CODE_MESSAGES,
   SignInCodeScreen,
-} from "@ui/sign-in-code-screen.tsx"
-import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
-import { GUEST_PATHS } from "@ui/guest-screens.tsx"
+} from "@ui/auth/sign-in-code-screen.tsx"
+import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"
+import { GUEST_PATHS } from "@ui/auth/guest-screens.tsx"
 import {
   afterSignIn,
   afterSignUp,
@@ -15,7 +16,7 @@ import {
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import {
   cancelSignInCode,
   type CodeRequestAnswer,
@@ -38,6 +39,7 @@ import {
   sentCodeFor,
 } from "../state/sign-in-code.ts"
 import { lastSignIn } from "../state/last-sign-in.ts"
+import { approvalIn, useApprovalReturn } from "../state/approval-return.ts"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
@@ -45,8 +47,8 @@ import { emailStore } from "../state/email.ts"
 import { notesOn } from "../modules.ts"
 import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import { BOT_CHECK_ACTIONS } from "@domain/identity"
-import { useAppText } from "@ui/i18n.ts"
-import { type Message, messageText } from "@ui/message.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { type Message, messageText } from "@ui/shell/message.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /**
@@ -101,7 +103,7 @@ export function isProofReturn(next: string): boolean {
  */
 export function SignInCodeView() {
   const [, navigate] = useLocation()
-  const next = readNext(new URLSearchParams(useSearch()), homePath(notesOn()))
+  const next = readNext(useQuery(), homePath(notesOn()))
   const t = useAppText()
   const [sent, setSent] = useState(readSentCode)
   const [email, setEmail] = useState(() => takeHandedOffAddress() ?? sent?.email ?? "")
@@ -114,7 +116,10 @@ export function SignInCodeView() {
   const [resending, setResending] = useState(false)
   const session = sessionState.value
   const guest = isGuestSession(session.user)
-  const signedIn = session.user !== null && !session.isMfaRequired && !guest
+  const signedIn = useApprovalReturn(
+    next,
+    session.user !== null && !session.isMfaRequired && !guest,
+  )
   // The profile's proof button: a code to the account's own proven address, back to `next`.
   const proving = signedIn && next !== null && isProofReturn(next)
   const status = emailStore.status.value
@@ -208,18 +213,22 @@ export function SignInCodeView() {
       // What the sign-in page says next time: the code is no linked method that the app's own
       // check after sign-in would find.
       lastSignIn.remember("link", answer.email)
+      // An app's approval belongs to this page, not to the code: a page opened later without it
+      // would finish the same waiting code and land on an approval nobody asked for there.
+      const to = approvalIn(next) ? next : answer.next
       location.href = answer.secondFactorPending
-        ? withNext(SCREEN_PATHS.oneTimeCode, answer.next)
+        ? withNext(SCREEN_PATHS.oneTimeCode, to)
         : guest && answer.created
-        ? answer.next ?? GUEST_PATHS.keep
+        ? to ?? GUEST_PATHS.keep
         : answer.created
-        ? afterSignUp(answer.next, signUpMode.value === `invite`)
-        : afterSignIn(answer.next)
+        ? afterSignUp(to, signUpMode.value === `invite`)
+        : afterSignIn(to)
       return
     }
     setChecking(false)
-    if ("guestTaken" in result) navigate(GUEST_PATHS.keepTaken, { replace: true })
-    else if (result.dead) setDead(true)
+    if ("guestTaken" in result) {
+      navigate(withNext(GUEST_PATHS.keepTaken, approvalIn(next)), { replace: true })
+    } else if (result.dead) setDead(true)
     else setCodeError(codeFailureMessage(result, SIGN_IN_CODE_MESSAGES.checkFailed))
   }
 

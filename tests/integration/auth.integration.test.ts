@@ -144,8 +144,9 @@ function buildApp(signIn: SignIn) {
     return ok ? c.json({ success: true }) : c.json({ error: "OTP already disabled" }, 400)
   })
   app.post("/password/change", signIn.auth.isAuthenticated2FA, async (c) => {
-    const { password, newPassword } = await c.req.json()
-    const ok = await signIn.changePassword(c, c.get("auth")!, password, newPassword)
+    const { password, newPassword, signOutOthers } = await c.req.json()
+    const auth = c.get("auth")!
+    const ok = await signIn.changePassword(c, auth, password, newPassword, signOutOthers)
     return ok ? c.json({ success: true }) : c.json({ error: "Invalid password" }, 400)
   })
 
@@ -651,11 +652,21 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       expect(body.qrcode).toContain("<svg")
       expect(body.secret).toMatch(/^[A-Z2-7]{32}$/)
       secret = body.secret
-      const again = await (await enrolling.request("POST", "/totp/start")).json()
-      expect(again.secret).toBe(secret)
       const [user] = await sql<{ mfa: number }[]>`SELECT mfa FROM users`
       expect(user.mfa).toBe(UserMFAStatus.CONFIGURATION_NOT_FINISHED)
     })
+
+    await t.step(
+      "a second start gives a new secret, and a code for the first is refused",
+      async () => {
+        const again = await (await enrolling.request("POST", "/totp/start")).json()
+        expect(again.secret).toMatch(/^[A-Z2-7]{32}$/)
+        expect(again.secret).not.toBe(secret)
+        const first = totpCode(secret, Date.now())
+        expect((await enrolling.request("POST", "/totp/finish", { otp: first })).status).toBe(400)
+        secret = again.secret
+      },
+    )
 
     await t.step("a wrong code does not finish enrolment", async () => {
       const wrong = totpCode(secret, Date.now() + 10 * 60_000)
@@ -788,6 +799,162 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       `
       expect(untouched.secondFactor).toBe(SecondFactorStatus.Pending)
       expect((await enrolling.request("POST", "/totp/disconnect")).status).toBe(400)
+    })
+  })
+})
+
+const FIRST_PASSWORD = "Passw0rd!"
+const NEXT_PASSWORD = "N3w-Passw0rd!"
+
+/** A signed-in account with a proven address and a started, unfinished authenticator set-up. */
+async function startedSetUp(sql: postgres.Sql, signIn: SignIn, email: string) {
+  const client = buildApp(signIn)
+  const signedUp = await client.request("POST", "/sign-up", { email, password: FIRST_PASSWORD })
+  expect(signedUp.status).toBe(200)
+  const { id } = await signedUp.json() as { id: number }
+  const [key] = await sql<{ id: number }[]>`SELECT id FROM auth_keys WHERE subject = ${email}`
+  await new AppDbBase({ sql }).authStore.proveKey(key.id, new Date())
+  const { secret } = await (await client.request("POST", "/totp/start")).json()
+  return { client, id, email, secret: secret as string }
+}
+
+type SetUp = Awaited<ReturnType<typeof startedSetUp>>
+
+/** The account's `users.mfa` and its `user_totp` rows. */
+async function secondFactorOf(sql: postgres.Sql, userId: number) {
+  const [user] = await sql<{ mfa: number }[]>`SELECT mfa FROM users WHERE id = ${userId}`
+  const rows = await sql<{ secret: string; confirmed: boolean; step: number | null }[]>`
+    SELECT secret, confirmed_at IS NOT NULL AS confirmed, last_accepted_step AS step
+    FROM user_totp WHERE user_id = ${userId}
+  `
+  return { mfa: user.mfa, rows: [...rows] }
+}
+
+/** Every way an account with a password gets another one, each leaving `NEXT_PASSWORD`. */
+const NEW_PASSWORDS: {
+  name: string
+  give: (sql: postgres.Sql, signIn: SignIn, account: SetUp) => Promise<void>
+}[] = [
+  {
+    name: "a reset",
+    give: async (sql, signIn, { email }) => {
+      const issued = (await issuePasswordReset(new AppDbBase({ sql }).authStore, email))!
+      expect(await signIn.resetPassword(email, issued.code, NEXT_PASSWORD)).toBe(true)
+    },
+  },
+  ...[true, false].map((signOutOthers) => ({
+    name: `a password change that ${signOutOthers ? "ends" : "keeps"} the other sessions`,
+    give: async (_sql: postgres.Sql, _signIn: SignIn, { client }: SetUp) => {
+      const body = { password: FIRST_PASSWORD, newPassword: NEXT_PASSWORD, signOutOthers }
+      expect((await client.request("POST", "/password/change", body)).status).toBe(200)
+    },
+  })),
+]
+
+Deno.test("a new password ends an unfinished authenticator set-up and keeps a finished one", async (t) => {
+  await withSchema(async (sql) => {
+    const signIn = buildSignIn(sql)
+    for (const [index, { name, give }] of NEW_PASSWORDS.entries()) {
+      await t.step(`${name} ends an unfinished set-up`, async () => {
+        const account = await startedSetUp(sql, signIn, `unfinished-${index}@example.com`)
+
+        await give(sql, signIn, account)
+
+        expect(await secondFactorOf(sql, account.id)).toEqual({
+          mfa: UserMFAStatus.NOT_CONFIGURED,
+          rows: [],
+        })
+        // A reset signs this client out; a change leaves it signed in.
+        const { client } = account
+        if ((await client.request("GET", "/me")).status === 401) {
+          const login = { login: account.email, password: NEXT_PASSWORD }
+          expect((await client.request("POST", "/sign-in", login)).status).toBe(200)
+        }
+        const old = totpCode(account.secret, Date.now())
+        expect((await client.request("POST", "/totp/finish", { otp: old })).status).toBe(400)
+        const again = await (await client.request("POST", "/totp/start")).json()
+        expect(again.error).toBe(null)
+        expect(again.secret).not.toBe(account.secret)
+      })
+
+      await t.step(`${name} keeps a finished set-up`, async () => {
+        const account = await startedSetUp(sql, signIn, `finished-${index}@example.com`)
+        const otp = totpCode(account.secret, Date.now())
+        const finished = await account.client.request("POST", "/totp/finish", { otp })
+        expect(finished.status).toBe(200)
+        const before = await secondFactorOf(sql, account.id)
+        expect(before).toEqual({
+          mfa: UserMFAStatus.CONFIGURED,
+          rows: [{ secret: account.secret, confirmed: true, step: expect.any(Number) }],
+        })
+
+        await give(sql, signIn, account)
+
+        expect(await secondFactorOf(sql, account.id)).toEqual(before)
+        const login = { login: account.email, password: NEXT_PASSWORD }
+        expect((await buildApp(signIn).request("POST", "/sign-in", login)).status).toBe(202)
+      })
+    }
+  })
+})
+
+Deno.test("finishing a set-up whose secret was replaced meanwhile changes nothing", async () => {
+  await withSchema(async (sql) => {
+    const signIn = buildSignIn(sql)
+    const { id, secret } = await startedSetUp(sql, signIn, "replaced@example.com")
+    const { userTotp } = new AppDbBase({ sql })
+    const newer = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+    expect(await userTotp.savePending(id, newer)).toBe(true)
+
+    expect(await userTotp.confirm(id, secret, 1)).toBe(false)
+
+    const pending = { secret: newer, confirmed: false, step: null }
+    expect((await secondFactorOf(sql, id)).rows).toEqual([pending])
+    expect(await userTotp.confirm(id, newer, 1)).toBe(true)
+  })
+})
+
+Deno.test("starting, finishing and disconnecting wait for the user's row before the enrolment's", async (t) => {
+  await withSchema(async (sql) => {
+    const signIn = buildSignIn(sql)
+    const { client, id, secret } = await startedSetUp(sql, signIn, "ordered@example.com")
+
+    /**
+     * Runs `call` while another transaction holds the user's row, as a reset does. That
+     * transaction must still get the enrolment's row, or the two would wait for each other.
+     */
+    async function whileUserIsLocked(path: string, body?: unknown): Promise<Response> {
+      const { running } = await sql.begin(async (tx) => {
+        await tx`SELECT 1 FROM users WHERE id = ${id} FOR UPDATE`
+        const running = client.request("POST", path, body)
+        const deadline = Date.now() + 30_000
+        while (
+          !(await sql`
+            SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+          `).length
+        ) {
+          if (Date.now() > deadline) throw new Error(`${path} never waited for the user's row`)
+          await new Promise((resolve) => setTimeout(resolve, 25))
+        }
+        const free = await tx`SELECT 1 FROM user_totp WHERE user_id = ${id} FOR UPDATE SKIP LOCKED`
+        expect(free).toHaveLength(1)
+        return { running }
+      })
+      return await running
+    }
+
+    let current = secret
+    await t.step("starting", async () => {
+      current = (await (await whileUserIsLocked("/totp/start")).json()).secret
+      expect(current).not.toBe(secret)
+    })
+    await t.step("finishing", async () => {
+      const otp = totpCode(current, Date.now())
+      expect((await whileUserIsLocked("/totp/finish", { otp })).status).toBe(200)
+    })
+    await t.step("disconnecting", async () => {
+      expect((await whileUserIsLocked("/totp/disconnect")).status).toBe(200)
     })
   })
 })

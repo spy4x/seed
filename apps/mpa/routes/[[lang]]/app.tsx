@@ -9,7 +9,7 @@ import { PageHero } from "@spy4x/preact-ui/page-hero"
 import { Steps } from "@spy4x/preact-ui/steps"
 import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { SITE_NAME, STORE_LINKS } from "../../brand.ts"
 import { Band } from "../../components/band.tsx"
 import {

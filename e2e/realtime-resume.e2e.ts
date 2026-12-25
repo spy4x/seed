@@ -104,8 +104,7 @@ test.describe("realtime when the app returns", () => {
       // The app goes to the background and the phone drops the connection. The network stays
       // down long enough that the reconnect delay has grown well past what the test waits for.
       await setVisibility(page, "hidden")
-      await page.context().setOffline(true)
-      await dropSockets()
+      await dropThenGoOffline(page, dropSockets)
       const behindItsBack = await page.request.post(`${apiBase}/api/groups`, {
         headers,
         data: { id: uuidV7(), name: "Made while away" },

@@ -130,6 +130,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "C’est le compte administrateur de la démo. Connectez-vous plutôt avec lui dans le panneau d’administration.",
   "Reason.DEMO_REFUSED": "Le compte administrateur de la démo publique ne peut pas faire ça.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Cette personne n’a pas d’adresse e-mail confirmée à laquelle répondre.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Impossible d’envoyer la réponse. Copiez le texte, rechargez la page et réessayez.",
   "Reason.FEEDBACK_NOT_FOUND": "Ce retour n’existe plus.",
   "Reason.FEEDBACK_RATE_LIMITED":
     "Vous avez envoyé beaucoup de retours aujourd’hui. Réessayez demain.",
@@ -187,6 +191,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Cet article de blog est déjà publié.",
   "Reason.NOT_AUTOMATIC":
     "Ce canal ne publie pas tout seul. Activez d’abord « Publier automatiquement ».",
+  "Reason.NOT_READABLE": "Les chiffres de ce canal ne peuvent pas être lus.",
   "Reason.NOT_PUBLISHED": "Ce n’est pas publié.",
   "Reason.NOT_SCHEDULED": "Cet article de blog n’est pas programmé.",
   "Reason.NO_SUBSCRIPTION": "Ce groupe n’a pas d’abonnement.",
@@ -232,12 +237,15 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "Ce jeton était déjà révoqué.",
   "Reason.TOKEN_INVALID": "Ce jeton est manquant, révoqué ou expiré.",
   "Reason.TOKEN_NOT_FOUND": "Ce jeton n’existe plus.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Ces identifiants n’existent plus.",
   "Reason.TOKEN_SCOPE": "Ce jeton n’a pas l’autorisation de faire cela.",
   "Reason.TOO_MANY": "La limite est atteinte. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_CHANNELS":
     "Il n’y a plus de place pour d’autres canaux. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_LINKS": "Il n’y a plus de place pour d’autres liens. Retirez-en un d’abord.",
   "Reason.TOO_MANY_TOKENS": "Il n’y a plus de place pour d’autres jetons. Révoquez-en un d’abord.",
+  "Reason.TOO_MANY_CREDENTIALS":
+    "Il n’y a plus de place pour d’autres identifiants. Supprimez-en d’abord.",
   "Reason.TOO_SOON": "Vous l’avez demandé il y a moins d’un jour. Réessayez demain.",
   "Reason.FILES_OFF":
     "Les fichiers ne sont pas configurés sur ce serveur : impossible d’envoyer ou de télécharger quoi que ce soit.",
@@ -258,12 +266,16 @@ export default {
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
   "Reason.VIDEO_ALREADY_SENT":
     "Un canal a déjà envoyé cette vidéo, elle ne peut donc plus être retirée.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Des modifications de la vidéo de cet article sont demandées. Envoyez une nouvelle version ou annulez la demande, puis approuvez.",
   "Reason.VIDEO_CUT_CHANGED":
     "Une nouvelle version est arrivée depuis que vous avez regardé celle-ci. Regardez la nouvelle, puis approuvez-la.",
   "Reason.VIDEO_NOT_APPROVED":
     "Cette vidéo est un brouillon, il n’y a donc pas d’approbation à retirer.",
   "Reason.VIDEO_NOT_DRAFT":
     "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Cette version n’a pas de relecture, ses coupes ne peuvent donc pas être modifiées ici. Renvoyez la vidéo avec sa relecture.",
   "Reason.VIDEO_NOT_FOUND":
     "Cet article n’a pas encore de vidéo de ce type. Envoyez-en une d’abord.",
   "Reason.expired": "Ce lien a expiré.",

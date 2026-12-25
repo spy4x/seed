@@ -149,6 +149,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "هذا حساب المسؤول في العرض التجريبي. سجّل الدخول به في لوحة الإدارة بدلًا من هنا.",
   "Reason.DEMO_REFUSED": "لا يستطيع حساب المسؤول في العرض العام القيام بهذا.",
+  "Reason.FEEDBACK_NO_ADDRESS": "ليس لدى هذا الشخص بريد إلكتروني مؤكَّد يمكن الرد عليه.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "تعذّر إرسال الرد. انسخ النص وأعد تحميل الصفحة ثم حاول مرة أخرى.",
   "Reason.FEEDBACK_NOT_FOUND": "هذه الملاحظات لم تعد موجودة.",
   "Reason.FEEDBACK_RATE_LIMITED": "أرسلت الكثير من الملاحظات اليوم. حاول مرة أخرى غدًا.",
   "Reason.FILE_CONTENT": "محتوى هذا الملف لا يطابق نوعه.",
@@ -194,6 +197,7 @@ export default {
   "Reason.NOTIFICATION_NOT_FOUND": "هذا الإشعار لم يعد موجودًا.",
   "Reason.NOT_DRAFT_OR_SCHEDULED": "هذا المقال منشور بالفعل.",
   "Reason.NOT_AUTOMATIC": "هذه القناة لا تنشر من تلقاء نفسها. فعّل «النشر تلقائيًا» أولًا.",
+  "Reason.NOT_READABLE": "لا يمكن قراءة أرقام هذه القناة.",
   "Reason.NOT_PUBLISHED": "هذا غير منشور.",
   "Reason.NOT_SCHEDULED": "هذا المقال غير مجدول للنشر.",
   "Reason.NO_SUBSCRIPTION": "ليس لهذه المجموعة اشتراك.",
@@ -233,11 +237,13 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "تم إلغاء هذا الرمز من قبل.",
   "Reason.TOKEN_INVALID": "هذا الرمز المميز مفقود أو ملغى أو منتهي الصلاحية.",
   "Reason.TOKEN_NOT_FOUND": "هذا الرمز المميز لم يعد موجودًا.",
+  "Reason.CREDENTIALS_NOT_FOUND": "بيانات الاعتماد هذه لم تعد موجودة.",
   "Reason.TOKEN_SCOPE": "هذا الرمز المميز لا يملك صلاحية القيام بذلك.",
   "Reason.TOO_MANY": "لا مكان لإضافة المزيد. احذف عنصرًا أولًا.",
   "Reason.TOO_MANY_CHANNELS": "لا مكان لقنوات أخرى. احذف قناة أولًا.",
   "Reason.TOO_MANY_LINKS": "لا مكان لروابط أخرى. أزل رابطًا أولًا.",
   "Reason.TOO_MANY_TOKENS": "لا مكان لرموز مميزة أخرى. ألغِ رمزًا أولًا.",
+  "Reason.TOO_MANY_CREDENTIALS": "لا مكان لبيانات اعتماد أخرى. احذف بعضها أولًا.",
   "Reason.TOO_SOON": "طلبت هذا منذ أقل من يوم. حاول مرة أخرى غدًا.",
   "Reason.FILES_OFF": "الملفات غير مُفعّلة على هذا الخادم، لذا لا يمكن رفع الملفات أو تنزيلها.",
   "Reason.TRACKING_OFF": "روابط التتبع تحتاج إلى عنوان الموقع.",
@@ -253,10 +259,14 @@ export default {
   "Reason.USER_NOT_ACTIVE": "هذا الحساب غير نشط.",
   "Reason.VERSION_CONFLICT": "عدّل شخص آخر هذا المحتوى. أعد التحميل لترى تعديلاته.",
   "Reason.VIDEO_ALREADY_SENT": "أرسلت قناة هذا الفيديو بالفعل، لذا لا يمكن سحبه.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "طُلبت تعديلات على فيديو هذا المنشور. أرسل نسخة جديدة أو ألغِ الطلب، ثم وافق.",
   "Reason.VIDEO_CUT_CHANGED":
     "وصلت نسخة جديدة بعد أن شاهدت هذه النسخة. شاهد النسخة الجديدة ثم وافق عليها.",
   "Reason.VIDEO_NOT_APPROVED": "هذا الفيديو مسودة، فلا توجد موافقة لسحبها.",
   "Reason.VIDEO_NOT_DRAFT": "تمت الموافقة على هذا الفيديو أو نشره. ارفع نسخة جديدة لتغيير نصه.",
+  "Reason.VIDEO_NO_REVIEW":
+    "لا توجد مراجعة لهذه النسخة، لذا لا يمكن تعديل مقاطعها هنا. أرسل الفيديو مجددًا مع مراجعته.",
   "Reason.VIDEO_NOT_FOUND": "لا يحتوي هذا المنشور على فيديو من هذا النوع بعد. ارفع واحدًا أولًا.",
   "Reason.expired": "انتهت صلاحية هذا الرابط.",
   "Reason.invalid": "هذا الرابط غير صالح.",

@@ -19,7 +19,7 @@ to exactly one lane.
 | Lane  | Kinds                                                                                  |
 | ----- | -------------------------------------------------------------------------------------- |
 | Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                          |
-| Bulk  | the newsletter send, the data export build, the import read and commit, the blog share-results read, the blog video send, the referral rewards and the outbox clean-up (`BULK_JOB_KINDS`) |
+| Bulk  | the newsletter send, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards and the outbox clean-up (`BULK_JOB_KINDS`) |
 | Main  | every other job, and every group change                                                |
 
 The bulk jobs run one at a time among themselves, so an import's read still comes before its

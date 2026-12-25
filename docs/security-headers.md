@@ -95,9 +95,14 @@ refused `eval`.
 
 ## The API's policy
 
-The API answers JSON and no page, so it sends the library's default policy with nothing added, the
-same as the MPA's below. `createApiApp` in `apps/api/app.ts` mounts the headers before every route,
-so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through untouched.
+The API answers JSON, so it sends the library's default policy with nothing added, the same as the
+MPA's below. `createApiApp` in `apps/api/app.ts` mounts the headers before every route, so a
+refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through untouched.
+
+Its one page, `/authorize` (`apps/api/routes/mcp-oauth.ts`), brings a policy of its own: no script,
+inline styles, fonts and images from its own origin, and no frame around it. It names no
+`form-action`, because a browser holds the redirect after a submitted form to that list too, and
+approving an app ends in a redirect to that app.
 
 ## The MPA's policy
 
@@ -119,7 +124,9 @@ A post's cover and the images in its body are `https:` addresses wherever the op
 ([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page keeps
 `img-src 'self' data:`. The MPA's images, any response whose `Content-Type` is `image/*`, send
 `Cross-Origin-Resource-Policy: cross-origin`, so a feed reader on another origin can show the
-images of the RSS feed.
+images of the RSS feed. An image uploaded from the editor is
+served by the website itself, at `/blog/images/<id>/<file>`, so `'self'` covers it on every page
+([Images in a post](blog.md#images-in-a-post)).
 
 No page has an inline script: the script that wakes a page's islands is a file from the site's own
 origin, so `'self'` covers it. The pricing page's form posts to the MPA, which redirects to the
