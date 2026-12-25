@@ -16,6 +16,7 @@ import {
   type BlogVideoErrorCode,
   buildPostVideoEditList,
   channelListsPost,
+  POST_VIDEO_THUMBNAIL_CANDIDATES,
   type PostVideoApproval,
   type PostVideoAsset,
   type PostVideoChanges,
@@ -26,6 +27,7 @@ import {
   type PostVideoSend,
   PostVideoSendStatus,
   PostVideoStatus,
+  type PostVideoThumbnailCandidate,
   type PostVideoType,
 } from "@domain/blog"
 import type { Language } from "@domain/identity"
@@ -161,6 +163,20 @@ export interface PostVideoSendRows {
     actor: BlogActor,
   ): Promise<PostVideoDetail | Refused>
   /**
+   * Points the thumbnail at the object of candidate `name`, unless it already is that one. An
+   * approved cut becomes a draft again, as in {@link replaceAsset}. `stored` says whether the
+   * store still has the object. Answers `null` when the cut has no such candidate or the store
+   * lost it; refuses `VIDEO_NOT_FOUND`, `VIDEO_CUT_CHANGED`, or `VIDEO_ALREADY_SENT`.
+   */
+  chooseThumbnail(
+    postId: string,
+    kind: PostVideoKind,
+    name: PostVideoThumbnailCandidate,
+    cutVersion: number,
+    stored: (key: string) => Promise<boolean>,
+    actor: BlogActor,
+  ): Promise<PostVideoDetail | Refused | null>
+  /**
    * Marks every queued send of video `videoId` withdrawn: a new cut needs a new approval. A send
    * a run marked as attempted stays: the channel may have it already.
    */
@@ -260,7 +276,7 @@ export function postVideoSendRows(
         SELECT id, post_id, kind, content_type, size, status, cut_version, approved_at,
           approved_by_name, created_at, updated_at, title, description, chapters, review,
           changes_requested, publish_at, captions_key IS NOT NULL AS captions,
-          thumbnail_key IS NOT NULL AS thumbnail
+          thumbnail_key, thumbnail_candidates
         FROM post_videos WHERE post_id = ${postId} ORDER BY kind
       `
       const sends = await sql<SendRow[]>`
@@ -434,6 +450,34 @@ export function postVideoSendRows(
       return await detail(postId, kind)
     },
 
+    async chooseThumbnail(postId, kind, name, cutVersion, stored, actor) {
+      const video = await lockVideo(postId, kind)
+      if (!video) return { refused: `VIDEO_NOT_FOUND` }
+      if (video.cutVersion !== cutVersion) return { refused: `VIDEO_CUT_CHANGED` }
+      if (video.status === PostVideoStatus.PUBLISHED || await sentThisCut(video)) {
+        return { refused: `VIDEO_ALREADY_SENT` }
+      }
+      const [{ key, chosen }] = await sql<{ key: string | null; chosen: string | null }[]>`
+        SELECT thumbnail_candidates->>${name}::text AS key, thumbnail_key AS chosen
+        FROM post_videos WHERE id = ${video.id}
+      `
+      if (key === null) return null
+      if (key === chosen) return await detail(postId, kind)
+      if (!await stored(key)) return null
+      if (video.status === PostVideoStatus.APPROVED) await unapprove(video)
+      await sql`
+        UPDATE post_videos SET thumbnail_key = ${key}, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${video.id}
+      `
+      await audit(BLOG_VIDEO_AUDIT_KINDS.thumbnailReplaced, actor, postId, {
+        slug: video.slug,
+        kind,
+        cutVersion: video.cutVersion,
+        name,
+      })
+      return await detail(postId, kind)
+    },
+
     async withdrawQueued(videoId) {
       await sql`
         UPDATE post_video_sends SET status = ${PostVideoSendStatus.WITHDRAWN},
@@ -561,7 +605,8 @@ interface VideoDetailRow {
   changesRequested: PostVideoDetail[`changesRequested`]
   publishAt: Date | null
   captions: boolean
-  thumbnail: boolean
+  thumbnailKey: string | null
+  thumbnailCandidates: Record<string, string> | null
 }
 
 interface SendRow {
@@ -631,7 +676,11 @@ function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {
     changesRequested: row.changesRequested,
     publishAt: row.publishAt?.toISOString() ?? null,
     captions: row.captions,
-    thumbnail: row.thumbnail,
+    thumbnail: row.thumbnailKey !== null,
+    thumbnailCandidates: POST_VIDEO_THUMBNAIL_CANDIDATES.flatMap((name) => {
+      const key = row.thumbnailCandidates?.[name]
+      return key ? [{ name, chosen: key === row.thumbnailKey }] : []
+    }),
     sends: sends.map((s): PostVideoSend => ({
       id: s.id,
       channelId: s.channelId,

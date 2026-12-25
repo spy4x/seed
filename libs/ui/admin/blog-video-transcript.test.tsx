@@ -87,6 +87,7 @@ const video: PostVideoDetail = {
   captions: false,
   changesRequested: null,
   thumbnail: false,
+  thumbnailCandidates: [],
   sends: [],
 }
 

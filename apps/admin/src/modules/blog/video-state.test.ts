@@ -34,6 +34,7 @@ const draft: PostVideoDetail = {
   publishAt: null,
   captions: false,
   thumbnail: false,
+  thumbnailCandidates: [],
   sends: [],
 }
 const approved: PostVideoDetail = {
