@@ -7,7 +7,7 @@ import { OnThisPage } from "@spy4x/preact-ui/on-this-page"
 import { PageHero } from "@spy4x/preact-ui/page-hero"
 import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { Band } from "../../components/band.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
 import {
@@ -34,6 +34,7 @@ import {
   spaLinks,
   TRY_ENTRY,
   TRY_REL,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { type Site, useSite } from "../../use-site.tsx"
 import { define } from "../../utils.ts"
@@ -42,7 +43,7 @@ import { define } from "../../utils.ts"
  * The day this page's feature list or wording last changed: the hero's "Updated" line and the
  * sitemap's `lastmod`. Change it with them.
  */
-export const FEATURES_UPDATED = `2026-12-03`
+export const FEATURES_UPDATED = `2026-12-25`
 
 /** The page's title and description in the language of `t`. */
 export function featuresHead(t: Translator<string>): { title: string; description: string } {
@@ -85,9 +86,10 @@ function faqItems(t: Translator<string>) {
   }))
 }
 
-/** The page's structured data: the software, its questions, and the page's place. */
+/** The page's structured data: the page, the software, its author, the questions and the trail. */
 function featuresJsonLd(site: Site, origin: string): unknown[] {
   return [
+    webPageJsonLd(origin, site.language, `/features`, featuresHead(site.t), FEATURES_UPDATED),
     softwareJsonLd(origin, {
       featureList: tiers(site).flatMap((tier) => tier.features.map((feature) => feature.nav)),
     }),

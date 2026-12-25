@@ -181,6 +181,28 @@ export enum AuthAuditEventType {
    * database when the view's row goes, once per view. On the person; `identifier` is `operator:<id>`.
    */
   VIEW_AS_ENDED = 50,
+  /**
+   * The person approved an app: an OAuth client that may use the API in one of their groups.
+   * `identifier` names the approval as a token row names its token.
+   */
+  APP_APPROVED = 51,
+  /**
+   * An approval of an app ended, with the reason in `identifier`: every way that ends a personal
+   * token, or the app revoked it, one of its codes or refresh tokens was used twice, or a newer
+   * approval replaced it.
+   */
+  APP_REVOKED = 52,
+  /**
+   * The person created app credentials. `identifier` is `<client id> name=<name>`: never the
+   * secret or its digest.
+   */
+  APP_CREDENTIALS_CREATED = 53,
+  /**
+   * App credentials were deleted, by the person or by an operator, whom `identifier` then names:
+   * `<client id> reason=<owner|operator:id> name=<name>`. Each approval that ended with them has
+   * its own {@link APP_REVOKED} row.
+   */
+  APP_CREDENTIALS_DELETED = 54,
 }
 
 export const authAuditBaseSchema = type({
@@ -228,6 +250,10 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL,
     AuthAuditEventType.VIEW_AS_STARTED,
     AuthAuditEventType.VIEW_AS_ENDED,
+    AuthAuditEventType.APP_APPROVED,
+    AuthAuditEventType.APP_REVOKED,
+    AuthAuditEventType.APP_CREDENTIALS_CREATED,
+    AuthAuditEventType.APP_CREDENTIALS_DELETED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

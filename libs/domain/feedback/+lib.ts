@@ -15,7 +15,7 @@ import type { FieldError, FieldErrors } from "@spy4x/validation"
 
 // #region Limits
 // Each matches its column in migrations `2027_01_26_0002_feedback.sql` and
-// `2027_01_27_0002_feedback_replies.sql`.
+// `2027_02_01_0001_feedback_replies.sql`.
 
 /**
  * The longest message, a person's or an operator's reply, counted in characters after trimming, as
@@ -235,7 +235,7 @@ export function parseFeedback(input: FeedbackSendRequest): FeedbackFields {
 
 // #region Audit
 // Every operator change writes one `audit_events` row on the operator, with the item as its
-// entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 /** The `audit_events.entity_type` of a feedback item. */
 export const FEEDBACK_ENTITY = `feedback`

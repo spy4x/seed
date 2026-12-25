@@ -69,6 +69,32 @@ product's first pull request:
 4. Remove or replace what belongs to Seed's own website and its author:
    [the checklist](start-a-product.md).
 
+A product must not have a page of its own at `/authorize`, `/token` or `/revoke` on the app's host:
+the proxies send those to the API, for apps that connect over OAuth
+(`libs/platform/oauth-paths.ts`).
+
+## The GitHub browser workflow
+
+Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and
+`runtimes` on GitHub
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product runs them on Woodpecker
+with nothing to change. The workflow's seventh job, `shell-tests`, has no Woodpecker step: it runs
+`infra/scripts/*.test.sh`, the tests of Seed's own merge scripts, and fails when there is none.
+Choose what happens to `.github/workflows/browser.yml`:
+
+- **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
+  `infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts` and
+  `infra/scripts/shell-tests.sh`, and list the five in `.seed/skip`. In `infra/scripts/test.ts`,
+  delete the group that holds `browser-plan.test.ts` and the workflow's test, and the
+  `browser-plan.test.ts` line in the `ignore` list above it. Nothing then runs a
+  `infra/scripts/*.test.sh`, though the test guard still accepts one. Left in place with GitHub
+  Actions enabled, the workflow runs the other six steps a second time, and a private repository
+  pays for the minutes.
+- **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
+  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml` and in
+  `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
+  protection.
+
 ## Take Seed's changes
 
 Each sync is one pull request in the product, on its own branch.
@@ -97,6 +123,9 @@ Each sync is one pull request in the product, on its own branch.
    ```sh
    deno task check
    ```
+
+   If a task fails with "The lockfile is out of date", because the product's dependencies differ
+   from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
 
 ## When the patch does not apply
 
@@ -130,10 +159,22 @@ content security policy must allow `https://challenges.cloudflare.com` in `scrip
 sign-in screen adds the library's `Turnstile` widget (`@spy4x/preact-ui/turnstile`; on the
 website, its `turnstileField`) to it, or that form is refused once the keys are set.
 
+The sync that brings the feature folders moves every file of `libs/ui`. Before it, a product
+adds the new path beside each `libs/ui` entry in `.seed/skip`: with only one of the two, the patch
+deletes the old file or adds the new one. After it, it removes the old entries, fixes the imports in
+its own files and moves its own screens into feature folders.
+
 A product's own personal-token API routes go into one list,
 `apps/api/features/token-api-resources.ts` ([Adding routes for a
 product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip
 the file.
+
+## Seed's agent skills
+
+A product keeps Seed's skills in `.claude/skills/` for features, admin pages, syncs and deploys.
+Syncs bring Seed's later changes to them. Put your own skills in folders of their own there. A
+skill you rewrite or delete goes into `.seed/skip`. `recapture-shots` is for Seed's own pictures:
+edit it if you keep their recorders, else delete it, and list it in `.seed/skip` either way.
 
 ## Give back to Seed
 

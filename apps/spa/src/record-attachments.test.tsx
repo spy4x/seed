@@ -11,7 +11,7 @@ import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import type { Attachment } from "@domain/attachments"
-import { attachButtonId, RecordAttachments } from "@ui/record-attachments.tsx"
+import { attachButtonId, RecordAttachments } from "@ui/shell/record-attachments.tsx"
 import {
   type AttachmentCallPort,
   attachmentCalls,

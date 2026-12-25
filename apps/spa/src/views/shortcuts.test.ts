@@ -6,14 +6,14 @@ import {
   OVERVIEW_PATHS,
   SCREEN_PATHS,
   TAG_PATHS,
-} from "@ui/progressive.tsx"
-import { SHORTCUT_GROUPS } from "@ui/shortcuts.tsx"
+} from "@ui/shell/progressive.tsx"
+import { SHORTCUT_GROUPS } from "@ui/shell/shortcuts.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
-import { paletteCommands, type PaletteOption } from "@ui/palette-commands.ts"
+import { paletteCommands, type PaletteOption } from "@ui/shell/palette-commands.ts"
 import { GroupRole } from "@domain/groups"
-import { groupMenuActions } from "@ui/group-editor-screen.tsx"
+import { groupMenuActions } from "@ui/groups/group-editor-screen.tsx"
 import { pageCommands, readyActions, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 
 function rows(activityGroupId: string | null, onOverview = false) {
@@ -98,6 +98,20 @@ describe("SPA keyboard shortcuts", () => {
     const row = list.find((row) => row.keys === "f")!
     row.run!()
     expect([seen.feedback, seen.newNote, row.group]).toEqual([1, 0, SHORTCUT_GROUPS.general])
+  })
+
+  it("has no n, Undo or New note dialog keys when the group's plan lets no note be made", () => {
+    const ports = {
+      navigate: () => {},
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      openFeedback: () => {},
+    }
+    const keys = (newNote?: boolean) =>
+      spaShortcutRows({ ...ports, activityGroupId: null, newNote }).map((row) => row.keys)
+
+    const gone = ["n", "mod+z", "enter", "mod+enter"]
+    expect(keys().filter((key) => !keys(false).includes(key))).toEqual(gone)
   })
 
   it("opens the range picker with d and Customise with c while the overview is open", () => {

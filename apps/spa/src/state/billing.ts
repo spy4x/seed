@@ -12,8 +12,8 @@ import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { BILLING_MESSAGES } from "@ui/billing-screen.tsx"
-import type { ErrorAnswer, Message } from "@ui/message.ts"
+import { BILLING_MESSAGES } from "@ui/billing/billing-screen.tsx"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
 
 /** `apiFetch`, or a test's stand-in for it. */
 export type BillingFetch = <T>(url: string, init?: RequestInit) => Promise<ApiResult<T>>
@@ -28,6 +28,22 @@ const {
 
 function billingPath(groupId: string, action = ""): string {
   return `/api/groups/${encodeURIComponent(groupId)}/billing${action}`
+}
+
+/**
+ * The group's billing as the server has it now, or `null` when it cannot be read. For a question a
+ * copy could answer wrongly, such as whether one more note fits: nothing is kept on the device.
+ */
+export async function readBillingNow(
+  groupId: string,
+  fetch: BillingFetch = apiFetch,
+): Promise<GroupBilling | null> {
+  try {
+    const result = await fetch<{ billing: unknown }>(billingPath(groupId))
+    return result.ok ? readGroupBilling(result.data.billing) : null
+  } catch (_unreachable) {
+    return null
+  }
 }
 
 /**
@@ -176,3 +192,9 @@ export function createBillingStore(
 
 /** The app's billing store. */
 export const billingStore = createBillingStore(apiFetch, undefined, localReads)
+
+/**
+ * The billing `usePlanRefusals` reads for the selected group. A store holds one group, so sharing
+ * {@link billingStore} would blank the page of another group. Both keep one device copy per group.
+ */
+export const refusalsBillingStore = createBillingStore(apiFetch, undefined, localReads)

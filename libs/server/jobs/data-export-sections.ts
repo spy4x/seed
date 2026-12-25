@@ -227,12 +227,16 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY id`,
   },
   {
-    // The token itself is never stored; its hash is left out too.
+    // The token itself is never stored; its hash is left out too. A row with an OAuth client is the
+    // person's approval of it; the client's own tokens (`mcp_oauth`) are left out.
     name: `api_tokens`,
     columns: [
       `id`,
       `groupId`,
       `name`,
+      `oauthClientId`,
+      `oauthLoopback`,
+      `oauthClientName`,
       `access`,
       `createdAt`,
       `expiresAt`,
@@ -240,10 +244,19 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `revokedAt`,
     ],
     rows: (sql, userId) =>
-      sql`SELECT id, group_id, name,
+      sql`SELECT id, group_id, name, oauth_client_id, oauth_loopback, oauth_client_name,
         CASE access WHEN 1 THEN 'read' ELSE 'read and write' END AS access,
         created_at, expires_at, last_used_at, revoked_at
       FROM api_tokens WHERE user_id = ${userId}
+      ORDER BY created_at, id`,
+  },
+  {
+    // Whether the secret's digest is there is all a digest could say, so it is left out.
+    name: `app_credentials`,
+    columns: [`id`, `name`, `redirectUri`, `createdAt`],
+    rows: (sql, userId) =>
+      sql`SELECT id, name, redirect_uri, created_at
+      FROM app_credentials WHERE user_id = ${userId}
       ORDER BY created_at, id`,
   },
   {
@@ -262,6 +275,18 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       JOIN group_members ON group_members.group_id = subscriptions.group_id
         AND group_members.user_id = ${userId} AND group_members.role = 4
       ORDER BY subscriptions.group_id`,
+  },
+  {
+    // The operator's reason, notes and identity are left out.
+    name: `gifted_plans`,
+    columns: [`groupId`, `planId`, `givenAt`, `endsAt`, `endedAt`],
+    rows: (sql, userId) =>
+      sql`SELECT billing_gifts.group_id, billing_gifts.plan_id, billing_gifts.given_at,
+        billing_gifts.ends_at, billing_gifts.ended_at
+      FROM billing_gifts
+      JOIN group_members ON group_members.group_id = billing_gifts.group_id
+        AND group_members.user_id = ${userId} AND group_members.role = 4
+      ORDER BY billing_gifts.given_at, billing_gifts.id`,
   },
   {
     // The unsubscribe key is left out: it is a secret.

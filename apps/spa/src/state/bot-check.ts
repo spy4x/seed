@@ -11,7 +11,12 @@ import { signal } from "@preact/signals"
 import type { TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { BOT_CHECK_FIELD, type BotCheckAction } from "@domain/identity"
-import { type ErrorAnswer, fieldMessage, type KeyedMessage, messageText } from "@ui/message.ts"
+import {
+  type ErrorAnswer,
+  fieldMessage,
+  type KeyedMessage,
+  messageText,
+} from "@ui/shell/message.ts"
 import { themeStore } from "./theme.ts"
 
 /** The site key; empty while the bot check is off. */

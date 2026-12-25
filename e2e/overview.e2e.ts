@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures/stack.ts"
 import { expectTabStaysIn, gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { PRODUCT_NAME } from "../libs/ui/brand.ts"
+import { PRODUCT_NAME } from "../libs/ui/shell/brand.ts"
 
 /**
  * The group overview: the rail's first link opens the selected group's overview, a widget

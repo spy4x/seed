@@ -72,7 +72,7 @@ export default {
   "SubscribeForm.sending": "送信中…",
   "SubscribeForm.submit": "購読する",
   "SubscribeForm.botCheckHandoff":
-    "あと一歩です。下の確認が完了したら、もう一度「購読する」を押してください。",
+    "あと一歩です。下の確認が完了すると、このページが自動的に登録を送信します。何も起こらない場合は「購読する」を押してください。",
   "SubscribeForm.botCheckRefused": "人間であることを確認してから、もう一度お試しください。",
   "SubscribeForm.botCheckNoScript":
     "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
@@ -160,7 +160,7 @@ export default {
   "HomeStatus.billing": "Stripeによるメンバー単位の課金と無料トライアル",
   "HomeStatus.account":
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
-  "HomeStatus.tokens": "個人用APIトークン",
+  "HomeStatus.tokens": "個人用APIトークンと、ClaudeやGeminiなどのAIアシスタントの接続",
   "HomeStatus.realtime": "リアルタイム更新、オフラインアプリ、Webプッシュ",
   "HomeStatus.digest": "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフ",
   "HomeStatus.telegram": "Telegramボット：チャットへの通知と、1ファイルで書ける独自コマンド",
@@ -231,7 +231,7 @@ export default {
   "HomeFeatures.websiteTitle": "公開用Webサイト",
   "HomeFeatures.websiteLink": "Webサイトに含まれるもの",
   "HomeFeatures.websiteText":
-    "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
+    "このサイトがその例です。トップページ、料金ページ、法務ページ、コメントを自分で承認してから公開できるブログ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
     "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
@@ -464,6 +464,8 @@ export default {
   "FeatureSignIn.fact1": "パスワードはWeb CryptoのPBKDF2-SHA-256でハッシュ化（デフォルトで60万回）",
   "FeatureSignIn.fact2": "署名付きのセッションCookieと、すべてのログインイベントの監査ログ",
   "FeatureSignIn.fact3": "個人用APIトークンは鍵付きハッシュとしてのみ保存",
+  "FeatureSignIn.mcp":
+    "MCPエンドポイント<code>/api/v1/mcp</code>：ClaudeやGeminiを1つのグループに対して承認し、いつでも取り消せます。<guide>設定方法を見る</guide>",
   "FeatureSignIn.fact4": "パスキー：保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効",
   "FeatureSignIn.fact5":
     "メールのログインコード：8文字のコードでログインも登録もでき、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存",
@@ -673,7 +675,7 @@ export default {
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
-    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
+    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、オペレーターの承認後に記事の下に表示されるコメント、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、エディターからアップロードする画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
   "FeatureWebsite.fact5": "連絡先リンクは管理画面で設定し、フッターと構造化データに表示",
   "FeatureWebsite.fact6":
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
@@ -791,7 +793,7 @@ export default {
   "AdminTour.newsletterText": "購読者と配信済みの内容。リストはCSVでエクスポート。",
   "AdminTour.blog": "ブログ",
   "AdminTour.blogText":
-    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。",
+    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。読者のコメントは承認するまで非公開。",
   "AdminTour.contactLinks": "連絡先",
   "AdminTour.contactLinksText": "サイトのフッターに載せる連絡先を、デプロイなしで変更。",
   "AdminTour.feedback": "フィードバック",
@@ -808,7 +810,7 @@ export default {
   "AdminTour.system": "システム",
   "AdminTour.systemText": "データベース、キャッシュ、ジョブキュー、バックアップの状態。",
   "AdminTour.tokens": "APIトークン",
-  "AdminTour.tokensText": "すべてのAPIトークンと、その持ち主、最終使用日時。",
+  "AdminTour.tokensText": "すべてのAPIトークンと承認済みアプリ、その持ち主、最終使用日時。",
   "AdminTour.operator": "オペレーター",
   "AdminTour.operatorText":
     "日々のサポート：ユーザーの検索、セッションの終了、パスワード再設定メールの送信、グループの管理。",
@@ -1053,6 +1055,7 @@ export default {
   "Blog.morePosts": "ほかの記事",
   "Blog.comments": "コメント",
   "Blog.commentByNobody": "読者",
+  "Blog.writeComment": "コメントを書く",
   "Blog.breadcrumb": "パンくずリスト",
   "PostFigure.noScript":
     "記事の数値で表示しています。自分の数値で試すにはJavaScriptを有効にしてください。",

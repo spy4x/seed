@@ -1,7 +1,7 @@
 /**
  * The parts `createSignIn` (`sign-in.ts`) builds once and hands every flow file beside it, such as
  * `sign-up.ts` and `totp.ts`: the database, the hasher, the session cookie and managers, and the
- * checks more than one flow runs.
+ * checks more than one flow runs. Beside them, a step that more than one flow file takes.
  *
  * @module
  */
@@ -22,6 +22,14 @@ import type { AppDbBase } from "./db-base.ts"
 import type { GuestOperations } from "./guest-sign-in.ts"
 import type { OAuthOperations } from "./oauth-sign-in.ts"
 import type { AppAuthState, SignInOptions } from "./sign-in.ts"
+
+/**
+ * Ends an authenticator set-up of `userId` that is not finished, inside `tx`, which holds the
+ * user's row (`lockUser`). A new password calls it; a finished set-up stays as it is.
+ */
+export async function dropUnfinishedTotp(tx: AppDbBase, userId: number): Promise<void> {
+  if (await tx.userTotp.removePending(userId)) await tx.user.clearSecondFactor(userId)
+}
 
 /** What `createSignIn` hands each flow file of its own parts. */
 export interface SignInParts {
@@ -48,10 +56,10 @@ export interface SignInParts {
   hasSecondFactor(user: User): boolean
   /** Records that a session was used, without making the caller wait. */
   touchSession(sessionId: number, userId: number): void
-  /** What `secondFactorFor` answers for the auth user's `users` row. */
+  /** What `secondFactorFor` answers for the auth user's `users` row, read over `over`. */
   secondFactorFrom(
     decide: (user: User | null) => SecondFactorStatus,
-  ): (authUser: { id: number }) => Promise<SecondFactorStatus>
+  ): (over: AppDbBase, authUser: { id: number }) => Promise<SecondFactorStatus>
   /** The package's password provider, by address, with the sign-in's hasher. */
   passwordsOver(
     options: Pick<PasswordSignInOptions, "store" | "sessions"> & Partial<PasswordSignInOptions>,

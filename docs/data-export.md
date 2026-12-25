@@ -63,7 +63,11 @@ It holds only what is about the person or made by them, never another person's d
 - what they did in their groups, without the details that can name other people;
 - invitations they sent (without the invited address) and accepted;
 - their notifications, and their API tokens without the token or its hash;
+- the OAuth clients they approved, listed with the API tokens under the client's id, without the
+  client's own tokens;
 - the subscriptions of groups they own;
+- the plans an operator gave those groups free: the plan, when it was given, when it ends and when
+  it ended, never the operator, the reason or the note;
 - their newsletter subscriptions, without the unsubscribe key;
 - the imports they started in groups they still belong to: the file's name and size and what
   the import saved, never the file or its rows;

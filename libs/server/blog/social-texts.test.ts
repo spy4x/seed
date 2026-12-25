@@ -55,6 +55,10 @@ describe(`channelText`, () => {
     expect(channelText(`newsletter`, POST, ORIGIN, null)).toMatch(/neun-sprachen$/)
   })
 
+  it(`gives a YouTube channel the LinkedIn text`, () => {
+    expect(channelText(`youtube`, POST, ORIGIN, null)).toBe(socialTexts(POST, ORIGIN).linkedin)
+  })
+
   it(`gives no text to a channel that copies the post or takes only a title and a link`, () => {
     for (const kind of [`devto`, `hashnode`, `reddit`, `hackernews`] as const) {
       expect(channelText(kind, POST, ORIGIN, `x`)).toBe(null)

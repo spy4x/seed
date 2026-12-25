@@ -114,7 +114,7 @@ caps, the clean-up, the admin's files list and the data export take every kind f
 3. **The list.** Add it to `attachmentKinds` in `libs/server/attachments/registry.ts`.
 4. **The page.** The note's section and its store take any kind. Build a store from the kind's
    prefix and record field (`apps/spa/src/state/attachments.ts`), and draw `RecordAttachments`
-   (`libs/ui/record-attachments.tsx`) with the kind's hook and wording:
+   (`libs/ui/shell/record-attachments.tsx`) with the kind's hook and wording:
 
    ```tsx
    const receiptsStore = createAttachmentsStore(

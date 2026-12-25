@@ -9,7 +9,7 @@ import {
   restoreWhileReachable,
 } from "./notes.ts"
 import { languages } from "../i18n.ts"
-import { messageText } from "@ui/message.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const groupId = "g-1"
 

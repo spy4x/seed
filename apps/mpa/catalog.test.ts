@@ -499,7 +499,46 @@ describe("an item page", () => {
     const { get, asked } = catalogSite(catalogOn())
 
     expect((await get(`/jackets/..%2F..%2Fadmin%2Fx`)).status).toBe(404)
-    expect(asked).toEqual([`/api/catalog`])
+    expect(asked).toEqual([])
+  })
+
+  it("asks the API nothing for an address whose category cannot be a slug", async () => {
+    const { get, asked } = catalogSite(catalogOn())
+
+    expect((await get(`/wp_content/setup`)).status).toBe(404)
+    expect((await get(`/Jackets/zip-jacket`)).status).toBe(404)
+    expect(asked).toEqual([])
+  })
+
+  it("asks the API for the item alone when the address is slug-shaped but unknown", async () => {
+    const { get, asked } = catalogSite(catalogOn())
+
+    expect((await get(`/no-such-category/no-such-item`)).status).toBe(404)
+    expect(asked).toEqual([`/api/catalog/items/no-such-item`])
+  })
+
+  it("does not read the catalog for an item under another category", async () => {
+    const { get, asked } = catalogSite(catalogOn())
+
+    expect((await get(`/shirts/zip-jacket`)).status).toBe(404)
+    expect(asked).not.toContain(`/api/catalog`)
+  })
+
+  it("is the 404 page when the item exists but the catalog is off", async () => {
+    const { get } = catalogSite({
+      [`/api/catalog/items/zip-jacket`]: catalogOn()[`/api/catalog/items/zip-jacket`],
+    })
+
+    expect((await get(`/jackets/zip-jacket`)).status).toBe(404)
+  })
+
+  it("answers 502 with the error page when the item read fails", async () => {
+    const { get } = catalogSite({
+      ...catalogOn(),
+      [`/api/catalog/items/zip-jacket`]: () => Response.json({ items: 1 }),
+    })
+
+    expect((await quietly(() => get(`/jackets/zip-jacket`))).status).toBe(502)
   })
 
   it("lives at the address tracking links lead to by default", () => {
@@ -636,6 +675,7 @@ describe("the website's routes", () => {
     const expected: Record<string, string> = {
       "/blog/some-post": `./routes/[[lang]]/blog/[slug].tsx`,
       "/docs/catalog": `./routes/[[lang]]/docs/[slug].tsx`,
+      [`/blog/images/${COVER_ID}/widest.webp`]: `./routes/blog/images/[id]/[file].ts`,
       "/features/admin": `./routes/features/admin.ts`,
       "/features/realtime": `./routes/[[lang]]/features/[slug].tsx`,
       "/de/pricing": `./routes/[[lang]]/pricing.tsx`,

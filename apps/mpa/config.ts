@@ -1,4 +1,4 @@
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import { readIndexNowKey } from "@domain/blog"
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"

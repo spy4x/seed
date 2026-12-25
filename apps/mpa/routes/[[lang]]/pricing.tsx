@@ -20,12 +20,13 @@ import {
   spaLinks,
   TRY_ENTRY,
   TRY_REL,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { useSite } from "../../use-site.tsx"
 import { define } from "../../utils.ts"
 import type { Language } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /**
  * The day this page's prices or wording last changed: the hero's "Updated" line and the sitemap's
@@ -58,9 +59,10 @@ function faqItems(t: Translator<string>) {
   }))
 }
 
-/** The page's structured data: Seed as free software, its author, the questions and the trail. */
+/** The page's structured data: the page, Seed as free software, its author, the questions and the trail. */
 function pricingJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
   return [
+    webPageJsonLd(origin, language, `/pricing`, pricingHead(t), PRICING_UPDATED),
     softwareJsonLd(origin),
     PERSON_JSON_LD,
     faqPageJsonLd(faqItems(t)),

@@ -1,7 +1,7 @@
 import { computed, signal } from "@preact/signals"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { DEFAULT_TAG_COLOR, TAG_NAME_MAX_LENGTH, type TagColor } from "@domain/tags"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
@@ -45,7 +45,7 @@ export interface TagsDependencies {
 
 /**
  * What the store says went wrong, as keys of the `app` catalog: the screen shows each in the
- * person's language (`libs/ui/message.ts`).
+ * person's language (`libs/ui/shell/message.ts`).
  */
 export const TAG_MESSAGES = {
   nameRequired: `TagMessages.nameRequired`,

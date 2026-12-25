@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { adminBlogImageAddresses } from "@domain/blog"
 import { blogBodyLength, renderBlogBody, renderBlogPreview } from "./render.ts"
 
 /** The HTML chunks of a body, joined. */
@@ -66,6 +67,28 @@ describe(`renderBlogBody`, () => {
     expect(blogBodyLength(`word `.repeat(690))).toEqual({ words: 690, readingMinutes: 3 })
   })
 
+  it(`links a picture with alt text to its own file (#2322)`, () => {
+    const { segments } = renderBlogBody(`![Alt](/shots/palette-dark-800.webp)`)
+
+    expect(htmlOf(segments)).toMatch(
+      /<a href="\/shots\/palette-dark-800\.webp"[^>]*><img [^>]*src="\/shots\/palette-dark-800\.webp"[^>]*><\/a>/,
+    )
+  })
+
+  it(`keeps a picture inside the author's link as that one link`, () => {
+    const html = htmlOf(renderBlogBody(`[![Alt](/shots/a.webp)](/docs)`).segments)
+
+    expect(html.match(/<a [^>]*>/g)).toEqual([expect.stringContaining(`href="/docs"`)])
+    expect(html).toContain(`<img `)
+  })
+
+  it(`leaves a picture without alt text unlinked, as its link would have no name`, () => {
+    const html = htmlOf(renderBlogBody(`![](/shots/a.webp)`).segments)
+
+    expect(html).toContain(`<img `)
+    expect(html).not.toContain(`<a `)
+  })
+
   it(`counts an English body's words and a Chinese body's characters`, () => {
     expect(blogBodyLength(`one two three`).words).toBe(3)
     expect(blogBodyLength(`中文的句子在词语之间不加空格。`).words).toBe(15)
@@ -95,6 +118,27 @@ describe(`renderBlogBody`, () => {
 })
 
 describe(`renderBlogPreview`, () => {
+  it(`links a picture in a body that also holds an unusable tag line (#2322)`, () => {
+    const { segments, problems } = renderBlogPreview(`<Chart year=2026 />\n\n![Alt](/shots/a.webp)`)
+
+    expect(problems).toHaveLength(1)
+    expect(htmlOf(segments)).toMatch(/<a href="\/shots\/a\.webp"[^>]*><img [^>]*><\/a>/)
+  })
+
+  it(`leaves an uploaded picture no link to the website, and keeps the link an author wrote`, () => {
+    const id = `019a2f6c-0c00-7000-8000-00000000b001`
+    const picture = `![A > B](/blog/images/${id}/widest.webp)`
+    const { segments } = renderBlogPreview(`${picture}\n\n[${picture}](https://example.com/)`)
+
+    const html = adminBlogImageAddresses(htmlOf(segments))
+    const image = `<img src="/api/admin/blog/images/${id}" alt="A &gt; B" [^>]*>`
+    expect(html).toMatch(
+      new RegExp(
+        `^<p>${image}</p>\\s*<p><a href="https://example.com/"[^>]*>${image}</a></p>\\s*$`,
+      ),
+    )
+  })
+
   it(`puts a marker where each unusable tag sits and keeps every other tag's true line`, () => {
     const { segments, problems } = renderBlogPreview(
       `One.\n\n<Chart year=2026 />\n\nTwo.\n\n<CostCalculator />\n\n> <Chart />\n\nThree.\n`,

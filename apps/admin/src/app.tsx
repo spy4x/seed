@@ -16,9 +16,9 @@ import {
   adminPageTitle,
   AdminShell,
   AdminSignInScreen,
-} from "@ui/admin-frame.tsx"
-import { NotFoundScreen } from "@ui/not-found-screen.tsx"
-import { pageTitle } from "@ui/brand.ts"
+} from "@ui/admin/frame.tsx"
+import { NotFoundScreen } from "@ui/shell/not-found-screen.tsx"
+import { pageTitle } from "@ui/shell/brand.ts"
 import {
   type AdminStore,
   type DemoAdminCredentials,
@@ -50,8 +50,8 @@ import {
   type AdminSearchChoice,
   AdminSearchPalette,
   type AdminSearchPaletteProps,
-} from "@ui/admin-palette.tsx"
-import { adminPaletteCommands } from "@ui/admin-palette-commands.ts"
+} from "@ui/admin/palette.tsx"
+import { adminPaletteCommands } from "@ui/admin/palette-commands.ts"
 import { guardNavigate } from "@platform/leave.ts"
 import {
   type createSingleKeysSetting,
@@ -145,13 +145,12 @@ function Operator(
   // Until the list is read, every module's pages answer, so a link to one never bounces.
   const routed = moduleIds === null ? allModules : modules
   const { parser } = useRouter()
-  const found = routed.some((module) =>
-    module.routes.some((route) => matchRoute(parser, route.path, path)[0])
-  )
+  const found = routed.flatMap((module) => module.routes)
+    .find((route) => matchRoute(parser, route.path, path)[0])
   const title = !user || !hasAdminAccess(user)
     ? pageTitle(tag)
     : found
-    ? adminPageTitle(navItems, path, tag)
+    ? adminPageTitle(navItems, path, tag, found.title && t.t(found.title))
     : pageTitle(t.t(`AdminNotFound.title`), tag)
   useRouteAnnouncer({ path, title, keepPageFocus: true })
   // A new page starts at its top; the router keeps the old page's scroll, so a person opened from

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { TelegramLinkCodeResponse, TelegramStatusResponse } from "@domain/identity"
-import { TELEGRAM_FAILURES } from "@ui/profile-telegram.tsx"
+import { TELEGRAM_FAILURES } from "@ui/profile/profile-telegram.tsx"
 import { createTelegramStore, type TelegramHttp } from "./telegram.ts"
 
 const NOW = Date.parse(`2026-12-04T10:00:00.000Z`)

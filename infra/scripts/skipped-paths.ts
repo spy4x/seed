@@ -11,6 +11,8 @@ export const SKIPPED_PATHS: RegExp[] = [
   /(^|[\\/])(node_modules|dist|build|\.gradle|\.vite|\.volumes|\.git)([\\/]|$)/,
   // Playwright's results and reports; e2e-local.sh also copies its configuration into e2e/results.
   /(^|[\\/])(results|report|playwright-report)([\\/]|$)/,
+  // Tests make these under tests/ and remove them, maybe while another run walks the checkout.
+  /(^|[\\/])\.scratch-[^\\/]*([\\/]|$)/,
 ]
 
 /** Whether a walker skips `path`, a folder or a file inside one of the skipped folders. */

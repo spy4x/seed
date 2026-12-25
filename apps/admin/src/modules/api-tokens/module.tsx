@@ -8,34 +8,41 @@ import {
   type AdminApiTokenFilter,
   adminApiTokenFilterQuery,
   parseAdminApiTokenFilter,
+  parseAdminPage,
 } from "@domain/api-tokens"
 import {
   ADMIN_API_TOKENS_PATH,
+  ADMIN_APP_CREDENTIALS_PATH,
   ADMIN_BLOG_UPLOAD_TOKENS_PATH,
   ADMIN_OPERATOR_TOKENS_PATH,
   AdminApiTokensScreen,
-} from "@ui/admin-api-tokens-screen.tsx"
+} from "@ui/admin/api-tokens-screen.tsx"
+import { AdminAppCredentialsScreen } from "@ui/admin/app-credentials.tsx"
 import {
   ADMIN_OPERATOR_TOKEN_NEW_PATH,
   AdminOperatorTokenNewScreen,
   AdminOperatorTokensScreen,
   operatorTokenRoles,
-} from "@ui/admin-operator-tokens.tsx"
+} from "@ui/admin/operator-tokens.tsx"
 import {
   ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH,
   AdminBlogUploadTokenNewScreen,
   AdminBlogUploadTokensScreen,
-} from "@ui/admin-blog-upload-tokens.tsx"
-import { AdminPersonWeeklyDigest } from "@ui/admin-person-weekly-digest.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/blog-upload-tokens.tsx"
+import { AdminPersonWeeklyDigest } from "@ui/admin/person-weekly-digest.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import {
   AdminPersonDevicesPanel,
   AdminPersonNotificationsPanel,
   AdminPersonTokensPanel,
-} from "@ui/admin-api-tokens-tabs.tsx"
+} from "@ui/admin/api-tokens-tabs.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type ApiTokensState, createApiTokensState } from "./state.ts"
 import { createUploadTokensState, type UploadTokensState } from "./upload-tokens-state.ts"
+import {
+  type AdminAppCredentialsState,
+  createAdminAppCredentialsState,
+} from "./app-credentials-state.ts"
 import { createOperatorTokensState, type OperatorTokensState } from "./operator-tokens-state.ts"
 
 /** One state per signed-in session: a new session starts with nothing read. */
@@ -339,12 +346,59 @@ function OperatorTokenNewView({ context }: { context: AdminContext }): JSX.Eleme
   )
 }
 
+/** One app-credentials state per signed-in session, like the API tokens' own. */
+const appStates = new WeakMap<AdminContext, AdminAppCredentialsState>()
+
+function appCredentialsState(context: AdminContext): AdminAppCredentialsState {
+  let state = appStates.get(context)
+  if (!state) {
+    state = createAdminAppCredentialsState(context.request, context.toasts)
+    appStates.set(context, state)
+  }
+  return state
+}
+
+/** The app credentials page. Its page number lives in the address, as the tokens page's does. */
+function AppCredentialsView({ context }: { context: AdminContext }): JSX.Element {
+  const state = appCredentialsState(context)
+  const page = parseAdminPage(new URLSearchParams(useSearch()))
+  const { list, lastPage, pending, error } = state.list.value
+  const address = (page: number) =>
+    page > 1 ? `${ADMIN_APP_CREDENTIALS_PATH}?page=${page}` : ADMIN_APP_CREDENTIALS_PATH
+  useEffect(() => {
+    void state.load(page)
+  }, [page])
+  useEffect(() => () => state.closeConfirm(), [])
+  useEffect(() => {
+    if (lastPage !== null) context.navigate(address(lastPage), { replace: true })
+  }, [lastPage])
+  return (
+    <AdminAppCredentialsScreen
+      list={list}
+      pending={pending}
+      error={error}
+      operatorId={context.operator.id}
+      onPage={(page) => context.navigate(address(page))}
+      confirm={state.confirm.value}
+      onAsk={state.ask}
+      onCloseConfirm={state.closeConfirm}
+      onConfirm={() => void state.confirmDelete()}
+      navigate={context.navigate}
+    />
+  )
+}
+
 /** API tokens across people, and a person's tokens, push devices and notifications. */
 export const apiTokensModule: AdminModule = {
   id: `api-tokens`,
   nav: { name: `AdminNav.apiTokens`, href: ADMIN_API_TOKENS_PATH, Icon: IconKey },
   routes: [
     { path: ADMIN_API_TOKENS_PATH, View: ApiTokensView },
+    {
+      path: ADMIN_APP_CREDENTIALS_PATH,
+      title: `AdminAppCredentials.title`,
+      View: AppCredentialsView,
+    },
     { path: ADMIN_BLOG_UPLOAD_TOKENS_PATH, View: UploadTokensView },
     { path: ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH, View: UploadTokenNewView },
     { path: ADMIN_OPERATOR_TOKENS_PATH, View: OperatorTokensView },

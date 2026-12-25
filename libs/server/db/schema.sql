@@ -756,22 +756,40 @@ CREATE INDEX idx_notifications_unread_created_at ON notifications (created_at) W
 -- never expires. `last_used_at` is written at most every few minutes. Revoking sets `revoked_at`
 -- (migration 2026_10_30_0001_api_token_hardening.sql), so the next request with the token is refused
 -- and can still be audited; the worker deletes the row 30 days later. The row goes with its owner
--- and with its group.
+-- and with its group. A row with `oauth_client_id` instead of a hash is the person's approval of an
+-- OAuth client (migration 2027_01_28_0001_api_token_oauth_client.sql). `oauth_loopback` says whether
+-- that client receives its code on the person's own device, so that nothing replaces the approval
+-- (migration 2027_01_28_0002_api_token_oauth_loopback.sql). `oauth_client_name` is the
+-- unchecked name the client gives itself (migration
+-- 2027_01_28_0004_api_token_oauth_client_name.sql).
 CREATE TABLE api_tokens (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     name VARCHAR(60) NOT NULL,
-    token_hash CHAR(64) NOT NULL,
+    token_hash CHAR(64),
     access INT2 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMPTZ,
     last_used_at TIMESTAMPTZ,
     revoked_at TIMESTAMPTZ,
+    oauth_client_id TEXT,
+    oauth_loopback BOOLEAN,
+    oauth_client_name VARCHAR(100),
     CONSTRAINT api_tokens_token_hash_key UNIQUE (token_hash),
     CONSTRAINT api_tokens_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
     CONSTRAINT api_tokens_access_check CHECK (access IN (1, 2)),
-    CONSTRAINT api_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$')
+    CONSTRAINT api_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT api_tokens_oauth_client_id_check
+        CHECK (length(oauth_client_id) BETWEEN 1 AND 2048),
+    CONSTRAINT api_tokens_credential_check
+        CHECK (num_nonnulls(token_hash, oauth_client_id) = 1),
+    CONSTRAINT api_tokens_oauth_expiry_check
+        CHECK (oauth_client_id IS NULL OR expires_at IS NOT NULL),
+    CONSTRAINT api_tokens_oauth_loopback_check
+        CHECK ((oauth_client_id IS NULL) = (oauth_loopback IS NULL)),
+    CONSTRAINT api_tokens_oauth_client_name_check
+        CHECK (oauth_client_name IS NULL OR oauth_client_id IS NOT NULL)
 );
 
 -- A person's list of tokens, newest first.
@@ -779,10 +797,28 @@ CREATE INDEX idx_api_tokens_user_id ON api_tokens (user_id, created_at DESC);
 -- The cascade from a deleted group.
 CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 
+-- #2570: credentials a person makes for an app that asks for a Client ID (`id`) and a Client secret,
+-- of which only the SHA-256 is kept. See migration 2027_01_28_0003_app_credentials.sql. They let the app ask
+-- for access; `api_tokens` holds what the person approved, naming the client in `oauth_client_id`.
+CREATE TABLE app_credentials (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(60) NOT NULL,
+    redirect_uri VARCHAR(2000) NOT NULL,
+    secret_hash CHAR(64) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT app_credentials_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
+    CONSTRAINT app_credentials_redirect_uri_check CHECK (redirect_uri ~* '^https:'),
+    CONSTRAINT app_credentials_secret_hash_check CHECK (secret_hash ~ '^[0-9a-f]{64}$')
+);
+
+-- A person's list of credentials, newest first.
+CREATE INDEX idx_app_credentials_user_id ON app_credentials (user_id, created_at DESC);
+
 -- The audit rows of an account: sign-in, sign-out, profile, sessions and personal API tokens. See
 -- migration 2026_01_26_0002_auth_profiles_audit.sql and, for the event types, the migrations that
--- widen the check (the last is 2027_01_19_0001_view_as_sessions.sql). `identifier` is plain
--- text with no foreign key, so a row outlives what it names.
+-- widen the check (the last is 2027_01_28_0003_app_credentials.sql). `identifier` is
+-- plain text with no foreign key, so a row outlives what it names.
 CREATE TABLE auth_audits (
     id SERIAL PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -794,7 +830,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -865,6 +901,13 @@ CREATE INDEX idx_note_tags_tag ON note_tags (tag_id);
 CREATE TABLE backup_status (
     target VARCHAR(32) PRIMARY KEY,
     succeeded_at TIMESTAMPTZ NOT NULL
+);
+
+-- #254: the public demo's reset writes one row, for the day's data seed, as its last step; the
+-- worker seeds again unless it exists. See migration 2027_01_29_0002_demo_seeds.sql.
+CREATE TABLE demo_seeds (
+    data_seed INTEGER PRIMARY KEY,
+    seeded_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- #196: one row per billing action an operator asked for, by the idempotency key the page made.
@@ -1528,8 +1571,8 @@ CREATE TABLE blog_channels (
     auto_post BOOLEAN DEFAULT false NOT NULL,
     CONSTRAINT blog_channels_utm_source_unique UNIQUE (utm_source),
     CONSTRAINT blog_channels_kind_check CHECK (kind IN (
-        'devto', 'telegram', 'mastodon', 'bluesky', 'hashnode', 'linkedin', 'x', 'reddit',
-        'hackernews', 'newsletter', 'other'
+        'devto', 'telegram', 'mastodon', 'bluesky', 'hashnode', 'linkedin', 'youtube', 'x',
+        'reddit', 'hackernews', 'newsletter', 'other'
     )),
     CONSTRAINT blog_channels_name_check CHECK (length(btrim(name)) >= 1),
     CONSTRAINT blog_channels_address_check CHECK (length(btrim(address)) >= 1),
@@ -2050,7 +2093,7 @@ CREATE INDEX idx_feedback_done_by ON feedback (done_by) WHERE done_by IS NOT NUL
 -- request sent twice stores one reply. `message` is stored trimmed. `sent_at` is set by the mail job
 -- once the mail went out; NULL while it has not. The row goes with the feedback, and so with the
 -- account of the person who sent it; the operator column outlives the operator. See migration
--- 2027_01_27_0002_feedback_replies.sql.
+-- 2027_02_01_0001_feedback_replies.sql.
 CREATE TABLE feedback_replies (
     id UUID PRIMARY KEY,
     feedback_id UUID NOT NULL REFERENCES feedback(id) ON DELETE CASCADE,
@@ -2080,3 +2123,13 @@ CREATE TABLE IF NOT EXISTS mcp_oauth (
 );
 CREATE INDEX IF NOT EXISTS mcp_oauth_expiry ON mcp_oauth (expires_at);
 CREATE INDEX IF NOT EXISTS mcp_oauth_grant ON mcp_oauth (grant_id) WHERE grant_id IS NOT NULL;
+
+-- #418: an image an operator uploads from the blog editor, tied to no post: a body names it by
+-- address (`/blog/images/<id>/<file>`). Its id is its `images` row's. `created_by` has no foreign
+-- key, so the image outlives the operator and the demo's nightly wipe. See migration
+-- 2027_01_30_0001_blog_images.sql.
+CREATE TABLE blog_images (
+    id UUID PRIMARY KEY REFERENCES images (id) ON DELETE CASCADE,
+    created_by INT4 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);

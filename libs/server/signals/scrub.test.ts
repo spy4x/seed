@@ -9,6 +9,21 @@ Deno.test(`redacts e-mail addresses`, () => {
   expect(scrubText(`from ann.lee+x@mail.example.com today`)).toBe(`from <REDACTED:EMAIL> today`)
 })
 
+Deno.test(`leaves no tail of a webhook secret or restricted key`, () => {
+  for (const tail of [`+tail/x=`, `/tail`, `_tail`, `-tail`]) {
+    for (const start of [`whsec_`, `rk_live_`]) {
+      expect(scrubText(`secret=${start}abcdefgh12${tail}`)).toBe(`secret=<REDACTED:SECRET>`)
+    }
+    expect(scrubText(`got whsec_abcdefgh12${tail} here`)).toBe(`got <REDACTED:SECRET> here`)
+  }
+})
+
+Deno.test(`redacts every e-mail address of a joined list`, () => {
+  for (const joint of [`%2C`, `%20`, `+`, `-`, `_`, `,`]) {
+    expect(scrubText(`to=ann@example.com${joint}bob@example.org`)).not.toMatch(/ann|bob|example/)
+  }
+})
+
 Deno.test(`redacts IPv4 and IPv6 addresses, and leaves times and code alone`, () => {
   expect(scrubText(`client 203.0.113.7 refused`)).toBe(`client <REDACTED:IP> refused`)
   expect(scrubText(`from 2001:db8:85a3:0:0:8a2e:370:7334 now`)).toBe(`from <REDACTED:IP> now`)
@@ -78,6 +93,22 @@ Deno.test(`redacts GitHub, Stripe and Slack tokens by their prefix`, () => {
   for (const [text, expected] of cases) {
     expect(scrubText(text), text).toBe(expected)
     expect(scrubText(expected), text).toBe(expected)
+  }
+})
+
+Deno.test(`redacts Stripe's restricted keys and webhook secrets by their prefix`, () => {
+  for (const prefix of [`rk_live`, `rk_test`, `whsec`]) {
+    expect(scrubText(`failed for ${prefix}_${`a1B2`.repeat(5)} today`)).toBe(
+      `failed for <REDACTED:SECRET> today`,
+    )
+  }
+})
+
+Deno.test(`scrubs the longest log message in well under a second, whatever it repeats`, () => {
+  for (const part of [`key.`, `token-`, `a.`, `a@`, `eyJa.`, `a://b:c`]) {
+    const start = performance.now()
+    scrubText(part.repeat(4_096).slice(0, 4_096))
+    expect(performance.now() - start, part).toBeLessThan(1_000)
   }
 })
 

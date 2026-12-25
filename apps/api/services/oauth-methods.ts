@@ -48,7 +48,7 @@ export interface OAuthMethodsDeps {
   enabled: ReadonlyMap<OAuthProviderId, OAuthProviderConfig>
   sessions: SessionManager<AuthSessionRecord>
   sessionsOver(store: SessionStore<AuthSessionRecord>): SessionManager<AuthSessionRecord>
-  secondFactorAtSignUp(user: AuthUser): Promise<SecondFactorStatus>
+  secondFactorAtSignUp(tx: AppDbBase, user: AuthUser): Promise<SecondFactorStatus>
   cookie: SessionCookie
   clock: { now(): number }
   auditRow: AuditRowBuilder
@@ -181,7 +181,7 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
       const removed = await deps.signInWith(method.kind, {
         store: tx.authStore,
         sessions: deps.sessionsOver(tx.sessionStore),
-        secondFactorFor: deps.secondFactorAtSignUp,
+        secondFactorFor: (authUser) => deps.secondFactorAtSignUp(tx, authUser),
       }).disconnect(user.id, keyId)
       if (!removed) return UnlinkOutcome.NotFound
       await recordMethodChange(
