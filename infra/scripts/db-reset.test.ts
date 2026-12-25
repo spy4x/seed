@@ -1,6 +1,13 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { checkGuards, readProdDbName, ResetRefusedError, type ResetSteps, runReset } from "./db-reset.ts"
+import {
+  checkGuards,
+  readProdDbName,
+  ResetRefusedError,
+  type ResetSteps,
+  runReset,
+} from "./db-reset.ts"
+import { parseEnvValues } from "./env-file.ts"
 
 const DEV = {
   ENV: "dev",
@@ -83,6 +90,22 @@ Deno.test("refuses a database name that appears in .env.prod, without printing i
   expect(message).toBe("the database name matches production")
   expect(message).not.toContain("fixture_prod_db")
   expect(s.calls).toEqual([])
+})
+
+Deno.test("resets the database .env.example names while production's is app", async () => {
+  const example = parseEnvValues(
+    await Deno.readTextFile(new URL("../envs/.env.example", import.meta.url)),
+    ".env.example",
+  )
+  const env = {
+    ...example,
+    DB_HOST: "127.0.0.1",
+    AUTH_PEPPER: DEV.AUTH_PEPPER,
+    SEED_PASSWORD: DEV.SEED_PASSWORD,
+  }
+  const s = steps(true)
+  expect(await runReset(env, "DB_NAME=app\n", { yes: true }, s)).toBe(true)
+  expect(s.calls).toEqual(["recreate", "migrate", "seed", "restart"])
 })
 
 Deno.test("refuses when DB_NAME is not set", () => {

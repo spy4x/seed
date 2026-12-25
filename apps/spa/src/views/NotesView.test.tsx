@@ -195,6 +195,37 @@ describe("NotesView", () => {
       return history!
     }
 
+    it("reuses the notes while typing and searches changed notes immediately", async () => {
+      const saved = notesStore.notes.value
+      let reads = 0
+      try {
+        notesStore.notes.value = [{
+          ...saved[0],
+          get body() {
+            reads++
+            return "Milk"
+          },
+        }]
+        await mountAt("/notes?q=zebra")
+        const title = () => root!.querySelector("[data-e2e=note-item-title]")?.textContent
+        expect(title()).toBeUndefined()
+        const before = reads
+        const input = root!.querySelector<HTMLInputElement>("[data-e2e=notes-filter-bar] input")!
+        await act(() => {
+          input.value = "milk"
+          input.dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+        })
+        expect(title()).toBe("Plan")
+        expect(reads).toBe(before)
+        await act(() => {
+          notesStore.notes.value = saved
+        })
+        expect(title()).toBeUndefined()
+      } finally {
+        notesStore.notes.value = saved
+      }
+    })
+
     /** The sort menu's button, found by the order it names. */
     function sortButton(label: string): HTMLButtonElement {
       const button = [...root!.querySelectorAll("[data-e2e=notes-filter-bar] button")]

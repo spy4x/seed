@@ -1,7 +1,5 @@
 # Backups
 
-> Also on the website: [seedsaas.com/docs/backups](https://seedsaas.com/docs/backups).
-
 How to turn on the daily backup of the database, the web push keys and the file store, and what to
 do when it fails. If you back up with a tool of your own instead, read
 [Using your own backup tool](#using-your-own-backup-tool) for what it must save.
@@ -140,8 +138,8 @@ Rehearse a restore once, as
 [Restore from a backup](restore.md#from-a-copy-made-by-another-tool) says, so you know your copy
 can be read before you need it.
 
-The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your own tool an alert of its
-own, or a failed backup goes unnoticed.
+The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your
+own tool an alert of its own, or a failed backup goes unnoticed.
 
 ## Next
 

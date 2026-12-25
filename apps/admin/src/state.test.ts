@@ -16,7 +16,9 @@ import {
   adminHttp,
   type AdminStore,
   createAdminStore,
+  isDemoAdmin,
   operatorName,
+  readDemoAdmin,
   readOperatorEmail,
 } from "./state.ts"
 
@@ -323,6 +325,22 @@ it("names an operator with no name by their address, and Operator only without o
   const nameless = { ...operator, firstName: ``, lastName: `` }
   expect(operatorName(nameless, `olga@example.com`)).toBe(`olga@example.com`)
   expect(operatorName(nameless)).toBe(`Operator`)
+})
+
+it(`identifies only the published demo account and waits for the current operator's email`, () => {
+  const admin = { email: `demo@example.com`, password: `placeholder` }
+  expect(isDemoAdmin(undefined, null)).toBeUndefined()
+  expect(isDemoAdmin(null, null)).toBe(false)
+  expect(isDemoAdmin(admin, null)).toBeUndefined()
+  expect(isDemoAdmin(admin, `DEMO@example.com`)).toBe(true)
+  expect(isDemoAdmin(admin, `private@example.com`)).toBe(false)
+})
+
+it(`distinguishes an unavailable demo check from a private installation`, async () => {
+  const down = fakeApi({ fetch: () => Promise.reject(new TypeError(`Failed to fetch`)) })
+  expect(await readDemoAdmin(down.api.fetch)).toBeUndefined()
+  const off = fakeApi({ fetch: <T>() => Promise.resolve(ok({ admin: null } as T)) })
+  expect(await readDemoAdmin(off.api.fetch)).toBeNull()
 })
 
 it("reads the operator's address from the API, and none when the call fails", async () => {

@@ -125,3 +125,45 @@ Deno.test(`the database gets longer than the default 10 seconds to shut down`, a
   expect(grace).toMatch(/^\d+s$/)
   expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
 })
+
+const SOURCE_SERVICES = [`migrate`, `api`, `worker`, `spa`]
+const SOURCE_TARGETS = [`/app/apps`, `/app/libs`, `/app/i18n`, `/app/deno.jsonc`, `/app/deno.lock`]
+
+/** The container paths a service's `volumes` mount, in compose's short and long forms. */
+function targets(service: { volumes?: (string | { target: string })[] } | undefined): string[] {
+  return (service?.volumes ?? []).map((v) => typeof v === `string` ? v.split(`:`)[1] : v.target)
+}
+
+async function composeFile(name: string) {
+  const path = fromFileUrl(new URL(`../infra/compose/${name}`, import.meta.url))
+  return (parse(await Deno.readTextFile(path)) as {
+    services: Record<string, { volumes?: (string | { target: string })[] }>
+  }).services
+}
+
+Deno.test(`production runs the code in the image, not mounted host source`, async () => {
+  // A deploy copies new files to the server before it migrates, so a mounted checkout would run
+  // new code on the old schema after a stopped deploy (spy4x/seed#2159).
+  const shared = await composeFile(`compose.shared.yml`)
+  for (const name of SOURCE_SERVICES) {
+    expect(shared[name], name).toBeDefined()
+    expect(
+      targets(shared[name]).filter((target) => SOURCE_TARGETS.includes(target)),
+      `${name} mounts source in compose.shared.yml; mount it in compose.dev.yml only`,
+    ).toEqual([])
+  }
+})
+
+Deno.test(`development mounts the source into every service that runs it`, async () => {
+  const dev = await composeFile(`compose.dev.yml`)
+  for (const name of SOURCE_SERVICES) {
+    const wanted = SOURCE_TARGETS.filter((target) => name === `spa` || target !== `/app/i18n`)
+    expect(targets(dev[name]).sort(), name).toEqual(wanted.sort())
+  }
+})
+
+Deno.test(`the worker sets NOTES once`, async () => {
+  const environment = (await services()).worker?.environment
+  const names = (Array.isArray(environment) ? environment : []).map((line) => line.split(`=`)[0])
+  expect(names.filter((name) => name === `NOTES`)).toEqual([`NOTES`])
+})

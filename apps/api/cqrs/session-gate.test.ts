@@ -12,7 +12,7 @@ import { ATTACHMENT_TOKEN_MESSAGES } from "../features/attachments/token-resourc
 import { NOTE_TOKEN_MESSAGES } from "../features/notes/token-resource.ts"
 import { TAG_TOKEN_MESSAGES } from "../features/tags/token-resource.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
-import { assertSecondFactorSatisfied, createSessionGate } from "./session-gate.ts"
+import { assertSecondFactorSatisfied, createSessionGate, refuseViewOnly } from "./session-gate.ts"
 import { tokenMessagesOf, TokenNeed } from "./token-scope.ts"
 
 function actor(overrides: Partial<Actor> = {}): Actor {
@@ -388,5 +388,33 @@ describe("assertSecondFactorSatisfied", () => {
       expect(error).toBeInstanceOf(AccessError)
       expect((error as AccessError).code).toBe("MFA_REQUIRED")
     }
+  })
+})
+
+describe("refuseViewOnly", () => {
+  const viewing = actor({ viewAs: { operatorId: 7 } })
+
+  it("refuses a command from a view-as session with VIEW_ONLY, before its handler", async () => {
+    const commandBus = new CommandBus()
+    commandBus.use(refuseViewOnly)
+    let handled = false
+    commandBus.register(GuardedCommand, () => {
+      handled = true
+      return Promise.resolve("handled")
+    })
+
+    const refused = commandBus.execute(new GuardedCommand({ actor: viewing }))
+
+    await expect(refused).rejects.toThrow(AccessError)
+    await refused.catch((error) => expect(error.code).toBe("VIEW_ONLY"))
+    expect(handled).toBe(false)
+  })
+
+  it("lets a command from an ordinary session through", async () => {
+    const commandBus = new CommandBus()
+    commandBus.use(refuseViewOnly)
+    commandBus.register(GuardedCommand, () => Promise.resolve("handled"))
+
+    expect(await commandBus.execute(new GuardedCommand({ actor: actor() }))).toBe("handled")
   })
 })

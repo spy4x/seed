@@ -209,6 +209,49 @@ it(`shows a taken slug on the slug field`, async () => {
   expect(state.editor.value.errors).toEqual({ slug: `AdminBlogEditor.slugTaken` })
 })
 
+/** Saves with the server refusing, and returns the editor's errors. */
+async function refusedWith(error: Record<string, unknown>) {
+  const { state } = build((_path, init) =>
+    init?.method === `POST`
+      ? Promise.resolve(
+        { ok: false, status: 400, error: { status: 400, ...error } } as AdminApiResult<never>,
+      )
+      : undefined
+  )
+  await state.openPost(ID)
+  state.edit({ ...state.editor.value.value, title: `Mine` })
+  await state.save()
+  return state.editor.value.errors
+}
+
+const TOO_LONG = { code: `maxLength`, values: { rule: 2000 } }
+
+it(`shows a server refusal of the author link under that field only (#739)`, async () => {
+  expect(await refusedWith({ message: `Keep the author link.`, fields: { authorUrl: TOO_LONG } }))
+    .toEqual({ authorUrl: `Use at most 2,000 characters.` })
+})
+
+it(`shows a server refusal of the cover link under that field only (#739)`, async () => {
+  expect(await refusedWith({ message: `Keep the cover link.`, fields: { coverUrl: TOO_LONG } }))
+    .toEqual({ coverUrl: `Use at most 2,000 characters.` })
+})
+
+it(`keeps a refusal that names the form or no field under the form (#739)`, async () => {
+  expect(await refusedWith({ message: `Nope.`, fields: { _form: TOO_LONG } })).toEqual({
+    form: `Nope.`,
+  })
+  expect(await refusedWith({ message: `Nope.` })).toEqual({ form: `Nope.` })
+})
+
+it(`keeps a locked slug and an invalid translation on their fields (#739)`, async () => {
+  expect(await refusedWith({ message: `Locked.`, reason: `SLUG_LOCKED` })).toEqual({
+    slug: `Locked.`,
+  })
+  expect(await refusedWith({ message: `Bad.`, reason: `TRANSLATION_INVALID` })).toEqual({
+    translationOf: `Bad.`,
+  })
+})
+
 it(`saves unsaved changes before publishing, and always names the list, null for none`, async () => {
   const { state, calls, toasts } = build()
   await state.openPost(ID)
@@ -484,6 +527,8 @@ it(`restoring a version puts its fields in the editor unsaved, closes History an
   expect(state.editor.value.saveStatus).toBe(`unsaved`)
   expect(state.dialog.value.dialog).toBe(null)
   expect(toasts.list.value.at(-1)?.body).toBe(`Earlier version restored. Save to keep it.`)
+  // Not saved yet, so not a success.
+  expect(toasts.list.value.at(-1)?.type).toBe(`info`)
   // Nothing is written: the operator saves the restored fields, or leaves them.
   expect(calls.filter((call) => call.startsWith(`POST`))).toEqual([])
 })

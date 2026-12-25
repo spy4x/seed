@@ -1,7 +1,5 @@
 # Make an aggregate work offline
 
-> Also on the website: [seedsaas.com/docs/aggregate-offline](https://seedsaas.com/docs/aggregate-offline).
-
 This page makes an aggregate readable, or writable, with no network. It extends step 7 of
 [the aggregate reference](aggregates.md#7-spa-wiring-appsspasrc).
 
@@ -50,11 +48,20 @@ example.
 
 Only for an aggregate a person must change with no network. It costs a conflict screen.
 
-1. Copy `offline/notes-collection.ts`. It is one `defineCollection` with the aggregate's commands,
-   its error codes (`classifyByCode`), the wording of its failures and its device copy.
-2. Add it to the `collections` list in `offline/index.ts`.
-3. Wrap the store's dependencies as `offlineNotes` does.
-4. Copy `offline/notes-collection.test.ts`.
+1. Write `offline/<kind>-collection.ts`. Call `aggregateCollection` from
+   `offline/aggregate-collection.ts` with the aggregate's command prefix, the fields a create and an
+   update send, its error codes (`classifyByCode`) or its own `classify`, the wording of its
+   failures, the row a queued create shows as and how an edit applies. `dependencies` names the
+   parent collections a row waits for. The helper sets everything else (the cache, the item id, the
+   group scope, the calls).
+2. Give it a cache: `AggregateCache<Item>` from `offline/aggregate-cache.ts`, with its own read in
+   `device-copy.ts` and `createMemoryCache` for the tests. A kind that needs more extends the
+   interface.
+3. Add it to the `collections` list in `offline/index.ts`.
+4. Wrap the store's dependencies with `aggregateOps`, as `offlineNotes` and `offlineTags` do: it
+   submits a create, an update and a delete and answers with the row as the person sees it. The
+   kind's own methods stay in its file.
+5. Test it as `offline/tags-collection.test.ts` does.
 
 The queue, the keys, the lock and the conflict rules come from `@spy4x/realtime/collections`; do
 not write them again. The device copy is a view over the changes copy (`offline/device-copy.ts`).

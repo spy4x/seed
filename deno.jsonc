@@ -13,6 +13,7 @@
     "./libs/domain/identity",
     "./libs/domain/blog",
     "./libs/domain/contact-links",
+    "./libs/domain/feedback",
     "./libs/domain/catalog",
     "./libs/domain/imports",
     "./libs/domain/notes",
@@ -32,6 +33,7 @@
     "./libs/server/mail",
     "./libs/server/blog",
     "./libs/server/contact-links",
+    "./libs/server/feedback",
     "./libs/server/catalog",
     "./libs/server/imports",
     "./libs/server/notes",
@@ -45,6 +47,9 @@
     "./libs/ui"
   ],
   "nodeModulesDir": "auto",
+  // Frozen so that no command rewrites deno.lock unasked. A deliberate dependency change runs
+  // `deno install --frozen=false`.
+  "lock": { "frozen": true },
   "allowScripts": ["npm:@tailwindcss/oxide@4.1.18"],
   // `@deno/loader` 0.5.0, which the Vite dev servers resolve through, ignores the globs and matches
   // only exact names, so every @spy4x package in deno.lock is listed too.
@@ -93,8 +98,8 @@
       "description": "Once after cloning: checks Docker, writes the env file with generated secrets and the web push keys"
     },
     "dev": {
-      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --start && deno run compose up -d --build",
-      "description": "Starts Traefik unless one runs, then builds and starts the whole development stack"
+      "command": "deno run -W=infra/configs/vapid.json ./infra/scripts/vapid-keys-create.ts --if-missing && deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --start && deno run compose up -d --build",
+      "description": "Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack"
     },
     "build": {
       "command": "deno task spa:build",
@@ -227,6 +232,10 @@
       "command": "deno run -N -E -R ./apps/worker/operator-create.ts",
       "description": "Creates an administrator with a password typed at a prompt, or makes a person one (docs/operator-access.md)"
     },
+    "approval:css": {
+      "command": "deno run --allow-env=NODE_ENV --allow-write=apps/api/services/approval-page-css.ts infra/scripts/approval-css.tsx",
+      "description": "Writes the styles of the page at /authorize, after its screen or the theme changed"
+    },
     "i18n:stamp": {
       "command": "deno run -R=i18n -W=i18n i18n/stamp.ts",
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
@@ -244,22 +253,23 @@
       "description": "Lists outdated dependencies"
     },
     "deps:update": {
-      "command": "deno outdated -r -u -i",
+      "command": "deno outdated -r -u -i --frozen=false",
       "description": "Updates outdated dependencies, asking for each"
-    },
-    "update:ubuntu": {
-      "command": "sudo apt update && sudo apt full-upgrade -y && sudo apt autoremove -y && sudo apt clean && sudo apt --fix-broken install && sudo do-release-upgrade",
-      "description": "Upgrades the packages of an Ubuntu server, with sudo"
     },
     "linkedin:sign-in": {
       "command": "deno run -E=LINKEDIN_CLIENT_ID,LINKEDIN_CLIENT_SECRET,LINKEDIN_REDIRECT_PORT -N=www.linkedin.com,api.linkedin.com,127.0.0.1 ./infra/scripts/linkedin-sign-in.ts",
       "description": "Signs in to LinkedIn for the blog's automatic posts and prints the three env lines (docs/blog.md)"
     },
+    "youtube:sign-in": {
+      "command": "deno run -E=YOUTUBE_CLIENT_ID,YOUTUBE_CLIENT_SECRET,YOUTUBE_REDIRECT_PORT -N=oauth2.googleapis.com,www.googleapis.com,127.0.0.1 ./infra/scripts/youtube-sign-in.ts",
+      "description": "Signs in to YouTube for the blog's video uploads and prints the three env lines (docs/blog.md)"
+    },
     // reaches the configured Umami and Postgres, whose hosts vary, writes --out, which can be
-    // anywhere, and reads every env variable because the Postgres driver reads its own PG* ones.
+    // anywhere, reads SIGNALS_DIRECTION_FILE, which is anywhere too, and reads every env variable
+    // because the Postgres driver reads its own PG* ones.
     // It loads infra/envs/.env.signals when that file exists; a value already set wins.
     "signals": {
-      "command": "deno run --no-prompt -N -W -E --env-file=infra/envs/.env.signals libs/server/signals/signals-cli.ts",
+      "command": "deno run --no-prompt -N -R -W -E --env-file=infra/envs/.env.signals libs/server/signals/signals-cli.ts",
       "description": "Gathers the product's signals for a period into a scrubbed bundle: [--days 1] [--out <dir>] (docs/self-improving.md)"
     },
     "signals:notify": {
@@ -279,8 +289,8 @@
       "description": "Builds, removes or explains the large load-test group of a tier (docs/load-tests.md)"
     },
     "video:admin": {
-      "command": "deno run -A docs/screenshots/admin-video.ts",
-      "description": "Records the website's admin panel video from a local stack"
+      "command": "bash infra/scripts/heavy.sh deno run -A docs/screenshots/admin-video.ts",
+      "description": "Records the website's admin panel video from a local stack, in a heavy.sh slot when the machine has one"
     },
     // reads the recording and writes its cut folder, which can be anywhere, hence -R and -W
     "video:cut": {
@@ -298,8 +308,8 @@
       "description": "Runs video:cut end to end on a generated clip with fake whisper-cli and claude; needs ffmpeg (CI step video)"
     },
     "demo-video": {
-      "command": "deno run -A media/demo/recipe/record.ts",
-      "description": "Records the README's demo video into media/demo; --encode re-encodes the last take (media/demo/recipe/README.md)"
+      "command": "bash infra/scripts/heavy.sh deno run -A media/demo/recipe/record.ts",
+      "description": "Records the README's demo video into media/demo, in a heavy.sh slot when the machine has one; --encode re-encodes the last take (media/demo/recipe/README.md)"
     },
     // reads .volumes to refuse starting the current Postgres beside an older version's unmoved data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
     "compose": {
@@ -328,7 +338,7 @@
     },
     // the server builds the MPA image from the files sent, so the changelog is written first
     "deploy": {
-      "command": "deno task changelog && deno run -R=./infra --allow-run=git,rsync,ssh ./infra/scripts/deploy.ts",
+      "command": "deno task changelog && deno run -R \"-W=$HOME/.local/state/seed-deploy\" --allow-env=HOME --allow-run=git,rsync,ssh ./infra/scripts/deploy.ts",
       "description": "Writes the changelog, then copies the production files to the server and starts them"
     },
     "env:encrypt": {
@@ -355,14 +365,8 @@
       "description": "Runs check:all, in a heavy.sh slot when the machine has one"
     },
     "check:all": {
-      "command": "echo 'Checks passed!'",
-      "description": "Runs all checks: lint, format, types and unit tests",
-      "dependencies": [
-        "lint:check",
-        "fmt:check",
-        "ts:check",
-        "test"
-      ]
+      "command": "deno run --allow-run=deno infra/scripts/check.ts lint:check fmt:check ts:check test:runtime",
+      "description": "Runs all checks: lint, format, types and unit tests"
     },
     "fmt:fix": {
       "command": "deno fmt",
@@ -397,12 +401,23 @@
       "command": "deno run --allow-run=deno,git --allow-env=CI,CI_PIPELINE_EVENT,CI_COMMIT_TARGET_BRANCH infra/scripts/test.ts",
       "description": "Unit tests in parallel; prints failures and one summary line. Paths run only those files; CI=true or --verbose prints everything"
     },
+    "test:runtime": {
+      "command": "deno task test --no-check",
+      "description": "Unit tests for check:all, which already runs ts:check"
+    },
+    // The task shell expands the glob, so only the files directly under tests/ run, never
+    // tests/integration or other subfolders. The rest are folders, since a product deletes some of
+    // their test files, and a missing file named here would fail the task.
+    "guards": {
+      "command": "deno task test tests/*.test.ts i18n apps/mpa libs/server/blog",
+      "description": "Fast repo-wide checks: file sizes, boundaries, Compose and CI files, translations, the website and the blog. Run after the last merge of main, before review"
+    },
     "test:integration": {
       "command": "deno run --allow-run=deno,git --allow-env=CI_PIPELINE_EVENT,CI_COMMIT_TARGET_BRANCH infra/scripts/test-integration.ts",
       "description": "Integration tests against your Postgres and Valkey. Paths run only those files; none runs tests/integration"
     },
     "test:integration:throwaway": {
-      "command": "bash tests/integration/run-throwaway.sh",
+      "command": "bash tests/integration/run-throwaway.sh deno task test:integration",
       "description": "test:integration against a Postgres and Valkey of its own, removed when it ends"
     },
     "e2e": {
@@ -425,6 +440,10 @@
       "command": "bash infra/scripts/heavy.sh bash infra/scripts/e2e-local.sh",
       "description": "Browser tests against a stack of their own on spare ports, in a heavy.sh slot when the machine has one"
     },
+    "e2e:mpa": {
+      "command": "bash infra/scripts/heavy.sh bash tests/integration/run-throwaway.sh bash e2e/mpa/run-spare-ports.sh",
+      "description": "The website's browser tests against a Postgres and Valkey of their own on spare ports, in a heavy.sh slot when the machine has one"
+    },
     "screens": {
       "command": "bash infra/scripts/heavy.sh deno run --allow-read --allow-run=bash infra/scripts/screen-walk.ts",
       "description": "Screenshots of one route in English and Arabic, light and dark, at 390, 360 and 1440 px, on a stack of its own, in a heavy.sh slot when the machine has one"
@@ -443,20 +462,12 @@
       "description": "Opens the report of the last browser test run"
     },
     "fix": {
-      "command": "echo 'Fixes applied!'",
-      "description": "Run all fixes",
-      "dependencies": [
-        "lint:fix",
-        "fmt:fix"
-      ]
+      "command": "deno task lint:fix && deno task fmt:fix",
+      "description": "Run all fixes"
     },
     "fix-n-check": {
-      "command": "echo 'Fixes applied and checks passed!'",
-      "description": "Run all fixes and checks",
-      "dependencies": [
-        "fix",
-        "check"
-      ]
+      "command": "deno task fix && deno task check",
+      "description": "Run all fixes and checks"
     },
     // #endregion Checks
 
@@ -471,7 +482,6 @@
     // #region Aliases
     "@api/services/": "./apps/api/services/",
     "@api/cqrs/": "./apps/api/cqrs/",
-    "@spa/state/": "./apps/spa/src/state/",
     "@ui/": "./libs/ui/",
     "@domain/api-tokens": "./libs/domain/api-tokens/+lib.ts",
     "@domain/attachments": "./libs/domain/attachments/+lib.ts",
@@ -480,6 +490,7 @@
     "@domain/identity": "./libs/domain/identity/+lib.ts",
     "@domain/blog": "./libs/domain/blog/+lib.ts",
     "@domain/contact-links": "./libs/domain/contact-links/+lib.ts",
+    "@domain/feedback": "./libs/domain/feedback/+lib.ts",
     "@domain/catalog": "./libs/domain/catalog/+lib.ts",
     "@domain/imports": "./libs/domain/imports/+lib.ts",
     "@domain/notes": "./libs/domain/notes/+lib.ts",
@@ -499,6 +510,7 @@
     "@server/mail/": "./libs/server/mail/",
     "@server/blog/": "./libs/server/blog/",
     "@server/contact-links/": "./libs/server/contact-links/",
+    "@server/feedback/": "./libs/server/feedback/",
     "@server/catalog/": "./libs/server/catalog/",
     "@server/imports/": "./libs/server/imports/",
     "@server/notes/": "./libs/server/notes/",
@@ -514,7 +526,7 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.149.0 (postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // spy4x/ts-libs (postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
     // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
     // `next`, the password check without a session, billing, the provider's name and picture,
     // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
@@ -527,40 +539,42 @@
     // server check, a Postgres store for the quota meter, the trace of each sent email).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.149.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.149.0",
-    "@spy4x/server": "jsr:@spy4x/server@1.149.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.149.0",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.149.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.149.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.149.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.149.0",
-    // preact-components 18.2.0 imports these as caret ranges (^1.126.0), which resolve to this
+    "@spy4x/validation": "jsr:@spy4x/validation@1.157.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.157.0",
+    // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
+    "@spy4x/server": "jsr:@spy4x/server@1.157.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.157.0",
+    // the client codec from before error frames gained `reason` and `fields`, for the SPA's
+    // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
+    // deno.lock
+    "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.157.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.157.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.157.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.157.0",
+    // preact-components 19.5.0 imports these as caret ranges (such as ^1.140.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.149.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.149.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.157.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.157.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
     "@hectorm/otpauth": "jsr:@hectorm/otpauth@9.5.2",
-    "qrcode": "jsr:@libs/qrcode@3.1.0",
-
-    // apps/tgbot
 
     // client
-    // spy4x/preact-components 18.2.0. Every package is published at one version together, so all
+    // spy4x/preact-components 19.5.0. Every package is published at one version together, so all
     // seven move in one change, and so does the npm copy of `@spy4x/preact-system` further down
     // (the Playwright config imports it under that name). They take preact and the signals
     // packages as caret ranges, so the versions below are the one copy that loads. wouter-preact
     // must stay on the version they pin, or two copies load.
-    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@18.2.0",
-    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@18.2.0",
-    "@spy4x/preact-server": "jsr:@spy4x/preact-server@18.2.0",
-    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@18.2.0",
-    "@spy4x/preact-system": "jsr:@spy4x/preact-system@18.2.0",
-    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@18.2.0",
-    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@18.2.0",
+    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@19.5.0",
+    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@19.5.0",
+    "@spy4x/preact-server": "jsr:@spy4x/preact-server@19.5.0",
+    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@19.5.0",
+    "@spy4x/preact-system": "jsr:@spy4x/preact-system@19.5.0",
+    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@19.5.0",
+    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@19.5.0",
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
@@ -584,24 +598,37 @@
     "playwright": "npm:playwright@1.57.0",
     // The website's browser tests check each page with axe-core (e2e/mpa).
     "@axe-core/playwright": "npm:@axe-core/playwright@4.13.0",
+    // The MCP project's own client, which e2e/connect-app.e2e.ts connects as an app does.
+    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@1.32.3",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
-    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@18.2.0",
+    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@19.5.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.149.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.157.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)
     "arktype": "npm:arktype@2.2.3",
-
-    // server/kv
-    "@iuioiua/redis": "jsr:@iuioiua/redis@1.1.10",
 
     // server/db
     "postgres": "npm:postgres@4.2.0",
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
     "fflate": "npm:fflate@0.8.3",
+
+    // The build tools of apps/spa, apps/admin and apps/mpa; their build commands run `vite` by
+    // this name. `tailwindcss` also compiles the styles of the approval page the API draws
+    // (infra/scripts/approval-css.tsx).
+    // @deno/vite-plugin 2.x resolves imports inside the Vite process. 1.x started one `deno info`
+    // process per import, about 80 at once: under a cap on processes and threads some could not
+    // start, the build failed with "Rollup failed to resolve import" and the rest never exited.
+    "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
+    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.6",
+    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "vite": "npm:vite@7.3.8",
+    // The browser DOM for tests.
+    "happy-dom": "npm:happy-dom@21.0.4",
 
     // Nothing imports it: postcss and @tailwindcss/node ask for `^1.2.1`, and the lock keeps
     // 1.2.1 (GHSA-68fv-2mgg-jv7q) until a direct pin makes Deno resolve both to this version.
@@ -622,7 +649,6 @@
     "docs/**/*.md",
     "docs/**/*.svg",
     "media/demo/**/*.md",
-    "infra",
     // Capacitor generates the native project; `deno task android:build` installs its packages here.
     "apps/android/android",
     "apps/android/node_modules",
@@ -631,11 +657,11 @@
     "apps/ios/node_modules",
     "*.lock"
   ],
-  // Everything under infra stays out of fmt, lint and type checks; only infra/scripts' tests run.
   "test": {
-    "exclude": ["!infra/scripts"]
+    "exclude": ["infra", "!infra/scripts"]
   },
   "lint": {
+    "exclude": ["infra", "!infra/scripts"],
     "rules": {
       "tags": [
         "recommended"
@@ -646,6 +672,7 @@
     }
   },
   "fmt": {
+    "exclude": ["infra", "!infra/scripts"],
     "useTabs": false,
     "lineWidth": 100,
     "indentWidth": 2,

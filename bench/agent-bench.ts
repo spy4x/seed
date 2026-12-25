@@ -22,7 +22,8 @@ export interface AgentUsage {
   cacheReadTokens: number
   cacheWriteTokens: number
   outputTokens: number
-  costUsd: number
+  /** Undefined when the stream has no result: Claude Code reports no price without it. */
+  costUsd: number | undefined
   /** The agent's last message. */
   answer: string
   /** False when the stream has no final result: the agent was stopped or crashed. */
@@ -39,10 +40,12 @@ export function parseStream(stream: string): AgentUsage {
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
     outputTokens: 0,
-    costUsd: 0,
+    costUsd: undefined,
     answer: ``,
     finished: false,
   }
+  // One API message can arrive as several `assistant` events, each with the same usage.
+  const messages = new Map<string, Record<string, number | undefined>>()
   for (const line of stream.split(`\n`)) {
     if (!line.startsWith(`{`)) continue
     let event
@@ -53,6 +56,7 @@ export function parseStream(stream: string): AgentUsage {
     }
     if (event.type === `system` && event.subtype === `init`) usage.model = event.model ?? ``
     if (event.type === `assistant`) {
+      if (event.message?.id) messages.set(event.message.id, event.message.usage ?? {})
       for (const block of event.message?.content ?? []) {
         if (block.type === `tool_use`) usage.toolCalls++
         if (block.type === `text`) usage.answer = block.text
@@ -69,7 +73,21 @@ export function parseStream(stream: string): AgentUsage {
       if (typeof event.result === `string` && event.result) usage.answer = event.result
     }
   }
+  if (!usage.finished) {
+    usage.turns = messages.size
+    for (const tokens of messages.values()) {
+      usage.inputTokens += tokens.input_tokens ?? 0
+      usage.cacheReadTokens += tokens.cache_read_input_tokens ?? 0
+      usage.cacheWriteTokens += tokens.cache_creation_input_tokens ?? 0
+      usage.outputTokens += tokens.output_tokens ?? 0
+    }
+  }
   return usage
+}
+
+/** The `cost_usd` cell: empty, not `0.00`, when the run has no price. */
+export function costCell(usage: AgentUsage) {
+  return usage.costUsd?.toFixed(2) ?? ``
 }
 
 /** The columns of `bench/results.csv`, in order. */
@@ -130,6 +148,12 @@ export function readFlags(argv: string[]): Record<string, string | undefined> {
 /** How long one command of the runner or of a task's check may take. */
 const COMMAND_MINUTES = 45
 
+/**
+ * Every command of the runner carries this variable with the copy's folder. It survives `setsid`, a
+ * process group of its own and a `cd`, so `stopRun` finds what the agent left running.
+ */
+const MARKER = `SEED_BENCH_RUN`
+
 /** Thrown when a command ran out of time, so a grade can tell it from a bug in the benchmark. */
 class TimedOut extends Error {}
 
@@ -164,7 +188,10 @@ async function run(
   minutes = COMMAND_MINUTES,
 ) {
   const started = Date.now()
-  const result = await runCommand(withDeadline(minutes, [command, ...args]), { cwd: dir, env })
+  const result = await runCommand(
+    withDeadline(minutes, [`env`, `${MARKER}=${dir}`, command, ...args]),
+    { cwd: dir, env },
+  )
   if (ranOutOfTime(result.code, started, minutes)) {
     throw new TimedOut(`${[command, ...args].join(` `)} did not finish in ${minutes} min`)
   }
@@ -195,13 +222,65 @@ async function prepareIn(task: BenchTask, dir: string): Promise<Prepared> {
   return prepared
 }
 
+/**
+ * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 10 s. It asks
+ * `grep` for the processes whose environment has exactly that entry, because Deno reads `/proc`
+ * only with `--allow-all`. Without `/proc` grep finds nothing and this does nothing.
+ */
+export async function stopRun(dir: string) {
+  const find = async () => {
+    const { stdout } = await runCommand([
+      `sh`,
+      `-c`,
+      `grep -lazxF -- "$1" /proc/[0-9]*/environ 2>/dev/null`,
+      `sh`,
+      `${MARKER}=${dir}`,
+    ])
+    return [...stdout.matchAll(/\/proc\/(\d+)\/environ/g)].map((match) => Number(match[1]))
+      .filter((pid) => pid !== Deno.pid)
+  }
+  const send = (pids: number[], signal: Deno.Signal) => {
+    for (const pid of pids) {
+      try {
+        Deno.kill(pid, signal)
+      } catch { /* already gone */ }
+    }
+  }
+  send(await find(), `SIGTERM`)
+  for (let wait = 0; wait < 100; wait++) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    if ((await find()).length === 0) return
+  }
+  send(await find(), `SIGKILL`)
+}
+
+/** The copies that exist now, so a signal can clean them up. */
+const liveCopies = new Set<string>()
+
+/** True once Ctrl+C or SIGTERM started the clean-up. */
+let stopping = false
+
+/**
+ * Never settles after a stop signal, so a run the signal killed writes no row and the benchmark
+ * does not exit before the signal handler: only the handler exits, with 130 or 143.
+ */
+const halted = () => stopping ? new Promise<never>(() => {}) : undefined
+
+/** Stops what runs in a copy, then deletes it. */
+async function dropCopy(dir: string) {
+  await stopRun(dir)
+  await Deno.remove(dir, { recursive: true }).catch(ignoreNotFound)
+  liveCopies.delete(dir)
+}
+
 /** Makes a clean copy of Seed at `commit` with a one-commit history of its own. */
 async function copyOfSeed(commit: string): Promise<string> {
   const dir = await Deno.makeTempDir({ prefix: `seed-bench-` })
+  liveCopies.add(dir)
   try {
     await fillCopy(dir, commit)
   } catch (error) {
-    await Deno.remove(dir, { recursive: true })
+    await dropCopy(dir)
     throw error
   }
   return dir
@@ -216,12 +295,14 @@ function ignoreNotFound(error: unknown) {
 
 /** Extracts Seed at `commit` into `dir`, without the benchmark's code, and commits it there. */
 async function fillCopy(dir: string, commit: string) {
-  const archive = await run(ROOT, `sh`, [
+  // Runs in the copy, so the run's marker covers the `tar` and a signal stops it.
+  const archive = await run(dir, `sh`, [
     `-c`,
-    `git archive "$1" | tar -x -C "$2"`,
+    `git -C "$3" archive "$1" | tar -x -C "$2"`,
     `sh`,
     commit,
     dir,
+    ROOT,
   ])
   if (!archive.success) throw new Error(`git archive failed: ${archive.stderr}`)
   // The benchmark's own code names every planted fault and its fix, so the agent must not see it.
@@ -252,6 +333,7 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
       withDeadline(task.minutes, [
         `env`,
         `-i`,
+        `${MARKER}=${dir}`,
         ...Object.entries(agentEnv(Deno.env.toObject())).map(([name, value]) => `${name}=${value}`),
         `claude`,
         `-p`,
@@ -269,6 +351,8 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
       ]),
       { cwd: dir },
     )
+    // A server the agent left running must not affect the grade or hang it.
+    await stopRun(dir)
     const minutes = (Date.now() - started) / 60_000
     const usage = parseStream(agent.stdout)
     const stopped = ranOutOfTime(agent.code, started, task.minutes)
@@ -280,6 +364,7 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
         return { passed: false, note: error.message }
       })
       : { passed: false, note: stopped ? `stopped after ${task.minutes} min` : `no result` }
+    await halted()
     const row = csvRow({
       date: new Date().toISOString().slice(0, 10),
       commit: commit.slice(0, 12),
@@ -293,7 +378,7 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
       cache_read_tokens: usage.cacheReadTokens,
       cache_write_tokens: usage.cacheWriteTokens,
       output_tokens: usage.outputTokens,
-      cost_usd: usage.costUsd.toFixed(2),
+      cost_usd: costCell(usage),
       load: load.toFixed(1),
       note: grade.note,
     })
@@ -303,7 +388,7 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
     await denoFileSystem.appendText(RESULTS, `${row}\n`)
     return row
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    await dropCopy(dir)
   }
 }
 
@@ -315,6 +400,7 @@ async function selfTest(task: BenchTask, commit: string): Promise<boolean> {
     const without = await prepared.grade(``)
     const answer = await prepared.solve()
     const withAnswer = await prepared.grade(answer)
+    await halted()
     console.log(
       `${task.name} without the answer: ${without.passed ? `PASSED` : `failed`}, ` +
         `${without.note}`,
@@ -325,7 +411,7 @@ async function selfTest(task: BenchTask, commit: string): Promise<boolean> {
     )
     return !without.passed && withAnswer.passed
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    await dropCopy(dir)
   }
 }
 
@@ -344,13 +430,28 @@ if (import.meta.main) {
     )
     Deno.exit(1)
   }
+  for (const [signal, code] of [[`SIGINT`, 130], [`SIGTERM`, 143]] as const) {
+    Deno.addSignalListener(signal, async () => {
+      if (stopping) return
+      stopping = true
+      for (const dir of [...liveCopies]) await dropCopy(dir)
+      Deno.exit(code)
+    })
+  }
   let ok = true
   if (args[`self-test`]) {
-    for (const task of tasks) ok = await selfTest(task, commit) && ok
+    for (const task of tasks) {
+      await halted()
+      ok = await selfTest(task, commit) && ok
+    }
   } else {
     for (let round = 0; round < repeat; round++) {
-      for (const task of tasks) console.log(await benchOnce(task, commit, args.model ?? `opus`))
+      for (const task of tasks) {
+        await halted()
+        console.log(await benchOnce(task, commit, args.model ?? `opus`))
+      }
     }
   }
+  await halted()
   Deno.exit(ok ? 0 : 1)
 }

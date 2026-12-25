@@ -14,7 +14,9 @@ import {
 } from "@domain/blog"
 import { type BlogHistoryState, NO_BLOG_HISTORY } from "@ui/admin-blog-history.tsx"
 import type { AdminBlogFilter } from "@ui/admin-blog-list.tsx"
+import { fieldTexts } from "@ui/message.ts"
 import {
+  BLOG_FIELD_ORDER,
   type BlogDialog,
   type BlogDraft,
   blogDraftErrors,
@@ -160,7 +162,9 @@ function refusal(result: AdminApiResult<unknown>): Partial<BlogEditorState> {
   if (reason === `SLUG_TAKEN`) return { errors: { slug: `AdminBlogEditor.slugTaken` } }
   if (reason === `SLUG_LOCKED`) return { errors: { slug: message } }
   if (reason === `TRANSLATION_INVALID`) return { errors: { translationOf: message } }
-  return { errors: { form: message } }
+  const texts = fieldTexts(adminText(), result.error.fields)
+  const field = BLOG_FIELD_ORDER.find((name) => texts[name] !== undefined)
+  return { errors: field ? { [field]: texts[field] } : { form: message } }
 }
 
 /**
@@ -494,7 +498,7 @@ export function createBlogState(
       }
       dialog.value = NO_DIALOG
       history.value = NO_BLOG_HISTORY
-      toasts.success({
+      toasts.info({
         body: adminText().t(`AdminBlogHistory.restored`),
         dataE2E: `admin-blog-toast`,
       })

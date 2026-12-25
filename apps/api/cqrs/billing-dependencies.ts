@@ -15,6 +15,7 @@ export const billingDependencies: BillingHandlerDependencies = {
   groups: {
     roleOf: memberRole(db.group),
   },
+  countNotes: (groupId) => db.note.count(groupId),
   provider: billingSetup.provider,
   webAppUrl: config.webAppUrl,
   log,

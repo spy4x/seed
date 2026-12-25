@@ -2,24 +2,82 @@
 
 An AI assistant such as Claude can list, read, create and update the notes of one of your groups
 through the app's MCP endpoint. MCP (Model Context Protocol) is the standard way an assistant calls
-an app's tools. The assistant signs in with a personal API token, so it can do what the token can
-do and nothing more.
+an app's tools. It gets in one of two ways, and can do what that access allows and nothing more:
 
-Sign-in with OAuth, which claude.ai and the Claude apps need to connect without a token, is coming
-in [#1392](https://github.com/spy4x/seed/issues/1392).
+- **You approve it on a page of the app.** claude.ai connects this way, with OAuth: you copy only
+  the address. Gemini does too, with a Client ID and a Client secret you create for it.
+- **You give it a personal API token.** For any client that lets you set a header.
 
-## Before you start
+An operator's agent connects to the operator area's own server with an operator token instead:
+[Operate the product with an agent](operator-mcp.md).
 
-Create a token in the app: **Profile → API tokens → New token** ([API reference](token-api.md#quick-start)).
-Pick the group the assistant works in.
+The endpoint is `https://app.example.com/api/v1/mcp`, with your app's address in place of
+`app.example.com`.
+
+## claude.ai
+
+claude.ai must reach your app over the internet, on `https`. Your account needs a password: a guest
+account has none, so add one first in **Profile → Sign-in and security**.
+
+1. In claude.ai, open **Settings → Connectors → Add custom connector**, type a name and the
+   endpoint's address, then choose **Connect**. Leave the OAuth client fields empty.
+2. Sign in to the app if it asks. You land on a page titled "Connect claude.ai to …?".
+3. Check that the page sends you back to `claude.ai` and that you started this yourself. Choose the
+   group if you have several. The access starts as _Read only_: choose _Read and write_ only if the
+   assistant should create and change notes.
+4. Type your password, and your one-time code if you use one, then choose **Approve access**.
+
+You land in claude.ai, connected. The approval ends after 90 days, and earlier when you revoke it in
+**Profile → API tokens and apps**, change your password or leave the group. The list shows it as
+`claude.ai` with an "App" badge, among your tokens, and it counts as one of your 25. To end it,
+choose **Revoke** there and confirm with **Revoke access**: claude.ai is refused from its next
+request on.
+
+A group works with one claude.ai account at a time: when you connect a second one to the same group,
+the first stops working. Connecting the same account again replaces its earlier approval.
+
+## Gemini
+
+Gemini asks for a Client ID and a Client secret as well as the address. You create both in the app,
+under **Profile → API tokens and apps → Connect an app**. Your app must be on the internet, on
+`https`, and your account needs a password. Keep Gemini's dialog open in its own tab: you copy one
+value from it and three into it. We have not tried these steps in Gemini yet.
+
+1. **Server address.** Copy it from "Connect an app" into Gemini's dialog.
+2. **Client ID.** Gemini's dialog shows a redirect address, on the host
+   `oauth-redirect.googleusercontent.com`. In "Connect an app", type a name, paste that address
+   exactly, type your password and choose **Create credentials**. Then copy the Client ID into
+   Gemini. The same page shows the server address again, with its own copy button.
+3. **Client secret.** Copy it into Gemini. The app shows it once.
+4. Connect in Gemini. The approval page opens: check that it sends you back to
+   `oauth-redirect.googleusercontent.com`, choose the group and the access, type your password and
+   choose **Approve access**.
+5. Go back to the first Gemini tab and press **Connect** there, as people who use Gemini report.
+
+Gemini then appears among your tokens under the name you typed, with an "App" badge and the host it
+sends you back to. Its credentials are listed below
+them, under "App credentials". Deleting the credentials disconnects Gemini at once. Revoking the
+approval, or changing your password, disconnects it too but keeps the credentials, so you can
+approve it again. A lost Client secret cannot be shown again: delete the credentials and create new
+ones.
+
+An app asks for approval in one of two ways: with [credentials a person created for
+it](token-api.md#credentials-for-an-app), or by publishing its own metadata document on a host the
+server trusts. The one trusted host is `claude.ai` (`apps/api/routes/mount-token-api.ts`).
+Claude Code uses it too, from your own computer, so the page then warns that any program there could
+have asked.
+
+## With a token
+
+Create a token in the app: **Profile → API tokens and apps → New token**
+([API reference](token-api.md#quick-start)). Pick the group the assistant works in.
 
 - A _Read only_ token lets the assistant list and read notes. It is refused every change.
 - A _Read and write_ token also lets it create and update notes. It never deletes one.
 
-The endpoint is `https://app.example.com/api/v1/mcp`, with your app's address in place of
-`app.example.com`. Every request sends the token as `Authorization: Bearer <your-token>`.
+Every request sends the token as `Authorization: Bearer <your-token>`.
 
-## Claude Code
+### Claude Code
 
 ```sh
 claude mcp add --transport http notes https://app.example.com/api/v1/mcp \
@@ -28,10 +86,10 @@ claude mcp add --transport http notes https://app.example.com/api/v1/mcp \
 
 Run `claude mcp list` to see it connected, then ask Claude for your notes.
 
-## Claude Desktop
+### Claude Desktop
 
-Claude Desktop's own connectors sign in with OAuth, which this endpoint does not offer yet. Until
-it does, connect through the `mcp-remote` bridge, which needs Node.js. Open **Settings → Developer
+A connector added in claude.ai works in Claude Desktop too. With a token, connect through the
+`mcp-remote` bridge, which needs Node.js. Open **Settings → Developer
 → Edit Config** and add, with your address and token:
 
 ```json
@@ -54,7 +112,7 @@ it does, connect through the `mcp-remote` bridge, which needs Node.js. Open **Se
 Restart Claude Desktop. The token sits in that file in plain text: keep the file to yourself, and
 revoke the token in the app if the file leaks.
 
-## Another MCP client
+### Another MCP client
 
 Any client that speaks MCP over Streamable HTTP and lets you set a header works: give it the
 endpoint and the `Authorization` header. The endpoint answers each POST with one JSON answer; it
@@ -72,7 +130,8 @@ curl -X POST \
 
 ## The tools
 
-Every tool works in the token's group, so none takes a group.
+Every tool works in the group of the token or approval, so none takes a group. An approval counts
+as a token here.
 
 | Tool          | Token          | Does                                                                                        |
 | ------------- | -------------- | ------------------------------------------------------------------------------------------- |

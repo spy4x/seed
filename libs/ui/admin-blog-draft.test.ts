@@ -1,6 +1,27 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { blogWordCount } from "./admin-blog-draft.ts"
+import { blogDraftErrors, blogWordCount, emptyBlogDraft } from "./admin-blog-draft.ts"
+
+describe(`blogDraftErrors`, () => {
+  const errorsOf = (link: string) =>
+    blogDraftErrors({ ...emptyBlogDraft(), coverUrl: link, authorUrl: link })
+
+  it(`says a link with a user name or password must lose it, not that it must start with https (#739)`, () => {
+    for (const link of [`https://user:pass@example.com/`, `https://user@example.com/`]) {
+      expect(errorsOf(link)).toMatchObject({
+        coverUrl: `AdminBlogEditor.linkCredentials`,
+        authorUrl: `AdminBlogEditor.linkCredentials`,
+      })
+    }
+  })
+
+  it(`still asks for https when the link is not one (#739)`, () => {
+    expect(errorsOf(`http://user:pass@example.com/`)).toMatchObject({
+      coverUrl: `AdminBlogEditor.httpsCover`,
+      authorUrl: `AdminBlogEditor.httpsCover`,
+    })
+  })
+})
 
 describe(`blogWordCount`, () => {
   it(`counts nothing for an empty body`, () => {

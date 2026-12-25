@@ -8,6 +8,8 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import type { AdminBlogChannelRow, AdminBlogChannelsResponse } from "@domain/blog"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
+import { languageName } from "@spy4x/preact-ui/language-picker"
 import {
   AdminBlogChannelScreen,
   type AdminBlogChannelScreenProps,
@@ -195,10 +197,38 @@ describe("the sharing channels list", () => {
 
     await mount(<AdminBlogChannelsScreen {...listProps(calls, { list, archived: true })} />)
     expect(toggle().getAttribute("aria-pressed")).toBe("true")
-    expect([...document.querySelectorAll("[data-e2e=blog-channel-edit]")].map((l) => l.textContent))
-      .toEqual(["r/selfhosted"])
     await clickOn(toggle())
     expect(calls).toEqual([["archived", true], ["archived", false]])
+  })
+
+  it("shows only the active channels while the Archived toggle is off", async () => {
+    const list = { ...LIST, channels: [{ ...REDDIT, archivedAt: NOW }, DEVTO] }
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list })} />)
+    expect([...document.querySelectorAll("[data-e2e=blog-channel-edit]")].map((l) => l.textContent))
+      .toEqual(["Dev.to"])
+  })
+
+  it("adds the archived channels to the active ones while the toggle is on, each with its own action", async () => {
+    const calls: unknown[][] = []
+    const list = { ...LIST, channels: [{ ...REDDIT, archivedAt: NOW }, DEVTO] }
+    await mount(<AdminBlogChannelsScreen {...listProps(calls, { list, archived: true })} />)
+    expect([...document.querySelectorAll("[data-e2e=blog-channel-edit]")].map((l) => l.textContent))
+      .toEqual(["r/selfhosted", "Dev.to"])
+    expect(row(0).textContent).toContain("Archived")
+    expect(row(1).textContent).not.toContain("Archived")
+    expect(await openMenu(0)).toEqual(["Edit channel", "Restore channel"])
+    expect(await openMenu(1)).toEqual(["Edit channel", "Archive channel", "Delete channel…"])
+    await clickOn(row(0).querySelector("[data-e2e=blog-channel-restore]")!)
+    expect(calls).toEqual([["archive", REDDIT.id, false]])
+  })
+
+  it("archives an active row while the toggle is on", async () => {
+    const calls: unknown[][] = []
+    const list = { ...LIST, channels: [{ ...REDDIT, archivedAt: NOW }, DEVTO] }
+    await mount(<AdminBlogChannelsScreen {...listProps(calls, { list, archived: true })} />)
+    await openMenu(1)
+    await clickOn(row(1).querySelector("[data-e2e=blog-channel-archive]")!)
+    expect(calls).toEqual([["archive", DEVTO.id, true]])
   })
 
   it("offers Delete only on a channel without shares, and archives through the menu", async () => {
@@ -404,6 +434,18 @@ describe("the channel form", () => {
     })
   })
 
+  it("offers the website's languages, and a channel's own that it no longer serves (#2757)", async () => {
+    const offered = () =>
+      [...document.querySelectorAll("[data-e2e=blog-channel-languages] button")]
+        .map((chip) => chip.textContent)
+    const served = SITE_LANGUAGES.map((language) => languageName(language))
+    await mount(<AdminBlogChannelScreen {...formProps([])} />)
+    expect(offered()).toEqual(served)
+    const value = { ...blankChannelForm(), languages: ["nds" as Language] }
+    await mount(<AdminBlogChannelScreen {...formProps([], { value })} />)
+    expect(offered()).toEqual([...served, languageName("nds")])
+  })
+
   it("says how many live posts the chosen languages and start list it on", async () => {
     await mount(<AdminBlogChannelScreen {...formProps([])} />)
     expect(find("[data-e2e=blog-channel-count]").textContent).toContain("2")
@@ -423,6 +465,19 @@ describe("the channel form", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("true")
     await clickOn(toggle)
     expect(lastValue(calls)).toMatchObject({ kind: "telegram", autoPost: false })
+  })
+
+  it("offers YouTube as a kind posted by hand, with a hint for its address", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogChannelScreen {...formProps(calls)} />)
+    const option = find("[data-e2e=blog-channel-kind] option[value=youtube]")
+    expect(option.textContent).toBe("YouTube")
+    await choose("[data-e2e=blog-channel-kind]", "youtube")
+    await mount(<AdminBlogChannelScreen {...formProps(calls, { value: lastValue(calls) })} />)
+    expect(document.querySelectorAll("[data-e2e=blog-channel-auto-post]")).toHaveLength(0)
+    const address = find("[data-e2e=blog-channel-address]")
+    const hint = document.getElementById(address.getAttribute("aria-describedby")!)
+    expect(hint?.textContent).toBe("Your profile or blog address.")
   })
 
   it("saves through its callback on submit", async () => {

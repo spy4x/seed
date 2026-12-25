@@ -84,6 +84,24 @@ describe("members store", () => {
     expect(store.memberCount.value).toBeNull()
   })
 
+  it("keeps the member count after removing a member waiting for deletion, who is not counted", async () => {
+    const store = createMembersStore({
+      ...UNUSED,
+      list: () =>
+        Promise.resolve({
+          members: [member(1, GroupRole.OWNER), { ...member(2), waitingForDeletion: true }],
+          memberCount: 1,
+        }),
+      removeMember: () => Promise.resolve({ removed: true }),
+    })
+    await store.open("g")
+
+    expect(await store.remove(2)).toBe(true)
+
+    expect(store.members.value?.map((m) => m.userId)).toEqual([1])
+    expect(store.memberCount.value).toBe(1)
+  })
+
   it("changes a role and shows the member as the server answered", async () => {
     const sent: unknown[] = []
     const store = createMembersStore({

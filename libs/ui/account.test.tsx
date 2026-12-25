@@ -484,7 +484,7 @@ describe("AppFrame", () => {
     expect(marked("true")).toEqual(["/groups"])
   })
 
-  it("marks Notes as the section of the tags pages while the notes are on, and nothing when off", async () => {
+  it("marks Notes as the section of the tags pages while the notes are on, and Tags when off", async () => {
     const at = (path: string, notes = true) => (
       <AppFrame user={ada} onSignOut={() => {}} currentPath={path} notes={notes} unreadCount={0}>
         page
@@ -504,7 +504,14 @@ describe("AppFrame", () => {
     }
     await rerender(at("/tagsx"))
     expect(document.querySelectorAll(current)).toHaveLength(0)
+    // With the notes off, Tags is in the rail: the page on the list, its section inside it.
     await rerender(at(TAG_PATHS.list, false))
+    expect(marked("page")).toEqual(["/tags"])
+    for (const path of [TAG_PATHS.new, TAG_PATHS.tag("abc")]) {
+      await rerender(at(path, false))
+      expect(marked("true")).toEqual(["/tags"])
+    }
+    await rerender(at("/tagsx", false))
     expect(document.querySelectorAll(current)).toHaveLength(0)
     await rerender(at(NOTE_PATHS.list))
     expect(marked("page")).toEqual(["/notes"])
@@ -639,7 +646,9 @@ describe("AppFrame", () => {
 
   it("names the account entry after the person, heads its menu with their name and address, and offers Tags and Sign out with no Profile or Theme item", async () => {
     await mount(<AppFrame user={ada} onSignOut={() => {}}>page</AppFrame>)
-    expect(find(ACCOUNT).getAttribute("aria-label")).toBe("Account: Ada Lovelace")
+    expect(find(ACCOUNT).getAttribute("aria-label")).toBe(
+      "Account: Ada Lovelace (ada@example.com)",
+    )
     expect(find("[data-e2e=account-menu-header]").textContent).toContain(
       "Ada Lovelaceada@example.com",
     )
@@ -701,11 +710,11 @@ describe("AppFrame", () => {
     it("names each one's g keys in its rail tooltip, the bell's too, and announces none of them", async () => {
       await mount(frame(true))
       expect(tips()).toEqual([
-        "Overview (G O)",
-        "Notes (G N)",
-        "Activity (G A)",
-        "Groups (G G)",
-        "Notifications (G I)",
+        "Overview (G then O)",
+        "Notes (G then N)",
+        "Activity (G then A)",
+        "Groups (G then G)",
+        "Notifications (G then I)",
       ])
       // A sequence is shown but not announced: `aria-keyshortcuts` has no syntax for one.
       // The account menu's Keyboard shortcuts entry announces `?`, a single press; no destination
@@ -732,27 +741,32 @@ describe("AppFrame", () => {
     it("shows no Activity keys while no group with a readable log is selected", async () => {
       await mount(frame(true, null))
       expect(tips()).toEqual([
-        "Overview (G O)",
-        "Notes (G N)",
-        "Groups (G G)",
-        "Notifications (G I)",
+        "Overview (G then O)",
+        "Notes (G then N)",
+        "Groups (G then G)",
+        "Notifications (G then I)",
       ])
     })
   })
 
-  it("offers no Notes destination in the rail, the phone bar or the menu when the notes are off, and keeps the menu's Tags", async () => {
+  it("offers no Notes destination in the rail, the phone bar or the menu when the notes are off, and moves Tags from the menu to the rail", async () => {
     const links = () =>
       [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href")!)
     await mount(<AppFrame user={ada} onSignOut={() => {}}>page</AppFrame>)
     const on = links()
+    const onMenu = menuItems(ACCOUNT)
+    const onRail = railLabels().filter((label) => label.startsWith("Tags"))
     await rerender(<AppFrame user={ada} onSignOut={() => {}} notes={false}>page</AppFrame>)
     const off = links()
+    expect(onRail).toEqual([])
+    expect(onMenu).toContain("Tags")
 
     expect(on.filter((href) => href === "/notes").length).toBeGreaterThan(0)
     expect(off.filter((href) => /^\/notes(\/|$)/.test(href))).toEqual([])
     expect(off).toContain("/overview")
     expect(off).toContain("/groups")
-    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Tags", "Sign out"])
+    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Sign out"])
+    expect(railLabels().filter((label) => label.startsWith("Tags"))).toHaveLength(1)
   })
 
   it("names a person with no name by their e-mail address, written once", async () => {
@@ -1801,13 +1815,14 @@ describe("deleting the account from the profile", () => {
     expect(link.getAttribute("href")).toBe(`${profilePath("account")}#your-data`)
   })
 
-  it("sets the danger zone apart as a card with a danger-coloured border", async () => {
+  it("draws the danger zone as one plain settings card, like the other sections", async () => {
     await mount(withDeletion())
 
     const zone = find("[data-e2e=danger-zone]")
-    expect(zone.classList.contains("pc-card")).toBe(true)
-    expect(zone.classList.contains("border-danger")).toBe(true)
-    expect(zone.querySelector(".pc-card")).toBeNull()
+    expect(zone.matches(".border-danger") || zone.querySelector(".border-danger") !== null)
+      .toBe(false)
+    expect(zone.querySelectorAll(".pc-card")).toHaveLength(1)
+    expect(find("[data-e2e=account-delete-open]").closest(".pc-card dl")).not.toBeNull()
   })
 
   it("names the delete button for a screen reader and gives it a 44 px touch target", async () => {

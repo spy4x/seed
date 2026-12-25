@@ -4,13 +4,13 @@ A personal API token lets a script or another service work with one of your grou
 password. The API covers notes, their files, tags and the group itself for now: list, read, search,
 create, update, delete and restore notes, read their counts, list, upload, download and delete a
 note's files, list, read, create, update and delete tags, and read the group's details, members,
-activity and changes or export it. An AI assistant can use the same token through the MCP endpoint:
-[Connect an AI assistant](mcp.md).
+activity and changes or export it. An AI assistant can use the same token through the MCP endpoint,
+or connect to it without one, by your approval: [Connect an AI assistant](mcp.md).
 
 ## Quick start
 
-1. In the app, open **Profile → API tokens** and press **New token**. Pick the group, the access
-   and how long it lasts, enter your password and press **Create token**.
+1. In the app, open **Profile → API tokens and apps** and press **New token**. Pick the group,
+   the access and how long it lasts, enter your password and press **Create token**.
 2. Copy the token. It is shown once.
 3. Find the group's id: open the group in the app. The address reads `/groups/<group-id>/…`, and
    the id is the part right after `/groups/`.
@@ -51,8 +51,8 @@ The answer is the first page of notes:
   settings, and read it from an environment variable, as the examples do.
 - Send it only in the `Authorization` header. Never put it in an address, a query string, code you
   commit, a chat or a support ticket. Nobody from the service will ask you for it.
-- If a token leaks, revoke it in **Profile → API tokens**. It stops working at once. Then create a
-  new one.
+- If a token leaks, revoke it in **Profile → API tokens and apps**. It stops working at once.
+  Then create a new one.
 
 ## Your token
 
@@ -209,8 +209,8 @@ An `Idempotency-Key` header works as it does on a create.
 `GET /api/v1/groups/{groupId}/notes/search?q={text}`
 
 Answers `{ "notes": [{ "id", "groupId", "title", "snippet", "updatedAt" }] }`: up to 20 of the
-group's live notes whose title or body hold every word of `q`, best match first. `snippet` is the
-text around the first match, never the whole body.
+group's live notes whose title or body hold every word of `q`, best match first among the newest
+2,000 matches. `snippet` is the text around the first match, never the whole body.
 
 - `q`: 2 to 200 characters. A word also finds longer words that start with it.
 
@@ -442,7 +442,7 @@ Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each
 
 ## Changes since a sequence
 
-`GET /api/v1/groups/{groupId}/changes?after=<sequence>`
+`GET /api/v1/groups/{groupId}/changes?after=<sequence>[&window=<n>]`
 
 Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
 of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
@@ -465,6 +465,10 @@ out of the group. Store `through` and ask again with `after=<through>` while `mo
 answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
 since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
 9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+`window`, optional, keeps a read of the whole group to the newest `n` notes when sent on every
+page of a read from `after=0`. Use a whole number from 1 to 100000. You always get all tags, and
+notes written together may add a few extra notes. An out-of-range value returns `400`
+`INVALID_REQUEST`. Leave it out to get every note.
 
 ## Group activity
 
@@ -521,19 +525,24 @@ Every other error answers with this body:
 reasons this API answers with. A request whose body does not fit also carries `fields`: each
 failed field's path with its code and rule.
 
-- **400** `INVALID_REQUEST`: Something in the request is missing or malformed. Check the ids in the path,
-  `limit`, `version`, `q`, `after`, `format`, the days and zone of a count, and the JSON body and
-  its lengths against this page.
+- **400** `INVALID_REQUEST`: Something in the request is missing or malformed. Check the ids in the
+  path, `limit`, `version`, `q`, `after`, `format`, the days and zone of a count, and the JSON body
+  and its lengths against this page.
 - **400** `INVALID_CURSOR`: The cursor is not valid. Pass `nextCursor` exactly as you got it.
-- **400** `IDEMPOTENCY_KEY_INVALID`: The `Idempotency-Key` header is empty, longer than 128 characters, or
-  not plain printable ASCII.
+- **400** `IDEMPOTENCY_KEY_INVALID`: The `Idempotency-Key` header is empty, longer than 128
+  characters, or not plain printable ASCII.
 - **400** `FILE_TYPE`, `FILE_TOO_LARGE`, `FILE_MISSING`, `FILE_CONTENT`: The file is not a type a
   note takes, is over `usage.maxFileBytes`, was not uploaded before the confirm, or its bytes are
   not of its type.
-- **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a new token.
-- **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can change the plan.
-- **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another group.
-- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags (ask an owner to make you an editor), read its activity (admins and the owner only) or export it (the owner only).
+- **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a
+  new token.
+- **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can
+  change the plan.
+- **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another
+  group.
+- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags (ask an
+  owner to make you an editor), read its activity (admins and the owner only) or export it (the
+  owner only).
 - **404** `GROUP_NOT_FOUND`: No group with this id.
 - **404** `NOTE_NOT_FOUND`: No note with this id in this group.
 - **404** `TAG_NOT_FOUND`: No tag with this id in this group.
@@ -546,14 +555,17 @@ failed field's path with its code and rule.
 - **429** `UPLOAD_BUDGET`: You signed too many uploads or bytes this hour. Wait, then sign again.
 - **409** `ID_ALREADY_EXISTS`: Another note or tag already has this id, or it was changed after you
   created it. For a new one, make a new UUID version 7.
-- **409** `VERSION_CONFLICT`: The note or tag was changed since you read it. `details.currentVersion`
-  is its version now: read it again and send your change on top of it.
+- **409** `VERSION_CONFLICT`: The note or tag was changed since you read it.
+  `details.currentVersion` is its version now: read it again and send your change on top of it.
 - **409** `TAG_NAME_TAKEN`: The group already has a tag of this name. Pick another name.
 - **409** `TAG_LIMIT_REACHED`: The group already holds 100 tags. Delete one first.
-- **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a moment, then retry.
-- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new write.
+- **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a
+  moment, then retry.
+- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key
+  for each new write.
 - **429** `SEARCH_RATE_LIMITED`: Too many searches. Wait a minute.
-- **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing, report the error.
+- **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing,
+  report the error.
 
 Every error carries a `requestId`. Quote it when you ask for help.
 
@@ -561,8 +573,8 @@ Every error carries a `requestId`. Quote it when you ask for help.
 
 - A group's details, members and invitations cannot be changed through the API, and a note cannot
   be moved to another group.
-- Seed's API covers notes, their files, tags and the group's reads and export only. A product built on Seed adds its own routes
-  ([Adding routes for a product](#adding-routes-for-a-product)).
+- Seed's API covers notes, their files, tags and the group's reads and export only. A product built
+  on Seed adds its own routes ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
 - A token cannot be edited after it is created: revoke it and create a new one.
 
@@ -592,19 +604,94 @@ A token of a soft-deleted account is not revoked: it works again if the account 
 The migration that added `revoked_at` also revoked the tokens the older code had left asleep: those
 of people no longer in the token's group and of groups in the trash, each with its audit row.
 
+A row can also be a person's approval of an OAuth client: `oauth_client_id` names the client,
+`token_hash` is empty and the row always expires. `/api/v1/mcp` alone accepts that client's access
+token (`apps/api/services/mcp-grants.ts`), when it was issued for this endpoint and names the
+approval as its subject. It then acts as the approval: the same group, limits, audit rows and ways
+to end as a personal token's. It writes only when the approval is read and write and the token's
+scope has `write`. Every other route answers it as an unknown token.
+
+The profile and the admin panel list approvals among the tokens, each with an `app` field. Its
+`host` is that of the client's metadata address, or the one a person's own credentials send people
+back to. The person's own list also gives its `clientId`, so the profile can tell two apps of one
+name apart; the admin panel's list leaves it out. Its `selfName` is the name a client gave itself in
+its metadata document (`api_tokens.oauth_client_name`). Nobody has checked that name, so it is kept
+only when it differs from the row's name, and no mail or audit row shows it. An approval waiting to
+replace an earlier one stays out of both lists until the app uses it, so one app is one row.
+Revoking that row also ends the waiting approval, its code included.
+
+An app's approval also ends from the app's side. `ApprovalOAuthStore`
+(`apps/api/services/mcp-oauth-store.ts`), the store of the authorization server below,
+ends the row when the app gives its access back and when a code or a refresh token is used a second
+time, always before the library's own grant, so a crash in between leaves nothing that works.
+Approving the same app again for the same group replaces the earlier approval, but only once the new
+one is exchanged for tokens. A client that receives its code on the person's own device
+(`oauth_loopback`) never replaces and is never replaced: two devices share its client id. An
+approval that a new one would replace does not count towards the 25 tokens when that new one is
+made.
+
+The authorization server (`apps/api/routes/mcp-oauth.ts`) is `@spy4x/server/mcp-oauth` at the web
+app's root (`libs/platform/oauth-paths.ts`). A client finds it from the `WWW-Authenticate` header of
+the endpoint's 401. `GET /authorize` only draws the approval page, without a script; `POST` approves
+it, after the password and an owed second factor. The password shares the lock and the per-person
+budget (`strictByUser`) of personal tokens and the other password checks of a signed-in person. The
+one-time code shares sign-in's lock on wrong codes, but not the smaller request budget of
+`/totp/check` (`otpByUser`). Whoever has no full session of their own, an operator who views as
+someone included, goes to sign-in and comes back. A guest, who has no password, cannot approve. The
+row is named after the host of the client's metadata address, never after the name the client gives
+itself. An app that connects with a person's own credentials is named as that person named them.
+
+### Credentials for an app
+
+An app with a form for a Client ID and a Client secret connects with credentials that a person
+creates for it in **Profile → API tokens and apps → Connect an app** (`/apps/new`). That page also
+shows the server address, which is all that an app such as Claude needs. The steps for Gemini:
+[Connect an AI assistant](mcp.md#gemini).
+
+The credentials are a row of `app_credentials` (`libs/server/api-tokens/app-credentials.ts`).
+The row's id is the Client ID. The routes are the signed-in person's
+(`apps/api/routes/app-credentials.ts`):
+
+- `POST /api/app-credentials` with `{ name, redirectUri, password }` answers
+  `{ credentials, secret }`. Only this answer holds the Client secret: the row keeps its SHA-256
+  digest, and no list, export, audit row, log or mail holds either. It asks for what creating a
+  token asks, under the same lock and budget. The redirect address must be `https`, without a user
+  name, a password or a fragment, and it is compared exactly as it was typed.
+- `GET /api/app-credentials` lists them, and `DELETE /api/app-credentials/:id` deletes one.
+
+A person has at most `APP_CREDENTIALS_MAX` (10), counted under the lock on their `users` row, so two
+creates at once cannot pass it. The create queues the `app-credentials.created-mail` job.
+Credentials that no app uses stay until someone deletes them.
+
+The authorization server looks a client up by its id: a UUID in `app_credentials`, anything else as
+a published metadata document (`clientSource` in `apps/api/services/app-credentials.ts`). An unknown
+UUID is an unknown app and fetches nothing. Only the person who created the credentials can approve
+the app. Anyone else gets a page that names neither the app nor its address, before any password
+check. `/token` asks for the secret with the code and with the refresh token, and that refresh token
+stays the same until the approval ends.
+
+Deleting credentials ends every approval of them in the same transaction, a code not redeemed yet
+included. An approval takes the same lock and looks for the credentials once more, so one sent at
+the same moment leaves nothing. Revoking an approval, a password change and a password reset leave
+the credentials: the person can approve the app again.
+
 The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a row
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
 row may live up to a day longer. A token that never expires stays until it is revoked.
 
-Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12) names the
+Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12; an app's
+approval is 51 when it is given and 52 when it ends, and shares the others) names the
 token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>] name=<name>`,
 built in SQL by `apiTokenAuditIdentifier`, so a row still says which token after the token's row is
 gone. No hash or part of a token is written. A revoke's reason is `owner`, `password-change`,
-`password-reset`, `membership-ended` or `group-deleted`. A refused request (reason `revoked`,
-`expired` or `scope`) writes at most one row per token and reason in five minutes
+`password-reset`, `membership-ended`, `group-deleted` or `operator:<id>`, and for an approval also
+`client`, `refresh-replay`, `code-replay`, `replaced` or `credentials-deleted`. A refused request
+(reason `revoked`, `expired` or `scope`, or `read-scope` when the approval allows the write and only
+the app's scope does not) writes at most one row per token and reason in five minutes
 (`REFUSAL_AUDIT_WINDOW_MS`); while Valkey is down it writes none. A token nobody holds has no owner
-and leaves no row. The purge writes one row per expired token; a revoked one already has its
-revoke row.
+and leaves no row. The purge writes one row per expired token; a revoked one already has its revoke
+row. App credentials have two events of their own: 53 when they are created, as `<id> name=<name>`,
+and 54 when they are deleted, as `<id> reason=<owner|operator:id> name=<name>`.
 
 ## Adding routes for a product
 
@@ -614,7 +701,8 @@ the two rate limits, `WWW-Authenticate`, the refusal audit and the error body ar
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
 are on; the notes' files are another, listed only while the notes and the files are on
 (`features/attachments/token-resource.ts`); the tags are a third, listed always, since tags stay on
-with `NOTES=false` (`features/tags/token-resource.ts`). Neither has MCP tools. A resource names three things, and a fourth if it has MCP tools:
+with `NOTES=false` (`features/tags/token-resource.ts`). Neither has MCP tools. A resource names
+three things, and a fourth if it has MCP tools:
 
 - `messages`: the commands and queries its routes send, each with `TokenNeed.READ` or `WRITE`. The
   session gate builds a token's scope from the same list, so a token is refused (`TOKEN_SCOPE`)
@@ -651,6 +739,6 @@ routes in this page's sections above.
 
 This file is the text of the website's page `/docs/api` (`apps/mpa/routes/[[lang]]/docs/api.tsx`),
 the page a product extends. Once its sections document the product's routes, make `apiDocsOn` in
-`libs/ui/progressive.tsx` return true for them: that shows the page, its footer and docs-index
-links, and the token screens' link to it. Until then, with the notes off, the page answers 404 and
-the token screens show no docs link.
+`libs/ui/progressive.tsx` return true for them: that shows the page, its docs-index link,
+and the token screens' link to it. Until then, with the notes off, the page answers 404 and the
+token screens show no docs link.

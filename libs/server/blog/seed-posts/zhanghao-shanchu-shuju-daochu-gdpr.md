@@ -117,7 +117,7 @@ await tx`DELETE FROM auth_users WHERE id = ${userId}`
 
 ## Seed 还没做到什么？
 
-- **导出还缺几样小东西。** 每次导入的列映射、选项、选择和跳过的行（[#1046](https://github.com/spy4x/seed/issues/1046)），以及赠送给群组的套餐（[#1437](https://github.com/spy4x/seed/issues/1437)）。
+- **导出还缺几样小东西。** 每次导入的列映射、选项、选择和跳过的行（[#1046](https://github.com/spy4x/seed/issues/1046)）。
 - **不能用 API 令牌导出群组。** 脚本还没法为自己的备份下载一个群组（[#1426](https://github.com/spy4x/seed/issues/1426)）。
 - **运营人员不能注销别人的账号。** 管理后台只能删除访客。失去访问权限的人会收到重置密码的链接，再自己注销。
 - **个人导出里没有文件内容。** 它列出本人上传的附件；文件本身仍然可以在应用里从各自的记录下载。

@@ -107,7 +107,20 @@ export default {
   "ApiTokenMail.writeUntil": "Puede ver y modificar el grupo «{group}» y caduca el {date}.",
   "ApiTokenMail.writeForever": "Puede ver y modificar el grupo «{group}» y no caduca nunca.",
   "ApiTokenMail.notYou":
-    "Si no fuiste tú, revoca el token desde tu perfil y cambia tu contraseña. Al cambiarla, se revocan todos los tokens de API.",
+    "Si no fuiste tú, revoca el token desde tu perfil y cambia tu contraseña. Al cambiarla, se revocan todos los tokens de API y el acceso de todas las apps.",
+  "AppApprovedMail.subject": "Se aprobó una app para usar tu cuenta",
+  "AppApprovedMail.approved": "Se aprobó {app} para tu cuenta de {host} el {when}.",
+  "AppApprovedMail.read": "Puede ver el grupo «{group}» hasta el {date}.",
+  "AppApprovedMail.write": "Puede ver y modificar el grupo «{group}» hasta el {date}.",
+  "AppApprovedMail.data": "Lo que lee se envía a la empresa responsable de la app.",
+  "AppApprovedMail.notYou":
+    "Si no fuiste tú, revoca su acceso desde tu perfil y cambia tu contraseña. Al cambiarla, se revocan todos los tokens de API y el acceso de todas las apps.",
+  "AppCredentialsMail.subject": "Nuevas credenciales de app en tu cuenta de {host}",
+  "AppCredentialsMail.created":
+    "El {date} se crearon unas credenciales llamadas «{name}». Una app puede usarlas para pedir acceso a tu cuenta. Nada puede ver tus datos hasta que lo apruebes.",
+  "AppCredentialsMail.sendsBackTo": "La app te devolverá a {host}.",
+  "AppCredentialsMail.notYou":
+    "Si no fuiste tú, cambia tu contraseña y elimina las credenciales desde tu perfil.",
   "BillingNoticeMail.paidPlan": "de pago",
   "BillingNoticeMail.trialSubject": "La prueba del plan {plan} termina el {date}",
   "BillingNoticeMail.trialWhat":
@@ -147,26 +160,26 @@ export default {
   "SubscriberIssue.inShort": "En resumen",
   "WeeklyDigestMail.subject": "Tu semana en tus grupos",
   "WeeklyDigestMail.intro":
-    "Esto es lo que han hecho otros en tus grupos de {host} desde tu último resumen.",
+    "Esto es lo que otras personas han hecho en tus grupos de {host} desde tu último resumen.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} nota nueva",
-    "many": "{count} notas nuevas",
+    "many": "{count} de notas nuevas",
     "other": "{count} notas nuevas",
   },
   "WeeklyDigestMail.edited": {
     "one": "{count} nota editada",
-    "many": "{count} notas editadas",
+    "many": "{count} de notas editadas",
     "other": "{count} notas editadas",
   },
   "WeeklyDigestMail.joined": {
     "one": "{count} persona se ha unido",
-    "many": "{count} personas se han unido",
+    "many": "{count} de personas se han unido",
     "other": "{count} personas se han unido",
   },
   "WeeklyDigestMail.more": {
     "one": "Y hubo cambios en {count} grupo más.",
-    "many": "Y hubo cambios en {count} grupos más.",
+    "many": "Y hubo cambios en {count} de grupos más.",
     "other": "Y hubo cambios en {count} grupos más.",
   },
   "WeeklyDigestMail.allGroups": "Ver todos tus grupos",

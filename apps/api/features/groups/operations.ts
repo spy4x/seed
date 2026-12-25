@@ -38,6 +38,7 @@ import type {
 import type { Actor } from "@domain/identity"
 import type { ChangesAnswer } from "@spy4x/realtime/changes"
 import type { Operations } from "@spy4x/realtime/operations"
+import type { OperationBuses } from "../operation-buses.ts"
 import { type GroupListDependencies, listGroupsPage, parseListPayload } from "./list.ts"
 
 /** What the group socket requests need from the app. */
@@ -57,6 +58,31 @@ export interface GroupOperationDependencies extends GroupListDependencies {
   removeMember(command: GroupMemberRemoveCommand): Promise<{ removed: true }>
   leave(command: GroupLeaveCommand): Promise<{ left: true }>
   moveAll(command: GroupMoveAllCommand): Promise<GroupMoveAllResult>
+}
+
+/** {@link createGroupOperations} with each request dispatched on its bus. */
+export function groupOperationsOnBuses(
+  { commandBus, queryBus, cursor }: OperationBuses & Pick<GroupListDependencies, "cursor">,
+): Operations<Actor> {
+  return createGroupOperations({
+    create: (command) => commandBus.execute(command),
+    list: (query) => queryBus.execute(query),
+    get: (query) => queryBus.execute(query),
+    select: (command) => commandBus.execute(command),
+    selected: (query) => queryBus.execute(query),
+    rename: (command) => commandBus.execute(command),
+    updateDetails: (command) => commandBus.execute(command),
+    delete: (command) => commandBus.execute(command),
+    restore: (command) => commandBus.execute(command),
+    deleted: (query) => queryBus.execute(query),
+    members: (query) => queryBus.execute(query),
+    changes: (query) => queryBus.execute(query),
+    setRole: (command) => commandBus.execute(command),
+    removeMember: (command) => commandBus.execute(command),
+    leave: (command) => commandBus.execute(command),
+    moveAll: (command) => commandBus.execute(command),
+    cursor,
+  })
 }
 
 /**
@@ -147,8 +173,8 @@ export function createGroupOperations(dependencies: GroupOperationDependencies):
     "group.changes": {
       kind: "query",
       handle: async ({ actor, payload }) => {
-        const { groupId, after } = parseGroupChangesRequest(payload)
-        return await dependencies.changes(new GroupChangesQuery({ actor, groupId, after }))
+        const { groupId, after, window } = parseGroupChangesRequest(payload)
+        return await dependencies.changes(new GroupChangesQuery({ actor, groupId, after, window }))
       },
     },
     "group.setRole": {

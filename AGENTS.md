@@ -10,14 +10,16 @@ the line in `CLAUDE.md` that names it.
 
 ```sh
 deno task check                       # lint, fmt, types and every unit test
+deno task guards                      # the fast checks that read the whole repository
 deno task fix                         # lint and fmt fixes
 deno task dev                         # the development stack in compose
 deno task e2e:local e2e/notes.e2e.ts  # one browser spec, on a stack of its own
-e2e/mpa/run.sh mvp.mpa.ts             # one MPA spec (e2e/mpa), which e2e:local never runs
+deno task e2e:mpa mvp.mpa.ts          # one MPA spec (e2e/mpa), which e2e:local never runs
 deno task test libs/ui/notes.test.tsx # one test file, with its group's grants
 ```
 
-[docs/development.md](docs/development.md) lists every task.
+[docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
+merge of `main`, before review.
 
 To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
 and run the task, such as `deno task mpa:build`:
@@ -83,6 +85,12 @@ says what is missing. Do not copy the gap into a new screen.
   dialog's hotkey from inside the dialog: happy-dom does not match `dialog:modal`, so a test from
   outside can pass while a browser behaves differently.
 
+## Agent skills
+
+Common jobs have a skill in `.claude/skills/<name>/SKILL.md`: `add-aggregate`, `add-admin-module`,
+`take-seed-updates` and `deploy`. An agent whose tool does not load that folder reads the matching
+one as plain Markdown before the job.
+
 ## Adding a feature
 
 A new product aggregate copies the notes aggregate, file by file:
@@ -97,22 +105,24 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
   test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  logs ([#1554](https://github.com/spy4x/seed/issues/1554),
-  [#1555](https://github.com/spy4x/seed/issues/1555)).
+  a check against `console.*` calls, and a doc on finding a failing request
+  ([#1555](https://github.com/spy4x/seed/issues/1555)).
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
   role. A person's assistant reaches the notes the same way, over MCP with a personal token
-  ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
-  ([docs/operator-access.md](docs/operator-access.md#operator-tokens)). **Open:** the operator MCP
-  server that takes it ([#1557](https://github.com/spy4x/seed/issues/1557)).
+  or the person's approval ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
+  ([docs/operator-access.md](docs/operator-access.md#operator-tokens)), which the agent uses on the
+  operator MCP server ([Connect an agent](docs/operator-mcp.md)). A write token
+  can retry a failed job. **Open:** mail resend
+  ([#2446](https://github.com/spy4x/seed/issues/2446)).
 - **User text is data.** Text a person wrote reaches an agent marked as user content, and no
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
-  agent. The personal-token MCP server marks note text so; **open:** the operator side
-  ([#1557](https://github.com/spy4x/seed/issues/1557)).
-- **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside an
-  `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file
-  lowers it.
+  agent. Both MCP servers mark it so: note text on the person's own, names and addresses on
+  the operator one.
+- **Files small enough to read whole.** No source file is over 800 lines outside an `i18n/`
+  folder, and no change adds a test file over it: `tests/file-size.test.ts` holds both, and a
+  change that splits a test file lowers its count.
 
 ## The admin panel stays in sync
 

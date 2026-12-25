@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
+import type { PlanRefusal } from "@domain/billing"
 import {
   CHOOSE_GROUP_ERROR,
   type NewNoteAdded,
@@ -97,6 +98,30 @@ function find<T extends Element = HTMLElement>(selector: string): T {
   return element as unknown as T
 }
 
+/** Clicks a link as a browser does, with the main button. */
+async function follow(link: Element): Promise<void> {
+  await act(() => {
+    link.dispatchEvent(
+      new window.MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      }) as unknown as Event,
+    )
+  })
+}
+
+/**
+ * happy-dom names the form itself as the submitter of a bare `requestSubmit()`, where a browser
+ * names none, and `FormData` then refuses it. This submits `form` as a browser does.
+ */
+function submitAsABrowser(form: HTMLFormElement): void {
+  form.requestSubmit = () =>
+    void form.dispatchEvent(
+      new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+    )
+}
+
 function focused(): string | null | undefined {
   return document.activeElement?.getAttribute("data-e2e")
 }
@@ -104,6 +129,7 @@ function focused(): string | null | undefined {
 /** Presses `key` in the title field, with Control held when `ctrl`. */
 async function pressInTitle(key: string, ctrl = false): Promise<void> {
   const field = find("[data-e2e=new-note-title]")
+  submitAsABrowser(field.closest("form")!)
   await act(async () => {
     field.dispatchEvent(
       new window.KeyboardEvent("keydown", {
@@ -134,6 +160,14 @@ const ADDED: NewNoteAdded = {
   title: "Buy milk",
   groupName: "Acme",
   onDevice: false,
+}
+
+/** The refusal of a group that holds the 10 notes its plan allows, as its owner gets it. */
+const FULL: PlanRefusal = {
+  code: "PLAN_LIMIT_REACHED",
+  entitlement: "maxNotes",
+  limit: 10,
+  canUpgrade: true,
 }
 
 describe("the New note dialog", () => {
@@ -220,6 +254,61 @@ describe("the New note dialog", () => {
     )
   })
 
+  const notice = () => document.querySelector("[data-e2e=plan-refusal]")
+  const before = (first: Element, second: Element) =>
+    (first.compareDocumentPosition(second) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
+  it("says above the title that the group is full, in a live region that was there before", async () => {
+    const groups = [ACME, HOME]
+    const calls = await draw({ groups })
+    const region = find("[data-e2e=new-note-full]")
+    expect([region.getAttribute("role"), region.textContent]).toEqual(["status", ""])
+
+    await draw({ groups, full: FULL }, calls)
+    expect(find("[data-e2e=new-note-full]")).toBe(region)
+    expect(region.textContent).toContain("\u2068Acme\u2069 has reached its note limit")
+    expect(region.querySelector("a")?.getAttribute("href")).toBe(GROUP_PATHS.billing(ACME.id))
+    expect(before(notice()!, find("[data-e2e=new-note-title]"))).toBe(true)
+  })
+
+  it("leaves focus in the title when the full group's notice arrives, and the form usable", async () => {
+    const calls = await draw()
+    const title = find<HTMLInputElement>("[data-e2e=new-note-title]")
+    await draw({ full: FULL }, calls)
+    expect(notice()).not.toBeNull()
+    expect(focused()).toBe("new-note-title")
+    expect(title.value).toBe("Buy milk")
+    await submit()
+    expect(calls.adds).toEqual([false])
+  })
+
+  it("replaces the full group's notice with the refusal of an add", async () => {
+    const calls = await draw({ full: FULL })
+    await draw({ full: FULL, errors: { plan: FULL } }, calls)
+    expect(document.querySelectorAll("[data-e2e=plan-refusal]")).toHaveLength(1)
+    expect(before(find("[data-e2e=new-note-title]"), notice()!)).toBe(true)
+  })
+
+  it("shows no early notice while an add is sent, so a retry moves no field", async () => {
+    await draw({ full: FULL, pending: true })
+    expect(document.querySelectorAll("[data-e2e=plan-refusal]").length).toBe(0)
+  })
+
+  it("closes on the way to the Billing tab, from the notice and from the refusal of an add", async () => {
+    const calls = await draw({ full: FULL })
+    await follow(notice()!.querySelector("a")!)
+    await draw({ errors: { plan: FULL } }, calls)
+    await follow(notice()!.querySelector("a")!)
+    expect(calls.closed).toBe(2)
+    expect(calls.navigated).toEqual([GROUP_PATHS.billing(ACME.id), GROUP_PATHS.billing(ACME.id)])
+  })
+
+  it("tells a writer of a full group who is not its owner to ask the owner, with no button", async () => {
+    await draw({ full: { ...FULL, canUpgrade: false } })
+    expect(notice()!.querySelector("[data-e2e=plan-refusal-ask-owner]")).not.toBeNull()
+    expect(notice()!.querySelector("a, button")).toBeNull()
+  })
+
   it("offers New group instead of the form when the person can write to no group", async () => {
     const calls = await draw({ groups: [], groupId: null })
     expect(document.querySelector("[data-e2e=new-note-title]")).toBeNull()
@@ -228,15 +317,7 @@ describe("the New note dialog", () => {
     )
     const button = find<HTMLAnchorElement>("[data-e2e=new-note-new-group]")
     expect(button.getAttribute("href")).toBe(GROUP_PATHS.new)
-    await act(() => {
-      button.dispatchEvent(
-        new window.MouseEvent("click", {
-          bubbles: true,
-          cancelable: true,
-          button: 0,
-        }) as unknown as Event,
-      )
-    })
+    await follow(button)
     expect(calls.closed).toBe(1)
     expect(calls.navigated).toEqual([GROUP_PATHS.new])
   })

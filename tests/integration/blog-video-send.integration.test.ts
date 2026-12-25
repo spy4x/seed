@@ -28,7 +28,7 @@ import { createBlogVideoApproval } from "../../apps/api/services/blog-video-appr
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * A post's video approval and its sends (#1194) against a real Postgres: what approve, withdraw
+ * A post's video approval and its sends against a real Postgres: what approve, withdraw
  * and a new cut write, and what the `blog.video-send` job sends, with a fake sender that counts
  * its calls. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it
  * fails when they are missing rather than skipping.
@@ -99,11 +99,11 @@ async function setup(sql: postgres.Sql) {
   return { postId, videoId: video.id, actor, approval }
 }
 
-async function newCut(sql: postgres.Sql, postId: string) {
+async function newCut(sql: postgres.Sql, postId: string, kind = VIDEO) {
   return await sql.begin((tx) =>
     postVideoRows(tx).upsertCompleted({
       postId,
-      kind: VIDEO,
+      kind,
       fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
       contentType: `video/mp4`,
       size: 1000,
@@ -189,6 +189,35 @@ async function approvedSend(sql: postgres.Sql) {
   const [send] = await sends(sql)
   return { ...context, channelId, sendId: send.id }
 }
+
+Deno.test(`only the operator sees the current long cut's review`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, approval } = await setup(sql)
+    const rows = postVideoRows(sql)
+    const review = {
+      recordingSeconds: 10,
+      words: [{ start: 1, end: 2, text: `Hello` }],
+      keeps: [{ start: 1, end: 10 }],
+      cuts: [{ start: 0, end: 1, reason: `silence` as const }],
+      chapters: [{ start: 1, title: `Intro` }],
+      shorts: [],
+      titles: [`Welcome`],
+    }
+    expect((await approval.list(postId)).videos[0].review).toBeNull()
+    const summary = await rows.writeReview(postId, VIDEO, 1, review)
+    expect(summary).toMatchObject({ cutVersion: 1 })
+    expect(summary).not.toHaveProperty(`review`)
+    expect((await rows.listVideos(postId))[0]).not.toHaveProperty(`review`)
+
+    await newCut(sql, postId, PostVideoKind.SHORT)
+    const { videos } = await approval.list(postId)
+    expect(videos[0].review).toEqual(review)
+    expect(videos[1]).toMatchObject({ kind: PostVideoKind.SHORT, review: null })
+
+    await newCut(sql, postId)
+    expect((await approval.list(postId)).videos[0]).toMatchObject({ cutVersion: 2, review: null })
+  })
+})
 
 Deno.test(`approve: a post without a video is refused with VIDEO_NOT_FOUND`, async () => {
   await withSchema(async (sql) => {
@@ -521,6 +550,108 @@ Deno.test(`job: a sender's problem fails the send with that problem`, async () =
       PostVideoSendStatus.FAILED,
       null,
       `The channel refused the file`,
+    ])
+  })
+})
+
+/** A send's `attempted_at`, which the job writes before it calls the sender. */
+async function attemptedAt(sql: postgres.Sql, sendId: string): Promise<Date | null> {
+  const [row] = await sql<{ attemptedAt: Date | null }[]>`
+    SELECT attempted_at FROM post_video_sends WHERE id = ${sendId}
+  `
+  return row.attemptedAt
+}
+
+const CUT_OFF = `An earlier run stopped before the channel answered and may have sent the video. ` +
+  `Check the channel before sending it again.`
+
+Deno.test(`job: a queued send is marked attempted before the sender is called once, then sent`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    expect(await attemptedAt(sql, sendId)).toBeNull()
+    let markedWhenCalled: Date | null = null
+    const sender = fakeSender()
+    await runJob(sql, sendId, async (input) => {
+      markedWhenCalled = await attemptedAt(sql, sendId)
+      return await sender.send(input)
+    })
+    expect(markedWhenCalled).not.toBeNull()
+    expect(sender.calls).toHaveLength(1)
+    expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.SENT])
+    expect(await attemptedAt(sql, sendId)).not.toBeNull()
+  })
+})
+
+Deno.test(`job: a send marked attempted by a cut-off run is not sent again and fails with a check-the-channel error`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    const sender = fakeSender()
+    await runJob(sql, sendId, sender.send)
+    expect(sender.calls).toHaveLength(0)
+    const [send] = await sends(sql)
+    expect([send.status, send.url, send.error]).toEqual([
+      PostVideoSendStatus.FAILED,
+      null,
+      CUT_OFF,
+    ])
+  })
+})
+
+Deno.test(`job: a cut-off send whose cut changed since fails with the check-the-channel error, not withdrawn`, async () => {
+  await withSchema(async (sql) => {
+    const { videoId, sendId } = await approvedSend(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    await sql`UPDATE post_videos SET cut_version = 2 WHERE id = ${videoId}`
+    const sender = fakeSender()
+    await runJob(sql, sendId, sender.send)
+    expect(sender.calls).toHaveLength(0)
+    const [send] = await sends(sql)
+    expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])
+  })
+})
+
+Deno.test(`job: a sender that throws fails the run, and the retry fails the send without calling it again`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    let calls = 0
+    const throwing: VideoSender = () => {
+      calls++
+      return Promise.reject(new Error(`connection reset`))
+    }
+    await expect(runJob(sql, sendId, throwing)).rejects.toThrow(`connection reset`)
+    expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.QUEUED])
+    expect(await attemptedAt(sql, sendId)).not.toBeNull()
+    await runJob(sql, sendId, throwing)
+    expect(calls).toBe(1)
+    const [send] = await sends(sql)
+    expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])
+  })
+})
+
+Deno.test(`withdraw: a send in flight (queued and attempted) is refused with VIDEO_ALREADY_SENT`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, videoId, sendId, actor, approval } = await approvedSend(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    expect(await refusal(approval.withdraw(postId, VIDEO, actor))).toBe(`VIDEO_ALREADY_SENT`)
+    expect((await videoRow(sql, videoId)).status).toBe(PostVideoStatus.APPROVED)
+    expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.QUEUED])
+  })
+})
+
+Deno.test(`a new cut withdraws the unmarked queued sends and leaves a queued send marked attempted alone`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await setup(sql)
+    await channel(sql, `telegram`)
+    await channel(sql, `telegram`)
+    await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+    const [{ id: sendId }] = await sends(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    await newCut(sql, postId)
+    const after = await sends(sql)
+    expect(after.find((s) => s.id === sendId)!.status).toBe(PostVideoSendStatus.QUEUED)
+    expect(after.filter((s) => s.id !== sendId).map((s) => s.status)).toEqual([
+      PostVideoSendStatus.WITHDRAWN,
     ])
   })
 })

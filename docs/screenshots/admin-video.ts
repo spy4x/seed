@@ -1,36 +1,40 @@
+/// <reference lib="deno.ns" />
 /**
  * Records the admin panel video of the public website's `/admin` page: the videos go to
- * `apps/mpa/media/video/` (served by `apps/mpa/routes/video/[file].ts`), the two posters to
- * `apps/mpa/static/video/`. The Dashboard, one support case end to end, then short glimpses of the
- * other screens, in the dark theme, with burned-in captions, a "Sample data" label on every screen,
- * a zoom in each shot on what its caption is about, a title and an end card, and soft music under
- * it all (`admin-video-music.opus`, see `MUSIC.md`). The 1280 px poster, shown on `/features`, is a
- * still of the Users list without any of that; the 1920 px one, the player's on `/admin`, is the
- * Dashboard the video opens on, without any of that either. The shot list and the copy are on
- * issues #279, #285 and #1169. It lasts at most 60 s, and each file stays within 4 MB.
+ * `apps/mpa/media/video/` (served by `apps/mpa/routes/video/[file].ts`), the two posters and one
+ * still to `apps/mpa/static/video/`. The Dashboard, one support case end to end, then short
+ * glimpses of the other screens, in the dark theme, with burned-in captions, a "Sample data" label
+ * on every screen, a zoom in each shot on what its caption is about, a title and an end card, and
+ * soft music under it all (`admin-video-music.opus`, see `MUSIC.md`). The still on `/features`,
+ * `admin-panel-users-1280.webp`, is the Users list without any of that; the 1920 px poster, for the
+ * JSON-LD and the video sitemap, is the Dashboard the video opens on, without any of that either,
+ * and the player on `/admin` shows the same frame at 960 px on every screen
+ * (`admin-panel-poster-960.webp`, at most 25 KB). The shot list and the copy are on issues #279,
+ * #285 and #1169. It lasts at most 60 s, and each file stays within 4 MB.
  *
  * After a run, update `apps/mpa/admin-video.ts` with what it prints and what the new cut shows: the
  * length in seconds, the MP4's size, the sound, the upload date and one transcript line per shot.
  * The website's caption, the player's label, the JSON-LD and the sitemap all read from there.
  *
- * Needs a running stack with the product app, the admin app, the worker and the development seed,
- * never the live server:
+ * Needs a stack of its own on loopback, never the live server, and not the compose stack, whose
+ * Traefik hands the API Docker's addresses, which the recording refuses. Start it as
+ * `infra/scripts/e2e-local.sh` does, with these differences:
  *
- * 1. Start a local stack (`deno task dev` behind `deno task proxy:start` serves the product app at
- *    http://app.localhost and the admin app at http://admin.localhost).
- * 2. Seed its database fresh: `ENV=dev deno task db:reset` with the values in docs/local-stack.md,
- *    then restart the API and the worker, which lose their database connection in the reset.
- *    The video shows the seed's fake example.com people, groups, customers and subscribers.
- * 3. Run the API as a release build runs: with `APP_VERSION` (a release tag, or `main` until Seed
- *    has one) and `APP_COMMIT` (the commit of `main` being recorded, so it exists on GitHub) in its
- *    environment, which System shows. The
- *    development compose file does not pass them, so add them for the recording, for example
- *    with a compose override file that sets them on the `api` service.
- * 4. Record, with the seed's shared password and the same version:
+ * 1. Own Postgres and Valkey containers, the script's environment (`ENV=dev`, `DOMAIN` and
+ *    `ADMIN_DOMAIN` with their ports), then `deno task db:migrate` and `deno task db:seed` with
+ *    `SEED_PASSWORD` set. The video shows the seed's fake example.com people, groups and customers.
+ * 2. Run the API as a release build runs: `APP_VERSION` (a release tag, or `main` until Seed has
+ *    one) and `APP_COMMIT` (`git rev-parse origin/main` after a `git fetch`, so it exists on
+ *    GitHub), which System shows.
+ * 3. Start the file store, API, worker, both dev servers and both proxies. The worker keeps the
+ *    real file store's settings, so System says everything is working.
+ * 4. Give each proxy a `CLIENT_ADDRESS`, and add that name to its `--allow-env`: `203.0.113.24`
+ *    for the app host (the person's sign-ins), `198.51.100.7` for the admin host (the operator).
+ * 5. Record, with the seed's password and the same version:
  *
  * ```sh
- * APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=main \
- *   deno task video:admin
+ * APP_URL=http://app.localhost:<port> ADMIN_URL=http://admin.localhost:<port> SEED_PASSWORD=… \
+ *   APP_VERSION=main deno task video:admin
  * ```
  *
  * First the seeded person the video follows, Claire Hartley, gets a password the way a person
@@ -58,6 +62,7 @@ import { renderToString } from "preact-render-to-string"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { BrandMark } from "@spy4x/preact-ui/brand-mark"
 import { IconSprout } from "@spy4x/preact-icons"
+import { checkAddresses } from "./admin-video-addresses.ts"
 import { clickLike, moveLike, typeLike } from "./human-mouse.ts"
 import { Recorder } from "./screencast.ts"
 import {
@@ -202,7 +207,9 @@ const SCREENS = [
  */
 let customer = ``
 
-/** Signs the administrator in through the form, then opens every screen once so none loads slowly. */
+/**
+ * Signs the administrator in through the form, then opens every screen once so none loads slowly.
+ */
 async function signInAndWarmUp(page: Page): Promise<void> {
   // A fresh development server optimizes its dependencies on the first load and reloads the page,
   // which can take longer than Playwright's default 30 s.
@@ -242,6 +249,12 @@ async function signInAndWarmUp(page: Page): Promise<void> {
 }
 
 const H = VIEWPORT.height
+
+/** Scrolls `target` to the middle of the frame, as a person scrolls down to it. */
+async function scrollTo(page: Page, target: Locator): Promise<void> {
+  await target.evaluate((el) => el.scrollIntoView({ behavior: `smooth`, block: `center` }))
+  await pause(page, 800)
+}
 
 /** The brand mark of the cards: the website header's own component. */
 const BRAND = renderToString(h(BrandMark, { Icon: IconSprout, name: `Seed` }))
@@ -298,8 +311,9 @@ async function play(
   const card = (content: { title: string; sub?: string } | null) =>
     video(page, `__video.card(${JSON.stringify(content && { ...content, brand: BRAND })})`)
 
-  // The poster, off the record: the Users list without the layer, cropped from the page's title to
-  // its right edge, so it carries no text of ours, leaves the rail out and cuts no word.
+  // The `/features` still, off the record: the Users list without the layer, cropped from the
+  // page's title to its right edge, so it carries no text of ours, leaves the rail out and cuts no
+  // word.
   await page.goto(`/users`)
   await page.getByRole(`heading`, { level: 1, name: `Users` }).waitFor()
   await settle(page)
@@ -332,10 +346,12 @@ async function play(
   await shot(null, () => pause(page, 3000))
   await card(null)
 
-  // 1. Dashboard: the whole screen, then a zoom on the chart of who was active each day.
+  // 1. Dashboard: the top of the screen, then down to the chart of who was active each day, zoomed.
   await shot(`The last 30 days at a glance`, async () => {
     await pause(page, 2000)
-    await zoomOn(page, await box(page.locator(`[data-e2e=admin-chart-active]`)))
+    const chart = page.locator(`[data-e2e=admin-chart-active]`)
+    await scrollTo(page, chart)
+    await zoomOn(page, await box(chart))
     await pause(page, 2600)
   })
   await unzoom(page)
@@ -343,8 +359,8 @@ async function play(
   await page.getByRole(`heading`, { level: 1, name: `Users` }).waitFor()
   await moveLike(page, pointer, { x: 1100, y: 700 })
 
-  // 2. Users: the filter bar's search narrows the list to the Hartleys as the operator types, zoomed
-  // in on the bar and the results.
+  // 2. Users: the filter bar's search narrows the list to the Hartleys as the operator types,
+  // zoomed in on the bar and the results.
   await shot(`Find anyone, then filter by status, account or role`, async () => {
     await pause(page, 500)
     const filters = page.locator(`[data-e2e=admin-users-filters]`)
@@ -371,6 +387,7 @@ async function play(
   await clickLike(page, pointer, page.getByRole(`tab`, { name: /Sessions/ }), H)
   const sessions = page.locator(`[data-e2e=admin-user-sessions]`)
   await sessions.locator(`li`).first().waitFor()
+  checkAddresses(`The Sessions tab`, await sessions.innerText())
   await shot(`Sign-in methods, sessions, groups and history`, async () => {
     await pause(page, 300)
     const tabs = await box(page.getByRole(`tablist`))
@@ -411,6 +428,7 @@ async function play(
   await moveLike(page, pointer, { x: 1150, y: 260 })
   const rows = page.locator(`table tbody tr`)
   await rows.first().getByText(`Sessions ended`).waitFor()
+  checkAddresses(`The audit log`, await page.locator(`table`).innerText())
   await shot(`…and lands in the audit log`, async () => {
     await pause(page, 300)
     // The header, the new row and the one before it, from When to Done by.
@@ -445,7 +463,7 @@ async function play(
     await pause(page, 300)
     const plan = await box(page.locator(`[data-e2e=admin-billing-summary]`))
     const note = await box(page.getByText(/^By .+ Note:/))
-    await zoomOn(page, { ...union(plan, note), width: 620 })
+    await zoomOn(page, { ...union(plan, note), width: 620 }, 1.3)
     await pause(page, 3000)
   })
   await unzoom(page)
@@ -494,23 +512,20 @@ async function play(
   })
   await unzoom(page)
 
-  // 10. System: from its title to the second row of services, which ends where the caption starts.
-  // The third row, the API build, runs under the caption: three rows would need a zoom below 1×.
+  // 10. System: the health banner and the services at the top, then down to the API's build,
+  // zoomed in: the version and the commit it runs.
   await clickLike(page, pointer, page.getByRole(`link`, { name: `System` }), H)
   await page.getByRole(`heading`, { level: 1, name: `System` }).waitFor()
   await page.locator(`[data-e2e=admin-system-summary]`).waitFor()
-  await page.locator(`[data-e2e=admin-system-build]`).getByText(VERSION).waitFor()
-  const systemTitle = await box(page.getByRole(`heading`, { level: 1, name: `System` }))
-  const services = await box(page.locator(`[data-e2e=admin-system-cards]`))
-  const secondRow = await box(page.locator(`[data-e2e=admin-system-migrations]`))
-  const system = union({ ...systemTitle, y: systemTitle.y - 16 }, {
-    ...services,
-    height: secondRow.y + secondRow.height - services.y,
-  })
-  await fillAboveCaption(page, system)
-  await pause(page, 600)
+  const build = page.locator(`[data-e2e=admin-system-build]`)
+  await build.getByText(VERSION).waitFor()
   await moveLike(page, pointer, { x: 1100, y: 690 })
-  await shot(`The health of every service`, () => pause(page, 3000))
+  await shot(`The health of every service`, async () => {
+    await pause(page, 2400)
+    await scrollTo(page, build)
+    await zoomOn(page, await box(build))
+    await pause(page, 2600)
+  })
 
   // 11. End card.
   await card({ title: `Free and MIT-licensed. The code is on GitHub.` })

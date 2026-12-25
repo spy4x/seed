@@ -80,7 +80,7 @@ function addresses(sql: postgres.Sql, list: SubscriberList) {
  * `@spy4x/email/address` tells one: `example.com`, `.net`, `.org` or a subdomain of one, or the
  * `.example` top-level domain. The public demo's fake subscribers have such addresses.
  */
-const EXAMPLE_ADDRESS = String.raw`@([^@]+\.)?example\.(com|net|org)\.?$|\.example\.?$`
+export const EXAMPLE_ADDRESS = String.raw`@([^@]+\.)?example\.(com|net|org)\.?$|\.example\.?$`
 
 /**
  * One page of `list`'s addresses matching `filter`, newest first, and how many match in all. With
