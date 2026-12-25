@@ -1,6 +1,7 @@
 import { type } from "arktype"
 import { BillingPeriod } from "@spy4x/billing"
 import { canManageBilling, type GroupRole } from "@domain/groups"
+import type { PlanRefusal } from "./errors.ts"
 import {
   entitlementsOf,
   findPlan,
@@ -69,6 +70,11 @@ export interface GroupBilling {
   gift: GroupGift | null
   /** Only for billing managers with referrals enabled. */
   referralCode: string | null
+  /**
+   * How many live notes the group holds, or `null` when its plan has no note cap or billing is off:
+   * they are counted only where there is a cap to compare them with.
+   */
+  notesUsed: number | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -127,6 +133,7 @@ export function toGroupBilling(
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
     referralCode: null,
+    notesUsed: null,
   }
 }
 
@@ -183,6 +190,26 @@ export function plansMayRefuse(plans: readonly Plan[] = PLANS): boolean {
   })
 }
 
+/**
+ * What the server would answer a new note in this group now: the refusal once the group holds as
+ * many notes as its plan allows, as `assertRoomFor` decides it, or `null` while one more fits. An
+ * unknown count (`notesUsed` is `null`) refuses nothing. `plans` is the catalog, {@link PLANS}
+ * unless a test passes its own.
+ */
+export function noteCapRefusalOf(
+  billing: Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed">,
+  plans: readonly Plan[] = PLANS,
+): PlanRefusal | null {
+  const limit = entitlementsOf(billing.planId, billing.enabled, plans).limits.maxNotes
+  if (limit === null || billing.notesUsed === null || billing.notesUsed < limit) return null
+  return {
+    code: "PLAN_LIMIT_REACHED",
+    entitlement: "maxNotes",
+    limit,
+    canUpgrade: billing.canManage,
+  }
+}
+
 /** A date as JSON carries it, an ISO string, back to a date; `undefined` for anything else. */
 function jsonDate(value: unknown): Date | null | undefined {
   if (value === null) return null
@@ -191,11 +218,15 @@ function jsonDate(value: unknown): Date | null | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 
+/** Whether `n` is a count or an amount: a whole number, 0 or more. */
+function whole(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && n >= 0
+}
+
 function readSeatPrice(value: unknown): SeatPrice | null | undefined {
   if (value === null) return null
   if (typeof value !== "object" || value === undefined) return undefined
   const { seats, amount, currency, period } = value as Record<string, unknown>
-  const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0
   if (!whole(seats) || !whole(amount) || typeof currency !== "string") return undefined
   if (!isBillingPeriod(period)) return undefined
   return { seats, amount, currency, period }
@@ -264,6 +295,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     seatPrice,
     gift,
     referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
+    notesUsed: whole(billing.notesUsed) ? billing.notesUsed : null,
   }
 }
 

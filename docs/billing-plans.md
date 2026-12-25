@@ -184,6 +184,14 @@ SPA, `PlanRefusalNotice` gives the owner a link to the Billing tab and tells any
 owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has
 no paid plan, since a paid plan may set that cap too.
 
+**A full note cap shows before typing.** The New note dialog and `/notes/new` show the same notice
+as they open, once the group holds as many notes as its plan allows. The billing read of a group on
+a plan with a note cap carries `notesUsed`, its note count (`null` with no cap or with billing off),
+and `noteCapRefusalOf` makes the refusal of it. The SPA reads it at each opening, never from the
+device's copy (`useNoteCapRefusal`). The notice takes no focus and the form stays usable, because
+only the server decides: another member may delete a note meanwhile, and the person can pick another
+group. When the read fails, no notice shows and the server still refuses.
+
 ## Add a limit or a feature
 
 1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/plans.ts`. TypeScript then asks

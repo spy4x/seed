@@ -36,7 +36,7 @@ import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { type ActionPages, pageCommands, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 import { spaRoutePaths } from "./spa-paths.ts"
-import { usePlanRefusals } from "./plan-refusals.ts"
+import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
 import { paletteRecent } from "@platform/palette-recent.ts"
@@ -196,9 +196,15 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
  * The New note dialog over every signed-in page, wired to the notes store: the note goes to the
  * group chosen in it, else the selected one when the person may write there, else their only group
  * they may write to. Adding leaves the person on the page; Ctrl Enter, or "Open note", opens the
- * note, switching to its group first when it is another one.
+ * note, switching to its group first when it is another one. `planSources` is where the group's
+ * plan is read, which tests replace.
  */
-function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
+export function NewNoteLayer(
+  { navigate, planSources }: {
+    navigate: (href: string) => void
+    planSources?: PlanRefusalSources
+  },
+) {
   const store = newNoteStore
   const writable = groupsStore.groups.value.filter((group) => canWrite(group.role))
   const selected = selectionStore.groupId.value
@@ -209,6 +215,12 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
       ? writable[0].id
       : null)
   const target = writable.find((group) => group.id === targetId) ?? null
+  // Read again after each add, which may have taken the last place.
+  const full = useNoteCapRefusal(
+    store.open.value ? target?.id ?? null : null,
+    store.added.value?.noteId,
+    planSources,
+  )
   const openNote = async (noteId: string, groupId: string) => {
     store.close()
     if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
@@ -225,6 +237,7 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
       onTitleChange={(title) => store.title.value = title}
       pending={store.pending.value}
       errors={store.errors.value}
+      full={full}
       added={store.added.value}
       onAdd={async (openAfter) => {
         const note = await store.add(target && { id: target.id, name: target.name })
