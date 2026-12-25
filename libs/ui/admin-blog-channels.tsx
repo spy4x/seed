@@ -22,7 +22,7 @@ import { ToggleChips } from "@spy4x/preact-ui/toggle-chips"
 import { ToggleField } from "@spy4x/preact-ui/toggle-field"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { type Language, LANGUAGES } from "@domain/identity"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
 import {
   type AdminBlogChannelRow,
   type AdminBlogChannelsResponse,
@@ -718,7 +718,9 @@ export function AdminBlogChannelScreen(props: AdminBlogChannelScreenProps): JSX.
               <div data-e2e="blog-channel-languages">
                 <ToggleChips
                   ariaLabel={t.t(`AdminBlogChannels.languages`)}
-                  options={LANGUAGES.map((language) => ({
+                  options={[...new Set([...SITE_LANGUAGES, ...value.languages])].map((
+                    language,
+                  ) => ({
                     value: language,
                     label: languageName(language),
                   }))}

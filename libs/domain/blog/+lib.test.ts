@@ -5,6 +5,8 @@ import {
   BLOG_INTRO_MAX_LENGTH,
   BLOG_TLDR_MAX,
   BlogError,
+  blogPostCreateSchema,
+  blogPostUpdateSchema,
   blogSlugProblem,
   isHttpsUrl,
   parseBlogPostEdit,
@@ -13,6 +15,8 @@ import {
   parsePublishTime,
   readIndexNowKey,
 } from "./+lib.ts"
+import { isSiteLanguage, LANGUAGES } from "../identity/preferences.ts"
+import { type } from "arktype"
 
 const FIELDS = {
   title: `Hello`,
@@ -20,6 +24,27 @@ const FIELDS = {
   description: `A post.`,
   bodyMd: `Hi`,
 }
+
+describe(`the blog request schemas`, () => {
+  const create = { ...FIELDS, id: `01a184ae-0000-7000-8000-000000000001` }
+  const update = { ...FIELDS, version: 1 }
+  const accepts = (answer: unknown) => !(answer instanceof type.errors)
+
+  it(`take a post's language only when the website serves it`, () => {
+    for (const language of LANGUAGES) {
+      expect([
+        language,
+        accepts(blogPostCreateSchema({ ...create, language })),
+        accepts(blogPostUpdateSchema({ ...update, language })),
+      ]).toEqual([language, isSiteLanguage(language), isSiteLanguage(language)])
+    }
+  })
+
+  it(`take a post that names no language`, () => {
+    expect(accepts(blogPostCreateSchema(create))).toBe(true)
+    expect(accepts(blogPostUpdateSchema(update))).toBe(true)
+  })
+})
 
 /** The field a parse refuses, or `null` when it accepts. */
 function refusedField(input: Parameters<typeof parseBlogPostFields>[0]): string | null {

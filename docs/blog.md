@@ -52,7 +52,7 @@ Operators write posts in the admin app; the public website shows the published o
 
 ## Languages and translations
 
-Every post has a `language`, one of the languages the apps ship (`LANGUAGES`), and may name the
+Every post has a `language`, one the website serves (`SITE_LANGUAGES`), and may name the
 post it translates in `translation_of` (#527). A translation names the original, never another
 translation, and in another language; a post has at most one translation per language. The
 editor's Language and "Translation of" fields set both; anything else is refused with
@@ -611,10 +611,10 @@ post's language, and the page names its live translations as `hreflang` alternat
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a
 language without one to its home page, never to its empty blog (#530). A post in a language the
-apps no longer ship is left out of every public read, so dropping a language from `LANGUAGES` hides
-its posts instead of failing the blog. The Blog link shows on a language's pages only while that
-language has one, and the sitemap lists each language's index and each post once, at its own
-address.
+website does not serve is left out of every public read, so cutting a language from
+`SITE_LANGUAGES` hides its posts instead of failing the blog. The Blog link shows on a
+language's pages only while that language has one, and the sitemap lists each language's index
+and each post once, at its own address.
 
 The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
 its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
