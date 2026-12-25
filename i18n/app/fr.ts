@@ -2290,7 +2290,7 @@ export default {
   "AppCredentials.text":
     "Chaque Client ID et Client secret que vous avez créés pour une application.",
   "AppCredentials.redirect": "Vous renvoie vers <host>{redirectHost}</host>",
-  "AppCredentials.created": "Créés <date>{date}</date>",
+  "AppCredentials.created": "Créés le <date>{date}</date>",
   "AppCredentials.deleteNamed": "Supprimer <name>{name}</name>",
   "AppCredentials.deleteTitle": "Supprimer les identifiants « <name>{name}</name> » ?",
   "AppCredentials.deleteMessage":

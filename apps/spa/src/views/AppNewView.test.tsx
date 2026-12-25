@@ -29,8 +29,10 @@ import { spaShortcutRows } from "./shortcuts.ts"
 const window = new Window({ url: `http://app.localhost/apps/new` })
 const own = {
   document: globalThis.document,
+  Element: globalThis.Element,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
+  HTMLAnchorElement: globalThis.HTMLAnchorElement,
   location: globalThis.location,
   window: globalThis.window,
 }
@@ -38,8 +40,11 @@ const own = {
 beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
+    // The leave guard asks what was clicked.
+    Element: window.Element,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
+    HTMLAnchorElement: window.HTMLAnchorElement,
     location: window.location,
     window,
   })
@@ -85,18 +90,24 @@ const PASSWORD: SignInMethod[] = [{ kind: `password` } as SignInMethod]
 
 /**
  * The page at `/apps/new` for an account with these sign-in methods; `null`: they cannot be read. With
- * `lost` the answer to a create never arrives.
+ * `lost` the answer to a create never arrives; otherwise it arrives once `answered` settles.
  */
 async function page(
-  { kinds = PASSWORD as SignInMethod[] | null, copy = (): boolean => true, lost = false } = {},
+  {
+    kinds = PASSWORD as SignInMethod[] | null,
+    copy = (): boolean => true,
+    lost = false,
+    answered = Promise.resolve(),
+  } = {},
 ) {
   const sent: AppCredentialsCreateRequest[] = []
   const store = createAppCredentialsStore({
     list: () => Promise.resolve({ ok: true, data: { credentials: [] } }),
-    create: (request) => {
+    create: async (request) => {
       sent.push(request)
-      if (lost) return Promise.reject(new TypeError(`Failed to fetch`))
-      return Promise.resolve({ ok: true, data: { credentials, secret: SECRET } })
+      if (lost) throw new TypeError(`Failed to fetch`)
+      await answered
+      return { ok: true, data: { credentials, secret: SECRET } }
     },
     remove: () => Promise.resolve({ ok: true, data: null }),
   })
@@ -254,12 +265,27 @@ describe(`AppNewView`, () => {
     expect(document.title).toBe(pageTitle(`Copy your credentials`))
   })
 
+  it(`keeps the secret when the answer arrives while the page asks about leaving`, async () => {
+    const answer = Promise.withResolvers<void>()
+    const { location } = await page({ answered: answer.promise })
+    await create()
+    await act(() => guardNavigate(leaveGuard, location.navigate)(`/tags`))
+    expect(find(`dialog`).textContent).toContain(`You haven't created these credentials yet.`)
+    // Outside `act`, which would draw the emptied form and the new secret as one update.
+    answer.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(location.history).toEqual([`/apps/new`])
+    expect(find(`dialog`).textContent).toContain(`Leave without copying?`)
+  })
+
   it(`says a lost answer may have created credentials, and shows where to look`, async () => {
-    await page({ lost: true })
+    const { location } = await page({ lost: true })
     await create()
     expect(find(`[data-e2e=app-error]`).textContent)
       .toContain(`The credentials may have been created`)
-    expect(find(`[data-e2e=app-error-list]`).getAttribute(`href`)).toBe(`/profile/api-tokens`)
+    // "You haven't created these credentials yet" would contradict the message, so nothing asks.
+    await click(find(`[data-e2e=app-error-list]`))
+    expect(location.history).toEqual([`/apps/new`, `/profile/api-tokens`])
   })
 
   it(`offers a password instead of the form to an account that has none`, async () => {

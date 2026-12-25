@@ -2168,7 +2168,7 @@ export default {
   "AppCredentials.text":
     "Jede Client ID und jedes Client secret, die du für eine App erstellt hast.",
   "AppCredentials.redirect": "Leitet dich zurück zu <host>{redirectHost}</host>",
-  "AppCredentials.created": "Erstellt <date>{date}</date>",
+  "AppCredentials.created": "Erstellt am <date>{date}</date>",
   "AppCredentials.deleteNamed": "Löschen<name>: {name}</name>",
   "AppCredentials.deleteTitle": "Zugangsdaten „<name>{name}</name>“ löschen?",
   "AppCredentials.deleteMessage":

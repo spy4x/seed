@@ -45,6 +45,8 @@ export function AppNewView(
   const [methods] = useState(() => createSignInMethodsStore(http))
   const [created, setCreated] = useState<AppCredentialsCreateResponse | null>(null)
   const [secretCopied, setSecretCopied] = useState(false)
+  // From the submit until `created` is set: the store empties the form a moment earlier.
+  const [submitting, setSubmitting] = useState(false)
   // A submit while offline sends nothing and says why under the form, in the notice's words.
   const [refusedOffline, setRefusedOffline] = useState(false)
   const guest = isGuestSession()
@@ -103,7 +105,11 @@ export function AppNewView(
           setRefusedOffline(offline)
           if (offline) return
           // The page itself says they exist: its heading becomes "Copy your credentials".
-          void store.create().then(setCreated)
+          setSubmitting(true)
+          void store.create().then((answer) => {
+            setCreated(answer)
+            setSubmitting(false)
+          })
         }}
         onSecretCopied={() => setSecretCopied(true)}
         onDone={() => leaveGuard.navigate(() => navigate(profilePath(`api-tokens`)))}
@@ -112,7 +118,7 @@ export function AppNewView(
         docsHref={docs && `${docs}#credentials-for-an-app`}
       />
       <UnsavedGuard
-        when={created ? !secretCopied : filledIn}
+        when={created ? !secretCopied : filledIn || submitting}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
         leaveGuard={leaveGuard}
