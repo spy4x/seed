@@ -25,7 +25,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
 | **Checks and tests**         |                                                                                                 |
 | `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |
-| `check:all`                  | Lint, format check, type check and unit tests                                                   |
+| `check:all`                  | Lint, format check, type check and unit tests; ends naming each step that failed                |
 | `fix`                        | Fixes lint findings and formats every file                                                      |
 | `fix-n-check`                | `fix`, then `check`                                                                             |
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
@@ -147,14 +147,14 @@ The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`),
 `deno.lock` or any `deno.json` or `deno.jsonc`, changes a path git quotes, or has no history shared
 with `origin/main`. It runs `deno install --frozen` with CI's three attempts (after 10 and 30
 seconds; each stops after five minutes where the host has `timeout`), and then each task
-`check:all` depends on, one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all
+`check:all` runs, one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all
 in one `heavy.sh` slot when the machine has one (above).
 It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
 its output with the red tasks and their failure lines, such as a failed test's name or a test
 group's `Stopped:` lines. When no
 `heavy.sh` slot comes free within `HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task
 red, and asks you to push again later: the check did not run. `deno task check:all` runs those
-tasks in parallel and stops the rest when one fails, so its output may name no failure.
+tasks at once, lets each finish, and ends with `Checks passed!` or a line for each that failed.
 
 The scoped check runs for any other code push, in seconds rather than the full check's minutes. It
 runs the same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of

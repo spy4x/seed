@@ -132,11 +132,11 @@ export const testRun = (...files: string[]) => call(`test ${files.join(` `)}`)
 export const SCOPED_CHECK = [`fmt:check`, `lint:check`].map((task) => call(task))
 
 const config = parse(await Deno.readTextFile(new URL(`../deno.jsonc`, import.meta.url))) as {
-  tasks: { [`check:all`]: { dependencies: string[] } }
+  tasks: { [`check:all`]: { command: string } }
 }
 
-/** Every task `check:all` depends on in deno.jsonc, in its order. */
-export const PARTS = config.tasks[`check:all`].dependencies
+/** Every task `check:all` runs, as its command in deno.jsonc names them, in its order. */
+export const PARTS = config.tasks[`check:all`].command.split(`check.ts `)[1].split(` `)
 
 /** The full check's calls: each part, in one heavy.sh slot. */
 export const FULL_CHECK = PARTS.map((task) => call(task, `1`))

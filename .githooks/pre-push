@@ -143,9 +143,9 @@ if ! { $limit deno install --frozen || { sleep 10 && $limit deno install --froze
   exit 1
 fi
 
-# The tasks `check:all` depends on in deno.jsonc, one after another: `deno task check:all` runs
-# them in parallel and kills the others when one fails, so a test run could end before naming its
-# failure. tests/pre-push-hook.test.ts fails when this list and deno.jsonc differ.
+# The tasks `check:all` runs in deno.jsonc, one after another: `deno task check:all` runs them at
+# once, so their output is mixed. tests/pre-push-hook.test.ts fails when this list and deno.jsonc
+# differ.
 parts='lint:check fmt:check ts:check test:runtime'
 
 logs=$(mktemp -d) || exit 1
