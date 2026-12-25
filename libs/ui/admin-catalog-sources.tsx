@@ -355,6 +355,7 @@ export function AdminCatalogSourceEditorScreen(
               <Textarea
                 name="tone"
                 data-e2e="catalog-source-tone"
+                dir="auto"
                 rows={3}
                 maxLength={CATALOG_SOURCE_TONE_MAX_LENGTH}
                 value={value.tone}

@@ -160,6 +160,7 @@ export function ShareLinks(
                         <div class="flex w-full flex-col items-start gap-2">
                           <Textarea
                             readOnly
+                            dir="auto"
                             rows={6}
                             class="w-full"
                             aria-label={t.t(`AdminCatalogItem.postFor`, { name: source.name })}

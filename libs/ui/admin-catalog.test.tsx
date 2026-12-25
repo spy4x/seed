@@ -718,6 +718,7 @@ describe("the link source editor", () => {
     }
     await mount(<Harness errors={{}} />)
     const tone = find<HTMLTextAreaElement>("[data-e2e=catalog-source-tone]")
+    expect(tone.dir).toBe("auto")
     expect(tone.tagName).toBe("TEXTAREA")
     expect(tone.value).toBe("Casual, emoji ok")
     expect(tone.maxLength).toBe(1000)
@@ -846,6 +847,7 @@ describe("the item editor's share links", () => {
     const text = friends.querySelector<HTMLTextAreaElement>("[data-e2e=catalog-item-post]")!
     expect(text.value).toBe("Áo mới về!\nGiá 100k")
     expect(text.readOnly).toBe(true)
+    expect(text.dir).toBe("auto")
     expect(text.getAttribute("aria-label")).toBe("Post for Friends")
     await clickOn(friends.querySelector("[data-e2e=catalog-item-post-copy]")!)
     expect(calls).toEqual([["copy text", FRIENDS]])
