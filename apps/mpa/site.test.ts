@@ -22,6 +22,7 @@ import Privacy, { PRIVACY_HEAD } from "./routes/[[lang]]/privacy.tsx"
 import Terms, { TERMS_HEAD } from "./routes/[[lang]]/terms.tsx"
 import { handler as mvp } from "./routes/mvp.ts"
 import ApiDocs, { handler as apiDocs } from "./routes/[[lang]]/docs/api.tsx"
+import { API_DOCS_HEAD } from "./api-docs.ts"
 import DocsIndex from "./routes/[[lang]]/docs/index.tsx"
 import { handler as doc } from "./routes/[[lang]]/docs/[slug].tsx"
 import { handler as changelog } from "./routes/[[lang]]/changelog.tsx"
@@ -53,7 +54,7 @@ import {
   PUBLISHED_GUIDES,
   readDoc,
 } from "./docs-site.ts"
-import { SITE_NAME } from "./brand.ts"
+import { AUTHOR_URL, SITE_NAME } from "./brand.ts"
 import { ADMIN_VIDEO } from "./admin-video.ts"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { MpaConfig } from "./config.ts"
@@ -97,8 +98,8 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .route("/", { component: view(Home) })
     .route("{/:lang}?/features", { component: view(Features) })
     .get("{/:lang}?/features/:slug", featurePage.GET!)
-    .route("/admin", { component: view(Admin) })
-    .route("/compare", { component: view(Compare) })
+    .route("{/:lang}?/admin", { component: view(Admin) })
+    .route("{/:lang}?/compare", { component: view(Compare) })
     .get("{/:lang}?/compare/:slug", comparePageHandler.GET!)
     .route("{/:lang}?/saas-launch-checklist", { component: view(Checklist) })
     .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
@@ -106,15 +107,15 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .route("{/:lang}?/app", { component: view(GetApp), handler: getApp })
     .route("{/:lang}?/built-with", { component: view(BuiltWith) })
     .get("/mvp", mvp.GET!)
-    .route("/privacy", { component: view(Privacy) })
+    .route("{/:lang}?/privacy", { component: view(Privacy) })
     .route("{/:lang}?/docs/api", { component: view(ApiDocs), handler: apiDocs })
-    .route("/docs", { component: view(DocsIndex) })
+    .route("{/:lang}?/docs", { component: view(DocsIndex) })
     .get("/docs/:slug", doc.GET!)
     .get("/:lang/docs/:slug", doc.GET!)
-    .get("/changelog", changelog.GET!)
+    .get("{/:lang}?/changelog", changelog.GET!)
     .get("/changelog.xml", changelogFeed.GET!)
-    .route("/terms", { component: view(Terms) })
-    .get("/subscribe", subscribe.GET!)
+    .route("{/:lang}?/terms", { component: view(Terms) })
+    .get("{/:lang}?/subscribe", subscribe.GET!)
     .get("/robots.txt", robots.GET!)
     .get("/theme.js", theme.GET!)
     .get("/sitemap.xml", sitemap.GET!)
@@ -1293,10 +1294,16 @@ describe("the public website", () => {
     // No organization has contact links here, so the site is run by the author.
     expect(graph.find((entity) => isType(entity, "WebSite"))!.publisher)
       .toEqual({ "@id": person["@id"] })
-    expect(person.worksFor).toMatchObject({
-      "@type": "Organization",
-      "@id": "https://neatsoft.dev/#org",
-      name: "NeatSoft PTE LTD",
+    expect(person.jobTitle).toBe("Senior Full-Stack Engineer & Tech Lead")
+    expect(person.worksFor).toEqual({
+      "@type": "Role",
+      roleName: "Co-Founder and CEO",
+      worksFor: {
+        "@type": "Organization",
+        "@id": "https://neatsoft.dev/#org",
+        name: "NeatSoft PTE LTD",
+        url: "https://neatsoft.dev",
+      },
     })
   })
 
@@ -2306,7 +2313,7 @@ describe("the public website", () => {
     )
     expect(english).toEqual({
       "/": "2026-12-03T00:00:00.000Z",
-      "/features": "2026-12-03T00:00:00.000Z",
+      "/features": "2026-12-25T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
       "/features/billing": "2026-11-01T00:00:00.000Z",
@@ -2314,7 +2321,7 @@ describe("the public website", () => {
       "/features/offline": "2026-11-01T00:00:00.000Z",
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
-      "/admin": "2026-10-28T00:00:00.000Z",
+      "/admin": "2026-12-25T00:00:00.000Z",
       "/compare/shipfast": "2026-10-16T00:00:00.000Z",
       "/compare/supastarter": "2026-10-16T00:00:00.000Z",
       "/compare/makerkit": "2026-10-16T00:00:00.000Z",
@@ -2376,7 +2383,11 @@ describe("the public website", () => {
   it("shows on each legal page the same day its sitemap entry carries", async () => {
     const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" })
     for (
-      const [path, updated] of [["/privacy", PRIVACY_HEAD.updated], ["/terms", TERMS_HEAD.updated]]
+      const [path, updated] of [
+        ["/privacy", PRIVACY_HEAD.updated],
+        ["/terms", TERMS_HEAD.updated],
+        ["/docs/api", API_DOCS_HEAD.updated],
+      ]
     ) {
       const { html } = await page(path)
 
@@ -2384,12 +2395,12 @@ describe("the public website", () => {
     }
   })
 
-  it("names the author and the sitemap's day under the hero of /compare, /pricing and /features", async () => {
+  it("names the author and the sitemap's day under the hero of /compare, /pricing, /features and /admin", async () => {
     // /compare's day is when its rows were checked against the other products, so it says so.
     const word: Record<string, string> = { "/compare": "Checked" }
     const updated = Object.fromEntries(SITE_PAGES.map((entry) => [entry.path, entry.updated]))
     const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
-    for (const path of ["/compare", "/pricing", "/features"]) {
+    for (const path of ["/compare", "/pricing", "/features", "/admin"]) {
       const { html } = await page(path)
       const meta = html.match(/<p [^>]*data-e2e="page-hero-meta"[^>]*>([\s\S]*?)<\/p>/)?.[1]
 
@@ -2401,6 +2412,41 @@ describe("the public website", () => {
       )
       expect(html.indexOf("page-hero-meta"), path).toBeGreaterThan(
         html.indexOf("Try the live demo"),
+      )
+    }
+  })
+
+  it("dates each page's WebPage in its structured data with the day its sitemap entry carries", async () => {
+    for (
+      const { path, updated } of SITE_PAGES.filter(({ path }) =>
+        ["/pricing", "/features", "/admin", "/privacy", "/terms", "/docs/api"].includes(path)
+      )
+    ) {
+      const webPage = jsonLdGraph((await page(path)).html).find((entity) =>
+        isType(entity, "WebPage")
+      )
+
+      expect(webPage, path).toMatchObject({
+        "@id": `${site}${path}#webpage`,
+        url: `${site}${path}`,
+        dateModified: updated,
+      })
+    }
+    const { html } = await page("/pricing")
+    expect(jsonLdGraph(html).find((entity) => isType(entity, "WebPage"))).toMatchObject({
+      author: { "@id": `${AUTHOR_URL}/#person` },
+      about: { "@id": `${site}/#software` },
+    })
+  })
+
+  it("points every page's canonical address at the path pages.ts lists, in its own language unless it has one", async () => {
+    for (const { path, oneLanguage } of SITE_PAGES) {
+      const english = (await page(path)).html
+      const german = (await page(localePath("de", path))).html
+
+      expect(english, path).toContain(`<link rel="canonical" href="${site}${path}"`)
+      expect(german, path).toContain(
+        `<link rel="canonical" href="${site}${oneLanguage ? path : localePath("de", path)}"`,
       )
     }
   })
