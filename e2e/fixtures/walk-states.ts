@@ -138,6 +138,45 @@ export const WALK_STATES: Record<string, WalkState> = {
       return { params: { slug }, cleanup: [operator] }
     },
   },
+  review: {
+    description:
+      `a post with a long cut and its long review, for an admin route by the account; :post is its id`,
+    async setup(ctx) {
+      const { callAdmin, longReview, sendCut, sendReview } = await import(`./blog-video.ts`)
+      const operator = await signUp(ctx, `operator`)
+      await ok(
+        ctx.request.post(`${ctx.appBase}/api/test/set-role`, {
+          data: { login: operator, role: SUPERVISOR },
+        }),
+        `promote ${operator}`,
+      )
+      const post = uuidV7()
+      const admin = await ctx.browser.newContext({ baseURL: ctx.adminBase })
+      try {
+        const ops = await admin.newPage()
+        await ops.goto(`/sign-in`)
+        await ops.locator(`[data-e2e=auth-form-login]`).fill(operator)
+        await ops.locator(`[data-e2e=auth-form-password]`).fill(ctx.password)
+        await ops.locator(`[data-e2e=auth-form-submit]`).click()
+        await ops.locator(`[data-e2e=admin-dashboard-title]`).waitFor()
+        const created = await callAdmin(ops, `POST`, `/api/admin/blog/posts`, {
+          id: post,
+          title: `A form that never loses what you typed`,
+          slug: `review-${post.slice(-12)}`,
+          description: `A post with a video.`,
+          bodyMd: `A post with a video.`,
+        })
+        if (created.status !== 201) {
+          throw new Error(`create post: ${created.status} ${JSON.stringify(created.json)}`)
+        }
+        const secret = await sendCut(ops, ctx.request, post, ctx.password)
+        await sendReview(ops, post, secret, longReview())
+      } finally {
+        await admin.close()
+      }
+      return { params: { post }, cleanup: [operator] }
+    },
+  },
   member: {
     description: `the account is an editor of another new account's group; :group is its id`,
     async setup(ctx) {

@@ -30,6 +30,7 @@ import {
   PostVideoStatus,
 } from "@domain/blog"
 import { AdminBlogVideoAssets } from "./admin-blog-video-assets.tsx"
+import { clock, VideoTranscript } from "./admin-blog-video-transcript.tsx"
 import { ADMIN_BLOG_PATHS } from "./admin-blog-list.tsx"
 import { useAdminText } from "./i18n.ts"
 import { type Navigate, ScreenForm } from "./progressive.tsx"
@@ -124,15 +125,6 @@ function fieldIds(form: AdminBlogVideoForm): [string, string][] {
     [`chapters`, `blog-video-chapter-add`],
     [`publishAt`, `blog-video-publish-at`],
   ]
-}
-
-/** `0:00`, `1:15`, `1:02:03`: a chapter's start the way video players show it. */
-function clock(seconds: number): string {
-  const two = (value: number) => String(value).padStart(2, `0`)
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  const rest = seconds % 60
-  return hours ? `${hours}:${two(minutes)}:${two(rest)}` : `${minutes}:${two(rest)}`
 }
 
 /**
@@ -304,6 +296,7 @@ function KindPanel(
           t.t(kind === PostVideoKind.VIDEO ? `AdminBlogVideo.video` : `AdminBlogVideo.short`)
         }, ${t.t(`AdminBlogVideo.cut`, { number: video.cutVersion })}`}
         portrait={kind === PostVideoKind.SHORT}
+        review={video.review}
       />
       <div
         id="blog-video-status"
@@ -347,33 +340,49 @@ function KindPanel(
 }
 
 /**
- * The cut's player, which the operator watches before approving it. A file that cannot be played
- * (the file store is off, or it lost the file) is replaced by a message. A new cut has a new `key`,
- * so it starts with a player again.
+ * The cut's player, which the operator watches before approving it, with the long video's
+ * transcript under it. A file that cannot be played (the file store is off, or it lost the file) is
+ * replaced by a message. A new cut has a new `key`, so it starts with a player again.
  */
 function CutPlayer(
-  { src, label, portrait }: { src: string; label: string; portrait: boolean },
+  { src, label, portrait, review }: {
+    src: string
+    label: string
+    portrait: boolean
+    review: PostVideoDetail[`review`]
+  },
 ): JSX.Element {
   const t = useAdminText()
   const [failed, setFailed] = useState(false)
-  if (failed) {
-    return (
-      <ErrorState
-        message={t.t(`AdminBlogVideo.playerError`)}
-        dataE2E="admin-blog-video-player-error"
-      />
-    )
+  const player = useRef<HTMLVideoElement>(null)
+  const seek = (seconds: number) => {
+    if (player.current) player.current.currentTime = seconds
   }
   return (
-    <video
-      controls
-      preload="metadata"
-      src={src}
-      aria-label={label}
-      data-e2e="admin-blog-video-player"
-      class={`max-w-full rounded-md bg-black ${portrait ? `max-h-[70vh]` : `w-full max-w-3xl`}`}
-      onError={() => setFailed(true)}
-    />
+    <>
+      {failed
+        ? (
+          <ErrorState
+            message={t.t(`AdminBlogVideo.playerError`)}
+            dataE2E="admin-blog-video-player-error"
+          />
+        )
+        : (
+          <video
+            ref={player}
+            controls
+            preload="metadata"
+            src={src}
+            aria-label={label}
+            data-e2e="admin-blog-video-player"
+            class={`max-w-full rounded-md bg-black ${
+              portrait ? `max-h-[70vh]` : `w-full max-w-3xl`
+            }`}
+            onError={() => setFailed(true)}
+          />
+        )}
+      {!portrait && <VideoTranscript review={review} onSeek={failed ? null : seek} />}
+    </>
   )
 }
 
