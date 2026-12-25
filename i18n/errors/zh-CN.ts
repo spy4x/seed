@@ -108,6 +108,8 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "这个渠道已不存在。",
   "Reason.DEMO_ADMIN_ELSEWHERE": "这是演示的管理员账号，请到管理后台用它登录。",
   "Reason.DEMO_REFUSED": "公开演示的管理员账号无法执行此操作。",
+  "Reason.FEEDBACK_NO_ADDRESS": "此用户没有可接收回复的已确认邮箱。",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN": "无法发送回复。请复制内容，刷新页面后重试。",
   "Reason.FEEDBACK_NOT_FOUND": "这条反馈已不存在。",
   "Reason.FEEDBACK_RATE_LIMITED": "你今天已发送了很多反馈，请明天再试。",
   "Reason.FILE_CONTENT": "文件内容与其类型不符。",

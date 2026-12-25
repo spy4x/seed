@@ -132,6 +132,9 @@ export default {
     'The {plan} plan of "{group}" is a gift, free of charge, and it ends on <strong>{date}</strong>.',
   "GiftEndingMail.next":
     "Then the group goes back to its own plan: the free plan, unless you subscribe on the group's page.",
+  "FeedbackReplyMail.subject": "Reply to your feedback about {host}",
+  "FeedbackReplyMail.intro": "Here is our reply to the feedback you sent from {host}:",
+  "FeedbackReplyMail.yours": "You wrote:",
   "SubscriberConfirmMail.subject": "Confirm your subscription to {host}",
   "SubscriberConfirmMail.asked": "Someone signed this email up for news from {host}.",
   "SubscriberConfirmMail.within": "Confirm within three days to start getting it.",

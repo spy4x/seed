@@ -118,6 +118,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
   "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
+  "Reason.FEEDBACK_NO_ADDRESS": "This person has no confirmed email address to reply to.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Couldn't send the reply. Copy your text, reload the page and try again.",
   "Reason.FEEDBACK_NOT_FOUND": "This feedback no longer exists.",
   "Reason.FEEDBACK_RATE_LIMITED": "You've sent a lot of feedback today. Try again tomorrow.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
