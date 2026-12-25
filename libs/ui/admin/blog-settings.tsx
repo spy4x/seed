@@ -25,7 +25,7 @@ import {
   blogPostPath,
   isHttpsUrl,
 } from "@domain/blog"
-import { type Language, LANGUAGES } from "@domain/identity"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
 import {
   BLOG_DESCRIPTION_SHOWN,
   BLOG_SEO_TITLE_SHOWN,
@@ -150,7 +150,8 @@ export function BlogEditorSettings(
             <Select
               data-e2e="admin-blog-language"
               value={value.language}
-              options={LANGUAGES.map((language) => ({
+              // The post's own stays, or the select would show another language than it holds.
+              options={[...new Set([...SITE_LANGUAGES, value.language])].map((language) => ({
                 value: language,
                 label: languageName(language),
               }))}

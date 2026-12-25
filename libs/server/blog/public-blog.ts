@@ -9,7 +9,7 @@ import {
   type PublicBlogPost,
   type PublicBlogPostSummary,
 } from "@domain/blog"
-import { type Language, LANGUAGES } from "@domain/identity"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
 import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { renderBlogBody } from "./render.ts"
 
@@ -52,12 +52,12 @@ function summaryColumns(sql: postgres.Sql) {
 }
 
 /**
- * The condition every public read starts from. A post in a language the apps no longer ship is
- * left out, so the website, which reads only those, never fails on it.
+ * The condition every public read starts from. A post in a language the website does not serve is
+ * left out: it has no address there, and it takes no place under a read's limit.
  */
 export function live(sql: postgres.Sql) {
   return sql`status = 'published' AND publish_at <= now() AND published_at IS NOT NULL
-    AND language IN ${sql([...LANGUAGES])}`
+    AND language IN ${sql([...SITE_LANGUAGES])}`
 }
 
 function toSummary(row: SummaryRow): PublicBlogPostSummary {

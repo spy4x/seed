@@ -243,6 +243,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Do     | What                                     | Where                                                   |
 | ------ | ---------------------------------------- | ------------------------------------------------------- |
 | Set    | The crawler policy                       | `ROBOTS_POLICY` in `apps/mpa/config.ts`                 |
+| Set    | The languages the website serves         | `SITE_LANGUAGES` in `libs/domain/identity/preferences.ts` |
 | Set    | Analytics ids ([Analytics](analytics.md)) | `MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID` in the env file |
 | Set    | Domains and the demo ([demo](demo.md))   | `MPA_DOMAIN`, `DOMAIN`, `DEMO_MODE` in the env file     |
 | Set    | The address the Android app opens        | `server.url` in `apps/android/capacitor.config.json`: `https://` and `DOMAIN` |

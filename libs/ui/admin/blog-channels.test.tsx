@@ -8,6 +8,8 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import type { AdminBlogChannelRow, AdminBlogChannelsResponse } from "@domain/blog"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
+import { languageName } from "@spy4x/preact-ui/language-picker"
 import {
   AdminBlogChannelScreen,
   type AdminBlogChannelScreenProps,
@@ -430,6 +432,18 @@ describe("the channel form", () => {
       address: "news.ycombinator.com",
       addUtm: false,
     })
+  })
+
+  it("offers the website's languages, and a channel's own that it no longer serves (#2757)", async () => {
+    const offered = () =>
+      [...document.querySelectorAll("[data-e2e=blog-channel-languages] button")]
+        .map((chip) => chip.textContent)
+    const served = SITE_LANGUAGES.map((language) => languageName(language))
+    await mount(<AdminBlogChannelScreen {...formProps([])} />)
+    expect(offered()).toEqual(served)
+    const value = { ...blankChannelForm(), languages: ["nds" as Language] }
+    await mount(<AdminBlogChannelScreen {...formProps([], { value })} />)
+    expect(offered()).toEqual([...served, languageName("nds")])
   })
 
   it("says how many live posts the chosen languages and start list it on", async () => {
