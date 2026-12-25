@@ -1208,6 +1208,7 @@ AdminContactLinks.subtitle	36c9d0fa745bfba1
 AdminContactLinks.suchAs	0bc056257f575d2f
 AdminContactLinks.title	aab8164626d26778
 AdminContactLinks.username	e3b89e9d33f88e52
+AdminDashboard.about	7e47083cf470f4c9
 AdminDashboard.activeSeries	d80d26130134ea6e
 AdminDashboard.activeThisWeek	0f5a75c02f3ebdd9
 AdminDashboard.activeTitle	608ae70248e7ceb2
@@ -1322,7 +1323,7 @@ AdminGroup.doneRemove	85bc710e2db0ce00
 AdminGroup.doneRemoveFile	c24e8e68e7286e0e
 AdminGroup.doneRevoke	ae48495f59fccfbb
 AdminGroup.doneTransfer	1daaa2627ec2024e
-AdminGroup.endsOn	24b334ebef4fcf95
+AdminGroup.ends	e98982c9f2ba3332
 AdminGroup.expired	424a2551d356754c
 AdminGroup.expires	6d85fe0371f54f07
 AdminGroup.exportFormatCsv	fdae6602c2bebdcc
@@ -1933,7 +1934,7 @@ AdminUser.address	969ccbd3cf6300ec
 AdminUser.back	6b0cc904d081a8c1
 AdminUser.block	211d0bb8cf4f5b52
 AdminUser.blockText	63617b2a2b8ae742
-AdminUser.blockTitle	338b54f379893eb9
+AdminUser.blockTitle	c8f5c7726467fb07
 AdminUser.blocked	18f2a0947f9d6523
 AdminUser.blockedNotice	7efa0234c7dcf409
 AdminUser.blocking	c156afd133784585
@@ -1946,7 +1947,7 @@ AdminUser.close	7d9eb7acb13e2462
 AdminUser.created	d70b9e24bca26b40
 AdminUser.deleteGuest	fde4135869c842a9
 AdminUser.deleteGuestText	30693060c931eab4
-AdminUser.deleteGuestTitle	748589a8638f88b8
+AdminUser.deleteGuestTitle	0d805a1032937109
 AdminUser.deleting	43b5894c3e4e2b24
 AdminUser.doneBlock	1b4e1954ad4a1dd4
 AdminUser.doneDeleteGuest	e5f9aef0032411c6
@@ -1967,9 +1968,9 @@ AdminUser.endAllSessions	8155dd5883c6fe59
 AdminUser.endSession	f00b921ff35b9045
 AdminUser.endSessionLabel	9131915ab453170d
 AdminUser.endSessionText	906c3ba90e58da7b
-AdminUser.endSessionTitle	d6d9c6d30f0f7cb1
+AdminUser.endSessionTitle	2a445dc005dc868b
 AdminUser.endSessionsText	26c75f8c8dfffabb
-AdminUser.endSessionsTitle	03e711c5ff500130
+AdminUser.endSessionsTitle	a765d0bd02e034e8
 AdminUser.ending	3677a36e467e8259
 AdminUser.fromIp	d6f1bb8b6de793e0
 AdminUser.groups	39bbb719fa2b9d22
@@ -2011,7 +2012,7 @@ AdminUser.removePictureText	a2cb4e826fc9005a
 AdminUser.removePictureTitle	e044ed9115c2b3f0
 AdminUser.removing	d4b09919ec929f15
 AdminUser.resetText	a0e5317b1c5fc054
-AdminUser.resetTitle	a189c7e99637bf97
+AdminUser.resetTitle	821fd9f824f95d4a
 AdminUser.role	14736a2eb9f4159f
 AdminUser.roleNow	be2257fa1ce60ead
 AdminUser.sendLink	e0622cb6890a96e7
@@ -2033,12 +2034,12 @@ AdminUser.twoFactorOff	ca7981b46ecf2c17
 AdminUser.twoFactorOn	130011756125313c
 AdminUser.unblock	712da63171e0c9de
 AdminUser.unblockText	19f62fa5b253c27e
-AdminUser.unblockTitle	9043cce87428b2b9
+AdminUser.unblockTitle	eeae81934ea3e630
 AdminUser.unblocking	b9c165b383c7488c
 AdminUser.unknownDevice	06c4a77e4b3ef024
 AdminUser.unlinkTelegram	8f171ffb1ab193d4
 AdminUser.unlinkTelegramText	3b8e3c94cea6579c
-AdminUser.unlinkTelegramTitle	f197a15051e12bf8
+AdminUser.unlinkTelegramTitle	4c17e068cbad3c7a
 AdminUser.unlinking	2b036ab9b6569965
 AdminUser.you	08b041935798fbf6
 AdminUsers.account	7e1b0d5641f2640c

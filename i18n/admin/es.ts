@@ -280,7 +280,7 @@ export default {
   "AdminBilling.offText":
     "Todos los grupos están en el plan Gratis. Para activar la facturación, añade los ajustes de Stripe.",
   "AdminBilling.paying": "De pago",
-  "AdminBilling.trial": "En prueba",
+  "AdminBilling.trial": "Prueba",
   "AdminBilling.pastDue": "Pago vencido",
   "AdminBilling.ending": "Por terminar",
   "AdminBilling.cancelled": "Cancelada",
@@ -1575,6 +1575,7 @@ export default {
   "AdminDashboard.loading": "Cargando las cifras",
   "AdminDashboard.keyNumbers": "Cifras clave",
   "AdminDashboard.people": "Personas",
+  "AdminDashboard.about": "Cerca de {number}",
   "AdminDashboard.blockedCount": {
     "one": "{count} bloqueada",
     "many": "{count} bloqueadas",
@@ -1825,7 +1826,7 @@ export default {
   "AdminGroup.active": "Activo",
   "AdminGroup.planBadge": "Plan {plan}",
   "AdminGroup.subscription": "Suscripción: {status}",
-  "AdminGroup.statusTrialing": "En prueba",
+  "AdminGroup.statusTrialing": "Prueba",
   "AdminGroup.statusActive": "Activa",
   "AdminGroup.statusPastDue": "Pago vencido",
   "AdminGroup.statusCanceled": "Cancelada",
@@ -1844,7 +1845,7 @@ export default {
   "AdminGroup.lastActivity": "Última actividad",
   "AdminGroup.none": "Ninguna",
   "AdminGroup.renews": "Se renueva",
-  "AdminGroup.endsOn": "Termina el {date}",
+  "AdminGroup.ends": "Termina",
   "AdminGroup.noSubscription": "Sin suscripción",
   "AdminGroup.billing": "Facturación",
   "AdminGroup.openCustomer": "Abrir el cliente",
@@ -2555,19 +2556,19 @@ export default {
   "AdminUser.methodEmailCode": "Código por correo",
   "AdminUser.methodPasskey": "Llave de acceso",
   "AdminUser.methodEmailLink": "Código por correo",
-  "AdminUser.blockTitle": "Bloquear a {name}",
+  "AdminUser.blockTitle": "¿Bloquear a {name}?",
   "AdminUser.blockText":
     "Se cierran al instante todas sus sesiones y se le niega cualquier forma de entrar: contraseña, Google, GitHub y tokens de API. Sus datos se conservan. Puedes desbloquear la cuenta más adelante.",
   "AdminUser.blocking": "Bloqueando…",
-  "AdminUser.unblockTitle": "Desbloquear a {name}",
+  "AdminUser.unblockTitle": "¿Desbloquear a {name}?",
   "AdminUser.unblockText":
     "Podrá volver a iniciar sesión, y sus tokens de API volverán a funcionar.",
   "AdminUser.unblocking": "Desbloqueando…",
-  "AdminUser.endSessionsTitle": "Cerrar todas las sesiones de {name}",
+  "AdminUser.endSessionsTitle": "¿Cerrar todas las sesiones de {name}?",
   "AdminUser.endSessionsText":
     "Se cierran al instante sus sesiones en todos los dispositivos. Puede volver a iniciar sesión.",
   "AdminUser.ending": "Cerrando…",
-  "AdminUser.endSessionTitle": "Cerrar una de las sesiones de {name}",
+  "AdminUser.endSessionTitle": "¿Cerrar esta sesión?",
   "AdminUser.endSessionText":
     "Solo se cierra al instante la sesión en este dispositivo. En los demás sigue con la sesión iniciada.",
   "AdminUser.endSession": "Cerrar sesión",
@@ -2575,16 +2576,16 @@ export default {
   "AdminUser.changeRoleText":
     "El nuevo rol se aplica en su siguiente petición. Puedes dar cualquier rol inferior al tuyo; para nombrar a alguien administrador, usa el script user:role.",
   "AdminUser.changing": "Cambiando…",
-  "AdminUser.resetTitle": "Enviar a {name} un correo para restablecer la contraseña",
+  "AdminUser.resetTitle": "¿Enviar a {name} un correo para restablecer la contraseña?",
   "AdminUser.resetText":
     "Recibirá un correo que le explica cómo restablecer la contraseña con «¿Olvidaste tu contraseña?», que le envía un código. Su contraseña actual sigue funcionando hasta que la cambie.",
   "AdminUser.sendLink": "Enviar correo",
   "AdminUser.sending": "Enviando…",
-  "AdminUser.deleteGuestTitle": "Eliminar la cuenta de invitado {name}",
+  "AdminUser.deleteGuestTitle": "¿Eliminar la cuenta de invitado {name}?",
   "AdminUser.deleteGuestText":
     "La cuenta y todo su contenido se eliminan al instante, sin periodo de gracia. No se puede restaurar: sin método de inicio de sesión, nadie puede demostrar de quién era.",
   "AdminUser.deleting": "Eliminando…",
-  "AdminUser.unlinkTelegramTitle": "Desvincular la cuenta de Telegram de {name}",
+  "AdminUser.unlinkTelegramTitle": "¿Desvincular la cuenta de Telegram de {name}?",
   "AdminUser.unlinkTelegramText":
     "Su chat de Telegram deja de recibir sus notificaciones y ya no puede actuar en su nombre. Puede volver a vincularlo desde su perfil.",
   "AdminUser.unlinking": "Desvinculando…",

@@ -1484,6 +1484,7 @@ export default {
   "AdminDashboard.loading": "Loading the numbers",
   "AdminDashboard.keyNumbers": "Key numbers",
   "AdminDashboard.people": "People",
+  "AdminDashboard.about": "About {number}",
   "AdminDashboard.blockedCount": {
     "one": "{count} blocked",
     "other": "{count} blocked",
@@ -1728,7 +1729,7 @@ export default {
   "AdminGroup.lastActivity": "Last activity",
   "AdminGroup.none": "None",
   "AdminGroup.renews": "Renews",
-  "AdminGroup.endsOn": "Ends {date}",
+  "AdminGroup.ends": "Ends",
   "AdminGroup.noSubscription": "No subscription",
   "AdminGroup.billing": "Billing",
   "AdminGroup.openCustomer": "Open the customer",
@@ -2401,18 +2402,18 @@ export default {
   "AdminUser.methodEmailCode": "Email code",
   "AdminUser.methodPasskey": "Passkey",
   "AdminUser.methodEmailLink": "Email code",
-  "AdminUser.blockTitle": "Block {name}",
+  "AdminUser.blockTitle": "Block {name}?",
   "AdminUser.blockText":
     "They're signed out everywhere right away, and every way in is refused: password, Google, GitHub and API tokens. Their data stays. You can unblock them later.",
   "AdminUser.blocking": "Blocking…",
-  "AdminUser.unblockTitle": "Unblock {name}",
+  "AdminUser.unblockTitle": "Unblock {name}?",
   "AdminUser.unblockText": "They can sign in again, and their API tokens work again.",
   "AdminUser.unblocking": "Unblocking…",
-  "AdminUser.endSessionsTitle": "Sign {name} out everywhere",
+  "AdminUser.endSessionsTitle": "Sign {name} out everywhere?",
   "AdminUser.endSessionsText":
     "They're signed out on every device right away. They can sign in again.",
   "AdminUser.ending": "Ending…",
-  "AdminUser.endSessionTitle": "End one of {name}'s sessions",
+  "AdminUser.endSessionTitle": "End this session?",
   "AdminUser.endSessionText":
     "Only this device is signed out, right away. Their other devices stay signed in.",
   "AdminUser.endSession": "End session",
@@ -2420,16 +2421,16 @@ export default {
   "AdminUser.changeRoleText":
     "The new role takes effect on their next request. You can give any role below your own; to make someone an administrator, use the user:role script.",
   "AdminUser.changing": "Changing…",
-  "AdminUser.resetTitle": "Send {name} a password-reset email",
+  "AdminUser.resetTitle": "Send {name} a password-reset email?",
   "AdminUser.resetText":
     'They get an email that tells them how to reset their password with "Forgot password", which mails them a code. Their current password keeps working until they do.',
   "AdminUser.sendLink": "Send email",
   "AdminUser.sending": "Sending…",
-  "AdminUser.deleteGuestTitle": "Delete guest account {name}",
+  "AdminUser.deleteGuestTitle": "Delete guest account {name}?",
   "AdminUser.deleteGuestText":
     "The account and everything in it are deleted right away, with no grace period. It can't be restored: with no sign-in method, nobody can prove whose it was.",
   "AdminUser.deleting": "Deleting…",
-  "AdminUser.unlinkTelegramTitle": "Unlink {name}'s Telegram account",
+  "AdminUser.unlinkTelegramTitle": "Unlink {name}'s Telegram account?",
   "AdminUser.unlinkTelegramText":
     "Their Telegram chat stops getting their notifications and can't act for them anymore. They can link it again from their profile.",
   "AdminUser.unlinking": "Unlinking…",

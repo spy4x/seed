@@ -342,7 +342,7 @@ export function createOperatorMcpTools(
         name: `get_stats`,
         title: `Read dashboard counts`,
         description:
-          `Counts people, blocked accounts, groups and notes. approximate marks estimates.`,
+          `Counts people, blocked accounts, groups and notes. approximate lists the counts that are estimates.`,
         inputSchema: emptySchema,
         annotations: { readOnlyHint: true },
       },

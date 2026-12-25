@@ -16,9 +16,9 @@ import { sessionName } from "./admin-user-tabs.tsx"
 import type { AdminAction, AdminActionInput, AdminOperator } from "./admin-user-screen.tsx"
 
 /**
- * Each action's dialog, as catalog keys: its title, which names the person (`{name}`), what it
- * does, and its button. Every dialog but "change-role" only confirms, so it is a `ConfirmDialog`
- * (ui-layout rule 4).
+ * Each action's dialog, as catalog keys: its title, what it does, and its button. A title may name
+ * the person (`{name}`). Every dialog but "change-role" only confirms, so it is a `ConfirmDialog`
+ * (ui-layout rule 4) and its title asks a question.
  */
 const ACTIONS: Record<AdminAction, { title: string; text: string; submit: string; busy: string }> =
   {

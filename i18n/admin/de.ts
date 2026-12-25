@@ -1549,6 +1549,7 @@ export default {
   "AdminDashboard.loading": "Zahlen werden geladen",
   "AdminDashboard.keyNumbers": "Kennzahlen",
   "AdminDashboard.people": "Personen",
+  "AdminDashboard.about": "Etwa {number}",
   "AdminDashboard.blockedCount": {
     "one": "{count} gesperrt",
     "other": "{count} gesperrt",
@@ -1800,7 +1801,7 @@ export default {
   "AdminGroup.lastActivity": "Letzte Aktivität",
   "AdminGroup.none": "Keine",
   "AdminGroup.renews": "Verlängert sich",
-  "AdminGroup.endsOn": "Endet am {date}",
+  "AdminGroup.ends": "Endet",
   "AdminGroup.noSubscription": "Kein Abo",
   "AdminGroup.billing": "Abrechnung",
   "AdminGroup.openCustomer": "Kunden öffnen",
@@ -2487,19 +2488,19 @@ export default {
   "AdminUser.methodEmailCode": "Code per E-Mail",
   "AdminUser.methodPasskey": "Passkey",
   "AdminUser.methodEmailLink": "Code per E-Mail",
-  "AdminUser.blockTitle": "{name} sperren",
+  "AdminUser.blockTitle": "{name} sperren?",
   "AdminUser.blockText":
     "Die Person wird sofort überall abgemeldet, und jeder Zugang wird abgewiesen: Passwort, Google, GitHub und API-Tokens. Ihre Daten bleiben erhalten. Du kannst sie später wieder entsperren.",
   "AdminUser.blocking": "Wird gesperrt …",
-  "AdminUser.unblockTitle": "{name} entsperren",
+  "AdminUser.unblockTitle": "{name} entsperren?",
   "AdminUser.unblockText":
     "Die Person kann sich wieder anmelden, und ihre API-Tokens funktionieren wieder.",
   "AdminUser.unblocking": "Wird entsperrt …",
-  "AdminUser.endSessionsTitle": "{name} überall abmelden",
+  "AdminUser.endSessionsTitle": "{name} überall abmelden?",
   "AdminUser.endSessionsText":
     "Die Person wird sofort auf allen Geräten abgemeldet. Sie kann sich danach wieder anmelden.",
   "AdminUser.ending": "Wird beendet …",
-  "AdminUser.endSessionTitle": "Eine Sitzung von {name} beenden",
+  "AdminUser.endSessionTitle": "Diese Sitzung beenden?",
   "AdminUser.endSessionText":
     "Nur dieses Gerät wird abgemeldet, und zwar sofort. Auf ihren anderen Geräten bleibt die Person angemeldet.",
   "AdminUser.endSession": "Sitzung beenden",
@@ -2507,16 +2508,16 @@ export default {
   "AdminUser.changeRoleText":
     "Die neue Rolle gilt ab der nächsten Anfrage der Person. Du kannst jede Rolle unterhalb deiner eigenen vergeben; Administratoren ernennt das Skript user:role.",
   "AdminUser.changing": "Wird geändert …",
-  "AdminUser.resetTitle": "{name} eine E-Mail zum Zurücksetzen des Passworts senden",
+  "AdminUser.resetTitle": "{name} eine E-Mail zum Zurücksetzen des Passworts senden?",
   "AdminUser.resetText":
     "Die Person bekommt eine E-Mail, die erklärt, wie sie ihr Passwort über „Passwort vergessen?“ mit einem Code zurücksetzt. Bis dahin funktioniert ihr bisheriges Passwort weiter.",
   "AdminUser.sendLink": "E-Mail senden",
   "AdminUser.sending": "Wird gesendet …",
-  "AdminUser.deleteGuestTitle": "Gastkonto {name} löschen",
+  "AdminUser.deleteGuestTitle": "Gastkonto {name} löschen?",
   "AdminUser.deleteGuestText":
     "Das Konto und alles darin werden sofort gelöscht, ohne Frist. Wiederherstellen lässt es sich nicht: Ohne Anmeldemethode kann niemand beweisen, wem es gehörte.",
   "AdminUser.deleting": "Wird gelöscht …",
-  "AdminUser.unlinkTelegramTitle": "Telegram-Konto von {name} trennen",
+  "AdminUser.unlinkTelegramTitle": "Telegram-Konto von {name} trennen?",
   "AdminUser.unlinkTelegramText":
     "Der Telegram-Chat der Person bekommt keine Benachrichtigungen mehr und kann nicht mehr in ihrem Namen handeln. Sie kann ihn in ihrem Profil wieder verknüpfen.",
   "AdminUser.unlinking": "Wird getrennt …",

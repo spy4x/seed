@@ -207,7 +207,7 @@ export default {
   "AdminPersonDigest.timeZone": "タイムゾーン",
   "AdminPersonDigest.next": "次回のダイジェスト",
   "AdminPersonDigest.turnOff": "オフにする",
-  "AdminPersonDigest.turnOffTitle": "週次ダイジェストをオフにしますか?",
+  "AdminPersonDigest.turnOffTitle": "週次ダイジェストをオフにしますか？",
   "AdminPersonDigest.turnOffText":
     "この人が再びオンにするまで、週次メールは届きません。監査ログに記録されます。",
   "AdminPersonDigest.turningOff": "オフにしています…",
@@ -267,7 +267,7 @@ export default {
   "AdminBilling.offText":
     "すべてのグループが無料プランです。請求を有効にするには、Stripeの設定を追加してください。",
   "AdminBilling.paying": "有料",
-  "AdminBilling.trial": "無料トライアル",
+  "AdminBilling.trial": "トライアル中",
   "AdminBilling.pastDue": "支払い期限超過",
   "AdminBilling.ending": "終了予定",
   "AdminBilling.cancelled": "解約済み",
@@ -1462,6 +1462,7 @@ export default {
   "AdminDashboard.loading": "数値を読み込み中",
   "AdminDashboard.keyNumbers": "主な指標",
   "AdminDashboard.people": "ユーザー",
+  "AdminDashboard.about": "約{number}",
   "AdminDashboard.blockedCount": {
     "other": "{count}人をブロック中",
   },
@@ -1666,7 +1667,7 @@ export default {
   "AdminGroup.active": "有効",
   "AdminGroup.planBadge": "{plan}プラン",
   "AdminGroup.subscription": "サブスクリプション：{status}",
-  "AdminGroup.statusTrialing": "無料トライアル",
+  "AdminGroup.statusTrialing": "トライアル中",
   "AdminGroup.statusActive": "有効",
   "AdminGroup.statusPastDue": "支払い期限超過",
   "AdminGroup.statusCanceled": "解約済み",
@@ -1685,7 +1686,7 @@ export default {
   "AdminGroup.lastActivity": "最終アクティビティ",
   "AdminGroup.none": "なし",
   "AdminGroup.renews": "更新日",
-  "AdminGroup.endsOn": "{date}に終了",
+  "AdminGroup.ends": "終了日",
   "AdminGroup.noSubscription": "サブスクリプションなし",
   "AdminGroup.billing": "請求",
   "AdminGroup.openCustomer": "顧客を開く",
@@ -2335,19 +2336,19 @@ export default {
   "AdminUser.methodEmailCode": "メールのコード",
   "AdminUser.methodPasskey": "パスキー",
   "AdminUser.methodEmailLink": "メールのコード",
-  "AdminUser.blockTitle": "{name}をブロック",
+  "AdminUser.blockTitle": "{name}をブロックしますか？",
   "AdminUser.blockText":
     "このユーザーはすぐにすべてのデバイスからログアウトされ、パスワード、Google、GitHub、APIトークンのいずれでもアクセスできなくなります。データは残ります。あとでブロックを解除できます。",
   "AdminUser.blocking": "ブロック中…",
-  "AdminUser.unblockTitle": "{name}のブロックを解除",
+  "AdminUser.unblockTitle": "{name}のブロックを解除しますか？",
   "AdminUser.unblockText":
     "このユーザーは再びログインできるようになり、APIトークンも再び使えるようになります。",
   "AdminUser.unblocking": "ブロックを解除中…",
-  "AdminUser.endSessionsTitle": "{name}をすべてのデバイスからログアウト",
+  "AdminUser.endSessionsTitle": "{name}をすべてのデバイスからログアウトさせますか？",
   "AdminUser.endSessionsText":
     "このユーザーはすぐにすべてのデバイスからログアウトされます。再びログインすることはできます。",
   "AdminUser.ending": "終了中…",
-  "AdminUser.endSessionTitle": "{name}のセッションを1つ終了",
+  "AdminUser.endSessionTitle": "このセッションを終了しますか？",
   "AdminUser.endSessionText":
     "このデバイスだけがすぐにログアウトされます。ほかのデバイスはログインしたままです。",
   "AdminUser.endSession": "セッションを終了",
@@ -2355,16 +2356,16 @@ export default {
   "AdminUser.changeRoleText":
     "新しいロールは、このユーザーの次のリクエストから適用されます。自分より下のロールなら何でも付与できます。管理者にするには、user:roleスクリプトを使ってください。",
   "AdminUser.changing": "変更中…",
-  "AdminUser.resetTitle": "{name}にパスワード再設定メールを送信",
+  "AdminUser.resetTitle": "{name}にパスワード再設定メールを送信しますか？",
   "AdminUser.resetText":
     "「パスワードを忘れた場合」からコードを受け取ってパスワードを再設定する方法を案内するメールが届きます。設定するまでは、現在のパスワードも使えます。",
   "AdminUser.sendLink": "メールを送信",
   "AdminUser.sending": "送信中…",
-  "AdminUser.deleteGuestTitle": "ゲストアカウント{name}を削除",
+  "AdminUser.deleteGuestTitle": "ゲストアカウント{name}を削除しますか？",
   "AdminUser.deleteGuestText":
     "アカウントとその中身はすべて、猶予期間なしですぐに削除されます。ログイン方法がないため誰のアカウントか証明できず、復元はできません。",
   "AdminUser.deleting": "削除中…",
-  "AdminUser.unlinkTelegramTitle": "{name}のTelegramアカウントの連携を解除",
+  "AdminUser.unlinkTelegramTitle": "{name}のTelegramアカウントの連携を解除しますか？",
   "AdminUser.unlinkTelegramText":
     "このユーザーのTelegramチャットには通知が届かなくなり、チャットから操作することもできなくなります。本人はプロフィールから再び連携できます。",
   "AdminUser.unlinking": "連携を解除中…",
