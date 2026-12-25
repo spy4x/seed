@@ -71,8 +71,11 @@ const token: ApiToken = {
   lastUsedAt: null,
 }
 
-/** The page at `/tokens/new`, over a store whose fake API records each create it receives. */
-async function page() {
+/**
+ * The page at `/tokens/new`, over a store whose fake API records each create it receives. `draw`
+ * renders it: in `act`, which also runs the effects, unless a test must type before they run.
+ */
+async function page(draw: (render: () => void) => unknown = act) {
   groupsStore.groups.value = [{
     id: groupId,
     name: "Personal",
@@ -94,7 +97,7 @@ async function page() {
   const location = memoryLocation({ path: "/tokens/new", record: true })
   root = document.createElement("div")
   document.body.append(root)
-  await act(() =>
+  await draw(() =>
     render(
       <Router hook={location.hook}>
         <ApiTokenNewView store={store} />
@@ -179,5 +182,24 @@ describe("ApiTokenNewView", () => {
     expect(sent).toEqual([])
     expect(find("[data-e2e=api-token-offline]").textContent).toContain("You're offline")
     expect(find("[data-e2e=api-token-error]").textContent).toContain(ENGLISH.t(API_TOKEN_OFFLINE))
+  })
+
+  it("keeps a name and password typed as the page opens", async () => {
+    const { store, sent } = await page((draw) => draw())
+    for (
+      const [selector, value] of [
+        ["[data-e2e=api-token-name]", "Zapier"],
+        ["[data-e2e=api-token-password]", "correct horse"],
+      ]
+    ) {
+      const field = find(selector) as HTMLInputElement
+      field.value = value
+      field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(store.values.value).toMatchObject({ name: "Zapier", password: "correct horse" })
+    await submit("[data-e2e=api-token-name]")
+    expect(sent.map((request) => request.name)).toEqual(["Zapier"])
   })
 })
