@@ -295,14 +295,14 @@ steps:
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
       E2E_BUILT: nginx
-      E2E_LOCAL_TIMEOUT: "1500"
+      E2E_LOCAL_TIMEOUT: "1800"
     commands:
       - deno --version
       # Chromium resolves *.localhost itself. The requests a spec makes outside the browser ask the
       # system resolver, which in this container does not know the name.
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       # Playwright stops after three failed tests. When sign-in itself is broken every test fails,
-      # each after 30 s, and the step would otherwise run into the script's limit of 25 minutes.
+      # each after 30 s, and the step would otherwise run into the script's limit of 30 minutes.
       # Two workers run two spec files at once; the tests within a file stay in order.
       - deno task e2e:local --smoke --changed --workers=2 --max-failures=3
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not

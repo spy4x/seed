@@ -237,7 +237,7 @@ the host with it.
   exits cleanly when the run stops it (`tests/ci-images.test.ts`). A cancelled run may still show
   them killed. The cause of a red pipeline is the first failed step that is not a service.
 - Both steps stop after that many failed tests. With sign-in broken every test fails, each after
-  30 s, and a step would otherwise run into the script's limit of 25 minutes.
+  30 s, and a step would otherwise run into the script's deadline.
 - A failed test is not retried: one failure fails the step, so a test that fails every second run
   shows red, not green (`tests/playwright-retries.test.ts`).
 
