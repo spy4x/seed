@@ -196,9 +196,9 @@ group. When the read fails, no notice shows and the server still refuses.
 
 1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/plans.ts`. TypeScript then asks
    for it in every plan and in `UNLIMITED`.
-2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/billing/plan-refusal.tsx`), for a
-   limit also the wording at a cap of 0 in `NONE_KEYS`, and those keys in the app's catalogs in
-   `i18n/app/`. TypeScript asks for the entries; without them the app cannot say why the plan
+2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/billing/plan-refusal.tsx`),
+   for a limit also the wording at a cap of 0 in `NONE_KEYS`, and those keys in the app's catalogs
+   in `i18n/app/`. TypeScript asks for the entries; without them the app cannot say why the plan
    refused.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.

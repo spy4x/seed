@@ -40,9 +40,9 @@ there keeps the body above.
 Nothing else rides in the body. `apiErrorBodySchema` in `libs/domain/errors` is closed, and the
 API tests read every error through it (`apps/api/_testing/api-error.ts`).
 
-The apps word an error in the person's language with `errorText` (`libs/ui/shell/message.ts`). It uses
-the first failed field, else the reason, else the code. In English, a refusal with no field and no
-known reason shows `message`, which often says more.
+The apps word an error in the person's language with `errorText` (`libs/ui/shell/message.ts`). It
+uses the first failed field, else the reason, else the code. In English, a refusal with no field and
+no known reason shows `message`, which often says more.
 
 ## Codes
 

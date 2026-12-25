@@ -236,8 +236,9 @@ example of a whole field change.
 6. **SPA.** The store (`apps/spa/src/state/notes.ts`) and the device's copy and queue.
    They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`,
    over the shared `aggregate-collection.ts` and `aggregate-cache.ts`.
-7. **Screens and words.** `libs/ui/notes/note-editor-screen.tsx` and `libs/ui/notes/notes-screen.tsx`; each new
-   message in `i18n/app/en.ts` ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
+7. **Screens and words.** `libs/ui/notes/note-editor-screen.tsx` and
+   `libs/ui/notes/notes-screen.tsx`; each new message in `i18n/app/en.ts`
+   ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
 8. **Admin and demo.** The admin counterpart when the aggregate has one, and the demo's sample data
    (`apps/worker/demo/seed.ts`, `fake-data.ts`; [the demo](demo.md#when-the-database-changes)).
 9. **Tests.** The tests next to each file above, `tests/integration/notes.integration.test.ts` for

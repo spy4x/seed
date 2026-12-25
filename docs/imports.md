@@ -53,8 +53,8 @@ shows the "Check the rows" section below, with no choice fields:
   on one line, and a choice control is at most 12 rem wide.
 
 The notes menu's "Import notes…" and the palette's "Import notes" open the picker, for an editor
-or above with the notes on. The screens are `libs/ui/imports/import-screen.tsx`, their words per kind are
-`libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state/imports.ts`.
+or above with the notes on. The screens are `libs/ui/imports/import-screen.tsx`, their words per
+kind are `libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state/imports.ts`.
 
 The admin app's Imports module (`/imports`) lists every group's imports by status: the group, the
 kind, the uploader's id, the counts, how long the read and the save took, and why one failed. It
@@ -249,11 +249,11 @@ aggregate's table. Its rows go when the import goes; the records stay.
 2. List it in `importKinds` (`libs/server/imports/registry.ts`).
 3. Put its `id`, `accept`, `maxBytes` and `maxRows` in `libs/domain` (`ImportKindLimits`, as
    `NOTE_IMPORT_KIND`), so the server kind and the SPA's picker read the same limits.
-4. Add its case to `importKindView` (`libs/ui/imports/import-kinds.ts`), with its words as catalog keys,
-   `href` (where "Go to" leads) and `removed`: the address that lists the records an undo removed,
-   and an optional `show` step before going there (the notes turn on their deleted notes).
-   Optionally add `options` and `review` ("The screens" above), and `input` for a read that asks
-   the person.
+4. Add its case to `importKindView` (`libs/ui/imports/import-kinds.ts`), with its words as catalog
+   keys, `href` (where "Go to" leads) and `removed`: the address that lists the records an undo
+   removed, and an optional `show` step before going there (the notes turn on their deleted notes).
+   Optionally add `options` and `review` ("The screens" above), and `input` for a read that asks the
+   person.
 5. A kind whose options or choices list the app's data (accounts, categories) reads it from
    `importKindView`'s second argument, `ImportKindApp`: add the kind's optional field to that
    interface, and fill it in `useImportKindApp` (`apps/spa/src/views/import-kind-app.ts`), which
@@ -263,7 +263,8 @@ aggregate's table. Its rows go when the import goes; the records stay.
 6. Link to `IMPORT_PATHS.new(id)` where its records are listed, with the options that place knows,
    such as `IMPORT_PATHS.new(id, { accountId })` on an account's page.
 7. Test its `read` with an awkward file (another encoding, a file past its limits, formula and
-   HTML cells, which stay text), and its view's `removed` and options in `libs/ui/imports/imports.test.tsx`.
+   HTML cells, which stay text), and its view's `removed` and options in
+   `libs/ui/imports/imports.test.tsx`.
 
 ## The notes kind
 

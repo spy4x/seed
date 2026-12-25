@@ -31,8 +31,8 @@ command, `group.updateDetails`.
    `apps/api/features/groups/operations.ts`.
 5. **Transports.** Add the route (`PUT /api/groups/:groupId/details`) and the socket command, with
    the same bad-input and role tests as the other group commands.
-6. **Screen.** Add the field to `libs/ui/groups/group-editor-screen.tsx` and to the create request. A role
-   that may not edit sees the value as text.
+6. **Screen.** Add the field to `libs/ui/groups/group-editor-screen.tsx` and to the create request.
+   A role that may not edit sees the value as text.
 
 A setting that existing groups must have from the start, such as the time zone, has no default
 state to show: the migration fills every row (the time zone takes the owner's), then sets
@@ -119,8 +119,9 @@ group page shows only the `"counts"` widgets.
    the pages send the group's (`groupTimeZone(group)`), so every member sees the same days.
 4. **Register.** Add the handler to `apps/api/cqrs/+init.ts`. Add the operation and its bus dispatch
    to the feature's own files (the notes': `widgets.ts` and `apps/api/features/notes/switch.ts`).
-5. **Drawing.** Add a `WidgetView`, as `NOTE_WIDGET_VIEWS` in `libs/ui/notes/note-widgets.tsx` does. A
-   number takes `WidgetStat`; a chart takes `LineChart` with a one-sentence summary as its caption.
+5. **Drawing.** Add a `WidgetView`, as `NOTE_WIDGET_VIEWS` in `libs/ui/notes/note-widgets.tsx` does.
+   A number takes `WidgetStat`; a chart takes `LineChart` with a one-sentence summary as its
+   caption.
 6. **Registry.** Add the list and the drawings to `OVERVIEW_WIDGETS` and `OVERVIEW_VIEWS` in
    `libs/ui/overview/overview-widgets.ts`. The SPA and the admin group page both read it.
 7. **Admin.** For a `"counts"` widget, add the list and the readers to `ADMIN_WIDGETS` in
@@ -128,7 +129,8 @@ group page shows only the `"counts"` widgets.
    own aggregate's repository, and returns `null` when the group does not exist. Without them the
    admin card shows its error. A `"never"` widget needs nothing there.
 8. **Tests.** Copy `widgets.test.ts`, `tests/integration/note-overview.integration.test.ts` and the
-   drawing's case in `libs/ui/overview/overview.test.tsx`. Include another group's rows that must not count.
+   drawing's case in `libs/ui/overview/overview.test.tsx`. Include another group's rows that must
+   not count.
 
 | Field          | What it holds                                                                     |
 | -------------- | --------------------------------------------------------------------------------- |
@@ -194,8 +196,8 @@ do ([UI layout](design/ui-layout.md)).
 ## Add a first step
 
 A new account's home page shows a first-steps checklist and offers a short tour
-(`libs/ui/overview/onboarding-card.tsx`). Nothing ticks a step: each one is a fact your feature already
-stores.
+(`libs/ui/overview/onboarding-card.tsx`). Nothing ticks a step: each one is a fact your feature
+already stores.
 
 1. **The fact.** Add one `EXISTS (…)` to `readOnboarding` in `libs/server/auth/onboarding.ts`, and
    its name to `OnboardingSteps` in `libs/domain/identity/user.ts`. Count only what the person did
