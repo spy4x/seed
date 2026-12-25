@@ -36,6 +36,55 @@ Deno.test(`the smoke job is told only the changed specs, as one line of JSON`, (
   expect(specsOutput([])).toBe(`specs=[]`)
 })
 
+Deno.test(`a changed spec reaches the smoke run through both scripts`, async () => {
+  const root = fromFileUrl(new URL(`../../`, import.meta.url))
+  const dir = await Deno.makeTempDir()
+  const run = async (command: string, args: string[], cwd: string, env = {}) => {
+    const { success, stdout, stderr } = await new Deno.Command(command, { args, cwd, env }).output()
+    if (!success) throw new Error(new TextDecoder().decode(stderr))
+    return new TextDecoder().decode(stdout)
+  }
+  try {
+    const commit = `git add . && git -c user.name=t -c user.email=t@example.com commit -qm t`
+    await run(`bash`, [
+      `-ec`,
+      `git init -q; cp -r "$1.woodpecker" .; ${commit}; mkdir e2e; echo > e2e/tags.e2e.ts; ${commit}`,
+      `bash`,
+      root,
+    ], dir)
+    const output = `${dir}/output`
+    await run(
+      `deno`,
+      [
+        `run`,
+        `--node-modules-dir=none`,
+        `-A`,
+        `${root}infra/scripts/browser-plan.ts`,
+      ],
+      dir,
+      { GITHUB_OUTPUT: output },
+    )
+    const specs = (await Deno.readTextFile(output)).match(/^specs=(.*)$/m)?.[1]
+    expect(specs).toBe(`["e2e/tags.e2e.ts"]`)
+    const passes = await run(
+      `deno`,
+      [
+        `run`,
+        `-A`,
+        `infra/scripts/e2e-local-plan.ts`,
+        ``,
+        `--smoke`,
+        `--changed`,
+      ],
+      root,
+      { CI_PIPELINE_FILES: specs },
+    )
+    expect(passes.split(`\n`)).toContain(`arg tags.e2e.ts`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
 Deno.test(`a change to the GitHub workflow or to what plans it runs every job`, () => {
   for (
     const file of [

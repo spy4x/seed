@@ -13,6 +13,7 @@ import {
   runsAll,
   selectable,
   testArgs,
+  testFiles,
   totalsOf,
   ungrouped,
 } from "./test.ts"
@@ -293,6 +294,10 @@ Deno.test("names a shell test file that no CI step runs, even inside a group's f
     `infra/backup/other.test.sh`,
     `apps/api/a.test.sh`,
   ])).toEqual([`infra/scripts/sub/a.test.sh`, `infra/backup/other.test.sh`, `apps/api/a.test.sh`])
+})
+
+Deno.test("lists the shell test files for the guard", async () => {
+  expect(await testFiles()).toContain(`infra/backup/restore.test.sh`)
 })
 
 Deno.test("leaves the video cut's ffmpeg flow out of the unit groups, and keeps its unit tests in", () => {

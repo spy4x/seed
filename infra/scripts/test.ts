@@ -218,7 +218,7 @@ export const GROUPS: TestGroup[] = [
   // Plans the GitHub jobs in a git repository of its own in a temp folder, and runs the
   // script of the workflow's required check.
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,deno,git`],
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
@@ -554,8 +554,8 @@ export function filesLine(task: string, run: number, total: number): string {
 }
 
 /**
- * Every `*.test.ts`, `*.test.tsx` and `*.test.sh` file git tracks or would track: new files count, and ignored
- * folders (`node_modules`, `.volumes`, build output) do not.
+ * Every `*.test.ts`, `*.test.tsx` and `*.test.sh` file git tracks or would track: new files count,
+ * and ignored folders (`node_modules`, `.volumes`, build output) do not.
  */
 export async function testFiles(): Promise<string[]> {
   const files = await git([
