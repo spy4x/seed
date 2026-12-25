@@ -232,6 +232,7 @@ steps:
           - apps/api/services/error-response.ts
           - i18n/**
           - docs/*.md
+          - docs/*.svg
           - deno.jsonc
           - deno.lock
           - package.json

@@ -180,9 +180,9 @@ the host with it.
   never. A pull request runs it only when it changes a file the website is built from: the `path`
   list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server`
   members the website imports, the two API files its stand-in blog API serves, `i18n`, the guides in
-  `docs/*.md`, the manifests, `deno.lock` and `ci-browser.yml` itself). A new import of the website
-  from another folder adds that folder to the list. The e2e steps depend on it as optional, so they
-  still run when it is skipped.
+  `docs/*.md` and their pictures in `docs/*.svg`, the manifests, `deno.lock` and `ci-browser.yml`
+  itself). A new import of the website from another folder adds that folder to the list. The e2e
+  steps depend on it as optional, so they still run when it is skipped.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
   the API and the website with kaniko, pushing nothing. A push to `main` always builds them, the
   nightly run and a tag never (`release.yml` builds the images on a tag);
