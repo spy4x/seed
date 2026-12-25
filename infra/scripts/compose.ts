@@ -328,7 +328,7 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   if (staged) {
     host.log(`Starting the product first: ${product.join(", ")}`)
     // A service kept off is not named: podman-compose crashes on a named service at no container.
-    // One that still runs is stopped by the start of everything below.
+    // Docker Compose removes one that still runs at the start of everything below.
     const productCode = await startProduct(
       [...plan.command, ...product],
       () => host.error("Error starting the product. The other services were not started."),

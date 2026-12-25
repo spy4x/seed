@@ -45,10 +45,11 @@ export function appRuntime(envVars: Record<string, string>): AppRuntime {
  * puts vmagent on that network, of a monitoring stack on the same host (docs/stack.md).
  *
  * `SPA=false` keeps the SPA off, and in production its `sourcemaps` service: it adds the files that
- * set them to no container. An `up` of the whole project then also stops and removes one that runs,
- * so Traefik has no router for its host and no map is uploaded. Files, not `--scale`, because
- * podman-compose keeps only the last `--scale` of a command. Scaling, not a profile, so a hand-typed
- * `docker compose up` and every product that never sets `SPA` start the SPA as before.
+ * set them to no container, so Traefik has no router for its host and no map is uploaded. With
+ * Docker Compose an `up` of the whole project also removes one that runs; podman-compose leaves it
+ * (docs/deploy-reference.md). Files, not `--scale`, because podman-compose keeps only the last
+ * `--scale` of a command. Scaling, not a profile, so a hand-typed `docker compose up` and every
+ * product that never sets `SPA` start the SPA as before.
  */
 export function planCompose(
   envVars: Record<string, string>,
