@@ -3,7 +3,8 @@
  * and the one before, scrubs the bundle and writes `signals.json` and `signals.md`
  * (docs/self-improving.md). A collector that throws is named in `failed` and the others still
  * run. Exit 0 when at least one collector read its section, 1 when none is configured or every
- * one failed, 2 for bad arguments.
+ * one failed, 2 for bad arguments. `SIGNALS_DIRECTION_FILE` names the owner's private
+ * direction file, copied to `direction.md` beside the two.
  * Nothing it prints holds a setting's value.
  *
  * @module
@@ -154,7 +155,11 @@ export interface SignalsDependencies {
   now: Date
   files: {
     mkdirp(path: string): Promise<void>
-    writeText(path: string, content: string): Promise<void>
+    writeText(path: string, content: string, options?: { mode?: number }): Promise<void>
+    /** `null` when nothing is at `path`. */
+    readText(path: string): Promise<string | null>
+    /** A missing file is no error. */
+    remove(path: string): Promise<void>
   }
   log(line: string): void
   error(line: string): void
@@ -183,13 +188,30 @@ export async function runSignals(args: string[], deps: SignalsDependencies): Pro
   const bundle = await gatherSignals(project, collectors, deps.now, parsed.output.days)
   const out = (parsed.output.out ?? `.signals/${bundle.period.to.slice(0, 10)}`).replace(/\/+$/, ``)
   await deps.files.mkdirp(out)
+  const direction = `${out}/direction.md`
+  await deps.files.remove(direction)
+  const source = deps.env.get(`SIGNALS_DIRECTION_FILE`)?.trim()
+  let directionText: string | null = null
+  if (source) {
+    // The error is dropped: it can quote the path.
+    const text = await deps.files.readText(source).catch(() => null)
+    if (text?.trim()) directionText = text
+    else {
+      const problem = text === null ? `could not be read` : `is empty`
+      bundle.failed.push({ collector: `direction`, reason: `the direction file ${problem}` })
+    }
+  }
   const json = `${out}/signals.json`
   const markdown = `${out}/signals.md`
   await deps.files.writeText(json, `${JSON.stringify(bundle, null, 2)}\n`)
   await deps.files.writeText(markdown, summarize(bundle))
+  if (directionText !== null) {
+    await deps.files.writeText(direction, directionText, { mode: 0o600 })
+  }
   for (const failure of bundle.failed) deps.error(`failed: ${failure.collector}: ${failure.reason}`)
   deps.log(json)
   deps.log(markdown)
+  if (directionText !== null) deps.log(direction)
   const read = bundle.collectors.filter((name) => bundle[name] !== undefined)
   return read.length > 0 ? 0 : 1
 }
