@@ -114,7 +114,10 @@ process and the union of their read paths. Scans that need the whole checkout, t
 `--related` and tests without permissions each have a separate group. In the app groups each test
 file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a parallel run shares
 one lock table, and a file that ends while it waits for a lock can leave that lock held. A full
-run fails at once and names each test file in no group, so a new test never skips silently. On
+run fails at once and names each test file in no group, so a new test never skips silently. It
+names a shell test (`*.test.sh`) that no CI step runs too: CI runs those directly in
+`infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq`; in Seed's own repository
+only, on GitHub) and `infra/backup/restore.test.sh`. On
 a CI pull request, `deno task test` and `deno task test:integration` run only the test files a
 change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
 those CI variables, runs them all by default.
@@ -242,7 +245,8 @@ signals on the server while a checkout is linked. Without it the server bundle h
 ## The smoke set
 
 `deno task e2e:local --smoke` runs these specs, the ones the pull-request check runs
-([What CI runs](browser-tests.md#what-ci-runs)):
+([What CI runs](browser-tests.md#what-ci-runs); it also runs each spec the pull request changes,
+with `--changed`):
 
 - `auth-profile-ws-push.e2e.ts`
 - `sign-in-next.e2e.ts`

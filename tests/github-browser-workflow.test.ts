@@ -55,6 +55,12 @@ const SAFE_DIRECTORY = `git config --global --add safe.directory "$PWD"`
 /** `test:runtime` and `test:integration` pick a pull request's test files from these two. */
 const PULL_REQUEST = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
+/** A pull request that changes many specs runs them all here, so this job gets longer. */
+const E2E_SMOKE_MINUTES = 45
+
+/** The job with no Woodpecker step: it runs the shell tests of Seed's own scripts. */
+const SHELL_TESTS = `shell-tests`
+
 interface Mirror {
   job: string
   workflow: Workflow
@@ -67,6 +73,8 @@ interface Mirror {
   first: string[]
   /** How many of the step's last commands need one shell, so one GitHub step. */
   oneShell?: number
+  /** The job's deadline in minutes, when it is not 30. */
+  minutes?: number
 }
 
 /**
@@ -108,8 +116,10 @@ const JOBS: Mirror[] = [
     step: `e2e-smoke`,
     valkey: `valkey-smoke`,
     output: `smoke`,
-    env: {},
+    // Woodpecker sets the list of changed files itself.
+    env: { CI_PIPELINE_FILES: `\${{ needs.changes.outputs.specs }}` },
     first: [],
+    minutes: E2E_SMOKE_MINUTES,
   },
   {
     job: `integration`,
@@ -156,15 +166,17 @@ Deno.test(`only a push to a pull request starts the workflow, which can only rea
 
 Deno.test(`browser needs every other job, runs always, and only the planned jobs can be skipped`, () => {
   const names = Object.keys(github.jobs)
-  expect(names).toEqual([`changes`, ...JOBS.map(({ job }) => job), `browser`])
+  expect(names).toEqual([`changes`, ...JOBS.map(({ job }) => job), SHELL_TESTS, `browser`])
   expect(github.jobs.browser.needs).toEqual(names.slice(0, -1))
   expect(names.map((name) => [name, github.jobs[name].if, github.jobs[name].name])).toEqual([
     [`changes`, undefined, undefined],
     ...JOBS.map((
       { job, output },
     ) => [job, output ? `needs.changes.outputs.${output} == 'true'` : undefined, undefined]),
+    [SHELL_TESTS, undefined, undefined],
     [`browser`, `always()`, undefined],
   ])
+  expect(github.jobs[SHELL_TESTS].needs).toBeUndefined()
   for (const { job, output } of JOBS) {
     expect({ job, needs: github.jobs[job].needs })
       .toEqual({ job, needs: output ? `changes` : undefined })
@@ -174,18 +186,19 @@ Deno.test(`browser needs every other job, runs always, and only the planned jobs
 Deno.test(`the changes job plans from the merge commit and passes every answer on`, () => {
   const { outputs, steps } = github.jobs.changes
   expect(outputs).toEqual(Object.fromEntries(
-    PLANNED.map(({ output }) => [output, `\${{ steps.plan.outputs.${output} }}`]),
+    [...PLANNED.map(({ output }) => output), `specs`]
+      .map((output) => [output, `\${{ steps.plan.outputs.${output} }}`]),
   ))
   expect(steps[0].with?.[`fetch-depth`]).toBe(2)
   expect(steps.find(({ id }) => id === `plan`)?.run).toMatch(/ infra\/scripts\/browser-plan\.ts$/)
 })
 
 Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image, with the same env and services`, () => {
-  for (const { job, workflow, step, valkey, env, first, oneShell } of JOBS) {
+  for (const { job, workflow, step, valkey, env, first, oneShell, minutes = 30 } of JOBS) {
     const ours = github.jobs[job]
     const theirs = workflow.steps[step]
     expect(ours[`runs-on`]).toBe(`ubuntu-latest`)
-    expect(ours[`timeout-minutes`]).toBe(30)
+    expect({ job, minutes: ours[`timeout-minutes`] }).toEqual({ job, minutes })
     expect({ job, container: ours.container }).toEqual({ job, container: { image: theirs.image } })
     expect({ job, env: ours.env }).toEqual({ job, env: { ...theirs.environment, ...env } })
     // GitHub waits for the services' health checks, so the port wait is left out.
@@ -255,18 +268,54 @@ Deno.test(`a [WIP] pull request of Seed keeps only the secret scan on Woodpecker
   expect(ran()).toEqual([`install`, `secrets`, `check`])
 })
 
+const SHELL_RUNS: [name: string, files: Record<string, string>, passes: boolean][] = [
+  [`every one passes`, { "a.test.sh": `true`, "b.test.sh": `true` }, true],
+  [`one fails before another passes`, { "a.test.sh": `false`, "b.test.sh": `true` }, false],
+  [`there is none`, {}, false],
+]
+
+for (const [name, files, passes] of SHELL_RUNS) {
+  Deno.test(`the shell-tests job runs every infra/scripts/*.test.sh, and ${name}`, async () => {
+    const { steps, container } = github.jobs[SHELL_TESTS]
+    expect(container).toBeUndefined()
+    const runs = steps.flatMap(({ run }) => run ? [run] : [])
+    expect(runs).toEqual([`bash infra/scripts/shell-tests.sh`])
+    const dir = await Deno.makeTempDir()
+    try {
+      await Deno.mkdir(`${dir}/infra/scripts`, { recursive: true })
+      await Deno.writeTextFile(
+        `${dir}/infra/scripts/shell-tests.sh`,
+        await read(`infra/scripts/shell-tests.sh`),
+      )
+      for (const [file, body] of Object.entries(files)) {
+        await Deno.writeTextFile(`${dir}/infra/scripts/${file}`, `echo ran ${file}\n${body}\n`)
+      }
+      const { success, stdout } = await new Deno.Command(`bash`, {
+        args: [`-e`, `-c`, runs[0]],
+        cwd: dir,
+      }).output()
+      const output = new TextDecoder().decode(stdout)
+      expect({ success, ran: [...output.matchAll(/^ran (.+)$/gm)].map((match) => match[1]) })
+        .toEqual({ success: passes, ran: Object.keys(files) })
+    } finally {
+      await Deno.remove(dir, { recursive: true })
+    }
+  })
+}
+
 Deno.test(`browser fails unless the plan succeeded and each job passed or was not needed`, async () => {
   const [step] = github.jobs.browser.steps
   const results = [`success`, `failure`, `cancelled`, `skipped`]
   const needed = [`true`, `false`, ``]
-  const all = <T>(value: T) => Object.fromEntries(JOBS.map(({ job }) => [job, value]))
-  /** `check` has no plan output, so no answer lets it be skipped. */
+  const jobs = [...JOBS.map(({ job }) => job), SHELL_TESTS]
+  const all = <T>(value: T) => Object.fromEntries(jobs.map((job) => [job, value]))
+  /** `check` and `shell-tests` have no plan output, so no answer lets them be skipped. */
   const planned = (job: string) => PLANNED.some((entry) => entry.job === job)
   // One job at a time takes every result and plan answer while the others pass.
   const cases = [
     ...results.map((changes) => ({ changes, result: all(`success`), need: all(`true`) })),
     { changes: `success`, result: all(`skipped`), need: all(`false`) },
-    ...JOBS.flatMap(({ job }) =>
+    ...jobs.flatMap((job) =>
       results.flatMap((result) =>
         needed.map((need) => ({
           changes: `success`,
@@ -278,8 +327,8 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
   ]
   await Promise.all(cases.map(async (given) => {
     const values: Record<string, string> = { "needs.changes.result": given.changes }
+    for (const job of jobs) values[`needs.${job}.result`] = given.result[job]
     for (const { job, output } of JOBS) {
-      values[`needs.${job}.result`] = given.result[job]
       if (output) values[`needs.changes.outputs.${output}`] = given.need[job]
     }
     const env = Object.fromEntries(
@@ -295,7 +344,7 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
       stdout: `null`,
     }).output()
     const expected = given.changes === `success` &&
-      JOBS.every(({ job }) =>
+      jobs.every((job) =>
         given.result[job] === `success` ||
         (planned(job) && given.result[job] === `skipped` && given.need[job] === `false`)
       )

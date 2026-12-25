@@ -36,7 +36,7 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse as parseJsonc } from "@std/jsonc"
 import { parse } from "@std/yaml"
-import { SMOKE_FLAG, SMOKE_SPECS } from "../infra/scripts/e2e-local-plan.ts"
+import { CHANGED_FLAG, SMOKE_FLAG, SMOKE_SPECS } from "../infra/scripts/e2e-local-plan.ts"
 import {
   stageInstallViolations,
   type TaskDefinition,
@@ -60,7 +60,7 @@ const BROWSER = ".woodpecker/ci-browser.yml"
 // Both stop after a few failed tests: with sign-in broken every test fails slowly, and a red
 // check must not take the step's whole limit.
 const SUITE = "deno task e2e:local --max-failures=10"
-const SMOKE = `deno task e2e:local ${SMOKE_FLAG} --workers=2 --max-failures=3`
+const SMOKE = `deno task e2e:local ${SMOKE_FLAG} ${CHANGED_FLAG} --workers=2 --max-failures=3`
 
 /** A workflow: its own `when` and `depends_on`, its steps and its services. */
 type Workflow = Step & { steps?: Record<string, Step>; services?: Record<string, unknown> }
