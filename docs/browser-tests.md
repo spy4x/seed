@@ -80,6 +80,8 @@ deno task screens /groups/:group --state member        # a group the account is 
 - `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
+- `marks`: the account also owns three groups: one with a colour and an emoji, one with a colour
+  only, and one with neither and a very long name.
 
 A product adds its own state as one more entry of `WALK_STATES` in
 [`e2e/fixtures/walk-states.ts`](../e2e/fixtures/walk-states.ts): a description and a setup that

@@ -188,4 +188,40 @@ test.describe("group screens in the shared column", () => {
       for (const email of [owner, admin]) await cleanup(request, email, true)
     }
   })
+
+  test("on a phone an unstyled group's name lines up with the others and its Save is in view", async ({ page, request }) => {
+    const email = "e2e_groups_layout_marks@example.com"
+    await cleanup(request, email)
+    try {
+      await signUp(request, email)
+      await signIn(page, email, password)
+      await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+      const unstyled = uuidV7()
+      for (
+        const data of [
+          { id: uuidV7(), name: "Styled", color: "#7e22ce", emoji: "📚" },
+          { id: unstyled, name: "Unstyled" },
+        ]
+      ) {
+        const created = await page.request.post(`${apiBase}/api/groups`, { headers, data })
+        expect(created.status(), await created.text()).toBe(201)
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await gotoApp(page, "/groups", page.locator("[data-e2e=group-list]"))
+      // The account's first group and the two above.
+      const names = page.locator("[data-e2e=group-item-name]")
+      await expect(names).toHaveCount(3)
+      const lefts = await names.evaluateAll((all) =>
+        all.map((name) => name.getBoundingClientRect().x)
+      )
+      expect(new Set(lefts).size, `the names start at ${lefts}`).toBe(1)
+
+      await gotoApp(page, `/groups/${unstyled}`, page.locator("[data-e2e=group-name]"))
+      await page.locator("[data-e2e=group-name]").fill("Renamed")
+      await expect(page.locator("[data-e2e=group-save]")).toBeInViewport({ ratio: 1 })
+    } finally {
+      await cleanup(request, email, true)
+    }
+  })
 })

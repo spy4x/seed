@@ -271,7 +271,7 @@ export async function stopPaying(
 }
 
 /** Sends the development provider's signed webhook for `groupId`'s subscription. */
-async function pay(
+export async function pay(
   api: APIRequestContext,
   origin: string,
   groupId: string,

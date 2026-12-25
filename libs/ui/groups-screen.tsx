@@ -11,7 +11,7 @@ import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
-import { GroupMark } from "./group-appearance.tsx"
+import { GroupRowMark } from "./group-appearance.tsx"
 import { ListLoading } from "./notes-screen.tsx"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
@@ -314,7 +314,7 @@ function GroupItem(
   return (
     <li class="relative transition-colors hover:bg-hover" data-e2e={`group-${group.id}`}>
       <div class="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6">
-        <GroupMark color={group.color} emoji={group.emoji} />
+        <GroupRowMark name={group.name} color={group.color} emoji={group.emoji} />
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <span class="flex min-w-0 items-baseline gap-2">
             <Link
