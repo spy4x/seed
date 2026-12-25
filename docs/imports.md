@@ -53,8 +53,8 @@ shows the "Check the rows" section below, with no choice fields:
   on one line, and a choice control is at most 12 rem wide.
 
 The notes menu's "Import notes…" and the palette's "Import notes" open the picker, for an editor
-or above with the notes on. The screens are `libs/ui/import-screen.tsx`, their words per kind are
-`libs/ui/import-kinds.ts`, and the state is `apps/spa/src/state/imports.ts`.
+or above with the notes on. The screens are `libs/ui/imports/import-screen.tsx`, their words per
+kind are `libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state/imports.ts`.
 
 The admin app's Imports module (`/imports`) lists every group's imports by status: the group, the
 kind, the uploader's id, the counts, how long the read and the save took, and why one failed. It
@@ -73,10 +73,11 @@ never shows the file, its name, its cells, or the options and choices a person g
 | `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
 
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
-preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly cleanup deletes every import not saved a day after its
-upload, with its file, one waiting in `NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import
-the person cancels is deleted at once, with its file; no job waits on either status, so none is
-left behind. Saved and undone imports stay until their group or their uploader goes.
+preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly
+cleanup deletes every import not saved a day after its upload, with its file, one waiting in
+`NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
+with its file; no job waits on either status, so none is left behind. Saved and undone imports stay
+until their group or their uploader goes.
 
 ## The API
 
@@ -95,8 +96,8 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
 kind lacks, a column past the file and an unmapped required field are refused with 400 before
-anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a review also
-answers `reviews`: see "Options, review and choices" below.
+anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a
+review also answers `reviews`: see "Options, review and choices" below.
 
 A check and a save of a read import read the stored file and hold all its rows in memory, so the
 API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one check and one
@@ -248,11 +249,11 @@ aggregate's table. Its rows go when the import goes; the records stay.
 2. List it in `importKinds` (`libs/server/imports/registry.ts`).
 3. Put its `id`, `accept`, `maxBytes` and `maxRows` in `libs/domain` (`ImportKindLimits`, as
    `NOTE_IMPORT_KIND`), so the server kind and the SPA's picker read the same limits.
-4. Add its case to `importKindView` (`libs/ui/import-kinds.ts`), with its words as catalog keys,
-   `href` (where "Go to" leads) and `removed`: the address that lists the records an undo removed,
-   and an optional `show` step before going there (the notes turn on their deleted notes).
-   Optionally add `options` and `review` ("The screens" above), and `input` for a read that asks
-   the person.
+4. Add its case to `importKindView` (`libs/ui/imports/import-kinds.ts`), with its words as catalog
+   keys, `href` (where "Go to" leads) and `removed`: the address that lists the records an undo
+   removed, and an optional `show` step before going there (the notes turn on their deleted notes).
+   Optionally add `options` and `review` ("The screens" above), and `input` for a read that asks the
+   person.
 5. A kind whose options or choices list the app's data (accounts, categories) reads it from
    `importKindView`'s second argument, `ImportKindApp`: add the kind's optional field to that
    interface, and fill it in `useImportKindApp` (`apps/spa/src/views/import-kind-app.ts`), which
@@ -262,7 +263,8 @@ aggregate's table. Its rows go when the import goes; the records stay.
 6. Link to `IMPORT_PATHS.new(id)` where its records are listed, with the options that place knows,
    such as `IMPORT_PATHS.new(id, { accountId })` on an account's page.
 7. Test its `read` with an awkward file (another encoding, a file past its limits, formula and
-   HTML cells, which stay text), and its view's `removed` and options in `libs/ui/imports.test.tsx`.
+   HTML cells, which stay text), and its view's `removed` and options in
+   `libs/ui/imports/imports.test.tsx`.
 
 ## The notes kind
 

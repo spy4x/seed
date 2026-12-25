@@ -78,9 +78,11 @@ function stack(
     trialRequiresCard = true,
     promotionCodes = false,
     tax = false,
+    referrals = false,
     members = 1,
     handedOver = false,
     trialGroup = null,
+    trialGroupPurged = false,
     plans = TEST_PLANS,
     gift = null,
   }: {
@@ -90,6 +92,8 @@ function stack(
     plans?: readonly Plan[]
     /** The group each person's one trial went to, as `users.trial_group_id` holds it. */
     trialGroup?: string | null
+    /** That group was purged since, so `trialOf` no longer finds it. */
+    trialGroupPurged?: boolean
     subscription?: StoredSubscription | null
     members?: number
     customer?: string | null
@@ -100,6 +104,7 @@ function stack(
     trialRequiresCard?: boolean
     promotionCodes?: boolean
     tax?: boolean
+    referrals?: boolean
   } = {},
 ) {
   const recorder: Recorder = { checkouts: [], portals: [] }
@@ -119,13 +124,22 @@ function stack(
         trials.set(userId, id)
         return Promise.resolve(true)
       },
-      trialGroupOf: (userId: number) => Promise.resolve(trials.get(userId) ?? null),
+      trialOf: (userId: number) => {
+        const id = trials.get(userId)
+        if (id === undefined) return Promise.resolve(null)
+        return Promise.resolve(
+          trialGroupPurged
+            ? { groupId: null, groupName: null }
+            : { groupId: id, groupName: "Family" },
+        )
+      },
       get: () => Promise.resolve(subscription),
       lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
       giftOf: () => Promise.resolve(gift),
+      referralCodeOf: (id: string) => Promise.resolve(`code of ${id}`),
     },
     groups,
     provider: enabled ? fakeProvider(recorder) : null,
@@ -135,6 +149,8 @@ function stack(
     trialRequiresCard,
     promotionCodes,
     tax,
+    referrals,
+    countNotes: () => Promise.resolve(0),
     now: () => now,
     plans,
   }
@@ -289,9 +305,14 @@ describe("billing over REST", () => {
     expect(trials.has(ADMIN)).toBe(false)
   })
 
-  it("tells a person whether their trial is used and by which group, and nothing of trials while billing is off", async () => {
+  it("tells a person whether their trial is used and by which group, used with no group once it was purged, and nothing of trials while billing is off", async () => {
     const fresh = await stack().call(VIEWER, "GET", "/billing/trial")
     const used = await stack({ trialGroup: OTHER_GROUP }).call(OWNER, "GET", "/billing/trial")
+    const purged = await stack({ trialGroup: OTHER_GROUP, trialGroupPurged: true }).call(
+      OWNER,
+      "GET",
+      "/billing/trial",
+    )
     const off = await stack({ enabled: false, trialGroup: OTHER_GROUP }).call(
       OWNER,
       "GET",
@@ -299,13 +320,16 @@ describe("billing over REST", () => {
     )
 
     expect(await fresh.json()).toEqual({
-      trial: { enabled: true, used: false, groupId: null, days: 14 },
+      trial: { enabled: true, used: false, groupId: null, groupName: null, days: 14 },
     })
     expect(await used.json()).toEqual({
-      trial: { enabled: true, used: true, groupId: OTHER_GROUP, days: 14 },
+      trial: { enabled: true, used: true, groupId: OTHER_GROUP, groupName: "Family", days: 14 },
+    })
+    expect(await purged.json()).toEqual({
+      trial: { enabled: true, used: true, groupId: null, groupName: null, days: 14 },
     })
     expect(await off.json()).toEqual({
-      trial: { enabled: false, used: false, groupId: null, days: 0 },
+      trial: { enabled: false, used: false, groupId: null, groupName: null, days: 0 },
     })
   })
 
@@ -690,6 +714,23 @@ describe("billing over REST", () => {
     expect(await plan(new Date("2026-10-08T10:00:00Z"))).toBe("free")
   })
 
+  it("gives the owner the group's referral code only while billing and referrals are both on", async () => {
+    const code = async (options: { referrals: boolean; enabled: boolean }, userId = OWNER) =>
+      (await (await stack(options).call(userId, "GET", "")).json()).billing.referralCode
+
+    expect(await code({ referrals: true, enabled: true })).toBe(`code of ${groupId}`)
+    expect(await code({ referrals: false, enabled: true })).toBeNull()
+    expect(await code({ referrals: true, enabled: false })).toBeNull()
+  })
+
+  it("gives no referral code to a member who cannot manage the group's billing", async () => {
+    for (const userId of [ADMIN, EDITOR, VIEWER]) {
+      const read = await (await stack({ referrals: true }).call(userId, "GET", "")).json()
+
+      expect({ userId, code: read.billing.referralCode }).toEqual({ userId, code: null })
+    }
+  })
+
   it("keeps every group on the free plan when billing is off, and answers checkout with 404", async () => {
     const { call } = stack({ subscription: PRO, enabled: false })
 
@@ -710,6 +751,8 @@ describe("billing over REST", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
+      notesUsed: null,
     })
     expect([checkout.status, await code(checkout)]).toEqual([404, "BILLING_DISABLED"])
   })

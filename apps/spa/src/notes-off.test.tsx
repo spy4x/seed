@@ -11,7 +11,7 @@ import { Router } from "wouter-preact"
 import type { User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
-import { OVERVIEW_WIDGETS, overviewWidgets } from "@ui/overview-widgets.ts"
+import { OVERVIEW_WIDGETS, overviewWidgets } from "@ui/overview/overview-widgets.ts"
 import {
   homePath,
   isProfileSection,
@@ -19,7 +19,7 @@ import {
   OVERVIEW_PATHS,
   readNext,
   TAG_PATHS,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import { configureModules, notesOn, offlineNotes, offlineTags } from "./modules.ts"
 import { loadRuntimeConfig } from "./runtime-config.ts"
 import { AppShell } from "./views/AppShell.tsx"
@@ -32,10 +32,10 @@ import { newNoteStore } from "./state/new-note.ts"
 import type { NotesDependencies } from "./state/notes.ts"
 import type { TagsDependencies } from "./state/tags.ts"
 import { createOnboardingStore } from "./state/onboarding.ts"
-import { onboardingSteps, tourSteps } from "@ui/onboarding-card.tsx"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { paletteCommands, quickCreateRows } from "@ui/palette-commands.ts"
-import { GroupBillingPanel } from "@ui/billing-screen.tsx"
+import { onboardingSteps, tourSteps } from "@ui/overview/onboarding-card.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { paletteCommands, quickCreateRows } from "@ui/shell/palette-commands.ts"
+import { GroupBillingPanel } from "@ui/billing/billing-screen.tsx"
 import {
   BillingPeriod,
   BillingStatus,
@@ -110,7 +110,7 @@ describe("the SPA with the notes off", () => {
   it("routes no notes or group notes address but every tags address, and every address with the notes on", () => {
     const tags = SPA_ROUTE_PATHS.filter((path) => TAGS_ADDRESS.test(path))
 
-    expect(spaRoutePaths(true)).toEqual(SPA_ROUTE_PATHS)
+    expect(spaRoutePaths(true, true)).toEqual(SPA_ROUTE_PATHS)
     expect(SPA_ROUTE_PATHS.filter((path) => NOTES_ADDRESS.test(path)).length).toBe(5)
     expect(spaRoutePaths(false).filter((path) => NOTES_ADDRESS.test(path))).toEqual([])
     expect(tags).toEqual([`/tags`, `/tags/new`, `/tags/:tagId`])
@@ -162,7 +162,7 @@ describe("the SPA with the notes off", () => {
     expect(quick(false)).toEqual([`quick-create-tag`, `quick-create-group`])
   })
 
-  it("offers the API token page, profile section and palette command, as with the notes on", () => {
+  it("offers the token and app pages, profile section and commands, as with the notes on", () => {
     const settings = (notes?: boolean) =>
       paletteCommands({
         t: ENGLISH,
@@ -177,16 +177,16 @@ describe("the SPA with the notes off", () => {
         benchmark: false,
         canInstall: false,
         notes,
-      }, () => {}).map((option) => option.id).filter((id) => id.includes(`api-tokens`))
+      }, () => {}).map((option) => option.id).filter((id) => /api-tokens|connect-app/.test(id))
     const offers = (notes: boolean) => ({
-      route: spaRoutePaths(notes).includes(`/tokens/new`),
-      signIn: isMembersOnlyPath(`/tokens/new`, notes),
+      routes: spaRoutePaths(notes).filter((path) => /^\/(tokens|apps)\/new$/.test(path)).length,
+      signIn: isMembersOnlyPath(`/tokens/new`, notes) && isMembersOnlyPath(`/apps/new`, notes),
       section: isProfileSection(`api-tokens`),
-      palette: settings(notes ? undefined : false).length > 0,
+      palette: settings(notes ? undefined : false).length,
     })
 
     // The token API stays on with the notes off: a product serves its own routes there.
-    expect(offers(true)).toEqual({ route: true, signIn: true, section: true, palette: true })
+    expect(offers(true)).toEqual({ routes: 2, signIn: true, section: true, palette: 2 })
     expect(offers(false)).toEqual(offers(true))
   })
 
@@ -216,7 +216,12 @@ describe("the SPA with the notes off", () => {
   })
 
   it("binds no note shortcut: no n, Undo, g n or New note dialog keys, but keeps g t", () => {
-    const ports = { navigate: () => {}, openShortcuts: () => {}, openNewNote: () => {} }
+    const ports = {
+      navigate: () => {},
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      openFeedback: () => {},
+    }
     const keys = (notes?: boolean) =>
       spaShortcutRows({ ...ports, activityGroupId: `g`, notes }).map((row) => row.keys)
 
@@ -260,15 +265,15 @@ describe("the SPA with the notes off", () => {
     expect(hrefs(on).filter((href) => NOTES_ADDRESS.test(href)).length).toBeGreaterThan(0)
     expect(on).toContain(`data-e2e="new-note-dialog"`)
     // The rail names each destination's `g` keys, from the same rows that bind them.
-    expect(on).toContain(`>Notes (G N)<`)
+    expect(on).toContain(`>Notes (G then N)<`)
     expect(hrefs(off).filter((href) => NOTES_ADDRESS.test(href))).toEqual([])
     expect(off).not.toContain(`data-e2e="new-note-dialog"`)
     expect(hrefs(off)).toContain(OVERVIEW_PATHS.root)
-    expect(off).not.toContain(`(G N)`)
-    expect(off).toContain(`>Overview (G O)<`)
+    expect(off).not.toContain(`(G then N)`)
+    expect(off).toContain(`>Overview (G then O)<`)
     // Tags is in the account menu with the notes on, and in the rail, with its keys, when off.
-    expect(on).not.toContain(`>Tags (G T)<`)
-    expect(off).toContain(`>Tags (G T)<`)
+    expect(on).not.toContain(`>Tags (G then T)<`)
+    expect(off).toContain(`>Tags (G then T)<`)
     expect(hrefs(on)).toContain(TAG_PATHS.list)
     // The rail's link and its phone tab, and no menu item.
     expect(hrefs(off).filter((href) => href === TAG_PATHS.list)).toHaveLength(2)
@@ -403,6 +408,8 @@ describe("the billing screen with the notes off", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
+      notesUsed: null,
     }
     const pro: GroupBilling = {
       ...free,
@@ -423,7 +430,7 @@ describe("the billing screen with the notes off", () => {
           billing={billing}
           memberCount={2}
           ownerName="Ada"
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
           now={new Date(`2026-10-21T12:00:00Z`)}
         />,
       ).replace(/<[^>]*>/g, ` `)

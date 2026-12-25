@@ -70,7 +70,7 @@ export default {
   "SubscribeForm.sending": "Envoi…",
   "SubscribeForm.submit": "S’abonner",
   "SubscribeForm.botCheckHandoff":
-    "Encore une étape. Une fois la vérification ci-dessous réussie, appuyez de nouveau sur le bouton S’abonner.",
+    "Encore une étape. Une fois la vérification ci-dessous réussie, cette page envoie votre inscription automatiquement. Si rien ne se passe, appuyez sur le bouton S’abonner.",
   "SubscribeForm.botCheckRefused": "Confirmez que vous êtes une personne, puis réessayez.",
   "SubscribeForm.botCheckNoScript":
     "La vérification anti-robot a besoin de JavaScript. Activez-le dans votre navigateur pour vous abonner.",
@@ -160,7 +160,8 @@ export default {
   "HomeStatus.billing": "Facturation par membre avec périodes d’essai, via Stripe",
   "HomeStatus.account":
     "Une photo de profil, la liste des appareils connectés, le téléchargement de vos propres données, et la suppression du compte avec 7 jours pour revenir en arrière",
-  "HomeStatus.tokens": "Jetons d’API personnels",
+  "HomeStatus.tokens":
+    "Jetons d’API personnels, et de quoi associer des assistants IA comme Claude ou Gemini",
   "HomeStatus.realtime": "Le temps réel, l’application hors ligne et les notifications push web",
   "HomeStatus.digest":
     "Un résumé hebdomadaire par e-mail de ce qui a changé dans vos groupes, désactivé tant qu’une personne ne l’active pas",
@@ -234,7 +235,7 @@ export default {
   "HomeFeatures.websiteTitle": "Site web public",
   "HomeFeatures.websiteLink": "Ce que contient le site web",
   "HomeFeatures.websiteText":
-    "Ce site en est l’exemple : une page d’accueil, des tarifs, des pages légales et une newsletter, en neuf langues.",
+    "Ce site en est l’exemple : une page d’accueil, des tarifs, des pages légales, un blog dont vous approuvez les commentaires avant leur publication, et une newsletter, en neuf langues.",
   "HomeFeatures.all": "Toutes les fonctionnalités, avec captures d’écran et état",
   "HomeServer.text":
     "Docker Compose démarre l’API, le worker, l’application web, Postgres, Valkey et Traefik avec des certificats automatiques. Les métriques et les logs partent vers VictoriaMetrics et VictoriaLogs, avec Grafana par-dessus, et un conteneur de sauvegarde enregistre chaque jour une copie chiffrée de la base de données. Rien n’est facturé à la requête : un pic de trafic ne vous coûte rien de plus.",
@@ -455,9 +456,10 @@ export default {
     "Dans la démo, vous démarrez avec le forfait Gratuit et changez de forfait sur la page de facturation de votre groupe.",
   "DemoPlans.tax": "Les prix incluent la TVA et les taxes sur les ventes applicables.",
   "DemoPlan.freeDescription": "Pour faire des essais.",
-  "DemoPlan.freeNotes": "Jusqu’à 10 notes",
-  "DemoPlan.freeMembers": "Jusqu’à 3 membres",
-  "DemoPlan.freeFiles": "100 fichiers, 200 Mo au total",
+  "DemoPlan.freeNotes": "Jusqu’à 10 notes par groupe",
+  "DemoPlan.freeMembers": "Jusqu’à 3 membres par groupe",
+  "DemoPlan.freeFiles": "100 fichiers, 200 Mo par groupe",
+  "DemoPlan.freeGroups": "Jusqu’à 3 groupes Gratuit par personne",
   "DemoPlan.proDescription": "Pour un groupe qui en dépend.",
   "DemoPlan.proBilled": "Facturé par membre, propriétaire compris",
   "DemoPlan.proNotes": "Notes illimitées",
@@ -479,6 +481,8 @@ export default {
   "FeatureSignIn.fact2":
     "Cookies de session signés, et une piste d’audit de chaque événement de connexion",
   "FeatureSignIn.fact3": "Jetons d’API personnels, stockés uniquement sous forme de hachages à clé",
+  "FeatureSignIn.mcp":
+    "Un point d’accès MCP, <code>/api/v1/mcp</code> : chacun approuve Claude ou Gemini pour un groupe et peut révoquer l’accès à tout moment. <guide>Comment le configurer</guide>",
   "FeatureSignIn.fact4":
     "Clés d’accès : seule la clé publique est stockée, et chaque défi de connexion ne fonctionne qu’une fois",
   "FeatureSignIn.fact5":
@@ -689,6 +693,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Les actions risquées demandent confirmation, et chaque action est écrite dans le journal d’audit",
+  "FeatureAdmin.fact4":
+    "Avis depuis l’app, les gens appuient sur F et leur message attend dans l’app d’administration",
   "FeatureAdmin.notYet1": "Se connecter à la place d’une personne pour voir ce qu’elle voit",
   "FeatureAdmin.code": "Lire le code de l’application d’administration",
   "FeatureDeploy.nav": "Déploiement et supervision",
@@ -716,7 +722,7 @@ export default {
   "FeatureWebsite.fact3":
     "Une newsletter à double confirmation, désabonnement en un clic et e-mails dans la langue du lecteur",
   "FeatureWebsite.fact4":
-    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow, désactivé tant que vous n’avez pas défini sa clé, qui prévient aussitôt Bing et d’autres moteurs de recherche d’un article nouveau ou modifié",
+    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, des commentaires approuvés par un opérateur avant de s’afficher sous les articles, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow, désactivé tant que vous n’avez pas défini sa clé, qui prévient aussitôt Bing et d’autres moteurs de recherche d’un article nouveau ou modifié",
   "FeatureWebsite.fact5":
     "Des liens de contact définis dans le panneau d’administration, affichés dans le pied de page et les données structurées",
   "FeatureWebsite.fact6":
@@ -845,10 +851,12 @@ export default {
   "AdminTour.newsletterText": "Qui s’est abonné et ce qui a été envoyé. Exportez la liste en CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Les articles du site dans chaque langue, du brouillon à la publication, partagés automatiquement sur vos canaux.",
+    "Les articles du site dans chaque langue, du brouillon à la publication, partagés automatiquement sur vos canaux. Les commentaires des lecteurs attendent votre approbation.",
   "AdminTour.contactLinks": "Liens de contact",
   "AdminTour.contactLinksText":
     "Où l’on vous joint, dans le pied de page du site, sans déploiement.",
+  "AdminTour.feedback": "Avis",
+  "AdminTour.feedbackText": "Ce que les gens envoient depuis l’app, avec la page et la note.",
   "AdminTour.catalog": "Catalogue",
   "AdminTour.catalogText":
     "Une boutique facultative : articles, prix, tailles, photos et liens de partage.",
@@ -865,7 +873,7 @@ export default {
     "L’état de la base de données, du cache, de la file de tâches et de la sauvegarde.",
   "AdminTour.tokens": "Jetons d’API",
   "AdminTour.tokensText":
-    "Chaque jeton d’API, à qui il appartient et quand il a servi pour la dernière fois.",
+    "Chaque jeton d’API et chaque application approuvée, à qui ils appartiennent et quand ils ont servi pour la dernière fois.",
   "AdminTour.operator": "Opérateur",
   "AdminTour.operatorText":
     "Le support au quotidien : retrouver des personnes, fermer des sessions, envoyer des e-mails de réinitialisation du mot de passe, gérer les groupes.",
@@ -1121,6 +1129,9 @@ export default {
     "Un e-mail court quand un nouvel article sort ou qu’une nouveauté est livrée. Une confirmation par e-mail, un désabonnement en un clic.",
   "Blog.readNext": "À lire ensuite",
   "Blog.morePosts": "Plus d’articles",
+  "Blog.comments": "Commentaires",
+  "Blog.commentByNobody": "Un lecteur",
+  "Blog.writeComment": "Écrire un commentaire",
   "Blog.breadcrumb": "Fil d’Ariane",
   "PostFigure.noScript":
     "Affiché avec les chiffres de l’article. Activez JavaScript pour essayer les vôtres.",

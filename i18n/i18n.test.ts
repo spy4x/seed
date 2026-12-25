@@ -82,6 +82,78 @@ Deno.test(`i18n fr: every space before : ; ! ? is a non-breaking one`, async () 
   expect(breaking).toEqual([])
 })
 
+/** A namespace's catalog for every shipped language, English included. */
+async function allCatalogs(
+  namespace: (typeof NAMESPACES)[number],
+): Promise<Record<string, Awaited<ReturnType<typeof readCatalogs>>["source"]>> {
+  const dir = new URL(`${namespace}/`, import.meta.url)
+  const { source, languages } = await readCatalogs(dir)
+  return { en: source, ...languages }
+}
+
+// The operator and the person it is about read the same billing state.
+Deno.test(`i18n: the admin says a trial in the product's own word`, async () => {
+  const app = await allCatalogs(`app`)
+  const admin = await allCatalogs(`admin`)
+  const differing: string[] = []
+  for (const language of LANGUAGES) {
+    const word = app[language]?.[`GroupBillingPanel.statusTrial`]
+    if (!word) throw new Error(`i18n/app/${language}.ts has no GroupBillingPanel.statusTrial.`)
+    for (const key of [`AdminGroup.statusTrialing`, `AdminBilling.trial`]) {
+      if (admin[language]?.[key] !== word) {
+        differing.push(`${language}: set ${key} to "${word}" in i18n/admin/${language}.ts`)
+      }
+    }
+  }
+  expect(differing).toEqual([])
+})
+
+// A dialog that only confirms asks a question. A dialog holding a choice (change role, transfer,
+// give a plan) has a plain title and is not listed.
+const CONFIRM_TITLES = [
+  `AdminUser.blockTitle`,
+  `AdminUser.unblockTitle`,
+  `AdminUser.endSessionsTitle`,
+  `AdminUser.endSessionTitle`,
+  `AdminUser.resetTitle`,
+  `AdminUser.deleteGuestTitle`,
+  `AdminUser.unlinkTelegramTitle`,
+  `AdminUser.removePictureTitle`,
+  `AdminPersonDigest.turnOffTitle`,
+  `AdminGroup.removeTitle`,
+  `AdminGroup.removeTitleUnknown`,
+  `AdminGroup.revokeTitle`,
+  `AdminGroup.removeFileTitle`,
+  `AdminGroup.removeFileTitleUnknown`,
+]
+
+Deno.test(`i18n admin: every confirm-only dialog's title is a question`, async () => {
+  const admin = await allCatalogs(`admin`)
+  const marks: Record<string, string> = { ar: `؟`, ja: `？`, "zh-CN": `？` }
+  const statements: string[] = []
+  for (const language of LANGUAGES) {
+    const mark = marks[language] ?? `?`
+    for (const key of CONFIRM_TITLES) {
+      const title = admin[language]?.[key]
+      if (typeof title !== `string` || !title.endsWith(mark)) {
+        statements.push(`${language}: end ${key} with "${mark}" in i18n/admin/${language}.ts`)
+      }
+    }
+  }
+  expect(statements).toEqual([])
+})
+
+Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor starts mid-sentence`, async () => {
+  const { source, languages } = await readCatalogs(new URL(`app/`, import.meta.url))
+  const shown = (text: string) => text.replace(/<name>.*<\/name>/, ``).trim()
+  for (const [language, catalog] of [[`en`, source], ...Object.entries(languages)] as const) {
+    const revoke = shown(String(catalog[`ApiTokens.revokeNamed`]))
+    expect({ language, revoke }).not.toEqual({ language, revoke: catalog[`ApiTokens.cancel`] })
+    // Japanese ties a name to its verb with a particle, which stays behind when the name is hidden.
+    expect({ language, particle: revoke.startsWith(`を`) }).toEqual({ language, particle: false })
+  }
+})
+
 Deno.test(`i18n: every English key is named somewhere in the code`, async () => {
   const texts = await sourceTexts()
   const unused: string[] = []

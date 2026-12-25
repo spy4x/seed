@@ -1,8 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { GroupRole } from "@domain/groups"
@@ -82,6 +82,24 @@ describe("members store", () => {
     expect(store.memberCount.value).toBe(1499)
     store.reset()
     expect(store.memberCount.value).toBeNull()
+  })
+
+  it("keeps the member count after removing a member waiting for deletion, who is not counted", async () => {
+    const store = createMembersStore({
+      ...UNUSED,
+      list: () =>
+        Promise.resolve({
+          members: [member(1, GroupRole.OWNER), { ...member(2), waitingForDeletion: true }],
+          memberCount: 1,
+        }),
+      removeMember: () => Promise.resolve({ removed: true }),
+    })
+    await store.open("g")
+
+    expect(await store.remove(2)).toBe(true)
+
+    expect(store.members.value?.map((m) => m.userId)).toEqual([1])
+    expect(store.memberCount.value).toBe(1)
   })
 
   it("changes a role and shows the member as the server answered", async () => {

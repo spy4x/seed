@@ -1,6 +1,1 @@
-{
-  "tasks": {
-    "check": "deno check mail.ts",
-    "test": "deno test mail.test.ts"
-  }
-}
+{}

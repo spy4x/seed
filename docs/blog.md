@@ -12,8 +12,8 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/public-blog.ts`          | The website's reads: live posts only.                                                 |
 | `libs/server/blog/blog-publish-job.ts`     | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs. |
 | `libs/server/blog/blog-crosspost-job.ts`   | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)). |
-| `libs/domain/blog/sharing.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
-| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers ([below](#sharing-results)). |
+| `libs/domain/blog/sharing.ts`, `libs/domain/blog/share-jobs.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
+| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)). |
 | `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
 | `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
@@ -27,7 +27,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
 | `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts` | A video's approval, its sends and the `blog.video-send` job ([below](#approval)). |
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
-| `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
+| `libs/ui/admin/blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
 | `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)). |
 | `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts` | The public pages, below.                                                             |
@@ -52,7 +52,7 @@ Operators write posts in the admin app; the public website shows the published o
 
 ## Languages and translations
 
-Every post has a `language`, one of the languages the apps ship (`LANGUAGES`), and may name the
+Every post has a `language`, one the website serves (`SITE_LANGUAGES`), and may name the
 post it translates in `translation_of` (#527). A translation names the original, never another
 translation, and in another language; a post has at most one translation per language. The
 editor's Language and "Translation of" fields set both; anything else is refused with
@@ -63,9 +63,9 @@ language, else the oldest, becomes the original, and the others translate it (#5
 published post's language moves its address; the editor says where, and the old address
 redirects there.
 
-A post lives at its own language's address: `/blog/<slug>` in the main language, `/<language>/blog/<slug>`
-in any other (`blogPostPath`). Its address in another language answers 301 to that one. Slugs are
-unique across languages.
+A post lives at its own language's address: `/blog/<slug>` in the main language,
+`/<language>/blog/<slug>` in any other (`blogPostPath`). Its address in another language answers 301
+to that one. Slugs are unique across languages.
 
 ## Old addresses
 
@@ -137,12 +137,13 @@ label and the footer come from the mail catalog in that language, so nobody gets
 language they did not sign up in. The publish dialog counts only those subscribers and names the
 language; with none, it offers no email (#530). An issue
 queued with `subscribers:send` in the worker container
-([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole list.
+([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole
+list.
 
 A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
-confirmed subscribers of its language at that moment) in the same transaction that queues the issue, and never
-queues one for a post where it is set: not on a retried job, not after unpublishing and publishing
-again, not when two runs race (the post is locked). The send itself is the newsletter's
+confirmed subscribers of its language at that moment) in the same transaction that queues the issue,
+and never queues one for a post where it is set: not on a retried job, not after unpublishing and
+publishing again, not when two runs race (the post is locked). The send itself is the newsletter's
 `subscribers.send-issue` job, whose send log mails each address at most once.
 
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
@@ -212,6 +213,15 @@ Bluesky, Hashnode and LinkedIn post to the account the keys belong to. Telegram 
 the photo's caption, or, over Telegram's 1,024 characters, as a message with the post's own preview
 above it. A Hashnode translation's address ends in `-<language>`.
 
+**A Short on Telegram.** An approved Short (see [Approval](#approval)) goes to each Telegram
+channel that lists the post, at the video's publish time, as an uploaded video with the channel's
+Telegram text as its caption (the bold title and the link alone when the text passes 1,024
+characters). The bot uploads the file once, so a file over 50 MB, Telegram's limit for a bot, fails
+the send with its size and the limit, and no link is posted in its place. A video is never posted
+twice: the job marks the send before it uploads, and a run cut off after that fails the send for
+the operator to check the channel. A Telegram error that may still have sent the video says so.
+The video list shows each send's address or failure.
+
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
   job waits or runs, and reads itself again every 5 seconds until it is done. Every automatic row
@@ -256,12 +266,48 @@ The channels list and the LinkedIn row show when the sign-in runs out and warn 1
 API sends the admin only that date. Past it, the channel stays manual until you sign in again
 (`LINKEDIN_REDIRECT_PORT` picks another port than 8789).
 
+### YouTube
+
+A YouTube channel is posted to by hand for now. Signing in gets the keys the video upload
+([#1778](https://github.com/spy4x/seed/issues/1778)) will use; until it lands, nothing on the
+server reads them.
+
+1. In a Google Cloud project, enable the YouTube Data API v3 and the YouTube Analytics API.
+2. Set up the project's OAuth consent screen for external users and publish the app, so its status
+   is "In production". While it is "Testing", the sign-in stops working after 7 days.
+3. Create an OAuth client of the type "Web application" with the redirect URI
+   `http://127.0.0.1:8790/callback`.
+4. On your own computer, run these lines one at a time. The first waits, showing nothing, for you to
+   paste the client secret and press Enter, which keeps it out of the shell's history:
+
+   ```bash
+   read -rs YOUTUBE_CLIENT_SECRET
+   export YOUTUBE_CLIENT_SECRET
+   YOUTUBE_CLIENT_ID=… deno task youtube:sign-in
+   unset YOUTUBE_CLIENT_SECRET
+   ```
+
+   Open the address it prints and sign in. Google warns that the app is unverified; continue past
+   it, since the app is yours.
+5. Check the channel it prints: that is where the videos will go. To use another one, run
+   step 4 again and pick that channel.
+6. Paste the three lines it prints (`YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`,
+   `YOUTUBE_REFRESH_TOKEN`) into the server's env file.
+
+The sign-in asks for three scopes: `youtube.upload` uploads videos, `youtube.force-ssl` manages
+captions, and `yt-analytics.readonly` reads the numbers. `youtube.force-ssl` can also edit and
+delete the channel's videos, so guard the refresh token like a password. It has no end date, but
+it stops working once unused for six months or when you remove the app's access in your Google
+account; then sign in again. `YOUTUBE_REDIRECT_PORT` picks another port than 8790: change the
+redirect URI to match.
+
 ## Sharing channels
 
 The channels page (`/blog/channels`) lists the places posts go: Dev.to, Telegram, Mastodon,
-Bluesky, Hashnode, LinkedIn, X, Reddit, Hacker News, a newsletter or anything else. Each channel
-takes one or more languages and either every live post or only those from the day it was added.
-A channel with shares is archived, never deleted; one without can be deleted after a confirmation.
+Bluesky, Hashnode, LinkedIn, YouTube, X, Reddit, Hacker News, a newsletter or anything else. Each
+channel takes one or more languages and either every live post or only those from the day it
+was added. A channel with shares is archived, never deleted; one without can be deleted after a
+confirmation.
 
 Each live post has a checklist (`/blog/:id/sharing`), reached from the blog list's Sharing column,
 its "Needs sharing" chip (`?sharing=todo`) and the editor's summary. A channel is **to do** for a
@@ -278,7 +324,8 @@ and `e` enters its numbers.
   The post's canonical address and the Dev.to `canonical_url` stay clean.
 - **Results are counts only:** views, reactions, comments and score, read by a job
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
-  shows, with when it was read and whether by hand; an unknown number shows as "–".
+  shows, with when it was read and whether by hand; an unknown number shows as "–". A posted
+  row's menu has "Read numbers now" to ask for new ones.
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
   show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
@@ -311,6 +358,15 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
   the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
   a host taken from the database, and only to the instance in the channel's address.
+- **Read numbers now.** A posted row of these kinds with a link has "Read numbers now" in its
+  menu. It queues a one-off `blog.share-read` job
+  (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202; asking twice while one waits
+  queues one). The job reads that copy whatever the schedule above says, but it may wait behind
+  other jobs. The reading is stored as the hourly job's (`source = 'job'`), so it counts as the
+  copy's last read: the next automatic read comes a day later, or a week for an older copy. The
+  row says "Reading numbers…" and the checklist reads itself every 5 seconds until the job is
+  done. A refused ask shows why on the row. A kind with no reader here shows why as its failed
+  read, as the next item does. Each ask writes a `blog.share_read_asked` audit row.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
@@ -363,8 +419,8 @@ website does not show them yet.
   type and size, `status` (draft, approved, published) and `cut_version`. `post_video_uploads`
   holds the one upload in progress per post and kind. `blog_upload_tokens` holds the tokens, as
   hashes. Deleting a post deletes its rows and queues their files for deletion; so does a new cut
-  for the file it replaces. The demo's nightly wipe keeps the videos and the uploads, like the posts,
-  and empties the tokens with the operators who made them.
+  for the file it replaces. The demo's nightly wipe keeps the videos and the uploads, like the
+  posts, and empties the tokens with the operators who made them.
 - **The caps.** A video is at most 2 GiB and a Short at most 512 MiB, `video/mp4` or `video/webm`.
   The store checks the size and the first bytes once the parts are joined; a file that fails is
   deleted.
@@ -397,8 +453,8 @@ never a secret or a hash), `POST` with `{ "name", "expiresInDays", "password" }`
 
 ### Uploading a cut
 
-`deno task video:send <slug> <folder>` does this for you ([docs/video.md](video.md#sending-the-cut)).
-By hand, with `KIND` set to `video` or `short`:
+`deno task video:send <slug> <folder>` does this for you
+([docs/video.md](video.md#sending-the-cut)). By hand, with `KIND` set to `video` or `short`:
 
 ```sh
 API="https://admin.example.com/api/admin/blog/posts/<post-id>/videos/$KIND/uploads"
@@ -437,12 +493,14 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   60,000 words, and every range must lie inside the recording (400 `INVALID_REQUEST` with the
   field otherwise). The Short has none (400 `INVALID_REQUEST`); a post with no cut answers 404
   `VIDEO_NOT_FOUND`; a `cutVersion` that is not the current cut answers 409 `VIDEO_CUT_CHANGED`.
-  Sending it again overwrites it, and a new cut clears it. The limits are in `libs/domain/blog/videos.ts`.
+  Sending it again overwrites it, and a new cut clears it. The limits are in
+  `libs/domain/blog/videos.ts`.
   Only operator video details include `review`. It is `null` for a Short or a cut without a review.
   Upload-token summaries omit the field.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
-  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
-  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/cut-captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`. The
+  address is not `captions` because it would take over the operator's upload below.
   `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
   (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
   most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
@@ -486,21 +544,28 @@ them. `:kind` is `video` or `short`.
   for each at the publish time, in the same transaction. A row is queued, sent (with the channel's
   address), withdrawn or failed (with the reason). A withdraw and a new cut mark the queued rows
   withdrawn. The demo's nightly wipe keeps the rows, like the videos.
-- **The job** (`libs/server/blog/blog-video-send-job.ts`) locks its row, sends only a queued row
-  whose video is still approved at the same cut on a channel that is not archived, and marks any
-  other queued row withdrawn. It reads the file, title, description, chapters, captions and
-  thumbnail when it sends, so a sender gets what the row holds then. A channel kind without a
-  sender fails the row with a clear error. Each sender must be idempotent: a retry after a crash
-  may call it twice for one send.
-- **No channel takes a video yet.** `BLOG_VIDEO_CHANNEL_KINDS` is empty until the YouTube upload
-  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the Short on social networks
-  ([#1134](https://github.com/spy4x/seed/issues/1134)) add their kinds and senders
-  (`JobDeps.videoSenders`).
+- **The job** (`libs/server/blog/blog-video-send-job.ts`) sends only a queued row whose video is
+  still approved at the same cut on a channel that is not archived, and marks any other queued row
+  withdrawn. It reads the file, title, description, chapters, captions and thumbnail when it
+  sends, so a sender gets what the row holds then. A channel kind without a sender fails the row
+  with a clear error. A channel may have no lookup or idempotency key, so the job writes
+  `attempted_at` on the row and commits before it calls the sender, holding no lock during the
+  call. A queued row with `attempted_at` set belongs to a run that stopped before the channel
+  answered: the job fails it with "An earlier run stopped before the channel answered and may
+  have sent the video", and never calls the sender again. So a sender is called at most once per
+  send. While such a row is queued, a withdraw or a replaced caption or thumbnail answers 409
+  `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
+- **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
+  kind for the video, until the YouTube upload
+  ([#1778](https://github.com/spy4x/seed/issues/1778)) and the other social networks
+  ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). The
+  worker adds the Telegram sender when the bot, file storage and `MPA_DOMAIN` are set; without
+  them a Telegram send fails with "No sender for telegram channels".
 
 ### The video page
 
 A saved post's settings link to its video page, `/blog/<id>/video` in the admin app
-(`libs/ui/admin-blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
+(`libs/ui/admin/blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
 in the address (`?kind=short`). For each kind it shows the cut's status and number, then:
 
 - **No cut yet:** how to send one, with `deno task video:send`.
@@ -517,10 +582,10 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the post page
-([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
-([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
-and a Short ([demo.md](demo.md)).
+Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the
+post page ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on
+this page ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has
+a video and a Short ([demo.md](demo.md)).
 
 ## On the public website
 
@@ -546,10 +611,10 @@ post's language, and the page names its live translations as `hreflang` alternat
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a
 language without one to its home page, never to its empty blog (#530). A post in a language the
-apps no longer ship is left out of every public read, so dropping a language from `LANGUAGES` hides
-its posts instead of failing the blog. The Blog link shows on a language's pages only while that
-language has one, and the sitemap lists each language's index and each post once, at its own
-address.
+website does not serve is left out of every public read, so cutting a language from
+`SITE_LANGUAGES` hides its posts instead of failing the blog. The Blog link shows on a
+language's pages only while that language has one, and the sitemap lists each language's index
+and each post once, at its own address.
 
 The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
 its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
@@ -588,12 +653,15 @@ hides one figure and leaves the rest of the post as written.
 ## Markdown
 
 Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.ts`), which calls
-`renderMarkdown` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with raw
-HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
-headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
-230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
-The editor's length line counts the same way and says "characters" instead of "words" when the
-post's Chinese and Japanese characters outnumber its other words.
+`renderMarkdownSegments` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with
+raw HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
+headings. A picture with alt text and an `https:` or root-relative (`/…`) address links to its own
+file, so a reader can open it at full size; any other picture, and one already inside a link, is
+left as written. The reading time is
+`readingMinutes` from `@spy4x/platform/universal/text`: words at 230 a minute, and Chinese and
+Japanese, which put no spaces between words, by their characters. The editor's length line counts
+the same way and says "characters" instead of "words" when the post's Chinese and Japanese
+characters outnumber its other words.
 The `reading_minutes` column that the index and the post page read is the same count in SQL
 (`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
 `tests/integration/blog.integration.test.ts` checks that they agree.
@@ -638,8 +706,12 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 
 A signed-in person may comment on a live post; an operator reads every comment before anyone else
 does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
-opened from the blog list's "More actions" menu) are built; the reader's form and list
-([#1818](https://github.com/spy4x/seed/issues/1818)) come next.
+opened from the blog list's "More actions" menu) are built, and the website's post page shows
+the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, and the
+page still renders when the comments API fails) and always a "Write a comment" link. The website
+has no session, so the link opens the app's page `/blog/:slug/comment`
+(`apps/spa/src/views/BlogCommentView.tsx`), which sends a signed-out reader to sign in and back.
+After Send it says that the comment waits for approval, never that it is published.
 
 - **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
   `pending`, and only `approved` comments are ever answered publicly.
@@ -656,9 +728,9 @@ opened from the blog list's "More actions" menu) are built; the reader's form an
   `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
   (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
   demo's admin may read the queue but not moderate. The routes are served beside the blog
-  module's routes (`apps/api/index.ts`), not in `ADMIN_API_MODULES`, and the blog module's
-  `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
-  latter after a confirmation) on each comment, whose text is shown as plain text.
+  module's routes (`apps/api/routes/admin/mount.ts`), not in `ADMIN_API_MODULES`, and the blog
+  module's `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and
+  Remove (the latter after a confirmation) on each comment, whose text is shown as plain text.
 - A deleted post or person takes their comments with them.
 
 ## Demo and development

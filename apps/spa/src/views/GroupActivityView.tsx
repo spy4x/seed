@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { canViewActivity } from "@domain/groups"
-import { GroupActivityPanel } from "@ui/group-activity-panel.tsx"
+import { GroupActivityPanel } from "@ui/groups/group-activity-panel.tsx"
 import { activityStore } from "../state/activity.ts"
 import { groupsStore } from "../state/groups.ts"
 import { notesOn } from "../modules.ts"

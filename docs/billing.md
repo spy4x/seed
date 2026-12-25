@@ -41,6 +41,7 @@ them to the API and the worker.
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
 | `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
+| `BILLING_REFERRALS` | `true` or `false`: whether owners get a [referral link](#referrals). | `false` |
 | `STRIPE_PRICE_CREDITS` | The price id of the [one-time](#one-time-purchases) `credits` product. | none |
 | `BILLING_MANAGED_PAYMENTS` | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments). | `false` |
 
@@ -58,8 +59,8 @@ The API refuses to start on a bad value, and names what is wrong:
 - The worker needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, to change seat counts. It verifies no
   webhook, so it never receives `STRIPE_WEBHOOK_SECRET`.
 - `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD`,
-  `BILLING_PROMOTION_CODES` and `BILLING_TAX` must be `true` or `false`. Unset or empty means the
-  default.
+  `BILLING_PROMOTION_CODES`, `BILLING_REFERRALS` and `BILLING_TAX` must be `true` or `false`. Unset
+  or empty means the default.
 
 `tests/compose-api-env.test.ts` checks that Compose passes every billing variable to both services,
 the webhook secret to the API only.
@@ -127,8 +128,8 @@ the admin panel names each subscription's period.
    cannot change once the price has been used.
 
 The period an owner picks only chooses which price the checkout opens. The plan and its period are
-read from the price Stripe reports for the subscription, so a subscription is billed and stored for what
-Stripe charges. A checkout for a period the plan does not sell is refused with 400
+read from the price Stripe reports for the subscription, so a subscription is billed and stored for
+what Stripe charges. A checkout for a period the plan does not sell is refused with 400
 `PERIOD_NOT_OFFERED`.
 
 A webhook for a price no plan maps to, such as a price added in Stripe but not to the settings,
@@ -144,6 +145,17 @@ from Stripe's dashboard: it applies like any other. The development provider alw
 Pro price (`price_fake_pro_yearly`, or `STRIPE_PRICE_PRO_YEARLY`), so a signed event for it is read
 as yearly there.
 
+## Promise a refund
+
+`refundDays` on a paid plan in `PLANS` is how many days after the first payment you refund it in
+full. With `refundDays: 30`, the owner reads "Changed your mind? Ask within 30 days for a full
+refund." below the checkout button. Left out, as on Seed's own Pro, or 0, the tab promises nothing.
+
+It is only a sentence: the app checks no date and never refunds an owner who asks. Set it only if
+you honour it. When an owner asks, refund the group's last payment in the
+[admin panel](billing-operator.md#the-admin-panels-billing-pages). The subscription keeps running,
+so cancel it there too.
+
 ## Promotion codes
 
 A launch offer, such as a founding price, is a Stripe promotion code:
@@ -155,6 +167,22 @@ A launch offer, such as a founding price, is a Stripe promotion code:
    customers only, a maximum number of redemptions, an expiry date.
 
 Codes live only in Stripe: the app stores none and has no screen for them.
+
+## Referrals
+
+With `BILLING_REFERRALS=true` and billing on, the Billing tab shows a group's owner, and anyone who
+may manage its billing, an "Invite a friend" link, `<web app>/r/<code>`. A person who opens it
+signed out lands on sign-up; the link is kept in the browser for 30 days. Their account's first
+group is then recorded as referred by the link's group, as pending, whichever way they sign up. A
+code that names no live group, or a person who already has an account, records nothing, and the
+sign-up goes on as usual. Guests are never referred. With billing or referrals off the app has no
+`/r/<code>` route. Restart the SPA container as well as the API after changing either setting.
+
+**Keep it off for now.** The rewards, a free month for both groups once the friend pays, come with
+[#1418](https://github.com/spy4x/seed/issues/1418); until then a referral stays pending and gives
+nothing, while the link promises a month free. The admin panel lists a group's referrals on its
+[billing page](billing-operator.md#the-admin-panels-billing-pages) or, if it has no subscription,
+on its page in Groups.
 
 ## Tax (EU and UK VAT)
 

@@ -21,13 +21,15 @@ export interface FeatureQuestion {
   answer: string
 }
 
+declare const translated: unique symbol
+
 /**
  * One feature page. Its facts, "Not built yet" items, picture and code link come from the feature
  * of the same id in `tiers` (`feature-tiers.tsx`), so `/features` and the page never disagree. In
  * {@link FEATURE_PAGES} every text field (`name` to `how`, and each question and answer) is a key
- * of the `site` catalog; {@link featurePageIn} turns them into the words of one language.
+ * of the `site` catalog; {@link featurePageIn} turns them into a {@link FeaturePage}.
  */
-export interface FeaturePage {
+export interface FeaturePageKeys {
   /** The page's address: `/features/<slug>`. Never renamed. */
   slug: string
   /** The feature's id in `tiers` (`feature-tiers.tsx`), when it is not the slug. */
@@ -58,6 +60,14 @@ export interface FeaturePage {
   updated: string
 }
 
+/**
+ * A {@link FeaturePageKeys} in the words of one language. The type-only brand keeps a page of
+ * catalog keys, which has the same fields, from passing for it.
+ */
+export interface FeaturePage extends FeaturePageKeys {
+  readonly [translated]: true
+}
+
 /** The runtime question, the same on every page that asks it. */
 const RUNTIME_QUESTION: Omit<FeatureQuestion, "id"> = {
   question: `FeaturePage.runtimeQuestion`,
@@ -69,7 +79,7 @@ const RUNTIME_QUESTION: Omit<FeatureQuestion, "id"> = {
  * Every claim was checked against the code and docs on `main` on 2026-11-01, the realtime and
  * shortcuts pages on 2026-11-02.
  */
-export const FEATURE_PAGES: readonly FeaturePage[] = [
+export const FEATURE_PAGES: readonly FeaturePageKeys[] = [
   {
     slug: `sign-in`,
     name: `FeaturePageSignIn.name`,
@@ -104,7 +114,7 @@ export const FEATURE_PAGES: readonly FeaturePage[] = [
       { id: `faq-runtime`, ...RUNTIME_QUESTION },
     ],
     demo: `/profile/security`,
-    updated: `2026-11-02`,
+    updated: `2026-12-25`,
   },
   {
     slug: `groups`,
@@ -312,8 +322,8 @@ export const FEATURE_PAGES: readonly FeaturePage[] = [
 ]
 
 /** One of {@link FEATURE_PAGES} in the language of `t`: every key replaced by its words. */
-export function featurePageIn(t: Translator<string>, page: FeaturePage): FeaturePage {
-  return {
+export function featurePageIn(t: Translator<string>, page: FeaturePageKeys): FeaturePage {
+  const words: FeaturePageKeys = {
     ...page,
     name: t.t(page.name),
     title: t.t(page.title),
@@ -328,6 +338,7 @@ export function featurePageIn(t: Translator<string>, page: FeaturePage): Feature
       answer: t.t(answer),
     })),
   }
+  return words as FeaturePage
 }
 
 /** The address of the feature page `slug` in `language`: `/features/<slug>`, `/de/features/<slug>`. */
@@ -336,12 +347,12 @@ export function featurePath(slug: string, language: Language = DEFAULT_LANGUAGE)
 }
 
 /** The page about the feature with this id in `tiers` (`feature-tiers.tsx`), if it has one. */
-export function pageOfFeature(id: string): FeaturePage | undefined {
+export function pageOfFeature(id: string): FeaturePageKeys | undefined {
   return FEATURE_PAGES.find((page) => (page.feature ?? page.slug) === id)
 }
 
 /** The feature page at `/features/<slug>`, or `undefined` for an address that has none. */
-export function featurePage(slug: string): FeaturePage | undefined {
+export function featurePage(slug: string): FeaturePageKeys | undefined {
   return FEATURE_PAGES.find((page) => page.slug === slug)
 }
 

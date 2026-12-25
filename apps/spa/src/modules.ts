@@ -69,6 +69,9 @@ const switches: ModuleSwitches = { realtime: true, offline: true }
  */
 let notes = true
 
+/** Referral routes are opt-in, unlike notes and files. */
+export let referralsOn = false
+
 /**
  * Whether the server keeps files (`SPA_FILES`, which compose sets from the API's `FILES`). Off, the
  * app draws no control that uploads a file or asks for a data export, since each would only fail.
@@ -83,11 +86,15 @@ let offlineWindow = 0
  * switch is off only when the configuration says so (`runtime-config.ts` reads the file's text).
  */
 export function configureModules(
-  config: Pick<RuntimeConfig, "realtime" | "offline" | "notes" | "files" | "offlineWindow">,
+  config: Pick<
+    RuntimeConfig,
+    "realtime" | "offline" | "notes" | "files" | "offlineWindow" | "referrals"
+  >,
 ): void {
   switches.realtime = config.realtime !== false
   switches.offline = config.offline !== false
   notes = config.notes !== false
+  referralsOn = config.referrals === true
   files = config.files !== false
   offlineWindow = config.offlineWindow ?? 0
 }

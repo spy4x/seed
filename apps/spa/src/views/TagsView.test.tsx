@@ -3,7 +3,7 @@
  * for each state of the selection, the groups and the tags, and that the page opens the selected
  * group's tags and deletes through the store only for a member who may write. The store's `open`,
  * `refresh` and `remove` are stubbed, so the page never reads the server; `TagsScreen` itself is
- * tested in `libs/ui/tags.test.tsx`.
+ * tested in `libs/ui/notes/tags.test.tsx`.
  */
 import "@preact/signals"
 import { expect } from "@std/expect"

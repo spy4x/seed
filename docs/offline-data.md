@@ -13,6 +13,8 @@ from the shared library `@spy4x/realtime`.
 | ----------------------------- | ------------------------------------------------------------------------------------------- |
 | `offline/index.ts`            | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
 | `offline/device-copy.ts`      | The notes and tags of every group of the person, kept current by the pull. |
+| `offline/aggregate-collection.ts` | What every kind shares: the queue's definition and the store wrapper's writes.          |
+| `offline/aggregate-cache.ts`  | The device cache every kind has, and its in-memory twin.                                    |
 | `offline/notes-collection.ts` | The notes' commands, error codes and wording for the shared queue.                          |
 | `offline/tags-collection.ts`  | The same for tags.                                                                          |
 | `offline/OfflineStatus.tsx`   | The sync line, the conflict chooser, and a line per other group with conflicts.             |
@@ -32,7 +34,7 @@ the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has 
 | Level               | What works with no network                         | Which lists                                                                                                                                              |
 | ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Online only      | Nothing: the screen says the server is unreachable | Deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                                                |
-| 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, signed-in devices |
+| 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
 | 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
 
 The selected group can be switched offline only among groups already on the device.
@@ -54,7 +56,7 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
   visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
   when the group's change sequence moved. It also pulls the copy of each other group whose sequence
-  moved, one at a time in the background.
+  moved, one at a time in the background, and asks the inbox for anything new.
 - **Local data:** `localReads` (the level 2 copies), `offlineNotes` and the sync line. With the
   module off, `localReads` reads from the server and keeps nothing, so no store has a second code
   path.
@@ -78,8 +80,8 @@ from `@spy4x/realtime/read-cache`, over one IndexedDB database per user (`reads:
 Search and filters run over the list the store holds, so they work the same on a copy. Every full
 read replaces the copy, so it cannot drift from the server.
 
-API tokens and signed-in devices say when their list comes from the device, with the time it was
-saved. Old copies of those can mislead: a revoked token is still listed.
+API tokens, app credentials and signed-in devices say when their list comes from the device, with
+the time it was saved. Old copies of those can mislead: a revoked token is still listed.
 
 ## Notes and tags: the changes pull
 

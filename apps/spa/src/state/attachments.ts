@@ -10,7 +10,7 @@ import {
   type AttachmentUsage,
   type SignedAttachmentUpload,
 } from "@domain/attachments"
-import type { KeyedMessage, Message } from "@ui/message.ts"
+import type { KeyedMessage, Message } from "@ui/shell/message.ts"
 import { describeMessage } from "../i18n.ts"
 import { callCommand, callQuery, canCall, currentLayer } from "../modules.ts"
 import { preferencesState } from "./preferences.ts"

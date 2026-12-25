@@ -21,7 +21,7 @@ import type { TagEntry, TagPayload, TagsCache } from "./tags-cache.ts"
 import { type TagsCollection, tagsCollection } from "./tags-collection.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { TagItem } from "../state/tags.ts"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 
 /** One notice the offline layer added, with a stable id so dismissing one leaves the others' DOM nodes untouched. */
 export interface OfflineNotice {
@@ -309,8 +309,8 @@ export function startOffline(
     clear: bumping(device.clear, settled),
     notes: {
       ...device.notes,
-      putNote: bumping(device.notes.putNote, settled),
-      removeNote: bumping(device.notes.removeNote, settled),
+      put: bumping(device.notes.put, settled),
+      remove: bumping(device.notes.remove, settled),
       clear: bumping(device.notes.clear, settled),
     },
   }

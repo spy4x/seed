@@ -2,9 +2,9 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import { GUEST_REFUSAL_CODE, type User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
-import { EMPTY_INVITATION_DRAFT } from "@ui/group-invitations.tsx"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { EMPTY_INVITATION_DRAFT } from "@ui/groups/group-invitations.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { createInvitationsStore, type InvitationFetch } from "./invitations.ts"
@@ -209,8 +209,8 @@ describe("invitations store", () => {
     expect(await store.revoke("i-2")).toBe(false)
 
     expect(store.invitations.value?.map((r) => r.id)).toEqual(["i-2"])
-    expect(store.revokeError.value?.invitationId).toBe("i-2")
-    expect(english(store.revokeError.value?.message)).toBe(
+    expect([...store.revokeErrors.value.keys()]).toEqual(["i-2"])
+    expect(english(store.revokeErrors.value.get("i-2"))).toBe(
       "Your role in this group doesn't allow this.",
     )
   })
@@ -226,10 +226,33 @@ describe("invitations store", () => {
 
     expect(await store.revoke("i-1")).toBe(false)
 
-    expect(store.revokeError.value?.invitationId).toBe("i-1")
-    expect(english(store.revokeError.value?.message)).toBe(
+    expect(english(store.revokeErrors.value.get("i-1"))).toBe(
       "Could not complete the invitation request. Try again.",
     )
+  })
+
+  // https://github.com/spy4x/seed/issues/2611
+  it("revokes a second invitation while the first revoke runs, and sends a repeat once", async () => {
+    const { store, calls } = harness({
+      "GET /api/groups/g-1/invitations": [200, { invitations: [row, { ...row, id: "i-2" }] }],
+      "DELETE /api/groups/g-1/invitations/i-1": [429, {
+        error: { code: "rate_limited", message: "Too many requests" },
+      }],
+      "DELETE /api/groups/g-1/invitations/i-2": [200, { revoked: true }],
+    })
+    await store.open("g-1")
+
+    const all = Promise.all(["i-1", "i-2", "i-1"].map((id) => store.revoke(id)))
+    expect([...store.revokingIds.value]).toEqual(["i-1", "i-2"])
+    expect(await all).toEqual([false, true, false])
+
+    expect(calls.filter((call) => call.method === "DELETE").map((call) => call.url)).toEqual([
+      "/api/groups/g-1/invitations/i-1",
+      "/api/groups/g-1/invitations/i-2",
+    ])
+    expect(store.invitations.value?.map((one) => one.id)).toEqual(["i-1"])
+    expect([...store.revokeErrors.value.keys()]).toEqual(["i-1"])
+    expect(store.revokingIds.value.size).toBe(0)
   })
 
   it("previews a link and says why it no longer works, worded by its reason", async () => {

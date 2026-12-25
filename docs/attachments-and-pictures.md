@@ -49,12 +49,12 @@ another record. It then stops counting as waiting at once.
 - **Upload budget.** At most 50 uploads and 50 MiB an hour per person, whatever the plan
   ([files.md](files.md#upload-budget)). Signs sent at once wait for each other, so each counts the
   ones before it.
-- **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets `maxAttachments` and
-  `storageBytes` per group, counting the files of every kind. Both are checked when a file is signed
-  or confirmed, and when notes carrying files move into the group (`note.move` and `group.moveAll`):
-  a move that would take the target group over either cap is refused whole, while moving notes with
-  no files is still allowed. Its `attachments` rule sets `maxFileBytes` for one file and
-  `maxPerRecord` for one record; a full record refuses with `RECORD_FULL`.
+- **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets two limits per group,
+  counting the files of every kind. They are `maxAttachments` and `storageBytes`. Both are checked
+  when a file is signed or confirmed, and when notes carrying files move into the group (`note.move`
+  and `group.moveAll`): a move that would take the target group over either cap is refused whole,
+  while moving notes with no files is still allowed. Its `attachments` rule sets `maxFileBytes` for
+  one file and `maxPerRecord` for one record. A full record refuses with `RECORD_FULL`.
 - **Billing off.** The group's caps are lifted like every other cap. The file and record rules
   stay.
 - **Many groups (accepted trade-off).** Plan caps are per group, as billing and `maxNotes` are:
@@ -106,13 +106,15 @@ caps, the clean-up, the admin's files list and the data export take every kind f
    `AFTER DELETE ... EXECUTE FUNCTION queue_attachment_deletion()`, which queues the file in
    `file_deletions`. The record table needs `id`, `group_id`, `deleted_at` and a title column.
 2. **The kind.** Write it with `attachmentKind` (`libs/server/attachments/kind.ts`), as
-   `libs/server/notes/attachment-kind.ts` does: its name (kept in `file_uploads.record_kind` and
-   the audit rows, at most 32 characters), its operations' prefix (`taskFile`), its payload's
-   record field (`taskId`), its tables, who may read and write, and its own not-found error.
+   `libs/server/notes/attachment-kind.ts` does. It holds:
+   - its name (kept in `file_uploads.record_kind` and the audit rows, at most 32 characters);
+   - its operations' prefix (`taskFile`);
+   - its payload's record field (`taskId`);
+   - its tables, who may read and write, and its own not-found error.
 3. **The list.** Add it to `attachmentKinds` in `libs/server/attachments/registry.ts`.
 4. **The page.** The note's section and its store take any kind. Build a store from the kind's
    prefix and record field (`apps/spa/src/state/attachments.ts`), and draw `RecordAttachments`
-   (`libs/ui/record-attachments.tsx`) with the kind's hook and wording:
+   (`libs/ui/shell/record-attachments.tsx`) with the kind's hook and wording:
 
    ```tsx
    const receiptsStore = createAttachmentsStore(
@@ -146,7 +148,7 @@ caps, the clean-up, the admin's files list and the data export take every kind f
    uploads, lists and removes a file on a second kind. The browser's own refusal of a choice that
    overflows the record (`AttachmentMessages.overflow`) still says "A note can hold".
 5. **The activity.** Adding and removing a file is recorded as `<name>.attachment.added` and
-   `.removed` (`attachmentEvents` in `libs/domain/attachments`). Register both in
+   `.removed`. They are defined by `attachmentEvents` in `libs/domain/attachments`. Register both in
    `PRODUCT_ACTIVITY_KINDS`
    ([Add a kind to the activity log](aggregate-extras.md#add-a-kind-to-the-activity-log)), or the
    activity panel reads "changed something in the group". The admin audit log's event filter takes
@@ -157,9 +159,10 @@ request. A kind reads, confirms and removes only its own rows in its own group: 
 for one kind is not found by another kind's confirm.
 
 `NOTES=false` leaves only the note kind out, so `attachment.*` is refused as unknown and every
-other kind keeps working. The admin app's Files tab is the exception: it is still mounted with the
-notes only ([admin-modules.md](admin-modules.md)), so with the notes off an operator does not see
-another kind's files there yet.
+other kind keeps working. The admin app's Files tab and the group's file routes follow the same
+list: they are mounted while any kind is served (`attachments` in `GET /api/admin/modules`), so
+with the notes off an operator still sees, opens, downloads and removes another kind's files
+([admin-modules.md](admin-modules.md)). Only the overview widgets and note counts follow the notes.
 
 `tests/integration/attachment-kinds.integration.test.ts` registers a second kind beside the note
 and is the example to copy.

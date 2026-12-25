@@ -28,11 +28,21 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 
    ```sh
    { id deploy >/dev/null 2>&1 || adduser --uid 1000 --disabled-password --gecos '' deploy; } &&
-   [ "$(id -u deploy)" = 1000 ] && mkdir -p ~deploy/.ssh && touch ~deploy/.ssh/authorized_keys &&
-   { grep -vxFf ~deploy/.ssh/authorized_keys ~/.ssh/authorized_keys \
-       >> ~deploy/.ssh/authorized_keys || [ $? -eq 1 ]; } &&
-   chown -R deploy:deploy ~deploy/.ssh && chmod 700 ~deploy/.ssh &&
-   chmod 600 ~deploy/.ssh/authorized_keys && usermod -aG docker deploy &&
+   { [ "$(id -u deploy)" = 1000 ] ||
+       { echo "deploy has uid $(id -u deploy), expected 1000" >&2; false; }; } &&
+   runuser -u deploy -- sh -c '
+     set -e
+     umask 077
+     mkdir -p "$HOME/.ssh"
+     cd "$HOME/.ssh"
+     chmod 700 .
+     touch authorized_keys
+     chmod 600 authorized_keys
+     last=$(tail -c1 authorized_keys)
+     [ -z "$last" ] || echo >> authorized_keys
+     { grep -vxFf authorized_keys || [ $? -eq 1 ]; } >> authorized_keys
+   ' < ~/.ssh/authorized_keys &&
+   usermod -aG docker deploy &&
    printf 'PasswordAuthentication no\nPermitRootLogin no\n' \
      > /etc/ssh/sshd_config.d/01-deploy.conf &&
    systemctl reload ssh &&
@@ -96,6 +106,7 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    | -------------------------------------- | ------------------------------------------------------------------- |
    | `ENV`                                  | `prod`                                                              |
    | `PROJECT`                              | Your product's name, lowercase.                                     |
+   | `DB_NAME`                              | `app`. Not the development name, or `db:reset` refuses to run.      |
    | `DOMAIN`, `MPA_DOMAIN`, `ADMIN_DOMAIN` | The hosts from the DNS step.                                        |
    | `TRAEFIK_ACME_EMAIL`                   | A real address for certificate notices.                             |
    | `SSH_TO_SERVER`                        | `deploy@192.0.2.10`                                                 |
@@ -192,7 +203,9 @@ card shows "Sign-up" as "Open to anyone" or "By invitation only".
 
 Every deploy applies pending migrations before the API and the worker start, and a failed migration
 fails the deploy. `deno task compose logs migrate` on the server shows what it did. The deploy also
-creates the web push keys when they are missing.
+creates the web push keys when they are missing. Deploys of one app from one machine and user run
+one at a time: a second waits up to 30 minutes, then runs. A killed deploy's lock frees itself. A
+deploy from another machine is not covered.
 
 The proxy asks Let's Encrypt for each host's certificate as soon as it starts. When a host still
 shows a self-signed certificate after a few minutes, see [HTTPS certificates](certificates.md).

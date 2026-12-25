@@ -5,7 +5,7 @@ AdminTour.auditText	8d2df671193a8578
 AdminTour.billing	3ac8bbca9a74cfbd
 AdminTour.billingText	743cb50d239edcad
 AdminTour.blog	8c6bc099534a0251
-AdminTour.blogText	9a6edafe2cce1d13
+AdminTour.blogText	f1554d0758c296e0
 AdminTour.catalog	3877d14889a9909b
 AdminTour.catalogText	7f8f4aea2a34aa87
 AdminTour.code	e68993c0b659df6f
@@ -18,6 +18,8 @@ AdminTour.dashboard	67b696468610b879
 AdminTour.dashboardText	f9a7d1d1b2c851b1
 AdminTour.description	b49b6e79fb064a26
 AdminTour.download	a6d40037ff58247f
+AdminTour.feedback	aac77df347205252
+AdminTour.feedbackText	8477582ab910dd35
 AdminTour.groups	39bbb719fa2b9d22
 AdminTour.groupsText	8b4bde614ef47d51
 AdminTour.guarantee2fa	3395ad43e70b1683
@@ -51,7 +53,7 @@ AdminTour.system	6725e7bbcd28f3a8
 AdminTour.systemText	d91cc14a172aa362
 AdminTour.title	1ff2227e32b041b9
 AdminTour.tokens	fa884c0e7a4a72f3
-AdminTour.tokensText	d5c75d80d224599e
+AdminTour.tokensText	b057956569422715
 AdminTour.transcriptEnglish	e0499ba0c745261e
 AdminTour.transcriptJump	f9c432d465c01a31
 AdminTour.transcriptTitle	e8a9d2dc6405499c
@@ -90,6 +92,8 @@ Blog.allPosts	3a2e5c2c34923fd5
 Blog.allTopics	29366ff59789ad75
 Blog.alsoIn	c7b368b2f3fb7197
 Blog.breadcrumb	2bd873d6c734e63e
+Blog.commentByNobody	6352afe3255298b4
+Blog.comments	355f79f29d7d3c2d
 Blog.ctaTitle	6ad6edd1401b73ee
 Blog.empty	f2bd677095e47a53
 Blog.emptyLead	eaa8d325a9dff415
@@ -111,6 +115,7 @@ Blog.title	8c6bc099534a0251
 Blog.topicEmpty	6cfb7f485099f080
 Blog.topics	e22820fcf5cd90e3
 Blog.updated	5df6f8767b337d4e
+Blog.writeComment	134e8c4a38d6b281
 BuiltOnSeed.all	b2736333a4b82799
 BuiltOnSeed.eyebrow	beb2f08b2df4468d
 BuiltOnSeed.issuemill	014d138269337c3a
@@ -289,9 +294,10 @@ CompareRow.uploadsNoteSeed	2a1f9e08dd7eb15a
 CtaBand.lead	95738a0b1c1d48bc
 CtaBand.title	9c4428edad3b8050
 DemoPlan.freeDescription	54288f3b7f6a80fa
-DemoPlan.freeFiles	cd9a8d92b14abd2a
-DemoPlan.freeMembers	7a8a715bba54489f
-DemoPlan.freeNotes	76a876990d58f09d
+DemoPlan.freeFiles	63b0de3a71c66bd2
+DemoPlan.freeGroups	52c879559c5f9f42
+DemoPlan.freeMembers	6d59d97b6abb48d9
+DemoPlan.freeNotes	0b1368b4bf01b84d
 DemoPlan.proBilled	4f39a3095c58a137
 DemoPlan.proDescription	f2e32133170f4c08
 DemoPlan.proFiles	efb467c52794fbe3
@@ -324,6 +330,7 @@ FeatureAdmin.code	912e13dca4cf1fd1
 FeatureAdmin.fact1	9a7fa68646434d6e
 FeatureAdmin.fact2	4e1aec7c9b76bf3b
 FeatureAdmin.fact3	b8aff211319d87d1
+FeatureAdmin.fact4	0fa11ea88856743a
 FeatureAdmin.lead	8b6330a739706b4c
 FeatureAdmin.nav	3990505ec8028cda
 FeatureAdmin.notYet1	aa99b3481929000e
@@ -574,6 +581,7 @@ FeatureSignIn.fact5	3f3a1df4d1ad3905
 FeatureSignIn.fact6	8df58e5eff18b7ca
 FeatureSignIn.fact7	3a963371ee254b45
 FeatureSignIn.lead	c1f1ff2675820db7
+FeatureSignIn.mcp	4d6fba65b0d26e45
 FeatureSignIn.nav	1149809719f05a60
 FeatureSignIn.title	e9d3d56a1e0a0283
 FeatureTeams.alt	83cd8513adc53a7a
@@ -610,7 +618,7 @@ FeatureWebsite.code	8c3c79106391eff7
 FeatureWebsite.fact1	40ee3a3a570fbc55
 FeatureWebsite.fact2	7f2e592a61d67dd5
 FeatureWebsite.fact3	48032056e3a8e4bb
-FeatureWebsite.fact4	78e7cab3ff814cfa
+FeatureWebsite.fact4	2483726a4ac87ca4
 FeatureWebsite.fact5	743829c03392abee
 FeatureWebsite.fact6	e948ba89ff09389e
 FeatureWebsite.fact7	38b1ff82a6bd2c9a
@@ -794,7 +802,7 @@ HomeFeatures.signInText	1db858e59a1dda74
 HomeFeatures.signInTitle	5883ea8fa96fa826
 HomeFeatures.title	6bd7ebd79554275c
 HomeFeatures.websiteLink	488c42d7ab63e652
-HomeFeatures.websiteText	63f6f91f611754f4
+HomeFeatures.websiteText	e33e68e3f5975b4b
 HomeFeatures.websiteTitle	528afaa2ffbfd914
 HomeHero.aiPrompt	07be31899b349004
 HomeHero.demoCaption	66f79b2c73aef067
@@ -828,7 +836,7 @@ HomeStatus.realtime	97cc9b606c25d718
 HomeStatus.signIn	a8d1e3329135b0b1
 HomeStatus.telegram	9c5b0eb8a906b601
 HomeStatus.title	275601558f255912
-HomeStatus.tokens	59b117867f38d64b
+HomeStatus.tokens	8e90e86968710431
 HomeStatus.website	35a73c7cd830e1cc
 HomeStatus.works	07e5472296689ad6
 HomeWho.about	1359ec883b211e72
@@ -1150,7 +1158,7 @@ SiteSearchCommand.theme	6026719f081a8f34
 SubscribeFailure.confirm	089494ee79b73060
 SubscribeFailure.subscribe	ebe34eeb0f227cde
 SubscribeFailure.unsubscribe	9d689e82824fc83e
-SubscribeForm.botCheckHandoff	ea74b3a4cea23860
+SubscribeForm.botCheckHandoff	70c23511a2f3a0d9
 SubscribeForm.botCheckNoScript	d1594628b5053f9c
 SubscribeForm.botCheckRefused	933160db7f538589
 SubscribeForm.email	969ccbd3cf6300ec

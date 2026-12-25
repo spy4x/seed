@@ -1,6 +1,6 @@
 import { fieldErrors, validate } from "@spy4x/validation"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { fieldTexts } from "@ui/message.ts"
+import { fieldTexts } from "@ui/shell/message.ts"
 
 /** Shown when two-factor is on and a six-digit code was not typed. */
 export const PROFILE_CODE_MISSING = `ProfileView.codeMissing`

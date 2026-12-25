@@ -27,6 +27,7 @@ import {
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
+  BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
   BLOG_VIDEO_SEND_JOB,
   type BlogChannelKind,
@@ -48,7 +49,11 @@ import { catalogIndexNowJob, type CatalogPages } from "../catalog/catalog-indexn
 import { DEFAULT_ITEM_PATH } from "../catalog/tracking.ts"
 import { blogCrosspostJob, type BlogCrosspostSetup } from "../blog/blog-crosspost-job.ts"
 import { blogVideoSendJob, type VideoSender } from "../blog/blog-video-send-job.ts"
-import { blogShareResultsJob, type ShareResultsSetup } from "../blog/blog-share-results-job.ts"
+import {
+  blogShareReadJob,
+  blogShareResultsJob,
+  type ShareResultsSetup,
+} from "../blog/blog-share-results-job.ts"
 import { autoPostJob, type AutoPostSetup } from "../blog/auto-post.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { dataExportSectionsOf } from "./data-export-sections.ts"
@@ -61,6 +66,7 @@ import {
   accountRestoredMailJob,
 } from "./account-deletion.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "./api-token-mail.ts"
+import { APP_CREDENTIALS_MAIL_JOB, appCredentialsMailJob } from "./app-credentials-mail.ts"
 import type { ServerFiles } from "../files/files.ts"
 import {
   DATA_EXPORT_BUILD_JOB,
@@ -156,7 +162,8 @@ export interface JobDeps {
   autoPost?: AutoPostSetup
   /**
    * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
-   * out, so every send fails with a clear error until spy4x/seed#1133 and #1134 add them.
+   * out, so every send fails with a clear error. The worker adds the Telegram one with the bot,
+   * file storage and the website's address (spy4x/seed#1134).
    */
   videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */
@@ -347,6 +354,13 @@ export const JOBS: readonly JobDefinition[] = [
     handler: (deps) => apiTokenCreatedMailJob(mailDeps(deps)),
   }),
   defineJob({
+    kind: APP_CREDENTIALS_MAIL_JOB,
+    label: `New app credentials email`,
+    sendsMail: true,
+    about: { userIn: `app_credentials` },
+    handler: (deps) => appCredentialsMailJob(mailDeps(deps)),
+  }),
+  defineJob({
     kind: ACCOUNT_DELETION_MAIL_JOB,
     label: `Account deletion email`,
     sendsMail: true,
@@ -506,8 +520,8 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, crosspost }) =>
       blogCrosspostJob({ sql, setup: crosspost, log: mail.log }),
   }),
-  // Sends once: the send row stays locked through the call, and each sender is idempotent for a
-  // retry after a crash (libs/server/blog/blog-video-send-job.ts).
+  // Sends once: the job marks the send before calling the sender, and a retry fails a marked send
+  // (libs/server/blog/blog-video-send-job.ts).
   defineJob({
     kind: BLOG_VIDEO_SEND_JOB,
     label: `Send an approved blog video to a channel`,
@@ -555,6 +569,13 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, shareResults }) =>
       blogShareResultsJob({ sql, setup: shareResults, log: mail.log }),
   }),
+  // Not repeating: a repeating kind would start a second hourly chain for every row of it.
+  defineJob({
+    kind: BLOG_SHARE_READ_JOB,
+    label: `Read one shared copy's numbers`,
+    handler: ({ sql, mail, shareResults }) =>
+      blogShareReadJob({ sql, setup: shareResults, log: mail.log }),
+  }),
   // Both run only on an import in the step they finish, so a rerun changes nothing.
   defineJob({
     kind: IMPORT_READ_JOB,
@@ -595,6 +616,7 @@ export const BULK_JOB_KINDS: readonly string[] = [
   IMPORT_READ_JOB,
   IMPORT_COMMIT_JOB,
   BLOG_SHARE_RESULTS_JOB,
+  BLOG_SHARE_READ_JOB,
   BLOG_VIDEO_SEND_JOB,
   OUTBOX_CLEANUP_JOB,
 ]

@@ -13,11 +13,11 @@ import { memoryLocation } from "wouter-preact/memory-location"
 import { type ApiToken, ApiTokenAccess, type ApiTokenCreateRequest } from "@domain/api-tokens"
 import { GroupRole } from "@domain/groups"
 import type { User } from "@domain/identity"
-import { API_TOKEN_OFFLINE } from "@ui/api-token-new-screen.tsx"
+import { API_TOKEN_OFFLINE } from "@ui/tokens/api-token-new-screen.tsx"
 import { createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
 import { sessionState } from "../state/session.ts"
-import { ENGLISH } from "@ui/i18n-testing.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { ApiTokenNewView } from "./ApiTokenNewView.tsx"
 
 const window = new Window({ url: "http://app.localhost/tokens/new" })

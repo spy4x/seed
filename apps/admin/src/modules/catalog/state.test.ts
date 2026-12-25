@@ -4,7 +4,8 @@ import { createToastStore } from "@spy4x/preact-signals/toast"
 import type { AdminCatalogResponse, CatalogItem } from "@domain/catalog"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { CATALOG_PREPARING_READS, createCatalogState } from "./state.ts"
-import { languages } from "../../i18n.ts"
+import { adminText, languages } from "../../i18n.ts"
+import { translatedError } from "@ui/shell/message.ts"
 
 const ok = <T>(data: T) => ({ ok: true, status: 200, data }) as AdminApiResult<T>
 const fail = (status: number, message: string, details?: unknown) =>
@@ -332,21 +333,143 @@ it(`reads an item's links with the item`, async () => {
   expect(state.itemEditor.value.links).toEqual({ [SOURCE]: LINK })
 })
 
+const POSTS = `POST /api/admin/catalog/items/${ID}/posts`
+const OTHER = `0195f0b4-3c1e-7a00-8000-0000000000e2`
+
+it(`writes a post for a source, keeps its text and sends only the source`, async () => {
+  const { state, calls } = build({ [POSTS]: () => ok({ text: `Áo thun mới về!` }) })
+  await state.openItem(ID)
+  calls.length = 0
+  expect(await state.writePost(SOURCE)).toBe(true)
+  expect(calls).toEqual([`${POSTS} {"sourceId":"${SOURCE}"}`])
+  expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `Áo thun mới về!` })
+  expect(state.itemEditor.value.writing).toBeNull()
+})
+
+it(`says the spent monthly limit in its own words, and keeps the earlier text`, async () => {
+  let answer: AdminApiResult<unknown> = ok({ text: `First` })
+  const { state, toasts } = build({ [POSTS]: () => answer })
+  await state.openItem(ID)
+  await state.writePost(SOURCE)
+  answer = fail(
+    429,
+    translatedError(adminText(), {
+      status: 429,
+      code: `conflict`,
+      reason: `AI_BUDGET_SPENT`,
+      message: `Raise CATALOG_AI_MONTHLY_TOKENS or wait.`,
+    }).message,
+  )
+  expect(await state.writePost(SOURCE)).toBe(false)
+  const toast = toasts.list.value.at(-1)
+  expect(toast?.title).toBe(`The post wasn't written`)
+  expect(toast?.body).toBe(`This month's tokens for writing posts are spent. Try again later.`)
+  expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `First` })
+  expect(state.itemEditor.value.writing).toBeNull()
+})
+
+it(`says the model failed with the refusal's own text`, async () => {
+  const { state, toasts } = build({ [POSTS]: () => fail(502, `The model did not write the post.`) })
+  await state.openItem(ID)
+  expect(await state.writePost(SOURCE)).toBe(false)
+  expect(toasts.list.value.at(-1)?.body).toBe(`The model did not write the post.`)
+  expect(state.itemEditor.value.texts).toEqual({})
+})
+
+it(`writes one post at a time and replaces a source's text when it is written again`, async () => {
+  let text = `One`
+  const { state, calls } = build({ [POSTS]: () => ok({ text }) })
+  await state.openItem(ID)
+  calls.length = 0
+  const [first, second] = await Promise.all([state.writePost(SOURCE), state.writePost(OTHER)])
+  expect([first, second]).toEqual([true, false])
+  expect(calls).toHaveLength(1)
+  text = `Two`
+  await state.writePost(SOURCE)
+  expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `Two` })
+})
+
+it(`drops the written texts when another item opens, and writes while a link is copied`, async () => {
+  const { state } = build({
+    [POSTS]: () => ok({ text: `One` }),
+    [`POST /api/admin/catalog/items/${ID}/links`]: () =>
+      ok({ link: { sourceId: SOURCE, url: LINK, createdAt: NOW } }),
+  })
+  await state.openItem(ID)
+  await Promise.all([state.writePost(SOURCE), state.copyLink(OTHER)])
+  expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `One` })
+  expect(state.itemEditor.value.links).toEqual({ [OTHER]: LINK })
+  await state.openItem(null)
+  expect(state.itemEditor.value.texts).toEqual({})
+})
+
+it(`copies a written text, and says so when the clipboard refuses`, async () => {
+  const copied: string[] = []
+  const written = build({ [POSTS]: () => ok({ text: `Hello` }) }, copied)
+  await written.state.openItem(ID)
+  await written.state.writePost(SOURCE)
+  expect(await written.state.copyPost(SOURCE)).toBe(true)
+  expect(copied).toEqual([`Hello`])
+  expect(written.toasts.list.value.at(-1)?.body).toBe(`Text copied`)
+
+  const refused = build({ [POSTS]: () => ok({ text: `Hello` }) }, null)
+  await refused.state.openItem(ID)
+  await refused.state.writePost(SOURCE)
+  expect(await refused.state.copyPost(SOURCE)).toBe(false)
+  expect(refused.toasts.list.value.at(-1)?.title).toBe(`Couldn't copy the text`)
+})
+
 it(`adds a source with a client-made id after checking it, and names a refused field`, async () => {
   const { state, calls } = build()
   await state.load()
   state.openSource(null)
-  state.editSource({ name: `Zalo group A`, slug: `Zalo A`, slugEdited: true })
+  state.editSource({ name: `Zalo group A`, slug: `Zalo A`, slugEdited: true, tone: `` })
   calls.length = 0
   expect(await state.saveSource()).toBe(false)
   expect(calls).toEqual([])
   expect(Object.keys(state.sourceEditor.value.errors)).toEqual([`slug`])
 
-  state.editSource({ name: `Zalo group A`, slug: `zalo-a`, slugEdited: true })
+  state.editSource({ name: `Zalo group A`, slug: `zalo-a`, slugEdited: true, tone: `` })
   expect(await state.saveSource()).toBe(true)
   expect(calls[0]).toBe(
-    `POST /api/admin/catalog/sources {"id":"${NEW}","name":"Zalo group A","slug":"zalo-a"}`,
+    `POST /api/admin/catalog/sources {"id":"${NEW}","name":"Zalo group A","slug":"zalo-a","tone":""}`,
   )
+})
+
+it(`loads a source's tone into its editor, sends it on save, and shows a refused tone under it`, async () => {
+  const source = {
+    id: SOURCE,
+    name: `Zalo group A`,
+    slug: `zalo-a`,
+    tone: `Casual, emoji ok`,
+    version: 2,
+    linkCount: 0,
+  }
+  let answer: AdminApiResult<unknown> = fail(422, `Keep the tone note to 1000 characters.`, {
+    field: `tone`,
+  })
+  const { state, calls } = build({
+    [`GET /api/admin/catalog`]: () => ok({ ...CATALOG, sources: [source] }),
+    [`POST /api/admin/catalog/sources/${SOURCE}`]: () => answer,
+  })
+  await state.load()
+  state.openSource(SOURCE)
+  expect(state.sourceEditor.value.value.tone).toBe(`Casual, emoji ok`)
+  expect(state.sourceUnsaved()).toBe(false)
+  state.editSource({ ...state.sourceEditor.value.value, tone: `Formal` })
+  expect(state.sourceUnsaved()).toBe(true)
+  calls.length = 0
+  expect(await state.saveSource()).toBe(false)
+  expect(calls[0]).toBe(
+    `POST /api/admin/catalog/sources/${SOURCE} {"name":"Zalo group A","slug":"zalo-a","tone":"Formal","version":2}`,
+  )
+  expect(state.sourceEditor.value.errors).toEqual({
+    tone: `Keep the tone note to 1000 characters.`,
+  })
+  answer = ok({ source })
+  state.editSource({ ...state.sourceEditor.value.value, tone: `` })
+  expect(await state.saveSource()).toBe(true)
+  expect(calls.filter((call) => call.startsWith(`POST`)).at(-1)).toContain(`"tone":""`)
 })
 
 it(`retries a new source with the id of its lost first try, and a new editor draws a new id`, async () => {
@@ -362,19 +485,19 @@ it(`retries a new source with the id of its lost first try, and a new editor dra
   )
   await state.load()
   state.openSource(null)
-  state.editSource({ name: `Zalo group A`, slug: `zalo-a`, slugEdited: true })
+  state.editSource({ name: `Zalo group A`, slug: `zalo-a`, slugEdited: true, tone: `` })
   calls.length = 0
   expect(await state.saveSource()).toBe(false)
   lost = false
   expect(await state.saveSource()).toBe(true)
   const sent = calls.filter((call) => call.startsWith(`POST`))
   expect(sent).toEqual([
-    `POST /api/admin/catalog/sources {"id":"0195f0b4-3c1e-7a00-8000-000000000200","name":"Zalo group A","slug":"zalo-a"}`,
-    `POST /api/admin/catalog/sources {"id":"0195f0b4-3c1e-7a00-8000-000000000200","name":"Zalo group A","slug":"zalo-a"}`,
+    `POST /api/admin/catalog/sources {"id":"0195f0b4-3c1e-7a00-8000-000000000200","name":"Zalo group A","slug":"zalo-a","tone":""}`,
+    `POST /api/admin/catalog/sources {"id":"0195f0b4-3c1e-7a00-8000-000000000200","name":"Zalo group A","slug":"zalo-a","tone":""}`,
   ])
 
   state.openSource(null)
-  state.editSource({ name: `Zalo group B`, slug: `zalo-b`, slugEdited: true })
+  state.editSource({ name: `Zalo group B`, slug: `zalo-b`, slugEdited: true, tone: `` })
   calls.length = 0
   expect(await state.saveSource()).toBe(true)
   expect(calls[0]).toContain(`"id":"0195f0b4-3c1e-7a00-8000-000000000201"`)
@@ -407,7 +530,7 @@ it(`says a refusal of its own checks in the operator's language, under the field
 
     await state.load()
     state.openSource(null)
-    state.editSource({ name: `Zalo`, slug: `Zalo A`, slugEdited: true })
+    state.editSource({ name: `Zalo`, slug: `Zalo A`, slugEdited: true, tone: `` })
     calls.length = 0
     expect(await state.saveSource()).toBe(false)
     expect(state.sourceEditor.value.errors).toEqual({

@@ -1,6 +1,10 @@
 import { signal } from "@preact/signals"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { CHOOSE_GROUP_ERROR, type NewNoteAdded, type NewNoteErrors } from "@ui/new-note-dialog.tsx"
+import {
+  CHOOSE_GROUP_ERROR,
+  type NewNoteAdded,
+  type NewNoteErrors,
+} from "@ui/notes/new-note-dialog.tsx"
 import { type NoteItem, notesStore } from "./notes.ts"
 
 /** What the New note store needs: the notes store's quick create, and a fresh note id. */

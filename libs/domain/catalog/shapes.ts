@@ -179,7 +179,7 @@ export interface CatalogCombination {
 
 /**
  * A photo's processing: `ready` once the worker stored its narrowest width, which the admin
- * shows, about a second after the upload. The website shows it once every width is made.
+ * shows, within a few seconds of the upload. The website shows it once every width is made.
  */
 export type CatalogPhotoState = `preparing` | `ready` | `refused`
 
@@ -448,7 +448,7 @@ export class CatalogVersionConflictError extends CatalogError {
 
 // #region Audit
 // Every operator change writes one `audit_events` row on the operator, with the item or category
-// as its entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// as its entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 export const CATALOG_ITEM_ENTITY = `catalog_item`
 export const CATALOG_CATEGORY_ENTITY = `catalog_category`

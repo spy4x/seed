@@ -87,8 +87,9 @@ const EXCEPTIONS: Exception[] = [
   { file: `apps/worker/demo/history.ts`, specifier: `../../api/services/admin.ts` },
   { file: `apps/worker/demo/run.ts`, specifier: `../../api/services/db-base.ts` },
   { file: `apps/worker/demo/seed.ts`, specifier: `../../api/services/db-base.ts` },
-  { file: `apps/worker/demo/seed.ts`, specifier: `../../api/services/sign-in.ts` },
   { file: `apps/worker/operator-create.ts`, specifier: `../api/services/db-base.ts` },
+  { file: `apps/worker/sign-up.ts`, specifier: `../api/services/db-base.ts` },
+  { file: `apps/worker/sign-up.ts`, specifier: `../api/services/sign-in.ts` },
 ].map((e) => ({ reason: SHARED_DATABASE_WIRING, ...e }))
 
 /** Local import aliases (`deno.jsonc` imports) and the folder each points into. */

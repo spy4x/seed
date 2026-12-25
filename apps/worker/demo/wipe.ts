@@ -34,8 +34,12 @@ export const KEPT_TABLES: readonly string[] = [
   `file_deletions`,
 ]
 
-/** How long the wipe waits for a lock before it gives up, instead of stalling the worker. */
-const LOCK_TIMEOUT = `30s`
+/**
+ * How long the wipe waits for a lock before it gives up. `TRUNCATE` takes an exclusive lock, and
+ * every API query on those tables queues behind a waiting one, so a short wait keeps the API
+ * moving; the worker tries the reset again a minute later.
+ */
+const LOCK_TIMEOUT = `2s`
 
 /**
  * Empties every table of the current schema except {@link KEPT_TABLES}, in one transaction, and

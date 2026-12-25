@@ -1,0 +1,321 @@
+import type { JSX } from "preact"
+import { useRef } from "preact/hooks"
+import { Button } from "@spy4x/preact-ui/button"
+import { useFormat } from "@spy4x/preact-ui/format"
+import { Stack } from "@spy4x/preact-ui/layout"
+import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
+import { Modal } from "@spy4x/preact-ui/modal"
+import { Notice } from "@spy4x/preact-ui/notice"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { Rich } from "@spy4x/preact-ui/i18n"
+import { AuthCard } from "./auth-screen.tsx"
+import { useAppText } from "../shell/i18n.ts"
+import { type Navigate, SCREEN_PATHS, withNext } from "../shell/progressive.tsx"
+import { useWaited } from "../notes/notes-screen.tsx"
+import {
+  GUEST_PATHS,
+  type GuestTakenChoice,
+  GuestTakenScreen,
+  type GuestTakenScreenProps,
+  type KeepMethod,
+  KeepScreen,
+  type KeepScreenProps,
+  WordDivider,
+} from "./guest-keep-screens.tsx"
+
+export {
+  GUEST_PATHS,
+  type GuestTakenChoice,
+  GuestTakenScreen,
+  type GuestTakenScreenProps,
+  type KeepMethod,
+  KeepScreen,
+  type KeepScreenProps,
+  WordDivider,
+}
+
+/** What `/try` shows while and after it starts a guest account. */
+export type TryState =
+  | { kind: "working" }
+  /** Too many new accounts from this network: `message` says how long to wait. */
+  | { kind: "rate-limited"; message: string }
+  /** Offline, or the server failed. */
+  | { kind: "failed" }
+  /** A full account is open in this browser: no guest is made. */
+  | { kind: "signed-in" }
+  /** Guest accounts are turned off here. */
+  | { kind: "off" }
+
+export interface TryScreenProps {
+  state: TryState
+  onRetry: () => void
+  navigate?: Navigate
+}
+
+/**
+ * `/try`: the page the website's "Try the live demo" and the sign-up page's "Try it now" open. The
+ * app starts the guest account as the page loads and moves on to the app; this screen draws the
+ * wait (after 300 ms, so a quick start shows nothing) and every way it can end short of that.
+ */
+export function TryScreen({ state, onRetry, navigate }: TryScreenProps): JSX.Element | null {
+  const waited = useWaited(state.kind === "working")
+  const t = useAppText()
+  const signUp = (variant: "primary" | "ghost") => (
+    <Button
+      href={SCREEN_PATHS.signUp}
+      navigate={navigate}
+      variant={variant}
+      class="w-full"
+      data-e2e="try-sign-up"
+    >
+      {t.t(variant === "primary" ? `GuestScreens.createAccount` : `GuestScreens.createInstead`)}
+    </Button>
+  )
+  switch (state.kind) {
+    case "working":
+      if (!waited) return null
+      return (
+        <AuthCard title={t.t(`GuestScreens.tryTitle`)} e2e="try-working">
+          <p role="status" class="flex items-center gap-3 text-sm">
+            <LoadingSpinner size="sm" />
+            {t.t(`GuestScreens.opening`)}
+          </p>
+        </AuthCard>
+      )
+    case "rate-limited":
+      return (
+        <AuthCard
+          title={t.t(`GuestScreens.rateLimited`)}
+          description={state.message}
+          e2e="try-rate-limited"
+        >
+          {signUp("primary")}
+        </AuthCard>
+      )
+    case "failed":
+      return (
+        <AuthCard
+          title={t.t(`GuestScreens.failed`)}
+          description={t.t(`GuestScreens.failedText`)}
+          e2e="try-failed"
+        >
+          <Stack gap="sm">
+            <Button type="button" class="w-full" onClick={onRetry} data-e2e="try-again">
+              {t.t(`GuestScreens.tryAgain`)}
+            </Button>
+            {signUp("ghost")}
+          </Stack>
+        </AuthCard>
+      )
+    case "signed-in":
+      return (
+        <AuthCard
+          title={t.t(`GuestScreens.signedIn`)}
+          description={t.t(`GuestScreens.signedInText`)}
+          e2e="try-signed-in"
+        >
+          <Button href={SCREEN_PATHS.profile} navigate={navigate} class="w-full">
+            {t.t(`GuestScreens.openApp`)}
+          </Button>
+        </AuthCard>
+      )
+    case "off":
+      return (
+        <AuthCard
+          title={t.t(`GuestScreens.off`)}
+          description={t.t(`GuestScreens.offText`)}
+          e2e="try-off"
+        >
+          {signUp("primary")}
+        </AuthCard>
+      )
+  }
+}
+
+/** Focuses the page's first heading, making it focusable first; nothing when there is none. */
+function focusPageHeading(page: Document): void {
+  const heading = page.querySelector<HTMLElement>("main h1") ?? page.querySelector("h1")
+  if (!heading) return
+  if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1
+  heading.focus()
+}
+
+/** The website's legal pages, as full addresses: the website is on a host of its own. */
+export interface TryLegalLinks {
+  terms: string
+  privacy: string
+}
+
+/** The line under "Try it now", with the legal pages as links when the website is known. */
+function TryTermsLine({ legal }: { legal: TryLegalLinks | null }): JSX.Element {
+  const t = useAppText()
+  if (!legal) {
+    return (
+      <p class="text-xs text-muted">
+        <Rich parts={t.parts(`GuestScreens.terms`)} tags={{ terms: plain, privacy: plain }} />
+      </p>
+    )
+  }
+  const link = (href: string) => (text: string) => (
+    <a href={href} class="underline hover:text-foreground">{text}</a>
+  )
+  return (
+    <p class="text-xs text-muted" data-e2e="try-terms">
+      <Rich
+        parts={t.parts(`GuestScreens.terms`)}
+        tags={{ terms: link(legal.terms), privacy: link(legal.privacy) }}
+      />
+    </p>
+  )
+}
+
+/** A tag's text with nothing around it. */
+const plain = (text: string) => text
+
+/** The "Try it now" block at the top of the sign-up card: the page's one accent button. */
+export function TryItNow(
+  { navigate, next = null, legal = null }: {
+    navigate?: Navigate
+    next?: string | null
+    legal?: TryLegalLinks | null
+  },
+): JSX.Element {
+  const t = useAppText()
+  return (
+    <div class="flex flex-col gap-2" data-e2e="try-it-now">
+      <Button href={withNext(GUEST_PATHS.try, next)} navigate={navigate} class="w-full">
+        {t.t(`GuestScreens.tryNow`)}
+      </Button>
+      <p class="text-sm text-muted">{t.t(`GuestScreens.tryLine`)}</p>
+      <TryTermsLine legal={legal} />
+    </div>
+  )
+}
+
+/**
+ * The block under the sign-in card for a person with no account: an outline button to the guest
+ * entry and its line. Outside the card, so a returning person's Tab path finishes every way into
+ * their own account first.
+ */
+export function NoAccountYet(
+  { demo, navigate, next = null }: { demo: boolean; navigate?: Navigate; next?: string | null },
+): JSX.Element {
+  const t = useAppText()
+  return (
+    <section
+      class="flex flex-col items-center gap-2 border-t border-subtle pt-6 text-center"
+      aria-labelledby="no-account-yet"
+      data-e2e="no-account-yet"
+    >
+      <p id="no-account-yet" class="text-sm font-medium">{t.t(`GuestScreens.noAccount`)}</p>
+      <Button
+        href={withNext(GUEST_PATHS.try, next)}
+        navigate={navigate}
+        variant="outline"
+        class="w-full"
+        data-e2e="try-from-sign-in"
+      >
+        {t.t(`GuestScreens.tryWithout`)}
+      </Button>
+      <p class="text-sm text-muted">
+        {t.t(demo ? `GuestScreens.tryFromSignInDemo` : `GuestScreens.tryFromSignIn`)}
+      </p>
+    </section>
+  )
+}
+
+/** The sentence a demo guest reads in the banner: when the wipe comes, in their own time. */
+export function demoWipeLine(t: Translator<string>, wipeTime: string): string {
+  // A no-break space keeps "2:00 PM" on one line.
+  return t.t(`GuestScreens.demoWipe`, { time: wipeTime.replace(/\s/g, "\u00a0") })
+}
+
+/**
+ * The guest banner, in the frame's banner slot: what a guest account is, and the way to
+ * keep it. `wipeAt` is the demo's next nightly wipe, on the demo only; the banner shows it in the
+ * person's own time and clock.
+ */
+export function GuestBanner(
+  { wipeAt, onDismiss, navigate }: {
+    wipeAt: Date | null
+    onDismiss: () => void
+    navigate?: Navigate
+  },
+): JSX.Element {
+  const format = useFormat()
+  const t = useAppText()
+  const box = useRef<HTMLDivElement>(null)
+  const dismiss = () => {
+    const page = box.current?.ownerDocument
+    onDismiss()
+    // The banner leaves with the focus in it: the page's heading takes it, not the page body.
+    if (page) setTimeout(() => focusPageHeading(page), 0)
+  }
+  return (
+    <div ref={box} class="contents">
+      <Notice
+        live={false}
+        data-e2e="guest-banner"
+        onDismiss={dismiss}
+        dismissLabel={t.t(`GuestScreens.hide`)}
+        action={
+          <Button
+            href={GUEST_PATHS.keep}
+            navigate={navigate}
+            variant="outline"
+            size="sm"
+            data-e2e="guest-banner-keep"
+          >
+            {t.t(`GuestScreens.keep`)}
+          </Button>
+        }
+      >
+        {wipeAt ? demoWipeLine(t, format.time(wipeAt)) : t.t(`GuestScreens.banner`)}
+      </Notice>
+    </div>
+  )
+}
+
+/**
+ * Asked before a guest signs out: a guest account has no sign-in method, so signing out
+ * loses it. "Keep your account" is the primary way out; "Sign out anyway" does what was asked.
+ */
+export function GuestSignOutDialog(
+  { onKeep, onSignOut, onCancel }: {
+    onKeep: () => void
+    onSignOut: () => void
+    onCancel: () => void
+  },
+): JSX.Element {
+  const t = useAppText()
+  return (
+    <Modal
+      open
+      title={t.t(`GuestScreens.signOutTitle`)}
+      ariaDescribedBy="guest-sign-out-text"
+      onClose={onCancel}
+      cancelLabel={t.t(`EmailScreen.cancel`)}
+      dataE2E="guest-sign-out"
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={onCancel} data-e2e="guest-sign-out-cancel">
+            {t.t(`EmailScreen.cancel`)}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onSignOut}
+            data-e2e="guest-sign-out-anyway"
+          >
+            {t.t(`GuestScreens.signOutAnyway`)}
+          </Button>
+          <Button type="button" onClick={onKeep} data-e2e="guest-sign-out-keep">
+            {t.t(`GuestScreens.keep`)}
+          </Button>
+        </>
+      }
+    >
+      <p id="guest-sign-out-text">{t.t(`GuestScreens.signOutText`)}</p>
+    </Modal>
+  )
+}

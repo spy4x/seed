@@ -6,14 +6,14 @@
  * prompt that shows nothing typed, twice, or reads one line from a pipe. It never takes the password
  * as an argument, where the shell history and the process list would keep it, and never prints it.
  *
- * - Nobody signs in with the address: it creates the account with that password, its address
- *   proven, and makes it an administrator, who signs in to the admin app with the password.
- * - Somebody does: it makes them an administrator, or leaves them one, and asks for no password.
- *   Their password stays as it is.
+ * - Nobody signs in with the address: it creates the account with that password, makes it an
+ *   administrator, and proves its address, so it signs in to the admin app with the password.
+ * - Somebody does: it makes them an administrator, or leaves them one, proves their address if it
+ *   is not proven yet, and asks for no password. Their password stays as it is.
  *
- * So a second run changes nothing. A role change writes an audit row on the person naming the
- * script ({@link OPERATOR_CREATE_ACTOR}), as `deno task user:role` does. Exit codes: 0 done, 1
- * refused or failed, 2 a usage error.
+ * So a second run changes nothing, and a rerun after a crash finishes proving the address. A role
+ * change writes an audit row on the person naming the script ({@link OPERATOR_CREATE_ACTOR}), as
+ * `deno task user:role` does. Exit codes: 0 done, 1 refused or failed, 2 a usage error.
  *
  * @module
  */
@@ -32,7 +32,7 @@ import { HiddenLine, KeyResult } from "@spy4x/server/sign-in/password-hash"
 import { authPasswordSchema, USER_ROLE_NAMES, UserRole } from "@domain/identity"
 import { setUserRoleByAddress } from "@server/auth/admin-users.ts"
 import { AppDbBase } from "../api/services/db-base.ts"
-import { prove, SeedRefusedError, signUp } from "./demo/seed.ts"
+import { prove, signUp, SignUpRefusedError } from "./sign-up.ts"
 
 /** Who the script's audit rows name. */
 export const OPERATOR_CREATE_ACTOR = `cli:operator-create`
@@ -51,15 +51,21 @@ export enum OperatorCreateOutcome {
   Created = 1,
   Raised = 2,
   Unchanged = 3,
+  Proved = 4,
 }
 
 /** What {@link createOperator} needs from the database and the terminal. */
 export interface OperatorCreatePorts {
   /** Makes whoever signs in with `address` an administrator; `null` when nobody does. */
   raise(address: string): Promise<{ id: number; previous: UserRole } | null>
+  /**
+   * Marks `address` proven for `userId` when it is not yet; answers `true` when it did and `false`
+   * when it was proven already or has no matching password key.
+   */
+  prove(address: string, userId: number): Promise<boolean>
   /** The new account's password, or `null` when none was given. */
   askPassword(): Promise<string | null>
-  /** Creates the account of `address` with `password`, its address proven. */
+  /** Creates the account of `address` with `password`. */
   create(address: string, password: string): Promise<void>
 }
 
@@ -69,8 +75,9 @@ export type OperatorCreateResult =
   | { error: string }
 
 /**
- * Makes `address` an administrator, creating the account when nobody signs in with it. The
- * password is asked for only then, and checked before anything is written.
+ * Makes `address` an administrator, creating the account when nobody signs in with it, and proves
+ * the address if it is not proven yet. The password is asked for only for a new account, and
+ * checked before anything is written.
  */
 export async function createOperator(
   address: string,
@@ -78,9 +85,12 @@ export async function createOperator(
 ): Promise<OperatorCreateResult> {
   const existing = await ports.raise(address)
   if (existing) {
-    const outcome = existing.previous === UserRole.ADMIN
-      ? OperatorCreateOutcome.Unchanged
-      : OperatorCreateOutcome.Raised
+    const proved = await ports.prove(address, existing.id)
+    const outcome = existing.previous !== UserRole.ADMIN
+      ? OperatorCreateOutcome.Raised
+      : proved
+      ? OperatorCreateOutcome.Proved
+      : OperatorCreateOutcome.Unchanged
     return { outcome, id: existing.id }
   }
   const password = await ports.askPassword()
@@ -91,6 +101,7 @@ export async function createOperator(
   await ports.create(address, password)
   const created = await ports.raise(address)
   if (!created) throw new Error(`the account of ${address} was created but cannot be found`)
+  await ports.prove(address, created.id)
   return { outcome: OperatorCreateOutcome.Created, id: created.id }
 }
 
@@ -105,6 +116,8 @@ export function operatorCreateMessage(address: string, result: OperatorCreateRes
       return `✅ User ${result.id} (${address}) is now an ${role}. Their password is unchanged.`
     case OperatorCreateOutcome.Unchanged:
       return `User ${result.id} (${address}) is already an ${role}. Nothing changed.`
+    case OperatorCreateOutcome.Proved:
+      return `✅ User ${result.id} (${address}) is already an ${role}. Their address is now proven.`
   }
 }
 
@@ -117,10 +130,10 @@ export function databasePorts(
   const db = new AppDbBase({ sql })
   return {
     raise: (address) => setUserRoleByAddress(sql, address, UserRole.ADMIN, OPERATOR_CREATE_ACTOR),
+    prove: (address, userId) => prove(db, address, userId),
     askPassword,
     create: async (address, password) => {
       await signUp(db, pepper, address, password)
-      await prove(db, address)
     },
   }
 }
@@ -231,7 +244,7 @@ if (import.meta.main) {
       databasePorts(sql, pepper, () => askNewPassword(processStdin, writeStderr)),
     )
   } catch (error) {
-    if (!(error instanceof SeedRefusedError)) throw error
+    if (!(error instanceof SignUpRefusedError)) throw error
     result = {
       error: `Sign-up refused ${address}: an account holds it already, a deleted one perhaps`,
     }

@@ -13,12 +13,12 @@ import {
   type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
+import { createGuestGate } from "../../cqrs/guest-gate.ts"
 import { createSessionGate } from "../../cqrs/session-gate.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import { roles } from "../../_testing/memory-notes.ts"
 import { apiError } from "../../_testing/api-error.ts"
 import type { APIContext } from "../../_types.ts"
-import { GUEST_LIMITED_PATHS, refuseGuests } from "../../middlewares/guest-limits.ts"
 import { createBillingRoute } from "../../routes/billing.ts"
 import { createBillingPurchaseHandler } from "./handlers.ts"
 
@@ -60,7 +60,7 @@ function stack(
     sellsOnce?: boolean
     promotionCodes?: boolean
     tax?: boolean
-    /** The caller is a guest, whom the API's guest limits refuse before the route. */
+    /** The caller is a guest, whom the command bus refuses before the handler. */
     guest?: boolean
   } = {},
 ) {
@@ -88,18 +88,20 @@ function stack(
   }
   const commands = new CommandBus()
   commands.use(createSessionGate([]))
+  commands.use(createGuestGate({ isGuest: () => Promise.resolve(guest) }))
   commands.register(
     BillingPurchaseCommand,
     createBillingPurchaseHandler({
       billing: {
         claimTrial: () => Promise.reject(new Error("a purchase claims no trial")),
-        trialGroupOf: () => Promise.resolve(null),
+        trialOf: () => Promise.resolve(null),
         get: () => Promise.resolve(subscription),
         lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
         customerOf: () => Promise.resolve(customer),
         membersOf: () => Promise.resolve(1),
         handedOver: () => Promise.resolve(false),
         giftOf: () => Promise.resolve(gift),
+        referralCodeOf: () => Promise.reject(new Error("a purchase reads no referral code")),
       },
       groups,
       provider: enabled ? provider : null,
@@ -109,6 +111,8 @@ function stack(
       trialRequiresCard: true,
       promotionCodes,
       tax,
+      referrals: false,
+      countNotes: () => Promise.reject(new Error("no note cap is read here")),
       now: () => NOW,
       products: PRODUCTS,
     }),
@@ -133,7 +137,6 @@ function stack(
     )
     await next()
   })
-  app.on("POST", [...GUEST_LIMITED_PATHS.billing], refuseGuests("billing"))
   app.route("/groups/:groupId/billing", route)
   const buy = (userId: number, body: unknown, headers: Record<string, string> = {}) => {
     caller = userId
@@ -244,7 +247,7 @@ describe("buying a product once over REST", () => {
     expect(purchases).toEqual([])
   })
 
-  it("refuses a guest before the route, as it refuses a guest's checkout", async () => {
+  it("refuses a guest before the purchase handler runs", async () => {
     const { purchases, buy } = stack({ guest: true })
 
     const response = await buy(OWNER, { productId: "credits" })
