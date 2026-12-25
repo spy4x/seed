@@ -138,8 +138,11 @@ async function notice(api: () => Response, ntfy = 200) {
   try {
     const base = `http://127.0.0.1:${server.addr.port}`
     const { commands } = (await workflow(`nightly-notice`)).steps[`nightly-notice`]
+    const script = list(commands).join(`\n`)
+    // Woodpecker would fill in a `${` with one dollar sign before the shell reads the script.
+    expect(script.match(/(?<!\$)\$\{.*/g)).toBeNull()
     const { code, stdout, stderr } = await new Deno.Command(`sh`, {
-      args: [`-e`, `-c`, list(commands).join(`\n`).replaceAll(`$$`, `$`)],
+      args: [`-e`, `-c`, script.replaceAll(`$$`, `$`)],
       env: {
         CI_SYSTEM_URL: base,
         CI_REPO: `spy4x/seed`,

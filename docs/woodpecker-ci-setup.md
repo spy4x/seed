@@ -307,7 +307,9 @@ sends nothing. When Woodpecker's API does not say how the run ended, the notice 
 The step itself turns red when ntfy did not take the notice, after three attempts. No notice comes
 when the night was cancelled, or when Woodpecker could not start the pipeline at all.
 
-The workflow runs in `spy4x/seed` only, until a product turns it on:
+The workflow runs in `spy4x/seed` only, until a product turns it on. It reads the result without
+logging in, so turn it on only where Woodpecker shows the pipelines to everyone. In a private
+repository it would say every night, green or red, that the result could not be read.
 
 1. In Woodpecker, open the repository's secrets and add three, each for the **cron** event only:
    `ntfy_url` (the server's address, without a slash at the end), `ntfy_topic` and `ntfy_token` (an
