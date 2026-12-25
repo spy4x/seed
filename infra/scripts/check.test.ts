@@ -11,7 +11,7 @@ const { imports: all } = parse(await Deno.readTextFile(`deno.jsonc`)) as {
   imports: Record<string, string>
 }
 // Only what the copied scripts import, so a run never asks the npm registry about a package. The
-// runs get a registry that refuses, so a needed npm package fails the test every time (#2782).
+// runs get a registry that refuses, so a needed npm package fails the test every time.
 const imports = Object.fromEntries(
   [`@std/path`, `@spy4x/platform`].map((name) => [name, all[name]]),
 )

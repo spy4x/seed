@@ -4,7 +4,7 @@ import { parse } from "@std/jsonc"
 
 /**
  * What the copied scripts import. The whole import map would make each run ask the npm registry
- * about every package in it, and one dropped answer failed main (#2782). The runs get a registry
+ * about every package in it, and one dropped answer failed main. The runs get a registry
  * that refuses, so a needed npm package fails the test every time.
  */
 const USED_IMPORTS = ["@std/path", "@spy4x/platform"]
