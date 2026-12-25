@@ -48,6 +48,8 @@ async function run(env: Record<string, string>, answer: (url: URL) => unknown) {
     files: {
       mkdirp: () => Promise.resolve(),
       writeText: (path, text) => Promise.resolve(void files.set(path, text)),
+      readText: () => Promise.resolve(null),
+      remove: (path) => Promise.resolve(void files.delete(path)),
     },
     error: (s) => output.push(s),
     log: (s) => output.push(s),
