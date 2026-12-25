@@ -337,6 +337,22 @@ describe(`the admin group list`, () => {
     expect(rows[1].querySelector(`[data-e2e=admin-group-deleted]`) !== null).toBe(true)
   })
 
+  it(`shows an initial tile, the mark's size, for a group with neither colour nor emoji`, async () => {
+    const styled = { ...family, id: INVITATION_ID, emoji: `🏠` }
+    await mount(
+      <AdminGroupsListScreen
+        {...listProps([], { list: { groups: [family, styled], total: 2, page: 1, pageSize: 25 } })}
+      />,
+    )
+    const rows = document.querySelectorAll(`[data-e2e=admin-groups-list] tbody tr`)
+    expect(rows[0].querySelector(`[data-e2e=group-initial]`)?.textContent).toBe(`F`)
+    expect(rows[0].querySelector(`[data-e2e=group-mark]`) === null).toBe(true)
+    expect(rows[1].querySelector(`[data-e2e=group-initial]`) === null).toBe(true)
+    for (const [row, hook] of [[rows[0], `group-initial`], [rows[1], `group-mark`]] as const) {
+      expect(row.querySelector(`[data-e2e=${hook}]`)!.classList.contains(`size-5`)).toBe(true)
+    }
+  })
+
   it(`keeps a long owner name on one line, with the full name in its tooltip`, async () => {
     const long = `${`a`.repeat(60)}@example.com`
     const nameless = { ...family, owner: { id: 7, name: ``, email: long } }

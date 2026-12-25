@@ -4,7 +4,7 @@ import { Dropdown, DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { Link } from "@spy4x/preact-ui/link"
 import { RailCell, railFocusRing } from "@spy4x/preact-system/rail"
 import type { GroupColor, GroupRole } from "@domain/groups"
-import { GroupMark } from "./group-appearance.tsx"
+import { groupInitial, GroupMark, GroupRowMark } from "./group-appearance.tsx"
 import { NEW_GROUP_PATH, roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
@@ -28,24 +28,6 @@ export interface GroupPickerData {
   selectedId: string | null
   /** Called with the group the person picked. */
   onSelect: (groupId: string) => void
-}
-
-/**
- * The group's mark in the switcher: its own colour and emoji, or its initial on a quiet tile when
- * it has neither, so every group has a mark and the names line up.
- */
-function SwitcherMark({ group }: { group: PickerGroup }): JSX.Element {
-  if (group.color || group.emoji) {
-    return <GroupMark color={group.color} emoji={group.emoji} size="sm" />
-  }
-  return (
-    <span
-      class="flex size-5 shrink-0 items-center justify-center rounded-md border border-subtle bg-canvas text-xs font-semibold text-muted"
-      aria-hidden="true"
-    >
-      {group.name.trim().charAt(0).toUpperCase()}
-    </span>
-  )
 }
 
 /** The switcher's accessible name: `Group: Home`, or the visible `Choose a group` without one. */
@@ -84,7 +66,7 @@ export function GroupPicker(
             {selected
               ? (selected.color || selected.emoji
                 ? <GroupMark color={selected.color} emoji={selected.emoji} />
-                : selected.name.trim().charAt(0).toUpperCase())
+                : groupInitial(selected.name))
               : <IconChevronDown class="size-5" />}
           </span>
         }
@@ -104,7 +86,7 @@ export function GroupPicker(
             onClick={() => group.id !== selectedId && onSelect(group.id)}
             dataE2E={`group-picker-${group.id}`}
           >
-            <SwitcherMark group={group} />
+            <GroupRowMark {...group} size="sm" />
             <span class="min-w-0 flex-1 truncate" translate={false}>{group.name}</span>
             {/* A space, so a screen reader says "Home Owner", not "HomeOwner"; flex drops it. */}
             {" "}
@@ -161,7 +143,7 @@ export function GroupSheet(
                 <span class="flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
                   {current && <IconCheck class="size-4 text-accent" />}
                 </span>
-                <SwitcherMark group={group} />
+                <GroupRowMark {...group} size="sm" />
                 <span class="min-w-0 flex-1 truncate font-medium" translate={false}>
                   {group.name}
                 </span>{" "}
