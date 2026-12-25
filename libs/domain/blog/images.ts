@@ -63,11 +63,15 @@ export function blogImageContentType(file: { name: string; type: string }): stri
 /**
  * `html` with every image address of the website (`src="/blog/images/<id>/<file>"`) pointed at
  * the admin's own copy (`/api/admin/blog/images/<id>`), so the Preview tab shows an image on the
- * admin's host, which the website's paths do not reach. Relies on the API's safe HTML: every
- * attribute is double-quoted.
+ * admin's host, which the website's paths do not reach. The renderer's link around a picture, to
+ * the picture's own file, goes for the same reason. Relies on the API's safe HTML: every attribute
+ * is double-quoted, with `>` escaped.
  */
 export function adminBlogImageAddresses(html: string): string {
   return html.replace(
+    /<a href="\/blog\/images\/[0-9a-fA-F-]{36}\/[^"/]+"[^>]*>(<img [^>]*>)<\/a>/g,
+    `$1`,
+  ).replace(
     / src="\/blog\/images\/([0-9a-fA-F-]{36})\/[^"/]+"/g,
     (_, id: string) => ` src="/api/admin/blog/images/${id.toLowerCase()}"`,
   )

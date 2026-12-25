@@ -410,7 +410,8 @@ stands just after the image. The public demo's admin does not see the control.
   for a minute until every width exists, then for a day. An image is public by its address, even
   while only a draft names it. The RSS feed and the Dev.to cross-post make the address absolute.
 - **Preview.** The admin's host does not serve the website's paths, so the Preview tab points each
-  `/blog/images/` address at `GET /api/admin/blog/images/<id>`.
+  picture's `/blog/images/` address at `GET /api/admin/blog/images/<id>`. On the
+  website such a picture links to its full-size file; in Preview it does not.
 - **Errors.** The API's codes are the photo codes: `PHOTO_TYPE` (415), `PHOTO_TOO_LARGE` (413),
   `PHOTO_CONTENT` (400, the bytes are not the type) and `PHOTO_NOT_FOUND` (404).
 
