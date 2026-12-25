@@ -82,6 +82,17 @@ Deno.test(`i18n fr: every space before : ; ! ? is a non-breaking one`, async () 
   expect(breaking).toEqual([])
 })
 
+Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor starts mid-sentence`, async () => {
+  const { source, languages } = await readCatalogs(new URL(`app/`, import.meta.url))
+  const shown = (text: string) => text.replace(/<name>.*<\/name>/, ``).trim()
+  for (const [language, catalog] of [[`en`, source], ...Object.entries(languages)] as const) {
+    const revoke = shown(String(catalog[`ApiTokens.revokeNamed`]))
+    expect({ language, revoke }).not.toEqual({ language, revoke: catalog[`ApiTokens.cancel`] })
+    // Japanese ties a name to its verb with a particle, which stays behind when the name is hidden.
+    expect({ language, particle: revoke.startsWith(`を`) }).toEqual({ language, particle: false })
+  }
+})
+
 Deno.test(`i18n: every English key is named somewhere in the code`, async () => {
   const texts = await sourceTexts()
   const unused: string[] = []

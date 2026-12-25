@@ -126,14 +126,15 @@ function tokensProps(calls: unknown[][], props: Partial<ApiTokensProps> = {}): A
       credentials: [],
       error: null,
       savedAt: null,
-      deletingId: null,
+      deletingIds: new Set(),
+      deleteFailures: [],
       onDelete: () => {},
     },
     canCreate: true,
     error: null,
     revokingIds: new Set(),
     revokeFailures: [],
-    onRevoke: (id) => void calls.push(["revoke", id]),
+    onRevoke: ({ id }) => void calls.push(["revoke", id]),
     navigate: (to) => void calls.push(["navigate", to]),
     ...props,
   }
@@ -336,6 +337,90 @@ describe("ApiTokens", () => {
       "Could not revoke “assistant.example.org”. Can't reach the server.",
       "Could not revoke “Backup script”. Not now.",
     ])
+  })
+
+  it("scrolls a new failure into view, and never one shown before", async () => {
+    const scrolled: string[] = []
+    const { prototype } = window.HTMLElement
+    const own = prototype.scrollIntoView
+    prototype.scrollIntoView = function () {
+      scrolled.push(this.textContent)
+    }
+    try {
+      const first = { id: app.id, name: app.name, message: { text: "Not now." } }
+      const second = { id: writer.id, name: writer.name, message: { text: "Not now." } }
+      await section({ revokeFailures: [first] })
+      await section({ revokeFailures: [first, second] })
+      await section({ revokeFailures: [second] })
+    } finally {
+      prototype.scrollIntoView = own
+    }
+    expect(scrolled).toEqual([
+      "Could not revoke “assistant.example.org”. Not now.",
+      "Could not revoke “Backup script”. Not now.",
+    ])
+  })
+
+  it("says that an app whose approval ended elsewhere has no access, as a status and no error", async () => {
+    await section({ revokeFailures: [{ id: app.id, name: "Gemini", message: null }] })
+    const line = find(`[data-e2e=api-token-revoke-failed-${app.id}]`)
+    expect(line.getAttribute("role")).toBe("status")
+    expect(line.textContent)
+      .toBe("“Gemini” has no access any more. There is nothing left to revoke.")
+  })
+
+  it("tells apps of one name apart by the start of their Client ID, left to right", async () => {
+    const gemini = (id: string, clientId: string): ApiToken => ({
+      ...app,
+      id,
+      name: "Gemini",
+      app: { host: "gemini.example.com", selfName: null, clientId },
+    })
+    const one = gemini("one", "0197a3c2-5b1e-7f04-8ae4-b1ee5d111009")
+    const two = gemini("two", "0197b4d3-6c2f-7f04-8ae4-b1ee5d111009")
+    await section({ tokens: [one, two, app, { ...reader, name: "Gemini" }] })
+
+    const code = (token: ApiToken) => find(`[data-e2e=api-token-${token.id}]`).querySelector("code")
+    expect(code(one)?.textContent).toBe("0197a3c2-5b1e…")
+    expect(code(two)?.textContent).toBe("0197b4d3-6c2f…")
+    expect(code(one)?.getAttribute("dir")).toBe("ltr")
+    expect(code(app)).toBeNull()
+    expect(code(reader)).toBeNull()
+
+    // The marks (LRI and PDI) keep the ID left to right inside a right-to-left sentence.
+    const named = "\u2068Gemini (\u20660197a3c2-5b1e…\u2069)\u2069"
+    expect(find("[data-e2e=api-token-revoke-one]").textContent).toBe(`Revoke ${named}`)
+    await click("[data-e2e=api-token-revoke-one]")
+    expect(find("[data-e2e=api-token-revoke-confirm]").textContent)
+      .toContain(`Revoke access for “${named}”?`)
+  })
+
+  it("keeps the start of a Client ID on one line, in the row, the question and a failure (class check: no layout here)", async () => {
+    const [one, two] = ["0197a3c2-5b1e", "0197b4d3-ac2f"].map((start, index) => ({
+      ...app,
+      id: `app-${index}`,
+      name: "Gemini",
+      app: { ...app.app!, clientId: `${start}-7f04-8ae4-b1ee5d111009` },
+    }))
+    const name = "\u2068Gemini (\u20660197a3c2-5b1e…\u2069)\u2069"
+    await section({
+      tokens: [one, two],
+      revokeFailures: [{ id: one.id, name, message: { text: "Not now." } }],
+    })
+    await click(`[data-e2e=api-token-revoke-${one.id}]`)
+    const unbroken = (hook: string, tag = "span") =>
+      find(`[data-e2e=${hook}]`).querySelector(`${tag}.whitespace-nowrap`)?.textContent
+    expect(unbroken(`api-token-${one.id}`, "code")).toBe("0197a3c2-5b1e…")
+    expect(unbroken("api-token-revoke-confirm")).toBe("\u20660197a3c2-5b1e…\u2069")
+    expect(unbroken(`api-token-revoke-failed-${one.id}`)).toBe("\u20660197a3c2-5b1e…\u2069")
+    expect(find(`[data-e2e=api-token-revoke-failed-${one.id}]`).textContent)
+      .toBe(`Could not revoke “${name}”. Not now.`)
+  })
+
+  it("shows no Client ID for an app whose name nothing shares", async () => {
+    const clientId = "0197a3c2-5b1e-7f04-8ae4-b1ee5d111009"
+    await section({ tokens: [{ ...app, app: { ...app.app!, clientId } }, reader] })
+    expect(find("[data-e2e=api-tokens]").textContent).not.toContain("0197a3c2")
   })
 
   it("says why a first read failed instead of loading for ever, and loads while there is no error", async () => {

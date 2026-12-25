@@ -393,8 +393,8 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
           actorRole={group.role}
           invitations={invitesOurs ? invites.invitations.value : null}
           error={invitesOurs ? invites.loadError.value : null}
-          revokingId={invites.revokingId.value}
-          revokeError={invites.revokeError.value}
+          revokingIds={invites.revokingIds.value}
+          revokeErrors={invites.revokeErrors.value}
           onRevoke={(invitationId) => void invites.revoke(invitationId)}
         />
       )}

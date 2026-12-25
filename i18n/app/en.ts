@@ -2075,6 +2075,9 @@ export default {
   "ApiTokens.emptyText":
     "Create a token for a script, or connect an app such as Claude or Gemini. Each works in one group.",
   "ApiTokens.revokeFailed": "Could not revoke “{name}”. {reason}",
+  "ApiTokens.stillApproved":
+    "The app was approved more than once and still has access. Revoke it in the list.",
+  "ApiTokens.alreadyEnded": "“{name}” has no access any more. There is nothing left to revoke.",
   "ApiTokens.revokeNamed": "Revoke <name>{name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Calls itself “<name>{selfName}</name>”",
@@ -2098,6 +2101,8 @@ export default {
   "AppCredentials.text": "Each Client ID and Client secret you created for an app.",
   "AppCredentials.redirect": "Sends you back to <host>{redirectHost}</host>",
   "AppCredentials.created": "Created <date>{date}</date>",
+  "AppCredentials.deleteFailed": "Could not delete “{name}”. {reason}",
+  "AppCredentials.alreadyDeleted": "The credentials “{name}” are already deleted.",
   "AppCredentials.deleteNamed": "Delete <name>{name}</name>",
   "AppCredentials.deleteTitle": "Delete the credentials “<name>{name}</name>”?",
   "AppCredentials.deleteMessage":
@@ -2113,6 +2118,7 @@ export default {
   "AppNewScreen.noGroupText": "An app works in one group, and you're not in any.",
   "AppNewScreen.addressTitle": "1. Copy the server address",
   "AppNewScreen.addressText": "Paste it into the app where it asks for a server address or URL.",
+  "AppNewScreen.address": "Server address",
   "AppNewScreen.copyAddress": "Copy address",
   "AppNewScreen.addressEnough":
     "If the app asks for nothing else, you're done here. It will send you to a page where you approve it.",
@@ -2149,7 +2155,7 @@ export default {
   "AppNewScreen.copied": "Copied",
   "AppNewScreen.copyFailed": "Could not copy. Select the text and copy it yourself.",
   "AppNewScreen.next":
-    "Paste both into the app and connect. It will send you to a page where you approve it.",
+    "Paste all three into the app and connect. It will send you to a page where you approve it.",
   "AppNewScreen.lostSecret": "Lost the secret later? Delete these credentials and create new ones.",
   "AppNewScreen.done": "Done",
   "AppNewView.leaveMessage":

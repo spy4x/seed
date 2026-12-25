@@ -2352,6 +2352,9 @@ export default {
   "ApiTokens.emptyText":
     "Создайте токен для скрипта или подключите приложение, например Claude или Gemini. И токен, и приложение работают только в одной группе.",
   "ApiTokens.revokeFailed": "Не удалось отозвать «{name}». {reason}",
+  "ApiTokens.stillApproved":
+    "Приложение разрешали несколько раз, и у него ещё есть доступ. Отзовите его в списке.",
+  "ApiTokens.alreadyEnded": "У «{name}» уже нет доступа. Отзывать больше нечего.",
   "ApiTokens.revokeNamed": "Отозвать <name>{name}</name>",
   "ApiTokens.appBadge": "Приложение",
   "ApiTokens.selfNamed": "Называет себя «<name>{selfName}</name>»",
@@ -2376,6 +2379,8 @@ export default {
   "AppCredentials.text": "Все Client ID и Client secret, которые вы создали для приложений.",
   "AppCredentials.redirect": "Возвращает вас на <host>{redirectHost}</host>",
   "AppCredentials.created": "Созданы <date>{date}</date>",
+  "AppCredentials.deleteFailed": "Не удалось удалить «{name}». {reason}",
+  "AppCredentials.alreadyDeleted": "Учётные данные «{name}» уже удалены.",
   "AppCredentials.deleteNamed": "Удалить <name>{name}</name>",
   "AppCredentials.deleteTitle": "Удалить учётные данные «<name>{name}</name>»?",
   "AppCredentials.deleteMessage":
@@ -2394,6 +2399,7 @@ export default {
   "AppNewScreen.addressTitle": "1. Скопируйте адрес сервера",
   "AppNewScreen.addressText":
     "Вставьте его в приложении там, где оно просит адрес сервера или URL.",
+  "AppNewScreen.address": "Адрес сервера",
   "AppNewScreen.copyAddress": "Скопировать адрес",
   "AppNewScreen.addressEnough":
     "Если приложение больше ничего не просит, здесь всё готово. Оно откроет страницу, где вы его разрешите.",
@@ -2432,7 +2438,7 @@ export default {
   "AppNewScreen.copied": "Скопировано",
   "AppNewScreen.copyFailed": "Не удалось скопировать. Выделите текст и скопируйте его вручную.",
   "AppNewScreen.next":
-    "Вставьте оба значения в приложение и подключите его. Оно откроет страницу, где вы его разрешите.",
+    "Вставьте все три значения в приложение и подключите его. Оно откроет страницу, где вы его разрешите.",
   "AppNewScreen.lostSecret": "Потеряете secret? Удалите эти учётные данные и создайте новые.",
   "AppNewScreen.done": "Готово",
   "AppNewView.leaveMessage":

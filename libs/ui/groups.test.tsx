@@ -1830,8 +1830,8 @@ describe("PendingInvitations", () => {
     )
     await mount(list({}))
     await click('[data-invitation-id="i-1"] [data-e2e=invitation-revoke-open]')
-    await rerender(list({ revokingId: "i-1" }))
-    await rerender(list({ revokeError: { invitationId: "i-1", message: "Already used." } }))
+    await rerender(list({ revokingIds: new Set(["i-1"]) }))
+    await rerender(list({ revokeErrors: new Map([["i-1", "Already used."]]) }))
     expect(find("[data-e2e=invitation-revoke-dialog] [data-e2e=invitation-error]").textContent)
       .toContain("Already used.")
     expect(focused()).toBe("invitation-error")
@@ -1841,6 +1841,22 @@ describe("PendingInvitations", () => {
     expect(has("[data-e2e=invitation-error]")).toBe(false)
   })
 
+  it("shows a refused revoke in its own row when the dialog was closed before the answer", async () => {
+    const list = (props: Partial<PendingInvitationsProps>) => (
+      <PendingInvitations actorRole={GroupRole.OWNER} invitations={rows} {...props} />
+    )
+    await mount(list({}))
+    await click('[data-invitation-id="i-1"] [data-e2e=invitation-revoke-open]')
+    await rerender(list({ revokingIds: new Set(["i-1"]) }))
+    await clickText("[data-e2e=invitation-revoke-dialog]", "Cancel")
+    await rerender(list({ revokeErrors: new Map([["i-1", "Already used."]]) }))
+    expect(find('[data-invitation-id="i-1"] [data-e2e=invitation-row-error]').textContent)
+      .toContain("Already used.")
+    // Class check, as there is no layout here: the box and its text start where the row's text does.
+    expect(find("[data-e2e=invitation-row-error]").className).not.toMatch(/mx-auto|text-center/)
+    expect(has('[data-invitation-id="i-2"] [data-e2e=invitation-row-error]')).toBe(false)
+  })
+
   it("moves focus to the next invitation's menu once one is revoked, else to the button of the section around it", async () => {
     const page = (props: Partial<PendingInvitationsProps>) => (
       <section>
@@ -1848,13 +1864,16 @@ describe("PendingInvitations", () => {
         <PendingInvitations actorRole={GroupRole.OWNER} invitations={rows} {...props} />
       </section>
     )
+    const menu = (id: string) =>
+      find<HTMLElement>(`[data-invitation-id="${id}"] [data-e2e=invitation-menu]`)
     await mount(page({}))
-    await rerender(page({ revokingId: "i-1" }))
+    menu("i-1").focus()
+    await rerender(page({ revokingIds: new Set(["i-1"]) }))
     await rerender(page({ invitations: [rows[1]] }))
     expect(focused()).toBe("invitation-menu")
     expect(document.activeElement?.closest("li")?.getAttribute("data-invitation-id")).toBe("i-2")
 
-    await rerender(page({ invitations: [rows[1]], revokingId: "i-2" }))
+    await rerender(page({ invitations: [rows[1]], revokingIds: new Set(["i-2"]) }))
     await rerender(page({ invitations: [] }))
     expect(focused()).toBe("invite-open")
   })
@@ -1867,7 +1886,8 @@ describe("PendingInvitations", () => {
       </section>
     )
     await mount(page({}))
-    await rerender(page({ revokingId: "i-2" }))
+    find<HTMLElement>('[data-invitation-id="i-2"] [data-e2e=invitation-menu]').focus()
+    await rerender(page({ revokingIds: new Set(["i-2"]) }))
     await rerender(page({ invitations: [rows[0]] }))
     expect(focused()).toBe("invite-open")
   })
