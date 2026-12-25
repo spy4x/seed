@@ -23,6 +23,7 @@
 
 import { dirname, fromFileUrl, join, relative } from "@std/path"
 import { walk } from "@std/fs/walk"
+import { parse } from "@std/jsonc"
 import { expect } from "@std/expect"
 import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
@@ -92,16 +93,12 @@ const EXCEPTIONS: Exception[] = [
   { file: `apps/worker/sign-up.ts`, specifier: `../api/services/sign-in.ts` },
 ].map((e) => ({ reason: SHARED_DATABASE_WIRING, ...e }))
 
-/** Local import aliases (`deno.jsonc` imports) and the folder each points into. */
-const ALIASES: [prefix: string, folder: string][] = [
-  [`@domain/`, `libs/domain/`],
-  [`@server/`, `libs/server/`],
-  [`@ui/`, `libs/ui/`],
-  [`@platform/`, `libs/platform/`],
-  [`@api/`, `apps/api/`],
-  [`@spa/state/`, `apps/spa/src/state/`],
-  [`@i18n/`, `i18n/`],
-]
+/** The local import aliases of `deno.jsonc`, each with the repository path it points into. */
+const ALIASES = Object.entries(
+  (parse(await Deno.readTextFile(new URL(`../deno.jsonc`, import.meta.url))) as {
+    imports: Record<string, string>
+  }).imports,
+).flatMap(([alias, path]) => path.startsWith(`./`) ? [[alias, path.slice(2)] as const] : [])
 
 /** Walked folders, each with a file it cannot lose: an empty walk would pass silently. */
 const FOLDERS: [folder: string, requiredFile: string][] = [
@@ -160,7 +157,9 @@ const repoPath = (path: string) => path.replaceAll(`\\`, `/`)
 /** The repository path a local specifier points into, or `undefined` for a package. */
 function targetOf(file: string, specifier: string): string | undefined {
   if (specifier.startsWith(`.`)) return repoPath(join(dirname(file), specifier))
-  const alias = ALIASES.find(([prefix]) => specifier.startsWith(prefix))
+  const alias = ALIASES.find(([name]) =>
+    specifier === name || (name.endsWith(`/`) && specifier.startsWith(name))
+  )
   return alias && alias[1] + specifier.slice(alias[0].length)
 }
 
@@ -265,7 +264,7 @@ Deno.test(`the domain ban covers versioned aliases and direct JSR imports`, () =
 })
 
 Deno.test(`a domain file importing a server, screen or app alias is a breach`, () => {
-  const specifiers = [`@server/jobs/a.ts`, `@ui/brand.ts`, `@api/services/a.ts`, `@spa/state/a.ts`]
+  const specifiers = [`@server/jobs/a.ts`, `@ui/brand.ts`, `@api/services/a.ts`]
   expect(breached(`libs/domain/x.ts`, ...specifiers)).toEqual(specifiers)
 })
 
@@ -307,7 +306,7 @@ Deno.test(`a server file may import the domain`, () => {
 })
 
 Deno.test(`a library file importing an app is a breach`, () => {
-  const specifiers = [`../../apps/spa/a.ts`, `@spa/state/a.ts`, `../../apps/api/a.ts`]
+  const specifiers = [`../../apps/spa/a.ts`, `@api/services/a.ts`, `../../apps/api/a.ts`]
   for (const file of [`libs/ui/x.ts`, `libs/server/x.ts`, `libs/platform/x.ts`]) {
     expect(breached(file, ...specifiers), file).toEqual(specifiers)
   }
