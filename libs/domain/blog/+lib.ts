@@ -16,6 +16,7 @@ import type { AdminBlogSharingSummary } from "./sharing.ts"
 
 export * from "./comments.ts"
 export * from "./figures.ts"
+export * from "./images.ts"
 export * from "./share-jobs.ts"
 export * from "./sharing.ts"
 export * from "./videos.ts"

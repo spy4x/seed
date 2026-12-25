@@ -222,8 +222,11 @@ steps:
           - libs/domain/**
           - libs/platform/oauth-paths.ts
           - libs/server/auth/demo-accounts.ts
+          - libs/server/auth/picture-state.ts
           - libs/server/blog/**
           - libs/server/files/files.ts
+          - libs/server/files/images.ts
+          - libs/server/files/upload-ledger.ts
           - libs/server/jobs/**
           - libs/server/mail/**
           - libs/server/notes/setup.ts
