@@ -85,6 +85,7 @@ const video: PostVideoDetail = {
   chapters: [],
   publishAt: null,
   captions: false,
+  changesRequested: null,
   thumbnail: false,
   sends: [],
 }

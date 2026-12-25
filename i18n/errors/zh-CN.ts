@@ -108,6 +108,8 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "这个渠道已不存在。",
   "Reason.DEMO_ADMIN_ELSEWHERE": "这是演示的管理员账号，请到管理后台用它登录。",
   "Reason.DEMO_REFUSED": "公开演示的管理员账号无法执行此操作。",
+  "Reason.FEEDBACK_NO_ADDRESS": "此用户没有可接收回复的已确认邮箱。",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN": "无法发送回复。请复制内容，刷新页面后重试。",
   "Reason.FEEDBACK_NOT_FOUND": "这条反馈已不存在。",
   "Reason.FEEDBACK_RATE_LIMITED": "你今天已发送了很多反馈，请明天再试。",
   "Reason.FILE_CONTENT": "文件内容与其类型不符。",
@@ -212,9 +214,13 @@ export default {
   "Reason.USER_NOT_ACTIVE": "此账号未激活。",
   "Reason.VERSION_CONFLICT": "其他人修改了这项内容，请刷新查看他们的更改。",
   "Reason.VIDEO_ALREADY_SENT": "已有频道发送了此视频，因此无法撤回。",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "已请求修改这篇文章的视频。请上传新版本或取消请求，然后再批准。",
   "Reason.VIDEO_CUT_CHANGED": "你看过这一版后又上传了新版本。请先看新版本，再批准。",
   "Reason.VIDEO_NOT_APPROVED": "此视频是草稿，没有可撤回的批准。",
   "Reason.VIDEO_NOT_DRAFT": "此视频已获批准或已发布。要修改文字，请上传新版本。",
+  "Reason.VIDEO_NO_REVIEW":
+    "此版本没有审阅资料，因此无法在这里修改剪辑。请连同审阅资料重新发送视频。",
   "Reason.VIDEO_NOT_FOUND": "这篇文章还没有这类视频。请先上传。",
   "Reason.expired": "这个链接已过期。",
   "Reason.invalid": "这个链接无效。",

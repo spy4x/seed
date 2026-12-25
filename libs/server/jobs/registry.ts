@@ -79,6 +79,7 @@ import {
 import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
+import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "./feedback-reply-mail.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
 import {
   PASSWORD_RESET_MAIL_JOB,
@@ -479,6 +480,12 @@ export const JOBS: readonly JobDefinition[] = [
     sendsMail: true,
     about: { group: true },
     handler: ({ sql, mail, plans }) => giftEndingMailJob({ sql, ...mail, plans }),
+  }),
+  defineJob({
+    kind: FEEDBACK_REPLY_MAIL_JOB,
+    label: `Feedback reply email`,
+    sendsMail: true,
+    handler: (deps) => feedbackReplyMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: SUBSCRIBER_CONFIRM_MAIL_JOB,
