@@ -707,7 +707,7 @@ test.describe("the notes list", () => {
         for (const row of await rows.all()) {
           const link = await row.locator("[data-e2e=note-item-title] a").evaluate((element) => {
             const after = getComputedStyle(element, "::after")
-            const area = element.closest("li > div")!.getBoundingClientRect()
+            const area = element.closest("[role=listitem] > div")!.getBoundingClientRect()
             return { position: after.position, right: area.right }
           })
           const menu = (await row.locator("[data-e2e=note-menu]").boundingBox())!
