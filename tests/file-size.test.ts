@@ -60,7 +60,7 @@ export function ratchetFailure(
   }
 }
 
-/** The number of lines in `text`,as `wc -l` counts them for a file that ends in a newline. */
+/** The number of lines in `text`, as `wc -l` counts them for a file that ends in a newline. */
 export function lineCount(text: string): number {
   if (text === ``) return 0
   const breaks = text.split(`\n`).length - 1
