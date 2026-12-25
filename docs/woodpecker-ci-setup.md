@@ -362,10 +362,10 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
 For a pull request of `spy4x/seed`, `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration`
 and `runtimes` run in GitHub Actions (`.github/workflows/browser.yml`), free for a public
 repository, instead of Woodpecker: the pull request conditions of those steps in `ci-browser.yml`
-and `ci.yml` carry `CI_REPO != "spy4x/seed"`. The secret scan (`secrets`), `backup-restore`, `alert-rules`, tags,
-pushes to `main` and the nightly run stay on Woodpecker, and `ci/woodpecker/pr/ci` and
-`ci/woodpecker/pr/ci-browser` still report. Those two statuses say nothing about `check` or
-`lighthouse`: the GitHub check `browser` does.
+and `ci.yml` carry `CI_REPO != "spy4x/seed"`. The secret scan (`secrets`), `backup-restore`,
+`alert-rules`, tags, pushes to `main` and the nightly run stay on Woodpecker, and
+`ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` still report. Those two statuses say
+nothing about `check` or `lighthouse`: the GitHub check `browser` does.
 
 The GitHub jobs `check`, `lighthouse`, `browser-pages`, `e2e-smoke`, `integration` and `runtimes`
 run the same commands in the same images, and `tests/github-browser-workflow.test.ts` fails when
