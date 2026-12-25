@@ -1710,6 +1710,9 @@ CREATE TABLE post_videos (
     -- #1809: the long video's thumbnail candidates, name to object key; see migration
     -- 2027_01_22_0002_post_video_thumbnail_candidates.sql.
     thumbnail_candidates JSONB,
+    -- #1811: the edit list an operator asked for instead of the long video's cut; see migration
+    -- 2027_01_31_0001_post_video_changes.sql.
+    changes_requested JSONB,
     CONSTRAINT post_videos_post_kind_key UNIQUE (post_id, kind),
     CONSTRAINT post_videos_kind_check CHECK (kind IN (1, 2)),
     CONSTRAINT post_videos_status_check CHECK (status IN (1, 2, 3)),
@@ -1719,6 +1722,8 @@ CREATE TABLE post_videos (
     CONSTRAINT post_videos_review_check CHECK (review IS NULL OR kind = 1),
     CONSTRAINT post_videos_thumbnail_candidates_check
         CHECK (thumbnail_candidates IS NULL OR kind = 1),
+    CONSTRAINT post_videos_changes_requested_check
+        CHECK (changes_requested IS NULL OR (kind = 1 AND status = 1)),
     -- A draft has no approval; an approved or published cut has one.
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );

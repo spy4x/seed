@@ -2,14 +2,24 @@
  * Shared types, limits and range helpers for `deno task video:cut` (docs/video.md).
  */
 import {
-  ms,
   POST_VIDEO_CUT_REASONS,
   type PostVideoCutReason,
   type TimeRange as Range,
-  toCutTime,
 } from "@domain/blog"
 
-export { ms, type Range, toCutTime }
+/** The rules the server checks a requested change with, so it never keeps a list this refuses. */
+export {
+  keepRanges,
+  mergeRanges,
+  ms,
+  POST_VIDEO_CUT_EPSILON as EPSILON,
+  POST_VIDEO_MAX_CUTS as MAX_CUTS,
+  POST_VIDEO_SHORT_MAX_SECONDS as SHORT_MAX_SECONDS,
+  POST_VIDEO_SHORT_MIN_SECONDS as SHORT_MIN_SECONDS,
+  toCutTime,
+  totalSeconds,
+} from "@domain/blog"
+export type { Range }
 
 export interface Word extends Range {
   text: string
@@ -73,13 +83,9 @@ export interface RetakeCandidate {
   similarity: number
 }
 
-export const SHORT_MIN_SECONDS = 30
-export const SHORT_MAX_SECONDS = 55
 export const SHORT_COUNT = 1
 export const TITLE_COUNT = 3
 export const DEFAULT_MIN_SILENCE_SECONDS = 0.8
-/** More cuts than this would make an ffmpeg graph of thousands of branches; no edit needs it. */
-export const MAX_CUTS = 2000
 /** A whisper.cpp file above this is not a recording's transcript; parsing it would take GBs. */
 export const MAX_WHISPER_CHARS = 64 * 1024 * 1024
 /** An edit list for hours of video is a few hundred KB; anything larger is not one. */
@@ -91,35 +97,3 @@ export const MAX_REPLY_CHARS = 1024 * 1024
 export const MAX_BRIEF_CHARS = 120_000
 /** Each side of every kept range fades in and out over this long, so a joint never clicks. */
 export const FADE_SECONDS = 0.02
-export const EPSILON = 0.001
-
-/** Sorted union of ranges; touching or overlapping ranges become one. */
-export function mergeRanges(ranges: Range[]): Range[] {
-  const sorted = ranges.map((r) => ({ start: r.start, end: r.end })).sort((a, b) =>
-    a.start - b.start
-  )
-  const merged: Range[] = []
-  for (const r of sorted) {
-    const last = merged[merged.length - 1]
-    if (last && r.start <= last.end + EPSILON) last.end = Math.max(last.end, r.end)
-    else merged.push(r)
-  }
-  return merged
-}
-
-/** The parts of `[from, to]` that no cut removes, in order. */
-export function keepRanges(cuts: Range[], from: number, to: number): Range[] {
-  const keeps: Range[] = []
-  let at = from
-  for (const c of mergeRanges(cuts)) {
-    if (c.end <= from || c.start >= to) continue
-    if (c.start - at > EPSILON) keeps.push({ start: ms(at), end: ms(Math.min(c.start, to)) })
-    at = Math.max(at, c.end)
-  }
-  if (to - at > EPSILON) keeps.push({ start: ms(at), end: ms(to) })
-  return keeps
-}
-
-export function totalSeconds(ranges: Range[]): number {
-  return ms(ranges.reduce((sum, r) => sum + (r.end - r.start), 0))
-}

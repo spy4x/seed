@@ -234,11 +234,15 @@ export default {
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
   "Reason.VIDEO_ALREADY_SENT": "A channel already sent this video, so it can't be withdrawn.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Changes to this post's video are requested. Send a new cut or cancel the request, then approve.",
   "Reason.VIDEO_CUT_CHANGED":
     "A new cut arrived since you watched this one. Watch the new cut, then approve it.",
   "Reason.VIDEO_NOT_APPROVED": "This video is a draft, so there is no approval to withdraw.",
   "Reason.VIDEO_NOT_DRAFT":
     "This video is approved or published. Upload a new cut to change its text.",
+  "Reason.VIDEO_NO_REVIEW":
+    "This cut has no review, so its cuts can't be changed here. Send the video again with its review.",
   "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",
   "Reason.expired": "This link has expired.",
   "Reason.invalid": "This link isn't valid.",

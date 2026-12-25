@@ -1,7 +1,7 @@
 /**
  * The SQL of a video's approval and its sends (docs/blog.md, "Approval"): the operator's draft
- * edit, approve and withdraw on `post_videos`, and the `post_video_sends` rows the `blog.video-send`
- * job reads. Every write locks the video row first and its send rows second, and a send the job
+ * edit, requested change, approve and withdraw on `post_videos`, and the `post_video_sends` rows
+ * the `blog.video-send` job reads. Every write locks the video row first and its send rows second, and a send the job
  * marked attempted counts as sent, so a withdraw never races a send in flight.
  *
  * @module
@@ -14,13 +14,15 @@ import {
   BLOG_VIDEO_SEND_JOB,
   type BlogChannelKind,
   type BlogVideoErrorCode,
+  buildPostVideoEditList,
   channelListsPost,
   type PostVideoApproval,
   type PostVideoAsset,
+  type PostVideoChanges,
   type PostVideoChapter,
   type PostVideoDetail,
   type PostVideoDraftEdit,
-  type PostVideoKind,
+  PostVideoKind,
   type PostVideoSend,
   PostVideoSendStatus,
   PostVideoStatus,
@@ -36,6 +38,7 @@ export type VideoRefusal = Extract<
   | `VIDEO_NOT_FOUND`
   | `VIDEO_NOT_DRAFT`
   | `VIDEO_CUT_CHANGED`
+  | `VIDEO_CHANGES_REQUESTED`
   | `VIDEO_NOT_APPROVED`
   | `VIDEO_ALREADY_SENT`
 >
@@ -102,13 +105,36 @@ export interface PostVideoSendRows {
   /**
    * Approves the draft at `approval.cutVersion`, sets its publish time, and queues one send and
    * its job, at that time, for each channel of `kinds` that lists the post. Refuses
-   * `VIDEO_NOT_FOUND`, `VIDEO_NOT_DRAFT` or `VIDEO_CUT_CHANGED` and then changes nothing.
+   * `VIDEO_NOT_FOUND`, `VIDEO_NOT_DRAFT`, `VIDEO_CUT_CHANGED`, or `VIDEO_CHANGES_REQUESTED` while
+   * the post's long video holds a request, whichever the kind: both files are rendered from one
+   * edit list. A refusal changes nothing.
    */
   approve(
     postId: string,
     kind: PostVideoKind,
     approval: PostVideoApproval,
     kinds: ReadonlySet<BlogChannelKind>,
+    actor: BlogActor,
+  ): Promise<PostVideoDetail | Refused>
+  /**
+   * Keeps the edit list `changes` asks for on the draft, in place of an earlier one. Refuses
+   * `VIDEO_NOT_FOUND`, `VIDEO_NOT_DRAFT` or `VIDEO_CUT_CHANGED`, and throws what
+   * `buildPostVideoEditList` throws: `VIDEO_NO_REVIEW`, always so for a Short, or
+   * `INVALID_REQUEST`.
+   */
+  requestChanges(
+    postId: string,
+    kind: PostVideoKind,
+    changes: PostVideoChanges,
+    actor: BlogActor,
+  ): Promise<PostVideoDetail | Refused>
+  /**
+   * Drops the requested change, so the post's cuts can be approved again. Refuses
+   * `VIDEO_NOT_FOUND`; with nothing requested it writes nothing and answers the cut.
+   */
+  cancelChanges(
+    postId: string,
+    kind: PostVideoKind,
     actor: BlogActor,
   ): Promise<PostVideoDetail | Refused>
   /**
@@ -156,6 +182,8 @@ interface LockedVideo {
   status: PostVideoStatus
   cutVersion: number
   publishAt: Date | null
+  /** Whether it holds a requested change; never on a Short. */
+  changesRequested: boolean
   slug: string
   postPublishAt: Date | null
   postPublishedAt: Date | null
@@ -170,8 +198,10 @@ export function postVideoSendRows(
   /** The post's cut of `kind` and the post's times, locked; `null` when there is none. */
   async function lockVideo(postId: string, kind: PostVideoKind): Promise<LockedVideo | null> {
     const [row] = await sql<LockedVideo[]>`
-      SELECT v.id, v.status, v.cut_version, v.publish_at, p.slug, p.publish_at AS post_publish_at,
-        p.published_at AS post_published_at, p.language, p.translation_of
+      SELECT v.id, v.status, v.cut_version, v.publish_at,
+        v.changes_requested IS NOT NULL AS changes_requested, p.slug,
+        p.publish_at AS post_publish_at, p.published_at AS post_published_at, p.language,
+        p.translation_of
       FROM post_videos v JOIN blog_posts p ON p.id = v.post_id
       WHERE v.post_id = ${postId} AND v.kind = ${kind}
       FOR UPDATE OF v
@@ -228,8 +258,9 @@ export function postVideoSendRows(
     async list(postId) {
       const videos = await sql<VideoDetailRow[]>`
         SELECT id, post_id, kind, content_type, size, status, cut_version, approved_at,
-          approved_by_name, created_at, updated_at, title, description, chapters, review, publish_at,
-          captions_key IS NOT NULL AS captions, thumbnail_key IS NOT NULL AS thumbnail
+          approved_by_name, created_at, updated_at, title, description, chapters, review,
+          changes_requested, publish_at, captions_key IS NOT NULL AS captions,
+          thumbnail_key IS NOT NULL AS thumbnail
         FROM post_videos WHERE post_id = ${postId} ORDER BY kind
       `
       const sends = await sql<SendRow[]>`
@@ -264,10 +295,13 @@ export function postVideoSendRows(
     },
 
     async approve(postId, kind, approval, kinds, actor) {
-      const video = await lockVideo(postId, kind)
+      // The long video first, also for a Short: every transaction that takes both locks them so.
+      const long = await lockVideo(postId, PostVideoKind.VIDEO)
+      const video = kind === PostVideoKind.VIDEO ? long : await lockVideo(postId, kind)
       if (!video) return { refused: `VIDEO_NOT_FOUND` }
       if (video.status !== PostVideoStatus.DRAFT) return { refused: `VIDEO_NOT_DRAFT` }
       if (video.cutVersion !== approval.cutVersion) return { refused: `VIDEO_CUT_CHANGED` }
+      if (long?.changesRequested) return { refused: `VIDEO_CHANGES_REQUESTED` }
       const [{ publishAt }] = await sql<{ publishAt: Date }[]>`
         UPDATE post_videos SET status = ${PostVideoStatus.APPROVED},
           approved_at = CURRENT_TIMESTAMP, approved_by_id = ${actor.userId},
@@ -323,6 +357,45 @@ export function postVideoSendRows(
         cutVersion: video.cutVersion,
         publishAt: publishAt.toISOString(),
       })
+      return await detail(postId, kind)
+    },
+
+    async requestChanges(postId, kind, changes, actor) {
+      const video = await lockVideo(postId, kind)
+      if (!video) return { refused: `VIDEO_NOT_FOUND` }
+      if (video.status !== PostVideoStatus.DRAFT) return { refused: `VIDEO_NOT_DRAFT` }
+      if (video.cutVersion !== changes.cutVersion) return { refused: `VIDEO_CUT_CHANGED` }
+      const [{ review }] = await sql<{ review: PostVideoDetail[`review`] }[]>`
+        SELECT review FROM post_videos WHERE id = ${video.id}
+      `
+      const list = buildPostVideoEditList(review, changes)
+      await sql`
+        UPDATE post_videos SET changes_requested = ${sql.json(list as postgres.JSONValue)},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${video.id}
+      `
+      await audit(BLOG_VIDEO_AUDIT_KINDS.changesRequested, actor, postId, {
+        slug: video.slug,
+        kind,
+        cutVersion: video.cutVersion,
+      })
+      return await detail(postId, kind)
+    },
+
+    async cancelChanges(postId, kind, actor) {
+      const video = await lockVideo(postId, kind)
+      if (!video) return { refused: `VIDEO_NOT_FOUND` }
+      if (video.changesRequested) {
+        await sql`
+          UPDATE post_videos SET changes_requested = NULL, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ${video.id}
+        `
+        await audit(BLOG_VIDEO_AUDIT_KINDS.changesCancelled, actor, postId, {
+          slug: video.slug,
+          kind,
+          cutVersion: video.cutVersion,
+        })
+      }
       return await detail(postId, kind)
     },
 
@@ -485,6 +558,7 @@ interface VideoDetailRow {
   description: string | null
   chapters: PostVideoChapter[] | null
   review: PostVideoDetail[`review`]
+  changesRequested: PostVideoDetail[`changesRequested`]
   publishAt: Date | null
   captions: boolean
   thumbnail: boolean
@@ -554,6 +628,7 @@ function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {
     description: row.description,
     chapters: row.chapters ?? [],
     review: row.review,
+    changesRequested: row.changesRequested,
     publishAt: row.publishAt?.toISOString() ?? null,
     captions: row.captions,
     thumbnail: row.thumbnail,
