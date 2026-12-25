@@ -145,7 +145,7 @@ export function buildPostVideoEditList(
 const notBlank = (text: string) => text.trim() !== ``
 
 /** Whether `video:cut` takes the review's chapters and its one Short's title in an edit list. */
-function hasChaptersAndShort(
+export function hasChaptersAndShort(
   { chapters, shorts, recordingSeconds }: PostVideoReviewRequest[`review`],
 ): boolean {
   return shorts.length === 1 && notBlank(shorts[0].title) && chapters[0]?.start === 0 &&

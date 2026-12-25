@@ -1,6 +1,6 @@
 import { describe, it } from "@std/testing/bdd"
 import { expect } from "@std/expect"
-import { reviewRows } from "./video-review.ts"
+import { editCuts, reviewRows } from "./video-review.ts"
 
 /** One word of `0.2` s each, from `from`, a `0.5` s step apart. */
 const spoken = (text: string, from = 0) =>
@@ -14,7 +14,13 @@ const rows = (
   words: ReturnType<typeof spoken>,
   keeps = all,
   cuts: Parameters<typeof reviewRows>[0][`cuts`] = [],
-) => reviewRows({ words, keeps, cuts })
+) =>
+  // Each row's range in the recording has tests of its own below.
+  reviewRows({ words, keeps, cuts }).map(({ source: _, ...row }) => {
+    if (row.kept) return row
+    const { cut: _cut, ...rest } = row
+    return rest
+  })
 const texts = (list: ReturnType<typeof rows>) => list.map((row) => row.text)
 
 describe("reviewRows", () => {
@@ -165,5 +171,40 @@ describe("reviewRows", () => {
     const silence = [{ start: 1, end: 2, reason: `silence` as const }]
     expect(rows([], all, silence)).toEqual([])
     expect(texts(rows(spoken(`Hi.`), all, silence))).toEqual([`Hi.`])
+  })
+
+  it("gives a kept row the pauses up to the next one, across the silences inside it", () => {
+    const words = spoken(`One goes on. Two. Three.`, 1)
+    const keeps = [{ start: 0.5, end: 1.3 }, { start: 1.4, end: 2.8 }, { start: 3, end: 5 }]
+    expect(reviewRows({ words, keeps, cuts: [] }).map((row) => row.source)).toEqual([
+      { start: 0.5, end: 2.5 },
+      { start: 2.5, end: 2.8 },
+      { start: 3, end: 5 },
+    ])
+  })
+
+  it("gives a removed row its cut's range, and without a cut its words'", () => {
+    const cuts = [{ start: 0.1, end: 0.9, reason: `retake` as const }]
+    const [row] = reviewRows({ words: spoken(`Um. No.`), keeps: [], cuts })
+    expect(row).toMatchObject({ source: { start: 0.1, end: 0.9 }, cut: cuts[0] })
+    expect(reviewRows({ words: spoken(`Um. No.`), keeps: [], cuts: [] })[0])
+      .toMatchObject({ source: { start: 0, end: 0.7 }, cut: null })
+  })
+})
+
+describe("editCuts", () => {
+  const cut = (start: number, end: number, reason: `retake` | `silence` = `retake`) => ({
+    start,
+    end,
+    reason,
+  })
+
+  it("sorts the edit list's cuts and leaves the silences out", () => {
+    expect(editCuts([cut(5, 6), cut(1, 2, `silence`), cut(0, 3)])).toEqual([cut(0, 3), cut(5, 6)])
+  })
+
+  it("gives what two cuts share to the one that ends later", () => {
+    expect(editCuts([cut(0, 4), cut(3, 6), cut(4, 5)])).toEqual([cut(0, 3), cut(3, 6)])
+    expect(editCuts([cut(0, 4), cut(0, 6)])).toEqual([cut(0, 6)])
   })
 })
