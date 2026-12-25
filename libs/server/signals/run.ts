@@ -24,6 +24,7 @@ import { scrub } from "./scrub.ts"
 import { summarize } from "./summary.ts"
 import { readWebSetup, readWebSignals } from "./web.ts"
 import { MAIN_TABLE_SETTING, productConnection, readProductSignals } from "./product.ts"
+import { opsCollector } from "./ops.ts"
 
 /** The arguments of `deno task signals`. */
 export interface SignalsArgs {
@@ -72,10 +73,7 @@ export type Collector = {
   }
 }[CollectorName]
 
-/**
- * The collectors whose settings `env` holds, in the order they run. The operations collector
- * goes here, after `product`, once its read clients exist.
- */
+/** The collectors whose settings `env` holds, in the order they run. */
 export function configuredCollectors(env: EnvReader, now: Date): Collector[] {
   const collectors: Collector[] = []
   const web = readWebSetup(env)
@@ -113,6 +111,8 @@ export function configuredCollectors(env: EnvReader, now: Date): Collector[] {
       },
     })
   }
+  const ops = opsCollector(env)
+  if (ops) collectors.push(ops)
   return collectors
 }
 
@@ -173,7 +173,8 @@ export async function runSignals(args: string[], deps: SignalsDependencies): Pro
   if (collectors.length === 0) {
     deps.error(
       `signals: no collector is configured. Set UMAMI_API_URL, UMAMI_API_TOKEN and ` +
-        `MPA_UMAMI_WEBSITE_ID for the web, or DB_HOST or SIGNALS_DATABASE_URL for the product ` +
+        `MPA_UMAMI_WEBSITE_ID for the web, DB_HOST or SIGNALS_DATABASE_URL for the product, ` +
+        `or a SIGNALS_* source for operations ` +
         `(docs/self-improving.md).`,
     )
     return 1

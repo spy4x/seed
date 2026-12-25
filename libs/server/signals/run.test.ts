@@ -33,6 +33,15 @@ const web: Collector = {
   read: () => Promise.resolve({ goal: null, windows: [] }),
 }
 
+Deno.test(`a failed operations read preserves another collector's success`, async () => {
+  const env = { get: (key: string) => key === `SIGNALS_GATUS_URL` ? `bad url` : undefined }
+  const run = harness({}, [web, ...configuredCollectors(env, NOW)])
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().ops).toBeUndefined()
+  expect(run.bundle().failed).toEqual([{ collector: `ops`, reason: `Gatus read failed` }])
+  expect(run.bundle().web).toEqual({ goal: null, windows: [] })
+})
+
 const product: Collector = {
   name: `product`,
   read: (_period, _previous, fail) => {
