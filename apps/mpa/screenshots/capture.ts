@@ -357,7 +357,6 @@ export async function seed(
 interface ContextOptions {
   theme: Theme
   form: Form
-  state?: StorageState
 }
 
 async function openPage(
@@ -369,7 +368,7 @@ async function openPage(
   const desktop = options.form === "desktop"
   const context = await browser.newContext({
     baseURL: APP,
-    storageState: options.state,
+    storageState: seeded.appState,
     colorScheme: options.theme,
     reducedMotion: "reduce",
     viewport: desktop ? { width: 1280, height: 800 } : { width: 390, height: 844 },
@@ -565,7 +564,6 @@ async function captureScreens(browser: Browser, contexts: BrowserContext[], seed
         const page = await openPage(browser, contexts, seeded, {
           theme,
           form: screen.form,
-          state: seeded.appState,
         })
         try {
           await screen.open(page, seeded)
