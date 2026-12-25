@@ -196,11 +196,18 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/e2e-local-reclaim.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
+      `infra/scripts/oauth-callback.test.ts`,
+      `infra/scripts/youtube-sign-in.test.ts`,
       `infra/scripts/deploy-lock.test.ts`,
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
       `infra/scripts/check.test.ts`,
     ],
+  },
+  // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
+  {
+    flags: [`--allow-net=127.0.0.1`],
+    paths: [`infra/scripts/oauth-callback.test.ts`, `infra/scripts/youtube-sign-in.test.ts`],
   },
   // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
   {

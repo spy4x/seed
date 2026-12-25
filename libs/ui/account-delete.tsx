@@ -21,7 +21,7 @@ import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate, profilePath, ScreenForm } from "./progressive.tsx"
 import { DATA_EXPORT_ANCHOR } from "./profile-export.tsx"
 import { type ProviderProof, ProviderProofNotice } from "./provider-proof.tsx"
-import { SettingRow } from "@spy4x/preact-ui/setting-row"
+import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
 
@@ -97,7 +97,7 @@ export interface AccountDeleteProps {
 }
 
 /**
- * The profile's "Delete account" section: a danger-coloured card with one row, "Delete my
+ * The profile's "Delete account" section: a settings list with one row, "Delete my
  * account". Its dialog lists the groups that stop the deletion, with a link to each, or asks for
  * the password (and the one-time code when two-factor is on) and says what happens next. An
  * account with no password signs in with its provider again in place of the password.
@@ -134,10 +134,10 @@ export function AccountDelete(
   }, [errors])
 
   return (
-    // The profile's last section, on a page of its own, in a danger-coloured card. The row sits
-    // straight in the card: a `SettingList` here would be a card inside a card.
-    <div data-e2e="danger-zone" class="pc-card border-danger">
-      <dl>
+    // The profile's last section, on a page of its own: a settings list like any other section's.
+    // The nav item and the button's danger text say it is dangerous.
+    <div data-e2e="danger-zone">
+      <SettingList>
         <SettingRow
           label={t.t(`AccountDelete.title`)}
           value={
@@ -184,7 +184,7 @@ export function AccountDelete(
             </Button>
           }
         />
-      </dl>
+      </SettingList>
 
       <Modal
         open={open}

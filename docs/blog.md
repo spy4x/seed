@@ -266,12 +266,48 @@ The channels list and the LinkedIn row show when the sign-in runs out and warn 1
 API sends the admin only that date. Past it, the channel stays manual until you sign in again
 (`LINKEDIN_REDIRECT_PORT` picks another port than 8789).
 
+### YouTube
+
+A YouTube channel is posted to by hand for now. Signing in gets the keys the video upload
+([#1778](https://github.com/spy4x/seed/issues/1778)) will use; until it lands, nothing on the
+server reads them.
+
+1. In a Google Cloud project, enable the YouTube Data API v3 and the YouTube Analytics API.
+2. Set up the project's OAuth consent screen for external users and publish the app, so its status
+   is "In production". While it is "Testing", the sign-in stops working after 7 days.
+3. Create an OAuth client of the type "Web application" with the redirect URI
+   `http://127.0.0.1:8790/callback`.
+4. On your own computer, run these lines one at a time. The first waits, showing nothing, for you to
+   paste the client secret and press Enter, which keeps it out of the shell's history:
+
+   ```bash
+   read -rs YOUTUBE_CLIENT_SECRET
+   export YOUTUBE_CLIENT_SECRET
+   YOUTUBE_CLIENT_ID=… deno task youtube:sign-in
+   unset YOUTUBE_CLIENT_SECRET
+   ```
+
+   Open the address it prints and sign in. Google warns that the app is unverified; continue past
+   it, since the app is yours.
+5. Check the channel it prints: that is where the videos will go. To use another one, run
+   step 4 again and pick that channel.
+6. Paste the three lines it prints (`YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`,
+   `YOUTUBE_REFRESH_TOKEN`) into the server's env file.
+
+The sign-in asks for three scopes: `youtube.upload` uploads videos, `youtube.force-ssl` manages
+captions, and `yt-analytics.readonly` reads the numbers. `youtube.force-ssl` can also edit and
+delete the channel's videos, so guard the refresh token like a password. It has no end date, but
+it stops working once unused for six months or when you remove the app's access in your Google
+account; then sign in again. `YOUTUBE_REDIRECT_PORT` picks another port than 8790: change the
+redirect URI to match.
+
 ## Sharing channels
 
 The channels page (`/blog/channels`) lists the places posts go: Dev.to, Telegram, Mastodon,
-Bluesky, Hashnode, LinkedIn, X, Reddit, Hacker News, a newsletter or anything else. Each channel
-takes one or more languages and either every live post or only those from the day it was added.
-A channel with shares is archived, never deleted; one without can be deleted after a confirmation.
+Bluesky, Hashnode, LinkedIn, YouTube, X, Reddit, Hacker News, a newsletter or anything else. Each
+channel takes one or more languages and either every live post or only those from the day it
+was added. A channel with shares is archived, never deleted; one without can be deleted after a
+confirmation.
 
 Each live post has a checklist (`/blog/:id/sharing`), reached from the blog list's Sharing column,
 its "Needs sharing" chip (`?sharing=todo`) and the editor's summary. A channel is **to do** for a
@@ -521,7 +557,7 @@ them. `:kind` is `video` or `short`.
   `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
 - **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
   kind for the video, until the YouTube upload
-  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the other social networks
+  ([#1778](https://github.com/spy4x/seed/issues/1778)) and the other social networks
   ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). The
   worker adds the Telegram sender when the bot, file storage and `MPA_DOMAIN` are set; without
   them a Telegram send fails with "No sender for telegram channels".
