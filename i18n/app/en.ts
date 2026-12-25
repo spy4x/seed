@@ -660,6 +660,7 @@ export default {
   "InvitationNew.discardLeave": "Discard changes",
   "InvitationNew.discardStay": "Keep editing",
   "GroupBillingPanel.planFree": "Free",
+  "GroupBillingPanel.noPlan": "<plan>No plan</plan>",
   "GroupBillingPanel.paymentFailed": {
     "one":
       "A payment failed. To keep {plan}, update your card with Change card within {count} day, by {date}.",
@@ -668,6 +669,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "A payment failed, so the group moved to the free plan. Update your card with Change card to get {plan} back.",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "A payment failed, so the group no longer has a plan. Update your card with Change card to get {plan} back.",
   "GroupBillingPanel.offline": "Can't reach the server. Try again.",
   "GroupBillingPanel.unreadable": "Could not load the plan",
   "GroupBillingPanel.unsafePage": "The payment provider sent back an address this app won't open.",
@@ -717,6 +720,9 @@ export default {
   "GroupBillingPanel.ending": "{plan} ends on {date}. Then the group moves to the free plan.",
   "GroupBillingPanel.endingNoDate":
     "{plan} ends when this period does. Then the group moves to the free plan.",
+  "GroupBillingPanel.endingNoPlan": "{plan} ends on {date}. Then the group has no plan.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "{plan} ends when this period does. Then the group has no plan.",
   "GroupBillingPanel.renew": "Renew {plan}",
   "GroupBillingPanel.gift": "This plan is a gift until {date}.",
   "GroupBillingPanel.giftNoEnd": "This plan is a gift, with no end date.",
