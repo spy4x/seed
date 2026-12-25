@@ -1186,6 +1186,17 @@ export default {
     "Um canal enviou este corte, então os arquivos dele estão bloqueados.",
   "AdminBlogVideo.doneCaptions": "Legendas salvas.",
   "AdminBlogVideo.doneThumbnail": "Miniatura salva.",
+  "AdminBlogVideo.transcript": "Transcrição",
+  "AdminBlogVideo.transcriptHint":
+    "Selecione uma frase para levar o player até ela. Os trechos riscados foram removidos.",
+  "AdminBlogVideo.noTranscript":
+    "Este corte não tem transcrição. Envie o corte de novo com deno task video:send para adicioná-la.",
+  "AdminBlogVideo.cutFor": "Removido: {reason}",
+  "AdminBlogVideo.reasonSilence": "silêncio",
+  "AdminBlogVideo.reasonFiller": "vícios de linguagem",
+  "AdminBlogVideo.reasonRetake": "regravado depois",
+  "AdminBlogVideo.reasonOffTopic": "fora do assunto",
+  "AdminBlogVideo.reasonUnknown": "motivo não informado",
   "AdminCatalog.doneItemSaved": "Item salvo.",
   "AdminCatalog.doneDraftSaved": "Rascunho salvo. Adicione as fotos e depois publique.",
   "AdminCatalog.doneItemDeleted": "Item excluído.",

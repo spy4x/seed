@@ -133,6 +133,29 @@ describe("the video page's transcript", () => {
     expect(all(`${TRANSCRIPT} ul`)[0].hasAttribute("tabindex")).toBe(false)
   })
 
+  it("names each reason, and says so when a passage was cut without one", async () => {
+    const words = ["One.", "Two.", "Three."].map((text, at) => ({
+      text,
+      start: at * 2 + 0.2,
+      end: at * 2 + 0.8,
+    }))
+    const cuts = (["silence", "filler", "off-topic"] as const).map((reason, at) => ({
+      start: at * 2,
+      end: at * 2 + 1,
+      reason,
+      note: "",
+    }))
+    const removed = { ...review, words, cuts, keeps: [{ start: 20, end: 30 }] }
+    await mount(page({ review: removed }))
+    expect(texts("[data-e2e=admin-blog-video-removed] span")).toEqual([
+      "Cut: silence",
+      "Cut: filler words",
+      "Cut: off topic",
+    ])
+    await mount(page({ review: { ...removed, cuts: [] } }))
+    expect(texts("[data-e2e=admin-blog-video-removed] span").at(-1)).toBe("Cut: no reason given")
+  })
+
   it("moves the player to the sentence, leaving it paused and the focus on the sentence", async () => {
     await mount(page())
     const player = all<HTMLVideoElement>("video")[0]
@@ -149,7 +172,7 @@ describe("the video page's transcript", () => {
     for (const none of [null, { ...review, words: [] }]) {
       await mount(page({ review: none }))
       expect(texts(NOTE)).toEqual([
-        "This cut has no transcript. deno task video:send sends one when the cut has it.",
+        "This cut has no transcript. Send the cut again with deno task video:send to add one.",
       ])
       expect(all(`${TRANSCRIPT} ul`)).toEqual([])
       await act(() => render(null, root!))

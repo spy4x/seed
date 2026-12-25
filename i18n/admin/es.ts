@@ -1192,6 +1192,17 @@ export default {
     "Un canal envió este corte, así que sus archivos están bloqueados.",
   "AdminBlogVideo.doneCaptions": "Subtítulos guardados.",
   "AdminBlogVideo.doneThumbnail": "Miniatura guardada.",
+  "AdminBlogVideo.transcript": "Transcripción",
+  "AdminBlogVideo.transcriptHint":
+    "Selecciona una frase para llevar el reproductor a ese momento. Los fragmentos tachados se eliminaron.",
+  "AdminBlogVideo.noTranscript":
+    "Este montaje no tiene transcripción. Vuelve a enviarlo con deno task video:send para añadirla.",
+  "AdminBlogVideo.cutFor": "Eliminado: {reason}",
+  "AdminBlogVideo.reasonSilence": "silencio",
+  "AdminBlogVideo.reasonFiller": "muletillas",
+  "AdminBlogVideo.reasonRetake": "repetido después",
+  "AdminBlogVideo.reasonOffTopic": "fuera de tema",
+  "AdminBlogVideo.reasonUnknown": "sin motivo indicado",
   "AdminCatalog.doneItemSaved": "Artículo guardado.",
   "AdminCatalog.doneDraftSaved": "Borrador guardado. Añade sus fotos y publícalo.",
   "AdminCatalog.doneItemDeleted": "Artículo eliminado.",

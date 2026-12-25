@@ -1173,6 +1173,17 @@ export default {
     "Ein Kanal hat diesen Schnitt gesendet, daher sind seine Dateien gesperrt.",
   "AdminBlogVideo.doneCaptions": "Untertitel gespeichert.",
   "AdminBlogVideo.doneThumbnail": "Vorschaubild gespeichert.",
+  "AdminBlogVideo.transcript": "Transkript",
+  "AdminBlogVideo.transcriptHint":
+    "Wähle einen Satz, um im Player dorthin zu springen. Durchgestrichene Stellen wurden entfernt.",
+  "AdminBlogVideo.noTranscript":
+    "Dieser Schnitt hat kein Transkript. Sende den Schnitt noch einmal mit deno task video:send, um eines hinzuzufügen.",
+  "AdminBlogVideo.cutFor": "Entfernt: {reason}",
+  "AdminBlogVideo.reasonSilence": "Sprechpause",
+  "AdminBlogVideo.reasonFiller": "Füllwörter",
+  "AdminBlogVideo.reasonRetake": "später neu gesprochen",
+  "AdminBlogVideo.reasonOffTopic": "Abschweifung",
+  "AdminBlogVideo.reasonUnknown": "kein Grund angegeben",
   "AdminCatalog.doneItemSaved": "Artikel gespeichert.",
   "AdminCatalog.doneDraftSaved":
     "Entwurf gespeichert. Füge Fotos hinzu und veröffentliche ihn dann.",

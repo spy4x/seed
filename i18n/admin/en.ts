@@ -1128,9 +1128,9 @@ export default {
   "AdminBlogVideo.doneThumbnail": "Thumbnail saved.",
   "AdminBlogVideo.transcript": "Transcript",
   "AdminBlogVideo.transcriptHint":
-    "Select a sentence to move the player there. Crossed out passages were cut.",
+    "Select a sentence to move the player there. Crossed-out passages were cut.",
   "AdminBlogVideo.noTranscript":
-    "This cut has no transcript. deno task video:send sends one when the cut has it.",
+    "This cut has no transcript. Send the cut again with deno task video:send to add one.",
   "AdminBlogVideo.cutFor": "Cut: {reason}",
   "AdminBlogVideo.reasonSilence": "silence",
   "AdminBlogVideo.reasonFiller": "filler words",

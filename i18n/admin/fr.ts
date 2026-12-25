@@ -1205,6 +1205,17 @@ export default {
     "Un canal a envoyé cette version : ses fichiers sont verrouillés.",
   "AdminBlogVideo.doneCaptions": "Sous-titres enregistrés.",
   "AdminBlogVideo.doneThumbnail": "Miniature enregistrée.",
+  "AdminBlogVideo.transcript": "Transcription",
+  "AdminBlogVideo.transcriptHint":
+    "Sélectionnez une phrase pour placer le lecteur à ce moment. Les passages barrés ont été supprimés.",
+  "AdminBlogVideo.noTranscript":
+    "Ce montage n’a pas de transcription. Renvoyez-le avec deno task video:send pour en ajouter une.",
+  "AdminBlogVideo.cutFor": "Supprimé : {reason}",
+  "AdminBlogVideo.reasonSilence": "silence",
+  "AdminBlogVideo.reasonFiller": "mots parasites",
+  "AdminBlogVideo.reasonRetake": "prise refaite",
+  "AdminBlogVideo.reasonOffTopic": "hors sujet",
+  "AdminBlogVideo.reasonUnknown": "aucun motif indiqué",
   "AdminCatalog.doneItemSaved": "Produit enregistré.",
   "AdminCatalog.doneDraftSaved": "Brouillon enregistré. Ajoutez ses photos, puis publiez-le.",
   "AdminCatalog.doneItemDeleted": "Produit supprimé.",

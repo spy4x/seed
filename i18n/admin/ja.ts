@@ -1113,6 +1113,17 @@ export default {
     "チャンネルがこのカットを送信したため、ファイルは変更できません。",
   "AdminBlogVideo.doneCaptions": "字幕を保存しました。",
   "AdminBlogVideo.doneThumbnail": "サムネイルを保存しました。",
+  "AdminBlogVideo.transcript": "文字起こし",
+  "AdminBlogVideo.transcriptHint":
+    "文を選択すると、プレーヤーがその位置に移動します。取り消し線の部分は削除されています。",
+  "AdminBlogVideo.noTranscript":
+    "このカットには文字起こしがありません。追加するには、deno task video:send でカットをもう一度送信してください。",
+  "AdminBlogVideo.cutFor": "削除：{reason}",
+  "AdminBlogVideo.reasonSilence": "無音",
+  "AdminBlogVideo.reasonFiller": "フィラー",
+  "AdminBlogVideo.reasonRetake": "後で言い直しあり",
+  "AdminBlogVideo.reasonOffTopic": "話の脱線",
+  "AdminBlogVideo.reasonUnknown": "理由の記載なし",
   "AdminCatalog.doneItemSaved": "アイテムを保存しました。",
   "AdminCatalog.doneDraftSaved": "下書きを保存しました。写真を追加してから公開してください。",
   "AdminCatalog.doneItemDeleted": "アイテムを削除しました。",

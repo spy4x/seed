@@ -881,6 +881,7 @@ AdminBlogVideo.chapterStart	5ae9c6ffb5ff07d4
 AdminBlogVideo.chapterTitle	a4738fb08d4c224c
 AdminBlogVideo.chapters	9831375bc65196d8
 AdminBlogVideo.cut	191f3744e5a1f629
+AdminBlogVideo.cutFor	f88a20f6e1691531
 AdminBlogVideo.doneApproved	fa8e0a4413e8780f
 AdminBlogVideo.doneCaptions	628f301a468b9027
 AdminBlogVideo.doneSaved	be997844b2a8950f
@@ -904,6 +905,7 @@ AdminBlogVideo.noDescription	06a694820920c9ff
 AdminBlogVideo.noSendsHint	a2416948cbef1cd2
 AdminBlogVideo.noSendsTitle	be2706000569954f
 AdminBlogVideo.noShort	9336cb6cb34009c2
+AdminBlogVideo.noTranscript	1de61cbd3cbcc5d6
 AdminBlogVideo.noVideo	a882fc884e733b6e
 AdminBlogVideo.notScheduled	b3e24789bf8dc89b
 AdminBlogVideo.open	ad6beca22ead44bb
@@ -912,6 +914,11 @@ AdminBlogVideo.publishAt	c773921dd9a77a36
 AdminBlogVideo.publishAtHint	8172247a4c6d8204
 AdminBlogVideo.published	2ef42ec21d9300dd
 AdminBlogVideo.queued	661ff40a07e037bb
+AdminBlogVideo.reasonFiller	db44869dff464bf6
+AdminBlogVideo.reasonOffTopic	f89485916dd7906b
+AdminBlogVideo.reasonRetake	5d969fc0a1f0aabb
+AdminBlogVideo.reasonSilence	e6c18fdbe59783df
+AdminBlogVideo.reasonUnknown	bdb1872e7703f79f
 AdminBlogVideo.removeChapter	1774a6c8d9686844
 AdminBlogVideo.replaceCaptions	c31d4284d908d5ca
 AdminBlogVideo.replaceThumbnail	ffa176b327d54025
@@ -924,6 +931,8 @@ AdminBlogVideo.short	f5d61ead3eefbf5c
 AdminBlogVideo.startInvalid	713c0f48d269739e
 AdminBlogVideo.thumbnail	f3fe2c93b34f41e6
 AdminBlogVideo.title	5b240c714408e971
+AdminBlogVideo.transcript	721164f0dc7096a8
+AdminBlogVideo.transcriptHint	7cdfa3c747eeece2
 AdminBlogVideo.uploadCaptions	52968af34630b916
 AdminBlogVideo.uploadThumbnail	6c661d09e83af1eb
 AdminBlogVideo.video	d534be829e32196b
