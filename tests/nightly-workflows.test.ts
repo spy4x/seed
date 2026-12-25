@@ -113,7 +113,7 @@ const GREEN = [
 
 /**
  * Runs the notice's step. `api` answers for Woodpecker, `ntfy` is the status of each POST, or 0 for
- * a server that does not answer.
+ * a server it cannot connect to.
  */
 async function notice(api: () => Response, ntfy = 200) {
   const posts: { path: string; auth: string | null; title: string | null; body: string }[] = []
@@ -148,8 +148,8 @@ async function notice(api: () => Response, ntfy = 200) {
         CI_PIPELINE_URL: `https://ci.example.com/repos/15/pipeline/77`,
         CI_WORKFLOW_NAME: `nightly-notice`,
         CI_COMMIT_SHA: `0123456789abcdef`,
-        // Nothing listens on port 1.
-        NTFY_URL: ntfy === 0 ? `http://127.0.0.1:1` : base,
+        // The server speaks no TLS, so an https request fails with an error that holds its address.
+        NTFY_URL: ntfy === 0 ? base.replace(`http:`, `https:`) : base,
         NTFY_TOPIC: TOPIC,
         NTFY_TOKEN: TOKEN,
       },
@@ -238,7 +238,7 @@ for (
 
 const red = [ran(`ci`, `failure`, [[`check`, `failure`]])]
 
-Deno.test(`the notice's step fails and prints no secret when ntfy does not answer`, async () => {
+Deno.test(`the notice's step fails and prints no secret when ntfy cannot be reached`, async () => {
   expect(await notice(() => Response.json({ workflows: red }), 0))
     .toEqual({ code: 1, posts: [], reads: 1 })
 })
