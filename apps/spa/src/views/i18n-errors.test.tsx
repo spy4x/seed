@@ -13,14 +13,14 @@ import { memoryLocation } from "wouter-preact/memory-location"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
-import { GroupActivityPanel } from "@ui/group-activity-panel.tsx"
-import { NotesScreen } from "@ui/notes-screen.tsx"
+import { GroupActivityPanel } from "@ui/groups/group-activity-panel.tsx"
+import { NotesScreen } from "@ui/notes/notes-screen.tsx"
 import { languages } from "../i18n.ts"
 import { createActivityStore } from "../state/activity.ts"
 import { createGroupsStore } from "../state/groups.ts"
 import { createNotesStore } from "../state/notes.ts"
 import { AuthView } from "./AuthView.tsx"
-import { GroupsScreen } from "@ui/groups-screen.tsx"
+import { GroupsScreen } from "@ui/groups/groups-screen.tsx"
 
 const window = new Window({ url: `http://app.localhost/` })
 const own = {

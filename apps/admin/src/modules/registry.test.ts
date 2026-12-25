@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { it } from "@std/testing/bdd"
 import { ADMIN_API_MODULES } from "../../../api/routes/admin/registry.ts"
-import { ADMIN_USER_TABS } from "@ui/admin-user-screen.tsx"
+import { ADMIN_USER_TABS } from "@ui/admin/user-screen.tsx"
 import { ADMIN_MODULES, adminPersonTabs, shownModules } from "./registry.ts"
 import { adminText } from "../i18n.ts"
 

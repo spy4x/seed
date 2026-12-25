@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { NotificationsScreen } from "@ui/notifications-screen.tsx"
+import { NotificationsScreen } from "@ui/shell/notifications-screen.tsx"
 import { notificationsStore } from "../state/notifications.ts"
 
 /** Wires the inbox to the notifications store for `/notifications`. */

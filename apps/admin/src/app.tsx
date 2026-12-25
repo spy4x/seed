@@ -16,9 +16,9 @@ import {
   adminPageTitle,
   AdminShell,
   AdminSignInScreen,
-} from "@ui/admin-frame.tsx"
-import { NotFoundScreen } from "@ui/not-found-screen.tsx"
-import { pageTitle } from "@ui/brand.ts"
+} from "@ui/admin/frame.tsx"
+import { NotFoundScreen } from "@ui/shell/not-found-screen.tsx"
+import { pageTitle } from "@ui/shell/brand.ts"
 import {
   type AdminStore,
   type DemoAdminCredentials,
@@ -50,8 +50,8 @@ import {
   type AdminSearchChoice,
   AdminSearchPalette,
   type AdminSearchPaletteProps,
-} from "@ui/admin-palette.tsx"
-import { adminPaletteCommands } from "@ui/admin-palette-commands.ts"
+} from "@ui/admin/palette.tsx"
+import { adminPaletteCommands } from "@ui/admin/palette-commands.ts"
 import { guardNavigate } from "@platform/leave.ts"
 import {
   type createSingleKeysSetting,

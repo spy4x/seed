@@ -27,7 +27,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
 | `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts` | A video's approval, its sends and the `blog.video-send` job ([below](#approval)). |
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
-| `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
+| `libs/ui/admin/blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
 | `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)). |
 | `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts` | The public pages, below.                                                             |
@@ -565,7 +565,7 @@ them. `:kind` is `video` or `short`.
 ### The video page
 
 A saved post's settings link to its video page, `/blog/<id>/video` in the admin app
-(`libs/ui/admin-blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
+(`libs/ui/admin/blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
 in the address (`?kind=short`). For each kind it shows the cut's status and number, then:
 
 - **No cut yet:** how to send one, with `deno task video:send`.

@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { BillingStatus, type Plan, PRO_PLAN_ID, toGroupBilling } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { asksForFirstPlan, type Landing, landingPath } from "./HomeView.tsx"
 import { TEST_PLANS, testLimits } from "../../../../libs/domain/billing/test-plans.ts"
 

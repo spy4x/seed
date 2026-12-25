@@ -7,7 +7,7 @@ import {
   type InvitationDraft,
   type InvitationPreviewRow,
   type InvitationRow,
-} from "@ui/group-invitations.tsx"
+} from "@ui/groups/group-invitations.tsx"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
 import { readApiError } from "@domain/errors"
 import { fetchAsUser } from "./realtime-call.ts"
@@ -15,7 +15,7 @@ import { guestRefusal, refusedAction } from "./guest-refusal.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 
 /** `fetch`, or a test's stand-in for it. */
 export type InvitationFetch = (url: string, init?: RequestInit) => Promise<Response>

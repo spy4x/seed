@@ -7,7 +7,7 @@ import {
   adminAuditFilterQuery,
   parseAdminAuditFilter,
 } from "@domain/identity"
-import { AdminAuditScreen, type AdminAuditView } from "@ui/admin-audit-screen.tsx"
+import { AdminAuditScreen, type AdminAuditView } from "@ui/admin/audit-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { auditPath, type AuditState, createAuditState } from "./state.ts"
 

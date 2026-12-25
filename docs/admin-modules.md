@@ -69,14 +69,14 @@ not mounted and `GET /api/admin/modules` leaves it out. The catalog is the one o
 | ---------------------------------------- | ------------------------------------------------------------------ |
 | `apps/admin/src/modules/<id>/module.tsx` | The `AdminModule`: `id`, `nav`, `routes` and optional `personTabs` |
 | `apps/admin/src/modules/<id>/state.ts`   | State the module's pages share, over `context.request`, with a test |
-| `libs/ui/admin-<id>-screen.tsx`          | The screens: props in, callbacks out                               |
+| `libs/ui/admin/<id>-screen.tsx`          | The screens: props in, callbacks out                               |
 | `apps/api/routes/admin/<id>.ts`          | The `AdminApiModule`: `id` and `routes(context)`, a Hono app       |
 | `libs/server/<area>/admin-<id>.ts`       | The SQL, when the module reads anything                            |
 
 `nav` holds the rail entry's name, first page and icon. A module with a key in `ADMIN_GO_KEYS`
 (`apps/admin/src/shortcuts.ts`) gets a `g` sequence and a Go to command in the Ctrl K palette;
 the other words that find the command, in English and Russian, are its entry in `GO_TO_ALIASES`
-(`libs/ui/admin-palette-commands.ts`). The "Keyboard shortcuts" dialog lists every palette command
+(`libs/ui/admin/palette-commands.ts`). The "Keyboard shortcuts" dialog lists every palette command
 with those words under "Palette commands", so an operator can see them.
 
 A page's own actions get a command under the palette's "This page": the view hands them over with

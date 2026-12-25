@@ -12,8 +12,8 @@ import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { BILLING_MESSAGES } from "@ui/billing-screen.tsx"
-import type { ErrorAnswer, Message } from "@ui/message.ts"
+import { BILLING_MESSAGES } from "@ui/billing/billing-screen.tsx"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
 
 /** `apiFetch`, or a test's stand-in for it. */
 export type BillingFetch = <T>(url: string, init?: RequestInit) => Promise<ApiResult<T>>

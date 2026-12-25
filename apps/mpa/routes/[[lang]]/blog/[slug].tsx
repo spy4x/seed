@@ -48,8 +48,8 @@ import {
 import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
-import { BLOG_PATHS } from "@ui/progressive.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { BLOG_PATHS } from "@ui/shell/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** What the page says for a post that is not live, or an address that never was one. */

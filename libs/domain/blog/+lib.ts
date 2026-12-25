@@ -730,7 +730,7 @@ export function parseBlogStatusFilter(value: string | null): BlogPostStatus | nu
 
 // #region Audit
 // Every operator action on a post writes one `audit_events` row on the operator, with the post as
-// its entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// its entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 /** The `audit_events.entity_type` of a post. */
 export const BLOG_POST_ENTITY = `blog_post`

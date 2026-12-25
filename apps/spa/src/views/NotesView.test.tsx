@@ -58,7 +58,7 @@ const fresh: OnboardingStatus = {
 
 beforeAll(() => {
   // Preact draws into `document`, the router reads `location` and `history`, the library's tour
-  // needs the rest (see `libs/ui/onboarding.test.tsx`), the address filters ask whether a text
+  // needs the rest (see `libs/ui/overview/onboarding.test.tsx`), the address filters ask whether a text
   // field has focus (the two field classes), and every read the page starts is refused.
   const refuse = () =>
     Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))

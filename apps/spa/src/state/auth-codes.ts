@@ -6,7 +6,7 @@ import type {
   WaitingCodeResponse,
 } from "@domain/identity"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import type { ErrorAnswer } from "@ui/message.ts"
+import type { ErrorAnswer } from "@ui/shell/message.ts"
 import { approvalIn } from "./approval-return.ts"
 import { languages } from "../i18n.ts"
 import { track } from "../analytics.ts"

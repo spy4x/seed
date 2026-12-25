@@ -10,7 +10,7 @@ import {
   SIGN_UP_CODE_FAILURE,
   SIGN_UP_OFFLINE,
   SignUpCodeScreen,
-} from "@ui/sign-up-code-screen.tsx"
+} from "@ui/auth/sign-up-code-screen.tsx"
 import {
   afterSignUp,
   homePath,
@@ -19,7 +19,7 @@ import {
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import {
   cancelPasswordSignUp,
   readWaitingSignUp,
@@ -42,8 +42,8 @@ import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
 import { appSignInAvailable, startAppSignIn } from "../app-sign-in.ts"
-import { GUEST_PATHS } from "@ui/guest-screens.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { GUEST_PATHS } from "@ui/auth/guest-screens.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /**

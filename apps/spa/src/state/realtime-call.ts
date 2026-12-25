@@ -8,7 +8,7 @@ import {
   withUnauthorizedHook,
 } from "@spy4x/realtime/calls"
 import { apiFetch as send } from "@spy4x/platform/api"
-import { errorText, translatedError } from "@ui/message.ts"
+import { errorText, translatedError } from "@ui/shell/message.ts"
 import { languages } from "../i18n.ts"
 import { sessionState } from "./session.ts"
 

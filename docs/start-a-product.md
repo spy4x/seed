@@ -211,15 +211,15 @@ draws them on the website: replace both with the product's own clips, or delete 
 
 | File                      | What says "Seed"                                                       |
 | ------------------------- | ---------------------------------------------------------------------- |
-| `libs/ui/brand.ts`        | `PRODUCT_NAME`: the brand marks, the manifest and both apps' tab titles |
+| `libs/ui/shell/brand.ts`        | `PRODUCT_NAME`: the brand marks, the manifest and both apps' tab titles |
 | `apps/spa/index.html`     | `<title>` and `apple-mobile-web-app-title`                             |
 | `apps/admin/index.html`   | `<title>`                                                              |
-| `libs/ui/frame.tsx`       | The `Icon` of the `BrandMark`                                          |
+| `libs/ui/shell/frame.tsx`       | The `Icon` of the `BrandMark`                                          |
 | `apps/android/`           | The Android app's name and app id ([The Android app](android.md#make-it-the-products-app)) |
 | `apps/ios/`               | The iOS app's name and bundle id ([The iOS app](ios.md#make-it-the-products-app)) |
 
 The browser specs read `PRODUCT_NAME`, so they pass unchanged after a rename. These unit tests
-check the name: `libs/ui/admin-frame.test.tsx` and `libs/ui/account.test.tsx`.
+check the name: `libs/ui/admin/frame.test.tsx` and `libs/ui/profile/account.test.tsx`.
 
 The pictures carry no mark. Replace each with the product's own, at the same size and name:
 
@@ -251,8 +251,8 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | A website with no customers              | `SPA=false` ([Without the SPA](apps.md#without-the-spa)) |
 | Set    | A product without the notes example      | `NOTES=false` and `SPA_NOTES=false` (below)             |
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
-| Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin-billing-list.tsx` |
-| Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin-stats-screen.tsx` |
+| Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin/billing-list.tsx` |
+| Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
 merge cleanly. The API then answers 404 to every note and note attachment route, including the

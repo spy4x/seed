@@ -19,20 +19,20 @@ import {
   parseCatalogSourceFields,
 } from "@domain/catalog"
 import type { WebsiteItemStatsResponse } from "@domain/identity"
-import type { CatalogSourceDraft } from "@ui/admin-catalog-sources.tsx"
+import type { CatalogSourceDraft } from "@ui/admin/catalog-sources.tsx"
 import {
   ADMIN_CATALOG_NO_FILTER,
   type AdminCatalogFilter,
   type CatalogCategoryDraft,
   type CatalogFormErrors,
-} from "@ui/admin-catalog.tsx"
+} from "@ui/admin/catalog.tsx"
 import {
   type CatalogItemDraft,
   catalogItemDraft,
   catalogItemFields,
   type CatalogPhotosState,
   sameCatalogItemDraft,
-} from "@ui/admin-catalog-item-draft.ts"
+} from "@ui/admin/catalog-item-draft.ts"
 import { type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

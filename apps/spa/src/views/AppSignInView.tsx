@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
-import { AppSignInScreen } from "@ui/app-sign-in-screen.tsx"
+import { AppSignInScreen } from "@ui/auth/app-sign-in-screen.tsx"
 import { appSignInAvailable, finishAppSignIn } from "../app-sign-in.ts"
 
 /**

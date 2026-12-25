@@ -1,6 +1,6 @@
 import { batch, type Signal, signal } from "@preact/signals"
-import type { Message } from "@ui/message.ts"
-import type { RemovalFailure } from "@ui/row-removals.tsx"
+import type { Message } from "@ui/shell/message.ts"
+import type { RemovalFailure } from "@ui/shell/row-removals.tsx"
 import type { ApiTokensResult } from "./api-tokens.ts"
 import { failureMessage } from "../i18n.ts"
 

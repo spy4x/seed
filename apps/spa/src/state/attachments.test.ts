@@ -4,7 +4,7 @@ import { RealtimeRequestError } from "@spy4x/realtime"
 import type { Attachment, AttachmentListResult } from "@domain/attachments"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
-import { messageText } from "@ui/message.ts"
+import { messageText } from "@ui/shell/message.ts"
 import {
   type AttachmentDependencies,
   createAttachmentsStore,

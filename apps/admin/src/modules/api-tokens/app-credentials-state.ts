@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import type { AdminAppCredentials, AdminAppCredentialsListResponse } from "@domain/api-tokens"
-import type { AdminAppCredentialsConfirmState } from "@ui/admin-app-credentials.tsx"
+import type { AdminAppCredentialsConfirmState } from "@ui/admin/app-credentials.tsx"
 import { type AdminFetch, attempt, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

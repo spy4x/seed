@@ -11,7 +11,7 @@ import { NewsletterForm, PERSON_JSON_LD, SITE_NAME, SiteFrame } from "../../../s
 import { define } from "../../../utils.ts"
 import { localePath, siteTranslator } from "../../../languages.ts"
 import { useSite } from "../../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** The blog index's title and description, for its `<head>`. */

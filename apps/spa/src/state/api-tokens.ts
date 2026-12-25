@@ -9,9 +9,9 @@ import {
   type ApiTokenListResponse,
   parseApiTokenCreateRequest,
 } from "@domain/api-tokens"
-import type { ApiTokenFormValues } from "@ui/api-token-new-screen.tsx"
-import { API_TOKEN_MESSAGES, rowName } from "@ui/api-tokens.tsx"
-import type { ErrorAnswer, Message } from "@ui/message.ts"
+import type { ApiTokenFormValues } from "@ui/tokens/api-token-new-screen.tsx"
+import { API_TOKEN_MESSAGES, rowName } from "@ui/tokens/api-tokens.tsx"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
 import { failureMessage, refusedField } from "../i18n.ts"
 import { type LocalReads, noLocalReads } from "../modules.ts"
