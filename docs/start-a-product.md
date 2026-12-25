@@ -311,6 +311,8 @@ deno task operator:create <address>
   each sync still brings Seed's changes to the rest of the file.
 - **Edit or delete** `.claude/skills/recapture-shots`, the skill for Seed's own pictures, as
   [Seed's agent skills](products.md#seeds-agent-skills) says. Keep the other skills.
+- **Set** the product's own repository in the GitHub links of `CONTRIBUTING.md`, and create the
+  `good first agent task` label there: a copy of the repository does not bring labels.
 
 ## Next
 
