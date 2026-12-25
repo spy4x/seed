@@ -1,10 +1,10 @@
 import { signal } from "@preact/signals"
-import type { ActivityRow } from "@ui/group-activity-panel.tsx"
+import type { ActivityRow } from "@ui/groups/group-activity-panel.tsx"
 import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { failureMessage } from "../i18n.ts"
 
 /** One page of the log as the API answers: `nextCursor` is `null` on the last page. */

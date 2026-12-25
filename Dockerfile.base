@@ -62,6 +62,7 @@ COPY libs/server/subscribers/deno.json ./libs/server/subscribers/deno.json
 COPY libs/server/signals/deno.json ./libs/server/signals/deno.json
 COPY libs/server/telegram/deno.json ./libs/server/telegram/deno.json
 COPY libs/server/push/deno.json ./libs/server/push/deno.json
+COPY libs/server/cursors/deno.json ./libs/server/cursors/deno.json
 COPY libs/platform/deno.json ./libs/platform/deno.json
 COPY libs/ui/deno.json ./libs/ui/deno.json
 

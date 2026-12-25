@@ -8,8 +8,8 @@
  * replaces the session. The kept address is only ever compared, never opened.
  */
 import { useEffect, useState } from "preact/hooks"
-import { GUEST_PATHS } from "@ui/guest-keep-screens.tsx"
-import { isApprovalPath, readNext } from "@ui/progressive.tsx"
+import { GUEST_PATHS } from "@ui/auth/guest-keep-screens.tsx"
+import { isApprovalPath, readNext } from "@ui/shell/progressive.tsx"
 
 const WENT_ON_KEY = `sign-in:went-on-to`
 

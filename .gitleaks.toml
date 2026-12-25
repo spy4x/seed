@@ -26,7 +26,7 @@ regexes = [
   '''^dGhlIHNhbXBsZSBub25jZQ==$''',
   # A made-up IndexNow key in the apps/mpa and libs/domain/blog tests.
   '''^0123abcd-ef45$''',
-  # A fixed audit row id in admin-audit-screen.test.tsx.
+  # A fixed audit row id in admin/audit-screen.test.tsx.
   '''^01a1486e-38d4-74c2-a049-94b2bdd90d1d$''',
   # Fake passwords in the auth and API token integration tests.
   '''^Hijacked-Passw0rd$''',

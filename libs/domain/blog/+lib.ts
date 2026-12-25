@@ -8,7 +8,7 @@ import {
   DEFAULT_LANGUAGE,
   isLanguage,
   type Language,
-  LANGUAGES,
+  SITE_LANGUAGES,
   sitePath,
 } from "../identity/preferences.ts"
 import type { BlogPreviewSegment, BlogProblem, BlogSegment } from "./figures.ts"
@@ -16,6 +16,7 @@ import type { AdminBlogSharingSummary } from "./sharing.ts"
 
 export * from "./comments.ts"
 export * from "./figures.ts"
+export * from "./images.ts"
 export * from "./share-jobs.ts"
 export * from "./sharing.ts"
 export * from "./video-review.ts"
@@ -391,10 +392,10 @@ const postFields = {
   "relatedFeature?": `string | null`,
   bodyMd: `string`,
   /**
-   * One of the languages the apps ship. Left out, a new post gets the product's main language and
-   * an edited post keeps the language it has.
+   * One of the languages the website serves. Left out, a new post gets the product's main language
+   * and an edited post keeps the language it has.
    */
-  "language?": type.enumerated(...LANGUAGES),
+  "language?": type.enumerated(...SITE_LANGUAGES),
   "translationOf?": type(UUID_PATTERN).or(`null`),
 } as const
 
@@ -731,7 +732,7 @@ export function parseBlogStatusFilter(value: string | null): BlogPostStatus | nu
 
 // #region Audit
 // Every operator action on a post writes one `audit_events` row on the operator, with the post as
-// its entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// its entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 /** The `audit_events.entity_type` of a post. */
 export const BLOG_POST_ENTITY = `blog_post`

@@ -16,7 +16,7 @@ import {
   KeepScreen,
   TryScreen,
   type TryState,
-} from "@ui/guest-screens.tsx"
+} from "@ui/auth/guest-screens.tsx"
 import {
   checkedNext,
   homePath,
@@ -24,10 +24,10 @@ import {
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
-import { type Message, messageText, OAUTH_NOTICE_KEYS } from "@ui/message.ts"
-import { useAppText } from "@ui/i18n.ts"
-import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
+} from "@ui/shell/progressive.tsx"
+import { type Message, messageText, OAUTH_NOTICE_KEYS } from "@ui/shell/message.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"
 import { track } from "../analytics.ts"
 import { bootstrapSession, signUp } from "../state/auth.ts"
 import {

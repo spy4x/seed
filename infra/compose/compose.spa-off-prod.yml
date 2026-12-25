@@ -1,0 +1,5 @@
+# Added beside compose.spa-off.yml in production when `SPA=false` (infra/scripts/compose-plan.ts):
+# with no SPA there are no source maps to upload.
+services:
+  sourcemaps:
+    scale: 0

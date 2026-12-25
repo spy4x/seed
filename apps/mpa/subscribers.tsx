@@ -1,8 +1,8 @@
 import type { ComponentChildren, JSX } from "preact"
 import type { Context } from "@spy4x/preact-server"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
-import { SUBSCRIBE_FAILURES, SubscribeForm } from "@ui/subscribe-screen.tsx"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
+import { SUBSCRIBE_FAILURES, SubscribeForm } from "@ui/newsletter/subscribe-screen.tsx"
 import { turnstileField } from "@spy4x/preact-ui/turnstile"
 import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD } from "@domain/identity"
 import { readApiError } from "@domain/errors"
@@ -33,7 +33,7 @@ import {
 } from "./token-pages.tsx"
 import { define, type State } from "./utils.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /** The pages a mailed link opens: no search engine lists them. */
 function tokenPageHead(t: Translator<string>): SitePageHead {

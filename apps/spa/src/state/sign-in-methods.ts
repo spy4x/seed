@@ -14,8 +14,8 @@ import type {
   SignInMethod,
   SignInMethodsResponse,
 } from "@domain/identity"
-import type { ErrorAnswer, Message } from "@ui/message.ts"
-import type { PasskeyAddStatus } from "@ui/sign-in-methods.tsx"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
+import type { PasskeyAddStatus } from "@ui/auth/sign-in-methods.tsx"
 import { apiFetch } from "./api.ts"
 import { signInWithPasskey } from "./auth.ts"
 

@@ -4,12 +4,17 @@ import { useUrlFilters } from "@spy4x/preact-signals/use-url-filters"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { useLocation, useSearch } from "wouter-preact"
 import { canWrite, GroupRole } from "@domain/groups"
-import { GROUP_PATHS } from "@ui/progressive.tsx"
+import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import { isGuestSession } from "../state/guest.ts"
 import { sellingOn } from "../native-app.ts"
 import { type PlanRefusalSources, usePlanRefusals } from "./plan-refusals.ts"
-import { moveTargetsOf, NotesScreen } from "@ui/notes-screen.tsx"
-import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "@ui/notes-filter.ts"
+import { moveTargetsOf, NotesScreen } from "@ui/notes/notes-screen.tsx"
+import {
+  defaultDirection,
+  NOTE_SORTS,
+  type NoteFilters,
+  type NoteSort,
+} from "@ui/notes/notes-filter.ts"
 import { groupsStore } from "../state/groups.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { membersStore } from "../state/members.ts"
@@ -24,7 +29,7 @@ import { movedToast } from "./note-toasts.ts"
 import { copyNoteLink } from "./note-actions.ts"
 import { OfflineStatus } from "../modules.ts"
 import { OnboardingView } from "./OnboardingView.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { singleKeys } from "@platform/shortcuts.ts"
 

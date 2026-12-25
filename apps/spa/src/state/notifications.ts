@@ -1,10 +1,10 @@
 import { signal } from "@preact/signals"
-import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/notifications-screen.tsx"
+import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/shell/notifications-screen.tsx"
 import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { failureMessage } from "../i18n.ts"
 
 /** One page of the inbox as the API answers: `nextCursor` is `null` on the last page. */

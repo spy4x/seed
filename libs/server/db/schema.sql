@@ -903,6 +903,13 @@ CREATE TABLE backup_status (
     succeeded_at TIMESTAMPTZ NOT NULL
 );
 
+-- #254: the public demo's reset writes one row, for the day's data seed, as its last step; the
+-- worker seeds again unless it exists. See migration 2027_01_29_0002_demo_seeds.sql.
+CREATE TABLE demo_seeds (
+    data_seed INTEGER PRIMARY KEY,
+    seeded_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
 -- #196: one row per billing action an operator asked for, by the idempotency key the page made.
 -- The key is claimed before the provider is called; the audit row is written once (`audited_at`).
 -- See migration 2026_11_16_0001_admin_billing.sql.
@@ -2093,3 +2100,13 @@ CREATE TABLE IF NOT EXISTS mcp_oauth (
 );
 CREATE INDEX IF NOT EXISTS mcp_oauth_expiry ON mcp_oauth (expires_at);
 CREATE INDEX IF NOT EXISTS mcp_oauth_grant ON mcp_oauth (grant_id) WHERE grant_id IS NOT NULL;
+
+-- #418: an image an operator uploads from the blog editor, tied to no post: a body names it by
+-- address (`/blog/images/<id>/<file>`). Its id is its `images` row's. `created_by` has no foreign
+-- key, so the image outlives the operator and the demo's nightly wipe. See migration
+-- 2027_01_30_0001_blog_images.sql.
+CREATE TABLE blog_images (
+    id UUID PRIMARY KEY REFERENCES images (id) ON DELETE CASCADE,
+    created_by INT4 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);

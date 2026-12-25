@@ -43,6 +43,7 @@
     "./libs/server/subscribers",
     "./libs/server/telegram",
     "./libs/server/push",
+    "./libs/server/cursors",
     "./libs/server/signals",
     "./libs/ui"
   ],
@@ -520,6 +521,7 @@
     "@server/subscribers/": "./libs/server/subscribers/",
     "@server/telegram/": "./libs/server/telegram/",
     "@server/push/": "./libs/server/push/",
+    "@server/cursors/": "./libs/server/cursors/",
     "@server/signals/": "./libs/server/signals/",
     "@platform/": "./libs/platform/",
     "@i18n/": "./i18n/",
@@ -578,9 +580,6 @@
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
-    // Compiles the styles of the approval page the API draws (infra/scripts/approval-css.ts); the
-    // same version as the apps.
-    "tailwindcss": "npm:tailwindcss@4.1.18",
     "@preact/signals-core": "npm:@preact/signals-core@1.12.1",
 
     // shared
@@ -618,6 +617,20 @@
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
     "fflate": "npm:fflate@0.8.3",
+
+    // The build tools of apps/spa, apps/admin and apps/mpa; their build commands run `vite` by
+    // this name. `tailwindcss` also compiles the styles of the approval page the API draws
+    // (infra/scripts/approval-css.tsx).
+    // @deno/vite-plugin 2.x resolves imports inside the Vite process. 1.x started one `deno info`
+    // process per import, about 80 at once: under a cap on processes and threads some could not
+    // start, the build failed with "Rollup failed to resolve import" and the rest never exited.
+    "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
+    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.6",
+    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "vite": "npm:vite@7.3.8",
+    // The browser DOM for tests.
+    "happy-dom": "npm:happy-dom@21.0.4",
 
     // Nothing imports it: postcss and @tailwindcss/node ask for `^1.2.1`, and the lock keeps
     // 1.2.1 (GHSA-68fv-2mgg-jv7q) until a direct pin makes Deno resolve both to this version.

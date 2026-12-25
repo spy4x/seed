@@ -9,8 +9,8 @@ import {
   NAME_MISSING,
   PASSWORD_MISSING,
 } from "./api-tokens.ts"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 import { memoryReads } from "./memory-reads.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)

@@ -33,7 +33,7 @@ import {
 import { define } from "../../utils.ts"
 import { siteTranslator } from "../../languages.ts"
 import { plainText, useSite } from "../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Language } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 

@@ -20,7 +20,7 @@ import { createPushNotificationRoute } from "./routes/pushNotification.ts"
 import { createUsersRoute } from "./routes/users.ts"
 import { wsRoute } from "./routes/ws.ts"
 import { createNotificationsRoute } from "./routes/notifications.ts"
-import { notificationCursor } from "./services/notification-cursor.ts"
+import { activityCursor, groupListCursor, notificationCursor } from "./services/list-cursors.ts"
 import { createSearchEventsRoute } from "./routes/search-events.ts"
 import { createSearchEventLimit } from "./features/search-insights/rate-limit.ts"
 import { recordSearch } from "@server/search-insights/search-counts.ts"
@@ -80,8 +80,6 @@ import { queryBus } from "./services/queryBus.ts"
 import { listenForInboxNews } from "./services/inbox-news.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
 import { listenForGroupNews } from "./services/group-news.ts"
-import { groupListCursor } from "./services/group-list-cursor.ts"
-import { activityCursor } from "./services/activity-cursor.ts"
 import { operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
@@ -588,7 +586,10 @@ const publicReadLimit = createPublicReadRateLimit({
     log("public read rate limit store recovered", { outageMs, letThrough }),
 })
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql, logger), publicReadLimit))
+app.route(
+  "/blog",
+  createPublicBlogRoute(createPublicBlogReads(sql, serverFiles.read, logger), publicReadLimit),
+)
 // A signed-in person writes a comment; it waits for an operator before anyone reads it.
 app.route(
   "/blog/posts/:slug/comments",

@@ -6,14 +6,14 @@ import {
   OVERVIEW_PATHS,
   SCREEN_PATHS,
   TAG_PATHS,
-} from "@ui/progressive.tsx"
-import { SHORTCUT_GROUPS } from "@ui/shortcuts.tsx"
+} from "@ui/shell/progressive.tsx"
+import { SHORTCUT_GROUPS } from "@ui/shell/shortcuts.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
-import { paletteCommands, type PaletteOption } from "@ui/palette-commands.ts"
+import { paletteCommands, type PaletteOption } from "@ui/shell/palette-commands.ts"
 import { GroupRole } from "@domain/groups"
-import { groupMenuActions } from "@ui/group-editor-screen.tsx"
+import { groupMenuActions } from "@ui/groups/group-editor-screen.tsx"
 import { pageCommands, readyActions, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 
 function rows(activityGroupId: string | null, onOverview = false) {

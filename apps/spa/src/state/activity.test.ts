@@ -1,11 +1,11 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { ActivityRow } from "@ui/group-activity-panel.tsx"
+import type { ActivityRow } from "@ui/groups/group-activity-panel.tsx"
 import { type ActivityPageResult, createActivityStore } from "./activity.ts"
 import { memoryReads } from "./memory-reads.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 

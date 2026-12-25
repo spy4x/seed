@@ -271,7 +271,10 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeatureShortcuts.fact3`),
             t.t(`FeatureShortcuts.fact4`),
           ],
-          code: { label: t.t(`FeatureShortcuts.code`), href: source(`libs/ui/shortcuts.tsx`) },
+          code: {
+            label: t.t(`FeatureShortcuts.code`),
+            href: source(`libs/ui/shell/shortcuts.tsx`),
+          },
           visual: <FeatureLoop loop="shortcuts" />,
         },
         {

@@ -288,10 +288,9 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       FRONT_SERVICES.includes(service) && servicesNotUp([service], read).length > 0
     )
     if (front.length > 0) {
-      // Without their dependencies, so no database or API is started. A service kept off is named
-      // for `--scale`, as in the product start.
+      // Without their dependencies, so no database or API is started.
       const flags = ["up", "-d", "--no-deps", "--no-build", "--no-recreate"]
-      if (await run(compose(...flags, ...front, ...plan.off)) !== 0) {
+      if (await run(compose(...flags, ...front)) !== 0) {
         host.error(`Could not start ${front.join(", ")} without the services they wait for.`)
       }
     }
@@ -328,10 +327,10 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
 
   if (staged) {
     host.log(`Starting the product first: ${product.join(", ")}`)
-    // A service kept off is named too: Compose refuses `--scale <service>=0` for a service the
-    // command leaves out ("no such service"), and naming it at no container stops one that runs.
+    // A service kept off is not named: podman-compose crashes on a named service at no container.
+    // Docker Compose removes one that still runs at the start of everything below.
     const productCode = await startProduct(
-      [...plan.command, ...product, ...plan.off],
+      [...plan.command, ...product],
       () => host.error("Error starting the product. The other services were not started."),
     )
     if (productCode !== 0) return productCode

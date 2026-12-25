@@ -17,7 +17,7 @@ import {
   APPROVAL_DEAD_ENDS,
   type ApprovalDeadEndKind,
   type ApprovalScreenProps,
-} from "@ui/approval-screen.tsx"
+} from "@ui/auth/approval-screen.tsx"
 import brandCss from "../../libs/ui/brand.css" with { type: "text" }
 import { approvalDeadEndPage, approvalPage } from "../../apps/api/services/approval-page.tsx"
 

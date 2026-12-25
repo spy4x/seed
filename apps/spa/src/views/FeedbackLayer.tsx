@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { FeedbackDialog } from "@ui/feedback-dialog.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { FeedbackDialog } from "@ui/shell/feedback-dialog.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { feedbackStore } from "../state/feedback.ts"
 import { toasts } from "../state/toasts.ts"
 
