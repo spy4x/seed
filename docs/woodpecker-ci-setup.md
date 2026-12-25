@@ -427,8 +427,7 @@ secrets and guard as releases, into one repository: the browser image as `<IMAGE
 the top of `ci-image.yml`. Then pin each new tag by its digest: `<n>` in the four browser steps of
 `ci-browser.yml`, `runtimes-<n>` in the `runtimes` step of `ci.yml`, and both in their copies in
 `.github/workflows/browser.yml` (`image: <IMAGE_PREFIX>-ci:<n>@sha256:<digest>`; a product that
-changed `IMAGE_PREFIX` changes the name there too).
-The digests are on Docker Hub:
+changed `IMAGE_PREFIX` changes the name there too). The digests are on Docker Hub:
 
 ```bash
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/2 | jq -r .digest
