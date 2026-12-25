@@ -1144,6 +1144,17 @@ export default {
   "AdminBlogVideo.assetsLockedHint": "A channel sent this cut, so its files are locked.",
   "AdminBlogVideo.doneCaptions": "Captions saved.",
   "AdminBlogVideo.doneThumbnail": "Thumbnail saved.",
+  "AdminBlogVideo.transcript": "Transcript",
+  "AdminBlogVideo.transcriptHint":
+    "Select a sentence to move the player there. Crossed-out passages were cut.",
+  "AdminBlogVideo.noTranscript":
+    "This cut has no transcript. Send the cut again with deno task video:send to add one.",
+  "AdminBlogVideo.cutFor": "Cut: {reason}",
+  "AdminBlogVideo.reasonSilence": "silence",
+  "AdminBlogVideo.reasonFiller": "filler words",
+  "AdminBlogVideo.reasonRetake": "retake",
+  "AdminBlogVideo.reasonOffTopic": "off topic",
+  "AdminBlogVideo.reasonUnknown": "no reason given",
   "AdminCatalog.doneItemSaved": "Item saved.",
   "AdminCatalog.doneDraftSaved": "Draft saved. Add its photos, then publish it.",
   "AdminCatalog.doneItemDeleted": "Item deleted.",

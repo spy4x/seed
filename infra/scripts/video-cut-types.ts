@@ -1,13 +1,15 @@
 /**
  * Shared types, limits and range helpers for `deno task video:cut` (docs/video.md).
  */
-import { POST_VIDEO_CUT_REASONS, type PostVideoCutReason } from "@domain/blog"
+import {
+  ms,
+  POST_VIDEO_CUT_REASONS,
+  type PostVideoCutReason,
+  type TimeRange as Range,
+  toCutTime,
+} from "@domain/blog"
 
-/** A time range in seconds. */
-export interface Range {
-  start: number
-  end: number
-}
+export { ms, type Range, toCutTime }
 
 export interface Word extends Range {
   text: string
@@ -91,8 +93,6 @@ export const MAX_BRIEF_CHARS = 120_000
 export const FADE_SECONDS = 0.02
 export const EPSILON = 0.001
 
-export const ms = (seconds: number): number => Math.round(seconds * 1000) / 1000
-
 /** Sorted union of ranges; touching or overlapping ranges become one. */
 export function mergeRanges(ranges: Range[]): Range[] {
   const sorted = ranges.map((r) => ({ start: r.start, end: r.end })).sort((a, b) =>
@@ -122,15 +122,4 @@ export function keepRanges(cuts: Range[], from: number, to: number): Range[] {
 
 export function totalSeconds(ranges: Range[]): number {
   return ms(ranges.reduce((sum, r) => sum + (r.end - r.start), 0))
-}
-
-/** Maps a source time to the cut timeline, or the next kept moment when it was cut. */
-export function toCutTime(t: number, keeps: Range[]): number {
-  let out = 0
-  for (const k of keeps) {
-    if (t < k.start) return ms(out)
-    if (t <= k.end) return ms(out + (t - k.start))
-    out += k.end - k.start
-  }
-  return ms(out)
 }

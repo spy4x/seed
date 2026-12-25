@@ -1,6 +1,7 @@
 /**
  * Captions (SRT and ASS), the Kdenlive project XML and the packaging drafts for `deno task video:cut`.
  */
+import { wordMiddle } from "@domain/blog"
 import {
   type Chapter,
   type EditList,
@@ -30,10 +31,10 @@ export function keptWords(words: Word[], keeps: Range[]): Word[] {
   let offset = 0
   let w = 0
   for (const k of keeps) {
-    while (w < words.length && (words[w].start + words[w].end) / 2 < k.start) w++
+    while (w < words.length && wordMiddle(words[w]) < k.start) w++
     for (let i = w; i < words.length; i++) {
       const word = words[i]
-      const mid = (word.start + word.end) / 2
+      const mid = wordMiddle(word)
       if (mid >= k.end) break
       if (mid < k.start) continue
       kept.push({

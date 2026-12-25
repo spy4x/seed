@@ -19,6 +19,7 @@ export * from "./figures.ts"
 export * from "./images.ts"
 export * from "./share-jobs.ts"
 export * from "./sharing.ts"
+export * from "./video-review.ts"
 export * from "./videos.ts"
 
 /**
