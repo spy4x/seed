@@ -1,15 +1,15 @@
 import { useEffect } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { importKindView, withLinkedOptions } from "@ui/import-kinds.ts"
+import { importKindView, withLinkedOptions } from "@ui/imports/import-kinds.ts"
 import {
   ImportGoneScreen,
   ImportLoadingScreen,
   ImportNewScreen,
   ImportScreen,
-} from "@ui/import-screen.tsx"
-import { NotFoundScreen } from "@ui/not-found-screen.tsx"
-import { IMPORT_PATHS } from "@ui/progressive.tsx"
+} from "@ui/imports/import-screen.tsx"
+import { NotFoundScreen } from "@ui/shell/not-found-screen.tsx"
+import { IMPORT_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { importsStore } from "../state/imports.ts"
 import { selectionStore } from "../state/selection.ts"

@@ -67,8 +67,8 @@ const dropClientRequestId: MiddlewareHandler = async (c, next) => {
  *
  * The security headers go first, so no middleware can answer in front of them: they are on a
  * route's answer, on the refusal of the page-user check, on the 404 of an unknown address and on
- * the 500 of an error. The API answers JSON and no page, so the policy is the library's strictest,
- * with nothing added (docs/security-headers.md).
+ * the 500 of an error. The API answers JSON, so the policy is the library's strictest, with
+ * nothing added; its one page, `/authorize`, brings its own (docs/security-headers.md).
  *
  * The 404 of an unknown address and the answer to an error no route handled use the API's one
  * error body too (docs/api-errors.md), and so does every refusal of a shared library's middleware

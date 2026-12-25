@@ -6,8 +6,8 @@ import {
   type NoteSearchHit,
   trimNoteSnippet,
 } from "@domain/notes"
-import type { SearchNote, SearchNotesAnswer } from "@ui/search-palette.tsx"
-import { RECENT_NOTES } from "@ui/search-palette.tsx"
+import type { SearchNote, SearchNotesAnswer } from "@ui/shell/search-palette.tsx"
+import { RECENT_NOTES } from "@ui/shell/search-palette.tsx"
 import type { NoteItem } from "./notes.ts"
 
 /** The note search's answer as the API sends it: dates are strings once they cross the wire. */

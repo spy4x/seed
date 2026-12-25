@@ -21,16 +21,18 @@ command, `group.updateDetails`.
 2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/group.ts`. Write
    one parser per field that throws `GroupError` with `INVALID_REQUEST`. Settings that change
    together share one command, so one request is one audit row.
-3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write locks the
-   member's row and checks the role. It then calls `audit()` and `recordChange()` in the same
-   transaction.
+3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write is
+   `updateGroupDetails` in `libs/server/groups/group-lifecycle.ts`. It locks the member's row and
+   checks the role. In the same transaction it calls `auditGroupEvent()` and
+   `recordTxGroupChange()`. Both come from `libs/server/groups/group-store.ts`, as do `toGroup`
+   and `toSummary`.
 4. **Command and handler.** The handler judges the role again (`assertCanEditDetails`). Register
    the command in `apps/api/cqrs/+init.ts` and `apps/api/index.ts`, and add its operation to
    `apps/api/features/groups/operations.ts`.
 5. **Transports.** Add the route (`PUT /api/groups/:groupId/details`) and the socket command, with
    the same bad-input and role tests as the other group commands.
-6. **Screen.** Add the field to `libs/ui/group-editor-screen.tsx` and to the create request. A role
-   that may not edit sees the value as text.
+6. **Screen.** Add the field to `libs/ui/groups/group-editor-screen.tsx` and to the create request.
+   A role that may not edit sees the value as text.
 
 A setting that existing groups must have from the start, such as the time zone, has no default
 state to show: the migration fills every row (the time zone takes the owner's), then sets
@@ -42,8 +44,9 @@ A colour is a lower-case `#rrggbb`, checked with `isHexColor` from
 `GroupRow`, `PickerGroup` and the SPA's `GroupItem` are optional: the device may hold groups saved
 before the field existed.
 
-Other members need nothing new. `recordChange()` sends a hint to their sockets, and their pages
-read the group again. `e2e/groups-details.e2e.ts` tests this with two pages.
+Other members need nothing new. The change `recordTxGroupChange()` records sends a hint to their
+sockets, and their pages read the group again. `e2e/groups-details.e2e.ts` tests this with two
+pages.
 
 A setting only your product has, such as a finance product's main currency, keeps its own table
 and command instead, so taking Seed's later changes never conflicts in the group files. Pass its
@@ -57,7 +60,7 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
 
 1. **Write the event.** In the change's transaction, call `writeAuditEvent(tx, …)` from
    `libs/server/groups/audit.ts` with your kind and the facts its sentence needs, as
-   `libs/server/groups/postgres-group-repository.ts` does. A kind is two lower-case words joined by
+   `libs/server/groups/admin-group-actions.ts` does. A kind is two lower-case words joined by
    a dot, each of at most 31 letters and underscores, such as `household.base_currency_changed`; the
    admin audit filter accepts no other shape. Details hold names and codes, never a body or an
    address. An event about one of your own things passes its `entityType` and `entityId`, such as
@@ -116,16 +119,18 @@ group page shows only the `"counts"` widgets.
    the pages send the group's (`groupTimeZone(group)`), so every member sees the same days.
 4. **Register.** Add the handler to `apps/api/cqrs/+init.ts`. Add the operation and its bus dispatch
    to the feature's own files (the notes': `widgets.ts` and `apps/api/features/notes/switch.ts`).
-5. **Drawing.** Add a `WidgetView`, as `NOTE_WIDGET_VIEWS` in `libs/ui/note-widgets.tsx` does. A
-   number takes `WidgetStat`; a chart takes `LineChart` with a one-sentence summary as its caption.
+5. **Drawing.** Add a `WidgetView`, as `NOTE_WIDGET_VIEWS` in `libs/ui/notes/note-widgets.tsx` does.
+   A number takes `WidgetStat`; a chart takes `LineChart` with a one-sentence summary as its
+   caption.
 6. **Registry.** Add the list and the drawings to `OVERVIEW_WIDGETS` and `OVERVIEW_VIEWS` in
-   `libs/ui/overview-widgets.ts`. The SPA and the admin group page both read it.
+   `libs/ui/overview/overview-widgets.ts`. The SPA and the admin group page both read it.
 7. **Admin.** For a `"counts"` widget, add the list and the readers to `ADMIN_WIDGETS` in
    `apps/api/routes/admin/groups.ts`. A reader receives the database and the request, reads its
    own aggregate's repository, and returns `null` when the group does not exist. Without them the
    admin card shows its error. A `"never"` widget needs nothing there.
 8. **Tests.** Copy `widgets.test.ts`, `tests/integration/note-overview.integration.test.ts` and the
-   drawing's case in `libs/ui/overview.test.tsx`. Include another group's rows that must not count.
+   drawing's case in `libs/ui/overview/overview.test.tsx`. Include another group's rows that must
+   not count.
 
 | Field          | What it holds                                                                     |
 | -------------- | --------------------------------------------------------------------------------- |
@@ -191,15 +196,15 @@ do ([UI layout](design/ui-layout.md)).
 ## Add a first step
 
 A new account's home page shows a first-steps checklist and offers a short tour
-(`libs/ui/onboarding-card.tsx`). Nothing ticks a step: each one is a fact your feature already
-stores.
+(`libs/ui/overview/onboarding-card.tsx`). Nothing ticks a step: each one is a fact your feature
+already stores.
 
 1. **The fact.** Add one `EXISTS (…)` to `readOnboarding` in `libs/server/auth/onboarding.ts`, and
    its name to `OnboardingSteps` in `libs/domain/identity/user.ts`. Count only what the person did
    themselves, and give the read an index.
 2. **The step.** Add it to `onboardingSteps` in the card, with a link to the page that does it.
 3. **The tests.** Add a step to `tests/integration/onboarding.integration.test.ts` and its title to
-   `libs/ui/onboarding.test.tsx`.
+   `libs/ui/overview/onboarding.test.tsx`.
 
 To add a screen to the tour, add it to `tourSteps` with the selector of its control and its text
 keys. Dismissing the card and finishing the tour are stored on the person's `users` row, so both

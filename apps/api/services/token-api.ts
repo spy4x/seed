@@ -2,11 +2,10 @@ import type { ErrorReporter } from "@spy4x/platform"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
 import type { TokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import type { TokenApiDependencies } from "../routes/token-api.ts"
-import { activityCursor } from "./activity-cursor.ts"
 import { config } from "./config.ts"
 import { groupFileRateLimits } from "./group-file-rate-limits.ts"
+import { activityCursor, noteListCursor } from "./list-cursors.ts"
 import { log } from "./log.ts"
-import { noteListCursor } from "./note-list-cursor.ts"
 import { fillTokenMessages } from "./session-gate.ts"
 
 /** The token API's resources for this server's settings: `index.ts` mounts their routes. */
@@ -30,7 +29,7 @@ export function createMcpOptions(
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
     reportError(c, error) {
-      log(`error: unhandled exception in an MCP tool on ${c.req.method} ${c.req.path}`, error)
+      log(`error: unhandled exception on ${c.req.method} ${c.req.path}`, error)
       void errorReporter.report(error, {
         tags: { request_id: c.get("requestId") ?? "" },
         request: { method: c.req.method, path: c.req.path },

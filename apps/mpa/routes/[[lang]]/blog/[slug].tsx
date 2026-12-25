@@ -48,7 +48,8 @@ import {
 import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { BLOG_PATHS } from "@ui/shell/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** What the page says for a post that is not live, or an address that never was one. */
@@ -114,7 +115,12 @@ export const handler = define.handlers({
           {post.topic && <meta property="article:section" content={post.topic} />}
         </Head>
         <PostBody post={post} parts={parts} />
-        <PostComments comments={comments} gutter={GUTTER} column={COLUMN} />
+        <PostComments
+          comments={comments}
+          writeHref={`${ctx.state.spaOrigin}${BLOG_PATHS.comment(post.slug)}`}
+          gutter={GUTTER}
+          column={COLUMN}
+        />
         {ctx.state.newsletter ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}

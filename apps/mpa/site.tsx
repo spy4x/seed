@@ -20,11 +20,11 @@ import { OnThisPage, type OnThisPageLink } from "@spy4x/preact-ui/on-this-page"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
-import { CHANGELOG_PATH } from "./changelog.ts"
+import { CHANGELOG_FORMAT, CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
 import { contactFooterLinks } from "./contact-links.ts"
@@ -126,7 +126,7 @@ export const PERSON_JSON_LD = {
   "@id": `${AUTHOR_URL}/#person`,
   name: `Anton Shubin`,
   url: AUTHOR_URL,
-  jobTitle: `Senior full-stack engineer`,
+  jobTitle: `Senior Full-Stack Engineer & Tech Lead`,
   sameAs: [
     `https://www.upwork.com/freelancers/ashubin`,
     `https://github.com/spy4x`,
@@ -136,10 +136,14 @@ export const PERSON_JSON_LD = {
     `https://x.com/spy4x`,
   ],
   worksFor: {
-    "@type": `Organization`,
-    "@id": `https://neatsoft.dev/#org`,
-    name: `NeatSoft PTE LTD`,
-    url: `https://neatsoft.dev`,
+    "@type": `Role`,
+    roleName: `Co-Founder and CEO`,
+    worksFor: {
+      "@type": `Organization`,
+      "@id": `https://neatsoft.dev/#org`,
+      name: `NeatSoft PTE LTD`,
+      url: `https://neatsoft.dev`,
+    },
   },
 } as const
 
@@ -493,12 +497,37 @@ export interface LegalPageProps extends Omit<SiteFrameProps, "head"> {
   /** The `<title>` and social title, when it says more than the `h1`. Defaults to `title`. */
   headTitle?: string
   description: string
-  /** The date the text last changed, as people read it, such as `16 October 2026`. */
+  /** The day the text last changed, `YYYY-MM-DD`: shown as `16 October 2026` and in the JSON-LD. */
   updated: string
   /** The page's `h2` anchors, for its table of contents. */
   sections: readonly { label: string; href: string }[]
   /** Shown under the date in place of the legal notice, on a page that is not a legal one. */
   lead?: ComponentChildren
+}
+
+/**
+ * A translated page's `WebPage` entity: its head, the day it last changed and its author, about
+ * Seed. `head` is the one the page's `<head>` uses, so the two never differ.
+ */
+export function webPageJsonLd(
+  origin: string,
+  language: Language,
+  path: string,
+  head: { title: string; description: string },
+  dateModified: string,
+): unknown {
+  const url = `${origin}${localePath(language, path)}`
+  return {
+    "@type": `WebPage`,
+    "@id": `${url}#webpage`,
+    url,
+    name: head.title,
+    description: head.description,
+    inLanguage: language,
+    dateModified,
+    author: { "@id": PERSON_JSON_LD["@id"] },
+    about: { "@id": softwareId(origin) },
+  }
 }
 
 /**
@@ -511,6 +540,7 @@ function legalPageJsonLd(
   crumb: string,
   name: string,
   description: string,
+  updated: string,
 ): unknown[] {
   const url = `${origin}${path}`
   return [
@@ -521,6 +551,7 @@ function legalPageJsonLd(
       name,
       description,
       inLanguage: DEFAULT_LANGUAGE,
+      dateModified: updated,
       isPartOf: { "@id": `${origin}/#website` },
     },
     siteBreadcrumbsJsonLd(origin, path, crumb),
@@ -548,7 +579,14 @@ export function LegalPage(
         title: headTitle ?? title,
         description,
         oneLanguage: true,
-        jsonLd: legalPageJsonLd(state.webAppOrigin, path, title, headTitle ?? title, description),
+        jsonLd: legalPageJsonLd(
+          state.webAppOrigin,
+          path,
+          title,
+          headTitle ?? title,
+          description,
+          updated,
+        ),
       }}
     >
       <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -560,7 +598,7 @@ export function LegalPage(
           <header class="flex max-w-3xl flex-col gap-4">
             <h1 class="text-3xl font-semibold tracking-tight lg:text-4xl">{title}</h1>
             <p class="font-mono text-sm text-muted">
-              {en.t(`LegalPage.updated`, { date: updated })}
+              {en.t(`LegalPage.updated`, { date: CHANGELOG_FORMAT.date(updated, `long`) })}
             </p>
             {lead ?? (
               <Notice title={en.t(`LegalPage.noticeTitle`)}>

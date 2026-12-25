@@ -8,9 +8,13 @@
 # pull request and a tag skip `e2e-full`.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead, and neither this workflow
-# nor ci.yml. The filter below is ci.yml's (the top of ci.yml says how it works): a title edit that
-# drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on `pull_request` has a
-# twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
+# nor ci.yml.
+#
+# In spy4x/seed itself, a pull request's `browser`, `lighthouse` and `e2e-smoke` run on GitHub
+# instead (.github/workflows/browser.yml, which reads their `path` lists here). A product built on
+# Seed runs them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title
+# edit that drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on
+# `pull_request` has a twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
 # `ci/woodpecker/pr/ci-browser`, so a commit pushed while the title starts with `[WIP]` cannot
 # merge.
 #
@@ -48,21 +52,25 @@ when:
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting.
+# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
+# match general `lane=*` agents, and tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 variables:
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
-  # `deno task e2e:local` runs (infra/scripts/e2e-local*, heavy.sh) and those it starts (the
-  # migration, the web push keys, the run's own database), the manifests, the lockfile and this
-  # file. A pull request that changes none of them (a backup script, a guide) skips `e2e-smoke`.
+  # `deno task e2e:local` runs (infra/scripts/e2e-local*, close-fds.sh, heavy.sh) and those it
+  # starts (the migration, the web push keys, the run's own database), the manifests, the lockfile
+  # and this file. A pull request that changes none of them (a backup script, a guide) skips
+  # `e2e-smoke`.
   - &smoke_paths
     - apps/**
     - libs/**
     - i18n/**
     - e2e/**
     - infra/scripts/e2e-local*
+    - infra/scripts/close-fds.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
@@ -72,9 +80,10 @@ variables:
     - deno.lock
     - package.json
     - .woodpecker/ci-browser.yml
-  # The same for `browser`, without `e2e-local*`, plus the guides in docs/*.md: the website renders
-  # them and e2e/mpa/docs.mpa.ts tests them (a phone-width table, headings, links, code blocks),
-  # and the home page's demo video in media/demo/, which e2e/mpa/features.mpa.ts requests.
+  # The same for `browser`, of `e2e-local*` only the reclaim library its two scripts source, plus
+  # the guides in docs/*.md: the website renders them and e2e/mpa/docs.mpa.ts tests them (a
+  # phone-width table, headings, links, code blocks), and the home page's demo video in
+  # media/demo/, which e2e/mpa/features.mpa.ts requests.
   - &browser_paths
     - apps/**
     - libs/**
@@ -82,6 +91,8 @@ variables:
     - e2e/**
     - docs/*.md
     - media/demo/**
+    - infra/scripts/e2e-local-reclaim.sh
+    - infra/scripts/close-fds.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
@@ -97,8 +108,11 @@ variables:
   - &browser_when
     - event: pull_request
       path: *browser_paths
+      # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
+      evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     - event: pull_request_metadata
       path: *browser_paths
+      evaluate: *not_on_github
     - event: cron
     - event: tag
 
@@ -142,7 +156,7 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       - deno --version
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
       # Postgres first runs a temporary server that listens on a unix socket only, so a TCP
       # connection means the real one is up (docs/handoff.md, trap 3). Valkey has no such phase.
       - |
@@ -183,7 +197,9 @@ steps:
     # machine. ci.yml's steps run in another workflow and may still share the host with it. Reuse
     # the browser build in this checkout when that step ran. Wait for the host's 1-minute load to
     # fall below its thread count, up to 8 minutes for a full run and 3 for a pull request's quick
-    # run. Measure either way and print the load at the end (spy4x/seed#1702, spy4x/seed#1710).
+    # run. Measure either way and print the load at the end and its peak (spy4x/seed#1702). When
+    # only performance failed and the host was busy, wait again and measure the failed pages once
+    # more; that result decides (spy4x/seed#1710, spy4x/seed#2533).
     # A pull request measures only the pages in apps/mpa/lighthouse/quick.ts, one run each
     # (`LIGHTHOUSE_PAGES=quick`, spy4x/seed#876), against the same scores: 1.3 minutes in its first
     # run (spy4x/seed#877). The nightly run and a tag measure every page three times, which took a
@@ -197,11 +213,14 @@ steps:
     # pushes only, and runs the step when the forge lists no changed file.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
+      # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
       - event: pull_request
+        evaluate: *not_on_github
         path: &lighthouse_paths
           - apps/mpa/**
           - libs/ui/**
           - libs/domain/**
+          - libs/platform/oauth-paths.ts
           - libs/server/auth/demo-accounts.ts
           - libs/server/auth/picture-state.ts
           - libs/server/blog/**
@@ -222,11 +241,12 @@ steps:
           - .woodpecker/ci-browser.yml
       - event: pull_request_metadata
         path: *lighthouse_paths
+        evaluate: *not_on_github
       - event: cron
       - event: tag
     commands:
       - deno --version
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
       - test -f apps/mpa/dist/server.js || deno task mpa:build
       # The commands share one shell, so the variable reaches the next one.
       - case "$${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac
@@ -257,8 +277,10 @@ steps:
     when:
       - event: pull_request
         path: *smoke_paths
+        evaluate: *not_on_github
       - event: pull_request_metadata
         path: *smoke_paths
+        evaluate: *not_on_github
       - event: tag
     environment:
       DB_HOST: postgres
@@ -279,7 +301,8 @@ steps:
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       # Playwright stops after three failed tests. When sign-in itself is broken every test fails,
       # each after 30 s, and the step would otherwise run into the script's limit of 25 minutes.
-      - deno task e2e:local --smoke --max-failures=3
+      # Two workers run two spec files at once; the tests within a file stay in order.
+      - deno task e2e:local --smoke --workers=2 --max-failures=3
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
     # for both. They share the checkout and nothing else that clashes: the script keeps the web
     # push keys in a scratch folder of its own (`VAPID_KEYS_PATH`) and its Playwright output under
@@ -317,7 +340,9 @@ steps:
       # offline pass after this one take up to 8 (that pass has its own 5-minute deadline,
       # `E2E_OFFLINE_TIMEOUT`, at its default), so a run to this deadline ends by about minute 81.
       # On a busy host Lighthouse first waits up to 8 minutes for it to calm down (#1702), so such
-      # a run ends by about minute 89, inside the 90 minutes below. A longer wait does not fit.
+      # a run ends by about minute 89, inside the 90 minutes below. A second Lighthouse measurement
+      # (#2533) comes on top: a suite that then reaches this deadline is killed without its report.
+      # It runs only after a failed first one, which used to skip this step.
       # The repository's Woodpecker timeout, set on the CI server rather than in this file, is 90
       # minutes (#751). A product built on Seed that takes this value needs the same timeout.
       E2E_LOCAL_TIMEOUT: "3000"

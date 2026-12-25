@@ -19,5 +19,6 @@ export const READ_KEYS = {
   overviewWidget: (groupId: string, widgetId: string) => `overview:${groupId}:${widgetId}`,
   billing: (groupId: string) => `billing:${groupId}`,
   apiTokens: "api-tokens",
+  appCredentials: "app-credentials",
   devices: "devices",
 } as const

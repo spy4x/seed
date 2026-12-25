@@ -2,11 +2,11 @@ import { signal, useSignal } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { canWrite } from "@domain/groups"
-import { type NoteDialog, NoteEditorScreen } from "@ui/note-editor-screen.tsx"
-import { ATTACH_BUTTON_ID } from "@ui/record-attachments.tsx"
+import { type NoteDialog, NoteEditorScreen } from "@ui/notes/note-editor-screen.tsx"
+import { ATTACH_BUTTON_ID } from "@ui/shell/record-attachments.tsx"
 import { noteAttachmentsStore } from "../state/attachments.ts"
-import { moveTargetsOf } from "@ui/notes-screen.tsx"
-import { NOTE_PATHS } from "@ui/progressive.tsx"
+import { moveTargetsOf } from "@ui/notes/notes-screen.tsx"
+import { NOTE_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { membersStore } from "../state/members.ts"
@@ -24,11 +24,12 @@ import { personName } from "./note-people.ts"
 import { movedToast } from "./note-toasts.ts"
 import { afterPalette, clickAfterPalette } from "./palette-attach.ts"
 import { copyNoteLink, duplicateNote, offeredNoteActions } from "./note-actions.ts"
+import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
 import type { NotePageActions } from "./shortcuts.ts"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { useAppText } from "@ui/i18n.ts"
-import { messageText } from "@ui/message.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { messageText } from "@ui/shell/message.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** The palette's commands of the open note page, those it offers now; `null` on any other page. */
@@ -52,8 +53,15 @@ function openDownload(url: string, type: string): void {
  * selects it through the group store's own command, and the note then opens. Any other note is
  * "not found", whether it does not exist or sits in a group the person is not in. Leaving with
  * unsaved text, or with a file not uploaded yet, asks first.
+ *
+ * A plan whose file or storage cap is 0 gets no "Attach files" and no palette command to attach;
+ * files already on the note stay listed. One whose note cap is 0 gets no Duplicate. The create page
+ * of a group at its note cap says so before anything is typed. `planSources` is where that plan is
+ * read, which tests replace.
  */
-export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
+export function NoteEditorView(
+  { noteId = null, planSources }: { noteId?: string | null; planSources?: PlanRefusalSources },
+) {
   const [, navigate] = useLocation()
   const t = useAppText()
   const store = notesStore
@@ -113,13 +121,18 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   // The palette offers what the page offers: a reader of a note can only copy its link.
   const shownId = editing?.id ?? null
   const canMove = moveTargets.length > 0
+  const refused = usePlanRefusals(groupId, planSources)
+  const canAttach = !refused.attachments
+  const newNote = !refused.notes
+  const full = useNoteCapRefusal(creating && writable ? groupId : null, undefined, planSources)
   useEffect(() => {
     noteEditorPageActions.value = offeredNoteActions({
       canWrite: writable,
       noteOpen: shownId !== null && saved !== undefined,
       creating,
       canMove,
-      files: filesOn(),
+      files: filesOn() && canAttach,
+      newNote,
     }, {
       // Focus lands on the button too, so the person is there once the chooser closes.
       attach: () => clickAfterPalette(document, document.getElementById(ATTACH_BUTTON_ID)),
@@ -140,7 +153,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
       move: () => openDialog(`move`),
     })
     return () => noteEditorPageActions.value = null
-  }, [writable, creating, canMove, shownId, saved, membership?.name, t])
+  }, [writable, creating, canMove, canAttach, newNote, shownId, saved, membership?.name, t])
   // A route change focuses the loading page's heading, which the note's own heading then replaces,
   // leaving focus on the page body. Once the note shows, lost focus goes to its heading.
   const wasLoading = useRef(loading)
@@ -191,6 +204,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
           usage: attachments.usage.value,
           refusals: attachments.refusals.value,
           plan: attachments.plan.value,
+          canAttach,
           announcement: attachments.announcement.value,
           onAdd: attachments.add,
           onCancel: attachments.cancel,
@@ -214,6 +228,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
           else store.draft.value = next
         }}
         errors={{ title: errors.title, form: errors.form ?? listError, plan: errors.plan }}
+        full={full}
         saving={creating ? store.creating.value : store.saving.value}
         onSave={async () => {
           if (creating) {

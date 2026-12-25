@@ -58,8 +58,9 @@ export async function waitForQuietHost(deps: QuietHostDeps): Promise<QuietHostRe
 }
 
 // `deno run --allow-sys=loadavg quiet.ts <deadline in seconds>`: run.sh waits here before every
-// run, 480 seconds before the full run and 180 before a pull request's quick run. Exits 0 after
-// the wait, whatever the load; a missing or non-positive deadline is a mistake in run.sh and throws.
+// run, 480 seconds before the full run and 180 before a pull request's quick run (a second
+// measurement waits in measure.ts). Exits 0 after the wait, whatever the load; a missing or
+// non-positive deadline is a mistake in run.sh and throws.
 if (import.meta.main) {
   const deadlineSeconds = Number(Deno.args[0])
   if (!(deadlineSeconds > 0)) {

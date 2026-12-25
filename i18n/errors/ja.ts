@@ -166,6 +166,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "この記事はすでに公開されています。",
   "Reason.NOT_AUTOMATIC":
     "このチャンネルは自動で投稿しません。先に「自動で投稿する」をオンにしてください。",
+  "Reason.NOT_READABLE": "このチャンネルの数値は読み取れません。",
   "Reason.NOT_PUBLISHED": "まだ公開されていません。",
   "Reason.NOT_SCHEDULED": "この記事は予約されていません。",
   "Reason.NO_SUBSCRIPTION": "このグループにはサブスクリプションがありません。",
@@ -212,11 +213,14 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "このトークンはすでに無効にされています。",
   "Reason.TOKEN_INVALID": "このトークンは存在しないか、取り消されたか、期限切れです。",
   "Reason.TOKEN_NOT_FOUND": "このトークンはもう存在しません。",
+  "Reason.CREDENTIALS_NOT_FOUND": "この認証情報はもう存在しません。",
   "Reason.TOKEN_SCOPE": "このトークンにはこの操作の権限がありません。",
   "Reason.TOO_MANY": "上限に達しています。先に1つ削除してください。",
   "Reason.TOO_MANY_CHANNELS": "これ以上チャンネルを追加できません。先に1つ削除してください。",
   "Reason.TOO_MANY_LINKS": "これ以上リンクを追加できません。先に1つ外してください。",
   "Reason.TOO_MANY_TOKENS": "これ以上トークンを追加できません。先に1つ取り消してください。",
+  "Reason.TOO_MANY_CREDENTIALS":
+    "これ以上認証情報を追加できません。先に不要なものを削除してください。",
   "Reason.TOO_SOON": "前回のリクエストから1日経っていません。明日もう一度お試しください。",
   "Reason.FILES_OFF":
     "このサーバーではファイル機能が設定されていないため、アップロードもダウンロードもできません。",

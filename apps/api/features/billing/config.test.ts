@@ -118,6 +118,7 @@ describe("billing configuration", () => {
         provider: configured.provider,
         webAppUrl: "https://app.example.com",
         log: () => {},
+        countNotes: () => Promise.resolve(0),
         ...billingSettingsOf(configured),
       })
       const actor = { userId: 1 } as BillingGetQuery["data"]["actor"]

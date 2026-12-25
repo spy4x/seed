@@ -3,7 +3,8 @@
  * Holds every Deno version pin of the repository to `DENO_VERSION` in `infra/envs/.env.example`.
  *
  * A pin is an `image: denoland/deno:X`, a `FROM …denoland/deno:alpine-X@sha256:…`, a
- * `releases/download/vX` URL, an `ARG DENO_VERSION=X` and a `DENO_VERSION:-X` default. A bump
+ * `releases/download/vX` URL, an `ARG DENO_VERSION=X`, a `DENO_VERSION:-X` default and a
+ * `deno-version: vX` of setup-deno. A bump
  * changes `.env.example` first, then every line this test names. It does not check the digest
  * after `@sha256:`: refresh that by hand ([docs/woodpecker-ci-setup.md](../docs/woodpecker-ci-setup.md)).
  * Tests and the blog's posts are left out: their versions are fixtures and prose.
@@ -15,7 +16,7 @@ const ROOT = fromFileUrl(new URL("../", import.meta.url))
 const VERSION = String.raw`\d+\.\d+\.\d+`
 const PIN = new RegExp(
   `denoland/deno:(?:alpine-)?(${VERSION})|DENO_VERSION(?:=|:-)(${VERSION})|` +
-    `denoland/deno/releases/download/v(${VERSION})`,
+    `denoland/deno/releases/download/v(${VERSION})|deno-version: v(${VERSION})`,
   `g`,
 )
 
@@ -25,7 +26,10 @@ export function pinsOf(grepOutput: string): { where: string; version: string }[]
   for (const line of grepOutput.split(`\n`)) {
     const [path, number, ...rest] = line.split(`:`)
     for (const match of rest.join(`:`).matchAll(PIN)) {
-      pins.push({ where: `${path}:${number}`, version: match[1] ?? match[2] ?? match[3] })
+      pins.push({
+        where: `${path}:${number}`,
+        version: match[1] ?? match[2] ?? match[3] ?? match[4],
+      })
     }
   }
   return pins
@@ -42,7 +46,7 @@ async function trackedPinLines(): Promise<string> {
     args: [
       `grep`,
       `-nE`,
-      `denoland/deno:(alpine-)?[0-9]|DENO_VERSION(=|:-)[0-9]|denoland/deno/releases/download/v[0-9]`,
+      `denoland/deno:(alpine-)?[0-9]|DENO_VERSION(=|:-)[0-9]|denoland/deno/releases/download/v[0-9]|deno-version: v[0-9]`,
       `--`,
       `:!deno.lock`,
       `:!*.age`,
@@ -83,6 +87,7 @@ Deno.test(`a pin of each kind is read and compared`, () => {
     "an alpine FROM":
       `apps/api/dockerfile.node:9:FROM docker.io/denoland/deno:alpine-2.9.6@sha256:ab AS build`,
     "a shell default": `e2e/spa/run.sh:43:DENO_VERSION=\${DENO_VERSION:-2.9.6}`,
+    "a setup-deno input": `.github/workflows/browser.yml:40:          deno-version: v2.9.6`,
   }
   for (const [kind, line] of Object.entries(kinds)) {
     expect(drifted(line, `2.9.7`), kind).toEqual([

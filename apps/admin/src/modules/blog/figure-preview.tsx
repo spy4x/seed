@@ -6,7 +6,7 @@ import {
   type BlogProblem,
   checkBlogFigure,
 } from "@domain/blog"
-import type { BlogPreview, BlogPreviewPart } from "@ui/admin-blog-editor.tsx"
+import type { BlogPreview, BlogPreviewPart } from "@ui/admin/blog-editor.tsx"
 import siteEn from "@i18n/site/en.ts"
 import {
   figureMessages,

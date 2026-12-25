@@ -4,6 +4,8 @@
  * runner (`infra/scripts/e2e-local.sh`):
  * - `test-local.sh` reads only the first `POSTGRES_IMAGE` line from `compose.shared.yml`, even
  *   though both the `db` and `backup` services name it;
+ * - `test-local.sh` hands the container copies anyone can read, whatever the umask, leaves the
+ *   checkout's modes alone and removes its staging folder, also when the build fails;
  * - `e2e-local.sh` picks all spare ports through `e2e-local-ports.ts` in one call, matching the
  *   number of port variables it reads, and only after the containers have started so their
  *   published ports are already held;
@@ -76,6 +78,86 @@ Deno.test(`infra/backup/test-local.sh passes one single-line POSTGRES_IMAGE to b
   }
 })
 
+/** The files `test-local.sh` hands to the container; it only copies them, so stand-ins do. */
+const HANDED = [`infra/backup/restore.test.sh`, `libs/server/db/schema.sql`]
+
+/**
+ * Runs a copy of `test-local.sh` under `umask 077`, from a checkout in `dir` whose files are all
+ * mode 600, against a fake engine that runs `engineBody`. The paths hold a space on purpose.
+ */
+async function runBackupScript(dir: string, engineBody: string) {
+  const repo = `${dir}/a checkout`
+  const tmp = `${dir}/a tmp`
+  await Deno.mkdir(tmp)
+  const real = [
+    `infra/backup/test-local.sh`,
+    `infra/compose/compose.shared.yml`,
+    `infra/scripts/close-fds.sh`,
+    `infra/scripts/e2e-local-reclaim.sh`,
+  ]
+  for (const path of [...real, ...HANDED]) {
+    const copy = `${repo}/${path}`
+    await Deno.mkdir(copy.slice(0, copy.lastIndexOf(`/`)), { recursive: true })
+    await Deno.writeTextFile(
+      copy,
+      HANDED.includes(path) ? `stand-in for ${path}\n` : await read(path),
+    )
+    await Deno.chmod(copy, 0o600)
+  }
+  const fakeEngine = `${dir}/fake-engine.sh`
+  await Deno.writeTextFile(fakeEngine, `#!/usr/bin/env bash\n${engineBody}\n`)
+  await Deno.chmod(fakeEngine, 0o755)
+
+  const result = await new Deno.Command(`bash`, {
+    args: [`-c`, `umask 077; exec bash "$0"`, `${repo}/infra/backup/test-local.sh`],
+    clearEnv: true,
+    env: { PATH: `/usr/bin:/bin`, CONTAINER_PROVIDER: fakeEngine, TMPDIR: tmp },
+  }).output()
+  const leftInTmp = (await Array.fromAsync(Deno.readDir(tmp))).map((entry) => entry.name)
+  return { repo, code: result.code, stderr: new TextDecoder().decode(result.stderr), leftInTmp }
+}
+
+Deno.test(`infra/backup/test-local.sh hands the container files anyone can read under umask 077 and leaves the checkout's modes alone (#1527)`, async () => {
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    // `cp -p` keeps the handed-over file's mode, as the engine's own `cp` does.
+    const { repo, code, stderr, leftInTmp } = await runBackupScript(
+      dir,
+      `printf '%s\\0' "$@" >> "${logPath}"; printf '\\x1e' >> "${logPath}"\n` +
+        `[ "$1" != cp ] || cp -p "$2" "${dir}/handed-\${3##*/}"`,
+    )
+    expect({ code, stderr }).toEqual({ code: 0, stderr: `` })
+
+    const copies = parseCalls(await Deno.readTextFile(logPath)).filter((args) => args[0] === `cp`)
+    expect(copies.map((args) => args[2].replace(/^.*-run:/, `run:`))).toEqual([
+      `run:/tmp/restore.test.sh`,
+      `run:/tmp/schema.sql`,
+    ])
+    for (const source of HANDED) {
+      const name = source.slice(source.lastIndexOf(`/`) + 1)
+      const handed = `${dir}/handed-${name}`
+      expect({ name, othersRead: (await Deno.stat(handed)).mode! & 0o004 })
+        .toEqual({ name, othersRead: 0o004 })
+      expect(await Deno.readTextFile(handed)).toBe(`stand-in for ${source}\n`)
+      expect((await Deno.stat(`${repo}/${source}`)).mode! & 0o777).toBe(0o600)
+    }
+    expect(leftInTmp).toEqual([])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`infra/backup/test-local.sh leaves no staging folder behind when the build fails (#1527)`, async () => {
+  const dir = await tempDir()
+  try {
+    const { code, leftInTmp } = await runBackupScript(dir, `[ "$1" != build ] || exit 3`)
+    expect({ code, leftInTmp }).toEqual({ code: 3, leftInTmp: [] })
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
 Deno.test(`infra/scripts/e2e-local.sh keeps both databases in bounded memory and removes them when readiness fails`, async () => {
   const dir = await tempDir()
   try {
@@ -129,7 +211,7 @@ Deno.test(`run-throwaway.sh keeps both databases in bounded memory`, async () =>
   try {
     const logPath = `${dir}/engine.log`
     const fakeEngine = `${dir}/fake-engine.sh`
-    // Logs every call. Only `exec`, the readiness check, fails, so no test runs.
+    // Logs every call. Only `exec`, the readiness check, fails, so the command never runs.
     await Deno.writeTextFile(
       fakeEngine,
       `#!/usr/bin/env bash\nprintf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n[ "$1" != exec ]\n`,
@@ -137,7 +219,7 @@ Deno.test(`run-throwaway.sh keeps both databases in bounded memory`, async () =>
     await Deno.chmod(fakeEngine, 0o755)
 
     const result = await new Deno.Command(`bash`, {
-      args: [fromFileUrl(new URL(`tests/integration/run-throwaway.sh`, ROOT))],
+      args: [fromFileUrl(new URL(`tests/integration/run-throwaway.sh`, ROOT)), `true`],
       clearEnv: true,
       env: { PATH: `/usr/bin:/bin`, CONTAINER_PROVIDER: fakeEngine },
     }).output()

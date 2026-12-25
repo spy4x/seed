@@ -112,6 +112,7 @@ function stack(
       promotionCodes,
       tax,
       referrals: false,
+      countNotes: () => Promise.reject(new Error("no note cap is read here")),
       now: () => NOW,
       products: PRODUCTS,
     }),

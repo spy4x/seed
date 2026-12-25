@@ -3,7 +3,7 @@ import { RealtimeRequestError } from "@spy4x/realtime"
 import type { RetryOptions } from "@spy4x/realtime/calls"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { feedbackPage, type FeedbackSendRequest } from "@domain/feedback"
-import type { FeedbackErrors } from "@ui/feedback-dialog.tsx"
+import type { FeedbackErrors } from "@ui/shell/feedback-dialog.tsx"
 import { callCommand } from "../modules.ts"
 
 /** What the feedback store needs: the `feedback.send` call and a fresh idempotency key. */

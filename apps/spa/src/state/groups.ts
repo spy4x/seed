@@ -30,8 +30,8 @@ import {
   EMPTY_GROUP_DRAFT,
   type GroupDraft,
   type GroupEditorErrors,
-} from "@ui/group-editor-screen.tsx"
-import type { Message } from "@ui/message.ts"
+} from "@ui/groups/group-editor-screen.tsx"
+import type { Message } from "@ui/shell/message.ts"
 import { describeMessage } from "../i18n.ts"
 import { preferencesState } from "./preferences.ts"
 

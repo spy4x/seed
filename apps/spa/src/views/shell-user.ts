@@ -1,5 +1,5 @@
 import { pictureUrl, shownPictureId } from "@domain/identity"
-import type { FrameUser } from "@ui/frame.tsx"
+import type { FrameUser } from "@ui/shell/frame.tsx"
 import type { SessionUser } from "../state/session.ts"
 
 /**

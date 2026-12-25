@@ -3,10 +3,11 @@ import { expect } from "@std/expect"
 import { parse } from "@std/jsonc"
 
 Deno.test("check:all checks each root once and keeps standalone test grants", async () => {
-  const { tasks, exclude, test } = parse(await Deno.readTextFile("deno.jsonc")) as {
+  const { tasks, exclude, test, imports } = parse(await Deno.readTextFile("deno.jsonc")) as {
     tasks: Record<string, { command: string }>
     exclude: string[]
     test: object
+    imports: Record<string, string>
   }
   const file = "i18n/sample.test.ts"
   const cwd = await Deno.makeTempDir()
@@ -23,13 +24,16 @@ Deno.test("check:all checks each root once and keeps standalone test grants", as
       "tests",
     ]
     for (const root of roots) await Deno.mkdir(`${cwd}/${root}`, { recursive: true })
-    for (const name of ["type-check.ts", "skipped-paths.ts", "test.ts"]) {
+    const scripts = ["type-check.ts", "skipped-paths.ts", "test.ts", "test-stopped.ts"]
+    for (const name of [...scripts, "test-failures.ts", "check.ts"]) {
       await Deno.copyFile(`infra/scripts/${name}`, `${cwd}/infra/scripts/${name}`)
     }
-    // Exercise the real check dependencies on a single test, without starting the full suite.
+    // Exercise the real check:all steps on a single test, without starting the full suite.
     tasks.test.command += ` ${file}`
     tasks["lint:check"].command = tasks["fmt:check"].command = "true"
-    await Deno.writeTextFile(`${cwd}/deno.json`, JSON.stringify({ tasks, exclude, test }))
+    // The copy has no lockfile, which is what lets the repository use a version released today.
+    const config = { tasks, exclude, test, imports, minimumDependencyAge: "0" }
+    await Deno.writeTextFile(`${cwd}/deno.json`, JSON.stringify(config))
     const run = async (task: string) => {
       const { success, stdout, stderr } = await new Deno.Command("deno", {
         cwd,

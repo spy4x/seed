@@ -32,6 +32,7 @@ import {
   SUBSCRIBERS,
   withSchema,
 } from "./demo.ts"
+import { approveOAuthClient } from "./oauth-approval.ts"
 
 /** The public demo's wipe and reset (docs/demo.md), against a real Postgres. */
 
@@ -249,13 +250,15 @@ Deno.test("the reset wipes, seeds again and schedules the nightly cleanup", asyn
     expect(await isDemoSeeded(sql, new Date("2026-10-21T12:00:00Z"))).toBe(false)
     expect(await sql`SELECT 1 FROM users WHERE role >= ${UserRole.OPERATOR}`).toHaveLength(0)
 
-    await signUpVisitor(sql, "visitor@example.net")
-    await sql`
-      INSERT INTO mcp_oauth (kind, key, payload, expires_at)
-      VALUES ('revoked', ${uuidV7()}, '', ${Date.now() + 3_600_000})
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const [{ groupId }] = await sql<{ groupId: string }[]>`
+      SELECT group_id FROM group_members WHERE user_id = ${userId}
     `
+    // What a visitor who let an assistant in leaves: the approval, and its grant and tokens.
+    const { id } = await approveOAuthClient(sql, { userId, groupId })
     await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
 
+    expect(await sql`SELECT 1 FROM api_tokens WHERE id = ${id}`).toHaveLength(0)
     expect(await sql`SELECT 1 FROM mcp_oauth`).toHaveLength(0)
     expect(await count(sql)).toEqual(first)
     const cleanup = await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}`

@@ -29,6 +29,7 @@ interface ComposeService {
   environment?: string[]
   ports?: unknown[]
   cap_drop?: string[]
+  user?: string
   read_only?: boolean
   security_opt?: string[]
   volumes?: (string | { source?: string })[]
@@ -194,6 +195,27 @@ Deno.test("every config file a service mounts from infra/configs is in the repos
       stat.isFile,
       `Every config file a service mounts from infra/configs is tracked (tests/compose-monitoring.test.ts); commit ${source} as a file, or drop its mount.`,
     ).toBe(true)
+  }
+})
+
+Deno.test("a service that root cannot serve reads its mounted config as the checkout's user", async () => {
+  const dev = await services(`compose.dev.yml`)
+  // Under umask 077 a checked-out file is its owner's alone, so root without capabilities and any
+  // other user cannot read it. vapid.json is left out: it is a generated secret, owner-only by
+  // design, not a file of the checkout.
+  const readers = Object.entries(await services()).filter(([, service]) => {
+    const mountsConfig = (service.volumes ?? [])
+      .map((volume) => typeof volume === `string` ? volume.split(`:`)[0] : volume.source ?? ``)
+      .some((source) => source.startsWith(CONFIGS_PREFIX) && !source.endsWith(`/vapid.json`))
+    const notRoot = service.user !== undefined && !/^(0|root)(:|$)/.test(service.user)
+    return mountsConfig && (service.cap_drop?.includes(`ALL`) || notRoot)
+  }).map(([name]) => name)
+  expect(readers.sort()).toEqual([`errors`, `errors-db`, `garage`, `vector`])
+  for (const name of readers) {
+    expect(
+      dev[name]?.user,
+      `A service that drops all capabilities or runs as another user reads a file from infra/configs only as its owner (tests/compose-monitoring.test.ts); give ${name} in compose.dev.yml user: "\${DEV_USER:-1000:1000}".`,
+    ).toBe(`\${DEV_USER:-1000:1000}`)
   }
 })
 
