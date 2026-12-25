@@ -7,20 +7,20 @@ const read = (name: string) =>
   Deno.readTextFile(fromFileUrl(new URL(`../../.woodpecker/${name}`, import.meta.url)))
 const WORKFLOWS = [await read(`ci-browser.yml`), await read(`ci.yml`)] as const
 
-const ALL = { pages: true, smoke: true, integration: true, runtimes: true }
+const ALL = { lighthouse: true, pages: true, smoke: true, integration: true, runtimes: true }
 
 Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file matches`, () => {
-  const cases: [string, boolean, boolean, boolean, boolean][] = [
-    [`libs/ui/a.tsx`, true, true, true, true],
-    [`apps/spa/a.tsx`, true, true, true, false],
-    [`docs/capacity.md`, true, false, false, false],
-    [`infra/scripts/e2e-local.sh`, false, true, true, true],
-    [`infra/backup/backup.sh`, false, false, true, false],
-    [`README.md`, false, false, false, false],
+  const cases: [string, boolean, boolean, boolean, boolean, boolean][] = [
+    [`libs/ui/a.tsx`, true, true, true, true, true],
+    [`apps/spa/a.tsx`, false, true, true, true, false],
+    [`docs/capacity.md`, true, true, false, false, false],
+    [`infra/scripts/e2e-local.sh`, false, false, true, true, true],
+    [`infra/backup/backup.sh`, false, false, false, true, false],
+    [`README.md`, false, false, false, false, false],
   ]
-  for (const [file, pages, smoke, integration, runtimes] of cases) {
+  for (const [file, lighthouse, pages, smoke, integration, runtimes] of cases) {
     expect({ file, ...plan(...WORKFLOWS, [file]) })
-      .toEqual({ file, pages, smoke, integration, runtimes })
+      .toEqual({ file, lighthouse, pages, smoke, integration, runtimes })
   }
   expect(plan(...WORKFLOWS, [])).toEqual(ALL)
 })

@@ -17,8 +17,8 @@
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
  * - `--runs-all` as the first argument: reads paths from stdin, one per line, and prints the first
  *   that runs every test (`runsAll`), or nothing. The pre-push hook asks this way.
- * - On a Woodpecker pull request or with `--changed` locally, eligible groups run only tests
- *   whose imports reach a change (`relatedFlags` below).
+ * - On a pull request in CI or with `--changed` locally, eligible groups run only tests whose
+ *   imports reach a change (`relatedFlags` below).
  */
 
 import { ANSI, BLOCK_START, DEADLINE_MS, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
@@ -460,7 +460,8 @@ const PULL_REQUEST_EVENTS = [`pull_request`, `pull_request_metadata`]
  * Limit eligible groups to tests whose imports reach a change. Locally, opt in with `--changed`.
  * Git status includes staged and unstaged edits, plus new files that a diff against HEAD misses.
  *
- * The secrets step deepens the checkout and fetches the target before either test job.
+ * CI fetches the target branch and the history back to it before either test job: on Woodpecker
+ * the secrets step does, on GitHub the checkout.
  * Diff from the merge base so a newer change on the target alone cannot trigger every test.
  * A missing base fails the run instead of silently changing coverage.
  */

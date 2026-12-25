@@ -40,12 +40,12 @@ Deno.test("a pull request or title edit that changes only files the browser step
   }
 })
 
-Deno.test("in Seed's repository Woodpecker leaves a pull request's browser and e2e-smoke to GitHub, and in a product it runs them", async () => {
+Deno.test("in Seed's repository Woodpecker leaves a pull request's browser steps to GitHub, and in a product it runs them", async () => {
   const steps = await browserSteps()
   const file = `apps/mpa/a.ts`
   for (const event of [`pull_request`, `pull_request_metadata`]) {
     expect(stages({ steps }, event, `main`, [file], GITHUB_BROWSER_REPO).flat().sort())
-      .toEqual([`lighthouse`, `ready`])
+      .toEqual([`ready`])
     expect(stages({ steps }, event, `main`, [file]).flat().sort())
       .toEqual([`browser`, `e2e-smoke`, `lighthouse`, `ready`])
   }

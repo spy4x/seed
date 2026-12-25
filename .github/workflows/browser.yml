@@ -1,11 +1,11 @@
-# `browser`, `e2e-smoke`, `integration` and `runtimes` of a pull request in spy4x/seed, on GitHub's
-# machines. They are the steps of those names in .woodpecker/ci-browser.yml (the first two) and
-# .woodpecker/ci.yml, which skip them there and run them for tags and for every product. The
-# nightly run there has `browser`, `integration`, `runtimes` and, for `e2e-smoke`, the whole browser
-# suite (docs/woodpecker-ci-setup.md, "Pull request steps on GitHub").
-# tests/github-browser-workflow.test.ts keeps the two in step. infra/scripts/browser-plan.ts picks
-# the jobs from the changed files. `browser` is the one check that stands for them all, and keeps
-# that name because branch protection requires it.
+# `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and `runtimes` of a pull request in
+# spy4x/seed, on GitHub's machines. They are the steps of those names in
+# .woodpecker/ci-browser.yml (`lighthouse`, `browser`, `e2e-smoke`) and .woodpecker/ci.yml, which
+# skip them there and run them for tags and for every product. The nightly run there has each of
+# them, and for `e2e-smoke` the whole browser suite (docs/woodpecker-ci-setup.md, "Pull request
+# steps on GitHub"). tests/github-browser-workflow.test.ts keeps the two in step. `check` always
+# runs; infra/scripts/browser-plan.ts picks the other jobs from the changed files. `browser` is the
+# one check that stands for them all, and keeps that name because branch protection requires it.
 #
 # A newer run of this workflow on the same commit replaces the older one in the merge tools, so only
 # a push may start one: add no `types`, or a title or body edit would start a run too.
@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      lighthouse: ${{ steps.plan.outputs.lighthouse }}
       pages: ${{ steps.plan.outputs.pages }}
       smoke: ${{ steps.plan.outputs.smoke }}
       integration: ${{ steps.plan.outputs.integration }}
@@ -43,6 +44,50 @@ jobs:
         run: >-
           deno run --node-modules-dir=none --allow-read=.woodpecker --allow-run=git
           --allow-env=GITHUB_OUTPUT --allow-write="$GITHUB_OUTPUT" infra/scripts/browser-plan.ts
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    env:
+      # Woodpecker sets these two: `test:runtime` then runs only the test files whose imports reach
+      # a change, where it can tell.
+      CI_PIPELINE_EVENT: pull_request
+      CI_COMMIT_TARGET_BRANCH: main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The test selection diffs from the merge base with origin/main, and
+          # tests/migration-names.test.ts reads main's migration names from origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      # The job runs as another user than the checkout's owner, so git would refuse it.
+      - run: git config --global --add safe.directory "$PWD"
+      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
+      - run: deno task check
+
+  lighthouse:
+    needs: changes
+    if: needs.changes.outputs.lighthouse == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    env:
+      CI_PIPELINE_EVENT: pull_request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: deno --version
+      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: test -f apps/mpa/dist/server.js || deno task mpa:build
+      # One step, so the variable reaches the task.
+      - run: |
+          case "${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac
+          deno task lighthouse
 
   browser-pages:
     needs: changes
@@ -239,13 +284,16 @@ jobs:
   # The check branch protection requires. It runs whatever happened before it: a skipped job would
   # count as passed there.
   browser:
-    needs: [changes, browser-pages, e2e-smoke, integration, runtimes]
+    needs: [changes, check, lighthouse, browser-pages, e2e-smoke, integration, runtimes]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
           CHANGES: ${{ needs.changes.result }}
+          CHECK: ${{ needs.check.result }}
+          LIGHTHOUSE: ${{ needs.lighthouse.result }}
+          NEED_LIGHTHOUSE: ${{ needs.changes.outputs.lighthouse }}
           PAGES: ${{ needs.browser-pages.result }}
           SMOKE: ${{ needs.e2e-smoke.result }}
           NEED_PAGES: ${{ needs.changes.outputs.pages }}
@@ -255,8 +303,10 @@ jobs:
           NEED_INTEGRATION: ${{ needs.changes.outputs.integration }}
           NEED_RUNTIMES: ${{ needs.changes.outputs.runtimes }}
         run: |
-          echo "changes: $CHANGES, browser-pages: $PAGES, e2e-smoke: $SMOKE, integration: $INTEGRATION, runtimes: $RUNTIMES"
+          echo "changes: $CHANGES, check: $CHECK, lighthouse: $LIGHTHOUSE, browser-pages: $PAGES, e2e-smoke: $SMOKE, integration: $INTEGRATION, runtimes: $RUNTIMES"
           [ "$CHANGES" = success ] || exit 1
+          [ "$CHECK" = success ] || exit 1
+          [ "$LIGHTHOUSE" = success ] || { [ "$LIGHTHOUSE" = skipped ] && [ "$NEED_LIGHTHOUSE" = false ]; } || exit 1
           [ "$PAGES" = success ] || { [ "$PAGES" = skipped ] && [ "$NEED_PAGES" = false ]; } || exit 1
           [ "$SMOKE" = success ] || { [ "$SMOKE" = skipped ] && [ "$NEED_SMOKE" = false ]; } || exit 1
           [ "$INTEGRATION" = success ] || { [ "$INTEGRATION" = skipped ] && [ "$NEED_INTEGRATION" = false ]; } || exit 1

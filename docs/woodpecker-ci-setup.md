@@ -9,8 +9,9 @@ folder at the repository root as its own workflow and runs them at the same time
 checkout with its own services, with no setting to change in its web interface. Every product copied
 from the template gets the pipeline the moment its repository is activated in Woodpecker. They
 report `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` on a pull request, and branch
-protection requires both. In `spy4x/seed` itself, a pull request's `browser`, `e2e-smoke`,
-`integration` and `runtimes` run [on GitHub](#pull-request-steps-on-github).
+protection requires both. In `spy4x/seed` itself, a pull request's `check`, `lighthouse`,
+`browser`, `e2e-smoke`, `integration` and `runtimes` run
+[on GitHub](#pull-request-steps-on-github).
 
 `ci.yml` runs on every pull request, every push to `main` and every release tag `v<digit>*`.
 It also runs nightly on `main` (below). `ci-browser.yml` runs on each except pushes to `main`. A tag
@@ -25,10 +26,10 @@ A pull request opened before the split into two workflows reports no `ci/woodpec
 until it merges `main`, so it cannot merge before that.
 
 A pull request whose title starts with `[WIP]` runs `.woodpecker/wip.yml` instead: `install`,
-`check` and `secrets` only, copies of `ci.yml`'s steps, reported as `ci/woodpecker/pr/wip`. While
-the pull request changes no file, as with only the empty commit that claims an issue, it runs
-nothing (`on_empty: false`). Removing `[WIP]`
-from the title starts `ci.yml` and `ci-browser.yml` without a new push (Woodpecker's
+`check` and `secrets` only, copies of `ci.yml`'s steps, reported as `ci/woodpecker/pr/wip` (in
+`spy4x/seed`, `secrets` only). While the pull request changes no file, as with only the empty
+commit that claims an issue, it runs nothing (`on_empty: false`). Removing `[WIP]` from the title
+starts `ci.yml` and `ci-browser.yml` without a new push (Woodpecker's
 `pull_request_metadata` event with the reason `edited`), and every later push runs them too. A
 commit pushed while the title starts with `[WIP]` has neither `ci/woodpecker/pr/ci` nor
 `ci/woodpecker/pr/ci-browser`, which branch protection requires, so it cannot merge. Putting
@@ -56,8 +57,9 @@ image-base ── image-api, image-spa,
 android (Android app changes, main)
 ```
 
-The drawing shows every step. On a pull request of `spy4x/seed`, `integration`, `runtimes`,
-`browser` and `e2e-smoke` are [on GitHub](#pull-request-steps-on-github) instead.
+The drawing shows every step. On a pull request of `spy4x/seed`, `check`, `integration`,
+`runtimes`, `browser`, `lighthouse` and `e2e-smoke` are [on GitHub](#pull-request-steps-on-github)
+instead.
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
 request that changes no file of the website skips `lighthouse`. `ready` only echoes a line: a pull
@@ -357,19 +359,22 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
 
 ## Pull request steps on GitHub
 
-For a pull request of `spy4x/seed`, `browser`, `e2e-smoke`, `integration` and `runtimes` run in
-GitHub Actions (`.github/workflows/browser.yml`), free for a public repository, instead of
-Woodpecker: the pull request conditions of those steps in `ci-browser.yml` and `ci.yml` carry
-`CI_REPO != "spy4x/seed"`. `lighthouse`, `check`, `backup-restore`, `alert-rules`, tags and the
-nightly run stay on Woodpecker, and `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` still
-report.
+For a pull request of `spy4x/seed`, `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration`
+and `runtimes` run in GitHub Actions (`.github/workflows/browser.yml`), free for a public
+repository, instead of Woodpecker: the pull request conditions of those steps in `ci-browser.yml`
+and `ci.yml` carry `CI_REPO != "spy4x/seed"`. The secret scan (`secrets`), `backup-restore`,
+`alert-rules`, tags, pushes to `main` and the nightly run stay on Woodpecker, and
+`ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` still report. Those two statuses say
+nothing about `check` or `lighthouse`: the GitHub check `browser` does.
 
-The GitHub jobs `browser-pages`, `e2e-smoke`, `integration` and `runtimes` run the same commands in
-the same images, and `tests/github-browser-workflow.test.ts` fails when they drift.
-`integration` also installs the npm packages (Woodpecker's `install` step) and checks out the whole
-history, so that it picks the pull request's test files as on Woodpecker.
-`infra/scripts/browser-plan.ts` skips a job when its step's `path` condition in `ci-browser.yml` or
-`ci.yml` does not hold for the changed files; a change to the workflow or the planner runs them all.
+The GitHub jobs `check`, `lighthouse`, `browser-pages`, `e2e-smoke`, `integration` and `runtimes`
+run the same commands in the same images, and `tests/github-browser-workflow.test.ts` fails when
+they drift. `check` and `integration` also install the npm packages (Woodpecker's `install` step)
+and check out the whole history, so that they pick the pull request's test files as on Woodpecker.
+`check` runs on every pull request, without Woodpecker's lookup of an earlier push check.
+`infra/scripts/browser-plan.ts` skips another job when its step's `path` condition in
+`ci-browser.yml` or `ci.yml` does not hold for the changed files; a change to the workflow or the
+planner runs them all.
 The job `browser` stands for every job and fails unless each one passed or was not needed: require
 it in branch protection beside the two Woodpecker statuses. The workflow runs on a `[WIP]` pull
 request too.
