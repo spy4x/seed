@@ -60,7 +60,7 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
   [/\bBearer\s+[\w.~+/=-]+/gi, () => `Bearer ${mark(RedactedKind.Bearer)}`],
   [
-    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
+    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|[rs]k_(?:live|test)_[A-Za-z\d]{8,}|whsec_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
     () => mark(RedactedKind.Secret),
   ],
   [/([?&]code=)[^\s&#]+/g, (_, name) => `${name}${mark(RedactedKind.Secret)}`],
@@ -70,13 +70,15 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   ],
   [
     new RegExp(
-      `\\b([\\w.-]*(?:${SECRET_NAMES})[\\w.-]*)("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
+      // The lookbehind starts each run of name characters once, so a long line stays cheap to scrub.
+      `(?<![\\w.-])(?=[\\w.-]*(?:${SECRET_NAMES}))([\\w.-]+)` +
+        `("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
       `gi`,
     ),
     (match, name, separator, value) =>
       value.startsWith(`<REDACTED:`) ? match : `${name}${separator}${mark(RedactedKind.Secret)}`,
   ],
-  [/[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}/gi, () => mark(RedactedKind.Email)],
+  [/(?<![\w.%+-])[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}/gi, () => mark(RedactedKind.Email)],
   [/\b[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\b/gi, () => mark(RedactedKind.Uuid)],
   [new RegExp(`\\b(?:${IPV4_PART}\\.){3}${IPV4_PART}\\b`, `g`), () => mark(RedactedKind.Ip)],
   [

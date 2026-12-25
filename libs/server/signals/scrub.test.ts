@@ -81,6 +81,22 @@ Deno.test(`redacts GitHub, Stripe and Slack tokens by their prefix`, () => {
   }
 })
 
+Deno.test(`redacts Stripe's restricted keys and webhook secrets by their prefix`, () => {
+  for (const prefix of [`rk_live`, `rk_test`, `whsec`]) {
+    expect(scrubText(`failed for ${prefix}_${`a1B2`.repeat(5)} today`)).toBe(
+      `failed for <REDACTED:SECRET> today`,
+    )
+  }
+})
+
+Deno.test(`scrubs the longest log message in well under a second, whatever it repeats`, () => {
+  for (const part of [`key.`, `token-`, `a.`, `a@`, `eyJa.`, `a://b:c`]) {
+    const start = performance.now()
+    scrubText(part.repeat(4_096).slice(0, 4_096))
+    expect(performance.now() - start, part).toBeLessThan(1_000)
+  }
+})
+
 Deno.test(`leaves a token prefix with too short a body alone`, () => {
   expect(scrubText(`ghp_abc sk_live_123 xoxb-1`)).toBe(`ghp_abc sk_live_123 xoxb-1`)
 })
