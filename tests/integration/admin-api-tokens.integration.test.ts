@@ -100,7 +100,7 @@ function buildApp(sql: postgres.Sql, actor: { id: number; role: UserRole }) {
   const call = async (method: string, path: string) => {
     const response = await app.request(`http://admin.local${path}`, {
       method,
-      headers: { "x-forwarded-for": "203.0.113.9" },
+      headers: { "x-real-ip": "203.0.113.9" },
     })
     return { status: response.status, text: await response.text() }
   }

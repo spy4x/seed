@@ -1029,7 +1029,7 @@ Deno.test("the auth migration applies on top of the previous schema", async () =
 })
 
 /** The sender of every request in the audit tests, as the proxy in front of the API reports it. */
-const CLIENT = { "x-forwarded-for": "192.0.2.10", "user-agent": "audit-test-agent" }
+const CLIENT = { "x-real-ip": "192.0.2.10", "user-agent": "audit-test-agent" }
 
 /** Every `auth_audits` row of `userId`, oldest first. */
 async function auditRows(sql: postgres.Sql, userId: number) {
@@ -1071,7 +1071,7 @@ function profileUpdate(sql: postgres.Sql) {
         },
         firstName,
         lastName: "Audit",
-        request: { ip: CLIENT["x-forwarded-for"], userAgent: CLIENT["user-agent"] },
+        request: { ip: CLIENT["x-real-ip"], userAgent: CLIENT["user-agent"] },
       }),
     )
   return { update, events }
@@ -1096,7 +1096,7 @@ Deno.test("auth audit rows are written with the action they record", async (t) =
       const row = (eventType: AuthAuditEventType, identifier: string | null = null) => ({
         eventType,
         identifier,
-        ip: CLIENT["x-forwarded-for"],
+        ip: CLIENT["x-real-ip"],
         userAgent: CLIENT["user-agent"],
       })
       expect(await auditRows(sql, userId)).toEqual([
@@ -1131,7 +1131,7 @@ Deno.test("auth audit rows are written with the action they record", async (t) =
         const row = (eventType: AuthAuditEventType, identifier: string | null = null) => ({
           eventType,
           identifier,
-          ip: CLIENT["x-forwarded-for"],
+          ip: CLIENT["x-real-ip"],
           userAgent: "u".repeat(300),
         })
         expect(await auditRows(sql, longUserId)).toEqual([

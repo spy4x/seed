@@ -5,13 +5,10 @@ import {
   type RateLimitDecision,
   type RateLimitStore,
 } from "@spy4x/platform/rate-limit"
-import {
-  createRateLimitMiddleware,
-  serveRemoteAddr,
-  userThenIp,
-} from "@spy4x/platform/rate-limit/hono"
+import { createRateLimitMiddleware, serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
 import { sha256Hex } from "@spy4x/platform/tokens"
 import type { APIContext } from "../_types.ts"
+import { userThenVisitor } from "../services/client-ip.ts"
 
 /** Confirm mails one address may be sent per {@link SUBSCRIBE_RECIPIENT_WINDOW_MS}, from any IP. */
 export const SUBSCRIBE_MAILS_PER_RECIPIENT = 3
@@ -97,7 +94,7 @@ export function createSubscriberRateLimits(
     limit: SUBSCRIBE_MAILS_PER_TICKET,
     clock,
   })
-  const byIp = userThenIp<APIContext>(() => undefined, { trustedProxy: `x-real-ip` })
+  const byIp = userThenVisitor<APIContext>(() => undefined)
   return {
     subscribeByIp: createRateLimitMiddleware(subscribe, {
       remoteAddr: serveRemoteAddr,

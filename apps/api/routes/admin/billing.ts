@@ -3,7 +3,6 @@ import type { MiddlewareHandler } from "hono"
 import { type } from "arktype"
 import type postgres from "postgres"
 import type { BillingError, BillingProvider, PaidPayment } from "@spy4x/billing"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   ADMIN_BILLING_PAGE_SIZE,
@@ -59,6 +58,7 @@ import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule, AdminModuleContext } from "./module.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** The answer to every customer route while billing is off. */
@@ -363,7 +363,7 @@ export function createAdminBillingRoutes(
         until: claim.until,
       })
       if (plan instanceof Response) return plan
-      const request = requestInfoFromContext(c, { trustedProxy: true })
+      const request = visitorRequestInfo(c)
       await store.audit(body.idempotencyKey, {
         operatorId: user.id,
         eventType: plan.event,
@@ -441,7 +441,7 @@ export function createAdminBillingRoutes(
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_IN_FLIGHT })
     }
     const hold = holdOf(store, body.idempotencyKey, claim)
-    const request = requestInfoFromContext(c, { trustedProxy: true })
+    const request = visitorRequestInfo(c)
     let audited = false
     try {
       const outcome = await write(body, {
