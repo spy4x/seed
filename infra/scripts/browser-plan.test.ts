@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
-import { changedFiles, plan } from "./browser-plan.ts"
+import { changedFiles, plan, specsOutput } from "./browser-plan.ts"
 
 const read = (name: string) =>
   Deno.readTextFile(fromFileUrl(new URL(`../../.woodpecker/${name}`, import.meta.url)))
@@ -23,6 +23,17 @@ Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file mat
       .toEqual({ file, lighthouse, pages, smoke, integration, runtimes })
   }
   expect(plan(...WORKFLOWS, [])).toEqual(ALL)
+})
+
+Deno.test(`the smoke job is told only the changed specs, as one line of JSON`, () => {
+  expect(specsOutput([
+    `e2e/tags.e2e.ts`,
+    `e2e/mpa/site.mpa.ts`,
+    `e2e/fixtures/app.ts`,
+    `apps/a.ts`,
+    `e2e/a\nb.e2e.ts`,
+  ])).toBe(`specs=["e2e/tags.e2e.ts","e2e/a\\nb.e2e.ts"]`)
+  expect(specsOutput([])).toBe(`specs=[]`)
 })
 
 Deno.test(`a change to the GitHub workflow or to what plans it runs every job`, () => {

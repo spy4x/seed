@@ -389,11 +389,19 @@ export function groupOf(path: string): TestGroup | undefined {
  */
 const ELSEWHERE = [`tests/integration`, `tests/files`, `infra/scripts/video-cut-flow.test.ts`]
 
-/** The files among `files` that no group tests and no other task runs. */
+/**
+ * The shell test files CI runs: GitHub's `shell-tests` job (`shell-tests.sh`) runs the ones
+ * directly in `infra/scripts`, ci.yml's `backup-restore` the other one.
+ */
+const SHELL_TESTS_RUN = /^(infra\/scripts\/[^/]+\.test\.sh|infra\/backup\/restore\.test\.sh)$/
+
+/** The files among `files` that no group tests and no other task or CI step runs. */
 export function ungrouped(files: string[]): string[] {
-  return files.filter((file) =>
-    !groupOf(file) && !ELSEWHERE.some((root) => covers(root, file.replace(/^\.\//, ``)))
-  )
+  return files.filter((file) => {
+    const clean = file.replace(/^\.\//, ``)
+    if (clean.endsWith(`.sh`)) return !SHELL_TESTS_RUN.test(clean)
+    return !groupOf(file) && !ELSEWHERE.some((root) => covers(root, clean))
+  })
 }
 
 /**
@@ -545,7 +553,7 @@ export function filesLine(task: string, run: number, total: number): string {
 }
 
 /**
- * Every `*.test.ts` and `*.test.tsx` file git tracks or would track: new files count, and ignored
+ * Every `*.test.ts`, `*.test.tsx` and `*.test.sh` file git tracks or would track: new files count, and ignored
  * folders (`node_modules`, `.volumes`, build output) do not.
  */
 export async function testFiles(): Promise<string[]> {
@@ -556,6 +564,7 @@ export async function testFiles(): Promise<string[]> {
     `--exclude-standard`,
     `*.test.ts`,
     `*.test.tsx`,
+    `*.test.sh`,
   ])
   return files.split(`\0`).filter(Boolean)
 }
@@ -718,7 +727,10 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
   const files = await testFiles()
   const missing = ungrouped(files)
   if (missing.length) {
-    console.error(`No test group covers these files; add each to a group in infra/scripts/test.ts:`)
+    console.error(
+      `Nothing runs these test files. Add a TypeScript one to a group in infra/scripts/test.ts; ` +
+        `move a shell one directly into infra/scripts/, where CI's shell-tests job runs it:`,
+    )
     for (const file of missing.sort()) console.error(`  ${file}`)
     return 2
   }

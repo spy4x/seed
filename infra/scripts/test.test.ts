@@ -285,6 +285,16 @@ Deno.test("names the test files no group runs, but not those another task runs",
   ])).toEqual([`./tests/x.test.ts`, `./docs/y.test.tsx`])
 })
 
+Deno.test("names a shell test file that no CI step runs, even inside a group's folder", () => {
+  expect(ungrouped([
+    `infra/scripts/merge-seed.test.sh`,
+    `./infra/backup/restore.test.sh`,
+    `infra/scripts/sub/a.test.sh`,
+    `infra/backup/other.test.sh`,
+    `apps/api/a.test.sh`,
+  ])).toEqual([`infra/scripts/sub/a.test.sh`, `infra/backup/other.test.sh`, `apps/api/a.test.sh`])
+})
+
 Deno.test("leaves the video cut's ffmpeg flow out of the unit groups, and keeps its unit tests in", () => {
   expect(groupOf(`infra/scripts/video-cut-flow.test.ts`)).toBeUndefined()
   expect(groupOf(`infra/scripts/video-cut.test.ts`)!.paths).toEqual([`infra/scripts`])
