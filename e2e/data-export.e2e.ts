@@ -124,4 +124,3 @@ for (const answerMs of [0, 600]) {
     }
   })
 }
-// Temporary: CI measurement, reverted by the next commit.

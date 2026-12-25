@@ -119,4 +119,3 @@ test.describe("group activity", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

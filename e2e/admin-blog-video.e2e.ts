@@ -256,4 +256,3 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     await cleanup(request, email)
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

@@ -91,4 +91,3 @@ test.describe("restoring deleted notes", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

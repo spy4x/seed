@@ -137,4 +137,3 @@ test.describe("from the website", () => {
     )
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

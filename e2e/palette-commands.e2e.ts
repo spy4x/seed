@@ -450,4 +450,3 @@ test.describe("the palette's commands", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

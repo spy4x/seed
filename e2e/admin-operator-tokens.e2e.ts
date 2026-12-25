@@ -109,4 +109,3 @@ test.describe("the admin app's operator tokens", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

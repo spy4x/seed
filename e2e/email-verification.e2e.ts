@@ -172,4 +172,3 @@ test("a link to the address dialog opens it once, focused on the new address, an
     await cleanup(request, email, true)
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

@@ -112,4 +112,3 @@ test("an operator approves one waiting comment and removes another, and readers 
     await admin?.close()
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

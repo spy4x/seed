@@ -178,4 +178,3 @@ test.describe("the people actions of the admin app", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

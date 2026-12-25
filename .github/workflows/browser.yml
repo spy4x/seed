@@ -146,7 +146,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     container:
       image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     env:
@@ -160,8 +160,7 @@ jobs:
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
       E2E_BUILT: nginx
-      E2E_LOCAL_TIMEOUT: "3000"
-      E2E_OFFLINE_TIMEOUT: "900"
+      E2E_LOCAL_TIMEOUT: "1500"
       CI_PIPELINE_FILES: ${{ needs.changes.outputs.specs }}
     services:
       postgres:

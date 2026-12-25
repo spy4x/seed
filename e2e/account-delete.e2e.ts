@@ -113,4 +113,3 @@ test("a group other people still use stops the deletion and links to that group"
     await cleanup(request, member, { soft: true })
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

@@ -175,4 +175,3 @@ test.describe("plan limits", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

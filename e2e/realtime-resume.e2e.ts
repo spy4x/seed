@@ -180,4 +180,3 @@ test.describe("realtime when the app returns", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

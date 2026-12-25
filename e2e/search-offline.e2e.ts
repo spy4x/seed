@@ -157,4 +157,3 @@ test.describe("search with no network", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

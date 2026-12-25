@@ -161,4 +161,3 @@ test("an operator finds a subscriber, exports the list and removes them", async 
     expect.soft(cleaned.status(), await cleaned.text()).toBe(200)
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

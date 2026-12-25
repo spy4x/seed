@@ -104,4 +104,3 @@ test.describe("push subscription at sign-out", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

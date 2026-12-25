@@ -107,4 +107,3 @@ test("the answer to a code request is in the page's language, not the server's E
   )
   await expect(page.locator("[data-e2e=mailed-code-step-code]")).toBeFocused()
 })
-// Temporary: CI measurement, reverted by the next commit.

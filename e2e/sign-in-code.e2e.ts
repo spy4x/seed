@@ -174,4 +174,3 @@ test("an account signs in by a code asked for on the code page, and sign-in name
     await cleanup(request, email, true)
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

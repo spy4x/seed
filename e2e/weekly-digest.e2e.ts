@@ -109,4 +109,3 @@ test("a digest link without a token is not recognised, and posts nothing", async
 
   expect(posts.filter((url) => url.includes("/api/weekly-digest/"))).toEqual([])
 })
-// Temporary: CI measurement, reverted by the next commit.

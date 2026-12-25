@@ -136,4 +136,3 @@ test.describe("group details", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

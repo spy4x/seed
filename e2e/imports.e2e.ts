@@ -222,4 +222,3 @@ test.describe("importing notes from a file", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

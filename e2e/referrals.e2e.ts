@@ -84,4 +84,3 @@ test("a friend who opens the owner's referral link signs up with its code, and t
     await cleanup(request, friend, true)
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

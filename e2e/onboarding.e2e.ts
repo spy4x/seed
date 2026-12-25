@@ -311,4 +311,3 @@ test.describe("first steps", () => {
     })
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

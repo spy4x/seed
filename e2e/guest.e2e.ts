@@ -205,4 +205,3 @@ test(`a guest who signs in by a code to a new address keeps the guest account`, 
     await cleanup(request, email)
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

@@ -146,4 +146,3 @@ test.describe("right-to-left layouts", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

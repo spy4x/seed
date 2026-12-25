@@ -211,4 +211,3 @@ test.describe("groups over the socket", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

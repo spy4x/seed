@@ -158,4 +158,3 @@ test.describe("the admin app's API tokens", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

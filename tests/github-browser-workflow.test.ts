@@ -56,7 +56,7 @@ const SAFE_DIRECTORY = `git config --global --add safe.directory "$PWD"`
 const PULL_REQUEST = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
 /** A pull request that changes many specs runs them all here, so this job gets longer. */
-const E2E_SMOKE_MINUTES = 60
+const E2E_SMOKE_MINUTES = 30
 
 /** The job with no Woodpecker step: it runs the shell tests of Seed's own scripts. */
 const SHELL_TESTS = `shell-tests`

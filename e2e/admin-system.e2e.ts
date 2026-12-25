@@ -138,4 +138,3 @@ test.describe("the admin System page", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

@@ -241,4 +241,3 @@ test.describe("keyboard shortcuts", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

@@ -797,4 +797,4 @@ test.describe("what a device keeps", () => {
       await cleanup(request, second)
     }
   })
-}) // Temporary: CI measurement, reverted by the next commit.
+})

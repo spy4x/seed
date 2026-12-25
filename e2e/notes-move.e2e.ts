@@ -168,4 +168,3 @@ test.describe("moving notes to another group", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

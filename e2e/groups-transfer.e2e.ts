@@ -78,4 +78,3 @@ test.describe("group ownership transfer", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

@@ -99,4 +99,3 @@ test("an operator marks feedback sent from the app done, then new again", async 
     }
   }
 })
-// Temporary: CI measurement, reverted by the next commit.

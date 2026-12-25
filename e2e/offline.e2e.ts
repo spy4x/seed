@@ -456,4 +456,3 @@ test.describe("offline notes", () => {
     }
   })
 })
-// Temporary: CI measurement, reverted by the next commit.

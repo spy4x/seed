@@ -262,4 +262,3 @@ for (const [app, marker] of [[`iOS`, IOS_APP_MARKER], [`Android`, ANDROID_APP_MA
     })
   })
 }
-// Temporary: CI measurement, reverted by the next commit.

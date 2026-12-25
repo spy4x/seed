@@ -237,4 +237,3 @@ test("a person creates credentials for an app, it connects with them, and deleti
     await api.dispose()
   }
 })
-// Temporary: CI measurement, reverted by the next commit.
