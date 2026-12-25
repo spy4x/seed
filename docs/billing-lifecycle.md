@@ -124,8 +124,8 @@ The owner gets three mails. Other members get none.
 
 While a payment has failed, the Billing tab also shows the owner a warning with the grace period's
 end. A failed trial has no grace, so its warning and mail say the group is already on Free and that
-updating the card brings the plan back. In a product whose free plan allows nothing, the warning says
-the group no longer has a plan.
+updating the card brings the plan back. In a product whose free plan allows nothing, the warning
+says the group no longer has a plan.
 
 The webhook queues each mail in the outbox, in the transaction that stores the event. A repeated or
 reordered event queues nothing twice. When a mail's job runs, the worker sends it only if it still
