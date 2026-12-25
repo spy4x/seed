@@ -156,11 +156,11 @@ Deno.test("a person holds at most the cap of credentials, even when creates race
         VALUES (${uuidV7()}, ${ada.userId}, 'Filler', ${REDIRECT}, ${"0".repeat(64)})
       `
     }
-    // No insert gets through until every create waits: without the person's lock, each of them has
-    // counted the same nine by then.
     // Each request records "last seen" without waiting for it. For a new person that write would
     // wait for the row the first create locked, and be counted, so record it here first.
     await app.db.userSeen.touch(ada.userId)
+    // No insert gets through until every create waits: without the person's lock, each of them has
+    // counted the same nine by then.
     const answers = await sql.begin(async (tx) => {
       await tx`LOCK TABLE app_credentials IN SHARE MODE`
       const creates = Array.from({ length: 4 }, () => refused(app, ada))
