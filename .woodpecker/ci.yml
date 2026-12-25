@@ -39,6 +39,9 @@
 # `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
 # start from the base it pushes to the `registry` service, so they form the second stage. A release
 # tag runs none of the images: release.yml builds them.
+# In spy4x/seed itself, a pull request's `integration` and `runtimes` run on GitHub instead
+# (.github/workflows/browser.yml, which reads their `path` lists here). Tags, the nightly run and
+# every product built on Seed run them here.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -93,9 +96,13 @@ variables:
     - event: pull_request
       path:
         exclude: *markdown_only
+      # Seed's own pull requests run `integration` on GitHub (.github/workflows/browser.yml), and
+      # `runtimes` too.
+      evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     - event: pull_request_metadata
       path:
         exclude: *markdown_only
+      evaluate: *not_on_github
     - event: cron
     - event: tag
   # When the image steps and the `registry` service run: see image-node.
@@ -325,8 +332,10 @@ steps:
             - .woodpecker/ci.yml
             - infra/ci/runtimes.dockerfile
           exclude: *markdown_only
+        evaluate: *not_on_github
       - event: pull_request_metadata
         path: *runtimes_path
+        evaluate: *not_on_github
       - event: cron
       - event: tag
     environment:
