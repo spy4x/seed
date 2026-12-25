@@ -45,7 +45,10 @@ async function pressOnPage(page: Page, key: string): Promise<void> {
   await page.keyboard.press(key)
 }
 
-test("runs every measure on a small group with r and gives one results line without the person in it, and r runs nothing with the single keys off", async ({ page, request }) => {
+// Keep the service worker from handling the module request before Playwright can abort it.
+test.use({ serviceWorkers: "block" })
+
+test("retries a failed benchmark load, runs every measure on a small group with r and gives one results line without the person in it, and r runs nothing with the single keys off", async ({ page, request }) => {
   const email = `bench-${uuidV7()}@example.com`
   try {
     const signedUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
@@ -57,7 +60,19 @@ test("runs every measure on a small group with r and gives one results line with
     await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
     const groupId = await smallGroup(page, "Bench small", 6)
 
-    await gotoApp(page, "/benchmark", page.locator("[data-e2e=benchmark-run]"))
+    await page.route(
+      (url) => url.pathname.endsWith("/BenchmarkView.tsx"),
+      (route) => route.abort(),
+      { times: 1 },
+    )
+    const error = page.getByRole("alert").filter({ hasText: "Could not open the benchmark" })
+    await gotoApp(page, "/benchmark", error)
+    await gotoApp(
+      page,
+      "/benchmark",
+      page.locator("[data-e2e=benchmark-run]"),
+      () => page.getByRole("button", { name: "Try again" }).click(),
+    )
     // No group here has more than 1,000 notes, so the page offers the generator's command.
     await expect(page.locator("[data-e2e=benchmark-no-large-group]")).toContainText(
       `deno task load:group M --member ${email}`,

@@ -8,6 +8,7 @@ import {
   SEED_COVERS_DIR,
   SEED_TLDR_MAX,
   SEED_TLDR_MIN,
+  type SeedPost,
   SeedPostError,
 } from "./seed-posts.ts"
 
@@ -26,7 +27,7 @@ function file(slug = `hello`, extra: string[] = [], omit: string[] = []): [strin
     `  - One.`,
     `  - Two.`,
     `intro: The sentences that open the newsletter.`,
-    ...(translation ? [] : [`cover: covers/${slug}.webp`]),
+    ...(translation ? [] : [`cover: covers/${slug}.svg`]),
     `coverAlt: A seedling in a pot.`,
     `author: Anton Shubin`,
     `publishAt: 2026-11-01T09:00:00Z`,
@@ -46,6 +47,45 @@ function folder(files: [string, string][]) {
       ),
     readText: (path: string) => Promise.resolve(byName.get(path.split(`/`).pop()!) ?? null),
   }
+}
+
+/**
+ * Phrases that open a paragraph about the post itself ("This post is for…"), in every language
+ * the posts use. A post opens with its point instead: `owner-voice`, "Every text".
+ */
+const SELF_DESCRIPTIONS = Object.values({
+  en: [`This post is`, `In this post`, `I'll show`, `What is it about?`, `Who is it for?`],
+  ru: [`Этот текст для`, `Статья для`, `Пост для`, `В этом посте`],
+  es: [`Este artículo es para`, `Esto es para`, `Este post sirve`],
+  de: [
+    `Dieser Beitrag ist für`,
+    `Dieser Artikel ist für`,
+    `Dieser Text ist für`,
+    `Der Beitrag richtet sich`,
+  ],
+  "pt-BR": [`Este texto é para`, `Este post é para`],
+  ar: [`هذا المقال ل`],
+  fr: [`Cet article s'adresse`, `Ce billet s'adresse`],
+  ja: [`この記事は`, `この記事の読者は`, `この記事では`],
+  "zh-CN": [`这篇文章写给`],
+}).flat()
+
+/**
+ * Each paragraph of the post's intro and opening (its body before the first `## ` heading) that
+ * starts with a phrase about the post itself, as `<file>: <paragraph>`.
+ */
+function selfDescriptions(post: SeedPost): string[] {
+  const opening = post.fields.bodyMd.split(/^## /m)[0]
+  return [post.fields.intro ?? ``, ...opening.split(/\n\s*\n/)]
+    .map((paragraph) => paragraph.trim().replaceAll(`’`, `'`))
+    .filter((paragraph) => SELF_DESCRIPTIONS.some((phrase) => paragraph.startsWith(phrase)))
+    .map((paragraph) => `${post.file}: ${paragraph}`)
+}
+
+/** A post whose body is `body`, and whose intro is `intro` when given. */
+function postWith(body: string, intro?: string): SeedPost {
+  const [name, text] = intro ? file(`hello`, [`intro: ${intro}`], [`intro`]) : file()
+  return parseSeedPost(name, text.replace(`The body.\n`, body))
 }
 
 describe(`Seed's post files`, () => {
@@ -68,7 +108,7 @@ describe(`Seed's post files`, () => {
         coverUrl: null,
         relatedFeature: null,
       },
-      coverFile: `hello.webp`,
+      coverFile: `hello.svg`,
       author: `Anton Shubin`,
       publishAt: new Date(`2026-11-01T09:00:00Z`),
       newsletter: false,
@@ -156,15 +196,18 @@ describe(`Seed's post files`, () => {
     )
   })
 
-  it(`requires a WebP cover in covers/ of an original, and refuses one on a translation (#733)`, () => {
+  it(`requires an SVG or WebP cover in covers/ of an original, and refuses one on a translation (#733)`, () => {
     expect(() => parseSeedPost(...file(`hello`, [], [`cover`]))).toThrow(
       `hello.md: cover: every post has one`,
     )
+    // A product keeps its WebP covers until it redraws them.
+    expect(parseSeedPost(...file(`hello`, [`cover: covers/hello.webp`], [`cover`])).coverFile)
+      .toBe(`hello.webp`)
     for (
-      const cover of [`covers/hello.png`, `hello.webp`, `covers/../hello.webp`, `/covers/a.webp`]
+      const cover of [`covers/hello.png`, `hello.svg`, `covers/../hello.svg`, `/covers/a.svg`]
     ) {
       expect(() => parseSeedPost(...file(`hello`, [`cover: ${cover}`], [`cover`]))).toThrow(
-        `hello.md: cover: a WebP file in covers/`,
+        `hello.md: cover: an SVG or WebP file in covers/`,
       )
     }
     const translated = file(`hallo`, [
@@ -184,18 +227,20 @@ describe(`Seed's post files`, () => {
     ]
     const posts = await readSeedPosts(folder(files), `/posts`)
     expect(posts.map(({ file, coverFile, devto }) => ({ file, coverFile, devto }))).toEqual([
-      { file: `hallo.md`, coverFile: `hello.webp`, devto: false },
-      { file: `hello.md`, coverFile: `hello.webp`, devto: true },
+      { file: `hallo.md`, coverFile: `hello.svg`, devto: false },
+      { file: `hello.md`, coverFile: `hello.svg`, devto: true },
     ])
     expect(parseSeedPost(...file()).devto).toBe(false)
   })
 
-  it(`has all three widths of every post's cover in covers/ (#733)`, async () => {
+  it(`has every post's cover in covers/, and all three widths of a WebP one (#733)`, async () => {
     const posts = await readSeedPosts(denoFileSystem)
     const files = new Set((await denoFileSystem.readDir(SEED_COVERS_DIR)).map(({ name }) => name))
     const missing = posts.filter((post) => post.translationOf === null)
       .flatMap(({ coverFile }) =>
-        [``, `-960`, `-640`].map((width) => coverFile!.replace(/\.webp$/, `${width}.webp`))
+        coverFile!.endsWith(`.webp`)
+          ? [``, `-960`, `-640`].map((width) => coverFile!.replace(/\.webp$/, `${width}.webp`))
+          : [coverFile!]
       )
       .filter((name) => !files.has(name))
     expect(posts.length).toBeGreaterThan(0)
@@ -258,5 +303,46 @@ describe(`Seed's post files`, () => {
     expect((await readSeedPosts(folder(files), `/posts`)).map((post) => post.file)).toEqual([
       `hello.md`,
     ])
+  })
+})
+
+describe(`A post's opening (#1155)`, () => {
+  it(`no post file opens with a paragraph about the post itself`, async () => {
+    const posts = await readSeedPosts(denoFileSystem)
+    expect(posts.length).toBeGreaterThan(0)
+    expect(posts.flatMap(selfDescriptions)).toEqual([])
+  })
+
+  const examples = {
+    en: `This post is for founders who fixed an account with raw SQL.`,
+    ru: `Этот текст для основателей и разработчиков.`,
+    es: `Este artículo es para quien construye un producto para equipos.`,
+    de: `Dieser Beitrag ist für Entwickler, die Ctrl+K einbauen.`,
+    "pt-BR": `Este texto é para quem está colocando Ctrl+K no próprio app.`,
+    ar: `هذا المقال للمطوّرين الذين يضيفون Ctrl+K إلى تطبيقهم.`,
+    fr: `Cet article s’adresse aux développeurs qui ajoutent Ctrl+K.`,
+    ja: `この記事は、Ctrl+Kを付けようとしている開発者のためのものです。`,
+    "zh-CN": `这篇文章写给正在加 Ctrl+K 的开发者。`,
+  }
+  for (const [language, paragraph] of Object.entries(examples)) {
+    it(`flags an opening paragraph about the post in ${language}, naming the file`, () => {
+      const post = postWith(`Seed ships a palette.\n\n${paragraph}\n\n## How\n\nText.\n`)
+      expect(selfDescriptions(post)).toEqual([`hello.md: ${paragraph.replaceAll(`’`, `'`)}`])
+    })
+  }
+
+  it(`flags an intro that starts with a phrase about the post`, () => {
+    const post = postWith(`Seed ships a palette.\n`, `In this post I'll show the palette.`)
+    expect(selfDescriptions(post)).toEqual([`hello.md: In this post I'll show the palette.`])
+  })
+
+  it(`passes an opening that names the phrase only inside a paragraph`, () => {
+    const post = postWith(`Seed ships a palette. This post is about it.\n\n## How\n\nText.\n`)
+    expect(selfDescriptions(post)).toEqual([])
+  })
+
+  it(`passes a paragraph about the post after the first heading`, () => {
+    const post = postWith(`Seed ships a palette.\n\n## Who is it for?\n\nThis post is for you.\n`)
+    expect(selfDescriptions(post)).toEqual([])
   })
 })

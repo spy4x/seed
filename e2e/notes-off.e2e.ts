@@ -7,8 +7,9 @@ import { signUpInPage } from "./fixtures/sign-up.ts"
 /**
  * The product with the notes example off (`NOTES=false`, `SPA_NOTES=false`, docs/start-a-product.md):
  * no Notes in the rail, the page or the palette, and `/notes` is an unknown address, signed in or
- * out. The tags stay: `/tags` opens and a tag can be made. It runs only on a stack started that
- * way; on any other it skips with the command that runs it, since the notes are on there.
+ * out. The tags stay, in Notes' place in the rail: `/tags` opens and a tag can be made. It runs
+ * only on a stack started that way; on any other it skips with the command that runs it, since the
+ * notes are on there.
  */
 
 const appBase = "http://app.localhost"
@@ -85,9 +86,9 @@ test.describe("the notes switched off", () => {
       await expect(field).toBeFocused()
       // Theme matches neither query, so its row going away shows the list followed the query. The
       // empty query lists no Theme row, so a search for it shows the row first.
+      // A row is named by all it shows, its title first. `Theme → Dark` is another row.
       const theme = page.locator(`[data-e2e=search]`).getByRole(`option`, {
-        name: `Theme`,
-        exact: true,
+        name: /^Theme(?! →)/,
       })
       const listed = await paletteRows(page)
       for (const query of [`note`, `tag`]) {
@@ -105,6 +106,36 @@ test.describe("the notes switched off", () => {
     }
   })
 
+  test.describe("with a website named", () => {
+    // The service worker would answer `/config.json` from its copy instead of the test's.
+    test.use({ serviceWorkers: "block" })
+
+    test("the API token screens link no API reference, since the website answers 404 for it", async ({ page, request }) => {
+      test.setTimeout(120_000)
+      const email = `e2e-notes-off-tokens-${uuidV7().slice(-8)}@example.com`
+      const docsLink = `a[href*="/docs/api"]`
+      // The stack names no website, and a product without one links no docs either: name one, so
+      // the link is left out for the notes and not for the missing website.
+      await page.route(`**/config.json`, async (route) => {
+        const config = await (await route.fetch()).json()
+        await route.fulfill({ json: { ...config, site: `www.example.com` } })
+      })
+      try {
+        await signUpInPage(page, email, password, page.locator(`[data-e2e=shell-ws-status]`))
+
+        const tokens = page.locator(`[data-e2e=api-tokens]`)
+        await gotoApp(page, `${appBase}/profile/api-tokens`, tokens)
+        await expect(page.locator(`[data-e2e=api-token-create-open]`)).toBeVisible()
+        await expect(page.locator(docsLink)).toHaveCount(0)
+
+        await gotoApp(page, `${appBase}/tokens/new`, page.locator(`[data-e2e=api-token-name]`))
+        await expect(page.locator(docsLink)).toHaveCount(0)
+      } finally {
+        await cleanup(request, email)
+      }
+    })
+  })
+
   test("/tags opens with no note count, and a tag can be made", async ({ page, request }) => {
     test.setTimeout(120_000)
     const email = `e2e-notes-off-tags-${uuidV7().slice(-8)}@example.com`
@@ -120,6 +151,9 @@ test.describe("the notes switched off", () => {
       const list = page.locator(`[data-e2e=tag-list]`)
       await gotoApp(page, `${appBase}/tags`, list)
       await expect(page.getByRole(`heading`, { level: 1, name: `Tags` })).toBeVisible()
+      const railTags = page.locator(`[data-e2e=rail-shell-rail] a[href="/tags"]`)
+      await expect(railTags).toBeVisible()
+      await expect(railTags).toHaveAttribute(`aria-current`, `page`)
       await expect(list).toContainText(`Groceries`)
       await expect(page.locator(`[data-e2e=tag-note-count]`)).toHaveCount(0)
       await expect(page.locator(NOTES_LINK)).toHaveCount(0)

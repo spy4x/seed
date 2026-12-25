@@ -3,7 +3,7 @@
  * `deno task test:integration`: the integration tests, against your Postgres and Valkey, with
  * `ENV=test` and the read grants they need.
  *
- * - No paths: runs every file in `tests/integration`. On a Woodpecker pull request, only those
+ * - No paths: runs every file in `tests/integration`. On a pull request or with `--changed`, only those
  *   whose imports reach a change (`relatedFlags` in `test.ts`), and says how many it skipped.
  * - File or folder paths (`deno task test:integration tests/integration/notes.integration.test.ts`):
  *   runs only those.
@@ -21,14 +21,6 @@ export const READS = [
 ]
 
 const FOLDER = `tests/integration`
-
-/**
- * Where a pull request's target branch is fetched. The `integration` CI step runs beside `check`
- * in one checkout, and `check`'s `deno task test` fetches into `refs/remotes/origin`: two fetches
- * into one ref at once can fail on its lock. `relatedFlags` passes `--refmap=`, so this fetch
- * writes no `refs/remotes/origin` ref through the remote's configured rule either.
- */
-export const INTEGRATION_REFS = `refs/integration`
 
 /**
  * `deno test` flags whose value may come as the next argument (`--filter name`). Flags whose
@@ -61,16 +53,18 @@ const TAKES_VALUE = new Set([
  * The task's arguments split into flags, each with its value when the value comes as the next
  * argument (`--filter "a name"`), and test paths.
  */
-export function splitArgs(args: string[]): { flags: string[]; paths: string[] } {
+export function splitArgs(args: string[]): { flags: string[]; paths: string[]; changed: boolean } {
   const flags: string[] = []
   const paths: string[] = []
+  let changed = false
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
-    if (!arg.startsWith(`-`)) paths.push(arg)
+    if (arg === `--changed`) changed = true
+    else if (!arg.startsWith(`-`)) paths.push(arg)
     else if (TAKES_VALUE.has(arg) && i + 1 < args.length) flags.push(arg, args[++i])
     else flags.push(arg)
   }
-  return { flags, paths }
+  return { flags, paths, changed }
 }
 
 /**
@@ -84,6 +78,9 @@ export function integrationArgs(args: string[], related: string[] = []): string[
     `--no-prompt`,
     `-E`,
     `-N`,
+    // db-migrate.integration.test.ts runs the migrate script in a `deno` of its own, in a temp dir.
+    `--allow-run=deno`,
+    `--allow-write=/tmp`,
     `-R=${READS.map((path) => `./${path}`).join(`,`)}`,
     ...flags,
     ...paths.length ? paths : [...related, FOLDER],
@@ -91,10 +88,10 @@ export function integrationArgs(args: string[], related: string[] = []): string[
 }
 
 if (import.meta.main) {
-  const explicit = splitArgs(Deno.args).paths.length > 0
-  const { flags: related, note } = explicit
+  const { paths, changed } = splitArgs(Deno.args)
+  const { flags: related, note } = paths.length
     ? { flags: [], note: `` }
-    : await relatedFlags(undefined, undefined, INTEGRATION_REFS)
+    : await relatedFlags(changed)
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),

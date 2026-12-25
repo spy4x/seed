@@ -37,6 +37,8 @@ export const CATALOG_PRICE_MAX = 1_000_000_000_000
 export const CATALOG_LANGUAGES_MAX = 10
 /** A tracking link source's name, such as `Zalo group A`. */
 export const CATALOG_SOURCE_NAME_MAX_LENGTH = 60
+/** A source's tone note, which a written post for it follows: `Casual, in Vietnamese, emoji ok`. */
+export const CATALOG_SOURCE_TONE_MAX_LENGTH = 1000
 /** The most sources the catalog keeps: one per place the shop shares its items in. */
 export const CATALOG_SOURCES_MAX = 50
 
@@ -177,7 +179,7 @@ export interface CatalogCombination {
 
 /**
  * A photo's processing: `ready` once the worker stored its narrowest width, which the admin
- * shows, about a second after the upload. The website shows it once every width is made.
+ * shows, within a few seconds of the upload. The website shows it once every width is made.
  */
 export type CatalogPhotoState = `preparing` | `ready` | `refused`
 
@@ -263,6 +265,8 @@ export interface CatalogCategory {
 export interface CatalogSourceFields {
   name: string
   slug: string
+  /** The tone note. Absent, a new source gets none and an edited one keeps its own. */
+  tone?: string
 }
 
 /** The answer of `GET /api/admin/catalog`: the settings, every category and every item. */
@@ -277,6 +281,11 @@ export interface AdminCatalogResponse {
    * page shows no "Share links" and the sources page says what to set.
    */
   tracking: boolean
+  /**
+   * Whether "Write a post" can write an item's post text for a source: the model's key
+   * (`CATALOG_AI_API_KEY`) is set.
+   */
+  posts: boolean
 }
 
 /**
@@ -287,6 +296,8 @@ export interface CatalogLinkSource {
   id: string
   name: string
   slug: string
+  /** How a post for this place should sound; `` for no note. */
+  tone: string
   /** 0 first. */
   position: number
   /** How many items have a link for it. */
@@ -393,6 +404,9 @@ export type CatalogErrorCode =
   | `CATEGORY_NOT_EMPTY`
   | `SOURCE_NOT_FOUND`
   | `TRACKING_OFF`
+  | `AI_OFF`
+  | `AI_BUDGET_SPENT`
+  | `AI_FAILED`
   | `NOT_PUBLISHED`
   | `TOO_MANY`
   | `ORDER_STALE`

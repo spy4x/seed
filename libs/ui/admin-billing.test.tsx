@@ -165,6 +165,8 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    handedOver: false,
+    previousOwner: null,
     period: BillingPeriod.Monthly,
     updatedAt: `2026-10-12T12:00:00.000Z`,
     ...overrides,
@@ -292,6 +294,16 @@ describe(`the admin billing list`, () => {
       />,
     )
     expect(find(`[data-e2e=admin-billing-list] h2`).textContent).toBe(`No group matches`)
+    // Paying is the default and only the search is set: nothing for Clear to clear.
+    expect(find(`[data-e2e=admin-billing-list]`).textContent).not.toContain(`Clear filters`)
+  })
+
+  it(`clears the status from the empty state as the bar does, keeping the search`, async () => {
+    const calls: unknown[][] = []
+    const trial = { ...ADMIN_BILLING_NO_FILTER, query: `zz`, status: `trial` as const }
+    await mount(<AdminBillingListScreen {...listProps(calls, { list: page([]), filter: trial })} />)
+    await click(`[data-e2e=admin-billing-list] button`)
+    expect(calls).toEqual([[`search`, { ...trial, status: `paying`, page: 1 }]])
   })
 
   it(`links each customer to its page with its status, date, amount and seats`, async () => {
@@ -450,6 +462,7 @@ function detail(overrides: Partial<AdminBillingDetail> = {}): AdminBillingDetail
     operatorIsMember: false,
     graceDays: 7,
     gift: null,
+    referrals: { referredBy: null, referrals: [] },
     ...overrides,
   }
 }
@@ -494,6 +507,12 @@ function item(dialog: string): HTMLButtonElement {
 }
 
 describe(`one customer in the admin app`, () => {
+  it(`shows the group's referrals below its history, and says when there are none`, async () => {
+    await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
+
+    expect(find(`[data-e2e=admin-referrals-empty]`).textContent).toBe(`No referrals yet.`)
+  })
+
   it(`shows the stored subscription, the last payment and the operator history`, async () => {
     await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
     const summary = find(`[data-e2e=admin-billing-summary]`).textContent
@@ -607,6 +626,89 @@ describe(`one customer in the admin app`, () => {
     )
     for (const dialog of [`refund`, `time`, `cancel`]) expect(item(dialog).disabled).toBe(true)
     expect(has(`[data-e2e=admin-billing-member]`)).toBe(true)
+  })
+
+  // https://github.com/spy4x/seed/issues/1791
+  it(`says a handed-over subscription is the previous owner's, and offers no undo for it`, async () => {
+    const handedOver = detail({ customer: customer({ cancelAtPeriodEnd: true, handedOver: true }) })
+    await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: handedOver })} />)
+    expect(find(`[data-e2e=admin-billing-handed-over]`).textContent).toContain(`previous owner`)
+    expect(has(`[data-e2e=admin-billing-open-undo]`)).toBe(false)
+
+    await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
+    expect(has(`[data-e2e=admin-billing-handed-over]`)).toBe(false)
+  })
+
+  // https://github.com/spy4x/seed/issues/1899
+  describe(`the handed-over notice`, () => {
+    const ada = { id: 3, name: `Grace Hopper`, email: `grace@old.test` }
+    const noticeText = async (overrides: Partial<AdminBillingCustomer>) => {
+      const handedOver = detail({ customer: customer({ handedOver: true, ...overrides }) })
+      await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: handedOver })} />)
+      // Drop the invisible marks that keep a name in its own text direction.
+      return find(`[data-e2e=admin-billing-handed-over]`).textContent!.replace(
+        /[\u2068\u2069]/g,
+        ``,
+      )
+    }
+
+    it(`shows no notice for a subscription that was not handed over`, async () => {
+      await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
+      expect(has(`[data-e2e=admin-billing-handed-over]`)).toBe(false)
+    })
+
+    it(`names the previous owner by name and email while the subscription lives`, async () => {
+      const text = await noticeText({ previousOwner: ada })
+      expect(text).toContain(`Grace Hopper (grace@old.test), the group's previous owner, pays`)
+    })
+
+    it(`says the previous owner's account is deleted while the subscription lives`, async () => {
+      const text = await noticeText({ previousOwner: null })
+      expect(text).toContain(`whose account is now deleted, pays for this subscription`)
+    })
+
+    it(`speaks in the past for a cancelled subscription, naming the previous owner`, async () => {
+      const text = await noticeText({ status: BillingStatus.Canceled, previousOwner: ada })
+      expect(text).toContain(
+        `belonged to Grace Hopper (grace@old.test), the group's previous owner`,
+      )
+      expect(text).not.toContain(`pays for`)
+    })
+
+    it(`speaks in the past for a cancelled subscription whose previous owner is deleted`, async () => {
+      const text = await noticeText({ status: BillingStatus.Canceled, previousOwner: null })
+      expect(text).toContain(`belonged to the group's previous owner, whose account is now deleted`)
+    })
+
+    it(`shows only the email for a previous owner with no name, and only the name with no email`, async () => {
+      expect(await noticeText({ previousOwner: { ...ada, name: `` } })).toContain(
+        `grace@old.test, the group's previous owner`,
+      )
+      const nameOnly = await noticeText({ previousOwner: { ...ada, email: null } })
+      expect(nameOnly).toContain(`Grace Hopper, the group's previous owner`)
+      expect(nameOnly).not.toContain(`(`)
+    })
+
+    it(`keeps the previous owner untranslated and lets a long address wrap`, async () => {
+      await noticeText({ previousOwner: ada })
+      const owner = find(`[data-e2e=admin-billing-handed-over] bdi`)
+      expect(owner.textContent).toBe(`Grace Hopper (grace@old.test)`)
+      expect(owner.getAttribute(`translate`)).toBe(`no`)
+      expect(owner.closest(`.wrap-anywhere`)).not.toBe(null)
+    })
+  })
+
+  it(`draws the page's standing notices without a live region`, async () => {
+    const standing = detail({
+      operatorIsMember: true,
+      customer: customer({ handedOver: true, groupDeletedAt: `2026-10-01T00:00:00.000Z` }),
+    })
+    await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: standing })} />)
+    for (const name of [`member`, `handed-over`, `deleted-notice`]) {
+      const notice = find(`[data-e2e=admin-billing-${name}]`)
+      expect(notice.getAttribute(`role`)).toBe(null)
+      expect(notice.getAttribute(`aria-live`)).toBe(null)
+    }
   })
 
   it(`names the amount in the refund's title and button, and sends the payment it showed`, async () => {

@@ -33,6 +33,7 @@ import {
   SNIFF_BYTES,
   SNIFFABLE_CONTENT_TYPES,
 } from "@spy4x/server/storage"
+import type { ByteRange } from "@spy4x/server/http/range"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The S3 calls the file store makes. `S3Storage` has them all; a test passes a fake. */
@@ -221,14 +222,15 @@ export interface FileStore {
 
 /** The whole object at `key`, or `null` when it is gone. */
 async function readWhole(
-  store: Pick<S3Storage, `head` | `getRange`>,
+  store: Pick<S3Storage, `head`>,
+  transfer: Pick<S3Storage, `getRange`>,
   bucket: string,
   key: string,
 ): Promise<Uint8Array | null> {
   const info = await store.head(bucket, key)
   if (info === null) return null
   if (info.size === 0) return new Uint8Array()
-  return await store.getRange(bucket, key, 0, info.size - 1)
+  return await transfer.getRange(bucket, key, 0, info.size - 1)
 }
 
 /**
@@ -313,7 +315,7 @@ export function createFileStore(
     delete(key) {
       return internal.delete(bucket, key)
     },
-    read: (key) => readWhole(internal, bucket, key),
+    read: (key) => readWhole(internal, internal, bucket, key),
     async isReachable() {
       try {
         await internal.list(bucket, ``, { maxKeys: 1 })
@@ -389,14 +391,32 @@ export interface ServerFiles {
   ): Promise<number>
   /** The bytes of `key`, read whole into memory, or `null` when it is gone. */
   read(key: string): Promise<Uint8Array | null>
+  /**
+   * One slice of `key`, or `null` when it is gone: one `head`, then one `getRange` of the bytes
+   * `pick(size)` chose, with its `end` cut to the last byte. `pick` answering `null` (or an empty
+   * object) reads nothing. `range` is the slice read, `null` when none was.
+   */
+  readRange(
+    key: string,
+    pick: (size: number) => ByteRange | null,
+  ): Promise<{ size: number; range: ByteRange | null; bytes: Uint8Array } | null>
   delete(key: string): Promise<void>
   deleteOlderThan(prefix: string, before: Date): Promise<number>
 }
 
-/** Optional overrides for {@link createServerFiles}, for tests. */
+/**
+ * The deadline of one whole-file transfer a {@link ServerFiles} call makes. The largest whole file
+ * it moves is a 50 MiB video for Telegram (`TELEGRAM_VIDEO_MAX`), and ten minutes fits it at about
+ * 700 kbit/s, as one minute fits a multipart part. Small calls keep the library's 30 second default.
+ */
+export const SERVER_TRANSFER_TIMEOUT_MS = 10 * 60_000
+
+/** Optional overrides for {@link createServerFiles}. */
 export interface ServerFilesOptions {
   fetch?: typeof fetch
   partSize?: number
+  /** The client for whole-file `put`, `read` and `readRange` bytes, with a longer deadline. */
+  transfer?: Pick<S3Storage, `upload` | `getRange`>
 }
 
 /** {@link ServerFiles} over the store's internal client. */
@@ -417,12 +437,13 @@ export function createServerFiles(
   options: ServerFilesOptions = {},
 ): ServerFiles {
   const fetcher = options.fetch ?? globalThis.fetch
+  const transfer = options.transfer ?? store
   const partSize = options.partSize ?? SERVER_MULTIPART_BYTES
   if (!Number.isSafeInteger(partSize) || partSize < 1) {
     throw new Error(`partSize must be a positive whole number of bytes`)
   }
   return {
-    put: (key, body) => store.upload(bucket, key, body),
+    put: (key, body) => transfer.upload(bucket, key, body),
     async putStream(key, write, contentType) {
       let uploadId: string | null = null
       const parts: { partNumber: number; etag: string }[] = []
@@ -492,7 +513,7 @@ export function createServerFiles(
       try {
         await write(push)
         if (uploadId === null) {
-          await store.upload(bucket, key, new Uint8Array(buffer.transfer(filled)))
+          await transfer.upload(bucket, key, new Uint8Array(buffer.transfer(filled)))
         } else {
           if (filled > 0) await uploadPart(new Uint8Array(buffer.transfer(filled)))
           await store.completeMultipartUpload(bucket, key, uploadId, parts)
@@ -505,7 +526,16 @@ export function createServerFiles(
         throw error
       }
     },
-    read: (key) => readWhole(store, bucket, key),
+    read: (key) => readWhole(store, transfer, bucket, key),
+    async readRange(key, pick) {
+      const info = await store.head(bucket, key)
+      if (info === null) return null
+      const picked = info.size === 0 ? null : pick(info.size)
+      if (picked === null) return { size: info.size, range: null, bytes: new Uint8Array() }
+      const range = { start: picked.start, end: Math.min(picked.end, info.size - 1) }
+      const bytes = await transfer.getRange(bucket, key, range.start, range.end)
+      return { size: info.size, range, bytes }
+    },
     delete: (key) => store.delete(bucket, key),
     async deleteOlderThan(prefix, before) {
       let removed = 0
@@ -527,16 +557,18 @@ export function createServerFiles(
 
 /** {@link ServerFiles} for `settings`, reaching the store at `endpoint` as the API does. */
 export function s3ServerFiles(settings: Omit<FileStoreSettings, `publicEndpoint`>): ServerFiles {
-  return createServerFiles(
+  const client = (timeoutMs?: number) =>
     new S3Storage({
       endpoint: settings.endpoint,
       region: settings.region,
       accessKeyId: settings.accessKeyId,
       secretAccessKey: settings.secretAccessKey,
       forcePathStyle: true,
-    }),
-    settings.bucket,
-  )
+      timeoutMs,
+    })
+  return createServerFiles(client(), settings.bucket, {
+    transfer: client(SERVER_TRANSFER_TIMEOUT_MS),
+  })
 }
 
 /** What a person reads when files are off (`FILES=false`) and a call needs the store. */
@@ -576,6 +608,7 @@ export const FILES_OFF_STORE: FileStore & ServerFiles = {
   signDownload: refuse,
   delete: refuse,
   read: refuse,
+  readRange: refuse,
   isReachable: refuse,
   put: refuse,
   putStream: refuse,

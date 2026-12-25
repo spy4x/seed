@@ -2,7 +2,7 @@ import type { ComponentProps, JSX } from "preact"
 import { useState } from "preact/hooks"
 import { IconChevronDown, IconSpinner } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
-import { CopyBlock } from "@spy4x/preact-ui/copy-block"
+import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Dropdown, DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { Field } from "@spy4x/preact-ui/field"
 import { useFormat } from "@spy4x/preact-ui/format"
@@ -11,9 +11,11 @@ import { Input } from "@spy4x/preact-ui/input"
 import {
   type AdminBlogShareRow,
   type AdminBlogVisits,
+  BLOG_READ_KINDS,
   BLOG_RESULT_FIELDS,
   BLOG_SHARE_URL_MAX_LENGTH,
   blogChannelHref,
+  type BlogChannelKind,
   type BlogShareState,
   channelPostsAutomatically,
   linkedinSignInState,
@@ -24,8 +26,8 @@ import { RESULT_WORDS, type SharingDialog } from "./admin-blog-sharing-dialogs.t
 import { ScreenForm } from "./progressive.tsx"
 import { useAdminText } from "./i18n.ts"
 
-/** The clipboard port `CopyBlock` takes. */
-export type CopyPort = ComponentProps<typeof CopyBlock>[`copy`]
+/** The clipboard port `CopyButton` takes. */
+export type CopyPort = ComponentProps<typeof CopyButton>[`copy`]
 
 const STATUS_WORDS: Record<BlogShareState, string> = {
   todo: `AdminBlogSharing.statusToDo`,
@@ -45,13 +47,17 @@ export interface AutoPostContext {
   /** The post is a translation, which Dev.to never takes. */
   translation: boolean
   linkedinExpiresAt: string | null
+  /** The env keys each automatic kind lacks, from the API. */
+  autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
   now: number
   onRetry: (channelId: string) => void
+  /** The one failed row whose "Try again" is accent-filled; every other one is secondary. */
+  primaryRetry: string | null
 }
 
 /** One channel's row: its name, address and status menu, then what its state asks for. */
 export function ShareRow(
-  { row, visits, pending, error, copy, onChange, onDialog, auto }: {
+  { row, visits, pending, error, copy, onChange, onDialog, onReadNow, auto }: {
     row: AdminBlogShareRow
     visits: AdminBlogVisits
     pending: string | null
@@ -59,11 +65,15 @@ export function ShareRow(
     copy?: CopyPort
     onChange: (change: BlogShareChange) => void
     onDialog: (dialog: SharingDialog) => void
+    /** Asks for this copy's numbers now. */
+    onReadNow: (channelId: string) => void
     auto: AutoPostContext
   },
 ): JSX.Element {
   const t = useAdminText()
   const { channel, share, state } = row
+  const [expanded, setExpanded] = useState(false)
+  const draftId = `blog-share-draft-${channel.id}`
   const ids = [channel.id]
   const busy = pending !== null
   const name = channel.name
@@ -165,6 +175,15 @@ export function ShareRow(
                       >
                         {t.t(`AdminBlogSharing.enterResults`)}
                       </DropdownItem>
+                      {BLOG_READ_KINDS.has(channel.kind) && share.url !== null && (
+                        <DropdownItem
+                          disabled={busy || row.reading}
+                          dataE2E="blog-share-read-now"
+                          onClick={() => onReadNow(channel.id)}
+                        >
+                          {t.t(`AdminBlogSharing.readNow`)}
+                        </DropdownItem>
+                      )}
                     </>
                   )}
                 </>
@@ -181,19 +200,46 @@ export function ShareRow(
         <>
           {row.text !== null
             ? (
-              <div data-e2e="blog-share-text">
-                <CopyBlock
-                  text={row.text}
-                  textLabel={t.t(`AdminBlogSharing.textFor`, { channel: name })}
-                  copyLabel={t.t(`AdminBlogSharing.copyText`)}
-                  copiedLabel={t.t(`AdminBlogSharing.copied`)}
-                  failedLabel={t.t(`AdminBlogSharing.copyFailed`)}
-                  copy={copy}
-                />
+              <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-primary border border-control bg-canvas p-2 sm:px-3">
+                <Button
+                  variant="ghost"
+                  class="min-w-0 justify-start whitespace-normal sm:hidden"
+                  aria-expanded={expanded}
+                  aria-controls={draftId}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  <IconChevronDown class={`size-4 shrink-0 ${expanded ? `rotate-180` : ``}`} />
+                  <span class="text-start wrap-anywhere">
+                    {t.t(`AdminBlogSharing.textFor`, { channel: name })}
+                  </span>
+                </Button>
+                <code
+                  id={draftId}
+                  dir="ltr"
+                  class={`col-span-full row-start-2 self-center text-sm whitespace-pre-wrap wrap-anywhere sm:col-span-1 sm:row-start-1 sm:block ${
+                    expanded ? `` : `hidden`
+                  }`}
+                >
+                  {row.text}
+                </code>
+                <div data-e2e="blog-share-text">
+                  <CopyButton
+                    textToCopy={row.text}
+                    copyLabel={t.t(`AdminBlogSharing.copyText`)}
+                    copiedLabel={t.t(`AdminBlogSharing.copied`)}
+                    failedLabel={t.t(`AdminBlogSharing.copyFailed`)}
+                    copy={copy}
+                  />
+                </div>
               </div>
             )
             : !automatic && !row.submitUrl && (
-              <p class="text-sm text-muted">{t.t(`AdminBlogSharing.noText`)}</p>
+              <p class="text-sm text-muted">
+                {/* The API returns a relative post link only when MPA_DOMAIN is unset. */}
+                {row.link.startsWith(`/`)
+                  ? t.t(`AdminBlogSharing.noDomain`)
+                  : t.t(`AdminBlogSharing.noText`)}
+              </p>
             )}
           <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {row.submitUrl && (
@@ -238,6 +284,12 @@ export function ShareRow(
           error={error}
           onPost={(url) => onChange({ channelIds: ids, status: `posted`, url })}
         />
+      )}
+
+      {error !== null && state !== `todo` && state !== `suggested` && (
+        <p class="text-sm text-danger wrap-anywhere" role="alert" data-e2e="blog-share-error">
+          {error}
+        </p>
       )}
 
       {state === `posted` && share?.status === `posted` && <Results row={row} visits={visits} />}
@@ -308,8 +360,8 @@ function RowFacts({ row }: { row: AdminBlogShareRow }): JSX.Element | null {
 
 /**
  * What an automatic channel does for a live post's row still to do: posting now (its job waits or
- * runs), failed or waiting for its key or a new LinkedIn sign-in ("Try again", the row's emphasised
- * action), or nothing queued at all ("Post now"), as for a channel added or switched to automatic
+ * runs), failed or waiting for its key or a new LinkedIn sign-in ("Try again", accent-filled
+ * on the page's first failed row only), or nothing queued at all ("Post now"), as for a channel added or switched to automatic
  * after the post went live. An idle LinkedIn row whose sign-in has expired shows only that.
  */
 function AutomaticNote(
@@ -347,6 +399,7 @@ function AutomaticNote(
         : (
           <AutoPostProblem
             kind={channel.kind}
+            missingKeys={auto.autoPostMissingKeys[channel.kind]}
             error={error}
             keyText="AdminBlogSharing.autoNoKey"
             failedText="AdminBlogSharing.autoFailed"
@@ -355,7 +408,7 @@ function AutomaticNote(
         )}
       {linkedin}
       <Button
-        variant={error === null ? `secondary` : `primary`}
+        variant={channel.id === auto.primaryRetry ? `primary` : `secondary`}
         class="min-h-11 w-full sm:min-h-9 sm:w-auto"
         disabled={busy}
         data-e2e="blog-share-retry"
@@ -390,14 +443,15 @@ function LinkForm(
         if (url !== ``) onPost(url)
       }}
     >
-      <Field
-        id={id}
-        label={label}
-        hint={t.t(`AdminBlogSharing.linkHint`, { channel: row.channel.name })}
-        error={missing ? t.t(`AdminBlogSharing.linkRequired`) : error}
-      >
-        {(wiring) => (
-          <div class="flex flex-col gap-2 sm:flex-row">
+      <div class="grid gap-x-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <Field
+          class="sm:contents sm:[&>*]:col-start-1"
+          id={id}
+          label={label}
+          hint={t.t(`AdminBlogSharing.linkHint`, { channel: row.channel.name })}
+          error={missing ? t.t(`AdminBlogSharing.linkRequired`) : error}
+        >
+          {(wiring) => (
             <Input
               id={wiring.id}
               aria-describedby={wiring[`aria-describedby`]}
@@ -407,24 +461,24 @@ function LinkForm(
               inputMode="url"
               autocomplete="off"
               maxLength={BLOG_SHARE_URL_MAX_LENGTH}
-              class="min-w-0 font-mono sm:flex-1"
+              class="min-w-0 font-mono"
               disabled={disabled}
               data-e2e="blog-share-link"
               onInput={() => setMissing(false)}
             />
-            <Button
-              type="submit"
-              variant="secondary"
-              class="min-h-11 w-full shrink-0 sm:min-h-0 sm:w-auto"
-              busy={pending}
-              disabled={disabled && !pending}
-              data-e2e="blog-share-mark-posted"
-            >
-              {t.t(`AdminBlogSharing.markPosted`)}
-            </Button>
-          </div>
-        )}
-      </Field>
+          )}
+        </Field>
+        <Button
+          type="submit"
+          variant="secondary"
+          class="mt-2 min-h-11 sm:col-start-2 sm:row-start-2 sm:min-h-0"
+          busy={pending}
+          disabled={disabled && !pending}
+          data-e2e="blog-share-mark-posted"
+        >
+          {t.t(`AdminBlogSharing.markPosted`)}
+        </Button>
+      </div>
     </ScreenForm>
   )
 }
@@ -461,7 +515,14 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
           </div>
         )}
       </dl>
-      {readError === null
+      {row.reading
+        ? (
+          <p class="flex items-center gap-2 text-xs text-muted" data-e2e="blog-share-reading">
+            <IconSpinner class="size-4 shrink-0 motion-reduce:animate-none" aria-hidden="true" />
+            {t.t(`AdminBlogSharing.reading`)}
+          </p>
+        )
+        : readError === null
         ? (
           <p class="text-xs text-muted">
             {result

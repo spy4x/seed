@@ -16,31 +16,43 @@
  * rsync as a destination, the second runs unquoted in the remote shell (so `~/bin/deno` works).
  * `PATH_ON_SERVER` is quoted.
  *
+ * One deploy of an app (the same server and directory) runs at a time from this machine and user
+ * (deploy-lock.ts): a second one waits up to 30 minutes, then makes the checks below.
+ *
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
- * file does not set `ENV=prod`. It also stops when a
+ * file's `.age` file is newer and its values differ or cannot be compared (env-age.ts), with that
+ * flag too. It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
  * when `MPA_DOMAIN` is set without the `mpa` profile in `COMPOSE_PROFILES`, or the other way round.
  *
- * Four steps, each stopping the deploy when it fails, then a fifth that may fail: rsync the files
- * that `infra/deploy/include.txt` names, leaving out every env file (any `.env*` or `*.env`, anywhere,
- * and the chosen env file itself) and the web push keys, replacing every server file that differs
- * from this checkout's, a newer one too (so a deploy from an older commit is a full rollback), and
- * deleting server files under those paths that are gone here (excluded files are never deleted,
- * so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it is an env file
- * or the web push keys); copy the chosen env file to
- * `infra/envs/.env` on the server, readable by its owner only; create `infra/configs/vapid.json`
- * on the server when it is missing (never sent from this machine, never overwritten, mode 600);
- * then run `deno task compose up -d --build` there, with `APP_COMMIT` set to this checkout's commit
- * (the SPA's release, whose source maps the `sourcemaps` service uploads). Compose's one-shot `migrate` service applies
+ * Six steps, each stopping the deploy when it fails, then a seventh that may fail. First rsync the
+ * files that `infra/deploy/include.txt` names into a staging directory beside the app's,
+ * `<PATH_ON_SERVER>.next`, which no container mounts and which stays between deploys. The copy
+ * leaves out every env file (any `.env*` or `*.env`, anywhere, and the chosen env file itself) and
+ * the web push keys, replaces every staged file that differs from this checkout's, a newer one
+ * too, and deletes staged files under those paths that are gone here. Copy the chosen env file to
+ * `infra/envs/.env` in the staging directory, readable by its owner only. Build the images there
+ * with `deno task compose build`; a failed build leaves the app's directory and its containers
+ * untouched. Switch: rsync the staging directory into the app's directory on the server with the
+ * same filters and `--delete` (excluded files, `.volumes` and the web push keys among them, are
+ * never deleted, so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it
+ * is an env file or the web push keys), and copy the env file beside it. A deploy from an older
+ * commit replaces the code, but it never reverses migrations or Valkey data. Create
+ * `infra/configs/vapid.json` on the server when it is missing (never sent from this machine, never
+ * overwritten, mode 600); then run `deno task compose up -d` in the app's directory, with
+ * `APP_COMMIT` set to this checkout's commit as in the build (the SPA's release, whose source maps
+ * the `sourcemaps` service uploads). Compose's one-shot `migrate` service applies
  * pending migrations before the API and the worker start, and a failed migration fails this step.
  * That task refuses a host port something else holds before it changes anything, and starts the
- * product before the optional services (compose-checks.ts). Last, once the app is up, it removes
- * dangling images (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds
- * do not fill the server's disk; a failed prune only warns.
+ * product before the optional services, then waits for the product's health checks, and fails when
+ * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes dangling images
+ * (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds do not fill the
+ * server's disk; a failed prune only warns. On Docker it removes only images Compose built, because
+ * Docker also counts an image pulled by digest as dangling and CI on the same host pulls those.
  *
  * @module
  */
@@ -48,6 +60,8 @@
 import { error, log, success } from "./+lib.ts"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
+import { deployLockPath, type DeployTarget, withDeployLock } from "./deploy-lock.ts"
+import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, readEnvFile } from "./env-file.ts"
 import { containerProvider } from "./proxy-network.ts"
 
@@ -118,9 +132,7 @@ export function unsafeSecretsIn(
   values: Record<string, string>,
   example: Record<string, string>,
 ): UnsafeSecret[] {
-  const required = Object.keys(example).filter((name) =>
-    isSecretName(name) && example[name] !== ""
-  )
+  const required = Object.keys(example).filter((name) => isSecretName(name) && example[name] !== "")
   const published = new Set(required.map((name) => example[name]))
   const names = new Set([...required, ...Object.keys(values).filter(isSecretName)])
   const unsafe: UnsafeSecret[] = []
@@ -176,6 +188,29 @@ export function refuseNonProductionEnv(values: Record<string, string>, envFilePa
 }
 
 /**
+ * Stops a deploy whose proxy ports listen on this machine only. The example file sets both to
+ * `127.0.0.1`, and `compose.proxy.yml` falls back to the same when one is left out, so a copy that
+ * keeps them deploys a server no visitor reaches and where Let's Encrypt cannot check the domain.
+ * A port is `[ip:]hostPort`; any `127.x.x.x`, `localhost` or `::1` host is loopback.
+ *
+ * @throws {Error} Naming the env file and each such variable.
+ */
+export function refuseLoopbackProxy(values: Record<string, string>, envFilePath: string): void {
+  const loopback = [`PROXY_HTTPS_HOST_PORT`, `PROXY_HTTP_HOST_PORT`].filter((name) => {
+    const port = values[name] ?? ``
+    if (port === ``) return true
+    const host = port.slice(0, Math.max(port.lastIndexOf(`:`), 0)).replace(/^\[(.*)\]$/, `$1`)
+    return /^127(\.\d+){3}$/.test(host) || host === `localhost` || host === `::1`
+  })
+  if (loopback.length === 0) return
+  throw new Error(
+    `${envFilePath} keeps the proxy on this machine in ${loopback.join(`, `)}, so no visitor ` +
+      `reaches the site and certificates fail. ` +
+      `Set PROXY_HTTPS_HOST_PORT=443 and PROXY_HTTP_HOST_PORT=80 before deploying.`,
+  )
+}
+
+/**
  * Stops a deploy whose `MPA_DOMAIN` and `mpa` profile disagree. With the domain set and the profile
  * off, the API and the worker mail links to a website that is not running; with the profile on and
  * no domain, the website refuses to start. `COMPOSE_PROFILES` is read as Compose reads it: names
@@ -204,13 +239,13 @@ export function refuseMpaMismatch(values: Record<string, string>, envFilePath: s
 
 /**
  * Reads the env file at `envFilePath`, refuses it when it is not for production, a secret is
- * unsafe or `MPA_DOMAIN` and the `mpa` profile disagree, and plans the deploy.
- * Every deploy goes through here, so no step is planned for a refused file.
+ * unsafe, a proxy port is loopback or `MPA_DOMAIN` and the `mpa` profile disagree, and plans the
+ * deploy. Every deploy goes through here, so no step is planned for a refused file.
  *
  * @param read Reads one env file; replaced in tests.
  * @param commit The deployed commit, for {@link planDeploy}.
- * @throws {Error} When the example file is missing, a secret is unsafe, `MPA_DOMAIN` and the `mpa`
- *   profile disagree or a variable is missing.
+ * @throws {Error} When the example file is missing, a secret is unsafe, a proxy port is loopback,
+ *   `MPA_DOMAIN` and the `mpa` profile disagree or a variable is missing.
  */
 export async function planFromEnvFile(
   envFilePath: string,
@@ -229,6 +264,7 @@ export async function planFromEnvFile(
     )
   }
   refuseNonProductionEnv(values, envFilePath)
+  refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
   return planDeploy(values, envFilePath, commit)
@@ -361,6 +397,25 @@ export async function readHeadCommit(cwd?: string): Promise<string | undefined> 
 }
 
 /**
+ * The server and app directory the env file's values deploy to, the directory with a leading `~/`
+ * and any trailing `/` removed.
+ *
+ * @throws {import("@spy4x/server/config").MissingEnvError} When either variable is missing.
+ * @throws {Error} When `PATH_ON_SERVER` names no directory of the app's own.
+ */
+export function readDeployTarget(values: Record<string, string>): DeployTarget {
+  const env = createEnvReader(values)
+  const server = readEnvVar(env, "SSH_TO_SERVER")
+  const pathOnServer = readEnvVar(env, "PATH_ON_SERVER")
+  const path = pathOnServer.replace(/^~\//, "").replace(/\/+$/, "")
+  // Empty, the staging copy would land in `~/.next` and the switch would sync it into `/`.
+  if (!path) {
+    throw new Error(`PATH_ON_SERVER must name the app's own directory, not "${pathOnServer}"`)
+  }
+  return { server, path }
+}
+
+/**
  * Builds the deploy steps from the env file's values. Runs nothing.
  *
  * @param commit The deployed commit ({@link readHeadCommit}). Compose builds it into the SPA as its
@@ -373,15 +428,43 @@ export function planDeploy(
   envFilePath: string,
   commit?: string,
 ): DeployStep[] {
-  const env = createEnvReader(values)
-  const server = readEnvVar(env, "SSH_TO_SERVER")
-  const path = readEnvVar(env, "PATH_ON_SERVER").replace(/^~\//, "")
+  const { server, path } = readDeployTarget(values)
+  // A sibling of the live directory, which no container mounts. It stays between deploys, so the
+  // copy into it sends only what changed.
+  const staging = `${path}.next`
   const deno = values.DENO_ON_SERVER || "deno"
   const denoPath = `PATH="$HOME/.deno/bin:$PATH" ${deno}`
   const release = commit && COMMIT.test(commit) ? `APP_COMMIT=${commit} ` : ""
+  // Compose names the images after `PROJECT` from the env file, so the running containers keep
+  // their old images until the start below recreates them.
+  const buildCommand = [
+    `cd ${shellQuote(staging)}`,
+    `${release}${denoPath} task compose build`,
+  ].join(" && ")
   const remoteCommand = [
     `cd ${shellQuote(path)}`,
-    `${release}${denoPath} task compose up -d --build`,
+    `${release}${denoPath} task compose up -d`,
+  ].join(" && ")
+  /** The filters of both copies, with the lists read from the tree at `root`. */
+  const filters = (root: string) => [
+    `--exclude-from=${root}infra/deploy/exclude.txt`,
+    // Before include.txt, whose apps/***, libs/*** and infra/*** would otherwise send every
+    // local env file. A pattern without a slash matches a file name in any directory.
+    "--exclude=.env*",
+    "--exclude=*.env",
+    `--exclude=/${envFilePath.replace(/^\.\//, "")}`,
+    // The private key is made on the server and stays there, whatever this machine holds.
+    `--exclude=/${VAPID_PATH}`,
+    `--include-from=${root}infra/deploy/include.txt`,
+    "--exclude=*",
+  ]
+  // Excluded paths (env files, the private key, `.volumes` and all else outside include.txt) are
+  // never deleted from the live directory: no --delete-excluded.
+  const switchCommand = [
+    `rsync -a --delete ${
+      [...filters(`${staging}/`), `${staging}/`, `${path}/`].map(shellQuote).join(" ")
+    }`,
+    `cp -p ${shellQuote(`${staging}/infra/envs/.env`)} ${shellQuote(`${path}/infra/envs/.env`)}`,
   ].join(" && ")
   // An earlier start without the file leaves an empty directory there (Docker creates one for a
   // missing bind-mount source); `rmdir` removes only an empty one. A file that exists is kept.
@@ -402,35 +485,51 @@ export function planDeploy(
         // Removes files deleted here, so a stale module cannot break the build on the server.
         // Excluded paths (the env file, the private key) are never deleted: no --delete-excluded.
         "--delete",
+        // A checkout updated under umask 077 has mode 600 on every tracked file, and Garage,
+        // which runs as another user, cannot read its config. Set the modes the tree needs;
+        // `X` keeps a script executable (`-a` keeps modes, so `--executability` would do nothing).
+        "--chmod=Du=rwx,Dgo=rx,Fu=rwX,Fgo=rX",
         "-e",
         "ssh",
-        "--exclude-from=infra/deploy/exclude.txt",
-        // Before include.txt, whose apps/***, libs/*** and infra/*** would otherwise send every
-        // local env file. A pattern without a slash matches a file name in any directory.
-        "--exclude=.env*",
-        "--exclude=*.env",
-        `--exclude=/${envFilePath.replace(/^\.\//, "")}`,
-        // The private key is made on the server and stays there, whatever this machine holds.
-        `--exclude=/${VAPID_PATH}`,
-        "--include-from=infra/deploy/include.txt",
-        "--exclude=*",
+        ...filters(""),
         ".",
-        `${server}:${path}`,
+        `${server}:${staging}`,
       ],
     },
     {
       label: `Copying ${envFilePath} to infra/envs/.env`,
       command: "rsync",
-      args: ["-e", "ssh", "-p", "--chmod=F600", envFilePath, `${server}:${path}/infra/envs/.env`],
+      args: [
+        "-e",
+        "ssh",
+        "-p",
+        "--chmod=F600",
+        envFilePath,
+        `${server}:${staging}/infra/envs/.env`,
+      ],
     },
+    // A failed build stops the deploy here, with the live directory and its containers untouched.
+    { label: "Building the app", command: "ssh", args: [server, buildCommand] },
+    { label: "Switching to the new files", command: "ssh", args: [server, switchCommand] },
     { label: "Creating web push keys if missing", command: "ssh", args: [server, vapidCommand] },
     { label: "Starting the app", command: "ssh", args: [server, remoteCommand] },
     // Each build leaves the previous images untagged; without this the server's disk fills over
     // months. Dangling ones only, never `--all`: an off profile's images stay for its next start.
+    // Docker also calls an image pulled by digest dangling, so without the filter each deploy
+    // deletes the images CI on the same host uses, gigabytes it then pulls again. Compose labels the
+    // images it builds: with its project, or, by its classic builder (no buildx), with that builder.
+    // Two commands, because an image must match every label filter of one prune. Podman keeps images
+    // pulled by digest, and not every compose tool it runs sets these labels.
     {
       label: "Removing unused images",
       command: "ssh",
-      args: [server, `${containerProvider(values)} image prune --force`],
+      args: [
+        server,
+        containerProvider(values) === "docker"
+          ? "docker image prune --force --filter label=com.docker.compose.project && " +
+            "docker image prune --force --filter label=com.docker.compose.image.builder=classic"
+          : "podman image prune --force",
+      ],
       optional: true,
     },
   ]
@@ -455,7 +554,8 @@ async function run(step: DeployStep): Promise<number> {
 
 /**
  * Everything `deno task deploy` does before its first step runs: reads the command line, refuses
- * uncommitted changes, reads the commit and plans the steps from the env file.
+ * uncommitted changes and an outdated env file, reads the commit and plans the steps from the env
+ * file.
  *
  * @param argv The command line's arguments.
  * @param read Reads one env file; replaced in tests.
@@ -469,6 +569,7 @@ export async function prepareDeploy(
 ): Promise<DeployStep[]> {
   const { envFilePath, allowDirty } = parseDeployArgs(argv)
   await refuseUncommittedChanges(allowDirty, cwd)
+  await refuseOutdatedEnv(envFilePath, cwd)
   const commit = await readHeadCommit(cwd)
   if (!commit) log(`No commit found, so the SPA reports no release and no source map is uploaded.`)
   try {
@@ -503,15 +604,34 @@ export async function runSteps(
   return 0
 }
 
-async function main(): Promise<void> {
-  let steps: DeployStep[]
+/** The lock file of the app the named env file deploys to. */
+async function lockPathFor(argv: readonly string[]): Promise<string> {
+  const { envFilePath } = parseDeployArgs(argv)
+  let target: DeployTarget
   try {
-    steps = await prepareDeploy(Deno.args)
+    target = readDeployTarget(await readEnvFile(envFilePath))
+  } catch (err) {
+    throw new Error(describeEnvFileError(err, envFilePath), { cause: err })
+  }
+  const home = Deno.env.get("HOME")
+  if (!home) {
+    throw new Error(`HOME is not set, so the deploy has no place for its lock file. Set HOME.`)
+  }
+  return deployLockPath(home, target)
+}
+
+async function main(): Promise<void> {
+  let code: number
+  try {
+    // Prepared under the lock: while this deploy waits, the checkout can move or become dirty.
+    code = await withDeployLock(
+      await lockPathFor(Deno.args),
+      async () => await runSteps(await prepareDeploy(Deno.args)),
+    )
   } catch (err) {
     error(err instanceof Error ? err.message : String(err))
     Deno.exit(1)
   }
-  const code = await runSteps(steps)
   if (code !== 0) Deno.exit(code)
   success("Deploy completed.")
 }

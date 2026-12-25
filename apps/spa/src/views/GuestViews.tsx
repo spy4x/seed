@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks"
-import { useLocation, useSearch } from "wouter-preact"
+import { useLocation } from "wouter-preact"
+import { useQuery } from "../state/query.ts"
 import { supportsPasskeys } from "@spy4x/platform/browser/passkey"
 import {
   type GuestSwitchState,
@@ -16,10 +17,18 @@ import {
   TryScreen,
   type TryState,
 } from "@ui/guest-screens.tsx"
-import { homePath, readNext, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
+import {
+  checkedNext,
+  homePath,
+  isApprovalPath,
+  readNext,
+  SCREEN_PATHS,
+  withNext,
+} from "@ui/progressive.tsx"
 import { type Message, messageText, OAUTH_NOTICE_KEYS } from "@ui/message.ts"
 import { useAppText } from "@ui/i18n.ts"
 import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
+import { track } from "../analytics.ts"
 import { bootstrapSession, signUp } from "../state/auth.ts"
 import {
   cancelGuestSwitch,
@@ -45,7 +54,7 @@ const guestHome = () => homePath(notesOn())
  */
 export function TryView() {
   const [, navigate] = useLocation()
-  const next = readNext(new URLSearchParams(useSearch()), homePath(notesOn()))
+  const next = readNext(useQuery(), homePath(notesOn()))
   const [state, setState] = useState<TryState>({ kind: "working" })
   const started = useRef(false)
   const run = async () => {
@@ -88,9 +97,10 @@ function keptMethod(method: string | undefined): KeepMethod | null {
 export function KeepView() {
   const [, navigate] = useLocation()
   const t = useAppText()
-  const query = new URLSearchParams(useSearch())
+  const query = useQuery()
   const next = readNext(query, homePath(notesOn()))
   const [store] = useState(() => createSignInMethodsStore())
+  useEffect(() => store.dispose, [])
   const [providers, setProviders] = useState<OAuthProviderId[]>([])
   const [busy, setBusy] = useState<KeepMethod | null>(null)
   const [error, setError] = useState<Message | null>(null)
@@ -105,7 +115,11 @@ export function KeepView() {
     const fromEmail = query.get("kept") === "email"
     if (notice || fromEmail) {
       const pending = takeKeep()
-      if (pending?.next) setBack(pending.next)
+      // The e-mail path brings its own `next`: what an abandoned provider left behind is not it.
+      if (notice && pending?.next) setBack(checkedNext(pending.next, homePath(notesOn())))
+      // The e-mail path sent it with its code; a provider's way back is read here, once, because
+      // the notice leaves the address below.
+      if (notice === "kept") track("signed-up")
       if (fromEmail || notice === "kept") {
         setKept(keptMethod(fromEmail ? "email" : pending?.method) ?? "email")
       } else if (notice) {
@@ -185,7 +199,10 @@ export function KeepView() {
             : { key: `GuestScreens.didNotWork` },
         )
       }}
-      onDone={() => navigate(back ?? SCREEN_PATHS.profile)}
+      onDone={() => {
+        if (isApprovalPath(back)) location.href = back
+        else navigate(back ?? SCREEN_PATHS.profile)
+      }}
       navigate={navigate}
     />
   )
@@ -201,17 +218,27 @@ export function withKept(next: string | null): string {
 /**
  * `/keep/taken`: the method belonged to another account. Reads the waiting choice and
  * answers it: a switch reloads onto that account's first page with a status line, "Keep the guest
- * account" goes back to `/keep`.
+ * account" goes back to `/keep`. Both keep an app's approval the person came for: in `?next=`, or
+ * kept by `/keep` for the provider's round trip, whose way back carries none.
  */
 export function GuestTakenView() {
   const [, navigate] = useLocation()
+  const query = useQuery()
+  const [next, setNext] = useState(() => readNext(query, homePath(notesOn())))
   const t = useAppText()
   const [state, setState] = useState<GuestSwitchState | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Message | null>(null)
   useEffect(() => {
     let shown = true
-    void readGuestSwitch().then((found) => shown && setState(found ?? null))
+    void readGuestSwitch().then((found) => {
+      if (!shown) return
+      setState(found ?? null)
+      const pending = takeKeep()
+      if (pending?.next && pending.method === found?.method) {
+        setNext(checkedNext(pending.next, homePath(notesOn())))
+      }
+    })
     return () => {
       shown = false
     }
@@ -226,7 +253,7 @@ export function GuestTakenView() {
         setBusy(true)
         await cancelGuestSwitch()
         setBusy(false)
-        navigate(GUEST_PATHS.keep, { replace: true })
+        navigate(withNext(GUEST_PATHS.keep, next), { replace: true })
       }}
       onSwitch={async (choice, password, otp) => {
         setError(null)
@@ -234,6 +261,12 @@ export function GuestTakenView() {
         const answer = await switchFromGuest(choice, password, otp)
         setBusy(false)
         if (!answer.ok) return setError(answer.error)
+        if (isApprovalPath(next)) {
+          location.replace(
+            answer.result.secondFactorPending ? withNext(SCREEN_PATHS.oneTimeCode, next) : next,
+          )
+          return
+        }
         // Another account now: a reload starts the app for it, as a sign-in does. The Profile says
         // how many groups came along (`?moved=`).
         location.replace(`${SCREEN_PATHS.profile}?moved=${answer.result.movedGroups}`)

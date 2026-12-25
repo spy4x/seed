@@ -27,7 +27,7 @@ tldr: # the "In short" points: 2 to 4, of up to 200 characters each
 topic: Seed # optional, up to 50 characters
 intro: "I'm starting a blog for Seed." # 2 or 3 sentences that open the email and the Dev.to copy
 relatedFeature: null # optional: a feature page's slug, such as realtime for /features/realtime
-cover: covers/welcome-to-the-seed-blog.webp # the original's cover; a translation leaves it out
+cover: covers/welcome-to-the-seed-blog.svg # the original's cover; a translation leaves it out
 coverAlt: "A violet seedling in a pot." # what the cover shows, in the post's own language
 author: Anton Shubin # the name shown on the post
 authorUrl: https://antonshubin.com/about # optional: the https:// page the author's name links to

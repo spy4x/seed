@@ -407,6 +407,47 @@ describe("AppFrame", () => {
     expect(railLabels()).toEqual(["Overview", "Notes", "Groups"])
   })
 
+  describe("Billing in the account menu", () => {
+    const frame = (selectedId: string | null, role: GroupRole, selling = true) => (
+      <SellingContext.Provider value={selling}>
+        <AppFrame
+          user={ada}
+          onSignOut={() => {}}
+          groupPicker={{
+            groups: [{ id: "g-1", name: "Home", role }],
+            selectedId,
+            onSelect: () => {},
+          }}
+        >
+          page
+        </AppFrame>
+      </SellingContext.Provider>
+    )
+    const entries = () => [...document.querySelectorAll("[data-e2e=account-billing]")]
+    const states = [
+      [GroupRole.OWNER, "g-1", true, true],
+      [GroupRole.ADMIN, "g-1", true, false],
+      [GroupRole.EDITOR, "g-1", true, false],
+      [GroupRole.OWNER, "g-1", false, false],
+      [GroupRole.OWNER, null, true, false],
+    ] as const
+
+    for (const [role, selectedId, selling, shown] of states) {
+      it(`${shown ? "shows" : "leaves out"} Billing for role ${role}, selected ${selectedId}, selling ${selling}`, async () => {
+        await mount(frame(selectedId, role, selling))
+        // One in the rail's menu, one in the phone's sheet.
+        expect(entries().length).toBe(shown ? 2 : 0)
+        if (shown) {
+          expect(menuItems(ACCOUNT).filter((label) => label === "Tags" || label === "Billing"))
+            .toEqual(["Tags", "Billing"])
+          for (const entry of entries()) {
+            expect(entry.getAttribute("href")).toBe("/groups/g-1/billing")
+          }
+        }
+      })
+    }
+  })
+
   it("follows a plain click on a navigation entry through navigate, and leaves a Ctrl-click to the browser", async () => {
     const navigate = spy<[string]>()
     await mount(
@@ -443,7 +484,7 @@ describe("AppFrame", () => {
     expect(marked("true")).toEqual(["/groups"])
   })
 
-  it("marks Notes as the section of the tags pages while the notes are on, and nothing when off", async () => {
+  it("marks Notes as the section of the tags pages while the notes are on, and Tags when off", async () => {
     const at = (path: string, notes = true) => (
       <AppFrame user={ada} onSignOut={() => {}} currentPath={path} notes={notes} unreadCount={0}>
         page
@@ -463,7 +504,14 @@ describe("AppFrame", () => {
     }
     await rerender(at("/tagsx"))
     expect(document.querySelectorAll(current)).toHaveLength(0)
+    // With the notes off, Tags is in the rail: the page on the list, its section inside it.
     await rerender(at(TAG_PATHS.list, false))
+    expect(marked("page")).toEqual(["/tags"])
+    for (const path of [TAG_PATHS.new, TAG_PATHS.tag("abc")]) {
+      await rerender(at(path, false))
+      expect(marked("true")).toEqual(["/tags"])
+    }
+    await rerender(at("/tagsx", false))
     expect(document.querySelectorAll(current)).toHaveLength(0)
     await rerender(at(NOTE_PATHS.list))
     expect(marked("page")).toEqual(["/notes"])
@@ -598,7 +646,9 @@ describe("AppFrame", () => {
 
   it("names the account entry after the person, heads its menu with their name and address, and offers Tags and Sign out with no Profile or Theme item", async () => {
     await mount(<AppFrame user={ada} onSignOut={() => {}}>page</AppFrame>)
-    expect(find(ACCOUNT).getAttribute("aria-label")).toBe("Account: Ada Lovelace")
+    expect(find(ACCOUNT).getAttribute("aria-label")).toBe(
+      "Account: Ada Lovelace (ada@example.com)",
+    )
     expect(find("[data-e2e=account-menu-header]").textContent).toContain(
       "Ada Lovelaceada@example.com",
     )
@@ -660,11 +710,11 @@ describe("AppFrame", () => {
     it("names each one's g keys in its rail tooltip, the bell's too, and announces none of them", async () => {
       await mount(frame(true))
       expect(tips()).toEqual([
-        "Overview (G O)",
-        "Notes (G N)",
-        "Activity (G A)",
-        "Groups (G G)",
-        "Notifications (G I)",
+        "Overview (G then O)",
+        "Notes (G then N)",
+        "Activity (G then A)",
+        "Groups (G then G)",
+        "Notifications (G then I)",
       ])
       // A sequence is shown but not announced: `aria-keyshortcuts` has no syntax for one.
       // The account menu's Keyboard shortcuts entry announces `?`, a single press; no destination
@@ -691,27 +741,32 @@ describe("AppFrame", () => {
     it("shows no Activity keys while no group with a readable log is selected", async () => {
       await mount(frame(true, null))
       expect(tips()).toEqual([
-        "Overview (G O)",
-        "Notes (G N)",
-        "Groups (G G)",
-        "Notifications (G I)",
+        "Overview (G then O)",
+        "Notes (G then N)",
+        "Groups (G then G)",
+        "Notifications (G then I)",
       ])
     })
   })
 
-  it("offers no Notes destination in the rail, the phone bar or the menu when the notes are off, and keeps the menu's Tags", async () => {
+  it("offers no Notes destination in the rail, the phone bar or the menu when the notes are off, and moves Tags from the menu to the rail", async () => {
     const links = () =>
       [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href")!)
     await mount(<AppFrame user={ada} onSignOut={() => {}}>page</AppFrame>)
     const on = links()
+    const onMenu = menuItems(ACCOUNT)
+    const onRail = railLabels().filter((label) => label.startsWith("Tags"))
     await rerender(<AppFrame user={ada} onSignOut={() => {}} notes={false}>page</AppFrame>)
     const off = links()
+    expect(onRail).toEqual([])
+    expect(onMenu).toContain("Tags")
 
     expect(on.filter((href) => href === "/notes").length).toBeGreaterThan(0)
     expect(off.filter((href) => /^\/notes(\/|$)/.test(href))).toEqual([])
     expect(off).toContain("/overview")
     expect(off).toContain("/groups")
-    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Tags", "Sign out"])
+    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Sign out"])
+    expect(railLabels().filter((label) => label.startsWith("Tags"))).toHaveLength(1)
   })
 
   it("names a person with no name by their e-mail address, written once", async () => {
@@ -968,6 +1023,7 @@ describe("AuthScreen", () => {
 const device = {
   id: 1,
   deviceId: "device-0123456789",
+  deviceName: "Firefox on Linux",
   createdAt: new Date("2026-01-02T03:04:05Z"),
 } as unknown as UserPushTokenPublic
 
@@ -1555,17 +1611,90 @@ describe("ProfileScreen", () => {
     expect(focused()).toBe("BODY")
   })
 
-  it("labels two devices added in the same minute differently", async () => {
-    // Version 7 ids made close together start with the same time, so the label is their end.
-    const first = { ...device, id: 1, deviceId: "0199d1c2-5a10-7b3c-8f21-6d0e4a9b1c35" }
-    const second = { ...device, id: 2, deviceId: "0199d1c2-5a11-7e4d-9a32-0c7f5b8e2d46" }
-    await mount(
-      <ProfileScreen {...profileDefaults} section="notifications" pushDevices={[first, second]} />,
-    )
+  describe("the push devices", () => {
+    const phone = { ...device, id: 2, deviceId: "device-phone", deviceName: "Safari on iPhone" }
+    const props = {
+      ...profileDefaults,
+      section: "notifications",
+      pushDevices: [device, phone],
+      onRegisterPush: () => {},
+    } as const
+    const row = (id: string) => find(`[data-e2e=push-device-${id}]`)
+    const marked = () =>
+      [...document.querySelectorAll("[data-e2e=push-this-device]")].map((badge) =>
+        badge.closest("[data-e2e^=push-device-]")?.getAttribute("data-e2e")
+      )
+    const offersAdd = () => document.querySelector("[data-e2e=push-register]") !== null
 
-    const text = (id: string) => find(`[data-e2e=push-device-${id}]`).textContent
-    expect(text(first.deviceId)).toContain("Device 4a9b1c35")
-    expect(text(second.deviceId)).toContain("Device 5b8e2d46")
+    it("names each device after its browser, and its Remove after the name and date", async () => {
+      await mount(<ProfileScreen {...props} />)
+
+      expect(row(device.deviceId).textContent).toContain("Firefox on Linux")
+      expect(row(phone.deviceId).textContent).toContain("Safari on iPhone")
+      expect(row(device.deviceId).textContent).toContain("Added")
+      expect(row(device.deviceId).textContent).not.toContain("0123456789")
+      const remove = find(`[data-e2e=push-remove-${phone.deviceId}]`).textContent
+      expect(remove).toMatch(/^Remove Safari on iPhone, added /)
+    })
+
+    it("names a device without a name Unknown device", async () => {
+      await mount(<ProfileScreen {...props} pushDevices={[{ ...device, deviceName: "" }]} />)
+
+      expect(row(device.deviceId).textContent).toContain("Unknown device")
+      expect(find(`[data-e2e=push-remove-${device.deviceId}]`).textContent)
+        .toMatch(/^Remove Unknown device, added /)
+    })
+
+    it("marks no device and offers Add this device when this browser has no device id", async () => {
+      await mount(<ProfileScreen {...props} currentPushDevice={null} pushSubscribed />)
+
+      expect(marked()).toEqual([])
+      expect(offersAdd()).toBe(true)
+    })
+
+    it("marks no device and offers Add this device when this browser's id is not listed", async () => {
+      await mount(<ProfileScreen {...props} currentPushDevice="device-gone" pushSubscribed />)
+
+      expect(marked()).toEqual([])
+      expect(offersAdd()).toBe(true)
+    })
+
+    it("marks this browser's device and hides Add this device while it is subscribed", async () => {
+      await mount(
+        <ProfileScreen {...props} currentPushDevice={phone.deviceId} pushSubscribed />,
+      )
+
+      expect(marked()).toEqual([`push-device-${phone.deviceId}`])
+      expect(row(phone.deviceId).textContent).toContain("This device")
+      expect(offersAdd()).toBe(false)
+    })
+
+    it("marks this browser's device but offers Add this device when it lost its subscription", async () => {
+      await mount(
+        <ProfileScreen {...props} currentPushDevice={phone.deviceId} pushSubscribed={false} />,
+      )
+
+      expect(marked()).toEqual([`push-device-${phone.deviceId}`])
+      expect(offersAdd()).toBe(true)
+    })
+
+    it("offers Add this device again once this browser's device is removed", async () => {
+      await mount(
+        <ProfileScreen {...props} currentPushDevice={phone.deviceId} pushSubscribed />,
+      )
+      expect(offersAdd()).toBe(false)
+
+      await rerender(
+        <ProfileScreen
+          {...props}
+          pushDevices={[]}
+          currentPushDevice={phone.deviceId}
+          pushSubscribed
+        />,
+      )
+      expect(document.body.textContent).toContain("No devices yet")
+      expect(offersAdd()).toBe(true)
+    })
   })
 
   it("offers Add this device in an empty list, and removes a device with its id", async () => {
@@ -1588,8 +1717,9 @@ describe("ProfileScreen", () => {
     const signedOut = renderToString(<ProfileScreen {...profileDefaults} user={null} />)
     expect(signedOut).toContain(`data-e2e="signin-required"`)
     expect(signedOut).toContain(`href="/sign-in"`)
-    expect(renderToString(<ProfileScreen {...profileDefaults} isMfaRequired />))
-      .toContain(`href="/totp"`)
+    const code = renderToString(<ProfileScreen {...profileDefaults} isMfaRequired />)
+    expect(code).toContain(`href="/totp"`)
+    expect(code).toMatch(/<a [^>]*href="\/totp"[^>]*>Enter the code<\/a>/)
   })
 })
 
@@ -1685,13 +1815,14 @@ describe("deleting the account from the profile", () => {
     expect(link.getAttribute("href")).toBe(`${profilePath("account")}#your-data`)
   })
 
-  it("sets the danger zone apart as a card with a danger-coloured border", async () => {
+  it("draws the danger zone as one plain settings card, like the other sections", async () => {
     await mount(withDeletion())
 
     const zone = find("[data-e2e=danger-zone]")
-    expect(zone.classList.contains("pc-card")).toBe(true)
-    expect(zone.classList.contains("border-danger")).toBe(true)
-    expect(zone.querySelector(".pc-card")).toBeNull()
+    expect(zone.matches(".border-danger") || zone.querySelector(".border-danger") !== null)
+      .toBe(false)
+    expect(zone.querySelectorAll(".pc-card")).toHaveLength(1)
+    expect(find("[data-e2e=account-delete-open]").closest(".pc-card dl")).not.toBeNull()
   })
 
   it("names the delete button for a screen reader and gives it a 44 px touch target", async () => {
@@ -1910,13 +2041,14 @@ describe("the e-mail address on the Account section", () => {
     expect(isOpen("email-change-dialog")).toBe(true)
   })
 
-  it("offers Enter code on the row while the address waits for one, opening the dialog at the code", async () => {
+  it("offers Verify email on the row while the address waits for one, opening the dialog at the code", async () => {
     await mount(account())
     expect(isOpen("email-change-dialog")).toBe(false)
 
     await click("[data-e2e=email-code-open]")
 
     expect(isOpen("email-change-dialog")).toBe(true)
+    expect(find("[data-e2e=email-change-dialog]").textContent).toContain("Verify your email")
     expect(find("[data-e2e=email-verify-card]").textContent).toContain("ann@example.com")
     expect(document.querySelector("[data-e2e=email-send]")).not.toBeNull()
     expect(document.querySelector("[data-e2e=email-new]")).toBeNull()
@@ -2056,7 +2188,7 @@ describe("the e-mail address on the Account section", () => {
     const step = find("[data-e2e=email-verify-card]").textContent
     expect(step).toContain("new@example.com")
     expect(step).toContain("Until then, you'll keep signing in with ann@example.com.")
-    expect(find("[data-e2e=email-verify]").textContent).toBe("Confirm email")
+    expect(find("[data-e2e=email-verify]").textContent).toBe("Verify email")
   })
 
   it("asks the app to drop what was typed when the dialog is closed, by Cancel or by the dialog itself", async () => {
@@ -2146,7 +2278,7 @@ describe("the e-mail address on the Account section", () => {
 describe("EmailBanner", () => {
   it("warns with a link to the e-mail page while an address waits for its code", () => {
     const html = renderToString(<EmailBanner status={unproven} />)
-    expect(html).toMatch(/<a [^>]*href="\/profile\/account\?verify"[^>]*>Enter the code<\/a>/)
+    expect(html).toMatch(/<a [^>]*href="\/profile\/account\?verify"[^>]*>Verify email<\/a>/)
     expect(html.replaceAll("<wbr/>", "")).toContain("ann@example.com")
   })
 
@@ -2160,7 +2292,7 @@ describe("EmailBanner", () => {
 
   it("gives its link a 44 px touch target on a phone", () => {
     const html = renderToString(<EmailBanner status={unproven} />)
-    expect(html).toMatch(/<a [^>]*class="[^"]*\bmin-h-11\b[^"]*"[^>]*>Enter the code<\/a>/)
+    expect(html).toMatch(/<a [^>]*class="[^"]*\bmin-h-11\b[^"]*"[^>]*>Verify email<\/a>/)
   })
 
   it("draws nothing once the address is proven, or before its state is known", () => {
@@ -2174,5 +2306,82 @@ describe("EmailBanner", () => {
     expect(showsEmailBanner(unproven)).toBe(true)
     expect(showsEmailBanner(proven)).toBe(false)
     expect(showsEmailBanner(null)).toBe(false)
+  })
+})
+
+describe("the profile's pending forms, focus and push devices", () => {
+  const twoFactorOn = { ...profileDefaults.user!, mfa: UserMFAStatus.CONFIGURED }
+  const enrolling = { qrcode: "<svg/>", secret: "ABC" }
+
+  it("refuses a second Send again while the first code is being sent", async () => {
+    const send = spy<[]>()
+    const pending = { ...emailDefaults.pending, send: true }
+    await mount(account({ openEmailCode: true, pending, onSend: send.fn }))
+
+    expect(await submit("[data-e2e=email-send]")).toBe(true)
+    expect(send.calls).toEqual([])
+  })
+
+  it("moves focus to Turn on once an enrolment is cancelled", async () => {
+    await mount(<ProfileScreen {...profileDefaults} />)
+    await rerender(<ProfileScreen {...profileDefaults} enrolment={enrolling} />)
+    expect(focused()).toBe("totp-connect-otp")
+
+    await rerender(<ProfileScreen {...profileDefaults} enrolment={null} />)
+
+    expect(focused()).toBe("totp-start")
+  })
+
+  it("refuses a second password change while the first is pending", async () => {
+    const change = spy<[]>()
+    const props = { ...profileDefaults, onChangePassword: change.fn }
+    await mount(<ProfileScreen {...props} />)
+    await click("[data-e2e=password-open]")
+    await rerender(<ProfileScreen {...props} pending={{ ...props.pending, password: true }} />)
+
+    expect(await submit("[data-e2e=password-new]")).toBe(true)
+    expect(change.calls).toEqual([])
+  })
+
+  it("refuses a second enrolment code while the first is being checked", async () => {
+    const finish = spy<[]>()
+    const pending = { ...profileDefaults.pending, totp: true }
+    await mount(
+      <ProfileScreen
+        {...profileDefaults}
+        enrolment={enrolling}
+        pending={pending}
+        onFinishTotp={finish.fn}
+      />,
+    )
+
+    expect(await submit("[data-e2e=totp-connect-otp]")).toBe(true)
+    expect(finish.calls).toEqual([])
+  })
+
+  it("offers no Add this device where the browser cannot register one, with or without devices", async () => {
+    // Counts, not elements: a failed check on a DOM node prints its whole graph.
+    const count = (selector: string) => document.querySelectorAll(selector).length
+    const props = { ...profileDefaults, section: "notifications" } as const
+    await mount(<ProfileScreen {...props} pushDevices={[]} />)
+    expect(document.body.textContent).toContain("No devices yet")
+    expect(count("[data-e2e=push-register]")).toBe(0)
+
+    await rerender(<ProfileScreen {...props} />)
+    expect(count(`[data-e2e=push-device-${device.deviceId}]`)).toBe(1)
+    expect(count("[data-e2e=push-register]")).toBe(0)
+
+    await rerender(<ProfileScreen {...props} onRegisterPush={() => {}} />)
+    expect(count("[data-e2e=push-register]")).toBe(1)
+  })
+
+  it("moves focus to a refused password before a refused code when deleting the account", async () => {
+    await mount(withDeletion({}, { user: twoFactorOn }))
+    await openDeletion()
+
+    const errors = { form: null, password: "Invalid password", otp: "Enter the code" }
+    await rerender(withDeletion({ errors }, { user: twoFactorOn }))
+
+    expect(focused()).toBe("account-delete-password")
   })
 })

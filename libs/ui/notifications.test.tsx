@@ -96,12 +96,14 @@ describe("notifications screen", () => {
     const [unread, read] = [...root.querySelectorAll("li")]
     expect(unread.getAttribute("data-unread")).toBe("true")
     expect(unread.querySelector(".sr-only")?.textContent).toBe("Unread:")
-    expect(unread.querySelector("[data-e2e=notification-dot]")?.className).toContain("bg-selected")
+    expect(unread.querySelector("[data-e2e=notification-dot]")?.className).toContain(
+      "bg-primary-muted",
+    )
     expect(unread.querySelector("[data-e2e=notification-text]")?.className).toContain("font-medium")
     expect(read.getAttribute("data-unread")).toBe("false")
     expect(read.querySelector(".sr-only")).toBe(null)
     expect(read.querySelector("[data-e2e=notification-dot]")?.className).not.toContain(
-      "bg-selected",
+      "bg-primary-muted",
     )
     expect(read.querySelector("[data-e2e=notification-text]")?.className).not.toContain(
       "font-medium",
@@ -120,8 +122,10 @@ describe("notifications screen", () => {
       expect(link.className).toContain("min-h-14")
       expect(link.contains(item.querySelector("time"))).toBe(true)
     }
-    // `AppFrame` owns the page's width; the screen sets none.
-    expect(root.innerHTML).not.toMatch(/\bmax-w-|\bmx-auto\b/)
+    // `AppFrame` owns the page's width; the screen sets none. The header's own widths, which only
+    // place its title, are the library's.
+    root.querySelector("[data-e2e=page-header]")!.remove()
+    expect(root.innerHTML).not.toMatch(/\bmax-w-(?!full\b)|\bmx-auto\b/)
   })
 
   it("draws a row's keyboard focus as the library's ring inside the row, which the card cannot clip", () => {

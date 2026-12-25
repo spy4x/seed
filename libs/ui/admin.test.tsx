@@ -10,6 +10,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import {
   ADMIN_NO_FILTER,
+  type AdminGroupCohort,
   type AdminStats,
   type AdminUserDetail,
   type AdminUserFilter,
@@ -29,6 +30,9 @@ import {
 import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "./i18n-testing.ts"
 
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import adminEn from "@i18n/admin/en.ts"
+import adminAr from "@i18n/admin/ar.ts"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 const window = new Window({ url: "http://admin.localhost/" })
@@ -425,6 +429,28 @@ describe("the admin user list", () => {
     expect(has(".border-dashed")).toBe(false)
   })
 
+  it("clears the filters from the empty state as the bar does, keeping the search, and only while one is set", async () => {
+    const calls: unknown[][] = []
+    const none = { users: [], total: 0, page: 1, pageSize: 25 }
+    await mount(
+      <AdminUsersScreen
+        {...listProps(calls, { list: none, filter: { ...ADMIN_NO_FILTER, query: "zed" } })}
+      />,
+    )
+    expect(has("[data-e2e=admin-users-clear]")).toBe(false)
+
+    const filter: AdminUserFilter = {
+      ...ADMIN_NO_FILTER,
+      query: "zed",
+      role: UserRole.OPERATOR,
+      account: "full",
+      page: 2,
+    }
+    await mount(<AdminUsersScreen {...listProps(calls, { list: none, filter })} />)
+    await click("[data-e2e=admin-users-clear]")
+    expect(calls).toEqual([["search", { ...ADMIN_NO_FILTER, query: "zed", page: 1 }]])
+  })
+
   it("shows a loading state until the list comes, and the API's message when it fails", async () => {
     await mount(<AdminUsersScreen {...listProps([], { list: null })} />)
     expect(has("[role=status][aria-label='Loading people']")).toBe(true)
@@ -459,6 +485,7 @@ const detail: AdminUserDetail = {
     createdAt: "2026-10-13T10:00:00.000Z",
   }],
   trialUsedAt: null,
+  twoFactorOn: false,
   preferences: {
     value: {
       theme: "dark",
@@ -523,15 +550,25 @@ describe("one person in the admin app", () => {
     expect(terms).toEqual([`Created`, `Last seen`, `Sessions`, `Groups`])
   })
 
-  it("says on the Overview whether the person has used their billing trial", async () => {
+  it("says on the Overview whether the person has used their billing trial, and on which day", async () => {
     await mount(<AdminUserScreen {...userProps([])} />)
     expect(find("[role=tabpanel]").textContent).toContain("Billing trialNot used")
 
     const trialUsedAt = "2026-10-12T10:00:00.000Z"
     await mount(<AdminUserScreen {...userProps([], { detail: { ...detail, trialUsedAt } })} />)
     const panel = find("[role=tabpanel]")
-    expect(panel.textContent).toContain("Billing trialUsed ")
+    expect(panel.textContent).toContain("Billing trialUsed on Oct 12, 2026")
     expect(panel.querySelector(`time[datetime="${trialUsedAt}"]`)).not.toBeNull()
+  })
+
+  it("says on the Overview whether the person has a second factor on", async () => {
+    await mount(<AdminUserScreen {...userProps([])} />)
+    expect(find("[data-e2e=admin-user-two-factor]").textContent).toContain("Off")
+
+    await mount(
+      <AdminUserScreen {...userProps([], { detail: { ...detail, twoFactorOn: true } })} />,
+    )
+    expect(find("[data-e2e=admin-user-two-factor]").textContent).toContain("On")
   })
 
   it("shows the person's language and region read-only on the Overview, with their time now", async () => {
@@ -543,7 +580,7 @@ describe("one person in the admin app", () => {
     expect(find("[data-e2e=admin-user-preferences-theme]").textContent).toContain("Dark")
     expect(find("[data-e2e=admin-user-preferences-time-zone]").textContent).toContain(
       // The zone keeps its own direction inside an Arabic sentence, its parentheses in place.
-      "\u2068Berlin, Europe · GMT+2\u2069",
+      "\u2068Berlin, Europe\u00a0· GMT+2\u2069",
     )
     expect(find("[data-e2e=admin-user-preferences-time-zone]").textContent).toMatch(
       /(14:05|2:05\spm) there now/i,
@@ -617,11 +654,17 @@ describe("one person in the admin app", () => {
       eventType: AuthAuditEventType.SIGN_IN_METHOD_UNLINKED,
       identifier: "passkey name=Desk from=home",
     }
+    // A new name with ` from=` in it: the split is at the last one.
+    const fromInName = {
+      ...renamed,
+      id: 6,
+      identifier: "passkey name=Desk from=home from=Work laptop",
+    }
     await mount(
       <AdminUserScreen
         {...userProps([], {
           tab: "activity",
-          detail: { ...detail, audits: [renamed, signedIn, linked, removed] },
+          detail: { ...detail, audits: [renamed, signedIn, linked, removed, fromInName] },
         })}
       />,
     )
@@ -633,6 +676,12 @@ describe("one person in the admin app", () => {
     )
     expect(find(`[data-e2e=admin-audit-${AuthAuditEventType.SIGNED_IN}]`).textContent)
       .toContain('Passkey "\u2068MacBook Air\u2069"')
+    const renames = document.querySelectorAll(
+      `[data-e2e=admin-audit-${AuthAuditEventType.SIGN_IN_METHOD_RENAMED}]`,
+    )
+    expect(renames[1].textContent).toContain(
+      'From "\u2068Work laptop\u2069" to "\u2068Desk from=home\u2069"',
+    )
     // An identifier of another shape is shown as stored.
     expect(find(`[data-e2e=admin-audit-${AuthAuditEventType.SIGN_IN_METHOD_LINKED}]`).textContent)
       .toContain("google ada@example.com")
@@ -828,7 +877,7 @@ describe("one person in the admin app", () => {
     const dialog = find("[data-e2e=admin-action-dialog]")
     expect(dialog.getAttribute("role")).toBe("alertdialog")
     const titleId = dialog.getAttribute("aria-labelledby")!
-    expect(document.getElementById(titleId)!.textContent).toBe("Block Ada Lovelace")
+    expect(document.getElementById(titleId)!.textContent).toBe("Block Ada Lovelace?")
     const question = document.getElementById(dialog.getAttribute("aria-describedby")!)!
     expect(question.textContent).toContain("every way in is refused")
     expect(has("[data-e2e=admin-action-dialog] input")).toBe(false)
@@ -944,6 +993,183 @@ describe("the admin dashboard", () => {
     for (const text of ["1,300 in 30 days", "Busiest day: 1,500"]) expect(charts()).toContain(text)
   })
 
+  describe("the retention section", () => {
+    const WEEKS = [1, 2, 4, 8]
+    const cohort = (groups: number, active: (number | null)[], weekOf = `2026-09-07`) => ({
+      weekOf,
+      groups,
+      active,
+    })
+    const withGroups = (cohorts: AdminGroupCohort[]): AdminStats => ({
+      ...stats,
+      groupActivity: {
+        active: { current: 7, previous: 5 },
+        activeTogether: { current: 3, previous: 3 },
+        paying: 1_204,
+        newPaying: { current: 9, previous: 4 },
+        cancelled: { current: 6, previous: 2 },
+        cohorts,
+      },
+    })
+    const show = (value: AdminStats, locale = `en-US`) =>
+      mount(
+        inRegion(locale, <AdminDashboardScreen stats={value} error={null} onRetry={() => {}} />),
+      )
+    const rows = () => [...document.querySelectorAll(`[data-e2e=admin-retention-row]`)]
+    const share = (row: Element, week: number) =>
+      (row.querySelector(`[data-week="${week}"]`)?.textContent ?? ``).replace(`Week ${week}`, ``)
+
+    it("leaves the section out when the API sends no group numbers", async () => {
+      await show(stats)
+      expect(has(`[data-e2e=admin-dashboard-retention]`)).toBe(false)
+      expect(document.body.textContent).not.toContain(`Retention`)
+    })
+
+    it("shows active groups and groups used together, each beside last week's number", async () => {
+      await show(withGroups([]))
+      const text = find(`[data-e2e=admin-dashboard-retention]`).textContent
+      for (
+        const part of [
+          `Retention`,
+          `Active groups`,
+          `+2 vs previous 7 days`,
+          `Used together`,
+          `No change vs previous 7 days`,
+        ]
+      ) expect(text).toContain(part)
+    })
+
+    it("shows paying groups, new ones and cancelled ones, each new week beside the last", async () => {
+      await show(withGroups([]))
+      const text = find(`[data-e2e=admin-dashboard-retention]`).textContent
+      for (
+        const part of [
+          `Paying groups1,204`,
+          `Started paying9+5 vs previous 7 days`,
+          `Cancelled6+4 vs previous 7 days`,
+        ]
+      ) expect(text).toContain(part)
+    })
+
+    it("colours more cancellations as a warning and fewer as good, unlike new paying groups", async () => {
+      const value = (label: string) =>
+        [...document.querySelectorAll(`[data-e2e=admin-dashboard-retention] .tabular-nums`)]
+          .find((node) => node.previousElementSibling?.textContent === label)!.className
+      const more = withGroups([])
+      await show(more)
+      expect(value(`Cancelled`)).toContain(`text-warning`)
+      expect(value(`Started paying`)).toContain(`text-success`)
+      await show({
+        ...more,
+        groupActivity: { ...more.groupActivity!, cancelled: { current: 1, previous: 2 } },
+      })
+      expect(value(`Cancelled`)).toContain(`text-success`)
+    })
+
+    it("reads a week that has not ended as Not yet, never 0 %", async () => {
+      await show(withGroups([cohort(4, [null, null, null, null])]))
+      const [row] = rows()
+      expect(WEEKS.map((week) => share(row, week))).toEqual(Array(4).fill(`Not yet`))
+      expect(row.textContent).not.toContain(`0%`)
+    })
+
+    it("shows the share of a week that ended, then Not yet for the next one", async () => {
+      await show(withGroups([cohort(4, [3, null, null, null])]))
+      expect(WEEKS.map((week) => share(rows()[0], week))).toEqual([
+        `75%`,
+        `Not yet`,
+        `Not yet`,
+        `Not yet`,
+      ])
+    })
+
+    it("rounds a share to a whole percent and reads all active groups as 100%", async () => {
+      await show(withGroups([cohort(3, [1, 3, 2, 0], `2026-09-07`)]))
+      expect(WEEKS.map((week) => share(rows()[0], week))).toEqual([`33%`, `100%`, `67%`, `0%`])
+    })
+
+    it("shows a dash and No groups for a week with no sign-ups, never 0 % or NaN", async () => {
+      await show(
+        withGroups([cohort(0, [0, 0, 0, 0]), cohort(0, [null, null, null, null], `2026-09-14`)]),
+      )
+      const [ended, current] = rows()
+      expect(ended.textContent).not.toContain(`0%`)
+      expect(ended.textContent).not.toContain(`NaN`)
+      expect(WEEKS.map((week) => share(ended, week))).toEqual(Array(4).fill(`–No groups`))
+      expect(share(current, 1)).toBe(`Not yet`)
+    })
+
+    it("groups a large count in the operator's region format, one row per week in order", async () => {
+      await show(
+        withGroups([
+          cohort(12_345, [6_000, 5_000, 4_000, 3_000], `2026-09-07`),
+          cohort(2, [1, 1, null, null], `2026-09-14`),
+        ]),
+      )
+      expect(rows().map((row) => row.querySelector(`th`)?.textContent)).toEqual([
+        `Sep 7`,
+        `Sep 14`,
+      ])
+      expect(rows()[0].textContent).toContain(`12,345`)
+      expect(share(rows()[0], 1)).toBe(`49%`)
+    })
+
+    it("marks week 8, its header and every cell, for a reader who sees no colour", async () => {
+      await show(withGroups([cohort(4, [1, 1, 1, 1]), cohort(4, [1, 1, 1, null], `2026-09-14`)]))
+      const marked = [...document.querySelectorAll(`[data-highlight]`)]
+      expect(marked.length).toBe(3)
+      expect(marked[0].tagName).toBe(`TH`)
+      expect(marked[0].textContent).toBe(`Week 8`)
+      expect(marked.slice(1).map((cell) => cell.getAttribute(`data-week`))).toEqual([`8`, `8`])
+      const note = find(`#${marked[0].getAttribute(`aria-describedby`)}`)
+      expect(note.textContent).toContain(`Week 8 is the one that counts`)
+    })
+
+    it("lines up the counts and shares by their last digit on a wide screen", async () => {
+      await show(withGroups([cohort(1240, [1, 1, 1, 1])]))
+      const ends = (selector: string) =>
+        [...document.querySelectorAll(selector)].map((cell) =>
+          cell.classList.contains(`sm:text-end`)
+        )
+      expect(ends(`[data-e2e=admin-dashboard-retention] thead th`)).toEqual([
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+      ])
+      expect(ends(`[data-e2e=admin-retention-row] td`)).toEqual([true, true, true, true, true])
+    })
+
+    it("reads in Arabic: Not yet in Arabic and the share in the Arabic locale's format, in the week's order", async () => {
+      const translator = createTranslator({
+        language: `ar`,
+        catalogs: [{ source: adminEn, translation: adminAr }],
+      })
+      await mount(
+        <I18nContext.Provider value={translator}>
+          {inRegion(
+            `ar`,
+            <AdminDashboardScreen
+              stats={withGroups([cohort(4, [3, null, null, null])])}
+              error={null}
+              onRetry={() => {}}
+            />,
+          )}
+        </I18nContext.Provider>,
+      )
+      const text = find(`[data-e2e=admin-dashboard-retention]`).textContent
+      expect(text).toContain(adminAr[`AdminDashboard.retentionNotYet`])
+      expect(text).not.toContain(`Not yet`)
+      const percent = new Intl.NumberFormat(`ar`, { style: `percent` }).format(0.75)
+      expect(rows()[0].querySelector(`[data-week="1"]`)?.textContent).toContain(percent)
+      expect(rows()[0].querySelector(`[data-week="2"]`)?.textContent).toContain(
+        adminAr[`AdminDashboard.retentionNotYet`],
+      )
+    })
+  })
+
   it("shows a loading state, then the API's message with a Try again that reads again", async () => {
     const calls: string[] = []
     await mount(<AdminDashboardScreen stats={null} error={null} onRetry={() => {}} />)
@@ -963,12 +1189,45 @@ describe("the admin dashboard", () => {
   })
 })
 
-describe("the admin dashboard with the notes switched", () => {
-  /** The text of each element with no child element: a parent's text runs its children together. */
-  const leafTexts = (scope: Element) =>
-    [...scope.querySelectorAll(`*`)].filter((element) => element.children.length === 0)
-      .map((element) => element.textContent ?? ``)
+/** The text of each element with no child element: a parent's text runs its children together. */
+const leafTexts = (scope: Element) =>
+  [...scope.querySelectorAll(`*`)].filter((element) => element.children.length === 0)
+    .map((element) => element.textContent ?? ``)
 
+describe("the admin dashboard's estimated counts", () => {
+  const large: AdminStats = { ...stats, people: 123_456, notes: 9_876_543 }
+  const cards = async (value: AdminStats) => {
+    await mount(
+      inRegion(`en-US`, <AdminDashboardScreen stats={value} error={null} onRetry={() => {}} />),
+    )
+    return leafTexts(find("[data-e2e=admin-dashboard-stats]"))
+  }
+
+  it("shows only the estimated figure as about two significant digits", async () => {
+    const texts = await cards({ ...large, approximate: ["people"] })
+    expect(texts).toContain("About 120,000")
+    expect(texts).toContain("77")
+    expect(texts).toContain("9,876,543")
+    expect(texts.filter((text) => text.startsWith("About"))).toEqual(["About 120,000"])
+  })
+
+  it("rounds each listed figure and keeps the unlisted one exact", async () => {
+    const texts = await cards({ ...large, approximate: ["groups", "notes"] })
+    expect(texts.filter((text) => text.startsWith("About"))).toEqual([
+      "About 77",
+      "About 9,900,000",
+    ])
+    expect(texts).toContain("123,456")
+  })
+
+  it("says About nowhere when every figure is counted", async () => {
+    const texts = await cards(large)
+    expect(texts).toContain("123,456")
+    expect(texts.filter((text) => text.startsWith("About"))).toEqual([])
+  })
+})
+
+describe("the admin dashboard with the notes switched", () => {
   it("shows the Notes card with the notes on or left out", async () => {
     for (const notes of [true, undefined]) {
       await mount(
@@ -987,6 +1246,8 @@ describe("the admin dashboard with the notes switched", () => {
     expect(cards).toContain("Groups")
   })
 })
+
+const DEMO = { email: "demo-admin@example.com", password: "try-the-admin-panel" }
 
 describe("the admin sign-in", () => {
   it("sends the login and password, with no sign-up and no provider", async () => {
@@ -1047,7 +1308,7 @@ describe("the admin sign-in", () => {
     expect(calls).toEqual([["sign-in", { login: demoAdmin.email, password: demoAdmin.password }]])
   })
 
-  it("shows no demo account outside the demo, on the code step, or a second press while busy", async () => {
+  it("shows no demo account outside the demo or on the code step", async () => {
     const demoAdmin = { email: "demo-admin@example.com", password: "try-the-admin-panel" }
     const screen = (props: { step: "credentials" | "one-time-code"; busy: boolean }) => (
       <AdminSignInScreen
@@ -1070,8 +1331,141 @@ describe("the admin sign-in", () => {
     expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
     await mount(screen({ step: "one-time-code", busy: false }))
     expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
-    await mount(screen({ step: "credentials", busy: true }))
-    expect(find<HTMLButtonElement>("[data-e2e=admin-demo-sign-in]").disabled).toBe(true)
+  })
+
+  it("keeps focus on the demo button while it waits and ignores a second press", async () => {
+    const calls: unknown[][] = []
+    const screen = (busy: boolean) => (
+      <AdminSignInScreen
+        step="credentials"
+        busy={busy}
+        error={null}
+        onSignIn={(credentials) => void calls.push([credentials])}
+        onOneTimeCode={() => {}}
+        demoAdmin={DEMO}
+      />
+    )
+    await mount(screen(false))
+    const button = find<HTMLButtonElement>("[data-e2e=admin-demo-sign-in]")
+    button.focus()
+    await click("[data-e2e=admin-demo-sign-in]")
+    await mount(screen(true))
+
+    expect(button.disabled).toBe(false)
+    expect(button.getAttribute("aria-busy")).toBe("true")
+    expect(button.getAttribute("aria-disabled")).toBe("true")
+    expect(document.activeElement).toBe(button)
+    await click("[data-e2e=admin-demo-sign-in]")
+    expect(calls.length).toBe(1)
+  })
+
+  it("names both copy buttons and copies the value each one sits beside", async () => {
+    const copied: string[] = []
+    const clipboard = { writeText: (text: string) => (copied.push(text), Promise.resolve()) }
+    Object.defineProperty(window.navigator, "clipboard", { value: clipboard, configurable: true })
+    const original = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+    Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true })
+    try {
+      await mount(
+        <AdminSignInScreen
+          step="credentials"
+          busy={false}
+          error={null}
+          onSignIn={() => {}}
+          onOneTimeCode={() => {}}
+          demoAdmin={DEMO}
+        />,
+      )
+      expect(find("[data-e2e=admin-demo-copy-email]").getAttribute("aria-label")).toBe("Copy email")
+      expect(find("[data-e2e=admin-demo-copy-password]").getAttribute("aria-label")).toBe(
+        "Copy password",
+      )
+      await click("[data-e2e=admin-demo-copy-email]")
+      await click("[data-e2e=admin-demo-copy-password]")
+      expect(copied).toEqual([DEMO.email, DEMO.password])
+    } finally {
+      if (original) Object.defineProperty(globalThis, "navigator", original)
+    }
+  })
+
+  describe("where a failed sign-in shows its error", () => {
+    const NOTICE_ERROR = "[data-e2e=admin-demo-error]"
+    const CARD = "[data-e2e=admin-sign-in]"
+    const screen = (error: string | null, demoAdmin: typeof DEMO | null = DEMO) => (
+      <AdminSignInScreen
+        step="credentials"
+        busy={false}
+        error={error}
+        onSignIn={() => {}}
+        onOneTimeCode={() => {}}
+        demoAdmin={demoAdmin}
+      />
+    )
+    const inCard = (text: string) => find(CARD).textContent!.includes(text)
+    const fillAndSubmit = async () => {
+      await type("input[name=login]", "someone")
+      await type("input[name=password]", "secret-password")
+      await submit("input[name=login]")
+    }
+
+    it("shows nothing after a demo press with no error", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      expect(has(NOTICE_ERROR)).toBe(false)
+      const alerts = [...document.querySelectorAll("[role=alert]")].map((e) => e.textContent)
+      expect(alerts.join("")).toBe("")
+    })
+
+    it("shows the error in the demo notice, announced, after a demo press", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      await mount(screen("Wrong password"))
+      expect(find("[data-e2e=admin-demo-notice]").textContent).toContain("Wrong password")
+      expect(find(NOTICE_ERROR).getAttribute("role")).toBe("alert")
+      expect(inCard("Wrong password")).toBe(false)
+    })
+
+    it("shows the error in the card after the form's own submit", async () => {
+      await mount(screen(null))
+      await fillAndSubmit()
+      await mount(screen("Wrong password"))
+      expect(inCard("Wrong password")).toBe(true)
+      expect(has(NOTICE_ERROR)).toBe(false)
+    })
+
+    it("moves the error to the card when the form is submitted after a demo failure", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      await mount(screen("Demo failed"))
+      await fillAndSubmit()
+      await mount(screen("Form failed"))
+      expect(inCard("Form failed")).toBe(true)
+      expect(has(NOTICE_ERROR)).toBe(false)
+      expect(document.body.textContent).not.toContain("Demo failed")
+    })
+
+    it("shows the error in the card when there is no demo account", async () => {
+      await mount(screen("Wrong password", null))
+      expect(inCard("Wrong password")).toBe(true)
+      expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
+    })
+
+    it("shows the error in the card on the code step even after a demo press", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      await mount(
+        <AdminSignInScreen
+          step="one-time-code"
+          busy={false}
+          error="Wrong code"
+          onSignIn={() => {}}
+          onOneTimeCode={() => {}}
+          demoAdmin={DEMO}
+        />,
+      )
+      expect(inCard("Wrong code")).toBe(true)
+      expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
+    })
   })
 })
 

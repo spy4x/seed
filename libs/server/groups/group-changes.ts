@@ -1,5 +1,6 @@
 import type postgres from "postgres"
 import { type ChangesAnswer, planChangesPage, type Tombstone } from "@spy4x/realtime/changes"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 
 /**
  * One aggregate's part in the changes pull of a group (`docs/aggregate-offline.md`, "Take part in
@@ -12,11 +13,17 @@ export interface ChangesAggregate {
   /**
    * A query fragment that selects one column, `sequence` (a `bigint`), with the `change_sequence`
    * of every live row of the group above `after`. The reader unions the fragments of every
-   * aggregate to find where a page ends, so it holds no `ORDER BY` or `LIMIT`.
+   * aggregate to find where a page ends, limiting each one, so it holds no `ORDER BY` or `LIMIT`.
    */
   sequences(sql: postgres.TransactionSql, groupId: string, after: number): postgres.PendingQuery<
     postgres.Row[]
   >
+  /**
+   * With a window: the sequence below which this aggregate's rows are left out, the `change_sequence`
+   * of its `window`-th newest live row minus 1, or `0` when it has fewer. Only an aggregate that
+   * can be large has one; the rest are always read in full.
+   */
+  floor?(sql: postgres.TransactionSql, groupId: string, window: number): Promise<number>
   /** The live rows of the group with `after < change_sequence <= through`, as the wire sends them. */
   rows(
     sql: postgres.TransactionSql,
@@ -81,6 +88,10 @@ export async function forgetChangesBefore(
  * put. The row's own sequence is always newer than its tombstone's, so when the row is on a later
  * page the tombstone comes first and the row puts it back. Only `aggregates` are read, their
  * tombstones too: an aggregate left out (notes with `NOTES=false`) sends nothing.
+ *
+ * `window` keeps a device's copy to the newest notes: an aggregate with a `floor` reads from the
+ * larger of `after` and its floor, so its rows and its page boundaries leave out the older ones.
+ * Notes written together share one sequence, so a window may hold a few more than `window`.
  */
 export async function readGroupChanges(
   sql: postgres.Sql,
@@ -88,6 +99,7 @@ export async function readGroupChanges(
   groupId: string,
   after: number,
   limit = CHANGES_PAGE_LIMIT,
+  window?: number,
 ): Promise<ChangesAnswer | null> {
   return await sql.begin(
     "isolation level repeatable read read only",
@@ -100,7 +112,16 @@ export async function readGroupChanges(
       )[0]
       if (!group) return null
       const current = Number(group.current)
-      const parts = aggregates.map((aggregate) => aggregate.sequences(transaction, groupId, after))
+      const starts = new Map<ChangesAggregate, number>()
+      for (const aggregate of aggregates) {
+        const floor = window && aggregate.floor
+          ? await aggregate.floor(transaction, groupId, window)
+          : 0
+        starts.set(aggregate, Math.max(after, floor))
+      }
+      const parts = aggregates.map((aggregate) =>
+        aggregate.sequences(transaction, groupId, starts.get(aggregate)!)
+      )
       if (after > 0) {
         parts.push(transaction`
           SELECT change_sequence AS sequence FROM group_change_tombstones
@@ -108,8 +129,16 @@ export async function readGroupChanges(
         `)
       }
       // No aggregate and no tombstones to read (a first pull with every aggregate off): no page end.
+      // Each part stops at limit + 1 rows: the row at index `limit` of the union is among the
+      // limit + 1 smallest of its own part, so the index reads no more than that of every part.
       const union = parts.length > 0
-        ? parts.reduce((all, part) => transaction`${all} UNION ALL ${part}`)
+        ? parts
+          .map((part) =>
+            transaction`(SELECT sequence FROM (${part}) AS part ORDER BY sequence LIMIT ${
+              limit + 1
+            })`
+          )
+          .reduce((all, part) => transaction`${all} UNION ALL ${part}`)
         : null
       const boundary = union && (
         await transaction<{ boundary: string }[]>`
@@ -129,7 +158,12 @@ export async function readGroupChanges(
       // Only the tombstones of the aggregates read: one switched off leaves none of its ids.
       const kinds = new Set(aggregates.map((aggregate) => aggregate.kind))
       for (const aggregate of aggregates) {
-        const rows = await aggregate.rows(transaction, groupId, after, plan.through)
+        const rows = await aggregate.rows(
+          transaction,
+          groupId,
+          starts.get(aggregate)!,
+          plan.through,
+        )
         upserts[aggregate.kind] = rows
         for (const row of rows) live.add(`${aggregate.kind}:${(row as { id: string }).id}`)
       }
@@ -165,7 +199,7 @@ export async function purgeChangeTombstones(
   sql: postgres.Sql,
   now: Date = new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now.getTime() - CHANGE_TOMBSTONE_DAYS * 24 * 60 * 60 * 1000)
+  const cutoff = new Date(now.getTime() - CHANGE_TOMBSTONE_DAYS * ONE_DAY_IN_MILLISECONDS)
   return await sql.begin(async (transaction: postgres.TransactionSql) => {
     const [{ count }] = await transaction<{ count: number }[]>`
       WITH forgotten AS (

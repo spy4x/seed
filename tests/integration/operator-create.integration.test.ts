@@ -16,11 +16,11 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * `deno task operator:create` (#471) against a real Postgres with every migration applied: the
+ * `deno task operator:create` against a real Postgres with every migration applied: the
  * account it creates signs in with the typed password as an administrator, a second run changes
  * nothing, and an existing person is raised with one audit row and their password kept.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

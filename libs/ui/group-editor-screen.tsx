@@ -12,9 +12,9 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { Tabs } from "@spy4x/preact-ui/tabs"
 import {
   canManageInvitations,
-  canMutateNotes,
   canRename,
   canViewActivity,
+  canWrite,
   type GroupExportFormat,
   GroupRole,
 } from "@domain/groups"
@@ -31,9 +31,9 @@ import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import type { PersonTrial, PlanRefusal } from "@domain/billing"
 import type { MoveAllResult } from "./group-move-all.tsx"
-import type { MoveTarget } from "./notes-screen.tsx"
+import { type MoveTarget, useWaited } from "./notes-screen.tsx"
 import { GROUP_PATHS, type Navigate, SCREEN_PATHS } from "./progressive.tsx"
-import { FORM_WIDTH, useWaited } from "./tag-editor-screen.tsx"
+import { FORM_WIDTH } from "./tag-editor-screen.tsx"
 import {
   EMPTY_GROUP_DRAFT,
   GroupDetailsText,
@@ -395,7 +395,7 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
   }, [request])
 
   const canMoveAll = onMoveAll !== undefined && moveTargets.length > 0 &&
-    canMutateNotes(group.role)
+    canWrite(group.role)
   const menu = buildGroupMenu(t, {
     current,
     onSwitch,

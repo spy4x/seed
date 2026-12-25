@@ -9,7 +9,8 @@ import {
   type PublicBlogPost,
   type PublicBlogPostSummary,
 } from "@domain/blog"
-import { type Language, LANGUAGES } from "@domain/identity"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { renderBlogBody } from "./render.ts"
 
 /**
@@ -51,12 +52,12 @@ function summaryColumns(sql: postgres.Sql) {
 }
 
 /**
- * The condition every public read starts from. A post in a language the apps no longer ship is
- * left out, so the website, which reads only those, never fails on it.
+ * The condition every public read starts from. A post in a language the website does not serve is
+ * left out: it has no address there, and it takes no place under a read's limit.
  */
-function live(sql: postgres.Sql) {
+export function live(sql: postgres.Sql) {
   return sql`status = 'published' AND publish_at <= now() AND published_at IS NOT NULL
-    AND language IN ${sql([...LANGUAGES])}`
+    AND language IN ${sql([...SITE_LANGUAGES])}`
 }
 
 function toSummary(row: SummaryRow): PublicBlogPostSummary {
@@ -97,6 +98,7 @@ export async function listPublicPosts(
 export async function readPublicPost(
   sql: postgres.Sql,
   slug: string,
+  log: Logger = createLogger({ fields: { service: `blog` } }),
 ): Promise<{ post: PublicBlogPost; readNext: PublicBlogPostSummary[] } | null> {
   const [row] = await sql<PostRow[]>`
     SELECT id, translation_of, slug, language, title, seo_title, description, tldr, topic,
@@ -121,7 +123,7 @@ export async function readPublicPost(
     LIMIT ${BLOG_READ_NEXT_COUNT}
   `
   const body = renderBlogBody(row.bodyMd)
-  warnUnusableTags(slug, body.problems)
+  warnUnusableTags(slug, body.problems, log)
   return {
     post: {
       ...toSummary(row),
@@ -171,10 +173,10 @@ export async function listPublicTopics(sql: postgres.Sql): Promise<BlogTopic[]> 
  * Logs one warning naming a live post's tag lines that show nothing: a tag in a list or a
  * quote, or one that does not read. The public website logs the tags no component accepts.
  */
-function warnUnusableTags(slug: string, problems: BlogProblem[]): void {
+function warnUnusableTags(slug: string, problems: BlogProblem[], log: Logger): void {
   if (problems.length === 0) return
   const lines = problems.map(({ line, tag, detail }) => `line ${line} <${tag}>: ${detail}`)
-  console.warn(`Blog post "${slug}": these tags show nothing: ${lines.join(`; `)}`)
+  log.warn(`Blog post tags show nothing`, { slug, problems: lines })
 }
 
 /** One live post of the feed, as {@link createPublicFeed} reads it. */

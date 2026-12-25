@@ -2,7 +2,14 @@
 import { expect } from "@std/expect"
 import { type Context, Hono } from "hono"
 import postgres from "postgres"
-import { AuthAuditEventType, GuestEventKind, PictureState, UserRole } from "@domain/identity"
+import {
+  AuthAuditEventType,
+  GuestEventKind,
+  PictureState,
+  UserMFAStatus,
+  UserRole,
+} from "@domain/identity"
+import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { ADMIN_NO_FILTER, type AdminUserFilter } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -21,13 +28,15 @@ import {
 import { readAdminStats } from "@server/auth/admin-stats.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { blockAfterFirstCheck } from "./late-block.ts"
+import { insertAccount } from "./accounts.ts"
 
 /**
- * The operator area (#146) against a real Postgres with every migration applied: the user list's
+ * The operator area against a real Postgres with every migration applied: the user list's
  * search and filters, the role script's lookup, and a block that ends the person's sessions,
  * refuses their password and their API tokens, and writes its audit row.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -57,9 +66,9 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-function buildSignIn(sql: postgres.Sql): SignIn {
+function buildSignIn(db: AppDbBase): SignIn {
   return createSignIn({
-    db: new AppDbBase({ sql }),
+    db,
     pepper: PEPPER,
     cookieSecret: COOKIE_SECRET,
     secureCookie: false,
@@ -99,10 +108,11 @@ function memoryRateLimits() {
 /**
  * The sign-in routes and one operator action, each with a cookie jar of its own per client. The
  * action runs `hooks.meanwhile` between reading the session and acting, when a test sets it: what
- * changes in the database while a request is under way.
+ * changes in the database while a request is under way. `db` is the one the sign-in reads.
  */
 function buildApp(sql: postgres.Sql) {
-  const signIn = buildSignIn(sql)
+  const db = new AppDbBase({ sql })
+  const signIn = buildSignIn(db)
   const rateLimits = memoryRateLimits()
   const admin = createAdmin({
     db: new AppDbBase({ sql }),
@@ -165,7 +175,7 @@ function buildApp(sql: postgres.Sql) {
       return response
     }
   }
-  return { client, admin, rateLimits, hooks, profiles }
+  return { client, admin, rateLimits, hooks, profiles, db }
 }
 
 /** Signs `email` up in a client of its own and answers that client and the user's id. */
@@ -183,12 +193,34 @@ async function activeSessions(sql: postgres.Sql, userId: number): Promise<number
   return row.count
 }
 
+Deno.test("a person inserted directly looks in the operator area like one who signed up", async () => {
+  await withSchema(async (sql) => {
+    const real = await signUp(buildApp(sql), "real@example.com")
+    const direct = await insertAccount(sql, "direct@example.com")
+
+    const { users } = await new AppDbBase({ sql }).admin.list(ADMIN_NO_FILTER, 10)
+    const listed = (id: number) => users.find((user) => user.id === id)!
+    expect(listed(real.id).email).toBe("real@example.com")
+    expect(listed(direct.id).email).toBe("direct@example.com")
+    const shared = (id: number) => {
+      const { id: _id, email: _email, createdAt: _createdAt, lastSeenAt: _lastSeenAt, ...rest } =
+        listed(id)
+      return rest
+    }
+    expect(shared(direct.id)).toEqual(shared(real.id))
+    const owned = async (id: number) =>
+      (await sql`SELECT 1 FROM groups WHERE owner_user_id = ${id}`).length
+    expect(await owned(real.id)).toBe(1)
+    expect(await owned(direct.id)).toBe(1)
+  })
+})
+
 Deno.test("the user list searches names and addresses and filters by role and block", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
-    const ada = await signUp(app, "ada@example.com")
-    const grace = await signUp(app, "grace@example.com")
-    await signUp(app, "linus@example.com")
+    const ada = await insertAccount(sql, "ada@example.com")
+    const grace = await insertAccount(sql, "grace@example.com")
+    await insertAccount(sql, "linus@example.com")
     await sql`UPDATE users SET first_name = 'Ada', last_name = 'Lovelace' WHERE id = ${ada.id}`
     await sql`UPDATE users SET role = ${UserRole.OPERATOR}, blocked_at = now()
       WHERE id = ${grace.id}`
@@ -217,10 +249,9 @@ Deno.test("the user list searches names and addresses and filters by role and bl
 
 Deno.test("the user list sorts on the server by any column, ties kept in one order by id", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql)
-    const ada = await signUp(app, "ada@example.com")
-    const grace = await signUp(app, "grace@example.com")
-    const linus = await signUp(app, "linus@example.com")
+    const ada = await insertAccount(sql, "ada@example.com")
+    const grace = await insertAccount(sql, "grace@example.com")
+    const linus = await insertAccount(sql, "linus@example.com")
     await sql`UPDATE users SET first_name = 'Ada', last_name = 'Lovelace',
       last_seen_at = now() - interval '1 day' WHERE id = ${ada.id}`
     await sql`UPDATE users SET first_name = 'grace', last_name = 'Hopper', last_seen_at = NULL
@@ -257,11 +288,10 @@ Deno.test("the user list sorts on the server by any column, ties kept in one ord
 
 Deno.test("the dashboard counts people, sign-ups and activity, and carries no content", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql)
-    const ada = await signUp(app, "ada@example.com")
-    const grace = await signUp(app, "grace@example.com")
-    const linus = await signUp(app, "linus@example.com")
-    const alan = await signUp(app, "alan@example.com")
+    const ada = await insertAccount(sql, "ada@example.com")
+    const grace = await insertAccount(sql, "grace@example.com")
+    const linus = await insertAccount(sql, "linus@example.com")
+    const alan = await insertAccount(sql, "alan@example.com")
     const now = new Date()
     const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
     // Only the rows below count as activity.
@@ -323,24 +353,30 @@ Deno.test("the dashboard counts people, sign-ups and activity, and carries no co
 
 Deno.test("the dashboard estimates a large table's live rows from the planner and says so", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql)
-    for (const name of ["ada", "grace", "linus", "alan"]) await signUp(app, `${name}@example.com`)
+    for (const name of ["ada", "grace", "linus", "alan"]) {
+      await insertAccount(sql, `${name}@example.com`)
+    }
     await sql`UPDATE users SET deleted_at = now() WHERE id IN (
       SELECT id FROM users ORDER BY id LIMIT 1
     )`
     const now = new Date()
 
     const counted = await readAdminStats(sql, now)
-    expect(counted.approximate).toBe(false)
+    expect(counted.approximate).toBeUndefined()
     expect(counted.people).toBe(3)
 
     // A table never analyzed is counted whatever its size: the planner has no figure for it.
-    expect((await readAdminStats(sql, now, { exactBelow: 0 })).approximate).toBe(false)
+    expect((await readAdminStats(sql, now, { exactBelow: 0 })).approximate).toBeUndefined()
 
-    // Once analyzed, every table counts as large here: each figure is the planner's.
-    await sql`ANALYZE users, groups, notes`
+    // Only the analyzed table is estimated: the list names its figure and no other.
+    await sql`ANALYZE users`
+    expect((await readAdminStats(sql, now, { exactBelow: 0 })).approximate).toEqual(["people"])
+
+    // Once analyzed, every table with rows counts as large here: each figure is the planner's.
+    // `notes` has no rows, so ANALYZE gives no live share for it and it stays counted.
+    await sql`ANALYZE groups, notes`
     const estimated = await readAdminStats(sql, now, { exactBelow: 0 })
-    expect(estimated.approximate).toBe(true)
+    expect(estimated.approximate).toEqual(["people", "groups"])
     // An ANALYZE of a table this small reads every row: the estimate leaves the deleted one out.
     expect(estimated.people).toBe(3)
     expect(estimated.groups).toBe(counted.groups)
@@ -416,11 +452,28 @@ Deno.test("a block ends the person's sessions and refuses their password and API
   })
 })
 
+Deno.test("a block that commits after a password sign-in's early check still refuses it, with no session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const target = await signUp(app, "ada@example.com")
+    const before = await activeSessions(sql, target.id)
+    blockAfterFirstCheck(app.db, sql)
+
+    const refused = await app.client()("POST", "/sign-in", {
+      login: "ada@example.com",
+      password: PASSWORD,
+    })
+    expect(refused.status).toBe(401)
+    expect((await app.db.admin.find(target.id))?.blockedAt).not.toBe(null)
+    expect(await activeSessions(sql, target.id)).toBe(before)
+  })
+})
+
 Deno.test("block, unblock and end sessions each write an audit row that names the operator", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const operator = await signUp(app, "ops@example.com")
-    const target = await signUp(app, "ada@example.com")
+    const target = await insertAccount(sql, "ada@example.com")
     await new AppDbBase({ sql }).admin.setRoleByAddress(
       "ops@example.com",
       UserRole.OPERATOR,
@@ -482,8 +535,8 @@ Deno.test("an operator removes a picture with an audit row and a profile hint, a
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const operator = await signUp(app, "ops@example.com")
-    const target = await signUp(app, "ada@example.com")
-    const peer = await signUp(app, "peer@example.com")
+    const target = await insertAccount(sql, "ada@example.com")
+    const peer = await insertAccount(sql, "peer@example.com")
     const db = new AppDbBase({ sql })
     await db.admin.setRoleByAddress("ops@example.com", UserRole.OPERATOR, "test")
     await db.admin.setRoleByAddress("peer@example.com", UserRole.OPERATOR, "test")
@@ -522,10 +575,9 @@ Deno.test("an operator removes a picture with an audit row and a profile hint, a
 
 Deno.test("the user list and the detail say where each person's picture stands", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql)
-    const preparing = await signUp(app, "prep@example.com")
-    const refused = await signUp(app, "refused@example.com")
-    const none = await signUp(app, "none@example.com")
+    const preparing = await insertAccount(sql, "prep@example.com")
+    const refused = await insertAccount(sql, "refused@example.com")
+    const none = await insertAccount(sql, "none@example.com")
     const db = new AppDbBase({ sql })
     const picture = { id: uuidV7(), contentType: "image/webp" }
     await sql.begin((tx) => setUserPicture(tx, preparing.id, picture))
@@ -544,11 +596,27 @@ Deno.test("the user list and the detail say where each person's picture stands",
   })
 })
 
+Deno.test("the detail says a second factor is on only once its setup is finished", async () => {
+  await withSchema(async (sql) => {
+    const rows = [
+      { mfa: UserMFAStatus.NOT_CONFIGURED, on: false },
+      { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED, on: false },
+      { mfa: UserMFAStatus.CONFIGURED, on: true },
+    ]
+    for (const { mfa, on } of rows) {
+      const person = await insertAccount(sql, `mfa${mfa}@example.com`)
+      await sql`UPDATE users SET mfa = ${mfa} WHERE id = ${person.id}`
+      expect((await readAdminUserParts(sql, person.id)).twoFactorOn).toBe(on)
+    }
+    expect((await readAdminUserParts(sql, 0)).twoFactorOn).toBe(false)
+  })
+})
+
 Deno.test("an administrator gives a role below their own, with an audit row naming them", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const admin = await signUp(app, "admin@example.com")
-    const target = await signUp(app, "ada@example.com")
+    const target = await insertAccount(sql, "ada@example.com")
     const db = new AppDbBase({ sql })
     await db.admin.setRoleByAddress("admin@example.com", UserRole.ADMIN, "test")
     const changeRole = (role: UserRole) =>
@@ -575,8 +643,8 @@ Deno.test("only an administrator changes a role, never their own nor a peer's", 
     const app = buildApp(sql)
     const supervisor = await signUp(app, "sup@example.com")
     const admin = await signUp(app, "admin@example.com")
-    const peer = await signUp(app, "peer@example.com")
-    const target = await signUp(app, "ada@example.com")
+    const peer = await insertAccount(sql, "peer@example.com")
+    const target = await insertAccount(sql, "ada@example.com")
     const db = new AppDbBase({ sql })
     await db.admin.setRoleByAddress("sup@example.com", UserRole.SUPERVISOR, "test")
     await db.admin.setRoleByAddress("admin@example.com", UserRole.ADMIN, "test")
@@ -676,7 +744,7 @@ Deno.test("an address gets no more reset links than Forgot password allows, whoe
     const app = buildApp(sql)
     const operator = await signUp(app, "ops@example.com")
     const supervisor = await signUp(app, "sup@example.com")
-    const target = await signUp(app, "ada@example.com")
+    const target = await insertAccount(sql, "ada@example.com")
     const db = new AppDbBase({ sql })
     await db.admin.setRoleByAddress("ops@example.com", UserRole.OPERATOR, "test")
     await db.admin.setRoleByAddress("sup@example.com", UserRole.SUPERVISOR, "test")
@@ -714,7 +782,7 @@ Deno.test("a reset link is queued only together with its audit row", async () =>
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const operator = await signUp(app, "ops@example.com")
-    const target = await signUp(app, "ada@example.com")
+    const target = await insertAccount(sql, "ada@example.com")
     const db = new AppDbBase({ sql })
     await db.admin.setRoleByAddress("ops@example.com", UserRole.OPERATOR, "test")
     // The audit row cannot be written: the queued request must not outlive it.
@@ -740,7 +808,7 @@ Deno.test("an operator whose role was lowered or who was blocked since the reque
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const admin = await signUp(app, "admin@example.com")
-    const target = await signUp(app, "ada@example.com")
+    const target = await insertAccount(sql, "ada@example.com")
     const db = new AppDbBase({ sql })
     await db.admin.setRoleByAddress("admin@example.com", UserRole.ADMIN, "test")
     const act = (kind: AdminActionKind, body?: unknown) =>
@@ -770,7 +838,9 @@ Deno.test("the export reads every person the filter matches, across batches, and
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const operator = await signUp(app, "ops@example.com")
-    for (const name of ["ada", "adam", "adele", "linus"]) await signUp(app, `${name}@example.com`)
+    for (const name of ["ada", "adam", "adele", "linus"]) {
+      await insertAccount(sql, `${name}@example.com`)
+    }
     await new AppDbBase({ sql }).admin.setRoleByAddress(
       "ops@example.com",
       UserRole.OPERATOR,
@@ -798,8 +868,7 @@ Deno.test("the export reads every person the filter matches, across batches, and
 
 Deno.test("the role script writes an audit row naming itself, and none when nothing changes", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql)
-    const { id } = await signUp(app, "ops@example.com")
+    const { id } = await insertAccount(sql, "ops@example.com")
     const db = new AppDbBase({ sql })
 
     expect(await db.admin.setRoleByAddress("ops@example.com", UserRole.OPERATOR, USER_ROLE_ACTOR))
@@ -818,7 +887,7 @@ Deno.test("an operator deletes a guest account at once, never a full one, with t
     const app = buildApp(sql)
     const operator = await signUp(app, "ops@example.com")
     const guest = await signUp(app, "guest@example.com")
-    const full = await signUp(app, "ada@example.com")
+    const full = await insertAccount(sql, "ada@example.com")
     await new AppDbBase({ sql }).admin.setRoleByAddress(
       "ops@example.com",
       UserRole.OPERATOR,
@@ -847,9 +916,8 @@ Deno.test("an operator deletes a guest account at once, never a full one, with t
 
 Deno.test("the user list shows guest accounts or full ones, and marks a guest", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql)
-    const guest = await signUp(app, "guest@example.com")
-    await signUp(app, "ada@example.com")
+    const guest = await insertAccount(sql, "guest@example.com")
+    await insertAccount(sql, "ada@example.com")
     await sql`UPDATE users SET guest_since = now() WHERE id = ${guest.id}`
     const db = new AppDbBase({ sql })
     const emails = async (filter: Partial<AdminUserFilter>) =>

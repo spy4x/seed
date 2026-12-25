@@ -4,11 +4,12 @@
  *
  * `deno task screenshots` in `apps/mpa`; README.md beside this file says what it needs. It signs up
  * four people on the local development stack, builds their group, notes, tags, notifications and
- * plan through the API, photographs each screen in light and dark, encodes the pictures as WebP
+ * plan through the API, photographs each screen in the themes the site uses, encodes them as WebP
  * into `static/shots/`, renders `og.html` into `static/og/`, and deletes the four accounts again
  * whether or not the run succeeded.
  */
 import { type Browser, type BrowserContext, chromium, type Locator, type Page } from "playwright"
+import { ONE_DAY_IN_SECONDS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { gotoApp } from "../../../e2e/fixtures/app.ts"
 import { stripeSignature, subscriptionEvent } from "../../../e2e/fixtures/billing.ts"
@@ -227,7 +228,7 @@ async function upgradeToPro(page: Page, groupId: string): Promise<void> {
     reference: groupId,
     subscriptionId: `sub_${id}`,
     customerId: `cus_${id}`,
-    currentPeriodEnd: Math.floor(Date.now() / 1000) + 18 * 24 * 3600,
+    currentPeriodEnd: Math.floor(Date.now() / 1000) + 18 * ONE_DAY_IN_SECONDS,
   })
   const webhook = await page.request.post(`${APP}/api/webhooks/billing`, {
     headers: {
@@ -356,7 +357,6 @@ export async function seed(
 interface ContextOptions {
   theme: Theme
   form: Form
-  state?: StorageState
 }
 
 async function openPage(
@@ -368,7 +368,7 @@ async function openPage(
   const desktop = options.form === "desktop"
   const context = await browser.newContext({
     baseURL: APP,
-    storageState: options.state,
+    storageState: seeded.appState,
     colorScheme: options.theme,
     reducedMotion: "reduce",
     viewport: desktop ? { width: 1280, height: 800 } : { width: 390, height: 844 },
@@ -418,10 +418,14 @@ interface Clip {
   height: number
 }
 
-/** A screen that only reads: opened in each theme and form, waited for, and arranged. */
+/** A screen that only reads: opened in its themes and form, waited for, and arranged. */
 interface Screen {
   name: string
-  forms: Form[]
+  form: Form
+  /** The themes the site uses; both when absent. */
+  themes?: Theme[]
+  /** The widths the site uses; the form's `WIDTHS` when absent. */
+  widths?: number[]
   open(page: Page, seeded: Seeded): Promise<void>
   /** The part of the viewport the picture keeps; the whole viewport when absent. */
   clip?: Clip
@@ -440,7 +444,8 @@ async function openBilling(page: Page, seeded: Seeded): Promise<void> {
 const SCREENS: Screen[] = [
   {
     name: "notes",
-    forms: ["desktop", "mobile"],
+    form: "desktop",
+    themes: ["dark"],
     async open(page) {
       await gotoApp(page, "/notes", page.locator("[data-e2e=note-item-title]").nth(5))
     },
@@ -449,7 +454,9 @@ const SCREENS: Screen[] = [
     // The palette answering the wrong keyboard layout: "ntvf" is "тема" typed on the English
     // layout, and Theme still comes first. The picture keeps the dialog and a margin around it.
     name: "palette",
-    forms: ["desktop"],
+    form: "desktop",
+    themes: ["dark"],
+    widths: [800],
     async open(page) {
       await gotoApp(page, "/notes", page.locator("[data-e2e=note-item-title]").nth(5))
       await page.keyboard.press("Control+k")
@@ -461,14 +468,16 @@ const SCREENS: Screen[] = [
   },
   {
     name: "profile-security",
-    forms: ["desktop"],
+    form: "desktop",
     async open(page) {
       await gotoApp(page, "/profile/security", page.locator("[data-e2e=totp-disable]"))
     },
   },
   {
     name: "group-members",
-    forms: ["desktop"],
+    form: "desktop",
+    themes: ["dark"],
+    widths: [1280, 800],
     async open(page, seeded) {
       await gotoApp(
         page,
@@ -486,27 +495,29 @@ const SCREENS: Screen[] = [
   },
   {
     name: "billing",
-    forms: ["desktop"],
+    form: "desktop",
     open: openBilling,
   },
   {
     // The launch blog post's billing picture: the plan alone, on a phone, from the canvas above its
     // "Billing" title to the canvas below the "Pro plan" card.
     name: "billing-plan",
-    forms: ["mobile"],
+    form: "mobile",
+    themes: ["dark"],
+    widths: [780],
     open: openBilling,
     clip: { x: 0, y: 144, width: 390, height: 208 },
   },
   {
     name: "notifications",
-    forms: ["desktop"],
+    form: "desktop",
     async open(page) {
       await gotoApp(page, "/notifications", page.locator("[data-e2e=notification-text]").nth(2))
     },
   },
   {
     name: "activity",
-    forms: ["desktop"],
+    form: "desktop",
     async open(page, seeded) {
       await gotoApp(
         page,
@@ -515,15 +526,20 @@ const SCREENS: Screen[] = [
       )
     },
   },
-  {
-    name: "sign-in",
-    forms: ["mobile"],
-    async open(page) {
-      await gotoApp(page, "/sign-in", page.locator("[data-e2e=auth-form-login]"))
-      await page.locator("[data-e2e=auth-form-login]").fill(ADA.email)
-    },
-  },
 ]
+
+const THEMES: Theme[] = ["light", "dark"]
+
+const themesOf = (screen: Screen): Theme[] => screen.themes ?? THEMES
+
+/** Every picture the screens deliver: each screen in its themes at its widths. */
+function shotJobs(): { screen: Screen; theme: Theme; width: number }[] {
+  return SCREENS.flatMap((screen) =>
+    themesOf(screen).flatMap((theme) =>
+      (screen.widths ?? WIDTHS[screen.form]).map((width) => ({ screen, theme, width }))
+    )
+  )
+}
 
 /** Runs `shoot`, recording a failure instead of stopping, so one broken screen does not hide others. */
 async function attempt(name: string, shoot: () => Promise<void>): Promise<void> {
@@ -537,25 +553,25 @@ async function attempt(name: string, shoot: () => Promise<void>): Promise<void> 
 }
 
 async function captureScreens(browser: Browser, contexts: BrowserContext[], seeded: Seeded) {
-  for (const theme of ["light", "dark"] as const) {
-    for (const screen of SCREENS) {
-      for (const form of screen.forms) {
-        const name = `${screen.name}-${theme}-${form}`
-        await attempt(name, async () => {
-          const signedOut = screen.name === "sign-in"
-          const page = await openPage(browser, contexts, seeded, {
-            theme,
-            form,
-            state: signedOut ? undefined : seeded.appState,
-          })
-          try {
-            await screen.open(page, seeded)
-            await snap(page, name, screen.clip)
-          } finally {
-            await page.context().close()
-          }
+  for (const theme of THEMES) {
+    for (const screen of SCREENS.filter((screen) => themesOf(screen).includes(theme))) {
+      const name = `${screen.name}-${theme}-${screen.form}`
+      await attempt(name, async () => {
+        // An earlier run's master would be encoded again if this capture fails.
+        await Deno.remove(`${MASTERS}/${name}.png`).catch((error) => {
+          if (!(error instanceof Deno.errors.NotFound)) throw error
         })
-      }
+        const page = await openPage(browser, contexts, seeded, {
+          theme,
+          form: screen.form,
+        })
+        try {
+          await screen.open(page, seeded)
+          await snap(page, name, screen.clip)
+        } finally {
+          await page.context().close()
+        }
+      })
     }
   }
 }
@@ -593,29 +609,32 @@ export async function run(command: string, args: string[]): Promise<void> {
 }
 
 /**
- * Encodes every master into its delivered widths with `cwebp`. Quality starts at 80 and steps down
- * until the file fits its budget: the notes hero 90 KB at 1280, every other file 70 KB.
+ * Encodes the master of each delivered picture (`shotJobs`) with `cwebp`; a screen whose capture
+ * failed has no master (`captureScreens` deletes the old one first) and is skipped, its failure
+ * already recorded. Quality starts at 80 and steps down until the file fits its budget: the notes
+ * hero 90 KB at 1280, every other file 70 KB.
  */
 async function encodeShots(): Promise<void> {
-  for await (const entry of Deno.readDir(MASTERS)) {
-    const match = entry.name.match(/^(.+)-(light|dark)-(desktop|mobile)\.png$/)
-    if (!match) continue
-    const [, name, theme, form] = match
-    for (const width of WIDTHS[form as Form]) {
-      const target = `${SHOTS}/${name}-${theme}-${width}.webp`
-      const budget = (name === "notes" && width === 1280 ? 90 : 70) * 1024
-      let quality = 80
-      for (;;) {
-        await run("cwebp", [
-          ...["-quiet", "-mt", "-m", "6", "-q", String(quality)],
-          ...["-resize", String(width), "0", `${MASTERS}/${entry.name}`, "-o", target],
-        ])
-        if ((await Deno.stat(target)).size <= budget || quality <= 50) break
-        quality -= 5
-      }
-      if ((await Deno.stat(target)).size > budget) {
-        failures.push(`${target} is over its budget at quality ${quality}`)
-      }
+  for (const { screen, theme, width } of shotJobs()) {
+    const master = `${MASTERS}/${screen.name}-${theme}-${screen.form}.png`
+    const found = await Deno.stat(master).then(() => true, (error) => {
+      if (error instanceof Deno.errors.NotFound) return false
+      throw error
+    })
+    if (!found) continue
+    const target = `${SHOTS}/${screen.name}-${theme}-${width}.webp`
+    const budget = (screen.name === "notes" && width === 1280 ? 90 : 70) * 1024
+    let quality = 80
+    for (;;) {
+      await run("cwebp", [
+        ...["-quiet", "-mt", "-m", "6", "-q", String(quality)],
+        ...["-resize", String(width), "0", master, "-o", target],
+      ])
+      if ((await Deno.stat(target)).size <= budget || quality <= 50) break
+      quality -= 5
+    }
+    if ((await Deno.stat(target)).size > budget) {
+      failures.push(`${target} is over its budget at quality ${quality}`)
     }
   }
 }
@@ -675,8 +694,6 @@ async function renderOgImages(browser: Browser, contexts: BrowserContext[]): Pro
           title: card.title,
           sub: card.sub,
           shot: card.shot ? `/static/${card.shot}` : "",
-          top: String(card.top ?? 0),
-          width: String(card.width ?? 860),
         })
         await page.goto(`${origin}/screenshots/og.html?${query}`)
         await page.evaluate(() => document.fonts.ready)

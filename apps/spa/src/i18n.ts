@@ -22,7 +22,7 @@ import {
   known,
   type Message,
 } from "@ui/message.ts"
-import { isUnreachable, ReadRefused } from "@spy4x/realtime/read-cache"
+import { isProxyAnswer, isUnreachable, ReadRefused } from "@spy4x/realtime/read-cache"
 
 /** The English catalogs, in the order every language module lists its own. */
 export const ENGLISH: CatalogList = [ui, system, signals, charts, own, errors]
@@ -77,11 +77,15 @@ export function describeMessage(cause: unknown, fallback: Message): Message {
 }
 
 /**
- * What a failed REST call keeps: the server's own refusal (a {@link ReadRefused}), the unreachable
- * key when it could not be reached, else `fallback`. Never the browser's own words, such as
- * "Failed to fetch", and never looks server text up as a catalog key.
+ * What a failed REST call keeps: the unreachable key when the server could not be reached or a
+ * proxy answered for it, the server's own refusal (a {@link ReadRefused}), else `fallback`. Never
+ * the browser's own words, such as "Failed to fetch", and never looks server text up as a catalog
+ * key.
  */
 export function failureMessage(cause: unknown, fallback: Message): Message {
+  // The same words the invitation, transfer and guest screens use for an unreachable server. A
+  // proxy's answer, such as a 502 during a deploy, means the server is not reachable either.
+  if (isUnreachable(cause) || isProxyAnswer(cause)) return { key: `GroupInvitations.unreachable` }
   if (cause instanceof ReadRefused) {
     if (typeof cause.code === `string` && known(`Reason.${cause.code}`)) {
       return { key: `Reason.${cause.code}` }
@@ -89,6 +93,5 @@ export function failureMessage(cause: unknown, fallback: Message): Message {
     const text = String(cause.failure)
     return text ? { text } : fallback
   }
-  // The same words the invitation, transfer and guest screens use for an unreachable server.
-  return isUnreachable(cause) ? { key: `GroupInvitations.unreachable` } : fallback
+  return fallback
 }

@@ -45,8 +45,8 @@ function fakeRequest(answer: Answer = () => undefined) {
 it("reads the token page with the state and page in the query", async () => {
   const { request, calls } = fakeRequest()
   const state = createApiTokensState(request, createToastStore())
-  await state.loadList({ state: "revoked", page: 2 })
-  await state.loadList({ state: null, page: 1 })
+  await state.loadList({ kind: null, state: "revoked", page: 2 })
+  await state.loadList({ kind: null, state: null, page: 1 })
   expect(calls).toEqual([
     `GET /api/admin/api-tokens?state=revoked&page=2`,
     `GET /api/admin/api-tokens`,
@@ -72,7 +72,7 @@ it("revokes the confirmed token, says so, and reads again the lists that showed 
   const { request, calls } = fakeRequest()
   const toasts = createToastStore()
   const state = createApiTokensState(request, toasts)
-  await state.loadList({ state: null, page: 1 })
+  await state.loadList({ kind: null, state: null, page: 1 })
   await state.loadTokens(42)
   calls.length = 0
 
@@ -110,14 +110,94 @@ it("removes the confirmed device and reads the person's devices again", async ()
   const { request, calls } = fakeRequest()
   const toasts = createToastStore()
   const state = createApiTokensState(request, toasts)
-  state.ask({ kind: "remove-device", userId: 42, deviceId: 5, label: "phone123" })
+  state.ask({ kind: "remove-device", userId: 42, deviceId: 5, label: "Safari on iPhone" })
   await state.confirmAction()
 
   expect(calls).toEqual([
     `POST /api/admin/users/42/devices/5/remove`,
     `GET /api/admin/users/42/devices`,
   ])
-  expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Device phone123 removed.`])
+  expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Safari on iPhone removed.`])
+})
+
+const DIGEST_ON = {
+  on: true,
+  weekday: 3,
+  hour: 18,
+  timeZone: "Europe/Berlin",
+  nextAt: "2026-12-16T17:00:00.000Z",
+}
+
+it("reads a person's weekly digest, and shows why when the person is gone", async () => {
+  const { request, calls } = fakeRequest((path) =>
+    path === `/api/admin/users/7/weekly-digest`
+      ? Promise.resolve(fail(404, "User not found"))
+      : path === `/api/admin/users/42/weekly-digest`
+      ? Promise.resolve(ok({ weeklyDigest: DIGEST_ON }))
+      : undefined
+  )
+  const state = createApiTokensState(request, createToastStore())
+  await state.loadWeeklyDigest(42)
+  expect(state.digest.value).toEqual({ userId: 42, data: DIGEST_ON, error: null })
+  await state.loadWeeklyDigest(7)
+  expect(state.digest.value).toEqual({ userId: 7, data: null, error: "User not found" })
+  expect(calls).toEqual([
+    `GET /api/admin/users/42/weekly-digest`,
+    `GET /api/admin/users/7/weekly-digest`,
+  ])
+})
+
+it("turns the digest off, says so, and reads the person's digest again", async () => {
+  const { request, calls } = fakeRequest((path) =>
+    path.endsWith(`/weekly-digest`)
+      ? Promise.resolve(ok({ weeklyDigest: { on: false } }))
+      : undefined
+  )
+  const toasts = createToastStore()
+  const state = createApiTokensState(request, toasts)
+  await state.turnOffWeeklyDigest(42)
+  expect(calls).toEqual([
+    `POST /api/admin/users/42/weekly-digest/off`,
+    `GET /api/admin/users/42/weekly-digest`,
+  ])
+  expect(state.digest.value.data).toEqual({ on: false })
+  expect(state.digestAction.value).toEqual({ pending: false, error: null })
+  expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Weekly digest turned off.`])
+})
+
+it("keeps the API's reason, says nothing and reads the digest again when turning it off is refused", async () => {
+  const { request, calls } = fakeRequest((path) =>
+    path.endsWith(`/off`)
+      ? Promise.resolve(fail(409, "This weekly digest is already off"))
+      : undefined
+  )
+  const toasts = createToastStore()
+  const state = createApiTokensState(request, toasts)
+  await state.turnOffWeeklyDigest(42)
+  expect(calls).toEqual([
+    `POST /api/admin/users/42/weekly-digest/off`,
+    `GET /api/admin/users/42/weekly-digest`,
+  ])
+  expect(state.digestAction.value).toEqual({
+    pending: false,
+    error: "This weekly digest is already off",
+  })
+  expect(toasts.list.value).toEqual([])
+  await state.loadWeeklyDigest(43)
+  expect(state.digestAction.value.error).toBeNull()
+})
+
+it("sends one turn-off however often the button is pressed", async () => {
+  let answer: (value: AdminApiResult<unknown>) => void = () => {}
+  const { request, calls } = fakeRequest((path) =>
+    path.endsWith(`/off`) ? new Promise((resolve) => answer = resolve) : undefined
+  )
+  const state = createApiTokensState(request, createToastStore())
+  const first = state.turnOffWeeklyDigest(42)
+  await state.turnOffWeeklyDigest(42)
+  answer(ok({ ok: true }))
+  await first
+  expect(calls.filter((call) => call.startsWith(`POST`))).toHaveLength(1)
 })
 
 it("sends one request however often the confirm is pressed, and cannot be closed meanwhile", async () => {

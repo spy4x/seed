@@ -138,11 +138,34 @@ describe(`the palette's commands`, () => {
     expect(settings(false)).toEqual(on)
   })
 
+  it(`open the page that connects an app, by the words people try for it`, () => {
+    const connect = paletteCommands(context(), () => {})
+      .find((option) => option.label === `Connect an app`)
+    expect(connect?.choice).toEqual({ kind: `page`, href: `/apps/new` })
+    for (const query of [`client id`, `mcp`, `gemini`, `подключить приложение`]) {
+      expect(top(query), query).toBe(`Connect an app`)
+    }
+  })
+
+  it(`find the credentials' place in the profile by what a person wants to do`, () => {
+    const found = matchCommands(paletteCommands(context(), () => {}), `delete credentials`)[0]
+    expect(found?.id).toBe(`action-settings-api-tokens`)
+  })
+
   it(`offer Activity only while the rail shows it, and opens that group's`, () => {
     expect(labels()).not.toContain(`Activity`)
     const activity = paletteCommands(context({ activityGroupId: HOME.id }), () => {})
       .find((option) => option.label === `Activity`)
     expect(activity?.choice).toEqual({ kind: `page`, href: `/groups/${HOME.id}/activity` })
+  })
+
+  it(`offer Billing only while the account menu shows it, and opens that group's`, () => {
+    expect(labels()).not.toContain(`Billing`)
+    expect(labels({ billingGroupId: null })).not.toContain(`Billing`)
+    const billing = paletteCommands(context({ billingGroupId: HOME.id }), () => {})
+      .find((option) => option.label === `Billing`)
+    expect(billing?.choice).toEqual({ kind: `page`, href: `/groups/${HOME.id}/billing` })
+    expect(top(`plan`, { billingGroupId: HOME.id })).toBe(`Billing`)
   })
 
   it(`offer Install app only while the browser offers an install`, () => {
@@ -183,6 +206,13 @@ describe(`the palette's commands`, () => {
     expect(importNotes({ online: false })?.disabledReason).toBe(`Needs a connection`)
     expect(importNotes({ currentGroup: { ...HOME, canWrite: false } })).toBeUndefined()
     expect(importNotes({ notes: false })).toBeUndefined()
+  })
+
+  it(`offer no New note or Import notes where the plan lets no note be made, and keep the tags`, () => {
+    const refused = labels({ newNote: false })
+    expect(refused).toContain(`New tag`)
+    const gone = labels().filter((label) => !refused.includes(label))
+    expect(gone).toEqual([`New note`, `Import notes`])
   })
 
   it(`ask the app to sign out through its own sign-out, never directly`, () => {
@@ -249,14 +279,16 @@ describe(`the quick-create rows`, () => {
     expect([rows(``), rows(` \t `)]).toEqual([[], []])
   })
 
-  it(`offer only the group without a current group or in a read-only group, and no note with the notes off`, () => {
+  it(`offer only the group without a current group or in a read-only group, and no note with the notes off or refused by the plan`, () => {
     const groupOnly = [[`New group: “${shown(`milk`)}”`, null, null]]
     expect(rows(`milk`, { currentGroup: null })).toEqual(groupOnly)
     expect(rows(`milk`, { currentGroup: { ...HOME, canWrite: false } })).toEqual(groupOnly)
-    expect(rows(`milk`, { notes: false })).toEqual([
-      [`New tag: “${shown(`milk`)}”`, `In Home`, null],
-      ...groupOnly,
-    ])
+    for (const noNote of [{ notes: false }, { newNote: false }]) {
+      expect(rows(`milk`, noNote)).toEqual([
+        [`New tag: “${shown(`milk`)}”`, `In Home`, null],
+        ...groupOnly,
+      ])
+    }
   })
 
   it(`keep the group listed offline, dimmed with why it cannot run, and the note and tag as they are`, () => {

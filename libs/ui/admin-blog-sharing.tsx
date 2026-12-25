@@ -7,6 +7,12 @@ import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import {
+  isApplePlatform,
+  isTypingTarget,
+  matchesHotkey,
+  parseHotkey,
+} from "@spy4x/platform/browser/hotkeys"
+import {
   type AdminBlogShareRow,
   type AdminBlogSharingResponse,
   type BlogShareResultsRequest,
@@ -55,6 +61,8 @@ export interface AdminBlogSharingScreenProps {
   onChange: (change: BlogShareChange) => void
   /** Asks for a channel's failed automatic post again. */
   onRetryPost: (channelId: string) => void
+  /** Asks for a posted copy's numbers now, without waiting for the hourly read. */
+  onReadNow: (channelId: string) => void
   /** The time the LinkedIn sign-in is measured against; the clock's by default. */
   now?: number
   /** The results dialog's save is on its way, and its refusal. */
@@ -97,7 +105,8 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
   const [dialog, setDialog] = useState<SharingDialog | null>(null)
   const page = useRef<HTMLDivElement>(null)
   const focusAfter = useRef<FocusAfter | null>(null)
-  // Set by a `g`, so the key after it belongs to the shell's "Go to" sequence, not to a row.
+  // True while the key being handled follows a bare `g` by under a second, so it belongs to the
+  // shell's "Go to" sequence, not to a row.
   const afterG = useRef(false)
   const back = { href: ADMIN_BLOG_PATHS.post(props.postId), label: t.t(`AdminBlogSharing.back`) }
   const title = sharing?.post.title ?? t.t(`AdminBlogSharing.title`)
@@ -124,6 +133,23 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
     target?.focus()
   }, [props.pending, sharing, dialog])
 
+  useEffect(() => {
+    // Runs before the hotkeys' listener, so it sees every key, bound or not. A `g` counts as the
+    // shell's does: matched like a hotkey (Caps Lock, other layouts), never typed in a field.
+    const g = parseHotkey(`g`)
+    let gAt = -Infinity
+    const track = (event: KeyboardEvent) => {
+      if ([`Shift`, `Control`, `Alt`, `Meta`].includes(event.key)) return
+      const now = Date.now()
+      afterG.current = now - gAt <= 1000
+      const typed = event.isComposing || isTypingTarget(event.target as HTMLElement | null)
+      gAt = !typed && matchesHotkey(g, event, isApplePlatform()) ? now : -Infinity
+    }
+    const doc = page.current?.ownerDocument
+    doc?.addEventListener(`keydown`, track, true)
+    return () => doc?.removeEventListener(`keydown`, track, true)
+  }, [])
+
   const change = (change: BlogShareChange) => {
     focusAfter.current = { kind: `next` }
     props.onChange(change)
@@ -147,13 +173,10 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
   const key = (keys: string, handler: () => void) => ({
     keys,
     handler: () => {
-      const skip = afterG.current
-      afterG.current = false
-      if (!skip && sharing && dialog === null) handler()
+      if (!afterG.current && sharing && dialog === null) handler()
     },
   })
   useHotkeys([
-    { keys: `g`, preventDefault: false, handler: () => afterG.current = true },
     ...[`j`, `k`].map((keys) =>
       key(keys, () => {
         const { all, at } = rowsShown()
@@ -206,6 +229,15 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
   const { post, rows } = sharing
   const automaticRow = (row: AdminBlogShareRow) =>
     channelPostsAutomatically(row.channel, post.translationOf !== null)
+  // Manual rows first, the operator's work; the sort is stable, so each part keeps name order.
+  const membersOf = (group: typeof GROUPS[number]) =>
+    rows.filter((row) => group.states.includes(row.state))
+      .sort((a, b) => Number(automaticRow(a)) - Number(automaticRow(b)))
+  // Only the first failed automatic row on the page gets the accent-filled "Try again".
+  const primaryRetry =
+    GROUPS.flatMap(membersOf).find((row) =>
+      row.state === `todo` && automaticRow(row) && !row.posting && row.share?.error != null
+    )?.channel.id ?? null
   const counts = blogSharingCounts(rows)
   const toDo = rows.filter((row) => row.state === `todo`)
   const language = languageNameIn(post.language, t.language) ?? post.language
@@ -284,9 +316,7 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
           />
         )
         : GROUPS.map((group) => {
-          // Manual rows first, the operator's work; the sort is stable, so each part keeps name order.
-          const members = rows.filter((row) => group.states.includes(row.state))
-            .sort((a, b) => Number(automaticRow(a)) - Number(automaticRow(b)))
+          const members = membersOf(group)
           if (members.length === 0) return null
           const heading = t.t(group.key, { count: members.length })
           const list = (
@@ -301,11 +331,14 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
                   copy={props.copy}
                   onChange={change}
                   onDialog={setDialog}
+                  onReadNow={props.onReadNow}
                   auto={{
                     translation: sharing.post.translationOf !== null,
                     linkedinExpiresAt: sharing.linkedinExpiresAt,
+                    autoPostMissingKeys: sharing.autoPostMissingKeys,
                     now: props.now ?? Date.now(),
                     onRetry: props.onRetryPost,
+                    primaryRetry,
                   }}
                 />
               ))}

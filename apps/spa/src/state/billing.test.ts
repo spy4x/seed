@@ -7,7 +7,9 @@ import { ENGLISH } from "@ui/i18n-testing.ts"
 import { messageText } from "@ui/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
-import { createBillingStore } from "./billing.ts"
+import { type BillingFetch, createBillingStore, readBillingNow } from "./billing.ts"
+import type { LocalReads } from "../modules.ts"
+import { memoryReads } from "./memory-reads.ts"
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
 
@@ -17,11 +19,44 @@ interface Call {
   body: unknown
 }
 
+describe("the billing read for one question", () => {
+  /** Reads the group's billing from a server that answers `answer`. */
+  const readNow = (answer: () => Promise<unknown>) => {
+    const urls: string[] = []
+    const fetch = (<T>(url: string) => {
+      urls.push(url)
+      return answer() as Promise<ApiResult<T>>
+    }) as BillingFetch
+    return readBillingNow(groupId, fetch).then((billing) => ({ urls, billing }))
+  }
+
+  it("answers what the server says now", async () => {
+    const data = { billing: { ...billingJson, notesUsed: 4 } }
+    const { urls, billing } = await readNow(() => Promise.resolve({ ok: true, status: 200, data }))
+    expect(urls).toEqual([`/api/groups/${groupId}/billing`])
+    expect(billing?.notesUsed).toBe(4)
+  })
+
+  it("answers nothing when the server refuses, cannot be reached or cannot be understood", async () => {
+    const error = { code: "not_found", message: "Group not found" }
+    for (
+      const answer of [
+        () => Promise.resolve({ ok: false, status: 404, error }),
+        () => Promise.reject(new Error("offline")),
+        () => Promise.resolve({ ok: true, status: 200, data: { billing: {} } }),
+      ]
+    ) {
+      expect((await readNow(answer)).billing).toBeNull()
+    }
+  })
+})
+
 /** A store over a fake `apiFetch` that answers each call with the next of `answers`. */
 function harness(...answers: (ApiResult<unknown> | Error)[]) {
   const calls: Call[] = []
   const left: string[] = []
   let release: () => void = () => {}
+  const page = new EventTarget()
   const store = createBillingStore(
     <T>(url: string, init?: RequestInit) => {
       calls.push({
@@ -37,12 +72,15 @@ function harness(...answers: (ApiResult<unknown> | Error)[]) {
       })
     },
     (url) => left.push(url),
+    undefined,
+    page,
   )
   let held = false
   return {
     store,
     calls,
     left,
+    page,
     hold: () => (held = true),
     release: () => release(),
   }
@@ -62,6 +100,8 @@ const billingJson = {
   seatPrice: { seats: 3, amount: 900, currency: "EUR", period: 1 },
   period: 1,
   gift: null,
+  referralCode: null,
+  notesUsed: null,
 }
 
 describe("billing store", () => {
@@ -126,6 +166,31 @@ describe("billing store", () => {
       body: { planId: "pro", period: BillingPeriod.Monthly },
     }])
     expect(left).toEqual(["https://checkout.stripe.com/c/pay/cs_1"])
+    expect(store.pending.value).toBe(true)
+  })
+
+  it("frees the buttons when the browser brings the page back from its cache", async () => {
+    const leaveFor = { ok: true, status: 200, data: { url: "https://pay.example/p" } } as const
+    const { store, calls, page } = harness(leaveFor, leaveFor)
+    await store.checkout(groupId, "pro")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: true }))
+    expect(store.pending.value).toBe(false)
+    await store.checkout(groupId, "pro")
+
+    expect(calls).toHaveLength(2)
+  })
+
+  it("keeps the buttons disabled when the page is shown fresh, not from the cache", async () => {
+    const { store, page } = harness({
+      ok: true,
+      status: 200,
+      data: { url: "https://pay.example/p" },
+    })
+    await store.checkout(groupId, "pro")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: false }))
+
     expect(store.pending.value).toBe(true)
   })
 
@@ -221,6 +286,7 @@ describe("billing store", () => {
       enabled: true,
       used: true,
       groupId: "019a0000-0000-7000-8000-000000000001",
+      groupName: "Family",
       days: 14,
     }
     const { store, calls } = harness(
@@ -247,5 +313,72 @@ describe("billing store", () => {
       null,
       false,
     ])
+  })
+
+  describe("an answer for a group the person left", () => {
+    const otherGroup = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111003"
+    const answer = (billing: unknown): ApiResult<unknown> => ({
+      ok: true,
+      status: 200,
+      data: { billing },
+    })
+
+    /** A store whose reads answer only when told to, in the order they were asked. */
+    function slow(device?: LocalReads) {
+      const reads: PromiseWithResolvers<ApiResult<unknown>>[] = []
+      const store = createBillingStore(
+        <T>() => {
+          const read = Promise.withResolvers<ApiResult<unknown>>()
+          reads.push(read)
+          return read.promise as Promise<ApiResult<T>>
+        },
+        () => {},
+        device,
+      )
+      return { store, reads }
+    }
+
+    it("drops a slow answer for the earlier group, and keeps the later group's billing", async () => {
+      const { store, reads } = slow()
+      const first = store.load(groupId)
+      const second = store.load(otherGroup)
+
+      reads[1].resolve(answer({ ...billingJson, planId: "team" }))
+      await second
+      reads[0].resolve(answer(billingJson))
+      await first
+
+      expect(store.current.value?.groupId).toBe(otherGroup)
+      expect(store.current.value?.billing.planId).toBe("team")
+    })
+
+    it("shows no error for an earlier group's read that failed late", async () => {
+      const { store, reads } = slow()
+      const first = store.load(groupId)
+      const second = store.load(otherGroup)
+
+      reads[1].resolve(answer(billingJson))
+      await second
+      reads[0].reject(new TypeError("Failed to fetch"))
+      await first
+
+      expect(store.error.value).toBeNull()
+      expect(store.current.value?.groupId).toBe(otherGroup)
+    })
+
+    it("shows no device copy of the earlier group", async () => {
+      const entries = new Map<string, { value: unknown; savedAt: number }>([
+        [`billing:${groupId}`, { value: { planId: "pro" }, savedAt: 0 }],
+      ])
+      const { store, reads } = slow(memoryReads(() => 0, entries))
+      const first = store.load(groupId)
+      const second = store.load(otherGroup)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(store.current.value).toBeNull()
+      reads[0].resolve(answer(billingJson))
+      reads[1].resolve(answer(billingJson))
+      await Promise.all([first, second])
+    })
   })
 })

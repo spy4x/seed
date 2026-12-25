@@ -7,14 +7,20 @@ import {
   ADMIN_USER_API_TOKENS_LIMIT,
   type AdminApiTokenFilter,
   type AdminApiTokenListResponse,
+  type AdminAppCredentialsListResponse,
   type AdminUserApiTokensResponse,
   parseAdminApiTokenFilter,
+  parseAdminPage,
 } from "@domain/api-tokens"
 import { type AdminPushDevicesResponse, AuthAuditEventType } from "@domain/identity"
-import { ADMIN_NOTIFICATIONS_LIMIT, type AdminNotificationsResponse } from "@domain/notifications"
+import {
+  ADMIN_NOTIFICATIONS_LIMIT,
+  type AdminNotificationsResponse,
+  type AdminWeeklyDigestResponse,
+} from "@domain/notifications"
 import { PushDevicesUpdatedEvent } from "@api/cqrs/events.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
-import { operatorIdentifier } from "@api/services/admin.ts"
+import { lockOperatorAndTarget, operatorIdentifier } from "@api/services/admin.ts"
 import { requestOf } from "@api/services/api-tokens.ts"
 import { type AppAuthState, auditRow } from "@api/services/sign-in.ts"
 import type { APIContext } from "../../_types.ts"
@@ -37,7 +43,9 @@ export enum AdminApiTokensOutcome {
 
 export const ADMIN_TOKEN_NOT_FOUND = "API token not found"
 export const ADMIN_TOKEN_ALREADY_REVOKED = "This API token is already revoked"
+export const ADMIN_CREDENTIALS_NOT_FOUND = "App credentials not found"
 export const ADMIN_DEVICE_NOT_FOUND = "Device not found"
+export const ADMIN_DIGEST_ALREADY_OFF = "This weekly digest is already off"
 
 /** The operator area's reads and actions over tokens, devices and notifications. */
 export interface AdminApiTokensService {
@@ -46,11 +54,30 @@ export interface AdminApiTokensService {
   userTokens(userId: number): Promise<AdminUserApiTokensResponse | null>
   devices(userId: number): Promise<AdminPushDevicesResponse | null>
   notifications(userId: number): Promise<AdminNotificationsResponse | null>
+  /** The person's weekly digest setting, or `null` when there is no live person `userId`. */
+  weeklyDigest(userId: number): Promise<AdminWeeklyDigestResponse | null>
+  /**
+   * Turns the person's weekly digest off on behalf of `actor`, with its audit row on the person, in
+   * one transaction. `Unchanged` when it is off already.
+   */
+  turnOffWeeklyDigest(
+    c: Context,
+    actor: AppAuthState,
+    userId: number,
+  ): Promise<AdminApiTokensOutcome>
   /**
    * Revokes the token `tokenId` on behalf of `actor`, with its audit row on the owner naming the
-   * operator, in one statement. The owner's role is read under a lock, in the same transaction.
+   * operator, in one statement. The owner's role and the operator's own are read under a lock, in
+   * the same transaction.
    */
   revoke(c: Context, actor: AppAuthState, tokenId: string): Promise<AdminApiTokensOutcome>
+  /** One page of every live person's app credentials, newest first. */
+  credentials(page: number): Promise<AdminAppCredentialsListResponse>
+  /**
+   * Deletes the app credentials `id` on behalf of `actor` and ends every approval of them, under
+   * the rules of {@link AdminApiTokensService.revoke}. `UserNotFound` when there are none.
+   */
+  removeCredentials(c: Context, actor: AppAuthState, id: string): Promise<AdminApiTokensOutcome>
   /**
    * Removes the person's push device on behalf of `actor`, with its audit row on the person, in one
    * transaction. Answers the devices left on success, for the event that refreshes their tabs.
@@ -74,9 +101,9 @@ export function createAdminApiTokens(
 ): AdminApiTokensService {
   /** Locks the live person and says whether `actor` may act on them, inside `tx`. */
   async function mayActOn(tx: AppDbBase, actor: AppAuthState, userId: number) {
-    const target = await tx.admin.lockTarget(userId)
+    const { target, operatorRole } = await lockOperatorAndTarget(tx, actor.user.id, userId)
     if (!target) return AdminApiTokensOutcome.UserNotFound
-    if (target.role >= actor.user.role) return AdminApiTokensOutcome.Outranked
+    if (target.role >= operatorRole) return AdminApiTokensOutcome.Outranked
     return AdminApiTokensOutcome.Done
   }
 
@@ -103,6 +130,30 @@ export function createAdminApiTokens(
       return await db.adminApiTokens.notifications(userId, ADMIN_NOTIFICATIONS_LIMIT)
     },
 
+    async weeklyDigest(userId) {
+      if (!(await db.admin.find(userId))) return null
+      return { weeklyDigest: await db.weeklyDigest.read(userId) }
+    },
+
+    async turnOffWeeklyDigest(c, actor, userId) {
+      if (userId === actor.user.id) return AdminApiTokensOutcome.Self
+      return await db.begin(async (tx) => {
+        const may = await mayActOn(tx, actor, userId)
+        if (may !== AdminApiTokensOutcome.Done) return may
+        if (!(await tx.weeklyDigest.read(userId)).on) return AdminApiTokensOutcome.Unchanged
+        await tx.weeklyDigest.save(userId, { on: false })
+        await tx.authAudit.insert(
+          auditRow(
+            c,
+            userId,
+            AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
+            operatorIdentifier(actor.user.id),
+          ),
+        )
+        return AdminApiTokensOutcome.Done
+      })
+    },
+
     async revoke(c, actor, tokenId) {
       const ownerId = await db.adminApiTokens.owner(tokenId)
       if (ownerId === null) return AdminApiTokensOutcome.UserNotFound
@@ -116,6 +167,25 @@ export function createAdminApiTokens(
           requestOf(c),
         )
         return revoked > 0 ? AdminApiTokensOutcome.Done : AdminApiTokensOutcome.Unchanged
+      })
+    },
+
+    async credentials(page) {
+      const pageSize = ADMIN_API_TOKENS_PAGE_SIZE
+      return { ...await db.appCredentials.listAll(page, pageSize), page, pageSize }
+    },
+
+    async removeCredentials(c, actor, id) {
+      const ownerId = (await db.appCredentials.find(id))?.userId
+      if (ownerId === undefined) return AdminApiTokensOutcome.UserNotFound
+      if (ownerId === actor.user.id) return AdminApiTokensOutcome.Self
+      return await db.begin(async (tx) => {
+        const may = await mayActOn(tx, actor, ownerId)
+        if (may !== AdminApiTokensOutcome.Done) return may
+        const reason = `operator:${actor.user.id}` as const
+        return await tx.appCredentials.remove(ownerId, id, reason, requestOf(c))
+          ? AdminApiTokensOutcome.Done
+          : AdminApiTokensOutcome.UserNotFound
       })
     },
 
@@ -160,12 +230,20 @@ function intIdOf(raw: string): number | null {
  * `+routes.ts`: only an operator with a full session reaches them. No answer carries a token's
  * secret or hash, a device's endpoint or keys, or a notification's payload.
  *
- * - `GET /api-tokens?state=&page=` lists every live person's tokens, newest first:
+ * - `GET /api-tokens?kind=&state=&page=` lists every live person's tokens, newest first:
  *   `{ tokens, total, page, pageSize, counts }`. `state` is `live`, `expired` or `revoked`.
  * - `POST /api-tokens/:id/revoke` takes no body and answers `{ ok: true }`. Its audit row on the
  *   owner says `reason=operator:<id>`.
+ * - `GET /app-credentials?page=` lists every live person's app credentials, newest first:
+ *   `{ credentials, total, page, pageSize }`.
+ * - `POST /app-credentials/:id/delete` takes no body, ends the app's access and answers
+ *   `{ ok: true }`. Its audit row on the owner says `reason=operator:<id>`.
  * - `GET /users/:id/api-tokens`, `/devices` and `/notifications` are one person's: 404 for no live
  *   person.
+ * - `GET /users/:id/weekly-digest` answers `{ weeklyDigest }`, off or on with its next send.
+ * - `POST /users/:id/weekly-digest/off` takes no body and answers `{ ok: true }`, deletes the
+ *   person's digest setting and writes `WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR` on the person; 409
+ *   when it is off already.
  * - `POST /users/:id/devices/:deviceId/remove` takes no body and answers `{ ok: true }`, writes
  *   `PUSH_DEVICE_REMOVED` on the person and tells their open tabs to read their devices again.
  *
@@ -207,6 +285,20 @@ export function createAdminApiTokensRoutes(
       }
       return refusal(c, outcome, [ADMIN_TOKEN_ALREADY_REVOKED, 409]) ?? c.json({ ok: true })
     })
+    .get(`/app-credentials`, limit, async (c) => {
+      const page = parseAdminPage(new URL(c.req.url).searchParams)
+      return c.json(await service.credentials(page))
+    })
+    .post(`/app-credentials/:id/delete`, limit, async (c) => {
+      const id = c.req.param("id")
+      const outcome = isUuid(id)
+        ? await service.removeCredentials(c, c.get("auth")!, id)
+        : AdminApiTokensOutcome.UserNotFound
+      if (outcome === AdminApiTokensOutcome.UserNotFound) {
+        return errorResponse(c, `not_found`, { message: ADMIN_CREDENTIALS_NOT_FOUND })
+      }
+      return refusal(c, outcome, [ADMIN_CREDENTIALS_NOT_FOUND, 404]) ?? c.json({ ok: true })
+    })
     .get(`/users/:id/api-tokens`, limit, async (c) => {
       const userId = intIdOf(c.req.param("id"))
       const answer = userId === null ? null : await service.userTokens(userId)
@@ -227,6 +319,19 @@ export function createAdminApiTokensRoutes(
       return answer
         ? c.json(answer)
         : errorResponse(c, `not_found`, { message: ADMIN_USER_NOT_FOUND })
+    })
+    .get(`/users/:id/weekly-digest`, limit, async (c) => {
+      const userId = intIdOf(c.req.param("id"))
+      const answer = userId === null ? null : await service.weeklyDigest(userId)
+      return answer
+        ? c.json(answer)
+        : errorResponse(c, `not_found`, { message: ADMIN_USER_NOT_FOUND })
+    })
+    .post(`/users/:id/weekly-digest/off`, limit, async (c) => {
+      const userId = intIdOf(c.req.param("id"))
+      if (userId === null) return errorResponse(c, `not_found`, { message: ADMIN_USER_NOT_FOUND })
+      const outcome = await service.turnOffWeeklyDigest(c, c.get("auth")!, userId)
+      return refusal(c, outcome, [ADMIN_DIGEST_ALREADY_OFF, 409]) ?? c.json({ ok: true })
     })
     .post(`/users/:id/devices/:deviceId/remove`, limit, async (c) => {
       const userId = intIdOf(c.req.param("id"))

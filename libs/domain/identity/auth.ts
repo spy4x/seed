@@ -11,6 +11,7 @@ import { type } from "arktype"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { honeypotField } from "@spy4x/platform/validation/predicates"
 import type { OAuthProviderId } from "./oauth.ts"
+import { botCheckSchema } from "./bot-check.ts"
 
 // A plain ASCII-digit regex, not `string.numeric`: arktype's `numeric` keyword accepts only a
 // well-formed number string, and a well-formed number has no leading zero, so any code starting
@@ -70,7 +71,11 @@ export const SIGN_UP_CLOSED_MESSAGE = "Sign-up is by invitation on this server."
  * The invitation a step that may make an account carries: the token of its link. Optional; it
  * matters only where sign-up is by invitation. Any short string, since it is looked up by its hash.
  */
-export const signUpInvitationSchema = type({ "invitation?": "string <= 64" })
+export const signUpInvitationSchema = type({
+  "invitation?": "string <= 64",
+  // A malformed referral is ignored by referralCodeFrom.
+  "referral?": "unknown",
+})
 export type SignUpInvitation = typeof signUpInvitationSchema.infer
 
 /**
@@ -81,12 +86,18 @@ export type SignUpInvitation = typeof signUpInvitationSchema.infer
 export const honeypotSchema = type({ [HONEYPOT_FIELD_NAME]: honeypotField })
 export type Honeypot = typeof honeypotSchema.infer
 
+/**
+ * What every public form that mails an unconfirmed address adds to its body: the honeypot field
+ * and, while the bot check is on, the widget's token (`./bot-check.ts`).
+ */
+export const publicMailFormSchema = honeypotSchema.and(botCheckSchema)
+
 /** The body of sign-up. */
 export const authSignUpSchema = authEmailSchema
   .and(authPasswordSchema)
   .and(mailLanguageSchema)
   .and(signUpInvitationSchema)
-  .and(honeypotSchema)
+  .and(publicMailFormSchema)
 export type AuthSignUp = typeof authSignUpSchema.infer
 
 /** The body of sign-in. */
@@ -94,7 +105,7 @@ export const authSignInSchema = authLoginSchema.and(authPasswordSchema)
 export type AuthSignIn = typeof authSignInSchema.infer
 
 /** The body of "forgot password": the address the reset code goes to. */
-export const authPasswordForgotSchema = authEmailSchema.and(honeypotSchema)
+export const authPasswordForgotSchema = authEmailSchema.and(publicMailFormSchema)
 export type AuthPasswordForgot = typeof authPasswordForgotSchema.infer
 
 /**
@@ -353,7 +364,7 @@ export const SIGN_IN_LINK_METHOD = "email-link"
  */
 export const authSignInCodeSchema = authEmailSchema.and({
   "next?": "string <= 2048",
-}).and(mailLanguageSchema).and(honeypotSchema)
+}).and(mailLanguageSchema).and(publicMailFormSchema)
 export type AuthSignInCode = typeof authSignInCodeSchema.infer
 
 /** What `POST /api/auth/code/verify` answers when the code signed someone in. */

@@ -1,7 +1,5 @@
 # Set up billing
 
-> Also on the website: [seedsaas.com/docs/billing](https://seedsaas.com/docs/billing).
-
 This page takes your product from no billing to paid plans through Stripe, first in test mode,
 then live.
 
@@ -42,6 +40,10 @@ them to the API and the worker.
 | `BILLING_GRACE_DAYS`          | Days a group keeps its plan after a failed payment. 0 to 90.   | `7`                          |
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
+| `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
+| `BILLING_REFERRALS` | `true` or `false`: whether owners get a [referral link](#referrals). | `false` |
+| `STRIPE_PRICE_CREDITS` | The price id of the [one-time](#one-time-purchases) `credits` product. | none |
+| `BILLING_MANAGED_PAYMENTS` | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments). | `false` |
 
 What each provider does:
 
@@ -56,8 +58,9 @@ The API refuses to start on a bad value, and names what is wrong:
 - With `stripe`, the API needs all three Stripe keys.
 - The worker needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, to change seat counts. It verifies no
   webhook, so it never receives `STRIPE_WEBHOOK_SECRET`.
-- `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD` and
-  `BILLING_PROMOTION_CODES` must be `true` or `false`. Unset or empty means the default.
+- `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD`,
+  `BILLING_PROMOTION_CODES`, `BILLING_REFERRALS` and `BILLING_TAX` must be `true` or `false`. Unset
+  or empty means the default.
 
 `tests/compose-api-env.test.ts` checks that Compose passes every billing variable to both services,
 the webhook secret to the API only.
@@ -77,6 +80,11 @@ Test mode moves no money. Test keys start with `sk_test_`, and test cards such a
    stripe listen --forward-to http://app.localhost/api/webhooks/billing \
      --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed
    ```
+
+   The webhook takes events on the API release `@spy4x/billing` pins as `STRIPE_API_VERSION`,
+   `2026-09-30.endive`, or another `.endive` one. It answers an event on another release with 500
+   and logs an error naming both, so Stripe sends it again. `stripe listen` sends events on your
+   account's default API version, and `--latest` sends them on the latest one instead.
 
 5. Copy the `whsec_…` secret that `stripe listen` prints into `STRIPE_WEBHOOK_SECRET`.
 6. Set `BILLING_PROVIDER=stripe`.
@@ -120,8 +128,8 @@ the admin panel names each subscription's period.
    cannot change once the price has been used.
 
 The period an owner picks only chooses which price the checkout opens. The plan and its period are
-read from the price Stripe reports for the subscription, so a subscription is billed and stored for what
-Stripe charges. A checkout for a period the plan does not sell is refused with 400
+read from the price Stripe reports for the subscription, so a subscription is billed and stored for
+what Stripe charges. A checkout for a period the plan does not sell is refused with 400
 `PERIOD_NOT_OFFERED`.
 
 A webhook for a price no plan maps to, such as a price added in Stripe but not to the settings,
@@ -131,11 +139,22 @@ status like any other, so a failed payment starts the grace period and a payment
 ends it, but it changes no plan. The subscription a group holds keeps its plan. Any other one gets
 none and never replaces a live subscription. A group that holds none, or only a canceled one,
 stores it with no plan, shown as Free, so its owner cannot pay twice through a second checkout. For
-these three statuses the API logs `billing event bills a price no plan maps to` with
-the event and price ids, and keeps no record of the event. Add the price to the settings, then
-resend the event from Stripe's dashboard: it applies like any other. The development provider
-always knows a yearly Pro price (`price_fake_pro_yearly`, or `STRIPE_PRICE_PRO_YEARLY`), so a signed
-event for it is read as yearly there.
+these three statuses the API logs `billing event bills a price no plan maps to` with the event and
+price ids, and keeps no record of the event. Add the price to the settings, then resend the event
+from Stripe's dashboard: it applies like any other. The development provider always knows a yearly
+Pro price (`price_fake_pro_yearly`, or `STRIPE_PRICE_PRO_YEARLY`), so a signed event for it is read
+as yearly there.
+
+## Promise a refund
+
+`refundDays` on a paid plan in `PLANS` is how many days after the first payment you refund it in
+full. With `refundDays: 30`, the owner reads "Changed your mind? Ask within 30 days for a full
+refund." below the checkout button. Left out, as on Seed's own Pro, or 0, the tab promises nothing.
+
+It is only a sentence: the app checks no date and never refunds an owner who asks. Set it only if
+you honour it. When an owner asks, refund the group's last payment in the
+[admin panel](billing-operator.md#the-admin-panels-billing-pages). The subscription keeps running,
+so cancel it there too.
 
 ## Promotion codes
 
@@ -149,11 +168,85 @@ A launch offer, such as a founding price, is a Stripe promotion code:
 
 Codes live only in Stripe: the app stores none and has no screen for them.
 
+## Referrals
+
+With `BILLING_REFERRALS=true` and billing on, the Billing tab shows a group's owner, and anyone who
+may manage its billing, an "Invite a friend" link, `<web app>/r/<code>`. A person who opens it
+signed out lands on sign-up; the link is kept in the browser for 30 days. Their account's first
+group is then recorded as referred by the link's group, as pending, whichever way they sign up. A
+code that names no live group, or a person who already has an account, records nothing, and the
+sign-up goes on as usual. Guests are never referred. With billing or referrals off the app has no
+`/r/<code>` route. Restart the SPA container as well as the API after changing either setting.
+
+**Keep it off for now.** The rewards, a free month for both groups once the friend pays, come with
+[#1418](https://github.com/spy4x/seed/issues/1418); until then a referral stays pending and gives
+nothing, while the link promises a month free. The admin panel lists a group's referrals on its
+[billing page](billing-operator.md#the-admin-panels-billing-pages) or, if it has no subscription,
+on its page in Groups.
+
+## Tax (EU and UK VAT)
+
+A business that sells to consumers in the EU or the UK owes VAT there from the first sale. Stripe
+Tax works it out at checkout:
+
+1. Set `BILLING_TAX=true`. Checkout then turns on Stripe Tax and asks for the buyer's billing
+   address, which gives their country, and lets a business enter its tax ID. A returning customer's
+   address and name are saved to their Stripe customer.
+2. In Stripe's dashboard, turn on Stripe Tax and add your head office address.
+3. Set the default tax behaviour to inclusive, and each price's tax behaviour to inclusive too, so
+   the plan's price is the price paid. A price's tax behaviour cannot change once the price has
+   been used.
+4. Register for VAT where you sell: the EU's non-Union One Stop Shop scheme for EU consumers and UK
+   VAT for UK ones. Add each registration in Stripe Tax. Stripe calculates tax only where a
+   registration exists. Registering and filing returns are yours, not Stripe's or Seed's.
+
+Stripe's hosted invoices and receipts then show the tax amount and rate. Stripe Tax charges a fee
+of about 0.5% per transaction: see Stripe's pricing page.
+
+The website's `/pricing` says that prices include VAT and sales tax where they apply. With tax on
+and inclusive prices that is exact; with tax off nothing is added, so the price shown is still the
+price paid.
+
+## One-time purchases
+
+Besides its subscription, a group can buy a product once, such as a pack of credits. The products
+are in `PRODUCTS` (`libs/domain/billing/products.ts`), each with its id, amount and currency; Seed
+ships one sample, `credits`. The group's owner sends
+`POST /api/groups/<id>/billing/purchase` with the product id and a quantity from 1 to 100, and gets
+Stripe's checkout page. A group on a paid plan or a gift may buy too.
+
+1. In Stripe's dashboard, create a product with a one-time price. Copy its price id into
+   `STRIPE_PRICE_CREDITS`. Without it the product cannot be bought.
+2. Add the events `checkout.session.completed` and `checkout.session.async_payment_succeeded` to
+   `stripe listen --events` and to the webhook endpoint.
+
+The webhook records each paid checkout once, in `billing_purchases`, for the group the checkout
+named. A second event about the same checkout, such as a delayed payment reported as completed and
+then as paid, records nothing more. A purchase that names no group of this app is logged as a
+warning and not recorded. The purchase never changes the group's Stripe customer or its plan. What
+a purchase gives the group is the product's to decide: Seed only records it.
+
+## Managed Payments
+
+With Stripe Managed Payments, Stripe sells as the merchant of record: it calculates, collects and
+files the tax. Set `BILLING_MANAGED_PAYMENTS=true` to use it
+for every checkout, subscriptions and one-time purchases alike.
+
+- Stripe must approve your account for Managed Payments first. Without approval, Stripe refuses
+  every checkout.
+- It replaces `BILLING_TAX`: with Managed Payments on, checkout does not turn on Stripe Tax or ask
+  for the billing address and tax ID, whatever `BILLING_TAX` says.
+- `BILLING_MANAGED_PAYMENTS` must be `true` or `false`. Unset or empty means `false`; any other
+  value stops the API from starting.
+
 ## Go live
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
-2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events.
+2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events, on
+   the API release `2026-09-30.endive` (step 4 above says why). The dashboard creates an endpoint
+   on the latest release only; for another one, create the endpoint with the API and set its
+   `api_version`.
 3. In `infra/envs/.env.prod`, set `BILLING_PROVIDER=stripe`, the live secret key, the endpoint's
    signing secret and the live price id.
 4. Deploy:

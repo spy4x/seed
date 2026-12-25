@@ -3,6 +3,9 @@ import type { Context } from "@spy4x/preact-server"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
 import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import { SUBSCRIBE_FAILURES, SubscribeForm } from "@ui/subscribe-screen.tsx"
+import { turnstileField } from "@spy4x/preact-ui/turnstile"
+import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD } from "@domain/identity"
+import { readApiError } from "@domain/errors"
 import { IconCheck, IconGitHub } from "@spy4x/preact-icons"
 import { BrandMark } from "@spy4x/preact-ui/brand-mark"
 import { Button } from "@spy4x/preact-ui/button"
@@ -45,6 +48,15 @@ function tokenPageHead(t: Translator<string>): SitePageHead {
 /** The query a taken subscribe request redirects to, so a reload does not send it again. */
 const SENT_QUERY = "?state=sent"
 
+/** A field only this page's form sends, beside the widget: the footer's form has no widget. */
+const BOT_CHECK_SHOWN = "bot-check-shown"
+
+/** A field only a browser with JavaScript off sends: it sits inside this page's `<noscript>`. */
+const BOT_CHECK_NO_JS = "bot-check-no-js"
+
+/** The function `static/bot-check.js` defines, which the hand-off page's widget calls. */
+const BOT_CHECK_CALLBACK = "sendAfterBotCheck"
+
 /** The subscribe page's title and description in the language of `t`. */
 export function subscribeHead(t: Translator<string>): SitePageHead {
   return {
@@ -70,26 +82,57 @@ function speech(ctx: Context<State>) {
 /**
  * `GET` shows the subscribe form; `POST` asks the API for a confirm link, in the page's language,
  * and 303s to this page, which then says the link is sent. A refusal is shown with the API's status and message, and the
- * address stays in the form. While subscriptions are off, neither shows a form.
+ * address stays in the form. While subscriptions are off, neither shows a form. With the bot check
+ * on, a post without its field (the footer's form) shows this page's form, address filled in, which
+ * `static/bot-check.js` sends once the check passes; the same post from this page's form means
+ * Cloudflare's script did not load, and the page says so, unless the browser has JavaScript off:
+ * then the page's no-JavaScript notice is the one message.
  */
 export const subscribeHandlers = define.handlers({
   GET(ctx) {
     if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const sent = ctx.url.searchParams.get("state") === "sent"
-    return renderSubscribe(ctx, { email: "", sent, error: null, status: 200 })
+    const ticket = ctx.state.formTicket
+    return renderSubscribe(ctx, { email: "", sent, error: null, status: 200, ticket })
   },
   async POST(ctx) {
     if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const { t, href } = speech(ctx)
-    const body = API_BODIES.subscribe(await readFormBody(ctx.req, FORM_LIMITS))
+    const form = await readFormBody(ctx.req, FORM_LIMITS)
+    const body = API_BODIES.subscribe(form)
+    // No token: Cloudflare's script, which adds the field, never ran on this page's form. The
+    // footer's form has no widget: its address moves into this page's form, which has one, and the
+    // page says it sends the form by itself.
+    if (ctx.state.botCheckSiteKey && !(BOT_CHECK_FIELD in body)) {
+      const widgetFailed = form.has(BOT_CHECK_SHOWN)
+      return renderSubscribe(ctx, {
+        email: body.email,
+        // The footer's ticket, older than this page: `static/bot-check.js` counts on that.
+        ticket: body.ticket,
+        sent: false,
+        error: null,
+        ...(widgetFailed
+          ? form.has(BOT_CHECK_NO_JS)
+            ? { noScript: true, status: 400 }
+            : { botCheckError: t.t(`Turnstile.loadError`), status: 400 }
+          : { handoff: true, status: 200 }),
+      })
+    }
     const answer = await ctx.state.api.call("POST", "/api/subscribers", body)
     if (answer.status === 202) {
       return ctx.redirect(`${href(FORM_ACTIONS.subscribe)}${SENT_QUERY}`, 303)
     }
+    const message = errorMessage(answer, t.t(SUBSCRIBE_FAILURES.subscribe))
+    // A refused token is the widget's problem, not the address's: it shows under the widget.
+    const tokenRefused = Boolean(readApiError(answer.body)?.fields?.[BOT_CHECK_FIELD])
     return renderSubscribe(ctx, {
       email: body.email,
+      // The posted ticket, already aged: a retry right away still counts as a person's.
+      ticket: body.ticket,
       sent: false,
-      error: errorMessage(answer, t.t(SUBSCRIBE_FAILURES.subscribe)),
+      error: tokenRefused ? null : message,
+      // The catalog's sentence: the API's message is English whatever the page's language.
+      botCheckError: tokenRefused ? t.t(`SubscribeForm.botCheckRefused`) : undefined,
       status: answer.status,
       retryAfter: answer.retryAfter,
     })
@@ -127,7 +170,22 @@ function NewsletterBand(
 
 function renderSubscribe(
   ctx: Context<State>,
-  page: PageStatus & { email: string; sent: boolean; error: string | null },
+  page: PageStatus & {
+    email: string
+    sent: boolean
+    error: string | null
+    ticket?: string
+    /**
+     * The footer's post came without the bot check: the page asks for it, takes focus, and sends
+     * the form once the check passes. The first form's press already counted the sign-up, so this
+     * render's form sends no analytics event.
+     */
+    handoff?: boolean
+    /** The bot check's token was refused, or its script did not load: shown under the widget. */
+    botCheckError?: string
+    /** The post came from a browser with JavaScript off: its notice takes focus, the only message. */
+    noScript?: boolean
+  },
 ): Response | Promise<Response> {
   const { t, href } = speech(ctx)
   return ctx.render(
@@ -156,7 +214,7 @@ function renderSubscribe(
                 ))}
               </ul>
             </section>
-            <div data-analytics-submit="newsletter-subscribe">
+            <div data-analytics-submit={page.handoff ? undefined : "newsletter-subscribe"}>
               <SubscribeForm
                 email={page.email}
                 onEmailChange={() => {}}
@@ -166,6 +224,62 @@ function renderSubscribe(
                 pending={false}
                 localize={href}
                 language={ctx.state.language}
+                ticket={page.ticket}
+                botCheck={ctx.state.botCheckSiteKey && (
+                  <div class="flex flex-col gap-2">
+                    {page.handoff && (
+                      <p
+                        class="text-sm font-medium outline-none"
+                        tabIndex={-1}
+                        autofocus
+                        data-e2e="subscribe-bot-check-handoff"
+                      >
+                        {t.t(`SubscribeForm.botCheckHandoff`)}
+                      </p>
+                    )}
+                    <input type="hidden" name={BOT_CHECK_SHOWN} value="1" />
+                    {/* Neither async nor defer: it runs before Cloudflare's script can call it. */}
+                    {page.handoff && <script src="/bot-check.js"></script>}
+                    {/* Without JavaScript the noscript line below is the only message. */}
+                    <div class="noscript:[&_[role=alert]]:hidden">
+                      {turnstileField(ctx.state.botCheckSiteKey, {
+                        action: BOT_CHECK_ACTIONS.subscribe,
+                        language: ctx.state.language,
+                        label: t.t(`Turnstile.label`),
+                        callback: page.handoff ? BOT_CHECK_CALLBACK : undefined,
+                        // Empty where this page draws its own line, so no message shows twice.
+                        loadError: page.noScript || page.botCheckError
+                          ? ``
+                          : t.t(`Turnstile.loadError`),
+                      })}
+                    </div>
+                    {page.botCheckError && (
+                      // Under the widget, and focused: the page loads again with nothing else
+                      // focused, so a screen reader starts here.
+                      <p
+                        role="alert"
+                        class="text-sm text-danger outline-none"
+                        tabIndex={-1}
+                        autofocus
+                        data-e2e="subscribe-bot-check-error"
+                      >
+                        {page.botCheckError}
+                      </p>
+                    )}
+                    <noscript>
+                      <input type="hidden" name={BOT_CHECK_NO_JS} value="1" />
+                      <p
+                        class={`text-sm text-danger${page.noScript ? " outline-none" : ""}`}
+                        role={page.noScript ? "alert" : undefined}
+                        tabIndex={page.noScript ? -1 : undefined}
+                        autofocus={page.noScript}
+                        data-e2e="subscribe-bot-check-noscript"
+                      >
+                        {t.t(`SubscribeForm.botCheckNoScript`)}
+                      </p>
+                    </noscript>
+                  </div>
+                )}
               />
             </div>
             {page.sent && <AnalyticsView name="newsletter-sent" />}

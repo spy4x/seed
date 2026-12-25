@@ -1,7 +1,7 @@
 import type postgres from "postgres"
 import { INDEXNOW_MAX_URLS } from "@spy4x/integrations/indexnow"
 import { CATALOG_INDEXNOW_JOB, type CatalogItem, catalogItemPath } from "@domain/catalog"
-import { DEFAULT_LANGUAGE, LANGUAGES, sitePath } from "@domain/identity"
+import { DEFAULT_LANGUAGE, SITE_LANGUAGES, sitePath } from "@domain/identity"
 import type { JobHandler } from "../jobs/jobs.ts"
 import { type IndexNowSetup, pingIndexNow, queueIndexNow } from "../jobs/indexnow.ts"
 
@@ -41,7 +41,7 @@ export function catalogItemUrls(
     itemSlug: item.slug,
     categorySlug: item.categorySlug,
   })
-  return LANGUAGES
+  return SITE_LANGUAGES
     .filter((language) => language === DEFAULT_LANGUAGE || pages.languages.includes(language))
     .slice(0, INDEXNOW_MAX_URLS)
     .map((language) => `${siteUrl}${sitePath(language, path)}`)
@@ -90,6 +90,9 @@ export function catalogIndexNowJob(deps: CatalogIndexNowJobDeps): JobHandler {
 }
 
 /** Queues the item's `catalog.indexnow` job in the write's transaction, deduplicated ({@link queueIndexNow}). */
-export function queueCatalogIndexNow(sql: postgres.Sql, itemId: string): Promise<void> {
+export function queueCatalogIndexNow(
+  sql: postgres.Sql | postgres.TransactionSql,
+  itemId: string,
+): Promise<void> {
   return queueIndexNow(sql, CATALOG_INDEXNOW_JOB, itemId)
 }

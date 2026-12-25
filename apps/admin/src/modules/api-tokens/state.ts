@@ -8,7 +8,11 @@ import {
   type AdminUserApiTokensResponse,
 } from "@domain/api-tokens"
 import type { AdminPushDevice, AdminPushDevicesResponse } from "@domain/identity"
-import type { AdminNotificationsResponse } from "@domain/notifications"
+import type {
+  AdminNotificationsResponse,
+  AdminWeeklyDigestResponse,
+  WeeklyDigestState,
+} from "@domain/notifications"
 import type { AdminTokensConfirm, AdminTokensConfirmState } from "@ui/admin-api-tokens-screen.tsx"
 import { type AdminFetch, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
@@ -44,6 +48,11 @@ export function createApiTokensState(request: AdminFetch, toasts: ToastStore) {
   const tokens = signal<PersonPanelState<AdminApiToken[]>>(emptyPanel())
   const devices = signal<PersonPanelState<AdminPushDevice[]>>(emptyPanel())
   const notifications = signal<PersonPanelState<AdminNotificationsResponse>>(emptyPanel())
+  const digest = signal<PersonPanelState<WeeklyDigestState>>(emptyPanel())
+  const digestAction = signal<{ pending: boolean; error: string | null }>({
+    pending: false,
+    error: null,
+  })
   const confirm = signal<AdminTokensConfirmState>(NO_CONFIRM)
 
   /** Reads one person's panel into `panel`, dropping an answer for a person the page has left. */
@@ -66,6 +75,8 @@ export function createApiTokensState(request: AdminFetch, toasts: ToastStore) {
     tokens,
     devices,
     notifications,
+    digest,
+    digestAction,
     confirm,
 
     async loadList(filter: AdminApiTokenFilter): Promise<void> {
@@ -106,6 +117,44 @@ export function createApiTokensState(request: AdminFetch, toasts: ToastStore) {
         `/api/admin/users/${userId}/notifications`,
         (answer: AdminNotificationsResponse) => answer,
       )
+    },
+
+    loadWeeklyDigest(userId: number): Promise<void> {
+      // Another person's refusal must not show in this person's dialog.
+      const shown = digest.value.userId
+      if (shown !== null && shown !== userId && !digestAction.value.pending) {
+        digestAction.value = { pending: false, error: null }
+      }
+      return loadPanel(
+        digest,
+        userId,
+        `/api/admin/users/${userId}/weekly-digest`,
+        (answer: AdminWeeklyDigestResponse) => answer.weeklyDigest,
+      )
+    },
+
+    /**
+     * Turns the person's digest off, then reads it again. The API's refusal stays in
+     * `digestAction` for the dialog; a second call while one is in flight does nothing.
+     */
+    async turnOffWeeklyDigest(userId: number): Promise<void> {
+      if (digestAction.value.pending) return
+      digestAction.value = { pending: true, error: null }
+      const result = await request<{ ok: true }>(
+        `/api/admin/users/${userId}/weekly-digest/off`,
+        post(),
+      )
+      if (!result.ok) {
+        digestAction.value = { pending: false, error: result.error.message }
+        // A 409 means it is off already: read it again so the panel stops offering "Turn off".
+        return await state.loadWeeklyDigest(userId)
+      }
+      digestAction.value = { pending: false, error: null }
+      toasts.success({
+        body: adminText().t(`AdminPersonDigest.turnedOff`),
+        dataE2E: "admin-person-digest-toast",
+      })
+      await state.loadWeeklyDigest(userId)
     },
 
     ask(target: AdminTokensConfirm): void {

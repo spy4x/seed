@@ -11,6 +11,11 @@ services:
   # maps its root to the host's user, so it needs `DEV_USER=0:0` (docs/local-stack.md).
   api:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     # `deno run --watch` keeps waiting for a file change after the API stops on SIGTERM, so
     # `docker stop` would kill it after the grace period. On SIGINT the watcher exits with it.
     stop_signal: SIGINT
@@ -28,20 +33,36 @@ services:
 
   migrate:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     security_opt:
       - label=disable
 
   worker:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     # Restarts on a code change, as `deno task api:dev` does for the API, and stops on SIGINT for
     # the same reason as the API.
     stop_signal: SIGINT
-    command: [ 'deno', 'run', '--watch', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
+    command: [ 'deno', 'run', '--watch', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     security_opt:
       - label=disable
 
   spa:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../i18n:/app/i18n:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     environment:
       - VITE_ENV=dev
       # The port apps/healthcheck.ts probes: Vite's.
@@ -92,6 +113,7 @@ services:
       - ../../libs:/app/libs:z
       - ../../i18n:/app/i18n:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     security_opt:
       - label=disable
     labels:
@@ -105,6 +127,17 @@ services:
   # Runs as DEV_USER, like the services above, so its files in `.volumes` stay the host user's.
   # Without CAP_DAC_OVERRIDE (cap_drop) Garage's root could not read files it does not own.
   garage:
+    user: "${DEV_USER:-1000:1000}"
+
+  # As DEV_USER too: each mounts a file from infra/configs, which under umask 077 only the checkout's
+  # user can read, and root without capabilities or the image's own user is not that user.
+  vector:
+    user: "${DEV_USER:-1000:1000}"
+
+  errors-db:
+    user: "${DEV_USER:-1000:1000}"
+
+  errors:
     user: "${DEV_USER:-1000:1000}"
 
 networks:

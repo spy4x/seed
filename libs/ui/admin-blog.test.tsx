@@ -18,7 +18,7 @@ import type {
 } from "@domain/blog"
 import { BLOG_SLUG_MAX_LENGTH } from "@domain/blog"
 import { useState } from "preact/hooks"
-import { LANGUAGES } from "@domain/identity"
+import { type Language, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { languageName } from "@spy4x/preact-ui/language-picker"
 import {
   ADMIN_BLOG_NO_FILTER,
@@ -362,10 +362,11 @@ describe("the blog list", () => {
   it("moves focus to the list when the empty state's Clear brings back every post", async () => {
     const calls: unknown[][] = []
     const nothing = { posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } }
-    const filter = { status: null, query: "zz" }
+    const filter = { status: "draft" as const, query: "zz" }
     await mount(<AdminBlogListScreen {...listProps(calls, { filter, list: nothing })} />)
     await clickOn(find("[data-e2e=admin-blog-clear]"))
-    expect(calls).toEqual([["filter", ADMIN_BLOG_NO_FILTER]])
+    // The empty state's Clear does what the bar's does: the search stays.
+    expect(calls).toEqual([["filter", { ...ADMIN_BLOG_NO_FILTER, query: "zz" }]])
     await mount(<AdminBlogListScreen {...listProps(calls, { pending: true })} />)
     await mount(<AdminBlogListScreen {...listProps(calls)} />)
     expect(document.activeElement?.getAttribute("data-e2e")).toBe("admin-blog-list")
@@ -391,6 +392,13 @@ describe("the blog list", () => {
     )
     expect(has("[data-e2e=admin-blog-none]")).toBe(false)
     expect(find("[data-e2e=admin-blog-list] h2").textContent).toBe("Nothing matches")
+    // Only a search is set: the bar's Clear has nothing to clear, so the empty state has none.
+    expect(has("[data-e2e=admin-blog-clear]")).toBe(false)
+    await mount(
+      <AdminBlogListScreen
+        {...listProps([], { list: none, filter: { status: "draft", query: "x" } })}
+      />,
+    )
     expect(has("[data-e2e=admin-blog-clear]")).toBe(true)
 
     const shared = { posts: [], counts: { all: 1, draft: 0, scheduled: 0, published: 1 } }
@@ -582,6 +590,17 @@ describe("the blog editor", () => {
     ])
   })
 
+  it("offers the website's languages, and a post's own when the website no longer serves it (#2757)", async () => {
+    const offered = () =>
+      [...find<HTMLSelectElement>("select[data-e2e=admin-blog-language]").options]
+        .map((option) => option.value)
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(offered()).toEqual([...SITE_LANGUAGES])
+    const value = { ...blogDraftOf(saved), language: "nds" as Language }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
+    expect(offered()).toEqual([...SITE_LANGUAGES, "nds"])
+  })
+
   it("groups the settings under four headings, in the order focus follows (#733)", async () => {
     await mount(<AdminBlogEditorScreen {...editorProps([])} />)
     const groups = [...document.querySelectorAll("[data-e2e=admin-blog-settings] section h2")]
@@ -687,6 +706,10 @@ describe("the blog editor", () => {
     const one = { ...empty, bodyMd: "Hello" }
     await mount(<AdminBlogEditorScreen {...editorProps([], { post: null, value: one })} />)
     expect(find("[data-e2e=admin-blog-words]").textContent).toBe("1 word · 1 min read")
+
+    const zh = { ...empty, bodyMd: "中文的句子在词语之间不加空格。" }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null, value: zh })} />)
+    expect(find("[data-e2e=admin-blog-words]").textContent).toBe("15 characters · 1 min read")
   })
 
   it("passes a typed author link up, and shows its error under the field and focuses it (#730)", async () => {
@@ -881,7 +904,9 @@ describe("the blog editor", () => {
     expect(find("dialog[open] span[lang=de]").textContent).toBe("Deutsch")
     // The checkbox's label is a flex row: the sentence must be one item, or its words spread out.
     const label = find("dialog[open] span[lang=de]").closest("label")!
-    expect([...label.childNodes].map((node) => node.nodeName)).toEqual(["INPUT", "SPAN"])
+    expect([...label.childNodes].map((node) => node.nodeName)).toEqual(["SPAN", "SPAN"])
+    // The first item is the box on its own.
+    expect([...label.children[0].children].map((node) => node.nodeName)).toEqual(["INPUT"])
     expect(label.children[1].textContent).toBe(
       "Also email this post to 3 confirmed subscribers in Deutsch",
     )
@@ -968,6 +993,15 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-emailed]")).toBe(false)
   })
 
+  it("links a saved post, a draft too, to its video page; a new post has none", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: saved })} />)
+    expect(find("[data-e2e=admin-blog-video-link]").getAttribute("href")).toBe(
+      `/blog/${saved.id}/video`,
+    )
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(has("[data-e2e=admin-blog-video-link]")).toBe(false)
+  })
+
   it("refuses a time in the past before it asks the API", async () => {
     const calls: unknown[][] = []
     await mount(
@@ -1035,6 +1069,77 @@ describe("the blog editor", () => {
     expect(calls.at(-1)).toEqual(["change-url", "jobs-in-depth"])
   })
 
+  describe("Change URL's field", () => {
+    const live: BlogPost = {
+      ...saved,
+      status: "published",
+      publishAt: "2026-10-01T09:00:00.000Z",
+      publishedAt: "2026-10-01T09:00:00.000Z",
+    }
+    const open = (calls: unknown[][], overrides: Partial<AdminBlogEditorScreenProps> = {}) =>
+      mount(
+        <AdminBlogEditorScreen
+          {...editorProps(calls, { post: live, dialog: "change-url", ...overrides })}
+        />,
+      )
+    const field = () => find<HTMLInputElement>("[data-e2e=admin-blog-new-slug]")
+
+    it("is where the platform puts focus when the dialog opens", async () => {
+      await open([])
+      expect(field().hasAttribute("autofocus")).toBe(true)
+    })
+
+    it("sends the trimmed slug on Enter, as the Change URL button does", async () => {
+      const calls: unknown[][] = []
+      await open(calls)
+      await type("[data-e2e=admin-blog-new-slug]", "  jobs-in-depth ")
+      await press(field(), "Enter")
+      expect(calls.at(-1)).toEqual(["change-url", "jobs-in-depth"])
+    })
+
+    it("shows the error and sends nothing on Enter with an invalid slug", async () => {
+      const calls: unknown[][] = []
+      await open(calls)
+      await type("[data-e2e=admin-blog-new-slug]", "Not A Slug")
+      await press(field(), "Enter")
+      expect(calls).toEqual([])
+      expect(find("dialog[open]").textContent).toContain("Use lowercase letters")
+    })
+
+    it("ignores Enter while the change is being sent", async () => {
+      const calls: unknown[][] = []
+      await open(calls, { dialogPending: true })
+      await type("[data-e2e=admin-blog-new-slug]", "jobs-in-depth")
+      await press(field(), "Enter")
+      expect(calls).toEqual([])
+    })
+
+    it("ignores the Enter that ends an IME composition", async () => {
+      const calls: unknown[][] = []
+      await open(calls)
+      await type("[data-e2e=admin-blog-new-slug]", "jobs-in-depth")
+      await act(() => {
+        field().dispatchEvent(
+          new window.KeyboardEvent("keydown", {
+            key: "Enter",
+            isComposing: true,
+            bubbles: true,
+            cancelable: true,
+          }) as unknown as Event,
+        )
+      })
+      expect(calls).toEqual([])
+    })
+
+    it("writes the old path left to right and wraps it at a hyphen first, by character only when a part is too wide", async () => {
+      await open([])
+      const old = find("dialog[open] bdi")
+      expect(old.getAttribute("dir")).toBe("ltr")
+      expect(old.className).toContain("wrap-anywhere")
+      expect(old.className).not.toContain("break-all")
+    })
+  })
+
   it("says where a published post moves when its language changes, and nothing for a draft (#530)", async () => {
     const live: BlogPost = {
       ...saved,
@@ -1052,6 +1157,66 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-language-moves]")).toBe(false)
     await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
     expect(has("[data-e2e=admin-blog-language-moves]")).toBe(false)
+  })
+
+  describe("writes the post's own text in the post's direction, whatever the admin's (#1266)", () => {
+    /** The fields that hold the post's own text, then the Preview tab's article. */
+    const POST_TEXT = [
+      "admin-blog-title-field",
+      "admin-blog-body",
+      "admin-blog-topic",
+      "admin-blog-description",
+      "admin-blog-seo-title",
+      "admin-blog-intro",
+    ]
+    const preview = {
+      parts: [{ kind: "html" as const, html: "<p>It is fast.</p>" }],
+      words: 3,
+      readingMinutes: 1,
+    }
+
+    /** Each field's and the preview's `lang` and `dir`, in an Arabic admin, for `value`. */
+    async function directions(value: BlogDraft): Promise<string[]> {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
+      const fields = POST_TEXT.map((hook) => {
+        const field = find(`[data-e2e=${hook}]`)
+        return `${hook} ${field.getAttribute("lang")} ${field.getAttribute("dir")}`
+      })
+      await clickOn(find("#preview-tab"))
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value, preview })} />)
+      const article = find("[data-e2e=admin-blog-preview]")
+      return [...fields, `preview ${article.getAttribute("lang")} ${article.getAttribute("dir")}`]
+    }
+
+    const expected = (language: string, dir: string) =>
+      [...POST_TEXT, "preview"].map((hook) => `${hook} ${language} ${dir}`)
+
+    beforeAll(() => {
+      document.documentElement.lang = "ar"
+      document.documentElement.dir = "rtl"
+    })
+    afterAll(() => {
+      document.documentElement.removeAttribute("lang")
+      document.documentElement.removeAttribute("dir")
+    })
+
+    it("an English post: lang en, left to right", async () => {
+      expect(await directions(blogDraftOf(saved))).toEqual(expected("en", "ltr"))
+    })
+
+    it("an Arabic post: lang ar, right to left", async () => {
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
+
+    it("a post whose language changes from en to ar in the editor follows the new language", async () => {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value: blogDraftOf(saved) })} />)
+      expect(find("[data-e2e=admin-blog-body]").getAttribute("dir")).toBe("ltr")
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
   })
 
   it("confirms a delete in a dialog that names the post", async () => {
@@ -1178,7 +1343,7 @@ describe("the blog editor's History", () => {
     const dialog = find("dialog[open][data-e2e=admin-blog-history]")
     const rows = [...dialog.querySelectorAll<HTMLInputElement>("input[type=radio]")]
     expect(rows.map((row) => row.closest("label")?.textContent)).toEqual([
-      "Jobs, rewritten3 minutes ago · Lee Park",
+      "Jobs, rewrittenCurrent3 minutes ago · Lee Park",
       "Jobs, first draft1 day ago · Unknown",
     ])
     // The newest is picked and shown; its exact time sits on the row's <time> for hover.
@@ -1244,6 +1409,99 @@ describe("the blog editor's History", () => {
     expect(calls).toContainEqual(["close"])
     expect(has("dialog[open][data-e2e=admin-blog-history]")).toBe(false)
     expect(document.activeElement?.getAttribute("data-e2e")).toBe("admin-blog-menu")
+  })
+
+  it("has a ✕ in its header next to the footer's Cancel, and the ✕ closes it", async () => {
+    const calls: unknown[][] = []
+    await mount(<HistoryHarness calls={calls} revisions={REVISIONS} />)
+    await openHistory()
+    const dialog = find("dialog[open][data-e2e=admin-blog-history]")
+    expect(dialog.querySelector("footer [data-e2e=admin-blog-history-cancel]")).not.toBeNull()
+    await clickOn(find("header button[aria-label=Cancel]"))
+    expect(calls).toContainEqual(["close"])
+  })
+
+  it("shows a list-and-version shaped placeholder, announced as loading, while the list loads", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { dialog: "history" })} />)
+    const status = find("dialog[open] [role=status]")
+    expect(status.getAttribute("aria-label")).toBe("Loading…")
+    const grid = find("dialog[open] .lg\\:grid-cols-\\[18rem_minmax\\(0\\,1fr\\)\\]")
+    expect(grid.getAttribute("aria-hidden")).toBe("true")
+    const [list, version] = [...grid.children]
+    expect(list.children.length).toBe(3)
+    expect(version.children.length).toBe(4)
+  })
+
+  it("sets dir=auto on a version's text so an English post reads right in Arabic", async () => {
+    await mount(<HistoryHarness calls={[]} revisions={REVISIONS} />)
+    await openHistory()
+    const preview = find("[data-e2e=admin-blog-history-preview]")
+    for (const selector of ["h3", "p:not([data-e2e])", "pre"]) {
+      expect(preview.querySelector(selector)?.getAttribute("dir")).toBe("auto")
+    }
+    const row = find("[data-e2e=admin-blog-history-list] label")
+    expect(row.querySelectorAll("[dir=auto]").length).toBe(2)
+  })
+
+  it("marks only the newest version Current", async () => {
+    await mount(<HistoryHarness calls={[]} revisions={REVISIONS} />)
+    await openHistory()
+    const rows = [...document.querySelectorAll("[data-e2e=admin-blog-history-list] label")]
+    expect(rows.map((row) => row.textContent?.includes("Current"))).toEqual([true, false])
+  })
+
+  describe("focus when the list arrives", () => {
+    const loaded = (selectedId: string | null = REVISIONS[0].id): BlogHistoryState => ({
+      ...NO_BLOG_HISTORY,
+      revisions: REVISIONS.map(summaryOf),
+      selectedId,
+      selected: REVISIONS.find((revision) => revision.id === selectedId) ?? null,
+    })
+    const open = (history: BlogHistoryState) =>
+      mount(<AdminBlogEditorScreen {...editorProps([], { dialog: "history", history })} />)
+
+    it("goes to the checked version when focus is still where the dialog put it", async () => {
+      await open(NO_BLOG_HISTORY)
+      find("header button[aria-label=Cancel]").focus()
+      await open(loaded())
+      expect(document.activeElement === find("input[type=radio]:checked")).toBe(true)
+    })
+
+    it("goes to the checked version when nothing in the dialog has focus", async () => {
+      await open(NO_BLOG_HISTORY)
+      await open(loaded())
+      expect(document.activeElement === find("input[type=radio]:checked")).toBe(true)
+    })
+
+    it("stays where the operator moved it inside the dialog", async () => {
+      await open(NO_BLOG_HISTORY)
+      const cancel = find("[data-e2e=admin-blog-history-cancel]")
+      cancel.focus()
+      await open(loaded())
+      expect(document.activeElement === cancel).toBe(true)
+    })
+
+    it("focuses nothing for an empty list", async () => {
+      await open(NO_BLOG_HISTORY)
+      await open({ ...NO_BLOG_HISTORY, revisions: [] })
+      expect(document.activeElement?.tagName).not.toBe("INPUT")
+    })
+
+    it("focuses nothing for a failed list", async () => {
+      await open(NO_BLOG_HISTORY)
+      await open({ ...NO_BLOG_HISTORY, listError: "Couldn't reach the server." })
+      expect(document.activeElement?.tagName).not.toBe("INPUT")
+    })
+
+    it("does not jump when the operator picks another version", async () => {
+      await open(loaded())
+      const dialog = find("dialog[open]")
+      dialog.setAttribute("tabindex", "-1")
+      dialog.focus()
+      expect(document.activeElement === dialog).toBe(true)
+      await open(loaded(REVISIONS[1].id))
+      expect(document.activeElement === dialog).toBe(true)
+    })
   })
 })
 

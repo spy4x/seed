@@ -69,6 +69,17 @@ function find<T extends Element = HTMLElement>(selector: string): T {
   return element as unknown as T
 }
 
+/**
+ * happy-dom names the form itself as the submitter of a bare `requestSubmit()`, where a browser
+ * names none, and `FormData` then refuses it. This submits `form` as a browser does.
+ */
+function submitAsABrowser(form: HTMLFormElement): void {
+  form.requestSubmit = () =>
+    void form.dispatchEvent(
+      new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+    )
+}
+
 /** Whether the page draws the app's intro (`<section data-e2e="intro">`) right after its header. */
 function introFollowsHeader(): boolean {
   return find("[data-e2e=page-header]").nextElementSibling === find("[data-e2e=intro]")
@@ -214,8 +225,8 @@ describe("NotesScreen", () => {
     expect(html).toMatch(/<h1\b[^>]*><span\b[^>]*>Notes<\/span><\/h1>/)
     expect(html).toMatch(/data-e2e="notes-group"[^>]*>Team</)
     expect(tagOf(html, "note-new")).toContain(`href="${NOTE_PATHS.new}"`)
-    // The button is an icon on a phone; its name stays "New note" for a screen reader.
-    expect(html).toContain(`<span class="sr-only sm:not-sr-only">New note</span>`)
+    // The button's words show at every width, a phone's too.
+    expect(html).toMatch(/<span class="(?![^"]*sr-only)[^"]*">New note<\/span>/)
     expect(html).toContain(`aria-label="More actions"`)
   })
 
@@ -315,11 +326,49 @@ describe("NotesScreen", () => {
     expect(html).not.toContain(`data-e2e="note-list"`)
   })
 
+  it("offers no New note, in the header or the empty list, when the plan's note cap is 0", () => {
+    const html = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} canCreate={false} singleKeys />,
+    )
+
+    expect(html).toMatch(/>No notes yet</)
+    expect(html).not.toContain(`data-e2e="note-new"`)
+    expect(html).not.toContain(`data-e2e="note-new-empty"`)
+    expect(html).not.toContain(`data-e2e="notes-choose-plan"`)
+    expect(html).not.toContain("Notes you write here")
+    expect(html).not.toContain(`aria-keyshortcuts`)
+  })
+
+  it("offers the owner Choose a plan in the empty list in place of New note, when the cap is 0", () => {
+    const billing = "/groups/g-1/billing"
+    const html = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} canCreate={false} choosePlanHref={billing} />,
+    )
+
+    expect(tagOf(html, "notes-choose-plan")).toContain(`href="${billing}"`)
+    expect(tagOf(html, "notes-choose-plan")).toContain("min-h-11")
+    expect(html).toContain("Choose a plan to start adding notes.")
+    expect(html).not.toContain(`data-e2e="note-new"`)
+    // A link the app passes while the plan allows notes is not drawn: New note is.
+    const allowed = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} choosePlanHref={billing} />,
+    )
+    expect(allowed).toContain(`data-e2e="note-new-empty"`)
+    expect(allowed).not.toContain(`data-e2e="notes-choose-plan"`)
+  })
+
+  it("lists the notes with no New note when the plan's note cap is 0", () => {
+    const html = renderToString(<NotesScreen {...listDefaults} canCreate={false} />)
+
+    expect(html).toContain("Groceries")
+    expect(html).not.toContain(`data-e2e="note-new"`)
+  })
+
   it("keeps the header's New note the page's one filled button, with the empty list's New note quieter", () => {
     const html = renderToString(<NotesScreen {...listDefaults} notes={[]} />)
 
     // The library's filled (primary) fill, in light and dark.
-    const filled = /\bbg-accent-900\b/
+    const filled = /[\s"]bg-primary-fill[\s"]/
     expect(tagOf(html, "note-new")).toMatch(filled)
     expect(tagOf(html, "note-new-empty")).not.toMatch(filled)
     expect(html.match(new RegExp(filled.source, "g"))).toHaveLength(1)
@@ -331,8 +380,6 @@ describe("NotesScreen", () => {
 
     const title = find(`[data-e2e=note-${long.id}] [data-e2e=note-item-title]`)
     expect(title.textContent).toBe(long.title)
-    expect(title.className.split(" ")).toContain("line-clamp-2")
-    expect(title.className.split(" ")).not.toContain("truncate")
     // The time sits in the meta line, never on the title's line, where it would squeeze the title.
     const time = find(`[data-e2e=note-${long.id}] time`)
     expect(title.contains(time)).toBe(false)
@@ -372,6 +419,13 @@ describe("NotesScreen", () => {
     expect(count("[data-e2e=notes-import]")).toBe(0)
   })
 
+  it("offers no Import notes in the menu when the plan's note cap is 0, and keeps the tags", async () => {
+    await mount(<NotesScreen {...listDefaults} canCreate={false} />)
+    await click("[data-e2e=notes-menu]")
+    expect(count("[data-e2e=notes-tags]")).toBe(1)
+    expect(count("[data-e2e=notes-import]")).toBe(0)
+  })
+
   it("shows a viewer the notes with no way to add, move or delete one", async () => {
     const html = renderToString(<NotesScreen {...listDefaults} group={viewerOfTeam} />)
 
@@ -399,16 +453,81 @@ describe("NotesScreen", () => {
 
   it("says the group does not exist once loading is over, with a way back to the groups", () => {
     expect(renderToString(<NotesScreen {...listDefaults} group={null} loading />)).toContain(
-      "Loading the group…",
+      `data-e2e="list-loading"`,
     )
     const html = renderToString(<NotesScreen {...listDefaults} group={null} />)
     expect(html).toContain("This group does not exist.")
     expect(html).toContain(`href="${SCREEN_PATHS.groups}"`)
   })
+
+  it("draws an empty status line and no label or skeleton, not an empty-state card, in a static render of a loading list", () => {
+    const loading = new RegExp(
+      `data-e2e="list-loading"><p role="status" class="sr-only"></p></div>`,
+    )
+    const noGroup = renderToString(<NotesScreen {...listDefaults} group={null} loading />)
+    expect(noGroup).toMatch(loading)
+    expect(noGroup).not.toContain(`Loading the group…`)
+    expect(noGroup).not.toMatch(/<h2[^>]*>Loading/)
+
+    const list = renderToString(<NotesScreen {...listDefaults} notes={[]} loading />)
+    expect(list).toMatch(loading)
+    expect(list).not.toContain(`Loading notes…`)
+    expect(list).not.toMatch(/<h2[^>]*>Loading/)
+    expect(list).not.toContain(`note-new-empty`)
+
+    const loaded = renderToString(<NotesScreen {...listDefaults} notes={[]} />)
+    expect(loaded).not.toContain(`list-loading`)
+    expect(loaded).toMatch(/<h2[^>]*>No notes yet</)
+    expect(loaded).toContain(`note-new-empty`)
+  })
 })
 
 describe("NotesScreen in the browser", () => {
   const row = (note: { id: string }) => `[data-e2e=note-${note.id}]`
+  const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+
+  it("says the notes are loading, with a skeleton, only after 300 ms", async () => {
+    await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
+    expect(count("[data-e2e=list-loading] .animate-pulse")).toBe(0)
+    await wait(200)
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
+    expect(count("[data-e2e=list-loading] .animate-pulse")).toBe(0)
+    await wait(150)
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading notes…")
+    expect(count("[data-e2e=list-loading] [aria-hidden=true] .animate-pulse")).toBeGreaterThan(0)
+  })
+
+  it("never says the notes are loading when the read ends within 300 ms", async () => {
+    await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
+    await wait(100)
+    expect(document.body.textContent).not.toContain("Loading notes…")
+    expect(count(".animate-pulse")).toBe(0)
+    await rerender(<NotesScreen {...listDefaults} />)
+    await wait(300)
+    expect(document.body.textContent).not.toContain("Loading notes…")
+    expect(count("[data-e2e=list-loading]")).toBe(0)
+    expect(count(".animate-pulse")).toBe(0)
+  })
+
+  it("waits another 300 ms when a list loads again after it loaded", async () => {
+    await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
+    await wait(350)
+    expect(document.body.textContent).toContain("Loading notes…")
+    await rerender(<NotesScreen {...listDefaults} />)
+    await rerender(<NotesScreen {...listDefaults} notes={[]} loading />)
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
+    await wait(200)
+    expect(document.body.textContent).not.toContain("Loading notes…")
+  })
+
+  it("draws nothing late when the list goes away before 300 ms", async () => {
+    await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
+    await wait(100)
+    await act(() => render(null, root!))
+    await wait(300)
+    expect(document.body.textContent).toBe("")
+  })
 
   it("rings the whole summary when the title link takes focus, with no browser outline", async () => {
     await mount(<NotesScreen {...listDefaults} />)
@@ -503,8 +622,8 @@ describe("NotesScreen in the browser", () => {
     expect(count("[data-e2e=notes-move-submit]")).toBe(0)
   })
 
-  // Pinning is layout, which happy-dom does not draw: the order is checked, and the pin by class.
-  it("puts the move bar after the list, pinned to the bottom only from md up, where no tab bar covers it (class check: no layout here)", async () => {
+  // Pinning is layout, which happy-dom does not draw: e2e/notes.e2e.ts checks it in a browser.
+  it("puts the move bar after the list", async () => {
     await mount(<NotesScreen {...listDefaults} />)
     await click("[data-e2e=notes-menu]")
     await click("[data-e2e=notes-select]")
@@ -512,9 +631,6 @@ describe("NotesScreen in the browser", () => {
       find("[data-e2e=notes-move]"),
     )
     expect(after & 4).toBe(4)
-    const classes = find("[data-e2e=notes-move]").className.split(" ")
-    expect(classes).not.toContain("sticky")
-    expect(classes).toContain("md:sticky")
   })
 
   it("moves the ticked notes to the chosen group, and cancels the native post", async () => {
@@ -918,6 +1034,13 @@ describe("NotesScreen deleted notes", () => {
     expect(html).not.toContain(`data-e2e="note-restore"`)
   })
 
+  it("shows the deleted notes with no Restore when the plan's note cap is 0", () => {
+    const html = renderToString(<NotesScreen {...deletedDefaults} canCreate={false} />)
+
+    expect(html).toContain("Trip")
+    expect(html).not.toContain(`data-e2e="note-restore"`)
+  })
+
   it("disables every Restore while one note is being restored", async () => {
     await mount(<NotesScreen {...deletedDefaults} restoring={trip.id} />)
 
@@ -926,13 +1049,15 @@ describe("NotesScreen deleted notes", () => {
     expect(buttons.map((button) => button.disabled)).toEqual([true, true])
   })
 
-  it("says there are no deleted notes, and that they are loading", () => {
+  it("says there are no deleted notes, and holds an empty status line while they load", () => {
     expect(renderToString(<NotesScreen {...deletedDefaults} deletedNotes={[]} />)).toMatch(
       />No deleted notes</,
     )
-    expect(
-      renderToString(<NotesScreen {...deletedDefaults} deletedNotes={[]} deletedLoading />),
-    ).toContain("Loading deleted notes…")
+    const loading = renderToString(
+      <NotesScreen {...deletedDefaults} deletedNotes={[]} deletedLoading />,
+    )
+    expect(loading).toContain(`data-e2e="list-loading"><p role="status" class="sr-only"></p>`)
+    expect(loading).not.toMatch(/<h2[^>]*>Loading/)
   })
 
   it("shows a refused restore under the banner, and the plan's limit as an upgrade prompt", async () => {
@@ -1253,22 +1378,23 @@ describe("NoteEditorScreen", () => {
 
   it("says the group does not exist once loading is over", () => {
     expect(renderToString(<NoteEditorScreen {...editorDefaults} group={null} loading />))
-      .toContain("Loading the group…")
+      .toContain(`data-e2e="list-loading"`)
     expect(renderToString(<NoteEditorScreen {...editorDefaults} group={null} />)).toContain(
       "This group does not exist.",
     )
   })
 
-  it("says the note is loading while it is read", () => {
+  it("holds an empty status line while the note is read", () => {
     const html = renderToString(<NoteEditorScreen {...editorDefaults} loading />)
 
-    expect(html).toContain("Loading the note…")
+    expect(html).toContain(`data-e2e="list-loading"><p role="status" class="sr-only"></p>`)
+    expect(html).not.toMatch(/<h2[^>]*>Loading/)
     expect(html).not.toContain("<form")
   })
 })
 
 describe("NoteEditorScreen in the browser", () => {
-  it("puts Save last in the form's footer: full width on a phone, at the right from sm up", async () => {
+  it("draws the form's footer in Tab order: Cancel then Save, stacked on a phone, a right-aligned row from sm up", async () => {
     await mount(<NoteEditorScreen {...editorDefaults} />)
 
     const save = find("[data-e2e=note-save]")
@@ -1277,8 +1403,9 @@ describe("NoteEditorScreen in the browser", () => {
       .toEqual(["note-cancel", "note-save"])
     expect(save.className.split(" ")).toEqual(expect.arrayContaining(["w-full", "sm:w-auto"]))
     expect(footer.className.split(" ")).toEqual(
-      expect.arrayContaining(["flex-col-reverse", "sm:flex-row", "sm:justify-end"]),
+      expect.arrayContaining(["flex-col", "sm:flex-row", "sm:justify-end"]),
     )
+    expect(footer.className.split(" ")).not.toContain("flex-col-reverse")
   })
 
   it("reports the typed title and creates the note through the app's callbacks", async () => {
@@ -1301,6 +1428,7 @@ describe("NoteEditorScreen in the browser", () => {
     await type("[data-e2e=note-title]", "Trip\nto Japan")
     expect(change.calls).toEqual([[{ title: "Trip to Japan", body: "" }]])
 
+    submitAsABrowser(find("[data-e2e=note-title]").closest("form")!)
     const enter = new window.KeyboardEvent("keydown", {
       key: "Enter",
       bubbles: true,

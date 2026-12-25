@@ -81,5 +81,8 @@ Deno.test(`every API route answers an error with errorResponse`, async () => {
   }
   // A walk that found nothing would pass for the wrong reason.
   expect(read).toBeGreaterThan(50)
-  expect(offenders).toEqual([])
+  expect(
+    offenders,
+    `Every API error answer has one shape (docs/api-errors.md); build each answer below with errorResponse from apps/api/services/error-response.ts.`,
+  ).toEqual([])
 })

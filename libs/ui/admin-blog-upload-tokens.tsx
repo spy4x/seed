@@ -166,6 +166,9 @@ export function AdminBlogUploadTokensScreen(props: AdminBlogUploadTokensScreenPr
         confirm={props.confirm}
         onClose={props.onCloseConfirm}
         onConfirm={props.onConfirm}
+        title={t.t(`AdminBlogUploadTokens.revokeTitle`)}
+        text="AdminBlogUploadTokens.revokeText"
+        hook="admin-upload-tokens"
       />
     </Stack>
   )
@@ -188,7 +191,12 @@ function columns(
 ): DataTableColumn<BlogUploadToken, never>[] {
   const never = <span class="text-sm text-muted">{t.t(`AdminApiTokens.never`)}</span>
   const creator = (token: BlogUploadToken) => (
-    <Creator id={token.createdBy} operatorId={operatorId} navigate={navigate} />
+    <Creator
+      id={token.createdBy}
+      operatorId={operatorId}
+      navigate={navigate}
+      hook="admin-upload-token-creator"
+    />
   )
   return [
     {
@@ -274,10 +282,16 @@ function columns(
 
 /**
  * Who made a token: "You" for the signed-in operator, else a link to that operator's page. The
- * list answers only their id, so the link names them by it.
+ * list answers only their id, so the link names them by it. `hook` starts the link's `data-e2e`,
+ * which ends in the id. The operator tokens page shows its makers the same way.
  */
-function Creator(
-  { id, operatorId, navigate }: { id: number; operatorId: number; navigate?: Navigate },
+export function Creator(
+  { id, operatorId, navigate, hook }: {
+    id: number
+    operatorId: number
+    navigate?: Navigate
+    hook: string
+  },
 ): JSX.Element {
   const t = useAdminText()
   if (id === operatorId) return <span>{t.t(`AdminBlogUploadTokens.you`)}</span>
@@ -286,18 +300,26 @@ function Creator(
       href={ADMIN_PATHS.user(id)}
       navigate={navigate}
       class="pc-link whitespace-nowrap"
-      data-e2e={`admin-upload-token-creator-${id}`}
+      data-e2e={`${hook}-${id}`}
     >
       {t.t(`AdminBlogUploadTokens.operator`, { id })}
     </Link>
   )
 }
 
-function RevokeDialog(
-  { confirm, onClose, onConfirm }: {
-    confirm: UploadTokenConfirmState
+/**
+ * The revoke confirm of a token page: `title`, and the catalog key `text` whose `<token>` tag the
+ * token's name fills. `hook` starts the dialog's `data-e2e` hooks: `-dialog`, `-confirm` and
+ * `-dialog-error`. The operator tokens page asks the same way.
+ */
+export function RevokeDialog(
+  { confirm, onClose, onConfirm, title, text, hook }: {
+    confirm: Omit<UploadTokenConfirmState, "target"> & { target: { name: string } | null }
     onClose: () => void
     onConfirm: () => void
+    title: string
+    text: string
+    hook: string
   },
 ): JSX.Element | null {
   const t = useAdminText()
@@ -305,7 +327,7 @@ function RevokeDialog(
   if (!target) return null
   return (
     <ConfirmDialog
-      title={t.t(`AdminBlogUploadTokens.revokeTitle`)}
+      title={title}
       tone="danger"
       confirmLabel={t.t(`AdminApiTokens.revoke`)}
       busy={pending}
@@ -315,13 +337,13 @@ function RevokeDialog(
         return false
       }}
       onCancel={onClose}
-      dataE2E="admin-upload-tokens-dialog"
-      confirmDataE2E="admin-upload-tokens-confirm"
+      dataE2E={`${hook}-dialog`}
+      confirmDataE2E={`${hook}-confirm`}
     >
       <Stack>
         <p class="text-sm text-muted">
           <Rich
-            parts={t.parts(`AdminBlogUploadTokens.revokeText`, { token: target.name })}
+            parts={t.parts(text, { token: target.name })}
             tags={{
               token: (text) => (
                 <strong class="wrap-anywhere">
@@ -331,7 +353,7 @@ function RevokeDialog(
             }}
           />
         </p>
-        <ErrorState message={error} dataE2E="admin-upload-tokens-dialog-error" />
+        <ErrorState message={error} dataE2E={`${hook}-dialog-error`} />
       </Stack>
     </ConfirmDialog>
   )
@@ -375,7 +397,7 @@ export function AdminBlogUploadTokenNewScreen(
           title={t.t(`AdminBlogUploadTokens.copyTitle`)}
           titleDataE2E="admin-upload-token-new-title"
         />
-        <CreatedSecret secret={secret} onDone={props.onDone} />
+        <CreatedSecret secret={secret} onDone={props.onDone} hook="admin-upload-token" />
       </Stack>
     )
   }
@@ -493,9 +515,12 @@ function CreateForm(
 
 /**
  * The secret, once: a warning that it will not be shown again, a copy control and Done. Focus
- * moves to the copy control, the one thing to do next.
+ * moves to the copy control, the one thing to do next. `hook` starts the `data-e2e` hooks
+ * `-secret` and `-done`. The operator tokens page shows its secret the same way.
  */
-function CreatedSecret({ secret, onDone }: { secret: string; onDone: () => void }): JSX.Element {
+export function CreatedSecret(
+  { secret, onDone, hook }: { secret: string; onDone: () => void; hook: string },
+): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const t = useAdminText()
   useEffect(() => {
@@ -504,7 +529,7 @@ function CreatedSecret({ secret, onDone }: { secret: string; onDone: () => void 
   return (
     <Stack class={FORM_WIDTH}>
       <p class="text-sm">{t.t(`AdminBlogUploadTokens.copyNow`)}</p>
-      <div ref={box} data-e2e="admin-upload-token-secret">
+      <div ref={box} data-e2e={`${hook}-secret`}>
         <CopyBlock
           text={secret}
           copyLabel={t.t(`AdminBlogUploadTokens.copy`)}
@@ -515,7 +540,7 @@ function CreatedSecret({ secret, onDone }: { secret: string; onDone: () => void 
         <Button
           type="button"
           class="min-h-11 w-full sm:min-h-9 sm:w-auto"
-          data-e2e="admin-upload-token-done"
+          data-e2e={`${hook}-done`}
           onClick={onDone}
         >
           {t.t(`AdminBlogUploadTokens.done`)}

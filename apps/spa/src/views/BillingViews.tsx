@@ -14,11 +14,16 @@ import type { Formatters } from "@spy4x/time/format"
 import { GroupBillingPanel, planName } from "@ui/billing-screen.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import { GROUP_PATHS } from "@ui/progressive.tsx"
+import { track } from "../analytics.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { toasts } from "../state/toasts.ts"
 import { preferencesState } from "../state/preferences.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
+import { Stack } from "@spy4x/preact-ui/layout"
+import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
+import { ReferralLink } from "@ui/referral-link.tsx"
+import { referralLink } from "../state/referral.ts"
 
 /** The query the checkout's success address carries, so the tab knows the owner just paid. */
 export const CHECKOUT_DONE = "checkout=done"
@@ -90,9 +95,19 @@ function useGroupBilling(groupId: string) {
 }
 
 /**
+ * Whether a checkout has landed: the group is on a paid plan through a live subscription its
+ * current owner pays. A paid plan alone is not enough, since a group can start on one its owner
+ * does not pay, such as the previous owner's subscription after a transfer of ownership.
+ */
+export function checkoutLanded(billing: GroupBilling | null): boolean {
+  return billing !== null && billing.subscribed && billing.planId !== FREE_PLAN_ID
+}
+
+/**
  * The group page's Billing tab, wired to the billing store. Back from the provider's
  * checkout (`?checkout=done`), the address loses its query at once, so a reload does not say it
- * again, and a toast says "You're on Pro" as soon as the provider's webhook has changed the plan.
+ * again, and a toast says "You're on Pro" as soon as the provider's webhook has landed the
+ * checkout (`checkoutLanded`).
  */
 export function GroupBillingView(
   { groupId, groupName, memberCount, ownerName }: {
@@ -116,16 +131,17 @@ export function GroupBillingView(
     const path = GROUP_PATHS.billing(groupId)
     navigate(next === BillingPeriod.Yearly ? `${path}?${YEARLY_QUERY}` : path, { replace: true })
   }
-  const paid = billing !== null && billing.planId !== FREE_PLAN_ID
+  const landed = checkoutLanded(billing)
   useEffect(() => {
-    if (!waiting.current || !paid) return
+    if (!waiting.current || !landed || billing === null) return
     waiting.current = false
     toasts.success({
       ...checkoutDoneToast(t, preferencesState.format.value, billing, groupName),
       dataE2E: "billing-upgraded",
     })
-  }, [paid])
-  return (
+    track("upgraded")
+  }, [landed])
+  const panel = (
     <GroupBillingPanel
       groupId={groupId}
       groupName={groupName}
@@ -133,7 +149,7 @@ export function GroupBillingView(
       memberCount={memberCount}
       ownerName={ownerName}
       trial={billingStore.trial.value}
-      confirming={waiting.current && !paid}
+      confirming={waiting.current && !landed}
       error={error}
       errorId={errorId}
       pending={billingStore.pending.value}
@@ -142,5 +158,14 @@ export function GroupBillingView(
       onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
       onPortal={() => void billingStore.portal(groupId)}
     />
+  )
+  // Only a billing manager gets the code while referrals are on.
+  const code = billing?.referralCode
+  if (!code) return panel
+  return (
+    <Stack>
+      {panel}
+      <ReferralLink link={referralLink(location.origin, code)} copy={copyToClipboard} />
+    </Stack>
   )
 }

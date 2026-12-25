@@ -6,11 +6,13 @@ if (readBuildEnvVar(import.meta.env, "ENV", { prefix: "VITE_", optional: true })
 import { render } from "preact"
 import { App } from "./app.tsx"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
-import { reportCaughtError, startErrorReporting } from "./error-reporting.ts"
+import { reportCaughtError, startErrorReporting } from "@platform/error-reporting.ts"
+import { configureAnalytics } from "./analytics.ts"
 import { loadRuntimeConfig } from "./runtime-config.ts"
 import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"
 import { themeStore } from "./state/theme.ts"
+import { startBotCheck } from "./state/bot-check.ts"
 import {
   demoMode,
   devBuild,
@@ -21,7 +23,7 @@ import {
   siteOriginOf,
 } from "./state/demo.ts"
 import { kept, languages } from "./i18n.ts"
-import { pickLanguage } from "@platform/i18n.ts"
+import { firstLanguage, pickLanguage } from "@platform/i18n.ts"
 import { LANGUAGES } from "@domain/identity"
 
 // Follows the system light/dark setting until the person picks one in the account menu.
@@ -42,6 +44,8 @@ devBuild.value = import.meta.env.DEV === true
 signUpMode.value = config.signUp ?? `open`
 guestMode.value = guestsOffered(config)
 siteOrigin.value = siteOriginOf(config.site, config.env)
+// Cloudflare Turnstile on the forms that mail a typed address, when a site key is set.
+startBotCheck(config.turnstileSiteKey)
 
 // Without a DSN this does nothing and the page makes no request to any tracker. The release is the
 // commit the image was built from (apps/spa/dockerfile.prod), which names the uploaded source maps.
@@ -55,10 +59,17 @@ startErrorReporting(
   () => location.href,
 )
 
+// Product events (docs/analytics.md): off unless the config names an Umami and its website id.
+configureAnalytics({ origin: config.umamiOrigin, websiteId: config.umamiWebsiteId })
+
 // The first frame is already in the person's language: the one this device keeps, else the
 // browser's. The stored preference takes over once the person's preferences are read
-// (`state/page-language.ts`). A language that cannot load (offline, not cached) leaves English.
-await languages.use(pickLanguage(LANGUAGES, null, kept.read(), navigator.languages))
+// (`state/page-language.ts`). A language that cannot load (offline, not cached) leaves English, and
+// one that stalls is waited for a few seconds only: the page renders in English and the language
+// switches in when it arrives.
+await firstLanguage(
+  languages.use(pickLanguage(LANGUAGES, null, kept.read(), navigator.languages)),
+)
 
 render(
   <ErrorBoundary onError={reportCaughtError} dataE2E="render-error">

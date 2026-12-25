@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { unzipSync } from "fflate"
+import { sha256Hex } from "@spy4x/platform/tokens"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { DataExportStatus, TELEGRAM_METHOD } from "@domain/identity"
 import { NotificationKind } from "@domain/notifications"
@@ -32,12 +33,14 @@ import { type JobDeps, JOBS } from "@server/jobs/registry.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
+import { unzip } from "./data-export-zip.ts"
 import { team, withSchema } from "./group-team.ts"
+import { approveOAuthClient, OAUTH_CLIENT_ID } from "./oauth-approval.ts"
 
 /**
  * A person's data export against a real Postgres built from schema.sql: what the ZIP holds and
  * leaves out, one request a day, the build job and the file's expiry. Needs "DB_HOST", "DB_USER",
- * "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 /** Values that must never leave the database in an export. */
@@ -46,6 +49,7 @@ const SECRETS = {
   session: `a1`.repeat(32),
   totp: `JBSWY3DPEHPK3PXPSECRET`,
   apiToken: `b2`.repeat(32),
+  appSecret: `d4`.repeat(32),
   invitation: `c3`.repeat(32),
   pushAuth: `push-auth-secret`,
   pushKey: `push-p256dh-secret`,
@@ -60,6 +64,7 @@ function memoryFiles() {
     put: (key, body) => (stored.set(key, body), Promise.resolve()),
     read: (key) => Promise.resolve(stored.get(key) ?? null),
     delete: (key) => (stored.delete(key), Promise.resolve()),
+    readRange: () => Promise.resolve(null),
     deleteOlderThan: () => Promise.resolve(0),
   }
   return { files, stored }
@@ -96,6 +101,11 @@ async function signInRows(sql: postgres.Sql, userId: number, groupId: string) {
     VALUES (${uuidV7()}, ${userId}, ${groupId}, 'Zapier', ${SECRETS.apiToken}, 1)
   `
   await sql`
+    INSERT INTO app_credentials (id, user_id, name, redirect_uri, secret_hash)
+    VALUES (${uuidV7()}, ${userId}, 'My assistant', 'https://assistant.example.org/callback',
+      ${SECRETS.appSecret})
+  `
+  await sql`
     INSERT INTO group_invitations (id, group_id, token_hash, role, email, created_by_user_id,
       expires_at)
     VALUES (${uuidV7()}, ${groupId}, ${SECRETS.invitation}, 1, 'invitee@example.com', ${userId},
@@ -109,14 +119,6 @@ async function signInRows(sql: postgres.Sql, userId: number, groupId: string) {
     INSERT INTO subscribers (list_id, email, key, subscribed_at)
     VALUES ('news', ${email}, ${SECRETS.subscriberKey}, now())
   `
-}
-
-/** The ZIP's files as text, a byte-order mark kept. */
-function unzip(bytes: Uint8Array): Record<string, string> {
-  const decoder = new TextDecoder(`utf-8`, { ignoreBOM: true })
-  return Object.fromEntries(
-    Object.entries(unzipSync(bytes)).map(([name, file]) => [name, decoder.decode(file)]),
-  )
 }
 
 Deno.test("data export: holds the person's own rows, as JSON and one CSV per section", async () => {
@@ -247,16 +249,45 @@ Deno.test("data export: lists the imports the person started, never the file or 
   })
 })
 
+Deno.test("data export: holds the feedback the person sent, never another person's or who marked it done", async () => {
+  await withSchema(async (sql) => {
+    const { editor, owner } = await team(sql)
+    const [mine, theirs] = [uuidV7(), uuidV7()]
+    await sql`
+      INSERT INTO feedback (id, user_id, message, rating, may_quote, page, done_at, done_by)
+      VALUES
+        (${mine}, ${editor}, 'Mine', 4, true, '/notes', now(), ${owner}),
+        (${theirs}, ${owner}, 'Owners feedback', NULL, false, '/', NULL, NULL)
+    `
+
+    const files = unzip(await buildDataExport(sql, editor, new Date()))
+
+    const { feedback } = JSON.parse(files[`data.json`]).sections
+    expect(feedback).toEqual([expect.objectContaining({
+      id: mine,
+      message: `Mine`,
+      rating: 4,
+      mayQuote: true,
+      page: `/notes`,
+    })])
+    expect(feedback[0]).not.toHaveProperty(`doneBy`)
+    expect(feedback[0].doneAt).not.toBeNull()
+    expect(Object.values(files).join(`\n`)).not.toContain(`Owners feedback`)
+  })
+})
+
 Deno.test("data export: holds no secret, token, hash or key, nor another person's address", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
     await signInRows(sql, editor, groupId)
+    const { secret, refreshSecret } = await approveOAuthClient(sql, { userId: editor, groupId })
+    const hashes = { access: await sha256Hex(secret), refresh: await sha256Hex(refreshSecret) }
 
     const files = unzip(await buildDataExport(sql, editor, new Date()))
     const text = Object.values(files).join(`\n`)
 
-    for (const [name, secret] of Object.entries(SECRETS)) {
-      expect({ name, found: text.includes(secret) }).toEqual({ name, found: false })
+    for (const [name, value] of Object.entries({ ...SECRETS, secret, refreshSecret, ...hashes })) {
+      expect({ name, found: text.includes(value) }).toEqual({ name, found: false })
     }
     expect(text).not.toContain(`invitee@example.com`)
     const fields = DATA_EXPORT_SECTIONS.flatMap((section) => section.columns)
@@ -264,11 +295,30 @@ Deno.test("data export: holds no secret, token, hash or key, nor another person'
       .toEqual([])
     // Each section still held the person's row, so the check above read real data.
     const data = JSON.parse(files[`data.json`]).sections
-    for (
-      const name of [`sign_in_methods`, `sessions`, `api_tokens`, `push_devices`, `newsletters`]
-    ) {
+    for (const name of [`sign_in_methods`, `sessions`, `push_devices`, `newsletters`]) {
       expect({ name, rows: data[name].length }).toEqual({ name, rows: 1 })
     }
+    // The personal token, then the approval of an OAuth client.
+    expect(data.api_tokens.map((row: { oauthClientId: string | null }) => row.oauthClientId))
+      .toEqual([null, OAUTH_CLIENT_ID])
+  })
+})
+
+Deno.test("data export: names each push device as the profile does", async () => {
+  await withSchema(async (sql) => {
+    const { editor } = await team(sql)
+    await sql`
+      INSERT INTO user_push_tokens (user_id, device_id, device_name, endpoint, auth, p256dh)
+      VALUES (${editor}, 'device-1', 'Safari on iPhone', 'https://push.example.invalid/1', 'a', 'k')
+    `
+
+    const files = unzip(await buildDataExport(sql, editor, new Date()))
+    const data = JSON.parse(files[`data.json`]).sections
+
+    expect(data.push_devices.map((row: { deviceName: string }) => row.deviceName))
+      .toEqual([`Safari on iPhone`])
+    expect(files[`push_devices.csv`].split(`\r\n`)[0])
+      .toBe(`﻿deviceId,deviceName,createdAt,removedAt`)
   })
 })
 
@@ -726,6 +776,7 @@ Deno.test("data export: streams ZIP chunks incrementally and uses putStream when
       },
       read: (key) => Promise.resolve(stored.get(key) ?? null),
       delete: (key) => (stored.delete(key), Promise.resolve()),
+      readRange: () => Promise.resolve(null),
       deleteOlderThan: () => Promise.resolve(0),
     }
     await dataExportBuildJob({ sql, files: streamingFiles })(

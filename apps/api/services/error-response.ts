@@ -6,6 +6,7 @@ import { CALL_ERROR_STATUS } from "@spy4x/realtime/operations"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
+import { AccessError, guestRefusal, GuestRefusalError } from "@domain/identity"
 import { FilesOffError } from "@server/files/files.ts"
 
 /** What an error answer says besides its code. */
@@ -106,6 +107,24 @@ export function codeForStatus(status: number): ErrorCode {
   return status >= 500 ? `internal` : `bad_request`
 }
 
+/**
+ * The answer to a command the guest gate refused (`GuestRefusalError`): 403 with the guest
+ * refusal. `null` for any other error, so a route's error mapper calls it first.
+ */
+export function guestRefusalResponse(c: Context, error: unknown): Response | null {
+  if (!(error instanceof GuestRefusalError)) return null
+  const { error: refusal } = guestRefusal(error.action)
+  return errorResponse(c, refusal.code, refusal)
+}
+
+/** The text of a write refused to a read-only "view as" session. */
+export const VIEW_ONLY_MESSAGE = `This session only views the person's account and cannot change it`
+
+/** 403 `forbidden` with reason `VIEW_ONLY`: a write refused to a read-only "view as" session. */
+export function viewOnlyResponse(c: Context): Response {
+  return errorResponse(c, `forbidden`, { message: VIEW_ONLY_MESSAGE, reason: `VIEW_ONLY` })
+}
+
 /** The text of an answer to an error no route handled: it names nothing about the failure. */
 export const UNEXPECTED_ERROR_MESSAGE = `Request failed`
 
@@ -113,9 +132,14 @@ export const UNEXPECTED_ERROR_MESSAGE = `Request failed`
  * The app's last word on an error, in the one shape: an `HTTPException` (a body too large, not
  * JSON, or too slow) keeps its status, message and headers; a call that needed the file store while
  * files are off (`FilesOffError`) is `conflict` with reason `FILES_OFF`, since asking again will
- * not help; anything else is `internal` with a sentence that says nothing about the failure.
+ * not help; a guest's refused command is 403 ({@link guestRefusalResponse}); a command refused to a
+ * "view as" session is `forbidden` with reason `VIEW_ONLY`; anything else is `internal` with a
+ * sentence that says nothing about the failure.
  */
 export function unhandledErrorResponse(c: Context, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
+  if (error instanceof AccessError && error.code === `VIEW_ONLY`) return viewOnlyResponse(c)
   if (error instanceof FilesOffError) {
     return errorResponse(c, `conflict`, { message: error.message, reason: error.code })
   }
@@ -137,14 +161,15 @@ export function unhandledErrorResponse(c: Context, error: unknown): Response {
  * the `Origin` checks, the proxy check, the rate limits) into the one error body, keeping their
  * status, message and headers such as `Retry-After`. It looks only at an answer of 400 or more
  * that is JSON, so a success costs nothing. The app's own routes answer with
- * {@link errorResponse} and never need it.
+ * {@link errorResponse} and never need it. An OAuth error (`error_description`, RFC 6749) stays as
+ * it is: the client reads that shape.
  */
 export const libraryRefusals: MiddlewareHandler = async (c, next) => {
   await next()
   const { status, headers } = c.res
   if (status < 400 || !headers.get(`content-type`)?.startsWith(`application/json`)) return
   const body: unknown = await c.res.clone().json().catch(() => undefined)
-  if (!isRecord(body) || typeof body.error !== `string`) return
+  if (!isRecord(body) || typeof body.error !== `string` || `error_description` in body) return
   const message = body.error
   // Setting `c.res` keeps the old answer's headers on the new one.
   c.res = errorResponse(c, codeForStatus(status), {

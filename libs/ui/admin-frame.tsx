@@ -1,9 +1,11 @@
 import type { ComponentChildren, ComponentType, JSX } from "preact"
+import { useState } from "preact/hooks"
 import type { IconProps } from "@spy4x/preact-icons"
 import { type AuthCredentials, AuthForm } from "@spy4x/preact-system/auth-form"
 import { type AccountMenuLanguage, AccountTag } from "@spy4x/preact-system/account-menu"
 import { AppShell } from "@spy4x/preact-system/app-shell"
 import { Button } from "@spy4x/preact-ui/button"
+import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Stack } from "@spy4x/preact-ui/layout"
@@ -43,9 +45,10 @@ export const ADMIN_PATHS = {
 const ADMIN_TAG = "Admin"
 
 /**
- * The signed-out admin pages' brand: the product's name and the neutral "Admin" badge, which tells
- * an operator at once that this is not the product. The signed-in shell has no brand; the same
- * badge sits under the operator's avatar in the rail instead.
+ * The brand of the admin pages outside the operator shell: the product's name and the neutral
+ * "Admin" badge, which tells an operator at once that this is not the product. It shows on the
+ * signed-out pages and on the no-access page of a signed-in person without operator access. The
+ * operator shell has no brand; the same badge sits under the operator's avatar in the rail instead.
  */
 function AdminBrand({ navigate }: { navigate?: Navigate }): JSX.Element {
   const t = useAdminText()
@@ -131,7 +134,7 @@ export function AdminShell(
   // `/` focuses a list's own search field here, so only Ctrl K (⌘K) opens the palette.
   const entries = useSearchEntries(false, useAppText().t("Frame.search"))
   const hasSearch = search !== undefined
-  // Each module's `g` keys while they work, on its rail cell: "Users (G U)".
+  // Each module's `g` keys while they work, on its rail cell: "Users (G then U)".
   const keys = entryKeys(shortcuts?.rows ?? [], shortcuts?.singleKeys ?? true)
   return (
     <AppShell
@@ -177,16 +180,18 @@ export function AdminShell(
 /**
  * The browser tab's title for an admin page: `Users · Admin · Seed`, named after the entry whose
  * page it is or is under, so the tab itself says it is the operator area. A page under no entry
- * reads `Admin · Seed`. `tag` is "Admin" in the operator's language.
+ * reads `Admin · Seed`. `tag` is "Admin" in the operator's language, and `name` the page's own
+ * name when the entry's would mislead.
  */
 export function adminPageTitle(
   navItems: readonly Pick<AdminNavItem, "href" | "name">[],
   path: string,
   tag: string = ADMIN_TAG,
+  name?: string,
 ): string {
   const href = adminNavPath(navItems, path)
   const page = navItems.find((item) => item.href === href)?.name
-  return pageTitle(page, tag)
+  return pageTitle(name ?? page, tag)
 }
 
 /**
@@ -273,6 +278,9 @@ export function AdminSignInScreen(
 ): JSX.Element {
   const credentials = step === "credentials"
   const t = useAdminText()
+  // Where the last sign-in came from decides where its error shows: beside the button pressed.
+  const [fromDemo, setFromDemo] = useState(false)
+  const demoError = !!demoAdmin && credentials && fromDemo ? error : null
   const card = (
     <AuthCard
       title={t.t(credentials ? "AdminFrame.signInTitle" : "AdminFrame.codeTitle")}
@@ -283,14 +291,17 @@ export function AdminSignInScreen(
         mode="sign-in"
         step={step}
         busy={busy}
-        error={error}
+        error={demoError ? null : error}
         labels={{
           login: t.t("AdminFrame.login"),
           submitCode: t.t("AdminFrame.continue"),
           codeHint: t.t("AdminFrame.codeHint"),
         }}
         names={{ login: "login", code: "otp" }}
-        onSignIn={onSignIn}
+        onSignIn={(credentials) => {
+          setFromDemo(false)
+          onSignIn(credentials)
+        }}
         onOneTimeCode={onOneTimeCode}
       />
     </AuthCard>
@@ -302,26 +313,52 @@ export function AdminSignInScreen(
       <Notice live={false} data-e2e="admin-demo-notice">
         <Stack gap="sm">
           <p>{t.t("AdminFrame.demoNote")}</p>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt class="text-muted">{t.t("AdminFrame.demoEmail")}</dt>
+          <dl class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <dt class="col-span-2 text-muted sm:col-span-1">{t.t("AdminFrame.demoEmail")}</dt>
             <dd>
-              <code data-e2e="admin-demo-email">{demoAdmin.email}</code>
+              <code dir="ltr" data-e2e="admin-demo-email">{demoAdmin.email}</code>
             </dd>
-            <dt class="text-muted">{t.t("AdminFrame.demoPassword")}</dt>
             <dd>
-              <code data-e2e="admin-demo-password">{demoAdmin.password}</code>
+              <CopyButton
+                class="shrink-0"
+                textToCopy={demoAdmin.email}
+                copyLabel={t.t("AdminFrame.demoCopyEmail")}
+                copiedLabel={t.t("AdminFrame.demoCopied")}
+                failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                data-e2e="admin-demo-copy-email"
+              />
+            </dd>
+            <dt class="col-span-2 text-muted sm:col-span-1">{t.t("AdminFrame.demoPassword")}</dt>
+            <dd>
+              <code dir="ltr" data-e2e="admin-demo-password">{demoAdmin.password}</code>
+            </dd>
+            <dd>
+              <CopyButton
+                class="shrink-0"
+                textToCopy={demoAdmin.password}
+                copyLabel={t.t("AdminFrame.demoCopyPassword")}
+                copiedLabel={t.t("AdminFrame.demoCopied")}
+                failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                data-e2e="admin-demo-copy-password"
+              />
             </dd>
           </dl>
           <div>
             <Button
               variant="secondary"
-              disabled={busy}
-              onClick={() => onSignIn({ login: demoAdmin.email, password: demoAdmin.password })}
+              busy={busy}
+              onClick={() => {
+                setFromDemo(true)
+                onSignIn({ login: demoAdmin.email, password: demoAdmin.password })
+              }}
               data-e2e="admin-demo-sign-in"
             >
               {t.t("AdminFrame.demoSignIn")}
             </Button>
           </div>
+          {demoError && (
+            <Notice tone="danger" urgent data-e2e="admin-demo-error">{demoError}</Notice>
+          )}
         </Stack>
       </Notice>
       {card}

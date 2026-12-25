@@ -19,19 +19,43 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { applyMigrations, migrationNames } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's audit log (#429) against a real Postgres with every migration applied: both
+ * The operator area's audit log against a real Postgres with every migration applied: both
  * tables as one list, its keyset pages across entries written in the same microsecond, each
  * filter, and that a group entry's details never leave the database.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
-async function withSchema(
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
+async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
+  const database = `admin_audit_test_${uuidV7().replaceAll("-", "")}`
+  const sql = postgres({
+    ...settings,
+    max: 4,
+    transform: postgres.camel,
+    database,
+    onnotice: () => {},
+  })
+  try {
+    await createTestDatabase(admin, database)
+    await body(sql)
+  } finally {
+    await sql.end({ timeout: 5 })
+    await dropTestDatabase(admin, database)
+    await admin.end({ timeout: 5 })
+  }
+}
+
+/** Runs `body` against a fresh schema with only `migrations` applied, and drops the schema after. */
+async function withMigrations(
   body: (sql: postgres.Sql) => Promise<void>,
-  migrations: readonly string[] = migrationNames(),
+  migrations: readonly string[],
 ): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
@@ -409,7 +433,7 @@ Deno.test("audit log: lists the operators for the filter, and records an export"
 const FILE_ACCESS_ONCE = "2026_12_16_0004_audit_file_access_once.sql"
 
 Deno.test("the file-read index builds over older repeated rows, twice, and refuses a repeat", async () => {
-  await withSchema(async (sql) => {
+  await withMigrations(async (sql) => {
     const op = await person(sql, "Grace", "grace@example.com", UserRole.OPERATOR)
     // What one Download wrote before: two identical rows without a request id.
     const note = uuidV7()

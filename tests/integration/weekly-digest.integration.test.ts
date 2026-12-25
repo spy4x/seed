@@ -483,5 +483,93 @@ Deno.test(`weekly digest`, async (t) => {
         expect(await f.digestRow(ann)).toBeUndefined()
       },
     )
+
+    const START = `2029-01-01T10:00:00Z`
+
+    await t.step(
+      `a retry after a crash that follows a delivered mail sends one mail in total`,
+      async () => {
+        const { who, row } = await queuedDigest(`uma@example.com`, START)
+        // The mail goes out, then the window update after it is lost, as a crash would lose it.
+        const lostUpdate = {
+          async send(message: EmailMessage) {
+            const result = await sender.send(message)
+            await sql`
+              UPDATE weekly_digests SET window_from = window_from + interval '1 millisecond'
+              WHERE user_id = ${who}
+            `
+            return result
+          },
+        } as unknown as EmailSender
+        const before = sender.sent.length
+
+        await send(row.id, START, { sender: lostUpdate })
+        await send(row.id, START, { sender: lostUpdate })
+
+        expect(sender.sent.slice(before).map((mail) => mail.to)).toEqual([`uma@example.com`])
+      },
+    )
+
+    await t.step(
+      `a sender that throws restores the window and the retry sends one mail`,
+      async () => {
+        const { who, row } = await queuedDigest(`vic@example.com`, START)
+        const before = sender.sent.length
+        const throwing = {
+          send: () => Promise.reject(new Error(`network down`)),
+        } as unknown as EmailSender
+
+        await expect(send(row.id, START, { sender: throwing })).rejects.toThrow(`network down`)
+
+        const restored = await f.digestRow(who)
+        expect([restored.windowFrom, restored.lastSentAt]).toEqual([row.windowFrom, null])
+        expect(sender.sent.length).toBe(before)
+        await send(row.id, START)
+        expect(sender.sent.slice(before).map((mail) => mail.to)).toEqual([`vic@example.com`])
+      },
+    )
+
+    const DUE = `2029-01-08T08:02:00Z`
+    const SCHEDULER = `2029-01-08T08:05:00Z`
+    for (
+      const [name, setting, nextAt] of [
+        [`unchanged`, MONDAY_9_BERLIN, `2029-01-15T08:00:00.000Z`],
+        [`changed`, { ...MONDAY_9_BERLIN, weekday: 3 }, `2029-01-10T08:00:00.000Z`],
+      ] as const
+    ) {
+      await t.step(
+        `saving the ${name} setting after next_at passed, before the scheduler ran, still sends the week`,
+        async () => {
+          const email = `${name}-due@example.com`
+          const { who, row } = await queuedDigest(email, START)
+
+          const state = await saveWeeklyDigest(sql, who, setting, at(DUE))
+
+          expect(state).toMatchObject({ nextAt })
+          const queued = (await f.pendingMailJobs()).filter((job) => job.aggregateId === row.id)
+          expect(queued.length).toBe(1)
+          const run = await tick(at(SCHEDULER))
+          expect(run.mails.filter((mail) => mail.to === email).length).toBe(1)
+          const again = await tick(at(`2029-01-08T08:35:00Z`))
+          expect(again.mails.filter((mail) => mail.to === email)).toEqual([])
+        },
+      )
+    }
+
+    await t.step(
+      `saving well before next_at queues nothing and the scheduler sends once`,
+      async () => {
+        const start = `2029-03-05T10:00:00Z`
+        const { who, row } = await queuedDigest(`well-before@example.com`, start)
+
+        const state = await saveWeeklyDigest(sql, who, MONDAY_9_BERLIN, at(`2029-03-07T10:00:00Z`))
+
+        expect(state).toMatchObject({ nextAt: `2029-03-12T08:00:00.000Z` })
+        expect((await f.pendingMailJobs()).filter((job) => job.aggregateId === row.id)).toEqual([])
+        const run = await tick(at(`2029-03-12T08:05:00Z`))
+        expect(run.mails.filter((mail) => mail.to === `well-before@example.com`).length).toBe(1)
+        expect((await f.digestRow(who)).id).toBe(row.id)
+      },
+    )
   })
 })

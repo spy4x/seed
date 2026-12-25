@@ -11,7 +11,7 @@ tldr:
   - Try the live demo with one click, or run it locally in four commands.
 topic: Seed
 intro: "Seed, the free SaaS starter I build in public, is usable today. Here is a tour of what you get on day one, screen by screen, what is still missing, and how to try it in a minute."
-cover: covers/welcome-to-the-seed-blog.webp
+cover: covers/welcome-to-the-seed-blog.svg
 coverAlt: "A violet seedling in a pot beside an open envelope from which leaves drift out like letters."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -27,16 +27,18 @@ Compose on one server you control, and you can click through the app in the
 
 I'm Anton. I build SaaS MVPs for clients, and every one of them used to start with the same month
 of plumbing: sign-in, teams, billing, an admin page I swore I would make nicer later. Seed is that
-month, done once and kept up to date. This post is the tour. The reasons behind the choices are in
+month, done once and kept up to date. Why I chose what I chose is in
 [Why Seed](/blog/why-seed-free-saas-starter-web-standards).
 
 ## How do people sign in?
 
 Every way people expect: e-mail and password with a confirmation code, passkeys, Google and GitHub,
 and sign-in codes by e-mail. A second factor with an authenticator app is one switch on the
-security page, and the same page lists every signed-in device, so a person can end a session they
-do not recognise. A visitor can also start as a guest with one click and add a sign-in method
-later, keeping everything.
+security page. The same page lists every signed-in device, so a person can end a session they do
+not recognise.
+
+A visitor can also start as a guest with one click and add a sign-in method later. Nothing they
+made is lost.
 
 ![The security page of a profile: the password, an Add a passkey button, two-factor sign-in turned on, and the top of the list of signed-in devices.](/shots/profile-security-dark-800.webp)
 
@@ -47,19 +49,25 @@ it didn't. How it is built, without paying an auth service:
 ## How do teams work?
 
 Through groups. Sign-up creates an account, a session and a first group in one database
-transaction, so a personal space and a team are the same thing with the same rules. People are
-invited by e-mail and get one of four roles: viewer, editor, admin or owner. The owner can hand
-the group over, and a deleted group can be restored for 30 days.
+transaction, so a personal space and a team are the same thing with the same rules.
+
+People are invited by e-mail and get a role: viewer, editor, admin or owner. The owner can hand the
+group over. Delete a group by mistake and you have 30 days to restore it.
 
 ![The members of a group, each with their role, a button to invite people, and one member's menu open: Make Viewer, Make Admin, Remove from group.](/shots/group-members-dark-800.webp)
 
 ## What does billing look like?
 
-Stripe subscriptions per group, billed per member. The demo's catalog has a free plan (up to 3
-members and 10 notes) and a Pro plan at €9 a member a month, the owner included, with a 14-day
-trial. The quantity follows the member count, the owner confirms the new price before each
-invite, and a failed card gets a grace period instead of an instant lock-out. The prices are
-examples: your plans are a list in one file ([billing plans](/docs/billing-plans)).
+Stripe subscriptions per group, billed per member. The demo ships two example plans:
+
+| Plan | Price                                   | Limits                            | Trial   |
+| ---- | --------------------------------------- | --------------------------------- | ------- |
+| Free | €0                                      | up to 3 members, 10 notes         | none    |
+| Pro  | €9 a member a month, the owner included | up to 50 members, unlimited notes | 14 days |
+
+The bill follows the member count, and the owner sees and confirms the new price before each
+invite. When a card fails, the group gets a grace period before anything locks. Your own plans are
+a list in one file ([billing plans](/docs/billing-plans)).
 
 ![A sample group's plan in the demo app, at the demo's example prices: Pro plan with its renewal date, €36.00 a month, for 4 members at €9.00 each, the owner included.](/shots/billing-plan-dark-780.webp)
 
@@ -70,9 +78,11 @@ A team of four pays €36 a month on Pro. Move the slider to see what your team 
 ## What happens when two people edit at once, or the Wi-Fi drops?
 
 Changes reach every open tab over a WebSocket, and calls fall back to plain HTTP when the socket is
-down. The app installs, opens with no network, reads the last notes and groups from IndexedDB and
-queues note writes until it is back online. If someone changed the same note in the meantime, you
-see a conflict to settle, never a silent overwrite of a colleague's work.
+down.
+
+The app installs and opens with no network. It reads the last notes and groups from IndexedDB and
+queues note writes until it is back online. If a colleague changed the same note in the meantime,
+the app shows you a conflict to settle. Nothing they wrote vanishes quietly.
 
 ![The Notes page of a team called Acme Studio: six notes with their authors, coloured tags and update times, a search field, filters by tag and author, and a New note button.](/shots/notes-dark-800.webp)
 
@@ -83,11 +93,13 @@ Notes is the reference feature: your first feature copies it file by file
 
 ## What does the operator see?
 
-An admin panel on its own host. An operator finds a person, sees their sign-in methods, sessions
-and groups, refunds a payment, writes this blog, looks after the newsletter's subscribers and
-reruns a failed job. Risky actions ask first, and every action lands in an audit log.
+An admin panel on its own host. An operator finds a person and sees their sign-in methods,
+sessions and groups. From the same panel they refund a payment, write this blog, look after the
+newsletter's subscribers or rerun a failed job.
 
-![The admin panel's Users page: a search by name or address, filters by status, account and role, and a table of made-up people with their role, status and when they were last seen.](/video/admin-panel-poster-1280.webp)
+Risky actions ask first. Every action lands in an audit log.
+
+![The admin panel's Users page: a search by name or address, filters by status, account and role, and a table of made-up people with their role, status and when they were last seen.](/video/admin-panel-users-1280.webp)
 
 Every feature of the app gets its admin screen in the same change, so the two never drift apart:
 [how the admin panel stays in sync](/blog/admin-panel-for-every-feature).
@@ -112,14 +124,13 @@ backend, pick something else: Seed expects a server you run.
 
 ## How do you try it?
 
-Two ways, a minute each:
+Click through the live demo or run Seed on your machine. Either takes about a minute.
 
-- **The live demo.** "Try it without an account" opens a guest account full of sample data: a
-  group you own and two teams of made-up people. It is wiped every night, so break anything.
-- **On your machine.** Deno 2 and Docker, then four commands. The
-  [Get started guide](/docs/get-started) walks through them, and
-  [the install post](/blog/install-seed-and-run-it-locally) shows the real output and the usual
-  snags.
+On your machine you need Deno 2 and Docker, then four commands. The
+[Get started guide](/docs/get-started) walks through them, and
+[the install post](/blog/install-seed-and-run-it-locally) shows the real output and the usual
+snags.
 
-Start with the demo: [open it now](https://app.seedsaas.com), press "Try it without an account",
-and poke around a team that is not yours.
+I would start with the demo. [Open it](https://app.seedsaas.com) and press "Try it without an
+account": you get a guest account full of sample data, with a group you own and two teams of
+made-up people. It is wiped every night, so go ahead and break things in a team that is not yours.

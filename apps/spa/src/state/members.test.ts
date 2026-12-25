@@ -84,6 +84,24 @@ describe("members store", () => {
     expect(store.memberCount.value).toBeNull()
   })
 
+  it("keeps the member count after removing a member waiting for deletion, who is not counted", async () => {
+    const store = createMembersStore({
+      ...UNUSED,
+      list: () =>
+        Promise.resolve({
+          members: [member(1, GroupRole.OWNER), { ...member(2), waitingForDeletion: true }],
+          memberCount: 1,
+        }),
+      removeMember: () => Promise.resolve({ removed: true }),
+    })
+    await store.open("g")
+
+    expect(await store.remove(2)).toBe(true)
+
+    expect(store.members.value?.map((m) => m.userId)).toEqual([1])
+    expect(store.memberCount.value).toBe(1)
+  })
+
   it("changes a role and shows the member as the server answered", async () => {
     const sent: unknown[] = []
     const store = createMembersStore({
@@ -253,6 +271,60 @@ describe("members store", () => {
     await store.open("b")
     expect(store.transferDraft.value).toEqual({ userId: null, name: "", password: "" })
     expect(store.transferError.value).toBe(null)
+  })
+
+  describe("a change answered after the person opened another group", () => {
+    const other = { members: [member(2), member(7)], memberCount: 2 }
+    const listOf = ({ groupId }: { groupId: string }) =>
+      Promise.resolve(groupId === "a" ? { members: [member(1), member(2)], memberCount: 2 } : other)
+
+    it("leaves the other group's list alone when a role change is answered, and says it worked", async () => {
+      const answer = deferred<{ member: MemberItem }>()
+      const store = createMembersStore({ ...UNUSED, list: listOf, setRole: () => answer.promise })
+      await store.open("a")
+      const changing = store.changeRole(2, GroupRole.EDITOR)
+      await store.open("b")
+
+      answer.resolve({ member: member(2, GroupRole.EDITOR) })
+
+      expect(await changing).toBe(true)
+      expect(store.members.value).toEqual(other.members)
+    })
+
+    it("leaves the other group's list and count alone when a removal is answered", async () => {
+      const answer = deferred<{ removed: true }>()
+      const store = createMembersStore({
+        ...UNUSED,
+        list: listOf,
+        removeMember: () => answer.promise,
+      })
+      await store.open("a")
+      const removing = store.remove(2)
+      await store.open("b")
+
+      answer.resolve({ removed: true })
+
+      expect(await removing).toBe(true)
+      expect(store.members.value).toEqual(other.members)
+      expect(store.memberCount.value).toBe(2)
+    })
+
+    it("shows no error in the other group when the change failed", async () => {
+      const store = createMembersStore({
+        ...UNUSED,
+        list: listOf,
+        setRole: async () => {
+          await Promise.resolve()
+          throw refused("Not allowed")
+        },
+      })
+      await store.open("a")
+      const changing = store.changeRole(2, GroupRole.EDITOR)
+      await store.open("b")
+
+      expect(await changing).toBe(false)
+      expect(store.memberError.value).toBeNull()
+    })
   })
 })
 

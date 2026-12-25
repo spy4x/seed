@@ -28,14 +28,14 @@ import {
   catalogSettingsLine,
   filterCatalogItems,
 } from "./admin-catalog.tsx"
+import { AdminCatalogItemScreen } from "./admin-catalog-item.tsx"
 import {
-  AdminCatalogItemScreen,
   type AdminCatalogItemScreenProps,
   type CatalogItemDraft,
   catalogItemDraft,
   catalogItemFields,
   type CatalogShareLinksState,
-} from "./admin-catalog-item.tsx"
+} from "./admin-catalog-item-draft.ts"
 import {
   AdminCatalogSourceEditorScreen,
   AdminCatalogSourcesScreen,
@@ -247,6 +247,7 @@ describe("the catalog list", () => {
     items: [ROW],
     sources: [],
     tracking: true,
+    posts: false,
     ...patch,
   })
 
@@ -310,8 +311,14 @@ describe("the catalog list", () => {
     await clickOn(menuItem("Draft"))
     expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, status: "draft" })
     expect(slugs()).toEqual(["mu-len"])
+    // No draft is sold out, so the toggle is hidden.
+    expect(document.querySelector("[aria-pressed]")).toBeNull()
+    await clickOn(find("[aria-label='Remove the Draft filter']"))
 
     await clickOn(find("[aria-pressed]"))
+    expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, soldOut: true })
+    await clickOn(find("[data-e2e=filter-status]"))
+    await clickOn(menuItem("Draft"))
     expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, status: "draft", soldOut: true })
     expect(slugs()).toEqual([])
 
@@ -345,14 +352,44 @@ describe("the catalog list", () => {
     expect(slugs()).toHaveLength(3)
   })
 
-  it("offers to clear a search and filters that match nothing, under an h2", async () => {
-    await mount(<ListScreen catalog={catalog({ items: ROWS })} />)
-    await type(find(SEARCH), "nothing like this")
+  it("offers to clear the filters that match nothing, keeping the search, under an h2", async () => {
+    const calls: AdminCatalogFilter[] = []
+    await mount(<ListScreen catalog={catalog({ items: ROWS })} calls={calls} />)
+    await type(find(SEARCH), "x")
+    await clickOn(find("[data-e2e=filter-status]"))
+    await clickOn(menuItem("Draft"))
     expect(find("[data-e2e=catalog-count]").textContent).toBe("0 items")
     expect(find("[data-e2e=catalog-nothing] h2").textContent).toBe("Nothing matches")
     await clickOn(find("[data-e2e=catalog-clear]"))
-    expect(slugs()).toHaveLength(3)
-    expect(find<HTMLInputElement>(SEARCH).value).toBe("")
+    expect(calls.at(-1)).toEqual({ ...ADMIN_CATALOG_NO_FILTER, query: "x", status: null })
+    expect(find<HTMLInputElement>(SEARCH).value).toBe("x")
+  })
+
+  it("offers no Clear button in the empty state when only the search is set", async () => {
+    await mount(<ListScreen catalog={catalog({ items: ROWS })} />)
+    await type(find(SEARCH), "nothing like this")
+    expect(find("[data-e2e=catalog-nothing]").textContent).toContain("Nothing matches")
+    expect(document.querySelector("[data-e2e=catalog-clear]")).toBeNull()
+  })
+
+  it("hides the sold-out toggle when no item is sold out and it is off", async () => {
+    const instock = ROWS.map((row) => ({ ...row, stock: "in-stock" as const }))
+    await mount(<ListScreen catalog={catalog({ items: instock })} />)
+    expect(document.querySelector("[aria-pressed]")).toBeNull()
+  })
+
+  it("keeps the sold-out toggle, pressed, when it is on and no item is sold out", async () => {
+    const instock = ROWS.map((row) => ({ ...row, stock: "in-stock" as const }))
+    await mount(
+      <AdminCatalogScreen
+        catalog={catalog({ items: instock })}
+        error={null}
+        onRetry={() => {}}
+        filter={{ ...ADMIN_CATALOG_NO_FILTER, soldOut: true }}
+        onFilter={() => {}}
+      />,
+    )
+    expect(find("[aria-pressed]").getAttribute("aria-pressed")).toBe("true")
   })
 
   it("says the catalog's currency and languages in words", () => {
@@ -539,6 +576,7 @@ function sourceOf(overrides: Partial<CatalogLinkSource> = {}): CatalogLinkSource
     id: ZALO,
     name: "Zalo group A",
     slug: "zalo-a",
+    tone: "",
     position: 0,
     linkCount: 3,
     createdAt: NOW,
@@ -607,7 +645,7 @@ describe("the link sources list", () => {
 describe("the link source editor", () => {
   it("fills the source tag from the name until it is typed, and focuses a refused field", async () => {
     function Harness({ errors }: { errors: Record<string, string> }) {
-      const [value, setValue] = useState({ name: "", slug: "", slugEdited: false })
+      const [value, setValue] = useState({ name: "", slug: "", slugEdited: false, tone: "" })
       return (
         <AdminCatalogSourceEditorScreen
           source={null}
@@ -635,7 +673,7 @@ describe("the link source editor", () => {
 
   it("spells a Cyrillic name's tag in Latin, and leaves an Arabic one's empty with its hint", async () => {
     function Harness() {
-      const [value, setValue] = useState({ name: "", slug: "", slugEdited: false })
+      const [value, setValue] = useState({ name: "", slug: "", slugEdited: false, tone: "" })
       return (
         <AdminCatalogSourceEditorScreen
           source={null}
@@ -657,13 +695,51 @@ describe("the link source editor", () => {
     )
   })
 
+  it("shows the stored tone, reports a change, shows its error and focuses it when refused", async () => {
+    function Harness({ errors }: { errors: Record<string, string> }) {
+      const [value, setValue] = useState({
+        name: "Zalo group A",
+        slug: "zalo-a",
+        slugEdited: true,
+        tone: "Casual, emoji ok",
+      })
+      return (
+        <AdminCatalogSourceEditorScreen
+          source={sourceOf()}
+          loading={false}
+          notFound={false}
+          value={value}
+          onChange={setValue}
+          errors={errors}
+          saving={false}
+          onSave={() => {}}
+        />
+      )
+    }
+    await mount(<Harness errors={{}} />)
+    const tone = find<HTMLTextAreaElement>("[data-e2e=catalog-source-tone]")
+    expect(tone.dir).toBe("auto")
+    expect(tone.tagName).toBe("TEXTAREA")
+    expect(tone.value).toBe("Casual, emoji ok")
+    expect(tone.maxLength).toBe(1000)
+    expect(tone.required).toBe(false)
+    expect(description(tone)).toBe(ADMIN_ENGLISH.t(`AdminCatalogSource.toneHint`))
+    await type(tone as unknown as HTMLInputElement, "Formal")
+    expect(tone.value).toBe("Formal")
+    await mount(<Harness errors={{ tone: "Keep the tone note to 1000 characters." }} />)
+    expect(description(find("[data-e2e=catalog-source-tone]"))).toContain(
+      "Keep the tone note to 1000 characters.",
+    )
+    expect(document.activeElement === find("[data-e2e=catalog-source-tone]")).toBe(true)
+  })
+
   it("says a used source's links keep their addresses, in the right number", async () => {
     const editor = (linkCount: number) => (
       <AdminCatalogSourceEditorScreen
         source={sourceOf({ linkCount })}
         loading={false}
         notFound={false}
-        value={{ name: "Zalo group A", slug: "zalo-a", slugEdited: true }}
+        value={{ name: "Zalo group A", slug: "zalo-a", slugEdited: true, tone: "" }}
         onChange={() => {}}
         errors={{}}
         saving={false}
@@ -687,8 +763,15 @@ describe("the item editor's share links", () => {
     links: { [ZALO]: LINK },
     copying: null,
     onCopy: (sourceId: string) => calls.push(["copy", sourceId]),
+    posts: false,
+    writing: null,
+    texts: {},
+    onWrite: (sourceId: string) => calls.push(["write", sourceId]),
+    onCopyText: (sourceId: string) => calls.push(["copy text", sourceId]),
     ...patch,
   })
+  const write = (row: Element) =>
+    row.querySelector<HTMLButtonElement>("[data-e2e=catalog-item-link-write]")
   const rows = () => [...document.querySelectorAll("[data-e2e=catalog-item-link]")]
 
   it("copies a source's link with its own named button, and shows a link once made", async () => {
@@ -715,6 +798,71 @@ describe("the item editor's share links", () => {
     expect(document.body.textContent).toContain(
       "The links work once the item is on the website.",
     )
+  })
+
+  it("offers a named Write a post button beside Copy link only while posts are on", async () => {
+    const calls: unknown[][] = []
+    await mount(<ItemEditor calls={calls} item={ITEM_SAVED} shareLinks={share(calls)} />)
+    expect(write(rows()[0]) === null).toBe(true)
+    expect(document.querySelector("[data-e2e=catalog-item-post]") === null).toBe(true)
+    await mount(
+      <ItemEditor calls={calls} item={ITEM_SAVED} shareLinks={share(calls, { posts: true })} />,
+    )
+    const button = write(rows()[1])!
+    expect(button.getAttribute("aria-label")).toBe("Write a post for Friends")
+    expect(button.type).toBe("button")
+    expect(button.textContent).toBe("Write a post")
+    await clickOn(button)
+    expect(calls).toEqual([["write", FRIENDS]])
+  })
+
+  it("shows Writing… on the one source being written and holds the other Write buttons", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <ItemEditor
+        calls={calls}
+        item={ITEM_SAVED}
+        shareLinks={share(calls, { posts: true, writing: ZALO })}
+      />,
+    )
+    const [zalo, friends] = rows()
+    expect(write(zalo)!.textContent).toContain("Writing…")
+    expect(write(friends)!.disabled).toBe(true)
+    // Copying a link is independent of writing.
+    expect(zalo.querySelector<HTMLButtonElement>("[data-e2e=catalog-item-link-copy]")!.disabled)
+      .toBe(false)
+  })
+
+  it("shows a written text in a labelled read-only block with a Copy text button", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <ItemEditor
+        calls={calls}
+        item={ITEM_SAVED}
+        shareLinks={share(calls, { posts: true, texts: { [FRIENDS]: "Áo mới về!\nGiá 100k" } })}
+      />,
+    )
+    const [zalo, friends] = rows()
+    expect(zalo.querySelector("[data-e2e=catalog-item-post]") === null).toBe(true)
+    const text = friends.querySelector<HTMLTextAreaElement>("[data-e2e=catalog-item-post]")!
+    expect(text.value).toBe("Áo mới về!\nGiá 100k")
+    expect(text.readOnly).toBe(true)
+    expect(text.dir).toBe("auto")
+    expect(text.getAttribute("aria-label")).toBe("Post for Friends")
+    await clickOn(friends.querySelector("[data-e2e=catalog-item-post-copy]")!)
+    expect(calls).toEqual([["copy text", FRIENDS]])
+  })
+
+  it("hides a text it has when posts are off", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <ItemEditor
+        calls={calls}
+        item={ITEM_SAVED}
+        shareLinks={share(calls, { texts: { [FRIENDS]: "Hello" } })}
+      />,
+    )
+    expect(document.querySelector("[data-e2e=catalog-item-post]") === null).toBe(true)
   })
 
   it("shows the last 30 days per link and in the header, with a way to Stats", async () => {
@@ -1040,7 +1188,14 @@ describe("the catalog in en-XA", () => {
     await mount(
       <I18nContext.Provider value={ADMIN_PSEUDO}>
         <ListScreen
-          catalog={{ settings: SETTINGS, categories, items: ROWS, sources: [], tracking: true }}
+          catalog={{
+            settings: SETTINGS,
+            categories,
+            items: ROWS,
+            sources: [],
+            tracking: true,
+            posts: false,
+          }}
         />
         <AdminCatalogCategoriesScreen
           categories={categories}
@@ -1088,7 +1243,7 @@ describe("the link sources in en-XA", () => {
           source={zalo}
           loading={false}
           notFound={false}
-          value={{ name: zalo.name, slug: zalo.slug, slugEdited: true }}
+          value={{ name: zalo.name, slug: zalo.slug, slugEdited: true, tone: zalo.tone }}
           onChange={() => {}}
           errors={{}}
           saving={false}
@@ -1146,6 +1301,7 @@ describe("the item editor in en-XA", () => {
       ...emptyShare,
       sources,
       links: { [ZALO]: "https://shop.example/s/AbCd" },
+      texts: { [ZALO]: "" },
       stats: {
         state: "ready",
         views: 120,
@@ -1170,4 +1326,9 @@ const emptyShare: CatalogShareLinksState = {
   links: {},
   copying: null,
   onCopy: () => {},
+  posts: true,
+  writing: null,
+  texts: {},
+  onWrite: () => {},
+  onCopyText: () => {},
 }

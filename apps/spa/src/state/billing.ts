@@ -31,6 +31,22 @@ function billingPath(groupId: string, action = ""): string {
 }
 
 /**
+ * The group's billing as the server has it now, or `null` when it cannot be read. For a question a
+ * copy could answer wrongly, such as whether one more note fits: nothing is kept on the device.
+ */
+export async function readBillingNow(
+  groupId: string,
+  fetch: BillingFetch = apiFetch,
+): Promise<GroupBilling | null> {
+  try {
+    const result = await fetch<{ billing: unknown }>(billingPath(groupId))
+    return result.ok ? readGroupBilling(result.data.billing) : null
+  } catch (_unreachable) {
+    return null
+  }
+}
+
+/**
  * One group's plan, and the two ways its owner changes it: the provider's checkout and its portal.
  * Both leave the app for the provider's page; the plan itself changes when the provider's webhook
  * arrives, and the page reads it again when the group's change sequence moves.
@@ -38,11 +54,15 @@ function billingPath(groupId: string, action = ""): string {
  * `leave` opens the provider's page; tests pass a stand-in for `location.assign`. The plan last
  * read is kept on the device (`device`) and shown when the server is unreachable; checkout and the
  * portal need the server.
+ *
+ * `page` is where the browser says the page came back from its back-forward cache (`pageshow`,
+ * `persisted`): the person pressed Back on the provider's page, so the buttons are freed again.
  */
 export function createBillingStore(
   fetch: BillingFetch = apiFetch,
   leave: (url: string) => void = (url) => globalThis.location.assign(url),
   device: LocalReads = noLocalReads,
+  page: EventTarget = globalThis,
 ) {
   /** The billing of the group last read, with its id, so another group's page shows none of it. */
   const current = signal<{ groupId: string; billing: GroupBilling } | null>(null)
@@ -54,8 +74,15 @@ export function createBillingStore(
   let refusals = 0
   /** A checkout or portal call is in flight. */
   const pending = signal(false)
+  page.addEventListener(`pageshow`, (event) => {
+    if ((event as PageTransitionEvent).persisted) pending.value = false
+  })
+
+  /** Counts reads: only the latest one writes, so a slow answer for a group left is dropped. */
+  let loads = 0
 
   async function load(groupId: string): Promise<void> {
+    const mine = ++loads
     try {
       const { value: billing } = await device.through(
         READ_KEYS.billing(groupId),
@@ -69,13 +96,15 @@ export function createBillingStore(
           return billing
         },
         (copy) => {
-          if (copy && current.value?.groupId === groupId) return false
+          if (mine !== loads || (copy && current.value?.groupId === groupId)) return false
           current.value = copy ? { groupId, billing: copy.value } : null
         },
       )
+      if (mine !== loads) return
       current.value = { groupId, billing }
       if (error.value?.groupId === groupId) error.value = null
     } catch (cause) {
+      if (mine !== loads) return
       const message: Message = cause instanceof ReadRefused
         ? typeof cause.failure === `string`
           ? cause.failure === UNREADABLE ? { key: UNREADABLE } : { text: cause.failure }
@@ -95,7 +124,8 @@ export function createBillingStore(
     if (pending.value) return
     pending.value = true
     error.value = null
-    // Once the provider's page is opening, the buttons stay disabled until the page is left.
+    // Once the provider's page is opening, the buttons stay disabled until the page is left;
+    // a back-forward restore frees them.
     let leaving = false
     try {
       const result = await fetch<{ url: string }>(billingPath(groupId, action), {
@@ -162,3 +192,9 @@ export function createBillingStore(
 
 /** The app's billing store. */
 export const billingStore = createBillingStore(apiFetch, undefined, localReads)
+
+/**
+ * The billing `usePlanRefusals` reads for the selected group. A store holds one group, so sharing
+ * {@link billingStore} would blank the page of another group. Both keep one device copy per group.
+ */
+export const refusalsBillingStore = createBillingStore(apiFetch, undefined, localReads)

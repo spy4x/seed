@@ -29,10 +29,10 @@ import { type Message, messageText } from "./message.ts"
 import { useSelling } from "./selling.ts"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
-import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import { MoreMenu } from "@spy4x/preact-ui/page-header"
 import { PlanRefusalNotice } from "./plan-refusal.tsx"
 import { GROUP_PATHS, type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
+import { useNextRowFocus } from "./row-removals.tsx"
 
 export {
   type InvitationPreviewRow,
@@ -104,7 +104,7 @@ export interface InviteFormProps {
   createError?: Message | null
   /** The group's plan refused the create: shown as a notice in place of `createError`. */
   createRefusal?: PlanRefusal | null
-  /** Why the create did not start, when no field owns it (offline): shown above the buttons. */
+  /** A refusal no field owns (offline, a role, a rate limit, a server error), above the buttons. */
   formError?: Message | null
   /**
    * The create was refused because the creator's own address is not verified: the message, shown
@@ -326,10 +326,10 @@ export interface PendingInvitationsProps {
   invitations: readonly InvitationRow[] | null
   /** Why the invitations could not be read, or `null`. */
   error?: Message | null
-  /** The invitation whose revoke is in flight, or `null`. */
-  revokingId?: string | null
-  /** The last refused revoke, shown in its dialog, or `null`. */
-  revokeError?: { invitationId: string; message: Message } | null
+  /** The invitations being revoked. */
+  revokingIds?: ReadonlySet<string>
+  /** Why each refused revoke failed, by its invitation: shown in its dialog, else in its row. */
+  revokeErrors?: ReadonlyMap<string, Message>
   /** Revokes an invitation, once the person confirmed it. */
   onRevoke?: (invitationId: string) => void
 }
@@ -339,25 +339,27 @@ export interface PendingInvitationsProps {
  * menu with Revoke, behind a confirmation. Nothing is drawn while there are none.
  */
 export function PendingInvitations(
-  { actorRole, invitations, error = null, revokingId = null, revokeError = null, onRevoke }:
-    PendingInvitationsProps,
+  {
+    actorRole,
+    invitations,
+    error = null,
+    revokingIds = new Set(),
+    revokeErrors = new Map(),
+    onRevoke,
+  }: PendingInvitationsProps,
 ): JSX.Element | null {
   const t = useAppText()
   const wrapper = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   // A revoked invitation's menu goes with its row: focus moves to the next row's menu, else to the
   // main button of the section around this one ("Invite" of the members).
-  useFocusAfterRemoval(
+  useNextRowFocus(
     list,
-    invitations?.map((invitation) => invitation.id) ?? null,
-    revokingId,
-    {
-      earlier: false,
-      fallback: () =>
-        wrapper.current?.parentElement?.closest("section")?.querySelector<HTMLElement>(
-          "a[href], button",
-        ),
-    },
+    () =>
+      wrapper.current?.parentElement?.closest("section")?.querySelector<HTMLElement>(
+        "a[href], button",
+      ),
+    { earlier: false },
   )
   if (!canManageInvitations(actorRole)) return null
   const errorText = messageText(t, error)
@@ -371,8 +373,8 @@ export function PendingInvitations(
             list={list}
             actorRole={actorRole}
             invitations={invitations}
-            revokingId={revokingId}
-            revokeError={revokeError}
+            revokingIds={revokingIds}
+            revokeErrors={revokeErrors}
             onRevoke={onRevoke}
           />
         )}
@@ -381,8 +383,9 @@ export function PendingInvitations(
 }
 
 function InvitationList(
-  { list, actorRole, invitations, revokingId, revokeError, onRevoke }:
-    & Pick<PendingInvitationsProps, "actorRole" | "revokingId" | "revokeError" | "onRevoke">
+  { list, actorRole, invitations, revokingIds, revokeErrors, onRevoke }:
+    & Required<Pick<PendingInvitationsProps, "revokingIds" | "revokeErrors">>
+    & Pick<PendingInvitationsProps, "actorRole" | "onRevoke">
     & { list: RefObject<HTMLUListElement>; invitations: readonly InvitationRow[] },
 ): JSX.Element {
   const t = useAppText()
@@ -403,10 +406,8 @@ function InvitationList(
               invitation={invitation}
               // Revoking is not a plan feature: whoever could give the role may withdraw it.
               canRevoke={invitableRoles(actorRole).includes(invitation.role)}
-              pending={revokingId === invitation.id}
-              error={revokeError?.invitationId === invitation.id
-                ? messageText(t, revokeError.message)
-                : null}
+              pending={revokingIds.has(invitation.id)}
+              error={messageText(t, revokeErrors.get(invitation.id) ?? null)}
               onRevoke={onRevoke}
             />
           ))}
@@ -470,6 +471,12 @@ function InvitationItem(
             }}
           />
         </span>
+        {/* The person may close the dialog before the answer comes. */}
+        <ErrorState
+          message={revoking ? null : revokeError}
+          class="mx-0 text-start"
+          dataE2E="invitation-row-error"
+        />
       </div>
       <span class="shrink-0 text-sm text-muted" data-e2e="invitation-role-text">
         {roleName(t, invitation.role)}
@@ -507,7 +514,7 @@ function InvitationItem(
           onCancel={() => setRevoking(false)}
         >
           <div class="flex flex-col gap-4">
-            <p class="text-sm text-muted">
+            <p class="text-sm text-muted wrap-anywhere">
               <Rich
                 parts={t.parts(
                   invitation.email

@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import type { FieldError, FieldErrors } from "@spy4x/validation"
 import { isLanguage, type Language, LANGUAGES } from "../identity/preferences.ts"
@@ -23,6 +24,7 @@ export type BlogChannelKind =
   | `bluesky`
   | `hashnode`
   | `linkedin`
+  | `youtube`
   | `x`
   | `reddit`
   | `hackernews`
@@ -37,6 +39,7 @@ export const BLOG_CHANNEL_KINDS: readonly BlogChannelKind[] = [
   `bluesky`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `reddit`,
   `hackernews`,
@@ -50,6 +53,7 @@ const LINK_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `telegram`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `newsletter`,
   `other`,
@@ -68,14 +72,29 @@ export const BLOG_AUTOMATIC_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `linkedin`,
 ])
 
-/** The env key an automatic kind waits for, named on its rows while it is unset. */
-export const BLOG_AUTO_POST_KEYS: Readonly<Partial<Record<BlogChannelKind, string>>> = {
-  devto: `DEVTO_API_KEY`,
-  telegram: `TELEGRAM_BOT_TOKEN`,
-  mastodon: `MASTODON_ACCESS_TOKEN`,
-  bluesky: `BLUESKY_APP_PASSWORD`,
-  hashnode: `HASHNODE_TOKEN`,
-  linkedin: `LINKEDIN_ACCESS_TOKEN`,
+/** The env keys an automatic kind's poster needs, besides `MPA_DOMAIN`, which every kind needs. */
+export const BLOG_AUTO_POST_KEYS: Readonly<Partial<Record<BlogChannelKind, readonly string[]>>> = {
+  devto: [`DEVTO_API_KEY`],
+  telegram: [`TELEGRAM_BOT_TOKEN`],
+  mastodon: [`MASTODON_ACCESS_TOKEN`, `MASTODON_INSTANCE_URL`],
+  bluesky: [`BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`],
+  hashnode: [`HASHNODE_TOKEN`, `HASHNODE_PUBLICATION_ID`],
+  linkedin: [`LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_MEMBER_ID`],
+}
+
+/**
+ * The env keys each automatic kind still lacks: its own keys whose trimmed value is empty, then
+ * `MPA_DOMAIN` when that is empty, since every kind links to the website. An empty list means all
+ * are set. Names only: no value leaves this function, so the result may reach the admin app.
+ */
+export function missingAutoPostKeys(
+  env: { get(name: string): string | undefined },
+): Partial<Record<BlogChannelKind, string[]>> {
+  const unset = (name: string) => !env.get(name)?.trim()
+  const site = unset(`MPA_DOMAIN`) ? [`MPA_DOMAIN`] : []
+  const missing = Object.entries(BLOG_AUTO_POST_KEYS)
+    .map(([kind, keys]) => [kind, [...keys.filter(unset), ...site]])
+  return Object.fromEntries(missing)
 }
 
 /** The `error` an automatic row keeps while its kind's key is not set in the env. */
@@ -124,6 +143,7 @@ export const BLOG_RESULT_FIELDS: Record<BlogChannelKind, readonly BlogShareResul
   bluesky: [`reactions`, `comments`],
   hashnode: [`views`, `reactions`, `comments`],
   linkedin: [`views`, `reactions`, `comments`],
+  youtube: [`views`, `reactions`, `comments`],
   x: [`views`, `reactions`, `comments`],
   reddit: [`score`, `comments`],
   hackernews: [`score`, `comments`],
@@ -213,6 +233,8 @@ export interface AdminBlogChannelsResponse {
   livePosts: { language: Language; publishedAt: string }[]
   /** When the LinkedIn sign-in in the server's env expires, `null` when none is set. */
   linkedinExpiresAt: string | null
+  /** The env keys each automatic kind lacks in the server's env ({@link missingAutoPostKeys}). */
+  autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
 }
 
 /** One channel on a post's checklist. */
@@ -231,6 +253,8 @@ export interface AdminBlogShareRow {
   visits: number | null
   /** A job that posts this row by itself is waiting or running. */
   posting: boolean
+  /** A job that reads this row's numbers now is waiting or running. */
+  reading: boolean
 }
 
 /** What the checklist knows of the website's visits. */
@@ -260,6 +284,8 @@ export interface AdminBlogSharingResponse {
   visits: AdminBlogVisits
   /** When the LinkedIn sign-in in the server's env expires, `null` when none is set. */
   linkedinExpiresAt: string | null
+  /** The env keys each automatic kind lacks in the server's env ({@link missingAutoPostKeys}). */
+  autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
 }
 
 /** What the blog list shows of sharing: how many channels are active and each post's to-dos. */
@@ -394,7 +420,7 @@ export type LinkedinSignInState =
 export function linkedinSignInState(expiresAt: string | null, now: number): LinkedinSignInState {
   if (expiresAt === null) return { state: `none` }
   const left = Date.parse(expiresAt) - now
-  const daysLeft = Math.max(0, Math.ceil(left / 86_400_000))
+  const daysLeft = Math.max(0, Math.ceil(left / ONE_DAY_IN_MILLISECONDS))
   if (left <= 0) return { state: `expired`, expiresAt, daysLeft }
   return { state: daysLeft <= LINKEDIN_RENEW_DAYS ? `soon` : `ok`, expiresAt, daysLeft }
 }
@@ -514,6 +540,7 @@ export type BlogSharingErrorCode =
   | `TOO_MANY_CHANNELS`
   | `VERSION_CONFLICT`
   | `NOT_AUTOMATIC`
+  | `NOT_READABLE`
 
 /** The fields of the channel form and of a share, as the request bodies name them. */
 export type BlogSharingField =
@@ -765,6 +792,7 @@ export const BLOG_SHARING_AUDIT_KINDS = {
   shareChanged: `blog.share_changed`,
   resultsEntered: `blog.share_results_entered`,
   shareRetried: `blog.share_retried`,
+  shareReadAsked: `blog.share_read_asked`,
 } as const
 
 // #endregion

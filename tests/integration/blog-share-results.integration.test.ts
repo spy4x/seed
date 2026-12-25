@@ -5,10 +5,16 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { OutboxEvent } from "@spy4x/server/outbox"
-import { BLOG_SHARE_RESULTS_JOB, type BlogChannelKind, type BlogPostFields } from "@domain/blog"
+import {
+  BLOG_SHARE_READ_JOB,
+  BLOG_SHARE_RESULTS_JOB,
+  type BlogChannelKind,
+  type BlogPostFields,
+} from "@domain/blog"
 import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { PostgresSharingRepository } from "@server/blog/postgres-sharing-repository.ts"
 import {
+  blogShareReadJob,
   blogShareResultsJob,
   type ShareRead,
   type ShareResultsSetup,
@@ -19,8 +25,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 /**
  * The sharing results job against a real Postgres: which copies it picks, and what it stores for a
  * good read, a failed one and a kind it has no reader for. The readers are fakes; nothing leaves
- * the machine. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it
- * fails when they are missing rather than skipping.
+ * the machine. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`);
+ * it fails when they are missing rather than skipping.
  */
 
 const DAY = 86_400_000
@@ -382,5 +388,135 @@ Deno.test(`share results: a new link from the operator drops the old link's fail
     expect(await failed()).toContain(`Hacker News item`)
     await repository.setShares(post, [hn], change(`https://news.ycombinator.com/item?id=2`), actor)
     expect(await failed()).toBeNull()
+  })
+})
+
+const readOne = (sql: postgres.Sql, shareId: string, setup: ShareResultsSetup | null) =>
+  blogShareReadJob({ sql, setup, log: () => {}, now: () => NOW })(
+    { id: uuidV7(), eventKind: BLOG_SHARE_READ_JOB, aggregateId: shareId } as OutboxEvent,
+  )
+
+const hnReader: ShareResultsSetup = {
+  siteUrl: null,
+  missing: {},
+  readers: { hackernews: () => Promise.resolve(ok({ score: 5 })) },
+}
+
+Deno.test(`share read: the one-off job reads a copy that is not due and stores a job row`, async () => {
+  await withSchema(async (sql) => {
+    const post = await livePost(sql, `now`)
+    const id = await share(sql, post, await channel(sql, `hackernews`, `hn`))
+    await reading(sql, id, `job`, ago(3_600_000))
+    await sql`
+      UPDATE blog_post_shares SET read_error = 'old', read_failed_at = ${ago(7_200_000)}
+      WHERE id = ${id}
+    `
+    expect(await sharesToRead(sql, NOW)).toHaveLength(0)
+    await readOne(sql, id, hnReader)
+    const rows =
+      await sql`SELECT score FROM blog_share_results WHERE share_id = ${id} AND source = 'job'`
+    expect(rows).toHaveLength(2)
+    expect(await sql`SELECT 1 FROM blog_post_shares WHERE id = ${id} AND read_error IS NULL`)
+      .toHaveLength(1)
+  })
+})
+
+Deno.test(`share read: a copy that is not posted, has no link, sits on an archived channel or a kind nobody reads writes nothing`, async () => {
+  await withSchema(async (sql) => {
+    const hn = await channel(sql, `hackernews`, `hn`)
+    const linkedin = await channel(sql, `linkedin`, `linkedin`, { address: `https://example.com` })
+    const archived = await channel(sql, `hackernews`, `hn-old`, { archived: true })
+    const ids = [
+      await share(sql, await livePost(sql, `todo`), hn, { status: `todo`, url: null }),
+      await share(sql, await livePost(sql, `nolink`), hn, { url: null }),
+      await share(sql, await livePost(sql, `arch`), archived),
+      await share(sql, await livePost(sql, `li`), linkedin, { url: `https://www.linkedin.com/x` }),
+    ]
+    for (const id of ids) await readOne(sql, id, hnReader)
+    await readOne(sql, uuidV7(), hnReader)
+    await readOne(sql, ids[0], null)
+    expect(await sql`SELECT 1 FROM blog_share_results`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM blog_post_shares WHERE read_error IS NOT NULL`).toHaveLength(0)
+  })
+})
+
+Deno.test(`share read: a kind with no reader in this setup stores why on the copy`, async () => {
+  await withSchema(async (sql) => {
+    const devto = await channel(sql, `devto`, `devto`, { address: `https://dev.to/seed` })
+    const id = await share(sql, await livePost(sql, `d`), devto, { url: `https://dev.to/seed/d` })
+    await readOne(sql, id, {
+      siteUrl: null,
+      missing: { devto: `DEVTO_API_KEY is unset` },
+      readers: {},
+    })
+    const [row] =
+      await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
+    expect(row.readError).toBe(`DEVTO_API_KEY is unset`)
+    expect(row.readFailedAt).toEqual(NOW)
+    await readOne(sql, id, { siteUrl: null, missing: {}, readers: {} })
+    const [again] = await sql`SELECT read_error FROM blog_post_shares WHERE id = ${id}`
+    expect(again.readError).toBe(`no reader`)
+    expect(await sql`SELECT 1 FROM blog_share_results`).toHaveLength(0)
+  })
+})
+
+Deno.test(`share read: a link the operator changed while the job waited gets no old reading`, async () => {
+  await withSchema(async (sql) => {
+    const id = await share(sql, await livePost(sql, `edit`), await channel(sql, `hackernews`, `hn`))
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => release = resolve)
+    const slow: ShareResultsSetup = {
+      siteUrl: null,
+      missing: {},
+      readers: { hackernews: async () => (await gate, ok({ score: 9 })) },
+    }
+    const running = readOne(sql, id, slow)
+    await sql`UPDATE blog_post_shares SET url = 'https://news.ycombinator.com/item?id=2' WHERE id = ${id}`
+    release()
+    await running
+    expect(await sql`SELECT 1 FROM blog_share_results`).toHaveLength(0)
+  })
+})
+
+Deno.test(`share results: a read that ends after the operator changed the copy writes nothing to it`, async () => {
+  await withSchema(async (sql) => {
+    const changes = {
+      "the link changed": (id: string) =>
+        sql`UPDATE blog_post_shares SET url = 'https://news.ycombinator.com/item?id=2' WHERE id = ${id}`,
+      "the status left posted": (id: string) =>
+        sql`UPDATE blog_post_shares SET status = 'todo' WHERE id = ${id}`,
+    }
+    const reads = {
+      "succeeds": ok({ score: 5 }),
+      "fails": { success: false, output: null, error: `refused` } as ShareRead,
+    }
+    let count = 0
+    for (const [change, mutate] of Object.entries(changes)) {
+      for (const [read, outcome] of Object.entries(reads)) {
+        const failing = read === `fails`
+        const n = ++count
+        const post = await livePost(sql, `mid-${n}`)
+        const hn = await channel(sql, `hackernews`, `hn${n}`)
+        const id = await share(sql, post, hn)
+        if (!failing) {
+          await sql`
+            UPDATE blog_post_shares SET read_error = 'old', read_failed_at = ${ago(30 * DAY)}
+            WHERE id = ${id}
+          `
+        }
+        const readers = {
+          hackernews: async () => {
+            await mutate(id)
+            return outcome
+          },
+        }
+        await run(sql, { siteUrl: null, missing: {}, readers })
+        const [row] = await sql`SELECT read_error FROM blog_post_shares WHERE id = ${id}`
+        const label = `a read that ${read} while ${change}`
+        expect(row.readError, label).toBe(failing ? null : `old`)
+        const results = await sql`SELECT id FROM blog_share_results WHERE share_id = ${id}`
+        expect(results.length, label).toBe(0)
+      }
+    }
   })
 })

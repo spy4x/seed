@@ -231,6 +231,9 @@ function restApp(s: Stack, who: Who | null) {
   })
   app.use(`*`, s.limits.restWrites)
   app.post(`/auth/sign-out`, (c) => c.json({ signedOut: true }))
+  for (const path of [`/admin`, `/admin/users`, `/adminx`, `/callx`]) {
+    app.post(path, (c) => c.json({ reached: true }))
+  }
   app.route(
     `/call`,
     createCallRoute({
@@ -280,6 +283,7 @@ function restApp(s: Stack, who: Who | null) {
     group: () => send(`/groups`, { id: id(), name: `Team` }),
     call: () => send(`/call/note.create`, {}),
     signOut: () => send(`/auth/sign-out`, {}),
+    post: (path: string) => send(path, {}),
   }
 }
 
@@ -326,5 +330,21 @@ describe(`operation budget over the REST routes`, () => {
 
     expect(await outcome(await api.signOut())).toBe(`ok`)
     expect(await outcome(await restApp(s, null).note())).toBe(`401 unauthorized`)
+  })
+
+  it(`skips /api/admin and the paths under it once the budget is spent`, async () => {
+    const api = restApp(stack(), { userId: 1 })
+    for (let i = 0; i < BUDGET.commands; i++) await api.note()
+
+    expect(await outcome(await api.post(`/admin`))).toBe(`ok`)
+    expect(await outcome(await api.post(`/admin/users`))).toBe(`ok`)
+  })
+
+  it(`budgets /api/callx and /api/adminx, which only share a skipped path's prefix`, async () => {
+    const api = restApp(stack(), { userId: 1 })
+    for (let i = 0; i < BUDGET.commands; i++) await api.note()
+
+    expect(await outcome(await api.post(`/callx`))).toBe(`429 rate_limited`)
+    expect(await outcome(await api.post(`/adminx`))).toBe(`429 rate_limited`)
   })
 })

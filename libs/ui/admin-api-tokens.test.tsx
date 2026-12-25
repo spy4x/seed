@@ -144,6 +144,13 @@ const mine: AdminApiToken = {
   owner: { id: OPERATOR_ID, firstName: "", lastName: "", email: "ops@example.com" },
 }
 
+const app: AdminApiToken = {
+  ...live,
+  id: "01920000-0000-7000-8000-000000000004",
+  name: "Gemini",
+  app: { host: "gemini.example.com", selfName: "Helper" },
+}
+
 const page: AdminApiTokenListResponse = {
   tokens: [live, revoked, mine],
   total: 3,
@@ -158,7 +165,7 @@ const NO_CONFIRM: AdminTokensConfirmState = { target: null, error: null, pending
 function tokensPage(overrides: Partial<AdminApiTokensScreenProps> = {}) {
   const events: unknown[][] = []
   const props: AdminApiTokensScreenProps = {
-    filter: { state: null, page: 1 },
+    filter: { kind: null, state: null, page: 1 },
     list: page,
     pending: false,
     error: null,
@@ -200,7 +207,53 @@ describe("the API tokens page", () => {
     expect(has(`[data-e2e="admin-api-token-state-live"]`)).toBe(true)
     expect(has(`[data-e2e="admin-api-token-state-revoked"]`)).toBe(true)
     expect(text(`[data-e2e="admin-api-tokens-filters"] [data-e2e="admin-api-tokens-count"]`))
-      .toBe("3 tokens")
+      .toBe("3 tokens and apps")
+  })
+
+  it("marks an app with a badge, its host and the name it gives itself, and a token with none", async () => {
+    // One whose verified name is its host, and one whose credentials are gone.
+    const named = { ...app, id: `${app.id}5`, name: "gemini.example.com" }
+    const orphan = { ...app, id: `${app.id}6`, app: { host: null, selfName: null } }
+    await mount(tokensPage({ list: { ...page, tokens: [app, live, named, orphan] } }).node)
+
+    const cells = [...document.querySelectorAll("[data-e2e=admin-api-token-cell]")]
+      .map((cell) => cell.textContent)
+    const badge = "[data-e2e=admin-api-token-app]"
+    expect(cells.length).toBe(4)
+    expect(document.querySelectorAll(badge).length).toBe(3)
+    expect(cells[0]).toContain("App")
+    expect(cells[0]).toContain("gemini.example.com")
+    expect(cells[0]).toContain("Calls itself “Helper”")
+    expect(cells[1]).not.toContain("Calls itself")
+    expect(cells[2]?.split("gemini.example.com").length).toBe(2)
+    expect(cells[3]).not.toContain("Calls itself")
+  })
+
+  it("filters by kind on page 1 and keeps the state, and a new state keeps the kind", async () => {
+    const { node, events } = tokensPage({ filter: { kind: "app", state: "live", page: 2 } })
+    await mount(node)
+
+    await choose("kind", "Token")
+    await choose("kind", "Any kind")
+    await choose("state", "Any state")
+    expect(events).toEqual([
+      ["filter", { kind: "token", state: "live", page: 1 }],
+      ["filter", { kind: null, state: "live", page: 1 }],
+      ["filter", { kind: "app", state: null, page: 1 }],
+    ])
+  })
+
+  it("links the upload tokens, operator tokens and app credentials from More actions", async () => {
+    await mount(tokensPage().node)
+    await click(find(`[data-e2e="admin-api-tokens-menu"]`))
+    expect(find(`[data-e2e="admin-api-tokens-upload"]`).getAttribute("href"))
+      .toBe("/api-tokens/upload")
+    expect(text(`[data-e2e="admin-api-tokens-operator"]`)).toBe("Operator tokens")
+    expect(find(`[data-e2e="admin-api-tokens-operator"]`).getAttribute("href"))
+      .toBe("/api-tokens/operator")
+    expect(text(`[data-e2e="admin-api-tokens-apps"]`)).toBe("App credentials")
+    expect(find(`[data-e2e="admin-api-tokens-apps"]`).getAttribute("href"))
+      .toBe("/api-tokens/apps")
   })
 
   it("offers revoke on someone else's live token only, never on a revoked one or the operator's", async () => {
@@ -215,33 +268,33 @@ describe("the API tokens page", () => {
   })
 
   it("filters by a chosen state on page 1, the State menu counting each state", async () => {
-    const { node, events } = tokensPage({ filter: { state: null, page: 3 } })
+    const { node, events } = tokensPage({ filter: { kind: null, state: null, page: 3 } })
     await mount(node)
 
     await choose("state", "Revoked1")
-    expect(events).toEqual([["filter", { state: "revoked", page: 1 }]])
+    expect(events).toEqual([["filter", { kind: null, state: "revoked", page: 1 }]])
   })
 
   it("drops the state filter with its chip's remove button, back on page 1", async () => {
-    const { node, events } = tokensPage({ filter: { state: "revoked", page: 2 } })
+    const { node, events } = tokensPage({ filter: { kind: null, state: "revoked", page: 2 } })
     await mount(node)
 
     expect(find("[data-e2e=filter-state]").getAttribute("aria-label")).toBe("State: Revoked")
     await click(find("[aria-label='Remove the Revoked filter']"))
-    expect(events).toEqual([["filter", { state: null, page: 1 }]])
+    expect(events).toEqual([["filter", { kind: null, state: null, page: 1 }]])
   })
 
   it("starts the state menu with Any state, which drops the filter as its chip's remove does", async () => {
-    const { node, events } = tokensPage({ filter: { state: "revoked", page: 2 } })
+    const { node, events } = tokensPage({ filter: { kind: null, state: "revoked", page: 2 } })
     await mount(node)
 
     await choose("state", "Any state")
-    expect(events).toEqual([["filter", { state: null, page: 1 }]])
+    expect(events).toEqual([["filter", { kind: null, state: null, page: 1 }]])
   })
 
   it("says loading, then shows an error in place of the list", async () => {
     await mount(tokensPage({ list: null }).node)
-    expect(has(`[role="status"][aria-label="Loading tokens"]`)).toBe(true)
+    expect(has(`[role="status"][aria-label="Loading tokens and apps"]`)).toBe(true)
 
     await mount(tokensPage({ list: null, error: "Something went wrong. Try again." }).node)
     expect(has(`[role="status"]`)).toBe(false)
@@ -250,8 +303,15 @@ describe("the API tokens page", () => {
 
   it("explains an empty list by the state picked, under an h2 after the page's h1", async () => {
     const empty = { ...page, tokens: [], total: 0 }
-    await mount(tokensPage({ list: empty, filter: { state: "expired", page: 1 } }).node)
-    expect(find("h2").textContent).toBe("No expired tokens")
+    await mount(tokensPage({ list: empty, filter: { kind: null, state: "expired", page: 1 } }).node)
+    expect(find("h2").textContent).toBe("No expired tokens or apps")
+
+    // A kind hides rows too, so the list neither claims there are none nor hides how to see them.
+    for (const state of [null, "live"] as const) {
+      await mount(tokensPage({ list: empty, filter: { kind: "app", state, page: 1 } }).node)
+      expect(find("h2").textContent).toBe("Nothing matches")
+      expect(document.body.textContent).toContain("Pick another state or kind to see the rest.")
+    }
   })
 
   it("confirms a revoke in a dialog naming the token and its owner, then sends it", async () => {
@@ -268,6 +328,19 @@ describe("the API tokens page", () => {
     expect(dialog).toContain("CI deploys, owned by Ada Lovelace, stops working right away")
     await click(find(`[data-e2e="admin-api-tokens-confirm"]`))
     expect(events).toEqual([["confirm"]])
+  })
+
+  it("asks about an app's access in its own words", async () => {
+    const confirm = {
+      target: { kind: "revoke", token: app },
+      error: null,
+      pending: false,
+    } as const
+    await mount(tokensPage({ confirm }).node)
+
+    const dialog = text(`[data-e2e="admin-api-tokens-dialog"]`)
+    expect(dialog).toContain("Revoke this app's access")
+    expect(dialog).toContain("Gemini, approved by Ada Lovelace, loses access right away.")
   })
 
   it("shows the API's refusal inside the dialog", async () => {
@@ -369,9 +442,9 @@ describe("the person's tabs", () => {
     await mount(
       <AdminPersonTokensPanel data={null} error={null} userId={42} {...actions([])} />,
     )
-    expect(has(`[aria-label="Loading API tokens"]`)).toBe(true)
+    expect(has(`[aria-label="Loading API tokens and apps"]`)).toBe(true)
     await mount(<AdminPersonTokensPanel data={[]} error={null} userId={42} {...actions([])} />)
-    expect(text(`[data-e2e="admin-person-api-tokens"]`)).toBe("No API tokens.")
+    expect(text(`[data-e2e="admin-person-api-tokens"]`)).toBe("No API tokens or apps.")
   })
 
   it("moves focus to the person's token count once a revoke goes through", async () => {
@@ -388,7 +461,7 @@ describe("the person's tabs", () => {
     await mount(panel(sending))
     await mount(panel(NO_CONFIRM))
     const count = find(`[data-e2e="admin-person-api-tokens-count"]`)
-    expect(count.textContent).toBe("2 tokens")
+    expect(count.textContent).toBe("2 tokens and apps")
     expect(document.activeElement === count).toBe(true)
   })
 
@@ -415,22 +488,43 @@ describe("the person's tabs", () => {
     expect(document.activeElement === count).toBe(true)
   })
 
-  it("lists the person's devices by label and asks to remove one", async () => {
+  it("lists the person's devices by name and asks to remove one by that name", async () => {
     const events: unknown[][] = []
     const device = {
       id: 5,
-      label: "phone123",
+      label: "Safari on iPhone",
       createdAt: "2026-10-01T10:00:00.000Z",
       updatedAt: "2026-10-14T10:00:00.000Z",
     }
     await mount(
       <AdminPersonDevicesPanel data={[device]} error={null} userId={42} {...actions(events)} />,
     )
-    expect(text(`[data-e2e="admin-person-device-5"]`)).toContain("Device phone123")
+    expect(text(`[data-e2e="admin-person-device-5"]`)).toContain("Safari on iPhone")
+    const remove = find(`[data-e2e="admin-person-device-remove-5"]`)
+    expect(remove.getAttribute("aria-label")).toBe("Remove Safari on iPhone")
+    await click(remove)
+    expect(events).toEqual([[
+      "ask",
+      { kind: "remove-device", userId: 42, deviceId: 5, label: "Safari on iPhone" },
+    ]])
+  })
+
+  it("names a device without a name Unknown device, in the row and the remove", async () => {
+    const events: unknown[][] = []
+    const at = "2026-10-01T10:00:00.000Z"
+    await mount(
+      <AdminPersonDevicesPanel
+        data={[{ id: 5, label: "", createdAt: at, updatedAt: at }]}
+        error={null}
+        userId={42}
+        {...actions(events)}
+      />,
+    )
+    expect(text(`[data-e2e="admin-person-device-5"]`)).toContain("Unknown device")
     await click(find(`[data-e2e="admin-person-device-remove-5"]`))
     expect(events).toEqual([[
       "ask",
-      { kind: "remove-device", userId: 42, deviceId: 5, label: "phone123" },
+      { kind: "remove-device", userId: 42, deviceId: 5, label: "Unknown device" },
     ]])
   })
 
@@ -451,7 +545,7 @@ describe("the person's tabs", () => {
   it("confirms a device removal in a dialog naming the device", async () => {
     const events: unknown[][] = []
     const confirm = {
-      target: { kind: "remove-device", userId: 42, deviceId: 5, label: "phone123" },
+      target: { kind: "remove-device", userId: 42, deviceId: 5, label: "Safari on iPhone" },
       error: null,
       pending: false,
     } as const
@@ -465,7 +559,9 @@ describe("the person's tabs", () => {
       />,
     )
     expect(text(`[data-e2e="admin-person-devices"]`)).toBe("No devices get push notifications.")
-    expect(text(`[data-e2e="admin-api-tokens-dialog"]`)).toContain("Device phone123")
+    expect(text(`[data-e2e="admin-api-tokens-dialog"]`)).toContain(
+      "Safari on iPhone stops getting push notifications.",
+    )
     await click(find(`[data-e2e="admin-api-tokens-confirm"]`))
     expect(events).toEqual([["confirm"]])
   })

@@ -9,6 +9,8 @@ const signedIn = {
   user: { id: 1, firstName: "Ada", lastName: "", mfa: 1 },
   isMfaRequired: false,
 } as unknown as Parameters<typeof signInRedirect>[2]
+// A known user whose session still owes its one-time code: the user alone does not sign them in.
+const knownCodeOwed = { ...signedIn, isMfaRequired: true }
 
 describe("where a visit goes before sign-in is finished", () => {
   it("sends a signed-out visit to a note to sign-in, with the note as next", () => {
@@ -30,6 +32,12 @@ describe("where a visit goes before sign-in is finished", () => {
   it("sends the tags and the notifications pages to sign-in, with the page as next", () => {
     expect(signInRedirect("/tags", "", signedOut)).toBe("/sign-in?next=%2Ftags")
     expect(signInRedirect("/notifications", "", signedOut)).toBe("/sign-in?next=%2Fnotifications")
+  })
+
+  it('brings a reader from the website\'s "Write a comment" link back to the same post', () => {
+    expect(signInRedirect("/blog/cron-jobs/comment", "", signedOut)).toBe(
+      "/sign-in?next=%2Fblog%2Fcron-jobs%2Fcomment",
+    )
   })
 
   it("leaves a notes address alone with the notes off, and sends a tags or new token address to sign-in", () => {
@@ -62,6 +70,10 @@ describe("where a visit goes before sign-in is finished", () => {
 
   it("sends a session that owes its code to the code page, with the page as next", () => {
     expect(signInRedirect("/notes/abc", "", codeOwed)).toBe("/totp?next=%2Fnotes%2Fabc")
+  })
+
+  it("sends a known user who still owes the code to the code page, with the page as next", () => {
+    expect(signInRedirect("/notes/abc", "", knownCodeOwed)).toBe("/totp?next=%2Fnotes%2Fabc")
   })
 
   it("leaves the pages open to anyone where they are", () => {

@@ -105,7 +105,9 @@ Deno.test("SPA=false in production also adds the prod spa-off file to keep sourc
 
 Deno.test("the SPA runs unless SPA is exactly false", () => {
   for (const value of [undefined, "", "true", "False", "0"]) {
-    const env: Record<string, string> = value === undefined ? { ENV: "dev" } : { ENV: "dev", SPA: value }
+    const env: Record<string, string> = value === undefined
+      ? { ENV: "dev" }
+      : { ENV: "dev", SPA: value }
     const plan = planCompose(env, ["up", "-d"], ENV_FILE)
     expect({ value, command: plan.command, off: plan.off })
       .toEqual({ value, command: [...FILES, "up", "-d"], off: [] })

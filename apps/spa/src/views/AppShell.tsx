@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useSignal } from "@preact/signals"
 import { matchRoute, useLocation, useRouter, useSearch } from "wouter-preact"
 import { useFormat } from "@spy4x/preact-ui/format"
-import { canMutateNotes, canViewActivity } from "@domain/groups"
+import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
 import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
@@ -20,17 +20,23 @@ import { NewNoteDialog } from "@ui/new-note-dialog.tsx"
 import { emailStore } from "../state/email.ts"
 import { signOut } from "../state/auth.ts"
 import { groupsStore } from "../state/groups.ts"
+import { sellingOn } from "../native-app.ts"
 import { importsStore } from "../state/imports.ts"
-import { notesStore } from "../state/notes.ts"
+import { leaveGuard } from "../state/leave.ts"
+import { guardNavigate } from "@platform/leave.ts"
+import { notesOnDeviceVersion, notesStore, readNotesOnDevice } from "../state/notes.ts"
 import { notificationsStore } from "../state/notifications.ts"
 import { createNoteSearch } from "../state/search.ts"
 import { selectionStore } from "../state/selection.ts"
 import { newNoteStore } from "../state/new-note.ts"
+import { feedbackStore } from "../state/feedback.ts"
+import { FeedbackLayer } from "./FeedbackLayer.tsx"
 import { tagsStore } from "../state/tags.ts"
 import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { type ActionPages, pageCommands, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 import { spaRoutePaths } from "./spa-paths.ts"
+import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
 import { paletteRecent } from "@platform/palette-recent.ts"
@@ -38,7 +44,6 @@ import type { SessionUser } from "../state/session.ts"
 import {
   callQuery,
   canCall,
-  currentLayer,
   filesOn,
   notesOn,
   type UnsentWait,
@@ -116,7 +121,8 @@ const searchNotes = createNoteSearch({
   groupIds: () => groupsStore.groups.value.map((group) => group.id),
   selectedGroupId: () => selectionStore.groupId.value,
   loadedNotes: (groupId) => notesStore.groupId.value === groupId ? notesStore.notes.value : null,
-  deviceNotes: async (groupId) => await currentLayer()?.cache.readNotes(groupId) ?? [],
+  deviceNotes: readNotesOnDevice,
+  deviceVersion: notesOnDeviceVersion,
 })
 
 /**
@@ -190,11 +196,17 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
  * The New note dialog over every signed-in page, wired to the notes store: the note goes to the
  * group chosen in it, else the selected one when the person may write there, else their only group
  * they may write to. Adding leaves the person on the page; Ctrl Enter, or "Open note", opens the
- * note, switching to its group first when it is another one.
+ * note, switching to its group first when it is another one. `planSources` is where the group's
+ * plan is read, which tests replace.
  */
-function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
+export function NewNoteLayer(
+  { navigate, planSources }: {
+    navigate: (href: string) => void
+    planSources?: PlanRefusalSources
+  },
+) {
   const store = newNoteStore
-  const writable = groupsStore.groups.value.filter((group) => canMutateNotes(group.role))
+  const writable = groupsStore.groups.value.filter((group) => canWrite(group.role))
   const selected = selectionStore.groupId.value
   const targetId = store.groupId.value ??
     (writable.some((group) => group.id === selected)
@@ -203,6 +215,12 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
       ? writable[0].id
       : null)
   const target = writable.find((group) => group.id === targetId) ?? null
+  // Read again after each add, which may have taken the last place.
+  const full = useNoteCapRefusal(
+    store.open.value ? target?.id ?? null : null,
+    store.added.value?.noteId,
+    planSources,
+  )
   const openNote = async (noteId: string, groupId: string) => {
     store.close()
     if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
@@ -219,6 +237,7 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
       onTitleChange={(title) => store.title.value = title}
       pending={store.pending.value}
       errors={store.errors.value}
+      full={full}
       added={store.added.value}
       onAdd={async (openAfter) => {
         const note = await store.add(target && { id: target.id, name: target.name })
@@ -269,24 +288,34 @@ export function AppShell(
   const current = groups.find((group) => group.id === selectionStore.groupId.value)
   const shortcutsOpen = useSignal(false)
   const activityGroupId = current && canViewActivity(current.role) ? current.id : null
+  const billingGroupId = current && canManageBilling(current.role) && sellingOn()
+    ? current.id
+    : null
+  // `n` and the palette offer a note only where the selected group's plan lets one be made.
+  const newNote = !usePlanRefusals(current?.id ?? null).notes
   const rows = spaShortcutRows({
-    navigate,
+    navigate: guardNavigate(leaveGuard, navigate),
     openShortcuts: () => shortcutsOpen.value = true,
     openNewNote: newNoteStore.show,
+    openFeedback: feedbackStore.show,
     activityGroupId,
     overviewPage: overviewPageActions.value,
     benchmarkPage: benchmarkPageActions.value !== null,
     notes,
+    newNote,
   })
   useShortcuts(rows, singleKeys.on.value)
-  const switchGroup = (groupId: string) => {
-    void selectionStore.select(groupId)
-    // An open note belongs to the group just left.
-    if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
-  }
+  // Asks before `select`, which empties the note editor's draft.
+  const switchGroup = (groupId: string) =>
+    leaveGuard.navigate(() => {
+      void selectionStore.select(groupId)
+      // An open note belongs to the group just left.
+      if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
+    })
   const open = (choice: SearchChoice) =>
     runChoice(choice, {
       navigate,
+      leave: leaveGuard.navigate,
       currentGroupId: selectionStore.groupId.value,
       selectGroup: (groupId) => selectionStore.select(groupId),
       switchGroup,
@@ -328,6 +357,7 @@ export function AppShell(
       // The profile's Appearance section sets it the same way.
       setTheme: (theme) => themeStore.set(theme as Parameters<typeof themeStore.set>[0]),
       openShortcuts: () => shortcutsOpen.value = true,
+      openFeedback: feedbackStore.show,
       signOut: onSignOut,
       install: () => void install.install(),
     })
@@ -335,7 +365,7 @@ export function AppShell(
     searchNotes,
     groups,
     currentGroup: current
-      ? { id: current.id, name: current.name, canWrite: canMutateNotes(current.role) }
+      ? { id: current.id, name: current.name, canWrite: canWrite(current.role) }
       : null,
     online: wsStatus === "open",
     pageCommands: pageCommands(t, {
@@ -347,12 +377,14 @@ export function AppShell(
     theme: themeStore.preference.value,
     shortcuts: rows,
     activityGroupId,
+    billingGroupId,
     canInstall: install.mode.value === "prompt",
     slashKey: singleKeys.on.value,
     guest,
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
     benchmark: benchmarkOpen(),
     notes,
+    newNote,
     files: filesOn(),
     recent: paletteRecent,
   }
@@ -415,6 +447,7 @@ export function AppShell(
         />
       )}
       {notes && <NewNoteLayer navigate={navigate} />}
+      <FeedbackLayer />
     </AppFrame>
   )
 }

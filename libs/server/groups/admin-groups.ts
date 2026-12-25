@@ -20,7 +20,7 @@
 import type postgres from "postgres"
 import type { SortRule } from "@spy4x/platform/universal/sort"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { BillingStatus, FREE_PLAN_ID, PLANS } from "@domain/billing"
+import { BillingStatus, FREE_PLAN_ID, isGroupPlan, PLANS } from "@domain/billing"
 import {
   ADMIN_GROUP_ACTIVITY_LIMIT,
   ADMIN_GROUP_DEFAULT_SORT,
@@ -41,10 +41,13 @@ import {
   type GroupColor,
   GroupRole,
   OPERATOR_DETAIL,
+  PRODUCT_ACTIVITY_KINDS,
+  type ProductActivityKind,
 } from "@domain/groups"
 import { ADMIN_FILE_AUDIT_KINDS, type UserRole } from "@domain/identity"
 import { attachmentFiles, type AttachmentKind } from "@server/attachments/kind.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
+import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { likeContains } from "@spy4x/server/db"
 import {
@@ -116,8 +119,11 @@ function lastActivityAt(sql: postgres.Sql) {
   )`
 }
 
-/** The columns of {@link AdminGroupRow} over `groups g` joined to its owner `o`. */
-function groupColumns(sql: postgres.Sql) {
+/**
+ * The columns of {@link AdminGroupRow} over `groups g` joined to its owner `o`. A past-due
+ * subscription keeps its plan for `graceDays`.
+ */
+function groupColumns(sql: postgres.Sql, graceDays: number) {
   return sql`
     g.id, g.name, g.emoji, g.color, g.time_zone, g.created_at, g.deleted_at,
     ${personColumns(sql, `o`, `owner`)},
@@ -126,18 +132,31 @@ function groupColumns(sql: postgres.Sql) {
       SELECT COUNT(*)::int FROM notes n WHERE n.group_id = g.id AND n.deleted_at IS NULL
     ) AS note_count,
     COALESCE(
-      -- As in effectivePlanId: an active gift of a plan still in the catalog wins.
+      -- As in effectivePlanId: an active gift of a group plan still in the catalog wins.
       (
         SELECT b.plan_id FROM billing_gifts b
         WHERE b.group_id = g.id AND b.ended_at IS NULL
           AND (b.ends_at IS NULL OR b.ends_at > now())
-          AND b.plan_id IN ${sql(PLANS.map((plan) => plan.id))}
+          AND b.plan_id IN ${sql(PLANS.filter(isGroupPlan).map((plan) => plan.id))}
       ),
+      -- As in effectivePlanId: a subscription to a group plan in the catalog, trialing or active,
+      -- or past due within its grace (none when it never was active), and only until its access
+      -- end (the trial's end, or the period's end when cancelled at it).
       (
         SELECT s.plan_id FROM subscriptions s
-        WHERE s.group_id = g.id AND s.status IN ${
-    sql([BillingStatus.Trialing, BillingStatus.Active, BillingStatus.PastDue])
-  }
+        WHERE s.group_id = g.id
+          AND s.plan_id IN ${sql(PLANS.filter(isGroupPlan).map((plan) => plan.id))}
+          AND (
+            s.status IN ${sql([BillingStatus.Trialing, BillingStatus.Active])}
+            OR (s.status = ${BillingStatus.PastDue} AND now() < CASE
+              WHEN s.ever_active THEN s.past_due_since + ${graceDays} * interval '24 hours'
+              ELSE s.past_due_since
+            END)
+          )
+          AND now() < COALESCE(LEAST(
+            CASE WHEN s.status = ${BillingStatus.Trialing} THEN s.trial_end END,
+            CASE WHEN s.cancel_at_period_end THEN s.current_period_end END
+          ), 'infinity')
       ),
       ${FREE_PLAN_ID}
     ) AS plan_id,
@@ -202,6 +221,7 @@ export async function listAdminGroups(
   sql: postgres.Sql,
   filter: AdminGroupFilter,
   pageSize: number,
+  graceDays: number,
 ): Promise<{ groups: AdminGroupRow[]; total: number }> {
   const words = filter.query.split(/\s+/).filter(Boolean)
   let where = sql`TRUE`
@@ -246,7 +266,7 @@ export async function listAdminGroups(
       LIMIT ${pageSize} OFFSET ${(filter.page - 1) * pageSize}
     )
     SELECT * FROM (
-      SELECT ${groupColumns(sql)}
+      SELECT ${groupColumns(sql, graceDays)}
       FROM page p JOIN groups g ON g.id = p.id JOIN users o ON o.id = g.owner_user_id
     ) r
     ORDER BY ${orderBy(sql, filter.sort)}
@@ -261,7 +281,9 @@ interface MemberRowRaw {
   pictureId: string | null
   role: GroupRole
   userRole: UserRole
+  guest: boolean
   blocked: boolean
+  waiting: boolean
   joinedAt: Date
 }
 
@@ -297,15 +319,37 @@ type ExportRowRaw = Pick<
   "id" | "at" | "actorId" | "actorName" | "actorEmail" | "details"
 >
 
+/** The numeric details the admin app receives for each Seed kind: what its sentence reads. */
+const ADMIN_NUMBERS: Record<string, readonly string[]> = {
+  "group.member_role_changed": [`from`, `to`],
+  "group.invitation_created": [`role`],
+  "group.invitation_revoked": [`role`],
+  "group.member_removed": [`role`],
+  "group.data_moved_out": [`count`],
+  "group.data_moved_in": [`count`],
+  "group.imported": [`count`],
+  "note.moved_out": [`count`],
+  "note.moved_in": [`count`],
+  "tag.deleted": [`notes`],
+}
+
 /**
- * Only the numeric facts of an audit row's details: roles and counts. A note's title, a tag's name
- * or a group's old name are strings, and never leave the API. The operator marker becomes
- * {@link AdminGroupActivityEvent.byOperator} instead.
+ * Only the numeric facts an event's kind lists: Seed's roles and counts in `ADMIN_NUMBERS`, or a
+ * product kind's `adminNumbers`. Any other number (an amount a product wrote, an owner's id) and
+ * every string, such as a note's title, a tag's name or a group's old name, never leave the API.
+ * The operator marker becomes {@link AdminGroupActivityEvent.byOperator} instead.
  */
-export function numericDetails(details: AuditDetails): Record<string, number> {
+export function numericDetails(
+  kind: string,
+  details: AuditDetails,
+  productKinds: readonly ProductActivityKind[] = PRODUCT_ACTIVITY_KINDS,
+): Record<string, number> {
+  const listed = ADMIN_NUMBERS[kind] ??
+    productKinds.find((product) => product.kind === kind)?.adminNumbers ?? []
   const kept: Record<string, number> = {}
-  for (const [key, value] of Object.entries(details ?? {})) {
-    if (key !== OPERATOR_DETAIL && typeof value === `number`) kept[key] = value
+  for (const key of listed) {
+    const value = details?.[key]
+    if (typeof value === `number`) kept[key] = value
   }
   return kept
 }
@@ -324,10 +368,11 @@ function exportFormatOf(details: AuditDetails): AdminGroupExport["format"] {
 export async function readAdminGroup(
   sql: postgres.Sql,
   groupId: string,
+  graceDays: number,
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ): Promise<AdminGroupDetail | null> {
   const [group] = await sql<GroupRowRaw[]>`
-    SELECT ${groupColumns(sql)}
+    SELECT ${groupColumns(sql, graceDays)}
     FROM groups g JOIN users o ON o.id = g.owner_user_id
     WHERE g.id = ${groupId}
   `
@@ -372,7 +417,14 @@ export async function readAdminGroup(
   const members = await sql<MemberRowRaw[]>`
     SELECT
       ${personColumns(sql, `u`, `member`)},
-      u.picture_id, m.role, u.role AS user_role, (u.blocked_at IS NOT NULL) AS blocked,
+      -- A picture still prepared or refused (#464) is not shown: the initials are.
+      CASE WHEN coalesce(u.picture_state, 2) = 2 THEN u.picture_id END AS picture_id,
+      m.role, u.role AS user_role, (u.guest_since IS NOT NULL) AS guest,
+      (u.blocked_at IS NOT NULL) AS blocked,
+      (
+        u.deleted_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM account_deletions d WHERE d.user_id = u.id)
+      ) AS waiting,
       m.created_at AS joined_at
     FROM group_members m
     JOIN users u ON u.id = m.user_id
@@ -438,6 +490,7 @@ export async function readAdminGroup(
       files: counts.files,
       fileBytes: Number(counts.fileBytes),
     },
+    referrals: billing ? null : await readAdminReferrals(sql, groupId),
     billing: billing
       ? {
         planId: billing.planId,
@@ -459,7 +512,9 @@ export async function readAdminGroup(
       pictureId: row.pictureId,
       role: row.role,
       userRole: row.userRole,
+      guest: row.guest,
       blocked: row.blocked,
+      waiting: row.waiting,
       joinedAt: row.joinedAt.toISOString(),
     })),
     invitations: invitations.map((row): AdminGroupInvitation => ({
@@ -483,7 +538,7 @@ export async function readAdminGroup(
       target: row.targetId === null
         ? null
         : { userId: row.targetId, name: row.targetName || row.targetEmail || `` },
-      details: numericDetails(row.details),
+      details: numericDetails(row.kind, row.details),
       byOperator: row.details?.[OPERATOR_DETAIL] === 1,
     })),
     exports: exportRows.slice(0, ADMIN_GROUP_EXPORTS_LIMIT).map((row): AdminGroupExport => ({
@@ -505,8 +560,9 @@ export function adminGroupRows(
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ) {
   return {
-    list: (filter: AdminGroupFilter, pageSize: number) => listAdminGroups(sql, filter, pageSize),
-    find: (groupId: string) => readAdminGroup(sql, groupId, kinds),
+    list: (filter: AdminGroupFilter, pageSize: number, graceDays: number) =>
+      listAdminGroups(sql, filter, pageSize, graceDays),
+    find: (groupId: string, graceDays: number) => readAdminGroup(sql, groupId, graceDays, kinds),
     revokeInvitation: (operator: AdminGroupOperator, groupId: string, invitationId: string) =>
       revokeInvitationAsOperator(sql, operator, groupId, invitationId),
     removeMember: (operator: AdminGroupOperator, groupId: string, userId: number) =>

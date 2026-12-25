@@ -11,17 +11,24 @@
 #
 # What it starts, each on a spare loopback port, and removes again when it ends or is stopped:
 #   - Postgres and Valkey containers named `template-e2e-…`, with `CONTAINER_PROVIDER` (`podman`
-#     by default here; `deno task compose` runs Docker by default);
+#     by default here; `deno task compose` runs Docker by default), their data in memory;
 #   - the API, the worker and the Vite dev server of this checkout (`E2E_SPA=built` puts the
 #     built SPA there instead, see below);
 #   - a file store in memory for the API (`e2e-local-files.ts`), so a spec can upload a file;
 #   - a proxy that serves them at one origin, `http://app.localhost:<port>`, and sets the client
 #     address headers itself, as Traefik does (`e2e-local-proxy.ts`);
 #   - the admin app's Vite dev server, and a second proxy that serves it with the API at
-#     `http://admin.localhost:<port>`, the admin host (`ADMIN_DOMAIN`) the operator area answers on.
+#     `http://admin.localhost:<port>`, the admin host (`ADMIN_DOMAIN`) the operator area answers on;
+#   - with `E2E_SITE=1` only, the public website: built (`deno task mpa:build`) and served at
+#     `http://site.localhost:<port>` against this stack's API. `deno task screens --site` sets it;
+#     without it nothing of the website is built or started.
 #
-# The specs name `http://app.localhost` and `http://admin.localhost` without a port, so they run
-# from a copy that names the ports, under `e2e/results/` (ignored by git). Line numbers in a report match the tracked specs.
+# A run that is killed removes nothing. The next one first removes what finished runs left
+# (`e2e-local-reclaim.sh`; docs/browser-tests.md says what and what not).
+#
+# The specs name `http://app.localhost`, `http://admin.localhost` and `http://site.localhost`
+# without a port, so they run from a copy that names the ports, under `e2e/results/` (ignored by
+# git). Line numbers in a report match the tracked specs.
 #
 # `E2E_SPA` says what serves the SPA:
 #   - `dev`: the Vite dev server, which compiles each module when a page asks for it;
@@ -32,8 +39,8 @@
 #     the end. Every run therefore builds from the start, which takes a minute or two.
 # Left unset, the specs that start the app with no network (`OFFLINE_SPECS` of
 # `e2e-local-plan.ts`) get the built SPA and every other spec the dev server
-# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two passes when
-# it needs both: the dev server first, then the built SPA in its place.
+# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two
+# passes when it needs both: the dev server first, then the built SPA in its place.
 #   deno task e2e:local                                            two passes: every spec
 #   deno task e2e:local e2e/notes.e2e.ts                           one pass, dev server
 #   deno task e2e:local e2e/offline.e2e.ts e2e/local-data.e2e.ts   one pass, built SPA
@@ -42,26 +49,29 @@
 # first pass's that is not 0. One exception: of two passes, one in which Playwright found no test
 # (a `-g` that matches tests of the other pass only) does not fail the run; it fails when neither
 # pass found one. The last lines give the counts of each pass, when the reporter prints them. The
-# report of the second of two passes is in `e2e/report/offline`. Each pass's test output, with the
-# traces of its failed tests, is kept in `results/` of its report folder, whatever the reporter.
+# report of the second of two passes is in `e2e/report/offline`. Each pass's test output is kept
+# in `results/` of its report folder, whatever the reporter. It holds the traces of its failed
+# tests, except with `CI` set, which records none.
 # With `E2E_SPA` set, every spec asked for runs in one pass against that server.
 #
 # `NOTES=false SPA_NOTES=false` runs the stack with the notes example off (docs/start-a-product.md).
 # The API, the worker and Playwright get the variables of this shell: the API mounts no note route,
 # and the specs' warm-up (`e2e/fixtures/stack.ts`) writes no note and opens no notes screen.
 # `SPA_NOTES` and the other variables of `apps/spa/public-env.allow` reach the SPA's `/config.json`
-# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the dev
-# server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only then;
-# other specs expect the notes on.
+# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the
+# dev server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only
+# then; other specs expect the notes on.
 #   NOTES=false SPA_NOTES=false deno task e2e:local e2e/notes-off.e2e.ts
-# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it (docs/files.md).
+# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it
+# (docs/files.md).
 #
-# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away afterwards and
-# has no container tool. Two variables stand in for the containers there:
+# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away
+# afterwards and has no container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
-#     script waits for both, connects to `DB_NAME`, drops and creates its own database
-#     `template_e2e_app` there and runs the stack against that. The default, `containers`, starts
+#     script waits for both, connects to `DB_NAME`, creates its own database
+#     `template_e2e_app_<id>` there, runs the stack against that and drops it at the end, also
+#     when the run fails or is stopped. The default, `containers`, starts
 #     the two containers described above.
 #   - `E2E_BUILT=nginx`: the built SPA is served by the nginx installed on this machine instead
 #     of the image, on port 8080, as `e2e/spa/run.sh` does with `SPA_SERVER=nginx`. It builds the
@@ -71,20 +81,24 @@
 #
 # Needs: Deno, a container tool, `curl`, `openssl`, and the Chromium of the pinned Playwright
 # (`deno task e2e:browser`). `E2E_CHROMIUM` names another Chromium
-# binary to use instead. `E2E_LOCAL_TIMEOUT` is the deadline of one Playwright pass in seconds
-# (1500 by default).
+# binary to use instead. `E2E_LOCAL_TIMEOUT` is the deadline in seconds of the first Playwright
+# pass, or of the only one (1500 by default). `E2E_OFFLINE_TIMEOUT` is the deadline of the second
+# of two passes, the offline one (300 by default).
 #
 # Under a process cap, allow 3000 tasks: the cap counts threads, and Chromium with several
 # Playwright workers passes 500.
 #   systemd-run --user --scope --quiet -p TasksMax=3000 -p MemoryMax=8G deno task e2e:local
 #
-# The API reads its web push keys from this run's scratch folder (`VAPID_KEYS_PATH`), a copy of
+# The API and the worker read their web push keys from this run's scratch folder
+# (`VAPID_KEYS_PATH`), a copy of
 # infra/configs/vapid.json or new keys, so nothing is written to the checkout's root or
 # infra/configs/. It never prints a secret.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
+source infra/scripts/close-fds.sh
+source infra/scripts/e2e-local-reclaim.sh
 
 CONTAINER=${CONTAINER_PROVIDER:-podman}
 SERVICES=${E2E_SERVICES:-containers}
@@ -124,8 +138,9 @@ SPA_NAME="template-e2e-spa-$RUN_ID"
 # Named after this run, so two runs at once never share an image.
 BASE_IMAGE="template-e2e-local-base:$RUN_ID"
 SPA_IMAGE="template-e2e-local-spa:$RUN_ID"
-# On every image a build of this run makes.
-IMAGE_LABEL="template-e2e-local-run=$RUN_ID"
+# On every container and image of this run, so a later run can tell whose they are.
+IMAGE_LABEL="$E2E_RUN_LABEL=$RUN_ID"
+LABELS=(--label "$IMAGE_LABEL" --label "$E2E_OWNER_LABEL=$E2E_OWNER")
 COPY_DIR="$ROOT/e2e/results/.local-$RUN_ID"
 
 # The container tool runs Postgres and Valkey, and the image of the built SPA.
@@ -141,10 +156,20 @@ done
 
 log() { echo "[e2e:local] $*"; }
 
-SCRATCH=$(mktemp -d)
+# Before this run starts anything: what killed runs left. The engine only if this run uses it.
+ENGINE=""
+[[ " ${TOOLS[*]} " != *" $CONTAINER "* ]] || ENGINE=$CONTAINER
+e2e_local_reclaim "$ENGINE" "$ROOT/e2e/results" ||
+  log "$CONTAINER did not answer, so what finished runs left there stays; going on"
+
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/template-e2e-local.XXXXXXXX")
+e2e_local_own "$SCRATCH" "$RUN_ID"
 PIDS=()
 CONTAINERS=()
 BUILT=0
+# The database this run made on a Postgres that was already running, and the one it connected to.
+STACK_DB=
+ADMIN_DB_NAME=
 
 # Stops a process this script started, with its children: each is started with `setsid`, so it
 # leads a process group. A server may not exit on SIGTERM while it has open connections, so the
@@ -164,7 +189,8 @@ cleanup() {
   trap - EXIT
   trap '' INT TERM
   log "cleaning up"
-  # Last started, first stopped: Playwright, the proxy, the dev server, the worker, the API.
+  # Last started, first stopped: Playwright, the website, the proxies and dev servers, the
+  # worker, the API, the files server.
   for ((i = ${#PIDS[@]} - 1; i >= 0; i--)); do stop_group "${PIDS[i]}"; done
   for name in "${CONTAINERS[@]}"; do
     timeout 60 "$CONTAINER" rm --force --volumes "$name" >/dev/null 2>&1
@@ -174,6 +200,10 @@ cleanup() {
     timeout 120 "$CONTAINER" image prune --all --force --filter "label=$IMAGE_LABEL" >/dev/null 2>&1
   fi
   find "$COPY_DIR" -delete 2>/dev/null
+  if [ -n "$STACK_DB" ]; then
+    DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
+      drop "$STACK_DB" >/dev/null 2>&1
+  fi
   find "$SCRATCH" -delete
 }
 trap cleanup EXIT
@@ -188,7 +218,10 @@ trap 'trap "" INT TERM; exit 143' TERM
 start() { # <name> <command…>
   local name=$1
   shift
-  setsid "$@" >"$SCRATCH/$name.log" 2>&1 &
+  (
+    close_inherited_fds
+    exec env "$E2E_RUN_MARK=$RUN_ID" setsid "$@"
+  ) >"$SCRATCH/$name.log" 2>&1 &
   PIDS+=($!)
 }
 
@@ -215,9 +248,11 @@ spare_ports() {
 }
 
 # Fill node_modules before anything else starts, so the API, Vite and Playwright do not each take
-# Deno's node_modules lock on their first run.
+# Deno's node_modules lock on their first run. Three attempts, as in CI, each killed after five
+# minutes, so a dropped or stalled download is retried instead of failing the run.
 log "installing dependencies"
-timeout 600 deno install --frozen
+timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } ||
+  { sleep 30; timeout 300 deno install --frozen; }
 
 # Throw-away secrets, never printed.
 AUTH_COOKIE_SECRET=$(openssl rand -hex 32)
@@ -227,14 +262,22 @@ if [ "$SERVICES" = containers ]; then
   DB_PASS=$(openssl rand -hex 24)
   KV_PASSWORD=$(openssl rand -hex 24)
   log "starting $PG_NAME and $KV_NAME with $CONTAINER"
+  # Both keep their data in memory, inside the `--memory` cap. Postgres' mount is the image's
+  # volume, the parent of PGDATA (/var/lib/postgresql/19/docker). WAL is capped: at the default
+  # 1 GB the log alone fills the mount and Postgres panics.
   CONTAINERS+=("$PG_NAME")
-  timeout 300 "$CONTAINER" run --detach --name "$PG_NAME" --pids-limit=500 --memory=2g \
+  without_inherited_fds timeout 300 "$CONTAINER" run --detach --name "$PG_NAME" \
+    "${LABELS[@]}" --pids-limit=500 --memory=2g \
     -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=template_e2e \
-    -p 127.0.0.1::5432 docker.io/library/postgres:18.6-alpine >/dev/null
+    --tmpfs /var/lib/postgresql:size=1g \
+    -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine \
+    postgres -c max_wal_size=256MB >/dev/null
   CONTAINERS+=("$KV_NAME")
   # REDISCLI_AUTH lets the `valkey-cli ping` below authenticate.
-  timeout 300 "$CONTAINER" run --detach --name "$KV_NAME" --pids-limit=500 --memory=1g \
-    -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 docker.io/valkey/valkey:8.1 \
+  without_inherited_fds timeout 300 "$CONTAINER" run --detach --name "$KV_NAME" \
+    "${LABELS[@]}" --pids-limit=500 --memory=1g \
+    -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 \
+    --tmpfs /data:size=256m docker.io/valkey/valkey:8.1 \
     valkey-server --requirepass "$KV_PASSWORD" >/dev/null
   DB_PORT=$("$CONTAINER" port "$PG_NAME" 5432/tcp | head -n 1 | cut -d: -f2)
   KV_PORT=$("$CONTAINER" port "$KV_NAME" 6379/tcp | head -n 1 | cut -d: -f2)
@@ -268,31 +311,16 @@ else
       }
     ' "$address" || { log "$address did not accept connections within 90 s"; exit 1; }
   done
-  # A fresh database of its own. Dropped first, so a rerun starts empty instead of failing on
-  # "already exists" or inheriting rows from the last run. `DB_NAME` is only the database to
-  # connect to; it must exist.
-  E2E_DB_NAME=template_e2e_app
-  timeout 120 deno eval '
-    import postgres from "postgres"
-    const name = Deno.args[0]
-    const sql = postgres({
-      host: Deno.env.get("DB_HOST"),
-      port: Number(Deno.env.get("DB_PORT")),
-      user: Deno.env.get("DB_USER"),
-      password: Deno.env.get("DB_PASS"),
-      database: Deno.env.get("DB_NAME"),
-      max: 1,
-    })
-    await sql.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
-    await sql.unsafe(`CREATE DATABASE ${name}`)
-    await sql.end()
-  ' "$E2E_DB_NAME"
-  export DB_NAME=$E2E_DB_NAME
+  # A fresh database of its own, named after this run and dropped by `cleanup`, so two runs on one
+  # Postgres never meet. `DB_NAME` is only the database to connect to; it must exist.
+  ADMIN_DB_NAME=$DB_NAME
+  STACK_DB=$(timeout 120 deno run --allow-net --allow-env tests/stack-database.ts create template_e2e_app)
+  export DB_NAME=$STACK_DB
 fi
 
 # After the containers start: an engine that listens on the ports it publishes holds them by now.
-PORTS=$(spare_ports 6)
-read -r API_PORT SPA_PORT FRONT_PORT ADMIN_PORT ADMIN_FRONT_PORT FILES_PORT <<<"$PORTS"
+PORTS=$(spare_ports 7)
+read -r API_PORT SPA_PORT FRONT_PORT ADMIN_PORT ADMIN_FRONT_PORT FILES_PORT SITE_PORT <<<"$PORTS"
 # The installed nginx listens where apps/spa/nginx.conf says.
 [ "$BUILT_SERVER" = nginx ] && SPA_PORT=8080
 
@@ -302,11 +330,11 @@ export DOMAIN="app.localhost:$FRONT_PORT"
 # The operator area answers only on this host, port included, as on DOMAIN.
 export ADMIN_DOMAIN="admin.localhost:$ADMIN_FRONT_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export AUTH_COOKIE_SECRET AUTH_PEPPER
 # The file store's settings (docs/files.md). The API talks to the store in memory; the browser
 # reaches it through the proxy on the app's origin, as on a deploy. The worker gets a store that
-# is not there (below), so it finishes no data export and the specs see one in preparation.
+# is not there (below), so it finishes no data export or photo and the specs see them in
+# preparation (docs/browser-tests.md says how to see them finish).
 export S3_ENDPOINT=http://127.0.0.1:$FILES_PORT S3_PUBLIC_ENDPOINT=http://app.localhost:$FRONT_PORT
 export S3_REGION=garage S3_BUCKET=e2e-files S3_ACCESS_KEY_ID=GK000000000000000000000000
 S3_SECRET_ACCESS_KEY=$(openssl rand -hex 32)
@@ -322,6 +350,10 @@ export RATE_LIMITER_OTP_LIMIT=1000
 # Every guest spec comes from one loopback address, so they would share one guest budget.
 export GUEST_OPERATION_COMMANDS_PER_MINUTE=6000
 export GUEST_OPERATION_QUERIES_PER_MINUTE=30000
+# Referral links are off by default until their rewards land (#1418); e2e/referrals.e2e.ts needs them.
+export BILLING_REFERRALS=true
+export SPA_REFERRALS="$BILLING_REFERRALS"
+export SPA_BILLING_PROVIDER="${BILLING_PROVIDER:-}"
 
 log "migrating the database"
 timeout 300 deno task db:migrate
@@ -355,7 +387,7 @@ wait_for worker "${PIDS[-1]}" 60 grep -q "Worker started" "$SCRATCH/worker.log"
 # ends, because a build that is killed leaves its working containers behind, which carry no name
 # of the run to find them by.
 build_image() { # <name> <arguments for `build`…>
-  local name=$1 options=(--label "$IMAGE_LABEL")
+  local name=$1 options=("${LABELS[@]}")
   shift
   # Podman keeps every step of a build as an untagged image and starts the next build from those.
   # Switched off: nothing untagged stays behind, and no build depends on a step image that
@@ -428,7 +460,8 @@ start_spa() { # <dev|built>
       case "$name" in '' | '#'* | SPA_ENV) continue ;; esac
       spa_env+=(--env "$name")
     done <apps/spa/public-env.allow
-    timeout 300 "$CONTAINER" run --detach --name "$SPA_NAME" --pids-limit=500 --memory=1g \
+    without_inherited_fds timeout 300 "$CONTAINER" run --detach --name "$SPA_NAME" \
+      "${LABELS[@]}" --pids-limit=500 --memory=1g \
       --env SPA_ENV=dev "${spa_env[@]}" -p "127.0.0.1:$SPA_PORT:8080" "$SPA_IMAGE" >/dev/null
     for _ in $(seq 1 120); do
       answers "http://127.0.0.1:$SPA_PORT/" 2>/dev/null && break
@@ -470,6 +503,15 @@ start admin-proxy env FRONT_PORT="$ADMIN_FRONT_PORT" API_PORT="$API_PORT" SPA_PO
   infra/scripts/e2e-local-proxy.ts
 wait_for admin-proxy "${PIDS[-1]}" 30 answers "http://127.0.0.1:$ADMIN_FRONT_PORT/"
 
+if [ "${E2E_SITE:-}" = 1 ]; then
+  log "building the website"
+  timeout 600 deno task mpa:build
+  log "starting the website on 127.0.0.1:$SITE_PORT"
+  start site env API_URL="http://127.0.0.1:$API_PORT" MPA_DOMAIN="site.localhost:$SITE_PORT" \
+    deno serve --allow-all --port "$SITE_PORT" --host 127.0.0.1 apps/mpa/dist/server.js
+  wait_for site "${PIDS[-1]}" 60 answers "http://127.0.0.1:$SITE_PORT/health"
+fi
+
 # Chromium resolves *.localhost itself; Playwright's own requests ask the system resolver.
 getent hosts app.localhost >/dev/null 2>&1 ||
   log "warning: app.localhost does not resolve here; requests the specs make outside the browser will fail"
@@ -477,7 +519,10 @@ getent hosts app.localhost >/dev/null 2>&1 ||
 # The copy of the fixtures, and a config that points at it. Each pass adds its specs, with the port
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.
 mkdir -p "$COPY_DIR"
+e2e_local_own "$COPY_DIR" "$RUN_ID"
 cp -r e2e/fixtures "$COPY_DIR/fixtures"
+# The copy sits two folders deeper, so a fixture's import of a repository module follows.
+sed -i -e 's#from "\.\./\.\./#from "../../../../#' "$COPY_DIR"/fixtures/*.ts*
 LAUNCH=""
 [ -n "${E2E_CHROMIUM:-}" ] && LAUNCH="launchOptions: { executablePath: \"$E2E_CHROMIUM\" },"
 cat >"$COPY_DIR/playwright.config.ts" <<CONFIG
@@ -489,8 +534,17 @@ export default defineConfig({
     baseURL: "http://app.localhost:$FRONT_PORT",
     ci: !!Deno.env.get("CI"),
     chromium: devices["Desktop Chrome"],
-    use: { actionTimeout: 30_000, navigationTimeout: 30_000, $LAUNCH },
+    // No trace in CI: it costs seconds per page load, since the dev server sends about 620 modules,
+    // and CI throws the file away with the container. A local run keeps the base config's trace.
+    use: {
+      actionTimeout: 30_000,
+      navigationTimeout: 30_000,
+      $LAUNCH
+      ...(Deno.env.get("CI") ? { trace: "off" } : {}),
+    },
   }),
+  // The base config retries twice in CI; a test that fails once must fail the run.
+  retries: 0,
   testDir: "$COPY_DIR",
   outputDir: "$COPY_DIR/results",
   // The same limits as the root playwright.config.ts: a loaded machine fails healthy specs at the
@@ -515,7 +569,8 @@ copy_specs() { # <all|offline|other>
     [ "$1" = all ] || [ "$1" = "$kind" ] || continue
     sed -e "s#http://app.localhost\"#http://app.localhost:$FRONT_PORT\"#g" \
       -e 's#from "\.\./#from "../../../#' \
-      -e "s#http://admin.localhost\"#http://admin.localhost:$ADMIN_FRONT_PORT\"#g" "$spec" \
+      -e "s#http://admin.localhost\"#http://admin.localhost:$ADMIN_FRONT_PORT\"#g" \
+      -e "s#http://site.localhost\"#http://site.localhost:$SITE_PORT\"#g" "$spec" \
       >"$COPY_DIR/$name"
   done
 }
@@ -540,12 +595,20 @@ for i in "${!PASS_SERVER[@]}"; do
   [ -z "${PASS_ARGS[i]}" ] || mapfile -t ARGS <<<"${PASS_ARGS[i]%$'\n'}"
   REPORT="$ROOT/e2e/report"
   [ "$i" = 0 ] || REPORT="$ROOT/e2e/report/offline"
+  DEADLINE=${E2E_LOCAL_TIMEOUT:-1500}
+  [ "$i" = 0 ] || DEADLINE=${E2E_OFFLINE_TIMEOUT:-300}
   # In the background, so a signal reaches the traps above while Playwright runs.
   log "pass $((i + 1)) of $PASSES: running Playwright at http://app.localhost:$FRONT_PORT ($server)"
-  PLAYWRIGHT_HTML_OUTPUT_DIR="$REPORT" setsid \
-    timeout --kill-after=10 "${E2E_LOCAL_TIMEOUT:-1500}" \
-    deno run -A --node-modules-dir npm:playwright@1.57.0 test \
-    --config="$COPY_DIR/playwright.config.ts" "${ARGS[@]}" > >(tee "$SCRATCH/pass-$i.log") 2>&1 &
+  (
+    close_inherited_fds
+    exec env "$E2E_RUN_MARK=$RUN_ID" PLAYWRIGHT_HTML_OUTPUT_DIR="$REPORT" setsid \
+      timeout --kill-after=10 "$DEADLINE" \
+      deno run -A --node-modules-dir npm:playwright@1.57.0 test \
+      --config="$COPY_DIR/playwright.config.ts" "${ARGS[@]}"
+  ) > >(
+    close_inherited_fds
+    exec tee "$SCRATCH/pass-$i.log"
+  ) 2>&1 &
   PIDS+=($!)
   PASS_STATUS=0
   wait "${PIDS[-1]}" || PASS_STATUS=$?
@@ -554,7 +617,7 @@ for i in "${!PASS_SERVER[@]}"; do
   COUNTS=$(counts "$SCRATCH/pass-$i.log" || true)
   SHOWN=$PASS_STATUS
   if [ "$PASS_STATUS" = 124 ]; then
-    COUNTS="did not finish within ${E2E_LOCAL_TIMEOUT:-1500} s${COUNTS:+, $COUNTS}"
+    COUNTS="did not finish within $DEADLINE s${COUNTS:+, $COUNTS}"
   elif [ "$PASS_STATUS" != 0 ] && grep -q "Error: No tests found" "$SCRATCH/pass-$i.log"; then
     # Playwright's own error and exit code, whatever the reporter.
     COUNTS="no test found"
@@ -564,12 +627,12 @@ for i in "${!PASS_SERVER[@]}"; do
   fi
   SUMMARY+=("pass $((i + 1)), $server: ${COUNTS:+$COUNTS }(exit $SHOWN)")
   # The cleanup deletes the copy, and the next pass's Playwright empties its output folder, so the
-  # traces of this pass's failed tests are copied next to its report, in place of older ones.
+  # output of this pass's tests is copied next to its report, in place of older output.
   find "$REPORT/results" -delete 2>/dev/null || true
   if [ -n "$(ls -A "$COPY_DIR/results" 2>/dev/null)" ]; then
     mkdir -p "$REPORT"
     cp -r "$COPY_DIR/results" "$REPORT/results"
-    [ "$SHOWN" = 0 ] || log "pass $((i + 1)): the traces of its failed tests are in ${REPORT#"$ROOT/"}/results"
+    [ "$SHOWN" = 0 ] || log "pass $((i + 1)): the output of its failed tests is in ${REPORT#"$ROOT/"}/results"
   fi
   [ "$STATUS" != 0 ] || STATUS=$PASS_STATUS
 done

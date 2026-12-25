@@ -1,7 +1,5 @@
 # Deploy an update
 
-> Also on the website: [seedsaas.com/docs/deploy-updates](https://seedsaas.com/docs/deploy-updates).
-
 How every deploy after the first works, how to roll back, and the one-time steps for a server
 deployed with an older Seed.
 
@@ -43,37 +41,60 @@ The deploy stops when one of the first two is empty.
 
 ## What a deploy does
 
+- It refuses an env file whose `.age` file is newer and holds other values, or cannot be read with
+  your key, and names what differs. Run `deno task env:decrypt`, which overwrites the plain files.
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
   or equals the public value of `infra/envs/.env.example`, or is a service's built-in password
   (`GRAFANA_PASS=admin`), and names each. Keep the example file: the check reads it.
 - It refuses `MPA_DOMAIN` without the `mpa` profile in `COMPOSE_PROFILES`, since the links the app
   mails would lead nowhere, and the profile without `MPA_DOMAIN`, since the website would not
   start.
-- It copies your checkout to the server. Every server file that differs is replaced, one edited on
-  the server included, and files your checkout no longer has are deleted. Env files and the web
-  push keys are never touched.
-- It copies the env file to `infra/envs/.env` on the server, readable by the deploy user only.
+- It copies your checkout to a staging directory beside the app's, `<PATH_ON_SERVER>.next`, and the
+  env file to `infra/envs/.env` in it, readable by the deploy user only. The staging directory
+  stays between deploys, so each copy sends only what changed; it costs one more copy of the source
+  on the server's disk.
+- It builds the images there. A failed build stops the deploy: the running release and its files
+  stay as they were.
+- It switches the app's directory to the new files. Every server file that differs is replaced, one
+  edited on the server included, and files your checkout no longer has are deleted. Env files, the
+  web push keys and `.volumes` are never touched, and the env file is copied in.
 - It creates the web push keys (`infra/configs/vapid.json`) on the server when they are missing. It
   never sends yours and never replaces existing ones.
+- A changed settings file in `infra/configs/` recreates only the services that mount it, since each
+  names the file's hash in a label. The first deploy with these labels recreates all of them once.
 - It starts the product first: the database, PgBouncer, Valkey, the migrations, the API, the worker
   and the SPA (unless `SPA=false`), and the file store (Garage), the website and the admin app when
   their profiles are on. Everything else, such as monitoring, starts after. When a deploy recreates
   the database container, Compose stops PgBouncer first and starts it again once Postgres is
   healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
   the deploy.
+- When the product does not start (say the API stops once while it boots), the deploy starts it
+  again every 10 seconds for up to 2 minutes. It does not retry after a failed migration or build.
+  After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
+  admin app on their own, so they are not left down, and the deploy still fails. The same happens in
+  development with `deno task compose up -d`.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
-  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
-  whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
+  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. On Docker only images
+  Compose built are removed, never one pulled by digest, such as those CI uses on the same host.
+  Images of services whose profile is off stay. A failed prune prints a warning and the deploy
+  still succeeds.
+
+- After the start it waits, up to 7 minutes, until the product's health checks stop reporting
+  `starting`. A product service that is then `unhealthy` or still `starting` fails the deploy
+  (`Not up: api (unhealthy).`), and the containers stay running; `deno task compose logs <service>`
+  shows why. Optional services, such as the backup, are never waited for. The same wait runs in
+  development after `deno task compose up -d`.
 
 When a monitoring container cannot start, the product already runs the new version. The deploy
-still fails, and its last lines name the services that are not up.
+still fails, and its last lines name the services that are not up. With `podman-compose`, see the
+[Deploy reference](deploy-reference.md).
 
 A deploy never restarts the proxy. Restart it on the server with
 `deno task proxy:stop && deno task proxy:start`.
 
 ## Roll back
 
-Deploy an older commit: the copy replaces every file, so this rolls the code back fully.
+Deploy an older commit: the copy replaces the code, but it never reverses migrations.
 
 ```sh
 git switch --detach <commit>
@@ -98,10 +119,13 @@ Do these once, before or right after its next deploy.
 
 3. When the deploy stops at "Starting the app" naming a port, something else on the server holds
    it. Set the variable it names, such as `GRAFANA_HOST_PORT`, to a free `127.0.0.1:<port>` and
-   deploy again. Nothing was changed before the stop.
-4. A server that ran Postgres 16 stops at "Starting the app" too, and keeps serving. Move the data
-   with `deno task db:upgrade-18` on the server, as
-   [the Postgres 18 upgrade guide](postgres-18-upgrade.md) says.
+   deploy again. The new files are on the server, but no container was changed before the stop.
+   Restart none of them until a deploy succeeds: they still mount the code from the app's
+   directory, so a restart runs the new code on the old image. The containers that deploy creates
+   run the code in their image, so a later stopped deploy leaves them on their old code.
+4. A server that ran an older Postgres stops at "Starting the app" too, in the same state. Move the
+   data with `deno task db:upgrade` on the server, as
+   [the Postgres upgrade guide](postgres-upgrade.md) says.
 
 That first deploy also recreates the project's network, so it removes and recreates every container
 of the project, the database included. Expect a short outage of everything, not the usual restart

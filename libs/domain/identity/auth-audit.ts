@@ -142,6 +142,67 @@ export enum AuthAuditEventType {
   BLOG_UPLOAD_TOKEN_REVOKED = 39,
   /** A request with a revoked or expired upload token was refused (`reason=revoked|expired`). */
   BLOG_UPLOAD_TOKEN_REFUSED = 40,
+  /**
+   * The operator made an operator token (docs/operator-access.md, "Operator tokens"). Every
+   * operator token row is on the operator who made the token, and `identifier` names it:
+   * `<id>[ reason=<reason>] role=<role name> access=<read|write> name=<name>`. The number follows
+   * billing's gift events (41 to 43, `BILLING_AUDIT_EVENTS` in `@domain/billing`).
+   */
+  OPERATOR_TOKEN_CREATED = 44,
+  /**
+   * An operator token was revoked: by an operator (`reason=operator:<id>`), or by its maker's
+   * password change or reset (`reason=password-change`, `reason=password-reset`).
+   */
+  OPERATOR_TOKEN_REVOKED = 45,
+  /**
+   * A request with an operator token was refused (`reason=revoked|expired|blocked|role`): `role`
+   * when its maker's role is now below the token's or below operator.
+   */
+  OPERATOR_TOKEN_REFUSED = 46,
+  /**
+   * An operator turned off the person's weekly digest e-mail (docs/weekly-digest.md). The row is
+   * on the person; `identifier` is `operator:<id>`.
+   */
+  WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR = 47,
+  /**
+   * An agent called a tool of the operator MCP server (`POST /api/admin/mcp`) with an operator
+   * token: `tool=<name>`, or `tool=unknown` for a name the server has no tool for. Written before
+   * the tool runs, so a call refused for its arguments has its row too.
+   */
+  OPERATOR_TOKEN_MCP_CALL = 48,
+  /**
+   * An operator started a read-only "view as" session of the person. The row is on the
+   * person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_STARTED = 49,
+  /**
+   * The person's "view as" session ended: signed out, ended from the person's devices, by a
+   * password change, by its 30 minutes running out, or by the operator's deletion. Written by the
+   * database when the view's row goes, once per view. On the person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_ENDED = 50,
+  /**
+   * The person approved an app: an OAuth client that may use the API in one of their groups.
+   * `identifier` names the approval as a token row names its token.
+   */
+  APP_APPROVED = 51,
+  /**
+   * An approval of an app ended, with the reason in `identifier`: every way that ends a personal
+   * token, or the app revoked it, one of its codes or refresh tokens was used twice, or a newer
+   * approval replaced it.
+   */
+  APP_REVOKED = 52,
+  /**
+   * The person created app credentials. `identifier` is `<client id> name=<name>`: never the
+   * secret or its digest.
+   */
+  APP_CREDENTIALS_CREATED = 53,
+  /**
+   * App credentials were deleted, by the person or by an operator, whom `identifier` then names:
+   * `<client id> reason=<owner|operator:id> name=<name>`. Each approval that ended with them has
+   * its own {@link APP_REVOKED} row.
+   */
+  APP_CREDENTIALS_DELETED = 54,
 }
 
 export const authAuditBaseSchema = type({
@@ -182,6 +243,17 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED,
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED,
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED,
+    AuthAuditEventType.OPERATOR_TOKEN_CREATED,
+    AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
+    AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
+    AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
+    AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL,
+    AuthAuditEventType.VIEW_AS_STARTED,
+    AuthAuditEventType.VIEW_AS_ENDED,
+    AuthAuditEventType.APP_APPROVED,
+    AuthAuditEventType.APP_REVOKED,
+    AuthAuditEventType.APP_CREDENTIALS_CREATED,
+    AuthAuditEventType.APP_CREDENTIALS_DELETED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

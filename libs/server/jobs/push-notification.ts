@@ -1,0 +1,104 @@
+import type postgres from "postgres"
+import type { PushNotificationMessage } from "@spy4x/platform/model"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { notificationSentence, type SentenceRow } from "../notifications/sentence.ts"
+import type { WebPushService } from "../push/web-push-service.ts"
+import { enqueueJob, type JobHandler, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
+
+/**
+ * The job that sends one notification as a web push to every device of its person. Its aggregate
+ * id is a row of `push_messages`.
+ */
+export const PUSH_NOTIFICATION_JOB = `push.notification`
+
+/**
+ * Queues notification `notificationId` as a web push to the devices of `userId`, in the caller's
+ * transaction, the notification's own: only when the person has a live device, so an account
+ * without one gets no row and no job.
+ */
+export async function enqueuePushNotification(
+  tx: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+  notificationId: string,
+): Promise<void> {
+  const id = uuidV7()
+  const queued = await tx`
+    INSERT INTO push_messages (id, user_id, notification_id)
+    SELECT ${id}, ${userId}, ${notificationId}
+    WHERE EXISTS (
+      SELECT 1 FROM user_push_tokens WHERE user_id = ${userId} AND deleted_at IS NULL
+    )
+    RETURNING id
+  `
+  if (queued.length > 0) await enqueueJob(tx, PUSH_NOTIFICATION_JOB, id, { inMs: 0 })
+}
+
+/** What the push notification job needs. */
+export interface PushNotificationDeps {
+  sql: postgres.Sql
+  /** `null` while the worker has no push service: nothing is sent. */
+  push: Pick<WebPushService, `send`> | null
+  /** Told when a push reaches not every device; gets no endpoint and no text. */
+  log: (line: string) => void
+}
+
+interface PushRow extends postgres.Row, SentenceRow {
+  userId: number
+  link: string
+}
+
+/** The longest title and body a push may carry (`PushNotificationMessage`). */
+const TITLE_MAX = 120
+const BODY_MAX = 500
+
+/**
+ * The push of a notification whose sentence is `sentence`, opening `url`. The sentence is the
+ * title; one longer than a title may be is cut there with `…`, and the body carries it whole, up
+ * to the body's own limit.
+ */
+export function pushMessage(sentence: string, url: string): PushNotificationMessage {
+  if (sentence.length <= TITLE_MAX) return { title: sentence, body: null, url }
+  return { title: `${sentence.slice(0, TITLE_MAX - 1)}…`, body: sentence.slice(0, BODY_MAX), url }
+}
+
+/**
+ * Pushes the notification the row names to every live device of its person, as the inbox writes it
+ * and in their saved language, opening its page. A person deleted or blocked by then, a
+ * notification gone, or push off: nothing is sent. The row goes once the job is done. A device the
+ * push service refuses is logged and not retried, since a retry would push again to the devices
+ * that already got it.
+ */
+export function pushNotificationJob(deps: PushNotificationDeps): JobHandler {
+  const { sql, push } = deps
+  return async (event) => {
+    const done = () => sql`DELETE FROM push_messages WHERE id = ${event.aggregateId}`
+    if (!push) return void await done()
+    const [row] = await sql<PushRow[]>`
+      SELECT m.user_id AS "userId", n.kind, n.payload, n.link,
+        p.value->>'language' AS language, p.value->>'locale' AS locale
+      FROM push_messages m
+      JOIN notifications n ON n.id = m.notification_id
+      JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL AND u.blocked_at IS NULL
+      LEFT JOIN user_preferences p ON p.user_id = m.user_id
+      WHERE m.id = ${event.aggregateId}
+    `
+    if (!row) return void await done()
+    const result = await push.send(row.userId, pushMessage(notificationSentence(row), row.link))
+    if (!result.success) {
+      deps.log(`warn: a web push notification reached not every device and is not retried`)
+    }
+    await done()
+  }
+}
+
+/**
+ * Removes the rows of pushes whose job was given up or cancelled, {@link OUTBOX_RETENTION_DAYS}
+ * days on; a sent push's row is gone already. Answers how many went.
+ */
+export async function removeStalePushMessages(sql: postgres.Sql): Promise<number> {
+  const removed = await sql`
+    DELETE FROM push_messages
+    WHERE created_at < now() - make_interval(days => ${OUTBOX_RETENTION_DAYS})
+  `
+  return removed.count
+}

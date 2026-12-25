@@ -11,12 +11,22 @@ import {
   enqueueJob,
   JOB_AGGREGATE,
   JOB_AGGREGATE_ID,
+  jobTrace,
   LEGACY_JOB_AGGREGATE_ID,
   OUTBOX_CLEANUP_JOB,
+  traceJobsFrom,
 } from "@server/jobs/jobs.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
+import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
-import { defineJob, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
+import { defineJob, type JobDeps, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
+import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
+import { BLOG_SHARE_READ_JOB, BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from "@domain/blog"
+import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
+import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
+import { SIGN_IN_CODE_MAIL_JOB } from "@server/jobs/sign-in-code-mail.ts"
+import { SUBSCRIBER_SEND_ISSUE_JOB } from "@server/jobs/subscriber-mail.ts"
 import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import { passwordResetExpiry, passwordResetRequests } from "@server/auth/password-reset.ts"
 import {
@@ -112,6 +122,17 @@ const CLEANUP_ONLY = JOBS.filter((job) => job.kind === OUTBOX_CLEANUP_JOB)
 /** The reset mail settings of a worker whose mail is off. */
 function mailOff(sql: postgres.Sql) {
   return { store: createPostgresAuthStore(sql), sender: null, brand: BRAND, log: () => {} }
+}
+
+/** The failed-attempt lines among `lines`, apart from what the jobs themselves logged. */
+const failureLines = (lines: Record<string, unknown>[]) =>
+  lines.filter((line) => String(line.msg).startsWith(`outbox row `))
+
+/** Waits until `ready()` holds: the processor never awaits its failed-attempt callback. */
+async function until(ready: () => boolean): Promise<void> {
+  const deadline = Date.now() + 3_000
+  while (!ready() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(ready()).toBe(true)
 }
 
 /** A sender that keeps what it is given, and fails while `failing` is set. */
@@ -331,6 +352,26 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
       expect(await count("email_code_requests")).toBe(0)
     })
 
+    await t.step(
+      "the mail carries the trace of the request that queued it, on a retry too",
+      async () => {
+        const sender = recordingSender()
+        sender.failing = true
+        const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+        const trace = { requestId: uuidV7(), ip: "192.0.2.44" }
+        await enqueueEmailCodeMail(sql, user.id, "ann@example.com", trace)
+
+        expect((await processor.drainOnce()).failed).toBe(1)
+        sender.failing = false
+        await advanceClock(sql, 60)
+        expect((await processor.drainOnce()).published).toBe(1)
+        await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
+        expect((await processor.drainOnce()).published).toBe(1)
+
+        expect(sender.sent.map((mail) => mail.trace)).toEqual([trace, undefined])
+      },
+    )
+
     await t.step("with mail off the request is dropped", async () => {
       await sql`DELETE FROM auth_challenges`
       await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
@@ -441,9 +482,10 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         await insertChange(2, "1 day") // recent and processed: kept
         await insertChange(3, null) // not processed: kept
 
-        // The worker's own start-up and processor, so what the worker wires is what is tested.
-        await startRepeatingJobs(sql, twoDaysAgo())
-        await startRepeatingJobs(sql, twoDaysAgo())
+        // The worker's own start-up and processor, so what the worker wires is what is tested. The
+        // cleanup alone: a product's repeating job may need a network these steps do not have.
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
         const [{ count: queued }] = await sql<{ count: number }[]>`
           SELECT count(*)::int AS count FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}
         `
@@ -468,6 +510,76 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         expect(next).toEqual({ at3: true, ahead: true, count: 2 })
       },
     )
+
+    await t.step(
+      "the nightly cleanup clears the client address of rows it keeps past the retention",
+      async () => {
+        const insertFailed = (id: string, age: string) =>
+          sql`
+            INSERT INTO outbox_events (
+              id, event_kind, aggregate_type, aggregate_id, aggregate_version, attempt_count,
+              last_error_code, request_id, client_ip, created_at, available_at
+            ) VALUES (
+              ${id}, 'trace.test', ${JOB_AGGREGATE}, ${uuidV7()}, 9999999999999, ${JOB_RETRY.maxAttempts},
+              'Error', ${`req-${id}`}, '192.0.2.7', now() - ${age}::interval,
+              now() + interval '30 days'
+            )
+          `
+        const oldId = uuidV7()
+        const recentId = uuidV7()
+        await insertFailed(oldId, "8 days")
+        await insertFailed(recentId, "1 day")
+
+        // The steps alone, with no clock shift: a drain here would leave a run row that collides in
+        // version with the next one when a later step moves the clock.
+        for (const [, run] of cleanupSteps(sql, null, () => {})) await run()
+
+        const rows = await sql<{ id: string; requestId: string | null; clientIp: string | null }[]>`
+          SELECT id, request_id, client_ip FROM outbox_events
+          WHERE id IN (${oldId}, ${recentId}) ORDER BY created_at
+        `
+        expect(rows).toEqual([
+          { id: oldId, requestId: `req-${oldId}`, clientIp: null },
+          { id: recentId, requestId: `req-${recentId}`, clientIp: "192.0.2.7" },
+        ])
+        await sql`DELETE FROM outbox_events WHERE event_kind = 'trace.test'`
+      },
+    )
+
+    await t.step("a job and its trace are written together or not at all", async () => {
+      const trace = { requestId: uuidV7(), ip: "192.0.2.9" }
+      await sql`
+        CREATE FUNCTION refuse_trace() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.request_id IS NOT NULL THEN RAISE EXCEPTION 'trace refused'; END IF;
+          RETURN NEW;
+        END $$
+      `
+      await sql`
+        CREATE TRIGGER refuse_trace BEFORE UPDATE ON outbox_events
+        FOR EACH ROW EXECUTE FUNCTION refuse_trace()
+      `
+      const aboutId = uuidV7()
+      try {
+        await expect(enqueueJob(sql, `atomic.test`, aboutId, { inMs: 0 }, trace)).rejects.toThrow()
+      } finally {
+        await sql`DROP TRIGGER refuse_trace ON outbox_events`
+        await sql`DROP FUNCTION refuse_trace()`
+      }
+      const [{ count }] = await sql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM outbox_events WHERE aggregate_id = ${aboutId}
+      `
+      expect(count).toBe(0)
+    })
+
+    await t.step("a job queued inside a transaction keeps its trace", async () => {
+      const trace = { requestId: uuidV7(), ip: "192.0.2.9" }
+      const id = await sql.begin((tx) =>
+        enqueueJob(tx, `atomic.test`, uuidV7(), { inMs: 60 * 60_000 }, trace)
+      )
+      expect(await jobTrace(sql, id)).toEqual(trace)
+      await sql`DELETE FROM outbox_events WHERE id = ${id}`
+    })
 
     await t.step(
       "the nightly cleanup removes a group deleted over 30 days ago and keeps a recent one",
@@ -597,6 +709,34 @@ Deno.test("the nightly cleanup and its fixed job id", async (t) => {
     })
 
     await t.step(
+      "a cleanup's lines are JSON lines with the cleanup row's id and kind",
+      async () => {
+        await sql`
+        INSERT INTO password_reset_requests (id, email, created_at, expires_at)
+        VALUES (${uuidV7()}, 'old@example.com', now() - interval '25 hours', now())
+      `
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
+        await skipWait(sql)
+        const [{ id }] = await sql<{ id: string }[]>`
+        SELECT id FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB} AND processed_at IS NULL
+      `
+        const { lines, log } = capturingLogger()
+
+        await loggingProcessor(sql, mailOff(sql), log, CLEANUP_ONLY).drainOnce()
+
+        expect(lines).toContainEqual(
+          expect.objectContaining({
+            level: `info`,
+            msg: `Removed 1 old password reset request(s)`,
+            jobId: id,
+            kind: OUTBOX_CLEANUP_JOB,
+          }),
+        )
+        await sql`DELETE FROM outbox_events`
+      },
+    )
+
+    await t.step(
       "a chain stored under the old id is found, runs, and no second chain starts beside it",
       async () => {
         await sql`
@@ -618,6 +758,24 @@ Deno.test("the nightly cleanup and its fixed job id", async (t) => {
         // The next night's run keeps the stored id, and a later start still adds nothing.
         await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
         expect(await waitingCleanups()).toEqual([{ aggregateId: LEGACY_JOB_AGGREGATE_ID }])
+      },
+    )
+
+    await t.step(
+      "a processed row under the old id does not stop a chain starting under the new id",
+      async () => {
+        await sql`DELETE FROM outbox_events`
+        await sql`
+          INSERT INTO outbox_events (
+            id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at,
+            processed_at
+          ) VALUES (
+            ${uuidV7()}, ${OUTBOX_CLEANUP_JOB}, ${JOB_AGGREGATE}, ${LEGACY_JOB_AGGREGATE_ID}, 1,
+            now() - interval '1 day', now() - interval '1 day'
+          )
+        `
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
+        expect(await waitingCleanups()).toEqual([{ aggregateId: JOB_AGGREGATE_ID }])
       },
     )
   })
@@ -665,13 +823,8 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
     await t.step("a job that is given up writes a log line that names its kind", async () => {
       const sender = recordingSender()
       sender.failing = true
-      const logged: string[] = []
-      const processor = createOutboxProcessor(sql, {
-        store,
-        sender,
-        brand: BRAND,
-        log: (line) => logged.push(line),
-      })
+      const { lines, log } = capturingLogger()
+      const processor = loggingProcessor(sql, { store, sender, brand: BRAND, log: () => {} }, log)
       await enqueuePasswordResetMail(sql, "ann@example.com")
       const [{ id }] = await sql<{ id: string }[]>`SELECT id FROM password_reset_requests`
 
@@ -682,16 +835,18 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
       }
 
       expect(attempts).toBe(JOB_RETRY.maxAttempts)
+      await until(() => failureLines(lines).length === JOB_RETRY.maxAttempts)
       const about = `outbox row ${PASSWORD_RESET_MAIL_JOB} (${JOB_AGGREGATE} ${id})`
-      const reported = logged.filter((line) => line.includes(about))
-      expect(reported).toHaveLength(JOB_RETRY.maxAttempts)
-      expect(reported[0]).toBe(
-        `warn: ${about} failed at publish, attempt 1 of ${JOB_RETRY.maxAttempts}: Error`,
-      )
-      expect(reported.at(-1)).toBe(
-        `error: ${about} abandoned at publish after ${JOB_RETRY.maxAttempts} attempts: Error`,
-      )
-      expect(logged.join("\n")).not.toContain("ann@example.com")
+      expect(failureLines(lines)[0]).toMatchObject({
+        level: "warn",
+        msg: `${about} failed at publish, attempt 1 of ${JOB_RETRY.maxAttempts}: Error`,
+        kind: PASSWORD_RESET_MAIL_JOB,
+      })
+      expect(failureLines(lines).at(-1)).toMatchObject({
+        level: "error",
+        msg: `${about} abandoned at publish after ${JOB_RETRY.maxAttempts} attempts: Error`,
+      })
+      expect(JSON.stringify(lines)).not.toContain("ann@example.com")
       // The row is closed with its error's name, so no worker claims it again.
       expect(
         await sql`SELECT last_error_code, processed_at IS NOT NULL AS closed FROM outbox_events`,
@@ -711,11 +866,8 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
           INSERT INTO groups (id, name, owner_user_id, created_by_user_id, deleted_at)
           VALUES (${uuidV7()}, 'expired', ${userId}, ${userId}, now() - interval '31 days')
         `
-        const logged: string[] = []
-        const processor = createOutboxProcessor(sql, {
-          ...mailOff(sql),
-          log: (line) => logged.push(line),
-        })
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(sql, mailOff(sql), log)
         await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
         await skipWait(sql)
         // The second step of the cleanup reads this table; the group purge runs five steps later.
@@ -725,14 +877,19 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
 
         expect(result).toEqual({ claimed: 1, published: 0, failed: 1 })
         expect(await sql`SELECT 1 FROM groups WHERE name = 'expired'`).toEqual([])
-        expect(logged[0]).toBe(
-          `error: nightly cleanup step "remove old password reset requests" failed: ` +
+        expect(lines[0]).toMatchObject({
+          level: `error`,
+          msg: `nightly cleanup step "remove old password reset requests" failed: ` +
             `relation "password_reset_requests" does not exist`,
-        )
-        expect(logged[1]).toBe(
-          `warn: outbox row ${OUTBOX_CLEANUP_JOB} (${JOB_AGGREGATE} ${JOB_AGGREGATE_ID}) ` +
+          kind: OUTBOX_CLEANUP_JOB,
+        })
+        await until(() => lines.some((line) => line.level === `warn`))
+        expect(lines.find((line) => line.level === `warn`)).toMatchObject({
+          level: `warn`,
+          msg: `outbox row ${OUTBOX_CLEANUP_JOB} (${JOB_AGGREGATE} ${JOB_AGGREGATE_ID}) ` +
             `failed at publish, attempt 1 of ${JOB_RETRY.maxAttempts}: Error`,
-        )
+          kind: OUTBOX_CLEANUP_JOB,
+        })
         expect(await cleanupRows()).toHaveLength(1)
       },
     )
@@ -740,11 +897,8 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
     await t.step(
       "a cleanup that is given up is logged as abandoned, and the next night's run is still written",
       async () => {
-        const logged: string[] = []
-        const processor = createOutboxProcessor(sql, {
-          ...mailOff(sql),
-          log: (line) => logged.push(line),
-        })
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(sql, mailOff(sql), log)
         await sql`
           UPDATE outbox_events SET attempt_count = ${JOB_RETRY.maxAttempts - 1}
           WHERE event_kind = ${OUTBOX_CLEANUP_JOB}
@@ -754,10 +908,12 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
         const result = await processor.drainOnce()
 
         expect(result).toEqual({ claimed: 1, published: 0, failed: 1 })
-        expect(logged.at(-1)).toBe(
-          `error: outbox row ${OUTBOX_CLEANUP_JOB} (${JOB_AGGREGATE} ${JOB_AGGREGATE_ID}) ` +
+        await until(() => failureLines(lines).length === 1)
+        expect(failureLines(lines)[0]).toMatchObject({
+          level: `error`,
+          msg: `outbox row ${OUTBOX_CLEANUP_JOB} (${JOB_AGGREGATE} ${JOB_AGGREGATE_ID}) ` +
             `abandoned at publish after ${JOB_RETRY.maxAttempts} attempts: Error`,
-        )
+        })
         expect(await cleanupRows()).toEqual([
           {
             attemptCount: JOB_RETRY.maxAttempts,
@@ -837,9 +993,21 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
   })
 })
 
+/** The kinds the bulk lane must claim, listed here so a kind dropped from the registry fails. */
+const BULK_KINDS = [
+  SUBSCRIBER_SEND_ISSUE_JOB,
+  DATA_EXPORT_BUILD_JOB,
+  IMPORT_READ_JOB,
+  IMPORT_COMMIT_JOB,
+  BLOG_SHARE_RESULTS_JOB,
+  BLOG_SHARE_READ_JOB,
+  BLOG_VIDEO_SEND_JOB,
+  OUTBOX_CLEANUP_JOB,
+]
+
 /**
- * Every kind of {@link JOBS} with a handler that records the kind it ran. A slow kind waits for
- * `slow` before it returns, as an image does for `vips`.
+ * Every kind of {@link JOBS} with a handler that records the kind it ran. An image or bulk kind
+ * waits for `slow` before it returns, as an image does for `vips`.
  */
 function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) {
   return JOBS.map((job) =>
@@ -848,7 +1016,9 @@ function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) 
       label: job.label,
       handler: () => async (event) => {
         seen.push(event.eventKind)
-        if (SLOW_JOB_KINDS.includes(event.eventKind)) await slow
+        if (SLOW_JOB_KINDS.includes(event.eventKind) || BULK_KINDS.includes(event.eventKind)) {
+          await slow
+        }
       },
     })
   )
@@ -867,6 +1037,7 @@ function lane(sql: postgres.Sql, jobs: ReturnType<typeof recordingJobs>, index: 
     jobs,
     ...[undefined, undefined, undefined, undefined, undefined] as const,
     ...[undefined, undefined, undefined, undefined, undefined] as const,
+    null,
     OUTBOX_LANES[index],
   )
 }
@@ -874,7 +1045,7 @@ function lane(sql: postgres.Sql, jobs: ReturnType<typeof recordingJobs>, index: 
 Deno.test("the worker's lanes", async (t) => {
   await withSchema(async (sql) => {
     await t.step(
-      "the image lane runs both image jobs, the other lane every other job, none both",
+      "the image lane runs both image jobs, the bulk lane the long jobs, the main lane the rest, none twice",
       async () => {
         const seen = OUTBOX_LANES.map(() => [] as string[])
         // Each lane gets a full table of its own, so one lane cannot hide what the other claims.
@@ -885,10 +1056,41 @@ Deno.test("the worker's lanes", async (t) => {
         }
 
         const images = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
+        const bulk = [...BULK_KINDS].sort()
         expect(seen.map((kinds) => [...kinds].sort())).toEqual([
           images,
-          JOBS.map((job) => job.kind).filter((kind) => !images.includes(kind)).sort(),
+          bulk,
+          JOBS.map((job) => job.kind)
+            .filter((kind) => !images.includes(kind) && !bulk.includes(kind)).sort(),
         ])
+      },
+    )
+
+    await t.step(
+      "a sign-in code queued during a newsletter send is sent while the send runs",
+      async () => {
+        let release = () => {}
+        const slow = new Promise<void>((resolve) => release = resolve)
+        const seen: string[] = []
+        const jobs = recordingJobs(seen, slow)
+        await enqueueJob(sql, SUBSCRIBER_SEND_ISSUE_JOB, uuidV7(), { inMs: 0 })
+        await enqueueJob(sql, SIGN_IN_CODE_MAIL_JOB, uuidV7(), { inMs: 0 })
+        const stop = new AbortController()
+        const runs = OUTBOX_LANES.map((_, index) => lane(sql, jobs, index).run(stop.signal, 20))
+        try {
+          const deadline = Date.now() + 3_000
+          while (seen.length < 2 && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20))
+          }
+          // The send is still blocked, so the code did not wait for it.
+          expect([...seen].sort()).toEqual(
+            [SIGN_IN_CODE_MAIL_JOB, SUBSCRIBER_SEND_ISSUE_JOB].sort(),
+          )
+        } finally {
+          release()
+          stop.abort()
+          await Promise.all(runs)
+        }
       },
     )
 
@@ -905,16 +1107,207 @@ Deno.test("the worker's lanes", async (t) => {
       const runs = OUTBOX_LANES.map((_, index) => lane(sql, jobs, index).run(stop.signal, 20))
       try {
         const deadline = Date.now() + 3_000
-        while (!seen.includes(PASSWORD_RESET_MAIL_JOB) && Date.now() < deadline) {
+        while (seen.length < 2 && Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 20))
         }
-        // The first photo is still being processed, and the other nine wait behind it.
-        expect(seen).toEqual([SLOW_JOB_KINDS[0], PASSWORD_RESET_MAIL_JOB])
+        // The first photo is still being processed, and the other nine wait behind it. The lanes
+        // start side by side, so the order of the two is not fixed.
+        expect([...seen].sort()).toEqual([SLOW_JOB_KINDS[0], PASSWORD_RESET_MAIL_JOB].sort())
       } finally {
         release()
         stop.abort()
         await Promise.all(runs)
       }
     })
+  })
+})
+
+/** A job's row, as the worker reads its request id and address. */
+function jobRow(sql: postgres.Sql, id: string) {
+  return sql`SELECT request_id, client_ip FROM outbox_events WHERE id = ${id}`
+}
+
+Deno.test("a job records the request that queued it, and never its client address", async (t) => {
+  await withSchema(async (sql) => {
+    const requestId = uuidV7()
+    const aboutId = uuidV7()
+    try {
+      await t.step("with no source installed the row has no request id", async () => {
+        const id = await enqueueJob(sql, `request.test`, aboutId, { inMs: 0 })
+        expect(await jobRow(sql, id)).toEqual([{ requestId: null, clientIp: null }])
+      })
+
+      traceJobsFrom(() => requestId)
+
+      await t.step("a job queued in a request records its id and no address", async () => {
+        const id = await enqueueJob(sql, `request.test`, uuidV7(), { inMs: 0 })
+        expect(await jobRow(sql, id)).toEqual([{ requestId, clientIp: null }])
+      })
+
+      await t.step("an explicit trace wins and keeps its address", async () => {
+        const trace = { requestId: uuidV7(), ip: "192.0.2.9" }
+        const id = await enqueueJob(sql, `request.test`, uuidV7(), { inMs: 0 }, trace)
+        expect(await jobRow(sql, id)).toEqual([{ requestId: trace.requestId, clientIp: trace.ip }])
+      })
+
+      await t.step("a job queued in a rolled back transaction leaves no row", async () => {
+        const rolledBack = uuidV7()
+        await expect(sql.begin(async (tx) => {
+          await enqueueJob(tx, `request.test`, rolledBack, { inMs: 0 })
+          throw new Error(`refused`)
+        })).rejects.toThrow(`refused`)
+        expect(await sql`SELECT 1 FROM outbox_events WHERE aggregate_id = ${rolledBack}`)
+          .toHaveLength(0)
+      })
+
+      await t.step("outside a request the source gives none and the row has no id", async () => {
+        traceJobsFrom(() => undefined)
+        const id = await enqueueJob(sql, `request.test`, uuidV7(), { inMs: 0 })
+        expect(await jobRow(sql, id)).toEqual([{ requestId: null, clientIp: null }])
+      })
+
+      await t.step("a source that throws never fails the enqueue", async () => {
+        traceJobsFrom(() => {
+          throw new Error(`no request`)
+        })
+        const id = await enqueueJob(sql, `request.test`, uuidV7(), { inMs: 0 })
+        expect(await jobRow(sql, id)).toEqual([{ requestId: null, clientIp: null }])
+      })
+    } finally {
+      traceJobsFrom(() => undefined)
+    }
+  })
+})
+
+Deno.test("the worker's lines for a job carry its job id, kind and request id", async (t) => {
+  await withSchema(async (sql) => {
+    const requestId = uuidV7()
+    const ok = defineJob({
+      kind: `log.test-ok`,
+      label: `Log test`,
+      handler: (deps) => () => {
+        deps.log.info(`ran`)
+        return Promise.resolve()
+      },
+    })
+    const bad = defineJob({
+      kind: `log.test-bad`,
+      label: `Log test failing`,
+      handler: () => () => Promise.reject(new Error(`broken`)),
+    })
+    const talking = defineJob({
+      kind: `log.test-talking`,
+      label: `Log test talking`,
+      handler: (deps) => () => {
+        for (const line of [`error: x`, `warn: y`, `warning: z`, `Sent w`]) deps.mail.log(line)
+        return Promise.resolve()
+      },
+    })
+    const queue = async (kind: string, from: string | undefined) => {
+      traceJobsFrom(() => from)
+      return await enqueueJob(sql, kind, uuidV7(), { inMs: 0 })
+    }
+    try {
+      await t.step(
+        "a job's mail.log lines are logged at the level their prefix names, with the request id, job id and kind",
+        async () => {
+          const { lines, log } = capturingLogger()
+          const id = await queue(talking.kind, requestId)
+          await loggingProcessor(sql, mailOff(sql), log, [talking]).drainOnce()
+          const fields = { requestId, jobId: id, kind: talking.kind }
+          expect(lines).toEqual([
+            expect.objectContaining({ level: `error`, msg: `x`, ...fields }),
+            expect.objectContaining({ level: `warn`, msg: `y`, ...fields }),
+            expect.objectContaining({ level: `warn`, msg: `z`, ...fields }),
+            expect.objectContaining({ level: `info`, msg: `Sent w`, ...fields }),
+          ])
+        },
+      )
+
+      await t.step(
+        "a job no request queued logs its mail.log lines without a request id",
+        async () => {
+          const { lines, log } = capturingLogger()
+          const id = await queue(talking.kind, undefined)
+          await loggingProcessor(sql, mailOff(sql), log, [talking]).drainOnce()
+          expect(lines).toHaveLength(4)
+          expect(lines[3]).toMatchObject({ level: `info`, msg: `Sent w`, jobId: id })
+          expect(lines.flatMap((line) => Object.keys(line))).not.toContain(`requestId`)
+        },
+      )
+
+      await t.step("a job from a request logs its request id, job id and kind", async () => {
+        const { lines, log } = capturingLogger()
+        const id = await queue(ok.kind, requestId)
+        await loggingProcessor(sql, mailOff(sql), log, [ok, bad]).drainOnce()
+        expect(lines).toEqual([
+          expect.objectContaining({ msg: `ran`, requestId, jobId: id, kind: ok.kind }),
+        ])
+      })
+
+      await t.step("a job from no request logs no request id key", async () => {
+        const { lines, log } = capturingLogger()
+        const id = await queue(ok.kind, undefined)
+        await loggingProcessor(sql, mailOff(sql), log, [ok, bad]).drainOnce()
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toMatchObject({ msg: `ran`, jobId: id, kind: ok.kind })
+        expect(Object.keys(lines[0])).not.toContain(`requestId`)
+      })
+
+      await t.step("a failed attempt carries the request id, job id and kind", async () => {
+        const { lines, log } = capturingLogger()
+        const id = await queue(bad.kind, requestId)
+        await loggingProcessor(sql, mailOff(sql), log, [ok, bad]).drainOnce()
+        await until(() => lines.length === 1)
+        expect(lines[0]).toMatchObject({ level: `warn`, requestId, jobId: id, kind: bad.kind })
+        expect(JSON.stringify(lines)).not.toContain(`broken`)
+      })
+    } finally {
+      traceJobsFrom(() => undefined)
+    }
+  })
+})
+
+Deno.test("the worker hands every job the settings it was given, and the defaults when left out", async () => {
+  await withSchema(async (sql) => {
+    const seen: Pick<JobDeps, `notes` | `telegram` | `push`>[] = []
+    const job = defineJob({
+      kind: `reports.daily`,
+      label: `Daily report`,
+      handler: ({ notes, telegram, push }) => () => {
+        seen.push({ notes, telegram, push })
+        return Promise.resolve()
+      },
+    })
+    const client = {
+      sendMessage: () => Promise.resolve({ ok: true as const, value: {} }),
+    } as unknown as NonNullable<JobDeps[`telegram`]>
+    const push = { send: () => Promise.reject(new Error(`unused`)) }
+    const run = async (processor: ReturnType<typeof createOutboxProcessor>) => {
+      await enqueueJob(sql, job.kind, uuidV7(), { inMs: 0 })
+      await processor.drainOnce()
+    }
+
+    await run(createOutboxProcessor(sql, mailOff(sql), null, null, 0, true, null, [job]))
+    await run(
+      createOutboxProcessor(
+        sql,
+        mailOff(sql),
+        null,
+        null,
+        0,
+        true,
+        null,
+        [job],
+        ...[null, client, null, null, null, undefined, null, undefined, undefined] as const,
+        NOTES_OFF,
+        push,
+      ),
+    )
+
+    expect(seen).toEqual([
+      { notes: NOTES_ON, telegram: null, push: null },
+      { notes: NOTES_OFF, telegram: client, push },
+    ])
   })
 })

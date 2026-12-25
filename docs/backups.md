@@ -1,7 +1,5 @@
 # Backups
 
-> Also on the website: [seedsaas.com/docs/backups](https://seedsaas.com/docs/backups).
-
 How to turn on the daily backup of the database, the web push keys and the file store, and what to
 do when it fails. If you back up with a tool of your own instead, read
 [Using your own backup tool](#using-your-own-backup-tool) for what it must save.
@@ -70,7 +68,8 @@ that project's snapshots only.
 ## When the backup is unhealthy
 
 `docker ps` shows the container as unhealthy when the last complete backup is more than two days
-old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news to ntfy.
+old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news to ntfy, and
+`BackupNeverSucceeded` does for a backup that has never completed.
 
 1. Read why the run failed:
 
@@ -119,7 +118,7 @@ the app's directory. `<db>` is `DB_NAME` from the env file. Your tool must save:
    ```
 
    Let your tool save `db.dump`. It holds every user's data, so only its owner may read it.
-   Do not copy `.volumes/postgres18` while the database runs: the files change under the copy, and
+   Do not copy `.volumes/postgres19` while the database runs: the files change under the copy, and
    it may not start again.
 2. **The web push keys**, `infra/configs/vapid.json`. They exist on the server only. Without them,
    every push subscription stops working.
@@ -139,8 +138,8 @@ Rehearse a restore once, as
 [Restore from a backup](restore.md#from-a-copy-made-by-another-tool) says, so you know your copy
 can be read before you need it.
 
-The `BackupMissing` alert watches the bundled container only. Give your own tool an alert of its
-own, or a failed backup goes unnoticed.
+The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your
+own tool an alert of its own, or a failed backup goes unnoticed.
 
 ## Next
 

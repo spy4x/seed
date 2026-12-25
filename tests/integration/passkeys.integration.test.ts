@@ -15,6 +15,7 @@ import {
   METHOD_IS_LAST,
   METHOD_NOT_FOUND,
 } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import {
   createPasskeyRoute,
   PASSKEY_ALREADY_YOURS,
@@ -25,19 +26,25 @@ import {
   PASSKEY_UNKNOWN,
 } from "../../apps/api/routes/auth-passkeys.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
+import {
+  type AndroidApp,
+  apkKeyHashOrigin,
+  passkeyOrigins,
+} from "../../apps/api/services/android-app.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { SoftPasskey } from "./soft-authenticator.ts"
 import { apiError } from "../../apps/api/_testing/api-error.ts"
 import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { blockAfterFirstCheck } from "./late-block.ts"
 
 /**
- * Passkeys (#222) through the real routes and sign-in against a real Postgres: adding one, signing
+ * Passkeys through the real routes and sign-in against a real Postgres: adding one, signing
  * in with it, renaming and removing it, and the refusals around each. The passkeys are made in
  * software (`soft-authenticator.ts`), so every check of `@spy4x/server/webauthn` runs. The KV is a
  * map whose `take` gets and deletes in one step, as Valkey's does.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -70,14 +77,10 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-/**
- * A KV whose `take` returns and deletes in one step. Expiry is left to the challenge itself.
- * `keys` lists what it holds, so a test can see under which name a challenge waits.
- */
-function memoryKv(): OAuthFlowKv & { keys(): string[] } {
+/** A KV whose `take` returns and deletes in one step. Expiry is left to the challenge itself. */
+function memoryKv(): OAuthFlowKv {
   const values = new Map<string, string>()
   return {
-    keys: () => [...values.keys()],
     set: (key, value) => (values.set(key, value), Promise.resolve()),
     take: (key) => {
       const value = values.get(key) ?? null
@@ -89,8 +92,11 @@ function memoryKv(): OAuthFlowKv & { keys(): string[] } {
 
 const pass = (_c: unknown, next: () => Promise<void>) => next()
 
-/** The real passkey and sign-in method routes over `sql`, with the password routes beside them. */
-function buildApp(sql: postgres.Sql) {
+/**
+ * The real passkey and sign-in method routes over `sql`, with the password routes beside them.
+ * `android` is the Android app whose WebView may sign in too, as `ANDROID_*` would set it.
+ */
+function buildApp(sql: postgres.Sql, android: AndroidApp | null = null) {
   const logged: string[] = []
   const db = new AppDbBase({ sql })
   const url = new URL(ORIGIN)
@@ -103,7 +109,7 @@ function buildApp(sql: postgres.Sql) {
     sessionMinutes: 60,
     totpIssuer: "example.test",
     passkeys: {
-      rp: { id: url.hostname, name: "Example", origins: [url.origin] },
+      rp: { id: url.hostname, name: "Example", origins: passkeyOrigins(ORIGIN, android) },
       kv,
       log: (message) => void logged.push(message),
     },
@@ -122,6 +128,7 @@ function buildApp(sql: postgres.Sql) {
       rateLimits,
       origin: ORIGIN,
       logError: (message) => void logged.push(message),
+      appHandOff: memoryAppHandOff(),
     }),
   )
   app.post("/guest", async (c) => {
@@ -138,7 +145,7 @@ function buildApp(sql: postgres.Sql) {
     const result = await signIn.signIn(c, email, PASSWORD)
     return result ? c.json(result.user) : c.json({ error: "refused" }, 401)
   })
-  return { app, db, sql, logged, kv }
+  return { app, db, sql, logged }
 }
 
 type App = ReturnType<typeof buildApp>
@@ -250,6 +257,48 @@ Deno.test("a person adds a passkey, named after the browser, and signs in with i
       [AuthAuditEventType.SIGN_IN_METHOD_LINKED, "passkey name=Firefox on Linux"],
       [AuthAuditEventType.SIGNED_IN, "passkey name=Firefox on Linux"],
     ]))
+  })
+})
+
+/** The Android app's release key and the debug key, as `ANDROID_CERT_FINGERPRINTS` names them. */
+const RELEASE_KEY =
+  "32:A2:FC:74:D7:31:10:58:59:E5:A8:5D:F1:6D:95:F1:02:D8:5B:22:09:9B:80:64:C5:D8:91:5C:61:DA:D1:E0"
+const OTHER_KEY =
+  "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
+
+Deno.test("a passkey made on the web signs in inside the Android app signed with a listed key", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { id: "com.example.app", fingerprints: [RELEASE_KEY] })
+    const { id, visitor } = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(visitor, passkey)).status).toBe(201)
+
+    const phone = browser(app)
+    const options = await phone.post("/auth/passkeys/sign-in/options")
+    const assertion = await passkey.get(await options.json(), apkKeyHashOrigin(RELEASE_KEY))
+    const signedIn = await phone.post("/auth/passkeys/sign-in", assertion)
+
+    expect(signedIn.status).toBe(200)
+    expect((await signedIn.json()).id).toBe(id)
+  })
+})
+
+Deno.test("an app signed with a key that is not listed cannot sign in with the passkey", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { id: "com.example.app", fingerprints: [RELEASE_KEY] })
+    const { visitor } = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(visitor, passkey)).status).toBe(201)
+
+    const phone = browser(app)
+    const options = await phone.post("/auth/passkeys/sign-in/options")
+    const assertion = await passkey.get(await options.json(), apkKeyHashOrigin(OTHER_KEY))
+    const refused = await phone.post("/auth/passkeys/sign-in", assertion)
+
+    expect(refused.status).toBe(400)
+    expect(await apiError(refused)).toMatchObject({ message: PASSKEY_REFUSED })
+    expect((await phone.get("/auth/methods")).status).toBe(401)
+    expect(app.logged.join("\n")).toContain("wrong_origin")
   })
 })
 
@@ -574,29 +623,60 @@ Deno.test("only the session that asked to add a passkey can finish adding it", a
   })
 })
 
-Deno.test("each ceremony keeps its challenge under its own name, the add and confirm ones under the session", async () => {
+Deno.test("a sign-in challenge answers only in the browser that asked, a confirm one only in its session", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
     const ada = await passwordAccount(app, "ada@example.com")
     const passkey = new SoftPasskey(ORIGIN)
     expect((await addPasskey(ada.visitor, passkey)).status).toBe(201)
-    const waiting = (prefix: string) => app.kv.keys().filter((key) => key.startsWith(prefix))
+    const refused = async (response: Response) => {
+      expect(response.status).toBe(400)
+      expect(await apiError(response)).toMatchObject({ message: PASSKEY_REFUSED })
+    }
 
-    await browser(app).post("/auth/passkeys/sign-in/options")
-    expect(waiting("passkey:sign-in:")).toHaveLength(1)
-    expect(waiting("passkey:sign-in:")[0]).toMatch(/^passkey:sign-in:[^:]+$/)
-    await ada.visitor.post("/auth/passkeys/confirm/options")
-    expect(waiting("passkey:confirm:")).toHaveLength(1)
-    expect(waiting("passkey:confirm:")[0]).toMatch(/^passkey:confirm:[^:]+:[^:]+$/)
-    await ada.visitor.post("/auth/passkeys/add/options", { password: PASSWORD })
-    expect(waiting("passkey:add:")).toHaveLength(1)
-    expect(waiting("passkey:add:")[0]).toMatch(/^passkey:add:[^:]+:[^:]+$/)
-    // A confirm challenge does not open the signed-out sign-in.
+    // Two tabs of one browser ask in turn; the first tab's challenge still answers there only.
+    const laptop = browser(app)
+    const firstTab = await laptop.post("/auth/passkeys/sign-in/options")
+    const assertion = await passkey.get(await firstTab.json())
+    expect((await laptop.post("/auth/passkeys/sign-in/options")).status).toBe(200)
+    const phone = browser(app)
+    expect((await phone.post("/auth/passkeys/sign-in/options")).status).toBe(200)
+    await refused(await phone.post("/auth/passkeys/sign-in", assertion))
+    await refused(await browser(app).post("/auth/passkeys/sign-in", assertion))
+    const value = laptop.cookies.get("passkey_sign_in")!
+    const forged = browser(app)
+    forged.cookies.set("passkey_sign_in", `${value[0] === "A" ? "B" : "A"}${value.slice(1)}`)
+    await refused(await forged.post("/auth/passkeys/sign-in", assertion))
+    const signedIn = await laptop.post("/auth/passkeys/sign-in", assertion)
+    expect(signedIn.status).toBe(200)
+    expect((await signedIn.json()).id).toBe(ada.id)
+
+    // A confirm challenge answers neither in another session of the person nor signed out.
     const confirmOptions = await ada.visitor.post("/auth/passkeys/confirm/options")
-    const assertion = await passkey.get(await confirmOptions.json())
-    const crossed = await browser(app).post("/auth/passkeys/sign-in", assertion)
-    expect(crossed.status).toBe(400)
-    expect(await apiError(crossed)).toMatchObject({ message: PASSKEY_REFUSED })
+    const confirmation = await passkey.get(await confirmOptions.json())
+    await refused(await laptop.post("/auth/passkeys/confirm", confirmation))
+    await refused(await phone.post("/auth/passkeys/sign-in", confirmation))
+    expect((await ada.visitor.post("/auth/passkeys/confirm", confirmation)).status).toBe(200)
+  })
+})
+
+Deno.test("a block that commits after a passkey sign-in's early check still refuses it, with no session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(ada.visitor, passkey)).status).toBe(201)
+    const sessions = () => sql`SELECT id FROM auth_sessions WHERE user_id = ${ada.id}`
+    const before = await sessions()
+    blockAfterFirstCheck(app.db, sql)
+
+    const laptop = browser(app)
+    const refused = await passkeySignIn(laptop, passkey)
+    expect(refused.status).toBe(400)
+    expect(await apiError(refused)).toMatchObject({ message: PASSKEY_REFUSED })
+    expect(await sql`SELECT 1 FROM users WHERE id = ${ada.id} AND blocked_at IS NOT NULL`)
+      .toHaveLength(1)
+    expect(await sessions()).toEqual(before)
   })
 })
 
@@ -627,6 +707,20 @@ Deno.test("an added passkey stores that it is backup eligible", async () => {
     const { keyId } = await (await addPasskey(ada.visitor, new SoftPasskey(ORIGIN))).json()
 
     expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: true })
+  })
+})
+
+Deno.test("an added device-bound passkey stores that it is not backup eligible and signs in", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    passkey.synced = false
+    const { keyId } = await (await addPasskey(ada.visitor, passkey)).json()
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: false, backedUp: false })
+
+    expect((await passkeySignIn(browser(app), passkey)).status).toBe(200)
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: false, backedUp: false })
   })
 })
 

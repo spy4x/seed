@@ -12,7 +12,7 @@ tldr:
 topic: Questions
 intro: "The Next.js SaaS Starter is a clean, small base, and its own README says it is meant for learning. Here is what it leaves out, and which starter to take when you need those parts built."
 relatedFeature: sign-in
-cover: covers/nextjs-saas-starter-alternatives.webp
+cover: covers/nextjs-saas-starter-alternatives.svg
 coverAlt: "A small wooden frame around a single seedling, in front of a finished glass greenhouse full of violet plants."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -83,6 +83,10 @@ Sources: [Next.js SaaS Starter](https://github.com/nextjs/saas-starter),
 [Supastarter](https://supastarter.dev/) and Seed's own [README](https://github.com/spy4x/seed).
 Makerkit's prices are its discounted ones; the list prices are $349 and $649. "Not checked" means I
 did not find it on the pages I read, not that the product lacks it.
+
+The [full comparison table](/compare) puts six starters side by side, the Next.js SaaS Starter
+among them. [The best open-source SaaS boilerplates](/blog/best-open-source-saas-boilerplates)
+checks ten free kits, in every stack, for which are still maintained.
 
 ## Which alternative should I pick?
 

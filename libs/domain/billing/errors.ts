@@ -1,5 +1,5 @@
 import { canManageBilling, canRead, type GroupRole } from "@domain/groups"
-import { type Entitlements, type FeatureKey, type LimitKey, UNLIMITED } from "./+lib.ts"
+import { type Entitlements, type FeatureKey, type LimitKey, UNLIMITED } from "./plans.ts"
 
 /**
  * Billing and plan errors, entitlement assertions and billing role checks.
@@ -18,6 +18,7 @@ export type BillingErrorCode =
   | "PROVIDER_ERROR"
   | "ROLE_INSUFFICIENT"
   | "UNKNOWN_PLAN"
+  | "UNKNOWN_PRODUCT"
 
 export class BillingError extends Error {
   constructor(

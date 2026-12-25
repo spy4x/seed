@@ -19,7 +19,8 @@ screens were redesigned against these rules in October 2026.
    in both modes, never a one-field dialog for create and another form for edit. Notes and groups
    are the examples ([aggregates.md](../aggregates.md), step 6). An entity that is never edited
    gets a create-only page at the same kind of address: an API token at `/tokens/new`, an
-   invitation at `/groups/:groupId/invitations/new`. Creating something is never a dialog. Any
+   app's credentials at `/apps/new`, an invitation at `/groups/:groupId/invitations/new`. Creating
+   something is never a dialog. Any
    other form is closed until the person presses the button for it: a `Modal` for a short form
    (change password), or `InlineEdit` for one value. A name is two fields, so the profile edits it
    in a `Modal`.
@@ -48,8 +49,8 @@ screens were redesigned against these rules in October 2026.
 7. **One page header on every signed-in page** (`PageHeader` from `@spy4x/preact-ui/page-header`): the page
    title (h1) on the left; the primary action and, if needed, one overflow `Dropdown` ("More
    actions", a three-dots icon button with that accessible name) on the right. On a phone the title
-   stays on one line, truncating if it must, and the actions stay beside it as icon buttons with
-   accessible names — never stacked awkwardly under a two-line title. The signed-out screens
+   takes at most two lines, and the actions keep their labels beside it, moving together to a row
+   of their own when they would leave a long title too little room. The signed-out screens
    (sign-in, sign-up, password reset, the newsletter) are a centred card with the `h1` inside its
    header instead.
 8. **Mobile first.** Design the 375 px layout first; touch targets at least 44 px; nothing scrolls
@@ -65,7 +66,7 @@ screens were redesigned against these rules in October 2026.
     its `PageHeader`. `AppFrame` and `AdminShell` are thin wrappers over the library's `AppShell`;
     no app draws `RailShell` itself (`tests/ui-boundary.test.ts`). From `md` the frame is a 72 px
     rail of 48 px icon cells, each named by a tooltip on hover and focus, which adds the cell's
-    `g` keys while they work ("Notes (G N)"), and the page's column is
+    `g` keys while they work ("Notes (G then N)"), and the page's column is
     centred in the rest of the window. The rail's top is the group switcher: a 40 px tile with the
     current group's mark or initial in a `RailCell`, with the rail's own tooltip (the group and the
     person's role) and focus ring, opening a short menu of checked items (`DropdownItem checked`)
@@ -78,12 +79,13 @@ screens were redesigned against these rules in October 2026.
     a neutral "Admin" badge under the operator's avatar says where the operator is, and its tables
     use the wide column.
 12. **The rail's middle holds the daily destinations,** at most four so the phone bar keeps its
-    last slot: Overview, Notes, Activity, Groups. Overview opens the selected group's overview.
+    last slot: Overview, Notes (Tags with the notes off), Activity, Groups. Overview opens the
+    selected group's overview.
     Activity is the selected group's log and is left out when there is no selected group or the
-    person may not read its log. Notes is left out when the product turns the notes off
-    (`SPA_NOTES=false`). The profile opens from the account menu's name and address only. When
-    notes are on, Tags lives in the account menu, in Notes' "More actions", on `g t` and in the
-    search palette.
+    person may not read its log. When the product turns the notes off (`SPA_NOTES=false`), Tags
+    takes Notes' place in the rail and leaves the account menu. The profile opens from the account
+    menu's name and address only. When notes are on, Tags lives in the account menu, in Notes'
+    "More actions", on `g t` and in the search palette.
     Below `md` the rail becomes a tab bar; its last tab is "Account" ("Admin" in the admin), the
     avatar with the unread count, opening a sheet with the groups, the destinations that did not
     fit, Notifications and the account, every row at least 44 px tall. Because the switcher is in
@@ -109,12 +111,16 @@ a width of their own.
   a meta line `text-sm text-muted` under it holds the time, tags and author. Row actions go in a
   per-row menu at the right. From `sm` the time may move to the right of the title.
 - **Settings:** `SettingGroup` + `SettingList` + `SettingRow`, one treatment per page.
-- **Chips** (a tag filter): `ToggleChips`, at least 44 px tall on a phone. A row of chips scrolls
-  sideways on a phone (`overflow-x-auto`, `flex-nowrap`) rather than wrapping into many lines.
+- **Filters:** a new list's search, filters and sort go in one `FilterBar` above it, as on notes
+  and most admin lists. The admin jobs, group files and audit lists still search with their own
+  `ScreenForm`.
+- **Chips** (choosing one or more values in a form or a view switch, such as a note's tags):
+  `ToggleChips`, at least 44 px tall on a phone. A row of chips scrolls sideways on a phone
+  (`overflow-x-auto`, `flex-nowrap`) rather than wrapping into many lines.
 - **Empty states:** `EmptyState` inside the section's own `Card`, never a dashed box beside solid
   cards: one sentence on what goes here and one primary action.
-- **Links inside rows** look like links (`text-accent underline-offset-2 hover:underline`), or the
-  whole row is the link.
+- **Links inside rows** take the link style of preact-components' `docs/design-language.md`
+  ("Colour, apart from the brand hue"), or the whole row is the link.
 - **Primary buttons** are `w-full sm:w-auto` and sit at the right of a form's footer from `sm`.
 
 ## Build

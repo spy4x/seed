@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { Dropdown, DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Field } from "@spy4x/preact-ui/field"
-import { Input } from "@spy4x/preact-ui/input"
+import { Input, Textarea } from "@spy4x/preact-ui/input"
 import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -16,6 +16,7 @@ import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import {
   CATALOG_SLUG_MAX_LENGTH,
   CATALOG_SOURCE_NAME_MAX_LENGTH,
+  CATALOG_SOURCE_TONE_MAX_LENGTH,
   type CatalogLinkSource,
 } from "@domain/catalog"
 import { ADMIN_CATALOG_PATHS, catalogFieldId, type CatalogFormErrors } from "./admin-catalog.tsx"
@@ -231,6 +232,8 @@ export interface CatalogSourceDraft {
   slug: string
   /** Whether the operator typed the slug; until then it follows the name. */
   slugEdited: boolean
+  /** The note a written post for this source follows; empty for none. */
+  tone: string
 }
 
 export interface AdminCatalogSourceEditorScreenProps {
@@ -259,7 +262,7 @@ export function AdminCatalogSourceEditorScreen(
   const back = { href: ADMIN_CATALOG_PATHS.sources, label: t.t(`AdminCatalogSource.back`) }
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const first = [`name`, `slug`].find((field) => errors[field])
+    const first = [`name`, `slug`, `tone`].find((field) => errors[field])
     if (first) root.current?.querySelector<HTMLElement>(`#${catalogFieldId(first)}`)?.focus()
   }, [errors])
 
@@ -341,6 +344,22 @@ export function AdminCatalogSourceEditorScreen(
                 onInput={(event) =>
                   props.onChange({ ...value, slug: event.currentTarget.value, slugEdited: true })}
                 required
+              />
+            </Field>
+            <Field
+              id={catalogFieldId(`tone`)}
+              label={t.t(`AdminCatalogSource.tone`)}
+              hint={t.t(`AdminCatalogSource.toneHint`)}
+              error={errors.tone}
+            >
+              <Textarea
+                name="tone"
+                data-e2e="catalog-source-tone"
+                dir="auto"
+                rows={3}
+                maxLength={CATALOG_SOURCE_TONE_MAX_LENGTH}
+                value={value.tone}
+                onInput={(event) => props.onChange({ ...value, tone: event.currentTarget.value })}
               />
             </Field>
             {source && source.linkCount > 0 && (

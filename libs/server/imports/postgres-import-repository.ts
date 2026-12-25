@@ -5,6 +5,8 @@ import {
   assertCanSeeImport,
   IMPORT_EVENTS,
   IMPORT_LIST_MAX,
+  IMPORT_PENDING_BYTES_MAX,
+  IMPORT_PENDING_MAX,
   type ImportChoices,
   ImportError,
   type ImportMapping,
@@ -77,7 +79,7 @@ export interface ImportCreateInput {
  * The columns {@link ImportRow} names. The JSON columns are read as text: the pool's camel-case
  * transform would rename the keys inside them, and a field key is the kind's, not ours.
  */
-function columns(sql: postgres.Sql) {
+function columns(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     imports.id, imports.group_id AS "groupId", imports.kind, imports.status,
     imports.user_id AS "userId", imports.file_name AS "fileName", imports.file_size AS "fileSize",
@@ -220,6 +222,25 @@ export class PostgresImportRepository {
   ): Promise<ImportSummary> {
     return await this.sql.begin(async (tx) => {
       const role = assertMayAct(await lockRole(tx, input.groupId, actorId), kind, actorId, actorId)
+      // The group row is locked, so uploads to one group count one after the other.
+      const [waiting] = await tx<{ count: number; bytes: number }[]>`
+        SELECT count(*)::int AS count, coalesce(sum(file_size), 0)::int AS bytes
+        FROM imports WHERE group_id = ${input.groupId} AND file IS NOT NULL
+      `
+      if (waiting.count >= IMPORT_PENDING_MAX) {
+        throw new ImportError(
+          "UPLOADS_PENDING",
+          `This group already has ${IMPORT_PENDING_MAX} imports waiting. Finish or cancel one first.`,
+        )
+      }
+      if (waiting.bytes + input.file.byteLength > IMPORT_PENDING_BYTES_MAX) {
+        throw new ImportError(
+          "UPLOADS_PENDING",
+          `The group's waiting imports would pass ${
+            IMPORT_PENDING_BYTES_MAX / 1024 / 1024
+          } MiB. Finish or cancel one first.`,
+        )
+      }
       if (input.options !== undefined && !kind.readOptions) throw noOptions(kind)
       const options = kind.readOptions
         ? await kind.readOptions(tx, input.options ?? {}, { groupId: input.groupId, actorId, role })
@@ -391,6 +412,22 @@ export class PostgresImportRepository {
         RETURNING ${columns(tx)}
       `
       return toSummary(updated, this.kinds)
+    })
+  }
+
+  /**
+   * Deletes a read but unsaved import (`READY` or `NEEDS_INPUT`) with its file, in one transaction,
+   * for those who may save it; its `import_records` go by cascade (there are none before a save).
+   * Cancelling again finds no import.
+   */
+  async cancel(groupId: string, id: string, actorId: number): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      const { row } = await this.lockVisible(tx, groupId, id, actorId)
+      if (row.status !== ImportStatus.READY && row.status !== ImportStatus.NEEDS_INPUT) {
+        throw notReady(row.status)
+      }
+      await announceImport(tx, groupId, actorId, IMPORT_EVENTS.cancelled)
+      await tx`DELETE FROM imports WHERE id = ${id} AND group_id = ${groupId}`
     })
   }
 

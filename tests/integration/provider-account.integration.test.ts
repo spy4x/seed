@@ -16,6 +16,7 @@ import type { EmailSender } from "@spy4x/email/sender"
 import type { EmailMessage } from "@spy4x/email/message"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
@@ -23,6 +24,7 @@ import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
 import { createEmailCodeFailures } from "../../apps/api/services/email-code-failures.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
 import { createOAuthRoute, METHOD_IS_LAST } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../apps/api/routes/auth-answers.ts"
 import { EMAIL_ALREADY_CARRIED } from "../../apps/api/routes/auth-email-change.ts"
 import {
@@ -46,12 +48,12 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * What an account made with Google can do without a password (#384): delete itself, set a first
+ * What an account made with Google can do without a password: delete itself, set a first
  * password and change its address, each confirmed by a sign-in with the provider a moment ago.
  * The real routes and sign-in run against a real Postgres; the provider is a fake `fetch` that
  * answers from a table, and any other request fails the test.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -163,6 +165,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
       rateLimits: { strictByIp: pass, strictByUser: pass, normal: pass },
       origin: ORIGIN,
       logError: () => {},
+      appHandOff: memoryAppHandOff(),
     }),
   )
   app.route(
@@ -170,6 +173,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards,
       rateLimits: createAuthRateLimits({
         windowMs: 60_000,
@@ -528,7 +532,7 @@ Deno.test("an address the account left opens it no more, also after a first pass
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key lost the first address at the first move (#403).
+    // The Google key lost the first address at the first move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@third.example"],
@@ -551,7 +555,7 @@ Deno.test("a first password takes the address off the code key that held it", as
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key gave up the old address at the move (#403).
+    // The Google key gave up the old address at the move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@new.example"],

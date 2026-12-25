@@ -1,6 +1,8 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
+import { FakeTime } from "@std/testing/time"
 import { StorageError } from "@spy4x/server/storage"
+import { TELEGRAM_VIDEO_MAX } from "../blog/blog-video-telegram.ts"
 import {
   createFileStore,
   createServerFiles,
@@ -12,6 +14,9 @@ import {
   FILES_OFF_STORE,
   FilesOffError,
   type ObjectStore,
+  s3ServerFiles,
+  SERVER_MULTIPART_BYTES,
+  SERVER_TRANSFER_TIMEOUT_MS,
   STAGING_PREFIX,
 } from "./files.ts"
 
@@ -386,6 +391,7 @@ Deno.test("the store of a server with files off refuses every call with FilesOff
     ],
     [`delete`, () => FILES_OFF_STORE.delete(`a`)],
     [`read`, () => FILES_OFF_STORE.read(`a`)],
+    [`readRange`, () => FILES_OFF_STORE.readRange(`a`, () => null)],
     [`isReachable`, () => FILES_OFF_STORE.isReachable()],
     [`put`, () => FILES_OFF_STORE.put(`a`, new Uint8Array([1]))],
     [`putStream`, () => FILES_OFF_STORE.putStream!(`a`, async () => {})],
@@ -469,6 +475,46 @@ function fakeServerStore(options: { failPart?: number; networkErrorPart?: number
   return { store, fetcher, objects, parts, calls }
 }
 
+Deno.test("readRange reads only the range the caller picks from the size, clamped to the object", async () => {
+  const objects = new Map([[`v.mp4`, { bytes: Uint8Array.from({ length: 10 }, (_, i) => i) }]])
+  const fake = fakeStore(objects)
+  const files = createServerFiles(fake.store as never, `app-files`)
+
+  const seen: number[] = []
+  const answer = await files.readRange(`v.mp4`, (size) => (seen.push(size), { start: 7, end: 99 }))
+
+  expect(seen).toEqual([10])
+  expect(answer).toEqual({
+    size: 10,
+    range: { start: 7, end: 9 },
+    bytes: new Uint8Array([7, 8, 9]),
+  })
+  expect(fake.calls.map((call) => call.method)).toEqual([`head`, `getRange`])
+  expect(fake.calls[1].args).toEqual([`app-files`, `v.mp4`, 7, 9])
+})
+
+Deno.test("readRange answers null for a missing object and reads nothing when no range is picked", async () => {
+  const objects = new Map([
+    [`empty`, { bytes: new Uint8Array() }],
+    [`v.mp4`, { bytes: new Uint8Array([1, 2]) }],
+  ])
+  const fake = fakeStore(objects)
+  const files = createServerFiles(fake.store as never, `app-files`)
+
+  expect(await files.readRange(`gone`, () => ({ start: 0, end: 0 }))).toBeNull()
+  expect(await files.readRange(`empty`, () => ({ start: 0, end: 0 }))).toEqual({
+    size: 0,
+    range: null,
+    bytes: new Uint8Array(),
+  })
+  expect(await files.readRange(`v.mp4`, () => null)).toEqual({
+    size: 2,
+    range: null,
+    bytes: new Uint8Array(),
+  })
+  expect(fake.calls.map((call) => call.method)).toEqual([`head`, `head`, `head`])
+})
+
 Deno.test("putStream uses a single upload when the stream fits inside one part (#1604)", async () => {
   const fake = fakeServerStore()
   const files = createServerFiles(fake.store, `app-files`, {
@@ -527,5 +573,125 @@ Deno.test("putStream aborts the multipart upload on failure without leaking the 
     expect(error!.message).not.toContain(`secret123`)
     expect(fake.calls).toContain(`abort:data-exports/bad.zip`)
     expect(fake.objects.size).toBe(0)
+  }
+})
+
+/** A store that logs `<name>:<method>` for every call into `log`. */
+function taggedStore(name: string, log: string[]) {
+  const note = <T>(method: string, value: T) => () => (log.push(`${name}:${method}`), value)
+  return {
+    upload: () => Promise.resolve(note(`upload`, undefined)()),
+    delete: () => Promise.resolve(note(`delete`, undefined)()),
+    list: () => Promise.resolve(note(`list`, { objects: [] })()),
+    head: () => Promise.resolve(note(`head`, { size: 3 })()),
+    getRange: () => Promise.resolve(note(`getRange`, new Uint8Array([1, 2, 3]))()),
+    createMultipartUpload: () => Promise.resolve(note(`createMultipartUpload`, `u`)()),
+    presignUploadPart: () => Promise.resolve(note(`presignUploadPart`, `https://x.test/p`)()),
+    completeMultipartUpload: () => Promise.resolve(note(`completeMultipartUpload`, undefined)()),
+    abortMultipartUpload: () => Promise.resolve(note(`abortMultipartUpload`, undefined)()),
+  } as never
+}
+
+Deno.test("the server transfer deadline fits the largest whole file", () => {
+  expect(SERVER_TRANSFER_TIMEOUT_MS).toBe(600_000)
+  // The slowest link a multipart part's one minute allows.
+  const bytesPerMs = SERVER_MULTIPART_BYTES / 60_000
+  expect(SERVER_TRANSFER_TIMEOUT_MS * bytesPerMs).toBeGreaterThanOrEqual(TELEGRAM_VIDEO_MAX)
+})
+
+Deno.test("whole-file transfers go to the transfer client and every other call to the main one", async () => {
+  const log: string[] = []
+  const files = createServerFiles(taggedStore(`main`, log), `app-files`, {
+    transfer: taggedStore(`transfer`, log),
+  })
+
+  await files.put(`a`, new Uint8Array([1]))
+  await files.read(`a`)
+  await files.readRange(`a`, () => ({ start: 0, end: 1 }))
+  await files.putStream!(`b`, (push) => push(new Uint8Array([1])), `application/zip`)
+  await files.delete(`a`)
+  await files.deleteOlderThan(`p/`, new Date())
+
+  expect(log).toEqual([
+    `transfer:upload`,
+    `main:head`,
+    `transfer:getRange`,
+    `main:head`,
+    `transfer:getRange`,
+    `transfer:upload`,
+    `main:delete`,
+    `main:list`,
+  ])
+})
+
+Deno.test("a multipart stream calls the main client for every step", async () => {
+  const log: string[] = []
+  const store = taggedStore(`main`, log)
+  const files = createServerFiles(store, `app-files`, {
+    transfer: taggedStore(`transfer`, log),
+    partSize: 2,
+    fetch: () => Promise.resolve(new Response(null, { headers: { etag: `"e"` } })),
+  })
+
+  await files.putStream!(`b`, (push) => push(new Uint8Array([1, 2, 3])), `application/zip`)
+
+  expect(log).toEqual([
+    `main:createMultipartUpload`,
+    `main:presignUploadPart`,
+    `main:presignUploadPart`,
+    `main:completeMultipartUpload`,
+  ])
+})
+
+Deno.test("without a transfer client every call goes to the one store", async () => {
+  const log: string[] = []
+  const files = createServerFiles(taggedStore(`main`, log), `app-files`)
+
+  await files.put(`a`, new Uint8Array([1]))
+  await files.read(`a`)
+
+  expect(log).toEqual([`main:upload`, `main:head`, `main:getRange`])
+})
+
+Deno.test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer ten minutes", async () => {
+  const realFetch = globalThis.fetch
+  const time = new FakeTime()
+  let sent = 0
+  globalThis.fetch = (_input, init) => {
+    sent++
+    return new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener(`abort`, () => reject(new Error(`aborted`)))
+    })
+  }
+  try {
+    const files = s3ServerFiles({
+      endpoint: `http://store.example.test`,
+      region: `us-east-1`,
+      accessKeyId: `key`,
+      secretAccessKey: `secret`,
+      bucket: `app-files`,
+    })
+    const outcome = (promise: Promise<unknown>) => {
+      const result: { error?: Error } = {}
+      promise.catch((error: Error) => void (result.error = error))
+      return result
+    }
+    const deleted = outcome(files.delete(`a`))
+    const put = outcome(files.put(`a`, new Uint8Array([1])))
+
+    // Signing is async: both deadlines start only once both requests are sent.
+    for (let i = 0; i < 1000 && sent < 2; i++) await time.tickAsync(0)
+    expect(sent).toBe(2)
+    await time.tickAsync(30_001)
+    await time.tickAsync(0)
+    expect(deleted.error).toBeInstanceOf(StorageError)
+    expect(put.error).toBeUndefined()
+
+    await time.tickAsync(SERVER_TRANSFER_TIMEOUT_MS - 30_001)
+    await time.tickAsync(0)
+    expect(put.error).toBeInstanceOf(StorageError)
+  } finally {
+    globalThis.fetch = realFetch
+    time.restore()
   }
 })

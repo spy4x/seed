@@ -33,6 +33,7 @@ import {
   TEST_FREE_PLAN,
   TEST_PLANS,
   TEST_PRO_PLAN,
+  TEST_USER_PLAN,
   testLimits,
 } from "../domain/billing/test-plans.ts"
 import {
@@ -48,10 +49,10 @@ import {
   YEARLY_OWNER,
 } from "./billing-fixtures.ts"
 
-/** The test catalog's Pro with a yearly price: €4.00 a member a month or €40.00 a year, €8.00 less. */
+/** The test catalog's Pro with a yearly price: €4 a member a month or €40 a year, €8 less. */
 const YEARLY_PRO: Plan = { ...TEST_PRO_PLAN, amount: 400, yearlyAmount: 4000 }
 
-/** A plan priced for the whole group, as a household product sells it: €4.00 a month for up to 6. */
+/** A plan priced for the whole group, as a household product sells it: €4 a month for up to 6. */
 const FLAT_PRO: Plan = {
   ...TEST_PRO_PLAN,
   amount: 400,
@@ -151,7 +152,7 @@ function panel(billing: GroupBilling | null, props: Partial<GroupBillingPanelPro
       billing={billing}
       memberCount={6}
       ownerName="Maya Chen"
-      trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+      trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
       now={NOW}
       plan={TEST_PRO_PLAN}
       plans={TEST_PLANS}
@@ -208,7 +209,7 @@ describe("GroupBillingPanel", () => {
     await mount(panel(FREE_OWNER, app.props))
     expect(find("[data-e2e=billing-plan-name]").textContent).toBe("Free")
     expect(text()).toContain(
-      "Pro costs €9.00 per member a month. With 6 members, Team would pay €54.00 a month.",
+      "Pro costs €9 per member a month. With 6 members, Team would pay €54 a month.",
     )
     expect(find("[data-e2e=billing-checkout]").textContent).toBe(
       "Start 14-day free trial (opens Stripe)",
@@ -222,13 +223,40 @@ describe("GroupBillingPanel", () => {
     expect(app.periods).toEqual([BillingPeriod.Monthly])
   })
 
+  it("offers a free group the catalog's first group plan, never a plan a person pays for", async () => {
+    const app = calls()
+    const team = { ...TEST_PRO_PLAN, id: `team` }
+    await mount(
+      panel(FREE_OWNER, {
+        ...app.props,
+        plan: undefined,
+        plans: [TEST_FREE_PLAN, TEST_USER_PLAN, team],
+      }),
+    )
+    await click("[data-e2e=billing-checkout]")
+    expect(app.checkouts).toEqual([`team`])
+  })
+
+  it("keeps the cents of a price that is not whole", async () => {
+    await mount(panel(FREE_OWNER, { plan: { ...TEST_PRO_PLAN, amount: 333 } }))
+    expect(text()).toContain(
+      "Pro costs €3.33 per member a month. With 6 members, Team would pay €19.98 a month.",
+    )
+  })
+
+  it("starts the fine print where the text starts, at every width", async () => {
+    await mount(panel(FREE_OWNER))
+    const classes = find("[data-e2e=billing-fine-print]").className.split(" ")
+    expect(classes.filter((name) => name.endsWith("text-end"))).toEqual([])
+  })
+
   it("greets a new owner under a free plan that allows nothing with the price first and Continue to payment", async () => {
     const app = calls()
     await mount(panel(FREE_OWNER, { ...app.props, plan: FLAT_PRO, plans: PAID_FROM_SIGN_UP }))
     expect(find("h3").textContent?.trim()).toBe("Start with Pro")
-    expect(find("[data-e2e=billing-amount]").textContent).toBe("€4.00")
+    expect(find("[data-e2e=billing-amount]").textContent).toBe("€4")
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "€4.00a monthFor the whole group, up to 6 members.",
+      "€4a monthFor the whole group, up to 6 members.",
     )
     expect(find("[data-e2e=billing-checkout]").textContent).toBe(
       "Continue to payment (opens Stripe)",
@@ -249,11 +277,12 @@ describe("GroupBillingPanel", () => {
     const props = { plan: FLAT_PRO, plans: PAID_FROM_SIGN_UP }
     await mount(panel({ ...FREE_OWNER, hasCustomer: true }, props))
     expect(find("h3").textContent?.trim()).toBe("Start with Pro")
-    // A group whose plan lapsed reads the ordinary free card, which asks for nothing new.
     await rerender(panel({ ...FREE_OWNER, status: BillingStatus.Canceled }, props))
-    expect(find("h3").textContent?.trim()).toBe("Free plan")
+    expect(find("h3").textContent?.trim()).toBe("No plan")
     expect(has("[data-e2e=billing-join-instead]")).toBe(false)
-    expect(find("[data-e2e=billing-checkout]").textContent).toBe("Upgrade to Pro (opens Stripe)")
+    expect(find("[data-e2e=billing-checkout]").textContent).toBe(
+      "Continue to payment (opens Stripe)",
+    )
   })
 
   it("draws the ordinary free card when the free plan allows something", async () => {
@@ -266,7 +295,7 @@ describe("GroupBillingPanel", () => {
   it("never says per member for a plan priced for the whole group", async () => {
     await mount(panel(FREE_OWNER, { plan: FLAT_PRO }))
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "Pro costs €4.00 a month for the whole group.",
+      "Pro costs €4 a month for the whole group.",
     )
     expect(find("[data-e2e=billing-fine-print]").textContent).toBe(
       "Billed monthly. Cancel anytime and keep Pro until the period ends.",
@@ -280,12 +309,12 @@ describe("GroupBillingPanel", () => {
     const flat = { ...PRO_OWNER, seatPrice: null }
     await mount(panel({ ...flat, ...TRIAL_STATE }, { plan: FLAT_PRO }))
     expect(find("[data-e2e=billing-trial]").textContent).toContain(
-      "After that, Team pays €4.00 a month unless you cancel.",
+      "After that, Team pays €4 a month unless you cancel.",
     )
     expect(text()).not.toContain("per member")
     await rerender(panel(flat, { plan: FLAT_PRO }))
     expect(find("[data-e2e=billing-seats]").textContent).toBe(
-      "Pro costs €4.00 a month for the whole group.",
+      "Pro costs €4 a month for the whole group.",
     )
     expect(text()).not.toContain("per member")
     expect(text()).not.toContain("members at")
@@ -313,8 +342,8 @@ describe("GroupBillingPanel", () => {
         }}
       />,
     )
-    expect(text()).toContain("\u2068Home\u2069 has no paid plan")
-    expect(text()).toContain("Choose a plan to start adding.")
+    expect(text()).toContain("\u2068Home\u2069's plan does not include notes")
+    expect(text()).toContain("Choose a plan to start adding notes.")
     expect(text()).not.toContain("limit")
   })
 
@@ -333,7 +362,7 @@ describe("GroupBillingPanel", () => {
     expect(options.map((option) => option.textContent)).toEqual(["Monthly", "Yearly"])
     expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false"])
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "Pro costs €4.00 per member a month. With 6 members, Team would pay €24.00 a month.",
+      "Pro costs €4 per member a month. With 6 members, Team would pay €24 a month.Or €40 per member a year, €8 less.",
     )
     await act(() => (options[1] as HTMLElement).click())
     expect(app.picked).toEqual([BillingPeriod.Yearly])
@@ -346,10 +375,10 @@ describe("GroupBillingPanel", () => {
     await mount(panel(FREE_OWNER, { ...app.props, plan: YEARLY_PRO, period: BillingPeriod.Yearly }))
     expect(find("[data-e2e=billing-price]").getAttribute("aria-live")).toBe("polite")
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "Pro costs €40.00 per member a year. With 6 members, Team would pay €240.00 a year. €8.00 less than paying monthly.",
+      "Pro costs €40 per member a year. With 6 members, Team would pay €240 a year. €8 less than paying monthly.",
     )
     expect(find("[data-e2e=billing-fine-print]").textContent).toBe(
-      "Billed yearly per member. Cancel anytime and keep Pro until the period ends.",
+      "Free for 14 days, then €240 every year until you cancel.Billed yearly per member. Cancel anytime and keep Pro until the period ends.",
     )
     await click("[data-e2e=billing-checkout]")
     expect(app.checkouts).toEqual([PRO_PLAN_ID])
@@ -365,7 +394,7 @@ describe("GroupBillingPanel", () => {
   it("checks a plan sold monthly only out monthly, whatever period the address asked for", async () => {
     const app = calls()
     await mount(panel(FREE_OWNER, { ...app.props, period: BillingPeriod.Yearly }))
-    expect(text()).toContain("Pro costs €9.00 per member a month.")
+    expect(text()).toContain("Pro costs €9 per member a month.")
     await click("[data-e2e=billing-checkout]")
     expect(app.periods).toEqual([BillingPeriod.Monthly])
   })
@@ -374,10 +403,10 @@ describe("GroupBillingPanel", () => {
     const app = calls()
     await mount(panel(YEARLY_OWNER, { ...app.props, plan: YEARLY_PRO }))
     expect(find("[data-e2e=billing-seats]").textContent).toBe(
-      "€240.00 a year, for 6 members at €40.00 each, the owner included.",
+      "€240 a year, for 6 members at €40 each, the owner included.",
     )
     expect(find("[data-e2e=billing-row-period]").textContent).toContain(
-      "You pay yearly. Monthly costs €24.00 a month.Stripe shows what you pay today before you confirm.",
+      "You pay yearly. Monthly costs €24 a month.Stripe shows what you pay today before you confirm.",
     )
     expect(find("[data-e2e=billing-portal-period]").textContent).toBe(
       "Switch to monthly (opens Stripe)",
@@ -389,7 +418,7 @@ describe("GroupBillingPanel", () => {
   it("offers a monthly subscriber of a plan sold yearly the year and its saving", async () => {
     await mount(panel(PRO_OWNER, { plan: YEARLY_PRO }))
     expect(find("[data-e2e=billing-period]").textContent).toBe(
-      "You pay monthly. Yearly costs €240.00 a year, €48.00 less.",
+      "You pay monthly. Yearly costs €240 a year, €48 less.",
     )
     expect(find("[data-e2e=billing-portal-period]").textContent).toBe(
       "Switch to yearly (opens Stripe)",
@@ -406,24 +435,41 @@ describe("GroupBillingPanel", () => {
   it("tells a yearly trial what the group pays a year once it ends", async () => {
     await mount(panel({ ...YEARLY_OWNER, ...TRIAL_STATE }, { plan: YEARLY_PRO }))
     expect(find("[data-e2e=billing-trial]").textContent).toContain(
-      "After that, Team pays €240.00 a year unless you cancel.",
+      "After that, Team pays €240 a year unless you cancel.",
     )
   })
 
-  it("offers Upgrade to Pro, saying the trial went to another group, once the owner used it", async () => {
+  it("offers Upgrade to Pro, naming the group the trial went to, once the owner used it", async () => {
     const app = calls()
-    const trial = { enabled: true, used: true, groupId: OTHER_GROUP_ID, days: 14 }
+    const trial = {
+      enabled: true,
+      used: true,
+      groupId: OTHER_GROUP_ID,
+      groupName: "Family",
+      days: 14,
+    }
     await mount(panel(FREE_OWNER, { ...app.props, trial }))
     expect(find("[data-e2e=billing-checkout]").textContent).toBe("Upgrade to Pro (opens Stripe)")
-    expect(find("[data-e2e=billing-trial-used]").textContent).toBe(
-      "You've already used your free trial on another group.",
-    )
+    const used = find("[data-e2e=billing-trial-used]")
+    expect(used.textContent).toBe("You've already used your free trial on the group Family.")
+    expect(used.querySelector("bdi")?.textContent).toBe("Family")
+    // A long name without spaces breaks inside the card.
+    expect(used.querySelector("bdi")?.className).toContain("wrap-anywhere")
     await click("[data-e2e=billing-checkout]")
     expect(app.checkouts).toEqual([PRO_PLAN_ID])
   })
 
+  it("says the trial went to another group when that group was purged and its name is gone", async () => {
+    const trial = { enabled: true, used: true, groupId: null, groupName: null, days: 14 }
+    await mount(panel(FREE_OWNER, { trial }))
+    expect(find("[data-e2e=billing-checkout]").textContent).toBe("Upgrade to Pro (opens Stripe)")
+    expect(find("[data-e2e=billing-trial-used]").textContent).toBe(
+      "You've already used your free trial on another group.",
+    )
+  })
+
   it("offers the trial again to the group that holds it, with no line about another group", async () => {
-    const trial = { enabled: true, used: true, groupId: GROUP_ID, days: 14 }
+    const trial = { enabled: true, used: true, groupId: GROUP_ID, groupName: "Team", days: 14 }
     await mount(panel(FREE_OWNER, { trial }))
     expect(find("[data-e2e=billing-checkout]").textContent).toBe(
       "Start 14-day free trial (opens Stripe)",
@@ -455,7 +501,7 @@ describe("GroupBillingPanel", () => {
     await mount(panel(TRIAL_OWNER, app.props))
     expect(find("[data-e2e=billing-status]").textContent).toBe("· Trial")
     expect(find("[data-e2e=billing-trial]").textContent).toBe(
-      "The trial ends in 10 days, on 31 October 2026. After that, Team pays €54.00 a month unless you cancel.",
+      "The trial ends in 10 days, on 31 October 2026. After that, Team pays €54 a month unless you cancel.",
     )
     expect(has("[data-e2e=billing-checkout]")).toBe(false)
     expect(find("[data-e2e=billing-row-cancel]").textContent).toContain(
@@ -471,7 +517,7 @@ describe("GroupBillingPanel", () => {
     expect(find("[data-e2e=billing-plan-name]").textContent).toBe("Pro")
     expect(find("[data-e2e=billing-status]").textContent).toBe("· Renews on 4 November 2026")
     expect(find("[data-e2e=billing-seats]").textContent).toBe(
-      "€54.00 a month, for 6 members at €9.00 each, the owner included.",
+      "€54 a month, for 6 members at €9 each, the owner included.",
     )
     for (
       const [row, button] of [["card", "Change card"], ["invoices", "View invoices"], [
@@ -653,10 +699,17 @@ describe("GroupBillingPanel", () => {
 
   it("shows no English outside the catalogs in any state: an en-XA render of each, the seat price and the plan refusals is all pseudo-language or data", async () => {
     const off = { ...FREE_OWNER, enabled: false }
-    const used = { enabled: true, used: true, groupId: OTHER_GROUP_ID, days: 14 }
+    const used = {
+      enabled: true,
+      used: true,
+      groupId: OTHER_GROUP_ID,
+      groupName: "Team",
+      days: 14,
+    }
     await mount(
       <I18nContext.Provider value={PSEUDO}>
         {panel(FREE_OWNER, { trial: used, error: BILLING_MESSAGES.portalUnreachable })}
+        {panel(FREE_OWNER, { trial: { ...used, groupId: null, groupName: null } })}
         {panel(FREE_OWNER, { confirming: true })}
         {panel(TRIAL_OWNER)}
         {panel(PRO_OWNER)}
@@ -735,7 +788,7 @@ describe("GroupBillingPanel", () => {
         "PlanRefusalNotice.rolesText",
         "PlanRefusalNotice.notesTitleUnnamed",
         "PlanRefusalNotice.askOwner",
-        "PlanRefusalNotice.noPlanTitleUnnamed",
+        "PlanRefusalNotice.noNotesTitleUnnamed",
         "GroupBillingPanel.continueToPayment",
         "GroupBillingPanel.unitMonth",
         "GroupBillingPanel.joinInstead",

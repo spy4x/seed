@@ -20,29 +20,14 @@ import { createSmtpSender, type SmtpOptions } from "@spy4x/email/smtp"
 import { DEFAULT_HTML_SHELL_THEME, emailButton, escapeHtml, htmlWrap } from "@spy4x/email/html"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { Sql } from "@spy4x/server/db"
-import { type Catalog, createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { createFormatters, type Formatters, type HourCycle } from "@spy4x/time/format"
 import { BillingNoticeKind, findPlan, FREE_PLAN_ID, type Plan, PLANS } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import type { Language } from "@domain/identity"
-import appEn from "@i18n/app/en.ts"
-import appRu from "@i18n/app/ru.ts"
-import appEs from "@i18n/app/es.ts"
-import appDe from "@i18n/app/de.ts"
-import appPtBR from "@i18n/app/pt-BR.ts"
-import appAr from "@i18n/app/ar.ts"
-import appFr from "@i18n/app/fr.ts"
-import appJa from "@i18n/app/ja.ts"
-import appZhCN from "@i18n/app/zh-CN.ts"
-import mailEn from "@i18n/mail/en.ts"
-import mailRu from "@i18n/mail/ru.ts"
-import mailEs from "@i18n/mail/es.ts"
-import mailDe from "@i18n/mail/de.ts"
-import mailPtBR from "@i18n/mail/pt-BR.ts"
-import mailAr from "@i18n/mail/ar.ts"
-import mailFr from "@i18n/mail/fr.ts"
-import mailJa from "@i18n/mail/ja.ts"
-import mailZhCN from "@i18n/mail/zh-CN.ts"
+import { translatorFor } from "./translators.ts"
+
+export { translatorFor }
 
 /** The variables SMTP needs. All five must be set for production to send mail. */
 export const SMTP_KEYS = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"] as const
@@ -145,37 +130,6 @@ export const ENGLISH_READER: MailReader = Object.freeze({
   timeZone: null,
   hourCycle: null,
 })
-
-/**
- * Both catalogs a mail reads, per language: its own words (`mail`) and the names the app already
- * translates (`app`: roles and plans), so a role reads the same in the mail and on the screen.
- */
-const CATALOGS: Record<Language, { app?: Catalog; mail?: Catalog }> = {
-  en: {},
-  ru: { app: appRu, mail: mailRu },
-  es: { app: appEs, mail: mailEs },
-  de: { app: appDe, mail: mailDe },
-  "pt-BR": { app: appPtBR, mail: mailPtBR },
-  ar: { app: appAr, mail: mailAr },
-  fr: { app: appFr, mail: mailFr },
-  ja: { app: appJa, mail: mailJa },
-  "zh-CN": { app: appZhCN, mail: mailZhCN },
-}
-const translators = new Map<Language, Translator<string>>()
-
-/** The mail's words in `language`, made on first use. */
-export function translatorFor(language: Language): Translator<string> {
-  let translator = translators.get(language)
-  if (!translator) {
-    const { app, mail } = CATALOGS[language] ?? CATALOGS.en
-    translator = createTranslator({
-      language: CATALOGS[language] ? language : `en`,
-      catalogs: [{ source: appEn, translation: app }, { source: mailEn, translation: mail }],
-    })
-    translators.set(language, translator)
-  }
-  return translator
-}
 
 /** What a builder writes with: the reader's words and the reader's date formats. */
 export interface Writer {
@@ -364,7 +318,7 @@ export function mailHtml(brand: MailBrand, body: string, t = translatorFor(`en`)
 }
 
 /** The app's host name, as every mail names the app. */
-function hostOf(brand: MailBrand): string {
+export function hostOf(brand: MailBrand): string {
   return new URL(brand.webAppUrl).host
 }
 
@@ -628,7 +582,7 @@ export interface ApiTokenCreatedMailInput {
 /**
  * The mail sent when a personal API token is created, so a token made by someone else in a stolen
  * session does not go unnoticed. It says which token and what it can do, and how to end it:
- * revoke it on the profile page, and change the password, which revokes every token.
+ * revoke it on the profile page, and change the password, which revokes every token and app.
  */
 export function apiTokenCreatedMail(
   brand: MailBrand,

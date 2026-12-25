@@ -9,6 +9,8 @@ import {
   BLOG_POST_ENTITY,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
+  BLOG_READ_KINDS,
+  BLOG_SHARE_READ_JOB,
   BLOG_SHARING_AUDIT_KINDS,
   type BlogChannel,
   type BlogChannelFields,
@@ -56,6 +58,8 @@ export interface PostSharing {
   results: Map<string, BlogShareResult>
   /** The channels whose automatic post of this post is waiting or running. */
   posting: Set<string>
+  /** The channels whose copy of this post has a "Read numbers now" job waiting or running. */
+  reading: Set<string>
 }
 
 /** How many channels list each live post as to do, and how many channels are active. */
@@ -145,7 +149,9 @@ export class PostgresSharingRepository {
   constructor(private readonly sql: postgres.Sql) {}
 
   /** Every channel with its counts, and every live post's language and time. */
-  async channels(): Promise<Omit<AdminBlogChannelsResponse, `linkedinExpiresAt`>> {
+  async channels(): Promise<
+    Omit<AdminBlogChannelsResponse, `linkedinExpiresAt` | `autoPostMissingKeys`>
+  > {
     const [channels, posts, shares, counts] = await Promise.all([
       this.listChannels(this.sql),
       this.livePosts(),
@@ -228,6 +234,7 @@ export class PostgresSharingRepository {
       original,
       results,
       posting: await this.posting(post.id, ownIds),
+      reading: await this.reading(ownIds),
     }
   }
 
@@ -265,7 +272,7 @@ export class PostgresSharingRepository {
           id, name, kind, address, utm_source, add_utm, languages, starts_at, auto_post
         ) VALUES (
           ${id}, ${fields.name}, ${fields.kind}, ${fields.address}, ${fields.utmSource},
-          ${fields.addUtm}, ${tx.array(fields.languages)}::text[], ${fields.startsAt},
+          ${fields.addUtm}, ${fields.languages}::text[], ${fields.startsAt},
           ${fields.autoPost}
         )
         RETURNING ${tx.unsafe(CHANNEL_COLUMNS)}
@@ -288,7 +295,7 @@ export class PostgresSharingRepository {
       const [row] = await tx<ChannelRow[]>`
         UPDATE blog_channels SET name = ${fields.name}, kind = ${fields.kind},
           address = ${fields.address}, utm_source = ${fields.utmSource}, add_utm = ${fields.addUtm},
-          languages = ${tx.array(fields.languages)}::text[], starts_at = ${fields.startsAt},
+          languages = ${fields.languages}::text[], starts_at = ${fields.startsAt},
           auto_post = ${fields.autoPost}, updated_at = now(), version = version + 1
         WHERE id = ${id}
         RETURNING ${tx.unsafe(CHANNEL_COLUMNS)}
@@ -520,6 +527,61 @@ export class PostgresSharingRepository {
         )
       `
     })
+  }
+
+  /**
+   * Asks for the numbers of post `postId`'s posted copy on channel `channelId` now, without
+   * waiting for the hourly read: queues a `blog.share-read` job unless one waits already. Refused
+   * with `CHANNEL_NOT_FOUND` for a channel that is gone or archived, `NOT_READABLE` for a kind
+   * Seed cannot read, and `SHARE_NOT_FOUND` for a copy that is not posted or has no link. Writes
+   * one audit row on the post. Asking twice queues one job.
+   */
+  async readShareNow(postId: string, channelId: string, actor: SharingActor): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      const [channel] = await tx<{ kind: BlogChannelKind }[]>`
+        SELECT kind FROM blog_channels WHERE id = ${channelId} AND archived_at IS NULL
+      `
+      if (!channel) {
+        throw new BlogSharingError(`CHANNEL_NOT_FOUND`, `This channel does not exist any more.`)
+      }
+      if (!BLOG_READ_KINDS.has(channel.kind)) {
+        throw new BlogSharingError(`NOT_READABLE`, `Seed cannot read numbers from this channel.`)
+      }
+      const [share] = await tx<{ id: string }[]>`
+        SELECT id FROM blog_post_shares
+        WHERE post_id = ${postId} AND channel_id = ${channelId} AND status = 'posted'
+          AND url IS NOT NULL
+        FOR UPDATE
+      `
+      if (!share) {
+        throw new BlogSharingError(`SHARE_NOT_FOUND`, `This post is not posted on this channel.`)
+      }
+      const [waiting] = await tx`
+        SELECT 1 FROM outbox_events
+        WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${share.id}
+          AND event_kind = ${BLOG_SHARE_READ_JOB} AND processed_at IS NULL
+      `
+      if (!waiting) await enqueueJob(tx, BLOG_SHARE_READ_JOB, share.id, { inMs: 0 })
+      await tx`
+        INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
+        VALUES (
+          ${BLOG_SHARING_AUDIT_KINDS.shareReadAsked}, ${actor.userId}, ${actor.requestId},
+          ${BLOG_POST_ENTITY}, ${postId}, ${tx.json({ channelId, kind: channel.kind })}
+        )
+      `
+    })
+  }
+
+  /** The channels among shares `shareIds` whose "Read numbers now" job waits or runs. */
+  private async reading(shareIds: readonly string[]): Promise<Set<string>> {
+    if (shareIds.length === 0) return new Set()
+    const rows = await this.sql<{ channelId: string }[]>`
+      SELECT share.channel_id FROM blog_post_shares share
+      JOIN outbox_events job ON job.aggregate_id = share.id
+      WHERE share.id IN ${this.sql(shareIds)} AND job.aggregate_type = ${JOB_AGGREGATE}
+        AND job.processed_at IS NULL AND job.event_kind = ${BLOG_SHARE_READ_JOB}
+    `
+    return new Set(rows.map((row) => row.channelId))
   }
 
   /**

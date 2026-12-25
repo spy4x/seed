@@ -1,7 +1,5 @@
 # Guest accounts
 
-> Also on the website: [seedsaas.com/docs/guests](https://seedsaas.com/docs/guests).
-
 This page shows how "Try it now" lets a visitor into the app without signing up, and what such a
 guest account can and cannot do.
 
@@ -51,17 +49,22 @@ and the website's links to it carry `rel="nofollow"`.
 
 ## What a guest cannot do
 
-These actions answer 403 with the code `GUEST_NEEDS_SIGN_IN_METHOD`:
+These actions answer 403 with the code `forbidden` and the reason `GUEST_NEEDS_SIGN_IN_METHOD`:
 
 - inviting people to a group;
 - adding a push device;
 - making API tokens, and so using the token API;
 - importing a group, or uploading a file to import records into one;
-- checkout (paying for a plan);
-- linking Telegram.
+- checkout (paying for a plan or a one-time purchase);
+- linking Telegram;
+- commenting on a blog post.
 
-The SPA keeps every button. Pressing one shows the refusal with a "Keep your account" button. The
-API enforces the limits, not the screens.
+Most screens of the SPA keep the button, and pressing it shows the refusal with a "Keep your
+account" button. The page that writes a comment shows that refusal in place of its form. The API
+enforces the limits, not the screens: the command bus's guest gate
+(`apps/api/cqrs/guest-gate.ts`) refuses inviting, push, imports and checkout over REST and the
+socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`) refuses the routes
+that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
 
@@ -89,6 +92,8 @@ Nothing changes until the person picks one of three choices on `/keep/taken`:
 
 Nothing is ever merged without that choice. By e-mail address, the move asks for that account's
 password first, and for its two-factor code when it has one.
+The move is refused, and nothing changes, when that account is already a member of one of the
+groups to be moved.
 
 ## Reminders
 
@@ -114,6 +119,7 @@ as for anyone.
 ## In the admin panel
 
 - A "Guest" badge on the person, and an Account filter on the users list.
+- A "Guest" badge on a guest in a group's Members tab.
 - "Delete guest account" on the person's page, for guests only. It is audited.
 - The dashboard counts guests started, kept and cleaned up over its 30 days.
 
@@ -122,13 +128,18 @@ Support never restores a guest account: nothing proves whose it was.
 ## Security
 
 - A guest is a member like any other. Every route checks group membership as usual.
-- A guest can join another person's group through an invitation link. On the demo, a guest starts
-  in the sample groups.
+- A guest can join another person's group through an invitation link. The group's members list
+  and the admin group page mark them "Guest". On the demo, a guest starts in the sample groups.
 - Keeping never turns the guest's cookie into the kept account's
   ([#374](https://github.com/spy4x/seed/issues/374)). The guest cookie lived a year without a
   password, so a copy of it, on a shared computer say, stops working once the account is kept.
 - Keeping by a method another account owns never signs the guest in to that account without its
   password and code. A provider sign-in proves the provider account.
+- The switch counts guesses on the other account, not on the guest
+  ([#1696](https://github.com/spy4x/seed/issues/1696)): every guest that asks to switch to it
+  shares one strict budget of attempts, and its wrong two-factor codes lock it as they do at
+  sign-in. Opening fresh guest accounts buys no fresh guesses. An account blocked, deleted or
+  given a two-factor code after the checks is not switched to.
 - Every guest on one client address shares one operation budget: 60 writes and 300 reads a minute
   by default. Opening more guest accounts gives a script no more writes.
 - Behind Cloudflare's proxy, every guest that comes through one Cloudflare edge shares that budget

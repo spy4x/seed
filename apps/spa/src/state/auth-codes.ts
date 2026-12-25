@@ -7,9 +7,13 @@ import type {
 } from "@domain/identity"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { ErrorAnswer } from "@ui/message.ts"
+import { approvalIn } from "./approval-return.ts"
 import { languages } from "../i18n.ts"
+import { track } from "../analytics.ts"
 import { apiFetch } from "./api.ts"
+import { spendBotCheck } from "./bot-check.ts"
 import { forgetOwedSignOut } from "./auth-owed-sign-out.ts"
+import { referralField } from "./referral.ts"
 
 /**
  * The message of a refused request, or `undefined` when the server failed: a 5xx answer, such as a
@@ -100,9 +104,12 @@ export function requestSignInCode(
   // The code's mail is written in the language the page shows now.
   return requestCode(`/api/auth/code`, {
     email,
-    ...(next === null ? {} : { next }),
+    // An app's approval stays in the page's address (`SignInCodeView`): the stored code would carry
+    // it to whichever page finishes the code, and the API takes no `next` over 2048 characters.
+    ...(next === null || approvalIn(next) ? {} : { next }),
     language: languages.translator.peek().language,
     [HONEYPOT_FIELD_NAME]: honeypot,
+    ...spendBotCheck(),
   })
 }
 
@@ -132,7 +139,11 @@ export async function verifySignInCode(
       `/api/auth/code/verify`,
       {
         method: `POST`,
-        body: JSON.stringify({ code, ...(invitation === null ? {} : { invitation }) }),
+        body: JSON.stringify({
+          code,
+          ...(invitation === null ? {} : { invitation }),
+          ...referralField(),
+        }),
       },
     )
   } catch (_unreachable) {
@@ -147,6 +158,7 @@ export async function verifySignInCode(
   }
   if (`guestTaken` in result.data) return { ok: false, guestTaken: true }
   forgetOwedSignOut()
+  if (result.data.created) track(`signed-up`)
   return { ok: true, answer: result.data }
 }
 
@@ -165,7 +177,11 @@ export function cancelSignInCode(): Promise<void> {
  * it; for an address with no account every code is wrong.
  */
 export function requestPasswordReset(email: string, honeypot: string): Promise<CodeRequestAnswer> {
-  return requestCode(`/api/auth/password/forgot`, { email, [HONEYPOT_FIELD_NAME]: honeypot })
+  return requestCode(`/api/auth/password/forgot`, {
+    email,
+    [HONEYPOT_FIELD_NAME]: honeypot,
+    ...spendBotCheck(),
+  })
 }
 
 /** The address this browser's reset code went to, so the code step survives a reload. */

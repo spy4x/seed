@@ -29,6 +29,7 @@ interface ComposeService {
   environment?: string[]
   ports?: unknown[]
   cap_drop?: string[]
+  user?: string
   read_only?: boolean
   security_opt?: string[]
   volumes?: (string | { source?: string })[]
@@ -62,8 +63,10 @@ Deno.test("no Compose file runs Prometheus, Loki or promtail", async () => {
   let checked = 0
   for (const file of COMPOSE_FILES) {
     for (const [name, service] of Object.entries(await services(file))) {
-      expect(REPLACED, `${file} has a service named ${name}`).not.toContain(name)
-      expect(REPLACED, `${file}: ${name} runs ${service.image}`).not.toContain(
+      const fix =
+        `Monitoring is VictoriaMetrics and VictoriaLogs, never Prometheus, Loki or promtail (docs/stack.md, "Monitoring"); remove or replace ${name} (${service.image}) in ${file}.`
+      expect(REPLACED, fix).not.toContain(name)
+      expect(REPLACED, fix).not.toContain(
         imageName(service.image),
       )
       checked++
@@ -75,15 +78,28 @@ Deno.test("no Compose file runs Prometheus, Loki or promtail", async () => {
 Deno.test("the databases, Grafana and the alerting run only in the monitoring profile", async () => {
   const all = await services()
   for (const name of [`victoriametrics`, `victorialogs`, `grafana`, `vmalert`, `alertmanager`]) {
-    expect(all[name]?.profiles, name).toEqual([`monitoring`])
+    expect(
+      all[name]?.profiles,
+      `The monitoring databases, Grafana and the alerting run only in the monitoring profile (docs/stack.md, "Monitoring"); give ${name} profiles: [monitoring] in compose.shared.yml.`,
+    ).toEqual([`monitoring`])
   }
 })
 
 Deno.test("vmagent, Vector and the Postgres exporter run with the telemetry or the monitoring profile", async () => {
   const all = await services()
   for (const name of [`vmagent`, `vector`, `postgres-prometheus-exporter`]) {
-    expect(all[name], `${name} exists`).toBeDefined()
-    expect(all[name].profiles, name).toEqual([`telemetry`, `monitoring`])
+    const fix =
+      `The shippers run with the telemetry or the monitoring profile (docs/stack.md, "Monitoring"); give ${name} profiles: [telemetry, monitoring] in compose.shared.yml.`
+    expect(all[name], fix).toBeDefined()
+    expect(all[name].profiles, fix).toEqual([`telemetry`, `monitoring`])
+  }
+})
+
+Deno.test("both monitoring databases flush to disk once a minute, not every 5 seconds", async () => {
+  const all = await services()
+  for (const name of [`victoriametrics`, `victorialogs`]) {
+    const flags = all[name].command?.filter((flag) => flag.includes(`inmemoryDataFlushInterval`))
+    expect({ name, flags }).toEqual({ name, flags: [`-inmemoryDataFlushInterval=60s`] })
   }
 })
 
@@ -111,8 +127,59 @@ Deno.test("the API and the worker are told nothing about monitoring", async () =
   const all = await services()
   for (const name of [`api`, `worker`]) {
     const told = (all[name].environment ?? []).filter((entry) => /^(VM_|VLOGS_|ALERT_)/.test(entry))
-    expect(told, name).toEqual([])
+    expect(
+      told,
+      `The API and the worker know nothing of the monitoring mode, only vmagent's address (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
+    ).toEqual([])
   }
+})
+
+Deno.test("the API and the worker send only their metrics to vmagent over OpenTelemetry", async () => {
+  const all = await services()
+  for (const name of [`api`, `worker`]) {
+    const otel = (all[name].environment ?? []).filter((entry) => entry.startsWith(`OTEL_`))
+    expect(otel.toSorted(), `${name} OTEL_ entries in compose.shared.yml`).toEqual([
+      `OTEL_DENO=\${OTEL_DENO:-true}`,
+      `OTEL_DENO_CONSOLE=ignore`,
+      `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://\${PROJECT}-vmagent:8429/opentelemetry/v1/metrics`,
+      `OTEL_SERVICE_NAME=\${PROJECT}-${name}`,
+      `OTEL_TRACES_SAMPLER=always_off`,
+    ])
+  }
+})
+
+Deno.test("only the API and the worker turn Deno's OpenTelemetry on", async () => {
+  const others = Object.entries(await services())
+    .filter(([name]) => name !== `api` && name !== `worker`)
+    .filter(([, service]) => {
+      // An environment is a list of `KEY=value` or a map of keys.
+      const env = service.environment ?? []
+      return (Array.isArray(env) ? env : Object.keys(env)).some((key) => key.startsWith(`OTEL_`))
+    })
+    .map(([name]) => name)
+  expect(others).toEqual([])
+})
+
+Deno.test("vmagent names OpenTelemetry metrics the Prometheus way", async () => {
+  const { vmagent } = await services()
+  expect(vmagent.command).toContain(`-opentelemetry.usePrometheusNaming`)
+})
+
+Deno.test("vmagent folds every non-standard HTTP method into _OTHER before it sends", async () => {
+  const { vmagent } = await services()
+  expect(vmagent.command).toContain(`-remoteWrite.relabelConfig=/etc/vmagent/relabel.yml`)
+  expect(vmagent.volumes).toContain(
+    `${CONFIGS_PREFIX}vmagent-relabel.yml:/etc/vmagent/relabel.yml:ro,Z`,
+  )
+  const rules = parse(
+    await Deno.readTextFile(new URL("../infra/configs/vmagent-relabel.yml", import.meta.url)),
+  ) as { if: string; target_label: string; replacement: string }[]
+  expect(rules.length).toBe(1)
+  const [rule] = rules
+  const standard = `GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE`
+  expect(rule.if).toBe(`{http_request_method!~"${standard}|"}`)
+  expect(rule.target_label).toBe(`http_request_method`)
+  expect(rule.replacement).toBe(`_OTHER`)
 })
 
 Deno.test("every config file a service mounts from infra/configs is in the repository", async () => {
@@ -124,7 +191,31 @@ Deno.test("every config file a service mounts from infra/configs is in the repos
   expect(mounted.length).toBeGreaterThanOrEqual(4)
   for (const source of mounted) {
     const stat = await Deno.stat(fromFileUrl(new URL(source, COMPOSE_DIR)))
-    expect(stat.isFile, source).toBe(true)
+    expect(
+      stat.isFile,
+      `Every config file a service mounts from infra/configs is tracked (tests/compose-monitoring.test.ts); commit ${source} as a file, or drop its mount.`,
+    ).toBe(true)
+  }
+})
+
+Deno.test("a service that root cannot serve reads its mounted config as the checkout's user", async () => {
+  const dev = await services(`compose.dev.yml`)
+  // Under umask 077 a checked-out file is its owner's alone, so root without capabilities and any
+  // other user cannot read it. vapid.json is left out: it is a generated secret, owner-only by
+  // design, not a file of the checkout.
+  const readers = Object.entries(await services()).filter(([, service]) => {
+    const mountsConfig = (service.volumes ?? [])
+      .map((volume) => typeof volume === `string` ? volume.split(`:`)[0] : volume.source ?? ``)
+      .some((source) => source.startsWith(CONFIGS_PREFIX) && !source.endsWith(`/vapid.json`))
+    const notRoot = service.user !== undefined && !/^(0|root)(:|$)/.test(service.user)
+    return mountsConfig && (service.cap_drop?.includes(`ALL`) || notRoot)
+  }).map(([name]) => name)
+  expect(readers.sort()).toEqual([`errors`, `errors-db`, `garage`, `vector`])
+  for (const name of readers) {
+    expect(
+      dev[name]?.user,
+      `A service that drops all capabilities or runs as another user reads a file from infra/configs only as its owner (tests/compose-monitoring.test.ts); give ${name} in compose.dev.yml user: "\${DEV_USER:-1000:1000}".`,
+    ).toBe(`\${DEV_USER:-1000:1000}`)
   }
 })
 
@@ -302,7 +393,10 @@ Deno.test("no monitoring service except Grafana publishes a port on the host", a
   for (const file of COMPOSE_FILES) {
     for (const [name, service] of Object.entries(await services(file))) {
       if (!monitoring.includes(name)) continue
-      expect(service.ports, `${file}: ${name}`).toBeUndefined()
+      expect(
+        service.ports,
+        `No monitoring service but Grafana publishes a port on the host (docs/stack.md, "Monitoring"); remove the ports of ${name} in ${file}.`,
+      ).toBeUndefined()
       checked++
     }
   }
@@ -332,7 +426,10 @@ Deno.test("no service but the socket proxy mounts the Docker socket", async () =
       }
     }
   }
-  expect(holders.sort()).toEqual([
+  expect(
+    holders.sort(),
+    `Only the socket proxy mounts the Docker socket, and every other service reads it through that proxy (docs/stack.md, "The Docker socket"); remove the socket mount from each new service below.`,
+  ).toEqual([
     // Traefik reads the containers' labels from it; it is not behind a proxy (docs/stack.md).
     `compose.proxy.yml: traefik`,
     // The two host exporters mount the host's `/`, and cAdvisor `/var/run` too. They exist only
@@ -343,7 +440,10 @@ Deno.test("no service but the socket proxy mounts the Docker socket", async () =
   ])
   const all = await services()
   for (const name of [`cadvisor`, `nodeexporter`]) {
-    expect(all[name].profiles, name).toEqual([`host-monitoring`])
+    expect(
+      all[name].profiles,
+      `The host exporters mount the host's folders, so they run only in the host-monitoring profile (docs/stack.md, "The Docker socket"); give ${name} profiles: [host-monitoring].`,
+    ).toEqual([`host-monitoring`])
   }
   expect(all[`socket-proxy`].volumes).toEqual([`${DOCKER_SOCKET}:${DOCKER_SOCKET}:ro`])
 })

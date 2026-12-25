@@ -44,6 +44,7 @@ import {
   type GroupSummaryRow,
   toGroup,
 } from "./group-store.ts"
+import { asPool } from "../db/as-pool.ts"
 
 export { OWNERSHIP_TRANSFERRED_EVENT }
 
@@ -65,7 +66,12 @@ interface SelectionRow extends postgres.Row {
 const RESTORABLE_LIST_LIMIT = 100
 
 export class PostgresGroupRepository implements GroupRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
+  constructor(sql: postgres.Sql | postgres.TransactionSql) {
+    this.sql = asPool(sql)
+  }
 
   async listForUser(userId: number, page: GroupListPage): Promise<GroupListResult> {
     const limit = Math.max(1, Math.min(100, page.limit))
@@ -218,7 +224,7 @@ export class PostgresGroupRepository implements GroupRepository {
     await createFirstGroup(this.sql, input, userId)
   }
 
-  async ensureFirst(input: FirstGroupInput, userId: number): Promise<void> {
+  async ensureFirst(input: { id: string; name?: string }, userId: number): Promise<void> {
     await ensureFirstGroup(this.sql, input, userId)
   }
 
@@ -285,6 +291,19 @@ export class PostgresGroupRepository implements GroupRepository {
       ORDER BY groups.deleted_at DESC, groups.id
       LIMIT ${RESTORABLE_LIST_LIMIT}
     `
+  }
+
+  async listOwnedIds(userId: number): Promise<string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT groups.id
+      FROM groups
+      INNER JOIN group_members
+        ON group_members.group_id = groups.id
+       AND group_members.user_id = ${userId}
+       AND group_members.role = ${GroupRole.OWNER}
+      WHERE groups.deleted_at IS NULL
+    `
+    return rows.map((row) => row.id)
   }
 
   async getRestorableForMember(groupId: string, userId: number): Promise<GroupAccess | null> {
@@ -363,7 +382,7 @@ export class PostgresGroupRepository implements GroupRepository {
  * the caller's transaction: an accepted invitation selects its group this way too.
  */
 export async function storeSelection(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
   groupId: string,
 ): Promise<SelectedGroup> {

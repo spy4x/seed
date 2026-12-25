@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks"
-import { useLocation, useSearch } from "wouter-preact"
+import { useLocation } from "wouter-preact"
+import { useQuery } from "../state/query.ts"
 import {
   type ExistingAccountAnswer,
   SIGN_UP_CODE_MINUTES,
@@ -14,6 +15,7 @@ import {
   afterSignUp,
   homePath,
   invitationTokenOf,
+  isApprovalPath,
   readNext,
   SCREEN_PATHS,
   withNext,
@@ -34,10 +36,12 @@ import {
   sentCodeFor,
 } from "../state/sign-in-code.ts"
 import { readyAtOf } from "./SignInCodeView.tsx"
+import { approvalIn, useApprovalReturn } from "../state/approval-return.ts"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
+import { appSignInAvailable, startAppSignIn } from "../app-sign-in.ts"
 import { GUEST_PATHS } from "@ui/guest-screens.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -59,7 +63,7 @@ function failure(t: Translator<string>, answer: SignUpStepAnswer, fallback: stri
  */
 export function SignUpCodeView() {
   const [, navigate] = useLocation()
-  const next = readNext(new URLSearchParams(useSearch()), homePath(notesOn()))
+  const next = readNext(useQuery(), homePath(notesOn()))
   const t = useAppText()
   const [pending, setPending] = useState<WaitingPasswordSignUp | null | undefined>(undefined)
   const [exists, setExists] = useState<ExistingAccountAnswer | null>(null)
@@ -73,6 +77,10 @@ export function SignUpCodeView() {
   const session = sessionState.value
   // A guest has a session but no sign-in method yet: the code step keeps that account.
   const guest = isGuestSession(session.user)
+  const isSignedIn = useApprovalReturn(
+    next,
+    session.user !== null && !session.isMfaRequired && !guest,
+  )
 
   useEffect(() => {
     let shown = true
@@ -94,13 +102,14 @@ export function SignUpCodeView() {
     setBusy(false)
     if (answer.ok) {
       forgetSentCode(`sign-up`)
-      // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in.
-      if (guest) navigate(next ?? GUEST_PATHS.keep, { replace: true })
+      // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in, as
+      // everyone does onto an app's approval, which is no page of this app's.
+      if (guest && !isApprovalPath(next)) navigate(next ?? GUEST_PATHS.keep, { replace: true })
       else location.href = afterSignUp(next, signUpMode.value === `invite`)
       return
     }
     if ("guestTaken" in answer) {
-      navigate(GUEST_PATHS.keepTaken, { replace: true })
+      navigate(withNext(GUEST_PATHS.keepTaken, approvalIn(next)), { replace: true })
       return
     }
     if ("accountExists" in answer) {
@@ -148,7 +157,7 @@ export function SignUpCodeView() {
 
   return (
     <SignUpCodeScreen
-      isSignedIn={session.user !== null && !session.isMfaRequired && !guest}
+      isSignedIn={isSignedIn}
       pending={pending}
       exists={exists}
       minutes={SIGN_UP_CODE_MINUTES}
@@ -164,6 +173,9 @@ export function SignUpCodeView() {
       onForgotPassword={handTo(SCREEN_PATHS.forgotPassword)}
       next={next}
       navigate={navigate}
+      onProviderStart={appSignInAvailable()
+        ? (provider) => void startAppSignIn(provider, next)
+        : undefined}
     />
   )
 }

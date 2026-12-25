@@ -43,15 +43,19 @@ import {
   UserMFAStatus,
   userProfileBaseSchema,
 } from "@domain/identity"
+import { rowName } from "@ui/api-tokens.tsx"
+import { credentialsName } from "@ui/app-credentials.tsx"
 import { SESSIONS_FAILURE } from "@ui/signed-in-devices.tsx"
 import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
+import { appCredentialsHttp, createAppCredentialsStore } from "../state/app-credentials.ts"
 import { siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { createDataExportStore, DATA_EXPORT_DOWNLOAD_PATH } from "../state/data-export.ts"
 import { notificationsStore } from "../state/notifications.ts"
 import { createPictureStore, pictureCalls } from "../state/profile-picture.ts"
 import { createTelegramStore, telegramHttp } from "../state/telegram.ts"
+import { createWeeklyDigestStore, weeklyDigestCalls } from "../state/weekly-digest.ts"
 import { passwordChangedMessage } from "./password-changed-message.ts"
 import { isProviderProofFresh, withPasskeyProof } from "./provider-proof-fresh.ts"
 import { supportsPasskeys } from "@spy4x/platform/browser/passkey"
@@ -116,9 +120,11 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [devices] = useState(() => createDevicesStore(listSessions, localReads))
   const [devicesBusy, setDevicesBusy] = useState(false)
   const [methods] = useState(() => createSignInMethodsStore())
+  useEffect(() => methods.dispose, [])
   const [passkeysSupported] = useState(() => supportsPasskeys())
   const online = network.online.value
   const [tokens] = useState(() => createApiTokensStore(apiTokensHttp, localReads))
+  const [credentials] = useState(() => createAppCredentialsStore(appCredentialsHttp, localReads))
   const [dataExport] = useState(() => createDataExportStore())
   const [picture] = useState(() => createPictureStore(pictureCalls))
   const [telegram] = useState(() =>
@@ -131,6 +137,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         }),
     })
   )
+  const [weeklyDigest] = useState(() => createWeeklyDigestStore(weeklyDigestCalls))
   // The wait for the bot stops with the page.
   useEffect(() => () => telegram.closeCode(), [])
   const groups = groupsStore.groups.value
@@ -181,9 +188,11 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     void loadDevices()
     void methods.load()
     void tokens.load()
+    void credentials.load()
     // With files off the export answers `FILES_OFF`: its row is not drawn, so nothing to read.
     if (filesOn()) void dataExport.load()
     void telegram.load()
+    void weeklyDigest.load()
   }, [session.user?.id, session.isMfaRequired])
 
   // While the file is prepared: the inbox notice the worker writes moves the bell's count, which
@@ -235,8 +244,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   ) => {
     devices.error.value = null
     setDevicesBusy(true)
-    const result = await end()
-    setDevicesBusy(false)
+    let result
+    try {
+      result = await end()
+    } finally {
+      setDevicesBusy(false)
+    }
     await loadDevices()
     if (!result.ok) {
       devices.error.value = result.error || t.t(SESSIONS_FAILURE)
@@ -257,7 +270,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const submitProfile = async () => {
     setProfileError(null)
     const { firstName, lastName } = values
-    const refused = refusedFields(userProfileBaseSchema, { firstName, lastName })
+    const refused = refusedFields(t, userProfileBaseSchema, { firstName, lastName })
     // The schema's message is English; each refused name gets the translated one instead.
     const nameInvalid = t.t(NAME_INVALID, { max: NAME_MAX_LENGTH })
     if (refused) { for (const field of Object.keys(refused)) refused[field] = nameInvalid }
@@ -278,7 +291,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
 
   const submitPassword = async () => {
     setPasswordError(null)
-    const problems = refusedFields(authPasswordChangeSchema, {
+    const problems = refusedFields(t, authPasswordChangeSchema, {
       password: values.currentPassword,
       newPassword: values.newPassword,
     })
@@ -286,8 +299,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     const { password: currentPassword, ...rest } = problems ?? {}
     if (!fieldsPass(problems && { currentPassword, ...rest })) return
     setBusyPassword(true)
-    const result = await changePassword(values.currentPassword, values.newPassword, signOutOthers)
-    setBusyPassword(false)
+    let result
+    try {
+      result = await changePassword(values.currentPassword, values.newPassword, signOutOthers)
+    } finally {
+      setBusyPassword(false)
+    }
     if (!result.ok) {
       setPasswordError(result.error || t.t(PROFILE_FAILURES.password))
       return
@@ -311,21 +328,25 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     // With two-factor on the server asks for the code too; the dialog shows its field then.
     const twoFactor = session.user?.mfa === UserMFAStatus.CONFIGURED
     const problems: ProfileFieldErrors = {
-      ...refusedFields(authPasswordSetSchema, { newPassword: values.newPassword }),
+      ...refusedFields(t, authPasswordSetSchema, { newPassword: values.newPassword }),
     }
     if (twoFactor && !/^[0-9]{6}$/.test(values.passwordOtp)) {
       problems.passwordOtp = t.t(PROFILE_CODE_MISSING)
     }
     if (!fieldsPass(Object.keys(problems).length > 0 ? problems : null)) return
     setBusyPassword(true)
-    const result = await setPassword(
-      values.newPassword,
-      twoFactor ? values.passwordOtp : undefined,
-    )
-    // The refusal is set in the same render that ends the wait: the dialog closes on a wait that
-    // ends without an error, so an error set after the read below came too late.
-    if (!result.ok) setPasswordError(result.error || t.t(PROFILE_FAILURES.passwordSet))
-    setBusyPassword(false)
+    let result
+    try {
+      result = await setPassword(
+        values.newPassword,
+        twoFactor ? values.passwordOtp : undefined,
+      )
+      // The refusal is set in the same render that ends the wait: the dialog closes on a wait that
+      // ends without an error, so an error set after the read below came too late.
+      if (!result.ok) setPasswordError(result.error || t.t(PROFILE_FAILURES.passwordSet))
+    } finally {
+      setBusyPassword(false)
+    }
     // Read again either way: a refusal may mean the provider sign-in is no longer recent.
     await methods.load()
     if (!result.ok) return
@@ -345,12 +366,16 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     setTotpError(null)
     const password = providerProof ? undefined : values.totpPassword
     if (password !== undefined) {
-      const problem = refusedFields(authPasswordSchema, { password })?.password
+      const problem = refusedFields(t, authPasswordSchema, { password })?.password
       if (!fieldsPass(problem ? { totpPassword: problem } : null)) return
     }
     setTotpBusy(true)
-    const result = await totpConnectStart(password)
-    setTotpBusy(false)
+    let result
+    try {
+      result = await totpConnectStart(password)
+    } finally {
+      setTotpBusy(false)
+    }
     if (!result.ok) {
       setTotpError(result.error)
       // A refusal may mean the provider sign-in is no longer recent: the dialog then says so.
@@ -363,10 +388,14 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
 
   const finishTotp = async () => {
     setTotpError(null)
-    if (!fieldsPass(refusedFields(authOTPSchema, { otp: values.otp }))) return
+    if (!fieldsPass(refusedFields(t, authOTPSchema, { otp: values.otp }))) return
     setTotpBusy(true)
-    const result = await totpConnectFinish(values.otp)
-    setTotpBusy(false)
+    let result
+    try {
+      result = await totpConnectFinish(values.otp)
+    } finally {
+      setTotpBusy(false)
+    }
     if (!result.ok) {
       setTotpError(result.error || t.t(PROFILE_FAILURES.totpFinish))
       return
@@ -380,14 +409,18 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     const typed = values.twoFactorProof
     // The API calls them `password` and `otp`; the dialog has one field for either.
     const problems = proof === TwoFactorProof.Code
-      ? refusedFields(authOTPSchema, { otp: typed })?.otp
-      : refusedFields(authPasswordSchema, { password: typed })?.password
+      ? refusedFields(t, authOTPSchema, { otp: typed })?.otp
+      : refusedFields(t, authPasswordSchema, { password: typed })?.password
     if (!fieldsPass(problems ? { twoFactorProof: problems } : null)) return
     setTotpBusy(true)
-    const result = await totpDisconnect(
-      proof === TwoFactorProof.Code ? { otp: typed } : { password: typed },
-    )
-    setTotpBusy(false)
+    let result
+    try {
+      result = await totpDisconnect(
+        proof === TwoFactorProof.Code ? { otp: typed } : { password: typed },
+      )
+    } finally {
+      setTotpBusy(false)
+    }
     if (!result.ok) {
       setTotpError(result.error || t.t(PROFILE_FAILURES.totpDisable))
       return
@@ -426,6 +459,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       pending={{ profile: busyProfile, password: busyPassword, totp: totpBusy, push: push.busy }}
       enrolment={enrolment}
       pushDevices={profileStore.pushDevices.value}
+      currentPushDevice={push.device}
+      pushSubscribed={push.subscribed}
       onSaveProfile={submitProfile}
       onCancelProfile={() => {
         setProfileError(null)
@@ -474,22 +509,49 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       apiTokens={{
         tokens: tokens.tokens.value,
         savedAt: tokens.savedAt.value,
+        credentials: {
+          credentials: credentials.credentials.value,
+          error: credentials.errors.value.list,
+          savedAt: credentials.savedAt.value,
+          deletingIds: credentials.deletingIds.value,
+          deleteFailures: credentials.deleteFailures.value,
+          onDelete: (one) => {
+            const name = credentialsName(one, credentials.credentials.value ?? [])
+            void credentials.remove(one).then((deleted) => {
+              // The app's access ended with its credentials, so its row must go too, also when they
+              // turn out to be deleted already.
+              void tokens.load()
+              if (deleted) {
+                toasts.success({
+                  title: t.t(`ProfileView.credentialsDeleted`),
+                  body: t.t(`ProfileView.credentialsDeletedBody`, { name }),
+                  dataE2E: `app-credentials-deleted`,
+                })
+              }
+            })
+          },
+        },
         // While the groups are read the opener shows: the create page says when there is none.
         canCreate: groups.length > 0 || groupsStore.loading.value,
         error: tokens.errors.value.list,
-        revoking: tokens.pending.value.revoke,
+        revokingIds: tokens.revokingIds.value,
+        revokeFailures: tokens.revokeFailures.value,
         navigate,
-        docsHref: apiDocsHref(siteOrigin.value),
-        onRevoke: (id) =>
-          void tokens.revoke(id).then((revoked) => {
+        docsHref: apiDocsHref(siteOrigin.value, notesOn()),
+        onRevoke: (token) => {
+          const name = rowName(token, tokens.tokens.value ?? [])
+          void tokens.revoke(token).then((revoked) => {
             if (revoked) {
               toasts.success({
-                title: t.t(`ProfileView.tokenRevoked`),
-                body: t.t(`ProfileView.tokenRevokedBody`),
+                title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
+                body: token.app
+                  ? t.t(`ProfileView.appRevokedBody`, { app: name })
+                  : t.t(`ProfileView.tokenRevokedBody`, { name }),
                 dataE2E: `api-token-revoked`,
               })
             }
-          }),
+          })
+        },
       }}
       onStartTotp={startTotp}
       onCancelStartTotp={() => {
@@ -541,6 +603,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
           downloadHref: DATA_EXPORT_DOWNLOAD_PATH,
         }
         : undefined}
+      weeklyDigest={{
+        value: weeklyDigest.state.value,
+        error: weeklyDigest.error.value,
+        pending: weeklyDigest.pending.value,
+        onSave: (setting) => void weeklyDigest.save(setting),
+      }}
       telegram={{
         status: telegram.status.value,
         code: telegram.code.value,

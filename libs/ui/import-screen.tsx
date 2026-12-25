@@ -30,6 +30,7 @@ import { type Message, messageText } from "./message.ts"
 import type { ImportKindView, ImportKindWords, ImportOptions } from "./import-kinds.ts"
 import { IMPORT_PATHS, type Navigate, ScreenForm } from "./progressive.tsx"
 import {
+  CancelImport,
   IMPORT_MAPPER_ID,
   IMPORT_REVIEW_PAGE,
   IMPORT_WIDE_BUTTON,
@@ -212,6 +213,10 @@ export interface ImportScreenProps extends ImportPageProps {
   onCommit?: () => void
   /** Undoes the batch, once the person confirmed it. */
   onUndo?: () => void
+  /** The cancel was asked for and has not answered yet. */
+  cancelling?: boolean
+  /** Deletes an import read but not saved, with its file, once the person confirmed it. */
+  onCancel?: () => void
   /** Opens the list with the removed records shown, after an undo. */
   onShowRemoved?: () => void
   /** The person's values for the review's choice fields, by row: only those unlike the review's. */
@@ -287,8 +292,8 @@ export function ImportScreen(props: ImportScreenProps): JSX.Element {
 }
 
 /**
- * `/imports/:id` for an import the server does not have: removed after a day unsaved, of another
- * group, or never there. Its kind is unknown, so it names none.
+ * `/imports/:id` for an import the server does not have: cancelled, removed after a day unsaved,
+ * of another group, or never there. Its kind is unknown, so it names none.
  */
 export function ImportGoneScreen(): JSX.Element {
   const t = useAppText()
@@ -524,8 +529,9 @@ function statusWord(t: Translator<string>, status: ImportStatus): string {
 }
 
 /**
- * What the read asked for: the kind's sentence for the reason (or the code, for a kind the app
- * has no form for), the kind's form and "Read again", and another file as the way out.
+ * What the read asked for: the kind's sentence for the reason (or, for a kind the app has no form
+ * for, a plain sentence that the file can't be read here, never the raw code), the kind's form and
+ * "Read again", "Cancel import", and another file as the way out.
  */
 function NeedsInput(
   props: ImportScreenProps & { summary: ImportSummary; another: JSX.Element },
@@ -542,7 +548,7 @@ function NeedsInput(
     <>
       <Notice live={false}>
         <span data-e2e="import-input-reason" data-reason={reason}>
-          {input ? input.describe(t, reason, payload) : t.t(`Import.needsInputCode`, { reason })}
+          {input ? input.describe(t, reason, payload) : t.t(`Import.needsInputNoForm`)}
         </span>
       </Notice>
       {input && (
@@ -571,6 +577,13 @@ function NeedsInput(
           </ScreenForm>
         </div>
       )}
+      <div>
+        <CancelImport
+          cancelling={props.cancelling}
+          disabled={props.offline || props.answering}
+          onCancel={props.onCancel}
+        />
+      </div>
       {props.another}
     </>
   )

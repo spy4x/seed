@@ -14,18 +14,19 @@ import {
   lockAccountForDeletion,
   recordAccountDeletion,
 } from "@server/auth/account-deletion.ts"
+import { deleteGuest } from "@server/auth/guests.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { insertUser, withSchema } from "./group-team.ts"
+import { insertUser, runBlockedOnLock, withSchema } from "./group-team.ts"
 
 /**
  * Lock-order tests for spy4x/seed#1603: attachment `add`, note `create` and account deletion all
  * lock `users` before `groups`, so running them concurrently on the same account and group never
  * deadlocks (Postgres 40P01).
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md).
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`).
  */
 
 const NO_CAPS: AttachmentCaps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }
@@ -288,3 +289,133 @@ Deno.test(
     })
   },
 )
+
+/** A soft-deleted user whose deletion request is due, and the request's id. */
+async function dueForDeletion(sql: postgres.Sql, userId: number): Promise<string> {
+  return await sql.begin(async (tx) => {
+    await tx`UPDATE users SET deleted_at = now() WHERE id = ${userId}`
+    const { id } = await recordAccountDeletion(tx, userId)
+    await tx`UPDATE account_deletions SET delete_after = now() WHERE id = ${id}`
+    return id
+  })
+}
+
+/** A note in `groupId` created by `creator` and last edited by `editor`. */
+async function insertNote(
+  sql: postgres.Sql,
+  groupId: string,
+  creator: number,
+  editor: number,
+): Promise<void> {
+  await sql`
+    INSERT INTO notes (
+      id, group_id, title, body, change_sequence, created_by_user_id, updated_by_user_id
+    ) VALUES (${uuidV7()}, ${groupId}, 'Plan', '', 1, ${creator}, ${editor})
+  `
+}
+
+Deno.test(`two deletions of people who wrote one note both finish`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [owner, writer, editor] = [
+      await insertUser(sql),
+      await insertUser(sql),
+      await insertUser(sql),
+    ]
+    const groupId = uuidV7()
+    await groups.ensureFirst({ id: groupId, name: `Team` }, owner)
+    await insertNote(sql, groupId, writer, editor)
+    const requests = [await dueForDeletion(sql, editor), await dueForDeletion(sql, writer)]
+
+    const settled = await runBlockedOnLock(sql, groupId, [
+      () => hardDeleteAccount(sql, requests[0]),
+      () => hardDeleteAccount(sql, requests[1]),
+    ])
+
+    const deleted = { status: `fulfilled`, value: HardDeleteOutcome.Deleted }
+    expect(settled).toEqual([deleted, deleted])
+  })
+})
+
+Deno.test(`deletions of a group's creator and of its owner at once both finish`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [creator, owner] = [await insertUser(sql), await insertUser(sql)]
+    const groupId = uuidV7()
+    await groups.ensureFirst({ id: groupId, name: `Team` }, creator)
+    // The creator handed the group over and left; their note stayed.
+    await sql`UPDATE groups SET owner_user_id = ${owner} WHERE id = ${groupId}`
+    await sql`UPDATE group_members SET user_id = ${owner} WHERE group_id = ${groupId}`
+    await insertNote(sql, groupId, creator, creator)
+    const requests = [await dueForDeletion(sql, creator), await dueForDeletion(sql, owner)]
+
+    const settled = await runBlockedOnLock(sql, groupId, [
+      () => hardDeleteAccount(sql, requests[0]),
+      () => hardDeleteAccount(sql, requests[1]),
+    ])
+
+    const deleted = { status: `fulfilled`, value: HardDeleteOutcome.Deleted }
+    expect(settled).toEqual([deleted, deleted])
+  })
+})
+
+Deno.test(`a guest's deletion locks owned and authored groups in id order`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [guest, other] = [await insertUser(sql), await insertUser(sql)]
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${guest}`
+    const authored = uuidV7()
+    await groups.ensureFirst({ id: authored, name: `Theirs` }, other)
+    const owned = uuidV7()
+    await groups.ensureFirst({ id: owned, name: `Own` }, guest)
+    await insertNote(sql, authored, guest, guest)
+
+    const holder = await sql.reserve()
+    let deleting: Promise<boolean> | null = null
+    try {
+      await holder`BEGIN`
+      await holder`SELECT 1 FROM groups WHERE id = ${authored} FOR UPDATE`
+      const [{ pid }] = await holder<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      deleting = sql.begin((tx) => deleteGuest(tx, guest))
+      deleting.catch(() => {})
+      await waitUntilBlockedBy(sql, pid, deleting)
+      // Still free: the deletion takes the later group only after the earlier one.
+      await sql`SELECT 1 FROM groups WHERE id = ${owned} FOR UPDATE NOWAIT`
+    } finally {
+      await holder`COMMIT`.catch(() => {})
+      holder.release()
+    }
+    expect(await deleting!).toBe(true)
+  })
+})
+
+Deno.test(`account deletion locks owned and authored groups in id order`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [person, other] = [await insertUser(sql), await insertUser(sql)]
+    // Ids are time-ordered, so the authored group comes before the owned one.
+    const authored = uuidV7()
+    await groups.ensureFirst({ id: authored, name: `Theirs` }, other)
+    const owned = uuidV7()
+    await groups.ensureFirst({ id: owned, name: `Own` }, person)
+    await insertNote(sql, authored, person, person)
+    const request = await dueForDeletion(sql, person)
+
+    const holder = await sql.reserve()
+    let deleting: Promise<unknown> | null = null
+    try {
+      await holder`BEGIN`
+      await holder`SELECT 1 FROM groups WHERE id = ${authored} FOR UPDATE`
+      const [{ pid }] = await holder<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      deleting = hardDeleteAccount(sql, request)
+      deleting.catch(() => {})
+      await waitUntilBlockedBy(sql, pid, deleting)
+      // Still free: the deletion takes the later group only after the earlier one.
+      await sql`SELECT 1 FROM groups WHERE id = ${owned} FOR UPDATE NOWAIT`
+    } finally {
+      await holder`COMMIT`.catch(() => {})
+      holder.release()
+    }
+    expect(await deleting!).toBe(HardDeleteOutcome.Deleted)
+  })
+})

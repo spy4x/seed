@@ -12,6 +12,7 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import { seedAutomaticLocale } from "@platform/i18n.ts"
+import { ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,
   type AdminGroupDetail,
@@ -291,6 +292,23 @@ describe(`the admin group list`, () => {
     expect(calls).toEqual([[`search`, { ...filter, status: `any`, page: 1 }]])
   })
 
+  it(`clears the status from the empty state as the bar does, keeping the search, and only while one is set`, async () => {
+    const calls: unknown[][] = []
+    const none = { groups: [], total: 0, page: 1, pageSize: 25 }
+    const query = { ...ADMIN_GROUP_NO_FILTER, query: `zed` }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter: query })} />)
+    expect(has(`[data-e2e=admin-groups-clear]`)).toBe(false)
+
+    const filter = { ...query, status: `active` as const, page: 2 }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter })} />)
+    await click(`[data-e2e=admin-groups-clear]`)
+    await click(`[data-e2e=filter-clear]`)
+    expect(calls).toEqual([
+      [`search`, { ...query, page: 1 }],
+      [`search`, { ...query, page: 1 }],
+    ])
+  })
+
   it(`sorts by a pressed column alone while the list is in its default order`, async () => {
     const calls: unknown[][] = []
     await mount(<AdminGroupsListScreen {...listProps(calls)} />)
@@ -447,6 +465,8 @@ const owner: AdminGroupMember = {
   role: GroupRole.OWNER,
   userRole: UserRole.VIEWER,
   blocked: false,
+  guest: false,
+  waiting: false,
   joinedAt: `2026-10-01T10:00:00.000Z`,
 }
 const editor: AdminGroupMember = {
@@ -476,6 +496,7 @@ const detail: AdminGroupDetail = {
     fileBytes: 2_500_000,
   },
   billing: null,
+  referrals: { referredBy: null, referrals: [] },
   members: [owner, colleague, editor],
   invitations: [
     {
@@ -598,8 +619,8 @@ describe(`one group in the admin app`, () => {
     }
   })
 
-  it(`leaves the notes and files counts out with the notes off, and keeps the tags count`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { notes: false })} />)
+  it(`leaves the notes and files counts out with the notes and attachments off, and keeps the tags count`, async () => {
+    await mount(<AdminGroupScreen {...groupProps([], { notes: false, attachments: false })} />)
     const counts = find(`[data-e2e=admin-group-counts]`)
     // Each element on its own: the list's whole text runs a count into the next label.
     const texts = [...counts.querySelectorAll(`*`)].filter((element) =>
@@ -617,7 +638,7 @@ describe(`one group in the admin app`, () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
 
     const zone = find(`[data-e2e=admin-group-time-zone]`)
-    expect(zone.textContent).toMatch(/^Berlin, Europe · GMT\+[12]$/)
+    expect(zone.textContent).toMatch(/^Berlin, Europe\u00a0· GMT\+[12]$/)
     const facts = [...root!.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
     expect(facts.indexOf(`Time zone`)).toBe(facts.indexOf(`Created`) + 1)
     // A zone name runs past a phone's column; cut short, its offset would be lost.
@@ -642,12 +663,36 @@ describe(`one group in the admin app`, () => {
     expect(fact.querySelector(`a`)?.getAttribute(`href`)).toBe(`/users/45`)
   })
 
-  it(`links a group with a subscription to its customer in Billing, and a free one nowhere`, async () => {
+  it(`shows both ends of a free referral without a billing link`, async () => {
+    const createdAt = `2026-10-20T10:00:00.000Z`
+    const pending = { createdAt, status: ReferralStatus.Pending }
+    const other = { ...family, id: INVITATION_ID, name: `Acme` }
+    const referredBy = { ...pending, groupId: family.id, name: family.name }
+    const referrals = [{ ...pending, groupId: other.id, name: other.name }]
+    const from = { ...detail, referrals: { referredBy: null, referrals } }
+    const to = { ...detail, group: other, referrals: { referredBy, referrals: [] } }
+    const pages = [
+      [from, other, `admin-referral`],
+      [to, family, `admin-referred-by`],
+    ] as const
+    for (const [current, target, row] of pages) {
+      await mount(<AdminGroupScreen {...groupProps([], { detail: current })} />)
+      const entry = find(`[data-e2e=${row}]`)
+      expect(entry.querySelector(`a`)?.getAttribute(`href`)).toBe(`/groups/${target.id}`)
+      expect(entry.textContent).toContain(target.name)
+      expect(entry.textContent).toContain(FORMAT.date(createdAt))
+      expect(entry.textContent).toContain(`Pending`)
+      expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
+    }
+  })
+
+  it(`links only a group with a subscription to its customer in Billing`, async () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
     expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
     await act(() => render(null, root!))
     const paying = {
       ...detail,
+      referrals: null,
       billing: {
         planId: `pro`,
         status: 2,
@@ -656,8 +701,26 @@ describe(`one group in the admin app`, () => {
       },
     }
     await mount(<AdminGroupScreen {...groupProps([], { detail: paying })} />)
+    expect(has(`[data-e2e=admin-referrals]`)).toBe(false)
     expect(find(`[data-e2e=admin-group-billing]`).getAttribute(`href`))
       .toBe(`/billing/${family.id}`)
+  })
+
+  it(`labels the period end by whether the subscription ends or renews`, async () => {
+    const end = `2026-11-04T00:00:00.000Z`
+    const row = async (cancelAtPeriodEnd: boolean | null) => {
+      const billing = cancelAtPeriodEnd === null
+        ? null
+        : { planId: `pro`, status: 2, currentPeriodEnd: end, cancelAtPeriodEnd }
+      await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, billing } })} />)
+      const term = [...find(`[data-e2e=admin-group-counts]`).querySelectorAll(`dt`)]
+        .find((each) => /^(Renews|Ends)$/.test(each.textContent ?? ``))
+      return [term?.textContent, term?.nextElementSibling?.textContent]
+    }
+
+    expect(await row(true)).toEqual([`Ends`, FORMAT.date(end)])
+    expect(await row(false)).toEqual([`Renews`, FORMAT.date(end)])
+    expect(await row(null)).toEqual([`Renews`, `No subscription`])
   })
 
   it(`draws the counts as plain facts, with no bordered box but badges inside the header card`, async () => {
@@ -671,6 +734,17 @@ describe(`one group in the admin app`, () => {
 
     expect(boxed).toEqual([])
     expect(find(`[data-e2e=admin-group-counts] [data-e2e=fact-list]`).tagName).toBe(`DL`)
+  })
+
+  it(`marks a guest member with a Guest badge and no one else`, async () => {
+    const guest = { ...editor, guest: true }
+    const members = [owner, guest]
+    await mount(
+      <AdminGroupScreen {...groupProps([], { detail: { ...detail, members } })} />,
+    )
+    const row = (id: number) => find(`[data-e2e=admin-group-member-${id}]`).textContent
+    expect(row(guest.id)).toContain(`Guest`)
+    expect(row(owner.id)).not.toContain(`Guest`)
   })
 
   it(`shows members with their roles, invitations with their states, and the activity`, async () => {
@@ -708,8 +782,8 @@ describe(`one group in the admin app`, () => {
     }
   })
 
-  it(`leaves the Files tab out with the notes off, and shows Members for a files address`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, notes: false })} />)
+  it(`leaves the Files tab out with attachments off, and shows Members for a files address`, async () => {
+    await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, attachments: false })} />)
 
     const tabs = [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
     expect(tabs.some((name) => name?.startsWith(`Files`))).toBe(false)
@@ -718,9 +792,11 @@ describe(`one group in the admin app`, () => {
     expect(has(`[data-e2e=admin-group-files]`)).toBe(false)
   })
 
-  it(`shows the Files tab with the notes on or left out`, async () => {
-    for (const notes of [true, undefined]) {
-      await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, notes })} />)
+  it(`shows the Files tab with attachments on or left out, the notes off or on`, async () => {
+    for (
+      const props of [{ attachments: true }, {}, { notes: false, attachments: true }]
+    ) {
+      await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, ...props })} />)
       const tabs = [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
       expect(tabs.some((name) => name?.startsWith(`Files`))).toBe(true)
       expect(has(`[role=tabpanel] [data-e2e=admin-group-files]`)).toBe(true)
@@ -728,7 +804,21 @@ describe(`one group in the admin app`, () => {
   })
 
   it(`names each file with its kind, size, uploader, date and note, and a thumbnail for an image`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    // happy-dom loads no image, so every `<img>` reads as broken (`naturalWidth` 0) and the list
+    // swaps it for the file icon. A loaded thumbnail has a width.
+    const naturalWidth = Object.getOwnPropertyDescriptor(
+      window.HTMLImageElement.prototype,
+      `naturalWidth`,
+    )!
+    Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, {
+      get: () => 1,
+      configurable: true,
+    })
+    try {
+      await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    } finally {
+      Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, naturalWidth)
+    }
     const list = find(`[role=tabpanel] [data-e2e=admin-group-files] ul[aria-label=Files]`)
     const [pdf, image] = [...list.querySelectorAll(`li`)]
     const pdfButton = pdf.querySelector(`button`)!
@@ -1065,10 +1155,24 @@ describe(`one group in the admin app`, () => {
     expect(calls).toEqual([[`open`, { kind: `transfer` }]])
   })
 
+  it(`marks a member waiting to be deleted in the members tab`, async () => {
+    const members = [owner, { ...editor, waiting: true }]
+    await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, members } })} />)
+    expect(find(`[data-e2e=admin-group-member-43]`).textContent).toContain(`Waiting to be deleted`)
+    expect(find(`[data-e2e=admin-group-member-42]`).textContent).not.toContain(
+      `Waiting to be deleted`,
+    )
+  })
+
   it(`hands the group only to a member the operator outranks, never to the owner or to themselves`, () => {
     const self = { ...editor, id: 7, userRole: UserRole.SUPERVISOR }
     expect(transferCandidates(supervisor, [owner, colleague, editor, self]).map((m) => m.id))
       .toEqual([44, 43])
+    expect(
+      transferCandidates(supervisor, [owner, { ...editor, waiting: true }, colleague]).map((
+        m,
+      ) => m.id),
+    ).toEqual([44])
     expect(transferCandidates(operator, [owner, colleague, editor]).map((m) => m.id))
       .toEqual([43])
   })
@@ -1134,7 +1238,7 @@ describe(`the group page's palette commands`, () => {
     const opened: string[] = []
     const commands = adminGroupPageCommands(
       ADMIN_ENGLISH,
-      { shown: true, notes: true },
+      { shown: true, attachments: true },
       (tab) => void opened.push(tab),
     )
     for (const command of commands) command.run()
@@ -1147,16 +1251,22 @@ describe(`the group page's palette commands`, () => {
     expect(opened).toEqual([`members`, `invitations`, `files`, `activity`])
   })
 
-  it(`offers no Files with the notes off, and nothing while the group is not shown`, () => {
-    const ids = (page: { shown: boolean; notes: boolean }) =>
+  it(`offers Files with the notes off while a kind is served`, () => {
+    const ids = adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, attachments: true }, () => {})
+      .map((command) => command.id)
+    expect(ids).toContain(`group-tab-files`)
+  })
+
+  it(`offers no Files with no kind served, and nothing while the group is not shown`, () => {
+    const ids = (page: { shown: boolean; attachments: boolean }) =>
       adminGroupPageCommands(ADMIN_ENGLISH, page, () => {}).map((command) => command.id)
-    expect(ids({ shown: true, notes: false })).not.toContain(`group-tab-files`)
-    expect(ids({ shown: false, notes: true })).toEqual([])
+    expect(ids({ shown: true, attachments: false })).not.toContain(`group-tab-files`)
+    expect(ids({ shown: false, attachments: true })).toEqual([])
   })
 
   it(`offers no Files with files off, and offers it when the page leaves files out`, () => {
     const ids = (files?: boolean) =>
-      adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, notes: true, files }, () => {})
+      adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, attachments: true, files }, () => {})
         .map((command) => command.id)
     expect(ids(false)).not.toContain(`group-tab-files`)
     expect(ids(false)).toContain(`group-tab-members`)
@@ -1182,6 +1292,7 @@ describe(`the person page's groups`, () => {
       groups: [{ id: GROUP_ID, name: `Family`, role: GroupRole.OWNER }],
       audits: [],
       trialUsedAt: null,
+      twoFactorOn: false,
       preferences: {
         value: DEFAULT_PREFERENCES,
         version: 0,

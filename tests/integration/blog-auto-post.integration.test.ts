@@ -10,6 +10,7 @@ import {
   BLOG_AUTO_POST_SIGN_IN_EXPIRED,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
+  BLOG_SHARE_READ_JOB,
   type BlogChannelKind,
   type BlogPostFields,
   type BlogPostJobKind,
@@ -42,7 +43,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * The automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn against a real
  * Postgres, each kind's real poster over a fake client: which rows a live post queues, and how
  * each job posts once, records the copy, and never posts a second copy after a failure that may
- * have posted. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md);
+ * have posted. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`);
  * it fails when they are missing rather than skipping.
  */
 
@@ -603,6 +604,83 @@ Deno.test(`auto-post: Try again clears the reason and the mark, queues the job a
     await expect(sharing.retryShare(postId, manual, maya)).rejects.toThrow(BlogSharingError)
     await sql`UPDATE blog_post_shares SET status = 'posted' WHERE id = ${shareId}`
     await expect(sharing.retryShare(postId, channelId, maya)).rejects.toThrow(BlogSharingError)
+  })
+})
+
+Deno.test(`share read: Read numbers now queues one job however often it is asked, writes an audit row each time and shows reading until the job is processed`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const channelId = await channel(sql, `hackernews`)
+    const postId = await livePost(sql, maya, `read-now`)
+    const [{ id: shareId }] = await sql<{ id: string }[]>`
+      INSERT INTO blog_post_shares (id, post_id, channel_id, status, url, shared_at)
+      VALUES (${uuidV7()}, ${postId}, ${channelId}, 'posted', 'https://news.ycombinator.com/item?id=1', now())
+      RETURNING id
+    `
+    const sharing = new PostgresSharingRepository(sql)
+    await sql`DELETE FROM outbox_events`
+    expect((await sharing.postSharing(postId))?.reading).toEqual(new Set())
+
+    await sharing.readShareNow(postId, channelId, maya)
+    await sharing.readShareNow(postId, channelId, maya)
+
+    const jobs = await sql`
+      SELECT aggregate_id::text FROM outbox_events
+      WHERE event_kind = ${BLOG_SHARE_READ_JOB} AND processed_at IS NULL
+    `
+    expect(jobs).toEqual([{ aggregateId: shareId }])
+    const audit = await sql`
+      SELECT event_kind, details FROM audit_events
+      WHERE entity_id = ${postId} AND event_kind = 'blog.share_read_asked'
+    `
+    expect(audit).toEqual(
+      Array(2).fill({
+        eventKind: `blog.share_read_asked`,
+        details: { channelId, kind: `hackernews` },
+      }),
+    )
+    expect((await sharing.postSharing(postId))?.reading).toEqual(new Set([channelId]))
+
+    await sql`UPDATE outbox_events SET processed_at = now() WHERE event_kind = ${BLOG_SHARE_READ_JOB}`
+    expect((await sharing.postSharing(postId))?.reading).toEqual(new Set())
+  })
+})
+
+Deno.test(`share read: Read numbers now refuses a kind nobody reads, a copy that is not posted or has no link, and a missing or archived channel`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const postId = await livePost(sql, maya, `read-refused`)
+    const sharing = new PostgresSharingRepository(sql)
+    const share = async (channelId: string, status: string, url: string | null) =>
+      await sql`
+        INSERT INTO blog_post_shares (id, post_id, channel_id, status, url, shared_at)
+        VALUES (${uuidV7()}, ${postId}, ${channelId}, ${status}, ${url}, now())
+      `
+    const refusal = async (channelId: string) =>
+      await sharing.readShareNow(postId, channelId, maya).then(
+        () => null,
+        (e: BlogSharingError) => e.code,
+      )
+    const telegram = await channel(sql, `telegram`)
+    await share(telegram, `posted`, `https://t.me/seednews/1`)
+    const todo = await channel(sql, `hackernews`)
+    await share(todo, `todo`, null)
+    const noLink = await channel(sql, `reddit`)
+    await share(noLink, `posted`, null)
+    const archived = await channel(sql, `mastodon`, { archived: true })
+    await share(archived, `posted`, `https://mastodon.social/@seed/1`)
+    const none = await channel(sql, `bluesky`)
+
+    expect(await refusal(telegram)).toBe(`NOT_READABLE`)
+    expect(await refusal(todo)).toBe(`SHARE_NOT_FOUND`)
+    expect(await refusal(noLink)).toBe(`SHARE_NOT_FOUND`)
+    expect(await refusal(none)).toBe(`SHARE_NOT_FOUND`)
+    expect(await refusal(archived)).toBe(`CHANNEL_NOT_FOUND`)
+    expect(await refusal(uuidV7())).toBe(`CHANNEL_NOT_FOUND`)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${BLOG_SHARE_READ_JOB}`)
+      .toHaveLength(0)
+    expect(await sql`SELECT 1 FROM audit_events WHERE event_kind = 'blog.share_read_asked'`)
+      .toHaveLength(0)
   })
 })
 

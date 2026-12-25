@@ -17,6 +17,7 @@ import {
 } from "@domain/identity"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { RetentionSection } from "./admin-dashboard-retention.tsx"
 import { useAdminText } from "./i18n.ts"
 
 /**
@@ -111,13 +112,20 @@ export function AdminDashboardScreen(
 function DashboardBody({ stats, notes }: { stats: AdminStats; notes: boolean }): JSX.Element {
   const t = useAdminText()
   const format = useFormat()
+  // An estimate reads "About" two significant digits, so nobody takes it for a count.
+  const live = (field: NonNullable<AdminStats["approximate"]>[number]) =>
+    stats.approximate?.includes(field)
+      ? t.t(`AdminDashboard.about`, {
+        number: format.number(Number(stats[field].toPrecision(2))),
+      })
+      : format.number(stats[field])
   return (
     <>
       <section aria-label={t.t(`AdminDashboard.keyNumbers`)} data-e2e="admin-dashboard-stats">
         <KpiGrid minWidth="11rem">
           <Kpi
             label={t.t(`AdminDashboard.people`)}
-            value={format.number(stats.people)}
+            value={live("people")}
             sub={t.t(`AdminDashboard.blockedCount`, { count: stats.blocked })}
             tone="accent"
           />
@@ -147,19 +155,20 @@ function DashboardBody({ stats, notes }: { stats: AdminStats; notes: boolean }):
           />
           <Kpi
             label={t.t(`AdminDashboard.groups`)}
-            value={format.number(stats.groups)}
+            value={live("groups")}
             tone="neutral"
           />
           {notes && (
             <Kpi
               label={t.t(`AdminDashboard.notes`)}
-              value={format.number(stats.notes)}
+              value={live("notes")}
               tone="neutral"
             />
           )}
         </KpiGrid>
       </section>
       {stats.guests && <GuestKpis guests={stats.guests} days={stats.signUpsPerDay.length} />}
+      {stats.groupActivity && <RetentionSection groups={stats.groupActivity} />}
       <div class="grid gap-4 lg:grid-cols-2">
         <DailyChart
           title={t.t(`AdminDashboard.signUpsTitle`)}

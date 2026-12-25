@@ -1,5 +1,5 @@
 import { signal, useSignal } from "@preact/signals"
-import { useEffect } from "preact/hooks"
+import { useEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import {
@@ -14,6 +14,7 @@ import { useAppText } from "@ui/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { PendingInvitations } from "@ui/group-invitations.tsx"
 import { GroupTransferForm } from "@ui/group-transfer.tsx"
+import { providerProofOf } from "@ui/provider-proof.tsx"
 import { canManageInvitations, type GroupExportFormat, GroupRole } from "@domain/groups"
 import type { GroupRow } from "@ui/groups-screen.tsx"
 import { moveTargetsOf } from "@ui/notes-screen.tsx"
@@ -24,12 +25,14 @@ import { membersStore } from "../state/members.ts"
 import { selectionStore } from "../state/selection.ts"
 import { billingStore } from "../state/billing.ts"
 import { invitationsStore } from "../state/invitations.ts"
+import { createSignInMethodsStore } from "../state/sign-in-methods.ts"
+import { isProviderProofFresh, withPasskeyProof } from "./provider-proof-fresh.ts"
 import { groupExportStore } from "../state/group-files.ts"
 import { GroupBillingView } from "./BillingViews.tsx"
 import { GroupActivityView } from "./GroupActivityView.tsx"
 import { toasts } from "../state/toasts.ts"
 import { isSpaPath } from "./spa-paths.ts"
-import { sellingOn } from "../ios-app.ts"
+import { sellingOn } from "../native-app.ts"
 import { currentLayer } from "../modules.ts"
 import { languages } from "../i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -115,12 +118,30 @@ function billingOf(groupId: string) {
   return current?.groupId === groupId ? current.billing : null
 }
 
-/** The "Transfer ownership" dialog's body, wired to the members store. */
+/**
+ * The "Transfer ownership" dialog's body, wired to the members store. An account with no password
+ * confirms with a sign-in a moment ago, read from its sign-in methods; until they are read the
+ * password field shows, and the API decides.
+ */
 export function GroupTransfer(
   { groupId, group, onClose }: { groupId: string; group: GroupRow; onClose: () => void },
 ) {
   const team = membersStore
   const ours = team.groupId.value === groupId
+  const [methods] = useState(() => createSignInMethodsStore())
+  useEffect(() => void methods.load(), [])
+  const providerProof = withPasskeyProof(
+    providerProofOf(
+      methods.methods.value,
+      isProviderProofFresh(methods.providerProofUntil.value),
+      methods.emailLink.value,
+    ),
+    methods,
+  )
+  const transfer = async () => {
+    // A refusal may mean the sign-in is no longer recent: the notice then says so.
+    if (!await transferAndRefresh(team, groupsStore) && providerProof) void methods.load()
+  }
   return (
     <GroupTransferForm
       groupName={group.name}
@@ -130,8 +151,10 @@ export function GroupTransfer(
       onDraftChange={(next) => (team.transferDraft.value = next)}
       transferring={team.transferring.value}
       error={ours ? team.transferError.value : null}
-      onTransfer={() => void transferAndRefresh(team, groupsStore)}
+      onTransfer={() => void transfer()}
       onCancel={onClose}
+      providerProof={providerProof}
+      proofNext={GROUP_PATHS.settings(groupId)}
     />
   )
 }
@@ -139,8 +162,8 @@ export function GroupTransfer(
 /**
  * `/groups/:groupId/:tab?`: the group's page on the tab its address names. The old plans page
  * (`/pricing`) opens the Billing tab, and an address with any other last part opens the
- * General tab, both in place of the address they came with. Inside the iOS app, which sells nothing,
- * the Billing tab and `/pricing` open the General tab too.
+ * General tab, both in place of the address they came with. Inside the iOS and Android apps, which sell
+ * nothing, the Billing tab and `/pricing` open the General tab too.
  */
 export function GroupPage({ groupId, tab }: { groupId: string; tab?: string }) {
   const [, navigate] = useLocation()
@@ -370,8 +393,8 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
           actorRole={group.role}
           invitations={invitesOurs ? invites.invitations.value : null}
           error={invitesOurs ? invites.loadError.value : null}
-          revokingId={invites.revokingId.value}
-          revokeError={invites.revokeError.value}
+          revokingIds={invites.revokingIds.value}
+          revokeErrors={invites.revokeErrors.value}
           onRevoke={(invitationId) => void invites.revoke(invitationId)}
         />
       )}

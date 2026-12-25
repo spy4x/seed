@@ -8,21 +8,27 @@ import {
   BillingGetQuery,
   BillingPeriod,
   BillingPortalCommand,
+  BillingPurchaseCommand,
   type BillingRepository,
   BillingTrialQuery,
+  entitlementsOf,
   findPlan,
   FREE_PLAN_ID,
   giftIsActive,
   type GroupRoleLookup,
   handoverTrialDays,
   hasLiveSubscription,
+  isGroupPlan,
   longestTrialDays,
   type Plan,
   PLANS,
   priceOf,
+  type Product,
+  PRODUCTS,
   type StoredSubscription,
   toGroupBilling,
 } from "@domain/billing"
+import { canManageBilling } from "@domain/groups"
 
 /** What every billing handler needs. */
 export interface BillingHandlerDependencies {
@@ -40,13 +46,21 @@ export interface BillingHandlerDependencies {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`). */
   promotionCodes: boolean
+  /** Whether checkout collects tax with Stripe Tax (`BILLING_TAX`). */
+  tax: boolean
+  /** Whether groups get referral links (`BILLING_REFERRALS`). */
+  referrals: boolean
+  /** How many live notes the group holds, the count its plan's note cap is checked against. */
+  countNotes: (groupId: string) => Promise<number>
   /** The current time; tests pass a fixed one. */
   now: () => Date
   /**
    * The plan catalog, free plan first: {@link PLANS} unless a test passes its own. A checkout may
-   * name any plan of it but the free one.
+   * name any group plan of it but the free one.
    */
   plans?: readonly Plan[]
+  /** The products a group buys once: {@link PRODUCTS} unless a test passes its own. */
+  products?: readonly Product[]
 }
 
 /**
@@ -55,7 +69,8 @@ export interface BillingHandlerDependencies {
  * call, never from a cache.
  */
 export function createBillingGetHandler(
-  { billing, groups, provider, graceDays, now, plans }: BillingHandlerDependencies,
+  { billing, groups, provider, graceDays, referrals, countNotes, now, plans }:
+    BillingHandlerDependencies,
 ): QueryHandler<BillingGetQuery> {
   return async ({ data }) => {
     const role = await groups.roleOf(data.groupId, data.actor.userId)
@@ -69,20 +84,26 @@ export function createBillingGetHandler(
         billing.giftOf(data.groupId),
       ])
       : [null, null, 0, false, null]
-    return {
-      billing: toGroupBilling(
-        subscription,
-        role,
-        provider !== null,
-        customerId !== null,
-        now(),
-        graceDays,
-        members,
-        handedOver,
-        plans,
-        gift,
-      ),
-    }
+    // Only someone who manages the billing gets the link, and only when a referral can pay off.
+    const referralCode = provider && referrals && canManageBilling(role)
+      ? await billing.referralCodeOf(data.groupId)
+      : null
+    const view = toGroupBilling(
+      subscription,
+      role,
+      provider !== null,
+      customerId !== null,
+      now(),
+      graceDays,
+      members,
+      handedOver,
+      plans,
+      gift,
+    )
+    // A group with no note cap may hold any number of notes, so they are not counted.
+    const capped = entitlementsOf(view.planId, view.enabled, plans).limits.maxNotes !== null
+    const notesUsed = capped ? await countNotes(data.groupId) : null
+    return { billing: { ...view, referralCode, notesUsed } }
   }
 }
 
@@ -92,7 +113,7 @@ export function createBillingCheckoutHandler(
   return async ({ data }) => {
     const provider = await authorize(dependencies, data.groupId, data.actor.userId)
     const plan = (dependencies.plans ?? PLANS).find((candidate) =>
-      candidate.id === data.planId && candidate.id !== FREE_PLAN_ID
+      candidate.id === data.planId && candidate.id !== FREE_PLAN_ID && isGroupPlan(candidate)
     )
     if (!plan) throw new BillingError("UNKNOWN_PLAN", "No such plan")
     // The catalog decides which periods a plan is sold for. What the subscription then bills is
@@ -112,8 +133,12 @@ export function createBillingCheckoutHandler(
       dependencies.billing.giftOf(data.groupId),
     ])
     // A gifted group would pay for a plan it has free. As in `effectivePlanId`, a gift of a plan
-    // no longer in the catalog gives nothing, so it does not block checkout.
-    if (giftIsActive(gift, dependencies.now()) && findPlan(gift.planId, dependencies.plans)) {
+    // no longer in the catalog, or of a plan a person pays for, gives nothing, so it does not block
+    // checkout.
+    if (
+      giftIsActive(gift, dependencies.now()) &&
+      isGroupPlan(findPlan(gift.planId, dependencies.plans))
+    ) {
       throw new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
     }
     if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
@@ -147,6 +172,7 @@ export function createBillingCheckoutHandler(
         : {}),
       // Any checkout may take a code, the trial's included: Stripe applies it to the first charge.
       ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
+      ...(dependencies.tax ? { automaticTax: true } : {}),
       // The client's key is scoped to the group and the person, so one person's key can never
       // replay a checkout the provider made for another group or person.
       ...(data.idempotencyKey
@@ -162,6 +188,50 @@ export function createBillingCheckoutHandler(
 }
 
 /**
+ * Opens the provider's checkout for one product of the catalog, bought once. Whatever plan the group
+ * is on, it may buy: a purchase is independent of the subscription. The paid purchase arrives by
+ * webhook and is recorded for the group the checkout names.
+ */
+export function createBillingPurchaseHandler(
+  dependencies: BillingHandlerDependencies,
+): CommandHandler<BillingPurchaseCommand> {
+  return async ({ data }) => {
+    const provider = await authorize(dependencies, data.groupId, data.actor.userId)
+    if (!(dependencies.products ?? PRODUCTS).some((product) => product.id === data.productId)) {
+      throw new BillingError("UNKNOWN_PRODUCT", "No such product")
+    }
+    if (!provider.createPurchaseCheckout) {
+      dependencies.log("error: billing provider sells no one-time purchase")
+      throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
+    }
+    const customerId = await dependencies.billing.customerOf(data.groupId)
+    const result = await provider.createPurchaseCheckout({
+      productId: data.productId,
+      quantity: data.quantity,
+      successUrl: appUrl(dependencies, `/groups/${data.groupId}/billing?purchase=done`),
+      cancelUrl: appUrl(dependencies, `/groups/${data.groupId}/billing`),
+      reference: data.groupId,
+      ...(customerId ? { customerId } : {}),
+      ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
+      ...(dependencies.tax ? { automaticTax: true } : {}),
+      // Scoped as checkout's is: one person's key never replays another group's or person's.
+      ...(data.idempotencyKey
+        ? { idempotencyKey: `${data.groupId}:${data.actor.userId}:${data.idempotencyKey}` }
+        : {}),
+    })
+    if (!result.ok) {
+      // The catalog lists the product, but the provider has no price for it: its setting is unset.
+      if (result.error.code === "unknown_plan") {
+        throw new BillingError("UNKNOWN_PRODUCT", "No such product")
+      }
+      dependencies.log("error: billing purchase failed", result.error)
+      throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
+    }
+    return { url: result.value.url }
+  }
+}
+
+/**
  * The actor's own trial: whether it went to a group already, and how long it lasts. Any signed-in
  * person may ask about their own; nobody can ask about anyone else's.
  */
@@ -169,12 +239,13 @@ export function createBillingTrialHandler(
   { billing, provider, plans }: BillingHandlerDependencies,
 ): QueryHandler<BillingTrialQuery> {
   return async ({ data }) => {
-    const groupId = provider === null ? null : await billing.trialGroupOf(data.actor.userId)
+    const used = provider === null ? null : await billing.trialOf(data.actor.userId)
     return {
       trial: {
         enabled: provider !== null,
-        used: groupId !== null,
-        groupId,
+        used: used !== null,
+        groupId: used?.groupId ?? null,
+        groupName: used?.groupName ?? null,
         days: provider === null ? 0 : longestTrialDays(plans),
       },
     }
@@ -184,9 +255,9 @@ export function createBillingTrialHandler(
 /** The new owner's trial after a transfer: the old owner's remaining plan time, or none. */
 function handoverTrial(
   current: StoredSubscription | null,
-  { now, graceDays }: BillingHandlerDependencies,
+  { now, graceDays, plans }: BillingHandlerDependencies,
 ): { trialDays?: number } {
-  const days = handoverTrialDays(current, now(), graceDays)
+  const days = handoverTrialDays(current, now(), graceDays, plans)
   return days === null ? {} : { trialDays: days }
 }
 

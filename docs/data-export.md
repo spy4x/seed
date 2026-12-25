@@ -1,7 +1,5 @@
 # A person's data export
 
-> Also on the website: [seedsaas.com/docs/data-export](https://seedsaas.com/docs/data-export).
-
 This page shows how a person downloads a copy of everything the product holds about them, and how
 to add a new table to that copy.
 
@@ -27,7 +25,8 @@ then shows no export row and the palette no "Download your data".
    moves its ready export files to be deleted right away instead of waiting out the 7 days.
 
 One request per person per 24 hours: a second one answers 429 with `Retry-After`. A request still
-not ready a day after it was made reads as failed, and the person may ask again.
+not ready a day after it was made reads as failed, and the person may ask again. The routes and
+their answers are in [Data export reference](data-export-reference.md).
 
 | Setting                      | What it does                              | Value |
 | ---------------------------- | ----------------------------------------- | ----- |
@@ -55,7 +54,7 @@ It holds only what is about the person or made by them, never another person's d
 - their weekly digest setting, while it is on ([weekly-digest.md](weekly-digest.md));
 - their account activity, without the address and browser of an action an operator or the command
   line took on them;
-- their push devices, without the push address and its keys;
+- their push devices by name ("Firefox on Windows"), without the push address and its keys;
 - their linked Telegram account: its user id and when it was linked;
 - the groups they belong to, by name and role, never the other members;
 - the notes and tags they created in groups they still belong to, never the ones others wrote;
@@ -64,10 +63,16 @@ It holds only what is about the person or made by them, never another person's d
 - what they did in their groups, without the details that can name other people;
 - invitations they sent (without the invited address) and accepted;
 - their notifications, and their API tokens without the token or its hash;
+- the OAuth clients they approved, listed with the API tokens under the client's id, without the
+  client's own tokens;
 - the subscriptions of groups they own;
+- the plans an operator gave those groups free: the plan, when it was given, when it ends and when
+  it ended, never the operator, the reason or the note;
 - their newsletter subscriptions, without the unsubscribe key;
 - the imports they started in groups they still belong to: the file's name and size and what
   the import saved, never the file or its rows;
+- the feedback they sent from the app: the message, rating, consent to quote, page and when an
+  operator marked it done, never which operator;
 - their blog posts and their earlier exports.
 
 Notes in a group they left stay out, because they can no longer read them in the app either.
@@ -104,10 +109,14 @@ A new table that holds a person's data adds a section to the export.
 
 ## When it fails
 
-The worker needs the file store's settings: `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
-`S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. With the bundled Garage, leave `S3_ENDPOINT` and
+The worker needs the file store's settings:
+
+- `S3_ENDPOINT`, `S3_REGION` and `S3_BUCKET`;
+- `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
+
+With the bundled Garage, leave `S3_ENDPOINT` and
 `S3_BUCKET` empty in the env file and keep `S3_REGION=garage`, as
-[Files](files.md#use-the-bundled-garage) says: Compose fills the empty ones with Garage's address
+[Files](files.md#use-the-bundled-garage) says. Compose fills the empty ones with Garage's address
 and bucket, and `deno task init` writes the key and the secret. When one still
 reaches the worker empty, and `FILES=false` is not set, it warns at start. The export job then
 fails and is retried, so the request reads as failed after a day.
@@ -121,4 +130,5 @@ data.
 ## Next
 
 - [The file store](files.md): where the ZIP is kept.
-- [Adding an aggregate](aggregates.md): every file a new feature copies, the export section among them.
+- [Adding an aggregate](aggregates.md): every file a new feature copies, the export section among
+  them.

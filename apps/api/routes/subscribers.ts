@@ -26,9 +26,12 @@ import {
   subscribeSchema,
   subscriptionConfirmSchema,
 } from "@domain/subscribers"
-import type { Language } from "@domain/identity"
+import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD, type Language } from "@domain/identity"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import {
+  createFormTickets,
   createListCrypto,
+  type FormTickets,
   isCurrentSubscriberToken,
   subscriberConfirmLink,
   subscriberPagesUrl,
@@ -36,10 +39,17 @@ import {
   subscriberUnsubscribeLink,
 } from "@server/subscribers/subscribers.ts"
 import type { APIContext } from "../_types.ts"
-import type { SubscriberRateLimits } from "../middlewares/subscriber-rate-limits.ts"
+import {
+  SUBSCRIBE_MAILS_SITE_WIDE,
+  type SubscriberRateLimits,
+} from "../middlewares/subscriber-rate-limits.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { botCheckRefusal } from "../services/bot-check.ts"
 
-/** A subscribe body is an address and a list name: 4 KiB holds any real one. */
+/**
+ * A subscribe body is an address, a list name, the form's ticket and the bot check's token (at
+ * most 2,048 characters): 4 KiB holds any real one.
+ */
 export const SUBSCRIBE_MAX_BYTES = 4 * 1024
 
 export const SUBSCRIBE_INVALID_ADDRESS = `Enter a valid e-mail address`
@@ -76,6 +86,10 @@ export interface SubscribersRouteDependencies {
   rememberLanguage: (list: SubscriberList, email: string, language: Language) => Promise<void>
   /** Where the library's flows write; they redact every address first. */
   log: SubscriberLog
+  /** Cloudflare Turnstile, asked before a confirm mail is queued (docs/bot-check.md). */
+  botCheck: TurnstileCheck
+  /** The clock of the form tickets, in Unix milliseconds. Injected by tests. */
+  now?: () => number
 }
 
 /**
@@ -83,9 +97,14 @@ export interface SubscribersRouteDependencies {
  *
  * - `GET /` says whether subscriptions are on, as `{ enabled }`: the public website asks before it
  *   offers its form. It is the one route that answers when they are off.
- * - `POST /` takes `{ email, list, language?, "hp-field" }` and answers 202 for any valid address,
- *   listed, new, over its own limit or over the site's, with the same writes, so the answer tells
- *   nothing about the list. A body without the empty honeypot field gets the validation answer.
+ * - `GET /ticket` answers `{ ticket }`, uncached: the signed ticket a page puts in its subscribe
+ *   form ({@link createFormTickets}).
+ * - `POST /` takes `{ email, list, language?, ticket?, "hp-field" }` and answers 202 for any valid
+ *   address, listed, new, over its own limit or over the site's, with the same writes, so the
+ *   answer tells nothing about the list. It mails only for a ticket at least two seconds old and
+ *   not used three times this hour; without one the 202 is the same. A body without the empty
+ *   honeypot field gets the validation answer. Spending the site's last mail of the hour logs a
+ *   warning.
  * - `GET /confirm` previews a confirm link; `POST /confirm` adds the address, and keeps the
  *   language of the page it was confirmed on (`{ list, token, language? }`) for its mails.
  * - `GET /unsubscribe` is the link in every mail: it redirects a person to the unsubscribe page,
@@ -109,6 +128,9 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
     requireSessionCookie: false,
     allowHeaderless: true,
   })
+  let tickets: Promise<FormTickets> | undefined
+  /** The form tickets, made on first use: only routes behind the "off" check call it. */
+  const formTickets = () => tickets ??= createFormTickets(deps.setup!, deps.now)
   const flows = new Map<SubscriberList, Promise<Omit<FlowDeps, `sendMail`>>>()
   /** The flows of `list`; a welcome mail they send is written in `language`. */
   const flowsFor = async (
@@ -162,6 +184,10 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
       const body = await readJsonBody(c, { maxBytes: SUBSCRIBE_MAX_BYTES })
       const checked = validate(subscribeSchema, body)
       if (checked.error) return validationResponse(c, checked.error.details)
+      // Before any budget is spent, so a bot without a token cannot use up an inbox's share.
+      const token = checked.data[BOT_CHECK_FIELD]
+      const refusal = await botCheckRefusal(c, deps.botCheck, BOT_CHECK_ACTIONS.subscribe, token)
+      if (refusal) return refusal
       const { list, language = null } = checked.data
       if (!isSubscriberList(list)) {
         return errorResponse(c, `bad_request`, { message: SUBSCRIBE_UNKNOWN_LIST })
@@ -170,13 +196,31 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
       if (email === null) {
         return errorResponse(c, `bad_request`, { message: SUBSCRIBE_INVALID_ADDRESS })
       }
+      // A post without a ticket from a page opened a moment ago, or with one used up, mails
+      // nothing and spends no other budget, so a script that skips the page cannot use up the
+      // site's share. The answer is the same 202.
+      const ticket = checked.data.ticket ?? ``
+      const ticketWorks = ticket !== `` && await (await formTickets()).accepts(ticket) &&
+        (await deps.rateLimits.mailByTicket(ticket)).allowed
+      if (!ticketWorks) return c.json({}, 202)
       // Spent for every address, listed or not. Over either budget, the answer is the same and
       // nothing is written, so an inbox gets at most a few confirm mails an hour, whoever asks, and
       // the whole site mails only so many strangers an hour, however many IPs ask.
-      const allowed = (await deps.rateLimits.mailByRecipient(email)).allowed &&
-        (await deps.rateLimits.mailSiteWide()).allowed
-      if (allowed) await deps.requestConfirmMail(list, email, language)
+      if (!(await deps.rateLimits.mailByRecipient(email)).allowed) return c.json({}, 202)
+      const site = await deps.rateLimits.mailSiteWide()
+      // Once per window: the request that spends the last slot, never the refused ones after it.
+      if (site.allowed && site.remaining === 0) {
+        deps.log.warn(
+          `subscribers: the site-wide budget of ${SUBSCRIBE_MAILS_SITE_WIDE} confirm mails an ` +
+            `hour is spent; subscribes get no mail until the hour ends`,
+        )
+      }
+      if (site.allowed) await deps.requestConfirmMail(list, email, language)
       return c.json({}, 202)
+    })
+    .get(`/ticket`, async (c) => {
+      noStore(c)
+      return c.json({ ticket: await (await formTickets()).issue() })
     })
     .get(`/confirm`, deps.rateLimits.tokenByIp, async (c) => {
       noStore(c)
