@@ -277,11 +277,12 @@ describe("GroupBillingPanel", () => {
     const props = { plan: FLAT_PRO, plans: PAID_FROM_SIGN_UP }
     await mount(panel({ ...FREE_OWNER, hasCustomer: true }, props))
     expect(find("h3").textContent?.trim()).toBe("Start with Pro")
-    // A group whose plan lapsed reads the ordinary free card, which asks for nothing new.
     await rerender(panel({ ...FREE_OWNER, status: BillingStatus.Canceled }, props))
-    expect(find("h3").textContent?.trim()).toBe("Free plan")
+    expect(find("h3").textContent?.trim()).toBe("No plan")
     expect(has("[data-e2e=billing-join-instead]")).toBe(false)
-    expect(find("[data-e2e=billing-checkout]").textContent).toBe("Upgrade to Pro (opens Stripe)")
+    expect(find("[data-e2e=billing-checkout]").textContent).toBe(
+      "Continue to payment (opens Stripe)",
+    )
   })
 
   it("draws the ordinary free card when the free plan allows something", async () => {

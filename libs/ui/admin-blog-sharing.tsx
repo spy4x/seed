@@ -61,6 +61,8 @@ export interface AdminBlogSharingScreenProps {
   onChange: (change: BlogShareChange) => void
   /** Asks for a channel's failed automatic post again. */
   onRetryPost: (channelId: string) => void
+  /** Asks for a posted copy's numbers now, without waiting for the hourly read. */
+  onReadNow: (channelId: string) => void
   /** The time the LinkedIn sign-in is measured against; the clock's by default. */
   now?: number
   /** The results dialog's save is on its way, and its refusal. */
@@ -329,6 +331,7 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
                   copy={props.copy}
                   onChange={change}
                   onDialog={setDialog}
+                  onReadNow={props.onReadNow}
                   auto={{
                     translation: sharing.post.translationOf !== null,
                     linkedinExpiresAt: sharing.linkedinExpiresAt,

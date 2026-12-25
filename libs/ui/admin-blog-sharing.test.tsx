@@ -9,13 +9,22 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { buttonClasses } from "@spy4x/preact-ui/button"
-import type {
-  AdminBlogShareRow,
-  AdminBlogSharingResponse,
-  BlogChannel,
-  BlogShare,
-} from "@domain/blog"
-import { AdminBlogSharingScreen, type AdminBlogSharingScreenProps } from "./admin-blog-sharing.tsx"
+import type { AdminBlogShareRow, BlogChannel } from "@domain/blog"
+import { AdminBlogSharingScreen } from "./admin-blog-sharing.tsx"
+import {
+  automaticFailure,
+  channelOf,
+  DEVTO,
+  NEWSLETTER,
+  NOW,
+  props,
+  REDDIT,
+  rowOf,
+  ROWS,
+  shareOf,
+  sharingOf,
+  TELEGRAM,
+} from "./admin-blog-sharing-fixtures.ts"
 
 const window = new Window({ url: "http://admin.localhost/blog/x/sharing" })
 const own = {
@@ -96,153 +105,6 @@ async function press(target: Element, key: string): Promise<void> {
       }) as unknown as Event,
     )
   })
-}
-
-const POST_ID = "0195f0b4-3c1e-7a00-8000-0000000000a1"
-const NOW = "2026-11-01T10:00:00.000Z"
-
-function channelOf(id: string, overrides: Partial<BlogChannel>): BlogChannel {
-  return {
-    id,
-    name: "r/selfhosted",
-    kind: "reddit",
-    address: "https://www.reddit.com/r/selfhosted/",
-    utmSource: "reddit-selfhosted",
-    addUtm: true,
-    autoPost: false,
-    languages: ["en"],
-    startsAt: null,
-    archivedAt: null,
-    createdAt: NOW,
-    updatedAt: NOW,
-    version: 1,
-    ...overrides,
-  }
-}
-
-function shareOf(channelId: string, overrides: Partial<BlogShare>): BlogShare {
-  return {
-    id: `0195f0b4-3c1e-7a00-8000-0000000001${channelId.slice(-2)}`,
-    postId: POST_ID,
-    channelId,
-    status: "posted",
-    url: null,
-    sharedAt: NOW,
-    skipReason: null,
-    automatic: false,
-    error: null,
-    readError: null,
-    readFailedAt: null,
-    updatedAt: NOW,
-    ...overrides,
-  }
-}
-
-function automaticFailure(channelId: string, error: string): BlogShare {
-  return shareOf(channelId, { status: "todo", sharedAt: null, automatic: true, error })
-}
-
-function rowOf(
-  channel: BlogChannel,
-  state: AdminBlogShareRow["state"],
-  overrides: Partial<AdminBlogShareRow> = {},
-): AdminBlogShareRow {
-  return {
-    channel,
-    share: null,
-    state,
-    text: null,
-    link: "https://example.com/blog/post?utm_source=x",
-    submitUrl: null,
-    result: null,
-    visits: null,
-    posting: false,
-    ...overrides,
-  }
-}
-
-const REDDIT = channelOf("0195f0b4-3c1e-7a00-8000-000000000001", {})
-const TELEGRAM = channelOf("0195f0b4-3c1e-7a00-8000-000000000002", {
-  name: "Seed channel",
-  kind: "telegram",
-  address: "https://t.me/seed",
-  utmSource: "telegram",
-})
-const NEWSLETTER = channelOf("0195f0b4-3c1e-7a00-8000-000000000003", {
-  name: "Weekly",
-  kind: "newsletter",
-  address: "Weekly",
-  utmSource: "weekly",
-})
-const DEVTO = channelOf("0195f0b4-3c1e-7a00-8000-000000000004", {
-  name: "Dev.to",
-  kind: "devto",
-  address: "https://dev.to/seed",
-  utmSource: "devto",
-  autoPost: true,
-})
-
-const ROWS: AdminBlogShareRow[] = [
-  rowOf(REDDIT, "todo", {
-    text: "Seed is out https://example.com/blog/post?utm_source=reddit-selfhosted",
-    submitUrl: "https://www.reddit.com/r/selfhosted/submit?url=x",
-  }),
-  rowOf(TELEGRAM, "todo", { text: "Seed is out" }),
-  rowOf(NEWSLETTER, "suggested", {
-    share: shareOf(NEWSLETTER.id, { status: "suggested" }),
-  }),
-  rowOf(DEVTO, "posted", {
-    share: shareOf(DEVTO.id, { url: "https://dev.to/seed/post", automatic: true }),
-    result: {
-      readAt: NOW,
-      source: "job",
-      views: 120,
-      reactions: 4,
-      comments: 1,
-      score: null,
-    },
-    visits: 9,
-  }),
-]
-
-function sharingOf(rows: AdminBlogShareRow[] = ROWS): AdminBlogSharingResponse {
-  return {
-    post: {
-      id: POST_ID,
-      title: "Seed is out",
-      language: "en",
-      status: "published",
-      translationOf: null,
-      publishedAt: NOW,
-    },
-    hasChannels: true,
-    linkedinExpiresAt: null,
-    autoPostMissingKeys: {},
-    rows,
-    visits: { setup: true, missing: [], readAt: NOW, stale: false },
-  }
-}
-
-function props(
-  calls: unknown[][],
-  overrides: Partial<AdminBlogSharingScreenProps> = {},
-): AdminBlogSharingScreenProps {
-  return {
-    postId: POST_ID,
-    sharing: sharingOf(),
-    loadError: null,
-    onRetry: () => calls.push(["retry"]),
-    pending: null,
-    rowErrors: {},
-    onChange: (change) => calls.push(["change", change]),
-    resultsPending: false,
-    resultsError: null,
-    onResults: (channelId, counts) => calls.push(["results", channelId, counts]),
-    onRetryPost: (channelId) => calls.push(["retryPost", channelId]),
-    announcement: "",
-    copy: () => Promise.resolve(true),
-    ...overrides,
-  }
 }
 
 /** The channel of the row that has focus, compared as text so a failure prints a short diff. */
@@ -525,6 +387,66 @@ describe("the sharing checklist", () => {
     expect(firstFocus()).toEqual(["blog-share-result-views"])
   })
 
+  it("offers Read numbers now on a posted row of a kind that reports numbers, and asks for it by channel", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogSharingScreen {...props(calls)} />)
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(DEVTO)))
+    const item = find("[data-e2e=blog-share-read-now]", rowFor(DEVTO))
+    expect(item.textContent).toContain("Read numbers now")
+    await clickOn(item)
+    expect(calls).toEqual([["readNow", DEVTO.id]])
+  })
+
+  it("offers no Read numbers now on a todo row or on a posted row of a kind nobody reads", async () => {
+    const rows = [
+      rowOf(TELEGRAM, "posted", {
+        share: shareOf(TELEGRAM.id, { url: "https://t.me/seed/1" }),
+      }),
+      rowOf(REDDIT, "todo", { text: "Seed is out" }),
+    ]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    for (const channel of [TELEGRAM, REDDIT]) {
+      await clickOn(find("[data-e2e=blog-share-status]", rowFor(channel)))
+      expect(rowFor(channel).querySelector("[data-e2e=blog-share-read-now]") === null).toBe(true)
+    }
+  })
+
+  it("offers no Read numbers now on a posted row with no link", async () => {
+    const rows = [rowOf(DEVTO, "posted", { share: shareOf(DEVTO.id, { url: null }) })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(DEVTO)))
+    expect(rowFor(DEVTO).querySelector("[data-e2e=blog-share-read-now]") === null).toBe(true)
+  })
+
+  it("says why a change to a posted row was refused, in an alert on that row", async () => {
+    const rowErrors = { [DEVTO.id]: "This copy has no link to read." }
+    await mount(<AdminBlogSharingScreen {...props([], { rowErrors })} />)
+    expect(rowFor(DEVTO).querySelector("[role=alert]")?.textContent).toBe(
+      "This copy has no link to read.",
+    )
+  })
+
+  it("says a todo row's refusal once, at its link field", async () => {
+    const rowErrors = { [REDDIT.id]: "That link is not a web address." }
+    await mount(<AdminBlogSharingScreen {...props([], { rowErrors })} />)
+    const text = rowFor(REDDIT).textContent ?? ""
+    expect(text.split("That link is not a web address.").length - 1).toBe(1)
+    expect(rowFor(REDDIT).querySelector("[data-e2e=blog-share-error]") === null).toBe(true)
+  })
+
+  it("says Reading numbers… in place of the numbers' date while the row is reading, and disables the item", async () => {
+    const rows = [{ ...ROWS[3], reading: true }]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    expect(find("[data-e2e=blog-share-reading]", rowFor(DEVTO)).textContent).toBe(
+      "Reading numbers…",
+    )
+    expect(rowFor(DEVTO).textContent).not.toContain("Numbers from")
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(DEVTO)))
+    expect(find("[data-e2e=blog-share-read-now]", rowFor(DEVTO)).hasAttribute("disabled")).toBe(
+      true,
+    )
+  })
+
   it("names the post's language in English when no channel fits, and offers Add channel", async () => {
     const russian = { ...sharingOf([]), post: { ...sharingOf().post, language: "ru" as const } }
     await mount(<AdminBlogSharingScreen {...props([], { sharing: russian })} />)
@@ -585,6 +507,23 @@ describe("the sharing checklist", () => {
       comments: null,
       score: null,
     }]])
+  })
+
+  it("asks for a YouTube copy's views, reactions and comments, not a score", async () => {
+    const youtube = channelOf("0195f0b4-3c1e-7a00-8000-000000000006", {
+      name: "Seed on YouTube",
+      kind: "youtube",
+      address: "https://www.youtube.com/@seed",
+    })
+    const share = shareOf(youtube.id, { url: "https://youtu.be/abc" })
+    const sharing = sharingOf([rowOf(youtube, "posted", { share })])
+    await mount(<AdminBlogSharingScreen {...props([], { sharing })} />)
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(youtube)))
+    await clickOn(find("[data-e2e=blog-share-results]", rowFor(youtube)))
+    const asked = ["views", "reactions", "comments", "score"].filter((field) =>
+      document.querySelector(`[data-e2e=blog-share-result-${field}]`)
+    )
+    expect(asked).toEqual(["views", "reactions", "comments"])
   })
 
   it("says a draft lists no channels until it is live", async () => {

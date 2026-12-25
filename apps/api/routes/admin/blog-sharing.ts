@@ -76,6 +76,7 @@ export interface AdminSharingService {
     actor: SharingActor,
   ): Promise<BlogShareResult>
   retryShare(postId: string, channelId: string, actor: SharingActor): Promise<void>
+  readShareNow(postId: string, channelId: string, actor: SharingActor): Promise<void>
 }
 
 /** What the sharing routes need. */
@@ -175,6 +176,7 @@ export function sharingRows(
       result: share ? read.results.get(share.id) ?? null : null,
       visits: bySource === null || source === null ? null : bySource[source] ?? 0,
       posting: read.posting.has(channel.id),
+      reading: read.reading.has(channel.id),
     })
   }
   return {
@@ -207,6 +209,9 @@ export function sharingRows(
  * - `POST /blog/posts/:id/shares/:channelId/retry` asks for the channel's automatic post again
  *   after it failed: 202. A channel that does not post by itself is refused with 409
  *   `NOT_AUTOMATIC`.
+ * - `POST /blog/posts/:id/shares/:channelId/read` asks for the posted copy's numbers now: 202. A
+ *   channel of a kind Seed cannot read is refused with 409 `NOT_READABLE`, a copy that is not
+ *   posted with 404 `SHARE_NOT_FOUND`.
  *
  * The channel list and the checklist also carry when the LinkedIn sign-in expires, never its
  * token, and the names of the env keys each automatic kind lacks, never a value.
@@ -338,6 +343,12 @@ export function createAdminSharingRoutes(
       const postId = idOf(c, `id`, `POST_NOT_FOUND`)
       const channelId = idOf(c, `channelId`, `CHANNEL_NOT_FOUND`)
       await sharing.retryShare(postId, channelId, actorOf(c))
+      return c.json({ queued: true }, 202)
+    })
+    .post(`/blog/posts/:id/shares/:channelId/read`, limit, async (c) => {
+      const postId = idOf(c, `id`, `POST_NOT_FOUND`)
+      const channelId = idOf(c, `channelId`, `CHANNEL_NOT_FOUND`)
+      await sharing.readShareNow(postId, channelId, actorOf(c))
       return c.json({ queued: true }, 202)
     })
 }

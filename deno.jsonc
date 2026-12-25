@@ -260,6 +260,10 @@
       "command": "deno run -E=LINKEDIN_CLIENT_ID,LINKEDIN_CLIENT_SECRET,LINKEDIN_REDIRECT_PORT -N=www.linkedin.com,api.linkedin.com,127.0.0.1 ./infra/scripts/linkedin-sign-in.ts",
       "description": "Signs in to LinkedIn for the blog's automatic posts and prints the three env lines (docs/blog.md)"
     },
+    "youtube:sign-in": {
+      "command": "deno run -E=YOUTUBE_CLIENT_ID,YOUTUBE_CLIENT_SECRET,YOUTUBE_REDIRECT_PORT -N=oauth2.googleapis.com,www.googleapis.com,127.0.0.1 ./infra/scripts/youtube-sign-in.ts",
+      "description": "Signs in to YouTube for the blog's video uploads and prints the three env lines (docs/blog.md)"
+    },
     // reaches the configured Umami and Postgres, whose hosts vary, writes --out, which can be
     // anywhere, reads SIGNALS_DIRECTION_FILE, which is anywhere too, and reads every env variable
     // because the Postgres driver reads its own PG* ones.

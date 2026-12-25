@@ -739,6 +739,8 @@ export default {
   "AdminBlogSharing.postNow": "Jetzt posten",
   "AdminBlogSharing.posting": "Wird gepostet…",
   "AdminBlogSharing.postingAgain": "Wird erneut gepostet",
+  "AdminBlogSharing.readNow": "Zahlen jetzt lesen",
+  "AdminBlogSharing.reading": "Zahlen werden gelesen…",
   "AdminBlogSharing.autoFailed":
     "Posten fehlgeschlagen: {reason}. Versuche es noch einmal, oder poste ihn selbst und markiere ihn als gepostet.",
   "AdminBlogSharing.autoNoKey":

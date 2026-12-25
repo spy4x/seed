@@ -12,8 +12,8 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/public-blog.ts`          | The website's reads: live posts only.                                                 |
 | `libs/server/blog/blog-publish-job.ts`     | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs. |
 | `libs/server/blog/blog-crosspost-job.ts`   | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)). |
-| `libs/domain/blog/sharing.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
-| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers ([below](#sharing-results)). |
+| `libs/domain/blog/sharing.ts`, `libs/domain/blog/share-jobs.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
+| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)). |
 | `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
 | `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
@@ -266,12 +266,48 @@ The channels list and the LinkedIn row show when the sign-in runs out and warn 1
 API sends the admin only that date. Past it, the channel stays manual until you sign in again
 (`LINKEDIN_REDIRECT_PORT` picks another port than 8789).
 
+### YouTube
+
+A YouTube channel is posted to by hand for now. Signing in gets the keys the video upload
+([#1778](https://github.com/spy4x/seed/issues/1778)) will use; until it lands, nothing on the
+server reads them.
+
+1. In a Google Cloud project, enable the YouTube Data API v3 and the YouTube Analytics API.
+2. Set up the project's OAuth consent screen for external users and publish the app, so its status
+   is "In production". While it is "Testing", the sign-in stops working after 7 days.
+3. Create an OAuth client of the type "Web application" with the redirect URI
+   `http://127.0.0.1:8790/callback`.
+4. On your own computer, run these lines one at a time. The first waits, showing nothing, for you to
+   paste the client secret and press Enter, which keeps it out of the shell's history:
+
+   ```bash
+   read -rs YOUTUBE_CLIENT_SECRET
+   export YOUTUBE_CLIENT_SECRET
+   YOUTUBE_CLIENT_ID=… deno task youtube:sign-in
+   unset YOUTUBE_CLIENT_SECRET
+   ```
+
+   Open the address it prints and sign in. Google warns that the app is unverified; continue past
+   it, since the app is yours.
+5. Check the channel it prints: that is where the videos will go. To use another one, run
+   step 4 again and pick that channel.
+6. Paste the three lines it prints (`YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`,
+   `YOUTUBE_REFRESH_TOKEN`) into the server's env file.
+
+The sign-in asks for three scopes: `youtube.upload` uploads videos, `youtube.force-ssl` manages
+captions, and `yt-analytics.readonly` reads the numbers. `youtube.force-ssl` can also edit and
+delete the channel's videos, so guard the refresh token like a password. It has no end date, but
+it stops working once unused for six months or when you remove the app's access in your Google
+account; then sign in again. `YOUTUBE_REDIRECT_PORT` picks another port than 8790: change the
+redirect URI to match.
+
 ## Sharing channels
 
 The channels page (`/blog/channels`) lists the places posts go: Dev.to, Telegram, Mastodon,
-Bluesky, Hashnode, LinkedIn, X, Reddit, Hacker News, a newsletter or anything else. Each channel
-takes one or more languages and either every live post or only those from the day it was added.
-A channel with shares is archived, never deleted; one without can be deleted after a confirmation.
+Bluesky, Hashnode, LinkedIn, YouTube, X, Reddit, Hacker News, a newsletter or anything else. Each
+channel takes one or more languages and either every live post or only those from the day it
+was added. A channel with shares is archived, never deleted; one without can be deleted after a
+confirmation.
 
 Each live post has a checklist (`/blog/:id/sharing`), reached from the blog list's Sharing column,
 its "Needs sharing" chip (`?sharing=todo`) and the editor's summary. A channel is **to do** for a
@@ -288,7 +324,8 @@ and `e` enters its numbers.
   The post's canonical address and the Dev.to `canonical_url` stay clean.
 - **Results are counts only:** views, reactions, comments and score, read by a job
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
-  shows, with when it was read and whether by hand; an unknown number shows as "–".
+  shows, with when it was read and whether by hand; an unknown number shows as "–". A posted
+  row's menu has "Read numbers now" to ask for new ones.
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
   show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
@@ -321,6 +358,15 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
   the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
   a host taken from the database, and only to the instance in the channel's address.
+- **Read numbers now.** A posted row of these kinds with a link has "Read numbers now" in its
+  menu. It queues a one-off `blog.share-read` job
+  (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202; asking twice while one waits
+  queues one). The job reads that copy whatever the schedule above says, but it may wait behind
+  other jobs. The reading is stored as the hourly job's (`source = 'job'`), so it counts as the
+  copy's last read: the next automatic read comes a day later, or a week for an older copy. The
+  row says "Reading numbers…" and the checklist reads itself every 5 seconds until the job is
+  done. A refused ask shows why on the row. A kind with no reader here shows why as its failed
+  read, as the next item does. Each ask writes a `blog.share_read_asked` audit row.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
@@ -511,7 +557,7 @@ them. `:kind` is `video` or `short`.
   `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
 - **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
   kind for the video, until the YouTube upload
-  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the other social networks
+  ([#1778](https://github.com/spy4x/seed/issues/1778)) and the other social networks
   ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). The
   worker adds the Telegram sender when the bot, file storage and `MPA_DOMAIN` are set; without
   them a Telegram send fails with "No sender for telegram channels".
