@@ -11,7 +11,18 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { act } from "preact/test-utils"
-import { BillingPeriod, type PlanRefusal } from "@domain/billing"
+import {
+  assertRoomFor,
+  BillingPeriod,
+  entitlementsOf,
+  FREE_PLAN_ID,
+  type LimitKey,
+  type PlanError,
+  type PlanRefusal,
+  PLANS,
+  PRO_PLAN_ID,
+  toPlanRefusal,
+} from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { SeatPriceConfirm } from "./billing-screen.tsx"
 import {
@@ -1476,11 +1487,75 @@ describe("PlanRefusalNotice", () => {
       </SellingContext.Provider>
     )
     await mount(notice(true))
-    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.noPlanText"])
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.noMembersText"])
     await rerender(notice(false))
-    expect(root!.textContent).not.toContain(appEn["PlanRefusalNotice.noPlanText"])
-    expect(root!.textContent).toBe(appEn["PlanRefusalNotice.noPlanTitleUnnamed"])
+    expect(root!.textContent).not.toContain(appEn["PlanRefusalNotice.noMembersText"])
+    expect(root!.textContent).toBe(appEn["PlanRefusalNotice.noMembersTitleUnnamed"])
     expect(has("[data-e2e=plan-refusal] a")).toBe(false)
+  })
+
+  it("claims no missing plan when the free or a paid plan allows no notes", async () => {
+    const catalog = PLANS.map((plan) => ({
+      ...plan,
+      entitlements: {
+        ...plan.entitlements,
+        limits: { ...plan.entitlements.limits, maxNotes: 0 },
+      },
+    }))
+    for (const planId of [FREE_PLAN_ID, PRO_PLAN_ID]) {
+      let caught: unknown
+      try {
+        const { limits } = entitlementsOf(planId, true, catalog)
+        assertRoomFor("maxNotes", limits.maxNotes, 0, GroupRole.OWNER)
+      } catch (error) {
+        caught = error
+      }
+      const made = toPlanRefusal(caught as PlanError)
+      await mount(<PlanRefusalNotice groupId={groupId} groupName="Home" refusal={made} />)
+      expect(root!.textContent).toContain("\u2068Home\u2069's plan does not include notes")
+      expect(root!.textContent).not.toContain("paid plan")
+      await act(() => render(null, root!))
+    }
+  })
+
+  it("says what the plan does not include for each limit at 0, named and unnamed", async () => {
+    const files = [
+      "files",
+      "Choose a plan to start adding files.",
+    ]
+    const expected: Record<LimitKey, string[]> = {
+      maxNotes: ["notes", "Choose a plan to start adding notes."],
+      maxMembers: ["other members", "Choose a plan to start adding members."],
+      maxAttachments: files,
+      storageBytes: files,
+    }
+    for (const [entitlement, [thing, text]] of Object.entries(expected)) {
+      for (const groupName of ["Home", undefined]) {
+        const owner = groupName ? "\u2068Home\u2069's" : "This group's"
+        await mount(
+          <PlanRefusalNotice
+            groupId={groupId}
+            groupName={groupName}
+            refusal={{ ...refusal, entitlement: entitlement as LimitKey, limit: 0 }}
+          />,
+        )
+        expect(root!.textContent).toBe(
+          `${owner} plan does not include ${thing}${text}Open the Billing tab`,
+        )
+        await act(() => render(null, root!))
+      }
+    }
+  })
+
+  it("keeps the roles wording for a role refusal that arrives with a limit of 0", async () => {
+    await mount(
+      <PlanRefusalNotice
+        groupId={groupId}
+        refusal={{ ...refusal, entitlement: "memberRoles", limit: 0 }}
+      />,
+    )
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.rolesTitle"])
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.rolesText"])
   })
 })
 

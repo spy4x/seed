@@ -9,14 +9,20 @@ import { useAppText } from "./i18n.ts"
 import { useSelling } from "./selling.ts"
 
 /**
- * What a refusal says, per entitlement, by key in the `app` catalog: the title when the group's name
- * is known (`named`) and when it is not (`unnamed`), and what the plan allows. A message with a limit
- * is a plural on it.
+ * A refusal's wording, by key in the `app` catalog: the title when the group's name is known
+ * (`named`) and when it is not (`unnamed`), and the text under it.
  */
-const REFUSAL_KEYS: Record<
-  FeatureKey | LimitKey,
-  { named: string; unnamed: string; message: string }
-> = {
+interface RefusalKeys {
+  named: string
+  unnamed: string
+  message: string
+}
+
+/**
+ * What a refusal says, per entitlement: what the plan allows. A message with a limit is a plural on
+ * it.
+ */
+const REFUSAL_KEYS: Record<FeatureKey | LimitKey, RefusalKeys> = {
   maxNotes: {
     named: `PlanRefusalNotice.notesTitle`,
     unnamed: `PlanRefusalNotice.notesTitleUnnamed`,
@@ -44,12 +50,32 @@ const REFUSAL_KEYS: Record<
   },
 }
 
-/** What a refusal says when the plan allows none of the thing, whatever it is. */
-const NO_PLAN_KEYS = {
-  named: `PlanRefusalNotice.noPlanTitle`,
-  unnamed: `PlanRefusalNotice.noPlanTitleUnnamed`,
-  message: `PlanRefusalNotice.noPlanText`,
-}
+/**
+ * What a refusal says when a limit is 0: the plan does not include the thing. A paid plan may set
+ * such a cap too, so this wording says nothing about whether the group pays.
+ */
+const NONE_KEYS: Partial<Record<FeatureKey | LimitKey, RefusalKeys>> = {
+  maxNotes: {
+    named: `PlanRefusalNotice.noNotesTitle`,
+    unnamed: `PlanRefusalNotice.noNotesTitleUnnamed`,
+    message: `PlanRefusalNotice.noNotesText`,
+  },
+  maxMembers: {
+    named: `PlanRefusalNotice.noMembersTitle`,
+    unnamed: `PlanRefusalNotice.noMembersTitleUnnamed`,
+    message: `PlanRefusalNotice.noMembersText`,
+  },
+  maxAttachments: {
+    named: `PlanRefusalNotice.noFilesTitle`,
+    unnamed: `PlanRefusalNotice.noFilesTitleUnnamed`,
+    message: `PlanRefusalNotice.noFilesText`,
+  },
+  storageBytes: {
+    named: `PlanRefusalNotice.noFilesTitle`,
+    unnamed: `PlanRefusalNotice.noFilesTitleUnnamed`,
+    message: `PlanRefusalNotice.noFilesText`,
+  },
+} satisfies Record<LimitKey, RefusalKeys>
 
 export interface PlanRefusalNoticeProps {
   groupId: string
@@ -76,14 +102,15 @@ export function PlanRefusalNotice(
   useEffect(() => box.current?.focus(), [refusal])
   const t = useAppText()
   // A cap of 0 is no limit reached: the plan allows none of it, so the notice asks for a plan.
-  const keys = refusal.limit === 0 ? NO_PLAN_KEYS : REFUSAL_KEYS[refusal.entitlement]
+  const none = refusal.limit === 0 ? NONE_KEYS[refusal.entitlement] : undefined
+  const keys = none ?? REFUSAL_KEYS[refusal.entitlement]
   const title = groupName === undefined
     ? t.t(keys.unnamed)
     : t.t(keys.named, { group: isolate(groupName) })
   const selling = useSelling()
   // Where the screens may not sell, "Choose a plan" is left out, as are the button and the ask.
-  const message = refusal.limit === 0
-    ? selling ? t.t(NO_PLAN_KEYS.message) : null
+  const message = none
+    ? selling ? t.t(none.message) : null
     : t.t(keys.message, { count: refusal.limit ?? 0 })
   return (
     <div
