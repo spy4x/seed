@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { canMutateNotes } from "@domain/groups"
+import { canWrite } from "@domain/groups"
 import { TagsScreen } from "@ui/tags-screen.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { reviewChanges } from "./review-changes.ts"
@@ -27,7 +27,7 @@ export function TagsView() {
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
     : undefined
-  const canWrite = membership ? canMutateNotes(membership.role) : false
+  const writable = membership ? canWrite(membership.role) : false
   const notes = notesOn()
   return (
     <TagsScreen
@@ -39,11 +39,11 @@ export function TagsView() {
           onReview={(id) => reviewChanges(id, navigate)}
         />
       )}
-      group={membership ? { id: membership.id, name: membership.name, canWrite } : null}
+      group={membership ? { id: membership.id, name: membership.name, canWrite: writable } : null}
       tags={store.tags.value}
       loading={store.loading.value || groupsStore.loading.value || groupId === null}
       listError={store.listError.value}
-      onDelete={canWrite
+      onDelete={writable
         ? (id) => void deleteAndAnnounce(t, store, id, notes ? notesStore : null, toasts)
         : undefined}
       deleting={store.deleting.value}

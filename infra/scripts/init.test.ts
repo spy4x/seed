@@ -13,9 +13,9 @@ import {
   recordSeedCommit,
   type Run,
   SECRET_PREFIXES,
+  SECRETS,
   SEED_REPOSITORY,
   seedCommit,
-  SECRETS,
   withEngine,
   writeSafely,
   writeSecrets,
@@ -272,6 +272,12 @@ Deno.test("an env file that names Docker is never switched to Podman", async () 
   expect(problem).toContain(`docker is not installed`)
 })
 
+Deno.test("an env file that names an unknown engine is a problem to print, not a crash", async () => {
+  const never = fakeRun({}).run
+  const { problem } = await chooseEngine(`CONTAINER_PROVIDER=nope\n`, never)
+  expect(problem).toBe(`CONTAINER_PROVIDER must be "docker" or "podman", not "nope"`)
+})
+
 Deno.test("a copy of an older Seed commit records that commit, not Seed's main", async () => {
   expect(await seedCommit(fakeRun(PRODUCT).run)).toEqual({ commit: OLDER })
 })
@@ -298,7 +304,10 @@ Deno.test("a repository without commits records Seed's main", async () => {
 
 Deno.test("a clone of Seed itself records no commit and does not ask GitHub", async () => {
   for (const url of [`https://github.com/spy4x/seed.git`, `git@github.com:spy4x/seed.git`]) {
-    const { run, ran } = fakeRun({ ...PRODUCT, [`git remote get-url origin`]: { code: 0, stdout: url } })
+    const { run, ran } = fakeRun({
+      ...PRODUCT,
+      [`git remote get-url origin`]: { code: 0, stdout: url },
+    })
     expect((await seedCommit(run)).note, url).toContain(`clone of Seed itself`)
     expect(ran, url).not.toContain(FETCH)
   }
@@ -322,8 +331,10 @@ Deno.test("a fetch that never answers ends at the deadline and says to run init 
     }
     if (line === FETCH) {
       return new Promise((resolve) => {
-        options?.signal?.addEventListener(`abort`, () =>
-          resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `aborted` }))
+        options?.signal?.addEventListener(
+          `abort`,
+          () => resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `aborted` }),
+        )
       })
     }
     return Promise.resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `missing` })

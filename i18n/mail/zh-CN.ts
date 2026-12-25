@@ -80,7 +80,19 @@ export default {
   "ApiTokenMail.writeUntil": "它可以读取和修改群组“{group}”，将于{date}过期。",
   "ApiTokenMail.writeForever": "它可以读取和修改群组“{group}”，永不过期。",
   "ApiTokenMail.notYou":
-    "如果这不是你本人，请在个人资料中撤销该令牌，并修改密码。修改密码会撤销所有 API 令牌。",
+    "如果这不是你本人，请在个人资料中撤销该令牌，并修改密码。修改密码会撤销所有 API 令牌和所有应用的访问权限。",
+  "AppApprovedMail.subject": "已批准一个应用使用你的账号",
+  "AppApprovedMail.approved": "{when}，{app} 获准使用你在 {host} 的账号。",
+  "AppApprovedMail.read": "它可以读取群组“{group}”，有效期至{date}。",
+  "AppApprovedMail.write": "它可以读取和修改群组“{group}”，有效期至{date}。",
+  "AppApprovedMail.data": "它读取的内容会发送给提供该应用的公司。",
+  "AppApprovedMail.notYou":
+    "如果这不是你本人，请在个人资料中撤销它的访问权限，并修改密码。修改密码会撤销所有 API 令牌和所有应用的访问权限。",
+  "AppCredentialsMail.subject": "你在 {host} 的账号有新的应用凭据",
+  "AppCredentialsMail.created":
+    "名为“{name}”的凭据已于{date}创建。应用可以用它请求访问你的账号。在你批准之前，任何应用都无法读取你的数据。",
+  "AppCredentialsMail.sendsBackTo": "应用会将你带回 {host}。",
+  "AppCredentialsMail.notYou": "如果这不是你本人，请修改密码，并在个人资料中删除这组凭据。",
   "BillingNoticeMail.paidPlan": "付费",
   "BillingNoticeMail.trialSubject": "你的 {plan} 试用期将于{date}结束",
   "BillingNoticeMail.trialWhat": "“{group}”的 {plan} 试用期将于<strong>{date}</strong>结束。",
@@ -114,21 +126,21 @@ export default {
   "SubscriberIssue.readPost": "阅读全文",
   "SubscriberIssue.inShort": "简而言之",
   "WeeklyDigestMail.subject": "你的群组本周动态",
-  "WeeklyDigestMail.intro": "自上次摘要以来，其他成员在你 {host} 上的群组里做了这些事。",
+  "WeeklyDigestMail.intro": "自上次摘要以来，你在 {host} 的群组里有这些来自其他成员的动态。",
   "WeeklyDigestMail.group": "<strong>{group}</strong>：{changes}。",
   "WeeklyDigestMail.created": {
     "other": "{count} 条新笔记",
   },
   "WeeklyDigestMail.edited": {
-    "other": "{count} 条笔记被编辑",
+    "other": "{count} 条笔记有更新",
   },
   "WeeklyDigestMail.joined": {
-    "other": "{count} 人加入",
+    "other": "{count} 位新成员加入",
   },
   "WeeklyDigestMail.more": {
     "other": "另外还有 {count} 个群组有动态。",
   },
-  "WeeklyDigestMail.allGroups": "查看你的所有群组",
+  "WeeklyDigestMail.allGroups": "查看全部群组",
   "WeeklyDigestMail.why": "你收到这封邮件，是因为你开启了每周摘要。一键即可关闭：",
   "WeeklyDigestMail.unsubscribe": "关闭每周摘要",
 } satisfies Catalog

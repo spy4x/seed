@@ -12,7 +12,7 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { type ColumnMap, ImportMapper, type ImportPreviewRow } from "@spy4x/preact-ui/import-mapper"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
-import { Table } from "@spy4x/preact-ui/table"
+import { Table, TableCellLabel } from "@spy4x/preact-ui/table"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type {
   ImportCheckResult,
@@ -249,35 +249,12 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
 
 type ReviewFilter = `all` | `import` | `skipped`
 
-/**
- * Smaller than `sm`, the table becomes one card per row: the header is read by screen readers
- * only, and each cell is a line of its own with its column's name before it. Each card is the
- * library Card's `pc-card` with its `shadow-raised`. A stopgap until preact-components' `Table`
- * has a card mode of its own.
- */
-const STACKED = [
-  `mt-3 min-h-0`,
-  `max-sm:bg-transparent max-sm:ring-0 max-sm:[&_table]:block max-sm:[&_table]:divide-y-0`,
-  `max-sm:[&_thead]:sr-only max-sm:[&_tbody]:flex max-sm:[&_tbody]:flex-col max-sm:[&_tbody]:gap-3`,
-  `max-sm:[&_tbody]:divide-y-0 max-sm:[&_tbody]:bg-transparent`,
-  `max-sm:[&_tbody_tr]:flex max-sm:[&_tbody_tr]:flex-col max-sm:[&_tbody_tr]:gap-3`,
-  `max-sm:[&_tbody_tr]:pc-card max-sm:[&_tbody_tr]:shadow-raised max-sm:[&_tbody_tr]:p-4`,
-  `max-sm:[&_tbody_td]:p-0 max-sm:[&_tbody_th]:p-0`,
-  // The library pads every cell `px-6`; half that gives the review more room in its 64 rem column.
-  `sm:[&_tr>*]:px-3`,
-].join(` `)
-
 /** The longest value a review column keeps on one line: a date with its time fits. */
 const ONE_LINE_MAX = 16
 
 /** A row's line number: the row's header, and where "Show more" puts focus. */
 const LINE_HEADER = `text-start font-medium tabular-nums focus-visible:outline-hidden ` +
   `focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset max-sm:font-semibold`
-
-/** A column's name before its value in a phone's card; the header names it from `sm`. */
-function CardLabel({ children }: { children: string }): JSX.Element {
-  return <span aria-hidden="true" class="text-sm text-muted sm:hidden">{children}</span>
-}
 
 /**
  * "Check the rows": what the kind's review said of each valid row, under the mapper. A summary of
@@ -361,7 +338,8 @@ function ReviewRows(
         : (
           <div ref={table}>
             <Table
-              class={STACKED}
+              stacked
+              class="mt-3 min-h-0 sm:[&_tr>*]:px-3"
               caption={t.t(`Import.reviewTable`)}
               captionClass="sr-only"
               rowDataE2E="import-review-row"
@@ -399,14 +377,14 @@ function ReviewRows(
                         key={field.key}
                         class={`max-sm:flex max-sm:justify-between max-sm:gap-4 ${nowrap(field)}`}
                       >
-                        <CardLabel>{label(field)}</CardLabel>
+                        <TableCellLabel>{label(field)}</TableCellLabel>
                         <bdi class="max-sm:text-end">{cell(review, field) || empty()}</bdi>
                       </td>
                     ))}
                     <td>
                       <div class="flex flex-col gap-2">
                         <div class="max-sm:flex max-sm:justify-between max-sm:gap-4">
-                          <CardLabel>{t.t(`Import.status`)}</CardLabel>
+                          <TableCellLabel>{t.t(`Import.status`)}</TableCellLabel>
                           <span
                             class={review.skip === null
                               ? `text-muted max-sm:text-end`
@@ -455,7 +433,7 @@ function ReviewRows(
                             // From `sm`, a kind's control is as wide as its longest value, up to
                             // 12 rem, so two choice columns still leave the file's columns room.
                             <div class="flex flex-col gap-1 sm:[&_select]:w-auto sm:[&_select]:max-w-48">
-                              <CardLabel>{label(field)}</CardLabel>
+                              <TableCellLabel>{label(field)}</TableCellLabel>
                               {control ?? <bdi data-e2e="import-suggestion">{suggestion}</bdi>}
                             </div>
                           )}

@@ -23,6 +23,16 @@ export const billingCheckoutRequestSchema = type({
   "+": "reject",
 })
 export type BillingCheckoutRequest = typeof billingCheckoutRequestSchema.infer
+
+/**
+ * `POST /api/groups/:groupId/billing/purchase`: a product of the catalog bought once, and how many
+ * units (one when left out).
+ */
+export const billingPurchaseRequestSchema = type({
+  productId: "0 < string <= 64",
+  "quantity?": "1 <= number.integer <= 100",
+  "+": "reject",
+})
 // #endregion Request schemas
 
 // #region Commands and queries
@@ -43,6 +53,19 @@ export interface BillingRedirect {
 export class BillingCheckoutCommand implements Command<BillingCheckoutPayload, BillingRedirect> {
   __resultType?: BillingRedirect
   constructor(public data: BillingCheckoutPayload) {}
+}
+
+export interface BillingPurchasePayload {
+  actor: Actor
+  groupId: string
+  productId: string
+  quantity: number
+  idempotencyKey?: string
+}
+
+export class BillingPurchaseCommand implements Command<BillingPurchasePayload, BillingRedirect> {
+  __resultType?: BillingRedirect
+  constructor(public data: BillingPurchasePayload) {}
 }
 
 export interface BillingPortalPayload {
@@ -80,13 +103,13 @@ export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: Pe
 // #region Ports
 /** What applying one webhook event did. */
 export type BillingApplyOutcome =
-  /** The event was stored and the group's subscription changed. */
+  /** The event was stored and the group's subscription changed, or its purchase was recorded. */
   | "applied"
-  /** This event id was stored before: nothing changed. */
+  /** This event id was stored before, or its purchase was recorded before: nothing changed. */
   | "duplicate"
   /** Stored, but older than what the group's subscription already says: nothing changed. */
   | "stale"
-  /** Stored, but it names no group of this app, or is not about a subscription. */
+  /** Stored, but it names no group of this app, or is about a payment. */
   | "ignored"
   /**
    * A trialing, active or past-due subscription on a price no plan maps to. Its status applies like
@@ -123,17 +146,25 @@ export interface BillingRepository {
   membersOf(groupId: string): Promise<number>
   /**
    * Gives the person's one trial to the group, in one conditional write: `true` when the trial is
-   * unused or already went to this group, `false` when another group has it. Two checkouts of two
-   * groups at once never both get it.
+   * unused or already went to this group, `false` when another group has it or the group is a new
+   * one made with the trial group's id after that group was purged. Two checkouts of two groups at
+   * once never both get it.
    */
   claimTrial(userId: number, groupId: string): Promise<boolean>
-  /** The group the person's trial went to, or `null` while it is unused. */
-  trialGroupOf(userId: number): Promise<string | null>
+  /**
+   * The person's used trial, or `null` while it is unused. `groupId` and `groupName` name the
+   * group that got it while that group exists (deleted but restorable included), and are `null`
+   * once it was purged, also when a new group took its id: {@link claimTrial} refuses that one.
+   * `groupName` is also `null` for a person who is no longer a member of the group.
+   */
+  trialOf(userId: number): Promise<{ groupId: string | null; groupName: string | null } | null>
   /**
    * The group's gift that is not ended (`ended_at` unset), or `null`. One past its end date is
    * returned too; {@link giftIsActive} decides whether it still gives its plan.
    */
   giftOf(groupId: string): Promise<StoredGift | null>
+  /** The group's stable referral code, created on first use. */
+  referralCodeOf(groupId: string): Promise<string>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */

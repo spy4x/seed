@@ -32,7 +32,7 @@ import type { AppAuthState } from "../../apps/api/services/sign-in.ts"
 import { operatorUser, planStamps, team, withSchema } from "./group-team.ts"
 
 /**
- * An operator's access that changed after the route read their session (#1859): the claim and the
+ * An operator's access that changed after the route read their session: the claim and the
  * gift writes re-read the operator's role, block, deletion and membership of the group in their own
  * transaction, and refuse without writing a claim, a gift, an audit row or a plan change. Against a
  * real Postgres built from schema.sql.

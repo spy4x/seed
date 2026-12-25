@@ -1,4 +1,6 @@
 import type { JSX } from "preact"
+import { useEffect, useRef } from "preact/hooks"
+import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
@@ -66,6 +68,7 @@ export function BlogHistoryDialog(props: BlogHistoryDialogProps): JSX.Element {
       open
       onClose={props.onClose}
       title={t.t(`AdminBlogHistory.title`)}
+      cancelLabel={t.t(`AdminBlogDialogs.cancel`)}
       dataE2E="admin-blog-history"
       class="max-w-5xl!"
       footer={
@@ -88,7 +91,11 @@ export function BlogHistoryDialog(props: BlogHistoryDialogProps): JSX.Element {
       {listError !== null
         ? <Failed message={listError} onRetry={props.onRetry} />
         : revisions === null
-        ? <LoadingSkeleton rows={3} />
+        ? (
+          <div role="status" aria-label={t.t(`AdminApp.loading`)}>
+            <VersionsPlaceholder />
+          </div>
+        )
         : revisions.length === 0
         ? (
           <div data-e2e="admin-blog-history-empty">
@@ -97,6 +104,36 @@ export function BlogHistoryDialog(props: BlogHistoryDialogProps): JSX.Element {
         )
         : <Versions {...props} revisions={revisions} />}
     </Modal>
+  )
+}
+
+/** The list beside the picked version, and the placeholder for both. */
+const VERSIONS_GRID = `grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]`
+
+const BAR = `animate-pulse rounded bg-track motion-reduce:animate-none`
+
+/** Bars shaped like the list and the version, so the dialog keeps its height when they arrive. */
+function VersionsPlaceholder(): JSX.Element {
+  return (
+    <div class={VERSIONS_GRID} aria-hidden="true">
+      <div class="space-y-4">
+        {[0, 1, 2].map((row) => (
+          <div key={row} class="flex items-start gap-3 p-2">
+            <div class={`${BAR} mt-1 size-4 shrink-0 rounded-full`} />
+            <div class="flex-1 space-y-2">
+              <div class={`${BAR} h-4 w-3/4`} />
+              <div class={`${BAR} h-3.5 w-1/2`} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div class="space-y-3">
+        <div class={`${BAR} h-6 w-2/3`} />
+        <div class={`${BAR} h-4 w-1/3`} />
+        <div class={`${BAR} h-5 w-full`} />
+        <div class={`${BAR} h-64 w-full lg:h-[50vh]`} />
+      </div>
+    </div>
   )
 }
 
@@ -121,8 +158,25 @@ function Versions(
   const format = useFormat()
   const { selectedId, selected, selectedError } = props.history
   const someone = t.t(`AdminBlogHistory.someone`)
+  const root = useRef<HTMLDivElement>(null)
+  // The list arrives after the dialog opened, with focus on its ✕ (or nowhere yet). That focus
+  // moves to the checked version; one the operator moved inside the dialog already stays. A
+  // microtask later, so a list present at open waits for `Modal`'s effect, which opens the dialog
+  // after this one and notes the focus to give back on close.
+  useEffect(() => {
+    queueMicrotask(() => {
+      const dialog = root.current?.closest(`dialog`)
+      const active = dialog?.ownerDocument.activeElement ?? null
+      if (
+        !dialog || active === dialog || active === dialog.querySelector(`header button`) ||
+        !dialog.contains(active)
+      ) {
+        root.current?.querySelector<HTMLInputElement>(`input:checked`)?.focus()
+      }
+    })
+  }, [])
   return (
-    <div class="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <div ref={root} class={VERSIONS_GRID}>
       {/* Not chips: a scrolling list whose every version shows a title and who saved it when. */}
       <RadioGroup
         legend={t.t(`AdminBlogHistory.versions`)}
@@ -131,17 +185,25 @@ function Versions(
         class="min-w-0 max-h-56 overflow-y-auto lg:max-h-[60vh] [&_label]:min-w-0 [&_label]:items-start [&_label]:rounded-md [&_label]:p-2 [&_label:hover]:bg-hover [&_label:has(:checked)]:bg-selected-soft [&_input]:mt-1"
         value={selectedId}
         onChange={props.onSelect}
-        options={props.revisions.map((revision) => ({
+        options={props.revisions.map((revision, index) => ({
           value: revision.id,
           label: (
             <span class="flex min-w-0 flex-col">
-              <span class="truncate font-medium">
-                <bdi>{revision.title}</bdi>
+              <span class="flex min-w-0 items-baseline gap-2 font-medium">
+                <span class="truncate" dir="auto">{revision.title}</span>
+                {index === 0 && (
+                  <Badge
+                    text={t.t(`AdminBlogHistory.current`)}
+                    tone="neutral"
+                    variant="outline"
+                    class="shrink-0"
+                  />
+                )}
               </span>
               <span class="truncate text-sm text-muted">
                 <When at={revision.savedAt} now={props.now.getTime()} />
                 {` · `}
-                <bdi>{revision.savedBy ?? someone}</bdi>
+                <span dir="auto">{revision.savedBy ?? someone}</span>
               </span>
             </span>
           ),
@@ -159,23 +221,20 @@ function Versions(
           ? <LoadingSkeleton rows={4} />
           : (
             <Stack gap="sm">
-              <h3 class="text-lg font-semibold">
-                <bdi>{selected.title}</bdi>
-              </h3>
+              <h3 dir="auto" class="text-lg font-semibold">{selected.title}</h3>
               <p class="text-sm text-muted" data-e2e="admin-blog-history-saved">
                 {t.t(`AdminBlogHistory.savedBy`, {
                   date: format.exact(selected.savedAt),
                   name: selected.savedBy ?? someone,
                 })}
               </p>
-              <p>
-                <bdi>{selected.description}</bdi>
-              </p>
+              <p dir="auto">{selected.description}</p>
               <pre
                 // A tab stop of its own, so the keyboard scrolls a long body.
                 tabIndex={0}
+                dir="auto"
                 aria-label={t.t(`AdminBlogHistory.body`)}
-                class="max-h-64 overflow-y-auto rounded-md border border-subtle bg-canvas p-3 font-mono text-sm whitespace-pre-wrap break-words lg:max-h-[50vh]"
+                class="max-h-64 overflow-y-auto rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus border border-subtle bg-canvas p-3 font-mono text-sm whitespace-pre-wrap break-words lg:max-h-[50vh]"
                 data-e2e="admin-blog-history-body"
               >{selected.bodyMd}</pre>
             </Stack>

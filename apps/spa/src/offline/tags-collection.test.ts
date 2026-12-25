@@ -6,11 +6,9 @@ import { createCollections, type ReferenceRemoved } from "@spy4x/realtime/collec
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
-import { createMemoryNotesCache } from "./memory-notes-cache.ts"
-import { createMemoryTagsCache } from "./memory-tags-cache.ts"
-import type { NotePayload } from "./notes-cache.ts"
+import { createMemoryNotesCache, type NotePayload } from "./notes-cache.ts"
 import { notesCollection } from "./notes-collection.ts"
-import type { TagPayload } from "./tags-cache.ts"
+import { createMemoryTagsCache, type TagPayload } from "./tags-cache.ts"
 import { tagsCollection } from "./tags-collection.ts"
 import { englishText } from "@ui/message.ts"
 

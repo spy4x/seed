@@ -31,6 +31,7 @@ import {
   SUBSCRIBERS,
   withSchema,
 } from "./demo.ts"
+import { approveOAuthClient } from "./oauth-approval.ts"
 
 /** The public demo's wipe and reset (docs/demo.md), against a real Postgres. */
 
@@ -42,12 +43,12 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // The website's real posts, loaded from their files.
     const seedPosts = await readSeedPosts(denoFileSystem)
     await upsertSeedPosts(sql, seedPosts)
-    // A live post moved with "Change URL": its old address is the website's too (#418).
+    // A live post moved with "Change URL": its old address is the website's too.
     await sql`
       UPDATE blog_posts SET slug = slug || '-moved'
       WHERE id = (SELECT id FROM blog_posts WHERE published_at IS NOT NULL ORDER BY id LIMIT 1)
     `
-    // An operator's earlier version of a post, which History brings back (#418).
+    // An operator's earlier version of a post, which History brings back.
     await sql`
       INSERT INTO blog_post_revisions (
         id, post_id, slug, title, description, body_md, language, saved_by_id, saved_by_name
@@ -55,7 +56,7 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       SELECT ${uuidV7()}, id, slug, title, description, body_md, language, ${before}, 'Maya Chen'
       FROM blog_posts ORDER BY id LIMIT 1
     `
-    // A post's draft video and a Short upload in progress (#1130): the website's, not demo data.
+    // A post's draft video and a Short upload in progress: the website's, not demo data.
     await sql`
       INSERT INTO post_videos (id, post_id, kind, file_key, content_type, size)
       SELECT ${uuidV7()}, id, 1, 'blog/videos/' || id || '/v.mp4', 'video/mp4', 1000
@@ -72,7 +73,7 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // Where the posts were shared, seeded twice: the second run adds nothing.
     await seedSampleSharing(sql)
     await seedSampleSharing(sql)
-    // Where that video was sent (#1194): the website's too.
+    // Where that video was sent: the website's too.
     await sql`
       INSERT INTO post_video_sends (id, video_id, channel_id, cut_version, status)
       SELECT ${uuidV7()}, v.id, c.id, 1, 3
@@ -85,14 +86,14 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     await drainJobs(sql)
     const keys = await sql<{ objectKey: string }[]>`SELECT object_key FROM note_attachments`
     expect(keys.length).toBeGreaterThan(0)
-    // A profile picture's object is queued too (#228); the seed gives nobody one.
+    // A profile picture's object is queued too; the seed gives nobody one.
     const picture = uuidV7()
     await sql`
       UPDATE users SET picture_id = ${picture}, picture_type = 'image/webp', picture_state = 2
       WHERE id = (SELECT min(id) FROM users)
     `
     keys.push({ objectKey: `pictures/${picture}` })
-    // And its processed width (#464).
+    // And its processed width.
     await sql`
       INSERT INTO images (id, object_key, processed_at) VALUES (${picture}, ${`pictures/${picture}`}, now())
     `
@@ -101,6 +102,13 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       VALUES (${`pictures/${picture}/480.webp`}, ${picture}, 'image/webp', 480, 480)
     `
     keys.push({ objectKey: `pictures/${picture}/480.webp` })
+    // A picture with no images row, as one not yet processed: only the user's own row names it.
+    const unprocessed = uuidV7()
+    await sql`
+      UPDATE users SET picture_id = ${unprocessed}, picture_type = 'image/webp', picture_state = 2
+      WHERE id = (SELECT max(id) FROM users)
+    `
+    keys.push({ objectKey: `pictures/${unprocessed}` })
 
     const wiped = await wipeDatabase(sql)
     const queued = await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`
@@ -225,9 +233,16 @@ Deno.test("the reset wipes, seeds again and schedules the nightly cleanup", asyn
     expect(await isDemoSeeded(sql, new Date("2026-10-21T12:00:00Z"))).toBe(false)
     expect(await sql`SELECT 1 FROM users WHERE role >= ${UserRole.OPERATOR}`).toHaveLength(0)
 
-    await signUpVisitor(sql, "visitor@example.net")
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const [{ groupId }] = await sql<{ groupId: string }[]>`
+      SELECT group_id FROM group_members WHERE user_id = ${userId}
+    `
+    // What a visitor who let an assistant in leaves: the approval, and its grant and tokens.
+    const { id } = await approveOAuthClient(sql, { userId, groupId })
     await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
 
+    expect(await sql`SELECT 1 FROM api_tokens WHERE id = ${id}`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM mcp_oauth`).toHaveLength(0)
     expect(await count(sql)).toEqual(first)
     const cleanup = await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}`
     expect(cleanup.length).toBe(1)

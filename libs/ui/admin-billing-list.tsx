@@ -413,14 +413,14 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                         headingLevel={2}
                         title={t.t(`AdminBilling.noMatch`)}
                         description={t.t(`AdminBilling.noMatchHint`)}
-                        action={
+                        action={filter.status !== `paying` && (
                           <Button
                             variant="ghost"
-                            onClick={() => onSearch({ query: ``, status: `paying`, page: 1 })}
+                            onClick={() => onSearch({ ...filter, status: `paying`, page: 1 })}
                           >
                             {t.t(`AdminBilling.clear`)}
                           </Button>
-                        }
+                        )}
                       />
                     }
                     paging={{

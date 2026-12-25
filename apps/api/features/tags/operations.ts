@@ -17,6 +17,7 @@ import {
 } from "@domain/tags"
 import type { Actor } from "@domain/identity"
 import type { Operations } from "@spy4x/realtime/operations"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** What the tag requests need from the app: the buses. */
 export interface TagOperationDependencies {
@@ -25,6 +26,17 @@ export interface TagOperationDependencies {
   delete(command: TagDeleteCommand): Promise<{ tag: DeletedTag }>
   get(query: TagGetQuery): Promise<{ tag: Tag }>
   list(query: TagListQuery): Promise<{ tags: ListedTag[] }>
+}
+
+/** {@link createTagOperations} with each request dispatched on its bus. */
+export function tagOperationsOnBuses({ commandBus, queryBus }: OperationBuses): Operations<Actor> {
+  return createTagOperations({
+    create: (command) => commandBus.execute(command),
+    update: (command) => commandBus.execute(command),
+    delete: (command) => commandBus.execute(command),
+    list: (query) => queryBus.execute(query),
+    get: (query) => queryBus.execute(query),
+  })
 }
 
 /**
