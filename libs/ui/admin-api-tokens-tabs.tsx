@@ -85,8 +85,8 @@ interface ActionPanelProps {
 }
 
 /**
- * The person's "API tokens" tab: their tokens, newest first, with the same columns as the
- * API tokens page but without the owner. A live one can be revoked after a confirm.
+ * The person's "API tokens" tab: their tokens and approved apps, newest first, with the same
+ * columns as the API tokens page but without the owner. A live one can be revoked after a confirm.
  */
 export function AdminPersonTokensPanel(
   props: PanelLoad<AdminApiToken[]> & ActionPanelProps,

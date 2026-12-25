@@ -11,7 +11,18 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { act } from "preact/test-utils"
-import { BillingPeriod, type PlanRefusal } from "@domain/billing"
+import {
+  assertRoomFor,
+  BillingPeriod,
+  entitlementsOf,
+  FREE_PLAN_ID,
+  type LimitKey,
+  type PlanError,
+  type PlanRefusal,
+  PLANS,
+  PRO_PLAN_ID,
+  toPlanRefusal,
+} from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { SeatPriceConfirm } from "./billing-screen.tsx"
 import {
@@ -1476,11 +1487,75 @@ describe("PlanRefusalNotice", () => {
       </SellingContext.Provider>
     )
     await mount(notice(true))
-    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.noPlanText"])
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.noMembersText"])
     await rerender(notice(false))
-    expect(root!.textContent).not.toContain(appEn["PlanRefusalNotice.noPlanText"])
-    expect(root!.textContent).toBe(appEn["PlanRefusalNotice.noPlanTitleUnnamed"])
+    expect(root!.textContent).not.toContain(appEn["PlanRefusalNotice.noMembersText"])
+    expect(root!.textContent).toBe(appEn["PlanRefusalNotice.noMembersTitleUnnamed"])
     expect(has("[data-e2e=plan-refusal] a")).toBe(false)
+  })
+
+  it("claims no missing plan when the free or a paid plan allows no notes", async () => {
+    const catalog = PLANS.map((plan) => ({
+      ...plan,
+      entitlements: {
+        ...plan.entitlements,
+        limits: { ...plan.entitlements.limits, maxNotes: 0 },
+      },
+    }))
+    for (const planId of [FREE_PLAN_ID, PRO_PLAN_ID]) {
+      let caught: unknown
+      try {
+        const { limits } = entitlementsOf(planId, true, catalog)
+        assertRoomFor("maxNotes", limits.maxNotes, 0, GroupRole.OWNER)
+      } catch (error) {
+        caught = error
+      }
+      const made = toPlanRefusal(caught as PlanError)
+      await mount(<PlanRefusalNotice groupId={groupId} groupName="Home" refusal={made} />)
+      expect(root!.textContent).toContain("\u2068Home\u2069's plan does not include notes")
+      expect(root!.textContent).not.toContain("paid plan")
+      await act(() => render(null, root!))
+    }
+  })
+
+  it("says what the plan does not include for each limit at 0, named and unnamed", async () => {
+    const files = [
+      "files",
+      "Choose a plan to start adding files.",
+    ]
+    const expected: Record<LimitKey, string[]> = {
+      maxNotes: ["notes", "Choose a plan to start adding notes."],
+      maxMembers: ["other members", "Choose a plan to start adding members."],
+      maxAttachments: files,
+      storageBytes: files,
+    }
+    for (const [entitlement, [thing, text]] of Object.entries(expected)) {
+      for (const groupName of ["Home", undefined]) {
+        const owner = groupName ? "\u2068Home\u2069's" : "This group's"
+        await mount(
+          <PlanRefusalNotice
+            groupId={groupId}
+            groupName={groupName}
+            refusal={{ ...refusal, entitlement: entitlement as LimitKey, limit: 0 }}
+          />,
+        )
+        expect(root!.textContent).toBe(
+          `${owner} plan does not include ${thing}${text}Open the Billing tab`,
+        )
+        await act(() => render(null, root!))
+      }
+    }
+  })
+
+  it("keeps the roles wording for a role refusal that arrives with a limit of 0", async () => {
+    await mount(
+      <PlanRefusalNotice
+        groupId={groupId}
+        refusal={{ ...refusal, entitlement: "memberRoles", limit: 0 }}
+      />,
+    )
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.rolesTitle"])
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.rolesText"])
   })
 })
 
@@ -2113,14 +2188,14 @@ describe("GroupEditorScreen form", () => {
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
     expect(find<HTMLInputElement>("[data-e2e=group-name]").value).toBe("Team")
     expect(find<HTMLTextAreaElement>("[data-e2e=group-description]").value).toBe("Our flat")
-    expect(find<HTMLInputElement>("input[name=color][value='#15803d']").checked).toBe(true)
+    expect(find<HTMLInputElement>("input[type=radio][value='#15803d']").checked).toBe(true)
     expect(find<HTMLInputElement>("[data-e2e=group-emoji]").value).toBe("🏠")
 
     await type("[data-e2e=group-name]", "Crew")
     await type("[data-e2e=group-description]", "Our new flat")
     await type("[data-e2e=group-emoji]", "🏕️")
-    await click("input[name=color][value='#1d4ed8']")
-    await click("input[name=color][value=none]")
+    await click("input[type=radio][value='#1d4ed8']")
+    await click("input[type=radio][value=none]")
     expect(changes.calls).toEqual([
       [{ ...saved, name: "Crew" }],
       [{ ...saved, description: "Our new flat" }],
@@ -2135,7 +2210,9 @@ describe("GroupEditorScreen form", () => {
     const fieldset = find("[data-e2e=group-color] fieldset")
     expect(fieldset.querySelector("legend")!.textContent).toContain("Colour")
     expect(fieldset.querySelector("legend")!.textContent).toContain("Optional")
-    expect(fieldset.querySelectorAll("input[type=radio][name=color]")).toHaveLength(18)
+    const radios = [...fieldset.querySelectorAll<HTMLInputElement>("input[type=radio]")]
+    expect(radios).toHaveLength(18)
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1)
     const names = texts("[data-e2e=group-color] label")
     expect(names[0]).toBe("No colour")
     expect(names.slice(1, 3)).toEqual(["Grey", "Red"])
@@ -2145,7 +2222,7 @@ describe("GroupEditorScreen form", () => {
   it("takes a custom hex colour typed into the colour field", async () => {
     const changes = spy<[GroupDraft]>()
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
-    await click("input[name=color][value=custom]")
+    await click("input[type=radio][value=custom]")
     await type("[data-e2e=group-color] input.font-mono", "#59168B")
     expect(changes.calls).toEqual([[{ ...saved, color: "#59168b" }]])
   })
@@ -2514,7 +2591,9 @@ describe("group editor, as the server draws it", () => {
     const radios = form.match(/<input [^>]*type="radio"[^>]*>/g) ?? []
     // No colour, the 16 presets and Custom.
     expect(radios.length).toBe(18)
-    for (const radio of radios) expect(radio).toContain(`name="color"`)
+    expect(new Set(radios.map((radio) => / name="([^"]*)"/.exec(radio)?.[1])).size).toBe(1)
+    // A plain post carries the chosen colour from a hidden input, never from a radio.
+    expect(form).toMatch(/<input type="hidden" name="color" value="#1d4ed8"/)
     for (const name of ["No colour", "Grey", "Yellow", "Pink", "Pick a custom colour"]) {
       expect(form).toMatch(new RegExp(`>${name}</`))
     }

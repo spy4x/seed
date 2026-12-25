@@ -64,7 +64,8 @@ export default {
   "SubscribeForm.email": "邮箱",
   "SubscribeForm.sending": "正在发送…",
   "SubscribeForm.submit": "订阅",
-  "SubscribeForm.botCheckHandoff": "还差一步：下方的验证通过后，请再次点击“订阅”。",
+  "SubscribeForm.botCheckHandoff":
+    "还差一步：下方的验证通过后，本页会自动提交订阅。如果没有反应，请点击“订阅”。",
   "SubscribeForm.botCheckRefused": "请先完成人机验证，然后重试。",
   "SubscribeForm.botCheckNoScript": "人机验证需要 JavaScript。请在浏览器中启用它后再订阅。",
   "SubscriptionConfirm.askAgain": "重新获取链接",
@@ -140,7 +141,7 @@ export default {
   "HomeStatus.attachments": "在笔记中添加图片和 PDF 附件，上限为各套餐的存储空间",
   "HomeStatus.billing": "通过 Stripe 按成员计费，支持试用期",
   "HomeStatus.account": "头像、已登录设备列表、下载个人数据，以及可在 7 天内撤销的账号删除",
-  "HomeStatus.tokens": "个人 API 令牌",
+  "HomeStatus.tokens": "个人 API 令牌，以及连接 Claude、Gemini 等 AI 助手",
   "HomeStatus.realtime": "实时同步、离线应用和 Web 推送",
   "HomeStatus.digest": "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭",
   "HomeStatus.telegram": "Telegram 机器人：在聊天中接收通知，在一个文件里编写你自己的命令",
@@ -432,6 +433,8 @@ export default {
   "FeatureSignIn.fact1": "密码通过 Web Crypto 用 PBKDF2-SHA-256 哈希，默认 600,000 轮",
   "FeatureSignIn.fact2": "签名的会话 Cookie，每次登录事件都有审计记录",
   "FeatureSignIn.fact3": "个人 API 令牌，只以带密钥的哈希形式存储",
+  "FeatureSignIn.mcp":
+    "MCP 端点 <code>/api/v1/mcp</code>：用户可以批准 Claude 或 Gemini 访问一个群组，并随时撤销。<guide>查看设置方法</guide>",
   "FeatureSignIn.fact4": "通行密钥：只存储公钥，每次登录的挑战只能使用一次",
   "FeatureSignIn.fact5":
     "邮箱登录验证码：一个 8 位验证码即可登录或注册，只能使用一次，10 分钟内有效，仅限发起请求的浏览器使用，且只以哈希形式存储",
@@ -749,7 +752,7 @@ export default {
   "AdminTour.system": "系统",
   "AdminTour.systemText": "数据库、缓存、任务队列和备份的健康状况。",
   "AdminTour.tokens": "API 令牌",
-  "AdminTour.tokensText": "所有 API 令牌、所属用户以及最后使用时间。",
+  "AdminTour.tokensText": "所有 API 令牌和已批准的应用、所属用户以及最后使用时间。",
   "AdminTour.operator": "运营人员",
   "AdminTour.operatorText": "日常支持：查找用户、结束会话、发送重置密码邮件、管理群组。",
   "AdminTour.supervisor": "主管",

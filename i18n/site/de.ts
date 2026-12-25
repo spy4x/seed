@@ -72,7 +72,7 @@ export default {
   "SubscribeForm.sending": "Wird gesendet …",
   "SubscribeForm.submit": "Abonnieren",
   "SubscribeForm.botCheckHandoff":
-    "Noch ein Schritt: Sobald die Prüfung unten bestanden ist, klicke noch einmal auf „Abonnieren“.",
+    "Noch ein Schritt: Sobald die Prüfung unten bestanden ist, schickt diese Seite deine Anmeldung von selbst ab. Wenn nichts passiert, klicke auf „Abonnieren“.",
   "SubscribeForm.botCheckRefused":
     "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
   "SubscribeForm.botCheckNoScript":
@@ -163,7 +163,8 @@ export default {
   "HomeStatus.billing": "Abrechnung pro Mitglied mit Testphasen, über Stripe",
   "HomeStatus.account":
     "Profilbild, Liste der angemeldeten Geräte, Download der eigenen Daten und Kontolöschung, die sich 7 Tage lang rückgängig machen lässt",
-  "HomeStatus.tokens": "Persönliche API-Tokens",
+  "HomeStatus.tokens":
+    "Persönliche API-Tokens und Anbindung von KI-Assistenten wie Claude oder Gemini",
   "HomeStatus.realtime": "Echtzeit, die Offline-App und Web-Push",
   "HomeStatus.digest":
     "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet",
@@ -478,6 +479,8 @@ export default {
     "Passwörter mit PBKDF2-SHA-256 über Web Crypto gehasht, standardmäßig mit 600.000 Runden",
   "FeatureSignIn.fact2": "Signierte Sitzungscookies und ein Audit-Trail für jedes Anmeldeereignis",
   "FeatureSignIn.fact3": "Persönliche API-Tokens, nur als Hashes mit Schlüssel gespeichert",
+  "FeatureSignIn.mcp":
+    "Ein MCP-Endpunkt, <code>/api/v1/mcp</code>: Man gibt Claude oder Gemini für eine Gruppe frei und kann den Zugriff jederzeit widerrufen. <guide>So richtest du es ein</guide>",
   "FeatureSignIn.fact4":
     "Passkeys: Gespeichert wird nur der öffentliche Schlüssel, und jede Anmelde-Challenge gilt nur einmal",
   "FeatureSignIn.fact5":
@@ -849,7 +852,8 @@ export default {
   "AdminTour.system": "System",
   "AdminTour.systemText": "Der Zustand von Datenbank, Cache, Job-Warteschlange und Backup.",
   "AdminTour.tokens": "API-Tokens",
-  "AdminTour.tokensText": "Jedes API-Token, wem es gehört und wann es zuletzt benutzt wurde.",
+  "AdminTour.tokensText":
+    "Jedes API-Token und jede freigegebene App, wem sie gehören und wann sie zuletzt benutzt wurden.",
   "AdminTour.operator": "Operator",
   "AdminTour.operatorText":
     "Der tägliche Support: Leute finden, Sitzungen beenden, E-Mails zum Zurücksetzen des Passworts schicken, Gruppen verwalten.",

@@ -72,7 +72,7 @@ export default {
   "SubscribeForm.sending": "送信中…",
   "SubscribeForm.submit": "購読する",
   "SubscribeForm.botCheckHandoff":
-    "あと一歩です。下の確認が完了したら、もう一度「購読する」を押してください。",
+    "あと一歩です。下の確認が完了すると、このページが自動的に登録を送信します。何も起こらない場合は「購読する」を押してください。",
   "SubscribeForm.botCheckRefused": "人間であることを確認してから、もう一度お試しください。",
   "SubscribeForm.botCheckNoScript":
     "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
@@ -160,7 +160,7 @@ export default {
   "HomeStatus.billing": "Stripeによるメンバー単位の課金と無料トライアル",
   "HomeStatus.account":
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
-  "HomeStatus.tokens": "個人用APIトークン",
+  "HomeStatus.tokens": "個人用APIトークンと、ClaudeやGeminiなどのAIアシスタントの接続",
   "HomeStatus.realtime": "リアルタイム更新、オフラインアプリ、Webプッシュ",
   "HomeStatus.digest": "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフ",
   "HomeStatus.telegram": "Telegramボット：チャットへの通知と、1ファイルで書ける独自コマンド",
@@ -464,6 +464,8 @@ export default {
   "FeatureSignIn.fact1": "パスワードはWeb CryptoのPBKDF2-SHA-256でハッシュ化（デフォルトで60万回）",
   "FeatureSignIn.fact2": "署名付きのセッションCookieと、すべてのログインイベントの監査ログ",
   "FeatureSignIn.fact3": "個人用APIトークンは鍵付きハッシュとしてのみ保存",
+  "FeatureSignIn.mcp":
+    "MCPエンドポイント<code>/api/v1/mcp</code>：ClaudeやGeminiを1つのグループに対して承認し、いつでも取り消せます。<guide>設定方法を見る</guide>",
   "FeatureSignIn.fact4": "パスキー：保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効",
   "FeatureSignIn.fact5":
     "メールのログインコード：8文字のコードでログインも登録もでき、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存",
@@ -808,7 +810,7 @@ export default {
   "AdminTour.system": "システム",
   "AdminTour.systemText": "データベース、キャッシュ、ジョブキュー、バックアップの状態。",
   "AdminTour.tokens": "APIトークン",
-  "AdminTour.tokensText": "すべてのAPIトークンと、その持ち主、最終使用日時。",
+  "AdminTour.tokensText": "すべてのAPIトークンと承認済みアプリ、その持ち主、最終使用日時。",
   "AdminTour.operator": "オペレーター",
   "AdminTour.operatorText":
     "日々のサポート：ユーザーの検索、セッションの終了、パスワード再設定メールの送信、グループの管理。",

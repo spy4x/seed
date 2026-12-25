@@ -70,7 +70,7 @@ export default {
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Suscribirme",
   "SubscribeForm.botCheckHandoff":
-    "Un paso más: cuando la verificación de abajo se complete, vuelve a pulsar «Suscribirme».",
+    "Un paso más: cuando la verificación de abajo se complete, esta página enviará tu suscripción automáticamente. Si no ocurre nada, pulsa «Suscribirme».",
   "SubscribeForm.botCheckRefused": "Confirma que eres una persona y vuelve a intentarlo.",
   "SubscribeForm.botCheckNoScript":
     "La verificación anti-bots necesita JavaScript. Actívalo en tu navegador para suscribirte.",
@@ -157,7 +157,8 @@ export default {
   "HomeStatus.billing": "Facturación por miembro con periodos de prueba, a través de Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos con sesión iniciada, descarga de tus propios datos y eliminación de la cuenta, que puedes deshacer durante 7 días",
-  "HomeStatus.tokens": "Tokens personales de API",
+  "HomeStatus.tokens":
+    "Tokens personales de API y conexión de asistentes de IA como Claude o Gemini",
   "HomeStatus.realtime": "Tiempo real, la aplicación sin conexión y notificaciones web push",
   "HomeStatus.digest":
     "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa",
@@ -477,6 +478,8 @@ export default {
   "FeatureSignIn.fact2":
     "Cookies de sesión firmadas y un registro de auditoría de cada evento de inicio de sesión",
   "FeatureSignIn.fact3": "Tokens personales de API, guardados solo como hashes con clave",
+  "FeatureSignIn.mcp":
+    "Un endpoint MCP, <code>/api/v1/mcp</code>: cada persona aprueba Claude o Gemini para un grupo y puede revocarlo cuando quiera. <guide>Cómo configurarlo</guide>",
   "FeatureSignIn.fact4":
     "Llaves de acceso: solo se guarda la clave pública y cada desafío de inicio de sesión sirve una vez",
   "FeatureSignIn.fact5":
@@ -851,7 +854,8 @@ export default {
   "AdminTour.system": "Sistema",
   "AdminTour.systemText": "El estado de la base de datos, la caché, la cola de tareas y la copia.",
   "AdminTour.tokens": "Tokens de API",
-  "AdminTour.tokensText": "Cada token de API, de quién es y cuándo se usó por última vez.",
+  "AdminTour.tokensText":
+    "Cada token de API y cada app aprobada, de quién es y cuándo se usó por última vez.",
   "AdminTour.operator": "Operador",
   "AdminTour.operatorText":
     "Soporte diario: buscar personas, cerrar sesiones, enviar correos para restablecer la contraseña, gestionar grupos.",

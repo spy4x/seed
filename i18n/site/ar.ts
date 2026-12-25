@@ -66,7 +66,8 @@ export default {
   "SubscribeForm.email": "البريد الإلكتروني",
   "SubscribeForm.sending": "جارٍ الإرسال…",
   "SubscribeForm.submit": "اشترك",
-  "SubscribeForm.botCheckHandoff": "خطوة أخيرة: بعد اجتياز التحقق أدناه، اضغط «اشترك» مرة أخرى.",
+  "SubscribeForm.botCheckHandoff":
+    "خطوة أخيرة: بعد اجتياز التحقق أدناه، تُرسل هذه الصفحة اشتراكك تلقائيًا. إذا لم يحدث شيء، اضغط «اشترك».",
   "SubscribeForm.botCheckRefused": "أكّد أنك إنسان، ثم حاول مرة أخرى.",
   "SubscribeForm.botCheckNoScript":
     "يحتاج التحقق من الروبوتات إلى JavaScript. فعّله في متصفحك لتشترك.",
@@ -148,7 +149,7 @@ export default {
   "HomeStatus.billing": "فوترة لكل عضو مع فترات تجريبية، عبر Stripe",
   "HomeStatus.account":
     "صورة الملف الشخصي، وقائمة الأجهزة المسجّل دخولها، وتنزيل نسخة من بياناتك، وحذف الحساب مع مهلة 7 أيام للتراجع",
-  "HomeStatus.tokens": "رموز API مميزة شخصية",
+  "HomeStatus.tokens": "رموز API مميزة شخصية، وتوصيل مساعدي الذكاء الاصطناعي مثل Claude أو Gemini",
   "HomeStatus.realtime": "التحديث الفوري، والتطبيق دون اتصال، وإشعارات الويب",
   "HomeStatus.digest": "ملخص أسبوعي بالبريد لما تغيّر في مجموعاتك، متوقف حتى يشغّله الشخص بنفسه",
   "HomeStatus.telegram": "بوت Telegram: إشعارات في محادثة، وأوامرك الخاصة في ملف واحد",
@@ -463,6 +464,8 @@ export default {
     "كلمات المرور مُجزّأة بخوارزمية PBKDF2-SHA-256 عبر Web Crypto، بـ600,000 دورة افتراضيًا",
   "FeatureSignIn.fact2": "ملفات تعريف ارتباط موقّعة للجلسات، وسجل تدقيق لكل حدث تسجيل دخول",
   "FeatureSignIn.fact3": "رموز API مميزة شخصية، لا تُخزَّن إلا كقيم مُجزّأة بمفتاح",
+  "FeatureSignIn.mcp":
+    "نقطة نهاية MCP، <code>/api/v1/mcp</code>: يوافق الشخص على Claude أو Gemini لمجموعة واحدة ويستطيع إلغاء الوصول في أي وقت. <guide>طريقة الإعداد</guide>",
   "FeatureSignIn.fact4":
     "مفاتيح المرور: لا يُخزَّن إلا المفتاح العام، وكل تحدٍّ لتسجيل الدخول يعمل مرة واحدة",
   "FeatureSignIn.fact5":
@@ -811,7 +814,7 @@ export default {
   "AdminTour.systemText":
     "سلامة قاعدة البيانات، والذاكرة المؤقتة، وقائمة انتظار المهام، والنسخ الاحتياطي.",
   "AdminTour.tokens": "رموز API المميزة",
-  "AdminTour.tokensText": "كل رمز API مميز، ولمن هو، ومتى استُخدم آخر مرة.",
+  "AdminTour.tokensText": "كل رمز API مميز وكل تطبيق موافَق عليه، ولمن هو، ومتى استُخدم آخر مرة.",
   "AdminTour.operator": "مشغّل",
   "AdminTour.operatorText":
     "الدعم اليومي: البحث عن الأشخاص، وإنهاء الجلسات، وإرسال رسائل إعادة تعيين كلمة المرور، وإدارة المجموعات.",

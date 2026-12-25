@@ -72,7 +72,7 @@ export default {
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Inscrever-se",
   "SubscribeForm.botCheckHandoff":
-    "Só mais um passo: quando a verificação abaixo for concluída, pressione “Inscrever-se” de novo.",
+    "Só mais um passo: quando a verificação abaixo for concluída, esta página enviará sua inscrição automaticamente. Se nada acontecer, pressione “Inscrever-se”.",
   "SubscribeForm.botCheckRefused": "Confirme que você é uma pessoa e tente de novo.",
   "SubscribeForm.botCheckNoScript":
     "A verificação anti-robô precisa de JavaScript. Ative-o no navegador para se inscrever.",
@@ -158,7 +158,8 @@ export default {
   "HomeStatus.billing": "Cobrança por membro com período de teste, pelo Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos conectados, download dos seus dados e exclusão da conta com 7 dias para desistir",
-  "HomeStatus.tokens": "Tokens de API pessoais",
+  "HomeStatus.tokens":
+    "Tokens de API pessoais e conexão de assistentes de IA como o Claude ou o Gemini",
   "HomeStatus.realtime": "Tempo real, app offline e notificações push na web",
   "HomeStatus.digest":
     "Um resumo semanal por e-mail do que mudou nos seus grupos, desligado até alguém ativar",
@@ -477,6 +478,8 @@ export default {
   "FeatureSignIn.fact2":
     "Cookies de sessão assinados e um histórico de auditoria de cada evento de login",
   "FeatureSignIn.fact3": "Tokens de API pessoais, guardados só como hashes com chave",
+  "FeatureSignIn.mcp":
+    "Um endpoint MCP, <code>/api/v1/mcp</code>: a pessoa aprova o Claude ou o Gemini para um grupo e pode revogar o acesso quando quiser. <guide>Como configurar</guide>",
   "FeatureSignIn.fact4":
     "Chaves de acesso: só a chave pública é guardada, e cada desafio de login vale uma vez",
   "FeatureSignIn.fact5":
@@ -847,7 +850,7 @@ export default {
   "AdminTour.systemText": "A saúde do banco de dados, do cache, da fila de tarefas e do backup.",
   "AdminTour.tokens": "Tokens de API",
   "AdminTour.tokensText":
-    "Todos os tokens de API, de quem são e quando foram usados pela última vez.",
+    "Todos os tokens de API e apps aprovados, de quem são e quando foram usados pela última vez.",
   "AdminTour.operator": "Operador",
   "AdminTour.operatorText":
     "O suporte do dia a dia: encontrar pessoas, encerrar sessões, enviar e-mails para redefinir a senha, gerenciar grupos.",

@@ -87,7 +87,8 @@ runner's `pollIntervalMs`). With the socket: all of those, plus a hint the momen
 The socket module removes latency and adds no correctness.
 
 The timer is cheap: it reads the groups list, which carries each group's change sequence, and reads
-a group's notes and tags again only when that number moved.
+a group's notes and tags again only when that number moved. It also reads the inbox, which belongs
+to the person and moves no group's number.
 
 **Local data.** One of three levels per aggregate:
 

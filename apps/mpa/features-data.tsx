@@ -114,7 +114,7 @@ export const FEATURE_PAGES: readonly FeaturePageKeys[] = [
       { id: `faq-runtime`, ...RUNTIME_QUESTION },
     ],
     demo: `/profile/security`,
-    updated: `2026-11-02`,
+    updated: `2026-12-25`,
   },
   {
     slug: `groups`,

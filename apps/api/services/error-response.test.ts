@@ -194,6 +194,14 @@ describe(`libraryRefusals`, () => {
     })
   })
 
+  it(`leaves an OAuth error in the shape the client reads`, async () => {
+    const refusal = { error: `invalid_grant`, error_description: `the code expired` }
+
+    const response = await appWith((c) => c.json(refusal, 400)).request(`/`)
+
+    expect(await response.json()).toEqual(refusal)
+  })
+
   it(`leaves a success, a body that is not JSON and the one error body alone`, async () => {
     const answers = [
       appWith((c) => c.json({ error: `a field of a success` })),

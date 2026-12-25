@@ -1029,7 +1029,7 @@ export default {
   "OverviewScreen.emptyGroupText":
     "Обзор наполнится, когда участники группы начнут добавлять заметки.",
   "OverviewScreen.newNote": "Новая заметка",
-  "OverviewScreen.choosePlanText": "Чтобы что-то добавить, выберите тариф.",
+  "OverviewScreen.choosePlanText": "Чтобы добавлять заметки, выберите тариф.",
   "OverviewScreen.choosePlan": "Выбрать тариф",
   "OverviewScreen.allHidden": "Все виджеты скрыты",
   "OverviewScreen.allHiddenText": "Выберите, какие показывать.",
@@ -1092,9 +1092,17 @@ export default {
     "На тарифе этой группы можно понизить роль участника или исключить его, но не повысить.",
   "PlanRefusalNotice.openBilling": "Открыть вкладку «Оплата»",
   "PlanRefusalNotice.askOwner": "Попросите владельца группы перейти на платный тариф.",
-  "PlanRefusalNotice.noPlanTitle": "У группы {group} нет платного тарифа",
-  "PlanRefusalNotice.noPlanTitleUnnamed": "У этой группы нет платного тарифа",
-  "PlanRefusalNotice.noPlanText": "Чтобы что-то добавить, выберите тариф.",
+  "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
+  "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
+  "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
+  "PlanRefusalNotice.noMembersTitle":
+    "Тариф группы {group} не позволяет добавлять других участников",
+  "PlanRefusalNotice.noMembersTitleUnnamed":
+    "Тариф этой группы не позволяет добавлять других участников",
+  "PlanRefusalNotice.noMembersText": "Чтобы добавлять участников, выберите тариф.",
+  "PlanRefusalNotice.noFilesTitle": "Файлы не входят в тариф группы {group}",
+  "PlanRefusalNotice.noFilesTitleUnnamed": "Файлы не входят в тариф этой группы",
+  "PlanRefusalNotice.noFilesText": "Чтобы добавлять файлы, выберите тариф.",
   "GuestProfile.accountType": "Тип аккаунта",
   "GuestProfile.guestAccount": "Гостевой аккаунт. Открывается только в этом браузере.",
   "GuestProfile.methods": "Способы входа",
@@ -1755,9 +1763,9 @@ export default {
   "ProfileScreen.appearanceText": "Как приложение выглядит на этом устройстве.",
   "ProfileScreen.notifications": "Уведомления",
   "ProfileScreen.notificationsText": "Куда сообщать об изменениях в ваших группах.",
-  "ProfileScreen.apiTokens": "API-токены",
+  "ProfileScreen.apiTokens": "API-токены и приложения",
   "ProfileScreen.apiTokensText":
-    "Дайте скрипту или другому сервису доступ к одной из ваших групп без пароля.",
+    "Дайте скрипту, ИИ-помощнику или другому сервису доступ к одной из ваших групп без пароля.",
   "ProfileScreen.dangerZone": "Удаление аккаунта",
   "ProfileScreen.dangerZoneText": "Удалите аккаунт и всё, что видите только вы.",
   "ProfileScreen.codeTitle": "Введите одноразовый код",
@@ -1879,10 +1887,10 @@ export default {
   "ProfileView.profileSavedBody": "Изменения в профиле сохранены.",
   "ProfileView.passwordChanged": "Пароль изменён",
   "ProfileView.tokensRevoked": {
-    "one": "Отозван {count} API-токен.",
-    "few": "Отозваны {count} API-токена.",
-    "many": "Отозвано {count} API-токенов.",
-    "other": "Отозвано {count} API-токена.",
+    "one": "Отозван {count} API-токен или приложение.",
+    "few": "Отозваны API-токены и приложения: {count}.",
+    "many": "Отозваны API-токены и приложения: {count}.",
+    "other": "Отозваны API-токены и приложения: {count}.",
   },
   "ProfileView.usePassword": "При следующем входе используйте новый пароль.",
   "ProfileView.passwordSet": "Пароль задан",
@@ -1895,7 +1903,11 @@ export default {
   "ProfileView.emailVerified": "Почта подтверждена",
   "ProfileView.emailVerifiedBody": "Ваш адрес подтверждён.",
   "ProfileView.tokenRevoked": "Токен отозван",
-  "ProfileView.tokenRevokedBody": "Этот токен больше не работает.",
+  "ProfileView.tokenRevokedBody": "«{name}» больше не работает.",
+  "ProfileView.appRevoked": "Доступ отозван",
+  "ProfileView.appRevokedBody": "{app} больше не может работать с вашей группой.",
+  "ProfileView.credentialsDeleted": "Учётные данные удалены",
+  "ProfileView.credentialsDeletedBody": "«{name}» больше не сможет подключиться.",
   "ProviderProof.passkey": "ключ доступа",
   "ProviderProof.link": "код из письма",
   "ProviderProof.fresh": "Вы только что вошли через {methods}, поэтому пароль не нужен.",
@@ -2242,7 +2254,7 @@ export default {
   "ApiDocsLink.newTab": ", откроется в новой вкладке",
   "ApiTokenNewScreen.title": "Новый API-токен",
   "ApiTokenNewScreen.copyTitle": "Скопируйте токен",
-  "ApiTokenNewScreen.back": "К API-токенам",
+  "ApiTokenNewScreen.back": "К API-токенам и приложениям",
   "ApiTokenNewScreen.intro": "Токен даёт скрипту доступ к одной группе через API.",
   "ApiTokenNewScreen.docs": "Документация API",
   "ApiTokenNewScreen.loadingGroups": "Загружаем ваши группы…",
@@ -2289,22 +2301,31 @@ export default {
   "ApiTokenNewView.discardMessage": "Токен ещё не создан.",
   "ApiTokenNewView.discard": "Не сохранять",
   "ApiTokenNewView.keepEditing": "Продолжить редактирование",
-  "ApiTokens.failed": "Не удалось загрузить или отозвать API-токены. Попробуйте ещё раз.",
-  "ApiTokens.savedCopyTitle": "Сохранённый список API-токенов",
+  "ApiTokens.failed": "Не удалось загрузить или изменить токены и приложения. Попробуйте ещё раз.",
+  "ApiTokens.savedCopyTitle": "Сохранённый список токенов и приложений",
   "ApiTokens.savedCopyBody":
-    "Сервер недоступен. Показываем список, сохранённый на этом устройстве: {time}. Токенов, созданных или отозванных после этого, в нём нет.",
+    "Сервер недоступен. Показываем список, сохранённый на этом устройстве: {time}. Того, что добавлено или отозвано после этого, в нём нет.",
+  "ApiTokens.connectApp": "Подключить приложение",
   "ApiTokens.new": "Новый токен",
   "ApiTokens.howToUse": "Как пользоваться токеном",
-  "ApiTokens.loading": "Загружаем токены…",
-  "ApiTokens.emptyTitle": "API-токенов нет",
+  "ApiTokens.loading": "Загружаем токены и приложения…",
+  "ApiTokens.emptyTitle": "Доступ пока никому не выдан",
   "ApiTokens.emptyText":
-    "Токен действует от вашего имени в одной группе — только чтение или чтение и запись.",
+    "Создайте токен для скрипта или подключите приложение, например Claude или Gemini. И токен, и приложение работают только в одной группе.",
+  "ApiTokens.revokeFailed": "Не удалось отозвать «{name}». {reason}",
   "ApiTokens.revokeNamed": "Отозвать <name>{name}</name>",
-  "ApiTokens.passwordRevokes": "Если сменить или сбросить пароль, все токены будут отозваны.",
+  "ApiTokens.appBadge": "Приложение",
+  "ApiTokens.selfNamed": "Называет себя «<name>{selfName}</name>»",
+  "ApiTokens.passwordRevokes":
+    "Если сменить или сбросить пароль, все токены и приложения будут отозваны.",
   "ApiTokens.revokeTitle": "Отозвать «<name>{name}</name>»?",
   "ApiTokens.revokeMessage":
     "Всё, что использует этот токен, сразу перестанет работать. Отменить это нельзя.",
   "ApiTokens.revoke": "Отозвать",
+  "ApiTokens.revokeAppTitle": "Отозвать доступ у «<name>{name}</name>»?",
+  "ApiTokens.revokeAppMessage":
+    "С этого момента оно больше не сможет работать с вашей группой. То, что оно уже прочитало, останется у компании, которой оно принадлежит. Чтобы снова им пользоваться, подключите его ещё раз.",
+  "ApiTokens.revokeApp": "Отозвать доступ",
   "ApiTokens.cancel": "Отмена",
   "ApiTokens.readWrite": "Чтение и запись",
   "ApiTokens.readOnly": "Только чтение",
@@ -2312,6 +2333,72 @@ export default {
   "ApiTokens.neverExpires": "Бессрочный",
   "ApiTokens.lastUsed": "Последнее использование: <when>{when}</when>",
   "ApiTokens.neverUsed": "Ещё не использовался",
+  "AppCredentials.title": "Учётные данные приложений",
+  "AppCredentials.text": "Все Client ID и Client secret, которые вы создали для приложений.",
+  "AppCredentials.redirect": "Возвращает вас на <host>{redirectHost}</host>",
+  "AppCredentials.created": "Созданы <date>{date}</date>",
+  "AppCredentials.deleteNamed": "Удалить <name>{name}</name>",
+  "AppCredentials.deleteTitle": "Удалить учётные данные «<name>{name}</name>»?",
+  "AppCredentials.deleteMessage":
+    "Приложение, которое их использует, сразу потеряет доступ. Отменить это нельзя, но можно создать новые.",
+  "AppCredentials.delete": "Удалить учётные данные",
+  "AppCredentials.cancel": "Отмена",
+  "AppCredentials.failed":
+    "Не удалось загрузить или удалить учётные данные приложений. Попробуйте ещё раз.",
+  "AppNewScreen.title": "Подключить приложение",
+  "AppNewScreen.back": "К API-токенам и приложениям",
+  "AppNewScreen.intro":
+    "Дайте ИИ-помощнику, например Claude или Gemini, доступ к одной из ваших групп. Пока вы его не разрешите, он ничего не прочитает.",
+  "AppNewScreen.docs": "Как подключить приложение",
+  "AppNewScreen.noGroupText":
+    "Приложение работает в одной группе, а вы пока ни в одной не состоите.",
+  "AppNewScreen.addressTitle": "1. Скопируйте адрес сервера",
+  "AppNewScreen.addressText":
+    "Вставьте его в приложении там, где оно просит адрес сервера или URL.",
+  "AppNewScreen.copyAddress": "Скопировать адрес",
+  "AppNewScreen.addressEnough":
+    "Если приложение больше ничего не просит, здесь всё готово. Оно откроет страницу, где вы его разрешите.",
+  "AppNewScreen.credentialsTitle": "2. Создайте учётные данные, если приложение их просит",
+  "AppNewScreen.credentialsText":
+    "Некоторые приложения, например Gemini, просят ещё Client ID и Client secret.",
+  "AppNewScreen.name": "Название",
+  "AppNewScreen.nameHint": "Приложение, которое вы подключаете, например «Gemini».",
+  "AppNewScreen.nameMissing": "Введите название.",
+  "AppNewScreen.redirect": "Адрес перенаправления",
+  "AppNewScreen.redirectHint":
+    "Приложение показывает его, часто под названием «Redirect URI». Скопируйте его точно.",
+  "AppNewScreen.redirectMissing": "Введите адрес перенаправления, который показывает приложение.",
+  "AppNewScreen.redirectInvalid": "Введите полный адрес, который начинается с https://.",
+  "AppNewScreen.password": "Ваш пароль",
+  "AppNewScreen.passwordHint":
+    "Нужен, чтобы убедиться, что это вы, прежде чем создать учётные данные.",
+  "AppNewScreen.passwordMissing": "Введите пароль, чтобы создать учётные данные.",
+  "AppNewScreen.noPassword": "У этого аккаунта нет пароля. Сначала задайте его в профиле.",
+  "AppNewScreen.cancel": "Отмена",
+  "AppNewScreen.create": "Создать учётные данные",
+  "AppNewScreen.creating": "Создаём…",
+  "AppNewScreen.limit":
+    "Одновременно можно иметь не больше {max} пар учётных данных. Удалите ненужную и попробуйте ещё раз.",
+  "AppNewScreen.createFailed": "Не удалось создать учётные данные. Попробуйте ещё раз.",
+  "AppNewScreen.answerLost":
+    "Сервер не ответил. Возможно, учётные данные уже созданы: проверьте профиль, прежде чем пробовать снова.",
+  "AppNewScreen.offline":
+    "Чтобы создать учётные данные, нужен интернет. Попробуйте, когда снова будете в сети.",
+  "AppNewScreen.copyTitle": "Скопируйте учётные данные",
+  "AppNewScreen.copyNow": "Скопируйте Client secret сейчас. Посмотреть его снова не получится.",
+  "AppNewScreen.clientId": "Client ID",
+  "AppNewScreen.copyId": "Скопировать Client ID",
+  "AppNewScreen.clientSecret": "Client secret",
+  "AppNewScreen.copySecret": "Скопировать Client secret",
+  "AppNewScreen.copied": "Скопировано",
+  "AppNewScreen.copyFailed": "Не удалось скопировать. Выделите текст и скопируйте его вручную.",
+  "AppNewScreen.next":
+    "Вставьте оба значения в приложение и подключите его. Оно откроет страницу, где вы его разрешите.",
+  "AppNewScreen.lostSecret": "Потеряете secret? Удалите эти учётные данные и создайте новые.",
+  "AppNewScreen.done": "Готово",
+  "AppNewView.leaveMessage":
+    "Посмотреть Client secret снова не получится. Без него придётся удалить эти учётные данные и создать новые.",
+  "AppNewView.discardMessage": "Вы ещё не создали эти учётные данные.",
   "AccountDelete.members": "Ею пользуются другие люди. Передайте её или исключите их.",
   "AccountDelete.subscription": "У неё ещё действует платный тариф. Сначала отмените его.",
   "AccountDelete.planEnding": "Тариф отменён, но действует до {day} — дождитесь его окончания.",
@@ -2344,6 +2431,87 @@ export default {
   "AccountDelete.deleting": "Удаляем…",
   "AccountDelete.blocked":
     "У вас есть группы, которыми пользуются или за которые платят другие люди. Сначала разберитесь с каждой из них, а потом возвращайтесь.",
+  "ApprovalPage.pageTitle": "Подключение {app} · {product}",
+  "ApprovalPage.title": "Подключить {app} к {product}?",
+  "ApprovalPage.selfNamed":
+    "Приложение называет себя «<name>{selfName}</name>». Это имя мы не проверяли.",
+  "ApprovalPage.ownCredentials": "{date} вы создали эти учётные данные.",
+  "ApprovalPage.signedInAs": "Вы вошли как",
+  "ApprovalPage.sendsBackTo": "Куда вы вернётесь",
+  "ApprovalPage.thisComputer": "Этот компьютер ({redirectHost})",
+  "ApprovalPage.accessEnds": "Доступ закончится",
+  "ApprovalPage.accessEndsValue": "{date} или когда вы его отзовёте",
+  "ApprovalPage.replaces":
+    "{date} вы уже разрешили доступ для {app}. Когда приложение подключится снова, новое разрешение заменит прежнее.",
+  "ApprovalPage.oneAccount":
+    "Группа работает с одним аккаунтом {app}. Если подключить к ней второй, первый перестанет работать.",
+  "ApprovalPage.oneGroup":
+    "Приложение будет работать только в вашей группе «<name>{group}</name>».",
+  "ApprovalPage.group": "Группа",
+  "ApprovalPage.groupHint": "Приложение будет работать только в этой группе.",
+  "ApprovalPage.access": "Доступ",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
+  "ApprovalPage.readOnlyHint":
+    "Приложение может читать заметки группы, но ничего не может изменить.",
+  "ApprovalPage.readWriteHint":
+    "Ещё оно может добавлять и изменять заметки, но не может их удалять.",
+  "ApprovalPage.readOnlyDataHint":
+    "Приложение может читать данные группы, но ничего не может изменить.",
+  "ApprovalPage.readWriteDataHint": "Ещё оно может добавлять и изменять данные группы.",
+  "ApprovalPage.cannot":
+    "Приложение никогда не получит ваш пароль, профиль и доступ к другим вашим группам.",
+  "ApprovalPage.data":
+    "Всё, что читает {app}, отправляется компании, которой принадлежит приложение, и обрабатывается по её условиям. Если отозвать доступ, приложение больше ничего не прочитает, но уже отправленное не удалится.",
+  "ApprovalPage.loopbackTitle": "Подключается программа на вашем компьютере",
+  "ApprovalPage.loopback":
+    "Разрешайте доступ, только если приложение {app} прямо сейчас запущено на этом компьютере. Этим именем может пользоваться и другая программа.",
+  "ApprovalPage.startedByYou":
+    "Разрешайте доступ, только если вы сами только что начали подключение в {app}. Если эту ссылку вам прислали, нажмите «Отмена».",
+  "ApprovalPage.password": "Ваш пароль",
+  "ApprovalPage.passwordHint":
+    "Приложение его не увидит. Мы спрашиваем пароль, чтобы никто другой не разрешил доступ за вас.",
+  "ApprovalPage.code": "Код из приложения-аутентификатора",
+  "ApprovalPage.approve": "Разрешить доступ",
+  "ApprovalPage.cancel": "Отмена",
+  "ApprovalPage.groupMissing": "Выберите группу, в которой будет работать приложение.",
+  "ApprovalPage.passwordMissing": "Введите пароль, чтобы разрешить доступ.",
+  "ApprovalPage.codeMissing": "Введите пароль ещё раз и код из приложения-аутентификатора.",
+  "ApprovalPage.codeInvalid": "Код не подошёл. Введите пароль ещё раз и новый код.",
+  "ApprovalPage.locked": "Слишком много неверных попыток. Подождите немного и попробуйте ещё раз.",
+  "ApprovalPage.failed":
+    "Что-то пошло не так на нашей стороне. Доступ не разрешён. Попробуйте ещё раз.",
+  "ApprovalPage.expiredTitle": "Срок действия запроса истёк",
+  "ApprovalPage.expiredText": "Доступ не разрешён. Вернитесь в приложение и подключите его снова.",
+  "ApprovalPage.unknownTitle": "Мы не знаем это приложение",
+  "ApprovalPage.unknownText":
+    "Проверьте Client ID, который вы ввели в приложении. Если вы удалили его учётные данные, создайте новые.",
+  "ApprovalPage.unreachableTitle": "Не удалось проверить приложение",
+  "ApprovalPage.unreachableText":
+    "Приложение {app} не прислало нужные нам данные. Подождите несколько минут и подключите его снова.",
+  "ApprovalPage.redirectTitle": "Адрес перенаправления не совпадает",
+  "ApprovalPage.redirectText":
+    "Мы остановились здесь, чтобы защитить ваши данные. Подключите приложение снова. Если это повторяется, сообщите его разработчикам.",
+  "ApprovalPage.redirectOwnText":
+    "Мы остановились здесь, чтобы защитить ваши данные. Удалите эти учётные данные и создайте новые с точным адресом, который показывает приложение.",
+  "ApprovalPage.notYoursTitle": "Эти учётные данные принадлежат другому аккаунту",
+  "ApprovalPage.notYoursText":
+    "Разрешить им доступ может только аккаунт, в котором они созданы. Если он ваш, войдите в него и подключите приложение снова. Если нет, создайте свои учётные данные.",
+  "ApprovalPage.noGroupTitle": "Сначала нужна группа",
+  "ApprovalPage.noGroupText":
+    "Приложение работает в одной группе, а вы пока ни в одной не состоите. Создайте группу и подключите приложение снова.",
+  "ApprovalPage.noPasswordTitle": "Сначала задайте пароль",
+  "ApprovalPage.noPasswordText":
+    "Чтобы разрешить доступ приложению, нужен пароль, а у этого аккаунта его нет. Задайте его в профиле и подключите приложение снова.",
+  "ApprovalPage.limitTitle": "Достигнут лимит токенов и приложений",
+  "ApprovalPage.limitText":
+    "Одновременно можно иметь не больше {max}. Отзовите то, чем больше не пользуетесь, и подключите приложение снова.",
+  "ApprovalPage.brokenTitle": "Ссылка неполная",
+  "ApprovalPage.brokenText":
+    "Вернитесь в приложение и подключите его снова. Не используйте скопированную ссылку.",
+  "ApprovalPage.createGroup": "Создать группу",
+  "ApprovalPage.openTokens": "Открыть API-токены и приложения",
+  "ApprovalPage.openCredentials": "Открыть учётные данные приложений",
+  "ApprovalPage.openProduct": "Открыть {product}",
   "AuthScreen.demoNote":
     "Это публичное демо, оно сбрасывается каждую ночь. В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
   "AuthScreen.demoGuestNote":
@@ -2388,6 +2556,9 @@ export default {
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.createAccount": "Создать аккаунт",
+  "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
+  "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",
+  "AuthScreen.connectAgain": "Войдите ещё раз, чтобы продолжить подключение приложения.",
   "AuthScreen.continue": "Продолжить",
   "AuthScreen.codeHint": "Шесть цифр из приложения-аутентификатора.",
   "AuthScreen.forgotPassword": "Забыли пароль?",

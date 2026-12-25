@@ -34,7 +34,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 const SHARING_MIGRATION = `2026_12_15_0002_blog_sharing_channels.sql`
 const AUTO_POST_MIGRATION = `2026_12_16_0002_blog_auto_post.sql`
-const YOUTUBE_MIGRATION = `2027_01_26_0009_blog_youtube_channel.sql`
+const YOUTUBE_MIGRATION = `2027_01_28_0005_blog_youtube_channel.sql`
 
 /** Runs `body` against a copy of the migrated database, and drops the copy after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {

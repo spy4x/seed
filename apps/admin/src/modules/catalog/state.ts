@@ -60,6 +60,10 @@ export interface CatalogItemEditorState {
   links: Record<string, string>
   /** The source whose link is being made and copied. */
   copying: string | null
+  /** The post text written for each source, by source id. */
+  texts: Record<string, string>
+  /** The source whose post is being written. */
+  writing: string | null
   /** The item's numbers for its share links, `loading` until {@link readItemStats} has them. */
   stats: WebsiteItemStatsResponse | `loading`
 }
@@ -88,10 +92,12 @@ export interface CatalogSourceEditorState {
   saving: boolean
 }
 
-const BLANK_SOURCE: CatalogSourceDraft = { name: ``, slug: ``, slugEdited: false }
+const BLANK_SOURCE: CatalogSourceDraft = { name: ``, slug: ``, slugEdited: false, tone: `` }
 
 function sourceDraft(source: CatalogLinkSource | null): CatalogSourceDraft {
-  return source ? { name: source.name, slug: source.slug, slugEdited: true } : BLANK_SOURCE
+  return source
+    ? { name: source.name, slug: source.slug, slugEdited: true, tone: source.tone }
+    : BLANK_SOURCE
 }
 
 const NO_PHOTO_WORK: CatalogPhotosState = { uploading: 0, busy: false, error: null }
@@ -143,6 +149,8 @@ export function createCatalogState(
       photos: NO_PHOTO_WORK,
       links: {},
       copying: null,
+      texts: {},
+      writing: null,
       stats: `loading`,
     }
   }
@@ -260,6 +268,47 @@ export function createCatalogState(
       toasts.error({
         title: adminText().t(`AdminCatalog.copyFailed`),
         body: adminText().t(`AdminCatalog.copyFailedText`),
+        dataE2E: `catalog-toast`,
+      })
+      return false
+    },
+
+    /**
+     * Writes the open item's post for the source and keeps its text. A refusal leaves the source's
+     * earlier text as it was and says why in a toast.
+     */
+    async writePost(sourceId: string): Promise<boolean> {
+      const { id, writing } = itemEditor.value
+      if (id === null || writing !== null) return false
+      patchItem(id, { writing: sourceId })
+      const result = await request<{ text: string }>(`${API}/items/${id}/posts`, post({ sourceId }))
+      if (!result.ok) {
+        patchItem(id, { writing: null })
+        toasts.error({
+          title: adminText().t(`AdminCatalog.postNotWritten`),
+          body: result.error.message,
+          dataE2E: `catalog-toast`,
+        })
+        return false
+      }
+      patchItem(id, {
+        writing: null,
+        texts: { ...itemEditor.value.texts, [sourceId]: result.data.text },
+      })
+      return true
+    },
+
+    /** Copies the post written for the source. */
+    async copyPost(sourceId: string): Promise<boolean> {
+      const text = itemEditor.value.texts[sourceId]
+      if (text === undefined) return false
+      if (await copy(text)) {
+        toast(adminText().t(`AdminCatalog.textCopied`))
+        return true
+      }
+      toasts.error({
+        title: adminText().t(`AdminCatalog.copyTextFailed`),
+        body: adminText().t(`AdminCatalog.copyTextFailedText`),
         dataE2E: `catalog-toast`,
       })
       return false
@@ -625,14 +674,14 @@ export function createCatalogState(
       const { id, value, saving } = sourceEditor.value
       if (saving) return false
       const saved = sourceDraft(id === null ? null : state.findSource(id))
-      return value.name !== saved.name || value.slug !== saved.slug
+      return value.name !== saved.name || value.slug !== saved.slug || value.tone !== saved.tone
     },
 
     /** Adds or saves the source. Answers whether it went through. */
     async saveSource(): Promise<boolean> {
       const open = sourceEditor.value
       if (open.saving) return false
-      const body = { name: open.value.name, slug: open.value.slug }
+      const body = { name: open.value.name, slug: open.value.slug, tone: open.value.tone }
       try {
         parseCatalogSourceFields(body)
       } catch (refusal) {

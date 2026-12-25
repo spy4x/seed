@@ -79,7 +79,7 @@ describe("ReferralLink", () => {
     })
 
     expect(copied).toEqual([LINK])
-    expect(find(`[aria-live=polite]`).textContent).toBe(`Link copied`)
+    expect(find(`[role=status][aria-live=polite]`).textContent).toBe(`Link copied`)
   })
 
   it("translates every word", async () => {
