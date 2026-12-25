@@ -278,6 +278,7 @@ export function createMcpOAuth(
         name: app,
         clientId: details.clientId,
         loopback: details.loopbackRedirect,
+        selfName: details.clientName === app ? null : details.clientName,
       })
     } catch (error) {
       if (error instanceof PasswordLockedError) return await lockedFor(error.retryAfterMs)

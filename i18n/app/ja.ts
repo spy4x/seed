@@ -1619,7 +1619,9 @@ export default {
   "ProfileView.emailVerified": "メールアドレスを確認しました",
   "ProfileView.emailVerifiedBody": "メールアドレスの確認が完了しました。",
   "ProfileView.tokenRevoked": "トークンを取り消しました",
-  "ProfileView.tokenRevokedBody": "そのトークンはもう使えません。",
+  "ProfileView.tokenRevokedBody": "「{name}」はもう使えません。",
+  "ProfileView.appRevoked": "アクセスを取り消しました",
+  "ProfileView.appRevokedBody": "{app}はあなたのグループを使えなくなりました。",
   "ProfileView.credentialsDeleted": "認証情報を削除しました",
   "ProfileView.credentialsDeletedBody": "「{name}」は接続できなくなりました。",
   "ProviderProof.passkey": "パスキー",
@@ -1974,13 +1976,20 @@ export default {
   "ApiTokens.emptyTitle": "アクセスを許可したものはまだありません",
   "ApiTokens.emptyText":
     "スクリプト用にトークンを作成するか、ClaudeやGeminiなどのアプリを接続します。どちらも1つのグループで動作します。",
+  "ApiTokens.revokeFailed": "「{name}」を取り消せませんでした。{reason}",
   "ApiTokens.revokeNamed": "<name>{name}</name>を取り消す",
+  "ApiTokens.appBadge": "アプリ",
+  "ApiTokens.selfNamed": "「<name>{selfName}</name>」と名乗っています",
   "ApiTokens.passwordRevokes":
     "パスワードを変更または再設定すると、すべてのトークンとアプリが取り消されます。",
   "ApiTokens.revokeTitle": "「<name>{name}</name>」を取り消しますか？",
   "ApiTokens.revokeMessage":
     "このトークンを使っているものは、すぐに動かなくなります。この操作は元に戻せません。",
   "ApiTokens.revoke": "取り消す",
+  "ApiTokens.revokeAppTitle": "「<name>{name}</name>」のアクセスを取り消しますか？",
+  "ApiTokens.revokeAppMessage":
+    "今後、あなたのグループを使えなくなります。すでに読み取った内容は、提供元の会社に残ります。もう一度使うには、接続し直してください。",
+  "ApiTokens.revokeApp": "アクセスを取り消す",
   "ApiTokens.cancel": "キャンセル",
   "ApiTokens.readWrite": "読み書き",
   "ApiTokens.readOnly": "読み取り専用",

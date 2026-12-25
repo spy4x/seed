@@ -111,6 +111,13 @@ const writer: ApiToken = {
   lastUsedAt: "2026-10-04T09:00:00.000Z",
 }
 
+const app: ApiToken = {
+  ...reader,
+  id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111011",
+  name: "assistant.example.org",
+  app: { host: "assistant.example.org", selfName: "<b>Assistant</b>" },
+}
+
 /** The section with two tokens, recording every call the app would receive. */
 function tokensProps(calls: unknown[][], props: Partial<ApiTokensProps> = {}): ApiTokensProps {
   return {
@@ -124,12 +131,18 @@ function tokensProps(calls: unknown[][], props: Partial<ApiTokensProps> = {}): A
     },
     canCreate: true,
     error: null,
-    revoking: false,
+    revokingIds: new Set(),
+    revokeFailures: [],
     onRevoke: (id) => void calls.push(["revoke", id]),
     navigate: (to) => void calls.push(["navigate", to]),
     ...props,
   }
 }
+
+const focused = () => document.activeElement?.getAttribute("data-e2e")
+
+/** Draws the section with `props`; a second call changes them in place. */
+const section = (props: Partial<ApiTokensProps>) => mount(<ApiTokens {...tokensProps([], props)} />)
 
 describe("ApiTokens", () => {
   it("shows each token's group, access, expiry and last use, never a secret", async () => {
@@ -224,18 +237,105 @@ describe("ApiTokens", () => {
     expect(document.querySelectorAll(actions).length).toBe(0)
   })
 
-  it("disables every revoke while one is in flight, and shows a failure above the list", async () => {
-    await mount(
-      <ApiTokens
-        {...tokensProps([], {
-          revoking: true,
-          error: "Could not revoke.",
-        })}
-      />,
-    )
+  it("tells an app from a token: a badge, and the name it gives itself as text", async () => {
+    await mount(<ApiTokens {...tokensProps([], { tokens: [app, reader] })} />)
 
-    expect(find<HTMLButtonElement>(`[data-e2e=api-token-revoke-${reader.id}]`).disabled).toBe(true)
-    expect(find("[data-e2e=api-tokens]").textContent).toContain("Could not revoke.")
+    const badge = (token: ApiToken) =>
+      find(`[data-e2e=api-token-${token.id}]`).querySelector("[data-e2e=api-token-app]")
+    expect(badge(app)?.textContent).toBe("App")
+    expect(badge(reader)).toBeNull()
+    const row = find(`[data-e2e=api-token-${app.id}]`).textContent
+    expect(row).toContain("Calls itself “<b>Assistant</b>”")
+    // Its verified name is its host already.
+    expect(row).not.toContain("Sends you back to")
+  })
+
+  it("shows where an app connected with credentials sends the person back to", async () => {
+    const typed = { ...app, name: "Gemini", app: { host: "gemini.example.com", selfName: null } }
+    await mount(<ApiTokens {...tokensProps([], { tokens: [typed] })} />)
+
+    const row = find(`[data-e2e=api-token-${app.id}]`).textContent
+    expect(row).toContain("Sends you back to gemini.example.com")
+    expect(row).not.toContain("Calls itself")
+  })
+
+  it("asks about an app's access in its own words, then revokes it", async () => {
+    const calls: unknown[][] = []
+    await mount(<ApiTokens {...tokensProps(calls, { tokens: [app] })} />)
+
+    await click(`[data-e2e=api-token-revoke-${app.id}]`)
+    const question = find("[data-e2e=api-token-revoke-confirm]").textContent
+    expect(question).toContain("Revoke access for “assistant.example.org”?")
+    expect(question).toContain("To use it again, connect it again.")
+    await clickInDialog("api-token-revoke-confirm", "Revoke access")
+    expect(calls).toEqual([["revoke", app.id]])
+  })
+
+  it("moves focus to the next row's Revoke, and to Connect an app after the last", async () => {
+    await section({ tokens: [writer, app, reader] })
+    find(`[data-e2e=api-token-revoke-${app.id}]`).focus()
+    await section({ tokens: [writer, app, reader], revokingIds: new Set([app.id]) })
+    await section({ tokens: [writer, reader] })
+    expect(focused()).toBe(`api-token-revoke-${reader.id}`)
+
+    await section({ tokens: [writer] })
+    expect(focused()).toBe(`api-token-revoke-${writer.id}`)
+    await section({ tokens: [] })
+    expect(focused()).toBe("app-connect-open")
+  })
+
+  it("moves focus past a row still being revoked to a live one, and to Connect an app when none is live", async () => {
+    await section({ tokens: [writer, app, reader] })
+    find(`[data-e2e=api-token-revoke-${app.id}]`).focus()
+    await section({
+      tokens: [writer, app, reader],
+      revokingIds: new Set([app.id, reader.id]),
+    })
+    await section({ tokens: [writer, reader], revokingIds: new Set([reader.id]) })
+    expect(focused()).toBe(`api-token-revoke-${writer.id}`)
+
+    await section({ tokens: [reader], revokingIds: new Set([reader.id]) })
+    expect(focused()).toBe("app-connect-open")
+  })
+
+  it("leaves focus on a busy row's Revoke when another row goes", async () => {
+    await section({ tokens: [writer, app], revokingIds: new Set([writer.id, app.id]) })
+    find(`[data-e2e=api-token-revoke-${app.id}]`).focus()
+    await section({ tokens: [app], revokingIds: new Set([app.id]) })
+    expect(focused()).toBe(`api-token-revoke-${app.id}`)
+  })
+
+  it("shows only the revoked row's button busy, still named, and ignores a press on it", async () => {
+    await section({ tokens: [writer, app], revokingIds: new Set([app.id]) })
+    const button = (token: ApiToken) => find(`[data-e2e=api-token-revoke-${token.id}]`)
+    expect(button(app).getAttribute("aria-busy")).toBe("true")
+    expect(button(app).textContent).toBe("Revoke assistant.example.org")
+    expect(button(writer).getAttribute("aria-busy")).toBeNull()
+
+    await click(`[data-e2e=api-token-revoke-${app.id}]`)
+    expect(document.querySelector("[data-e2e=api-token-revoke-confirm]")).toBeNull()
+    await click(`[data-e2e=api-token-revoke-${writer.id}]`)
+    find("[data-e2e=api-token-revoke-confirm]")
+  })
+
+  it("shows each failed revoke above the list by the name of its app, and the same reason once", async () => {
+    const message = { text: "Can't reach the server." }
+    await section({
+      error: message,
+      revokeFailures: [
+        { id: app.id, name: app.name, message },
+        { id: writer.id, name: writer.name, message: { text: "Not now." } },
+      ],
+    })
+
+    const alerts = Array.from(
+      document.querySelectorAll("[data-e2e=api-tokens] [role=alert]"),
+      (alert) => alert.textContent,
+    )
+    expect(alerts).toEqual([
+      "Could not revoke “assistant.example.org”. Can't reach the server.",
+      "Could not revoke “Backup script”. Not now.",
+    ])
   })
 
   it("says why a first read failed instead of loading for ever, and loads while there is no error", async () => {
@@ -330,6 +430,8 @@ describe("ApiTokens in another language", () => {
         "Zapier",
         "Backup script",
         "Personal",
+        app.name,
+        app.app!.selfName!,
         ...[...document.querySelectorAll("time")].flatMap((time) => [
           time.textContent ?? "",
           time.getAttribute("title") ?? "",
@@ -345,6 +447,10 @@ describe("ApiTokens in another language", () => {
     ) {
       expect(page).toContain(PSEUDO.t(key))
     }
+
+    await mount(inPseudo({ tokens: [app] }))
+    await click(`[data-e2e=api-token-revoke-${app.id}]`)
+    expect(englishLeft(document.body, data())).toEqual([])
 
     await mount(inPseudo({ tokens: [] }))
     expect(englishLeft(document.body, data())).toEqual([])

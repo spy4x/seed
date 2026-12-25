@@ -230,7 +230,7 @@ function intIdOf(raw: string): number | null {
  * `+routes.ts`: only an operator with a full session reaches them. No answer carries a token's
  * secret or hash, a device's endpoint or keys, or a notification's payload.
  *
- * - `GET /api-tokens?state=&page=` lists every live person's tokens, newest first:
+ * - `GET /api-tokens?kind=&state=&page=` lists every live person's tokens, newest first:
  *   `{ tokens, total, page, pageSize, counts }`. `state` is `live`, `expired` or `revoked`.
  * - `POST /api-tokens/:id/revoke` takes no body and answers `{ ok: true }`. Its audit row on the
  *   owner says `reason=operator:<id>`.

@@ -43,6 +43,10 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 | `system`        | `/system`                                                   | `/system*`             |
 | `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new`, `/api-tokens/apps` | `/api-tokens*`, `/app-credentials*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
+The `api-tokens` module lists every token and every app a person approved, with one filter for the
+state and one for the kind (any, token or app). An app carries an "App" badge, and revoking it
+writes the same audit row as revoking a token.
+
 The `api-tokens` module also adds three tabs to a person's page: API tokens, Devices and
 Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload tokens page
 (`/api-tokens/upload`, from the API tokens page's "More actions") lists, creates and revokes the

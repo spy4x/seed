@@ -51,6 +51,7 @@ ApiTokenNewView.leave	fc6e4a408d56be96
 ApiTokenNewView.leaveMessage	dcae9522b1cf59ce
 ApiTokenNewView.leaveTitle	41c923b4817b86fb
 ApiTokenNewView.stay	08fd1de4b04df4a2
+ApiTokens.appBadge	0d04bfeb7d64b71c
 ApiTokens.cancel	19766ed6ccb2f4a3
 ApiTokens.connectApp	bf6c07f870758424
 ApiTokens.emptyText	e3b36195e2bb1297
@@ -67,11 +68,16 @@ ApiTokens.passwordRevokes	f9b183a76e1babfa
 ApiTokens.readOnly	8ac767353080eae7
 ApiTokens.readWrite	822da963c0e743de
 ApiTokens.revoke	87e6d00bbf53ec5a
+ApiTokens.revokeApp	ab292ddb87d6ffac
+ApiTokens.revokeAppMessage	09229635d63f3d81
+ApiTokens.revokeAppTitle	bed91d893cf6dd25
+ApiTokens.revokeFailed	d9af391879b457ab
 ApiTokens.revokeMessage	75262363baf4b270
 ApiTokens.revokeNamed	ab8568a2bbd25744
 ApiTokens.revokeTitle	164842b2611fd646
 ApiTokens.savedCopyBody	fe38fb3737619c82
 ApiTokens.savedCopyTitle	f3b98eed86898994
+ApiTokens.selfNamed	1a809da612a6e783
 AppCredentials.cancel	19766ed6ccb2f4a3
 AppCredentials.created	4bb78b1508c08629
 AppCredentials.delete	49a479f751fee559
@@ -1564,6 +1570,8 @@ ProfileTelegram.unlinkTitle	58aae2ca50a352bf
 ProfileTelegram.waiting	c30042ebf222394c
 ProfileView.accountDeleted	5d670c14e5b19647
 ProfileView.accountDeletedBody	f94d516e7ec0cf65
+ProfileView.appRevoked	42849e0bea594733
+ProfileView.appRevokedBody	d27b5ec26332ea4a
 ProfileView.codeMissing	897b7d69423d3305
 ProfileView.credentialsDeleted	a82fe4770ebfeac6
 ProfileView.credentialsDeletedBody	7009adadaedf6cce
@@ -1590,7 +1598,7 @@ ProfileView.switchedMoved	886f9ac87cf5a5ca
 ProfileView.telegramLinked	1865afc0450dac73
 ProfileView.telegramLinkedBody	231ddace2e8fcdcf
 ProfileView.tokenRevoked	cd7e9dbe5eec7bd9
-ProfileView.tokenRevokedBody	4bc8708c7be6f526
+ProfileView.tokenRevokedBody	46cda67eb750c132
 ProfileView.tokensRevoked	a2b5fb8c5e3a6661
 ProfileView.unlinked	4d340d33ccc770e5
 ProfileView.unlinkedBody	30e4c508d78dc127

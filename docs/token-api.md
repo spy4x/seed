@@ -611,6 +611,14 @@ approval as its subject. It then acts as the approval: the same group, limits, a
 to end as a personal token's. It writes only when the approval is read and write and the token's
 scope has `write`. Every other route answers it as an unknown token.
 
+The profile and the admin panel list approvals among the tokens, each with an `app` field. Its
+`host` is that of the client's metadata address, or the one a person's own credentials send people
+back to. Its `selfName` is the name a client gave itself in its metadata document
+(`api_tokens.oauth_client_name`). Nobody has checked that name, so it is kept only when it differs
+from the row's name, and no mail or audit row shows it. An approval waiting to replace an earlier
+one stays out of both lists until the app uses it, so one app is one row. Revoking that row also
+ends the waiting approval, its code included.
+
 An app's approval also ends from the app's side. `ApprovalOAuthStore`
 (`apps/api/services/mcp-oauth-store.ts`), the store of the authorization server below,
 ends the row when the app gives its access back and when a code or a refresh token is used a second

@@ -1125,6 +1125,18 @@ describe("the public website", () => {
     expect(html).toContain(`href="#fast"`)
   })
 
+  it("names the MCP endpoint and links its setup guide on /features and the sign-in page, in every language (seed#1393)", async () => {
+    for (const path of ["/features", "/features/sign-in"]) {
+      for (const language of SITE_LANGUAGES) {
+        const { html } = await page(localePath(language, path))
+        const fact = html.split(`<li `).find((item) => item.includes(`<code>/api/v1/mcp</code>`))
+
+        expect(fact, `${language} ${path} has no item naming /api/v1/mcp`).toBeDefined()
+        expect(fact).toContain(`href="${REPOSITORY_URL}/blob/main/docs/mcp.md"`)
+      }
+    }
+  })
+
   it("asks why a Seed app feels fast among the /features questions and their structured data, and no longer on the home page (#1341)", async () => {
     const features = (await page("/features")).html
     const home = (await page("/")).html
@@ -2295,7 +2307,7 @@ describe("the public website", () => {
     expect(english).toEqual({
       "/": "2026-12-03T00:00:00.000Z",
       "/features": "2026-12-03T00:00:00.000Z",
-      "/features/sign-in": "2026-11-02T00:00:00.000Z",
+      "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
       "/features/billing": "2026-11-01T00:00:00.000Z",
       "/features/realtime": "2026-11-02T00:00:00.000Z",

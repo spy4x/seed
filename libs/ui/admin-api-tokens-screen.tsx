@@ -15,9 +15,11 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import {
+  ADMIN_API_TOKEN_KINDS,
   ADMIN_API_TOKEN_STATES,
   type AdminApiToken,
   type AdminApiTokenFilter,
+  type AdminApiTokenKind,
   type AdminApiTokenListResponse,
   type AdminApiTokenOwner,
   type AdminApiTokenState,
@@ -50,6 +52,12 @@ const STATE_LABELS: Record<AdminApiTokenState, string> = {
   revoked: `AdminApiTokens.revoked`,
 }
 
+/** What each kind is called, in the kind menu. */
+const KIND_LABELS: Record<AdminApiTokenKind, string> = {
+  token: `AdminApiTokens.kindToken`,
+  app: `AdminApiTokens.kindApp`,
+}
+
 /** The empty list's title, per state picked. */
 const NONE_LABELS: Record<AdminApiTokenState, string> = {
   live: `AdminApiTokens.noneLive`,
@@ -74,7 +82,7 @@ export interface AdminTokensConfirmState {
 }
 
 export interface AdminApiTokensScreenProps {
-  /** What the address asked for; the state menu starts from it. */
+  /** What the address asked for; the kind and state menus start from it. */
   filter: AdminApiTokenFilter
   /** The page of tokens, or `null` while it loads. */
   list: AdminApiTokenListResponse | null
@@ -83,7 +91,7 @@ export interface AdminApiTokensScreenProps {
   error: string | null
   /** The signed-in operator's id: their own tokens offer no revoke here. */
   operatorId: number
-  /** The operator picked a state: the app reads page 1 of it. */
+  /** The operator picked a kind or a state: the app reads page 1 of it. */
   onFilter: (filter: AdminApiTokenFilter) => void
   onPage: (page: number) => void
   confirm: AdminTokensConfirmState
@@ -94,9 +102,10 @@ export interface AdminApiTokensScreenProps {
 }
 
 /**
- * The API tokens page: every token of everyone, newest first, with its owner, group and
- * access, its state and dates. A state menu filters them and shows how many tokens each holds.
- * A live token can be revoked after a confirm; the API writes the audit row on its owner.
+ * The API tokens page: every token and approved app of everyone, newest first, with its owner,
+ * group and access, its state and dates. A kind and a state menu filter them; each state shows how
+ * many it holds. A live token can be revoked after a confirm; the API writes the audit row on its
+ * owner.
  */
 export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Element {
   const { filter, list, pending, error, onFilter, onPage } = props
@@ -143,6 +152,18 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
         <FilterBar
           filters={[
             {
+              id: `kind`,
+              label: t.t(`AdminApiTokens.kind`),
+              anyLabel: t.t(`AdminApiTokens.anyKind`),
+              options: ADMIN_API_TOKEN_KINDS.map((kind) => ({
+                value: kind,
+                label: t.t(KIND_LABELS[kind]),
+              })),
+              value: filter.kind,
+              onChange: (value) =>
+                onFilter({ ...filter, kind: (value as AdminApiTokenKind | null) ?? null, page: 1 }),
+            },
+            {
               id: `state`,
               label: t.t(`AdminApiTokens.state`),
               anyLabel: t.t(`AdminApiTokens.anyState`),
@@ -153,7 +174,11 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
               })),
               value: filter.state,
               onChange: (value) =>
-                onFilter({ state: (value as AdminApiTokenState | null) ?? null, page: 1 }),
+                onFilter({
+                  ...filter,
+                  state: (value as AdminApiTokenState | null) ?? null,
+                  page: 1,
+                }),
             },
           ]}
           count={list
@@ -197,9 +222,17 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
                 <EmptyState
                   inset
                   headingLevel={2}
-                  title={t.t(filter.state ? NONE_LABELS[filter.state] : `AdminApiTokens.noneYet`)}
+                  title={t.t(
+                    filter.kind
+                      ? `AdminApiTokens.noneMatch`
+                      : filter.state
+                      ? NONE_LABELS[filter.state]
+                      : `AdminApiTokens.noneYet`,
+                  )}
                   description={t.t(
-                    filter.state ? `AdminApiTokens.otherState` : `AdminApiTokens.noneHint`,
+                    filter.state || filter.kind
+                      ? `AdminApiTokens.otherFilter`
+                      : `AdminApiTokens.noneHint`,
                   )}
                 />
               }
@@ -241,7 +274,8 @@ export function tokenTableClass(withOwner: boolean): string {
 /**
  * The columns of a token table: the owner (on the page, not on a person's tab), the name with its
  * group, access and creation day, the state, when it was last used and expires, and the revoke
- * button. On a phone the name's cell also names the owner and the state ({@link tokenTableClass}).
+ * button. An app's name also carries a badge, its host and the unchecked name it gives itself. On a
+ * phone the name's cell also names the owner and the state ({@link tokenTableClass}).
  */
 export function tokenColumns(
   { operatorId, onAsk, navigate, withOwner, t }: {
@@ -259,16 +293,32 @@ export function tokenColumns(
       id: "name",
       header: t.t(`AdminApiTokens.token`),
       render: (token) => (
-        <span class="flex min-w-36 flex-col gap-1">
+        <span class="flex min-w-36 flex-col gap-1" data-e2e="admin-api-token-cell">
           <span class="font-medium wrap-anywhere" translate={false} data-e2e="admin-api-token-name">
             {token.name}
           </span>
           <span class="flex flex-wrap items-center gap-2 text-sm text-muted">
+            {token.app && (
+              <span data-e2e="admin-api-token-app">
+                <Badge text={t.t(`AdminApiTokens.kindApp`)} tone="primary" variant="outline" />
+              </span>
+            )}
             {token.groupName === null
               ? <span>{t.t(`AdminApiTokens.deletedGroup`)}</span>
               : <span class="wrap-anywhere" translate={false}>{token.groupName}</span>}
             <AccessBadge access={token.access} />
           </span>
+          {token.app?.host && token.app.host !== token.name && (
+            <span class="text-sm text-muted wrap-anywhere" translate={false}>{token.app.host}</span>
+          )}
+          {token.app?.selfName && (
+            <span class="text-sm text-muted wrap-anywhere">
+              <Rich
+                parts={t.parts(`AdminApiTokens.selfNamed`, { selfName: token.app.selfName })}
+                tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
+              />
+            </span>
+          )}
           <span class="text-sm text-muted">
             <Rich
               parts={t.parts(`AdminApiTokens.created`)}
@@ -399,13 +449,18 @@ export function AdminTokensConfirmDialog(
   )
   const copy = target.kind === "revoke"
     ? {
-      title: t.t(`AdminApiTokens.revokeTitle`),
+      title: t.t(
+        target.token.app ? `AdminApiTokens.revokeAppTitle` : `AdminApiTokens.revokeTitle`,
+      ),
       text: (
         <Rich
-          parts={t.parts(`AdminApiTokens.revokeText`, {
-            token: target.token.name,
-            owner: adminUserName({ ...target.token.owner }, t),
-          })}
+          parts={t.parts(
+            target.token.app ? `AdminApiTokens.revokeAppText` : `AdminApiTokens.revokeText`,
+            {
+              token: target.token.name,
+              owner: adminUserName({ ...target.token.owner }, t),
+            },
+          )}
           tags={{
             token: strong,
             owner: (text) => <bdi translate={false}>{text}</bdi>,

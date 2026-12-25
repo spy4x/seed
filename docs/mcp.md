@@ -29,7 +29,9 @@ account has none, so add one first in **Profile → Sign-in and security**.
 
 You land in claude.ai, connected. The approval ends after 90 days, and earlier when you revoke it in
 **Profile → API tokens and apps**, change your password or leave the group. The list shows it as
-`claude.ai`, among your tokens, and it counts as one of your 25.
+`claude.ai` with an "App" badge, among your tokens, and it counts as one of your 25. To end it,
+choose **Revoke** there and confirm with **Revoke access**: claude.ai is refused from its next
+request on.
 
 A group works with one claude.ai account at a time: when you connect a second one to the same group,
 the first stops working. Connecting the same account again replaces its earlier approval.
@@ -52,7 +54,8 @@ value from it and three into it. We have not tried these steps in Gemini yet.
    choose **Approve access**.
 5. Go back to the first Gemini tab and press **Connect** there, as people who use Gemini report.
 
-Gemini then appears among your tokens under the name you typed. Its credentials are listed below
+Gemini then appears among your tokens under the name you typed, with an "App" badge and the host it
+sends you back to. Its credentials are listed below
 them, under "App credentials". Deleting the credentials disconnects Gemini at once. Revoking the
 approval, or changing your password, disconnects it too but keeps the credentials, so you can
 approve it again. A lost Client secret cannot be shown again: delete the credentials and create new

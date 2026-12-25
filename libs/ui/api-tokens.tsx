@@ -12,12 +12,20 @@ import { type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { API_TOKEN_PATHS, APP_PATHS, type Navigate } from "./progressive.tsx"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
+import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { AppCredentialsGroup, type AppCredentialsProps } from "./app-credentials.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
+
+/** A revoke that failed: the row's id and name, and why. */
+export interface RevokeFailure {
+  id: string
+  name: string
+  message: Message
+}
 
 export interface ApiTokensProps {
   /** Live tokens, newest first; `null` while the list is not known yet. */
@@ -30,12 +38,14 @@ export interface ApiTokensProps {
    */
   canCreate: boolean
   /**
-   * Why the list could not be read or a revoke failed; shown above the list. One of
+   * Why the list could not be read; shown above the list. One of
    * {@link API_TOKEN_MESSAGES}, or the API's own message.
    */
   error: Message | null
-  /** A revoke is in flight. */
-  revoking: boolean
+  /** The tokens and apps being revoked: their own Revoke is busy, the others stay usable. */
+  revokingIds: ReadonlySet<string>
+  /** The revokes that failed, each shown above the list by its row's name. */
+  revokeFailures: readonly RevokeFailure[]
   /**
    * When the list was taken from the server, in epoch milliseconds, while it is the copy saved on
    * this device (the server is unreachable). The screen then says how old the list is. Leave it
@@ -95,16 +105,35 @@ export function ApiDocsLink(
 }
 
 /**
- * "API tokens and apps" on the profile: each live token with its group, access, expiry and last use,
- * and "Revoke", which asks first, then the Client IDs created for apps. "Connect an app" opens
- * `/apps/new` and "New token" `/tokens/new`, which each show a new secret once.
+ * "API tokens and apps" on the profile: each live token and approved app with its group, access,
+ * expiry and last use, and "Revoke", which asks first, then the Client IDs created for apps. After a
+ * revoke focus moves to the next row's Revoke that is not busy, else to "Connect an app", which opens
+ * `/apps/new`. "New token" opens `/tokens/new`; each shows a new secret once.
  */
 export function ApiTokens(props: ApiTokensProps): JSX.Element {
-  const { tokens, credentials, canCreate, error, revoking, navigate, docsHref } = props
+  const { tokens, credentials, canCreate, error, revokingIds, navigate, docsHref } = props
   const [asking, setAsking] = useState<ApiToken | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLElement | null>(null)
+  const connectApp = () => box.current?.querySelector<HTMLElement>(`[data-e2e=app-connect-open]`)
+  // Each row's Revoke as the last render left it, so a row that goes is known by its place. Several
+  // revokes may run at once, which `useFocusAfterRemoval` cannot follow: it waits for one id.
+  const revokes = Array.from(list.current?.querySelectorAll(`button`) ?? [])
+  const focused = revokes.findIndex((button) => button.ownerDocument.activeElement === button)
+  useFocusFallback(list, () => {
+    const live = [...revokes.slice(focused + 1), ...revokes.slice(0, focused).reverse()]
+      .find((button) => button.isConnected && button.getAttribute(`aria-busy`) !== `true`)
+    return live ?? connectApp() ?? null
+  })
   const t = useAppText()
-  const failure = tokenMessage(t, error)
+  const failures = props.revokeFailures.map(({ id, name, message }) => ({
+    id,
+    name,
+    reason: tokenMessage(t, message) ?? ``,
+  }))
+  const listFailure = tokenMessage(t, error)
+  // A failed revoke with the same reason, such as the server being away, says it already.
+  const failure = failures.some((one) => one.reason === listFailure) ? null : listFailure
   const credentialsFailure = tokenMessage(t, credentials.error)
 
   const actions = canCreate && (
@@ -135,7 +164,15 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
     <div ref={box} class="flex flex-col gap-4" data-e2e="api-tokens">
       <ErrorState message={failure} />
       {/* Both lists fail with the same words when the server is away: one message says it. */}
-      <ErrorState message={credentialsFailure === failure ? null : credentialsFailure} />
+      <ErrorState message={credentialsFailure === listFailure ? null : credentialsFailure} />
+      {failures.map(({ id, name, reason }) => (
+        <ErrorState
+          key={id}
+          message={t.t(`ApiTokens.revokeFailed`, { name, reason })}
+          class="wrap-anywhere"
+          dataE2E={`api-token-revoke-failed-${id}`}
+        />
+      ))}
       <SavedCopyNotice
         savedAt={props.savedAt ?? credentials.savedAt}
         // The title names the list, because the signed-in devices' notice sits on the same page and
@@ -168,40 +205,48 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
         : (
           <>
             {actions}
-            <SettingList>
-              {tokens.map((token) => (
-                <SettingRow
-                  key={token.id}
-                  dataE2E={`api-token-${token.id}`}
-                  label={token.name}
-                  value={<TokenDetails token={token} />}
-                  action={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      class={TOUCH_TARGET}
-                      data-e2e={`api-token-revoke-${token.id}`}
-                      disabled={revoking}
-                      onClick={() => setAsking(token)}
-                    >
-                      <Rich
-                        parts={t.parts(`ApiTokens.revokeNamed`, { name: token.name })}
-                        tags={{
-                          name: (text) => <span class="sr-only" translate={false}>{text}</span>,
-                        }}
-                      />
-                    </Button>
-                  }
-                />
-              ))}
-            </SettingList>
+            <div
+              // A name from outside, such as an app's host, may be one long word.
+              class="[&_dt]:wrap-anywhere"
+              ref={(rows) => {
+                list.current = rows?.querySelector<HTMLElement>(`dl`) ?? null
+              }}
+            >
+              <SettingList>
+                {tokens.map((token) => (
+                  <SettingRow
+                    key={token.id}
+                    dataE2E={`api-token-${token.id}`}
+                    label={token.name}
+                    value={<TokenDetails token={token} />}
+                    action={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class={TOUCH_TARGET}
+                        busy={revokingIds.has(token.id)}
+                        data-e2e={`api-token-revoke-${token.id}`}
+                        onClick={() => setAsking(token)}
+                      >
+                        <Rich
+                          parts={t.parts(`ApiTokens.revokeNamed`, { name: token.name })}
+                          tags={{
+                            name: (text) => <span class="sr-only" translate={false}>{text}</span>,
+                          }}
+                        />
+                      </Button>
+                    }
+                  />
+                ))}
+              </SettingList>
+            </div>
             <p class="text-sm text-muted">{t.t(`ApiTokens.passwordRevokes`)}</p>
           </>
         )}
       <AppCredentialsGroup
         {...credentials}
-        fallback={() => box.current?.querySelector<HTMLElement>(`[data-e2e=app-connect-open]`)}
+        fallback={connectApp}
       />
       {tokens !== null && docsLine}
 
@@ -209,12 +254,14 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
         <ConfirmDialog
           title={
             <Rich
-              parts={t.parts(`ApiTokens.revokeTitle`, { name: asking.name })}
+              parts={t.parts(asking.app ? `ApiTokens.revokeAppTitle` : `ApiTokens.revokeTitle`, {
+                name: asking.name,
+              })}
               tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
             />
           }
-          message={t.t(`ApiTokens.revokeMessage`)}
-          confirmLabel={t.t(`ApiTokens.revoke`)}
+          message={t.t(asking.app ? `ApiTokens.revokeAppMessage` : `ApiTokens.revokeMessage`)}
+          confirmLabel={t.t(asking.app ? `ApiTokens.revokeApp` : `ApiTokens.revoke`)}
           cancelLabel={t.t(`ApiTokens.cancel`)}
           tone="danger"
           dataE2E="api-token-revoke-confirm"
@@ -231,7 +278,8 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
 
 /**
  * The group and access on one line, then when the token expires and when it was last used, one
- * line each, so a narrow screen never strands a separator.
+ * line each, so a narrow screen never strands a separator. An app also has a badge, the host it
+ * sends the person back to and the unchecked name it gives itself.
  */
 function TokenDetails({ token }: { token: ApiToken }): JSX.Element {
   const format = useFormat()
@@ -239,7 +287,12 @@ function TokenDetails({ token }: { token: ApiToken }): JSX.Element {
   return (
     <span class="flex flex-col items-start gap-1" data-e2e="api-token-details">
       <span class="flex flex-wrap items-center gap-2">
-        <span translate={false}>{token.groupName}</span>
+        {token.app && (
+          <span data-e2e="api-token-app">
+            <Badge text={t.t(`ApiTokens.appBadge`)} tone="primary" variant="outline" />
+          </span>
+        )}
+        <span class="wrap-anywhere" translate={false}>{token.groupName}</span>
         <Badge
           text={t.t(
             token.access === ApiTokenAccess.WRITE ? `ApiTokens.readWrite` : `ApiTokens.readOnly`,
@@ -248,6 +301,22 @@ function TokenDetails({ token }: { token: ApiToken }): JSX.Element {
           variant="outline"
         />
       </span>
+      {token.app?.host && token.app.host !== token.name && (
+        <span class="wrap-anywhere">
+          <Rich
+            parts={t.parts(`AppCredentials.redirect`, { redirectHost: token.app.host })}
+            tags={{ host: (text) => <bdi translate={false}>{text}</bdi> }}
+          />
+        </span>
+      )}
+      {token.app?.selfName && (
+        <span class="wrap-anywhere">
+          <Rich
+            parts={t.parts(`ApiTokens.selfNamed`, { selfName: token.app.selfName })}
+            tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
+          />
+        </span>
+      )}
       <span>
         {token.expiresAt
           ? (

@@ -1895,7 +1895,9 @@ export default {
   "ProfileView.emailVerified": "Почта подтверждена",
   "ProfileView.emailVerifiedBody": "Ваш адрес подтверждён.",
   "ProfileView.tokenRevoked": "Токен отозван",
-  "ProfileView.tokenRevokedBody": "Этот токен больше не работает.",
+  "ProfileView.tokenRevokedBody": "«{name}» больше не работает.",
+  "ProfileView.appRevoked": "Доступ отозван",
+  "ProfileView.appRevokedBody": "{app} больше не может работать с вашей группой.",
   "ProfileView.credentialsDeleted": "Учётные данные удалены",
   "ProfileView.credentialsDeletedBody": "«{name}» больше не сможет подключиться.",
   "ProviderProof.passkey": "ключ доступа",
@@ -2302,13 +2304,20 @@ export default {
   "ApiTokens.emptyTitle": "Доступ пока никому не выдан",
   "ApiTokens.emptyText":
     "Создайте токен для скрипта или подключите приложение, например Claude или Gemini. И токен, и приложение работают только в одной группе.",
+  "ApiTokens.revokeFailed": "Не удалось отозвать «{name}». {reason}",
   "ApiTokens.revokeNamed": "Отозвать <name>{name}</name>",
+  "ApiTokens.appBadge": "Приложение",
+  "ApiTokens.selfNamed": "Называет себя «<name>{selfName}</name>»",
   "ApiTokens.passwordRevokes":
     "Если сменить или сбросить пароль, все токены и приложения будут отозваны.",
   "ApiTokens.revokeTitle": "Отозвать «<name>{name}</name>»?",
   "ApiTokens.revokeMessage":
     "Всё, что использует этот токен, сразу перестанет работать. Отменить это нельзя.",
   "ApiTokens.revoke": "Отозвать",
+  "ApiTokens.revokeAppTitle": "Отозвать доступ у «<name>{name}</name>»?",
+  "ApiTokens.revokeAppMessage":
+    "С этого момента оно больше не сможет работать с вашей группой. То, что оно уже прочитало, останется у компании, которой оно принадлежит. Чтобы снова им пользоваться, подключите его ещё раз.",
+  "ApiTokens.revokeApp": "Отозвать доступ",
   "ApiTokens.cancel": "Отмена",
   "ApiTokens.readWrite": "Чтение и запись",
   "ApiTokens.readOnly": "Только чтение",
