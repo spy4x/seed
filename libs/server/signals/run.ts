@@ -189,7 +189,6 @@ export async function runSignals(args: string[], deps: SignalsDependencies): Pro
   const out = (parsed.output.out ?? `.signals/${bundle.period.to.slice(0, 10)}`).replace(/\/+$/, ``)
   await deps.files.mkdirp(out)
   const direction = `${out}/direction.md`
-  await deps.files.remove(direction)
   const source = deps.env.get(`SIGNALS_DIRECTION_FILE`)?.trim()
   let directionText: string | null = null
   if (source) {
@@ -201,6 +200,8 @@ export async function runSignals(args: string[], deps: SignalsDependencies): Pro
       bundle.failed.push({ collector: `direction`, reason: `the direction file ${problem}` })
     }
   }
+  // After the read: the owner's file may be this very path.
+  await deps.files.remove(direction)
   const json = `${out}/signals.json`
   const markdown = `${out}/signals.md`
   await deps.files.writeText(json, `${JSON.stringify(bundle, null, 2)}\n`)

@@ -310,6 +310,14 @@ Deno.test(`removes an earlier run's direction.md once the setting is unset`, asy
   expect(run.files.has(COPY)).toBe(false)
 })
 
+Deno.test(`keeps a direction file that sits in the output folder itself`, async () => {
+  const run = harness({ SIGNALS_DIRECTION_FILE: COPY }, [web])
+  run.files.set(COPY, DIRECTION)
+  run.deps.files.readText = (path) => Promise.resolve(run.files.get(path) ?? null)
+  await runSignals([], run.deps)
+  expect(run.files.get(COPY)).toBe(DIRECTION)
+})
+
 Deno.test(`removes an earlier run's direction.md when the direction file is now missing`, async () => {
   const run = directed(null)
   run.files.set(COPY, `yesterday's direction`)
