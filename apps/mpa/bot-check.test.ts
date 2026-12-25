@@ -79,11 +79,64 @@ describe("the subscribe page with the bot check on", () => {
     expect(page).toContain(`data-sitekey="1x0000AA"`)
     // The message takes focus on load, so a screen reader reads it first.
     expect(page).toMatch(
-      /<p [^>]*tabindex="-1" autofocus[^>]*>One more step: once the bot check below passes, press Subscribe again\./,
+      /<p [^>]*tabindex="-1" autofocus[^>]*>One more step: once the bot check below passes, this page sends your sign-up by itself\. If nothing happens, press Subscribe\./,
     )
     expect(page).not.toContain(`id="subscribe-email-error"`)
     expect(bodies).toEqual([])
   })
+
+  it("has the hand-off page send the form by itself, with the script that does it run before Cloudflare's", async () => {
+    const { app } = subscribePage()
+
+    const page = await (await app(formPost(subscription))).text()
+
+    expect(page).toContain(`data-callback="sendAfterBotCheck"`)
+    // Neither async nor defer: it has run before the parser creates Cloudflare's script tag.
+    const own = page.indexOf(`<script src="/bot-check.js"></script>`)
+    expect(own).toBeGreaterThan(-1)
+    expect(own).toBeLessThan(page.indexOf(`https://challenges.cloudflare.com/turnstile/v0/api.js`))
+  })
+
+  it("leaves the sign-up uncounted on the hand-off page, which the first form's press already counted", async () => {
+    const { app } = subscribePage()
+
+    const page = await (await app(formPost(subscription))).text()
+
+    expect(page).not.toContain(`data-analytics-submit`)
+  })
+
+  const refusedToken = () =>
+    Response.json({
+      error: {
+        code: "bad_request",
+        message: REFUSED,
+        fields: { [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE } },
+      },
+    }, { status: 400 })
+  const apiError = () =>
+    Response.json({ error: { code: "internal", message: "Failed." } }, { status: 500 })
+  const otherRenders: [string, () => Request, (() => Response)?][] = [
+    ["a direct visit", () => new Request(`${config.webAppOrigin}/subscribe`)],
+    ["the sent page", () => new Request(`${config.webAppOrigin}/subscribe?state=sent`)],
+    ["the load error", () => formPost({ ...subscription, "bot-check-shown": "1" })],
+    [
+      "the page without JavaScript",
+      () => formPost({ ...subscription, "bot-check-shown": "1", "bot-check-no-js": "1" }),
+    ],
+    ["a refused token", () => formPost({ ...subscription, [BOT_CHECK_FIELD]: "t" }), refusedToken],
+    ["an API error", () => formPost({ ...subscription, [BOT_CHECK_FIELD]: "t" }), apiError],
+  ]
+  for (const [name, request, answer] of otherRenders) {
+    it(`never sends by itself on ${name}, and still counts its form`, async () => {
+      const { app } = subscribePage(answer)
+
+      const page = await (await app(request())).text()
+
+      expect(page).toContain(`data-analytics-submit="newsletter-subscribe"`)
+      expect(page).not.toContain(`data-callback`)
+      expect(page).not.toContain(`/bot-check.js`)
+    })
+  }
 
   it("passes the widget's token to the API with the subscription", async () => {
     const { app, bodies } = subscribePage()

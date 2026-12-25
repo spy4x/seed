@@ -89,7 +89,8 @@ const FILES: Script = { path: `tests/files/run.sh`, args: [] }
 const BACKUP: Script = { path: `infra/backup/test-local.sh`, args: [] }
 const STACK_ENV = { DB_NAME: `test`, CONTAINER_PROVIDER: `engine` }
 const SPA: Script = { path: `e2e/spa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `3` } }
-const MPA: Script = { path: `e2e/mpa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `5` } }
+/** API, worker, SPA stand-in, proxy and two websites. */
+const MPA: Script = { path: `e2e/mpa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `6` } }
 /** API, worker, nginx and proxy. */
 const SPA_NGINX: Script = { ...SPA, env: { ...STACK_ENV, SPA_SERVER: `nginx`, SERVERS: `4` } }
 
