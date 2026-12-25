@@ -111,7 +111,10 @@ const GREEN = [
   ran(`e2e-switched`, `success`, [[`e2e-switched`, `success`]]),
 ]
 
-/** Runs the notice's step. `api` answers for Woodpecker, `ntfy` is the status of each POST. */
+/**
+ * Runs the notice's step. `api` answers for Woodpecker, `ntfy` is the status of each POST, or 0 for
+ * a server that does not answer.
+ */
 async function notice(api: () => Response, ntfy = 200) {
   const posts: { path: string; auth: string | null; title: string | null; body: string }[] = []
   let reads = 0
@@ -145,7 +148,8 @@ async function notice(api: () => Response, ntfy = 200) {
         CI_PIPELINE_URL: `https://ci.example.com/repos/15/pipeline/77`,
         CI_WORKFLOW_NAME: `nightly-notice`,
         CI_COMMIT_SHA: `0123456789abcdef`,
-        NTFY_URL: base,
+        // Nothing listens on port 1.
+        NTFY_URL: ntfy === 0 ? `http://127.0.0.1:1` : base,
         NTFY_TOPIC: TOPIC,
         NTFY_TOKEN: TOKEN,
       },
@@ -232,9 +236,15 @@ for (
   })
 }
 
+const red = [ran(`ci`, `failure`, [[`check`, `failure`]])]
+
+Deno.test(`the notice's step fails and prints no secret when ntfy does not answer`, async () => {
+  expect(await notice(() => Response.json({ workflows: red }), 0))
+    .toEqual({ code: 1, posts: [], reads: 1 })
+})
+
 for (const status of [500, 302]) {
   Deno.test(`the notice's step fails after three attempts when ntfy answers ${status}`, async () => {
-    const red = [ran(`ci`, `failure`, [[`check`, `failure`]])]
     const { code, posts } = await notice(() => Response.json({ workflows: red }), status)
     expect({ code, posts })
       .toEqual({ code: 1, posts: Array(3).fill(post(`Seed nightly failed: check`)) })
