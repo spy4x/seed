@@ -225,7 +225,7 @@ export const GROUPS: TestGroup[] = [
   },
   // Runs the task's script with a fake `deno` first on PATH.
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run`],
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno`],
     paths: [`infra/scripts/e2e-switched.test.ts`],
   },
   // Runs the notice's script from its workflow file against a server of its own.
