@@ -1,5 +1,5 @@
 import { signal, useSignal } from "@preact/signals"
-import { useEffect } from "preact/hooks"
+import { useEffect, useLayoutEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
@@ -53,8 +53,9 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
   const form = store.form.value
   // The editor follows the tag as the list holds it until the person changes a field, and is
   // built again whenever the store has none (after a group change or a discard), so the page
-  // never shows fields that ignore typing.
-  useEffect(() => {
+  // never shows fields that ignore typing. A layout effect runs before the browser delivers input,
+  // so a name typed as the page opens is not replaced by the new form.
+  useLayoutEffect(() => {
     if (tagId === null) store.startCreate()
     else if (tag) store.startEdit(tag.id)
   }, [tagId, tag, form === null])
