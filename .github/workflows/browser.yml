@@ -3,9 +3,11 @@
 # .woodpecker/ci-browser.yml (`lighthouse`, `browser`, `e2e-smoke`) and .woodpecker/ci.yml, which
 # skip them there and run them for tags and for every product. The nightly run there has each of
 # them, and for `e2e-smoke` the whole browser suite (docs/woodpecker-ci-setup.md, "Pull request
-# steps on GitHub"). tests/github-browser-workflow.test.ts keeps the two in step. `check` always
-# runs; infra/scripts/browser-plan.ts picks the other jobs from the changed files. `browser` is the
-# one check that stands for them all, and keeps that name because branch protection requires it.
+# steps on GitHub"). tests/github-browser-workflow.test.ts keeps the two in step. `check` and
+# `shell-tests` (which has no Woodpecker step) always run; infra/scripts/browser-plan.ts picks the
+# other jobs from the changed files, and names the changed specs `e2e-smoke` runs beside the smoke
+# set. `browser` is the one check that stands for them all, and keeps that name because branch
+# protection requires it.
 #
 # A newer run of this workflow on the same commit replaces the older one in the merge tools, so only
 # a push may start one: add no `types`, or a title or body edit would start a run too.
@@ -32,6 +34,7 @@ jobs:
       smoke: ${{ steps.plan.outputs.smoke }}
       integration: ${{ steps.plan.outputs.integration }}
       runtimes: ${{ steps.plan.outputs.runtimes }}
+      specs: ${{ steps.plan.outputs.specs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,7 +146,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     container:
       image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     env:
@@ -156,6 +159,9 @@ jobs:
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
+      E2E_BUILT: nginx
+      E2E_LOCAL_TIMEOUT: "1800"
+      CI_PIPELINE_FILES: ${{ needs.changes.outputs.specs }}
     services:
       postgres:
         image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
@@ -179,7 +185,7 @@ jobs:
           persist-credentials: false
       - run: deno --version
       - run: echo "127.0.0.1 app.localhost" >> /etc/hosts
-      - run: deno task e2e:local --smoke --workers=2 --max-failures=3
+      - run: deno task e2e:local --smoke --changed --workers=2 --max-failures=3
 
   integration:
     needs: changes
@@ -272,10 +278,30 @@ jobs:
       - run: git config --global --add safe.directory "$PWD"
       - run: tests/runtimes/smoke.sh
 
+  # The tests of Seed's own merge scripts, which need jq: GitHub's machine has it and the CI image
+  # does not.
+  shell-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash infra/scripts/shell-tests.sh
+
   # The check branch protection requires. It runs whatever happened before it: a skipped job would
   # count as passed there.
   browser:
-    needs: [changes, check, lighthouse, browser-pages, e2e-smoke, integration, runtimes]
+    needs: [
+      changes,
+      check,
+      lighthouse,
+      browser-pages,
+      e2e-smoke,
+      integration,
+      runtimes,
+      shell-tests,
+    ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -291,12 +317,14 @@ jobs:
           NEED_SMOKE: ${{ needs.changes.outputs.smoke }}
           INTEGRATION: ${{ needs.integration.result }}
           RUNTIMES: ${{ needs.runtimes.result }}
+          SHELL_TESTS: ${{ needs.shell-tests.result }}
           NEED_INTEGRATION: ${{ needs.changes.outputs.integration }}
           NEED_RUNTIMES: ${{ needs.changes.outputs.runtimes }}
         run: |
-          echo "changes: $CHANGES, check: $CHECK, lighthouse: $LIGHTHOUSE, browser-pages: $PAGES, e2e-smoke: $SMOKE, integration: $INTEGRATION, runtimes: $RUNTIMES"
+          echo "changes: $CHANGES, check: $CHECK, lighthouse: $LIGHTHOUSE, browser-pages: $PAGES, e2e-smoke: $SMOKE, integration: $INTEGRATION, runtimes: $RUNTIMES, shell-tests: $SHELL_TESTS"
           [ "$CHANGES" = success ] || exit 1
           [ "$CHECK" = success ] || exit 1
+          [ "$SHELL_TESTS" = success ] || exit 1
           [ "$LIGHTHOUSE" = success ] || { [ "$LIGHTHOUSE" = skipped ] && [ "$NEED_LIGHTHOUSE" = false ]; } || exit 1
           [ "$PAGES" = success ] || { [ "$PAGES" = skipped ] && [ "$NEED_PAGES" = false ]; } || exit 1
           [ "$SMOKE" = success ] || { [ "$SMOKE" = skipped ] && [ "$NEED_SMOKE" = false ]; } || exit 1
