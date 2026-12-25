@@ -104,7 +104,10 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 ## What CI runs
 
 A merge needs the pull-request check, so that check runs a smoke set when the pull request changes
-a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`). The whole suite runs
+a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`), plus every
+`e2e/*.e2e.ts` the pull request itself changes (`--changed`, which reads `CI_PIPELINE_FILES`). Past
+500 changed files Woodpecker does not set that list, and the smoke set runs alone. The tests in
+`notes-off` and `blog-comment-write` that need a switch still skip themselves. The whole suite runs
 nightly on `main`. Every step of the
 pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own repository, a pull request's
 `browser`, `lighthouse` and `e2e-smoke` run
@@ -112,7 +115,8 @@ pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own repository,
 
 | When                    | Step         | Specs                                                    |
 | ----------------------- | ------------ | -------------------------------------------------------- |
-| Pull request, and a tag | `e2e-smoke`  | The smoke set below (`deno task e2e:local --smoke`)      |
+| Pull request            | `e2e-smoke`  | The smoke set below and the changed specs                |
+| A tag                   | `e2e-smoke`  | The smoke set below (`deno task e2e:local --smoke`)      |
 | The `nightly` schedule  | `e2e-full`   | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
 | All three               | `browser`    | The website's `e2e/mpa/*.mpa.ts`                         |
 | All three               | `browser`    | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
@@ -138,11 +142,12 @@ The smoke set is `SMOKE_SPECS` in
 `e2e-smoke` runs two spec files at once (`--workers=2`), and the tests within a file stay in
 order. The two share one stack, so a smoke spec uses accounts and data no other one touches.
 
-Every other screen is tested only in the nightly run on `main`, so a red `e2e-full` there means a
-merge since the last green night broke one. It turns the README's badge red until the next push to
-`main`, but blocks no pull request.
+A spec outside the smoke set runs on a pull request only when the pull request changes the spec
+file. A change to the screen it tests is checked only in the nightly run on `main`, so a red
+`e2e-full` there means a merge since the last green night broke one. It turns the README's badge
+red until the next push to `main`, but blocks no pull request.
 
-Both steps stop early: the smoke set after three failed tests, the whole suite after ten in a
+Both steps stop early: `e2e-smoke` after three failed tests, the whole suite after ten in a
 pass. A red step may list only some failures, so run the specs on your machine for the rest.
 
 ## Add a spec to the smoke set

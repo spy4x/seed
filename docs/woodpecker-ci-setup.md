@@ -205,7 +205,10 @@ the host with it.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
   reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
   scripts, the manifests and the lockfile):
-  `deno task e2e:local --smoke --workers=2 --max-failures=3`, the script a developer runs, against
+  `deno task e2e:local --smoke --changed --workers=2 --max-failures=3`, the script a developer
+  runs. On a pull request `--changed` adds each `e2e/*.e2e.ts` it changes (`CI_PIPELINE_FILES`,
+  which Woodpecker leaves unset past 500 changed files); a changed spec that needs the built SPA
+  gets it from the container's nginx (`E2E_BUILT=nginx`). It runs against
   the Postgres and Valkey services (`E2E_SERVICES=environment`). It runs two spec files at once, and
   records no trace. The set is `SMOKE_SPECS` in
   `infra/scripts/e2e-local-plan.ts`: `auth-profile-ws-push.e2e.ts`, `sign-in-next.e2e.ts`,
@@ -224,8 +227,10 @@ the host with it.
 - `browser` and `e2e-smoke` run at the same time in the checkout of `ci-browser.yml`. `browser`'s
   scripts keep the API's `vapid.json` in the checkout's root and use the `valkey` service;
   `e2e-smoke` keeps its keys in a scratch folder (`VAPID_KEYS_PATH`) and uses `valkey-smoke`, so
-  neither worker takes the other's jobs. `e2e-full` runs after `browser`, on `valkey`. `ci.yml`'s
-  steps have a checkout and services of their own, so they never meet.
+  neither worker takes the other's jobs. Both build into `apps/spa/dist` when a pull request
+  changes a spec that needs the built SPA, so there the two builds can meet. `e2e-full` runs after
+  `browser`, on `valkey`. `ci.yml`'s steps have a checkout and services of their own, so they never
+  meet.
 - The services (`postgres`, `valkey`, `valkey-smoke`) set an `entrypoint` list, never `commands`.
   A `commands` list runs under a shell that ignores the stop signal, so the run killed the service
   after 20 s (exit 137) and showed it failed on a green pipeline. Without the shell, a service
@@ -374,7 +379,13 @@ and check out the whole history, so that they pick the pull request's test files
 `check` runs on every pull request, without Woodpecker's lookup of an earlier push check.
 `infra/scripts/browser-plan.ts` skips another job when its step's `path` condition in
 `ci-browser.yml` or `ci.yml` does not hold for the changed files; a change to the workflow or the
-planner runs them all.
+planner runs them all. The planner also names the changed specs, which `e2e-smoke` gets as
+`CI_PIPELINE_FILES`.
+
+One job has no Woodpecker step: `shell-tests` runs `bash infra/scripts/shell-tests.sh`, every
+`infra/scripts/*.test.sh`, on every pull request. These test Seed's own merge scripts and need
+`jq`, which GitHub's machine has and the CI image does not.
+
 The job `browser` stands for every job and fails unless each one passed or was not needed: require
 it in branch protection beside the two Woodpecker statuses. The workflow runs on a `[WIP]` pull
 request too.
