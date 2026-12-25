@@ -70,6 +70,7 @@ variables:
     - i18n/**
     - e2e/**
     - infra/scripts/e2e-local*
+    - infra/scripts/e2e-switched.ts
     - infra/scripts/close-fds.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
@@ -209,8 +210,9 @@ steps:
     # MPA, what its module graph imports (libs/ui, libs/domain, the libs/server folders and files
     # it loads, the catalogs, the guides docs-list.ts publishes), the two API files of its stand-in
     # blog API, and the manifests, the lockfile and this file (tests/ci-lighthouse-paths.test.ts).
-    # The nightly run and a tag always run it. Woodpecker applies `path` to pull requests and
-    # pushes only, and runs the step when the forge lists no changed file.
+    # The nightly run and a tag run it whatever they change, unless `browser` failed. Woodpecker
+    # applies `path` to pull requests and pushes only, and runs the step when the forge lists no
+    # changed file.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
       # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
@@ -276,6 +278,8 @@ steps:
     # too, because release.yml waits for this workflow. A pull request runs it only when it changes a
     # file in `smoke_paths` at the top. The smoke set opens no guide and reads no backup script.
     # The nightly run skips it, because its `e2e-full` runs every spec of the set.
+    # Then `e2e:switched --changed` runs each changed spec that needs a switch (`SWITCHED_SPECS`),
+    # on a stack started with it. On a tag no list is set, so it runs none.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
       - event: pull_request
@@ -308,24 +312,28 @@ steps:
       # each after 30 s, and the step would otherwise run into the script's limit of 30 minutes.
       # Two workers run two spec files at once; the tests within a file stay in order.
       - deno task e2e:local --smoke --changed --workers=2 --max-failures=3
+      - deno task e2e:switched --changed
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
     # for both. They share the checkout: the script keeps the web push keys in a scratch folder of
     # its own (`VAPID_KEYS_PATH`) and its Playwright output under e2e/results/.local-<run>, and its
     # worker uses `valkey-smoke`. Both build into apps/spa/dist when the change holds a spec that
-    # needs the built SPA, so there the two builds can meet. `lighthouse` waits for it.
+    # needs the built SPA, so there the two builds can meet, and into apps/mpa/dist when it changes
+    # blog-comment-write.e2e.ts. `lighthouse` waits for it.
     depends_on: []
 
   e2e-full:
     # Every browser test of the product (`e2e/*.e2e.ts`): only the nightly run on `main` runs it,
     # so it never stands between a pull request and its merge, nor between a tag and its images,
     # and no push cancels it. A red run here is the sign that a merge broke a screen the smoke set
-    # does not open.
+    # does not open. The specs that need a switch skip here and run in e2e-switched.yml.
     # The specs that start the app with no network need the built SPA behind nginx; a step has no
     # container tool, so `E2E_BUILT=nginx` installs the build into this container's own nginx, as
     # e2e/spa/run.sh does.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
+      # Also after a failed `browser` or `lighthouse`: their failure says nothing about these specs.
       - event: cron
+        status: [success, failure]
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -337,28 +345,22 @@ steps:
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
       E2E_BUILT: nginx
-      # The deadline of the first Playwright pass, in seconds. It runs the whole suite on one
-      # Playwright worker in about 35 minutes, and each test that keeps failing adds about 3 for its
-      # retries. The 15 minutes to spare leave room for about five such tests, so a bad night still
-      # ends in Playwright's report rather than a killed run. One local trial with two workers, on a
-      # loaded machine, took 36.5 minutes and failed 13 tests that pass on one worker here; two
-      # workers are untested in CI. This step starts 18 to 23 minutes in, and its setup and the
-      # offline pass after this one take up to 8 (that pass has its own 5-minute deadline,
-      # `E2E_OFFLINE_TIMEOUT`, at its default), so a run to this deadline ends by about minute 81.
-      # On a busy host Lighthouse first waits up to 8 minutes for it to calm down (#1702), so such
-      # a run ends by about minute 89, inside the 90 minutes below. A second Lighthouse measurement
-      # (#2533) comes on top: a suite that then reaches this deadline is killed without its report.
-      # It runs only after a failed first one, which used to skip this step.
-      # The repository's Woodpecker timeout, set on the CI server rather than in this file, is 90
-      # minutes (#751). A product built on Seed that takes this value needs the same timeout.
-      E2E_LOCAL_TIMEOUT: "3000"
+      # The deadline of the first Playwright pass, in seconds. The repository's Woodpecker timeout,
+      # set on the CI server and not in this file, is 90 minutes; a product that takes this value
+      # needs the same. This step starts up to 38 minutes in: `browser` takes 5, and `lighthouse`
+      # took 32 when it waited for a busy host and measured twice. Setup and the offline pass (its
+      # own deadline is `E2E_OFFLINE_TIMEOUT`, 5 minutes by default) take up to 8. That leaves 43
+      # minutes, so the latest run ends by about minute 89, with Playwright's report. The pass takes
+      # 30 to 37 minutes on one worker. In one local trial with two workers, 13 tests failed that
+      # pass on one.
+      E2E_LOCAL_TIMEOUT: "2580"
     commands:
       - deno --version
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       # Stops after ten failed tests in a pass, for the same reason as in e2e-smoke.
       - deno task e2e:local --max-failures=10
     # After `browser`, which shares the one `valkey` service, and after `lighthouse`, which
-    # measures alone. The nightly run always runs both.
+    # measures alone. It waits for them to end, not to pass (`status` above).
     depends_on:
       - browser
       - name: lighthouse

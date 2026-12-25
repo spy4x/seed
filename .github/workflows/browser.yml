@@ -186,6 +186,7 @@ jobs:
       - run: deno --version
       - run: echo "127.0.0.1 app.localhost" >> /etc/hosts
       - run: deno task e2e:local --smoke --changed --workers=2 --max-failures=3
+      - run: deno task e2e:switched --changed
 
   integration:
     needs: changes
