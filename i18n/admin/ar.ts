@@ -1251,9 +1251,11 @@ export default {
   "AdminBlogVideo.doneCaptions": "حُفظت الترجمة.",
   "AdminBlogVideo.doneThumbnail": "حُفظت الصورة المصغرة.",
   "AdminBlogVideo.transcript": "النص المفرّغ",
-  "AdminBlogVideo.transcriptHint": "اختر جملة لينتقل المشغّل إليها. المقاطع المشطوبة محذوفة.",
+  "AdminBlogVideo.transcriptHint":
+    "اختر جملة لينتقل المشغّل إليها، أو تنقّل بين الجمل بمفاتيح الأسهم. المقاطع المشطوبة محذوفة.",
   "AdminBlogVideo.noTranscript":
     "لا يوجد نص مفرّغ لهذه النسخة. أرسل النسخة مرة أخرى باستخدام deno task video:send لإضافته.",
+  "AdminBlogVideo.noSpeech": "لا يوجد كلام في هذا التسجيل، لذلك لا يوجد نص مفرّغ.",
   "AdminBlogVideo.cutFor": "محذوف: {reason}",
   "AdminBlogVideo.reasonSilence": "صمت",
   "AdminBlogVideo.reasonFiller": "كلمات حشو",

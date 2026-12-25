@@ -1226,9 +1226,11 @@ export default {
   "AdminBlogVideo.doneThumbnail": "Miniature enregistrée.",
   "AdminBlogVideo.transcript": "Transcription",
   "AdminBlogVideo.transcriptHint":
-    "Sélectionnez une phrase pour placer le lecteur à ce moment. Les passages barrés ont été supprimés.",
+    "Sélectionnez une phrase pour placer le lecteur à ce moment, ou passez d’une phrase à l’autre avec les touches fléchées. Les passages barrés ont été supprimés.",
   "AdminBlogVideo.noTranscript":
     "Ce montage n’a pas de transcription. Renvoyez-le avec deno task video:send pour en ajouter une.",
+  "AdminBlogVideo.noSpeech":
+    "Cet enregistrement ne contient aucune parole, il n’y a donc pas de transcription.",
   "AdminBlogVideo.cutFor": "Supprimé : {reason}",
   "AdminBlogVideo.reasonSilence": "silence",
   "AdminBlogVideo.reasonFiller": "mots parasites",

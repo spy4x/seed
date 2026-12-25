@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useMemo } from "preact/hooks"
+import { useMemo, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Section } from "@spy4x/preact-ui/layout"
 import { type PostVideoCutReason, type PostVideoDetail, reviewRows } from "@domain/blog"
@@ -38,6 +38,27 @@ export function VideoTranscript(
   const t = useAdminText()
   const rows = useMemo(() => review ? reviewRows(review) : [], [review])
   const seeks = onSeek !== null && rows.some((row) => row.kept)
+  /** The row of the sentence focused last: the list's one Tab stop. */
+  const [focused, setFocused] = useState(0)
+  const stop = rows[focused]?.kept ? focused : rows.findIndex((row) => row.kept)
+  /** Arrows, Home and End move between the kept sentences; at an edge they scroll the box to it. */
+  const move = (event: JSX.TargetedKeyboardEvent<HTMLUListElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    const box = event.currentTarget
+    const buttons = [...box.querySelectorAll(`button`)]
+    const at = buttons.indexOf(event.target as HTMLButtonElement)
+    const last = buttons.length - 1
+    const to = {
+      ArrowDown: Math.min(at + 1, last),
+      ArrowUp: Math.max(at - 1, 0),
+      Home: 0,
+      End: last,
+    }[event.key]
+    if (to === undefined || at < 0) return
+    event.preventDefault()
+    if (to !== at) buttons[to].focus()
+    else box.scrollTop = event.key === `ArrowDown` || event.key === `End` ? box.scrollHeight : 0
+  }
   return (
     <Section
       title={t.t(`AdminBlogVideo.transcript`)}
@@ -48,7 +69,7 @@ export function VideoTranscript(
       {rows.length === 0
         ? (
           <p class="text-sm text-muted" data-e2e="admin-blog-video-no-transcript">
-            {t.t(`AdminBlogVideo.noTranscript`)}
+            {t.t(review ? `AdminBlogVideo.noSpeech` : `AdminBlogVideo.noTranscript`)}
           </p>
         )
         : (
@@ -57,35 +78,37 @@ export function VideoTranscript(
             aria-label={t.t(`AdminBlogVideo.transcript`)}
             // With no button in it, the box itself takes focus, so the keyboard can scroll it.
             tabIndex={seeks ? undefined : 0}
+            onKeyDown={move}
           >
             {rows.map((row, index) => {
+              const time = (
+                <span class="min-w-12 shrink-0 tabular-nums text-muted">
+                  {clock(Math.floor(row.start))}
+                </span>
+              )
               if (!row.kept) {
                 return (
                   <li key={index} class={ROW} data-e2e="admin-blog-video-removed">
-                    <div class="flex flex-col px-3 py-1 text-sm text-muted wrap-anywhere">
-                      <del dir="auto">{row.text}</del>
-                      <span>
-                        {t.t(`AdminBlogVideo.cutFor`, {
-                          reason: t.t(
-                            row.reason ? REASONS[row.reason] : `AdminBlogVideo.reasonUnknown`,
-                          ),
-                        })}
-                        {row.note && (
-                          <>
-                            {` · `}
-                            <bdi>{row.note}</bdi>
-                          </>
-                        )}
-                      </span>
+                    <div class="flex items-baseline gap-3 px-3 py-1 text-sm text-muted">
+                      {time}
+                      <div class="flex min-w-0 flex-1 flex-col wrap-anywhere">
+                        <del dir="auto">{row.text}</del>
+                        <span>
+                          {t.t(`AdminBlogVideo.cutFor`, {
+                            reason: t.t(
+                              row.reason ? REASONS[row.reason] : `AdminBlogVideo.reasonUnknown`,
+                            ),
+                          })}
+                        </span>
+                        {row.note && <p dir="auto">{row.note}</p>}
+                      </div>
                     </div>
                   </li>
                 )
               }
               const content = (
                 <>
-                  <span class="min-w-12 shrink-0 tabular-nums text-muted">
-                    {clock(Math.floor(row.start))}
-                  </span>
+                  {time}
                   <span dir="auto" class="min-w-0 flex-1 wrap-anywhere">{row.text}</span>
                 </>
               )
@@ -96,7 +119,13 @@ export function VideoTranscript(
                       <Button
                         variant="ghost"
                         class="w-full items-baseline justify-start gap-3 text-start font-normal"
-                        onClick={() => onSeek(row.start)}
+                        tabIndex={index === stop ? 0 : -1}
+                        onFocus={() => setFocused(index)}
+                        onClick={() => {
+                          // Safari does not focus a clicked button.
+                          setFocused(index)
+                          onSeek(row.start)
+                        }}
                       >
                         {content}
                       </Button>

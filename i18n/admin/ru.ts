@@ -1226,9 +1226,10 @@ export default {
   "AdminBlogVideo.doneThumbnail": "Обложка сохранена.",
   "AdminBlogVideo.transcript": "Расшифровка",
   "AdminBlogVideo.transcriptHint":
-    "Выберите предложение, чтобы перейти к нему в плеере. Зачёркнутые фрагменты вырезаны.",
+    "Выберите предложение, чтобы перейти к нему в плеере, или переходите между предложениями клавишами со стрелками. Зачёркнутые фрагменты вырезаны.",
   "AdminBlogVideo.noTranscript":
     "У этого монтажа нет расшифровки. Чтобы добавить её, отправьте монтаж ещё раз командой deno task video:send.",
+  "AdminBlogVideo.noSpeech": "В этой записи нет речи, поэтому расшифровки нет.",
   "AdminBlogVideo.cutFor": "Вырезано: {reason}",
   "AdminBlogVideo.reasonSilence": "пауза",
   "AdminBlogVideo.reasonFiller": "слова-паразиты",

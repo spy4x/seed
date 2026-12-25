@@ -375,8 +375,8 @@ function CutPlayer(
             src={src}
             aria-label={label}
             data-e2e="admin-blog-video-player"
-            class={`max-w-full rounded-md bg-black ${
-              portrait ? `max-h-[70vh]` : `w-full max-w-3xl`
+            class={`rounded-md bg-black ${
+              portrait ? `max-h-[70vh] max-w-full` : `w-full max-w-3xl`
             }`}
             onError={() => setFailed(true)}
           />

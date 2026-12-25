@@ -1207,9 +1207,10 @@ export default {
   "AdminBlogVideo.doneThumbnail": "Miniatura salva.",
   "AdminBlogVideo.transcript": "Transcrição",
   "AdminBlogVideo.transcriptHint":
-    "Selecione uma frase para levar o player até ela. Os trechos riscados foram removidos.",
+    "Selecione uma frase para levar o player até ela, ou passe de uma frase a outra com as teclas de seta. Os trechos riscados foram removidos.",
   "AdminBlogVideo.noTranscript":
     "Este corte não tem transcrição. Envie o corte de novo com deno task video:send para adicioná-la.",
+  "AdminBlogVideo.noSpeech": "Esta gravação não tem fala, por isso não há transcrição.",
   "AdminBlogVideo.cutFor": "Removido: {reason}",
   "AdminBlogVideo.reasonSilence": "silêncio",
   "AdminBlogVideo.reasonFiller": "vícios de linguagem",

@@ -35,7 +35,14 @@ export type ReviewRow =
     /** Where the sentence starts in the cut, in seconds. */
     start: number
   }
-  | { kept: false; text: string; reason: PostVideoCutReason | null; note: string | null }
+  | {
+    kept: false
+    text: string
+    /** The join: the time in the cut where the passage was taken out, in seconds. */
+    start: number
+    reason: PostVideoCutReason | null
+    note: string | null
+  }
 
 type Review = NonNullable<PostVideoReviewRequest[`review`]>
 type Cut = Review[`cuts`][number]
@@ -77,7 +84,13 @@ export function reviewRows(review: Pick<Review, `words` | `keeps` | `cuts`>): Re
       cut === undefined
         // The keeps before this one are summed already, so a long review is not walked per row.
         ? { kept: true, text: word.text, start: ms(before + toCutTime(word.start, [keeps[k]])) }
-        : { kept: false, text: word.text, reason: cut?.reason ?? null, note: cut?.note ?? null },
+        : {
+          kept: false,
+          text: word.text,
+          start: ms(before),
+          reason: cut?.reason ?? null,
+          note: cut?.note ?? null,
+        },
     )
   }
   return rows
