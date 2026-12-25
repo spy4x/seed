@@ -11,7 +11,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
-| `dev`                        | Starts Traefik unless one runs, then builds and starts the whole development stack              |
+| `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
 | `proxy:start`                | Starts Traefik on its own, with the engine `CONTAINER_PROVIDER` names                           |
@@ -261,7 +261,9 @@ on a stack with the notes on, and the other specs expect them on.
 
 ## Env files
 
-Seed's own env files are committed encrypted, one value at a time, as `infra/envs/*.age`.
+Seed's own env files are committed encrypted, one value at a time, as `infra/envs/*.age`. With the
+key in place, a fresh worktree of Seed starts after `deno task env:decrypt` and `deno task dev`,
+without `init`.
 
 | Task          | What it does                                                                     |
 | ------------- | -------------------------------------------------------------------------------- |
