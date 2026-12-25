@@ -826,6 +826,7 @@ export default {
   "InvitationNew.discardLeave": "تجاهل التغييرات",
   "InvitationNew.discardStay": "متابعة التعديل",
   "GroupBillingPanel.planFree": "مجانية",
+  "GroupBillingPanel.noPlan": "<plan>بلا خطة</plan>",
   "GroupBillingPanel.paymentFailed": {
     "zero":
       "تعذّرت عملية دفع. للإبقاء على خطة {plan}، حدّث بطاقتك عبر «تغيير البطاقة» اليوم، قبل {date}.",
@@ -842,6 +843,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "تعذّرت عملية دفع، فانتقلت المجموعة إلى الخطة المجانية. حدّث بطاقتك عبر «تغيير البطاقة» لتستعيد خطة {plan}.",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "تعذّرت عملية دفع، فأصبحت المجموعة بلا خطة. حدّث بطاقتك عبر «تغيير البطاقة» لتستعيد خطة {plan}.",
   "GroupBillingPanel.offline": "تعذّر الوصول إلى الخادم. حاول مجددًا.",
   "GroupBillingPanel.unreadable": "تعذّر تحميل الخطة",
   "GroupBillingPanel.unsafePage": "أرسل مزوّد الدفع عنوانًا لن يفتحه هذا التطبيق.",
@@ -907,6 +910,9 @@ export default {
   "GroupBillingPanel.ending": "تنتهي خطة {plan} في {date}، ثم تنتقل المجموعة إلى الخطة المجانية.",
   "GroupBillingPanel.endingNoDate":
     "تنتهي خطة {plan} مع نهاية هذه الفترة، ثم تنتقل المجموعة إلى الخطة المجانية.",
+  "GroupBillingPanel.endingNoPlan": "تنتهي خطة {plan} في {date}، ثم تصبح المجموعة بلا خطة.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "تنتهي خطة {plan} مع نهاية هذه الفترة، ثم تصبح المجموعة بلا خطة.",
   "GroupBillingPanel.renew": "تجديد خطة {plan}",
   "GroupBillingPanel.gift": "هذه الخطة هدية حتى {date}.",
   "GroupBillingPanel.giftNoEnd": "هذه الخطة هدية بلا تاريخ انتهاء.",

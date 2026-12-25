@@ -746,6 +746,7 @@ export default {
   "InvitationNew.discardLeave": "Abandonner les modifications",
   "InvitationNew.discardStay": "Continuer à modifier",
   "GroupBillingPanel.planFree": "Gratuit",
+  "GroupBillingPanel.noPlan": "<plan>Aucun forfait</plan>",
   "GroupBillingPanel.paymentFailed": {
     "one":
       "Un paiement a échoué. Pour conserver {plan}, mettez à jour votre carte avec « Changer de carte » d’ici {count} jour, avant le {date}.",
@@ -756,6 +757,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "Un paiement a échoué : le groupe est donc passé au forfait Gratuit. Mettez à jour votre carte avec « Changer de carte » pour retrouver {plan}.",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "Un paiement a échoué : le groupe n’a donc plus de forfait. Mettez à jour votre carte avec « Changer de carte » pour retrouver {plan}.",
   "GroupBillingPanel.offline": "Impossible de joindre le serveur. Réessayez.",
   "GroupBillingPanel.unreadable": "Impossible de charger le forfait",
   "GroupBillingPanel.unsafePage":
@@ -812,6 +815,10 @@ export default {
     "{plan} se termine le {date}. Le groupe passera ensuite au forfait Gratuit.",
   "GroupBillingPanel.endingNoDate":
     "{plan} se termine à la fin de la période en cours. Le groupe passera ensuite au forfait Gratuit.",
+  "GroupBillingPanel.endingNoPlan":
+    "{plan} se termine le {date}. Le groupe n’aura ensuite plus de forfait.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "{plan} se termine à la fin de la période en cours. Le groupe n’aura ensuite plus de forfait.",
   "GroupBillingPanel.renew": "Renouveler {plan}",
   "GroupBillingPanel.gift": "Ce forfait vous est offert jusqu’au {date}.",
   "GroupBillingPanel.giftNoEnd": "Ce forfait vous est offert, sans date de fin.",
