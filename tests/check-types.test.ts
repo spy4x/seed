@@ -24,10 +24,11 @@ Deno.test("check:all checks each root once and keeps standalone test grants", as
       "tests",
     ]
     for (const root of roots) await Deno.mkdir(`${cwd}/${root}`, { recursive: true })
-    for (const name of ["type-check.ts", "skipped-paths.ts", "test.ts", "test-stopped.ts"]) {
+    const scripts = ["type-check.ts", "skipped-paths.ts", "test.ts", "test-stopped.ts"]
+    for (const name of [...scripts, "test-failures.ts", "check.ts"]) {
       await Deno.copyFile(`infra/scripts/${name}`, `${cwd}/infra/scripts/${name}`)
     }
-    // Exercise the real check dependencies on a single test, without starting the full suite.
+    // Exercise the real check:all steps on a single test, without starting the full suite.
     tasks.test.command += ` ${file}`
     tasks["lint:check"].command = tasks["fmt:check"].command = "true"
     // The copy has no lockfile, which is what lets the repository use a version released today.
