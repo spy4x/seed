@@ -145,6 +145,17 @@ from Stripe's dashboard: it applies like any other. The development provider alw
 Pro price (`price_fake_pro_yearly`, or `STRIPE_PRICE_PRO_YEARLY`), so a signed event for it is read
 as yearly there.
 
+## Promise a refund
+
+`refundDays` on a paid plan in `PLANS` is how many days after the first payment you refund it in
+full. With `refundDays: 30`, the owner reads "Changed your mind? Ask within 30 days for a full
+refund." below the checkout button. Left out, as on Seed's own Pro, or 0, the tab promises nothing.
+
+It is only a sentence: the app checks no date and never refunds an owner who asks. Set it only if
+you honour it. When an owner asks, refund the group's last payment in the
+[admin panel](billing-operator.md#the-admin-panels-billing-pages). The subscription keeps running,
+so cancel it there too.
+
 ## Promotion codes
 
 A launch offer, such as a founding price, is a Stripe promotion code:
