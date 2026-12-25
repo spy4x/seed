@@ -386,7 +386,7 @@ Deno.test("a person's list names an approved app's host, and shows an app approv
     const app = oauthApp(sql)
     const ada = await person(sql, 1)
     const listed = async () => (await apiTokenRows(sql).listLive(1)).map(({ id, app }) => [id, app])
-    const host = { host: "client.example.org", selfName: null }
+    const host = { host: "client.example.org", selfName: null, clientId: OAUTH_CLIENT_ID }
     const earlier = await connect(sql, app, ada)
     expect(await listed()).toEqual([[earlier.id, host]])
 
@@ -404,6 +404,29 @@ Deno.test("a person's list names an approved app's host, and shows an app approv
     ]
     expect((await listed()).map(([id]) => id).toSorted())
       .toEqual([next, ...devices].map(({ id }) => id).toSorted())
+  })
+})
+
+Deno.test("two people of one group each see and revoke their own access of the same app", async () => {
+  await withSchema(async (sql) => {
+    const app = oauthApp(sql)
+    const ada = await person(sql, 1)
+    const bob = { ...await person(sql, 2), groupId: ada.groupId }
+    await sql`
+      INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+      VALUES (${ada.groupId}, 2, ${GroupRole.VIEWER}, 1)
+    `
+    const adas = await connect(sql, app, ada)
+    const bobs = await connect(sql, app, bob)
+    const rows = apiTokenRows(sql)
+    const listed = async (userId: number) => (await rows.listLive(userId)).map(({ id }) => id)
+    // Bob's newer approval must not end Ada's, nor wait behind it unseen.
+    expect(await listed(1)).toEqual([adas.id])
+    expect(await listed(2)).toEqual([bobs.id])
+
+    expect(await rows.revoke({ userId: 2, tokenId: adas.id }, "owner")).toBe(0)
+    expect(await rows.revoke({ userId: 1, tokenId: adas.id }, "owner")).toBe(1)
+    expect(await live(sql, adas.id, bobs.id)).toEqual([bobs.id])
   })
 })
 
