@@ -40,6 +40,7 @@ import {
 } from "./blog-editor.tsx"
 import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.ts"
 import { type BlogHistoryState, NO_BLOG_HISTORY } from "./blog-history.tsx"
+import { NO_BLOG_IMAGE_DIALOG } from "./blog-image.tsx"
 
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 const window = new Window({ url: "http://admin.localhost/blog" })
@@ -520,6 +521,21 @@ const scheduled: BlogPost = {
 }
 
 describe("the blog editor", () => {
+  it("offers Insert image beside the body only when the operator may upload, which the demo's admin may not", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([])} />)
+    expect(document.querySelector("[data-e2e=admin-blog-insert-image]")).toBe(null)
+    const image = {
+      image: NO_BLOG_IMAGE_DIALOG,
+      onOpen: () => {},
+      onClose: () => {},
+      onInsert: () => Promise.resolve(null),
+    }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { image })} />)
+    expect(document.querySelector("[data-e2e=admin-blog-insert-image]")?.textContent).toBe(
+      "Insert image",
+    )
+  })
+
   it("passes each typed field up and saves on submit", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogEditorScreen {...editorProps(calls)} />)

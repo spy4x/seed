@@ -117,6 +117,7 @@ function BlogEditorView(
   }, [id, context])
   useEffect(() => {
     void state.loadExtras()
+    void state.readDemo()
   }, [context])
   const editor = state.editor.value
   // The Problems panel rechecks the body about a second after typing stops.
@@ -188,6 +189,15 @@ function BlogEditorView(
         onRetryHistory={() => void state.retryHistory()}
         now={state.now()}
         navigate={context.navigate}
+        // The demo's admin may not upload, so it does not see "Insert image" (docs/demo.md).
+        image={state.demo.value === false
+          ? {
+            image: state.image.value,
+            onOpen: state.openImage,
+            onClose: state.closeImage,
+            onInsert: state.insertImage,
+          }
+          : undefined}
       />
       <UnsavedGuard
         when={state.unsaved()}

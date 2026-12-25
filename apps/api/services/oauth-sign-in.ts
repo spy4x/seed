@@ -211,7 +211,7 @@ export interface OAuthInternals {
    */
   secondFactorFor(c: Context): (user: AuthUser) => Promise<SecondFactorStatus>
   /** The second factor at a confirmed sign-up: none for a new user, the user's own otherwise. */
-  secondFactorAtSignUp(user: AuthUser): Promise<SecondFactorStatus>
+  secondFactorAtSignUp(tx: AppDbBase, user: AuthUser): Promise<SecondFactorStatus>
   /** The profile of a user who waits to be deleted with two-factor on, else `null`. */
   waitingForCode(userId: number): Promise<User | null>
   /** Whether `error` means "this user may not sign in" rather than a fault. */
@@ -478,7 +478,7 @@ export function createOAuthOperations(
             const { key, outcome } = await signInWith(id, {
               store: reportingTakenClaims(notingFoundKeys(tx.authStore, found), taken),
               sessions: own.sessionsOver(tx.sessionStore),
-              secondFactorFor: own.secondFactorAtSignUp,
+              secondFactorFor: (user) => own.secondFactorAtSignUp(tx, user),
             }).handleConnectCallback({
               query,
               browserState: connect.state,

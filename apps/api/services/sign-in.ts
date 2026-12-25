@@ -148,9 +148,10 @@ export interface SignInOptions {
   signUp?: SignUpMode
   /**
    * What the plan of an invitation's group allows (its member cap and roles), read as the accept
-   * route reads it. Required with `signUp: invite`, whose sign-up accepts the invitation.
+   * route reads it, over the sign-up's transaction `tx`. Required with `signUp: invite`, whose
+   * sign-up accepts the invitation.
    */
-  invitationPlan?: (groupId: string) => Promise<InvitationPlan>
+  invitationPlan?: (tx: AppDbBase, groupId: string) => Promise<InvitationPlan>
   /** Records a sign-up through a referral link (`BILLING_REFERRALS` with billing on). Left out, off. */
   referrals?: boolean
 }
@@ -395,11 +396,14 @@ export function createSignIn(options: SignInOptions): SignIn {
     })
   const auth: Auth<AuthSessionRecord, User> = { ...packageAuth, parseAuth }
 
-  /** What `secondFactorFor` answers for the auth user's `users` row, or `null` without one. */
+  /**
+   * What `secondFactorFor` answers for the auth user's `users` row, or `null` without one. Inside a
+   * transaction `over` is that transaction: a read on the pool would wait for a second connection.
+   */
   const secondFactorFrom =
     (decide: (user: User | null) => SecondFactorStatus) =>
-    async (authUser: { id: number }): Promise<SecondFactorStatus> =>
-      decide(await db.user.findOne({ id: authUser.id }) ?? null)
+    async (over: AppDbBase, authUser: { id: number }): Promise<SecondFactorStatus> =>
+      decide(await over.user.findOne({ id: authUser.id }) ?? null)
 
   /**
    * The package's password provider, by address. Each instance makes one dummy hash with its
@@ -411,12 +415,13 @@ export function createSignIn(options: SignInOptions): SignIn {
 
   // Sign-in: a user with an authenticator app owes it. A user without a profile row gets no
   // session at all, as before: the throw comes before the session is created.
-  const signInSecondFactor = secondFactorFrom((user) => {
-    if (!user) throw new MissingProfileError()
-    return user.mfa === UserMFAStatus.CONFIGURED
-      ? SecondFactorStatus.Pending
-      : SecondFactorStatus.NotRequired
-  })
+  const signInSecondFactor = (authUser: { id: number }) =>
+    secondFactorFrom((user) => {
+      if (!user) throw new MissingProfileError()
+      return user.mfa === UserMFAStatus.CONFIGURED
+        ? SecondFactorStatus.Pending
+        : SecondFactorStatus.NotRequired
+    })(db, authUser)
   /**
    * The profile of `userId` while it waits to be deleted with two-factor on, else `null`. A sign-in
    * to it gets a session that owes the code, and only the code restores the account: the password
@@ -515,7 +520,13 @@ export function createSignIn(options: SignInOptions): SignIn {
     waitingForCode,
     isRefusal: (error) => error instanceof MissingProfileError,
     joinInvitedGroup: (tx, invitation, userId) =>
-      joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
+      joinInvitedGroup(
+        signUpMode,
+        tx.invitations,
+        (groupId) => invitationPlan!(tx, groupId),
+        invitation,
+        userId,
+      ),
     recordReferral,
   })
 
@@ -617,7 +628,13 @@ export function createSignIn(options: SignInOptions): SignIn {
     recordReferral,
     assertSignUpAllowed,
     joinInvitedGroup: (tx, invitation, userId) =>
-      joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
+      joinInvitedGroup(
+        signUpMode,
+        tx.invitations,
+        (groupId) => invitationPlan!(tx, groupId),
+        invitation,
+        userId,
+      ),
     replaceSession,
     auditRow,
     deviceOf,

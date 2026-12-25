@@ -26,8 +26,10 @@ import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
  * bot check on (docs/bot-check.md), Cloudflare's origin is allowed in `script-src` (Turnstile's
  * script) and `frame-src` (its widget); framing the site itself stays forbidden.
  *
- * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover and the images
- * in its body are `https:` addresses wherever the operator keeps them. Only operators write posts,
+ * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover is an `https:`
+ * address wherever the operator keeps it, and its body may link images elsewhere too. An image
+ * uploaded from the editor is served by the site itself (`/blog/images/`), which `'self'` already
+ * allows. Only operators write posts,
  * and an image runs no code. Only the blog's list and post pages get it ({@link isBlogPage});
  * every other page keeps `img-src 'self' data:`.
  *
