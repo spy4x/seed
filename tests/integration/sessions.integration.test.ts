@@ -198,13 +198,35 @@ Deno.test("each device is listed by name and masked address, this one marked", a
 Deno.test("a client cannot choose the address shown for its session with CF-Connecting-IP", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
-    // Traefik rewrites X-Real-IP but passes a client's CF-Connecting-IP through untouched.
+    // CF-Connecting-IP counts only when X-Real-IP, which Traefik writes, is Cloudflare's address.
     const forger: Device = { ...laptop, headers: { "cf-connecting-ip": "198.51.100.77" } }
     const signed = await signUp(app, "ada@example.com", forger)
 
     const listed = await (await app.request("/sessions", forger, { cookie: signed.cookie })).json()
 
     expect(listed.map((row: { ipHint: string }) => row.ipHint)).toEqual(["203.0.113.*"])
+    const [audit] = await sql<{ ip: string }[]>`
+      SELECT ip FROM auth_audits WHERE event_type = ${AuthAuditEventType.SIGNED_UP}`
+    expect(audit.ip).toBe("203.0.113.42")
+  })
+})
+
+Deno.test("a visitor behind Cloudflare is named by their own address in the session and audit row", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const visitor: Device = {
+      ...laptop,
+      ip: "104.16.0.1",
+      headers: { "cf-connecting-ip": "198.51.100.77" },
+    }
+    const signed = await signUp(app, "ada@example.com", visitor)
+
+    const listed = await (await app.request("/sessions", visitor, { cookie: signed.cookie })).json()
+
+    expect(listed.map((row: { ipHint: string }) => row.ipHint)).toEqual(["198.51.100.*"])
+    const audits = await sql<{ ip: string }[]>`
+      SELECT ip FROM auth_audits WHERE event_type = ${AuthAuditEventType.SIGNED_UP}`
+    expect(audits.map((row) => row.ip)).toEqual(["198.51.100.77"])
   })
 })
 

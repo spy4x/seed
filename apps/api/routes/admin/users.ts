@@ -1,7 +1,6 @@
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { validate } from "@spy4x/validation"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { type CsvColumn, csvHeaderRow, csvRow } from "@spy4x/platform/universal/csv"
 import {
   ADMIN_USERS_PAGE_SIZE,
@@ -28,6 +27,7 @@ import { PICTURE_NOT_FOUND, pictureBody } from "../pictures.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { identifierForPublicDemo } from "./demo-guard.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** What the people routes call. */
@@ -197,7 +197,7 @@ export function createAdminUsersRoutes(
       emit(
         new UserSignedOutEvent({
           userId: targetId,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
     }
@@ -206,7 +206,7 @@ export function createAdminUsersRoutes(
       emit(
         new UserProfileUpdatedEvent({
           user: profile,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
     }
