@@ -138,6 +138,20 @@ describe(`the palette's commands`, () => {
     expect(settings(false)).toEqual(on)
   })
 
+  it(`open the page that connects an app, by the words people try for it`, () => {
+    const connect = paletteCommands(context(), () => {})
+      .find((option) => option.label === `Connect an app`)
+    expect(connect?.choice).toEqual({ kind: `page`, href: `/apps/new` })
+    for (const query of [`client id`, `mcp`, `gemini`, `подключить приложение`]) {
+      expect(top(query), query).toBe(`Connect an app`)
+    }
+  })
+
+  it(`find the credentials' place in the profile by what a person wants to do`, () => {
+    const found = matchCommands(paletteCommands(context(), () => {}), `delete credentials`)[0]
+    expect(found?.id).toBe(`action-settings-api-tokens`)
+  })
+
   it(`offer Activity only while the rail shows it, and opens that group's`, () => {
     expect(labels()).not.toContain(`Activity`)
     const activity = paletteCommands(context({ activityGroupId: HOME.id }), () => {})

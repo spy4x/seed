@@ -160,6 +160,7 @@ describe("the route order", () => {
         "/tags/new",
         "/notes/new",
         "/tokens/new",
+        "/apps/new",
         "/imports/new",
         "/groups/abc/invitations/new",
       ]

@@ -993,6 +993,25 @@ export default {
   "AdminBlogUploadTokens.stay": "このページに残る",
   "AdminBlogUploadTokens.discardMessage":
     "トークンはまだ作成されておらず、入力した内容は失われます。",
+  "AdminAppCredentials.title": "アプリの認証情報",
+  "AdminAppCredentials.subtitle":
+    "ユーザーがアプリ用に作成したClient IDとClient secretです。secretが表示されることはありません。",
+  "AdminAppCredentials.loading": "アプリの認証情報を読み込んでいます",
+  "AdminAppCredentials.none": "アプリの認証情報はまだありません",
+  "AdminAppCredentials.noneHint":
+    "Client IDとClient secretを求めるアプリのために、ユーザーが自分のプロフィールで作成します。",
+  "AdminAppCredentials.pages": "アプリの認証情報のページ",
+  "AdminAppCredentials.name": "名前",
+  "AdminAppCredentials.clientId": "Client ID",
+  "AdminAppCredentials.redirect": "リダイレクト先のアドレス",
+  "AdminAppCredentials.created": "作成日",
+  "AdminAppCredentials.delete": "削除",
+  "AdminAppCredentials.deleteLabel": "{name}を削除",
+  "AdminAppCredentials.deleteTitle": "このアプリの認証情報を削除",
+  "AdminAppCredentials.deleteText":
+    "<owner>{owner}</owner>さんの<name>{name}</name>を使っているアプリは、すぐにアクセスできなくなります。元に戻せませんが、所有者は新しく作成できます。",
+  "AdminAppCredentials.deleting": "削除しています…",
+  "AdminAppCredentials.deleted": "{name}を削除しました。",
   "AdminOperatorTokens.title": "オペレーター用トークン",
   "AdminOperatorTokens.subtitle": "エージェントが管理パネルで作業するためのトークンです。",
   "AdminOperatorTokens.back": "APIトークンに戻る",
@@ -2142,6 +2161,7 @@ export default {
   "AdminSearch.on": "オン",
   "AdminSearch.off": "オフ",
   "AdminShortcuts.newPost": "新しい記事",
+  "AdminShortcuts.appCredentials": "アプリの認証情報へ移動",
   "AdminShortcuts.sharingChannels": "共有チャンネルへ移動",
   "AdminShortcuts.newUploadToken": "新しいアップロード用トークン",
   "AdminShortcuts.newOperatorToken": "新しいオペレーター用トークン",

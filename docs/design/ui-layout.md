@@ -19,7 +19,8 @@ screens were redesigned against these rules in October 2026.
    in both modes, never a one-field dialog for create and another form for edit. Notes and groups
    are the examples ([aggregates.md](../aggregates.md), step 6). An entity that is never edited
    gets a create-only page at the same kind of address: an API token at `/tokens/new`, an
-   invitation at `/groups/:groupId/invitations/new`. Creating something is never a dialog. Any
+   app's credentials at `/apps/new`, an invitation at `/groups/:groupId/invitations/new`. Creating
+   something is never a dialog. Any
    other form is closed until the person presses the button for it: a `Modal` for a short form
    (change password), or `InlineEdit` for one value. A name is two fields, so the profile edits it
    in a `Modal`.

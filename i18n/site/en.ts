@@ -151,7 +151,8 @@ export default {
   "HomeStatus.billing": "Per-member billing with trials, through Stripe",
   "HomeStatus.account":
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
-  "HomeStatus.tokens": "Personal API tokens",
+  "HomeStatus.tokens":
+    "Personal API tokens, and a way to connect AI assistants such as Claude or Gemini",
   "HomeStatus.realtime": "Realtime, the offline app and web push",
   "HomeStatus.digest":
     "A weekly e-mail digest of what changed in your groups, off until a person turns it on",

@@ -1065,6 +1065,25 @@ export default {
   "AdminBlogUploadTokens.stay": "Ficar",
   "AdminBlogUploadTokens.discardMessage":
     "O token ainda não foi criado, e o que você digitou será perdido.",
+  "AdminAppCredentials.title": "Credenciais de apps",
+  "AdminAppCredentials.subtitle":
+    "Cada Client ID e Client secret que alguém criou para um app. O secret nunca aparece.",
+  "AdminAppCredentials.loading": "Carregando credenciais de apps",
+  "AdminAppCredentials.none": "Ainda não há credenciais de apps",
+  "AdminAppCredentials.noneHint":
+    "Cada pessoa as cria no próprio perfil, para apps que pedem um Client ID e um Client secret.",
+  "AdminAppCredentials.pages": "Páginas de credenciais de apps",
+  "AdminAppCredentials.name": "Nome",
+  "AdminAppCredentials.clientId": "Client ID",
+  "AdminAppCredentials.redirect": "Endereço de redirecionamento",
+  "AdminAppCredentials.created": "Criação",
+  "AdminAppCredentials.delete": "Excluir",
+  "AdminAppCredentials.deleteLabel": "Excluir {name}",
+  "AdminAppCredentials.deleteTitle": "Excluir estas credenciais de app",
+  "AdminAppCredentials.deleteText":
+    "O app que usa <name>{name}</name>, de <owner>{owner}</owner>, perde o acesso na hora. Não dá para desfazer, mas a pessoa pode criar outras.",
+  "AdminAppCredentials.deleting": "Excluindo…",
+  "AdminAppCredentials.deleted": "{name}: credenciais excluídas.",
   "AdminOperatorTokens.title": "Tokens de operador",
   "AdminOperatorTokens.subtitle": "Tokens com que um agente trabalha no painel de administração.",
   "AdminOperatorTokens.back": "Voltar aos tokens de API",
@@ -2345,6 +2364,7 @@ export default {
   "AdminSearch.on": "Ativados",
   "AdminSearch.off": "Desativados",
   "AdminShortcuts.newPost": "Novo post",
+  "AdminShortcuts.appCredentials": "Ir para as credenciais de apps",
   "AdminShortcuts.sharingChannels": "Ir para os canais de divulgação",
   "AdminShortcuts.newUploadToken": "Novo token de envio",
   "AdminShortcuts.newOperatorToken": "Novo token de operador",

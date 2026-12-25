@@ -55,6 +55,12 @@ export const API_TOKEN_PATHS = {
   new: "/tokens/new",
 } as const
 
+/** Where a person connects an app, such as an AI assistant, to one of their groups. */
+export const APP_PATHS = {
+  /** The server's address and the form for a Client ID and secret, then both, shown once. */
+  new: "/apps/new",
+} as const
+
 /**
  * Where a file is imported into the current group (`docs/imports.md`). The addresses name no
  * kind of record, so a product's own kind takes the same pages.

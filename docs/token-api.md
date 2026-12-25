@@ -9,8 +9,8 @@ or connect to it without one, by your approval: [Connect an AI assistant](mcp.md
 
 ## Quick start
 
-1. In the app, open **Profile → API tokens** and press **New token**. Pick the group, the access
-   and how long it lasts, enter your password and press **Create token**.
+1. In the app, open **Profile → API tokens and apps** and press **New token**. Pick the group,
+   the access and how long it lasts, enter your password and press **Create token**.
 2. Copy the token. It is shown once.
 3. Find the group's id: open the group in the app. The address reads `/groups/<group-id>/…`, and
    the id is the part right after `/groups/`.
@@ -51,8 +51,8 @@ The answer is the first page of notes:
   settings, and read it from an environment variable, as the examples do.
 - Send it only in the `Authorization` header. Never put it in an address, a query string, code you
   commit, a chat or a support ticket. Nobody from the service will ask you for it.
-- If a token leaks, revoke it in **Profile → API tokens**. It stops working at once. Then create a
-  new one.
+- If a token leaks, revoke it in **Profile → API tokens and apps**. It stops working at once.
+  Then create a new one.
 
 ## Your token
 
@@ -635,8 +635,13 @@ itself. An app that connects with a person's own credentials is named as that pe
 ### Credentials for an app
 
 An app with a form for a Client ID and a Client secret connects with credentials that a person
-creates for it: a row of `app_credentials` (`libs/server/api-tokens/app-credentials.ts`). The row's
-id is the Client ID. The routes are the signed-in person's (`apps/api/routes/app-credentials.ts`):
+creates for it in **Profile → API tokens and apps → Connect an app** (`/apps/new`). That page also
+shows the server address, which is all that an app such as Claude needs. The steps for Gemini:
+[Connect an AI assistant](mcp.md#gemini).
+
+The credentials are a row of `app_credentials` (`libs/server/api-tokens/app-credentials.ts`).
+The row's id is the Client ID. The routes are the signed-in person's
+(`apps/api/routes/app-credentials.ts`):
 
 - `POST /api/app-credentials` with `{ name, redirectUri, password }` answers
   `{ credentials, secret }`. Only this answer holds the Client secret: the row keeps its SHA-256

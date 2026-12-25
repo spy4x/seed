@@ -1,9 +1,10 @@
 /**
  * An app connects to the MCP endpoint over OAuth, with nothing stubbed: the client is the MCP
- * project's own, it knows the endpoint's address alone, and it names itself with the metadata
- * document Claude Code publishes, which the API loads from claude.ai (so this needs the internet).
- * The person has used the app before, so a service worker answers their navigations: the approval
- * page has to reach the API through it, both on the way out and back from sign-in.
+ * project's own. In the first test it knows the endpoint's address alone, and it names itself with
+ * the metadata document Claude Code publishes, which the API loads from claude.ai (so that test
+ * needs the internet). There the person has used the app before, so a service worker answers their
+ * navigations: the approval page has to reach the API through it, both on the way out and back from
+ * sign-in. In the second test it signs in with the credentials a person created for it.
  */
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
@@ -13,13 +14,18 @@ import {
   UnauthorizedError,
 } from "@modelcontextprotocol/sdk/client/auth.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
-import type { OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js"
+import type {
+  OAuthClientInformationMixed,
+  OAuthTokens,
+} from "@modelcontextprotocol/sdk/shared/auth.js"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
+import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp } from "./fixtures/app.ts"
 import { CLAUDE_CODE, newAccount, password, removeAccount } from "./fixtures/approval.ts"
 
 const appBase = "http://app.localhost"
+const endpoint = `${appBase}/api/v1/mcp`
 
 /** Listens as a program on the person's computer does, for the address the approval sends back. */
 async function listen(): Promise<{ redirectUrl: string; answer: Promise<URL>; close(): void }> {
@@ -39,14 +45,13 @@ async function listen(): Promise<{ redirectUrl: string; answer: Promise<URL>; cl
 }
 
 /** What a client keeps between its steps, and the address it would open in the browser. */
-function provider(redirectUrl: string, state: string) {
+function provider(redirectUrl: string, state: string, client: OAuthClientInformationMixed) {
   const kept: { tokens?: OAuthTokens; verifier?: string; opens?: URL } = {}
   const oauth: OAuthClientProvider = {
     redirectUrl,
-    clientMetadataUrl: CLAUDE_CODE,
-    clientMetadata: { redirect_uris: [redirectUrl], token_endpoint_auth_method: "none" },
+    clientMetadata: { redirect_uris: [redirectUrl] },
     state: () => state,
-    clientInformation: () => ({ client_id: CLAUDE_CODE }),
+    clientInformation: () => client,
     tokens: () => kept.tokens,
     saveTokens: (tokens: OAuthTokens) => void (kept.tokens = tokens),
     redirectToAuthorization: (url: URL) => void (kept.opens = url),
@@ -57,18 +62,27 @@ function provider(redirectUrl: string, state: string) {
   return { kept, oauth }
 }
 
+/** Starts a connection; an app that has no access yet is refused, and `oauth` learns where to go. */
+function connect(oauth: OAuthClientProvider) {
+  const transport = new StreamableHTTPClientTransport(new URL(endpoint), { authProvider: oauth })
+  const client = new Client({ name: "e2e", version: "1.0.0" })
+  return { client, transport, connected: client.connect(transport) }
+}
+
+async function signIn(page: Page, email: string): Promise<void> {
+  await page.locator("[data-e2e=auth-form-login]").fill(email)
+  await page.locator("[data-e2e=auth-form-password]").fill(password)
+  await page.locator("[data-e2e=auth-form-submit]").click()
+}
+
 test("an app finds the server, is approved after sign-in, works on the notes, and stops when revoked", async ({ page, playwright }) => {
   const email = `e2e-connect-${uuidV7().slice(-8)}@example.com`
   const api = await playwright.request.newContext()
   const listener = await listen()
-  const endpoint = new URL(`${appBase}/api/v1/mcp`)
   const state = uuidV7()
-  const { kept, oauth } = provider(listener.redirectUrl, state)
-  const connect = () => {
-    const transport = new StreamableHTTPClientTransport(endpoint, { authProvider: oauth })
-    const client = new Client({ name: "e2e", version: "1.0.0" })
-    return { client, transport, connected: client.connect(transport) }
-  }
+  const { kept, oauth } = provider(listener.redirectUrl, state, {
+    client_id: CLAUDE_CODE,
+  })
   await removeAccount(api, appBase, email)
   try {
     await newAccount(api, appBase, email)
@@ -79,7 +93,7 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
       .toBe(true)
 
     // Without a token the endpoint refuses, and its answer alone leads the client to the page.
-    const first = connect()
+    const first = connect(oauth)
     await expect(first.connected).rejects.toThrow(UnauthorizedError)
     const approval = String(kept.opens)
     expect(approval.startsWith(`${appBase}/authorize?`), approval).toBe(true)
@@ -87,9 +101,7 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
     await page.goto(approval)
     await expect(page).toHaveURL((url) => url.pathname === "/sign-in")
     await expect(page.getByText("Sign in to continue connecting the app.")).toBeVisible()
-    await page.locator("[data-e2e=auth-form-login]").fill(email)
-    await page.locator("[data-e2e=auth-form-password]").fill(password)
-    await page.locator("[data-e2e=auth-form-submit]").click()
+    await signIn(page, email)
     await expect(page).toHaveURL(approval)
     await page.getByText("Read and write", { exact: true }).click()
     await page.locator("[data-e2e=approval-password]").fill(password)
@@ -100,7 +112,7 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
     expect(answer.searchParams.get("state")).toBe(state)
     await first.transport.finishAuth(answer.searchParams.get("code") ?? "")
 
-    const { client, connected } = connect()
+    const { client, connected } = connect(oauth)
     await connected
     const created = await client.callTool({
       name: "create_note",
@@ -124,6 +136,70 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
     expect(kept.tokens).toBeUndefined()
   } finally {
     listener.close()
+    await removeAccount(api, appBase, email, true)
+    await api.dispose()
+  }
+})
+
+test("a person creates credentials for an app, it connects with them, and deleting them ends it", async ({ page, playwright, context }) => {
+  const email = `e2e-credentials-${uuidV7().slice(-8)}@example.com`
+  const api = await playwright.request.newContext()
+  // Credentials take an https address only. Nothing answers there: the request itself has the code.
+  const redirectUrl = "https://assistant.invalid/oauth/callback"
+  const state = uuidV7()
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: appBase })
+  const copied = async (button: string) => {
+    await page.getByRole("button", { name: button }).click()
+    return page.evaluate(() => navigator.clipboard.readText())
+  }
+  await removeAccount(api, appBase, email)
+  try {
+    await newAccount(api, appBase, email)
+    await gotoApp(page, "/sign-in", page.locator("[data-e2e=auth-form-login]"))
+    await signIn(page, email)
+    await expect(page).not.toHaveURL((url) => url.pathname === "/sign-in")
+
+    await gotoApp(page, "/profile/api-tokens", page.locator("[data-e2e=api-tokens]"))
+    await page.getByRole("link", { name: "Connect an app" }).click()
+    await expect(page.locator("[data-e2e=app-new-title]")).toBeFocused()
+    expect(await copied("Copy address")).toBe(endpoint)
+    await page.locator("[data-e2e=app-name]").fill("My assistant")
+    await page.locator("[data-e2e=app-redirect]").fill(redirectUrl)
+    await page.locator("[data-e2e=app-password]").fill(password)
+    await page.locator("[data-e2e=app-create]").click()
+    const client = {
+      client_id: await copied("Copy client ID"),
+      client_secret: await copied("Copy client secret"),
+      token_endpoint_auth_method: "client_secret_post",
+    }
+    await page.locator("[data-e2e=app-done]").click()
+    await expect(page.getByRole("button", { name: "Delete My assistant" })).toBeVisible()
+    await expect(page).toHaveTitle(/^Profile/)
+
+    const { kept, oauth } = provider(redirectUrl, state, client)
+    const first = connect(oauth)
+    await expect(first.connected).rejects.toThrow(UnauthorizedError)
+    await page.goto(String(kept.opens))
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("My assistant")
+    await page.locator("[data-e2e=approval-password]").fill(password)
+    const sentBack = page.waitForRequest((request) => request.url().startsWith(redirectUrl))
+    await page.locator("[data-e2e=approval-approve]").click()
+    const answer = new URL((await sentBack).url())
+    expect(answer.searchParams.get("state")).toBe(state)
+    await first.transport.finishAuth(answer.searchParams.get("code") ?? "")
+
+    const second = connect(oauth)
+    await second.connected
+    const listed = await second.client.callTool({ name: "list_notes", arguments: {} })
+    expect(listed.isError, JSON.stringify(listed)).toBeFalsy()
+
+    await gotoApp(page, "/profile/api-tokens", page.locator("[data-e2e=api-tokens]"))
+    await page.getByRole("button", { name: "Delete My assistant" }).click()
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete credentials" }).click()
+    await expect(page.getByRole("button", { name: "Delete My assistant" })).toHaveCount(0)
+    await expect(second.client.callTool({ name: "list_notes", arguments: {} })).rejects.toThrow()
+    expect(kept.tokens).toBeUndefined()
+  } finally {
     await removeAccount(api, appBase, email, true)
     await api.dispose()
   }

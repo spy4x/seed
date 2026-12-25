@@ -82,6 +82,7 @@ import { TagEditorView } from "./views/TagEditorView.tsx"
 import { ImportNewView, ImportView } from "./views/ImportViews.tsx"
 import { ProfileView } from "./views/ProfileView.tsx"
 import { ApiTokenNewView } from "./views/ApiTokenNewView.tsx"
+import { AppNewView } from "./views/AppNewView.tsx"
 import { InvitationNewView } from "./views/InvitationNewView.tsx"
 import { AppShell, PublicFrame } from "./views/AppShell.tsx"
 import { signInRedirect } from "./views/sign-in-gate.ts"
@@ -229,6 +230,7 @@ const PAGES: {
   "/notes/new": () => <NoteEditorView key="new" />,
   "/notes/:noteId": (params) => <NoteEditorView key={params.noteId} noteId={params.noteId} />,
   "/tokens/new": () => <ApiTokenNewView />,
+  "/apps/new": () => <AppNewView />,
   "/imports/new": () => <ImportNewView />,
   "/imports/:importId": (params) => <ImportView key={params.importId} importId={params.importId} />,
   "/benchmark": () => <BenchmarkPage />,

@@ -122,6 +122,7 @@ Deno.test("an OAuth path goes to the API with /api in front, and a path that onl
     .toEqual([1, "GET /api/.well-known/oauth-protected-resource/api/v1/mcp HTTP/1.1"])
   expect(sent("/api/token")).toEqual([1, "GET /api/token HTTP/1.1"])
   expect(sent("/tokens/new")).toEqual([2, "GET /tokens/new HTTP/1.1"])
+  expect(sent("/apps/new")).toEqual([2, "GET /apps/new HTTP/1.1"])
   expect(sent("/e2e-files/token")).toEqual([3, "GET /e2e-files/token HTTP/1.1"])
 })
 

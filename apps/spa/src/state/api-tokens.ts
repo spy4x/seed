@@ -62,7 +62,7 @@ export const apiTokensHttp: ApiTokensDependencies = {
     call(apiFetch(`/api/tokens/${encodeURIComponent(tokenId)}`, { method: "DELETE" })),
 }
 
-async function call<T>(
+export async function call<T>(
   request: ReturnType<typeof apiFetch<T>>,
 ): Promise<ApiTokensResult<T>> {
   const result = await request
