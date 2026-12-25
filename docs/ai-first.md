@@ -22,8 +22,8 @@ The five rules that matter most:
    pass prints one line, and nothing passes by checking nothing.
 4. **One map, one way, one recipe.** Every doc is reachable from one map, every repeated shape has
    a recipe to copy, and every name means one thing.
-5. **Files small enough to read whole.** A ratchet stops the number of files over 800 lines from
-   growing.
+5. **Files small enough to read whole.** No source file is over 800 lines outside the
+   translations, and a ratchet stops the number of test files over it from growing.
 
 What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
 retries failed jobs; other admin actions need a person's password), and it has no guide to
@@ -43,7 +43,7 @@ person gains or loses, because nothing here may become harder for a person to re
 | One map links every doc                                        | `tests/docs-map.test.ts`               | one place to start      |
 | One way per thing, with a recipe to copy for each shape        | review: a new shape adds its recipe    | fewer patterns to learn |
 | Names are unique: two modules never share a name               | review                                 | less confusion          |
-| Files small enough to read whole                               | a ratchet on files over 800 lines      | less scrolling          |
+| Files small enough to read whole                               | no source over 800; a ratchet on tests | less scrolling          |
 | A search finds source, not copies                              | `.ignore` skips translations and locks | the same                |
 | Docs say only what is true                                     | checks on claims a command can verify  | trust in what they read |
 

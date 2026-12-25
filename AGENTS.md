@@ -120,9 +120,9 @@ it. A part marked **open** is not met yet; its issue says what is missing.
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
   agent. Both MCP servers mark it so: note text on the person's own, names and addresses on
   the operator one.
-- **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside an
-  `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file
-  lowers it.
+- **Files small enough to read whole.** No source file is over 800 lines outside an `i18n/`
+  folder, and no change adds a test file over it: `tests/file-size.test.ts` holds both, and a
+  change that splits a test file lowers its count.
 
 ## The admin panel stays in sync
 
