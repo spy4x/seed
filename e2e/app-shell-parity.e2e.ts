@@ -238,3 +238,4 @@ test.describe("one frame for the SPA and the admin", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

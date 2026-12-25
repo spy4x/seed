@@ -187,3 +187,4 @@ test.describe("signed-in devices", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

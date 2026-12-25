@@ -295,7 +295,8 @@ steps:
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
       E2E_BUILT: nginx
-      E2E_LOCAL_TIMEOUT: "1500"
+      E2E_LOCAL_TIMEOUT: "3000"
+      E2E_OFFLINE_TIMEOUT: "900"
     commands:
       - deno --version
       # Chromium resolves *.localhost itself. The requests a spec makes outside the browser ask the

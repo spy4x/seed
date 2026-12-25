@@ -225,3 +225,4 @@ test.describe("notes at /notes with a group picker", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

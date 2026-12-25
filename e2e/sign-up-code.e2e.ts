@@ -110,3 +110,4 @@ test("two sign-ups of one address: each page shows its own mail's label, the fir
     await cleanup(request, email, true)
   }
 })
+// Temporary: CI measurement, reverted by the next commit.

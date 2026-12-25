@@ -150,3 +150,4 @@ test.describe("the interface language", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

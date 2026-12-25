@@ -189,3 +189,4 @@ async function signUp(request: APIRequestContext, email: string): Promise<void> 
   })
   expect(response.ok(), await response.text()).toBe(true)
 }
+// Temporary: CI measurement, reverted by the next commit.

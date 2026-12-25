@@ -171,3 +171,4 @@ test.describe("layout of the signed-out cards and the inbox", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

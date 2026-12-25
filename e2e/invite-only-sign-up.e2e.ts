@@ -200,3 +200,4 @@ async function groupWithLink(
   expect(invited.status(), await invited.text()).toBe(201)
   return { groupId, token: ((await invited.json()) as { token: string }).token }
 }
+// Temporary: CI measurement, reverted by the next commit.

@@ -219,3 +219,4 @@ test.describe("the profile picture", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

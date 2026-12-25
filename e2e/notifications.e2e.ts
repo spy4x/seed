@@ -145,3 +145,4 @@ test.describe("notifications inbox", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

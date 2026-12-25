@@ -38,3 +38,4 @@ test("the sign-up code arrives in the language the sign-up page shows, for each 
     }
   }
 })
+// Temporary: CI measurement, reverted by the next commit.

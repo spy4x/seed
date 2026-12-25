@@ -98,3 +98,4 @@ test.describe("tags with the WebSocket module switched off", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

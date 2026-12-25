@@ -162,3 +162,4 @@ test.describe("the notes switched off", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

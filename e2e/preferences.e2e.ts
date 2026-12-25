@@ -239,3 +239,4 @@ const GERMAN_12_HOUR_FULL =
 
 /** An exact moment in German with a 12-hour clock: `17.10.2026, 05:28:00 AM MESZ`. */
 const GERMAN_12_HOUR_EXACT = /^\d{2}\.\d{2}\.\d{4}, \d{1,2}:\d{2}:\d{2}\s(AM|PM)/
+// Temporary: CI measurement, reverted by the next commit.

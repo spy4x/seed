@@ -121,3 +121,4 @@ test.describe("the admin app's blog upload tokens", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

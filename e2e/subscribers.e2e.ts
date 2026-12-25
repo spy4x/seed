@@ -51,3 +51,4 @@ test("a visitor subscribes, confirms through the mailed link and unsubscribes fr
   // The same link now finds nobody to remove.
   await gotoApp(page, unsubscribeLink, page.locator("[data-e2e=unsubscribe-not-recognised]"))
 })
+// Temporary: CI measurement, reverted by the next commit.

@@ -154,3 +154,4 @@ test.describe("the admin audit log", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

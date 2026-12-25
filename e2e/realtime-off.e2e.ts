@@ -222,3 +222,4 @@ test.describe("the app with the WebSocket module switched off", () => {
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.

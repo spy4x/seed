@@ -469,3 +469,4 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     await admin?.close()
   }
 })
+// Temporary: CI measurement, reverted by the next commit.

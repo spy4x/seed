@@ -196,3 +196,4 @@ test("a 60-character app name without spaces stays inside the card", async ({ br
     }
   })
 })
+// Temporary: CI measurement, reverted by the next commit.
