@@ -93,6 +93,8 @@ import {
   oauthProviderId,
   type PendingSignUp,
   type SignInMethodsResponse,
+  type SignInReview,
+  type SignInReviewAnswer,
   type User,
 } from "@domain/identity"
 import { safeRedirectPath } from "@spy4x/net/redirect-path"
@@ -106,10 +108,10 @@ import {
   writeSignInAudit,
   writeTakenClaims,
 } from "./oauth-audit.ts"
-import { createOAuthMethods, UnlinkOutcome } from "./oauth-methods.ts"
+import { createOAuthMethods, ReviewOutcome, UnlinkOutcome } from "./oauth-methods.ts"
 import { createPendingSignUp } from "./oauth-pending-sign-up.ts"
 
-export { UnlinkOutcome }
+export { ReviewOutcome, UnlinkOutcome }
 
 /** How long a started flow and its cookie live: the package's default, in seconds. */
 const FLOW_SECONDS = 600
@@ -302,6 +304,21 @@ export interface OAuthOperations {
   proofUntil(state: AppAuthState): Promise<Date | null>
   /** Removes provider method `keyId` of the user, with its sessions, unless it is the last way in. */
   unlink(c: Context, state: AppAuthState, keyId: number): Promise<UnlinkOutcome>
+  /**
+   * The passkeys and linked providers added up to the last password reset, a provider that is off
+   * too, or `null` when none waits for the user's review.
+   */
+  review(state: AppAuthState): Promise<SignInReview | null>
+  /**
+   * Ends the review in one transaction: `keep` leaves every way in as it is, `remove` removes
+   * everything {@link review} lists at this moment, with its sessions and their push
+   * subscriptions. The password stays; without one nothing is removed.
+   */
+  answerReview(
+    c: Context,
+    state: AppAuthState,
+    answer: SignInReviewAnswer["answer"],
+  ): Promise<ReviewOutcome>
 }
 
 /** Builds the provider sign-in over the sign-in's own parts. Without `options` every provider is off. */
@@ -552,8 +569,6 @@ export function createOAuthOperations(
     pendingSignUp: pending.pendingSignUp,
     confirmSignUp: pending.confirmSignUp,
     cancelSignUp: pending.cancelSignUp,
-    methods: accountMethods.methods,
-    proofUntil: accountMethods.proofUntil,
-    unlink: accountMethods.unlink,
+    ...accountMethods,
   }
 }

@@ -77,6 +77,12 @@ import {
   renamePasskey,
   type StoredPasskey,
 } from "@server/auth/passkeys.ts"
+import {
+  endSignInReview,
+  listReviewedKeys,
+  type ReviewedKey,
+  startSignInReview,
+} from "@server/auth/sign-in-review.ts"
 import { markOnboarding, readOnboarding } from "@server/auth/onboarding.ts"
 import { preferencesStore, recordFirstDevice } from "@server/auth/preferences.ts"
 import { readWeeklyDigest, saveWeeklyDigest } from "@server/notifications/weekly-digest.ts"
@@ -131,6 +137,24 @@ export function passkeysAccess(sql: Sql) {
     rename: (userId: number, keyId: number, name: string): Promise<string | null> =>
       renamePasskey(sql, userId, keyId, name),
   }
+}
+
+/** The review of a person's other ways in after a password reset. Built per access. */
+export function signInReviewAccess(sql: Sql) {
+  return {
+    start: (userId: number): Promise<void> => startSignInReview(sql, userId),
+    end: (userId: number): Promise<void> => endSignInReview(sql, userId),
+    list: (userId: number): Promise<ReviewedKey[]> => listReviewedKeys(sql, userId),
+  }
+}
+
+/**
+ * Takes the time of the last reset off a whole `users` row, in place, so no answer, event or cache
+ * carries it: {@link signInReviewAccess} is its only reader.
+ */
+export function withoutReviewTime<T extends User | null | undefined>(row: T): T {
+  if (row) delete (row as { signInReviewSince?: Date | null }).signInReviewSince
+  return row
 }
 
 /**
@@ -303,8 +327,9 @@ export function picturesAccess(sql: Sql, cache: RowCache<User>) {
     },
     set: async (userId: number, picture: StoredPicture | null) => {
       const result = await setUserPicture(sql, userId, picture)
-      if (result) await cache.delete(userId)
-      return result
+      if (!result) return null
+      await cache.delete(userId)
+      return { ...result, user: withoutReviewTime(result.user) }
     },
     readable: (pictureId: string, viewerId: number) => readablePicture(sql, pictureId, viewerId),
     any: (pictureId: string) => anyPicture(sql, pictureId),

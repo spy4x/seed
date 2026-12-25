@@ -123,8 +123,26 @@ export interface SignInMethod {
    * is a way in, through a sign-in code. The password is never unlinked.
    */
   canUnlink: boolean
+  /** ISO 8601: when it became a way into the account. */
+  createdAt: string
   /** The passkey's name and dates, on a passkey row only. */
   passkey?: PasskeyDetails
+}
+
+/**
+ * The other ways in a person reviews after a password reset, as `GET /api/auth/methods/review`
+ * lists them.
+ */
+export interface SignInReview {
+  /** ISO 8601: when the password was reset. */
+  resetAt: string
+  /** The passkeys and linked providers added up to then, newest first; never empty. */
+  methods: Omit<SignInMethod, "canUnlink">[]
+}
+
+/** The answer of `GET /api/auth/methods/review`: `null` when there is nothing to review. */
+export interface SignInReviewResponse {
+  review: SignInReview | null
 }
 
 /** The answer of `GET /api/auth/methods`. */

@@ -155,6 +155,9 @@ CREATE TABLE users (
     picture_type VARCHAR(20),
     -- #464: where the picture stands (`PictureState`): 1 preparing, 2 ready, 3 refused.
     picture_state SMALLINT,
+    -- #2718: when the password was last reset, until the person has reviewed the passkeys and
+    -- linked accounts added up to then. `NULL` when there is nothing to review.
+    sign_in_review_since TIMESTAMPTZ,
     CONSTRAINT users_role_check CHECK (role >= 1 AND role <= 4),
     CONSTRAINT users_mfa_check CHECK (mfa = ANY (ARRAY[1, 2, 3])),
     CONSTRAINT users_id_auth_users_fkey FOREIGN KEY (id) REFERENCES auth_users (id)

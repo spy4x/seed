@@ -205,6 +205,16 @@ export const signInMethodProofSchema = type({
 })
 export type SignInMethodProof = typeof signInMethodProofSchema.infer
 
+/**
+ * The body of `POST /api/auth/methods/review`: what the person decided about their other ways in
+ * after a password reset. The password is always asked for, whatever this session signed in with.
+ */
+export const signInReviewAnswerSchema = type({
+  answer: "'keep' | 'remove'",
+  password: authPasswordSchema.get("password"),
+})
+export type SignInReviewAnswer = typeof signInReviewAnswerSchema.infer
+
 /** Days a deleted account waits before it is removed for good. Signing in before then restores it. */
 export const ACCOUNT_DELETION_GRACE_DAYS = 7
 
