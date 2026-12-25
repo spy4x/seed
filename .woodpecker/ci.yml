@@ -313,13 +313,14 @@ steps:
 
   runtimes:
     # Starts the API, the worker and the website on Deno, Node and Bun, and checks each answers
-    # (tests/runtimes/smoke.sh, #623). The Node image gets Deno and Bun from their release zips,
-    # checked against their SHA-256. The script works in its own copy of the checkout, so it runs
-    # beside the other steps of its stage without sharing a build or vapid.json. A pull request
-    # runs it only when it changes a file the three programs read (the list below); the nightly run
-    # and a tag always run it, and a push to `main` never does. Like `stack_when`, it skips a
-    # pull request that changes only Markdown (`markdown_only`).
-    image: docker.io/library/node:26.13.0-bookworm@sha256:fa52d1669505e29b58c042875b1d65c229e0787a3610fd52869b22b68e480853
+    # (tests/runtimes/smoke.sh, #623). It runs in the image built from infra/ci/runtimes.dockerfile
+    # (published by ci-image.yml, pinned by digest), which holds Node, Deno, Bun and unzip. The
+    # script works in its own copy of the checkout, so it runs beside the other steps of its stage
+    # without sharing a build or vapid.json. A pull request runs it only when it changes a file the
+    # three programs read (the list below); the nightly run and a tag always run it, and a push to
+    # `main` never does. Like `stack_when`, it skips a pull request that changes only Markdown
+    # (`markdown_only`).
+    image: antonshubin/template-ci:runtimes-2@sha256:73596c7c9c3d722cc349fca9e42b8a5a778c6067fad8dc40e84dc1d173eeda33
     when:
       - event: pull_request
         path: &runtimes_path
@@ -356,15 +357,6 @@ steps:
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
     commands:
-      - |
-          apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
-          echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /tmp/deno.zip" | sha256sum -c -
-          unzip -q -o /tmp/deno.zip -d /usr/local/bin
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-linux-x64.zip
-          echo "bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c  /tmp/bun.zip" | sha256sum -c -
-          unzip -q -o -j /tmp/bun.zip bun-linux-x64/bun -d /usr/local/bin
-          chmod +x /usr/local/bin/deno /usr/local/bin/bun
       - deno --version && node --version && bun --version
       # smoke.sh copies the checkout with git, which refuses a repository another user owns.
       - git config --global --add safe.directory "$$PWD"

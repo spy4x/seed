@@ -409,10 +409,10 @@ it downloads none of them. For those steps, the Dockerfile is the one place that
 versions of Playwright, Deno and Lighthouse CI.
 
 `infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
-`unzip`, Deno and Bun. The step does not use it yet: until its `runtimes-<n>` tag is pinned by
-digest in `ci.yml`, the step still installs `unzip` and downloads Deno and Bun itself, so a version
-change edits the Dockerfile, the step and its copy, the `runtimes` job of
-`.github/workflows/browser.yml`. A new image pin goes into that job too.
+`unzip`, Deno and Bun. The step and its copy, the `runtimes` job of `.github/workflows/browser.yml`,
+run in it, pinned by digest, and download none of them. For both, the Dockerfile is the one place
+that holds the versions of Node, Deno and Bun: a version change edits the Dockerfile, publishes a
+new `ci-image-<n>` tag and pins its digest in the step and the job.
 
 To publish a new one, push a tag `ci-image-<n>` on a commit that is on `main`:
 
@@ -423,11 +423,11 @@ git tag ci-image-2 origin/main && git push origin ci-image-2
 `.woodpecker/ci-image.yml` builds both images with kaniko and pushes them with crane, with the same
 secrets and guard as releases, into one repository: the browser image as `<IMAGE_PREFIX>-ci:<n>`
 (here `antonshubin/template-ci:2`) and the `runtimes` image as `<IMAGE_PREFIX>-ci:runtimes-<n>`
-(`antonshubin/template-ci:runtimes-2`). It never moves `latest`. A product changes `IMAGE_PREFIX`
-at the top of `ci-image.yml`. Then pin each new tag by its digest: `<n>` in the four browser steps
-of `ci-browser.yml` and `runtimes-<n>` in the `runtimes` step of `ci.yml`
-(`image: <IMAGE_PREFIX>-ci:<n>@sha256:<digest>`; a product that changed `IMAGE_PREFIX` changes the
-name there too). The digests are on Docker Hub:
+(`antonshubin/template-ci:runtimes-2`). It never moves `latest`. A product changes `IMAGE_PREFIX` at
+the top of `ci-image.yml`. Then pin each new tag by its digest: `<n>` in the four browser steps of
+`ci-browser.yml`, `runtimes-<n>` in the `runtimes` step of `ci.yml`, and both in their copies in
+`.github/workflows/browser.yml` (`image: <IMAGE_PREFIX>-ci:<n>@sha256:<digest>`; a product that
+changed `IMAGE_PREFIX` changes the name there too). The digests are on Docker Hub:
 
 ```bash
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/2 | jq -r .digest
@@ -444,9 +444,10 @@ follows them, so also:
 - Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
   `.bun` Dockerfiles), the digest of each Postgres and Valkey image in the workflows
   (`tests/ci-images.test.ts` fails on an image without one) and the SHA-256 beside each
-  `releases/download` URL (`ci.yml`, `infra/ci/playwright.dockerfile`,
-  `.github/workflows/browser.yml`).
-- Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` (above).
+  `releases/download` URL (the `android` step of `ci.yml`, `infra/ci/playwright.dockerfile`,
+  `infra/ci/runtimes.dockerfile`).
+- Publish a new CI image and pin it in the four browser steps of `ci-browser.yml`, in the
+  `runtimes` step of `ci.yml` and in the jobs of `.github/workflows/browser.yml` (above).
 
 ## Running the steps locally
 
