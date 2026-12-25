@@ -12,8 +12,8 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/public-blog.ts`          | The website's reads: live posts only.                                                 |
 | `libs/server/blog/blog-publish-job.ts`     | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs. |
 | `libs/server/blog/blog-crosspost-job.ts`   | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)). |
-| `libs/domain/blog/sharing.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
-| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers ([below](#sharing-results)). |
+| `libs/domain/blog/sharing.ts`, `libs/domain/blog/share-jobs.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
+| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)). |
 | `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
 | `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
@@ -288,7 +288,8 @@ and `e` enters its numbers.
   The post's canonical address and the Dev.to `canonical_url` stay clean.
 - **Results are counts only:** views, reactions, comments and score, read by a job
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
-  shows, with when it was read and whether by hand; an unknown number shows as "–".
+  shows, with when it was read and whether by hand; an unknown number shows as "–". A posted
+  row's menu has "Read numbers now" to ask for new ones.
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
   show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
@@ -321,6 +322,15 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
   the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
   a host taken from the database, and only to the instance in the channel's address.
+- **Read numbers now.** A posted row of these kinds with a link has "Read numbers now" in its
+  menu. It queues a one-off `blog.share-read` job
+  (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202; asking twice while one waits
+  queues one). The job reads that copy whatever the schedule above says, but it may wait behind
+  other jobs. The reading is stored as the hourly job's (`source = 'job'`), so it counts as the
+  copy's last read: the next automatic read comes a day later, or a week for an older copy. The
+  row says "Reading numbers…" and the checklist reads itself every 5 seconds until the job is
+  done. A refused ask shows why on the row. A kind with no reader here shows why as its failed
+  read, as the next item does. Each ask writes a `blog.share_read_asked` audit row.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
@@ -661,9 +671,11 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 A signed-in person may comment on a live post; an operator reads every comment before anyone else
 does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
 opened from the blog list's "More actions" menu) are built, and the website's post page shows
-the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, no
-section when there is none, and the page still renders when the comments API fails). The reader's
-form comes next ([#2028](https://github.com/spy4x/seed/issues/2028)).
+the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, and the
+page still renders when the comments API fails) and always a "Write a comment" link. The website
+has no session, so the link opens the app's page `/blog/:slug/comment`
+(`apps/spa/src/views/BlogCommentView.tsx`), which sends a signed-out reader to sign in and back.
+After Send it says that the comment waits for approval, never that it is published.
 
 - **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
   `pending`, and only `approved` comments are ever answered publicly.

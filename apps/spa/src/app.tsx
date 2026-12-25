@@ -82,6 +82,7 @@ import { TagEditorView } from "./views/TagEditorView.tsx"
 import { ImportNewView, ImportView } from "./views/ImportViews.tsx"
 import { ProfileView } from "./views/ProfileView.tsx"
 import { ApiTokenNewView } from "./views/ApiTokenNewView.tsx"
+import { BlogCommentView } from "./views/BlogCommentView.tsx"
 import { AppNewView } from "./views/AppNewView.tsx"
 import { InvitationNewView } from "./views/InvitationNewView.tsx"
 import { AppShell, PublicFrame } from "./views/AppShell.tsx"
@@ -229,6 +230,7 @@ const PAGES: {
   "/notes": () => <NotesView />,
   "/notes/new": () => <NoteEditorView key="new" />,
   "/notes/:noteId": (params) => <NoteEditorView key={params.noteId} noteId={params.noteId} />,
+  "/blog/:slug/comment": (params) => <BlogCommentView key={params.slug} slug={params.slug} />,
   "/tokens/new": () => <ApiTokenNewView />,
   "/apps/new": () => <AppNewView />,
   "/imports/new": () => <ImportNewView />,

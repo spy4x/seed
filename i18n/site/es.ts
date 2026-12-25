@@ -232,7 +232,7 @@ export default {
   "HomeFeatures.websiteTitle": "Sitio web público",
   "HomeFeatures.websiteLink": "Qué incluye el sitio web",
   "HomeFeatures.websiteText":
-    "Este sitio es el ejemplo: página de inicio, precios, páginas legales y un boletín, en nueve idiomas.",
+    "Este sitio es el ejemplo: página de inicio, precios, páginas legales, un blog con comentarios que apruebas antes de que aparezcan y un boletín, en nueve idiomas.",
   "HomeFeatures.all": "Todas las funciones, con capturas y estado",
   "HomeServer.text":
     "Docker Compose arranca la API, el worker, la aplicación web, Postgres, Valkey y Traefik con certificados automáticos. Las métricas y los logs van a VictoriaMetrics y VictoriaLogs con Grafana encima, y un contenedor de copias de seguridad guarda cada día una copia cifrada de la base de datos. Nada se cobra por petición, así que un pico de tráfico no te cuesta nada extra.",
@@ -713,7 +713,7 @@ export default {
   "FeatureWebsite.fact3":
     "Un boletín con doble confirmación, baja con un clic y correos en el idioma de quien los lee",
   "FeatureWebsite.fact4":
-    "Un blog que se escribe en el panel de administración, con entradas en cada idioma y sus traducciones, temas, figuras interactivas que el lector puede probar, un feed RSS, datos estructurados de artículo, enlaces antiguos que redirigen cuando cambia la URL de una entrada, portadas en las listas, una copia opcional en Dev.to que señala la entrada como original, publicaciones automáticas en Telegram, Mastodon, Bluesky, Hashnode y LinkedIn, y un aviso a IndexNow, desactivado hasta que configures su clave, para que Bing y otros buscadores sepan al instante de una entrada nueva o cambiada",
+    "Un blog que se escribe en el panel de administración, con entradas en cada idioma y sus traducciones, temas, figuras interactivas que el lector puede probar, comentarios que un operador aprueba antes de que aparezcan bajo las entradas, un feed RSS, datos estructurados de artículo, enlaces antiguos que redirigen cuando cambia la URL de una entrada, portadas en las listas, una copia opcional en Dev.to que señala la entrada como original, publicaciones automáticas en Telegram, Mastodon, Bluesky, Hashnode y LinkedIn, y un aviso a IndexNow, desactivado hasta que configures su clave, para que Bing y otros buscadores sepan al instante de una entrada nueva o cambiada",
   "FeatureWebsite.fact5":
     "Enlaces de contacto configurados en el panel de administración, mostrados en el pie de página y en los datos estructurados",
   "FeatureWebsite.fact6":
@@ -836,7 +836,7 @@ export default {
   "AdminTour.newsletterText": "Quién está suscrito y qué se envió. Exporta la lista en CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente.",
+    "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente. Los comentarios de los lectores esperan tu aprobación.",
   "AdminTour.contactLinks": "Enlaces de contacto",
   "AdminTour.contactLinksText": "Dónde te contactan, en el pie del sitio, sin desplegar.",
   "AdminTour.feedback": "Comentarios",
@@ -1108,6 +1108,7 @@ export default {
   "Blog.morePosts": "Más entradas",
   "Blog.comments": "Comentarios",
   "Blog.commentByNobody": "Un lector",
+  "Blog.writeComment": "Escribir un comentario",
   "Blog.breadcrumb": "Ruta de navegación",
   "PostFigure.noScript":
     "Se muestra con las cifras de la entrada. Activa JavaScript para probar las tuyas.",

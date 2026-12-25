@@ -769,6 +769,8 @@ export default {
   "AdminBlogSharing.postNow": "مشاركة الآن",
   "AdminBlogSharing.posting": "جارٍ المشاركة…",
   "AdminBlogSharing.postingAgain": "جارٍ المشاركة مرة أخرى",
+  "AdminBlogSharing.readNow": "قراءة الأرقام الآن",
+  "AdminBlogSharing.reading": "جارٍ قراءة الأرقام…",
   "AdminBlogSharing.autoFailed":
     "تعذّرت المشاركة: {reason}. حاول مرة أخرى، أو شاركها بنفسك وعلّمها كمُشارَكة.",
   "AdminBlogSharing.autoNoKey":

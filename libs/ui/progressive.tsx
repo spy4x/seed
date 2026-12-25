@@ -45,6 +45,12 @@ export const TAG_PATHS = {
   tag: (tagId: string) => `/tags/${tagId}`,
 } as const
 
+/** Where a blog post is commented on. The post itself is on the website. */
+export const BLOG_PATHS = {
+  /** The form that writes one comment under the post at `slug`. */
+  comment: (slug: string) => `/blog/${encodeURIComponent(slug)}/comment`,
+} as const
+
 /**
  * Where an API token is made. A token is never edited, so there is no list or token page: the
  * tokens are listed on the profile. The address is not under `/api`: the proxy sends every path
