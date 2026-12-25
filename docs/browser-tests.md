@@ -77,8 +77,9 @@ deno task screens /groups/:group/billing --state gift  # a group an operator gav
 deno task screens /groups/:group --state member        # a group the account is an editor of
 ```
 
-- `review`: a post with a long cut and its long review, to look at the video page's transcript with
-  `deno task screens /blog/:post/video --admin --state review`; `:post` is its id.
+- `review`: a post with a long cut and its long review, with a Short and suggested titles, to look at
+  the video page's transcript with `deno task screens /blog/:post/video --admin --state review`;
+  `:post` is its id.
 - `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
