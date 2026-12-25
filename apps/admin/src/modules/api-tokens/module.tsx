@@ -394,7 +394,11 @@ export const apiTokensModule: AdminModule = {
   nav: { name: `AdminNav.apiTokens`, href: ADMIN_API_TOKENS_PATH, Icon: IconKey },
   routes: [
     { path: ADMIN_API_TOKENS_PATH, View: ApiTokensView },
-    { path: ADMIN_APP_CREDENTIALS_PATH, View: AppCredentialsView },
+    {
+      path: ADMIN_APP_CREDENTIALS_PATH,
+      title: `AdminAppCredentials.title`,
+      View: AppCredentialsView,
+    },
     { path: ADMIN_BLOG_UPLOAD_TOKENS_PATH, View: UploadTokensView },
     { path: ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH, View: UploadTokenNewView },
     { path: ADMIN_OPERATOR_TOKENS_PATH, View: OperatorTokensView },
