@@ -11,6 +11,7 @@ import { Input } from "@spy4x/preact-ui/input"
 import {
   type AdminBlogShareRow,
   type AdminBlogVisits,
+  BLOG_READ_KINDS,
   BLOG_RESULT_FIELDS,
   BLOG_SHARE_URL_MAX_LENGTH,
   blogChannelHref,
@@ -56,7 +57,7 @@ export interface AutoPostContext {
 
 /** One channel's row: its name, address and status menu, then what its state asks for. */
 export function ShareRow(
-  { row, visits, pending, error, copy, onChange, onDialog, auto }: {
+  { row, visits, pending, error, copy, onChange, onDialog, onReadNow, auto }: {
     row: AdminBlogShareRow
     visits: AdminBlogVisits
     pending: string | null
@@ -64,6 +65,8 @@ export function ShareRow(
     copy?: CopyPort
     onChange: (change: BlogShareChange) => void
     onDialog: (dialog: SharingDialog) => void
+    /** Asks for this copy's numbers now. */
+    onReadNow: (channelId: string) => void
     auto: AutoPostContext
   },
 ): JSX.Element {
@@ -172,6 +175,15 @@ export function ShareRow(
                       >
                         {t.t(`AdminBlogSharing.enterResults`)}
                       </DropdownItem>
+                      {BLOG_READ_KINDS.has(channel.kind) && share.url !== null && (
+                        <DropdownItem
+                          disabled={busy || row.reading}
+                          dataE2E="blog-share-read-now"
+                          onClick={() => onReadNow(channel.id)}
+                        >
+                          {t.t(`AdminBlogSharing.readNow`)}
+                        </DropdownItem>
+                      )}
                     </>
                   )}
                 </>
@@ -272,6 +284,12 @@ export function ShareRow(
           error={error}
           onPost={(url) => onChange({ channelIds: ids, status: `posted`, url })}
         />
+      )}
+
+      {error !== null && state !== `todo` && state !== `suggested` && (
+        <p class="text-sm text-danger wrap-anywhere" role="alert" data-e2e="blog-share-error">
+          {error}
+        </p>
       )}
 
       {state === `posted` && share?.status === `posted` && <Results row={row} visits={visits} />}
@@ -497,7 +515,14 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
           </div>
         )}
       </dl>
-      {readError === null
+      {row.reading
+        ? (
+          <p class="flex items-center gap-2 text-xs text-muted" data-e2e="blog-share-reading">
+            <IconSpinner class="size-4 shrink-0 motion-reduce:animate-none" aria-hidden="true" />
+            {t.t(`AdminBlogSharing.reading`)}
+          </p>
+        )
+        : readError === null
         ? (
           <p class="text-xs text-muted">
             {result

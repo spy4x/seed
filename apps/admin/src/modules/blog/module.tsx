@@ -310,6 +310,7 @@ function BlogSharingView(
       resultsError={page.resultsError}
       onResults={(channelId, counts) => void state.enterResults(channelId, counts)}
       onRetryPost={(channelId) => void state.retryPost(channelId)}
+      onReadNow={(channelId) => void state.readNow(channelId)}
       announcement={page.announcement}
       navigate={context.navigate}
     />

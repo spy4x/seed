@@ -376,9 +376,36 @@ export function createSharingState(
       return result.ok
     },
 
-    /** Whether a row of the open checklist waits for its automatic post, so the page reads again. */
+    /**
+     * Asks for one copy's numbers now and reads the checklist again, so the row shows "Reading
+     * numbers…". A polite announcement says so. A refusal shows on that row.
+     */
+    async readNow(channelId: string): Promise<boolean> {
+      const open = sharing.value
+      const postId = open.postId
+      if (postId === null || open.pending !== null) return false
+      const rowErrors = { ...open.rowErrors }
+      delete rowErrors[channelId]
+      sharing.value = { ...open, pending: channelId, rowErrors }
+      const result = await request(`${API}/posts/${postId}/shares/${channelId}/read`, post({}))
+      if (sharing.value.postId !== postId) return false
+      if (result.ok) await state.loadSharing(postId)
+      sharing.value = {
+        ...sharing.value,
+        pending: null,
+        ...(result.ok
+          ? { announcement: adminText().t(`AdminBlogSharing.reading`) }
+          : { rowErrors: { ...sharing.value.rowErrors, [channelId]: result.error.message } }),
+      }
+      return result.ok
+    },
+
+    /**
+     * Whether a row of the open checklist waits for its automatic post or its numbers, so the page
+     * reads again.
+     */
     posting(): boolean {
-      return sharing.value.data?.rows.some((row) => row.posting) ?? false
+      return sharing.value.data?.rows.some((row) => row.posting || row.reading) ?? false
     },
 
     /** Saves the numbers typed for one channel's copy. */

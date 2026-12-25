@@ -166,6 +166,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "この記事はすでに公開されています。",
   "Reason.NOT_AUTOMATIC":
     "このチャンネルは自動で投稿しません。先に「自動で投稿する」をオンにしてください。",
+  "Reason.NOT_READABLE": "このチャンネルの数値は読み取れません。",
   "Reason.NOT_PUBLISHED": "まだ公開されていません。",
   "Reason.NOT_SCHEDULED": "この記事は予約されていません。",
   "Reason.NO_SUBSCRIPTION": "このグループにはサブスクリプションがありません。",

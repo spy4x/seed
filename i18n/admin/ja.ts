@@ -709,6 +709,8 @@ export default {
   "AdminBlogSharing.postNow": "今すぐ投稿",
   "AdminBlogSharing.posting": "投稿中…",
   "AdminBlogSharing.postingAgain": "もう一度投稿しています",
+  "AdminBlogSharing.readNow": "今すぐ数値を読み取る",
+  "AdminBlogSharing.reading": "数値を読み取っています…",
   "AdminBlogSharing.autoFailed":
     "投稿できませんでした：{reason}。もう一度お試しいただくか、手動で投稿して投稿済みにしてください。",
   "AdminBlogSharing.autoNoKey":
