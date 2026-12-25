@@ -1,5 +1,6 @@
 import type { NoteHandlerDependencies } from "../features/notes/handlers.ts"
 import type { NoteWidgetHandlerDependencies } from "../features/notes/widgets.ts"
+import { memberRole } from "@server/groups/member-role.ts"
 import { db } from "../services/db.ts"
 
 /**
@@ -9,7 +10,7 @@ import { db } from "../services/db.ts"
 export const noteDependencies: NoteHandlerDependencies = {
   notes: db.note,
   groups: {
-    roleOf: async (groupId, userId) => (await db.group.getForMember(groupId, userId))?.role ?? null,
+    roleOf: memberRole(db.group),
   },
 }
 
