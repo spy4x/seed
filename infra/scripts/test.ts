@@ -201,7 +201,7 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write=tests`, `--allow-run=git,deno`, `--allow-env=PATH`],
     paths: [`infra/scripts/deploy-lock.test.ts`],
   },
-  // Plans the GitHub browser jobs in a git repository of its own in a temp folder, and runs the
+  // Plans the GitHub jobs in a git repository of its own in a temp folder, and runs the
   // script of the workflow's required check.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],

@@ -105,7 +105,7 @@ A merge needs the pull-request check, so that check runs a smoke set when the pu
 a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`). The whole suite runs
 nightly on `main`. Every step of the
 pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own repository, a pull request's
-`browser` and `e2e-smoke` run [on GitHub](woodpecker-ci-setup.md#the-browser-steps-on-github).
+`browser` and `e2e-smoke` run [on GitHub](woodpecker-ci-setup.md#pull-request-steps-on-github).
 
 | When                    | Step         | Specs                                                    |
 | ----------------------- | ------------ | -------------------------------------------------------- |
