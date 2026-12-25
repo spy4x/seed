@@ -309,6 +309,8 @@ deno task operator:create <address>
   [step 3](products.md#start-a-product) says.
 - **Keep** `AGENTS.md`, and write the product's own rules in a section of their own at its end, so
   each sync still brings Seed's changes to the rest of the file.
+- **Edit or delete** `.claude/skills/recapture-shots`, the skill for Seed's own pictures, as
+  [Seed's agent skills](products.md#seeds-agent-skills) says. Keep the other skills.
 
 ## Next
 

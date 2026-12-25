@@ -85,6 +85,12 @@ says what is missing. Do not copy the gap into a new screen.
   dialog's hotkey from inside the dialog: happy-dom does not match `dialog:modal`, so a test from
   outside can pass while a browser behaves differently.
 
+## Agent skills
+
+Common jobs have a skill in `.claude/skills/<name>/SKILL.md`: `add-aggregate`, `add-admin-module`,
+`take-seed-updates` and `deploy`. An agent whose tool does not load that folder reads the matching
+one as plain Markdown before the job.
+
 ## Adding a feature
 
 A new product aggregate copies the notes aggregate, file by file:
