@@ -1895,7 +1895,7 @@ export default {
   "ProfileView.emailVerified": "Почта подтверждена",
   "ProfileView.emailVerifiedBody": "Ваш адрес подтверждён.",
   "ProfileView.tokenRevoked": "Токен отозван",
-  "ProfileView.tokenRevokedBody": "Этот токен больше не работает.",
+  "ProfileView.tokenRevokedBody": "«{name}» больше не работает.",
   "ProfileView.appRevoked": "Доступ отозван",
   "ProfileView.appRevokedBody": "{app} больше не может работать с вашей группой.",
   "ProfileView.credentialsDeleted": "Учётные данные удалены",
@@ -2304,6 +2304,7 @@ export default {
   "ApiTokens.emptyTitle": "Доступ пока никому не выдан",
   "ApiTokens.emptyText":
     "Создайте токен для скрипта или подключите приложение, например Claude или Gemini. И токен, и приложение работают только в одной группе.",
+  "ApiTokens.revokeFailed": "Не удалось отозвать «{name}». {reason}",
   "ApiTokens.revokeNamed": "Отозвать <name>{name}</name>",
   "ApiTokens.appBadge": "Приложение",
   "ApiTokens.selfNamed": "Называет себя «<name>{selfName}</name>»",

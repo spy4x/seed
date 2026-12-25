@@ -530,18 +530,19 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         // While the groups are read the opener shows: the create page says when there is none.
         canCreate: groups.length > 0 || groupsStore.loading.value,
         error: tokens.errors.value.list,
-        revokingId: tokens.revokingId.value,
+        revokingIds: tokens.revokingIds.value,
+        revokeFailures: tokens.revokeFailures.value,
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
         onRevoke: (id) => {
           const token = tokens.tokens.value?.find((one) => one.id === id)
           void tokens.revoke(id).then((revoked) => {
-            if (revoked) {
+            if (token && revoked) {
               toasts.success({
-                title: t.t(token?.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
-                body: token?.app
+                title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
+                body: token.app
                   ? t.t(`ProfileView.appRevokedBody`, { app: token.name })
-                  : t.t(`ProfileView.tokenRevokedBody`),
+                  : t.t(`ProfileView.tokenRevokedBody`, { name: token.name }),
                 dataE2E: `api-token-revoked`,
               })
             }

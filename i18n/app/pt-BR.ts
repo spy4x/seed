@@ -1809,7 +1809,7 @@ export default {
   "ProfileView.emailVerified": "E-mail confirmado",
   "ProfileView.emailVerifiedBody": "Seu e-mail foi confirmado.",
   "ProfileView.tokenRevoked": "Token revogado",
-  "ProfileView.tokenRevokedBody": "Esse token não funciona mais.",
+  "ProfileView.tokenRevokedBody": "“{name}” não funciona mais.",
   "ProfileView.appRevoked": "Acesso revogado",
   "ProfileView.appRevokedBody": "{app} não pode mais usar seu grupo.",
   "ProfileView.credentialsDeleted": "Credenciais excluídas",
@@ -2199,6 +2199,7 @@ export default {
   "ApiTokens.emptyTitle": "Nada tem acesso ainda",
   "ApiTokens.emptyText":
     "Crie um token para um script ou conecte um app como o Claude ou o Gemini. Cada um funciona em um grupo.",
+  "ApiTokens.revokeFailed": "Não foi possível revogar “{name}”. {reason}",
   "ApiTokens.revokeNamed": "Revogar <name>{name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Apresenta-se como “<name>{selfName}</name>”",

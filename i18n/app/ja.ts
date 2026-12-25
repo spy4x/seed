@@ -1619,7 +1619,7 @@ export default {
   "ProfileView.emailVerified": "メールアドレスを確認しました",
   "ProfileView.emailVerifiedBody": "メールアドレスの確認が完了しました。",
   "ProfileView.tokenRevoked": "トークンを取り消しました",
-  "ProfileView.tokenRevokedBody": "そのトークンはもう使えません。",
+  "ProfileView.tokenRevokedBody": "「{name}」はもう使えません。",
   "ProfileView.appRevoked": "アクセスを取り消しました",
   "ProfileView.appRevokedBody": "{app}はあなたのグループを使えなくなりました。",
   "ProfileView.credentialsDeleted": "認証情報を削除しました",
@@ -1976,6 +1976,7 @@ export default {
   "ApiTokens.emptyTitle": "アクセスを許可したものはまだありません",
   "ApiTokens.emptyText":
     "スクリプト用にトークンを作成するか、ClaudeやGeminiなどのアプリを接続します。どちらも1つのグループで動作します。",
+  "ApiTokens.revokeFailed": "「{name}」を取り消せませんでした。{reason}",
   "ApiTokens.revokeNamed": "<name>{name}</name>を取り消す",
   "ApiTokens.appBadge": "アプリ",
   "ApiTokens.selfNamed": "「<name>{selfName}</name>」と名乗っています",

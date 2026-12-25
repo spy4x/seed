@@ -1671,7 +1671,7 @@ export default {
   "ProfileView.emailVerified": "Email verified",
   "ProfileView.emailVerifiedBody": "Your email is verified.",
   "ProfileView.tokenRevoked": "Token revoked",
-  "ProfileView.tokenRevokedBody": "That token no longer works.",
+  "ProfileView.tokenRevokedBody": "“{name}” no longer works.",
   "ProfileView.appRevoked": "Access revoked",
   "ProfileView.appRevokedBody": "{app} can no longer use your group.",
   "ProfileView.credentialsDeleted": "Credentials deleted",
@@ -2037,6 +2037,7 @@ export default {
   "ApiTokens.emptyTitle": "Nothing has access yet",
   "ApiTokens.emptyText":
     "Create a token for a script, or connect an app such as Claude or Gemini. Each works in one group.",
+  "ApiTokens.revokeFailed": "Could not revoke “{name}”. {reason}",
   "ApiTokens.revokeNamed": "Revoke <name>{name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Calls itself “<name>{selfName}</name>”",

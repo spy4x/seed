@@ -1769,7 +1769,7 @@ export default {
   "ProfileView.emailVerified": "E-Mail-Adresse bestätigt",
   "ProfileView.emailVerifiedBody": "Deine E-Mail-Adresse ist bestätigt.",
   "ProfileView.tokenRevoked": "Token widerrufen",
-  "ProfileView.tokenRevokedBody": "Dieses Token funktioniert nicht mehr.",
+  "ProfileView.tokenRevokedBody": "„{name}“ funktioniert nicht mehr.",
   "ProfileView.appRevoked": "Zugriff widerrufen",
   "ProfileView.appRevokedBody": "{app} kann deine Gruppe nicht mehr nutzen.",
   "ProfileView.credentialsDeleted": "Zugangsdaten gelöscht",
@@ -2152,6 +2152,7 @@ export default {
   "ApiTokens.emptyTitle": "Noch hat nichts Zugriff",
   "ApiTokens.emptyText":
     "Erstelle ein Token für ein Skript oder verbinde eine App wie Claude oder Gemini. Jedes davon arbeitet in einer Gruppe.",
+  "ApiTokens.revokeFailed": "„{name}“ konnte nicht widerrufen werden. {reason}",
   "ApiTokens.revokeNamed": "Widerrufen<name>: {name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Nennt sich „<name>{selfName}</name>“",

@@ -131,12 +131,18 @@ function tokensProps(calls: unknown[][], props: Partial<ApiTokensProps> = {}): A
     },
     canCreate: true,
     error: null,
-    revokingId: null,
+    revokingIds: new Set(),
+    revokeFailures: [],
     onRevoke: (id) => void calls.push(["revoke", id]),
     navigate: (to) => void calls.push(["navigate", to]),
     ...props,
   }
 }
+
+const focused = () => document.activeElement?.getAttribute("data-e2e")
+
+/** Draws the section with `props`; a second call changes them in place. */
+const section = (props: Partial<ApiTokensProps>) => mount(<ApiTokens {...tokensProps([], props)} />)
 
 describe("ApiTokens", () => {
   it("shows each token's group, access, expiry and last use, never a secret", async () => {
@@ -266,24 +272,70 @@ describe("ApiTokens", () => {
   })
 
   it("moves focus to the next row's Revoke, and to Connect an app after the last", async () => {
-    const focused = () => document.activeElement?.getAttribute("data-e2e")
-    const section = (props: Partial<ApiTokensProps>) =>
-      mount(<ApiTokens {...tokensProps([], props)} />)
     await section({ tokens: [writer, app, reader] })
     find(`[data-e2e=api-token-revoke-${app.id}]`).focus()
-    await section({ tokens: [writer, app, reader], revokingId: app.id })
+    await section({ tokens: [writer, app, reader], revokingIds: new Set([app.id]) })
     await section({ tokens: [writer, reader] })
     expect(focused()).toBe(`api-token-revoke-${reader.id}`)
 
-    await section({ tokens: [reader], revokingId: reader.id })
+    await section({ tokens: [writer] })
+    expect(focused()).toBe(`api-token-revoke-${writer.id}`)
     await section({ tokens: [] })
     expect(focused()).toBe("app-connect-open")
   })
 
-  it("shows a failed revoke above the list", async () => {
-    await mount(<ApiTokens {...tokensProps([], { error: "Could not revoke." })} />)
+  it("moves focus past a row still being revoked to a live one, and to Connect an app when none is live", async () => {
+    await section({ tokens: [writer, app, reader] })
+    find(`[data-e2e=api-token-revoke-${app.id}]`).focus()
+    await section({
+      tokens: [writer, app, reader],
+      revokingIds: new Set([app.id, reader.id]),
+    })
+    await section({ tokens: [writer, reader], revokingIds: new Set([reader.id]) })
+    expect(focused()).toBe(`api-token-revoke-${writer.id}`)
 
-    expect(find("[data-e2e=api-tokens]").textContent).toContain("Could not revoke.")
+    await section({ tokens: [reader], revokingIds: new Set([reader.id]) })
+    expect(focused()).toBe("app-connect-open")
+  })
+
+  it("leaves focus on a busy row's Revoke when another row goes", async () => {
+    await section({ tokens: [writer, app], revokingIds: new Set([writer.id, app.id]) })
+    find(`[data-e2e=api-token-revoke-${app.id}]`).focus()
+    await section({ tokens: [app], revokingIds: new Set([app.id]) })
+    expect(focused()).toBe(`api-token-revoke-${app.id}`)
+  })
+
+  it("shows only the revoked row's button busy, still named, and ignores a press on it", async () => {
+    await section({ tokens: [writer, app], revokingIds: new Set([app.id]) })
+    const button = (token: ApiToken) => find(`[data-e2e=api-token-revoke-${token.id}]`)
+    expect(button(app).getAttribute("aria-busy")).toBe("true")
+    expect(button(app).textContent).toBe("Revoke assistant.example.org")
+    expect(button(writer).getAttribute("aria-busy")).toBeNull()
+
+    await click(`[data-e2e=api-token-revoke-${app.id}]`)
+    expect(document.querySelector("[data-e2e=api-token-revoke-confirm]")).toBeNull()
+    await click(`[data-e2e=api-token-revoke-${writer.id}]`)
+    find("[data-e2e=api-token-revoke-confirm]")
+  })
+
+  it("shows each failed revoke above the list by the name of its app, and the same reason once", async () => {
+    const message = { text: "Can't reach the server." }
+    await section({
+      error: message,
+      revokeFailures: [
+        { id: app.id, name: app.name, message },
+        { id: writer.id, name: writer.name, message: { text: "Not now." } },
+      ],
+    })
+
+    const alerts = Array.from(
+      document.querySelectorAll("[data-e2e=api-tokens] [role=alert]"),
+      (alert) => alert.textContent,
+    )
+    expect(alerts).toEqual([
+      "Could not revoke “assistant.example.org”. Can't reach the server.",
+      "Could not revoke “Backup script”. Not now.",
+    ])
   })
 
   it("says why a first read failed instead of loading for ever, and loads while there is no error", async () => {

@@ -1476,7 +1476,7 @@ export default {
   "ProfileView.emailVerified": "邮箱已验证",
   "ProfileView.emailVerifiedBody": "你的邮箱已通过验证。",
   "ProfileView.tokenRevoked": "令牌已撤销",
-  "ProfileView.tokenRevokedBody": "那个令牌已失效。",
+  "ProfileView.tokenRevokedBody": "“{name}”已失效。",
   "ProfileView.appRevoked": "访问权限已撤销",
   "ProfileView.appRevokedBody": "{app} 无法再使用你的群组。",
   "ProfileView.credentialsDeleted": "凭据已删除",
@@ -1810,6 +1810,7 @@ export default {
   "ApiTokens.emptyTitle": "尚未授予任何访问权限",
   "ApiTokens.emptyText":
     "为脚本创建令牌，或连接 Claude、Gemini 等应用。每一个都只在一个群组中使用。",
+  "ApiTokens.revokeFailed": "无法撤销“{name}”。{reason}",
   "ApiTokens.revokeNamed": "撤销<name>{name}</name>",
   "ApiTokens.appBadge": "应用",
   "ApiTokens.selfNamed": "自称“<name>{selfName}</name>”",

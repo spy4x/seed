@@ -71,6 +71,7 @@ ApiTokens.revoke	87e6d00bbf53ec5a
 ApiTokens.revokeApp	ab292ddb87d6ffac
 ApiTokens.revokeAppMessage	09229635d63f3d81
 ApiTokens.revokeAppTitle	bed91d893cf6dd25
+ApiTokens.revokeFailed	d9af391879b457ab
 ApiTokens.revokeMessage	75262363baf4b270
 ApiTokens.revokeNamed	ab8568a2bbd25744
 ApiTokens.revokeTitle	164842b2611fd646
@@ -1597,7 +1598,7 @@ ProfileView.switchedMoved	886f9ac87cf5a5ca
 ProfileView.telegramLinked	1865afc0450dac73
 ProfileView.telegramLinkedBody	231ddace2e8fcdcf
 ProfileView.tokenRevoked	cd7e9dbe5eec7bd9
-ProfileView.tokenRevokedBody	4bc8708c7be6f526
+ProfileView.tokenRevokedBody	46cda67eb750c132
 ProfileView.tokensRevoked	a2b5fb8c5e3a6661
 ProfileView.unlinked	4d340d33ccc770e5
 ProfileView.unlinkedBody	30e4c508d78dc127

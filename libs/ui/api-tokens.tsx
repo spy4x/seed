@@ -12,13 +12,20 @@ import { type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { API_TOKEN_PATHS, APP_PATHS, type Navigate } from "./progressive.tsx"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
-import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
+import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { AppCredentialsGroup, type AppCredentialsProps } from "./app-credentials.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
+
+/** A revoke that failed: the row's id and name, and why. */
+export interface RevokeFailure {
+  id: string
+  name: string
+  message: Message
+}
 
 export interface ApiTokensProps {
   /** Live tokens, newest first; `null` while the list is not known yet. */
@@ -31,12 +38,14 @@ export interface ApiTokensProps {
    */
   canCreate: boolean
   /**
-   * Why the list could not be read or a revoke failed; shown above the list. One of
+   * Why the list could not be read; shown above the list. One of
    * {@link API_TOKEN_MESSAGES}, or the API's own message.
    */
   error: Message | null
-  /** The token or app being revoked, else `null`. */
-  revokingId: string | null
+  /** The tokens and apps being revoked: their own Revoke is busy, the others stay usable. */
+  revokingIds: ReadonlySet<string>
+  /** The revokes that failed, each shown above the list by its row's name. */
+  revokeFailures: readonly RevokeFailure[]
   /**
    * When the list was taken from the server, in epoch milliseconds, while it is the copy saved on
    * this device (the server is unreachable). The screen then says how old the list is. Leave it
@@ -98,20 +107,33 @@ export function ApiDocsLink(
 /**
  * "API tokens and apps" on the profile: each live token and approved app with its group, access,
  * expiry and last use, and "Revoke", which asks first, then the Client IDs created for apps. After a
- * revoke focus moves to the next row's Revoke, or to "Connect an app" when none is left, which opens
+ * revoke focus moves to the next row's Revoke that is not busy, else to "Connect an app", which opens
  * `/apps/new`. "New token" opens `/tokens/new`; each shows a new secret once.
  */
 export function ApiTokens(props: ApiTokensProps): JSX.Element {
-  const { tokens, credentials, canCreate, error, revokingId, navigate, docsHref } = props
+  const { tokens, credentials, canCreate, error, revokingIds, navigate, docsHref } = props
   const [asking, setAsking] = useState<ApiToken | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLElement | null>(null)
   const connectApp = () => box.current?.querySelector<HTMLElement>(`[data-e2e=app-connect-open]`)
-  useFocusAfterRemoval(list, tokens?.map((token) => token.id) ?? null, revokingId, {
-    fallback: connectApp,
+  // Each row's Revoke as the last render left it, so a row that goes is known by its place. Several
+  // revokes may run at once, which `useFocusAfterRemoval` cannot follow: it waits for one id.
+  const revokes = Array.from(list.current?.querySelectorAll(`button`) ?? [])
+  const focused = revokes.findIndex((button) => button.ownerDocument.activeElement === button)
+  useFocusFallback(list, () => {
+    const live = [...revokes.slice(focused + 1), ...revokes.slice(0, focused).reverse()]
+      .find((button) => button.isConnected && button.getAttribute(`aria-busy`) !== `true`)
+    return live ?? connectApp() ?? null
   })
   const t = useAppText()
-  const failure = tokenMessage(t, error)
+  const failures = props.revokeFailures.map(({ id, name, message }) => ({
+    id,
+    name,
+    reason: tokenMessage(t, message) ?? ``,
+  }))
+  const listFailure = tokenMessage(t, error)
+  // A failed revoke with the same reason, such as the server being away, says it already.
+  const failure = failures.some((one) => one.reason === listFailure) ? null : listFailure
   const credentialsFailure = tokenMessage(t, credentials.error)
 
   const actions = canCreate && (
@@ -142,7 +164,15 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
     <div ref={box} class="flex flex-col gap-4" data-e2e="api-tokens">
       <ErrorState message={failure} />
       {/* Both lists fail with the same words when the server is away: one message says it. */}
-      <ErrorState message={credentialsFailure === failure ? null : credentialsFailure} />
+      <ErrorState message={credentialsFailure === listFailure ? null : credentialsFailure} />
+      {failures.map(({ id, name, reason }) => (
+        <ErrorState
+          key={id}
+          message={t.t(`ApiTokens.revokeFailed`, { name, reason })}
+          class="wrap-anywhere"
+          dataE2E={`api-token-revoke-failed-${id}`}
+        />
+      ))}
       <SavedCopyNotice
         savedAt={props.savedAt ?? credentials.savedAt}
         // The title names the list, because the signed-in devices' notice sits on the same page and
@@ -195,6 +225,7 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
                         variant="ghost"
                         size="sm"
                         class={TOUCH_TARGET}
+                        busy={revokingIds.has(token.id)}
                         data-e2e={`api-token-revoke-${token.id}`}
                         onClick={() => setAsking(token)}
                       >

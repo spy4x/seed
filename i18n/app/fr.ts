@@ -1876,7 +1876,7 @@ export default {
   "ProfileView.emailVerified": "Adresse e-mail vérifiée",
   "ProfileView.emailVerifiedBody": "Votre adresse e-mail est vérifiée.",
   "ProfileView.tokenRevoked": "Jeton révoqué",
-  "ProfileView.tokenRevokedBody": "Ce jeton ne fonctionne plus.",
+  "ProfileView.tokenRevokedBody": "« {name} » ne fonctionne plus.",
   "ProfileView.appRevoked": "Accès révoqué",
   "ProfileView.appRevokedBody": "{app} ne peut plus utiliser votre groupe.",
   "ProfileView.credentialsDeleted": "Identifiants supprimés",
@@ -2274,6 +2274,7 @@ export default {
   "ApiTokens.emptyTitle": "Rien n’a encore accès",
   "ApiTokens.emptyText":
     "Créez un jeton pour un script, ou associez une application comme Claude ou Gemini. Chacun fonctionne dans un seul groupe.",
+  "ApiTokens.revokeFailed": "Impossible de révoquer « {name} ». {reason}",
   "ApiTokens.revokeNamed": "Révoquer <name>{name}</name>",
   "ApiTokens.appBadge": "Application",
   "ApiTokens.selfNamed": "Se présente sous le nom « <name>{selfName}</name> »",

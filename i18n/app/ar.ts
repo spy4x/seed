@@ -1964,7 +1964,7 @@ export default {
   "ProfileView.emailVerified": "تم تأكيد البريد الإلكتروني",
   "ProfileView.emailVerifiedBody": "بريدك الإلكتروني مؤكَّد.",
   "ProfileView.tokenRevoked": "أُلغي الرمز المميز",
-  "ProfileView.tokenRevokedBody": "لم يعد ذلك الرمز المميز يعمل.",
+  "ProfileView.tokenRevokedBody": "لم يعد «{name}» يعمل.",
   "ProfileView.appRevoked": "أُلغي الوصول",
   "ProfileView.appRevokedBody": "لم يعد بإمكان {app} استخدام مجموعتك.",
   "ProfileView.credentialsDeleted": "حُذفت بيانات الاعتماد",
@@ -2382,6 +2382,7 @@ export default {
   "ApiTokens.emptyTitle": "لم تمنح أي وصول بعد",
   "ApiTokens.emptyText":
     "أنشئ رمزًا مميزًا لبرنامج نصي، أو وصّل تطبيقًا مثل Claude أو Gemini. يعمل كل منهما في مجموعة واحدة.",
+  "ApiTokens.revokeFailed": "تعذّر إلغاء «{name}». {reason}",
   "ApiTokens.revokeNamed": "إلغاء <name>{name}</name>",
   "ApiTokens.appBadge": "تطبيق",
   "ApiTokens.selfNamed": "يسمّي نفسه «<name>{selfName}</name>»",
