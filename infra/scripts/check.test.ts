@@ -144,7 +144,7 @@ for (const signal of [`SIGINT`, `SIGTERM`, `SIGHUP`] as const) {
       const child = new Deno.Command(`deno`, {
         cwd,
         args: [...CHECK, `a`, `b`],
-        env: { NO_COLOR: `1` },
+        env: { NO_COLOR: `1`, NPM_CONFIG_REGISTRY: `http://127.0.0.1:1` },
         stdout: `piped`,
         stderr: `null`,
       }).spawn()
