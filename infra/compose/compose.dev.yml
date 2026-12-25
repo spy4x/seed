@@ -129,6 +129,17 @@ services:
   garage:
     user: "${DEV_USER:-1000:1000}"
 
+  # As DEV_USER too: each mounts a file from infra/configs, which under umask 077 only the checkout's
+  # user can read, and root without capabilities or the image's own user is not that user.
+  vector:
+    user: "${DEV_USER:-1000:1000}"
+
+  errors-db:
+    user: "${DEV_USER:-1000:1000}"
+
+  errors:
+    user: "${DEV_USER:-1000:1000}"
+
 networks:
   proxy:
     external: true
