@@ -1650,6 +1650,7 @@ export default {
   "AdminDashboard.loading": "جارٍ تحميل الأرقام",
   "AdminDashboard.keyNumbers": "أهم الأرقام",
   "AdminDashboard.people": "الأشخاص",
+  "AdminDashboard.about": "حوالي {number}",
   "AdminDashboard.blockedCount": {
     "zero": "لا محظورين",
     "one": "محظور واحد",
@@ -1971,7 +1972,7 @@ export default {
   "AdminGroup.lastActivity": "آخر نشاط",
   "AdminGroup.none": "لا يوجد",
   "AdminGroup.renews": "يتجدد",
-  "AdminGroup.endsOn": "ينتهي في {date}",
+  "AdminGroup.ends": "ينتهي",
   "AdminGroup.noSubscription": "لا اشتراك",
   "AdminGroup.billing": "الفوترة",
   "AdminGroup.openCustomer": "فتح صفحة العميل",
@@ -2749,18 +2750,18 @@ export default {
   "AdminUser.methodEmailCode": "رمز عبر البريد الإلكتروني",
   "AdminUser.methodPasskey": "مفتاح المرور",
   "AdminUser.methodEmailLink": "رمز عبر البريد الإلكتروني",
-  "AdminUser.blockTitle": "حظر {name}",
+  "AdminUser.blockTitle": "حظر {name}؟",
   "AdminUser.blockText":
     "سيُسجَّل خروجه من كل مكان فورًا، وستُرفض كل طرق الدخول: كلمة المرور وGoogle وGitHub ورموز API المميزة. تبقى بياناته كما هي، ويمكنك إلغاء حظره لاحقًا.",
   "AdminUser.blocking": "جارٍ الحظر…",
-  "AdminUser.unblockTitle": "إلغاء حظر {name}",
+  "AdminUser.unblockTitle": "إلغاء حظر {name}؟",
   "AdminUser.unblockText":
     "سيستطيع تسجيل الدخول مجددًا، وستعمل رموز API المميزة الخاصة به مرة أخرى.",
   "AdminUser.unblocking": "جارٍ إلغاء الحظر…",
-  "AdminUser.endSessionsTitle": "تسجيل خروج {name} من كل مكان",
+  "AdminUser.endSessionsTitle": "تسجيل خروج {name} من كل مكان؟",
   "AdminUser.endSessionsText": "سيُسجَّل خروجه من كل أجهزته فورًا، ويستطيع تسجيل الدخول مجددًا.",
   "AdminUser.ending": "جارٍ الإنهاء…",
-  "AdminUser.endSessionTitle": "إنهاء إحدى جلسات {name}",
+  "AdminUser.endSessionTitle": "إنهاء هذه الجلسة؟",
   "AdminUser.endSessionText":
     "سيُسجَّل خروجه من هذا الجهاز وحده، فورًا. وتبقى أجهزته الأخرى مسجّلة الدخول.",
   "AdminUser.endSession": "إنهاء الجلسة",
@@ -2768,16 +2769,16 @@ export default {
   "AdminUser.changeRoleText":
     "يسري الدور الجديد مع طلبه التالي. يمكنك منح أي دور أدنى من دورك؛ ولجعل أحدهم مديرًا استخدم السكربت user:role.",
   "AdminUser.changing": "جارٍ التغيير…",
-  "AdminUser.resetTitle": "إرسال رسالة إعادة تعيين كلمة المرور إلى {name}",
+  "AdminUser.resetTitle": "إرسال رسالة إعادة تعيين كلمة المرور إلى {name}؟",
   "AdminUser.resetText":
     "ستصله رسالة تشرح كيف يعيد تعيين كلمة المرور من «نسيت كلمة المرور»، حيث يصله رمز بالبريد. وتبقى كلمة مروره الحالية صالحة حتى يغيّرها.",
   "AdminUser.sendLink": "إرسال الرسالة",
   "AdminUser.sending": "جارٍ الإرسال…",
-  "AdminUser.deleteGuestTitle": "حذف حساب الضيف {name}",
+  "AdminUser.deleteGuestTitle": "حذف حساب الضيف {name}؟",
   "AdminUser.deleteGuestText":
     "سيُحذف الحساب وكل ما فيه فورًا، دون مهلة. ولا يمكن استعادته: فبلا طريقة لتسجيل الدخول لا يستطيع أحد إثبات أنه صاحبه.",
   "AdminUser.deleting": "جارٍ الحذف…",
-  "AdminUser.unlinkTelegramTitle": "إلغاء ربط حساب Telegram الخاص بـ{name}",
+  "AdminUser.unlinkTelegramTitle": "إلغاء ربط حساب Telegram الخاص بـ{name}؟",
   "AdminUser.unlinkTelegramText":
     "لن تصل إشعاراته بعد الآن إلى محادثته في Telegram، ولن تستطيع المحادثة التصرف نيابةً عنه. ويستطيع ربطها مجددًا من ملفه الشخصي.",
   "AdminUser.unlinking": "جارٍ إلغاء الربط…",
