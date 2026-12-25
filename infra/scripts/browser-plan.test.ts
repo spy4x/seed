@@ -11,7 +11,7 @@ Deno.test(`the plan runs the jobs whose path lists in ci-browser.yml a changed f
   const cases: [string, boolean, boolean][] = [
     [`libs/ui/a.tsx`, true, true],
     [`docs/capacity.md`, true, false],
-    [`infra/scripts/close-fds.sh`, false, true],
+    [`infra/scripts/e2e-local.sh`, false, true],
     [`README.md`, false, false],
   ]
   for (const [file, pages, smoke] of cases) {

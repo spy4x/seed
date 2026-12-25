@@ -40,13 +40,15 @@ Any argument that is not a spec path goes to Playwright as it is. The header of
 [`infra/scripts/e2e-local.sh`](../infra/scripts/e2e-local.sh) lists the environment variables it
 reads, and the process cap to allow when you run it under one.
 
-A killed run removes nothing itself. The next `e2e:local` run first removes what finished runs
-left: their containers and images (with the same container tool), the servers and test runner
-they started, and temporary folders: the scratch folder under the same `TMPDIR`, and the copy of
-the specs in the same checkout. A run counts as finished when no process has its pid. It leaves
-alone anything without the run's labels, variable or owner file, whatever its name, what
-another user, machine or container started, and the database of `E2E_SERVICES=environment`
-([`e2e-local-reclaim.sh`](../infra/scripts/e2e-local-reclaim.sh)).
+A killed run removes nothing itself. The next run of `e2e:local`, `e2e:mpa`,
+`test:integration:throwaway`, `test:files`, `test:backup` or `e2e/spa/run.sh` first removes what
+finished runs of any of them left: their containers, images and networks (when it uses the same
+container tool), the servers and test runners they started, and `e2e:local`'s temporary folders:
+the scratch folder under the same `TMPDIR`, and the copy of the specs in the same checkout. A run
+counts as finished when no process has its pid. It leaves alone anything without the run's labels,
+variable or owner file, whatever its name, what another user, machine or container started, the
+other scripts' temporary folders, and the database a browser run made on a Postgres that was
+already running ([`e2e-local-reclaim.sh`](../infra/scripts/e2e-local-reclaim.sh)).
 
 ## Look at a screen
 
