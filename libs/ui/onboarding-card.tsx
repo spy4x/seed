@@ -184,8 +184,8 @@ export interface OnboardingCardProps {
   /** Called by the tour's Next and Back. */
   onTourIndexChange: (index: number) => void
   /**
-   * Called when the tour is over: Done, Skip, × or Escape in the tour, or "Skip the tour" on the
-   * card. The app closes the tour and stops offering it.
+   * Called when the tour is over: Done, Skip, ×, Escape or Go to in the tour, or "Skip the tour" on
+   * the card. The app closes the tour and stops offering it.
    */
   onTourEnd: () => void
 }
@@ -195,10 +195,11 @@ export interface OnboardingCardProps {
  * template's five steps (four with the notes off), and its `Tour` over the main screens. It holds no state: the steps tick
  * themselves from `steps`, and the app owns what is dismissed and where the tour stands.
  *
- * The tour is offered on the card, never opened unasked. Every way out of the tour ("Skip the
- * tour" on the card; Done, Skip tour, Close and Escape in the tour) moves focus to the card's
- * heading. The library would hand focus back to "Take the tour", which leaves with the offer, or to
- * the step's target, which a narrow window hides, so focus would be lost there.
+ * The tour is offered on the card, never opened unasked. "Skip the tour" on the card, and Done,
+ * Skip tour, Close and Escape in the tour, move focus to the card's heading. The library would hand
+ * focus back to "Take the tour", which leaves with the offer, or to the step's target, which a
+ * narrow window hides, so focus would be lost there. Go to also ends the tour, but leaves focus
+ * where its click on the target put it: taking it away would close the account menu it opened.
  */
 export function OnboardingCard(
   {
@@ -281,7 +282,7 @@ export function OnboardingCard(
         open={tourOpen}
         index={tourIndex}
         onIndexChange={onTourIndexChange}
-        onClose={end}
+        onClose={(reason) => reason === "goto" ? onTourEnd() : end()}
         goToLabel={(name) => tourGoToLabel(t, name)}
       />
     </div>
