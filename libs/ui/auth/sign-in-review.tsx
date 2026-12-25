@@ -172,8 +172,8 @@ function ReviewForm(
           data-e2e="sign-in-review-list"
         >
           {methods.map((method) => (
-            <li key={method.id} class="flex gap-4 py-3 text-sm">
-              <span class="w-24 shrink-0 font-medium">{signInMethodName(t, method.kind)}</span>
+            <li key={method.id} class="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:gap-4">
+              <span class="shrink-0 font-medium sm:w-24">{signInMethodName(t, method.kind)}</span>
               <span class="min-w-0 text-muted">
                 <MethodDetails method={method} />
               </span>
