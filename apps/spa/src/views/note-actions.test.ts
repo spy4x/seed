@@ -46,7 +46,11 @@ describe("offeredNoteActions", () => {
   const noop = () => {}
   const run = { attach: noop, copyLink: noop, duplicate: noop, move: noop, delete: noop }
   const offered = (
-    page: { canWrite: boolean; noteOpen: boolean; canMove: boolean; creating?: boolean },
+    page: Partial<Parameters<typeof offeredNoteActions>[0]> & {
+      canWrite: boolean
+      noteOpen: boolean
+      canMove: boolean
+    },
   ) => Object.keys(offeredNoteActions({ creating: false, ...page }, run))
 
   it("offers an editor of an open note every command, Move only with another group to go to", () => {
@@ -58,6 +62,15 @@ describe("offeredNoteActions", () => {
       "delete",
     ])
     expect(offered({ canWrite: true, noteOpen: true, canMove: false })).not.toContain("move")
+  })
+
+  it("offers no Duplicate where the group's plan lets no note be made, and the rest as before", () => {
+    expect(offered({ canWrite: true, noteOpen: true, canMove: true, newNote: false })).toEqual([
+      "attach",
+      "move",
+      "copyLink",
+      "delete",
+    ])
   })
 
   it("offers a reader of a note only Copy link, never Delete, Duplicate or Move", () => {

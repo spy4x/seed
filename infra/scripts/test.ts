@@ -153,7 +153,6 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=deno.jsonc,deno.lock,libs/server/db/migrations,.woodpecker`],
     paths: [
       `tests/dependency-age.test.ts`,
-      `tests/migration-names.test.ts`,
       `tests/ci-images.test.ts`,
     ],
   },
@@ -176,6 +175,10 @@ export const GROUPS: TestGroup[] = [
     ],
   },
   {
+    flags: [`--allow-read=infra/compose,infra/configs,tests`, `--allow-write=tests`],
+    paths: [`tests/compose-settings.test.ts`],
+  },
+  {
     flags: [
       `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
       `--allow-write=tests`,
@@ -190,9 +193,15 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/e2e-local-reclaim.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
+      `infra/scripts/deploy-lock.test.ts`,
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
     ],
+  },
+  // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write=tests`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    paths: [`infra/scripts/deploy-lock.test.ts`],
   },
   // Plans the GitHub browser jobs in a git repository of its own in a temp folder, and runs the
   // script of the workflow's required check.
@@ -200,9 +209,9 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
-  // Runs `sleep` as a command that misses its deadline.
+  // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
   {
-    flags: [`--allow-run=sleep`],
+    flags: [`--allow-run=sleep,printenv`],
     paths: [`infra/scripts/compose-ask.test.ts`],
   },
   // Runs fake test groups as `deno eval` children.
@@ -211,6 +220,11 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-run=deno`],
     paths: [`infra/scripts/blog-social.test.ts`],
+  },
+  // Starts the browser tests' proxy between two servers of its own.
+  {
+    flags: [`--allow-net=127.0.0.1`, `--allow-read`, `--allow-run=deno`],
+    paths: [`tests/e2e-proxy.test.ts`],
   },
   // Runs heavy.sh against fake limiters, and run-throwaway.sh and the reclaim of e2e-local.sh
   // against a fake container engine, in temp dirs.
@@ -257,10 +271,12 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=.`, `--allow-run=deno,git`],
     paths: [`tests/ci-lighthouse-paths.test.ts`],
   },
-  // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
+  // Reads every file git tracks (docs/ids.md), which `git ls-files` lists. The migration names are
+  // compared with main's, which moves without a pull request changing, and its tests make
+  // repositories under tests/.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
-    paths: [`tests/no-uuid-v4.test.ts`],
+    paths: [`tests/no-uuid-v4.test.ts`, `tests/migration-names.test.ts`],
   },
   // Reads every TypeScript file git tracks, which `git ls-files` lists.
   {
@@ -277,7 +293,7 @@ export const GROUPS: TestGroup[] = [
       `--allow-write=tests`,
       `--allow-run=bash`,
     ],
-    paths: [`tests/backup-and-e2e-scripts.test.ts`],
+    paths: [`tests/backup-and-e2e-scripts.test.ts`, `tests/runtimes-smoke.test.ts`],
   },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],

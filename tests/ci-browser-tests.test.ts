@@ -487,8 +487,14 @@ Deno.test("no two steps of one stage install packages into the shared checkout, 
   expect(installing.has(`android:build`)).toBe(true)
   // Only the exact isolated command can install beside check. Keep its build in sync with
   // the local task without loading the root workspace and installing its packages again.
+  // CI differs in its downloads only: the install and the Gradle distribution are retried.
   const task = manifest.tasks?.[`android:build`]
   const command = typeof task === `string` ? task : task?.command
+  const retried = (run: string) =>
+    `timeout 300 ${run} || { sleep 10; timeout 300 ${run}; } || { sleep 30; timeout 300 ${run}; }`
+  const build = `./gradlew assembleDebug --no-daemon`
+  const inCi = command?.replace(`deno install --frozen`, retried(`deno install --frozen`))
+    .replace(build, `${retried(`./gradlew --version --no-daemon`)} && ${build}`)
   const isolated = `set -eu
 build=$(mktemp -d /tmp/android.XXXXXXXX)
 trap 'find "$build" -delete' EXIT
@@ -497,7 +503,7 @@ cp -R apps/android "$build/apps/"
 cd "$build"
 links=$(find apps -type l -print -quit)
 test -z "$links"
-${command?.replaceAll(` && `, `\n`)}`
+${inCi?.replaceAll(` && `, `\n`)}`
   const steps = ci.steps!
   const commands = list(steps.android.commands)
   expect(
@@ -696,9 +702,32 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   const wip = (parse(await read(WIP)) as { steps?: Record<string, Step> }).steps ?? {}
   expect(Object.keys(wip)).toEqual([`install`, `check`, `secrets`])
   // `check` has no reuse lookup: this workflow never runs on a title edit.
-  const expected: typeof ci = { ...ci, check: { ...ci.check, commands: [`deno task check`] } }
+  const [, body = ``] = /then\n(.*)\nfi/s.exec(ci.check.commands?.[0] ?? ``) ?? []
+  const commands = body.split(`\n`).map((line) => line.trim())
+  const expected: typeof ci = { ...ci, check: { ...ci.check, commands } }
   for (const name of [`install`, `check`, `secrets`]) {
     expect({ name, step: wip[name] }).toEqual({ name, step: expected[name] })
+  }
+})
+
+Deno.test("check and integration download their modules with two retries before they test", async () => {
+  // Their containers start with an empty Deno cache. Deno itself retries a failed download at most
+  // once, and not when the connection drops.
+  const retried =
+    /^(timeout 300 deno cache --frozen .+?) \|\| \{ sleep 10; \1; \} \|\| \{ sleep 30; \1; \}$/
+  for (
+    const [path, name, tests] of [
+      [CI, `check`, `deno task check`],
+      [CI, `integration`, `DENO_JOBS=4 deno task test:integration --parallel`],
+      [WIP, `check`, `deno task check`],
+    ]
+  ) {
+    const lines = ((await workflow(path)).steps?.[name].commands ?? [])
+      .flatMap((command) => command.split(`\n`)).map((line) => line.trim())
+    expect(
+      lines[lines.indexOf(tests) - 1],
+      `Put \`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\` right before \`${tests}\` in step ${name} of ${path}, with a \`timeout 300 deno cache --frozen\` command, so one dropped download does not fail the run (tests/ci-browser-tests.test.ts).`,
+    ).toMatch(retried)
   }
 })
 

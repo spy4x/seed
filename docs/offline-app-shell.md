@@ -49,7 +49,9 @@ Five e2e specs start the app with no network: `e2e/offline.e2e.ts`, `e2e/local-d
 `e2e/search-offline.e2e.ts`, `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`.
 `deno task e2e:local` runs them against the image of `apps/spa/dockerfile.prod`, in a Playwright
 pass of their own (`OFFLINE_SPECS` in
-`infra/scripts/e2e-local-plan.ts`). Every other spec runs against the dev server.
+`infra/scripts/e2e-local-plan.ts`). `e2e/connect-app.e2e.ts` runs there too: it checks that sign-in
+returns to the approval page through the service worker. Every other spec runs against the dev
+server.
 
 The built app is what a person runs offline: a few files named by hash. The dev server serves
 hundreds of modules fetched one by one, so a pass or a failure there says little.

@@ -34,12 +34,14 @@ steps:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: []
     commands:
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
 
   check:
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     depends_on: [install, secrets]
     commands:
+      # Downloads the modules first and retries twice, as ci.yml's `check` does.
+      - timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
       - deno task check
 
   secrets:
@@ -65,5 +67,7 @@ steps:
             if [ -n "$${deep}" ]; then git fetch --no-tags $${deep} origin "$${CI_COMMIT_SHA}"; fi
             range=HEAD
           fi
+          # The migration names test, in step `check`, reads main's names from origin/main.
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
           echo "Scanning $${range}"
           gitleaks git --redact --verbose --no-banner --log-opts="$${range}" .

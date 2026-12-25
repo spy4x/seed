@@ -104,6 +104,12 @@ export default {
   "AppApprovedMail.data": "What it reads is sent to the company behind it.",
   "AppApprovedMail.notYou":
     "If this wasn't you, revoke its access in your profile and change your password. Changing it revokes every API token and app.",
+  "AppCredentialsMail.subject": "New app credentials on your {host} account",
+  "AppCredentialsMail.created":
+    'Credentials named "{name}" were created on {date}. An app can use them to ask for access to your account. Nothing can read your data until you approve it.',
+  "AppCredentialsMail.sendsBackTo": "It will send you back to {host}.",
+  "AppCredentialsMail.notYou":
+    "If this wasn't you, change your password and delete the credentials in your profile.",
   "BillingNoticeMail.paidPlan": "paid",
   "BillingNoticeMail.trialSubject": "Your {plan} trial ends on {date}",
   "BillingNoticeMail.trialWhat": 'The {plan} trial for "{group}" ends on <strong>{date}</strong>.',
