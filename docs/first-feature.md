@@ -76,7 +76,8 @@ deno task test tests/migration-names.test.ts
    `apps/api/index.ts` mounts that list before `/groups`, so you do not edit `apps/api/index.ts`.
 4. Export a function that takes the buses from your `operations.ts`, copying `tagOperationsOnBuses`
    in `apps/api/features/tags/operations.ts`, and spread its result into `operations` in
-   `apps/api/services/realtimeHub.ts`.
+   `apps/api/services/realtimeHub.ts`. When the list pages with a cursor, create that cursor in
+   `apps/api/services/list-cursors.ts`, as `noteListCursor` is, and pass it there.
 5. Map your domain error in `toRequestError` (`apps/api/services/realtime.ts`).
 
 Check it:

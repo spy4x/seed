@@ -90,7 +90,7 @@ recreate the database.
 | File                          | What it holds                                                         |
 | ----------------------------- | --------------------------------------------------------------------- |
 | `postgres-note-repository.ts` | Reads and writes. Each write calls `recordGroupChange`. It checks no role |
-| `note-list-cursor.ts`         | The signed paging cursor, bound to the user and the group             |
+| `note-list-cursor.ts`         | The signed paging cursor, built by `createListCursor`, bound to the user and the group |
 | `deno.json`                   | Workspace member: register it and add an `@server/notes/` alias       |
 
 `recordGroupChange` (`libs/server/groups/group-change-log.ts`) moves the sequence and writes the
@@ -118,7 +118,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
 | `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
-| `apps/api/services/note-list-cursor.ts` | The cursor codec for the socket and token API, keyed from the cookie secret |
+| `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here |
 | `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
 | `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
 | `apps/api/features/notes/mcp-tools.ts`  | The notes' MCP tools for the token API. Only for an aggregate agents reach over MCP |
