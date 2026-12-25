@@ -7,6 +7,7 @@ import {
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
+  BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
   BLOG_VIDEO_SEND_JOB,
 } from "@domain/blog"
@@ -14,6 +15,7 @@ import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
+import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
@@ -21,6 +23,7 @@ import {
   ACCOUNT_RESTORED_MAIL_JOB,
 } from "./account-deletion.ts"
 import { API_TOKEN_CREATED_MAIL_JOB } from "./api-token-mail.ts"
+import { APP_CREDENTIALS_MAIL_JOB } from "./app-credentials-mail.ts"
 import {
   DATA_EXPORT_BUILD_JOB,
   DATA_EXPORT_EXPIRE_JOB,
@@ -50,6 +53,7 @@ import { createOutboxProcessor, repeatSchedules } from "./wiring.ts"
 const QUEUED_KINDS = [
   OUTBOX_CLEANUP_JOB,
   SEAT_SYNC_JOB,
+  HANDOVER_CANCEL_JOB,
   DUPLICATE_SUBSCRIPTION_JOB,
   PASSWORD_RESET_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,
@@ -57,6 +61,7 @@ const QUEUED_KINDS = [
   SIGN_IN_CODE_MAIL_JOB,
   SIGN_IN_METHOD_MAIL_JOB,
   API_TOKEN_CREATED_MAIL_JOB,
+  APP_CREDENTIALS_MAIL_JOB,
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_RESTORED_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -82,6 +87,7 @@ const QUEUED_KINDS = [
   BLOG_CROSSPOST_JOB,
   BLOG_VIDEO_SEND_JOB,
   BLOG_SHARE_RESULTS_JOB,
+  BLOG_SHARE_READ_JOB,
   ...Object.values(BLOG_POST_JOBS),
   IMPORT_READ_JOB,
   IMPORT_COMMIT_JOB,

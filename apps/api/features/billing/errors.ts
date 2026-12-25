@@ -4,7 +4,12 @@ import { BillingError, type BillingErrorCode } from "@domain/billing"
 import { AccessError } from "@domain/identity"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import type { APIContext } from "../../_types.ts"
-import { codeForStatus, errorResponse, VIEW_ONLY_MESSAGE } from "../../services/error-response.ts"
+import {
+  codeForStatus,
+  errorResponse,
+  guestRefusalResponse,
+  VIEW_ONLY_MESSAGE,
+} from "../../services/error-response.ts"
 
 export type BillingFeatureErrorCode =
   | BillingErrorCode
@@ -58,6 +63,7 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   ROLE_INSUFFICIENT: { status: 403, message: "Only the owner can manage the group's billing" },
   UNKNOWN_PLAN: { status: 400, message: "No such plan" },
+  UNKNOWN_PRODUCT: { status: 400, message: "No such product" },
 }
 
 const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCode> = {
@@ -69,6 +75,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCod
 
 /** The JSON error of a billing route. */
 export function billingErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   const code: BillingFeatureErrorCode =
     error instanceof BillingFeatureError || error instanceof BillingError ||
       error instanceof AccessError

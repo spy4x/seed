@@ -3,6 +3,7 @@ import { HttpError } from "@spy4x/preact-server"
 import {
   blogSlugProblem,
   type BlogTranslation,
+  type PublicBlogComment,
   type PublicBlogFeedItem,
   type PublicBlogPost,
   type PublicBlogPostSummary,
@@ -151,6 +152,27 @@ export async function readPost(
     if (!(body instanceof type.errors)) return body
   }
   throw apiFailure(answer.status, path)
+}
+
+const commentsAnswer = type({
+  comments: type({ id: `string`, authorName: `string | null`, body: `string`, createdAt: `string` })
+    .array(),
+})
+
+/**
+ * The approved comments of the live post at `slug`, oldest first. Never throws: the comments are
+ * an extra, so a post whose comments cannot be read shows none. A 404 (the post stopped being
+ * live since it was read) is silent; any other failure, or an answer of the wrong shape, logs one
+ * warning naming the path and the status.
+ */
+export async function readComments(api: Api, slug: string): Promise<PublicBlogComment[]> {
+  const path = `/api/blog/posts/${encodeURIComponent(slug)}/comments` as const
+  const answer = await api.call(`GET`, path)
+  if (answer.status === 404) return []
+  const body = answer.status === 200 ? commentsAnswer(answer.body) : null
+  if (body && !(body instanceof type.errors)) return body.comments
+  console.warn(`The blog API answered ${answer.status} for ${path}: the post shows no comments`)
+  return []
 }
 
 /** The blog's index or one post, as `sitemap.xml` and `llms.txt` list it. */

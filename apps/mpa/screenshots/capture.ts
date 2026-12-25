@@ -696,8 +696,6 @@ async function renderOgImages(browser: Browser, contexts: BrowserContext[]): Pro
           title: card.title,
           sub: card.sub,
           shot: card.shot ? `/static/${card.shot}` : "",
-          top: String(card.top ?? 0),
-          width: String(card.width ?? 860),
         })
         await page.goto(`${origin}/screenshots/og.html?${query}`)
         await page.evaluate(() => document.fonts.ready)

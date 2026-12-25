@@ -2,6 +2,8 @@ import "./app.css"
 import type { ComponentChildren, ComponentType } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { SWUpdater } from "@spy4x/preact-system/sw-updater"
+import { Button } from "@spy4x/preact-ui/button"
+import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { Toastr } from "@spy4x/preact-ui/toastr"
 import {
@@ -18,6 +20,7 @@ import { canSignOut, sessionState, signOutChosen } from "./state/session.ts"
 import { isGuest } from "@domain/identity"
 import { bootstrapSession, settleOwedSignOut } from "./state/auth.ts"
 import { rememberSignIn } from "./state/last-sign-in.ts"
+import { forgetReferral, keepReferral } from "./state/referral.ts"
 import { groupsStore } from "./state/groups.ts"
 import { notesStore } from "./state/notes.ts"
 import { tagsStore } from "./state/tags.ts"
@@ -28,6 +31,7 @@ import { useSiteText } from "@ui/site-text.ts"
 import { profileStore } from "./state/profile.ts"
 import { membersStore } from "./state/members.ts"
 import { importsStore } from "./state/imports.ts"
+import { overviewStore } from "./state/overview.ts"
 import { createChangeCheck, createPull } from "./state/pull.ts"
 import { emailStore } from "./state/email.ts"
 import {
@@ -35,7 +39,9 @@ import {
   flushOutbox,
   forgetModules,
   notesOn,
+  pullCopy,
   recallUser,
+  referralsOn,
   rememberUser,
   startModules,
   stopChanges,
@@ -67,7 +73,8 @@ import { invitationsStore } from "./state/invitations.ts"
 import { onboardingStore } from "./state/onboarding.ts"
 import { preferencesState } from "./state/preferences.ts"
 import { newNoteStore } from "./state/new-note.ts"
-import { billingStore } from "./state/billing.ts"
+import { feedbackStore } from "./state/feedback.ts"
+import { billingStore, refusalsBillingStore } from "./state/billing.ts"
 import { NoteEditorView } from "./views/NoteEditorView.tsx"
 import { NotesView } from "./views/NotesView.tsx"
 import { TagsView } from "./views/TagsView.tsx"
@@ -75,6 +82,8 @@ import { TagEditorView } from "./views/TagEditorView.tsx"
 import { ImportNewView, ImportView } from "./views/ImportViews.tsx"
 import { ProfileView } from "./views/ProfileView.tsx"
 import { ApiTokenNewView } from "./views/ApiTokenNewView.tsx"
+import { BlogCommentView } from "./views/BlogCommentView.tsx"
+import { AppNewView } from "./views/AppNewView.tsx"
 import { InvitationNewView } from "./views/InvitationNewView.tsx"
 import { AppShell, PublicFrame } from "./views/AppShell.tsx"
 import { signInRedirect } from "./views/sign-in-gate.ts"
@@ -125,15 +134,44 @@ function BenchmarkPage() {
   const t = useAppText()
   const open = benchmarkOpen()
   const [View, setView] = useState<ComponentType | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (open) {
-      void import("./views/BenchmarkView.tsx").then((module) => setView(() => module.BenchmarkView))
+      void import("./views/BenchmarkView.tsx").then(
+        (module) => setView(() => module.BenchmarkView),
+        () => setFailed(true),
+      )
     }
   }, [open])
   if (!open) return <Redirect to={homePath(notesOn())} replace />
+  if (failed) {
+    return (
+      <div class="flex flex-col items-center gap-3">
+        <ErrorState message={t.t(`Benchmark.loadFailed`)} />
+        <Button
+          type="button"
+          variant="secondary"
+          class="min-h-11 sm:min-h-9"
+          onClick={() => location.reload()}
+        >
+          {t.t(`Groups.retry`)}
+        </Button>
+      </div>
+    )
+  }
   return View
     ? <View />
     : <LoadingSpinner size="lg" label={t.t(`Benchmark.opening`)} class="min-h-[50vh]" />
+}
+
+/**
+ * A referral link (`/r/<code>`). A signed-out visitor's code is kept for the sign-up it opens; a
+ * signed-in person goes home with nothing kept, since a referral counts only for a new account.
+ */
+function ReferralPage({ code }: { code: string }) {
+  if (sessionState.value.user) return <Redirect to={homePath(notesOn())} replace />
+  keepReferral(code)
+  return <Redirect to={SCREEN_PATHS.signUp} replace />
 }
 
 /**
@@ -182,6 +220,7 @@ const PAGES: {
   ),
   "/groups/:groupId/:tab?": (params) => <GroupPage groupId={params.groupId} tab={params.tab} />,
   "/invite/:token": (params) => <InvitationView key={params.token} token={params.token} />,
+  "/r/:code": (params) => <ReferralPage code={params.code} />,
   "/notifications": () => <NotificationsView />,
   "/overview": () => <OverviewRedirect />,
   "/overview/:groupId": (params) => <OverviewView key={params.groupId} groupId={params.groupId} />,
@@ -191,7 +230,9 @@ const PAGES: {
   "/notes": () => <NotesView />,
   "/notes/new": () => <NoteEditorView key="new" />,
   "/notes/:noteId": (params) => <NoteEditorView key={params.noteId} noteId={params.noteId} />,
+  "/blog/:slug/comment": (params) => <BlogCommentView key={params.slug} slug={params.slug} />,
   "/tokens/new": () => <ApiTokenNewView />,
+  "/apps/new": () => <AppNewView />,
   "/imports/new": () => <ImportNewView />,
   "/imports/:importId": (params) => <ImportView key={params.importId} importId={params.importId} />,
   "/benchmark": () => <BenchmarkPage />,
@@ -210,7 +251,7 @@ function Routes({ visitor = false }: { visitor?: boolean }) {
   const [, navigate] = useLocation()
   return (
     <Switch>
-      {spaRoutePaths(notesOn()).map((path) => (
+      {spaRoutePaths(notesOn(), referralsOn).map((path) => (
         <Route key={path} path={path}>
           {PAGES[path] as (params: Record<string, string>) => ComponentChildren}
         </Route>
@@ -295,7 +336,7 @@ function RouteAnnouncer({ path }: { path: string }) {
   const { parser } = useRouter()
   useRouteAnnouncer({
     path: announcedPage(path),
-    title: spaPageTitle(t, path, notesOn(), parser),
+    title: spaPageTitle(t, path, notesOn(), parser, referralsOn),
     keepPageFocus: isProfilePath(path),
   })
   return null
@@ -339,6 +380,8 @@ export function App() {
     if (user && !isMfaRequired) {
       signOutChosen.value = false
       rememberUser(user)
+      // Signed up or signed in: a kept referral code was sent, or no longer counts.
+      forgetReferral()
     } else if (isReady && !user) void wipeSignedOut()
   }, [sessionState.value.user, sessionState.value.isReady, sessionState.value.isMfaRequired])
 
@@ -366,17 +409,21 @@ export function App() {
       selectionStore.reset()
       emailStore.reset()
       billingStore.reset()
+      refusalsBillingStore.reset()
       invitationsStore.reset()
       notificationsStore.reset()
       onboardingStore.reset()
       preferencesState.reset()
       newNoteStore.reset()
+      feedbackStore.reset()
       importsStore.reset()
+      overviewStore.reset()
       return
     }
     // The REST read is the pull: it runs at start-up, after every reconnect and for every push
     // that is news, so a missed frame costs one read and never leaves the list wrong. A note
-    // change moves its group's sequence, so the open group's notes are read again too.
+    // change moves its group's sequence, so the open group's notes are read again too, and the
+    // device copy of every other group follows in the background.
     const reads = {
       userId,
       flushOutbox,
@@ -390,6 +437,7 @@ export function App() {
       notifications: notificationsStore,
       onboarding: onboardingStore,
       preferences: preferencesState,
+      copies: { pull: pullCopy },
     }
     selectionStore.start(userId)
     // The banner asks for a code while the address waits for one.

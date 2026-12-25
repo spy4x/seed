@@ -130,6 +130,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "C’est le compte administrateur de la démo. Connectez-vous plutôt avec lui dans le panneau d’administration.",
   "Reason.DEMO_REFUSED": "Le compte administrateur de la démo publique ne peut pas faire ça.",
+  "Reason.FEEDBACK_NOT_FOUND": "Ce retour n’existe plus.",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "Vous avez envoyé beaucoup de retours aujourd’hui. Réessayez demain.",
   "Reason.FILE_CONTENT": "Le contenu de ce fichier ne correspond pas à son type.",
   "Reason.FILE_MISSING": "Aucun fichier n’est arrivé. Choisissez un fichier et réessayez.",
   "Reason.FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
@@ -184,6 +187,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Cet article de blog est déjà publié.",
   "Reason.NOT_AUTOMATIC":
     "Ce canal ne publie pas tout seul. Activez d’abord « Publier automatiquement ».",
+  "Reason.NOT_READABLE": "Les chiffres de ce canal ne peuvent pas être lus.",
   "Reason.NOT_PUBLISHED": "Ce n’est pas publié.",
   "Reason.NOT_SCHEDULED": "Cet article de blog n’est pas programmé.",
   "Reason.NO_SUBSCRIPTION": "Ce groupe n’a pas d’abonnement.",
@@ -222,7 +226,6 @@ export default {
   "Reason.SLUG_TAKEN": "Cette adresse est déjà prise. Choisissez-en une autre.",
   "Reason.SLUG_UNCHANGED": "C’est déjà l’adresse actuelle.",
   "Reason.SOURCE_NOT_FOUND": "Cette source n’existe plus.",
-  "Reason.SUBSCRIPTION_RENEWS": "Résiliez l’abonnement du groupe avant de le transférer.",
   "Reason.TAG_LIMIT_REACHED":
     "Ce groupe a atteint le nombre maximal d’étiquettes. Supprimez-en une d’abord.",
   "Reason.TAG_NAME_TAKEN": "Une étiquette porte déjà ce nom.",
@@ -230,12 +233,15 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "Ce jeton était déjà révoqué.",
   "Reason.TOKEN_INVALID": "Ce jeton est manquant, révoqué ou expiré.",
   "Reason.TOKEN_NOT_FOUND": "Ce jeton n’existe plus.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Ces identifiants n’existent plus.",
   "Reason.TOKEN_SCOPE": "Ce jeton n’a pas l’autorisation de faire cela.",
   "Reason.TOO_MANY": "La limite est atteinte. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_CHANNELS":
     "Il n’y a plus de place pour d’autres canaux. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_LINKS": "Il n’y a plus de place pour d’autres liens. Retirez-en un d’abord.",
   "Reason.TOO_MANY_TOKENS": "Il n’y a plus de place pour d’autres jetons. Révoquez-en un d’abord.",
+  "Reason.TOO_MANY_CREDENTIALS":
+    "Il n’y a plus de place pour d’autres identifiants. Supprimez-en d’abord.",
   "Reason.TOO_SOON": "Vous l’avez demandé il y a moins d’un jour. Réessayez demain.",
   "Reason.FILES_OFF":
     "Les fichiers ne sont pas configurés sur ce serveur : impossible d’envoyer ou de télécharger quoi que ce soit.",
@@ -246,6 +252,7 @@ export default {
     "Les jetons de ce mois pour écrire des publications sont épuisés. Réessayez plus tard.",
   "Reason.AI_FAILED": "Le modèle n’a pas écrit la publication. Réessayez plus tard.",
   "Reason.UNKNOWN_PLAN": "Ce forfait n’existe pas.",
+  "Reason.UNKNOWN_PRODUCT": "Ce produit n’existe pas.",
   "Reason.UPLOADS_PENDING": "Attendez d’abord la fin des imports en cours.",
   "Reason.UPLOAD_BUDGET": "Vous avez atteint la limite d’imports par heure. Réessayez plus tard.",
   "Reason.UPLOAD_NOT_FOUND": "Cet import n’existe plus.",

@@ -20,6 +20,7 @@ import {
   spaLinks,
   TRY_ENTRY,
   TRY_REL,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { useSite } from "../../use-site.tsx"
 import { define } from "../../utils.ts"
@@ -58,9 +59,10 @@ function faqItems(t: Translator<string>) {
   }))
 }
 
-/** The page's structured data: Seed as free software, its author, the questions and the trail. */
+/** The page's structured data: the page, Seed as free software, its author, the questions and the trail. */
 function pricingJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
   return [
+    webPageJsonLd(origin, language, `/pricing`, pricingHead(t), PRICING_UPDATED),
     softwareJsonLd(origin),
     PERSON_JSON_LD,
     faqPageJsonLd(faqItems(t)),

@@ -18,6 +18,7 @@ export type BillingErrorCode =
   | "PROVIDER_ERROR"
   | "ROLE_INSUFFICIENT"
   | "UNKNOWN_PLAN"
+  | "UNKNOWN_PRODUCT"
 
 export class BillingError extends Error {
   constructor(

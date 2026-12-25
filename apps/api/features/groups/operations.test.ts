@@ -359,6 +359,47 @@ describe("group.list payload", () => {
   }
 })
 
+describe("group.changes over the socket", () => {
+  function reading() {
+    const seen: object[] = []
+    const requests = createGroupOperations({
+      ...UNUSED_GROUP_CHANGES,
+      changes: (query: { data: object }) => {
+        seen.push(query.data)
+        return Promise.resolve({ status: "too-old", current: 0 })
+      },
+    } as never)
+    return { requests, seen }
+  }
+  const call = { actor, requestId: "req-1", signal, idempotencyKey: "key-1" }
+
+  it("passes a window on and sends none when the payload has none", async () => {
+    const { requests, seen } = reading()
+    await requests["group.changes"].handle({
+      ...call,
+      payload: { groupId: id, after: 4, window: 9 },
+    })
+    await requests["group.changes"].handle({ ...call, payload: { groupId: id, after: 4 } })
+
+    expect(seen).toEqual([{ actor, groupId: id, after: 4, window: 9 }, {
+      actor,
+      groupId: id,
+      after: 4,
+      window: undefined,
+    }])
+  })
+
+  it("refuses a window out of range before the read runs", async () => {
+    const { requests, seen } = reading()
+    for (const window of [0, 100_001, 1.5, "5"]) {
+      await expect(
+        requests["group.changes"].handle({ ...call, payload: { groupId: id, after: 0, window } }),
+      ).rejects.toMatchObject({ code: "INVALID_REQUEST" })
+    }
+    expect(seen).toEqual([])
+  })
+})
+
 describe("group changes over the socket", () => {
   /** The three commands, each recording what the socket dispatched to it. */
   function changes() {

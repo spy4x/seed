@@ -18,6 +18,7 @@ import {
   blogId,
   postAddress,
   postPath,
+  readComments,
   readPost,
   TOC_MIN_MINUTES,
 } from "../../../blog.ts"
@@ -44,8 +45,10 @@ import {
   type ResolvedBody,
   warnHiddenFigures,
 } from "../../../post-figures.tsx"
+import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
+import { BLOG_PATHS } from "@ui/progressive.tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
@@ -78,9 +81,13 @@ export const handler = define.handlers({
     if (post.language !== ctx.state.language) return ctx.redirect(postAddress(post), 301)
     const origin = ctx.state.webAppOrigin
     const t = siteTranslator(ctx.state.language)
-    const body = resolveBody(post.segments, post.headings, await postFigures())
+    const [figures, sizeOf, comments] = await Promise.all([
+      postFigures(),
+      postShotSizes(),
+      readComments(ctx.state.api, post.slug),
+    ])
+    const body = resolveBody(post.segments, post.headings, figures)
     warnHiddenFigures(post.slug, body.problems)
-    const sizeOf = await postShotSizes()
     const parts = body.parts.map((part) =>
       part.kind === `html` ? { ...part, html: sizePictures(part.html, sizeOf) } : part
     )
@@ -108,6 +115,12 @@ export const handler = define.handlers({
           {post.topic && <meta property="article:section" content={post.topic} />}
         </Head>
         <PostBody post={post} parts={parts} />
+        <PostComments
+          comments={comments}
+          writeHref={`${ctx.state.spaOrigin}${BLOG_PATHS.comment(post.slug)}`}
+          gutter={GUTTER}
+          column={COLUMN}
+        />
         {ctx.state.newsletter ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
@@ -299,6 +312,7 @@ function PostBody(
               </p>
             )}
           </header>
+          <TldrBox items={post.tldr} />
           {cover && (
             <img
               src={cover.src}
@@ -319,7 +333,6 @@ function PostBody(
               <OnThisPage links={links} openFrom="xl" />
             </div>
           )}
-          <TldrBox items={post.tldr} />
           <PostSegments
             parts={parts}
             language={post.language}

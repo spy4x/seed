@@ -23,6 +23,7 @@ const draft: PostVideoDetail = {
   status: PostVideoStatus.DRAFT,
   cutVersion: 2,
   approvedAt: null,
+  review: null,
   approvedByName: null,
   createdAt: `2026-12-01T10:00:00.000Z`,
   updatedAt: `2026-12-01T10:00:00.000Z`,

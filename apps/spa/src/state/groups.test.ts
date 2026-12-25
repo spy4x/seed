@@ -469,6 +469,42 @@ describe("groups store", () => {
     expect(store.zoneChangedElsewhere("a")).toBe("Asia/Tokyo")
   })
 
+  it("lets a zone picked and then put back to the saved one follow someone else's change", async () => {
+    const at = (zone: string, sequence: string) => ({
+      groups: [{ ...item("a", sequence), timeZone: zone }],
+      nextCursor: null,
+    })
+    const { store } = harness({
+      pages: [at("Europe/Berlin", "1"), at("Asia/Tokyo", "2"), at("Asia/Bangkok", "3")],
+    })
+    await store.refresh()
+    store.edit("a", { ...store.draft("a"), name: "Typed" })
+    await store.refresh()
+    store.edit("a", { ...store.draft("a"), timeZone: "Europe/Lisbon" })
+    store.edit("a", { ...store.draft("a"), timeZone: "Asia/Tokyo" })
+
+    await store.refresh()
+
+    expect(store.draft("a").timeZone).toBe("Asia/Bangkok")
+    expect(store.zoneChangedElsewhere("a")).toBeNull()
+  })
+
+  it("keeps a zone that differs from the saved one when someone else changes it", async () => {
+    const at = (zone: string, sequence: string) => ({
+      groups: [{ ...item("a", sequence), timeZone: zone }],
+      nextCursor: null,
+    })
+    const { store } = harness({ pages: [at("Europe/Berlin", "1"), at("Asia/Tokyo", "2")] })
+    await store.refresh()
+    store.edit("a", { ...store.draft("a"), timeZone: "Europe/Lisbon" })
+    store.edit("a", { ...store.draft("a"), name: "Typed" })
+
+    await store.refresh()
+
+    expect(store.draft("a").timeZone).toBe("Europe/Lisbon")
+    expect(store.zoneChangedElsewhere("a")).toBe("Asia/Tokyo")
+  })
+
   it("refuses an unknown zone before sending, under the zone field", async () => {
     const { store, created } = harness({})
     store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Trip", timeZone: "Mars/Olympus" })

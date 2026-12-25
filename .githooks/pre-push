@@ -3,11 +3,13 @@
 # Three modes, from the files the push changes against origin/main:
 # - format: internal Markdown only. Runs `deno task fmt:check`.
 # - scoped: any other change. Runs `deno install --frozen`, as CI does, then format and lint on the
-#   whole repository, a type check of the changed TypeScript files, and the changed test files plus
-#   the test file next to each changed source file. CI runs the rest.
-# - full: `FULL_CHECK=1` in the push's environment, a change to `deno.lock` or any `deno.json(c)`,
-#   a path git quotes, or no diff against origin/main. Runs the install, then each part of
-#   `deno task check:all` in turn, in one heavy.sh slot, and records the tree when it passes.
+#   whole repository, a type check of the changed TypeScript files, the changed test files plus
+#   the test file next to each changed source file, and the tests directly under
+#   tests/ but a few slow ones. CI runs the rest.
+# - full: `FULL_CHECK=1` in the push's environment, a change that runs every test in CI (`runsAll`
+#   in infra/scripts/test.ts) or a runner that cannot say, a path git quotes, or no diff against
+#   origin/main. Runs the install, then each part of `deno task check:all` in turn, in one heavy.sh
+#   slot, and records the tree when it passes.
 # Every mode checks the working tree, not the pushed commit. Install: `deno task hooks:install`.
 # Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
 
@@ -41,7 +43,7 @@ check_for() {
   mode=format
   while IFS= read -r file; do
     case $file in
-      \"* | deno.lock | deno.json | deno.jsonc | */deno.json | */deno.jsonc)
+      \"*)
         echo full
         return
         ;;
@@ -93,6 +95,34 @@ unset $(git rev-parse --local-env-vars)
 # CI's locale: some tests format dates and numbers differently in another one.
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 
+# CI's Deno: another version formats some Markdown differently, so every mode runs on the version
+# DENO_VERSION in infra/envs/.env.example pins. A host with another one downloads it once into a
+# cache every checkout shares; the download goes to a temp name first, so a concurrent push never
+# runs half a binary. A failed download keeps the host's Deno and says so. The version becomes a
+# path, so only digits and dots count as one.
+want=$(sed -n 's/^DENO_VERSION=\([0-9][0-9.]*\)$/\1/p' infra/envs/.env.example 2>/dev/null)
+have=$(deno --version | sed -n '1s/^deno \([^ ]*\).*/\1/p')
+using=$have
+note=
+if [ -n "$want" ] && [ "$want" != "$have" ]; then
+  pinned=${XDG_CACHE_HOME:-$HOME/.cache}/deno-pinned/$want
+  note="the repository pins $want (DENO_VERSION)"
+  if [ -x "$pinned/deno" ] || {
+    mkdir -p "$pinned" &&
+      deno upgrade --quiet --version "$want" --output "$pinned/deno.$$" &&
+      mv "$pinned/deno.$$" "$pinned/deno"
+  }; then
+    export PATH="$pinned:$PATH"
+    using=$want
+    note=" ($note, this host has $have)"
+  else
+    find "$pinned" -name "deno.$$" -delete 2>/dev/null
+    note=" ($note, but its download failed, so a red format or lint check"
+    note="$note may come from that difference)"
+  fi
+fi
+echo "pre-push: the check runs on Deno $using$note." >&2
+
 if [ "$needed" = format ]; then
   deno task fmt:check
   status=$?
@@ -102,18 +132,36 @@ fi
 
 # CI installs with a frozen lockfile before its check, so a stale deno.lock fails there first.
 # Like CI, it tries again after 10 and 30 seconds, so a short network drop does not refuse the push.
-if ! { deno install --frozen || { sleep 10 && deno install --frozen; } ||
-  { sleep 30 && deno install --frozen; }; }; then
+# Each attempt is killed after five minutes, so a stalled one is retried too; --foreground keeps
+# Ctrl-C reaching it. A host without `timeout`, such as macOS, installs with no limit.
+limit=
+command -v timeout >/dev/null && limit='timeout --foreground 300'
+# shellcheck disable=SC2086
+if ! { $limit deno install --frozen || { sleep 10 && $limit deno install --frozen; } ||
+  { sleep 30 && $limit deno install --frozen; }; }; then
   echo "Push refused: deno install --frozen failed three times (network or a stale deno.lock)." \
-    "When deno.lock is out of date, run the task that needs the new dependency once" \
+    "When deno.lock is out of date, run \`deno install --frozen=false\`" \
     "with network access, then commit deno.lock." >&2
   exit 1
 fi
 
-# The tasks `check:all` depends on in deno.jsonc, one after another: `deno task check:all` runs
-# them in parallel and kills the others when one fails, so a test run could end before naming its
-# failure. tests/pre-push-hook.test.ts fails when this list and deno.jsonc differ.
-parts='lint:check fmt:check ts:check test'
+# A change no test imports can still turn one red: infra/scripts/test.ts holds the list of those
+# paths, the one CI reads. A runner that cannot answer gives the full check.
+if [ "$needed" = scoped ]; then
+  if ! path=$(printf '%s' "$changed" | deno run --quiet infra/scripts/test.ts --runs-all); then
+    needed=full
+    echo "pre-push: infra/scripts/test.ts could not name the paths that run every test, so the" \
+      "full check runs." >&2
+  elif [ -n "$path" ]; then
+    needed=full
+    echo "pre-push: $path changed, so the full check runs." >&2
+  fi
+fi
+
+# The tasks `check:all` runs in deno.jsonc, one after another: `deno task check:all` runs them at
+# once, so their output is mixed. tests/pre-push-hook.test.ts fails when this list and deno.jsonc
+# differ.
+parts='lint:check fmt:check ts:check test:runtime'
 
 logs=$(mktemp -d) || exit 1
 trap 'find "$logs" -delete' EXIT
@@ -171,16 +219,33 @@ $changed
 EOF
   parts='fmt:check lint:check'
   for part in $parts; do run_part "$part" deno task "$part"; done
+  # Many tests under tests/ read the whole repository, so any file can turn one red. The excluded
+  # ones take most of the time and test a few scripts and CI files, this hook included: CI catches
+  # a script change that breaks them. CI and ts:check above cover types.
+  rules=
+  for file in tests/*.test.ts; do
+    case $file in
+      tests/pre-push-hook*.test.ts | tests/db-reset-main.test.ts) continue ;;
+      tests/e2e-local-install.test.ts) continue ;;
+    esac
+    case "$nl$tests" in *"$nl$file$nl"*) continue ;; esac
+    [ -f "$file" ] && rules="$rules$file$nl"
+  done
   # Split the lists on newlines only, and disable globbing so bracketed routes like `[code].ts`
   # stay literal.
+  # scoped-types.d.ts gives a file checked alone the Deno and Vite types the whole repository has.
   set -f
   IFS=$nl
   # shellcheck disable=SC2046
   [ -n "$ts" ] && parts="$parts ts:check" &&
-    run_part ts:check deno check --quiet $(printf '%s' "$ts" | LC_ALL=C sort -u)
+    run_part ts:check deno check --quiet infra/scripts/scoped-types.d.ts \
+      $(printf '%s' "$ts" | LC_ALL=C sort -u)
   # shellcheck disable=SC2046
   [ -n "$tests" ] && parts="$parts test" &&
     run_part test deno task test $(printf '%s' "$tests" | LC_ALL=C sort -u)
+  # shellcheck disable=SC2046
+  [ -n "$rules" ] && parts="$parts rules" &&
+    run_part rules deno task test --no-check $(printf '%s' "$rules")
   unset IFS
   set +f
 fi
@@ -193,10 +258,11 @@ done
 failure_lines() {
   esc=$(printf '\033')
   sed "s/$esc\\[[0-9;]*m//g" "$logs/$1.log" >"$logs/plain"
-  if [ "$1" = test ]; then
+  if [ "$1" = test ] || [ "$1" = rules ] || [ "$1" = test:runtime ]; then
     # Passing tests log `Error:` traces too, so only Deno's failure lines and the runner's summary:
-    # each failed result, each `name => file:line:col`, each `Failed: deno …` rerun command.
-    grep -E '\.\.\. FAILED|=> .*:[0-9]+:[0-9]+$|^FAILED \||^Failed: deno |^test: FAILED' \
+    # each failed result, each `name => file:line:col`, each `Failed: deno …` rerun command, and
+    # each `Stopped:` line, which says why a group was killed or hung.
+    grep -E '\.\.\. FAILED|=> .*:[0-9]+:[0-9]+$|^FAILED \||^Stopped: |^Failed: deno |^test: FAILED' \
       "$logs/plain"
   else
     # A lint or type error's location is on the line after it.

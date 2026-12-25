@@ -3,11 +3,22 @@ import type { Operations } from "@spy4x/realtime/operations"
 import { expectNoPayload } from "@spy4x/realtime"
 import { OnboardingMarkCommand } from "../../cqrs/commands.ts"
 import { OnboardingGetQuery } from "../../cqrs/queries.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** What the onboarding operations need from the app. */
 export interface OnboardingOperationDependencies {
   get(query: OnboardingGetQuery): Promise<OnboardingStatus>
   mark(command: OnboardingMarkCommand): Promise<OnboardingStatus>
+}
+
+/** {@link createOnboardingOperations} with each request dispatched on its bus. */
+export function onboardingOperationsOnBuses(
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createOnboardingOperations({
+    get: (query) => queryBus.execute(query),
+    mark: (command) => commandBus.execute(command),
+  })
 }
 
 /**

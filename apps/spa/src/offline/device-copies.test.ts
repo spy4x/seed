@@ -94,8 +94,8 @@ function browser() {
     storage,
     copyOf,
     /** What the device holds for the user, read by a copy opened just now, as the next start does. */
-    notesOf: (userId: number, group = groupId) => copyOf(userId).notes.readNotes(group),
-    tagsOf: (userId: number, group = groupId) => copyOf(userId).tags.readTags(group),
+    notesOf: (userId: number, group = groupId) => copyOf(userId).notes.read(group),
+    tagsOf: (userId: number, group = groupId) => copyOf(userId).tags.read(group),
   }
 }
 
@@ -196,7 +196,7 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     await copy.pull(groupId)
     await copy.pull("g-2")
 
-    await copy.notes.putNote(note("a", "g-2"))
+    await copy.notes.put(note("a", "g-2"))
 
     expect((await notesOf(7)).map((n) => n.id)).toEqual(["b"])
     expect((await notesOf(7, "g-2")).map((n) => n.id)).toEqual(["a"])
@@ -207,7 +207,7 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     const copy = copyOf(7, [changes(0, 2, { notes: [note("a", groupId, { version: 2 })] })])
     await copy.pull(groupId)
 
-    await copy.notes.putNote(note("a", groupId, { version: 1, title: "Stale" }))
+    await copy.notes.put(note("a", groupId, { version: 1, title: "Stale" }))
 
     expect((await notesOf(7)).map((n) => n.version)).toEqual([2])
   })
@@ -222,8 +222,8 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     ])
     await copy.pull("g-2")
 
-    await copy.notes.removeNote("a")
-    await copy.tags.removeTag("t")
+    await copy.notes.remove("a")
+    await copy.tags.remove("t")
 
     expect((await notesOf(7, "g-2")).map((n) => n.id)).toEqual(["b"])
     expect((await tagsOf(7, "g-2")).map((t) => t.id)).toEqual(["u"])
@@ -350,7 +350,7 @@ describe("an answer that arrives after the sign-out", () => {
     await copy.pull(groupId)
     const cache = copy.notes
 
-    const saving = cache.putNote(note("late"))
+    const saving = cache.put(note("late"))
     await cache.clear()
     await saving
     await settle()
@@ -364,7 +364,7 @@ describe("an answer that arrives after the sign-out", () => {
     await copy.pull(groupId)
     const cache = copy.tags
 
-    const saving = cache.putTag(tag("late"))
+    const saving = cache.put(tag("late"))
     await cache.clear()
     await saving
     await settle()
@@ -385,5 +385,56 @@ describe("an answer that arrives after the sign-out", () => {
     await reading
 
     expect((await notesOf(7)).map((n) => n.id)).toEqual(["fresh"])
+  })
+})
+
+describe("the window of notes a device keeps", () => {
+  const globals = globalThis as { document?: unknown }
+  beforeEach(() => {
+    globals.document = {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+  })
+  afterEach(async () => {
+    await stopOffline()
+    delete globals.document
+  })
+
+  /** Starts the layer with a window, answers each `group.changes` call in turn, records its payload. */
+  function windowed(window: number | undefined, answers: unknown[]) {
+    const payloads: unknown[] = []
+    const query = (_name: string, payload: unknown) => {
+      payloads.push(payload)
+      return Promise.resolve(answers.shift())
+    }
+    const layer = startOffline(
+      7,
+      { calls: { command: () => settleNever(), query }, canSend: () => true },
+      browser().storage,
+      window,
+    )
+    return { layer, payloads }
+  }
+
+  it("sends the window on a full read only, and the plain request on a later pull", async () => {
+    const { layer, payloads } = windowed(500, [changes(0, 3), changes(3, 4)])
+
+    await layer.copy.pull(groupId)
+    await layer.copy.pull(groupId)
+
+    expect(payloads).toEqual([{ groupId, after: 0, window: 500 }, { groupId, after: 3 }])
+  })
+
+  it("sends exactly the group and cursor when no window is set, or it is 0", async () => {
+    for (const window of [undefined, 0]) {
+      const { layer, payloads } = windowed(window, [changes(0, 3)])
+
+      await layer.copy.pull(groupId)
+      await stopOffline({ forget: true })
+
+      expect(payloads).toEqual([{ groupId, after: 0 }])
+    }
   })
 })

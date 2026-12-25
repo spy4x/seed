@@ -83,14 +83,19 @@ export interface BillingCustomerState {
 
 export interface BillingDialogState {
   dialog: AdminBillingDialogKind | null
+  /** The group the dialog was opened for, the only one its action is sent to. */
+  groupId: string | null
   /** Made when the dialog opens and sent with every try, so a retry acts once. */
   idempotencyKey: string | null
   error: AdminBillingActionError | null
+  /** The key of the try that `error` is about. */
+  failedKey?: string
   pending: boolean
 }
 
 const NO_DIALOG: BillingDialogState = {
   dialog: null,
+  groupId: null,
   idempotencyKey: null,
   error: null,
   pending: false,
@@ -188,6 +193,11 @@ export function createBillingState(
   const neverPaid = signal<NeverPaidState>({ page: null, list: null, pending: false, error: null })
   const customer = signal<BillingCustomerState>(NO_CUSTOMER)
   const dialog = signal<BillingDialogState>(NO_DIALOG)
+  /**
+   * The key of free time on its way, or left before a clear answer, by group and length. Free time
+   * adds up, so the same time sent again repeats its key, and the API gives it once.
+   */
+  const leftTime = new Map<string, string>()
   /** Bumped by every new wait, so an older poll stops. */
   let waitRun = 0
 
@@ -295,7 +305,13 @@ export function createBillingState(
 
     /** Opens a dialog with a fresh idempotency key, which every try from it sends. */
     openDialog(next: AdminBillingDialogKind): void {
-      dialog.value = { dialog: next, idempotencyKey: uuidV7(), error: null, pending: false }
+      dialog.value = {
+        dialog: next,
+        groupId: customer.value.groupId,
+        idempotencyKey: uuidV7(),
+        error: null,
+        pending: false,
+      }
     },
 
     closeDialog(): void {
@@ -304,25 +320,45 @@ export function createBillingState(
     },
 
     /**
-     * Sends the confirmed action with the dialog's idempotency key. On success the dialog closes,
+     * Closes the dialog even while its action is on its way: the page left the customer.
+     * The late answer finds its dialog gone and writes no error there.
+     */
+    leaveDialog(): void {
+      dialog.value = NO_DIALOG
+    },
+
+    /**
+     * Sends the confirmed action with the dialog's idempotency key to the group the dialog was
+     * opened for, and nothing once the page shows another. On success the dialog closes,
      * a toast says what happened, and, unless it was a refund, the page waits for Stripe's
      * webhook to change the stored subscription. On failure the dialog stays open with the reason;
      * when no clear answer came back it says the result is unknown, never that nothing changed.
      */
     async act(action: AdminBillingAction): Promise<void> {
       const open = dialog.value
-      const { groupId, detail } = customer.value
+      const { groupId } = open
+      const { detail } = customer.value
       if (!open.dialog || !open.idempotencyKey || open.pending || !groupId || !detail) return
-      dialog.value = { ...open, error: null, pending: true }
-      const { path, body } = actionRequest(action, open.idempotencyKey)
+      if (customer.value.groupId !== groupId) return
+      const time = action.kind === `time` ? `${groupId}:${action.length}` : null
+      const key = (time && leftTime.get(time)) ?? open.idempotencyKey
+      if (time) leftTime.set(time, key)
+      const sent = { ...open, idempotencyKey: key, error: null, pending: true }
+      dialog.value = sent
+      const { path, body } = actionRequest(action, key)
       const result = await request<AdminBillingActionResponse>(
         `${customerPath(groupId)}/${path}`,
         { method: `POST`, body: JSON.stringify(body) },
       )
       if (!result.ok) {
+        // The dialog is gone when the page left the customer: the error has no place to show.
+        if (dialog.value !== sent) return
+        // The operator sees this answer. A key from an earlier dialog stays: that try has none yet.
+        if (time && key === open.idempotencyKey) leftTime.delete(time)
         const unknown = resultUnknown(result)
         dialog.value = {
           ...open,
+          failedKey: key,
           pending: false,
           error: {
             unknown,
@@ -331,7 +367,13 @@ export function createBillingState(
         }
         return
       }
-      dialog.value = NO_DIALOG
+      if (time && leftTime.get(time) === key) leftTime.delete(time)
+      // A free time dialog opened again meanwhile closes too, so more time takes a new confirmation.
+      // One that shows the failure of other free time stays, with its warning and its key.
+      const now = dialog.value
+      const again = time && now.dialog === `time` && now.groupId === groupId && !now.pending &&
+        (!now.error || now.failedKey === key)
+      if (now.idempotencyKey === key || again) dialog.value = NO_DIALOG
       toasts.success({
         body: actionDone(action, result.data, format()),
         dataE2E: `admin-billing-toast`,

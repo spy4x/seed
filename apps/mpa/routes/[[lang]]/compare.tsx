@@ -27,11 +27,11 @@ import {
   siteBreadcrumbsJsonLd,
   SiteFrame,
   type SitePageHead,
-  softwareId,
   spaLinks,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { define } from "../../utils.ts"
-import { localePath, siteTranslator } from "../../languages.ts"
+import { siteTranslator } from "../../languages.ts"
 import { plainText, useSite } from "../../use-site.tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
 import type { Language } from "@domain/identity"
@@ -64,20 +64,8 @@ function faqItems(t: Translator<string>) {
 
 /** The page's structured data: the page and its date, the trail to it, its author and the FAQ. */
 function compareJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
-  const url = `${origin}${localePath(language, `/compare`)}`
-  const head = compareHead(t)
   return [
-    {
-      "@type": `WebPage`,
-      "@id": `${url}#webpage`,
-      url,
-      name: head.title,
-      description: head.description,
-      inLanguage: language,
-      dateModified: CHECKED_ON,
-      author: { "@id": PERSON_JSON_LD["@id"] },
-      about: { "@id": softwareId(origin) },
-    },
+    webPageJsonLd(origin, language, `/compare`, compareHead(t), CHECKED_ON),
     siteBreadcrumbsJsonLd(origin, `/compare`, t.t(`Compare.crumb`), language),
     PERSON_JSON_LD,
     faqPageJsonLd(
@@ -103,6 +91,8 @@ function Table(): JSX.Element {
           caption={t.t(`Compare.caption`, { date: checkedOn })}
           products={PRODUCTS}
           rows={tableRows(site)}
+          method={t.t(`Compare.method`)}
+          fit={t.t(`Compare.fit`)}
         />
         <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
           <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>

@@ -18,7 +18,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's API tokens, push devices and notifications (#427) against a real Postgres
+ * The operator area's API tokens, push devices and notifications against a real Postgres
  * with every migration applied, through the module's own routes: what each list shows, that no
  * answer carries a token's hash, a device's endpoint or keys or a notification's payload, and that
  * a revoke and a removal change the row and write an audit row naming the operator.
@@ -180,6 +180,78 @@ Deno.test("the token list shows every live person's tokens by state with counts,
     const mine = JSON.parse((await call("GET", `/users/${ada.id}/api-tokens`)).text)
     expect(mine.tokens.map((token: { id: string }) => token.id)).toEqual([live, expired, revoked])
     expect((await call("GET", `/users/${gone.id}/api-tokens`)).status).toBe(404)
+  })
+})
+
+Deno.test("the token list tells approved apps from tokens, and the kind filter works with the state, the counts and the pages", async () => {
+  await withSchema(async (sql) => {
+    const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
+    const ada = await person(sql, "ada@example.com")
+    // Live at NOW and at the database's own clock, which the revoke reads.
+    const farOff = new Date("2099-01-01T00:00:00.000Z")
+    const token = await tokenOf(sql, ada, "a".repeat(64), { minutesAgo: 1 })
+    await tokenOf(sql, ada, "b".repeat(64), { minutesAgo: 2, revoked: true })
+    const credentials = uuidV7()
+    await sql`INSERT INTO app_credentials (id, user_id, name, redirect_uri, secret_hash)
+      VALUES (${credentials}, ${ada.id}, 'Gemini', 'https://gemini.example.com/back',
+        ${"c".repeat(64)})`
+    const assistant = "https://assistant.example.org/client.json"
+    const approval = async (
+      clientId: string,
+      minutesAgo: number,
+      { selfName = null as string | null, expiresAt = farOff, revoked = false } = {},
+    ) => {
+      const id = uuidV7()
+      await sql`INSERT INTO api_tokens (id, user_id, group_id, name, oauth_client_id,
+          oauth_loopback, oauth_client_name, access, created_at, expires_at, revoked_at)
+        VALUES (${id}, ${ada.id}, ${ada.groupId}, 'app', ${clientId}, FALSE, ${selfName}, 1,
+          ${new Date(NOW.getTime() - minutesAgo * 60_000)}, ${expiresAt}, ${revoked ? NOW : null})`
+      return id
+    }
+    const typed = await approval(credentials, 3)
+    // Approved again, not used yet: the one that works is the only one to show.
+    await approval(assistant, 4)
+    const verified = await approval(assistant, 5, { selfName: "Assistant" })
+    const old = await approval(assistant, 6, { expiresAt: new Date(NOW.getTime() - 1) })
+    const deleted = await approval(uuidV7(), 7, { revoked: true })
+    const { call } = buildApp(sql, ops)
+    const list = async (query: string) => {
+      const { tokens, ...rest } = JSON.parse((await call("GET", `/api-tokens${query}`)).text)
+      return { ids: tokens.map(({ id }: { id: string }) => id), tokens, ...rest }
+    }
+
+    const all = await list("")
+    expect(all).toMatchObject({ total: 6, counts: { live: 3, expired: 1, revoked: 2 } })
+    expect(all.tokens.map(({ app }: { app?: unknown }) => app)).toEqual([
+      undefined,
+      undefined,
+      { host: "gemini.example.com", selfName: null },
+      { host: "assistant.example.org", selfName: "Assistant" },
+      { host: "assistant.example.org", selfName: null },
+      // Its credentials are deleted, and their address with them.
+      { host: null, selfName: null },
+    ])
+    expect(await list("?kind=app")).toMatchObject({
+      ids: [typed, verified, old, deleted],
+      total: 4,
+      counts: { live: 2, expired: 1, revoked: 1 },
+    })
+    expect(await list("?kind=app&state=live")).toMatchObject({ ids: [typed, verified], total: 2 })
+    expect(await list("?kind=token&state=live")).toMatchObject({
+      ids: [token],
+      total: 1,
+      counts: { live: 1, expired: 0, revoked: 1 },
+    })
+    expect(await list("?kind=app&page=2")).toMatchObject({ ids: [], total: 4, page: 2 })
+    const mine = JSON.parse((await call("GET", `/users/${ada.id}/api-tokens`)).text)
+    expect(mine.tokens.map(({ id }: { id: string }) => id)).toEqual(all.ids)
+
+    expect((await call("POST", `/api-tokens/${verified}/revoke`)).status).toBe(200)
+    const audits = await auditsOf(sql, ada.id, AuthAuditEventType.APP_REVOKED)
+    // One for the approval that worked and one for the approval that waited.
+    expect(audits).toHaveLength(2)
+    for (const { identifier } of audits) expect(identifier).toContain(`reason=operator:${ops.id}`)
+    expect((await list("?kind=app&state=live")).ids).toEqual([typed])
   })
 })
 
