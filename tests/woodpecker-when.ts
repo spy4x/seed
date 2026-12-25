@@ -7,8 +7,8 @@ import { list, type PathCondition, pathHolds } from "../infra/scripts/woodpecker
 export { list }
 
 /**
- * The repository whose pull requests run `browser` and `e2e-smoke` on GitHub
- * (`.github/workflows/browser.yml`) instead of Woodpecker.
+ * The repository whose pull requests run `browser`, `e2e-smoke`, `integration` and `runtimes` on
+ * GitHub (`.github/workflows/browser.yml`) instead of Woodpecker.
  */
 export const GITHUB_BROWSER_REPO = `spy4x/seed`
 const PRODUCT_REPO = `owner/product`

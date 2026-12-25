@@ -3,31 +3,36 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { changedFiles, plan } from "./browser-plan.ts"
 
-const WORKFLOW = await Deno.readTextFile(
-  fromFileUrl(new URL("../../.woodpecker/ci-browser.yml", import.meta.url)),
-)
+const read = (name: string) =>
+  Deno.readTextFile(fromFileUrl(new URL(`../../.woodpecker/${name}`, import.meta.url)))
+const WORKFLOWS = [await read(`ci-browser.yml`), await read(`ci.yml`)] as const
 
-Deno.test(`the plan runs the jobs whose path lists in ci-browser.yml a changed file matches`, () => {
-  const cases: [string, boolean, boolean][] = [
-    [`libs/ui/a.tsx`, true, true],
-    [`docs/capacity.md`, true, false],
-    [`infra/scripts/e2e-local.sh`, false, true],
-    [`README.md`, false, false],
+const ALL = { pages: true, smoke: true, integration: true, runtimes: true }
+
+Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file matches`, () => {
+  const cases: [string, boolean, boolean, boolean, boolean][] = [
+    [`libs/ui/a.tsx`, true, true, true, true],
+    [`apps/spa/a.tsx`, true, true, true, false],
+    [`docs/capacity.md`, true, false, false, false],
+    [`infra/scripts/e2e-local.sh`, false, true, true, true],
+    [`infra/backup/backup.sh`, false, false, true, false],
+    [`README.md`, false, false, false, false],
   ]
-  for (const [file, pages, smoke] of cases) {
-    expect({ file, ...plan(WORKFLOW, [file]) }).toEqual({ file, pages, smoke })
+  for (const [file, pages, smoke, integration, runtimes] of cases) {
+    expect({ file, ...plan(...WORKFLOWS, [file]) })
+      .toEqual({ file, pages, smoke, integration, runtimes })
   }
-  expect(plan(WORKFLOW, [])).toEqual({ pages: true, smoke: true })
+  expect(plan(...WORKFLOWS, [])).toEqual(ALL)
 })
 
-Deno.test(`a change to the GitHub workflow or to what plans it runs both jobs`, () => {
+Deno.test(`a change to the GitHub workflow or to what plans it runs every job`, () => {
   for (
     const file of [
       `.github/workflows/browser.yml`,
       `infra/scripts/browser-plan.ts`,
       `infra/scripts/woodpecker-path.ts`,
     ]
-  ) expect({ file, ...plan(WORKFLOW, [file]) }).toEqual({ file, pages: true, smoke: true })
+  ) expect({ file, ...plan(...WORKFLOWS, [file]) }).toEqual({ file, ...ALL })
 })
 
 Deno.test(`the changed files hold a moved file's old path too, and a non-ASCII name as it is`, async () => {
