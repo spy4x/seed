@@ -11,7 +11,18 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { act } from "preact/test-utils"
-import { BillingPeriod, type PlanRefusal } from "@domain/billing"
+import {
+  assertRoomFor,
+  BillingPeriod,
+  entitlementsOf,
+  FREE_PLAN_ID,
+  type LimitKey,
+  type PlanError,
+  type PlanRefusal,
+  PLANS,
+  PRO_PLAN_ID,
+  toPlanRefusal,
+} from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { SeatPriceConfirm } from "./billing-screen.tsx"
 import {
@@ -49,6 +60,7 @@ import {
   EMPTY_TRANSFER_DRAFT,
   GroupTransferForm,
   type GroupTransferFormProps,
+  transferCandidates,
   type TransferDraft,
 } from "./group-transfer.tsx"
 import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-screen.tsx"
@@ -231,6 +243,7 @@ describe("GroupsScreen", () => {
 
   it("draws a skeleton with a status line, not an empty-state card, while the groups load", async () => {
     await mount(<GroupsScreen {...defaults} groups={[]} loading />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading groups…")
     expect(has("h2")).toBe(false)
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
@@ -290,10 +303,14 @@ describe("GroupsScreen", () => {
 
   it("shows a failed first read with Try again, not No groups yet or New group", async () => {
     const retries = spy<[]>()
-    const failed = { ...defaults, groups: [], loadError: "Could not load the groups" }
+    const failed = {
+      ...defaults,
+      groups: [],
+      loadError: "We could not load your groups. Check your connection and try again.",
+    }
     await mount(<GroupsScreen {...failed} onRetry={retries.fn} />)
     expect(find("[data-e2e=groups-load-error] [role=alert]").textContent)
-      .toBe("Could not load the groups")
+      .toBe("We could not load your groups. Check your connection and try again.")
     expect(root!.textContent).not.toContain("No groups yet")
     expect(has("[data-e2e=group-new]")).toBe(false)
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
@@ -1258,6 +1275,12 @@ describe("GroupMembersSection", () => {
     expect(find('[data-user-id="1"]').textContent).toContain("you")
   })
 
+  it("marks a guest member with a Guest badge and no one else", async () => {
+    await mount(<GroupMembersSection {...props} members={[owner, { ...editor, guest: true }]} />)
+    expect(texts("[data-e2e=group-member-guest]")).toEqual(["Guest"])
+    expect(has('[data-user-id="2"] [data-e2e=group-member-guest]')).toBe(true)
+  })
+
   it("counts every member in the heading and says when the list is cut off", async () => {
     await mount(<GroupMembersSection {...props} memberCount={1200} />)
     expect(find("#group-members").textContent).toBe("Members (1,200)")
@@ -1275,6 +1298,33 @@ describe("GroupMembersSection", () => {
     ])
     await click('[data-user-id="2"] [data-e2e=group-member-make]')
     expect(roles.calls).toEqual([[2, GroupRole.VIEWER]])
+  })
+
+  it("marks a member waiting to be deleted and lets the owner only remove them", async () => {
+    const waiting = { ...editor, waitingForDeletion: true }
+    await mount(<GroupMembersSection {...props} members={[owner, waiting, viewer]} />)
+    expect(find('[data-user-id="2"]').textContent).toContain("Waiting to be deleted")
+    expect(find('[data-user-id="3"]').textContent).not.toContain("Waiting to be deleted")
+    expect(has('[data-user-id="2"] [data-e2e=group-member-make]')).toBe(false)
+    expect(has('[data-user-id="2"] [data-e2e=group-member-remove-open]')).toBe(true)
+  })
+
+  it("gives an admin no menu on a member waiting to be deleted whom they may not remove", async () => {
+    const waitingAdmin = { ...editor, role: GroupRole.ADMIN, waitingForDeletion: true }
+    await mount(
+      <GroupMembersSection
+        {...props}
+        actorRole={GroupRole.ADMIN}
+        members={[owner, waitingAdmin]}
+      />,
+    )
+    expect(has("[data-e2e=group-member-menu]")).toBe(false)
+  })
+
+  it("never offers a member waiting to be deleted as the new owner", () => {
+    const waiting = { ...editor, waitingForDeletion: true }
+    expect(transferCandidates(GroupRole.OWNER, [owner, waiting, viewer]).map((m) => m.userId))
+      .toEqual([3])
   })
 
   it("gives a viewer no menu on any row", async () => {
@@ -1437,11 +1487,75 @@ describe("PlanRefusalNotice", () => {
       </SellingContext.Provider>
     )
     await mount(notice(true))
-    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.noPlanText"])
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.noMembersText"])
     await rerender(notice(false))
-    expect(root!.textContent).not.toContain(appEn["PlanRefusalNotice.noPlanText"])
-    expect(root!.textContent).toBe(appEn["PlanRefusalNotice.noPlanTitleUnnamed"])
+    expect(root!.textContent).not.toContain(appEn["PlanRefusalNotice.noMembersText"])
+    expect(root!.textContent).toBe(appEn["PlanRefusalNotice.noMembersTitleUnnamed"])
     expect(has("[data-e2e=plan-refusal] a")).toBe(false)
+  })
+
+  it("claims no missing plan when the free or a paid plan allows no notes", async () => {
+    const catalog = PLANS.map((plan) => ({
+      ...plan,
+      entitlements: {
+        ...plan.entitlements,
+        limits: { ...plan.entitlements.limits, maxNotes: 0 },
+      },
+    }))
+    for (const planId of [FREE_PLAN_ID, PRO_PLAN_ID]) {
+      let caught: unknown
+      try {
+        const { limits } = entitlementsOf(planId, true, catalog)
+        assertRoomFor("maxNotes", limits.maxNotes, 0, GroupRole.OWNER)
+      } catch (error) {
+        caught = error
+      }
+      const made = toPlanRefusal(caught as PlanError)
+      await mount(<PlanRefusalNotice groupId={groupId} groupName="Home" refusal={made} />)
+      expect(root!.textContent).toContain("\u2068Home\u2069's plan does not include notes")
+      expect(root!.textContent).not.toContain("paid plan")
+      await act(() => render(null, root!))
+    }
+  })
+
+  it("says what the plan does not include for each limit at 0, named and unnamed", async () => {
+    const files = [
+      "files",
+      "Choose a plan to start adding files.",
+    ]
+    const expected: Record<LimitKey, string[]> = {
+      maxNotes: ["notes", "Choose a plan to start adding notes."],
+      maxMembers: ["other members", "Choose a plan to start adding members."],
+      maxAttachments: files,
+      storageBytes: files,
+    }
+    for (const [entitlement, [thing, text]] of Object.entries(expected)) {
+      for (const groupName of ["Home", undefined]) {
+        const owner = groupName ? "\u2068Home\u2069's" : "This group's"
+        await mount(
+          <PlanRefusalNotice
+            groupId={groupId}
+            groupName={groupName}
+            refusal={{ ...refusal, entitlement: entitlement as LimitKey, limit: 0 }}
+          />,
+        )
+        expect(root!.textContent).toBe(
+          `${owner} plan does not include ${thing}${text}Open the Billing tab`,
+        )
+        await act(() => render(null, root!))
+      }
+    }
+  })
+
+  it("keeps the roles wording for a role refusal that arrives with a limit of 0", async () => {
+    await mount(
+      <PlanRefusalNotice
+        groupId={groupId}
+        refusal={{ ...refusal, entitlement: "memberRoles", limit: 0 }}
+      />,
+    )
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.rolesTitle"])
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.rolesText"])
   })
 })
 
@@ -2074,14 +2188,14 @@ describe("GroupEditorScreen form", () => {
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
     expect(find<HTMLInputElement>("[data-e2e=group-name]").value).toBe("Team")
     expect(find<HTMLTextAreaElement>("[data-e2e=group-description]").value).toBe("Our flat")
-    expect(find<HTMLInputElement>("input[name=color][value='#15803d']").checked).toBe(true)
+    expect(find<HTMLInputElement>("input[type=radio][value='#15803d']").checked).toBe(true)
     expect(find<HTMLInputElement>("[data-e2e=group-emoji]").value).toBe("🏠")
 
     await type("[data-e2e=group-name]", "Crew")
     await type("[data-e2e=group-description]", "Our new flat")
     await type("[data-e2e=group-emoji]", "🏕️")
-    await click("input[name=color][value='#1d4ed8']")
-    await click("input[name=color][value=none]")
+    await click("input[type=radio][value='#1d4ed8']")
+    await click("input[type=radio][value=none]")
     expect(changes.calls).toEqual([
       [{ ...saved, name: "Crew" }],
       [{ ...saved, description: "Our new flat" }],
@@ -2096,7 +2210,9 @@ describe("GroupEditorScreen form", () => {
     const fieldset = find("[data-e2e=group-color] fieldset")
     expect(fieldset.querySelector("legend")!.textContent).toContain("Colour")
     expect(fieldset.querySelector("legend")!.textContent).toContain("Optional")
-    expect(fieldset.querySelectorAll("input[type=radio][name=color]")).toHaveLength(18)
+    const radios = [...fieldset.querySelectorAll<HTMLInputElement>("input[type=radio]")]
+    expect(radios).toHaveLength(18)
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1)
     const names = texts("[data-e2e=group-color] label")
     expect(names[0]).toBe("No colour")
     expect(names.slice(1, 3)).toEqual(["Grey", "Red"])
@@ -2106,7 +2222,7 @@ describe("GroupEditorScreen form", () => {
   it("takes a custom hex colour typed into the colour field", async () => {
     const changes = spy<[GroupDraft]>()
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
-    await click("input[name=color][value=custom]")
+    await click("input[type=radio][value=custom]")
     await type("[data-e2e=group-color] input.font-mono", "#59168B")
     expect(changes.calls).toEqual([[{ ...saved, color: "#59168b" }]])
   })
@@ -2136,6 +2252,54 @@ describe("GroupEditorScreen form", () => {
     expect(column!.contains(find("[data-e2e=group-save]"))).toBe(true)
   })
 
+  it("lets the name field hold 200 UTF-16 units, so 100 emoji fit and the server counts the limit", async () => {
+    await mount(<GroupEditorScreen {...settings} />)
+    expect(find<HTMLInputElement>("[data-e2e=group-name]").maxLength).toBe(200)
+  })
+
+  it("shows no placeholder in the emoji field, which would look like a chosen value", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    expect(find("[data-e2e=group-emoji]").hasAttribute("placeholder")).toBe(false)
+  })
+
+  // Sticking is layout, which happy-dom does not draw: checked by class, as in notes.test.tsx.
+  it("sticks the footer above the phone tab bar below sm only, in one row (class check: no layout here)", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const footer = find("[data-e2e=group-create]").parentElement!
+    const classes = footer.className.split(" ")
+    expect(classes).toContain("max-sm:sticky")
+    expect(classes).toContain("max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)]")
+    expect(classes).toContain("max-sm:bg-canvas")
+    expect(classes).toContain("max-sm:border-t")
+    expect(classes).not.toContain("sticky")
+    // One row on a phone too, so it covers less of the screen.
+    expect(classes).not.toContain("flex-col-reverse")
+    expect(footer.contains(find("[data-e2e=group-cancel]"))).toBe(true)
+  })
+
+  it("scrolls a focused field clear of the sticky phone footer by the overlap, and leaves the footer's buttons and clear fields in place", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const at = (name: string, top: number, bottom: number) => {
+      find(`[data-e2e=${name}]`).getBoundingClientRect = () => ({ top, bottom }) as DOMRect
+    }
+    at(`group-footer`, 500, 569)
+    at(`group-emoji`, 472, 520)
+    at(`group-description`, 300, 380)
+    at(`group-create`, 512, 556)
+    const scrolls: number[] = []
+    const view = find(`[data-e2e=group-emoji]`).ownerDocument.defaultView!
+    const scrollBy = view.scrollBy
+    view.scrollBy = ((options: ScrollToOptions) => scrolls.push(options.top!)) as never
+    try {
+      find(`[data-e2e=group-emoji]`).focus()
+      find(`[data-e2e=group-description]`).focus()
+      find(`[data-e2e=group-create]`).focus()
+    } finally {
+      view.scrollBy = scrollBy
+    }
+    expect(scrolls).toEqual([28])
+  })
+
   it("says writing a group needs a connection while offline, in the words of each mode", async () => {
     await mount(<GroupEditorScreen {...settings} />)
     expect(has("[data-e2e=group-offline]")).toBe(false)
@@ -2154,7 +2318,7 @@ describe("GroupEditorScreen form", () => {
     await mount(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+        trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2163,7 +2327,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: true, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2172,7 +2336,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: false, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: false, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(has("[data-e2e=group-trial]")).toBe(false)
@@ -2181,7 +2345,7 @@ describe("GroupEditorScreen form", () => {
   })
 
   it("says nothing about the trial on the create page where the screens may not sell", async () => {
-    const trial = { enabled: true, used: false, groupId: null, days: 14 }
+    const trial = { enabled: true, used: false, groupId: null, groupName: null, days: 14 }
     const selling = (on: boolean) => (
       <SellingContext.Provider value={on}>
         <GroupEditorScreen {...creating} trial={trial} />
@@ -2427,7 +2591,9 @@ describe("group editor, as the server draws it", () => {
     const radios = form.match(/<input [^>]*type="radio"[^>]*>/g) ?? []
     // No colour, the 16 presets and Custom.
     expect(radios.length).toBe(18)
-    for (const radio of radios) expect(radio).toContain(`name="color"`)
+    expect(new Set(radios.map((radio) => / name="([^"]*)"/.exec(radio)?.[1])).size).toBe(1)
+    // A plain post carries the chosen colour from a hidden input, never from a radio.
+    expect(form).toMatch(/<input type="hidden" name="color" value="#1d4ed8"/)
     for (const name of ["No colour", "Grey", "Yellow", "Pink", "Pick a custom colour"]) {
       expect(form).toMatch(new RegExp(`>${name}</`))
     }
@@ -2468,8 +2634,11 @@ describe("the group screens in the en-XA pseudo-language", () => {
   async function expectTranslated(
     node: VNode,
     keys: (string | [string, MessageValues])[],
+    /** How long to let the page run first, for a loading line that shows only after a delay. */
+    waitMs = 0,
   ): Promise<void> {
     await mount(<I18nContext.Provider value={PSEUDO}>{node}</I18nContext.Provider>)
+    if (waitMs) await act(() => new Promise((resolve) => setTimeout(resolve, waitMs)))
     expect(english()).toEqual([])
     // The render reached each part: its pseudo-text is on the page.
     const page = document.body.textContent ?? ``
@@ -2505,6 +2674,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
         <GroupsScreen groups={[]} selectedId={null} loading={false} error={null} loadError="⟦x⟧" />
       </>,
       [`Groups.loading`, `Groups.empty`, `Groups.emptyHint`, `Groups.retry`],
+      350,
     )
   })
 
@@ -2535,7 +2705,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
           loading={false}
           value={EMPTY_GROUP_DRAFT}
           offline
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
         />
         <GroupEditorScreen group={null} current={false} loading={false} value={EMPTY_GROUP_DRAFT} />
         <GroupEditorScreen

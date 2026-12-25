@@ -146,7 +146,22 @@ export function GroupForm(
         </div>
       )}
       <ScreenForm pending={saving} onSubmit={onSave}>
-        <div ref={box} class={FORM_WIDTH}>
+        <div
+          ref={box}
+          class={FORM_WIDTH}
+          // Tab does not scroll a field the sticky phone footer covers while the field is in the
+          // window, and no scroll margin on the scale is as tall as the footer, so focus measures
+          // the overlap and scrolls it away, with 8 px for the focus ring. From `sm` up the footer
+          // sits after the fields in the flow, so it never overlaps one.
+          onFocusIn={(e) => {
+            const field = e.target as HTMLElement
+            const footer = box.current?.querySelector(`[data-e2e=group-footer]`)
+            if (!footer || footer.contains(field)) return
+            const overlap = field.getBoundingClientRect().bottom + 8 -
+              footer.getBoundingClientRect().top
+            if (overlap > 0) field.ownerDocument.defaultView?.scrollBy({ top: overlap })
+          }}
+        >
           <Stack>
             <Field
               id="group-name"
@@ -158,7 +173,8 @@ export function GroupForm(
                 data-e2e="group-name"
                 name="name"
                 autocomplete="off"
-                maxLength={100}
+                // The server counts code points (100); a code point is at most two UTF-16 units.
+                maxLength={200}
                 value={value.name}
                 onInput={(e) => change({ name: e.currentTarget.value })}
                 required
@@ -192,7 +208,6 @@ export function GroupForm(
                 data-e2e="group-emoji"
                 name="emoji"
                 autocomplete="off"
-                placeholder="🏕️"
                 class="w-24"
                 value={value.emoji}
                 onInput={(e) => change({ emoji: e.currentTarget.value })}
@@ -243,16 +258,21 @@ export function GroupForm(
               dataE2E="group-form-error"
             />
             {showFooter && (
-              // On a phone the primary button is on top at full width; from `sm` up the two are a
-              // row at the right, the primary last.
-              <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              // A row with the primary last: on a phone the two share the width and the row sticks
+              // on the tab bar (the room variable adds a 2rem band above the bar, taken off so no
+              // form shows between); one row covers less of the screen than two. From `sm` up the
+              // row sits at the right, in the flow.
+              <div
+                data-e2e="group-footer"
+                class="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:justify-end"
+              >
                 {creating
                   ? (
                     <Button
                       href={SCREEN_PATHS.groups}
                       navigate={navigate}
                       variant="ghost"
-                      class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                      class="min-h-11 flex-auto sm:min-h-9 sm:flex-none"
                       data-e2e="group-cancel"
                     >
                       {t.t(`GroupEditor.cancel`)}
@@ -262,7 +282,7 @@ export function GroupForm(
                     <Button
                       type="button"
                       variant="ghost"
-                      class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                      class="min-h-11 flex-auto sm:min-h-9 sm:flex-none"
                       data-e2e="group-discard"
                       disabled={saving}
                       onClick={onDiscard}
@@ -272,7 +292,7 @@ export function GroupForm(
                   )}
                 <Button
                   type="submit"
-                  class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                  class="min-h-11 flex-auto sm:min-h-9 sm:flex-none"
                   data-e2e={creating ? "group-create" : "group-save"}
                   busy={saving}
                   busyLabel={creating ? t.t(`GroupEditor.creating`) : t.t(`GroupEditor.saving`)}

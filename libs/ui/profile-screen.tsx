@@ -185,7 +185,7 @@ export interface ProfileScreenProps {
   passwordNeedsEmail?: { pending: string | null } | null
   /** "Add email" in that dialog. */
   onAddEmail?: () => void
-  /** "Enter code" in that dialog. */
+  /** "Verify email" in that dialog. */
   onEnterEmailCode?: () => void
   /** Whether the password change also signs out every other device. */
   signOutOthers?: boolean

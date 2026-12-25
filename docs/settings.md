@@ -1,7 +1,5 @@
 # Settings
 
-> Also on the website: [seedsaas.com/docs/settings](https://seedsaas.com/docs/settings).
-
 Every variable of the env file, `infra/envs/.env.example`, in the file's own groups.
 
 `deno task init` copies the example to `infra/envs/.env` for development and generates its secrets.
@@ -28,6 +26,7 @@ default, never a value to keep for a secret.
 | `MPA_REDIRECT_RULE`    | Production only: a Traefik rule for hosts redirected to `MPA_DOMAIN`. Empty matches nothing.                 | empty              | [Certificates](certificates.md)                |
 | `MPA_UMAMI_ORIGIN`     | The website's self-hosted Umami. Set both Umami values or neither.                                           | empty              | [Analytics](analytics.md)                      |
 | `MPA_UMAMI_WEBSITE_ID` | The website's id in that Umami. It is public.                                                                | empty              | [Analytics](analytics.md)                      |
+| `SPA_UMAMI_WEBSITE_ID` | The app's id in the website's Umami, a second website there. The app sends its four events to `MPA_UMAMI_ORIGIN` under it. Empty: none. It is public. | empty | [Analytics](analytics.md#the-apps-events) |
 | `INDEXNOW_KEY`         | The website's IndexNow key, 8 to 128 letters, digits and dashes. Public. Empty turns IndexNow off.           | empty              | [Blog](blog.md#indexnow), [Catalog](catalog.md#indexnow) |
 | `DEMO_ORIGIN` | A demo on its own host, an `https://` origin. Every try link goes to its `/try`. Empty keeps them on the app. | empty | [The public demo](demo.md#a-demo-on-its-own-host) |
 | `DEVTO_API_KEY`        | A Dev.to API key, read by the worker. Secret. Set, it copies each live post to Dev.to once. Empty turns it off. | empty              | [Blog](blog.md#the-devto-cross-post)           |
@@ -66,7 +65,7 @@ default, never a value to keep for a secret.
 | `DB_EFFECTIVE_CACHE_SIZE`                    | What the planner assumes the cache holds. About three quarters of the limit.              | `1536MB`     |                                            |
 | `DB_AUTOVACUUM_WORK_MEM`                     | Memory per autovacuum worker.                                                             | `128MB`      |                                            |
 | `DB_HOST`, `DB_PORT`                         | Where tasks you run outside Compose reach Postgres. Compose sets its own inside.          | `db`, `5432` | [Development](development.md)              |
-| `DB_NAME`                                    | The database's name.                                                                      | `app`        | [Restore](restore.md)                      |
+| `DB_NAME`                                    | The database's name. Production uses another one than development.                        | `app_dev`    | [Restore](restore.md)                      |
 | `DB_USER`                                    | The database user. PgBouncer logs in with it too.                                         | `app`        |                                            |
 | `DB_PASS`                                    | The database password. PgBouncer logs in with it too.                                     | secret       | [Deploy](deploy.md#the-env-file)           |
 | `PGBOUNCER_POOL_SIZE`                        | How many connections PgBouncer keeps to Postgres. Keep it under 30 minus the direct ones. | `20`         | [The stack](stack.md#database-connections) |
@@ -133,6 +132,7 @@ rules.
 | `ALERT_NTFY_URL`           | With `monitoring`: the ntfy server alerts go to. Empty sends alerts nowhere.             | empty    | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOPIC`         | The ntfy topic.                                                                          | `alerts` | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOKEN`         | An ntfy access token. Empty for a topic anyone may post to.                              | empty    | [The stack](stack.md#alerts)     |
+| `OTEL_DENO`                | `false` stops the API and the worker sending Deno's runtime metrics. Empty or `true` sends them. | empty    | [The stack](stack.md#monitoring) |
 
 To send to another server, put `telemetry` in `COMPOSE_PROFILES` instead of `monitoring` and set the
 two addresses. Without either profile nothing is sent and none of the senders runs.
@@ -176,6 +176,7 @@ since that is Grafana's built-in password.
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |
+| `SEARCH_INSIGHTS`                        | Counts what people search for in the palette. On unless `false`, which leaves the route out.      | empty            | [Search insights](search-insights.md)     |
 | `NOTES` | Notes and attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off; tags stay on. | empty | [Start a product](start-a-product.md#settings) |
 | `ATTACHMENT_UPLOAD_FILES_PER_HOUR`       | Files one person may upload per hour. Empty: 50.                                                  | empty            | [Files](files.md)                         |
 | `ATTACHMENT_UPLOAD_BYTES_PER_HOUR`       | Bytes one person may upload per hour. Empty: 52428800 (50 MiB).                                   | empty            | [Files](files.md)                         |
@@ -183,7 +184,6 @@ since that is Grafana's built-in password.
 | `OPERATION_QUERIES_PER_MINUTE`           | Reads one signed-in person may make per minute. Empty: 600.                                       | empty            | [Architecture](architecture.md)           |
 | `GUEST_OPERATION_COMMANDS_PER_MINUTE`    | Writes all guests on one client address may make per minute. Empty: 60.                           | empty            | [Guests](guests.md)                       |
 | `GUEST_OPERATION_QUERIES_PER_MINUTE`     | Reads all guests on one client address may make per minute. Empty: 300.                           | empty            | [Guests](guests.md)                       |
-| `TIMEZONE`                               | An IANA time zone name. The API refuses to start without it.                                      | `Asia/Singapore` |                                           |
 | `RATE_LIMITER_WINDOW_MS`                 | The rate limits' window, in milliseconds.                                                         | `60000`          | [Load tests](load-tests.md)               |
 | `RATE_LIMITER_STRICT_LIMIT`              | Requests per window to the strict account routes, such as sign-in, per person or client address.  | `30`             | [Load tests](load-tests.md)               |
 | `RATE_LIMITER_LIMIT`                     | Requests per window to the other routes, per person or address; admin thumbnails get 10 times.    | `100`            | [Load tests](load-tests.md)               |
@@ -221,6 +221,8 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
 | `BILLING_TAX` | Whether checkout collects EU and UK VAT with Stripe Tax. Empty: `false`. | empty | [Billing](billing.md#tax-eu-and-uk-vat) |
+| `STRIPE_PRICE_CREDITS` | The one-time `credits` product's price id. Empty: it cannot be bought. | empty | [Billing](billing.md#one-time-purchases) |
+| `BILLING_MANAGED_PAYMENTS` | Whether Stripe sells as merchant of record. Empty: `false`. Replaces `BILLING_TAX`. | empty | [Billing](billing.md#managed-payments) |
 
 Use Stripe's test-mode keys outside production.
 
@@ -250,9 +252,22 @@ straight to the item, still tagged with `utm_source`.
 | Variable               | What it does                                                                         | Example        | Guide                                    |
 | ---------------------- | ------------------------------------------------------------------------------------ | -------------- | ---------------------------------------- |
 | `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `signup-click` | [Self-improving](self-improving.md)      |
-| `SIGNALS_MAIN_TABLE`   | The table whose new rows are counted; it needs `created_at`. Empty: none.            | `notes`        | [Self-improving](self-improving.md)      |
+| `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
+| `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
 | `SIGNALS_NOTIFY`       | Where `signals:notify` sends: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
+
+Each [operations source](self-improving.md#operations) is optional. Use base URLs without
+credentials or query strings. Tokens are secret read-only bearer tokens.
+
+| Source | Required | Optional |
+| --- | --- | --- |
+| VictoriaLogs | `SIGNALS_VLOGS_URL`, `PROJECT` | `SIGNALS_VLOGS_TOKEN` |
+| VictoriaMetrics | `SIGNALS_VM_URL`, `PROJECT` | `SIGNALS_VM_TOKEN` |
+| vmalert | `SIGNALS_VMALERT_URL`, `PROJECT` | `SIGNALS_VMALERT_TOKEN` |
+| Gatus | `SIGNALS_GATUS_URL` | `SIGNALS_GATUS_TOKEN` |
+| GlitchTip | `SIGNALS_GLITCHTIP_URL`, `SIGNALS_GLITCHTIP_TOKEN`, organization and project slugs in `SIGNALS_GLITCHTIP_ORG` and `SIGNALS_GLITCHTIP_PROJECT` | — |
+| Woodpecker | `SIGNALS_WOODPECKER_URL`, `SIGNALS_WOODPECKER_TOKEN`, numeric `SIGNALS_WOODPECKER_REPO_ID`, default branch in `SIGNALS_WOODPECKER_BRANCH` | — |
 
 ## Mail subscriptions
 

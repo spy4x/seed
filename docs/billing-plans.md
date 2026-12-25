@@ -1,7 +1,5 @@
 # Plans and limits
 
-> Also on the website: [seedsaas.com/docs/billing-plans](https://seedsaas.com/docs/billing-plans).
-
 This page shows how to change a plan, add one, or add a new limit that a plan sells.
 
 **You need:** billing set up ([Set up billing](billing.md)).
@@ -36,6 +34,21 @@ full.
 3. Add the variable to `infra/envs/.env.example`.
 4. Pass it to the `api` and `worker` services in `infra/compose/compose.shared.yml`.
 5. Create the price in Stripe and set the variable.
+
+## Who pays for a plan
+
+A plan's `subject` says who pays for it, and so whom it lifts:
+
+- `PlanSubject.Group`, the default when `subject` is left out: the group pays, through its owner,
+  and the plan lifts that group. Free and Pro are group plans, and the free plan must stay one.
+- `PlanSubject.User`: a person pays, and the plan is theirs. Such a plan is not sold yet: no
+  checkout opens for it, and every group path ignores it. A group checkout for it is refused with
+  `UNKNOWN_PLAN`, an operator cannot give it to a group, the pricing page does not list it, and a
+  group whose subscription or gift names it is on Free. A plan a person pays for is never per
+  member: a test fails for any plan in `PLANS` that is both.
+
+A household plan, one price for the whole family, stays a group plan: set `perSeat: false` and cap
+the family with `maxMembers`, such as 6. It needs no `subject`.
 
 ## Replace the catalog in a product
 
@@ -120,8 +133,30 @@ group back on Free can still demote an admin it made on Pro.
 **Downgrade deletes nothing.** Everything over a cap stays readable, editable and deletable. Only a
 write that adds to the count is refused, until the group is under the cap or upgrades.
 
+**A cap of 0 leaves the action out.** In the SPA, a group whose plan has `maxNotes` 0 gets no New
+note (no header button, no `n`, no button in the empty list, no first step to write a note, no row
+in the palette), no Import notes in the page menu or the palette, no Duplicate for an open note, and
+no Restore or Undo for a deleted one; its tags stay. The owner gets "Choose a plan" in the empty
+list instead, unless the app sells nothing or the owner is a guest. `maxMembers` 1 drops the first
+step to invite someone, and `maxAttachments` or `storageBytes` 0 drops Attach files, Retry on a
+failed upload and the palette's Attach; files already on a note stay listed and removable
+(`planRefusalsOf`, `usePlanRefusals`). The group's billing is read only when the catalog has such a
+cap; until it is read, or when the read fails, every action shows and the server still refuses. The
+overview decides on its own: it leaves New note out of an empty group only for an owner who has yet
+to choose a first plan (`needsFirstPlan`).
+
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
+
+**Free groups per person.** The caps above count per group, so one person may own at most
+`FREE_GROUPS_PER_OWNER` (3, in `libs/domain/billing/plans.ts`) groups on Free that are not deleted.
+Creating a group, importing one from a file and restoring a deleted group on Free are refused past
+it with **402** `FREE_GROUP_LIMIT_REACHED`; the person upgrades or deletes one of their Free
+groups first. The refusal carries no `details` (the socket answers `forbidden`). Paid and gifted
+groups do not count, and restoring one skips this check. A person's first group, an ownership
+transfer and an accepted invitation are not checked. With billing off there is no such cap. The
+count runs outside the write's transaction, so two requests at the same moment can both take the
+last place.
 
 ## The refusal
 
@@ -146,15 +181,25 @@ A plan refusal is **402 Payment Required**, so a client can tell it from a role 
 `reason` is `PLAN_FEATURE_MISSING` or `PLAN_LIMIT_REACHED`. `canUpgrade` is true only for the owner,
 who alone can change the plan. The socket answers the same ([api-errors.md](api-errors.md)). In the
 SPA, `PlanRefusalNotice` gives the owner a link to the Billing tab and tells anyone else to ask the
-owner.
+owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has
+no paid plan, since a paid plan may set that cap too.
+
+**A full note cap shows before typing.** The New note dialog and `/notes/new` show the same notice
+as they open, once the group holds as many notes as its plan allows. The billing read of a group on
+a plan with a note cap carries `notesUsed`, its note count (`null` with no cap or with billing off),
+and `noteCapRefusalOf` makes the refusal of it. The SPA reads it at each opening, never from the
+device's copy (`useNoteCapRefusal`). The notice takes no focus and the form stays usable, because
+only the server decides: another member may delete a note meanwhile, and the person can pick another
+group. When the read fails, no notice shows and the server still refuses.
 
 ## Add a limit or a feature
 
 1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/plans.ts`. TypeScript then asks
    for it in every plan and in `UNLIMITED`.
-2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/plan-refusal.tsx`), and
-   those keys in the app's catalogs in `i18n/app/`. TypeScript asks for the entry; without it the
-   app cannot say why the plan refused.
+2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/plan-refusal.tsx`), for a
+   limit also the wording at a cap of 0 in `NONE_KEYS`, and those keys in the app's catalogs in
+   `i18n/app/`. TypeScript asks for the entries; without them the app cannot say why the plan
+   refused.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.
 4. For a limit, add a usage count to `usage` in `apps/api/cqrs/entitlements.ts`. The gate refuses

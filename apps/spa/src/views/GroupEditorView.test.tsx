@@ -120,11 +120,12 @@ describe("GroupEditorView", () => {
   })
 
   it("shows the error, not a loading message, when the first read failed and nothing is held", () => {
-    groupsStore.loadError.value = "Could not load the groups"
+    groupsStore.loadError.value =
+      "We could not load your groups. Check your connection and try again."
 
     const html = render(known.id)
 
-    expect(html).toContain("Could not load the groups")
+    expect(html).toContain("We could not load your groups. Check your connection and try again.")
     expect(html).not.toContain("Loading the group…")
   })
 
@@ -219,6 +220,8 @@ describe("GroupEditorView", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
+      notesUsed: null,
     }
     const blocked = "group-transfer-why"
 

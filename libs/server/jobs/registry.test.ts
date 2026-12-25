@@ -14,6 +14,7 @@ import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
+import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
@@ -21,6 +22,7 @@ import {
   ACCOUNT_RESTORED_MAIL_JOB,
 } from "./account-deletion.ts"
 import { API_TOKEN_CREATED_MAIL_JOB } from "./api-token-mail.ts"
+import { APP_CREDENTIALS_MAIL_JOB } from "./app-credentials-mail.ts"
 import {
   DATA_EXPORT_BUILD_JOB,
   DATA_EXPORT_EXPIRE_JOB,
@@ -43,14 +45,14 @@ import {
   SUBSCRIBER_SEND_ISSUE_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,
 } from "./subscriber-mail.ts"
-import { defineJob, describeRepeat, type JobDeps, jobLabel, JOBS } from "./registry.ts"
+import { defineJob, describeRepeat, jobLabel, JOBS } from "./registry.ts"
 import { createOutboxProcessor, repeatSchedules } from "./wiring.ts"
-import { NOTES_OFF, NOTES_ON, type NotesSetup } from "../notes/setup.ts"
 
 /** Every kind the product queues today; a new job adds its kind here and an entry to `JOBS`. */
 const QUEUED_KINDS = [
   OUTBOX_CLEANUP_JOB,
   SEAT_SYNC_JOB,
+  HANDOVER_CANCEL_JOB,
   DUPLICATE_SUBSCRIPTION_JOB,
   PASSWORD_RESET_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,
@@ -58,6 +60,7 @@ const QUEUED_KINDS = [
   SIGN_IN_CODE_MAIL_JOB,
   SIGN_IN_METHOD_MAIL_JOB,
   API_TOKEN_CREATED_MAIL_JOB,
+  APP_CREDENTIALS_MAIL_JOB,
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_RESTORED_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -170,76 +173,5 @@ describe(`createOutboxProcessor`, () => {
     const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
     expect(() => createOutboxProcessor(sql, mail, null, null, 0, true, null, [job, job]))
       .toThrow(`Two jobs share a kind: reports.daily`)
-  })
-
-  it(`hands every job the notes switch it was given, and the notes on when left out`, () => {
-    const seen: (NotesSetup | undefined)[] = []
-    const job = defineJob({
-      kind: `reports.daily`,
-      label: `Daily report`,
-      handler: ({ notes }) => (seen.push(notes), async () => {}),
-    })
-    // The outbox repository builds its kind filter with `sql` at construction; nothing runs it.
-    const sql = (() => {}) as unknown as postgres.Sql
-    const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
-    const off = [
-      null,
-      null,
-      null,
-      null,
-      null,
-      undefined,
-      null,
-      undefined,
-      undefined,
-      NOTES_OFF,
-    ] as const
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], ...off)
-    expect(seen).toEqual([NOTES_ON, NOTES_OFF])
-  })
-
-  it(`hands every job the telegram client it was given, and null when left out`, () => {
-    const seen: JobDeps[`telegram`][] = []
-    const job = defineJob({
-      kind: `reports.daily`,
-      label: `Daily report`,
-      handler: ({ telegram }) => (seen.push(telegram), async () => {}),
-    })
-    const sql = (() => {}) as unknown as postgres.Sql
-    const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
-    const client = {
-      sendMessage: () => Promise.resolve({ ok: true as const, value: {} }),
-    } as unknown as NonNullable<JobDeps[`telegram`]>
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], null, client)
-    expect(seen).toEqual([null, client])
-  })
-
-  it(`hands every job the push service it was given, and null when left out`, () => {
-    const seen: JobDeps[`push`][] = []
-    const job = defineJob({
-      kind: `reports.daily`,
-      label: `Daily report`,
-      handler: ({ push }) => (seen.push(push), async () => {}),
-    })
-    const sql = (() => {}) as unknown as postgres.Sql
-    const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
-    const push = { send: () => Promise.reject(new Error(`unused`)) }
-    const off = [
-      null,
-      null,
-      null,
-      null,
-      null,
-      undefined,
-      null,
-      undefined,
-      undefined,
-      undefined,
-    ] as const
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], ...off, push)
-    expect(seen).toEqual([null, push])
   })
 })

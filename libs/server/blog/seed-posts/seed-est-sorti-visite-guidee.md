@@ -108,7 +108,7 @@ paiement, écrit ce blog, s’occupe des abonnés de la newsletter ou relance un
 
 Les actions risquées demandent confirmation. Chaque action entre dans un journal d’audit.
 
-![La page Utilisateurs du panneau d’administration : une recherche par nom ou adresse, des filtres par statut, type de compte et rôle, et un tableau de personnes inventées avec leur rôle, leur statut et leur dernière activité.](/video/admin-panel-poster-1280.webp)
+![La page Utilisateurs du panneau d’administration : une recherche par nom ou adresse, des filtres par statut, type de compte et rôle, et un tableau de personnes inventées avec leur rôle, leur statut et leur dernière activité.](/video/admin-panel-users-1280.webp)
 
 Chaque fonctionnalité de l’application reçoit son écran d’administration dans le même changement,
 pour que les deux ne divergent jamais

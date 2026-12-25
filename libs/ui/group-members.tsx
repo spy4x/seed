@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useRef, useState } from "preact/hooks"
 import { Avatar } from "@spy4x/preact-ui/avatar"
+import { Badge } from "@spy4x/preact-ui/badge"
 import { Card } from "@spy4x/preact-ui/card"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -40,6 +41,10 @@ export interface GroupMemberRow {
    * sends it only to the owner and admins, so for anyone else the row shows nothing.
    */
   lastSeenAt?: string | null
+  /** Whether they have no sign-in method yet: the row shows a "Guest" badge. */
+  guest?: boolean
+  /** They asked to delete their account and wait out the delay: only a removal is offered. */
+  waitingForDeletion?: boolean
   /** When they joined, as an ISO string. */
   joinedAt: string
   /** Whether this member is the person looking at the page. */
@@ -207,7 +212,7 @@ function MemberItem(
   const t = useAppText()
   const label = memberLabel(t, member)
   const named = member.name.trim() !== `` || Boolean(member.email)
-  const roles = assignableRoles(actorRole, member.role)
+  const roles = member.waitingForDeletion ? [] : assignableRoles(actorRole, member.role)
   const removable = canRemoveMember(actorRole, member.role)
   const [removing, setRemoving] = useState(false)
   useSucceeded(pending, error !== null, () => setRemoving(false))
@@ -234,7 +239,17 @@ function MemberItem(
             {member.isYou && (
               <span class="shrink-0 text-xs text-muted">{t.t(`GroupMembers.you`)}</span>
             )}
+            {member.guest && (
+              <span class="shrink-0" data-e2e="group-member-guest">
+                <Badge text={t.t(`GroupMembers.guest`)} tone="neutral" variant="outline" />
+              </span>
+            )}
           </span>
+          {member.waitingForDeletion && (
+            <span class="text-sm text-muted" data-e2e="group-member-waiting">
+              {t.t(`GroupMembers.waitingForDeletion`)}
+            </span>
+          )}
           {member.name.trim() && member.email && (
             <span class="truncate text-sm text-muted" title={member.email} translate={false}>
               {member.email}

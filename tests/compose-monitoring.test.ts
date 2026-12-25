@@ -29,6 +29,7 @@ interface ComposeService {
   environment?: string[]
   ports?: unknown[]
   cap_drop?: string[]
+  user?: string
   read_only?: boolean
   security_opt?: string[]
   volumes?: (string | { source?: string })[]
@@ -94,6 +95,14 @@ Deno.test("vmagent, Vector and the Postgres exporter run with the telemetry or t
   }
 })
 
+Deno.test("both monitoring databases flush to disk once a minute, not every 5 seconds", async () => {
+  const all = await services()
+  for (const name of [`victoriametrics`, `victorialogs`]) {
+    const flags = all[name].command?.filter((flag) => flag.includes(`inmemoryDataFlushInterval`))
+    expect({ name, flags }).toEqual({ name, flags: [`-inmemoryDataFlushInterval=60s`] })
+  }
+})
+
 Deno.test("vmagent pushes to VM_REMOTE_WRITE_URL, or to the bundled VictoriaMetrics", async () => {
   const { vmagent } = await services()
   expect(vmagent.command).toContain(
@@ -120,9 +129,57 @@ Deno.test("the API and the worker are told nothing about monitoring", async () =
     const told = (all[name].environment ?? []).filter((entry) => /^(VM_|VLOGS_|ALERT_)/.test(entry))
     expect(
       told,
-      `The API and the worker know nothing of monitoring (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
+      `The API and the worker know nothing of the monitoring mode, only vmagent's address (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
     ).toEqual([])
   }
+})
+
+Deno.test("the API and the worker send only their metrics to vmagent over OpenTelemetry", async () => {
+  const all = await services()
+  for (const name of [`api`, `worker`]) {
+    const otel = (all[name].environment ?? []).filter((entry) => entry.startsWith(`OTEL_`))
+    expect(otel.toSorted(), `${name} OTEL_ entries in compose.shared.yml`).toEqual([
+      `OTEL_DENO=\${OTEL_DENO:-true}`,
+      `OTEL_DENO_CONSOLE=ignore`,
+      `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://\${PROJECT}-vmagent:8429/opentelemetry/v1/metrics`,
+      `OTEL_SERVICE_NAME=\${PROJECT}-${name}`,
+      `OTEL_TRACES_SAMPLER=always_off`,
+    ])
+  }
+})
+
+Deno.test("only the API and the worker turn Deno's OpenTelemetry on", async () => {
+  const others = Object.entries(await services())
+    .filter(([name]) => name !== `api` && name !== `worker`)
+    .filter(([, service]) => {
+      // An environment is a list of `KEY=value` or a map of keys.
+      const env = service.environment ?? []
+      return (Array.isArray(env) ? env : Object.keys(env)).some((key) => key.startsWith(`OTEL_`))
+    })
+    .map(([name]) => name)
+  expect(others).toEqual([])
+})
+
+Deno.test("vmagent names OpenTelemetry metrics the Prometheus way", async () => {
+  const { vmagent } = await services()
+  expect(vmagent.command).toContain(`-opentelemetry.usePrometheusNaming`)
+})
+
+Deno.test("vmagent folds every non-standard HTTP method into _OTHER before it sends", async () => {
+  const { vmagent } = await services()
+  expect(vmagent.command).toContain(`-remoteWrite.relabelConfig=/etc/vmagent/relabel.yml`)
+  expect(vmagent.volumes).toContain(
+    `${CONFIGS_PREFIX}vmagent-relabel.yml:/etc/vmagent/relabel.yml:ro,Z`,
+  )
+  const rules = parse(
+    await Deno.readTextFile(new URL("../infra/configs/vmagent-relabel.yml", import.meta.url)),
+  ) as { if: string; target_label: string; replacement: string }[]
+  expect(rules.length).toBe(1)
+  const [rule] = rules
+  const standard = `GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE`
+  expect(rule.if).toBe(`{http_request_method!~"${standard}|"}`)
+  expect(rule.target_label).toBe(`http_request_method`)
+  expect(rule.replacement).toBe(`_OTHER`)
 })
 
 Deno.test("every config file a service mounts from infra/configs is in the repository", async () => {
@@ -138,6 +195,27 @@ Deno.test("every config file a service mounts from infra/configs is in the repos
       stat.isFile,
       `Every config file a service mounts from infra/configs is tracked (tests/compose-monitoring.test.ts); commit ${source} as a file, or drop its mount.`,
     ).toBe(true)
+  }
+})
+
+Deno.test("a service that root cannot serve reads its mounted config as the checkout's user", async () => {
+  const dev = await services(`compose.dev.yml`)
+  // Under umask 077 a checked-out file is its owner's alone, so root without capabilities and any
+  // other user cannot read it. vapid.json is left out: it is a generated secret, owner-only by
+  // design, not a file of the checkout.
+  const readers = Object.entries(await services()).filter(([, service]) => {
+    const mountsConfig = (service.volumes ?? [])
+      .map((volume) => typeof volume === `string` ? volume.split(`:`)[0] : volume.source ?? ``)
+      .some((source) => source.startsWith(CONFIGS_PREFIX) && !source.endsWith(`/vapid.json`))
+    const notRoot = service.user !== undefined && !/^(0|root)(:|$)/.test(service.user)
+    return mountsConfig && (service.cap_drop?.includes(`ALL`) || notRoot)
+  }).map(([name]) => name)
+  expect(readers.sort()).toEqual([`errors`, `errors-db`, `garage`, `vector`])
+  for (const name of readers) {
+    expect(
+      dev[name]?.user,
+      `A service that drops all capabilities or runs as another user reads a file from infra/configs only as its owner (tests/compose-monitoring.test.ts); give ${name} in compose.dev.yml user: "\${DEV_USER:-1000:1000}".`,
+    ).toBe(`\${DEV_USER:-1000:1000}`)
   }
 })
 

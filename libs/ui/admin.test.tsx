@@ -429,6 +429,28 @@ describe("the admin user list", () => {
     expect(has(".border-dashed")).toBe(false)
   })
 
+  it("clears the filters from the empty state as the bar does, keeping the search, and only while one is set", async () => {
+    const calls: unknown[][] = []
+    const none = { users: [], total: 0, page: 1, pageSize: 25 }
+    await mount(
+      <AdminUsersScreen
+        {...listProps(calls, { list: none, filter: { ...ADMIN_NO_FILTER, query: "zed" } })}
+      />,
+    )
+    expect(has("[data-e2e=admin-users-clear]")).toBe(false)
+
+    const filter: AdminUserFilter = {
+      ...ADMIN_NO_FILTER,
+      query: "zed",
+      role: UserRole.OPERATOR,
+      account: "full",
+      page: 2,
+    }
+    await mount(<AdminUsersScreen {...listProps(calls, { list: none, filter })} />)
+    await click("[data-e2e=admin-users-clear]")
+    expect(calls).toEqual([["search", { ...ADMIN_NO_FILTER, query: "zed", page: 1 }]])
+  })
+
   it("shows a loading state until the list comes, and the API's message when it fails", async () => {
     await mount(<AdminUsersScreen {...listProps([], { list: null })} />)
     expect(has("[role=status][aria-label='Loading people']")).toBe(true)
@@ -463,6 +485,7 @@ const detail: AdminUserDetail = {
     createdAt: "2026-10-13T10:00:00.000Z",
   }],
   trialUsedAt: null,
+  twoFactorOn: false,
   preferences: {
     value: {
       theme: "dark",
@@ -527,15 +550,25 @@ describe("one person in the admin app", () => {
     expect(terms).toEqual([`Created`, `Last seen`, `Sessions`, `Groups`])
   })
 
-  it("says on the Overview whether the person has used their billing trial", async () => {
+  it("says on the Overview whether the person has used their billing trial, and on which day", async () => {
     await mount(<AdminUserScreen {...userProps([])} />)
     expect(find("[role=tabpanel]").textContent).toContain("Billing trialNot used")
 
     const trialUsedAt = "2026-10-12T10:00:00.000Z"
     await mount(<AdminUserScreen {...userProps([], { detail: { ...detail, trialUsedAt } })} />)
     const panel = find("[role=tabpanel]")
-    expect(panel.textContent).toContain("Billing trialUsed ")
+    expect(panel.textContent).toContain("Billing trialUsed on Oct 12, 2026")
     expect(panel.querySelector(`time[datetime="${trialUsedAt}"]`)).not.toBeNull()
+  })
+
+  it("says on the Overview whether the person has a second factor on", async () => {
+    await mount(<AdminUserScreen {...userProps([])} />)
+    expect(find("[data-e2e=admin-user-two-factor]").textContent).toContain("Off")
+
+    await mount(
+      <AdminUserScreen {...userProps([], { detail: { ...detail, twoFactorOn: true } })} />,
+    )
+    expect(find("[data-e2e=admin-user-two-factor]").textContent).toContain("On")
   })
 
   it("shows the person's language and region read-only on the Overview, with their time now", async () => {
@@ -621,11 +654,17 @@ describe("one person in the admin app", () => {
       eventType: AuthAuditEventType.SIGN_IN_METHOD_UNLINKED,
       identifier: "passkey name=Desk from=home",
     }
+    // A new name with ` from=` in it: the split is at the last one.
+    const fromInName = {
+      ...renamed,
+      id: 6,
+      identifier: "passkey name=Desk from=home from=Work laptop",
+    }
     await mount(
       <AdminUserScreen
         {...userProps([], {
           tab: "activity",
-          detail: { ...detail, audits: [renamed, signedIn, linked, removed] },
+          detail: { ...detail, audits: [renamed, signedIn, linked, removed, fromInName] },
         })}
       />,
     )
@@ -637,6 +676,12 @@ describe("one person in the admin app", () => {
     )
     expect(find(`[data-e2e=admin-audit-${AuthAuditEventType.SIGNED_IN}]`).textContent)
       .toContain('Passkey "\u2068MacBook Air\u2069"')
+    const renames = document.querySelectorAll(
+      `[data-e2e=admin-audit-${AuthAuditEventType.SIGN_IN_METHOD_RENAMED}]`,
+    )
+    expect(renames[1].textContent).toContain(
+      'From "\u2068Work laptop\u2069" to "\u2068Desk from=home\u2069"',
+    )
     // An identifier of another shape is shown as stored.
     expect(find(`[data-e2e=admin-audit-${AuthAuditEventType.SIGN_IN_METHOD_LINKED}]`).textContent)
       .toContain("google ada@example.com")
@@ -960,6 +1005,9 @@ describe("the admin dashboard", () => {
       groupActivity: {
         active: { current: 7, previous: 5 },
         activeTogether: { current: 3, previous: 3 },
+        paying: 1_204,
+        newPaying: { current: 9, previous: 4 },
+        cancelled: { current: 6, previous: 2 },
         cohorts,
       },
     })
@@ -989,6 +1037,33 @@ describe("the admin dashboard", () => {
           `No change vs previous 7 days`,
         ]
       ) expect(text).toContain(part)
+    })
+
+    it("shows paying groups, new ones and cancelled ones, each new week beside the last", async () => {
+      await show(withGroups([]))
+      const text = find(`[data-e2e=admin-dashboard-retention]`).textContent
+      for (
+        const part of [
+          `Paying groups1,204`,
+          `Started paying9+5 vs previous 7 days`,
+          `Cancelled6+4 vs previous 7 days`,
+        ]
+      ) expect(text).toContain(part)
+    })
+
+    it("colours more cancellations as a warning and fewer as good, unlike new paying groups", async () => {
+      const value = (label: string) =>
+        [...document.querySelectorAll(`[data-e2e=admin-dashboard-retention] .tabular-nums`)]
+          .find((node) => node.previousElementSibling?.textContent === label)!.className
+      const more = withGroups([])
+      await show(more)
+      expect(value(`Cancelled`)).toContain(`text-warning`)
+      expect(value(`Started paying`)).toContain(`text-success`)
+      await show({
+        ...more,
+        groupActivity: { ...more.groupActivity!, cancelled: { current: 1, previous: 2 } },
+      })
+      expect(value(`Cancelled`)).toContain(`text-success`)
     })
 
     it("reads a week that has not ended as Not yet, never 0 %", async () => {

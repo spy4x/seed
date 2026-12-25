@@ -1,7 +1,5 @@
 # Restore from a backup
 
-> Also on the website: [seedsaas.com/docs/restore](https://seedsaas.com/docs/restore).
-
 How to bring back the database, the file store and the web push keys from the backup, on the same
 server or a new one, and how to rehearse it.
 

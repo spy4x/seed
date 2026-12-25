@@ -1,4 +1,5 @@
 import type postgres from "postgres"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import {
   BILLING_AUDIT_EVENTS,
   BillingPeriod,
@@ -32,8 +33,8 @@ export function periodCharge(plan: Plan, period: BillingPeriod, seats: number): 
 
 /** How long each billing period lasts in the development provider. */
 const PERIOD_MS: Record<BillingPeriod, number> = {
-  [BillingPeriod.Monthly]: 30 * 24 * 60 * 60_000,
-  [BillingPeriod.Yearly]: 365 * 24 * 60 * 60_000,
+  [BillingPeriod.Monthly]: 30 * ONE_DAY_IN_MILLISECONDS,
+  [BillingPeriod.Yearly]: 365 * ONE_DAY_IN_MILLISECONDS,
 }
 
 /**

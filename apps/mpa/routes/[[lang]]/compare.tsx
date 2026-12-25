@@ -15,6 +15,7 @@ import {
   comparePage,
   comparePath,
   CompareTable,
+  GUIDE_POSTS,
   link,
   PRODUCTS,
   tableRows,
@@ -90,6 +91,8 @@ function Table(): JSX.Element {
           caption={t.t(`Compare.caption`, { date: checkedOn })}
           products={PRODUCTS}
           rows={tableRows(site)}
+          method={t.t(`Compare.method`)}
+          fit={t.t(`Compare.fit`)}
         />
         <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
           <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>
@@ -138,6 +141,22 @@ function Alternatives(): JSX.Element {
                   data-e2e="compare-alternatives-post"
                 >
                   {t.t(`Compare.postLink`, { product: name })}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="text-lg font-semibold">{t.t(`Compare.guidesTitle`)}</h3>
+          <ul class="flex flex-wrap gap-x-6">
+            {GUIDE_POSTS.map(({ id, label, slugs }) => (
+              <li key={id}>
+                <a
+                  href={postAddress({ language, slug: slugs[language] })}
+                  class="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline sm:min-h-9"
+                  data-e2e="compare-guide-post"
+                >
+                  {t.t(label)}
                 </a>
               </li>
             ))}

@@ -1,4 +1,11 @@
-import { FREE_PLAN_ID, type LimitKey, type Plan, PRO_PLAN_ID, UNLIMITED } from "./plans.ts"
+import {
+  FREE_PLAN_ID,
+  type LimitKey,
+  type Plan,
+  PlanSubject,
+  PRO_PLAN_ID,
+  UNLIMITED,
+} from "./plans.ts"
 
 type Limits = Record<LimitKey, number | null>
 
@@ -40,7 +47,12 @@ export const TEST_FREE_PLAN: Plan = {
   yearlyAmount: null,
   currency: "EUR",
   description: "For trying things out.",
-  features: ["Up to 10 notes", "Up to 3 members", "100 files, 200 MB in all"],
+  features: [
+    "Up to 10 notes per group",
+    "Up to 3 members per group",
+    "100 files, 200 MB per group",
+    "Up to 3 Free groups per person",
+  ],
   entitlements: {
     features: { memberRoles: false },
     limits: testLimits(null, {
@@ -77,6 +89,18 @@ export const TEST_PRO_PLAN: Plan = {
   attachments: { maxFileBytes: 2 * 1024 * 1024, maxPerRecord: 10 },
   trialDays: 14,
   perSeat: true,
+}
+
+/**
+ * A plan a person pays for ({@link PlanSubject.User}), for the tests that check a group never gets
+ * one. Neither {@link TEST_PLANS} nor `PLANS` holds it: a test adds it to its own catalog.
+ */
+export const TEST_USER_PLAN: Plan = {
+  ...TEST_PRO_PLAN,
+  id: "personal",
+  name: "Personal",
+  subject: PlanSubject.User,
+  perSeat: false,
 }
 
 /** Every plan of the test catalog, free first, as `PLANS` is. */

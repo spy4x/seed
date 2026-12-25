@@ -164,6 +164,45 @@ export enum AuthAuditEventType {
    * on the person; `identifier` is `operator:<id>`.
    */
   WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR = 47,
+  /**
+   * An agent called a tool of the operator MCP server (`POST /api/admin/mcp`) with an operator
+   * token: `tool=<name>`, or `tool=unknown` for a name the server has no tool for. Written before
+   * the tool runs, so a call refused for its arguments has its row too.
+   */
+  OPERATOR_TOKEN_MCP_CALL = 48,
+  /**
+   * An operator started a read-only "view as" session of the person. The row is on the
+   * person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_STARTED = 49,
+  /**
+   * The person's "view as" session ended: signed out, ended from the person's devices, by a
+   * password change, by its 30 minutes running out, or by the operator's deletion. Written by the
+   * database when the view's row goes, once per view. On the person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_ENDED = 50,
+  /**
+   * The person approved an app: an OAuth client that may use the API in one of their groups.
+   * `identifier` names the approval as a token row names its token.
+   */
+  APP_APPROVED = 51,
+  /**
+   * An approval of an app ended, with the reason in `identifier`: every way that ends a personal
+   * token, or the app revoked it, one of its codes or refresh tokens was used twice, or a newer
+   * approval replaced it.
+   */
+  APP_REVOKED = 52,
+  /**
+   * The person created app credentials. `identifier` is `<client id> name=<name>`: never the
+   * secret or its digest.
+   */
+  APP_CREDENTIALS_CREATED = 53,
+  /**
+   * App credentials were deleted, by the person or by an operator, whom `identifier` then names:
+   * `<client id> reason=<owner|operator:id> name=<name>`. Each approval that ended with them has
+   * its own {@link APP_REVOKED} row.
+   */
+  APP_CREDENTIALS_DELETED = 54,
 }
 
 export const authAuditBaseSchema = type({
@@ -208,6 +247,13 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
     AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
     AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
+    AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL,
+    AuthAuditEventType.VIEW_AS_STARTED,
+    AuthAuditEventType.VIEW_AS_ENDED,
+    AuthAuditEventType.APP_APPROVED,
+    AuthAuditEventType.APP_REVOKED,
+    AuthAuditEventType.APP_CREDENTIALS_CREATED,
+    AuthAuditEventType.APP_CREDENTIALS_DELETED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

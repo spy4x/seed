@@ -66,14 +66,22 @@ export interface SignInParts {
   restoreIfWaiting(c: Context, userId: number): Promise<boolean>
   guests: GuestOperations
   oauth: OAuthOperations
-  /** The profile, first group, starter data and `SIGNED_UP` audit row of a new auth user. */
+  /**
+   * The profile, first group, starter data and `SIGNED_UP` audit row of a new auth user. The
+   * group is named in `language`, the asking page's as the request stored it, else in the
+   * browser's (`sign-up-language.ts`). A valid link records the group's referral.
+   */
   createProfile(
     c: Context,
     tx: AppDbBase,
     authUserId: number,
     email: string | null,
     firstGroupId: string,
+    language: string | null | undefined,
+    referral?: string | null,
   ): Promise<User>
+  /** Records `firstGroupId` as referred by the link `referral` names, when referrals are on. */
+  recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
   /**
    * Throws `SignUpClosedError` unless a new account for `email` may be made: always on an open
    * server, else only with an `invitation` that admits the address (`sign-up-gate.ts`).

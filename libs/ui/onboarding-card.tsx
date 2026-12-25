@@ -5,6 +5,7 @@ import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { OnboardingChecklist, type OnboardingStep } from "@spy4x/preact-ui/onboarding-checklist"
 import { Tour, type TourStep } from "@spy4x/preact-ui/tour"
+import type { PlanRefusals } from "@domain/billing"
 import type { OnboardingSteps } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
@@ -16,6 +17,7 @@ import {
   profilePath,
   SCREEN_PATHS,
 } from "./progressive.tsx"
+import { TOUR_TARGETS } from "./tour-targets.ts"
 
 /**
  * Shown when closing the card or the tour could not be saved and the server gave no message, by its
@@ -29,7 +31,8 @@ export const ONBOARDING_FAILURE = `OnboardingCard.failed`
  * step opens the groups page. For a guest the e-mail step is "Keep your account", and
  * the invitation and notification steps wait until the account is kept, since both are refused.
  * With `notes` off (`SPA_NOTES=false`) there is no note step and no step names notes, so a guest
- * gets only "Keep your account". The words are `t`'s.
+ * gets only "Keep your account". A step the group's plan refuses outright (`refused`: no note at a
+ * note cap of 0, no invitation at a member cap of 1) is left out. The words are `t`'s.
  */
 export function onboardingSteps(
   t: Translator<string>,
@@ -38,6 +41,7 @@ export function onboardingSteps(
   navigate?: Navigate,
   guest = false,
   notes = true,
+  refused: Partial<PlanRefusals> = {},
 ): OnboardingStep[] {
   const every: OnboardingStep[] = [
     {
@@ -88,7 +92,9 @@ export function onboardingSteps(
       },
     },
   ]
-  const all = notes ? every : every.filter((step) => step.id !== "note")
+  const all = every.filter((step) =>
+    step.id === "note" ? notes && !refused.notes : step.id === "invite" ? !refused.members : true
+  )
   if (!guest) return all
   const keep: OnboardingStep = {
     id: "keep",
@@ -100,12 +106,6 @@ export function onboardingSteps(
   return [keep, ...all.filter((step) => step.id === "note")]
 }
 
-/** The link of the side navigation that opens `href`; hidden on a phone, where a step is a sheet. */
-const railLink = (href: string) => `[data-e2e="rail-shell-rail"] a[href="${href}"]`
-
-/** A control of the rail's bottom zone: the Notifications cell or the account trigger. */
-const railBottom = (selector: string) => `[data-e2e="rail-shell-bottom"] ${selector}`
-
 /**
  * The tour: the main screens, each shown by the control that opens it, in `t`'s words. With
  * `notes` off the rail has no Notes link, so the tour starts at Groups and names no notes.
@@ -114,28 +114,28 @@ export function tourSteps(t: Translator<string>, notes = true): TourStep[] {
   const all: TourStep[] = [
     {
       id: "notes",
-      target: railLink(NOTE_PATHS.list),
+      target: TOUR_TARGETS.notes,
       title: t.t(`OnboardingCard.tourNotesTitle`),
       body: t.t(`OnboardingCard.tourNotesText`),
       placement: "right",
     },
     {
       id: "groups",
-      target: railLink(SCREEN_PATHS.groups),
+      target: TOUR_TARGETS.groups,
       title: t.t(`OnboardingCard.tourGroupsTitle`),
       body: t.t(notes ? `OnboardingCard.tourGroupsText` : `OnboardingCard.tourGroupsTextPlain`),
       placement: "right",
     },
     {
       id: "notifications",
-      target: railBottom(`a[href="${SCREEN_PATHS.notifications}"]`),
+      target: TOUR_TARGETS.notifications,
       title: t.t(`OnboardingCard.tourNotificationsTitle`),
       body: t.t(`OnboardingCard.tourNotificationsText`),
       placement: "right",
     },
     {
       id: "profile",
-      target: railBottom(`[data-e2e="account-menu-button"]`),
+      target: TOUR_TARGETS.profile,
       title: t.t(`OnboardingCard.tourProfileTitle`),
       body: t.t(`OnboardingCard.tourProfileText`),
       placement: "right",
@@ -165,6 +165,8 @@ export interface OnboardingCardProps {
   guest?: boolean
   /** Whether the notes example is on; left out, it is. Off, no step or tour stop names notes. */
   notes?: boolean
+  /** What the group's plan refuses outright: those steps are left out. Left out, nothing is. */
+  refused?: Partial<PlanRefusals>
   /** Called by Dismiss and, once every step is done, by Finish. The app stops rendering the card. */
   onDismiss: () => void
   /**
@@ -182,8 +184,8 @@ export interface OnboardingCardProps {
   /** Called by the tour's Next and Back. */
   onTourIndexChange: (index: number) => void
   /**
-   * Called when the tour is over: Done, Skip, × or Escape in the tour, or "Skip the tour" on the
-   * card. The app closes the tour and stops offering it.
+   * Called when the tour is over: Done, Skip, ×, Escape or Go to in the tour, or "Skip the tour" on
+   * the card. The app closes the tour and stops offering it.
    */
   onTourEnd: () => void
 }
@@ -193,10 +195,11 @@ export interface OnboardingCardProps {
  * template's five steps (four with the notes off), and its `Tour` over the main screens. It holds no state: the steps tick
  * themselves from `steps`, and the app owns what is dismissed and where the tour stands.
  *
- * The tour is offered on the card, never opened unasked. Every way out of the tour ("Skip the
- * tour" on the card; Done, Skip tour, Close and Escape in the tour) moves focus to the card's
- * heading. The library would hand focus back to "Take the tour", which leaves with the offer, or to
- * the step's target, which a narrow window hides, so focus would be lost there.
+ * The tour is offered on the card, never opened unasked. "Skip the tour" on the card, and Done,
+ * Skip tour, Close and Escape in the tour, move focus to the card's heading. The library would hand
+ * focus back to "Take the tour", which leaves with the offer, or to the step's target, which a
+ * narrow window hides, so focus would be lost there. Go to also ends the tour, but leaves focus
+ * where its click on the target put it: taking it away would close the account menu it opened.
  */
 export function OnboardingCard(
   {
@@ -205,6 +208,7 @@ export function OnboardingCard(
     navigate,
     guest = false,
     notes = true,
+    refused,
     onDismiss,
     error = null,
     tourOffered,
@@ -236,7 +240,7 @@ export function OnboardingCard(
       <Stack gap="sm">
         <OnboardingChecklist
           title={t.t(`OnboardingCard.title`)}
-          steps={onboardingSteps(t, steps, groupId, navigate, guest, notes)}
+          steps={onboardingSteps(t, steps, groupId, navigate, guest, notes, refused)}
           onDismiss={onDismiss}
           // The card never takes the screen's one primary action: on the notes list that is the
           // page header's "New note".
@@ -278,7 +282,7 @@ export function OnboardingCard(
         open={tourOpen}
         index={tourIndex}
         onIndexChange={onTourIndexChange}
-        onClose={end}
+        onClose={(reason) => reason === "goto" ? onTourEnd() : end()}
         goToLabel={(name) => tourGoToLabel(t, name)}
       />
     </div>

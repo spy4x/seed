@@ -31,6 +31,22 @@ function billingPath(groupId: string, action = ""): string {
 }
 
 /**
+ * The group's billing as the server has it now, or `null` when it cannot be read. For a question a
+ * copy could answer wrongly, such as whether one more note fits: nothing is kept on the device.
+ */
+export async function readBillingNow(
+  groupId: string,
+  fetch: BillingFetch = apiFetch,
+): Promise<GroupBilling | null> {
+  try {
+    const result = await fetch<{ billing: unknown }>(billingPath(groupId))
+    return result.ok ? readGroupBilling(result.data.billing) : null
+  } catch (_unreachable) {
+    return null
+  }
+}
+
+/**
  * One group's plan, and the two ways its owner changes it: the provider's checkout and its portal.
  * Both leave the app for the provider's page; the plan itself changes when the provider's webhook
  * arrives, and the page reads it again when the group's change sequence moves.
@@ -176,3 +192,9 @@ export function createBillingStore(
 
 /** The app's billing store. */
 export const billingStore = createBillingStore(apiFetch, undefined, localReads)
+
+/**
+ * The billing `usePlanRefusals` reads for the selected group. A store holds one group, so sharing
+ * {@link billingStore} would blank the page of another group. Both keep one device copy per group.
+ */
+export const refusalsBillingStore = createBillingStore(apiFetch, undefined, localReads)

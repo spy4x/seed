@@ -24,6 +24,9 @@ const SHARED = [
   "BILLING_TRIAL_REQUIRES_CARD",
   "BILLING_PROMOTION_CODES",
   "BILLING_TAX",
+  "BILLING_REFERRALS",
+  "STRIPE_PRICE_CREDITS",
+  "BILLING_MANAGED_PAYMENTS",
 ]
 
 async function environmentOf(service: string): Promise<string[]> {
@@ -149,6 +152,12 @@ Deno.test("the api and worker containers receive the files switch", async () => 
   expect(await environmentOf("worker")).toContain("FILES")
 })
 
+// Without it `SEARCH_INSIGHTS=false` in `.env` would never reach the API, which would keep counting
+// the palette's searches in a product that holds private data.
+Deno.test("the api container receives the search insights switch", async () => {
+  expect(await environmentOf("api")).toContain("SEARCH_INSIGHTS")
+})
+
 // Without it `FILES=false` in `.env` would leave the SPA drawing upload controls that only fail: the
 // operator sets one variable, and the SPA's `/config.json` gets it as `files` (public-env.allow).
 Deno.test("the spa container takes its files switch from the API's FILES", async () => {
@@ -266,6 +275,14 @@ Deno.test("the api container listens on the port its healthcheck, Traefik and th
   expect(mpa.environment).toContain(`API_URL=http://\${PROJECT}-api:${port}`)
 })
 
+// Outside a container the API listens on 127.0.0.1 only (apps/api/+main.ts). In the container it
+// must listen on its network interface so Traefik and the website can reach it.
+Deno.test("the api container listens on every interface", async () => {
+  const api = await checkedService("compose.shared.yml", "api")
+
+  expect(api.environment).toContain(`API_HOST=0.0.0.0`)
+})
+
 // In development the api runs `deno task api:dev` (apps/api/dockerfile) and the worker its own
 // command, both `deno run --watch`. The watcher hands SIGTERM to the process it runs, then waits
 // for a file change instead of exiting, so `docker stop` kills it after the grace period. On SIGINT
@@ -297,4 +314,15 @@ Deno.test("only the api container receives the bot check's secret key", async ()
     expect(names, service).toContain(siteKey)
     expect(names, service).not.toContain("TURNSTILE_SECRET_KEY")
   }
+})
+
+// The app's events (docs/analytics.md) go to the website's Umami under a website id of their own.
+Deno.test("the spa container takes the website's Umami origin and its own website id", async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.spa?.environment).toContain("SPA_UMAMI_ORIGIN=${MPA_UMAMI_ORIGIN:-}")
+  expect(compose.services?.spa?.environment).toContain(
+    "SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}",
+  )
 })

@@ -57,6 +57,7 @@ function sources(overrides: Partial<NoteSearchSources> = {}): NoteSearchSources 
     selectedGroupId: () => HOME,
     loadedNotes: () => null,
     deviceNotes: (groupId) => Promise.resolve(DEVICE[groupId] ?? []),
+    deviceVersion: () => 0,
     ...overrides,
   }
 }
@@ -178,14 +179,17 @@ describe("the palette's note search", () => {
   })
 
   it("finds a saved note by the text it was changed to since the last search offline", async () => {
+    let version = 0
     let saved = [note("n-1", HOME, "Plan", "", "2026-10-01")]
     const search = createNoteSearch(sources({
       canCall: () => false,
       deviceNotes: () => Promise.resolve(saved),
+      deviceVersion: () => version,
     }))
     expect(ids(await search("plan", signal))).toEqual(["n-1"])
 
     saved = [note("n-1", HOME, "Budget", "", "2026-10-02")]
+    version++
 
     expect(ids(await search("plan", signal))).toEqual([])
     expect(ids(await search("budget", signal))).toEqual(["n-1"])
@@ -193,16 +197,19 @@ describe("the palette's note search", () => {
 
   it("answers a saved note in the group it was moved to, though its date did not change, offline", async () => {
     const WORK = "group-work"
+    let version = 0
     let device: Record<string, NoteItem[]> = { [HOME]: [note("n-1", HOME, "Plan")], [WORK]: [] }
     const search = createNoteSearch(sources({
       canCall: () => false,
       groupIds: () => [HOME, WORK],
+      deviceVersion: () => version,
       deviceNotes: (groupId) => Promise.resolve(device[groupId] ?? []),
     }))
     const groups = async () => (await search("plan", signal)).notes.map((n) => n.groupId)
     expect(await groups()).toEqual([HOME])
 
     device = { [HOME]: [], [WORK]: [note("n-1", WORK, "Plan")] }
+    version++
 
     expect(await groups()).toEqual([WORK])
   })
@@ -240,5 +247,90 @@ describe("the palette's note search", () => {
     const answer = await createNoteSearch(sources({ selectedGroupId: () => LEFT }))("", signal)
 
     expect(answer.notes).toEqual([])
+  })
+})
+
+describe("the index of the notes on the device", () => {
+  /** A device whose reads are counted per group, and whose version and groups a test changes. */
+  function device() {
+    const state = {
+      version: 0,
+      groups: [HOME] as string[],
+      reads: [] as string[],
+      notes: { ...DEVICE } as Record<string, NoteItem[]>,
+      fail: new Set<string>(),
+    }
+    const from = sources({
+      canCall: () => false,
+      deviceVersion: () => state.version,
+      groupIds: () => state.groups,
+      deviceNotes: (groupId) => {
+        state.reads.push(groupId)
+        if (state.fail.has(groupId)) return Promise.reject(new Error("IndexedDB failed"))
+        return Promise.resolve(state.notes[groupId] ?? [])
+      },
+    })
+    return { state, search: createNoteSearch(from) }
+  }
+
+  it("reads the device once for three queries while nothing on it changes", async () => {
+    const { state, search } = device()
+
+    for (const q of ["p", "pl", "pla"]) await search(q, signal)
+
+    expect(state.reads).toEqual([HOME])
+  })
+
+  it("reads again and finds a note added to the device after its version changed", async () => {
+    const { state, search } = device()
+    expect(ids(await search("lamp", signal))).toEqual([])
+
+    state.notes[HOME] = [...state.notes[HOME], note("n-lamp", HOME, "Lamp")]
+    state.version++
+
+    expect(ids(await search("lamp", signal))).toEqual(["n-lamp"])
+    expect(state.reads).toEqual([HOME, HOME])
+  })
+
+  it("reads again when the groups change, and no longer finds a left group's notes", async () => {
+    const { state, search } = device()
+    state.groups = [HOME, LEFT]
+    expect(ids(await search("secrets", signal))).toEqual(["n-left"])
+
+    state.groups = [HOME]
+
+    expect(ids(await search("secrets", signal))).toEqual([])
+    expect(state.reads).toEqual([HOME, LEFT, HOME])
+  })
+
+  it("answers from the groups that read, and reads again next query when one rejects", async () => {
+    const { state, search } = device()
+    state.groups = [HOME, LEFT]
+    state.fail.add(LEFT)
+
+    expect(ids(await search("weekly", signal))).toEqual(["n-old"])
+    state.fail.clear()
+
+    expect(ids(await search("weekly", signal))).toEqual(["n-left", "n-old"])
+    expect(state.reads).toEqual([HOME, LEFT, HOME, LEFT])
+  })
+
+  it("shares one read between queries that start before the first read ends", async () => {
+    const { state, search } = device()
+
+    await Promise.all([search("p", signal), search("pl", signal)])
+
+    expect(state.reads).toEqual([HOME])
+  })
+
+  it("does not reuse an index read while the device version changed", async () => {
+    const { state, search } = device()
+    const first = search("plan", signal)
+    state.version++
+    await first
+
+    await search("plan", signal)
+
+    expect(state.reads).toEqual([HOME, HOME])
   })
 })

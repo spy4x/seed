@@ -87,9 +87,7 @@ export async function startProxy(
   const state = await ask([provider, `container`, `inspect`, `-f`, `{{.State.Running}}`, `traefik`])
   const exists = state.code === 0
   if (exists && state.stdout.trim() === `true`) return `running`
-  const command = exists
-    ? [provider, `start`, `traefik`]
-    : proxyCompose(provider, `up`, `-d`)
+  const command = exists ? [provider, `start`, `traefik`] : proxyCompose(provider, `up`, `-d`)
   const code = await start(command)
   if (code !== 0) {
     throw new Error(`Could not start Traefik: ${command.join(` `)} exited with ${code}`)

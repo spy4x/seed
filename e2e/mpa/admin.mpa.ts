@@ -3,7 +3,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 
 const REPOSITORY = `https://github.com/spy4x/seed`
 /** What the page says about the video: its length, its sound, and one line per shot. */
-const SECONDS = 54
+const SECONDS = 56
 const SHOTS = 12
 const MP4_SIZE = `4 MB`
 
@@ -40,7 +40,7 @@ test.describe(`without JavaScript`, () => {
     await expect(video).toHaveAttribute(`preload`, `none`)
     await expect(video).toHaveAttribute(`width`, `1920`)
     await expect(video).toHaveAttribute(`height`, `1200`)
-    await expect(video).toHaveAttribute(`poster`, `/video/admin-panel-poster-1920.webp`)
+    await expect(video).toHaveAttribute(`poster`, `/video/admin-panel-poster-960.webp`)
     await expect(video).toHaveAttribute(
       `aria-label`,
       `The Seed admin panel, a video of ${SECONDS} seconds with music and no speech`,
@@ -50,7 +50,11 @@ test.describe(`without JavaScript`, () => {
     const sources = await video.locator(`source`).evaluateAll((all) =>
       all.map((source) => [source.getAttribute(`src`)!, source.getAttribute(`type`)!])
     )
-    expect(sources.map(([, type]) => type.split(`;`)[0])).toEqual([`video/webm`, `video/mp4`])
+    // The full WebM type, codecs included: a browser skips a source whose codecs it cannot play.
+    expect(sources.map(([, type]) => type)).toEqual([
+      `video/webm; codecs="av01.0.08M.08, opus"`,
+      `video/mp4`,
+    ])
     const poster = (await video.getAttribute(`poster`))!
     for (const [path, type] of [...sources, [poster, `image/webp`]]) {
       const response = await page.request.get(path)
@@ -153,7 +157,7 @@ test.describe(`without JavaScript`, () => {
     }
   })
 
-  test(`the page lists the fourteen modules, the three roles and what is not built yet`, async ({ page }) => {
+  test(`the page lists the modules, the three roles and what is not built yet`, async ({ page }) => {
     await page.goto(`/admin`)
     await expect(page.locator(`[data-e2e=admin-modules] h3`)).toHaveText([
       `Dashboard`,
@@ -165,6 +169,7 @@ test.describe(`without JavaScript`, () => {
       `Blog`,
       `Contact links`,
       `Catalog`,
+      `Feedback`,
       `Audit log`,
       `Jobs`,
       `Imports`,
@@ -220,6 +225,37 @@ test(`the video is as long as the page says, and its file loads under the site's
   const said = (await page.locator(`[data-e2e=admin-video-meta]`).textContent())!
   expect(loaded).toEqual({ size: `1920x1200`, seconds: Number(said.match(/^(\d+) seconds/)![1]) })
 })
+
+test.describe(`at 1440 x 900`, () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test(`the player's control bar is on the first screen, so the poster does not read as a screenshot`, async ({ page }) => {
+    await page.goto(`/admin`)
+    const box = (await page.locator(`video[data-e2e=admin-video]`).boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(900)
+  })
+})
+
+for (const deviceScaleFactor of [1, 2]) {
+  test.describe(`on a phone, 390 px wide at ${deviceScaleFactor}x`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor })
+
+    test(`the page loads a poster under 25 KB`, async ({ page }) => {
+      const posters: string[] = []
+      page.on(`response`, async (response) => {
+        if (/\/video\/admin-panel-poster-\d+\.webp/.test(response.url())) {
+          posters.push(`${response.url()} ${(await response.body()).length}`)
+        }
+      })
+      await page.goto(`/admin`, { waitUntil: `load` })
+      await expect.poll(() => posters.length).toBeGreaterThan(0)
+      expect(posters).toHaveLength(1)
+      for (const poster of posters) {
+        expect(Number(poster.split(` `)[1]), poster).toBeLessThan(25_000)
+      }
+    })
+  })
+}
 
 // axe-core runs as a script in the page, so these checks keep JavaScript on: /theme.js then picks
 // the theme the device asks for, as it does for most visitors.

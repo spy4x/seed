@@ -127,14 +127,18 @@ function Hero(): JSX.Element {
   const hero = adminHero(t)
   return (
     <PageHero
-      class="site-glow"
+      class="site-glow lg:[&>div]:py-8"
       eyebrow={t.t(`AdminTour.crumb`)}
       title={hero.title}
       lead={hero.lead}
       author={SITE_AUTHOR}
       updated={ADMIN_UPDATED}
     >
-      <div class="mt-4 flex w-full max-w-5xl flex-col gap-2">
+      {
+        /* From `lg` the player is as wide as the first screen is tall (16:10, less the page above
+        it), so its control bar shows without scrolling, never narrower than 40rem. */
+      }
+      <div class="mt-4 flex w-full max-w-5xl flex-col gap-2 lg:mt-0 lg:max-w-[max(40rem,min(64rem,calc((100svh_-_30rem)_*_1.6)))]">
         <AdminVideoPlayer />
         <div class="flex flex-col gap-x-6 sm:flex-row sm:items-center sm:justify-between">
           <p class="pt-2 text-sm text-muted text-pretty sm:pt-0" data-e2e="admin-video-meta">

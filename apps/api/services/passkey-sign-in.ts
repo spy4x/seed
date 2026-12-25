@@ -9,6 +9,7 @@ import {
   type RegistrationResponse,
   verifyAuthentication,
   verifyRegistration,
+  WEBAUTHN_CHALLENGE_TTL_MS,
   type WebAuthnChallenge,
   type WebAuthnRelyingParty,
 } from "@spy4x/server/webauthn"
@@ -21,6 +22,7 @@ import {
   type SessionManager,
   type SessionStore,
 } from "@spy4x/server/sign-in"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { decodeBase64Url } from "@std/encoding/base64url"
 import {
   type AuthAuditBase,
@@ -30,8 +32,9 @@ import {
 } from "@domain/identity"
 import { PASSKEY_METHOD, passkeyIdentifier, uniqueName } from "@server/auth/passkeys.ts"
 import type { AppDbBase } from "./db-base.ts"
-import type { AppAuthState, SignedIn } from "./sign-in.ts"
+import type { AppAuthState, SignedIn, SignInOptions } from "./sign-in.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
+import { waitingCookie } from "./sign-in-codes.ts"
 
 /**
  * Longest credential id kept, in base64url characters: `auth_keys.subject` holds 255. The
@@ -44,6 +47,11 @@ export const MAX_CREDENTIAL_ID_LENGTH = 255
 const ADD_PREFIX = "passkey:add:"
 const SIGN_IN_PREFIX = "passkey:sign-in:"
 const CONFIRM_PREFIX = "passkey:confirm:"
+/**
+ * The signed cookie that names the browser a signed-out sign-in challenge waits under, sent only
+ * to the sign-in routes, so no other browser can answer it.
+ */
+const BROWSER_COOKIE = "passkey_sign_in"
 
 /** What `createSignIn` is given to turn passkeys on. */
 export interface PasskeyOptions {
@@ -70,6 +78,8 @@ export interface PasskeyInternals {
    */
   endReplaced(tx: AppDbBase, previous: AppAuthState, next: AuthSessionRecord): Promise<void>
   cookie: SessionCookie
+  /** What signs the cookie that names a signed-out browser. */
+  cookieOptions: Pick<SignInOptions, "cookieSecret" | "secureCookie">
   auditRow(
     c: Context,
     userId: number,
@@ -130,9 +140,10 @@ export interface PasskeyOperations {
   /**
    * Options for signing in with any passkey of the site (the picker and autofill). With
    * `current`, options for signing in again as that person, which confirms a step the others
-   * confirm with their password: only their passkeys are offered.
+   * confirm with their password: only their passkeys are offered. Without `current`, the
+   * challenge waits under the browser its cookie names, set here when missing.
    */
-  signInOptions(current?: AppAuthState): Promise<PublicKeyCredentialRequestOptionsJSON>
+  signInOptions(c: Context, current?: AppAuthState): Promise<PublicKeyCredentialRequestOptionsJSON>
   /**
    * Checks a passkey sign-in and starts a session for the passkey's owner. With `current`, the
    * passkey must be that person's, and the new session replaces the current one.
@@ -168,6 +179,14 @@ export function createPasskeyOperations(
     if (!options) throw new Error("passkeys are off")
     return options
   }
+  // Set again at each signed-out options call, so it lives as long as the newest challenge.
+  const browserCookie = waitingCookie(
+    own.cookieOptions,
+    BROWSER_COOKIE,
+    "/api/auth/passkeys/sign-in",
+    "app.passkey-sign-in",
+    WEBAUTHN_CHALLENGE_TTL_MS / 60_000,
+  )
 
   /** Keeps `challenge` under `prefix` for as long as it is valid. */
   async function keep(prefix: string, challenge: WebAuthnChallenge): Promise<void> {
@@ -311,7 +330,7 @@ export function createPasskeyOperations(
       })
     },
 
-    async signInOptions(current) {
+    async signInOptions(c, current) {
       const { rp } = required()
       const allow = current ? await db.passkeys.descriptors(current.user.id) : []
       const { options: json, challenge } = authenticationOptions(rp, {
@@ -321,13 +340,25 @@ export function createPasskeyOperations(
         })),
         now,
       })
-      await keep(current ? `${CONFIRM_PREFIX}${current.session.id}:` : SIGN_IN_PREFIX, challenge)
+      if (current) {
+        await keep(`${CONFIRM_PREFIX}${current.session.id}:`, challenge)
+        return json
+      }
+      // An id the cookie already names is kept: each tab and the autofill ask on their own, and
+      // a new id would orphan the challenge an older one waits on.
+      const browserId = (await browserCookie.idOf(c)) ?? uuidV7()
+      await browserCookie.set(c, browserId)
+      await keep(`${SIGN_IN_PREFIX}${browserId}:`, challenge)
       return json
     },
 
     async signIn(c, response, current) {
       const { rp } = required()
-      const prefix = current ? `${CONFIRM_PREFIX}${current.session.id}:` : SIGN_IN_PREFIX
+      const browserId = current ? null : await browserCookie.idOf(c)
+      if (!current && browserId === null) return { kind: "refused" }
+      const prefix = current
+        ? `${CONFIRM_PREFIX}${current.session.id}:`
+        : `${SIGN_IN_PREFIX}${browserId}:`
       const challenge = await take(prefix, response.response.clientDataJSON)
       if (!challenge) return { kind: "refused" }
       const stored = await db.passkeys.find(response.id)
@@ -358,6 +389,10 @@ export function createPasskeyOperations(
       if (secondFactor === null) return { kind: "refused" }
       const waiting = await own.waitingForCode(stored.userId)
       const created = await db.begin(async (tx) => {
+        // An operator's block locks this row too, so a block that committed since `admit` is
+        // seen here, and one that comes later waits and then ends the new session.
+        await tx.lockUser(stored.userId)
+        if (await tx.admin.isBlocked(stored.userId)) return null
         await tx.passkeys.recordUse(stored.keyId, checked)
         const sessions = own.sessionsOver(tx.sessionStore)
         const started = await sessions.create({
@@ -378,6 +413,7 @@ export function createPasskeyOperations(
         if (current) await own.endReplaced(tx, current, started.session)
         return { user, ...started }
       })
+      if (!created) return { kind: "refused" }
       await own.cookie.set(c, created.session, created.cookieValue)
       return { kind: "signed-in", signedIn: { user: created.user, session: created.session } }
     },

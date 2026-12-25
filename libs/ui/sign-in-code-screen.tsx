@@ -6,13 +6,12 @@ import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { MailedCodeStep } from "@spy4x/preact-system/mailed-code-step"
 import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import { MAILED_CODE_PATTERN, SIGN_IN_CODE_MINUTES } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { AuthCard } from "./auth-screen.tsx"
+import { AuthCard, SignedInCard } from "./auth-screen.tsx"
 import { HoneypotField, honeypotOf } from "./honeypot.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, SCREEN_PATHS, ScreenForm, withNext } from "./progressive.tsx"
@@ -154,15 +153,14 @@ export function DeadCode(
       e2e="code-dead"
       after={
         <span class="flex flex-col items-center gap-2">
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            class={TOUCH_TARGET}
+            class="pc-link inline-flex min-h-11 items-center font-medium sm:min-h-0"
             data-e2e="code-dead-different-address"
             onClick={onDifferentAddress}
           >
             {t.t(`CodeStep.differentEmail`)}
-          </Button>
+          </button>
           {after}
         </span>
       }
@@ -286,17 +284,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
       )
 
   if (signedIn) {
-    return (
-      <AuthCard
-        title={t.t(`AuthScreen.signedInTitle`)}
-        description={t.t(`AuthScreen.signedInText`)}
-        e2e="sign-in-code-signed-in"
-      >
-        <Button href={SCREEN_PATHS.profile} navigate={navigate} class="w-full">
-          {t.t(`AuthScreen.openProfile`)}
-        </Button>
-      </AuthCard>
-    )
+    return <SignedInCard next={next} navigate={navigate} e2e="sign-in-code-signed-in" />
   }
 
   if (sentTo !== null && dead) {

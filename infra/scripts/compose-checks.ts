@@ -8,6 +8,9 @@
  * - the project's network had to be recreated, and the containers Compose only restarted came
  *   back on it without their service names (`db`, `kv`).
  *
+ * After the start it reads each container's health, so an API that runs but fails its health check
+ * fails the start too.
+ *
  * Everything here is a pure function over what Compose prints; `compose.ts` asks the engine.
  * Every parser returns `undefined` for output it does not understand (another Compose version,
  * `podman-compose`), and the caller then carries on as it did before these checks existed.
@@ -34,6 +37,9 @@ export const PRODUCT_SERVICES: readonly string[] = [
   `mpa`,
   `admin`,
 ]
+
+/** The pages people open. A failed product start still starts those of them that are not up. */
+export const FRONT_SERVICES: readonly string[] = [`spa`, `mpa`, `admin`]
 
 /** The only flags a staged start understands; anything else runs as one command, as before. */
 const STAGED_FLAGS = [`-d`, `--detach`, `--build`, `--remove-orphans`]
@@ -138,6 +144,8 @@ export interface ProjectContainer {
   /** `running`, `created`, `exited`, `restarting` and so on. */
   state: string
   exitCode: number
+  /** `healthy`, `unhealthy` or `starting`; `` when the service has no health check. */
+  health: string
   /** The host ports it publishes. */
   ports: number[]
 }
@@ -164,6 +172,7 @@ export function parseContainers(psOutput: string | undefined): ProjectContainer[
         service: row.Service,
         state: row.State,
         exitCode: Number(row.ExitCode ?? 0),
+        health: typeof row.Health === `string` ? row.Health : ``,
         // deno-lint-ignore no-explicit-any
         ports: publishers.map((publisher: any) => Number(publisher?.PublishedPort)).filter((
           port,
@@ -197,7 +206,8 @@ export function portRefusal(taken: PublishedPort[], envFilePath: string): string
   return [
     `Refusing to start: something that is not this project already listens on a port it publishes.`,
     ...taken.map(({ service, hostIp, port, variable }) =>
-      `- ${hostIp}:${port} (service ${service}): ` + (variable
+      `- ${hostIp}:${port} (service ${service}): ` +
+      (variable
         ? `set ${variable} to a free address, such as 127.0.0.1:<port>, in the env file ` +
           `you deploy (${envFilePath} on this machine).`
         : `free it, or change the port in the Compose file.`)
@@ -221,16 +231,32 @@ export function networksToRecreate(dryRunOutput: string): string[] {
 }
 
 /**
- * The services of `started` that are not up after a start: no container, or one that is neither
- * running nor finished with exit code 0 (the one-shot `migrate`).
+ * The services of `started` that are not up after a start: no container, or one that is not
+ * running, or a running one whose health check has not passed (`api (unhealthy)`,
+ * `api (starting)`). A service with no health check is up when it runs. Exit code 0 counts as up
+ * for `migrate` and for any service outside `PRODUCT_SERVICES` (one-shots such as `sourcemaps` are
+ * among them); any other product service that exited is not up.
  */
 export function servicesNotUp(started: string[], containers: ProjectContainer[]): string[] {
   return started.flatMap((service) => {
     const own = containers.filter((container) => container.service === service)
     if (own.length === 0) return [`${service} (no container)`]
+    const mayExit = service === `migrate` || !PRODUCT_SERVICES.includes(service)
     const down = own.find((container) =>
-      container.state !== `running` && !(container.state === `exited` && container.exitCode === 0)
+      container.state === `running`
+        ? container.health !== `` && container.health !== `healthy`
+        : !(mayExit && container.state === `exited` && container.exitCode === 0)
     )
-    return down ? [`${service} (${down.state})`] : []
+    return down ? [`${service} (${down.state === `running` ? down.health : down.state})`] : []
   })
+}
+
+/** The services of `services` with a running container whose health check is still `starting`. */
+export function servicesStarting(services: string[], containers: ProjectContainer[]): string[] {
+  return services.filter((service) =>
+    containers.some((container) =>
+      container.service === service && container.state === `running` &&
+      container.health === `starting`
+    )
+  )
 }
