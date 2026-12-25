@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 /**
- * Shared fixture for `tests/pre-push-hook.test.ts` and `tests/pre-push-hook-install.test.ts`: a git
+ * Shared fixture for the `tests/pre-push-hook*.test.ts` files: a git
  * repository of its own pushing to a bare remote in a temp folder, with fake `deno`, `sleep`,
  * `timeout` and `heavy.sh` limiter binaries on PATH.
  *
@@ -9,12 +9,16 @@
  * `FAKE_DENO_INSTALL_FAILS`, then passes. With `FAKE_DENO_RED` set, only
  * that task (or `check`, the scoped type check) fails instead, printing `FAKE_DENO_RED_OUTPUT`,
  * on stderr for `lint:check` and on stdout for the others. The repository holds the real
- * `infra/scripts/heavy.sh`, pointed at a fake limiter that counts its slots.
+ * `infra/scripts/heavy.sh`, pointed at a fake limiter that counts its slots. One call is not faked:
+ * the hook's question to `infra/scripts/test.ts --runs-all` goes to this checkout's own runner, so
+ * the tests see the one list CI reads.
  */
 import { parse } from "@std/jsonc"
+import { fromFileUrl } from "@std/path"
 
 const HOOK = new URL(`../.githooks/pre-push`, import.meta.url)
 const HEAVY = new URL(`../infra/scripts/heavy.sh`, import.meta.url)
+const ROOT = fromFileUrl(new URL(`..`, import.meta.url))
 
 /** The Deno version the fake `deno` reports, as on a host newer than the pinned 2.9.7. */
 export const HOST_DENO = `2.9.9`
@@ -34,6 +38,16 @@ export FAKE_DENO_DEPTH=1
 printf '%s%s LANG=%s LC_ALL=%s GIT_DIR=%s SLOT=%s\\n' \\
   "\${FAKE_DENO_PINNED:+pinned $FAKE_DENO_PINNED: }" "$*" "$LANG" "$LC_ALL" "$GIT_DIR" \\
   "$FAKE_HEAVY_SLOT" >> "$FAKE_DENO_LOG"
+if [ "$*" = "run --quiet infra/scripts/test.ts --runs-all" ]; then
+  [ -n "$FAKE_RUNNER_FAILS" ] && exit 1
+  # The pushes' HOME is the temp folder; the real runner needs the cache \`deno install\` filled.
+  export HOME="$REAL_HOME"
+  unset XDG_CACHE_HOME
+  [ -n "$REAL_XDG_CACHE_HOME" ] && export XDG_CACHE_HOME="$REAL_XDG_CACHE_HOME"
+  [ -n "$REAL_DENO_DIR" ] && export DENO_DIR="$REAL_DENO_DIR"
+  exec "$REAL_DENO" run --quiet --config "\${REAL_ROOT}deno.jsonc" "\${REAL_ROOT}infra/scripts/test.ts" \\
+    --runs-all
+fi
 if [ "$1" = upgrade ]; then
   while [ $# -gt 0 ]; do
     case $1 in --version) version=$2 ;; --output) output=$2 ;; esac
@@ -115,6 +129,9 @@ function which(name: string): string {
 /** A logged `install` call, from the host Deno or a pinned one. */
 const INSTALL_LINE = /^(pinned \S+ )?install/
 
+/** A logged call asking the runner which path runs every test. */
+const RUNNER_LINE = /^(pinned \S+ )?run --quiet infra\/scripts\/test\.ts --runs-all /
+
 /** Formats one expected fake-deno `deno task` call line. */
 export const call = (task: string, slot = ``) =>
   `task ${task} LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR= SLOT=${slot}`
@@ -157,10 +174,14 @@ export interface Repo {
     cwd?: string,
     editDuringCheck?: string,
   ): Promise<{ code: number; output: string }>
-  /** The fake deno's calls other than `install`, one line each. */
+  /** The fake deno's calls other than `install` and the runner's, one line each. */
   calls(): Promise<string[]>
   /** The fake deno's `install` calls, one line each. */
   installs(): Promise<string[]>
+  /** The hook's `--runs-all` calls, one line each. */
+  runnerCalls(): Promise<string[]>
+  /** Makes the runner fail from now on, as a broken `infra/scripts/test.ts` does. */
+  failRunner(): void
   /** The fake `sleep`'s waits in seconds, one line each. */
   sleeps(): Promise<string[]>
   /** Makes the fake `deno install --frozen` fail from now on, as a stale `deno.lock` does. */
@@ -222,6 +243,7 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
     const cache = `${dir}/cache`
     let xdgCache = cache
     let upgradeFails = ``
+    let runnerFails = ``
 
     const run = async (cwd: string, args: string[], checkStatus = 0, editDuringCheck = ``) => {
       // By its full path: `--allow-run=git` does not cover a `git` found on a PATH of the test's own.
@@ -256,6 +278,12 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
           FULL_CHECK: fullCheck,
           XDG_CACHE_HOME: xdgCache,
           FAKE_DENO_UPGRADE_FAILS: upgradeFails,
+          FAKE_RUNNER_FAILS: runnerFails,
+          REAL_DENO: which(`deno`),
+          REAL_ROOT: ROOT,
+          REAL_HOME: Deno.env.get(`HOME`) ?? ``,
+          REAL_XDG_CACHE_HOME: Deno.env.get(`XDG_CACHE_HOME`) ?? ``,
+          REAL_DENO_DIR: Deno.env.get(`DENO_DIR`) ?? ``,
         },
       }).output()
       const decoder = new TextDecoder()
@@ -284,7 +312,12 @@ export async function withRepo(test: (repo: Repo) => Promise<void>) {
       work,
       git: (args, checkStatus, cwd = work, editDuringCheck) =>
         run(cwd, args, checkStatus, editDuringCheck),
-      calls: async () => (await lines()).filter((line) => !INSTALL_LINE.test(line)),
+      calls: async () =>
+        (await lines()).filter((line) => !INSTALL_LINE.test(line) && !RUNNER_LINE.test(line)),
+      runnerCalls: async () => (await lines()).filter((line) => RUNNER_LINE.test(line)),
+      failRunner: () => {
+        runnerFails = `1`
+      },
       installs: async () => (await lines()).filter((line) => INSTALL_LINE.test(line)),
       sleeps: async () => (await Deno.readTextFile(sleepLog)).split(`\n`).filter(Boolean),
       staleLock: () => {
