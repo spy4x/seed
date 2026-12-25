@@ -3,11 +3,13 @@
 # Three modes, from the files the push changes against origin/main:
 # - format: internal Markdown only. Runs `deno task fmt:check`.
 # - scoped: any other change. Runs `deno install --frozen`, as CI does, then format and lint on the
-#   whole repository, a type check of the changed TypeScript files, and the changed test files plus
-#   the test file next to each changed source file. CI runs the rest.
-# - full: `FULL_CHECK=1` in the push's environment, a change to `deno.lock` or any `deno.json(c)`,
-#   a path git quotes, or no diff against origin/main. Runs the install, then each part of
-#   `deno task check:all` in turn, in one heavy.sh slot, and records the tree when it passes.
+#   whole repository, a type check of the changed TypeScript files, the changed test files plus
+#   the test file next to each changed source file, and the tests directly under
+#   tests/ but a few slow ones. CI runs the rest.
+# - full: `FULL_CHECK=1` in the push's environment, a change that runs every test in CI (`runsAll`
+#   in infra/scripts/test.ts) or a runner that cannot say, a path git quotes, or no diff against
+#   origin/main. Runs the install, then each part of `deno task check:all` in turn, in one heavy.sh
+#   slot, and records the tree when it passes.
 # Every mode checks the working tree, not the pushed commit. Install: `deno task hooks:install`.
 # Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
 
@@ -41,7 +43,7 @@ check_for() {
   mode=format
   while IFS= read -r file; do
     case $file in
-      \"* | deno.lock | deno.json | deno.jsonc | */deno.json | */deno.jsonc)
+      \"*)
         echo full
         return
         ;;
@@ -143,6 +145,19 @@ if ! { $limit deno install --frozen || { sleep 10 && $limit deno install --froze
   exit 1
 fi
 
+# A change no test imports can still turn one red: infra/scripts/test.ts holds the list of those
+# paths, the one CI reads. A runner that cannot answer gives the full check.
+if [ "$needed" = scoped ]; then
+  if ! path=$(printf '%s' "$changed" | deno run --quiet infra/scripts/test.ts --runs-all); then
+    needed=full
+    echo "pre-push: infra/scripts/test.ts could not name the paths that run every test, so the" \
+      "full check runs." >&2
+  elif [ -n "$path" ]; then
+    needed=full
+    echo "pre-push: $path changed, so the full check runs." >&2
+  fi
+fi
+
 # The tasks `check:all` depends on in deno.jsonc, one after another: `deno task check:all` runs
 # them in parallel and kills the others when one fails, so a test run could end before naming its
 # failure. tests/pre-push-hook.test.ts fails when this list and deno.jsonc differ.
@@ -204,6 +219,18 @@ $changed
 EOF
   parts='fmt:check lint:check'
   for part in $parts; do run_part "$part" deno task "$part"; done
+  # Many tests under tests/ read the whole repository, so any file can turn one red. The excluded
+  # ones take most of the time and test a few scripts and CI files, this hook included: CI catches
+  # a script change that breaks them. CI and ts:check above cover types.
+  rules=
+  for file in tests/*.test.ts; do
+    case $file in
+      tests/pre-push-hook*.test.ts | tests/db-reset-main.test.ts) continue ;;
+      tests/e2e-local-install.test.ts) continue ;;
+    esac
+    case "$nl$tests" in *"$nl$file$nl"*) continue ;; esac
+    [ -f "$file" ] && rules="$rules$file$nl"
+  done
   # Split the lists on newlines only, and disable globbing so bracketed routes like `[code].ts`
   # stay literal.
   # scoped-types.d.ts gives a file checked alone the Deno and Vite types the whole repository has.
@@ -216,6 +243,9 @@ EOF
   # shellcheck disable=SC2046
   [ -n "$tests" ] && parts="$parts test" &&
     run_part test deno task test $(printf '%s' "$tests" | LC_ALL=C sort -u)
+  # shellcheck disable=SC2046
+  [ -n "$rules" ] && parts="$parts rules" &&
+    run_part rules deno task test --no-check $(printf '%s' "$rules")
   unset IFS
   set +f
 fi
@@ -228,7 +258,7 @@ done
 failure_lines() {
   esc=$(printf '\033')
   sed "s/$esc\\[[0-9;]*m//g" "$logs/$1.log" >"$logs/plain"
-  if [ "$1" = test ] || [ "$1" = test:runtime ]; then
+  if [ "$1" = test ] || [ "$1" = rules ] || [ "$1" = test:runtime ]; then
     # Passing tests log `Error:` traces too, so only Deno's failure lines and the runner's summary:
     # each failed result, each `name => file:line:col`, each `Failed: deno …` rerun command, and
     # each `Stopped:` line, which says why a group was killed or hung.

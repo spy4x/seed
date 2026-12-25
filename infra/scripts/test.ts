@@ -15,6 +15,8 @@
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
+ * - `--runs-all` as the first argument: reads paths from stdin, one per line, and prints the first
+ *   that runs every test (`runsAll`), or nothing. The pre-push hook asks this way.
  * - On a Woodpecker pull request or with `--changed` locally, eligible groups run only tests
  *   whose imports reach a change (`relatedFlags` below).
  */
@@ -301,12 +303,27 @@ export const GROUPS: TestGroup[] = [
   },
   // Pushes from a git repository of its own in a temp folder, with a fake deno first on PATH.
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
-    paths: [`tests/pre-push-hook.test.ts`, `tests/pre-push-hook-install.test.ts`],
+    flags: [
+      `--allow-read`,
+      `--allow-write`,
+      `--allow-run=git`,
+      // The fixture hands the real runner this process's Deno cache.
+      `--allow-env=PATH,HOME,DENO_DIR,XDG_CACHE_HOME`,
+    ],
+    paths: [
+      `tests/pre-push-hook.test.ts`,
+      `tests/pre-push-hook-install.test.ts`,
+      `tests/pre-push-hook-rules.test.ts`,
+    ],
   },
   // The same fake push, and a real `deno check`.
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    flags: [
+      `--allow-read`,
+      `--allow-write`,
+      `--allow-run=git,deno`,
+      `--allow-env=PATH,HOME,DENO_DIR,XDG_CACHE_HOME`,
+    ],
     paths: [`tests/pre-push-hook-types.test.ts`],
   },
   // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
@@ -719,6 +736,12 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
 }
 
 if (import.meta.main) {
+  if (Deno.args[0] === `--runs-all`) {
+    const changed = await new Response(Deno.stdin.readable).text()
+    const path = changed.split(`\n`).find(runsAll)
+    if (path) console.log(path)
+    Deno.exit(0)
+  }
   const verbose = Deno.args.includes(`--verbose`) || Deno.env.get(`CI`) === `true`
   const extra = Deno.args.filter((arg) =>
     arg.startsWith(`-`) && arg !== `--verbose` && arg !== `--changed`
