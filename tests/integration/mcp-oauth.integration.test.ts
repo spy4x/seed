@@ -498,6 +498,8 @@ Deno.test("at the token limit an app can be approved again, and nothing else can
           expiresAt: null,
         })
       )
+    // An approval that waits to replace the first is not listed, so it takes no place either.
+    await approve(sql, ada)
     for (let index = 1; index < API_TOKENS_MAX; index++) {
       expect(await create(index)).toHaveProperty("created")
     }
