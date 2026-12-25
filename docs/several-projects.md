@@ -82,8 +82,9 @@ refuses such a request when it names a client address (`X-Real-IP` and the like)
 the project's own website may name one. So a neighbour cannot pose as many visitors to dodge the
 sign-in limits, but it can still call the API as one.
 
-Behind Cloudflare's proxy, the API counts and records each visitor by their own address, with
-nothing to set up.
+Behind Cloudflare's proxy, the API counts and records each visitor by their own address. This
+needs a Traefik whose `forwardedHeaders.trustedIPs` is empty on every entry point, as in Seed's
+`compose.proxy.yml`.
 
 Behind a tunnel or proxy that passes no client address on, every request reaches the API from the
 same address, so the per-address limits are one budget for every visitor. The password sign-in
@@ -111,6 +112,9 @@ not start `infra/compose/compose.proxy.yml`:
 - **It defines a certificate resolver:** set `TRAEFIK_CERT_RESOLVER` to that resolver's name.
 - **It defines none:** copy the three `--certificatesresolvers.*` flags from `compose.proxy.yml`
   into its command.
+
+Leave `forwardedHeaders.trustedIPs` empty on its entry points, and `forwardedHeaders.insecure` off,
+behind Cloudflare too. The API reads visitors' addresses on that condition.
 
 Every route, service and middleware name carries `PROJECT`, so projects with different names never
 collide in one Traefik.

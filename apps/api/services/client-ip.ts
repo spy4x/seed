@@ -10,7 +10,7 @@ import { CLOUDFLARE_IP_RANGES } from "@spy4x/net/ip"
 
 /**
  * The visitor's address, and the only place that decides it: the limits, the request log, the
- * sessions and the audit rows all read it here (`tests/layer-boundary.test.ts`).
+ * sessions and the audit rows all read it here.
  *
  * It is the `X-Real-IP` the proxy sets, else `remoteAddr`, the connection's peer. When that address
  * is Cloudflare's, it is the visitor Cloudflare names in `CF-Connecting-IP`. `X-Forwarded-For` is
