@@ -118,7 +118,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
 | `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
-| `apps/api/services/list-cursors.ts`     | Every list's cursor for the socket and token API, keyed from the cookie secret; a new list adds its own here |
+| `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here |
 | `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
 | `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
 | `apps/api/features/notes/mcp-tools.ts`  | The notes' MCP tools for the token API. Only for an aggregate agents reach over MCP |
