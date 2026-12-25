@@ -190,9 +190,7 @@ function Candidates(
                     variant="ghost"
                     size="none"
                     // The busy spinner lies over the image, so the tile keeps its height.
-                    class={`relative ${
-                      tile(chosen)
-                    } [&>svg]:absolute [&>svg]:top-3 [&>svg]:right-3`}
+                    class={`relative ${tile(chosen)} [&>svg]:absolute [&>svg]:top-3 [&>svg]:end-3`}
                     aria-pressed={chosen}
                     busy={pending === name}
                     disabled={pending !== null && pending !== name}
