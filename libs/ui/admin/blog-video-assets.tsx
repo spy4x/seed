@@ -133,7 +133,7 @@ export function AdminBlogVideoAssets(
 /** A tile's box. Its border marks the chosen one and leaves the focus ring to the button. */
 const tile = (chosen: boolean): string =>
   `flex w-full flex-col items-center gap-1 rounded-md border-2 p-1 ${
-    chosen ? `border-accent` : `border-transparent`
+    chosen ? `border-primary` : `border-transparent`
   }`
 
 /**
@@ -166,7 +166,7 @@ function Candidates(
                 class="aspect-video w-full rounded-sm bg-track object-cover"
               />
               <span class="flex items-center gap-1 text-xs">
-                {chosen && <IconCheck class="size-4 shrink-0 text-accent" aria-hidden="true" />}
+                {chosen && <IconCheck class="size-4 shrink-0 text-primary" aria-hidden="true" />}
                 {t.t(
                   name.endsWith(`-text`)
                     ? `AdminBlogVideo.candidateText`
