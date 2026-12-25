@@ -29,7 +29,7 @@ export const signIn = createSignIn({
   guests: config.guestMode,
   guestStarterDataWaitMs: config.demo ? DEMO_GUEST_STARTER_DATA_WAIT_MS : 0,
   signUp: config.signUp,
-  invitationPlan: createInvitationPlanOf(db.billing, billingSetup),
+  invitationPlan: (tx, groupId) => createInvitationPlanOf(tx.billing, billingSetup)(groupId),
   referrals: referralsOn(billingSetup),
   oauth: {
     providers: enabledOAuthProviders(config.oauth),

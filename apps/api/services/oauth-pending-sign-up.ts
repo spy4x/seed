@@ -114,7 +114,7 @@ export interface PendingSignUpDeps {
     readonly path: string
   }
   sessionsOver(store: SessionStore<AuthSessionRecord>): SessionManager<AuthSessionRecord>
-  secondFactorAtSignUp(user: AuthUser): Promise<SecondFactorStatus>
+  secondFactorAtSignUp(tx: AppDbBase, user: AuthUser): Promise<SecondFactorStatus>
   deviceOf(c: Context): SessionDevice
   auditRow: AuditRowBuilder
   recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
@@ -225,7 +225,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
         const result = await deps.signInWith(waiting.provider, {
           store: reportingTakenClaims(tx.authStore, taken),
           sessions: deps.sessionsOver(tx.sessionStore),
-          secondFactorFor: deps.secondFactorAtSignUp,
+          secondFactorFor: (user) => deps.secondFactorAtSignUp(tx, user),
         }).confirmSignUp(waiting.token, deps.deviceOf(c))
         let user: User | undefined
         if (result.outcome === OAuthOutcome.SignedUp) {
