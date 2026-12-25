@@ -1605,6 +1605,7 @@ export default {
   "AdminDashboard.loading": "Chargement des chiffres",
   "AdminDashboard.keyNumbers": "Chiffres clés",
   "AdminDashboard.people": "Utilisateurs",
+  "AdminDashboard.about": "Environ {number}",
   "AdminDashboard.blockedCount": {
     "one": "{count} bloqué",
     "many": "{count} bloqués",
@@ -1876,7 +1877,7 @@ export default {
   "AdminGroup.lastActivity": "Dernière activité",
   "AdminGroup.none": "Aucune",
   "AdminGroup.renews": "Renouvellement",
-  "AdminGroup.endsOn": "Prend fin le {date}",
+  "AdminGroup.ends": "Fin",
   "AdminGroup.noSubscription": "Aucun abonnement",
   "AdminGroup.billing": "Facturation",
   "AdminGroup.openCustomer": "Ouvrir la fiche client",
@@ -2594,19 +2595,19 @@ export default {
   "AdminUser.methodEmailCode": "Code par e-mail",
   "AdminUser.methodPasskey": "Clé d’accès",
   "AdminUser.methodEmailLink": "Code par e-mail",
-  "AdminUser.blockTitle": "Bloquer {name}",
+  "AdminUser.blockTitle": "Bloquer {name} ?",
   "AdminUser.blockText":
     "Cette personne est immédiatement déconnectée partout, et tous ses accès sont refusés : mot de passe, Google, GitHub et jetons d’API. Ses données restent. Vous pourrez la débloquer plus tard.",
   "AdminUser.blocking": "Blocage…",
-  "AdminUser.unblockTitle": "Débloquer {name}",
+  "AdminUser.unblockTitle": "Débloquer {name} ?",
   "AdminUser.unblockText":
     "Cette personne peut de nouveau se connecter, et ses jetons d’API fonctionnent à nouveau.",
   "AdminUser.unblocking": "Déblocage…",
-  "AdminUser.endSessionsTitle": "Déconnecter {name} partout",
+  "AdminUser.endSessionsTitle": "Déconnecter {name} partout ?",
   "AdminUser.endSessionsText":
     "Cette personne est immédiatement déconnectée sur tous ses appareils. Elle peut se reconnecter.",
   "AdminUser.ending": "Fermeture…",
-  "AdminUser.endSessionTitle": "Fermer une des sessions de {name}",
+  "AdminUser.endSessionTitle": "Fermer cette session ?",
   "AdminUser.endSessionText":
     "Seul cet appareil est déconnecté, immédiatement. Ses autres appareils restent connectés.",
   "AdminUser.endSession": "Fermer la session",
@@ -2614,16 +2615,16 @@ export default {
   "AdminUser.changeRoleText":
     "Le nouveau rôle s’applique dès sa prochaine requête. Vous pouvez attribuer tout rôle inférieur au vôtre ; pour nommer quelqu’un administrateur, utilisez le script user:role.",
   "AdminUser.changing": "Modification…",
-  "AdminUser.resetTitle": "Envoyer à {name} un e-mail de réinitialisation du mot de passe",
+  "AdminUser.resetTitle": "Envoyer à {name} un e-mail de réinitialisation du mot de passe ?",
   "AdminUser.resetText":
     "Cette personne reçoit un e-mail qui lui explique comment réinitialiser son mot de passe via « Mot de passe oublié ? » : elle recevra alors un code par e-mail. Son mot de passe actuel reste valable d’ici là.",
   "AdminUser.sendLink": "Envoyer l’e-mail",
   "AdminUser.sending": "Envoi…",
-  "AdminUser.deleteGuestTitle": "Supprimer le compte invité {name}",
+  "AdminUser.deleteGuestTitle": "Supprimer le compte invité {name} ?",
   "AdminUser.deleteGuestText":
     "Le compte et tout son contenu sont supprimés immédiatement, sans délai de grâce. Il ne peut pas être restauré : sans méthode de connexion, personne ne peut prouver à qui il appartenait.",
   "AdminUser.deleting": "Suppression…",
-  "AdminUser.unlinkTelegramTitle": "Dissocier le compte Telegram de {name}",
+  "AdminUser.unlinkTelegramTitle": "Dissocier le compte Telegram de {name} ?",
   "AdminUser.unlinkTelegramText":
     "Sa discussion Telegram ne reçoit plus ses notifications et ne peut plus agir en son nom. Cette personne peut l’associer de nouveau depuis son profil.",
   "AdminUser.unlinking": "Dissociation…",

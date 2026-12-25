@@ -872,7 +872,7 @@ describe("one person in the admin app", () => {
     const dialog = find("[data-e2e=admin-action-dialog]")
     expect(dialog.getAttribute("role")).toBe("alertdialog")
     const titleId = dialog.getAttribute("aria-labelledby")!
-    expect(document.getElementById(titleId)!.textContent).toBe("Block Ada Lovelace")
+    expect(document.getElementById(titleId)!.textContent).toBe("Block Ada Lovelace?")
     const question = document.getElementById(dialog.getAttribute("aria-describedby")!)!
     expect(question.textContent).toContain("every way in is refused")
     expect(has("[data-e2e=admin-action-dialog] input")).toBe(false)
@@ -1184,12 +1184,45 @@ describe("the admin dashboard", () => {
   })
 })
 
-describe("the admin dashboard with the notes switched", () => {
-  /** The text of each element with no child element: a parent's text runs its children together. */
-  const leafTexts = (scope: Element) =>
-    [...scope.querySelectorAll(`*`)].filter((element) => element.children.length === 0)
-      .map((element) => element.textContent ?? ``)
+/** The text of each element with no child element: a parent's text runs its children together. */
+const leafTexts = (scope: Element) =>
+  [...scope.querySelectorAll(`*`)].filter((element) => element.children.length === 0)
+    .map((element) => element.textContent ?? ``)
 
+describe("the admin dashboard's estimated counts", () => {
+  const large: AdminStats = { ...stats, people: 123_456, notes: 9_876_543 }
+  const cards = async (value: AdminStats) => {
+    await mount(
+      inRegion(`en-US`, <AdminDashboardScreen stats={value} error={null} onRetry={() => {}} />),
+    )
+    return leafTexts(find("[data-e2e=admin-dashboard-stats]"))
+  }
+
+  it("shows only the estimated figure as about two significant digits", async () => {
+    const texts = await cards({ ...large, approximate: ["people"] })
+    expect(texts).toContain("About 120,000")
+    expect(texts).toContain("77")
+    expect(texts).toContain("9,876,543")
+    expect(texts.filter((text) => text.startsWith("About"))).toEqual(["About 120,000"])
+  })
+
+  it("rounds each listed figure and keeps the unlisted one exact", async () => {
+    const texts = await cards({ ...large, approximate: ["groups", "notes"] })
+    expect(texts.filter((text) => text.startsWith("About"))).toEqual([
+      "About 77",
+      "About 9,900,000",
+    ])
+    expect(texts).toContain("123,456")
+  })
+
+  it("says About nowhere when every figure is counted", async () => {
+    const texts = await cards(large)
+    expect(texts).toContain("123,456")
+    expect(texts.filter((text) => text.startsWith("About"))).toEqual([])
+  })
+})
+
+describe("the admin dashboard with the notes switched", () => {
   it("shows the Notes card with the notes on or left out", async () => {
     for (const notes of [true, undefined]) {
       await mount(

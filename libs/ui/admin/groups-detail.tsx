@@ -439,13 +439,11 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
                   : t.t(`AdminGroup.none`),
               },
               {
-                label: t.t(`AdminGroup.renews`),
+                label: detail.billing?.currentPeriodEnd && detail.billing.cancelAtPeriodEnd
+                  ? t.t(`AdminGroup.ends`)
+                  : t.t(`AdminGroup.renews`),
                 value: detail.billing?.currentPeriodEnd
-                  ? detail.billing.cancelAtPeriodEnd
-                    ? t.t(`AdminGroup.endsOn`, {
-                      date: format.date(detail.billing.currentPeriodEnd),
-                    })
-                    : format.date(detail.billing.currentPeriodEnd)
+                  ? format.date(detail.billing.currentPeriodEnd)
                   : t.t(`AdminGroup.noSubscription`),
               },
               ...(detail.billing
