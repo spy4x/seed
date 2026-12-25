@@ -161,6 +161,8 @@ e2e_local_own '${folder}' ${dead.pid}-1`,
             CONTAINER_PROVIDER: `engine`,
             ...env,
           },
+          // Bash reads ~/.bashrc, which can change PATH, when its input is a socket.
+          stdin: `null`,
           stdout: `piped`,
           stderr: `piped`,
         }),
