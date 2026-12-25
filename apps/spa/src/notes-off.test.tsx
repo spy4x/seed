@@ -162,7 +162,7 @@ describe("the SPA with the notes off", () => {
     expect(quick(false)).toEqual([`quick-create-tag`, `quick-create-group`])
   })
 
-  it("offers the API token page, profile section and palette command, as with the notes on", () => {
+  it("offers the token and app pages, profile section and commands, as with the notes on", () => {
     const settings = (notes?: boolean) =>
       paletteCommands({
         t: ENGLISH,
@@ -177,16 +177,16 @@ describe("the SPA with the notes off", () => {
         benchmark: false,
         canInstall: false,
         notes,
-      }, () => {}).map((option) => option.id).filter((id) => id.includes(`api-tokens`))
+      }, () => {}).map((option) => option.id).filter((id) => /api-tokens|connect-app/.test(id))
     const offers = (notes: boolean) => ({
-      route: spaRoutePaths(notes).includes(`/tokens/new`),
-      signIn: isMembersOnlyPath(`/tokens/new`, notes),
+      routes: spaRoutePaths(notes).filter((path) => /^\/(tokens|apps)\/new$/.test(path)).length,
+      signIn: isMembersOnlyPath(`/tokens/new`, notes) && isMembersOnlyPath(`/apps/new`, notes),
       section: isProfileSection(`api-tokens`),
-      palette: settings(notes ? undefined : false).length > 0,
+      palette: settings(notes ? undefined : false).length,
     })
 
     // The token API stays on with the notes off: a product serves its own routes there.
-    expect(offers(true)).toEqual({ route: true, signIn: true, section: true, palette: true })
+    expect(offers(true)).toEqual({ routes: 2, signIn: true, section: true, palette: 2 })
     expect(offers(false)).toEqual(offers(true))
   })
 
@@ -265,15 +265,15 @@ describe("the SPA with the notes off", () => {
     expect(hrefs(on).filter((href) => NOTES_ADDRESS.test(href)).length).toBeGreaterThan(0)
     expect(on).toContain(`data-e2e="new-note-dialog"`)
     // The rail names each destination's `g` keys, from the same rows that bind them.
-    expect(on).toContain(`>Notes (G N)<`)
+    expect(on).toContain(`>Notes (G then N)<`)
     expect(hrefs(off).filter((href) => NOTES_ADDRESS.test(href))).toEqual([])
     expect(off).not.toContain(`data-e2e="new-note-dialog"`)
     expect(hrefs(off)).toContain(OVERVIEW_PATHS.root)
-    expect(off).not.toContain(`(G N)`)
-    expect(off).toContain(`>Overview (G O)<`)
+    expect(off).not.toContain(`(G then N)`)
+    expect(off).toContain(`>Overview (G then O)<`)
     // Tags is in the account menu with the notes on, and in the rail, with its keys, when off.
-    expect(on).not.toContain(`>Tags (G T)<`)
-    expect(off).toContain(`>Tags (G T)<`)
+    expect(on).not.toContain(`>Tags (G then T)<`)
+    expect(off).toContain(`>Tags (G then T)<`)
     expect(hrefs(on)).toContain(TAG_PATHS.list)
     // The rail's link and its phone tab, and no menu item.
     expect(hrefs(off).filter((href) => href === TAG_PATHS.list)).toHaveLength(2)
@@ -409,6 +409,7 @@ describe("the billing screen with the notes off", () => {
       period: null,
       gift: null,
       referralCode: null,
+      notesUsed: null,
     }
     const pro: GroupBilling = {
       ...free,

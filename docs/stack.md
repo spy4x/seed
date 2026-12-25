@@ -346,7 +346,8 @@ It has no Linux capability and cannot gain one (`cap_drop: [ALL]`, `no-new-privi
 its file system is read-only. It runs as root, because the socket belongs to root and the number
 of its group differs from host to host; without capabilities, root opens the socket as its owner
 and can do little else. SELinux labelling is off for it (`label=disable`), as the socket has no
-label a container may use. Vector keeps the same limits, and still runs as root.
+label a container may use. Vector keeps the same limits, and runs as root in production and as the
+checkout's user (`DEV_USER`) in development, so it can read its config files.
 
 Not behind the proxy: Traefik (`infra/compose/compose.proxy.yml`) mounts the socket itself to
 read the containers' labels, and with the `host-monitoring` profile the two host exporters mount
@@ -539,7 +540,8 @@ time, on all of them but a push to `main`. Their steps are listed once, in
 [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also publishes the images
 (`.woodpecker/release.yml`). A product can deploy every push to `main`
 (`.woodpecker/deploy.yml.example`). A weekly cron scans the images for CVEs
-(`.woodpecker/image-scan.yml`).
+(`.woodpecker/image-scan.yml`). In Seed's own repository, a pull request's `browser` and
+`e2e-smoke` run in GitHub Actions instead (`.github/workflows/browser.yml`).
 
 ## Conventions worth keeping
 

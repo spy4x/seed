@@ -452,8 +452,9 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   Only operator video details include `review`. It is `null` for a Short or a cut without a review.
   Upload-token summaries omit the field.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
-  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
-  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/cut-captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`. The
+  address is not `captions` because it would take over the operator's upload below.
   `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
   (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
   most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
@@ -606,12 +607,15 @@ hides one figure and leaves the rest of the post as written.
 ## Markdown
 
 Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.ts`), which calls
-`renderMarkdown` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with raw
-HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
-headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
-230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
-The editor's length line counts the same way and says "characters" instead of "words" when the
-post's Chinese and Japanese characters outnumber its other words.
+`renderMarkdownSegments` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with
+raw HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
+headings. A picture with alt text and an `https:` or root-relative (`/…`) address links to its own
+file, so a reader can open it at full size; any other picture, and one already inside a link, is
+left as written. The reading time is
+`readingMinutes` from `@spy4x/platform/universal/text`: words at 230 a minute, and Chinese and
+Japanese, which put no spaces between words, by their characters. The editor's length line counts
+the same way and says "characters" instead of "words" when the post's Chinese and Japanese
+characters outnumber its other words.
 The `reading_minutes` column that the index and the post page read is the same count in SQL
 (`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
 `tests/integration/blog.integration.test.ts` checks that they agree.
@@ -657,9 +661,11 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 A signed-in person may comment on a live post; an operator reads every comment before anyone else
 does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
 opened from the blog list's "More actions" menu) are built, and the website's post page shows
-the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, no
-section when there is none, and the page still renders when the comments API fails). The reader's
-form comes next ([#2028](https://github.com/spy4x/seed/issues/2028)).
+the approved comments (`apps/mpa/components/post-comments.tsx`: server-rendered, text only, and the
+page still renders when the comments API fails) and always a "Write a comment" link. The website
+has no session, so the link opens the app's page `/blog/:slug/comment`
+(`apps/spa/src/views/BlogCommentView.tsx`), which sends a signed-out reader to sign in and back.
+After Send it says that the comment waits for approval, never that it is published.
 
 - **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
   `pending`, and only `approved` comments are ever answered publicly.
@@ -676,9 +682,9 @@ form comes next ([#2028](https://github.com/spy4x/seed/issues/2028)).
   `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
   (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
   demo's admin may read the queue but not moderate. The routes are served beside the blog
-  module's routes (`apps/api/index.ts`), not in `ADMIN_API_MODULES`, and the blog module's
-  `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
-  latter after a confirmation) on each comment, whose text is shown as plain text.
+  module's routes (`apps/api/routes/admin/mount.ts`), not in `ADMIN_API_MODULES`, and the blog
+  module's `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and
+  Remove (the latter after a confirmation) on each comment, whose text is shown as plain text.
 - A deleted post or person takes their comments with them.
 
 ## Demo and development

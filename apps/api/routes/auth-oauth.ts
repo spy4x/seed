@@ -20,7 +20,7 @@ import { referralCodeFrom } from "@domain/billing"
 import { validate } from "@spy4x/validation"
 import { readApiJson } from "@api/services/json-body.ts"
 import type { AppAuthState, SignIn } from "@api/services/sign-in.ts"
-import { UnlinkOutcome } from "@api/services/oauth-sign-in.ts"
+import { pageOrNull, UnlinkOutcome } from "@api/services/oauth-sign-in.ts"
 import type { AppHandOffStore } from "@api/services/oauth-app-hand-off.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
@@ -133,8 +133,11 @@ export function createOAuthRoute(
   const { oauth } = signIn
   const { isAuthenticated2FA } = signIn.auth
   const page = (path: string) => new URL(path, origin).href
-  const withNotice = (path: string, notice: OAuthNotice) =>
-    `${path}?${new URLSearchParams({ [OAUTH_NOTICE_PARAM]: notice })}`
+  const withNotice = (path: string, notice: OAuthNotice, next: string | null) =>
+    `${path}?${new URLSearchParams({
+      [OAUTH_NOTICE_PARAM]: notice,
+      ...(next && { [NEXT_PARAM]: next }),
+    })}`
   const refuseWithoutProof = (c: Context<APIContext>, state: AppAuthState) =>
     refusalWithoutProof(signIn, c, state)
 
@@ -144,8 +147,11 @@ export function createOAuthRoute(
     return id !== null && oauth.providers().includes(id) ? id : null
   }
 
-  const toSignIn = (c: Context<APIContext>, notice: OAuthNotice) =>
-    c.redirect(page(withNotice(OAUTH_PAGES.signIn, notice)), 302)
+  /** The sign-in page saying `notice`, still on the way to the page a start was asked for. */
+  const toSignIn = (c: Context<APIContext>, notice: OAuthNotice) => {
+    const next = c.req.path.endsWith("/start") ? pageOrNull(c.req.query(NEXT_PARAM)) : null
+    return c.redirect(page(withNotice(OAUTH_PAGES.signIn, notice, next)), 302)
+  }
   /**
    * For the two routes a browser opens as a page (`start` and `callback`): whatever goes wrong,
    * the person lands on the sign-in page with a sentence, never on a page of JSON. A spent rate
@@ -212,7 +218,7 @@ export function createOAuthRoute(
         const before = c.res.headers.getSetCookie().length
         const result = await oauth.callback(c, id, c.get("auth"))
         let target: string
-        if (result.kind === "confirm") target = OAUTH_PAGES.confirmSignUp
+        if (result.kind === "confirm") target = withNext(OAUTH_PAGES.confirmSignUp, result.next)
         else if (result.kind === "notice") {
           if (result.notice === "kept") {
             // Every guest session ended with the keep: their sockets close.
@@ -230,7 +236,7 @@ export function createOAuthRoute(
             : OAUTH_PAGES.signIn
           target = result.notice === "guest-taken"
             ? OAUTH_PAGES.keepTaken
-            : withNotice(reportTo, result.notice)
+            : withNotice(reportTo, result.notice, result.next)
         } else {
           const owesCode = result.signedIn.session.secondFactor === SecondFactorStatus.Pending
           target = owesCode

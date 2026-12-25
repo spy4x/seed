@@ -145,13 +145,12 @@ function Operator(
   // Until the list is read, every module's pages answer, so a link to one never bounces.
   const routed = moduleIds === null ? allModules : modules
   const { parser } = useRouter()
-  const found = routed.some((module) =>
-    module.routes.some((route) => matchRoute(parser, route.path, path)[0])
-  )
+  const found = routed.flatMap((module) => module.routes)
+    .find((route) => matchRoute(parser, route.path, path)[0])
   const title = !user || !hasAdminAccess(user)
     ? pageTitle(tag)
     : found
-    ? adminPageTitle(navItems, path, tag)
+    ? adminPageTitle(navItems, path, tag, found.title && t.t(found.title))
     : pageTitle(t.t(`AdminNotFound.title`), tag)
   useRouteAnnouncer({ path, title, keepPageFocus: true })
   // A new page starts at its top; the router keeps the old page's scroll, so a person opened from

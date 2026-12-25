@@ -1125,6 +1125,18 @@ describe("the public website", () => {
     expect(html).toContain(`href="#fast"`)
   })
 
+  it("names the MCP endpoint and links its setup guide on /features and the sign-in page, in every language (seed#1393)", async () => {
+    for (const path of ["/features", "/features/sign-in"]) {
+      for (const language of SITE_LANGUAGES) {
+        const { html } = await page(localePath(language, path))
+        const fact = html.split(`<li `).find((item) => item.includes(`<code>/api/v1/mcp</code>`))
+
+        expect(fact, `${language} ${path} has no item naming /api/v1/mcp`).toBeDefined()
+        expect(fact).toContain(`href="${REPOSITORY_URL}/blob/main/docs/mcp.md"`)
+      }
+    }
+  })
+
   it("asks why a Seed app feels fast among the /features questions and their structured data, and no longer on the home page (#1341)", async () => {
     const features = (await page("/features")).html
     const home = (await page("/")).html
@@ -1446,7 +1458,11 @@ describe("the public website", () => {
     for (const plan of PLANS) {
       // Under the feature's h3 and the plans' own h4.
       expect(html).toContain(`>${plan.name}</h5>`)
-      expect(html).toContain(formatMoney(plan.amount, plan.currency))
+      // A whole price is drawn without cents.
+      const price = formatMoney(plan.amount, plan.currency, undefined, {
+        trailingZeroDisplay: `stripIfInteger`,
+      })
+      expect(html).toContain(`>${price}</span>`)
       expect(html).toContain(`name="planId" value="${plan.id}"`)
     }
     expect(html.match(/<form [^>]*action="\/pricing"[^>]*method="post"/g)).toHaveLength(
@@ -2291,7 +2307,7 @@ describe("the public website", () => {
     expect(english).toEqual({
       "/": "2026-12-03T00:00:00.000Z",
       "/features": "2026-12-03T00:00:00.000Z",
-      "/features/sign-in": "2026-11-02T00:00:00.000Z",
+      "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
       "/features/billing": "2026-11-01T00:00:00.000Z",
       "/features/realtime": "2026-11-02T00:00:00.000Z",
@@ -2307,7 +2323,7 @@ describe("the public website", () => {
       "/compare/create-t3-app": "2026-12-16T00:00:00.000Z",
       "/compare/bullet-train": "2026-12-16T00:00:00.000Z",
       "/compare/ixartz-saas-boilerplate": "2026-12-16T00:00:00.000Z",
-      "/docs/api": "2026-12-19T00:00:00.000Z",
+      "/docs/api": "2026-12-25T00:00:00.000Z",
       // With no history to read, as under `deno test`, the guides and the changelog carry the day
       // they were first published.
       "/docs": "2026-11-01T00:00:00.000Z",
@@ -2320,7 +2336,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-22T00:00:00.000Z",
+      "/privacy": "2026-12-25T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2464,7 +2480,7 @@ describe("the public website", () => {
     expect(xml).toMatch(new RegExp(`<loc>${site}/admin</loc>\\s*<video:video>`))
     expect(xml).toContain(`<video:content_loc>${site}/`)
     expect(xml).toContain(
-      `<video:publication_date>2026-12-04T12:50:36.000Z</video:publication_date>`,
+      `<video:publication_date>2026-12-23T10:57:00.000Z</video:publication_date>`,
     )
     const durations = [...xml.matchAll(/<video:duration>(\d+)<\/video:duration>/g)].map((m) =>
       +m[1]

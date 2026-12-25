@@ -4,13 +4,13 @@ A personal API token lets a script or another service work with one of your grou
 password. The API covers notes, their files, tags and the group itself for now: list, read, search,
 create, update, delete and restore notes, read their counts, list, upload, download and delete a
 note's files, list, read, create, update and delete tags, and read the group's details, members,
-activity and changes or export it. An AI assistant can use the same token through the MCP endpoint:
-[Connect an AI assistant](mcp.md).
+activity and changes or export it. An AI assistant can use the same token through the MCP endpoint,
+or connect to it without one, by your approval: [Connect an AI assistant](mcp.md).
 
 ## Quick start
 
-1. In the app, open **Profile → API tokens** and press **New token**. Pick the group, the access
-   and how long it lasts, enter your password and press **Create token**.
+1. In the app, open **Profile → API tokens and apps** and press **New token**. Pick the group,
+   the access and how long it lasts, enter your password and press **Create token**.
 2. Copy the token. It is shown once.
 3. Find the group's id: open the group in the app. The address reads `/groups/<group-id>/…`, and
    the id is the part right after `/groups/`.
@@ -51,8 +51,8 @@ The answer is the first page of notes:
   settings, and read it from an environment variable, as the examples do.
 - Send it only in the `Authorization` header. Never put it in an address, a query string, code you
   commit, a chat or a support ticket. Nobody from the service will ask you for it.
-- If a token leaks, revoke it in **Profile → API tokens**. It stops working at once. Then create a
-  new one.
+- If a token leaks, revoke it in **Profile → API tokens and apps**. It stops working at once.
+  Then create a new one.
 
 ## Your token
 
@@ -604,19 +604,93 @@ A token of a soft-deleted account is not revoked: it works again if the account 
 The migration that added `revoked_at` also revoked the tokens the older code had left asleep: those
 of people no longer in the token's group and of groups in the trash, each with its audit row.
 
+A row can also be a person's approval of an OAuth client: `oauth_client_id` names the client,
+`token_hash` is empty and the row always expires. `/api/v1/mcp` alone accepts that client's access
+token (`apps/api/services/mcp-grants.ts`), when it was issued for this endpoint and names the
+approval as its subject. It then acts as the approval: the same group, limits, audit rows and ways
+to end as a personal token's. It writes only when the approval is read and write and the token's
+scope has `write`. Every other route answers it as an unknown token.
+
+The profile and the admin panel list approvals among the tokens, each with an `app` field. Its
+`host` is that of the client's metadata address, or the one a person's own credentials send people
+back to. Its `selfName` is the name a client gave itself in its metadata document
+(`api_tokens.oauth_client_name`). Nobody has checked that name, so it is kept only when it differs
+from the row's name, and no mail or audit row shows it. An approval waiting to replace an earlier
+one stays out of both lists until the app uses it, so one app is one row. Revoking that row also
+ends the waiting approval, its code included.
+
+An app's approval also ends from the app's side. `ApprovalOAuthStore`
+(`apps/api/services/mcp-oauth-store.ts`), the store of the authorization server below,
+ends the row when the app gives its access back and when a code or a refresh token is used a second
+time, always before the library's own grant, so a crash in between leaves nothing that works.
+Approving the same app again for the same group replaces the earlier approval, but only once the new
+one is exchanged for tokens. A client that receives its code on the person's own device
+(`oauth_loopback`) never replaces and is never replaced: two devices share its client id. An
+approval that a new one would replace does not count towards the 25 tokens when that new one is
+made.
+
+The authorization server (`apps/api/routes/mcp-oauth.ts`) is `@spy4x/server/mcp-oauth` at the web
+app's root (`libs/platform/oauth-paths.ts`). A client finds it from the `WWW-Authenticate` header of
+the endpoint's 401. `GET /authorize` only draws the approval page, without a script; `POST` approves
+it, after the password and an owed second factor. The password shares the lock and the per-person
+budget (`strictByUser`) of personal tokens and the other password checks of a signed-in person. The
+one-time code shares sign-in's lock on wrong codes, but not the smaller request budget of
+`/totp/check` (`otpByUser`). Whoever has no full session of their own, an operator who views as
+someone included, goes to sign-in and comes back. A guest, who has no password, cannot approve. The
+row is named after the host of the client's metadata address, never after the name the client gives
+itself. An app that connects with a person's own credentials is named as that person named them.
+
+### Credentials for an app
+
+An app with a form for a Client ID and a Client secret connects with credentials that a person
+creates for it in **Profile → API tokens and apps → Connect an app** (`/apps/new`). That page also
+shows the server address, which is all that an app such as Claude needs. The steps for Gemini:
+[Connect an AI assistant](mcp.md#gemini).
+
+The credentials are a row of `app_credentials` (`libs/server/api-tokens/app-credentials.ts`).
+The row's id is the Client ID. The routes are the signed-in person's
+(`apps/api/routes/app-credentials.ts`):
+
+- `POST /api/app-credentials` with `{ name, redirectUri, password }` answers
+  `{ credentials, secret }`. Only this answer holds the Client secret: the row keeps its SHA-256
+  digest, and no list, export, audit row, log or mail holds either. It asks for what creating a
+  token asks, under the same lock and budget. The redirect address must be `https`, without a user
+  name, a password or a fragment, and it is compared exactly as it was typed.
+- `GET /api/app-credentials` lists them, and `DELETE /api/app-credentials/:id` deletes one.
+
+A person has at most `APP_CREDENTIALS_MAX` (10), counted under the lock on their `users` row, so two
+creates at once cannot pass it. The create queues the `app-credentials.created-mail` job.
+Credentials that no app uses stay until someone deletes them.
+
+The authorization server looks a client up by its id: a UUID in `app_credentials`, anything else as
+a published metadata document (`clientSource` in `apps/api/services/app-credentials.ts`). An unknown
+UUID is an unknown app and fetches nothing. Only the person who created the credentials can approve
+the app. Anyone else gets a page that names neither the app nor its address, before any password
+check. `/token` asks for the secret with the code and with the refresh token, and that refresh token
+stays the same until the approval ends.
+
+Deleting credentials ends every approval of them in the same transaction, a code not redeemed yet
+included. An approval takes the same lock and looks for the credentials once more, so one sent at
+the same moment leaves nothing. Revoking an approval, a password change and a password reset leave
+the credentials: the person can approve the app again.
+
 The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a row
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
 row may live up to a day longer. A token that never expires stays until it is revoked.
 
-Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12) names the
+Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12; an app's
+approval is 51 when it is given and 52 when it ends, and shares the others) names the
 token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>] name=<name>`,
 built in SQL by `apiTokenAuditIdentifier`, so a row still says which token after the token's row is
 gone. No hash or part of a token is written. A revoke's reason is `owner`, `password-change`,
-`password-reset`, `membership-ended` or `group-deleted`. A refused request (reason `revoked`,
-`expired` or `scope`) writes at most one row per token and reason in five minutes
+`password-reset`, `membership-ended`, `group-deleted` or `operator:<id>`, and for an approval also
+`client`, `refresh-replay`, `code-replay`, `replaced` or `credentials-deleted`. A refused request
+(reason `revoked`, `expired` or `scope`, or `read-scope` when the approval allows the write and only
+the app's scope does not) writes at most one row per token and reason in five minutes
 (`REFUSAL_AUDIT_WINDOW_MS`); while Valkey is down it writes none. A token nobody holds has no owner
-and leaves no row. The purge writes one row per expired token; a revoked one already has its
-revoke row.
+and leaves no row. The purge writes one row per expired token; a revoked one already has its revoke
+row. App credentials have two events of their own: 53 when they are created, as `<id> name=<name>`,
+and 54 when they are deleted, as `<id> reason=<owner|operator:id> name=<name>`.
 
 ## Adding routes for a product
 

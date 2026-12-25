@@ -71,7 +71,7 @@ compare-source) -->
 | `outbound-link`           | `url`, `from`                 | Any other link to another site                                                       |
 | `internal-link`           | `to`, `from`                  | A link within the website that names no event (header, footer, cards, text links)    |
 | `pricing-plan`            | `planId`                      | A demo plan's "Try in the demo" form on `/pricing`                                   |
-| `newsletter-subscribe`    |                               | A newsletter form submitted (home page, footer, `/subscribe`)                        |
+| `newsletter-subscribe`    |                               | A newsletter form submitted (home page, footer, `/subscribe`). The bot check's second step is not counted again |
 | `newsletter-sent`         | `path`                        | The page that says the confirm mail is on its way                                    |
 | `newsletter-confirmed`    | `path`                        | The page after the confirm link worked                                               |
 | `newsletter-unsubscribed` | `path`                        | The page after an unsubscribe                                                        |

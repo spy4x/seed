@@ -115,6 +115,10 @@ language, from the item's texts, price, colours and sizes, in the source's **ton
 tone is a note of up to 1000 characters, such as "Short and warm, like a message to neighbours".
 An edit that sends no tone keeps the stored one, and an empty tone clears it.
 
+In the admin app, the source's form has the tone field, and each source's row in an item's "Share
+links" card has a "Write a post" button while `posts` is on. The text shows under the row with a
+"Copy text" button, and stays until another item opens.
+
 The model is any server that speaks OpenAI's `POST /chat/completions`. Post texts are **off**
 without a key: `POST /api/admin/catalog/items/:id/posts` answers 409 `AI_OFF`, sends nothing, and
 `GET /api/admin/catalog` answers `"posts": false`.

@@ -65,6 +65,11 @@ export interface NewNoteDialogProps {
   /** An add is on its way: the form is disabled and a second Enter is ignored. */
   pending: boolean
   errors: NewNoteErrors
+  /**
+   * The chosen group's plan has no room for one more note, said above the title before anything is
+   * added. The form stays usable: the server decides, and another group may have room.
+   */
+  full?: PlanRefusal | null
   /** The note the last add made, or `null`. */
   added: NewNoteAdded | null
   /** Add the note; with `openAfter` (Ctrl or ⌘ Enter), open it once it is made. */
@@ -120,6 +125,12 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
     added?.noteId,
   ])
 
+  // The dialog lies over every page, so a link out of it closes it first.
+  const leave = (href: string) => {
+    onClose()
+    navigate?.(href)
+  }
+
   const onKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
     if (!matchesHotkey(parseHotkey("mod+enter"), event, isApplePlatform())) return
     event.preventDefault()
@@ -145,10 +156,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
             <DialogActions>
               <Button
                 href={GROUP_PATHS.new}
-                navigate={(href) => {
-                  onClose()
-                  navigate?.(href)
-                }}
+                navigate={leave}
                 data-e2e="new-note-new-group"
               >
                 {t.t(`NewNote.newGroup`)}
@@ -183,6 +191,18 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                   />
                 </Field>
               )}
+              {/* Out of the flow while empty, so it adds no gap. */}
+              <div role="status" class="empty:absolute" data-e2e="new-note-full">
+                {props.full && !errors.plan && !pending && chosen && (
+                  <PlanRefusalNotice
+                    groupId={chosen.id}
+                    groupName={chosen.name}
+                    refusal={props.full}
+                    advance
+                    navigate={leave}
+                  />
+                )}
+              </div>
               <Field
                 id="new-note-title"
                 label={t.t(`NewNote.titleLabel`)}
@@ -252,7 +272,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                     groupId={chosen.id}
                     groupName={chosen.name}
                     refusal={errors.plan}
-                    navigate={navigate}
+                    navigate={leave}
                   />
                 )
                 : <ErrorState message={messageText(t, errors.form)} />}

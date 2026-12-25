@@ -224,7 +224,10 @@ test.describe("keyboard shortcuts", () => {
       // `f` typed in the message is a letter, not the shortcut.
       await message.pressSequentially("fast and friendly")
       await expect(message).toHaveValue("fast and friendly")
-      await dialog.getByRole("radio", { name: "4" }).check()
+      // The radio itself is visually hidden; its label takes the click.
+      const rating = page.getByRole("radio", { name: "4" })
+      await dialog.locator("label", { has: rating }).click()
+      await expect(rating).toBeChecked()
       await dialog.locator("[data-e2e=feedback-may-quote]").check()
       await dialog.locator("[data-e2e=feedback-send]").click()
 

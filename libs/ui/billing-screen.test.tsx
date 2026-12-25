@@ -341,8 +341,8 @@ describe("GroupBillingPanel", () => {
         }}
       />,
     )
-    expect(text()).toContain("\u2068Home\u2069 has no paid plan")
-    expect(text()).toContain("Choose a plan to start adding.")
+    expect(text()).toContain("\u2068Home\u2069's plan does not include notes")
+    expect(text()).toContain("Choose a plan to start adding notes.")
     expect(text()).not.toContain("limit")
   })
 
@@ -787,7 +787,7 @@ describe("GroupBillingPanel", () => {
         "PlanRefusalNotice.rolesText",
         "PlanRefusalNotice.notesTitleUnnamed",
         "PlanRefusalNotice.askOwner",
-        "PlanRefusalNotice.noPlanTitleUnnamed",
+        "PlanRefusalNotice.noNotesTitleUnnamed",
         "GroupBillingPanel.continueToPayment",
         "GroupBillingPanel.unitMonth",
         "GroupBillingPanel.joinInstead",

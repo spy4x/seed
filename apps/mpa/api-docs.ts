@@ -16,7 +16,7 @@ export const API_DOCS_HEAD = {
   title: `${SITE_NAME} API reference: personal API tokens`,
   description: `Use a personal API token to read or export a group and change its notes, files ` +
     `and tags from a script or service. Quick start, endpoints, limits, errors.`,
-  updated: `2026-12-19`,
+  updated: `2026-12-25`,
 } as const
 
 /**

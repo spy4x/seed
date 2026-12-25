@@ -74,7 +74,7 @@ import { onboardingStore } from "./state/onboarding.ts"
 import { preferencesState } from "./state/preferences.ts"
 import { newNoteStore } from "./state/new-note.ts"
 import { feedbackStore } from "./state/feedback.ts"
-import { billingStore } from "./state/billing.ts"
+import { billingStore, refusalsBillingStore } from "./state/billing.ts"
 import { NoteEditorView } from "./views/NoteEditorView.tsx"
 import { NotesView } from "./views/NotesView.tsx"
 import { TagsView } from "./views/TagsView.tsx"
@@ -82,6 +82,8 @@ import { TagEditorView } from "./views/TagEditorView.tsx"
 import { ImportNewView, ImportView } from "./views/ImportViews.tsx"
 import { ProfileView } from "./views/ProfileView.tsx"
 import { ApiTokenNewView } from "./views/ApiTokenNewView.tsx"
+import { BlogCommentView } from "./views/BlogCommentView.tsx"
+import { AppNewView } from "./views/AppNewView.tsx"
 import { InvitationNewView } from "./views/InvitationNewView.tsx"
 import { AppShell, PublicFrame } from "./views/AppShell.tsx"
 import { signInRedirect } from "./views/sign-in-gate.ts"
@@ -228,7 +230,9 @@ const PAGES: {
   "/notes": () => <NotesView />,
   "/notes/new": () => <NoteEditorView key="new" />,
   "/notes/:noteId": (params) => <NoteEditorView key={params.noteId} noteId={params.noteId} />,
+  "/blog/:slug/comment": (params) => <BlogCommentView key={params.slug} slug={params.slug} />,
   "/tokens/new": () => <ApiTokenNewView />,
+  "/apps/new": () => <AppNewView />,
   "/imports/new": () => <ImportNewView />,
   "/imports/:importId": (params) => <ImportView key={params.importId} importId={params.importId} />,
   "/benchmark": () => <BenchmarkPage />,
@@ -405,6 +409,7 @@ export function App() {
       selectionStore.reset()
       emailStore.reset()
       billingStore.reset()
+      refusalsBillingStore.reset()
       invitationsStore.reset()
       notificationsStore.reset()
       onboardingStore.reset()

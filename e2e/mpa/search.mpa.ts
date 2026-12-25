@@ -21,13 +21,15 @@ async function pick(page: Page, query: string, label: string) {
   const palette = page.locator(PALETTE)
   await expect(palette).toBeVisible()
   await palette.getByRole(`combobox`).fill(query)
-  await palette.getByRole(`option`, { name: label, exact: true }).click()
+  // A row is named by everything it shows, its title first.
+  await palette.getByRole(`option`, { name: new RegExp(`^${label}( |$)`) }).click()
 }
 
 test.describe(`the header's search trigger`, () => {
-  test(`is an icon at 390 px`, async ({ page }) => {
+  test(`is an icon named Search at 390 px`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await ready(page)
+    await expect(page.locator(TRIGGER)).toHaveAccessibleName(`Search…`)
     const box = (await page.locator(TRIGGER).boundingBox())!
     expect(box.width).toBeLessThanOrEqual(44)
     await expect(page.locator(`${TRIGGER} kbd`).first()).toBeHidden()

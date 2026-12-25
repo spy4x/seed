@@ -46,7 +46,7 @@ async function lighthousePaths(): Promise<string[]> {
 async function websiteFiles(files: string[]): Promise<string[]> {
   const roots = files.filter((file) =>
     [`apps/mpa/main.ts`, `apps/mpa/client.ts`, `apps/mpa/start.ts`].includes(file) ||
-    /^apps\/mpa\/lighthouse\/(blog-api|quick|quiet)\.ts$/.test(file) ||
+    /^apps\/mpa\/lighthouse\/(blog-api|measure|quick|quiet)\.ts$/.test(file) ||
     /^apps\/mpa\/(routes|islands)\/.*\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file)
   )
   expect(roots.length).toBeGreaterThan(10)

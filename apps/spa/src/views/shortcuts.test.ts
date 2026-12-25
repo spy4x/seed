@@ -100,6 +100,20 @@ describe("SPA keyboard shortcuts", () => {
     expect([seen.feedback, seen.newNote, row.group]).toEqual([1, 0, SHORTCUT_GROUPS.general])
   })
 
+  it("has no n, Undo or New note dialog keys when the group's plan lets no note be made", () => {
+    const ports = {
+      navigate: () => {},
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      openFeedback: () => {},
+    }
+    const keys = (newNote?: boolean) =>
+      spaShortcutRows({ ...ports, activityGroupId: null, newNote }).map((row) => row.keys)
+
+    const gone = ["n", "mod+z", "enter", "mod+enter"]
+    expect(keys().filter((key) => !keys(false).includes(key))).toEqual(gone)
+  })
+
   it("opens the range picker with d and Customise with c while the overview is open", () => {
     const { list, seen } = rows(null, true)
     const page = list.filter((row) => row.group === SHORTCUT_GROUPS.page)

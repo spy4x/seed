@@ -1,0 +1,36 @@
+# The secret scan's config (gitleaks v8.30, the `secrets` CI step; docs/woodpecker-ci-setup.md).
+# It keeps every default rule and allows only the fake values tests use, by file and value, so the
+# entry still holds after a squash merge gives the commit a new hash. .gitleaksignore is for other
+# findings in already pushed commits.
+#
+# Convention: a fake secret in a test file needs no edit here when its value contains `fake` (any
+# case) or the run `0123456789`, such as `fake-token` or `test-secret-0123456789`.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake secrets in test files"
+# Both must match: a test file AND a listed value. With the default "OR", any finding in any test
+# file, or a listed value in any file, would pass.
+condition = "AND"
+paths = ['''\.test\.tsx?$''']
+# Matched against the secret gitleaks extracts (the default regexTarget).
+regexes = [
+  # The convention above.
+  '''(?i)^.*fake.*$''',
+  '''^.*0123456789.*$''',
+  # Fixed user and token ids in session-gate.test.ts and api-tokens.test.ts.
+  '''^7b6d8d6c-1af5-4f04-8ae4-b1ee5d11100[29]$''',
+  # The sample WebSocket key of RFC 6455, in socket-route.test.ts.
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+  # A made-up IndexNow key in the apps/mpa and libs/domain/blog tests.
+  '''^0123abcd-ef45$''',
+  # A fixed audit row id in admin-audit-screen.test.tsx.
+  '''^01a1486e-38d4-74c2-a049-94b2bdd90d1d$''',
+  # Fake passwords in the auth and API token integration tests.
+  '''^Hijacked-Passw0rd$''',
+  '''^Twice-Passw0rd$''',
+  # Not a value: an import name the LinkedIn client-id rule mistakes for one.
+  '''^linkedinPoster$''',
+]
