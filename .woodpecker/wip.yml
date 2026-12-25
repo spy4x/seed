@@ -40,6 +40,8 @@ steps:
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     depends_on: [install, secrets]
     commands:
+      # Downloads the modules first and retries twice, as ci.yml's `check` does.
+      - timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
       - deno task check
 
   secrets:
