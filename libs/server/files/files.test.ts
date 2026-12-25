@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import { FakeTime } from "@std/testing/time"
 import { StorageError } from "@spy4x/server/storage"
+import { TELEGRAM_VIDEO_MAX } from "../blog/blog-video-telegram.ts"
 import {
   createFileStore,
   createServerFiles,
@@ -14,6 +15,7 @@ import {
   FilesOffError,
   type ObjectStore,
   s3ServerFiles,
+  SERVER_MULTIPART_BYTES,
   SERVER_TRANSFER_TIMEOUT_MS,
   STAGING_PREFIX,
 } from "./files.ts"
@@ -590,8 +592,11 @@ function taggedStore(name: string, log: string[]) {
   } as never
 }
 
-Deno.test("the server transfer deadline is five minutes", () => {
-  expect(SERVER_TRANSFER_TIMEOUT_MS).toBe(300_000)
+Deno.test("the server transfer deadline fits the largest whole file", () => {
+  expect(SERVER_TRANSFER_TIMEOUT_MS).toBe(600_000)
+  // The slowest link a multipart part's one minute allows.
+  const bytesPerMs = SERVER_MULTIPART_BYTES / 60_000
+  expect(SERVER_TRANSFER_TIMEOUT_MS * bytesPerMs).toBeGreaterThanOrEqual(TELEGRAM_VIDEO_MAX)
 })
 
 Deno.test("whole-file transfers go to the transfer client and every other call to the main one", async () => {
@@ -648,7 +653,7 @@ Deno.test("without a transfer client every call goes to the one store", async ()
   expect(log).toEqual([`main:upload`, `main:head`, `main:getRange`])
 })
 
-Deno.test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer five minutes", async () => {
+Deno.test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer ten minutes", async () => {
   const realFetch = globalThis.fetch
   const time = new FakeTime()
   let sent = 0

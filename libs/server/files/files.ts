@@ -406,10 +406,10 @@ export interface ServerFiles {
 
 /**
  * The deadline of one whole-file transfer a {@link ServerFiles} call makes. The largest whole file
- * it moves is a 20 MiB catalog photo (`CATALOG_PHOTO_MAX_BYTES`), and five minutes fits it at about
- * 560 kbit/s. Small calls keep the library's 30 second default.
+ * it moves is a 50 MiB video for Telegram (`TELEGRAM_VIDEO_MAX`), and ten minutes fits it at about
+ * 700 kbit/s, as one minute fits a multipart part. Small calls keep the library's 30 second default.
  */
-export const SERVER_TRANSFER_TIMEOUT_MS = 5 * 60_000
+export const SERVER_TRANSFER_TIMEOUT_MS = 10 * 60_000
 
 /** Optional overrides for {@link createServerFiles}. */
 export interface ServerFilesOptions {
