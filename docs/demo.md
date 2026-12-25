@@ -213,6 +213,7 @@ updates the demo in the same PR:
   two live posts (`apps/worker/demo/blog-comments.ts`), all waiting for approval. It approves
   none, because the posts are the real website's and an approved comment shows under them. The
   demo's admin may read the queue but not approve or remove, as the whole blog is refused to it.
+  A comment a visitor writes waits the same way, until the next wipe deletes it.
 - **The catalog is demo data**: the wipe empties its tables (its photos' files are queued with
   every other image's), and the seed writes the sample catalog again
   (`libs/server/catalog/sample-catalog.ts`): three categories and six items with colours, sizes and
