@@ -1134,9 +1134,10 @@ export default {
   "AdminBlogVideo.doneThumbnail": "サムネイルを保存しました。",
   "AdminBlogVideo.transcript": "文字起こし",
   "AdminBlogVideo.transcriptHint":
-    "文を選択すると、プレーヤーがその位置に移動します。取り消し線の部分は削除されています。",
+    "文を選択すると、プレーヤーがその位置に移動します。矢印キーで文の間を移動できます。取り消し線の部分は削除されています。",
   "AdminBlogVideo.noTranscript":
     "このカットには文字起こしがありません。追加するには、deno task video:send でカットをもう一度送信してください。",
+  "AdminBlogVideo.noSpeech": "この録画には話し声がないため、文字起こしはありません。",
   "AdminBlogVideo.cutFor": "削除：{reason}",
   "AdminBlogVideo.reasonSilence": "無音",
   "AdminBlogVideo.reasonFiller": "フィラー",

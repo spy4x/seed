@@ -1214,9 +1214,10 @@ export default {
   "AdminBlogVideo.doneThumbnail": "Miniatura guardada.",
   "AdminBlogVideo.transcript": "Transcripción",
   "AdminBlogVideo.transcriptHint":
-    "Selecciona una frase para llevar el reproductor a ese momento. Los fragmentos tachados se eliminaron.",
+    "Selecciona una frase para llevar el reproductor a ese momento, o muévete entre frases con las teclas de flecha. Los fragmentos tachados se eliminaron.",
   "AdminBlogVideo.noTranscript":
     "Este montaje no tiene transcripción. Vuelve a enviarlo con deno task video:send para añadirla.",
+  "AdminBlogVideo.noSpeech": "Esta grabación no tiene voz, así que no hay transcripción.",
   "AdminBlogVideo.cutFor": "Eliminado: {reason}",
   "AdminBlogVideo.reasonSilence": "silencio",
   "AdminBlogVideo.reasonFiller": "muletillas",
