@@ -6,7 +6,7 @@
  */
 import { logger } from "./log.ts"
 import { createKvOAuthFlowStore } from "@spy4x/server/auth/oauth"
-import { createInvitationPlanOf } from "../features/billing/config.ts"
+import { createInvitationPlanOf, referralsOn } from "../features/billing/config.ts"
 import { billingSetup } from "./billing.ts"
 import { kv } from "./cache.ts"
 import { config } from "./config.ts"
@@ -30,6 +30,7 @@ export const signIn = createSignIn({
   guestStarterDataWaitMs: config.demo ? DEMO_GUEST_STARTER_DATA_WAIT_MS : 0,
   signUp: config.signUp,
   invitationPlan: createInvitationPlanOf(db.billing, billingSetup),
+  referrals: referralsOn(billingSetup),
   oauth: {
     providers: enabledOAuthProviders(config.oauth),
     origin: config.webAppUrl,

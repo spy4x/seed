@@ -1,7 +1,5 @@
 # Get started
 
-> Also on the website: [seedsaas.com/docs/get-started](https://seedsaas.com/docs/get-started).
-
 Run your own copy of Seed on your machine in four commands, and open the product at
 http://app.localhost.
 

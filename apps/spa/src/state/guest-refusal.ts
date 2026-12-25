@@ -13,7 +13,7 @@ export function refusedAction(path: string): GuestLimitedAction | null {
   if (parts.includes("invitations")) return "invite"
   if (parts.includes("checkout")) return "billing"
   if (parts.includes("import") || parts.includes("imports")) return "upload"
-  if (parts.includes("tokens")) return "api-token"
+  if (parts.includes("tokens") || parts.includes("app-credentials")) return "api-token"
   if (parts.includes("push")) return "push"
   if (parts.includes("telegram")) return "telegram"
   return null

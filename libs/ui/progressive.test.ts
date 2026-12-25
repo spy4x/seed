@@ -5,6 +5,7 @@ import {
   afterSignUp,
   checkedNext,
   invitationTokenOf,
+  isApprovalPath,
   NOTE_PATHS,
   readNext,
   SCREEN_PATHS,
@@ -72,5 +73,24 @@ describe("the invitation token of a sign-up's next page", () => {
     expect(invitationTokenOf("/invitations/abc")).toBe(null)
     expect(invitationTokenOf("/invite/")).toBe(null)
     expect(invitationTokenOf("/invite/%E0%A4%A")).toBe(null)
+  })
+})
+
+describe("an app's approval as the next page", () => {
+  it("is that exact path, with any query", () => {
+    for (const path of ["/authorize", "/authorize?state=a%2Fb", "/authorize#x"]) {
+      expect({ path, approval: isApprovalPath(path) }).toEqual({ path, approval: true })
+    }
+    const others = [
+      null,
+      "",
+      "/authorizeX?a=1",
+      "/authorize/x",
+      "/notes?next=/authorize",
+      "/invite/a",
+    ]
+    for (const path of others) {
+      expect({ path, approval: isApprovalPath(path) }).toEqual({ path, approval: false })
+    }
   })
 })

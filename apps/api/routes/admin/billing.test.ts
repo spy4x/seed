@@ -3,9 +3,11 @@ import { describe, it } from "@std/testing/bdd"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingGift,
+  type AdminReferrals,
   BILLING_AUDIT_EVENTS,
   BillingStatus,
   PRO_PLAN_ID,
+  ReferralStatus,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import { AdminBillingClaimOutcome } from "@server/billing/admin-billing.ts"
@@ -29,6 +31,7 @@ import {
   record,
 } from "../../_testing/admin-billing-app.ts"
 import {
+  ADMIN_BILLING_ACCESS_CHANGED,
   ADMIN_BILLING_GIFT_EXISTS,
   ADMIN_BILLING_GIFT_SUBSCRIBED,
   ADMIN_BILLING_GIFT_SUPERVISOR,
@@ -82,7 +85,43 @@ describe(`operator billing routes`, () => {
       expect(calls).toEqual([])
       expect(claims).toEqual([])
     })
+
+    for (
+      const [outcome, message] of [
+        [AdminBillingClaimOutcome.NotAllowed, ADMIN_BILLING_ACCESS_CHANGED],
+        [AdminBillingClaimOutcome.Member, ADMIN_BILLING_MEMBER],
+      ] as const
+    ) {
+      it(`refuses ${path} with 403 "${message}" when the claim answers ${outcome}, and calls nothing`, async () => {
+        const { app, calls, audits } = buildApp({ role: UserRole.ADMIN, claim: outcome })
+        const response = await post(app, path, body)
+
+        expect(response.status).toBe(403)
+        expect((await apiError(response)).message).toBe(message)
+        expect(calls).toEqual([])
+        expect(audits).toEqual([])
+      })
+    }
   }
+
+  it(`asks the claim and the gift writes for each action's own least role`, async () => {
+    const { app, calls, claims } = buildApp({ role: UserRole.ADMIN })
+    for (const { path, body } of ACTIONS()) await post(app, path, body)
+
+    expect(claims.map((claim) => [claim.action, claim.minRole])).toEqual([
+      [`refund`, UserRole.SUPERVISOR],
+      [`time`, UserRole.OPERATOR],
+      [`cancel_period_end`, UserRole.OPERATOR],
+      [`cancel_now`, UserRole.SUPERVISOR],
+      [`undo`, UserRole.OPERATOR],
+      [`gift`, UserRole.SUPERVISOR],
+      [`end_gift`, UserRole.OPERATOR],
+    ])
+    expect(
+      calls.filter(([name]) => name === `give` || name === `endGift`)
+        .map(([name, request]) => [name, (request as { minRole: UserRole }).minRole]),
+    ).toEqual([[`give`, UserRole.SUPERVISOR], [`endGift`, UserRole.OPERATOR]])
+  })
 
   it(`refuses a refund to an operator: only a supervisor or above refunds`, async () => {
     const { app, calls } = buildApp({ role: UserRole.OPERATOR })
@@ -374,6 +413,30 @@ describe(`operator billing routes`, () => {
     )
   })
 
+  it(`sends the group's referrer and the groups it referred with its page`, async () => {
+    const referrals: AdminReferrals = {
+      referredBy: {
+        groupId: uuidV7(),
+        name: `Acme`,
+        status: ReferralStatus.Pending,
+        createdAt: `2026-10-20T10:00:00.000Z`,
+      },
+      referrals: [{
+        groupId: uuidV7(),
+        name: `Globex`,
+        status: ReferralStatus.Pending,
+        createdAt: `2026-11-01T10:00:00.000Z`,
+      }],
+    }
+    const { app } = buildApp({ referrals })
+    const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {
+      headers: { ...sameOriginHeaders },
+    })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).referrals).toEqual(referrals)
+  })
+
   it(`sends the website's pricing page with the list, for the action of an empty list`, async () => {
     const { app } = buildApp()
     const response = await app.request(`${API_URL}/admin/billing/customers`, {
@@ -432,11 +495,13 @@ describe(`operator billing gift routes`, () => {
       action: `gift`,
       groupId: GROUP,
       operatorId: OPERATOR_ID,
+      minRole: UserRole.SUPERVISOR,
     }])
     expect(calls).toEqual([[`give`, {
       idempotencyKey: body.idempotencyKey,
       groupId: GROUP,
       operatorId: OPERATOR_ID,
+      minRole: UserRole.SUPERVISOR,
       now: NOW,
       ip: null,
       userAgent: null,
@@ -467,6 +532,7 @@ describe(`operator billing gift routes`, () => {
       idempotencyKey: body.idempotencyKey,
       groupId: GROUP,
       operatorId: OPERATOR_ID,
+      minRole: UserRole.OPERATOR,
       now: NOW,
       ip: null,
       userAgent: null,
@@ -512,6 +578,10 @@ describe(`operator billing gift routes`, () => {
       [BillingGiftOutcome.AlreadyGifted, `gift`, 409, ADMIN_BILLING_GIFT_EXISTS],
       [BillingGiftOutcome.GroupGone, `gift`, 404, ADMIN_BILLING_NO_GROUP],
       [BillingGiftOutcome.NoGift, `end-gift`, 404, ADMIN_BILLING_NO_GIFT],
+      [BillingGiftOutcome.NotAllowed, `gift`, 403, ADMIN_BILLING_ACCESS_CHANGED],
+      [BillingGiftOutcome.NotAllowed, `end-gift`, 403, ADMIN_BILLING_ACCESS_CHANGED],
+      [BillingGiftOutcome.Member, `gift`, 403, ADMIN_BILLING_MEMBER],
+      [BillingGiftOutcome.Member, `end-gift`, 403, ADMIN_BILLING_MEMBER],
     ] as const
   ) {
     it(`answers ${status} "${message}" and gives the key back when the ${path} write finds outcome ${outcome}`, async () => {

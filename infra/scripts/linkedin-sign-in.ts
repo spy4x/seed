@@ -48,7 +48,9 @@ export function envLines(tokens: Pick<LinkedinTokens, `accessToken` | `expiresAt
 
 function required(name: string): string {
   const value = Deno.env.get(name)?.trim()
-  if (!value) throw new Error(`${name} is not set. docs/blog.md, "LinkedIn", says where it comes from.`)
+  if (!value) {
+    throw new Error(`${name} is not set. docs/blog.md, "LinkedIn", says where it comes from.`)
+  }
   return value
 }
 
@@ -74,9 +76,11 @@ async function main(): Promise<void> {
       resolve(answer.code)
       return new Response(`Signed in. You can close this tab and go back to the terminal.`)
     })
-    console.log(`Open this address and sign in to LinkedIn:\n\n${
-      linkedinAuthorizeUrl({ clientId, redirectUri, state })
-    }\n`)
+    console.log(
+      `Open this address and sign in to LinkedIn:\n\n${
+        linkedinAuthorizeUrl({ clientId, redirectUri, state })
+      }\n`,
+    )
   }).finally(() => {
     clearTimeout(timer)
     stop.abort()

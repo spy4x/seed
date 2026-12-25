@@ -2,7 +2,8 @@
 # releases and unzip, so the step downloads and installs nothing. .woodpecker/ci-image.yml builds
 # and publishes it on a `ci-image-<n>` tag, as the tag `runtimes-<n>` of the CI image's repository
 # (docs/woodpecker-ci-setup.md, "The CI image"). A change here takes effect only when you publish a
-# new tag and pin its digest in the step.
+# new tag and pin its digest in the step and in its copy, the `runtimes` job of
+# .github/workflows/browser.yml.
 #
 # Node 26.13.0, Deno 2.9.7 and Bun 1.4.4 must equal the versions of the API and website images
 # (apps/api/dockerfile.node, apps/api/dockerfile.bun) and `DENO_VERSION` in

@@ -4,7 +4,12 @@ import { BillingError, type BillingErrorCode } from "@domain/billing"
 import { AccessError } from "@domain/identity"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import type { APIContext } from "../../_types.ts"
-import { codeForStatus, errorResponse } from "../../services/error-response.ts"
+import {
+  codeForStatus,
+  errorResponse,
+  guestRefusalResponse,
+  VIEW_ONLY_MESSAGE,
+} from "../../services/error-response.ts"
 
 export type BillingFeatureErrorCode =
   | BillingErrorCode
@@ -14,6 +19,7 @@ export type BillingFeatureErrorCode =
   | "IDEMPOTENCY_KEY_REUSED"
   | "INTERNAL_ERROR"
   | "MFA_REQUIRED"
+  | "VIEW_ONLY"
   | "REQUEST_ORIGIN_INVALID"
 
 /** A refusal the REST route makes itself, before anything is dispatched. */
@@ -50,12 +56,14 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   INTERNAL_ERROR: { status: 500, message: "Internal server error" },
   INVALID_REQUEST: { status: 400, message: "Request is invalid" },
   MFA_REQUIRED: { status: 401, message: "Complete MFA to manage billing" },
+  VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   NO_SUBSCRIPTION: { status: 409, message: "The group has no subscription to manage" },
   PERIOD_NOT_OFFERED: { status: 400, message: "The plan is not sold for that billing period" },
   PROVIDER_ERROR: { status: 502, message: "The payment provider did not answer; try again" },
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   ROLE_INSUFFICIENT: { status: 403, message: "Only the owner can manage the group's billing" },
   UNKNOWN_PLAN: { status: 400, message: "No such plan" },
+  UNKNOWN_PRODUCT: { status: 400, message: "No such product" },
 }
 
 const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCode> = {
@@ -67,6 +75,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCod
 
 /** The JSON error of a billing route. */
 export function billingErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   const code: BillingFeatureErrorCode =
     error instanceof BillingFeatureError || error instanceof BillingError ||
       error instanceof AccessError

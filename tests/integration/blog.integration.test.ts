@@ -55,10 +55,11 @@ import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { blogBodyLength } from "@server/blog/render.ts"
 import { createAdminBlog } from "../../apps/api/routes/admin/blog.ts"
+import { applyMigrations, migrationNames } from "./migrations.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The blog (#395) against a real Postgres with every migration applied: the admin writes and
+ * The blog against a real Postgres with every migration applied: the admin writes and
  * their audit rows, version and slug checks, two operators at once, the public reads that never
  * show a draft or a scheduled post, and the `blog.publish` job that publishes at the time and
  * queues the newsletter issue once ever.
@@ -816,7 +817,8 @@ Deno.test(`blog: a save that makes an original a translation while another save 
       while (true) {
         const [{ waiting }] = await sql<{ waiting: number }[]>`
           SELECT COUNT(*)::int AS waiting FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock' AND query LIKE '%FOR SHARE%'
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND query LIKE '%FOR SHARE%'
         `
         if (waiting > 0) break
         if (Date.now() > deadline) throw new Error(`the save did not wait for the other one`)
@@ -1341,7 +1343,7 @@ Deno.test(`blog: the admin reads the confirmed subscribers of every list, in eac
     await sql`INSERT INTO subscribers (list_id, email, key, subscribed_at, language)
       VALUES ('news', 'cat@example.com', 'k3', now(), 'de'), ('news', 'dan@example.com', 'k4', now(), 'en')`
 
-    // One with no language counts as the main language's, as the issue's send does (#527).
+    // One with no language counts as the main language's, as the issue's send does.
     expect(await createAdminBlog(sql).confirmedSubscribers()).toEqual([
       { list: `news`, byLanguage: { en: 2, de: 1 } },
     ])
@@ -1677,7 +1679,7 @@ async function crosspostOf(sql: postgres.Sql, id: string) {
   return row
 }
 
-/** A Dev.to channel with "Post automatically" on, which a cross-post needs (#839). */
+/** A Dev.to channel with "Post automatically" on, which a cross-post needs. */
 async function devtoChannel(sql: postgres.Sql, autoPost = true): Promise<void> {
   await sql`
     INSERT INTO blog_channels (id, name, kind, address, utm_source, languages, auto_post)
@@ -1839,6 +1841,86 @@ Deno.test(`blog: a Dev.to channel with Post automatically off gets no cross-post
     expect(devto.made).toHaveLength(0)
     expect((await crosspostOf(sql, id)).crosspostedAt).not.toBeNull()
   })
+})
+
+Deno.test(`blog: a cross-post another run holds is skipped, and posts once after (#809)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    await devtoChannel(sql)
+    const devto = fakeDevto()
+    const id = uuidV7()
+    await blog.create(id, fields(`held`), maya)
+    await blog.publish(id, 1, null, null, maya)
+
+    let locked!: () => void
+    let release!: () => void
+    const isLocked = new Promise<void>((resolve) => locked = resolve)
+    const mayRelease = new Promise<void>((resolve) => release = resolve)
+    const holder = sql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`blog.crosspost:${id}`}, 0))`
+      locked()
+      await mayRelease
+    })
+    const job = blogCrosspostJob({ sql, setup: devto.setup, log: () => {} })
+    try {
+      await isLocked
+      await job(crosspostEvent(id))
+      expect(devto.made).toHaveLength(0)
+      expect((await crosspostOf(sql, id)).crosspostedAt).toBeNull()
+    } finally {
+      release()
+      await holder
+    }
+
+    await job(crosspostEvent(id))
+    expect(devto.made).toHaveLength(1)
+    expect((await crosspostOf(sql, id)).crosspostedAt).not.toBeNull()
+  })
+})
+
+Deno.test(`blog: the publishing migration marks posts already live as cross-posted, and no others (#809)`, async () => {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
+  const schema = `blog_migration_test_${uuidV7().replaceAll(`-`, ``)}`
+  const sql = postgres({
+    ...settings,
+    max: 1,
+    transform: postgres.camel,
+    connection: { options: `-c search_path=${schema}` },
+    onnotice: () => {},
+  })
+  try {
+    await admin`CREATE SCHEMA ${admin(schema)}`
+    const names = migrationNames()
+    const at = names.indexOf(`2026_12_14_0004_blog_publishing.sql`)
+    expect(at).toBeGreaterThan(0)
+    await applyMigrations(sql, names.slice(0, at))
+
+    const [live, draft] = [uuidV7(), uuidV7()]
+    await sql`
+      INSERT INTO blog_posts (id, slug, title, description, language, status, publish_at, published_at)
+      VALUES (${live}, 'live', 'Live', 'd', 'en', 'published', now(), now())
+    `
+    await sql`
+      INSERT INTO blog_posts (id, slug, title, description, language, status)
+      VALUES (${draft}, 'draft', 'Draft', 'd', 'en', 'draft')
+    `
+
+    await applyMigrations(sql, names.slice(at))
+
+    const rows = await sql<{ id: string; crossposted: boolean }[]>`
+      SELECT id, crossposted_at IS NOT NULL AS crossposted FROM blog_posts
+    `
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.crossposted]))).toEqual({
+      [live]: true,
+      [draft]: false,
+    })
+  } finally {
+    await sql.end({ timeout: 5 })
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await admin.end({ timeout: 5 })
+  }
 })
 
 Deno.test(`blog: a post going live queues each automatic channel's job once, with the newsletter off (#839)`, async () => {

@@ -42,7 +42,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Sign-up that proves the address first (#142), through the exact `createSignIn`, `AppDbBase` and
+ * Sign-up that proves the address first, through the exact `createSignIn`, `AppDbBase` and
  * worker job the app runs, on a schema built from every migration. The request must do the same
  * work for every address and never ask whether an account uses it; only the right code may tell.
  * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when
@@ -621,7 +621,7 @@ Deno.test("of two sign-ups of one address, the second right code finds the accou
   })
 })
 
-// The address's sign-up total (#321): strangers on other networks can spend the address's
+// The address's sign-up total: strangers on other networks can spend the address's
 // `SIGN_UP_CODE_MAILS_PER_ADDRESS` codes an hour, but each sign-up is its own row named by its
 // browser's cookie, so the code its owner already holds keeps working.
 

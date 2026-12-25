@@ -73,10 +73,11 @@ never shows the file, its name, its cells, or the options and choices a person g
 | `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
 
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
-preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly cleanup deletes every import not saved a day after its
-upload, with its file, one waiting in `NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import
-the person cancels is deleted at once, with its file; no job waits on either status, so none is
-left behind. Saved and undone imports stay until their group or their uploader goes.
+preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly
+cleanup deletes every import not saved a day after its upload, with its file, one waiting in
+`NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
+with its file; no job waits on either status, so none is left behind. Saved and undone imports stay
+until their group or their uploader goes.
 
 ## The API
 
@@ -95,8 +96,8 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
 kind lacks, a column past the file and an unmapped required field are refused with 400 before
-anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a review also
-answers `reviews`: see "Options, review and choices" below.
+anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a
+review also answers `reviews`: see "Options, review and choices" below.
 
 A check and a save of a read import read the stored file and hold all its rows in memory, so the
 API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one check and one
@@ -202,9 +203,9 @@ A read that cannot go on without the person answers `needsInput(reason, payload)
 `Result`. `reason` is a short code (`^[a-z][a-z0-9_-]{0,63}$`, such as `pick-account`) and
 `payload` any JSON of at most 16 KiB, such as the accounts to choose from. The import moves to
 `NEEDS_INPUT` with `input: { reason, payload }` and keeps its file; a bad code or a payload past
-the cap is a fault in the kind and throws, so the job tries again. Only the person's own screen and
-the admin list show it: the screen draws the kind's form for the reason, the admin list only the
-code, never the payload.
+the cap is a fault in the kind: the import fails at once with `This file could not be read.` Only
+the person's own screen and the admin list show it: the screen draws the kind's form for the
+reason, the admin list only the code, never the payload.
 
 The person answers with `POST /:importId/options`, `{ options }`: the same object and limits as an
 upload's `options`, read again by the kind's `readOptions` in the request's transaction. The import

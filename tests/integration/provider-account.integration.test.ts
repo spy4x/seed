@@ -48,7 +48,7 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * What an account made with Google can do without a password (#384): delete itself, set a first
+ * What an account made with Google can do without a password: delete itself, set a first
  * password and change its address, each confirmed by a sign-in with the provider a moment ago.
  * The real routes and sign-in run against a real Postgres; the provider is a fake `fetch` that
  * answers from a table, and any other request fails the test.
@@ -532,7 +532,7 @@ Deno.test("an address the account left opens it no more, also after a first pass
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key lost the first address at the first move (#403).
+    // The Google key lost the first address at the first move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@third.example"],
@@ -555,7 +555,7 @@ Deno.test("a first password takes the address off the code key that held it", as
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key gave up the old address at the move (#403).
+    // The Google key gave up the old address at the move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@new.example"],

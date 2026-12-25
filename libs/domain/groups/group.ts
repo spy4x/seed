@@ -58,7 +58,6 @@ export type GroupErrorCode =
   | "PROVIDER_PROOF_REQUIRED"
   | "ROLE_INSUFFICIENT"
   | "SAME_GROUP"
-  | "SUBSCRIPTION_RENEWS"
   | "USER_NOT_ACTIVE"
 
 export class GroupError extends Error {
@@ -166,6 +165,8 @@ export interface GroupMemberSummary {
    * reader who may see it ({@link canSeeMemberLastSeen}): an admin or the owner.
    */
   lastSeenAt?: Date | null
+  /** They asked to delete their account and wait out the delay; a manager may still remove them. */
+  waitingForDeletion: boolean
   /** This member is the person who asked. */
   isYou: boolean
 }

@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
   bootstrapSession,
   checkTotp,
@@ -23,8 +24,10 @@ import {
   verifySignInCode,
   verifySignUp,
 } from "./auth.ts"
+import { configureAnalytics } from "../analytics.ts"
 import { startPassedBotCheck } from "./bot-check-testing.ts"
 import { sessionState, signOutChosen } from "./session.ts"
+import { forgetReferral, keepReferral, useReferralStorage } from "./referral.ts"
 
 const realFetch = globalThis.fetch
 const user = { id: 1, firstName: "Test", lastName: "User" }
@@ -609,6 +612,40 @@ describe("a sign-up from an invitation link", () => {
     }
   })
 
+  it("sends what the honeypot field holds with a sign-in code request", async () => {
+    const sent = recording()
+    await requestSignInCode("ann@example.com", null, "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends what the honeypot field holds with a password reset request", async () => {
+    const sent = recording()
+    await requestPasswordReset("ann@example.com", "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends the kept referral code with every sign-up request, and none once it is forgotten", async () => {
+    const code = "0190a6f2-7c3e-7d1a-9b2c-4e5f6a7b8c9d"
+    useReferralStorage(memoryFlags())
+    try {
+      keepReferral(code)
+      const sent = recording()
+      await signUp("ann@example.com", "long-enough", "")
+      await verifySignUp("aB3x_Q9k")
+      await verifySignInCode("aB3x_Q9k", null)
+      await confirmProviderSignUp(null)
+      forgetReferral()
+      await confirmProviderSignUp(null)
+
+      expect(sent.map(({ body }) => body?.referral ?? null)).toEqual([code, code, code, code, null])
+      expect(sent.at(-1)).toEqual({ path: "/api/auth/sign-up/confirm", body: null })
+    } finally {
+      useReferralStorage(undefined)
+    }
+  })
+
   it("sends no invitation field without one", async () => {
     const sent = recording()
     await signUp("ann@example.com", "long-enough", "")
@@ -935,6 +972,120 @@ describe("a session that still owes its one-time code has no user", () => {
     expect(result).toEqual({ ok: true, mfaRequired: true })
     expect(sessionState.value.user).toBeNull()
     expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+})
+
+describe("the signed-up event (docs/analytics.md)", () => {
+  const sentEvents: string[] = []
+
+  beforeEach(() => {
+    sentEvents.length = 0
+    // Deno has no page; the helper reads the host name from it.
+    Object.defineProperty(globalThis, "location", {
+      value: new URL("https://app.example.com/"),
+      configurable: true,
+    })
+    configureAnalytics(
+      {
+        origin: "https://stats.example.com",
+        websiteId: "0199f1a2-0000-7000-8000-00000000e2e0",
+      },
+      ((_url: string, init?: RequestInit) => {
+        sentEvents.push(JSON.parse(String(init?.body)).payload.name)
+        return Promise.resolve(new Response("{}"))
+      }) as unknown as typeof fetch,
+    )
+  })
+
+  afterEach(() => {
+    configureAnalytics({})
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  })
+
+  /** Makes the app's own API answer `status` with `payload`. */
+  function apiAnswers(status: number, payload: unknown) {
+    globalThis.fetch = () => Promise.resolve(Response.json(payload, { status }))
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+  const codeAnswer = (created: boolean) => ({
+    email: "ann@example.com",
+    next: null,
+    created,
+    secondFactorPending: false,
+  })
+
+  it("is sent when a sign-in code makes a new account", async () => {
+    apiAnswers(200, codeAnswer(true))
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when a sign-in code signs an existing account in", async () => {
+    apiAnswers(200, codeAnswer(false))
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent when a sign-in code is refused", async () => {
+    apiAnswers(400, { error: { code: "bad_request", message: "That code isn't right." } })
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is sent when a password sign-up's code makes the account", async () => {
+    apiAnswers(201, user)
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when the password sign-up finds an account at the address", async () => {
+    apiAnswers(200, { accountExists: "password" })
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent when the password sign-up's code is refused", async () => {
+    apiAnswers(400, { error: { code: "bad_request", message: "That code isn't right." } })
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is sent when a provider's sign-up is confirmed", async () => {
+    apiAnswers(201, user)
+    await confirmProviderSignUp()
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when the provider's sign-up is refused", async () => {
+    apiAnswers(400, { error: "This took too long. Start again from the sign-in page." })
+    await confirmProviderSignUp()
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent for a password sign-in", async () => {
+    apiAnswers(200, user)
+    await signIn("ann@example.com", "long-enough")
+    await settle()
+
+    expect(sentEvents).toEqual([])
   })
 })
 

@@ -46,6 +46,7 @@ import {
 import { SESSIONS_FAILURE } from "@ui/signed-in-devices.tsx"
 import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
+import { appCredentialsHttp, createAppCredentialsStore } from "../state/app-credentials.ts"
 import { siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { createDataExportStore, DATA_EXPORT_DOWNLOAD_PATH } from "../state/data-export.ts"
@@ -121,6 +122,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [passkeysSupported] = useState(() => supportsPasskeys())
   const online = network.online.value
   const [tokens] = useState(() => createApiTokensStore(apiTokensHttp, localReads))
+  const [credentials] = useState(() => createAppCredentialsStore(appCredentialsHttp, localReads))
   const [dataExport] = useState(() => createDataExportStore())
   const [picture] = useState(() => createPictureStore(pictureCalls))
   const [telegram] = useState(() =>
@@ -184,6 +186,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     void loadDevices()
     void methods.load()
     void tokens.load()
+    void credentials.load()
     // With files off the export answers `FILES_OFF`: its row is not drawn, so nothing to read.
     if (filesOn()) void dataExport.load()
     void telegram.load()
@@ -504,22 +507,47 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       apiTokens={{
         tokens: tokens.tokens.value,
         savedAt: tokens.savedAt.value,
+        credentials: {
+          credentials: credentials.credentials.value,
+          error: credentials.errors.value.list,
+          savedAt: credentials.savedAt.value,
+          deletingId: credentials.deletingId.value,
+          onDelete: (id) => {
+            const name = credentials.credentials.value?.find((one) => one.id === id)?.name ?? ``
+            void credentials.remove(id).then((deleted) => {
+              if (deleted) {
+                // The app's access ended with its credentials, so its row must go too.
+                void tokens.load()
+                toasts.success({
+                  title: t.t(`ProfileView.credentialsDeleted`),
+                  body: t.t(`ProfileView.credentialsDeletedBody`, { name }),
+                  dataE2E: `app-credentials-deleted`,
+                })
+              }
+            })
+          },
+        },
         // While the groups are read the opener shows: the create page says when there is none.
         canCreate: groups.length > 0 || groupsStore.loading.value,
         error: tokens.errors.value.list,
-        revoking: tokens.pending.value.revoke,
+        revokingIds: tokens.revokingIds.value,
+        revokeFailures: tokens.revokeFailures.value,
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
-        onRevoke: (id) =>
+        onRevoke: (id) => {
+          const token = tokens.tokens.value?.find((one) => one.id === id)
           void tokens.revoke(id).then((revoked) => {
-            if (revoked) {
+            if (token && revoked) {
               toasts.success({
-                title: t.t(`ProfileView.tokenRevoked`),
-                body: t.t(`ProfileView.tokenRevokedBody`),
+                title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
+                body: token.app
+                  ? t.t(`ProfileView.appRevokedBody`, { app: token.name })
+                  : t.t(`ProfileView.tokenRevokedBody`, { name: token.name }),
                 dataE2E: `api-token-revoked`,
               })
             }
-          }),
+          })
+        },
       }}
       onStartTotp={startTotp}
       onCancelStartTotp={() => {
