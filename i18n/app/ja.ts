@@ -602,12 +602,15 @@ export default {
   "InvitationNew.discardLeave": "変更を破棄",
   "InvitationNew.discardStay": "編集を続ける",
   "GroupBillingPanel.planFree": "無料",
+  "GroupBillingPanel.noPlan": "<plan>プランなし</plan>",
   "GroupBillingPanel.paymentFailed": {
     "other":
       "支払いに失敗しました。{plan}を続けるには、{count}日以内（{date}まで）に「カードを変更」からカード情報を更新してください。",
   },
   "GroupBillingPanel.paymentFailedFree":
     "支払いに失敗したため、グループは無料プランに切り替わりました。{plan}に戻すには、「カードを変更」からカード情報を更新してください。",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "支払いに失敗したため、グループに有効なプランがなくなりました。{plan}に戻すには、「カードを変更」からカード情報を更新してください。",
   "GroupBillingPanel.offline": "サーバーに接続できません。もう一度お試しください。",
   "GroupBillingPanel.unreadable": "プランを読み込めませんでした",
   "GroupBillingPanel.unsafePage":
@@ -655,6 +658,10 @@ export default {
     "{plan}は{date}に終了し、その後グループは無料プランに切り替わります。",
   "GroupBillingPanel.endingNoDate":
     "{plan}は今の期間の終わりに終了し、その後グループは無料プランに切り替わります。",
+  "GroupBillingPanel.endingNoPlan":
+    "{plan}は{date}に終了し、その後グループに有効なプランはなくなります。",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "{plan}は今の期間の終わりに終了し、その後グループに有効なプランはなくなります。",
   "GroupBillingPanel.renew": "{plan}を更新",
   "GroupBillingPanel.gift": "このプランは{date}までギフトとして提供されています。",
   "GroupBillingPanel.giftNoEnd": "このプランはギフトとして提供されています。終了日はありません。",

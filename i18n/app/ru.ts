@@ -741,6 +741,7 @@ export default {
   "InvitationNew.discardLeave": "Не сохранять",
   "InvitationNew.discardStay": "Продолжить редактирование",
   "GroupBillingPanel.planFree": "Бесплатный",
+  "GroupBillingPanel.noPlan": "<plan>Нет тарифа</plan>",
   "GroupBillingPanel.paymentFailed": {
     "one":
       "Платёж не прошёл. Чтобы сохранить тариф {plan}, обновите карту кнопкой «Сменить карту» до {date} (остался {count} день).",
@@ -753,6 +754,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "Платёж не прошёл, и группа перешла на бесплатный тариф. Чтобы вернуть {plan}, обновите карту кнопкой «Сменить карту».",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "Платёж не прошёл, и группа осталась без тарифа. Чтобы вернуть {plan}, обновите карту кнопкой «Сменить карту».",
   "GroupBillingPanel.offline": "Сервер недоступен. Попробуйте ещё раз.",
   "GroupBillingPanel.unreadable": "Не удалось загрузить тариф",
   "GroupBillingPanel.unsafePage":
@@ -812,6 +815,10 @@ export default {
   "GroupBillingPanel.ending": "Тариф {plan} закончится {date}, и группа перейдёт на бесплатный.",
   "GroupBillingPanel.endingNoDate":
     "Тариф {plan} закончится вместе с текущим периодом, и группа перейдёт на бесплатный.",
+  "GroupBillingPanel.endingNoPlan":
+    "Тариф {plan} закончится {date}, и группа останется без тарифа.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "Тариф {plan} закончится вместе с текущим периодом, и группа останется без тарифа.",
   "GroupBillingPanel.renew": "Продлить {plan}",
   "GroupBillingPanel.gift": "До {date} этот тариф у вас в подарок.",
   "GroupBillingPanel.giftNoEnd": "Этот тариф подарен вам бессрочно.",

@@ -562,12 +562,15 @@ export default {
   "InvitationNew.discardLeave": "放弃修改",
   "InvitationNew.discardStay": "继续编辑",
   "GroupBillingPanel.planFree": "免费版",
+  "GroupBillingPanel.noPlan": "<plan>暂无套餐</plan>",
   "GroupBillingPanel.paymentFailed": {
     "other":
       "一笔付款失败了。要继续使用 {plan}，请在 {count} 天内（{date}之前）通过“更换银行卡”更新你的银行卡。",
   },
   "GroupBillingPanel.paymentFailedFree":
     "一笔付款失败了，因此群组已转为免费版。通过“更换银行卡”更新你的银行卡，即可恢复 {plan}。",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "一笔付款失败了，因此群组目前没有套餐。通过“更换银行卡”更新你的银行卡，即可恢复 {plan}。",
   "GroupBillingPanel.offline": "无法连接服务器，请重试。",
   "GroupBillingPanel.unreadable": "无法加载套餐信息",
   "GroupBillingPanel.unsafePage": "支付服务商返回了一个本应用不会打开的地址。",
@@ -605,6 +608,8 @@ export default {
   },
   "GroupBillingPanel.ending": "{plan} 将于{date}到期，之后群组会转为免费版。",
   "GroupBillingPanel.endingNoDate": "{plan} 将在当期结束时到期，之后群组会转为免费版。",
+  "GroupBillingPanel.endingNoPlan": "{plan} 将于{date}到期，之后群组将没有套餐。",
+  "GroupBillingPanel.endingNoDateNoPlan": "{plan} 将在当期结束时到期，之后群组将没有套餐。",
   "GroupBillingPanel.renew": "续订 {plan}",
   "GroupBillingPanel.gift": "此套餐为赠送，有效期至{date}。",
   "GroupBillingPanel.giftNoEnd": "此套餐为赠送，没有截止日期。",
