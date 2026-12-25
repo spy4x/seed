@@ -106,6 +106,7 @@ const detail: AdminGroupDetail = {
   },
   counts: { notes: 3, deletedNotes: 0, tags: 1, pendingInvitations: 1, files: 1, fileBytes: 700 },
   billing: null,
+  referrals: { referredBy: null, referrals: [] },
   members: [],
   invitations: [],
   imported: null,
@@ -125,12 +126,14 @@ function buildApp(
     stored = true,
     auditFails = false,
     notes,
+    attachments,
     rateLimits,
   }: {
     outcome?: AdminGroupActOutcome
     stored?: boolean
     auditFails?: boolean
     notes?: NotesSetup
+    attachments?: boolean
     rateLimits?: AuthRateLimits
   } = {},
 ) {
@@ -182,6 +185,7 @@ function buildApp(
       thumbnailLimit: rateLimits?.thumbnail ?? passThrough,
       groups,
       notes,
+      attachments,
     })],
   })
   return { app: mountRoute(`/admin`, route, auth), calls, requestIds }
@@ -248,8 +252,8 @@ describe(`operator area group routes`, () => {
     })
   }
 
-  it(`answers 404 on every widget and file route with the notes off, reading nothing`, async () => {
-    const { app, calls } = buildApp(operator(), { notes: NOTES_OFF })
+  it(`answers 404 on every widget and file route with the notes and the attachments off, reading nothing`, async () => {
+    const { app, calls } = buildApp(operator(), { notes: NOTES_OFF, attachments: false })
     const noteReads = ROUTES.filter(({ path }) => /\/(widgets|files)\b/.test(path))
     expect(noteReads).toHaveLength(6)
     for (const route of noteReads) {
@@ -260,6 +264,24 @@ describe(`operator area group routes`, () => {
     }
     expect(calls).toEqual([])
     expect((await send(app, ROUTES[2])).status).toBe(200)
+  })
+
+  it(`mounts the file routes but not the widget route with the notes off and a kind served`, async () => {
+    const { app } = buildApp(operator(), { notes: NOTES_OFF, attachments: true })
+    const status = async (route: Route) => (await send(app, route)).status
+    for (const route of ROUTES.filter(({ path }) => /\/files\b/.test(path))) {
+      expect({ ...route, status: await status(route) }).not.toEqual({ ...route, status: 404 })
+    }
+    const widget = ROUTES.find(({ path }) => /\/widgets\b/.test(path))!
+    expect(await status(widget)).toBe(404)
+  })
+
+  it(`mounts the widget route but not the file routes with the notes on and no kind served`, async () => {
+    const { app } = buildApp(operator(), { attachments: false })
+    const widget = ROUTES.find(({ path }) => /\/widgets\b/.test(path))!
+    expect((await send(app, widget)).status).toBe(200)
+    const list = ROUTES.find(({ path }) => /\/files$/.test(path))!
+    expect((await send(app, list)).status).toBe(404)
   })
 
   it(`lists groups with the search, status, sort and page the address asks for`, async () => {
@@ -360,8 +382,8 @@ describe(`operator area group routes`, () => {
     [AdminGroupActOutcome.Unchanged, 409],
     [AdminGroupActOutcome.IsOwner, 409],
     [AdminGroupActOutcome.LastGroup, 409],
-    [AdminGroupActOutcome.SubscriptionRenews, 409],
     [AdminGroupActOutcome.RecipientBlocked, 409],
+    [AdminGroupActOutcome.NoAccess, 403],
   ]
   for (const [outcome, status] of refusals) {
     it(`answers ${status} with a sentence when the service refuses with outcome ${outcome}`, async () => {

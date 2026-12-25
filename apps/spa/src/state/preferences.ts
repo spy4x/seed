@@ -1,5 +1,9 @@
 import { computed, effect, signal } from "@preact/signals"
-import { createSettingsStore, type SettingsSaveOutcome } from "@spy4x/preact-signals/settings"
+import {
+  createSettingsStore,
+  type SettingsSaveOutcome,
+  type SettingsSignals,
+} from "@spy4x/preact-signals/settings"
 import { syncThemeWithSettings, type ThemeStore } from "@spy4x/preact-signals/theme"
 import type {
   SettingsSaveResult,
@@ -10,7 +14,7 @@ import { createFormatters, type DeviceFormat, deviceFormat } from "@spy4x/time/f
 import { isLanguage, LANGUAGES, type Preferences, preferencesDefinition } from "@domain/identity"
 import { type KeptLanguage, pickLanguage, seedAutomaticLocale } from "@platform/i18n.ts"
 import { kept as keptLanguage } from "../i18n.ts"
-import { callCommand, callQuery } from "../modules.ts"
+import { callCommand, callQuery, network } from "../modules.ts"
 import { themeStore } from "./theme.ts"
 
 /** What a screen reader hears when another device changed the preferences on screen. */
@@ -60,11 +64,39 @@ export interface PreferencesDependencies {
  * a newer version this device did not save, {@link announcement} says so for a screen reader.
  */
 export function createPreferencesState(dependencies: PreferencesDependencies) {
-  const store = createSettingsStore<Preferences>(preferencesDefinition, {
-    load: () => dependencies.query<StoredSettings | null>(`preferences.get`),
-    save: (request) =>
-      dependencies.command<SettingsSaveResult<unknown>>(`preferences.save`, request),
-  })
+  const store: SettingsSignals<Preferences> = createSettingsStore<Preferences>(
+    preferencesDefinition,
+    {
+      load: () => dependencies.query<StoredSettings | null>(`preferences.get`),
+      save: (request) => {
+        const signedIn = person
+        // The store built `request` on the record it holds now; what it changed is the difference.
+        const base = store.record.peek().value
+        const patch = Object.fromEntries(
+          Object.entries(request.value as Preferences).filter(([key, value]) =>
+            value !== base[key as keyof Preferences]
+          ),
+        )
+        const turn = queue.then(async () => {
+          if (signedIn !== person) throw new Error(`The preferences were reset.`)
+          // Sent on the record after the dialog saves ahead of it, with only this save's change.
+          const now = store.record.peek()
+          const answer = await dependencies.command<SettingsSaveResult<unknown>>(
+            `preferences.save`,
+            { version: now.version, value: { ...now.value, ...patch } },
+          )
+          if (answer.ok && signedIn === person) {
+            const record = preferencesDefinition.resolve(answer.settings)
+            own.add(record.version)
+            saved.set(now.version, record.version)
+          }
+          return answer
+        })
+        queue = turn.catch(() => {})
+        return turn
+      },
+    },
+  )
   /** The device's language as a patch while the record was never saved; else `{}`. */
   const firstLanguage = (): Partial<Preferences> => {
     const language = dependencies.language.read()
@@ -92,12 +124,17 @@ export function createPreferencesState(dependencies: PreferencesDependencies) {
   let drafting = 0
   /** The last dialog draft not yet answered: shown at once, as the store shows its own saves. */
   const draft = signal<RegionDraft | null>(null)
-  /** Dialog saves go out one at a time, each after the answer to the one before. */
+  /**
+   * Every save of this device goes out one at a time, each after the answer to the one before: the
+   * dialog's and the store's (the theme, "Use Tokyo time"), so none is sent on a version another of
+   * them is about to change.
+   */
   let queue: Promise<unknown> = Promise.resolve()
   /**
-   * The version each of this device's dialog saves was made on, mapped to the version its answer
-   * made. A draft made while an earlier one was on its way was built on what that one saved, so it
-   * is sent on the version that one made, not refused as if another device had saved meanwhile.
+   * The version each of this device's saves was sent on, mapped to the version its answer made. A
+   * draft made while an earlier save was on its way was built on what that one saved, so it is sent
+   * on the version that one made, not refused as if another device had saved meanwhile. The store's
+   * saves add to it; it is emptied when the last dialog save is answered.
    */
   const saved = new Map<number, number>()
   let wasSaving = false
@@ -187,7 +224,8 @@ export function createPreferencesState(dependencies: PreferencesDependencies) {
    * Saves the dialog's draft on the version it was made on, so a change another device saved
    * meanwhile is never overwritten: the server refuses it, and {@link conflict} holds the record
    * that won. Without a connection nothing is sent. The draft shows at once; a second one made
-   * before the first is answered waits for that answer and is sent on the version it made.
+   * before the first is answered waits for that answer and is sent on the version it made. A save
+   * of the store (the theme) made meanwhile waits in the same line.
    */
   function saveDraft(baseVersion: number, next: RegionDraft): Promise<DraftSaveOutcome> {
     announcement.value = ``
@@ -327,5 +365,5 @@ export const preferencesState = createPreferencesState({
   device: deviceFormat,
   requested: () => globalThis.navigator?.languages ?? [],
   keptZone: browserKeptZone,
-  online: () => globalThis.navigator?.onLine !== false,
+  online: () => network.online.peek(),
 })

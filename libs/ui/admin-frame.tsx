@@ -45,9 +45,10 @@ export const ADMIN_PATHS = {
 const ADMIN_TAG = "Admin"
 
 /**
- * The signed-out admin pages' brand: the product's name and the neutral "Admin" badge, which tells
- * an operator at once that this is not the product. The signed-in shell has no brand; the same
- * badge sits under the operator's avatar in the rail instead.
+ * The brand of the admin pages outside the operator shell: the product's name and the neutral
+ * "Admin" badge, which tells an operator at once that this is not the product. It shows on the
+ * signed-out pages and on the no-access page of a signed-in person without operator access. The
+ * operator shell has no brand; the same badge sits under the operator's avatar in the rail instead.
  */
 function AdminBrand({ navigate }: { navigate?: Navigate }): JSX.Element {
   const t = useAdminText()
@@ -133,7 +134,7 @@ export function AdminShell(
   // `/` focuses a list's own search field here, so only Ctrl K (⌘K) opens the palette.
   const entries = useSearchEntries(false, useAppText().t("Frame.search"))
   const hasSearch = search !== undefined
-  // Each module's `g` keys while they work, on its rail cell: "Users (G U)".
+  // Each module's `g` keys while they work, on its rail cell: "Users (G then U)".
   const keys = entryKeys(shortcuts?.rows ?? [], shortcuts?.singleKeys ?? true)
   return (
     <AppShell
@@ -179,16 +180,18 @@ export function AdminShell(
 /**
  * The browser tab's title for an admin page: `Users · Admin · Seed`, named after the entry whose
  * page it is or is under, so the tab itself says it is the operator area. A page under no entry
- * reads `Admin · Seed`. `tag` is "Admin" in the operator's language.
+ * reads `Admin · Seed`. `tag` is "Admin" in the operator's language, and `name` the page's own
+ * name when the entry's would mislead.
  */
 export function adminPageTitle(
   navItems: readonly Pick<AdminNavItem, "href" | "name">[],
   path: string,
   tag: string = ADMIN_TAG,
+  name?: string,
 ): string {
   const href = adminNavPath(navItems, path)
   const page = navItems.find((item) => item.href === href)?.name
-  return pageTitle(page, tag)
+  return pageTitle(name ?? page, tag)
 }
 
 /**

@@ -1,12 +1,13 @@
 import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useRef } from "preact/hooks"
-import { canViewActivity } from "@domain/groups"
+import { canManageBilling, canViewActivity } from "@domain/groups"
 import {
   IconChartPie,
   IconClock,
   IconDocumentText,
   IconSearch,
   IconSprout,
+  IconTag,
   IconUsers,
 } from "@spy4x/preact-icons"
 import {
@@ -35,14 +36,15 @@ import { openSearch, searchHotkeys } from "./search-palette.tsx"
 import { entryKeys, ShortcutsList, type ShortcutsProps } from "./shortcuts.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { useSelling } from "./selling.ts"
 
 /**
  * The daily destinations, in the order the rail and the phone tab bar show them. Four at most, so
  * the phone bar keeps its last slot for the Account sheet. Activity belongs to the selected group and
- * shows only while there is one whose log the person may read. Profile and Tags are in the account
- * menu; Tags is in Notes' "More actions" too. With `notes` off, Notes does not show. Labels
- * come from `t`, the app's translator. Each entry names the keys `keys` holds for its address
- * ({@link entryKeys}): its tooltip reads "Notes (G N)".
+ * shows only while there is one whose log the person may read. The profile is in the account menu;
+ * so is Tags, and it is in Notes' "More actions" too. With `notes` off, Tags takes Notes' place
+ * and leaves the menu. Labels come from `t`, the app's translator. Each entry names the keys
+ * `keys` holds for its address ({@link entryKeys}): its tooltip reads "Notes (G then N)".
  */
 export function navItems(
   activityGroupId: string | null,
@@ -59,7 +61,9 @@ export function navItems(
   })
   return [
     item("overview", "Frame.overview", OVERVIEW_PATHS.root, IconChartPie),
-    ...(notes ? [item("notes", "Frame.notes", NOTE_PATHS.list, IconDocumentText)] : []),
+    notes
+      ? item("notes", "Frame.notes", NOTE_PATHS.list, IconDocumentText)
+      : item("tags", "Frame.tags", TAG_PATHS.list, IconTag),
     ...(activityGroupId === null
       ? []
       : [item("activity", "Frame.activity", GROUP_PATHS.activity(activityGroupId), IconClock)]),
@@ -188,8 +192,10 @@ export function shortcutsMenuItems(
  *   cell with its tooltip that opens `search`.
  * - The middle is the destinations ({@link navItems}).
  * - The bottom is the connection while it is not live, Notifications with its unread count, and the
- *   account menu: the person's name and portrait, which open the profile, then Keyboard shortcuts
- *   on a device with a fine pointer, then Sign out. The theme is chosen on the profile only.
+ *   account menu: the person's name and portrait, which open the profile, then Tags (only with the
+ *   notes on), then Billing for the owner of the selected group where the screens may sell, then
+ *   Keyboard shortcuts on a device with a fine pointer, then Sign out. The theme is chosen on the
+ *   profile only.
  *
  * On a phone the tab bar's last slot is "Account": the avatar with the unread count, opening a sheet
  * with "Search", the groups ({@link GroupSheet}), Notifications and the account's choices.
@@ -247,7 +253,7 @@ export function AppFrame(
     language?: AccountMenuLanguage
     /** Gives the page the wider column (64 rem), for a data table that needs it. */
     wide?: boolean
-    /** Whether the product keeps the notes example; off, no Notes entry shows. Tags stays. */
+    /** Whether the product keeps the notes example; off, Tags takes Notes' place in the rail. */
     notes?: boolean
     children: ComponentChildren
   },
@@ -255,6 +261,8 @@ export function AppFrame(
   const t = useAppText()
   const selected = groupPicker?.groups.find((group) => group.id === groupPicker.selectedId)
   const activityGroupId = selected && canViewActivity(selected.role) ? selected.id : null
+  const selling = useSelling()
+  const billingGroupId = selected && canManageBilling(selected.role) && selling ? selected.id : null
   const name = displayName(user, t.t("Frame.user"))
   // A person known only by the address would read it twice.
   const email = user.email && user.email !== name ? user.email : undefined
@@ -293,11 +301,18 @@ export function AppFrame(
         headerHref: SCREEN_PATHS.profile,
         headerKeyshortcuts: keys.get(SCREEN_PATHS.profile),
         items: [
-          {
-            label: t.t("Frame.tags"),
-            href: TAG_PATHS.list,
-            keyshortcuts: keys.get(TAG_PATHS.list),
-          },
+          ...(notes
+            ? [{
+              label: t.t("Frame.tags"),
+              href: TAG_PATHS.list,
+              keyshortcuts: keys.get(TAG_PATHS.list),
+            }]
+            : []),
+          ...(billingGroupId === null ? [] : [{
+            label: t.t("GroupEditor.tabBilling"),
+            href: GROUP_PATHS.billing(billingGroupId),
+            dataE2E: "account-billing",
+          }]),
           ...shortcutsMenuItems(shortcuts, t.t("Frame.shortcuts")),
         ],
         signOut: { label: t.t("Frame.signOut"), onClick: onSignOut },

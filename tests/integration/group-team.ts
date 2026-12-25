@@ -25,22 +25,27 @@ export interface IdRow extends postgres.Row {
 /**
  * Runs `body` against a database of its own, built from schema.sql and dropped afterwards. A
  * database, not a schema: NOTIFY reaches every listener of the database, and CI runs the test
- * files side by side, so a listener in a shared database hears the other files' changes.
+ * files side by side, so a listener in a shared database hears the other files' changes. `queries`
+ * holds every query the client has sent.
  */
-export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+export async function withSchema(
+  body: (sql: postgres.Sql, queries: string[]) => Promise<void>,
+): Promise<void> {
+  const queries: string[] = []
   const connection = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...connection, max: 1, onnotice: () => {} })
   const database = `lifecycle_test_${uuidV7().replaceAll("-", "")}`
-  await createTestDatabase(admin, database, "schema.sql")
   const sql = postgres({
     ...connection,
     database,
     max: 10,
     transform: postgres.camel,
+    debug: (_connection, query) => queries.push(query),
     onnotice: () => {},
   })
   try {
-    await body(sql)
+    await createTestDatabase(admin, database, "schema.sql")
+    await body(sql, queries)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, database)

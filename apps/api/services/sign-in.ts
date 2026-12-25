@@ -67,6 +67,8 @@ import type { InvitationPlan } from "@server/groups/postgres-invitation-reposito
 import { ipHint } from "@spy4x/net/ip"
 import { deviceName } from "@spy4x/net/user-agent"
 import { GroupError } from "@domain/groups"
+import { firstGroupName } from "@server/groups/group-store.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import {
   type AuthAuditBase,
   AuthAuditEventType,
@@ -97,12 +99,16 @@ import {
   type AccountDeletionOperations,
   createAccountDeletionOperations,
 } from "./account-deletion.ts"
+import { createViewAsOperations, type ViewAsOperations } from "./view-as.ts"
 
 /** Longest username, in characters (code points), after normalisation. */
 export const USERNAME_MAX_LENGTH = 50
 
-/** What `c.get("auth")` holds for a signed-in request. */
-export type AppAuthState = AuthState<AuthSessionRecord, User>
+/**
+ * What `c.get("auth")` holds for a signed-in request. `viewAs` names the operator when the session
+ * is a read-only "view as" session of the user (`view-as.ts`).
+ */
+export type AppAuthState = AuthState<AuthSessionRecord, User> & { viewAs?: { operatorId: number } }
 
 /** A user who just signed up or signed in, and the session the cookie now carries. */
 export interface SignedIn {
@@ -145,6 +151,8 @@ export interface SignInOptions {
    * route reads it. Required with `signUp: invite`, whose sign-up accepts the invitation.
    */
   invitationPlan?: (groupId: string) => Promise<InvitationPlan>
+  /** Records a sign-up through a referral link (`BILLING_REFERRALS` with billing on). Left out, off. */
+  referrals?: boolean
 }
 
 /** The sign-in operations the routes call. */
@@ -157,7 +165,8 @@ export interface SignIn
     TotpOperations,
     EmailChangeOperations,
     SessionOperations,
-    AccountDeletionOperations {
+    AccountDeletionOperations,
+    ViewAsOperations {
   /** Middleware and guards from `createAuth`. */
   auth: Auth<AuthSessionRecord, User>
   /**
@@ -331,7 +340,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     }
     if (user.blockedAt) return null
     try {
-      await db.group.ensureFirst({ id: uuidV7(), name: "Personal" }, user.id)
+      await db.group.ensureFirst({ id: uuidV7() }, user.id)
     } catch (error) {
       if (error instanceof GroupError && error.code === "USER_NOT_ACTIVE") return null
       throw error
@@ -369,7 +378,11 @@ export function createSignIn(options: SignInOptions): SignIn {
   ) =>
     await packageAuth.parseAuth(c, async () => {
       const state = c.get("auth")
-      if (state) {
+      const operatorId = state && await db.viewAs.operatorOf(state.session.id)
+      if (state && operatorId) {
+        // A "view as" session: marked once here, and the operator's reading is not the person's use.
+        c.set("auth", { ...state, viewAs: { operatorId } })
+      } else if (state) {
         touchSession(state.session.id, state.session.userId)
         // A guest's session is the only way back in, so a day of use renews it to a year.
         if (state.user.guestSince) {
@@ -503,6 +516,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     isRefusal: (error) => error instanceof MissingProfileError,
     joinInvitedGroup: (tx, invitation, userId) =>
       joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
+    recordReferral,
   })
 
   const passkeys = createPasskeyOperations(options.passkeys, {
@@ -511,6 +525,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     sessionsOver,
     endReplaced,
     cookie,
+    cookieOptions: options,
     auditRow,
     deviceOf,
     // A passkey proves the person and the device at once: the library asks the device to verify
@@ -531,7 +546,7 @@ export function createSignIn(options: SignInOptions): SignIn {
 
   /**
    * The profile, first group, starter data and `SIGNED_UP` audit row of a new auth user, written
-   * in the sign-up's transaction `tx`.
+   * in the sign-up's transaction `tx`, with the first group's referral when `referral` names one.
    */
   async function createProfile(
     c: Context,
@@ -539,6 +554,8 @@ export function createSignIn(options: SignInOptions): SignIn {
     authUserId: number,
     email: string | null,
     firstGroupId: string,
+    language: string | null | undefined,
+    referral: string | null = null,
   ): Promise<User> {
     const user = await tx.user.createForAuthUser(authUserId, {
       firstName: "",
@@ -547,11 +564,23 @@ export function createSignIn(options: SignInOptions): SignIn {
       role: UserRole.VIEWER,
       lastLoginAt: new Date(),
     })
-    await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+    const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
+    await tx.group.createFirst({ id: firstGroupId, name }, user.id)
+    await recordReferral(tx, referral, firstGroupId)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
     await tx.starterData.queue(user.id)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
     return user
+  }
+
+  /**
+   * Records `firstGroupId` as referred by the link with code `referral`, in `tx`. Nothing when
+   * referrals are off or no code came; an unknown code writes nothing either, without an error.
+   */
+  async function recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string) {
+    if (referral !== null && options.referrals) {
+      await tx.billing.recordReferral(referral, firstGroupId)
+    }
   }
 
   /** Sets the cookie of a new session and ends the one the browser held before, if any. */
@@ -585,6 +614,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     guests,
     oauth,
     createProfile,
+    recordReferral,
     assertSignUpAllowed,
     joinInvitedGroup: (tx, invitation, userId) =>
       joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
@@ -608,6 +638,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     ...createEmailChangeOperations(parts),
     ...createSessionOperations(parts),
     ...createAccountDeletionOperations(parts),
+    ...createViewAsOperations(parts),
 
     async signIn(c, login, password) {
       // Either path runs exactly one hash verification, so neither tells an unknown login apart.
@@ -636,6 +667,10 @@ export function createSignIn(options: SignInOptions): SignIn {
       }
       // The session, the last sign-in time and the audit row are kept or undone together.
       const created = await db.begin(async (tx) => {
+        // An operator's block locks this row too, so a block that committed since the check above
+        // is seen here, and one that comes later waits and then ends the new session.
+        await tx.lockUser(checked.user.id)
+        if (await tx.admin.isBlocked(checked.user.id)) return null
         const started = await sessionsOver(tx.sessionStore).create({
           userId: checked.user.id,
           keyId: checked.key.id,
@@ -652,6 +687,7 @@ export function createSignIn(options: SignInOptions): SignIn {
         await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_IN))
         return { user, ...started }
       })
+      if (!created) return null
       // The session this browser held before ends, as after a code, provider or passkey sign-in:
       // a second person on a shared browser must not keep the first person's notifications.
       await replaceSession(c, c.get("auth") as AppAuthState | null | undefined, created)
@@ -670,7 +706,10 @@ export function createSignIn(options: SignInOptions): SignIn {
           if (value !== null) await sessionsOver(tx.sessionStore).signOut(value)
           if (state) {
             await tx.pushTokens.removeOfSession(state.user.id, state.session.id)
-            await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            // A view's end row comes from its trigger; the person did not sign out.
+            if (!state.viewAs) {
+              await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            }
           }
         })
       }

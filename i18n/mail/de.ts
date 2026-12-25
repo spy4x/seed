@@ -104,7 +104,20 @@ export default {
     "Es kann die Gruppe „{group}“ lesen und ändern und läuft am {date} ab.",
   "ApiTokenMail.writeForever": "Es kann die Gruppe „{group}“ lesen und ändern und läuft nie ab.",
   "ApiTokenMail.notYou":
-    "Warst du das nicht? Dann widerrufe das Token in deinem Profil und ändere dein Passwort. Damit werden alle API-Tokens widerrufen.",
+    "Warst du das nicht? Dann widerrufe das Token in deinem Profil und ändere dein Passwort. Damit werden alle API-Tokens und die Zugriffe aller Apps widerrufen.",
+  "AppApprovedMail.subject": "Eine App wurde für dein Konto freigegeben",
+  "AppApprovedMail.approved": "Am {when} wurde {app} für dein Konto bei {host} freigegeben.",
+  "AppApprovedMail.read": "Die App kann die Gruppe „{group}“ bis zum {date} lesen.",
+  "AppApprovedMail.write": "Die App kann die Gruppe „{group}“ bis zum {date} lesen und ändern.",
+  "AppApprovedMail.data": "Was sie liest, wird an das Unternehmen gesendet, das hinter ihr steht.",
+  "AppApprovedMail.notYou":
+    "Warst du das nicht? Dann widerrufe den Zugriff der App in deinem Profil und ändere dein Passwort. Damit werden alle API-Tokens und die Zugriffe aller Apps widerrufen.",
+  "AppCredentialsMail.subject": "Neue App-Zugangsdaten für dein Konto bei {host}",
+  "AppCredentialsMail.created":
+    "Am {date} wurden Zugangsdaten mit dem Namen „{name}“ erstellt. Eine App kann damit Zugriff auf dein Konto anfragen. Solange du ihn nicht freigibst, kann nichts deine Daten lesen.",
+  "AppCredentialsMail.sendsBackTo": "Die App leitet dich zurück zu {host}.",
+  "AppCredentialsMail.notYou":
+    "Warst du das nicht? Dann ändere dein Passwort und lösche die Zugangsdaten in deinem Profil.",
   "BillingNoticeMail.paidPlan": "den bezahlten Tarif",
   "BillingNoticeMail.trialSubject": "Deine Testphase für {plan} endet am {date}",
   "BillingNoticeMail.trialWhat":
@@ -148,7 +161,7 @@ export default {
   "SubscriberIssue.inShort": "Kurz gesagt",
   "WeeklyDigestMail.subject": "Deine Woche in deinen Gruppen",
   "WeeklyDigestMail.intro":
-    "Das haben andere seit deiner letzten Zusammenfassung in deinen Gruppen bei {host} gemacht.",
+    "Das haben andere in deinen Gruppen bei {host} seit deiner letzten Zusammenfassung gemacht.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} neue Notiz",

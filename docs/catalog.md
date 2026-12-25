@@ -1,7 +1,5 @@
 # The catalog
 
-> Also on the website: [seedsaas.com/docs/catalog](https://seedsaas.com/docs/catalog).
-
 This page shows how to turn on a shop's catalog, edited in the admin panel and read by the public
 website, and how its tracking links count where visitors come from.
 
@@ -37,9 +35,10 @@ way.
 - **Colours and sizes** belong to one item, in its order. Sizes go smallest first.
 - **Sold out** is stored per colour and size combination. An item without colours or sizes uses
   `null` for the missing side. Lists show the stock as `in-stock`, `some-sold-out` or `sold-out`.
-- **Photos** go through the file store's image pipeline ([Process photos](file-uploads.md#process-photos)). The worker makes
-  AVIF and WebP widths, and the admin shows them about a second after the upload. The first photo
-  is the cover. A photo may name the colour it shows.
+- **Photos** go through the file store's image pipeline ([Process
+  photos](file-uploads.md#process-photos)). The worker makes AVIF and WebP widths, and the admin
+  shows them within a few seconds of the upload. The first photo is the cover. A photo may name
+  the colour it shows.
 
 Deleting a photo or its item deletes the stored files too.
 
@@ -116,6 +115,10 @@ language, from the item's texts, price, colours and sizes, in the source's **ton
 tone is a note of up to 1000 characters, such as "Short and warm, like a message to neighbours".
 An edit that sends no tone keeps the stored one, and an empty tone clears it.
 
+In the admin app, the source's form has the tone field, and each source's row in an item's "Share
+links" card has a "Write a post" button while `posts` is on. The text shows under the row with a
+"Copy text" button, and stays until another item opens.
+
 The model is any server that speaks OpenAI's `POST /chat/completions`. Post texts are **off**
 without a key: `POST /api/admin/catalog/items/:id/posts` answers 409 `AI_OFF`, sends nothing, and
 `GET /api/admin/catalog` answers `"posts": false`.
@@ -146,6 +149,7 @@ the API at start, naming the variable and never the key.
 ## The API
 
 The admin routes are under `/api/admin/catalog`, for operators only, and every write is audited.
+[The catalog reference](catalog-reference.md) lists each one.
 The public routes need no session:
 
 | Route                               | What it answers                                                                                             |
@@ -239,7 +243,8 @@ says how. Without the key nothing is sent.
   nothing; a hidden one is sent, so the engines find its page gone.
 - **The addresses.** The item address (`CATALOG_ITEM_PATH`), without a language prefix and in each
   other language both the website and the catalog keep (`CATALOG_LANGUAGES`), as the sitemap lists
-  them. The worker reads both settings, and `CATALOG`, which they need. A slug or category change sends the new address only.
+  them. The worker reads both settings, and `CATALOG`, which they need. A slug or category change
+  sends the new address only.
 - **Fail-open.** A refused or failed ping is logged once, without the key, and the job still
   succeeds: it is not retried and never touches the item.
 

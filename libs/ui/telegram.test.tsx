@@ -240,6 +240,7 @@ function detail(linked: boolean): AdminUserDetail {
     groups: [],
     audits: [],
     trialUsedAt: null,
+    twoFactorOn: false,
     preferences: {
       value: DEFAULT_PREFERENCES,
       version: 0,

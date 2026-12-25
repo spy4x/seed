@@ -82,6 +82,7 @@ function buildApp(
             groups: [],
             audits: [],
             trialUsedAt: null,
+            twoFactorOn: false,
             preferences: {
               value: DEFAULT_PREFERENCES,
               version: 0,
@@ -164,6 +165,7 @@ const ROUTES = [
   { method: "DELETE", path: "/admin/users/42" },
   { method: "GET", path: "/admin/billing/figures" },
   { method: "GET", path: "/admin/billing/customers?status=all" },
+  { method: "GET", path: "/admin/billing/never-paid" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/payment" },
   { method: "POST", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/refund" },
@@ -310,6 +312,7 @@ describe("operator area routes", () => {
       "blog",
       "contact-links",
       "catalog",
+      "feedback",
       "audit",
       "jobs",
       "imports",

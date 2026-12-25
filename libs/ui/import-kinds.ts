@@ -7,7 +7,7 @@
  */
 import type { ComponentChildren } from "preact"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { canMutateNotes, type GroupRole } from "@domain/groups"
+import { canWrite, type GroupRole } from "@domain/groups"
 import type { ImportKindLimits, ImportRowReview } from "@domain/imports"
 import { NOTE_IMPORT_KIND, NOTE_RESTORE_DAYS } from "@domain/notes"
 import { NOTE_PATHS } from "./progressive.tsx"
@@ -182,7 +182,7 @@ export function importKindView(kind: string | null, app: ImportKindApp): ImportK
   if (kind === NOTE_IMPORT_KIND.id && app.notes) {
     return {
       limits: NOTE_IMPORT_KIND,
-      canCreate: canMutateNotes,
+      canCreate: canWrite,
       restoreDays: NOTE_RESTORE_DAYS,
       href: NOTE_PATHS.list,
       removed: { href: NOTE_PATHS.list, show: app.showDeletedNotes },

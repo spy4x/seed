@@ -86,7 +86,8 @@ export const WALK_STATES: Record<string, WalkState> = {
     },
   },
   comments: {
-    description: `a live post with three waiting comments, long names and bodies, by the account`,
+    description:
+      `a live post with three waiting comments, long names and bodies, by the account; :slug is its address`,
     async setup(ctx) {
       const { liveWithWaitingComments } = await import(`./blog-comments.ts`)
       const operator = await signUp(ctx, `operator`)
@@ -107,6 +108,7 @@ export const WALK_STATES: Record<string, WalkState> = {
         }),
         `name ${ctx.email}`,
       )
+      let slug = ``
       const admin = await ctx.browser.newContext({ baseURL: ctx.adminBase })
       try {
         const ops = await admin.newPage()
@@ -116,7 +118,7 @@ export const WALK_STATES: Record<string, WalkState> = {
         await ops.locator(`[data-e2e=auth-form-submit]`).click()
         await ops.locator(`[data-e2e=admin-dashboard-title]`).waitFor()
         const unbroken = `x`.repeat(80)
-        await liveWithWaitingComments(
+        slug = await liveWithWaitingComments(
           ops,
           ctx.request,
           ctx.appBase,
@@ -133,7 +135,7 @@ export const WALK_STATES: Record<string, WalkState> = {
       } finally {
         await admin.close()
       }
-      return { cleanup: [operator] }
+      return { params: { slug }, cleanup: [operator] }
     },
   },
   member: {

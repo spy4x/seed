@@ -8,8 +8,8 @@ on web standards (`Request`, `Response`, `URL`, Web Crypto) and Preact, and Vite
 
 ## What it offers
 
-- **The app** (`@spy4x/preact-server`): `App` with `use()` for middleware, `get()`, `post()`, `all()`
-  and `route()`, and `handler()`, a `(Request) => Response` function for `Deno.serve`,
+- **The app** (`@spy4x/preact-server`): `App` with `use()` for middleware, `get()`, `post()`,
+  `all()` and `route()`, and `handler()`, a `(Request) => Response` function for `Deno.serve`,
   `Bun.serve` or a Node adapter.
 - **The context**: `ctx.req`, `ctx.url`, `ctx.params`, `ctx.state`, `ctx.next()`,
   `ctx.render()` and `ctx.redirect()`, which collapses repeated slashes so `//evil.com/` stays on
@@ -27,8 +27,8 @@ on web standards (`Request`, `Response`, `URL`, Web Crypto) and Preact, and Vite
   `<title>`. A link to the current page gets `aria-current="page"`, and one to an ancestor
   `aria-current="true"`. `asset()` and every `<img>` or `<source>` on the site carry the build id
   (`?__v=`).
-- **Islands** (`@spy4x/preact-server/client`): every export of a file in `islands/` is an island. Its
-  server HTML is marked with comments, its props go to the browser as JSON (a prop JSON cannot
+- **Islands** (`@spy4x/preact-server/client`): every export of a file in `islands/` is an island.
+  Its server HTML is marked with comments, its props go to the browser as JSON (a prop JSON cannot
   carry is refused), and the client script wakes it in place, loading that file's chunk only
   when the page has it. In production a page without an island loads no island script.
 
@@ -43,14 +43,17 @@ writes `dist/`:
   which `deno task start` (`deno serve`) runs.
 
 The build hands the server the client build's file list, stylesheets, script and build id. The
-build id is `DENO_DEPLOYMENT_ID`, `GITHUB_SHA` or `CI_COMMIT_SHA`, else a hash of the client files.
-A page with islands answers with a `Link: rel="modulepreload"` header for the client script and its
-islands' chunks, so the browser fetches them while it parses.
+build id is `DENO_DEPLOYMENT_ID`, `GITHUB_SHA` or `CI_COMMIT_SHA`, else one based on the build's
+time (`apps/mpa/font-version.ts`). A page with islands answers with a `Link: rel="modulepreload"`
+header for the client script and its islands' chunks, so the browser fetches them while it parses.
 
 Static files (`@spy4x/preact-server`) get a weak `ETag` and `304` on a match. An address with this
 build's id, or a hashed file under `/assets/`, is cached for a year as `immutable`; an address
 with another build's id answers `307` to the address without it. Any other file is sent as
-`no-store`, which `staticFilesMiddleware` (`apps/mpa/middleware.ts`) turns into one hour.
+`no-store`, which `staticFilesMiddleware` (`apps/mpa/middleware.ts`) turns into one hour. The
+fonts and the Open Graph images carry the build id too: the preload links and the images use
+`asset()`, and the build adds `?__v=` to the stylesheet's font addresses
+(`apps/mpa/font-version.ts`).
 
 `deno task dev` runs Vite's dev server. Vite serves `static/`, the client code and hot reload; every
 other request goes to `server-entry.ts`, loaded through Vite.

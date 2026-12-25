@@ -209,10 +209,42 @@ describe("the catalog page", () => {
     const dots = content.match(/<li\s*><span aria-hidden="true"[\s\S]*?<\/li>/g) ?? []
     const black = dots.find((dot) => dot.includes(`fill="#111111"`))
     const brown = dots.find((dot) => dot.includes(`fill="#7a5230"`))
-    expect(black).toContain(`opacity-40`)
+    // Only the fill fades: dimming the whole dot would fade its outline against a dark canvas too.
+    expect(black).toContain(`fill-opacity="0.4"`)
+    expect(black).not.toContain(`opacity-40`)
     expect(black).toContain(`<span class="sr-only">Black, sold out</span>`)
-    expect(brown).not.toContain(`opacity-40`)
+    expect(brown).not.toContain(`opacity`)
     expect(brown).toContain(`<span class="sr-only">Brown</span>`)
+  })
+
+  it("joins a sold-out colour's hidden label with the page language's comma", async () => {
+    const [jacket, shirt] = CATALOG.items
+    const arabic = {
+      ...CATALOG,
+      settings: { ...CATALOG.settings, languages: [`en`, `ar`] },
+      items: [{
+        ...jacket,
+        colours: [jacket.colours[0], { ...jacket.colours[1], soldOut: true }],
+      }, shirt],
+    }
+    const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
+    const content = main((await catalogSite(answers).get(`/ar/catalog`)).body)
+
+    expect(content).toMatch(/<span class="sr-only">Black، \S+<\/span>/)
+    expect(content).not.toContain(`Black, `)
+  })
+
+  it("joins the item page's hidden labels and status line with the page language's comma", async () => {
+    const arabic = { ...CATALOG, settings: { ...CATALOG.settings, languages: [`en`, `ar`] } }
+    const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
+    const { body } = await catalogSite(answers).get(
+      `/ar/jackets/zip-jacket?colour=${BLACK}&size=${MEDIUM}`,
+    )
+    const content = main(body)
+
+    expect(content).toMatch(/<span class="sr-only">، \S+<\/span>/)
+    expect(content).not.toContain(`<span class="sr-only">, `)
+    expect(textOf(content)).toContain(`Black، M`)
   })
 
   it("publishes an ItemList of every item's page and a BreadcrumbList", async () => {
@@ -352,7 +384,9 @@ describe("an item page", () => {
     expect(others).toHaveLength(2)
     // The colour chip draws its swatch as an SVG too: a check is one SVG more than that.
     const [colour, size] = picked
-    expect(colour).toContain(`bg-selected-soft`)
+    // Light mode needs a deeper fill than `selected-soft`, which is 1.06:1 against the canvas.
+    expect(colour).toContain(`border-primary bg-accent-200 `)
+    expect(colour).toContain(`dark:bg-selected-soft`)
     expect(icons(colour)).toBe(2)
     expect(size).toContain(`bg-selected-soft`)
     expect(icons(size)).toBe(1)
@@ -465,7 +499,46 @@ describe("an item page", () => {
     const { get, asked } = catalogSite(catalogOn())
 
     expect((await get(`/jackets/..%2F..%2Fadmin%2Fx`)).status).toBe(404)
-    expect(asked).toEqual([`/api/catalog`])
+    expect(asked).toEqual([])
+  })
+
+  it("asks the API nothing for an address whose category cannot be a slug", async () => {
+    const { get, asked } = catalogSite(catalogOn())
+
+    expect((await get(`/wp_content/setup`)).status).toBe(404)
+    expect((await get(`/Jackets/zip-jacket`)).status).toBe(404)
+    expect(asked).toEqual([])
+  })
+
+  it("asks the API for the item alone when the address is slug-shaped but unknown", async () => {
+    const { get, asked } = catalogSite(catalogOn())
+
+    expect((await get(`/no-such-category/no-such-item`)).status).toBe(404)
+    expect(asked).toEqual([`/api/catalog/items/no-such-item`])
+  })
+
+  it("does not read the catalog for an item under another category", async () => {
+    const { get, asked } = catalogSite(catalogOn())
+
+    expect((await get(`/shirts/zip-jacket`)).status).toBe(404)
+    expect(asked).not.toContain(`/api/catalog`)
+  })
+
+  it("is the 404 page when the item exists but the catalog is off", async () => {
+    const { get } = catalogSite({
+      [`/api/catalog/items/zip-jacket`]: catalogOn()[`/api/catalog/items/zip-jacket`],
+    })
+
+    expect((await get(`/jackets/zip-jacket`)).status).toBe(404)
+  })
+
+  it("answers 502 with the error page when the item read fails", async () => {
+    const { get } = catalogSite({
+      ...catalogOn(),
+      [`/api/catalog/items/zip-jacket`]: () => Response.json({ items: 1 }),
+    })
+
+    expect((await quietly(() => get(`/jackets/zip-jacket`))).status).toBe(502)
   })
 
   it("lives at the address tracking links lead to by default", () => {

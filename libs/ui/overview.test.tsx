@@ -543,7 +543,9 @@ describe("the group overview", () => {
       choosePlanHref: "/groups/g/billing",
     })
 
-    expect(text("[data-e2e=overview-choose-plan]")).toContain("Choose a plan to start adding.")
+    expect(text("[data-e2e=overview-choose-plan]")).toContain(
+      "Choose a plan to start adding notes.",
+    )
     const action = find("[data-e2e=overview-choose-plan] a")
     expect(action.getAttribute("href")).toBe("/groups/g/billing")
     expect(action.textContent).toBe("Choose a plan")

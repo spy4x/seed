@@ -32,10 +32,9 @@ export interface DevRouteDeps {
    * fixed address up again and again is not refused with 429 on a dev stack that outlives one run.
    */
   forgetCodeBudget(email: string, client: string): Promise<void>
-  /**
-   * Billing is on and the catalog's free plan allows nothing (`freePlanAllowsNothing`), so a new
-   * owner must pay before the group holds anything.
-   */
+  /** A billing provider is configured. */
+  billingOn: boolean
+  /** The catalog's answer alone (`freePlanAllowsNothing`), whether or not billing is on. */
   freePlanAllowsNothing: boolean
 }
 
@@ -177,7 +176,7 @@ export function createDevRoute(deps: DevRouteDeps) {
     })
     .get("/free-plan", (c) => {
       if (!deps.isDev) return errorResponse(c, `forbidden`, { message: "Not allowed" })
-      return c.json({ allowsNothing: deps.freePlanAllowsNothing })
+      return c.json({ allowsNothing: deps.billingOn && deps.freePlanAllowsNothing })
     })
     .post("/last-mail", async (c) => {
       if (!deps.isDev) return errorResponse(c, `forbidden`, { message: "Not allowed" })
@@ -247,8 +246,11 @@ async function readLogin(
   return { userId, email }
 }
 
-/** Deletes the user `userId` and every row that references them or a group they own. */
-async function deleteUser(sql: Sql, userId: number): Promise<void> {
+/**
+ * Deletes the user `userId` and every row that references them or a group they own. A deadlock
+ * reruns the transaction, at most `reruns` times.
+ */
+async function deleteUser(sql: Sql, userId: number, reruns = 3): Promise<void> {
   await sql.begin(async (tx: Transaction) => {
     // A fresh fragment per statement: postgres.js runs a query object once.
     const owned = () =>
@@ -270,5 +272,10 @@ async function deleteUser(sql: Sql, userId: number): Promise<void> {
     await tx`DELETE FROM user_push_tokens WHERE user_id = ${userId}`
     // Deleting the auth user also deletes its keys, sessions, profile row and TOTP enrolment.
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
+  }).catch((error: unknown) => {
+    // A write still running for the same user can meet the delete. Postgres has rolled the whole
+    // transaction back, and the delete is safe to repeat.
+    if ((error as { code?: string }).code !== `40P01` || reruns === 0) throw error
+    return deleteUser(sql, userId, reruns - 1)
   })
 }

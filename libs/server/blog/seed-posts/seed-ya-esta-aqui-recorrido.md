@@ -102,7 +102,7 @@ suscriptores del boletín o relanza una tarea fallida.
 
 Las acciones arriesgadas piden confirmación. Cada acción queda en un registro de auditoría.
 
-![La página Usuarios del panel de administración: búsqueda por nombre o dirección, filtros por estado, tipo de cuenta y rol, y una tabla de personas inventadas con su rol, su estado y cuándo se las vio por última vez.](/video/admin-panel-poster-1280.webp)
+![La página Usuarios del panel de administración: búsqueda por nombre o dirección, filtros por estado, tipo de cuenta y rol, y una tabla de personas inventadas con su rol, su estado y cuándo se las vio por última vez.](/video/admin-panel-users-1280.webp)
 
 Cada funcionalidad de la app recibe su pantalla en el panel en el mismo cambio, así que nunca se
 desincronizan ([cómo el panel se mantiene al día](/blog/admin-panel-for-every-feature), en inglés).

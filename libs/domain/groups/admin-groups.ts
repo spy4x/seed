@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { parseSort, serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
+import type { AdminReferrals } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import type { GroupColor, GroupRole } from "./group.ts"
 import type { GroupExportFormat } from "./export-import.ts"
@@ -73,7 +74,11 @@ export interface AdminGroupMember extends AdminGroupPerson {
   role: GroupRole
   /** The person's role in the product, which decides whether an operator may act on them. */
   userRole: UserRole
+  /** A guest account: no sign-in method yet (docs/guests.md). */
+  guest: boolean
   blocked: boolean
+  /** They asked to delete their account and wait out the delay. */
+  waiting: boolean
   joinedAt: string
 }
 
@@ -101,8 +106,9 @@ export interface AdminActivityPerson {
 }
 
 /**
- * One entry of the group's activity log. Only its numeric facts are kept (roles, counts): a note's
- * title or a tag's name never leaves the API, so a sentence names the act alone.
+ * One entry of the group's activity log. Only the numbers its kind lists are kept (roles, counts):
+ * any other number, a note's title or a tag's name never leaves the API, so a sentence names the
+ * act alone.
  */
 export interface AdminGroupActivityEvent {
   id: string
@@ -246,6 +252,8 @@ export interface AdminGroupDetail {
   group: AdminGroupRow
   counts: AdminGroupCounts
   billing: AdminGroupBilling | null
+  /** Groups with a subscription show their referrals on the billing page instead. */
+  referrals: AdminReferrals | null
   members: AdminGroupMember[]
   /** The newest {@link ADMIN_GROUP_INVITATION_LIMIT} invitations, newest first. */
   invitations: AdminGroupInvitation[]

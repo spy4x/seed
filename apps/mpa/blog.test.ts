@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, registerIslands } from "@spy4x/preact-server"
-import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import { App, asset, registerIslands } from "@spy4x/preact-server"
+import type { PublicBlogComment, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
 import AppWrapper from "./routes/_app.tsx"
@@ -13,12 +13,17 @@ import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { blogLinkMiddleware } from "./blog.ts"
 import { postShotSizes, sizePictures } from "./body-pictures.ts"
+import { renderBlogBody } from "@server/blog/render.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
+import CodeCopy from "./islands/code-copy.tsx"
 
 // The build registers every island; a test registers the one it looks for.
-registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
+registerIslands({
+  "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll },
+  "./islands/code-copy.tsx": { default: CodeCopy },
+})
 
 const config = {
   apiUrl: "http://api:8000",
@@ -118,6 +123,11 @@ const LONG: PublicBlogPost = {
     { id: `detail`, text: `A detail`, depth: 3 },
     { id: `second`, text: `Second part`, depth: 2 },
   ],
+  segments: [{
+    kind: `html`,
+    html:
+      `<h2 id="first">First part</h2><h3 id="detail">A detail</h3><h2 id="second">Second part</h2>`,
+  }],
 }
 
 /** What the fake API answers, by path with its query; anything else is a 404. */
@@ -143,10 +153,13 @@ const listing = (posts: PublicBlogPostSummary[]): Answers => ({
 })
 
 /** The website's blog routes behind its middleware, the home page beside them for the header. */
-async function blogSite(answers: Answers, { newsletter = true } = {}) {
+async function blogSite(
+  answers: Answers,
+  { newsletter = true, demoOrigin }: { newsletter?: boolean; demoOrigin?: string } = {},
+) {
   const api = fakeApi(answers)
   const handler = new App<State>()
-    .use(pageMiddleware(config, api.fetch, () => newsletter))
+    .use(pageMiddleware({ ...config, demoOrigin }, api.fetch, () => newsletter))
     .use(await blogLinkMiddleware(config, api.fetch))
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
@@ -398,12 +411,58 @@ describe("a blog post", () => {
     expect(body).toContain(`<p>The worker <strong>wakes</strong> every second.</p>`)
   })
 
-  it("gives a body picture from /shots/ its width and height", async () => {
-    const html = `<p><img src="/shots/palette-dark-800.webp" alt="The palette"></p>`
-    const post = { ...FULL, segments: [{ kind: `html` as const, html }] }
+  it("links a body picture from /shots/ to its file, with its width and height (#2322)", async () => {
+    const { segments } = renderBlogBody(`![The palette](/shots/palette-dark-800.webp)`)
+    const post = { ...FULL, segments }
     const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
 
-    expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
+    expect(body).toMatch(
+      /<a href="\/shots\/palette-dark-800\.webp"[^>]*><img [^>]* width="800" height="605"[^>]*><\/a>/,
+    )
+  })
+
+  it("edges a body picture in dark mode, as its text chunk is the body's Prose child (#807)", async () => {
+    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(css).toMatch(
+      /\.dark \[data-e2e="blog-post-body"\] > \.pc-prose img \{\s*border: 1px solid var\(--color-border-subtle\);/,
+    )
+    expect(body).toMatch(/data-e2e="blog-post-body"><div class="pc-prose[ "]/)
+  })
+
+  it("puts In short before the cover, so a phone shows it on the first screen (#807)", async () => {
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+    const inShort = body.search(/>\s*In short\s*</)
+    const cover = body.indexOf(`data-e2e="blog-post-cover"`)
+
+    expect(inShort).toBeGreaterThan(0)
+    expect(cover).toBeGreaterThan(inShort)
+  })
+
+  it("still draws the cover of a post with no key points, and no In short box", async () => {
+    const post = { ...FULL, tldr: [] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toContain(`data-e2e="blog-post-cover"`)
+    expect(body).not.toMatch(/>\s*In short\s*</)
+  })
+
+  it("loads the code-copy island for a real pre block but not for a preview tag", async () => {
+    const withCode = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<pre><code>npm test</code></pre>` }],
+    }
+    const withPreview = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<preview>not a code block</preview>` }],
+    }
+
+    const code = await blogSite(answers(withCode)).then(({ get }) => get("/blog/cron-jobs"))
+    const preview = await blogSite(answers(withPreview)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(code.body).toContain(`<!--island:`)
+    expect(preview.body).not.toContain(`<!--island:`)
   })
 
   it("sizes the real palette picture that all nine translations of its post name", async () => {
@@ -541,7 +600,8 @@ describe("a blog post", () => {
 
     expect(status).toBe(200)
     expect(body).toContain(`<html lang="ar" dir="rtl"`)
-    expect(body).toContain(`<code dir="ltr">@spy4x/platform</code>`)
+    // A phone may break the name after the slash.
+    expect(body).toContain(`<code dir="ltr">@spy4x/<wbr class="sm:hidden">platform</code>`)
     const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
     expect(line.match(/<a /g)?.length).toBe(2)
     expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)
@@ -712,7 +772,27 @@ describe("a blog post", () => {
     })
     // A look-alike host is another site, not the site author's.
     expect(await author(`https://antonshubin.com.example.org/about`)).not.toHaveProperty(`@id`)
+    expect(await author(`https://evilantonshubin.com/about`)).not.toHaveProperty(`@id`)
     expect(await author(null)).toEqual({ "@type": `Person`, name: `Ada Lovelace` })
+  })
+
+  it("gives a post with no author name no author link or @id in its structured data (#739)", async () => {
+    const author = async (authorUrl: string | null) => {
+      const { body } = await (await blogSite(answers({ ...FULL, authorUrl, authorName: null })))
+        .get(
+          "/blog/cron-jobs",
+        )
+      return jsonLdGraph(body)[0].author
+    }
+    expect(await author(`https://antonshubin.com/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
+    expect(await author(`https://ada.example.org/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
+    expect(await author(null)).toEqual({ "@type": `Person`, name: `Seed` })
   })
 
   it("draws a cover file in all three widths at its real size, and shares the post's card at its full address (#733)", async () => {
@@ -797,7 +877,7 @@ describe("a blog post", () => {
     const { get } = await blogSite(answers(LONG))
     const { body } = await get("/blog/cron-jobs")
 
-    expect(metaContent(body, "og:image")).toBe(`${site}/og/home.png`)
+    expect(metaContent(body, "og:image")).toBe(`${site}${asset(`/og/home.png`)}`)
     expect(body).not.toContain(`data-e2e="blog-post-cover"`)
   })
 
@@ -819,6 +899,20 @@ describe("a blog post", () => {
     expect(long.body).toContain(`href="#second"`)
     expect(long.body).not.toContain(`href="#detail"`)
     expect(short.body).not.toContain(`data-e2e="blog-post-toc"`)
+  })
+
+  it("shows On this page under the post's header below 1280 px, and beside the post from 1280 px", async () => {
+    const long = (await (await blogSite(answers(LONG))).get("/blog/cron-jobs")).body
+    const short = (await (await blogSite(answers(FULL))).get("/blog/cron-jobs")).body
+    const inline = long.match(/<div class="([^"]*)" data-e2e="blog-post-toc-inline"/)?.[1]
+    const aside = long.match(/<aside class="([^"]*)" data-e2e="blog-post-toc"/)?.[1]
+
+    expect(inline?.split(` `)).toContain(`xl:hidden`)
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeGreaterThan(long.indexOf(`<h1`))
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeLessThan(long.indexOf(`id="first"`))
+    expect(aside?.split(` `)).toEqual(expect.arrayContaining([`hidden`, `xl:block`]))
+    expect(long.indexOf(`data-e2e="blog-post-toc"`)).toBeGreaterThan(long.indexOf(`</article>`))
+    expect(short).not.toContain(`blog-post-toc`)
   })
 
   it("ends with the newsletter form while it is on, and the footer leaves its own out", async () => {
@@ -1186,5 +1280,178 @@ describe("the Blog link", () => {
       expect(footer(body)).not.toContain(`href="/blog"`)
       expect(body).not.toContain(`application/rss+xml`)
     }
+  })
+})
+
+describe("the comments under a post (#1818)", () => {
+  const PATH = `/api/blog/posts/cron-jobs/comments`
+  const comment = (id: number, extra: Partial<PublicBlogComment> = {}): PublicBlogComment => ({
+    id: `00000000-0000-7000-8000-00000000000${id}`,
+    authorName: `Grace Hopper`,
+    body: `Nice post.`,
+    createdAt: `2026-10-23T09:00:00.000Z`,
+    ...extra,
+  })
+  const answers = (comments: () => Response): Answers => ({
+    ...listing([NEWER]),
+    [`/api/blog/posts/cron-jobs`]: () => Response.json({ post: FULL, readNext: [] }),
+    [PATH]: comments,
+  })
+  const withComments = (list: PublicBlogComment[]) =>
+    answers(() => Response.json({ comments: list }))
+
+  /** The page, with what `console.warn` said while it rendered. */
+  async function page(blog: Answers) {
+    const { get, asked } = await blogSite(blog)
+    const original = console.warn
+    const warned: string[] = []
+    console.warn = (...args: unknown[]) => void warned.push(args.join(` `))
+    try {
+      return { ...(await get("/blog/cron-jobs")), warned, asked }
+    } finally {
+      console.warn = original
+    }
+  }
+  const items = (html: string) => html.match(/<article[^>]*data-e2e="blog-comment"/g) ?? []
+
+  /** The addresses of the "Write a comment" links inside the comments section. */
+  const writeLinks = (html: string) =>
+    [...html.slice(html.indexOf(`data-e2e="blog-comments"`)).matchAll(/<a [^>]*>/g)]
+      .map(([tag]) => tag)
+      .filter((tag) => tag.includes(`data-umami-event="blog-write-comment"`))
+      .map((tag) => tag.match(/href="([^"]*)"/)?.[1])
+  const WRITE = `${config.apiOrigin}/blog/cron-jobs/comment`
+
+  it("links to the app's comment page under a post with no comments and with some (#2028)", async () => {
+    for (const list of [[], [comment(1)]]) {
+      const { status, body } = await page(withComments(list))
+
+      expect(status).toBe(200)
+      expect(body).toMatch(/<h2 id="post-comments"[^>]*>\s*Comments\s*<\/h2>/)
+      expect(items(body)).toHaveLength(list.length)
+      expect(writeLinks(body)).toEqual([WRITE])
+    }
+  })
+
+  it("writes on the app, never on a demo with a host of its own", async () => {
+    const { get } = await blogSite(withComments([]), { demoOrigin: `https://demo.example.com` })
+
+    expect(writeLinks((await get(`/blog/cron-jobs`)).body)).toEqual([WRITE])
+  })
+
+  it("lists every comment as given, oldest first, under the post and before the newsletter", async () => {
+    const { body } = await page(withComments([
+      comment(1, { authorName: `Ada`, body: `First!` }),
+      comment(2, { authorName: `Grace`, body: `Second.`, createdAt: `2026-10-24T09:00:00.000Z` }),
+    ]))
+
+    expect(body).toMatch(
+      /<section[^>]*aria-labelledby="post-comments"[^>]*data-e2e="blog-comments"/,
+    )
+    expect(body).toMatch(/<h2 id="post-comments"[^>]*>\s*Comments\s*<\/h2>/)
+    expect(items(body)[0]).toContain(`rounded-card border border-subtle bg-surface`)
+    expect(items(body)).toHaveLength(2)
+    expect(textOf(body.slice(body.indexOf(`blog-comments`)))).toMatch(
+      /Ada.*First!.*Grace.*Second\./,
+    )
+    expect(body).toContain(
+      `<time datetime="2026-10-24T09:00:00.000Z" class="text-muted">24 Oct 2026</time>`,
+    )
+    expect(body.indexOf(`blog-comments`)).toBeGreaterThan(body.indexOf(FULL_HTML.slice(0, 20)))
+    expect(body.indexOf(`blog-comments`)).toBeLessThan(body.indexOf(`blog-post-newsletter`))
+  })
+
+  it("names an author with no name as a reader, never by e-mail or id", async () => {
+    const { body } = await page(withComments([comment(1, { authorName: null })]))
+
+    expect(textOf(body)).toContain(`A reader`)
+    expect(body).not.toContain(`00000000-0000-7000`)
+  })
+
+  it("shows markup in a comment as text, never as HTML", async () => {
+    const { body } = await page(
+      withComments([comment(1, { body: `<script>alert(1)</script><b>x</b>` })]),
+    )
+
+    expect(body).toContain(`&lt;script>alert(1)&lt;/script>&lt;b>x&lt;/b>`)
+    expect(body).not.toContain(`<script>alert`)
+    expect(body).not.toContain(`<b>x</b>`)
+  })
+
+  it("keeps a comment's line breaks and wraps a word too long for the column", async () => {
+    const { body } = await page(withComments([comment(1, { body: `One\nTwo` })]))
+
+    expect(body).toMatch(
+      /<p dir="auto" class="[^"]*whitespace-pre-line[^"]*">One\nTwo/,
+    )
+    expect(body).toContain(`[overflow-wrap:anywhere]`)
+  })
+
+  it("asks once and renders each of 200 comments of 2000 characters once", async () => {
+    const list = Array.from(
+      { length: 200 },
+      (_, i) =>
+        comment(1, {
+          id: `00000000-0000-7000-8000-${String(i).padStart(12, `0`)}`,
+          body: `x`.repeat(2000),
+        }),
+    )
+    const { body, asked } = await page(withComments(list))
+
+    expect(asked.filter((path) => path === PATH)).toHaveLength(1)
+    expect(items(body)).toHaveLength(200)
+  })
+
+  it("shows the post, no comment and the link, and warns, when the answer is malformed", async () => {
+    const { status, body, warned } = await page(answers(() => Response.json({})))
+
+    expect(status).toBe(200)
+    expect(items(body)).toEqual([])
+    expect(writeLinks(body)).toEqual([WRITE])
+    expect(warned).toHaveLength(1)
+    expect(warned[0]).toContain(PATH)
+  })
+
+  it("shows the post and no comment, and says nothing, when the post is no longer live (404)", async () => {
+    const { status, body, warned } = await page(
+      answers(() => Response.json({ error: `gone` }, { status: 404 })),
+    )
+
+    expect(status).toBe(200)
+    expect(items(body)).toEqual([])
+    expect(warned).toEqual([])
+  })
+
+  it("shows the post, no comment and the link, and warns with the status, when the API fails", async () => {
+    for (const status of [500, 502]) {
+      const { status: page200, body, warned } = await page(
+        answers(() => Response.json({ error: `boom` }, { status })),
+      )
+
+      expect(page200).toBe(200)
+      expect(items(body)).toEqual([])
+      expect(writeLinks(body)).toEqual([WRITE])
+      expect(warned).toHaveLength(1)
+      expect(warned[0]).toContain(PATH)
+      expect(warned[0]).toContain(String(status))
+    }
+  })
+
+  it("does not ask for comments when the post redirects", async () => {
+    const moved = answers(() => Response.json({ comments: [comment(1)] }))
+    const asked = [
+      await blogSite({
+        ...moved,
+        [`/api/blog/posts/old`]: () =>
+          Response.json({ moved: { language: `en`, slug: `cron-jobs` } }),
+      }).then(async ({ get, asked }) => (await get("/blog/old"), asked)),
+      await blogSite({
+        ...moved,
+        [`/api/blog/posts/cron-jobs`]: () => Response.json({ post: GERMAN_FULL, readNext: [] }),
+      })
+        .then(async ({ get, asked }) => (await get("/blog/cron-jobs"), asked)),
+    ]
+
+    for (const list of asked) expect(list.some((path) => path.endsWith(`/comments`))).toBe(false)
   })
 })

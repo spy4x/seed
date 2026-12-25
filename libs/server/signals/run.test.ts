@@ -9,6 +9,9 @@ const SECRET = `s3cr3t-value-never-printed`
 /** A run's fake process: what it wrote, printed and returned. */
 function harness(env: Record<string, string> = {}, collectors?: Collector[]) {
   const files = new Map<string, string>()
+  /** Files outside the bundle folder that `readText` finds. */
+  const sources = new Map<string, string>()
+  const modes = new Map<string, number | undefined>()
   const dirs: string[] = []
   const out: string[] = []
   const err: string[] = []
@@ -17,7 +20,13 @@ function harness(env: Record<string, string> = {}, collectors?: Collector[]) {
     now: NOW,
     files: {
       mkdirp: (path: string) => Promise.resolve(void dirs.push(path)),
-      writeText: (path: string, content: string) => Promise.resolve(void files.set(path, content)),
+      writeText: (path: string, content: string, options?: { mode?: number }) => {
+        modes.set(path, options?.mode)
+        return Promise.resolve(void files.set(path, content))
+      },
+      readText: (path: string): Promise<string | null> =>
+        Promise.resolve(sources.get(path) ?? null),
+      remove: (path: string) => Promise.resolve(void files.delete(path)),
     },
     log: (line: string) => out.push(line),
     error: (line: string) => err.push(line),
@@ -25,13 +34,22 @@ function harness(env: Record<string, string> = {}, collectors?: Collector[]) {
   }
   const bundle = (path = `.signals/2026-12-02/signals.json`) =>
     JSON.parse(files.get(path)!) as SignalsBundle
-  return { deps, files, dirs, out, err, bundle }
+  return { deps, files, sources, modes, dirs, out, err, bundle }
 }
 
 const web: Collector = {
   name: `web`,
   read: () => Promise.resolve({ goal: null, windows: [] }),
 }
+
+Deno.test(`a failed operations read preserves another collector's success`, async () => {
+  const env = { get: (key: string) => key === `SIGNALS_GATUS_URL` ? `bad url` : undefined }
+  const run = harness({}, [web, ...configuredCollectors(env, NOW)])
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().ops).toBeUndefined()
+  expect(run.bundle().failed).toEqual([{ collector: `ops`, reason: `Gatus read failed` }])
+  expect(run.bundle().web).toEqual({ goal: null, windows: [] })
+})
 
 const product: Collector = {
   name: `product`,
@@ -209,4 +227,129 @@ Deno.test(`configures the web collector only with all three Umami settings, and 
     `product`,
   ])
   expect(names({ ...umami, DB_HOST: `db` })).toEqual([`web`, `product`])
+})
+
+const SOURCE = `/srv/private/acme-direction.md`
+const DIRECTION = `# Goal\n\n1. Sell ten seats to dentists.\n`
+const COPY = `.signals/2026-12-02/direction.md`
+const BUNDLE_FILES = [`.signals/2026-12-02/signals.json`, `.signals/2026-12-02/signals.md`]
+const UNREAD = [{ collector: `direction`, reason: `the direction file could not be read` }]
+
+/** A run whose `SIGNALS_DIRECTION_FILE` names `SOURCE`, which holds `text`; `null` for no file. */
+function directed(text: string | null = DIRECTION, collectors: Collector[] = [web]) {
+  const run = harness({ SIGNALS_DIRECTION_FILE: SOURCE }, collectors)
+  if (text !== null) run.sources.set(SOURCE, text)
+  return run
+}
+
+Deno.test(`with SIGNALS_DIRECTION_FILE unset a run writes and prints the two bundle files only`, async () => {
+  const run = harness({}, [web])
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().failed).toEqual([])
+  expect([...run.files.keys()]).toEqual(BUNDLE_FILES)
+  expect(run.out).toEqual(BUNDLE_FILES)
+  expect(run.err).toEqual([])
+})
+
+Deno.test(`a blank SIGNALS_DIRECTION_FILE counts as unset`, async () => {
+  const run = harness({ SIGNALS_DIRECTION_FILE: `   ` }, [web])
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().failed).toEqual([])
+  expect([...run.files.keys()]).toEqual(BUNDLE_FILES)
+  expect(run.out).toEqual(BUNDLE_FILES)
+})
+
+Deno.test(`copies a readable direction file unchanged to direction.md and prints its path third`, async () => {
+  const run = directed()
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.files.get(COPY)).toBe(DIRECTION)
+  expect(run.out).toEqual([...BUNDLE_FILES, COPY])
+  expect(run.bundle().failed).toEqual([])
+})
+
+Deno.test(`creates direction.md readable by its owner only`, async () => {
+  const run = directed()
+  await runSignals([], run.deps)
+  expect(run.modes.get(COPY)).toBe(0o600)
+})
+
+Deno.test(`names a missing direction file under failed and still exits 0`, async () => {
+  const run = directed(null)
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().failed).toEqual(UNREAD)
+  expect(run.files.get(`.signals/2026-12-02/signals.md`)).toContain(
+    `- direction: the direction file could not be read`,
+  )
+  expect(run.err).toEqual([`failed: direction: the direction file could not be read`])
+  expect(run.files.has(COPY)).toBe(false)
+  expect(run.out).toEqual(BUNDLE_FILES)
+})
+
+Deno.test(`names a direction file it may not read under failed`, async () => {
+  const run = directed()
+  run.deps.files.readText = () => Promise.reject(new Deno.errors.PermissionDenied(`no ${SOURCE}`))
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().failed).toEqual(UNREAD)
+  expect(run.files.has(COPY)).toBe(false)
+})
+
+Deno.test(`names a direction file of only white space as empty and writes no direction.md`, async () => {
+  const run = directed(` \n\t\n`)
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().failed).toEqual([
+    { collector: `direction`, reason: `the direction file is empty` },
+  ])
+  expect(run.files.has(COPY)).toBe(false)
+  expect(run.out).toEqual(BUNDLE_FILES)
+})
+
+Deno.test(`removes an earlier run's direction.md once the setting is unset`, async () => {
+  const run = harness({}, [web])
+  run.files.set(COPY, `yesterday's direction`)
+  await runSignals([], run.deps)
+  expect(run.files.has(COPY)).toBe(false)
+})
+
+Deno.test(`keeps a direction file that sits in the output folder itself`, async () => {
+  const run = harness({ SIGNALS_DIRECTION_FILE: COPY }, [web])
+  run.files.set(COPY, DIRECTION)
+  run.deps.files.readText = (path) => Promise.resolve(run.files.get(path) ?? null)
+  await runSignals([], run.deps)
+  expect(run.files.get(COPY)).toBe(DIRECTION)
+})
+
+Deno.test(`removes an earlier run's direction.md when the direction file is now missing`, async () => {
+  const run = directed(null)
+  run.files.set(COPY, `yesterday's direction`)
+  await runSignals([], run.deps)
+  expect(run.files.has(COPY)).toBe(false)
+})
+
+Deno.test(`writes direction.md and exits 1 when every collector failed`, async () => {
+  const run = directed(DIRECTION, [broken])
+  expect(await runSignals([], run.deps)).toBe(1)
+  expect(run.files.get(COPY)).toBe(DIRECTION)
+})
+
+Deno.test(`a direction file alone is no collector: exit 1 and nothing written`, async () => {
+  const run = directed(DIRECTION, [])
+  expect(await runSignals([], run.deps)).toBe(1)
+  expect(run.files.size).toBe(0)
+  expect(run.dirs).toEqual([])
+  expect(run.out).toEqual([])
+})
+
+Deno.test(`the direction file's path, text and error never reach a printed line or the bundle`, async () => {
+  const readable = directed()
+  const refused = directed()
+  refused.deps.files.readText = () => Promise.reject(new Error(`EACCES ${SOURCE}: ${DIRECTION}`))
+  for (const run of [readable, refused]) {
+    await runSignals([], run.deps)
+    const shown = [...run.out, ...run.err, ...BUNDLE_FILES.map((path) => run.files.get(path))]
+      .join(`\n`)
+    expect(shown).not.toContain(SOURCE)
+    expect(shown).not.toContain(`dentists`)
+    expect(shown).not.toContain(`EACCES`)
+  }
+  expect(readable.files.get(COPY)).toBe(DIRECTION)
 })

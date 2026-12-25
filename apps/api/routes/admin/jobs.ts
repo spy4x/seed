@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { type } from "arktype"
 import { searchEntries } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import {
   ADMIN_JOBS_PAGE_SIZE,
   ADMIN_JOBS_RETRY_ALL_MAX,
@@ -24,6 +25,7 @@ import type {
 import { OUTBOX_RETENTION_DAYS } from "@server/jobs/jobs.ts"
 import { describeRepeat, type JobDefinition, JOBS } from "@server/jobs/registry.ts"
 import type { APIContext } from "../../_types.ts"
+import type { AppDbBase } from "../../services/db-base.ts"
 import type { AdminApiModule } from "./module.ts"
 import { errorResponse } from "../../services/error-response.ts"
 
@@ -38,8 +40,6 @@ export const ADMIN_REPEATING_JOB_NOT_FOUND = `No repeating job has this name.`
 
 /** A job's id in the path: the outbox row's UUID. */
 const jobId = type(`string.uuid`)
-
-const DAY_MS = 86_400_000
 
 /** The Jobs module's reads and actions; each action writes its audit row in one transaction. */
 export interface AdminJobsStore {
@@ -145,7 +145,8 @@ export function createAdminJobsRoutes(dependencies: AdminJobsRouteDependencies):
       cancellable: !job?.cannotCancel,
       about: await about(record),
       keptUntil: record.finishedAt
-        ? new Date(Date.parse(record.finishedAt) + OUTBOX_RETENTION_DAYS * DAY_MS).toISOString()
+        ? new Date(Date.parse(record.finishedAt) + OUTBOX_RETENTION_DAYS * ONE_DAY_IN_MILLISECONDS)
+          .toISOString()
         : null,
     }
   }
@@ -244,6 +245,15 @@ export function createAdminJobsRoutes(dependencies: AdminJobsRouteDependencies):
     .post(`/jobs/:id/cancel`, limit, act(`cancel`))
 }
 
+/** Jobs operations shared by the admin routes and operator MCP. Retry and its audit commit together. */
+export function operatorJobs(db: AppDbBase): Pick<AdminJobsStore, `list` | `retry`> {
+  return {
+    list: (filter, match) => db.adminJobs.list(filter, match),
+    retry: (id, operatorId, requestId) =>
+      db.begin((tx) => tx.adminJobs.retry(id, operatorId, requestId)),
+  }
+}
+
 /** The Jobs module: every job's runs, the repeating jobs, and run again, run now and cancel. */
 export const jobsAdminModule: AdminApiModule = {
   id: `jobs`,
@@ -253,14 +263,12 @@ export const jobsAdminModule: AdminApiModule = {
       languages: catalog.settings.languages,
       // Read at call time: the routes are built before any request, and with no database in tests.
       jobs: {
-        list: (filter, match) => db.adminJobs.list(filter, match),
+        ...operatorJobs(db),
         job: (id) => db.adminJobs.job(id),
         user: (table, aggregateId) => db.adminJobs.user(table, aggregateId),
         group: (groupId) => db.adminJobs.group(groupId),
         photos: (imageIds, languages) => db.adminJobs.photos(imageIds, languages),
         repeating: (kinds) => db.adminJobs.repeating(kinds),
-        retry: (id, operatorId, requestId) =>
-          db.begin((tx) => tx.adminJobs.retry(id, operatorId, requestId)),
         retryAll: (operatorId, requestId, max) =>
           db.begin((tx) => tx.adminJobs.retryAll(operatorId, requestId, max)),
         runNow: (id, operatorId, requestId) =>

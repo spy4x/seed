@@ -143,13 +143,13 @@ function pageProps(
 }
 
 describe("ApiTokenNewScreen", () => {
-  it("is a page titled New API token with a way back to API tokens, never a dialog", async () => {
+  it("is a page titled New API token with a way back to the profile, never a dialog", async () => {
     await mount(<ApiTokenNewScreen {...pageProps([])} />)
 
     expect(find("h1").textContent).toBe("New API token")
     const back = find("[data-e2e=page-back]")
     expect(back.getAttribute("href")).toBe("/profile/api-tokens")
-    expect(back.getAttribute("aria-label")).toBe("Back to API tokens")
+    expect(back.getAttribute("aria-label")).toBe("Back to API tokens and apps")
     expect(count("dialog")).toBe(0)
   })
 
