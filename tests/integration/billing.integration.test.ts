@@ -552,6 +552,7 @@ Deno.test("billing events against Postgres", async (t) => {
           promotionCodes: false,
           tax: false,
           referrals: false,
+          countNotes: () => Promise.resolve(0),
           now: () => T0,
         })
 
@@ -603,6 +604,7 @@ Deno.test("billing events against Postgres", async (t) => {
           promotionCodes: false,
           tax: false,
           referrals: false,
+          countNotes: () => Promise.resolve(0),
           now: () => T0,
         })
 

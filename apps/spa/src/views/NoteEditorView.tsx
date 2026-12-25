@@ -24,7 +24,7 @@ import { personName } from "./note-people.ts"
 import { movedToast } from "./note-toasts.ts"
 import { afterPalette, clickAfterPalette } from "./palette-attach.ts"
 import { copyNoteLink, duplicateNote, offeredNoteActions } from "./note-actions.ts"
-import { type PlanRefusalSources, usePlanRefusals } from "./plan-refusals.ts"
+import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
 import type { NotePageActions } from "./shortcuts.ts"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -55,8 +55,9 @@ function openDownload(url: string, type: string): void {
  * unsaved text, or with a file not uploaded yet, asks first.
  *
  * A plan whose file or storage cap is 0 gets no "Attach files" and no palette command to attach;
- * files already on the note stay listed. One whose note cap is 0 gets no Duplicate. `planSources` is
- * where that plan is read, which tests replace.
+ * files already on the note stay listed. One whose note cap is 0 gets no Duplicate. The create page
+ * of a group at its note cap says so before anything is typed. `planSources` is where that plan is
+ * read, which tests replace.
  */
 export function NoteEditorView(
   { noteId = null, planSources }: { noteId?: string | null; planSources?: PlanRefusalSources },
@@ -123,6 +124,7 @@ export function NoteEditorView(
   const refused = usePlanRefusals(groupId, planSources)
   const canAttach = !refused.attachments
   const newNote = !refused.notes
+  const full = useNoteCapRefusal(creating && writable ? groupId : null, undefined, planSources)
   useEffect(() => {
     noteEditorPageActions.value = offeredNoteActions({
       canWrite: writable,
@@ -226,6 +228,7 @@ export function NoteEditorView(
           else store.draft.value = next
         }}
         errors={{ title: errors.title, form: errors.form ?? listError, plan: errors.plan }}
+        full={full}
         saving={creating ? store.creating.value : store.saving.value}
         onSave={async () => {
           if (creating) {
