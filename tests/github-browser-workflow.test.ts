@@ -1,9 +1,9 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds `.github/workflows/browser.yml`, which runs Seed's pull-request `browser`, `e2e-smoke`,
- * `integration` and `runtimes`, to the steps of those names in `.woodpecker/ci-browser.yml` and
- * `.woodpecker/ci.yml`, those steps to skipping Seed's own pull requests only, and the `browser`
- * job, the check branch protection requires, to failing whenever a job that had to run did not pass.
+ * Holds `.github/workflows/browser.yml`, which runs Seed's pull-request `check`, `lighthouse`,
+ * `browser`, `e2e-smoke`, `integration` and `runtimes`, to the steps of those names in
+ * `.woodpecker/`, those steps to skipping Seed's own pull requests only, and the `browser` job, the
+ * check branch protection requires, to failing whenever a job that had to run did not pass.
  */
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
@@ -47,16 +47,52 @@ const github = parse(source) as {
 }
 const browser = parse(await read(`.woodpecker/ci-browser.yml`)) as Workflow
 const ci = parse(await read(`.woodpecker/ci.yml`)) as Workflow
+const wip = parse(await read(`.woodpecker/wip.yml`)) as Workflow
 
 /** `git` refuses the checkout in a job container, whose user does not own it. */
 const SAFE_DIRECTORY = `git config --global --add safe.directory "$PWD"`
+
+/** `test:runtime` and `test:integration` pick a pull request's test files from these two. */
+const PULL_REQUEST = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
+
+interface Mirror {
+  job: string
+  workflow: Workflow
+  step: string
+  /** The step's Valkey service. A job without one has no services. */
+  valkey?: string
+  /** The plan output that says whether the job runs. A job without one always runs. */
+  output?: string
+  env: Record<string, string>
+  first: string[]
+  /** How many of the step's last commands need one shell, so one GitHub step. */
+  oneShell?: number
+}
 
 /**
  * Each GitHub job, the Woodpecker workflow and step it runs, that step's Valkey and the plan output
  * for it. `env` is what Woodpecker sets itself that a command reads; `first` is what the step gets
  * from elsewhere in its pipeline: the `install` step's node_modules and a checkout it may read.
  */
-const JOBS = [
+const JOBS: Mirror[] = [
+  {
+    job: `check`,
+    // wip.yml's `check` is ci.yml's without the reuse lookup, which asks Woodpecker.
+    workflow: wip,
+    step: `check`,
+    env: PULL_REQUEST,
+    first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
+  },
+  {
+    job: `lighthouse`,
+    workflow: browser,
+    step: `lighthouse`,
+    output: `lighthouse`,
+    env: { CI_PIPELINE_EVENT: `pull_request` },
+    first: [],
+    // The first exports the variable the second reads.
+    oneShell: 2,
+  },
   {
     job: `browser-pages`,
     workflow: browser,
@@ -64,7 +100,7 @@ const JOBS = [
     valkey: `valkey`,
     output: `pages`,
     env: { CI_PIPELINE_EVENT: `pull_request` },
-    first: [] as string[],
+    first: [],
   },
   {
     job: `e2e-smoke`,
@@ -81,8 +117,7 @@ const JOBS = [
     step: `integration`,
     valkey: `valkey`,
     output: `integration`,
-    // `test:integration` picks a pull request's test files from these two.
-    env: { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` },
+    env: PULL_REQUEST,
     first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
   },
   {
@@ -95,6 +130,8 @@ const JOBS = [
     first: [],
   },
 ]
+
+const PLANNED = JOBS.flatMap(({ job, output }) => output ? [{ job, output }] : [])
 
 Deno.test(`only a push to a pull request starts the workflow, which can only read and holds no secret`, () => {
   // No `types`: an `edited` run would replace the finished one in the merge tools.
@@ -125,23 +162,26 @@ Deno.test(`browser needs every other job, runs always, and only the planned jobs
     [`changes`, undefined, undefined],
     ...JOBS.map((
       { job, output },
-    ) => [job, `needs.changes.outputs.${output} == 'true'`, undefined]),
+    ) => [job, output ? `needs.changes.outputs.${output} == 'true'` : undefined, undefined]),
     [`browser`, `always()`, undefined],
   ])
-  for (const { job } of JOBS) expect(github.jobs[job].needs).toBe(`changes`)
+  for (const { job, output } of JOBS) {
+    expect({ job, needs: github.jobs[job].needs })
+      .toEqual({ job, needs: output ? `changes` : undefined })
+  }
 })
 
 Deno.test(`the changes job plans from the merge commit and passes every answer on`, () => {
   const { outputs, steps } = github.jobs.changes
   expect(outputs).toEqual(Object.fromEntries(
-    JOBS.map(({ output }) => [output, `\${{ steps.plan.outputs.${output} }}`]),
+    PLANNED.map(({ output }) => [output, `\${{ steps.plan.outputs.${output} }}`]),
   ))
   expect(steps[0].with?.[`fetch-depth`]).toBe(2)
   expect(steps.find(({ id }) => id === `plan`)?.run).toMatch(/ infra\/scripts\/browser-plan\.ts$/)
 })
 
 Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image, with the same env and services`, () => {
-  for (const { job, workflow, step, valkey, env, first } of JOBS) {
+  for (const { job, workflow, step, valkey, env, first, oneShell } of JOBS) {
     const ours = github.jobs[job]
     const theirs = workflow.steps[step]
     expect(ours[`runs-on`]).toBe(`ubuntu-latest`)
@@ -153,9 +193,14 @@ Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image
       ...first,
       ...theirs.commands!.filter((line) => !line.includes(`Deno.connect`)),
     ].map((line) => line.replaceAll(`$$`, `$`).trim())
+    if (oneShell) commands.push(commands.splice(-oneShell).join(`\n`))
     expect({ job, run: ours.steps.flatMap(({ run }) => run ? [run.trim()] : []) })
       .toEqual({ job, run: commands })
     expect(ours.steps.some(({ env }) => env)).toBe(false)
+    if (!valkey) {
+      expect({ job, services: ours.services }).toEqual({ job, services: undefined })
+      continue
+    }
     expect(Object.keys(ours.services!)).toEqual([`postgres`, valkey])
     expect(ours.services!.postgres.image).toBe(workflow.services.postgres.image)
     expect(ours.services!.postgres.env).toEqual(workflow.services.postgres.environment)
@@ -172,26 +217,42 @@ Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image
   }
 })
 
-Deno.test(`the integration job checks out the history its test selection diffs against`, () => {
-  expect(github.jobs.integration.steps[0].with?.[`fetch-depth`]).toBe(0)
+Deno.test(`check and integration check out the history their test selection diffs against`, () => {
+  for (const job of [`check`, `integration`]) {
+    expect({ job, depth: github.jobs[job].steps[0].with?.[`fetch-depth`] })
+      .toEqual({ job, depth: 0 })
+  }
 })
 
-Deno.test(`Woodpecker leaves integration and runtimes of Seed's own pull requests to GitHub, and nothing else`, () => {
-  const changed = [`apps/api/x.ts`]
-  for (const name of [`integration`, `runtimes`]) {
-    const step = ci.steps[name]
+Deno.test(`Woodpecker leaves the GitHub jobs' steps of Seed's own pull requests to GitHub`, () => {
+  const changed = [`apps/mpa/x.ts`]
+  const skipped = [
+    [ci, `check`],
+    [ci, `integration`],
+    [ci, `runtimes`],
+    [browser, `lighthouse`],
+  ] as const
+  for (const [workflow, name] of skipped) {
+    const step = workflow.steps[name]
     for (const event of [`pull_request`, `pull_request_metadata`]) {
       const ran = (repo?: string) => runsFor(step, event, `main`, changed, repo)
       expect({ name, event, seed: ran(GITHUB_BROWSER_REPO), product: ran() })
         .toEqual({ name, event, seed: false, product: true })
       // A dependency on a step that no longer runs would reject the whole file.
-      expect(() => stages(ci, event, `main`, changed, GITHUB_BROWSER_REPO)).not.toThrow()
+      expect(() => stages(workflow, event, `main`, changed, GITHUB_BROWSER_REPO)).not.toThrow()
     }
     for (const event of [`tag`, `cron`]) {
       expect({ name, event, seed: runsFor(step, event, `main`, changed, GITHUB_BROWSER_REPO) })
         .toEqual({ name, event, seed: true })
     }
   }
+  expect(runsFor(ci.steps.check, `push`, `main`, changed, GITHUB_BROWSER_REPO)).toBe(true)
+})
+
+Deno.test(`a [WIP] pull request of Seed keeps only the secret scan on Woodpecker`, () => {
+  const ran = (repo?: string) => stages(wip, `pull_request`, `main`, [`apps/api/x.ts`], repo).flat()
+  expect(ran(GITHUB_BROWSER_REPO)).toEqual([`secrets`])
+  expect(ran()).toEqual([`install`, `secrets`, `check`])
 })
 
 Deno.test(`browser fails unless the plan succeeded and each job passed or was not needed`, async () => {
@@ -199,6 +260,8 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
   const results = [`success`, `failure`, `cancelled`, `skipped`]
   const needed = [`true`, `false`, ``]
   const all = <T>(value: T) => Object.fromEntries(JOBS.map(({ job }) => [job, value]))
+  /** `check` has no plan output, so no answer lets it be skipped. */
+  const planned = (job: string) => PLANNED.some((entry) => entry.job === job)
   // One job at a time takes every result and plan answer while the others pass.
   const cases = [
     ...results.map((changes) => ({ changes, result: all(`success`), need: all(`true`) })),
@@ -217,7 +280,7 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
     const values: Record<string, string> = { "needs.changes.result": given.changes }
     for (const { job, output } of JOBS) {
       values[`needs.${job}.result`] = given.result[job]
-      values[`needs.changes.outputs.${output}`] = given.need[job]
+      if (output) values[`needs.changes.outputs.${output}`] = given.need[job]
     }
     const env = Object.fromEntries(
       Object.entries(step.env!).map(([name, expression]) => {
@@ -234,7 +297,7 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
     const expected = given.changes === `success` &&
       JOBS.every(({ job }) =>
         given.result[job] === `success` ||
-        (given.result[job] === `skipped` && given.need[job] === `false`)
+        (planned(job) && given.result[job] === `skipped` && given.need[job] === `false`)
       )
     expect({ ...given, success }).toEqual({ ...given, success: expected })
   }))

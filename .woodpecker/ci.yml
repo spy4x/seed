@@ -39,9 +39,9 @@
 # `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
 # start from the base it pushes to the `registry` service, so they form the second stage. A release
 # tag runs none of the images: release.yml builds them.
-# In spy4x/seed itself, a pull request's `integration` and `runtimes` run on GitHub instead
-# (.github/workflows/browser.yml, which reads their `path` lists here). Tags, the nightly run and
-# every product built on Seed run them here.
+# In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
+# (.github/workflows/browser.yml, which reads the last two's `path` lists here). Tags, the nightly
+# run and every product built on Seed run them here, and `check` runs on a push to `main` too.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -97,7 +97,7 @@ variables:
       path:
         exclude: *markdown_only
       # Seed's own pull requests run `integration` on GitHub (.github/workflows/browser.yml), and
-      # `runtimes` too.
+      # `runtimes` and `check` too.
       evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     - event: pull_request_metadata
       path:
@@ -163,7 +163,15 @@ steps:
     # only after every first-stage step ends, `secrets` included.
     # This container starts with an empty Deno cache. The modules `deno task check` needs are
     # downloaded first and retried twice, so one dropped download does not fail the run.
-    depends_on: [install, secrets]
+    # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml).
+    when:
+      - event: [push, tag, cron]
+      - event: [pull_request, pull_request_metadata]
+        evaluate: *not_on_github
+    depends_on:
+      - name: install
+        optional: true
+      - secrets
     commands:
       - |
           if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||

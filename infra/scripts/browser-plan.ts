@@ -1,6 +1,6 @@
 /**
- * Says whether `.github/workflows/browser.yml` runs `browser`, `e2e-smoke`, `integration` and
- * `runtimes` for a pull request, from the files it changes and the `path` lists of those steps in
+ * Says whether `.github/workflows/browser.yml` runs `lighthouse`, `browser`, `e2e-smoke`,
+ * `integration` and `runtimes` for a pull request, from the files it changes and the `path` lists of those steps in
  * `.woodpecker/ci-browser.yml` and `.woodpecker/ci.yml`.
  * Runs on the pull request's merge commit, whose first parent is the base.
  *
@@ -30,6 +30,7 @@ export function plan(browserWorkflow: string, ciWorkflow: string, changed: strin
     return own || pathHolds(condition.path, changed)
   }
   return {
+    lighthouse: needed(browser, `lighthouse`),
     pages: needed(browser, `browser`),
     smoke: needed(browser, `e2e-smoke`),
     integration: needed(ci, `integration`),

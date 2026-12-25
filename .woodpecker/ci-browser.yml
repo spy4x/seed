@@ -10,9 +10,9 @@
 # A pull request whose title starts with `[WIP]` runs wip.yml instead, and neither this workflow
 # nor ci.yml.
 #
-# In spy4x/seed itself, a pull request's `browser` and `e2e-smoke` run on GitHub instead
-# (.github/workflows/browser.yml, which reads their `path` lists here). A product built on Seed runs
-# them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title edit that
+# In spy4x/seed itself, a pull request's `browser`, `lighthouse` and `e2e-smoke` run on GitHub
+# instead (.github/workflows/browser.yml, which reads their `path` lists here). A product built on
+# Seed runs them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title edit that
 # drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on `pull_request` has a
 # twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
 # `ci/woodpecker/pr/ci-browser`, so a commit pushed while the title starts with `[WIP]` cannot
@@ -213,7 +213,9 @@ steps:
     # pushes only, and runs the step when the forge lists no changed file.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
+      # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
       - event: pull_request
+        evaluate: *not_on_github
         path: &lighthouse_paths
           - apps/mpa/**
           - libs/ui/**
@@ -236,6 +238,7 @@ steps:
           - .woodpecker/ci-browser.yml
       - event: pull_request_metadata
         path: *lighthouse_paths
+        evaluate: *not_on_github
       - event: cron
       - event: tag
     commands:
