@@ -1,10 +1,11 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds the number of large source files to a ratchet (docs/ai-first.md, "Files small enough to
- * read whole"). An agent reads a file whole when it can, and a person scrolls less, so a file over
- * `LIMIT` lines is one to split by job. The test stores today's count of such files and fails when
- * the count rises, so no change adds one. It also fails when the count falls, so the change that
- * split a file lowers `LARGE_FILES` and the ratchet stays tight.
+ * Holds the number of large files to a ratchet (docs/ai-first.md, "Files small enough to read
+ * whole"). An agent reads a file whole when it can, and a person scrolls less, so a file over
+ * `LIMIT` lines is one to split by job. Source files and test files are counted apart, so a split
+ * test file makes no room for a large source file. The test stores today's count of each and fails
+ * when a count rises, so no change adds one. It also fails when a count falls, so the change that
+ * split a file lowers `LARGE_SOURCE_FILES` or `LARGE_TEST_FILES` and the ratchet stays tight.
  *
  * Translation catalogs (any `i18n/` folder) are left out: each is one flat list of strings,
  * searched by key rather than read.
@@ -17,7 +18,10 @@ import { fromFileUrl } from "@std/path"
 export const LIMIT = 800
 
 /** Source files over `LIMIT` lines today. Lower it when a change splits one; never raise it. */
-export const LARGE_FILES = 38
+export const LARGE_SOURCE_FILES = 0
+
+/** Test files over `LIMIT` lines today. Lower it when a change splits one; never raise it. */
+export const LARGE_TEST_FILES = 38
 
 const ROOT = fromFileUrl(new URL(`..`, import.meta.url))
 
@@ -26,7 +30,37 @@ export function counted(path: string): boolean {
   return /\.tsx?$/.test(path) && !/(^|\/)i18n\//.test(path)
 }
 
-/** The number of lines in `text`, as `wc -l` counts them for a file that ends in a newline. */
+/** Whether this path is a test by its suffix; a helper or fixture without one is source. */
+export function isTest(path: string): boolean {
+  return /\.test\.tsx?$|^e2e\/.*\.(e2e|mpa|spa)\.tsx?$/.test(path)
+}
+
+/**
+ * Why the files of one kind break its ratchet, or `undefined` when exactly `allowed` of them are
+ * over `LIMIT` lines.
+ */
+export function ratchetFailure(
+  kind: `source` | `test`,
+  files: { path: string; lines: number }[],
+  allowed: number,
+): string | undefined {
+  const found = files
+    .filter(({ path, lines }) => isTest(path) === (kind === `test`) && lines > LIMIT)
+    .sort((a, b) => b.lines - a.lines)
+  if (found.length > allowed) {
+    return `${found.length} ${kind} files are over ${LIMIT} lines, and the ratchet allows ` +
+      `${allowed}. Split the file this change grew or added, by job, until it is under ` +
+      `${LIMIT} lines (docs/ai-first.md, "Files small enough to read whole"). ` +
+      `Files over the limit:\n${found.map((f) => `${f.path} (${f.lines})`).join(`\n`)}`
+  }
+  if (found.length < allowed) {
+    return `${found.length} ${kind} files are over ${LIMIT} lines, fewer than the ${allowed} the ` +
+      `ratchet stores. Lower LARGE_${kind.toUpperCase()}_FILES in tests/file-size.test.ts to ` +
+      `${found.length}, so no later change can add one back.`
+  }
+}
+
+/** The number of lines in `text`,as `wc -l` counts them for a file that ends in a newline. */
 export function lineCount(text: string): number {
   if (text === ``) return 0
   const breaks = text.split(`\n`).length - 1
@@ -46,8 +80,8 @@ async function trackedFiles(): Promise<string[]> {
   return decoder.decode(stdout).split(`\0`).filter(Boolean)
 }
 
-/** `path (lines)` for every counted file over `LIMIT` lines, largest first. */
-async function largeFiles(): Promise<string[]> {
+/** Every counted file with its number of lines. */
+async function countedFiles(): Promise<{ path: string; lines: number }[]> {
   const found: { path: string; lines: number }[] = []
   for (const path of (await trackedFiles()).filter(counted)) {
     let text: string
@@ -58,29 +92,19 @@ async function largeFiles(): Promise<string[]> {
       if (error instanceof Deno.errors.NotFound) continue
       throw error
     }
-    const lines = lineCount(text)
-    if (lines > LIMIT) found.push({ path, lines })
+    found.push({ path, lines: lineCount(text) })
   }
-  return found.sort((a, b) => b.lines - a.lines).map(({ path, lines }) => `${path} (${lines})`)
+  return found
 }
 
 Deno.test(`file size: no change adds a source file over the limit`, async () => {
-  const found = await largeFiles()
-  if (found.length > LARGE_FILES) {
-    throw new Error(
-      `${found.length} source files are over ${LIMIT} lines, and the ratchet allows ` +
-        `${LARGE_FILES}. Split the file this change grew or added, by job, until it is under ` +
-        `${LIMIT} lines (docs/ai-first.md, "Files small enough to read whole"). ` +
-        `Files over the limit:\n${found.join(`\n`)}`,
-    )
-  }
-  if (found.length < LARGE_FILES) {
-    throw new Error(
-      `${found.length} source files are over ${LIMIT} lines, fewer than the ${LARGE_FILES} the ` +
-        `ratchet stores. Lower LARGE_FILES in tests/file-size.test.ts to ${found.length}, so no ` +
-        `later change can add one back.`,
-    )
-  }
+  const failure = ratchetFailure(`source`, await countedFiles(), LARGE_SOURCE_FILES)
+  if (failure) throw new Error(failure)
+})
+
+Deno.test(`file size: no change adds a test file over the limit`, async () => {
+  const failure = ratchetFailure(`test`, await countedFiles(), LARGE_TEST_FILES)
+  if (failure) throw new Error(failure)
 })
 
 Deno.test(`file size: counts TypeScript outside the translation catalogs`, () => {
@@ -90,6 +114,46 @@ Deno.test(`file size: counts TypeScript outside the translation catalogs`, () =>
   expect(counted(`apps/spa/src/i18n/en.ts`)).toBe(false)
   expect(counted(`docs/handoff.md`)).toBe(false)
   expect(counted(`deno.lock`)).toBe(false)
+})
+
+Deno.test(`file size: tells test files from source by their suffix`, () => {
+  expect(isTest(`tests/file-size.test.ts`)).toBe(true)
+  expect(isTest(`libs/ui/notes.test.tsx`)).toBe(true)
+  expect(isTest(`e2e/notes.e2e.ts`)).toBe(true)
+  expect(isTest(`e2e/mpa/mvp.mpa.ts`)).toBe(true)
+  expect(isTest(`e2e/notes.spa.ts`)).toBe(true)
+  expect(isTest(`libs/ui/test.ts`)).toBe(false)
+  expect(isTest(`infra/scripts/test.ts`)).toBe(false)
+  expect(isTest(`e2e/fixtures/app.ts`)).toBe(false)
+  expect(isTest(`tests/server/helper.ts`)).toBe(false)
+  expect(isTest(`apps/mpa/pages.mpa.ts`)).toBe(false)
+})
+
+Deno.test(`file size: a split test file does not make room for a large source file`, () => {
+  // One of two large test files was split and a source file grew: the total is still two.
+  const files = [{ path: `a.test.ts`, lines: 900 }, { path: `b.ts`, lines: 801 }]
+  expect(ratchetFailure(`source`, files, 0)).toContain(
+    `1 source files are over 800 lines, and the ratchet allows 0.`,
+  )
+  expect(ratchetFailure(`source`, files, 0)).toContain(`b.ts (801)`)
+  expect(ratchetFailure(`source`, files, 0)).not.toContain(`a.test.ts`)
+  expect(ratchetFailure(`test`, files, 2)).toContain(`Lower LARGE_TEST_FILES`)
+})
+
+Deno.test(`file size: the ratchet passes at its number and fails on either side`, () => {
+  const files = [{ path: `a.test.ts`, lines: 801 }, { path: `b.test.tsx`, lines: 900 }]
+  expect(ratchetFailure(`test`, files, 2)).toBeUndefined()
+  expect(ratchetFailure(`test`, files, 1)).toContain(
+    `2 test files are over 800 lines, and the ratchet allows 1.`,
+  )
+  expect(ratchetFailure(`test`, files, 1)).toContain(`b.test.tsx (900)\na.test.ts (801)`)
+  expect(ratchetFailure(`test`, files, 3)).toContain(
+    `Lower LARGE_TEST_FILES in tests/file-size.test.ts to 2,`,
+  )
+  expect(ratchetFailure(`source`, [{ path: `b.ts`, lines: 800 }], 1)).toContain(
+    `Lower LARGE_SOURCE_FILES in tests/file-size.test.ts to 0,`,
+  )
+  expect(ratchetFailure(`source`, [{ path: `b.ts`, lines: 800 }], 0)).toBeUndefined()
 })
 
 Deno.test(`file size: counts lines as wc -l does`, () => {
