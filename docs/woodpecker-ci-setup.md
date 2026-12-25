@@ -170,15 +170,17 @@ the host with it.
   `apps/mpa/lighthouse/quick.ts`, one run each (`LIGHTHOUSE_PAGES=quick`), against the same scores.
   Each run first waits for the host's 1-minute load to fall below its thread count
   (`apps/mpa/lighthouse/quiet.ts`), up to 8 minutes for the full run and 3 for the quick one, then
-  measures either way, and every run prints the load when it ends. It starts when `ready` and
-  `browser` have ended, and the e2e steps wait for it, so nothing else of `ci-browser.yml` runs
-  beside it. The nightly run and a tag always run it, and a push to `main` never. A pull request
-  runs it only when it changes a file the website is built from: the `path` list of the step in
-  `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server` members the website
-  imports, the two API files its stand-in blog API serves, `i18n`, the guides in `docs/*.md`, the
-  manifests, `deno.lock` and `ci-browser.yml` itself). A new import of the website from another
-  folder adds that folder to the list. The e2e steps depend on it as optional, so they still run
-  when it is skipped.
+  measures either way, and prints the load at the end and at its highest. When only performance
+  failed and the host was busy during the run, it waits again, up to 8 minutes, and measures the
+  failed pages once more, three runs each; that result decides (`measure.ts`). It starts when
+  `ready` and `browser` have ended, and the e2e steps wait for it, so nothing else of
+  `ci-browser.yml` runs beside it. The nightly run and a tag always run it, and a push to `main`
+  never. A pull request runs it only when it changes a file the website is built from: the `path`
+  list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server`
+  members the website imports, the two API files its stand-in blog API serves, `i18n`, the guides in
+  `docs/*.md`, the manifests, `deno.lock` and `ci-browser.yml` itself). A new import of the website
+  from another folder adds that folder to the list. The e2e steps depend on it as optional, so they
+  still run when it is skipped.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
   the API and the website with kaniko, pushing nothing. A push to `main` always builds them, the
   nightly run and a tag never (`release.yml` builds the images on a tag);
