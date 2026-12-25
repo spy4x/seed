@@ -68,7 +68,7 @@ async function section(
           tokens={[]}
           canCreate
           error={error}
-          revoking={false}
+          revokingId={null}
           onRevoke={() => {}}
           credentials={{
             credentials: [first, second, third],
