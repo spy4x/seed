@@ -244,7 +244,7 @@ export function VideoTranscriptEditor(
               }`}
               data-e2e="admin-blog-video-short-length"
             >
-              {short.bad && <IconExclamationCircle class="mt-0.5 size-4 shrink-0 text-warning" />}
+              {short.bad && <IconExclamationCircle class="h-lh w-4 shrink-0 text-warning" />}
               {short.text}
             </p>
           </div>
@@ -255,7 +255,7 @@ export function VideoTranscriptEditor(
               class="flex items-start gap-1 rounded-sm"
               data-e2e="admin-blog-video-nothing-left"
             >
-              <IconExclamationCircle class="mt-0.5 size-4 shrink-0 text-warning" />
+              <IconExclamationCircle class="h-lh w-4 shrink-0 text-warning" />
               {t.t(`AdminBlogVideo.nothingLeft`)}
             </p>
           )}

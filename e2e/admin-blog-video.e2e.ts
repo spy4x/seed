@@ -59,18 +59,6 @@ const LANGUAGES = ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "ru", "zh-CN"]
 async function requestAndCancelChanges(ops: Page, language: (code: string) => Promise<void>) {
   const part = (name: string) => ops.locator(`[data-e2e=admin-blog-video-${name}]`)
   const row = (name: RegExp) => part("transcript").getByRole("button", { name })
-  const shot = (name: string) =>
-    ops.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true })
-  const shots = async (name: string) => {
-    for (const colorScheme of ["light", "dark"] as const) {
-      await ops.emulateMedia({ colorScheme })
-      for (const width of [360, 390, 1440]) {
-        await ops.setViewportSize({ width, height: 900 })
-        await shot(`${name}-${colorScheme}-${width}`)
-      }
-    }
-    await ops.emulateMedia({ colorScheme: "light" })
-  }
 
   // In every language each button of the footer fits a phone and can be pressed.
   for (const code of LANGUAGES) {
@@ -88,7 +76,6 @@ async function requestAndCancelChanges(ops: Page, language: (code: string) => Pr
     }
     expect(await ops.evaluate(() => document.documentElement.scrollWidth), code)
       .toBeLessThanOrEqual(390)
-    if (code === "ar") await shots("edited-ar")
     await ops.keyboard.press("ArrowUp")
     await ops.keyboard.press("r")
     await expect(part("request")).toHaveCount(0)
@@ -104,7 +91,6 @@ async function requestAndCancelChanges(ops: Page, language: (code: string) => Pr
   await expect(row(/Seek here\./)).toContainText("Short starts")
   await expect(part("changes-count")).toHaveText("2 changes not requested yet")
   await expect(part("approve")).toBeDisabled()
-  await shots("edited-en")
   await expectNoAxeViolations(ops)
   await part("request").click()
   await expect(part("status")).toContainText("Changes requested")
@@ -116,14 +102,12 @@ async function requestAndCancelChanges(ops: Page, language: (code: string) => Pr
   await expect(row(/Drop that\./)).toContainText("Will be restored")
   await expect(row(/Seek here\./)).toContainText("Short starts")
   await expect(part("changes-count")).toHaveText("2 changes requested")
-  await shots("requested-en")
   await expectNoAxeViolations(ops)
 
   // The Short waits too, and leads back to the request.
   await ops.getByRole("tab", { name: /Short/ }).click()
   await expect(part("status")).toContainText("Changes requested")
   await expect(part("approve")).toBeDisabled()
-  await shots("requested-short-en")
   await part("approve-go").click()
   await expect(part("transcript")).toBeVisible()
   await expect(part("status")).toBeFocused()
