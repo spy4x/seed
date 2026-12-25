@@ -14,7 +14,8 @@ export function clock(seconds: number): string {
   return hours ? `${hours}:${two(minutes)}:${two(rest)}` : `${minutes}:${two(rest)}`
 }
 
-const REASONS: Record<PostVideoCutReason, string> = {
+/** Each reason's catalog key. */
+export const REASONS: Record<PostVideoCutReason, string> = {
   silence: `AdminBlogVideo.reasonSilence`,
   filler: `AdminBlogVideo.reasonFiller`,
   retake: `AdminBlogVideo.reasonRetake`,
@@ -22,7 +23,26 @@ const REASONS: Record<PostVideoCutReason, string> = {
 }
 
 /** A row off screen is not laid out: a long review has thousands. The padding holds the ring. */
-const ROW = `p-1 [contain-intrinsic-size:auto_3.25rem] [content-visibility:auto]`
+export const ROW = `p-1 [contain-intrinsic-size:auto_3.25rem] [content-visibility:auto]`
+
+/** Arrows, Home and End move between the list's sentences; at an edge they scroll the box to it. */
+export function moveInList(event: JSX.TargetedKeyboardEvent<HTMLUListElement>): void {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  const box = event.currentTarget
+  const buttons = [...box.querySelectorAll(`button`)]
+  const at = buttons.indexOf(event.target as HTMLButtonElement)
+  const last = buttons.length - 1
+  const to = {
+    ArrowDown: Math.min(at + 1, last),
+    ArrowUp: Math.max(at - 1, 0),
+    Home: 0,
+    End: last,
+  }[event.key]
+  if (to === undefined || at < 0) return
+  event.preventDefault()
+  if (to !== at) buttons[to].focus()
+  else box.scrollTop = event.key === `ArrowDown` || event.key === `End` ? box.scrollHeight : 0
+}
 
 /**
  * What the editor kept and removed of the long video, in recording order, so the operator can check
@@ -41,24 +61,6 @@ export function VideoTranscript(
   /** The row of the sentence focused last: the list's one Tab stop. */
   const [focused, setFocused] = useState(0)
   const stop = rows[focused]?.kept ? focused : rows.findIndex((row) => row.kept)
-  /** Arrows, Home and End move between the kept sentences; at an edge they scroll the box to it. */
-  const move = (event: JSX.TargetedKeyboardEvent<HTMLUListElement>) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-    const box = event.currentTarget
-    const buttons = [...box.querySelectorAll(`button`)]
-    const at = buttons.indexOf(event.target as HTMLButtonElement)
-    const last = buttons.length - 1
-    const to = {
-      ArrowDown: Math.min(at + 1, last),
-      ArrowUp: Math.max(at - 1, 0),
-      Home: 0,
-      End: last,
-    }[event.key]
-    if (to === undefined || at < 0) return
-    event.preventDefault()
-    if (to !== at) buttons[to].focus()
-    else box.scrollTop = event.key === `ArrowDown` || event.key === `End` ? box.scrollHeight : 0
-  }
   return (
     <Section
       title={t.t(`AdminBlogVideo.transcript`)}
@@ -78,7 +80,7 @@ export function VideoTranscript(
             aria-label={t.t(`AdminBlogVideo.transcript`)}
             // With no button in it, the box itself takes focus, so the keyboard can scroll it.
             tabIndex={seeks ? undefined : 0}
-            onKeyDown={move}
+            onKeyDown={moveInList}
           >
             {rows.map((row, index) => {
               const time = (
