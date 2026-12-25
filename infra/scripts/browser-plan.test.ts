@@ -14,7 +14,7 @@ Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file mat
     [`libs/ui/a.tsx`, true, true, true, true],
     [`apps/spa/a.tsx`, true, true, true, false],
     [`docs/capacity.md`, true, false, false, false],
-    [`infra/scripts/close-fds.sh`, false, true, true, true],
+    [`infra/scripts/e2e-local.sh`, false, true, true, true],
     [`infra/backup/backup.sh`, false, false, true, false],
     [`README.md`, false, false, false, false],
   ]

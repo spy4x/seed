@@ -224,14 +224,15 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-net=127.0.0.1`, `--allow-read`, `--allow-run=deno`],
     paths: [`tests/e2e-proxy.test.ts`],
   },
-  // Runs heavy.sh against fake limiters, and run-throwaway.sh and the reclaim of e2e-local.sh
-  // against a fake container engine, in temp dirs.
+  // Runs heavy.sh against fake limiters, and the scripts that reclaim killed runs, with the
+  // reclaim itself, against a fake container engine, in temp dirs.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
     paths: [
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/e2e-local-reclaim.test.ts`,
       `tests/run-throwaway.test.ts`,
+      `tests/reclaim-run-scripts.test.ts`,
     ],
   },
   {
@@ -287,7 +288,8 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [
-      `--allow-read=.woodpecker,infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
+      `--allow-read=.woodpecker,infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,` +
+      `infra/scripts/close-fds.sh,infra/scripts/e2e-local-reclaim.sh,tests`,
       `--allow-write=tests`,
       `--allow-run=bash`,
     ],
