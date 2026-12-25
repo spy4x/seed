@@ -903,6 +903,13 @@ CREATE TABLE backup_status (
     succeeded_at TIMESTAMPTZ NOT NULL
 );
 
+-- #254: the public demo's reset writes one row, for the day's data seed, as its last step; the
+-- worker seeds again unless it exists. See migration 2027_01_29_0002_demo_seeds.sql.
+CREATE TABLE demo_seeds (
+    data_seed INTEGER PRIMARY KEY,
+    seeded_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
 -- #196: one row per billing action an operator asked for, by the idempotency key the page made.
 -- The key is claimed before the provider is called; the audit row is written once (`audited_at`).
 -- See migration 2026_11_16_0001_admin_billing.sql.

@@ -12,7 +12,7 @@ import type { FileSystemPort } from "@spy4x/platform/server"
 import { AppDbBase } from "../../api/services/db-base.ts"
 import type { DemoAdmins } from "./options.ts"
 import { demoDataSeed } from "./reset.ts"
-import { createAdmin, populationMarker, seedDemo } from "./seed.ts"
+import { createAdmin, seedDemo } from "./seed.ts"
 import { seedDemoVideos } from "./videos.ts"
 import { wipeDatabase } from "./wipe.ts"
 
@@ -25,17 +25,16 @@ export interface DemoAccounts {
 }
 
 /**
- * Whether the demo is seeded for the demo's date at `now`: the population's first fake person
- * exists, each administrator `accounts` names is an administrator, and nobody else holds an
- * operator role or higher. Any other operator (an account left by an older seed, or one a visitor
- * promoted) makes the worker wipe and seed again on its next check.
+ * Whether the demo is seeded for the demo's date at `now`: the reset's last step, the `demo_seeds`
+ * row of that date's data seed, exists, each administrator `accounts` names is an administrator,
+ * and nobody else holds an operator role or higher. Any other operator (an account left by an
+ * older seed, or one a visitor promoted) makes the worker wipe and seed again on its next check.
  */
 export async function isDemoSeeded(
   sql: postgres.Sql,
   now = new Date(),
   accounts: DemoAccounts = { privateAdmin: false, publicAdmin: false },
 ): Promise<boolean> {
-  const marker = populationMarker(demoDataSeed(now))
   const admins = [
     ...(accounts.privateAdmin ? [DEV_ADMIN_EMAIL] : []),
     ...(accounts.publicAdmin ? [PUBLIC_DEMO_ADMIN.email] : []),
@@ -45,7 +44,7 @@ export async function isDemoSeeded(
   const rows = await sql`
     SELECT
       EXISTS (
-        SELECT 1 FROM auth_keys WHERE method = ${PASSWORD_METHOD} AND subject = ${marker}
+        SELECT 1 FROM demo_seeds WHERE data_seed = ${demoDataSeed(now)}
       ) AS "seeded",
       EXISTS (
         SELECT 1 FROM users u WHERE u.role >= ${ADMIN_MIN_ROLE} AND NOT EXISTS (
@@ -88,10 +87,10 @@ export async function mayWipeForDemo(sql: postgres.Sql): Promise<boolean> {
  * is created first, and the owner's private one when its password is set, each hashed with the
  * API's pepper so it signs in; the seed adds no operator history or backup for them, so the admin
  * panel shows the demo as it is. The wipe empties the outbox too, so
- * the nightly cleanup is scheduled again. A failure part-way is tried again on the next check. A
- * worker that restarts in between finds the population and keeps the half-seeded demo until the
- * next midnight, unless an administrator is missing. With `notes` off (`NOTES=false`), the seed
- * writes no notes, tags or attachments; on by default.
+ * the nightly cleanup is scheduled again. A failure part-way is tried again on the next check. The
+ * last step writes the `demo_seeds` row of the date's data seed, so a worker that restarts in
+ * between finds no row and seeds again at once ({@link isDemoSeeded}). With `notes` off
+ * (`NOTES=false`), the seed writes no notes, tags or attachments; on by default.
  */
 export async function resetDemo(
   sql: postgres.Sql,
@@ -135,4 +134,5 @@ export async function resetDemo(
   await startRepeatingJobs(sql, now)
   // The wipe keeps the blog but empties the job table: scheduled posts get their jobs back.
   await queueDueBlogJobs(sql)
+  await sql`INSERT INTO demo_seeds (data_seed) VALUES (${demoDataSeed(now)}) ON CONFLICT DO NOTHING`
 }
