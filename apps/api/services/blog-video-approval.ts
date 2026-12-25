@@ -3,6 +3,7 @@ import {
   type BlogChannelKind,
   BlogVideoError,
   parsePostVideoApprove,
+  parsePostVideoChanges,
   parsePostVideoDraftEdit,
   type PostVideoAsset,
   type PostVideoDetail,
@@ -54,8 +55,8 @@ export interface BlogVideoApprovalOptions {
 
 /**
  * The operator's side of a post's video (docs/blog.md, "Approval"): read the cuts and their sends,
- * edit a draft, approve the cut the operator watched, and withdraw an approval before any channel
- * sent it. Each write runs in one transaction with its audit row.
+ * edit a draft, request changes to it, approve the cut the operator watched, and withdraw an
+ * approval before any channel sent it. Each write runs in one transaction with its audit row.
  */
 export interface BlogVideoApproval {
   /** The post's cuts with their text and sends. Throws `POST_NOT_FOUND`. */
@@ -83,12 +84,30 @@ export interface BlogVideoApproval {
   ): Promise<{ video: PostVideoDetail }>
   /**
    * Approves the draft at `{ cutVersion, publishAt? }` and queues its sends. Throws
-   * `INVALID_REQUEST`, `VIDEO_NOT_FOUND`, `VIDEO_NOT_DRAFT` or `VIDEO_CUT_CHANGED`.
+   * `INVALID_REQUEST`, `VIDEO_NOT_FOUND`, `VIDEO_NOT_DRAFT`, `VIDEO_CUT_CHANGED` or
+   * `VIDEO_CHANGES_REQUESTED`.
    */
   approve(
     postId: string,
     kind: PostVideoKind,
     body: unknown,
+    actor: BlogActor,
+  ): Promise<{ video: PostVideoDetail }>
+  /**
+   * Keeps `{ cutVersion, cuts, short }` on the draft as the edit list its next cut is made from.
+   * Throws `INVALID_REQUEST` (also for a list `video:cut` would refuse), `VIDEO_NOT_FOUND`,
+   * `VIDEO_NOT_DRAFT`, `VIDEO_CUT_CHANGED` or `VIDEO_NO_REVIEW`.
+   */
+  requestChanges(
+    postId: string,
+    kind: PostVideoKind,
+    body: unknown,
+    actor: BlogActor,
+  ): Promise<{ video: PostVideoDetail }>
+  /** Drops the requested change, when there is one. Throws `VIDEO_NOT_FOUND`. */
+  cancelChanges(
+    postId: string,
+    kind: PostVideoKind,
     actor: BlogActor,
   ): Promise<{ video: PostVideoDetail }>
   /**
@@ -119,6 +138,7 @@ const MESSAGES: Record<VideoRefusal, string> = {
   VIDEO_NOT_FOUND: `This post has no video of that kind`,
   VIDEO_NOT_DRAFT: `The video is approved or published: withdraw it first`,
   VIDEO_CUT_CHANGED: `A new cut arrived since this one was watched`,
+  VIDEO_CHANGES_REQUESTED: `Changes are requested: send a new cut or cancel the request first`,
   VIDEO_NOT_APPROVED: `The video is a draft: there is no approval to withdraw`,
   VIDEO_ALREADY_SENT: `A channel already sent this video`,
 }
@@ -182,6 +202,17 @@ export function createBlogVideoApproval(
           tx.postVideoSends.approve(postId, kind, approval, channelKinds[kind], actor)
         ),
       )
+    },
+
+    async requestChanges(postId, kind, body, actor) {
+      const changes = parsePostVideoChanges(body)
+      return answer(
+        await db.begin((tx) => tx.postVideoSends.requestChanges(postId, kind, changes, actor)),
+      )
+    },
+
+    async cancelChanges(postId, kind, actor) {
+      return answer(await db.begin((tx) => tx.postVideoSends.cancelChanges(postId, kind, actor)))
     },
 
     async withdraw(postId, kind, actor) {

@@ -1,8 +1,9 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import type { RunCommandResult } from "@spy4x/platform/server/run-command"
-import { parsePostVideoReview } from "@domain/blog"
+import { buildPostVideoEditList, parsePostVideoReview } from "@domain/blog"
 import { type CutOptions, defaultModel, type Files, type Ports, videoCut } from "./video-cut.ts"
+import { validateEditList } from "./video-cut-edit.ts"
 
 /**
  * The steps of `videoCut` against an in-memory folder and fake tools: which tool runs when, what
@@ -208,7 +209,15 @@ Deno.test("review.json holds the words, the keeps, every cut with its reason, th
   expect(review.keeps.length).toBeGreaterThan(1)
   expect(review.titles.length).toBeGreaterThan(0)
   // The server accepts what the script writes.
-  expect(parsePostVideoReview({ cutVersion: 1, review }).review).toEqual(review)
+  const sent = parsePostVideoReview({ cutVersion: 1, review }).review
+  expect(sent).toEqual(review)
+  // And `video:cut` takes the list the server makes from it for a requested change.
+  const list = buildPostVideoEditList(sent, {
+    cutVersion: 1,
+    cuts: [{ start: 70, end: 71, reason: `retake`, note: `Said twice` }],
+    short: { start: 30, end: 65 },
+  })
+  expect(validateEditList(list, sent.recordingSeconds)).toEqual(list)
 })
 
 Deno.test("a rerun reuses the transcript, the energy and the edit list and renders again", async () => {

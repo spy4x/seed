@@ -260,12 +260,16 @@ export default {
     "Jemand anderes hat das geändert. Lade die Seite neu, um die Änderungen zu sehen.",
   "Reason.VIDEO_ALREADY_SENT":
     "Ein Kanal hat dieses Video schon gesendet, deshalb lässt es sich nicht zurückziehen.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Für das Video dieses Beitrags sind Änderungen angefordert. Lade eine neue Fassung hoch oder brich die Anforderung ab und gib es dann frei.",
   "Reason.VIDEO_CUT_CHANGED":
     "Seit du diese Fassung angesehen hast, ist eine neue gekommen. Sieh dir die neue an und gib sie dann frei.",
   "Reason.VIDEO_NOT_APPROVED":
     "Dieses Video ist ein Entwurf, es gibt also keine Freigabe zum Zurückziehen.",
   "Reason.VIDEO_NOT_DRAFT":
     "Dieses Video ist freigegeben oder veröffentlicht. Lade eine neue Fassung hoch, um den Text zu ändern.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Zu dieser Fassung gibt es keine Schnittübersicht, deshalb lassen sich ihre Schnitte hier nicht ändern. Sende das Video noch einmal mit der Übersicht.",
   "Reason.VIDEO_NOT_FOUND": "Dieser Beitrag hat noch kein Video dieser Art. Lade zuerst eins hoch.",
   "Reason.expired": "Dieser Link ist abgelaufen.",
   "Reason.invalid": "Dieser Link ist ungültig.",

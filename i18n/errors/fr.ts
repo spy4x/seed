@@ -262,12 +262,16 @@ export default {
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
   "Reason.VIDEO_ALREADY_SENT":
     "Un canal a déjà envoyé cette vidéo, elle ne peut donc plus être retirée.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Des modifications de la vidéo de cet article sont demandées. Envoyez une nouvelle version ou annulez la demande, puis approuvez.",
   "Reason.VIDEO_CUT_CHANGED":
     "Une nouvelle version est arrivée depuis que vous avez regardé celle-ci. Regardez la nouvelle, puis approuvez-la.",
   "Reason.VIDEO_NOT_APPROVED":
     "Cette vidéo est un brouillon, il n’y a donc pas d’approbation à retirer.",
   "Reason.VIDEO_NOT_DRAFT":
     "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Cette version n’a pas de relecture, ses coupes ne peuvent donc pas être modifiées ici. Renvoyez la vidéo avec sa relecture.",
   "Reason.VIDEO_NOT_FOUND":
     "Cet article n’a pas encore de vidéo de ce type. Envoyez-en une d’abord.",
   "Reason.expired": "Ce lien a expiré.",

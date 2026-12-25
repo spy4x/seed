@@ -240,11 +240,15 @@ export default {
   "Reason.VERSION_CONFLICT":
     "ほかの人がこの内容を変更しました。再読み込みすると変更内容を確認できます。",
   "Reason.VIDEO_ALREADY_SENT": "すでにチャンネルがこの動画を送信したため、取り下げできません。",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "この投稿の動画には変更が依頼されています。新しい版を送るか依頼を取り消してから、承認してください。",
   "Reason.VIDEO_CUT_CHANGED":
     "この版を見た後に新しい版が届きました。新しい版を見てから承認してください。",
   "Reason.VIDEO_NOT_APPROVED": "この動画は下書きなので、取り下げる承認がありません。",
   "Reason.VIDEO_NOT_DRAFT":
     "この動画は承認済みか公開済みです。テキストを変えるには新しい版をアップロードしてください。",
+  "Reason.VIDEO_NO_REVIEW":
+    "この版にはレビュー情報がないため、ここでカットを変更できません。レビュー情報を付けて動画を送り直してください。",
   "Reason.VIDEO_NOT_FOUND":
     "この投稿にはまだこの種類の動画がありません。先にアップロードしてください。",
   "Reason.expired": "このリンクは期限切れです。",

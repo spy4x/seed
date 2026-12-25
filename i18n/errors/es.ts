@@ -248,11 +248,15 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Esta cuenta no está activa.",
   "Reason.VERSION_CONFLICT": "Otra persona cambió esto. Recarga para ver sus cambios.",
   "Reason.VIDEO_ALREADY_SENT": "Un canal ya envió este video, así que no se puede retirar.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Hay cambios solicitados para el video de esta publicación. Envía una versión nueva o cancela la solicitud y luego aprueba.",
   "Reason.VIDEO_CUT_CHANGED":
     "Llegó una versión nueva después de que viste esta. Mira la nueva y luego apruébala.",
   "Reason.VIDEO_NOT_APPROVED": "Este video es un borrador, así que no hay aprobación que retirar.",
   "Reason.VIDEO_NOT_DRAFT":
     "Este video ya está aprobado o publicado. Sube una nueva versión para cambiar su texto.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Esta versión no tiene revisión, así que sus cortes no se pueden cambiar aquí. Envía el video de nuevo con su revisión.",
   "Reason.VIDEO_NOT_FOUND":
     "Esta publicación aún no tiene un video de este tipo. Sube uno primero.",
   "Reason.expired": "Este enlace caducó.",
