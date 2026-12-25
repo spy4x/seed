@@ -12,9 +12,9 @@
 #
 # In spy4x/seed itself, a pull request's `browser`, `lighthouse` and `e2e-smoke` run on GitHub
 # instead (.github/workflows/browser.yml, which reads their `path` lists here). A product built on
-# Seed runs them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title edit that
-# drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on `pull_request` has a
-# twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
+# Seed runs them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title
+# edit that drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on
+# `pull_request` has a twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
 # `ci/woodpecker/pr/ci-browser`, so a commit pushed while the title starts with `[WIP]` cannot
 # merge.
 #
