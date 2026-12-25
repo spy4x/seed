@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from "hono"
 import type postgres from "postgres"
+import type { Logger } from "@spy4x/platform/universal/logger"
 import {
   BLOG_TOPIC_MAX_LENGTH,
   blogSlugProblem,
@@ -88,13 +89,13 @@ export function createPublicBlogRoute(reads: PublicBlogReads, limit?: Middleware
 }
 
 /** The reads over the app's database; the feed keeps its last render while no post in it changed. */
-export function createPublicBlogReads(sql: postgres.Sql): PublicBlogReads {
+export function createPublicBlogReads(sql: postgres.Sql, log?: Logger): PublicBlogReads {
   const feed = createPublicFeed(sql)
   const comments = new PostgresBlogComments(sql)
   return {
     comments: (slug) => comments.listApproved(slug),
     list: (topic) => listPublicPosts(sql, topic),
-    get: (slug) => readPublicPost(sql, slug),
+    get: (slug) => readPublicPost(sql, slug, log),
     moved: (slug) => readMovedPost(sql, slug),
     topics: () => listPublicTopics(sql),
     feed,

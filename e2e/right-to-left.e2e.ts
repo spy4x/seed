@@ -1,4 +1,4 @@
-import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwright/test"
+import type { APIRequestContext, Browser, BrowserContext, Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -48,19 +48,48 @@ async function arabicDevice(browser: Browser): Promise<BrowserContext> {
 }
 
 /**
- * The page as it is: its rail flush with the window's right edge at 1440 px, no sideways scroll at
- * 390 px, where a tab bar takes the rail's place, and `<html lang="ar" dir="rtl">`.
+ * Where the text of `target` ends against the right edge of the page's content: the gap to the
+ * content's inner right edge (its box minus its padding) and the text's right edge less the
+ * content's middle. In a mirrored page the gap is small and the second number is positive.
  */
-async function expectMirrored(page: Page): Promise<void> {
+async function startEdge(content: Locator, target: Locator): Promise<[number, number]> {
+  const handle = await target.elementHandle()
+  if (!handle) throw new Error("The page drew no element to measure.")
+  return await content.evaluate((root, el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const text = range.getBoundingClientRect()
+    const box = root.getBoundingClientRect()
+    const innerRight = box.right - parseFloat(getComputedStyle(root).paddingRight)
+    return [innerRight - text.right, text.right - (box.left + box.width / 2)]
+  }, handle)
+}
+
+/**
+ * The page as it is, once its list has loaded: its rail flush with the window's right edge at
+ * 1440 px, the text of its title (and of each of `rows`) against the content's right edge, no
+ * sideways scroll at 390 px, where a tab bar takes the rail's place, and
+ * `<html lang="ar" dir="rtl">`.
+ */
+async function expectMirrored(page: Page, rows: Locator[] = []): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
   const rail = page.locator("[data-e2e=rail-shell-column]")
   const content = page.locator("[data-e2e=app-shell-content]")
   await expect(rail).toBeVisible()
+  await expect(page.locator("[data-e2e=list-loading]")).toHaveCount(0)
+  for (const row of rows) await expect(row).toBeVisible()
   const [railBox, contentBox] = await Promise.all([rail.boundingBox(), content.boundingBox()])
   if (!railBox || !contentBox) throw new Error("The shell drew no rail or no page.")
   const width = await page.evaluate(() => document.documentElement.clientWidth)
   expect(Math.abs(railBox.x + railBox.width - width)).toBeLessThanOrEqual(1)
   expect(contentBox.x + contentBox.width).toBeLessThanOrEqual(railBox.x + 1)
+  const title = content.getByRole("heading", { level: 1 })
+  for (const target of [title, ...rows]) {
+    const [gap, pastMiddle] = await startEdge(content, target.first())
+    // Within a card's padding of the start edge, and in the right half of the page.
+    expect(gap).toBeLessThanOrEqual(64)
+    expect(pastMiddle).toBeGreaterThan(0)
+  }
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator("[data-e2e=rail-shell-tabbar]")).toBeVisible()
@@ -81,8 +110,16 @@ test.describe("right-to-left layouts", () => {
       const page = await device.newPage()
       await page.setViewportSize({ width: 1440, height: 900 })
       await signIn(page, email, password)
+      const selected = await page.request.get(`${appBase}/api/groups/selected`)
+      const { groupId } = await selected.json() as { groupId: string | null }
+      expect(groupId, "sign-up selects a group").not.toBeNull()
+      const note = await page.request.post(`${appBase}/api/groups/${groupId}/notes`, {
+        headers,
+        data: { id: uuidV7(), title: "ملاحظة اختبار الاتجاه", body: "" },
+      })
+      expect(note.status(), await note.text()).toBe(201)
       await page.goto(`${appBase}/notes`)
-      await expectMirrored(page)
+      await expectMirrored(page, [page.locator("[data-e2e=note-item-title]").first()])
     } finally {
       await device.close()
       await cleanup(request, email)

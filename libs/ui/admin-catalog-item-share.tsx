@@ -1,7 +1,8 @@
 import type { JSX } from "preact"
-import { IconCopy } from "@spy4x/preact-icons"
+import { IconCopy, IconSparkle } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card, CardBody, CardHeader } from "@spy4x/preact-ui/card"
+import { Textarea } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import type { WebsiteItemStatsResponse } from "@domain/identity"
 import { ADMIN_CATALOG_PATHS } from "./admin-catalog.tsx"
@@ -93,13 +94,15 @@ export function ShareLinks(
                     ? state.stats.sources.find(({ slug }) => slug === source.slug) ??
                       { visits: 0, orderClicks: 0 }
                     : null
+                  const writing = state.writing === source.id
+                  const text = state.posts ? state.texts[source.id] : undefined
                   return (
                     <li
                       key={source.id}
-                      class="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6"
+                      class="flex min-h-14 flex-wrap items-center gap-3 px-4 py-3 sm:px-6"
                       data-e2e="catalog-item-link"
                     >
-                      <div class="flex min-w-0 flex-1 flex-col gap-1">
+                      <div class="flex min-w-48 flex-1 flex-col gap-1">
                         <bdi class="font-medium wrap-anywhere" translate={false}>{source.name}</bdi>
                         <span
                           class={`text-sm text-muted ${
@@ -119,20 +122,63 @@ export function ShareLinks(
                           </span>
                         )}
                       </div>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 shrink-0 sm:min-h-9"
-                        aria-label={t.t(`AdminCatalogItem.copyLinkFor`, { name: source.name })}
-                        busy={copying}
-                        busyLabel={t.t(`AdminCatalogItem.copying`)}
-                        disabled={state.copying !== null && !copying}
-                        onClick={() => state.onCopy(source.id)}
-                        data-e2e="catalog-item-link-copy"
-                      >
-                        <IconCopy class="size-4" aria-hidden="true" />
-                        {t.t(`AdminCatalogItem.copyLink`)}
-                      </Button>
+                      <div class="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          class="min-h-11 shrink-0 sm:min-h-9"
+                          aria-label={t.t(`AdminCatalogItem.copyLinkFor`, { name: source.name })}
+                          busy={copying}
+                          busyLabel={t.t(`AdminCatalogItem.copying`)}
+                          disabled={state.copying !== null && !copying}
+                          onClick={() => state.onCopy(source.id)}
+                          data-e2e="catalog-item-link-copy"
+                        >
+                          <IconCopy class="size-4" aria-hidden="true" />
+                          {t.t(`AdminCatalogItem.copyLink`)}
+                        </Button>
+                        {state.posts && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            class="min-h-11 shrink-0 sm:min-h-9"
+                            aria-label={t.t(`AdminCatalogItem.writePostFor`, {
+                              name: source.name,
+                            })}
+                            busy={writing}
+                            busyLabel={t.t(`AdminCatalogItem.writing`)}
+                            disabled={state.writing !== null && !writing}
+                            onClick={() => state.onWrite(source.id)}
+                            data-e2e="catalog-item-link-write"
+                          >
+                            <IconSparkle class="size-4" aria-hidden="true" />
+                            {t.t(`AdminCatalogItem.writePost`)}
+                          </Button>
+                        )}
+                      </div>
+                      {text !== undefined && (
+                        <div class="flex w-full flex-col items-start gap-2">
+                          <Textarea
+                            readOnly
+                            dir="auto"
+                            rows={6}
+                            class="w-full"
+                            aria-label={t.t(`AdminCatalogItem.postFor`, { name: source.name })}
+                            value={text}
+                            data-e2e="catalog-item-post"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 sm:min-h-9"
+                            onClick={() => state.onCopyText(source.id)}
+                            data-e2e="catalog-item-post-copy"
+                          >
+                            <IconCopy class="size-4" aria-hidden="true" />
+                            {t.t(`AdminCatalogItem.copyText`)}
+                          </Button>
+                        </div>
+                      )}
                     </li>
                   )
                 })}

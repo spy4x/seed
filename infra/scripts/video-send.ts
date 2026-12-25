@@ -3,8 +3,9 @@
  * `deno task video:send <slug> [folder]`: sends the cut `deno task video:cut` wrote to the blog post
  * at `<slug>` as a draft (docs/video.md, "Sending the cut"). The long video and the Short go up in
  * parts through the upload routes (`apps/api/routes/admin/blog-videos.ts`), straight to the file
- * store; then the long video's title, description and chapters, and its `review.json`. It never
- * approves or publishes.
+ * store; then the long video's title, description and chapters, its `review.json`, its `long.srt`
+ * as WebVTT captions (a draft only) and its six thumbnail candidates `thumb-<n>[-text].jpg`, which
+ * any status takes. A missing one of these is logged and skipped. It never approves or publishes.
  *
  * A rerun resumes: it asks the server for the upload this token left open and sends only the
  * missing parts, and skips a file the server already holds as the current cut (same size and
@@ -29,6 +30,32 @@ const URL_MARGIN_SECONDS = 30
 const REVIEW_FILE = `review.json`
 /** The server's cap on a review's body (`BLOG_VIDEO_REVIEW_BODY_MAX_BYTES`): 4 MiB. */
 const REVIEW_MAX_BYTES = 4 * 1024 * 1024
+
+/** The long cut's captions as `video:cut` writes them, and the server's cap on the WebVTT (1 MiB). */
+const CAPTIONS_FILE = `long.srt`
+const CAPTIONS_MAX_BYTES = 1024 * 1024
+/** The candidates `video:cut` writes as `<name>.jpg` (`POST_VIDEO_THUMBNAIL_CANDIDATES`), and the cap. */
+const THUMBNAIL_CANDIDATES = [
+  `thumb-1`,
+  `thumb-2`,
+  `thumb-3`,
+  `thumb-1-text`,
+  `thumb-2-text`,
+  `thumb-3-text`,
+] as const
+const THUMBNAIL_MAX_BYTES = 2_000_000
+
+/**
+ * SubRip text as WebVTT: the `WEBVTT` header and a blank line first, a comma before the
+ * milliseconds of each timing line made a point, line ends made `\n` and a leading byte order mark
+ * dropped. Cue numbers stay: WebVTT takes them as cue identifiers.
+ */
+export function srtToVtt(text: string): string {
+  const body = text.replace(/^\uFEFF/, ``).replace(/\r\n?/g, `\n`).trim().split(`\n`)
+    .map((line) => line.includes(` --> `) ? line.replace(/(\d),(\d{3})/g, `$1.$2`) : line)
+    .join(`\n`).trim()
+  return body ? `WEBVTT\n\n${body}\n` : `WEBVTT\n\n`
+}
 
 /** The two files of a cut and the kind each is sent as. */
 const FILES = [
@@ -136,7 +163,10 @@ export function chaptersOf(description: string): Chapter[] {
     const match = line.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})\s+(.+)$/)
     if (!match) continue
     const [, h, m, s, title] = match
-    chapters.push({ start: Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s), title: title.trim() })
+    chapters.push({
+      start: Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s),
+      title: title.trim(),
+    })
   }
   return chapters
 }
@@ -229,6 +259,52 @@ export async function videoSend(
     await api(`PUT`, `${videos}/video/review`, { cutVersion: longCutVersion, review })
     ports.log(`video: wrote the review of cut ${longCutVersion}.`)
   }
+
+  // The captions change what goes out, so only a draft takes them.
+  const cut = `?cutVersion=${longCutVersion}`
+  const captionsPath = join(folder, CAPTIONS_FILE)
+  if (!longIsDraft) {
+    ports.log(`video: the cut is approved or published; its captions are left as they are.`)
+  } else {
+    const captionsSize = await ports.files.size(captionsPath)
+    if (captionsSize === null) {
+      ports.log(`video: no ${CAPTIONS_FILE} in ${folder}; the captions are not sent.`)
+    } else {
+      if (captionsSize > CAPTIONS_MAX_BYTES) {
+        throw new SendError(
+          `${captionsPath} is ${captionsSize} bytes, over the ${CAPTIONS_MAX_BYTES} the server takes: run deno task video:cut again.`,
+        )
+      }
+      const vtt = srtToVtt((await ports.files.readText(captionsPath)) ?? ``)
+      await api(
+        `PUT`,
+        `${videos}/video/cut-captions${cut}`,
+        new RawBody(new TextEncoder().encode(vtt), `text/vtt`),
+      )
+      ports.log(`video: wrote the captions of cut ${longCutVersion}.`)
+    }
+  }
+
+  // Candidates describe the cut and change nothing that goes out: any status takes them.
+  for (const name of THUMBNAIL_CANDIDATES) {
+    const path = join(folder, `${name}.jpg`)
+    const size = await ports.files.size(path)
+    if (size === null) {
+      ports.log(`video: no ${name}.jpg in ${folder}; that candidate is not sent.`)
+      continue
+    }
+    if (size > THUMBNAIL_MAX_BYTES) {
+      throw new SendError(
+        `${path} is ${size} bytes, over the ${THUMBNAIL_MAX_BYTES} the server takes: run deno task video:cut again.`,
+      )
+    }
+    await api(
+      `PUT`,
+      `${videos}/video/thumbnail-candidates/${name}${cut}`,
+      new RawBody(await ports.files.read(path, 0, size), `image/jpeg`),
+    )
+    ports.log(`video: wrote the thumbnail candidate ${name}.`)
+  }
   return `${settings.adminUrl}/blog/${state.postId}`
 }
 
@@ -292,18 +368,29 @@ async function sendFile(
     .video
 }
 
+/** A file sent as the raw body of a call, with its type. */
+class RawBody {
+  constructor(readonly bytes: Uint8Array<ArrayBuffer>, readonly contentType: string) {}
+}
+
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>
 
-/** A JSON call to the upload routes with the token; a refusal throws a {@link SendError}. */
+/**
+ * A call to the upload routes with the token, its body JSON or a {@link RawBody}; a refusal throws
+ * a {@link SendError}.
+ */
 function apiOf({ adminUrl, token }: SendSettings, ports: SendPorts): Api {
   return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const raw = body instanceof RawBody
     const response = await ports.fetch(`${adminUrl}/api/admin/blog${path}`, {
       method,
       headers: {
         authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { "content-type": `application/json` }),
+        ...(body === undefined
+          ? {}
+          : { "content-type": raw ? body.contentType : `application/json` }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ? body.bytes : body === undefined ? undefined : JSON.stringify(body),
     })
     const text = await response.text()
     if (response.ok) return (text ? JSON.parse(text) : null) as T
@@ -325,7 +412,9 @@ function apiOf({ adminUrl, token }: SendSettings, ports: SendPorts): Api {
       )
     }
     throw new SendError(
-      `${method} ${path} answered ${response.status}: ${error.message ?? (text.slice(0, 200) || response.statusText)}`,
+      `${method} ${path} answered ${response.status}: ${
+        error.message ?? (text.slice(0, 200) || response.statusText)
+      }`,
       error.reason,
     )
   }

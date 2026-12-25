@@ -38,6 +38,7 @@ import {
   FilesOffError,
   type FileStore,
 } from "@server/files/files.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** The group's plan, as the attachment handlers need it. */
 export interface AttachmentPlans {
@@ -311,6 +312,21 @@ export interface AttachmentOperationKind {
   name: string
   prefix: string
   recordField: string
+}
+
+/** {@link createAttachmentOperations} with each request dispatched on its bus. */
+export function attachmentOperationsOnBuses(
+  kinds: readonly AttachmentOperationKind[],
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createAttachmentOperations(kinds, {
+    sign: (command) => commandBus.execute(command),
+    confirm: (command) => commandBus.execute(command),
+    cancel: (command) => commandBus.execute(command),
+    remove: (command) => commandBus.execute(command),
+    list: (query) => queryBus.execute(query),
+    download: (query) => queryBus.execute(query),
+  })
 }
 
 /**

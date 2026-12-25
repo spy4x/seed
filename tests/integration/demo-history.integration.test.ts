@@ -43,6 +43,7 @@ import {
   fakeFiles,
   NOW,
   OPTIONS,
+  populatedOnce,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
@@ -51,10 +52,11 @@ import {
 
 /** The public demo's history, audit order, billing and notes switch (docs/demo.md), against a real Postgres. */
 
-Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+const withDemo = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, OPTIONS))
+const withDevelopment = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS))
 
+Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
+  await withDemo(async (sql) => {
     await t.step(
       "the seed spreads sign-ups and activity over the dashboard's 30 days",
       async () => {
@@ -90,6 +92,12 @@ Deno.test("the demo seed's history fills the admin panel's screens", async (t) =
           25,
         )
         expect(cancelled.total).toBe(1)
+        // The dashboard's Retention section shows a group that started paying this week and the
+        // cancelled one.
+        const groups = (await readAdminStats(sql, NOW)).groupActivity!
+        expect(groups.paying).toBe(7)
+        expect(groups.newPaying.current).toBe(1)
+        expect(groups.cancelled.current).toBe(1)
         // Every provider id is marked as fake.
         const ids = await sql<{ id: string }[]>`
         SELECT provider_subscription_id AS id FROM subscriptions
@@ -155,7 +163,7 @@ async function outOfOrder(
 }
 
 Deno.test("the seeds' audit rows are never after now and have ids in the order of their times", async () => {
-  // A Friday that passed, and the Tuesday that dated a GitHub link 50 minutes after now (#469).
+  // A Friday that passed, and the Tuesday that dated a GitHub link 50 minutes after now.
   for (const now of [new Date("2026-10-23T12:00:00Z"), new Date("2026-10-27T18:25:59Z")]) {
     await withSchema(async (sql) => {
       await seedDemo(new AppDbBase({ sql }), sql, { ...DEV_OPTIONS, now })
@@ -176,8 +184,7 @@ Deno.test("the seeds' audit rows are never after now and have ids in the order o
 })
 
 Deno.test("the development billing provider tells the seeded customers' payments", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+  await withDevelopment(async (sql) => {
     const payments = postgresFakePayments(sql)
     const subscriptions = await sql<{
       id: string
@@ -218,9 +225,7 @@ Deno.test("the development billing provider tells the seeded customers' payments
 })
 
 Deno.test("the development seed adds the operator's refund, blocks and a recent backup", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
-
+  await withDevelopment(async (sql) => {
     const [{ groupId }] = await sql<{ groupId: string }[]>`
       SELECT substring(a.identifier from 'group:([^ ]+)') AS group_id
       FROM auth_audits a WHERE a.event_type = ${BILLING_AUDIT_EVENTS.paymentRefunded}
@@ -249,9 +254,7 @@ Deno.test("the development seed adds the operator's refund, blocks and a recent 
 })
 
 Deno.test("the development seed gives a group whose plan ended Pro free, on its record and its plan", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
-
+  await withDevelopment(async (sql) => {
     const [gift] = await sql<{ groupId: string; givenBy: number }[]>`
       SELECT group_id, given_by FROM billing_gifts
     `
@@ -267,8 +270,7 @@ Deno.test("the development seed gives a group whose plan ended Pro free, on its 
 })
 
 Deno.test("a visitor's sample groups have notes by several people on different days", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "visitor@example.net")
     await drainJobs(sql)
 
@@ -373,8 +375,7 @@ Deno.test("with notes off, the reset wipes yesterday's notes and seeds the demo 
 })
 
 Deno.test("a group's first log row is dated when the group was made: hours or weeks back in the demo, now for a visitor's sample groups", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "visitor@example.net")
     await drainJobs(sql)
 
