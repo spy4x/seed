@@ -39,7 +39,7 @@ const TEST_LINE = / \.\.\.(?: (?:ok|FAILED|ignored|cancelled) \(.*\))?$/
 const RESULT = /^(.*) \.\.\. (?:ok|FAILED|ignored|cancelled) \([^)]*\)$/
 
 /** Where an output block ends: under `--parallel` a test's line can come before the marker. */
-const OUTPUT_END = /----- (post-test )?output end -----$/
+export const OUTPUT_END = /----- (post-test )?output end -----$/
 
 /**
  * The last top-level test line in `output` and the tests Deno called slow with no result after,
@@ -85,17 +85,21 @@ function lastTests(output: string): { last?: string; slow: string[] } {
   return { last, slow: [...slow] }
 }
 
+/** Why a run was killed, or undefined when it ended by itself. */
+export function killedBy(run: Run): string | undefined {
+  if (run.timedOut) return `hit the ${DEADLINE_MS / 60_000} min deadline`
+  if (run.signal) return `killed by ${run.signal}`
+}
+
 /**
  * The `Stopped:` lines for a group that was killed, hung or ended without a summary, or undefined
  * when it passed or failed as `deno test` does. `.githooks/pre-push` shows lines starting so.
  */
 export function stoppedOf(run: Run, args: string[], paths: string[]): string | undefined {
   const summed = run.output.replace(ANSI, ``).split(`\n`).some((line) => SUMMARY.test(line))
-  let cause: string
-  if (run.timedOut) cause = `hit the ${DEADLINE_MS / 60_000} min deadline`
-  else if (run.signal) cause = `killed by ${run.signal}`
-  else if (!run.success && !summed) cause = `exit code ${run.code} without a summary`
-  else return
+  let cause = killedBy(run)
+  if (!cause && !run.success && !summed) cause = `exit code ${run.code} without a summary`
+  if (!cause) return
   const { last, slow } = lastTests(run.output)
   const lines = [
     `${paths.join(` `)}: ${cause}`,

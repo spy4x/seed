@@ -361,14 +361,8 @@
       "description": "Runs check:all, in a heavy.sh slot when the machine has one"
     },
     "check:all": {
-      "command": "echo 'Checks passed!'",
-      "description": "Runs all checks: lint, format, types and unit tests",
-      "dependencies": [
-        "lint:check",
-        "fmt:check",
-        "ts:check",
-        "test:runtime"
-      ]
+      "command": "deno run --allow-run=deno infra/scripts/check.ts lint:check fmt:check ts:check test:runtime",
+      "description": "Runs all checks: lint, format, types and unit tests"
     },
     "fmt:fix": {
       "command": "deno fmt",

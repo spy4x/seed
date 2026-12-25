@@ -5,6 +5,8 @@
  *
  * - No arguments: a passing run prints one summary line. A failing group prints its failures,
  *   with the output of the failed tests, and the command that runs it again.
+ * - A failed full run lists each failure under `Failed tests:`, above its summary line. A run of
+ *   given paths that spans several groups ends with a line for each failed group.
  * - `CI=true` or `--verbose`: every group's whole output, as `deno test` prints it.
  * - A group is killed after 15 minutes (`DEADLINE_MS`). One that was killed, or ended without
  *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. With
@@ -22,6 +24,7 @@
  */
 
 import { ANSI, BLOCK_START, DEADLINE_MS, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
+import { failuresIn } from "./test-failures.ts"
 import { runCommand } from "@spy4x/platform/server/run-command"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
@@ -196,6 +199,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/deploy-lock.test.ts`,
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
+      `infra/scripts/check.test.ts`,
     ],
   },
   // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
@@ -245,6 +249,7 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
     paths: [
       `tests/check-types.test.ts`,
+      `infra/scripts/check.test.ts`,
       `tests/test-locks.test.ts`,
       `tests/db-reset-main.test.ts`,
       `tests/root-tasks.test.ts`,
@@ -680,14 +685,20 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
     runs.set(group, [...runs.get(group) ?? [], path])
   }
   let code = 0
+  const red: string[] = []
   for (const [group, groupPaths] of runs) {
     const { success, signal } = await new Deno.Command(`deno`, {
       args: testArgs(group, groupPaths, extra),
       env: LOCALE_ENV,
     }).spawn().status
     if (signal) console.log(`Stopped: ${groupPaths.join(` `)}: killed by ${signal}`)
-    if (!success) code = 1
+    if (!success) {
+      code = 1
+      red.push(groupPaths.join(` `))
+    }
   }
+  // A later group's output buries an earlier failure; a single group's end already names it.
+  if (runs.size > 1) { for (const failed of red) console.log(`Failed: deno task test ${failed}`) }
   return code
 }
 
@@ -726,6 +737,8 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
   const seconds = Math.round((performance.now() - started) / 1000)
   const counts = `${totals.passed} passed (${totals.steps} steps) | ${totals.failed} failed` +
     (totals.ignored ? ` | ${totals.ignored} ignored` : ``)
+  const failures = results.flatMap((result, index) => failuresIn(result, order[index].paths))
+  if (failures.length) console.log([`Failed tests:`, ...failures].join(`\n  `))
   console.log(
     failed
       ? `test: FAILED | ${counts} | ${failed} of ${GROUPS.length} groups failed | ${seconds}s`
