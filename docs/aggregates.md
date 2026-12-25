@@ -162,6 +162,7 @@ The worker needs no change: a note's outbox row names its group.
 | ------------------------ | --------------------------------------------------------------------- |
 | `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
 | `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
+| `notes/notes-list.tsx`         | `NotesList`: the list's rows, only those in view in the page          |
 | `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
 | `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
 | `shell/frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |

@@ -88,8 +88,9 @@ deno task test apps/api/features/projects
 
 ## 6. The screens
 
-1. Copy `libs/ui/notes/notes-screen.tsx` (the list page) and `note-editor-screen.tsx` (the editor
-   page) into a folder of their own in `libs/ui`.
+1. Copy `libs/ui/notes/notes-screen.tsx` (the list page), `notes-list.tsx` (its rows, only those in
+   view in the page) and `note-editor-screen.tsx` (the editor page) into a folder of their own in
+   `libs/ui`.
 2. Add the pages' paths to `libs/ui/shell/progressive.tsx`, as `NOTE_PATHS` does.
 3. Copy the notes' interaction tests from `libs/ui/notes/notes.test.tsx`.
 

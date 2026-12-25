@@ -59,9 +59,10 @@ A note can move to another group (`NoteMoveCommand`). Copy the notes files that 
    entitlement gate judges the target (`needsRoom` with `toGroupId`), but only for someone who can
    write in the source. So a viewer of the source gets 403, not 402.
 4. **Transports.** `POST /move`, registered before `POST /`, and the socket command `<kind>.move`.
-5. **Screens.** The list gets a tick box per row and one move form posting `{ toGroupId, noteIds }`.
-   The editor gets a form posting `{ toGroupId }`. Targets are the groups where the person may
-   write (`moveTargetsOf`).
+5. **Screens.** The list gets a tick box per row and one move form. It sends
+   `{ toGroupId, noteIds }` from the ticks the screen holds, since only the rows in view are in the
+   page. The editor gets a form posting `{ toGroupId }`. Targets are the groups where the person
+   may write (`moveTargetsOf`).
 6. **SPA.** The store sends the command and never queues it. A queued write for a moved item
    becomes a conflict ([offline-writes.md](offline-writes.md)).
 7. **Tests.** Both transports (viewer, stranger, same group, all or nothing, cap), Postgres, the

@@ -23,6 +23,7 @@ import type { Message } from "../shell/message.ts"
 import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "./notes-filter.ts"
 import { type Navigate, NOTE_PATHS, ScreenForm } from "../shell/progressive.tsx"
 import { NoteTags, type TagRow } from "./tag-parts.tsx"
+import type { ListPlace } from "./notes-list.tsx"
 
 /** One note as the screen shows it. */
 export interface NoteRow {
@@ -327,8 +328,9 @@ function Stamp(
  * changed after it was made says "Created" on a phone.
  */
 export function NoteItem(
-  { note, tags, navigate, selecting, ticked, onTick, menu }: {
+  { note, place, tags, navigate, selecting, ticked, onTick, menu }: {
     note: NoteRow
+    place: ListPlace
     tags: readonly TagRow[]
     navigate?: Navigate
     selecting: boolean
@@ -401,16 +403,14 @@ export function NoteItem(
     </div>
   )
   return (
-    <li
-      class="flex min-h-14 items-stretch transition-colors hover:bg-hover"
-      data-e2e={`note-${note.id}`}
+    <div
+      {...place}
+      class={`flex min-h-14 items-stretch transition-colors hover:bg-hover ${place.class}`}
     >
       {selecting
         // While selecting, the whole row is the tick box's label: a tap anywhere on it ticks.
         ? (
           <Checkbox
-            name="noteIds"
-            value={note.id}
             checked={ticked}
             onChange={(event) => onTick(event.currentTarget.checked)}
             aria-label={t.t(`Notes.tick`, { title: note.title })}
@@ -435,7 +435,7 @@ export function NoteItem(
             {menu && <div class="flex shrink-0 items-center px-2 sm:pe-4">{menu}</div>}
           </>
         )}
-    </li>
+    </div>
   )
 }
 
