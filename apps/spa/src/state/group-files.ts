@@ -164,6 +164,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   /** The person chose a file, or removed it (`null`). */
   async function choose(chosen: File | null): Promise<void> {
     ticket++
+    importing.value = false
     file = null
     if (chosen === null) {
       state.value = { step: "choose" }
@@ -190,6 +191,8 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     importing.value = true
     importFailed.value = false
     nameError.value = null
+    // A reset or a new file while this runs ends it: the answer is for a page the person left.
+    const mine = ticket
     try {
       const response = await fetchAsUser("/api/groups/import", {
         method: "POST",
@@ -198,6 +201,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
         body: `{"name":${JSON.stringify(name.value)},"file":${file.text}}`,
       }, ports.fetch)
       const body = await bodyOf(response)
+      if (mine !== ticket) return null
       if (response.ok) return body as unknown as GroupImportResult
       const error = readApiError(body)
       if (error?.reason === "INVALID_REQUEST") {
@@ -209,10 +213,10 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       else importFailed.value = true
       return null
     } catch {
-      importFailed.value = true
+      if (mine === ticket) importFailed.value = true
       return null
     } finally {
-      importing.value = false
+      if (mine === ticket) importing.value = false
     }
   }
 
@@ -224,6 +228,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     name.value = ""
     nameError.value = null
     importFailed.value = false
+    importing.value = false
     attempt.value++
   }
 

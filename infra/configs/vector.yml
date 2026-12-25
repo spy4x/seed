@@ -19,17 +19,20 @@ sources:
     exclude_containers: ['${PROJECT}-vector']
 
 transforms:
-  # The API has no metrics endpoint yet, so its requests are counted from its request log, whose
-  # lines end like `--> GET /api/groups 200 3ms` (@spy4x/server/request-log; the status is wrapped
-  # in a colour code). One counter per status class, api_requests_total{status="2xx"} to "5xx".
-  # A change of that log format stops the counter, and with it the ApiErrors alert:
-  # tests/monitoring-alerts.test.ts runs this pattern over the lines the API's logger writes.
+  # The alerts count the API's requests from its request log (Deno's own OTLP metrics are in
+  # docs/stack.md, "Monitoring"): one JSON line each, whose `msg` ends like
+  # `--> GET /api/groups 200 3ms` (@spy4x/server/request-log). The status is wrapped in a colour
+  # code, and JSON writes its escape character out as the text `\u001b`; the pattern reads the raw
+  # character of a plain text log too. One counter per status class,
+  # api_requests_total{status="2xx"} to "5xx". A change of that log format stops the counter, and
+  # with it the ApiErrors alert: tests/monitoring-alerts.test.ts runs this pattern over the lines
+  # the API's own logger prints.
   api_requests:
     type: remap
     inputs: [containers]
     source: |
       if .container_name != "${PROJECT}-api" { abort }
-      parsed, err = parse_regex(string!(.message), r'--> [A-Z]+ \S+ (?:\x1b\[\d+m)?(?<class>\d)\d\d')
+      parsed, err = parse_regex(string!(.message), r'--> [A-Z]+ \S+ (?:(?:\x1b|\\u001b)\[\d+m)?(?<class>\d)\d\d')
       if err != null { abort }
       . = { "status": string!(parsed.class) + "xx" }
   api_request_metrics:
@@ -61,13 +64,33 @@ transforms:
         field: finished
         name: backup_last_success_timestamp_seconds
 
+  # The backup service writes `BACKUP FAILED.` when a run fails and `Not set:` when a required
+  # variable is missing (infra/backup/backup.sh). backup_last_failure_timestamp_seconds is the time
+  # of the newest such line, and the BackupNeverSucceeded alert reads it.
+  # tests/monitoring-alerts.test.ts holds this pattern to the script's lines.
+  backup_failures:
+    type: remap
+    inputs: [containers]
+    source: |
+      if .container_name != "${PROJECT}-backup" { abort }
+      if !match(string!(.message), r'Z (BACKUP FAILED\.|Not set: )') { abort }
+      . = { "failed": to_unix_timestamp(timestamp!(.timestamp)) }
+  backup_failure_metrics:
+    type: log_to_metric
+    inputs: [backup_failures]
+    metrics:
+      - type: gauge
+        field: failed
+        name: backup_last_failure_timestamp_seconds
+
 sinks:
   # Scraped by vmagent (infra/configs/vmagent.yml).
   metrics:
     type: prometheus_exporter
-    inputs: [api_request_metrics, backup_metrics]
+    inputs: [api_request_metrics, backup_metrics, backup_failure_metrics]
     address: 0.0.0.0:9598
     # Keep a counter that no request has moved for a day, so a quiet API does not lose its series.
     # The backup's gauge, set once a day, may still drop out between two runs or at a restart:
-    # BackupMissing reads its newest value over 14 days, so a gap does not matter.
+    # BackupMissing and BackupNeverSucceeded read the newest value over 14 days, so a gap does not
+    # matter.
     flush_period_secs: 86400

@@ -12,6 +12,7 @@ export default {
   "Code.unauthorized": "続けるにはログインしてください。",
   "Field.after": "{rule}より後の日付を指定してください。",
   "Field.before": "{rule}より前の日付を指定してください。",
+  "Field.botCheck": "人間であることを確認してから、もう一度お試しください。",
   "Field.categorySlugTaken":
     "このアドレスは別のカテゴリーで使われています。別のものを選んでください。",
   "Field.channelAddress": "アドレスを入力してください。",
@@ -102,6 +103,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "このファイルはもう存在しません。",
   "Reason.AUTH_REQUIRED": "セッションが終了しました。もう一度ログインしてください。",
   "Reason.BILLING_DISABLED": "請求機能はオフになっています。",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "現在このリクエストを確認できません。1分後にもう一度お試しください。",
   "Reason.CATEGORY_NOT_EMPTY":
     "このカテゴリーにはまだアイテムがあります。先に移動または削除してください。",
   "Reason.CATEGORY_NOT_FOUND": "このカテゴリーはもう存在しません。別のものを選んでください。",
@@ -110,8 +113,10 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "このチャンネルはもう存在しません。",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "これはデモ用の管理者アカウントです。管理画面からログインしてください。",
-  "Reason.DEMO_REFUSED":
-    "公開デモでは使えません。実際のWebサイトが変わったり、実在の人にメールが届いたりするためです。",
+  "Reason.DEMO_REFUSED": "公開デモの管理者アカウントではこの操作はできません。",
+  "Reason.FEEDBACK_NOT_FOUND": "このフィードバックはもう存在しません。",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "今日はたくさんのフィードバックを送信しました。明日もう一度お試しください。",
   "Reason.FILE_CONTENT": "ファイルの中身が種類と一致しません。",
   "Reason.FILE_MISSING": "ファイルが届きませんでした。ファイルを選んで、もう一度お試しください。",
   "Reason.FILE_TOO_LARGE": "ファイルが大きすぎます。",
@@ -126,6 +131,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "送信中に問題が発生しました。ページを再読み込みして、もう一度お試しください。",
   "Reason.ID_ALREADY_EXISTS": "すでに存在します。ページを再読み込みして、もう一度お試しください。",
+  "Reason.IMPORT_BUSY": "このインポートはまだ処理中です。少し待ってから、もう一度お試しください。",
   "Reason.IMPORT_REFUSED": "このファイルはインポートできません。何も変更されていません。",
   "Reason.INTERNAL_ERROR": "サーバー側で問題が発生しました。もう一度お試しください。",
   "Reason.INVALID_CURSOR": "リストが変更されました。ページを再読み込みしてください。",
@@ -140,12 +146,15 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "この招待は別のメールアドレス宛てです。そのメールアドレスのアカウントでログインしてください。",
   "Reason.ITEM_NOT_FOUND": "このアイテムはもう存在しません。",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "無料プランで持てるグループの上限に達しています。新しく作るには、どれかをアップグレードするか削除してください。",
   "Reason.LAST_GROUP": "グループは最低1つ必要です。先に別のグループを作成してください。",
   "Reason.LAST_OWNER":
     "グループにはオーナーが必要です。先にほかのメンバーにオーナー権限を譲渡してください。",
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
   "Reason.NAME_TAKEN": "この名前はほかのチャンネルで使われています。",
@@ -178,9 +187,12 @@ export default {
   "Reason.POST_NOT_FOUND": "この記事はもう存在しません。",
   "Reason.REVISION_NOT_FOUND": "この以前の版はもう存在しません。",
   "Reason.PROVIDER_ERROR": "決済サービスから応答がありませんでした。もう一度お試しください。",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "いずれかのログイン方法でもう一度ログインし、数分以内にオーナー権限を譲渡してください。",
   "Reason.REQUEST_ORIGIN_INVALID":
     "このリクエストの送信元を確認できませんでした。ページを再読み込みして、もう一度お試しください。",
   "Reason.ROLE_INSUFFICIENT": "このグループでのロールでは、この操作はできません。",
+  "Reason.ROLE_TOO_HIGH": "トークンのロールを自分のロールより高くすることはできません。",
   "Reason.SAME_GROUP": "すでにそのグループにあります。",
   "Reason.SEARCH_RATE_LIMITED": "検索回数が多すぎます。1分ほど待ってから、もう一度お試しください。",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
@@ -193,7 +205,6 @@ export default {
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",
   "Reason.SLUG_UNCHANGED": "すでにそのアドレスになっています。",
   "Reason.SOURCE_NOT_FOUND": "このソースはもう存在しません。",
-  "Reason.SUBSCRIPTION_RENEWS": "グループを譲渡する前に、サブスクリプションを解約してください。",
   "Reason.TAG_LIMIT_REACHED":
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",
@@ -201,16 +212,24 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "このトークンはすでに無効にされています。",
   "Reason.TOKEN_INVALID": "このトークンは存在しないか、取り消されたか、期限切れです。",
   "Reason.TOKEN_NOT_FOUND": "このトークンはもう存在しません。",
+  "Reason.CREDENTIALS_NOT_FOUND": "この認証情報はもう存在しません。",
   "Reason.TOKEN_SCOPE": "このトークンにはこの操作の権限がありません。",
   "Reason.TOO_MANY": "上限に達しています。先に1つ削除してください。",
   "Reason.TOO_MANY_CHANNELS": "これ以上チャンネルを追加できません。先に1つ削除してください。",
   "Reason.TOO_MANY_LINKS": "これ以上リンクを追加できません。先に1つ外してください。",
   "Reason.TOO_MANY_TOKENS": "これ以上トークンを追加できません。先に1つ取り消してください。",
+  "Reason.TOO_MANY_CREDENTIALS":
+    "これ以上認証情報を追加できません。先に不要なものを削除してください。",
   "Reason.TOO_SOON": "前回のリクエストから1日経っていません。明日もう一度お試しください。",
   "Reason.FILES_OFF":
     "このサーバーではファイル機能が設定されていないため、アップロードもダウンロードもできません。",
   "Reason.TRACKING_OFF": "トラッキングリンクにはウェブサイトのアドレスが必要です。",
+  "Reason.AI_OFF": "投稿の作成には言語モデルが必要ですが、このサーバーには設定されていません。",
+  "Reason.AI_BUDGET_SPENT":
+    "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
+  "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
+  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",
@@ -219,6 +238,10 @@ export default {
   "Reason.USER_NOT_ACTIVE": "このアカウントは有効ではありません。",
   "Reason.VERSION_CONFLICT":
     "ほかの人がこの内容を変更しました。再読み込みすると変更内容を確認できます。",
+  "Reason.VIDEO_ALREADY_SENT": "すでにチャンネルがこの動画を送信したため、取り下げできません。",
+  "Reason.VIDEO_CUT_CHANGED":
+    "この版を見た後に新しい版が届きました。新しい版を見てから承認してください。",
+  "Reason.VIDEO_NOT_APPROVED": "この動画は下書きなので、取り下げる承認がありません。",
   "Reason.VIDEO_NOT_DRAFT":
     "この動画は承認済みか公開済みです。テキストを変えるには新しい版をアップロードしてください。",
   "Reason.VIDEO_NOT_FOUND":

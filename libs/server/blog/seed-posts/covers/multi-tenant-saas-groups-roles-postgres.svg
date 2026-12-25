@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600"
+  height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="paper" x2=".7" y2="1">
+      <stop stop-color="#eeebf1" />
+      <stop offset="1" stop-color="#d8d3e1" />
+    </linearGradient>
+    <linearGradient id="pane" x2=".26" y2="1">
+      <stop stop-color="#fff" stop-opacity=".67" />
+      <stop offset=".6" stop-color="#f7f4fa" stop-opacity=".25" />
+      <stop offset="1" stop-color="#c7b8d8" stop-opacity=".38" />
+    </linearGradient>
+    <linearGradient id="roof" x2=".85" y2=".6">
+      <stop stop-color="#fdfbff" />
+      <stop offset=".52" stop-color="#ebe4f4" />
+      <stop offset="1" stop-color="#d0c4de" />
+    </linearGradient>
+    <linearGradient id="shade" x2=".2" y2="1">
+      <stop stop-color="#b4a6c8" />
+      <stop offset="1" stop-color="#ded6e8" />
+    </linearGradient>
+    <linearGradient id="door" x2=".45" y2="1">
+      <stop stop-color="#803bb4" />
+      <stop offset=".7" stop-color="#59168B" />
+      <stop offset="1" stop-color="#491072" />
+    </linearGradient>
+    <linearGradient id="ceramic">
+      <stop stop-color="#afa7a5" />
+      <stop offset=".4" stop-color="#e5ded4" />
+      <stop offset="1" stop-color="#fffaf2" />
+    </linearGradient>
+    <filter id="blur" x="-40%" y="-60%" width="180%" height="220%">
+      <feGaussianBlur stdDeviation="19" />
+    </filter>
+    <g id="leaf">
+      <path d="M0 0Q-26-31 0-64Q28-26 0 0" fill="currentColor" />
+      <path d="M0 0Q-26-31 0-64Q-4-29 0 0" fill="#fff" opacity=".23" />
+      <path d="M0 0Q-3-18-1-43" stroke="#fff" opacity=".39" fill="none" stroke-width="1.3" />
+    </g>
+    <g id="pot">
+      <ellipse cy="2" rx="41" ry="9" fill="#4a385e" opacity=".18" />
+      <path d="M-33-45L-26-5Q-24 6 0 6T26-5L33-45" fill="url(#ceramic)" />
+      <path d="M-35-49V-39C-35-27 35-27 35-39V-49" fill="#eee8e0" />
+      <ellipse cy="-49" rx="35" ry="9" fill="#fffaf4" />
+      <ellipse cy="-48" rx="30" ry="6" fill="#635c64" />
+    </g>
+    <g id="laurel">
+      <path d="M0 0Q-7-91 6-152M-2-31Q-14-57-36-64M-2-66L27-98M1-103L-22-120" stroke="#4a3957"
+        stroke-width="4" fill="none" />
+      <use xlink:href="#leaf" transform="translate(4 -133) rotate(12) scale(1.1 1)"
+        color="#8053a2" />
+      <use xlink:href="#leaf" transform="translate(-4 -108) rotate(-48) scale(1.18 .89)"
+        color="#67447e" />
+      <use xlink:href="#leaf" transform="translate(5 -86) rotate(49)" color="#aa80ca" />
+      <use xlink:href="#leaf" transform="translate(-2 -72) rotate(-62) scale(1.1 .86)"
+        color="#9a6cba" />
+      <use xlink:href="#leaf" transform="translate(-2 -46) rotate(59) scale(1.3 1)"
+        color="#503060" />
+      <use xlink:href="#leaf" transform="translate(-6 -35) rotate(-64) scale(1.2 .91)"
+        color="#583965" />
+      <use xlink:href="#leaf" transform="translate(0 -7) rotate(68) scale(1 .76)" color="#9165b0" />
+      <use xlink:href="#leaf" transform="translate(0 -5) rotate(-33) scale(1.25 .83)"
+        color="#754497" />
+    </g>
+    <g id="fan">
+      <use xlink:href="#leaf" transform="rotate(-9) scale(1.15 2.2)" color="#6b4386" />
+      <use xlink:href="#leaf" transform="rotate(24) scale(1 1.98)" color="#a171c2" />
+      <use xlink:href="#leaf" transform="rotate(-35) scale(1.15 1.69)" color="#9669b2" />
+      <use xlink:href="#leaf" transform="rotate(48) scale(1.1 1.36)" color="#624074" />
+      <use xlink:href="#leaf" transform="rotate(-58) scale(1.1 1.14)" color="#4c365d" />
+      <use xlink:href="#leaf" transform="rotate(8) scale(1.35 1.48)" color="#81549e" />
+      <use xlink:href="#leaf" transform="rotate(-24) scale(1.05 1.06)" color="#bc97d4" />
+      <use xlink:href="#leaf" transform="rotate(64) scale(.88 .84)" color="#9365b5" />
+    </g>
+    <g id="flower">
+      <path d="M0 0Q-6-46 0-107" stroke="#584561" fill="none" stroke-width="3" />
+      <use xlink:href="#leaf" transform="translate(-3 -25) rotate(-46) scale(.7 .8)"
+        color="#62526b" />
+      <use xlink:href="#leaf" transform="translate(-3 -48) rotate(43) scale(.69 .61)"
+        color="#927ba2" />
+      <path d="M0-95Q-21-93-16-119L-6-115L0-127L8-115L18-120Q18-94 0-95" fill="#8f4cbc" />
+      <path d="M-16-119Q3-113 4-95Q-16-94-16-119" fill="#59168b" />
+      <path d="M18-120Q-2-112-4-95Q16-93 18-120" fill="#b586d6" />
+    </g>
+    <g id="bouquet">
+      <use xlink:href="#flower" transform="rotate(-23) scale(.85 1.05)" />
+      <use xlink:href="#flower" transform="rotate(17) scale(.83 1.18)" />
+      <use xlink:href="#flower" transform="rotate(-6) scale(1 1.43)" />
+      <use xlink:href="#flower" transform="translate(3 2) rotate(5) scale(.86 .89)" />
+    </g>
+    <g id="room" stroke-linejoin="round">
+      <path d="M0 0L-175-126.5V-362.5L-45-456.5L85-362.5L260-236V0Z" fill="url(#shade)"
+        stroke="none" />
+      <path d="M-175-126.5H85L260 0H0Z" fill="#aca4b9" />
+      <path d="M-175-362.5H85V-126.5H-175ZM-45-456V-126M-110-362V-126M20-362V-126M-175-253H85"
+        stroke="#fcf9ff" stroke-width="4" opacity=".58" fill="none" />
+      <path d="M0 0L-175-126.5V-362.5L0-236Z" fill="#ded7ec" opacity=".5" />
+      <path d="M-175-362.5L-45-456.5L130-330L0-236Z" fill="url(#roof)" />
+      <path d="M-45-456.5L85-362.5L260-236L130-330Z" fill="#b1a0c9" />
+      <path d="M-143-386L32-259M-79-432L96-305" stroke="white" stroke-width="12" opacity=".52" />
+      <path d="M-117-320L13-414M-58-278L72-372M-110-409L65-283" fill="none" stroke="#958ca4"
+        stroke-width="4" />
+      <path d="M-117-323L13-417M-58-281L72-375M-110-412L65-286" fill="none" stroke="#fff"
+        stroke-width="3" />
+      <path d="M-175-362.5L-45-456.5L130-330L0-236Z" fill="none" stroke="#645c70"
+        stroke-width="9" />
+      <path d="M-175-366L-45-460L130-333M-175-366L0-239" fill="none" stroke="#faf7fa"
+        stroke-width="5" />
+    </g>
+    <g id="key">
+      <path d="M0 9V43H14M4 34H11" stroke="currentColor" stroke-width="7" fill="none"
+        stroke-linejoin="round" />
+      <circle r="12" fill="none" stroke="currentColor" stroke-width="6" />
+    </g>
+    <g id="front">
+      <path d="M0 0V-236L130-330L260-236V0Z" fill="url(#pane)" />
+      <path d="M4-232H82L4-86ZM173-232H202L174-178ZM256-117V-67L224-7H199Z" fill="#fff"
+        opacity=".28" />
+      <path d="M0-236H260M130-330V-236M65-283V-236M195-283V-236M85-236V0M175-236V0" fill="none"
+        stroke="#756c80" stroke-width="6" />
+      <path d="M0-239H260M132-327V-239M67-283V-239M197-283V-239M87-233V0M177-233V0" fill="none"
+        stroke="#fffaf6" stroke-width="3" />
+      <path d="M0 0V-236L130-330L260-236V0" fill="none" stroke="#4c4558" stroke-width="11"
+        stroke-linejoin="round" />
+      <path d="M3 0V-235L130-327L257-235V0" fill="none" stroke="#f6f3f5" stroke-width="4" />
+      <path d="M0-14H260V12H0Z" fill="#81798a" />
+      <path d="M0-16H260V-9H0Z" fill="#f7f3ee" />
+      <path d="M81 0V-188H179V0" fill="#393141" />
+      <path d="M88 0V-181H175V0" fill="url(#door)" />
+      <path d="M88-1V-181H175" fill="none" stroke="#bd89df" stroke-width="3" />
+      <path d="M100-164H163V-76H100ZM100-61H163V-15H100Z" fill="none" stroke="#400c65"
+        stroke-width="3" />
+      <path d="M102-162H161V-78M102-59H161V-17" fill="none" stroke="#aa65d1" stroke-width="2" />
+      <path d="M89-147H95M89-31H95" stroke="#47354f" stroke-width="10" />
+      <rect x="151" y="-99" width="15" height="28" rx="7" fill="#38104e" />
+      <circle cx="160" cy="-91" r="6" fill="#ede3dc" />
+      <circle cx="162" cy="-93" r="3" fill="#fff" />
+      <path d="M74 0H185L209 17H98Z" fill="#f6f0e9" />
+      <path d="M98 17H209V26H98Z" fill="#aba3a4" />
+      <path d="M74 0L98 17V26L74 9Z" fill="#756e7a" />
+      <g transform="translate(217 -163)">
+        <circle cy="-13" r="8" fill="#fffdf8" />
+        <use xlink:href="#key" transform="translate(-3 4)" color="#8c7b9e" opacity=".42" />
+        <use xlink:href="#key" color="#32283b" />
+        <circle cy="-13" r="4" fill="#c8bcb4" />
+        <circle cx="1" cy="-14" r="2" fill="white" />
+      </g>
+    </g>
+  </defs>
+  <path fill="url(#paper)" d="M0 0H1600V900H0Z" />
+  <g transform="matrix(1 -.18 0 1 566 710)">
+    <path d="M-275-94L544-104L802 15L-23 48Z" fill="#584566" opacity=".21" filter="url(#blur)" />
+    <path d="M-185-109L590-111L787 10L-6 23Z" fill="#4b3d58" opacity=".35" filter="url(#blur)" />
+    <use xlink:href="#room" x="520" />
+    <use xlink:href="#room" x="260" />
+    <use xlink:href="#room" />
+    <g transform="translate(-123 -102) scale(.78)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#fan" y="-48" />
+    </g>
+    <g transform="translate(-56 -55) scale(.86)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#laurel" y="-48" />
+    </g>
+    <path d="M-175-126.5V-362.5L0-236V0Z" fill="#9686ad" opacity=".34" />
+    <path d="M-170-354L-126-322L-170-197ZM-92-298L-71-283L-143-104L-163-119Z" fill="white"
+      opacity=".24" />
+    <path d="M-175-125V-362.5L0-236M-117-320V-84M-58-278V-42M-175-250L0-124" fill="none"
+      stroke="#564e63" stroke-width="7" />
+    <path d="M-172-125V-358M-114-316V-84M-55-274V-42M-175-254L0-128" fill="none" stroke="#e6e0eb"
+      stroke-width="3" />
+    <path d="M-179-145L0-16V12L-179-117Z" fill="#574e62" />
+    <path d="M-179-145L0-16V-10L-179-139Z" fill="#bcb3c6" />
+    <g transform="translate(46 -27) scale(.93)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#laurel" y="-48" />
+    </g>
+    <g transform="translate(202 -25) scale(.69)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#fan" y="-48" />
+    </g>
+    <g transform="translate(318 -32)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#bouquet" y="-48" />
+    </g>
+    <g transform="translate(462 -21) scale(.61)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#bouquet" y="-48" />
+    </g>
+    <g transform="translate(577 -30) scale(1 1.1)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#fan" y="-48" />
+    </g>
+    <g transform="translate(722 -21) scale(.63)">
+      <use xlink:href="#pot" />
+      <use xlink:href="#laurel" y="-48" />
+    </g>
+    <use xlink:href="#front" />
+    <use xlink:href="#front" x="260" />
+    <use xlink:href="#front" x="520" />
+  </g>
+</svg>

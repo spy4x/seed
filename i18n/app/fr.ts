@@ -62,7 +62,8 @@ export default {
     "Demandez à un administrateur si vous voulez savoir ce qui a changé.",
   "GroupActivity.loading": "Chargement de l’activité…",
   "GroupActivity.empty": "Il ne s’est encore rien passé.",
-  "GroupActivity.emptyHint": "Les modifications du groupe et de ses notes apparaissent ici.",
+  "GroupActivity.emptyHint":
+    "Les modifications du groupe, de ses notes et de ses étiquettes apparaissent ici.",
   "GroupActivity.emptyHintGroupOnly": "Les modifications du groupe apparaissent ici.",
   "GroupActivity.loadingMore": "Chargement…",
   "GroupActivity.loadMore": "Afficher plus",
@@ -402,8 +403,7 @@ export default {
   "Import.readFailed": "Impossible de lire ce fichier",
   "Import.chooseAnother": "Choisir un autre fichier",
   "Import.needsInput": "Ce fichier a besoin de précisions de votre part",
-  "Import.needsInputCode":
-    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
+  "Import.needsInputNoForm": "Impossible de lire ce fichier ici. Choisissez un autre fichier.",
   "Import.readAgain": "Relire",
   "Import.readingAgain": "Nouvelle lecture…",
   "Import.match": "Associez les colonnes",
@@ -414,6 +414,7 @@ export default {
   },
   "Import.further": "Plus loin dans le fichier",
   "Import.line": "Ligne",
+  "Import.emptyCell": "Vide",
   "Import.problem": "Problème",
   "Import.more": {
     "one": "et {count} autre",
@@ -461,6 +462,11 @@ export default {
   "Import.undo": "Annuler l’import",
   "Import.undoing": "Annulation…",
   "Import.cancel": "Annuler",
+  "Import.cancelImport": "Abandonner l’import",
+  "Import.cancelling": "Abandon en cours…",
+  "Import.cancelTitle": "Abandonner cet import ?",
+  "Import.cancelText": "Le fichier et son aperçu sont supprimés. Rien n’en a été enregistré.",
+  "Import.cancelKeep": "Le garder",
   "Import.undone": "Import annulé",
   "Import.gone": "Cet import n’existe plus",
   "Import.goneText": "Un fichier jamais importé est supprimé au bout d’un jour.",
@@ -488,7 +494,7 @@ export default {
     "other": "{count} notes importées",
   },
   "ImportNotes.undoTitle": {
-    "one": "Supprimer la note de cet import ?",
+    "one": "Supprimer {count} note de cet import ?",
     "many": "Supprimer les {count} notes de cet import ?",
     "other": "Supprimer les {count} notes de cet import ?",
   },
@@ -528,7 +534,7 @@ export default {
   "GroupInvitations.role": "Rôle",
   "GroupInvitations.email": "Adresse e-mail (facultatif)",
   "GroupInvitations.emailHint":
-    "Seul le compte qui a confirmé cette adresse e-mail peut accepter cette invitation, qui ne laisse entrer qu’une seule personne.",
+    "Seul le compte qui a vérifié cette adresse e-mail peut accepter cette invitation, qui ne laisse entrer qu’une seule personne.",
   "GroupInvitations.sendEmail": "Envoyer le lien à cette adresse",
   "GroupInvitations.days": "Expire après (jours)",
   "GroupInvitations.uses": "Nombre de personnes pouvant rejoindre",
@@ -574,7 +580,7 @@ export default {
   "GroupInvitations.acceptNamed": "Accepter l’invitation à {name}",
   "GroupInvitations.verifyEmail": "Vérifier l’adresse e-mail",
   "GroupInvitations.notForYou":
-    "Cette invitation a été envoyée à une autre adresse e-mail. Si c’est la vôtre, confirmez-la d’abord dans votre <link>profil</link>, ou connectez-vous avec le compte qui l’utilise.",
+    "Cette invitation a été envoyée à une autre adresse e-mail. Si c’est la vôtre, vérifiez-la d’abord dans votre <link>profil</link>, ou connectez-vous avec le compte qui l’utilise.",
   "GroupInvitations.somethingWrong": "Impossible de traiter l’invitation. Réessayez.",
   "GroupInvitations.unreachable": "Impossible de joindre le serveur. Réessayez.",
   "GroupMembers.unnamed": "Membre sans nom",
@@ -587,6 +593,8 @@ export default {
     "other": "Affichage des {shown} premiers membres sur {count}.",
   },
   "GroupMembers.you": "vous",
+  "GroupMembers.guest": "Invité",
+  "GroupMembers.waitingForDeletion": "En attente de suppression",
   "GroupMembers.lastSeen": "Dernière visite : <value>{when}</value>",
   "GroupMembers.saving": "Enregistrement…",
   "GroupMembers.actions": "Actions pour {name}",
@@ -685,7 +693,7 @@ export default {
   "Groups.roleEditor": "Éditeur",
   "Groups.roleAdmin": "Administrateur",
   "Groups.roleOwner": "Propriétaire",
-  "Groups.loadFailed": "Impossible de charger les groupes",
+  "Groups.loadFailed": "Impossible de charger vos groupes. Vérifiez votre connexion et réessayez.",
   "Groups.deleteFailed": "Impossible de supprimer le groupe",
   "Groups.restoreFailed": "Impossible de restaurer le groupe",
   "InvitationNew.back": "Retour aux membres",
@@ -756,6 +764,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Passer à {plan}",
   "GroupBillingPanel.trialUsed": "Vous avez déjà utilisé votre essai gratuit sur un autre groupe.",
+  "GroupBillingPanel.trialUsedOn":
+    "Vous avez déjà utilisé votre essai gratuit sur le groupe <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Facturé chaque mois, par membre. Résiliez à tout moment et gardez {plan} jusqu’à la fin de la période.",
   "GroupBillingPanel.trialEnds": {
@@ -840,8 +850,28 @@ export default {
     "many": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
     "other": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
   },
+  "GroupBillingPanel.yearlyOffer": "Ou {price} par an, soit {amount} de moins.",
+  "GroupBillingPanel.yearlyOfferMember": "Ou {price} par membre et par an, soit {amount} de moins.",
+  "GroupBillingPanel.continueToPaymentYear": "Passer au paiement annuel",
+  "GroupBillingPanel.upgradeYear": "Passer à {plan} en annuel",
+  "GroupBillingPanel.renewsYear":
+    "{amount} aujourd’hui, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one":
+      "Gratuit pendant {count} jour, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "many":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "other":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",
+  "ReferralLink.title": "Inviter un ami",
+  "ReferralLink.description":
+    "Partagez votre lien. Quand un ami s’inscrit avec ce lien et paie, vous obtenez tous les deux un mois offert.",
+  "ReferralLink.label": "Votre lien de parrainage",
+  "ReferralLink.copy": "Copier le lien",
+  "ReferralLink.copied": "Lien copié",
   "HomeView.opening": "Ouverture de l’app…",
   "GroupBillingView.trialStarted": {
     "one": "Votre essai {plan} de {count} jour a commencé",
@@ -958,7 +988,7 @@ export default {
   "OverviewScreen.lastMonth": "Le mois dernier",
   "OverviewScreen.custom": "Personnalisée…",
   "OverviewScreen.period": {
-    "one": "{range}, comparé à la veille",
+    "one": "{range}, comparé à la période précédente ({count} jour)",
     "many": "{range}, comparé aux {count} jours précédents",
     "other": "{range}, comparé aux {count} jours précédents",
   },
@@ -1222,6 +1252,17 @@ export default {
   "MoveNote.move": "Déplacer",
   "NewNote.title": "Nouvelle note",
   "NewNote.close": "Fermer",
+  "Feedback.title": "Envoyer un avis",
+  "Feedback.close": "Fermer",
+  "Feedback.message": "Message",
+  "Feedback.rating": "Note (facultative)",
+  "Feedback.noRating": "Sans note",
+  "Feedback.mayQuote": "Vous pouvez me citer sur le site",
+  "Feedback.cancel": "Annuler",
+  "Feedback.send": "Envoyer",
+  "Feedback.sending": "Envoi…",
+  "Feedback.sent": "Merci, votre avis a été envoyé.",
+  "Feedback.failed": "Votre avis n’a pas été envoyé. Vérifiez votre connexion et réessayez.",
   "NewNote.titleLabel": "Titre",
   "NewNote.groupLabel": "Groupe",
   "NewNote.chooseGroup": "Choisir un groupe",
@@ -1319,17 +1360,17 @@ export default {
   "NoteMessages.deleteConflict":
     "Quelqu’un a modifié cette note : elle n’a donc pas été supprimée.",
   "NoteMessages.gone": "Cette note a été supprimée.",
-  "NoteMessages.load": "Impossible de charger les notes",
+  "NoteMessages.load": "Impossible de charger les notes.",
   "NoteMessages.create": "Impossible de créer la note. Réessayez.",
-  "NoteMessages.save": "Impossible d’enregistrer la note",
-  "NoteMessages.delete": "Impossible de supprimer la note",
-  "NoteMessages.move": "Impossible de déplacer les notes",
+  "NoteMessages.save": "Impossible d’enregistrer la note.",
+  "NoteMessages.delete": "Impossible de supprimer la note.",
+  "NoteMessages.move": "Impossible de déplacer les notes.",
   "NoteMessages.moveOffline":
     "Il vous faut une connexion pour déplacer des notes. Réessayez une fois de retour en ligne.",
   "NoteMessages.moveNone": "Sélectionnez les notes à déplacer.",
   "NoteMessages.moveUnsaved":
     "Enregistrez ou abandonnez vos modifications avant de déplacer la note.",
-  "NoteMessages.restore": "Impossible de restaurer la note",
+  "NoteMessages.restore": "Impossible de restaurer la note.",
   "NoteMessages.restoreOffline":
     "Il vous faut une connexion pour restaurer une note. Réessayez une fois de retour en ligne.",
   "NoteMessages.restoreGone": "Cette note ne fait plus partie des notes supprimées.",
@@ -1437,17 +1478,17 @@ export default {
     "other": "Notes déplacées",
   },
   "NoteToasts.moved": {
-    "one": "La note a été déplacée vers {group}.",
+    "one": "{count} note a été déplacée vers {group}.",
     "many": "{count} notes ont été déplacées vers {group}.",
     "other": "{count} notes ont été déplacées vers {group}.",
   },
   "NoteToasts.movedElsewhere": {
-    "one": "La note a été déplacée vers l’autre groupe.",
+    "one": "{count} note a été déplacée vers l’autre groupe.",
     "many": "{count} notes ont été déplacées vers l’autre groupe.",
     "other": "{count} notes ont été déplacées vers l’autre groupe.",
   },
   "NoteWidgets.previousPeriod": {
-    "one": "jour précédent",
+    "one": "{count} jour précédent",
     "many": "{count} jours précédents",
     "other": "{count} jours précédents",
   },
@@ -1472,7 +1513,7 @@ export default {
   "NoteWidgets.seriesFrom": "De {first} à {last}",
   "NoteWidgets.seriesCurrent": "Cette période",
   "NoteWidgets.seriesPrevious": {
-    "one": "La veille",
+    "one": "La période précédente ({count} jour)",
     "many": "Les {count} jours précédents",
     "other": "Les {count} jours précédents",
   },
@@ -1486,7 +1527,8 @@ export default {
   "OfflineStatus.deletedTag": "Étiquette supprimée",
   "OfflineStatus.dismiss": "Fermer",
   "OfflineStatus.held": {
-    "one": "Une note attend votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
+    "one":
+      "{count} note attend votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
     "many":
       "{count} notes attendent votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
     "other":
@@ -1571,7 +1613,6 @@ export default {
   "ProfileAccount.notSet": "Non renseigné",
   "ProfileAccount.editName": "Modifier<hidden> le nom</hidden>",
   "ProfileAccount.email": "Adresse e-mail",
-  "ProfileAccount.enterCode": "Saisir le code",
   "ProfileAccount.addEmail": "Ajouter<hidden> une adresse e-mail</hidden>",
   "ProfileAccount.changeEmail": "Modifier<hidden> l’adresse e-mail</hidden>",
   "ProfileAccount.editTitle": "Modifier le nom",
@@ -1606,13 +1647,38 @@ export default {
     "Vous pouvez demander un fichier par jour. Réessayez aujourd’hui après {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Vous pouvez demander un fichier par jour. Réessayez demain après {time}.",
+  "DigestUnsubscribe.title": "Arrêter le résumé hebdomadaire",
+  "DigestUnsubscribe.question": "Ne plus recevoir le résumé hebdomadaire par e-mail ?",
+  "DigestUnsubscribe.submit": "Arrêter le résumé",
+  "DigestUnsubscribe.unsubscribing": "Un instant…",
+  "DigestUnsubscribe.unavailable":
+    "Impossible d’arrêter le résumé pour le moment. Réessayez plus tard.",
+  "DigestUnsubscribe.doneTitle": "Le résumé est arrêté",
+  "DigestUnsubscribe.doneText": "Vous ne recevrez plus le résumé hebdomadaire par e-mail.",
+  "DigestUnsubscribe.settings": "Réglages des notifications",
+  "DigestUnsubscribe.invalidTitle": "Ce lien ne fonctionne pas",
+  "DigestUnsubscribe.invalidText":
+    "Le lien est incomplet ou ne fonctionne plus. Ouvrez le lien du dernier résumé reçu par e-mail.",
   "ProfileNotifications.emptyTitle": "Aucun appareil pour l’instant",
   "ProfileNotifications.emptyText": "Ajoutez ce navigateur pour y recevoir des notifications.",
-  "ProfileNotifications.device": "Appareil {id}",
+  "ProfileNotifications.unknownDevice": "Appareil inconnu",
+  "ProfileNotifications.thisDevice": "Cet appareil",
   "ProfileNotifications.added": "Ajouté {date}",
-  "ProfileNotifications.remove": "Retirer<hidden> l’appareil {id}</hidden>",
+  "ProfileNotifications.remove": "Retirer<hidden> {device}, ajouté {date}</hidden>",
   "ProfileNotifications.working": "En cours…",
   "ProfileNotifications.add": "Ajouter cet appareil",
+  "ProfileWeeklyDigest.title": "Résumé hebdomadaire",
+  "ProfileWeeklyDigest.on": "Résumé hebdomadaire par e-mail",
+  "ProfileWeeklyDigest.onHint":
+    "Ce que les autres ont modifié dans vos groupes, une fois par semaine.",
+  "ProfileWeeklyDigest.weekday": "Jour",
+  "ProfileWeeklyDigest.hour": "Heure",
+  "ProfileWeeklyDigest.save": "Enregistrer",
+  "ProfileWeeklyDigest.next": "Prochain résumé : {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Impossible de lire votre réglage du résumé pour le moment. Réessayez plus tard.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Impossible d’enregistrer votre réglage du résumé pour le moment. Réessayez plus tard.",
   "ProfilePicture.network":
     "Impossible d’importer votre photo. Vérifiez votre connexion et réessayez.",
   "ProfilePicture.offline":
@@ -1669,9 +1735,9 @@ export default {
   "ProfileScreen.notifications": "Notifications",
   "ProfileScreen.notificationsText":
     "Où vous prévenir quand quelque chose change dans vos groupes.",
-  "ProfileScreen.apiTokens": "Jetons d’API",
+  "ProfileScreen.apiTokens": "Jetons d’API et applications",
   "ProfileScreen.apiTokensText":
-    "Permettez à un script ou à un autre service d’utiliser l’un de vos groupes sans votre mot de passe.",
+    "Permettez à un script, à un assistant IA ou à un autre service d’utiliser l’un de vos groupes sans votre mot de passe.",
   "ProfileScreen.dangerZone": "Supprimer le compte",
   "ProfileScreen.dangerZoneText": "Supprimez votre compte et tout ce que vous seul pouvez voir.",
   "ProfileScreen.codeTitle": "Saisissez votre code à usage unique",
@@ -1713,7 +1779,7 @@ export default {
   "ProfileSecurity.setNeedsEmail":
     "Vous vous connectez avec un mot de passe et votre adresse e-mail, et ce compte n’a pas encore d’adresse e-mail. Ajoutez-en d’abord une, puis revenez ici pour définir un mot de passe.",
   "ProfileSecurity.setNeedsCode":
-    "Vous vous connectez avec un mot de passe et votre adresse e-mail. Confirmez d’abord <email>{email}</email> avec le code que nous y avons envoyé, puis revenez ici pour définir un mot de passe.",
+    "Vous vous connectez avec un mot de passe et votre adresse e-mail. Vérifiez d’abord <email>{email}</email> avec le code que nous y avons envoyé, puis revenez ici pour définir un mot de passe.",
   "ProfileSecurity.addEmail": "Ajouter une adresse e-mail",
   "ProfileSecurity.codeFromAuthenticator": "Code de votre application d’authentification",
   "ProfileSecurity.updating": "Mise à jour…",
@@ -1794,9 +1860,9 @@ export default {
   "ProfileView.profileSavedBody": "Votre profil a été mis à jour.",
   "ProfileView.passwordChanged": "Mot de passe modifié",
   "ProfileView.tokensRevoked": {
-    "one": "Votre jeton d’API a été révoqué.",
-    "many": "Vos {count} jetons d’API ont été révoqués.",
-    "other": "Vos {count} jetons d’API ont été révoqués.",
+    "one": "{count} jeton d’API ou application a été révoqué.",
+    "many": "Vos {count} jetons d’API et applications ont été révoqués.",
+    "other": "Vos {count} jetons d’API et applications ont été révoqués.",
   },
   "ProfileView.usePassword": "Utilisez le nouveau mot de passe lors de votre prochaine connexion.",
   "ProfileView.passwordSet": "Mot de passe défini",
@@ -1811,6 +1877,8 @@ export default {
   "ProfileView.emailVerifiedBody": "Votre adresse e-mail est vérifiée.",
   "ProfileView.tokenRevoked": "Jeton révoqué",
   "ProfileView.tokenRevokedBody": "Ce jeton ne fonctionne plus.",
+  "ProfileView.credentialsDeleted": "Identifiants supprimés",
+  "ProfileView.credentialsDeletedBody": "« {name} » ne peut plus se connecter.",
   "ProviderProof.passkey": "une clé d’accès",
   "ProviderProof.link": "un code par e-mail",
   "ProviderProof.fresh":
@@ -1893,6 +1961,7 @@ export default {
   "SignInMethods.addedUsed": "Ajoutée <added></added> · Dernière utilisation <used></used>",
   "SignInMethods.addedUnused": "Ajoutée <added></added> · Pas encore utilisée",
   "SignInMethods.usedHere": "Utilisée sur cet appareil",
+  "SignInMethods.linkedAccount": "Compte associé",
   "SignInMethods.onlyPasskey":
     "C’est votre seule méthode de connexion : vous ne pouvez donc pas la retirer.",
   "SignInMethods.onlyLinked":
@@ -1992,6 +2061,7 @@ export default {
   "Search.downloadDetailPlain": "Un fichier ZIP de votre profil et de vos groupes",
   "Search.changePicture": "Changer de photo de profil",
   "Search.turnOffTwoFactor": "Désactiver la double authentification",
+  "Search.feedback": "Envoyer un avis",
   "Shortcuts.general": "Général",
   "Shortcuts.goTo": "Aller à",
   "Shortcuts.newNote": "Dans Nouvelle note",
@@ -2004,6 +2074,7 @@ export default {
   "Shortcuts.off": "Les raccourcis à une touche sont désactivés sur cet appareil.",
   "Shortcuts.search": "Rechercher ou lancer une commande",
   "Shortcuts.newNoteRow": "Nouvelle note",
+  "Shortcuts.feedbackRow": "Envoyer un avis",
   "Shortcuts.undo": "Annuler la suppression d’une note, tant que son message est affiché",
   "Shortcuts.notifications": "Notifications",
   "Shortcuts.profile": "Profil",
@@ -2076,7 +2147,7 @@ export default {
   "Tags.emptyHintPlain": "Créez des étiquettes pour tout retrouver facilement plus tard.",
   "Tags.edit": "Modifier {name}",
   "Tags.showNotes": {
-    "one": "Afficher la note étiquetée {name}",
+    "one": "Afficher {count} note étiquetée {name}",
     "many": "Afficher les {count} notes étiquetées {name}",
     "other": "Afficher les {count} notes étiquetées {name}",
   },
@@ -2144,7 +2215,7 @@ export default {
   "ApiDocsLink.newTab": ", s’ouvre dans un nouvel onglet",
   "ApiTokenNewScreen.title": "Nouveau jeton d’API",
   "ApiTokenNewScreen.copyTitle": "Copiez votre jeton",
-  "ApiTokenNewScreen.back": "Retour aux jetons d’API",
+  "ApiTokenNewScreen.back": "Retour aux jetons d’API et applications",
   "ApiTokenNewScreen.intro": "Un jeton permet à un script d’utiliser un groupe via l’API.",
   "ApiTokenNewScreen.docs": "Lire la documentation de l’API",
   "ApiTokenNewScreen.loadingGroups": "Chargement de vos groupes…",
@@ -2190,19 +2261,20 @@ export default {
   "ApiTokenNewView.discardMessage": "Vous n’avez pas encore créé ce jeton.",
   "ApiTokenNewView.discard": "Abandonner les modifications",
   "ApiTokenNewView.keepEditing": "Continuer à modifier",
-  "ApiTokens.failed": "Impossible de charger ou de révoquer vos jetons d’API. Réessayez.",
-  "ApiTokens.savedCopyTitle": "Copie enregistrée de vos jetons d’API",
+  "ApiTokens.failed": "Impossible de charger ou de modifier vos jetons et applications. Réessayez.",
+  "ApiTokens.savedCopyTitle": "Copie enregistrée de vos jetons et applications",
   "ApiTokens.savedCopyBody":
-    "Impossible de joindre le serveur. Voici la liste enregistrée sur cet appareil : {time}. Les jetons créés ou révoqués depuis n’y figurent pas.",
+    "Impossible de joindre le serveur. Voici la liste enregistrée sur cet appareil : {time}. Ce qui a été ajouté ou révoqué depuis n’y figure pas.",
+  "ApiTokens.connectApp": "Associer une application",
   "ApiTokens.new": "Nouveau jeton",
   "ApiTokens.howToUse": "Comment utiliser un jeton",
-  "ApiTokens.loading": "Chargement de vos jetons…",
-  "ApiTokens.emptyTitle": "Aucun jeton d’API",
+  "ApiTokens.loading": "Chargement de vos jetons et applications…",
+  "ApiTokens.emptyTitle": "Rien n’a encore accès",
   "ApiTokens.emptyText":
-    "Un jeton agit en votre nom dans un groupe, en lecture seule ou en lecture et écriture.",
+    "Créez un jeton pour un script, ou associez une application comme Claude ou Gemini. Chacun fonctionne dans un seul groupe.",
   "ApiTokens.revokeNamed": "Révoquer <name>{name}</name>",
   "ApiTokens.passwordRevokes":
-    "Modifier ou réinitialiser votre mot de passe révoque tous les jetons.",
+    "Modifier ou réinitialiser votre mot de passe révoque tous les jetons et applications.",
   "ApiTokens.revokeTitle": "Révoquer « <name>{name}</name> » ?",
   "ApiTokens.revokeMessage":
     "Tout ce qui utilise ce jeton cesse de fonctionner immédiatement. Cette action est irréversible.",
@@ -2214,6 +2286,74 @@ export default {
   "ApiTokens.neverExpires": "N’expire jamais",
   "ApiTokens.lastUsed": "Dernière utilisation <when>{when}</when>",
   "ApiTokens.neverUsed": "Jamais utilisé",
+  "AppCredentials.title": "Identifiants d’application",
+  "AppCredentials.text":
+    "Chaque Client ID et Client secret que vous avez créés pour une application.",
+  "AppCredentials.redirect": "Vous renvoie vers <host>{redirectHost}</host>",
+  "AppCredentials.created": "Créés le <date>{date}</date>",
+  "AppCredentials.deleteNamed": "Supprimer <name>{name}</name>",
+  "AppCredentials.deleteTitle": "Supprimer les identifiants « <name>{name}</name> » ?",
+  "AppCredentials.deleteMessage":
+    "L’application qui les utilise perd l’accès immédiatement. Cette action est irréversible, mais vous pouvez en créer de nouveaux.",
+  "AppCredentials.delete": "Supprimer les identifiants",
+  "AppCredentials.cancel": "Annuler",
+  "AppCredentials.failed":
+    "Impossible de charger ou de supprimer vos identifiants d’application. Réessayez.",
+  "AppNewScreen.title": "Associer une application",
+  "AppNewScreen.back": "Retour aux jetons d’API et applications",
+  "AppNewScreen.intro":
+    "Permettez à un assistant IA comme Claude ou Gemini d’utiliser l’un de vos groupes. Vous l’approuvez avant qu’il puisse lire quoi que ce soit.",
+  "AppNewScreen.docs": "Comment associer une application",
+  "AppNewScreen.noGroupText":
+    "Une application fonctionne dans un groupe, et vous n’êtes membre d’aucun.",
+  "AppNewScreen.addressTitle": "1. Copiez l’adresse du serveur",
+  "AppNewScreen.addressText":
+    "Collez-la dans l’application, là où elle demande une adresse de serveur ou une URL.",
+  "AppNewScreen.copyAddress": "Copier l’adresse",
+  "AppNewScreen.addressEnough":
+    "Si l’application ne demande rien d’autre, vous avez terminé ici. Elle vous enverra vers une page où vous pourrez l’approuver.",
+  "AppNewScreen.credentialsTitle": "2. Créez des identifiants, si l’application en demande",
+  "AppNewScreen.credentialsText":
+    "Certaines applications, comme Gemini, demandent aussi un Client ID et un Client secret.",
+  "AppNewScreen.name": "Nom",
+  "AppNewScreen.nameHint": "L’application que vous associez, par exemple « Gemini ».",
+  "AppNewScreen.nameMissing": "Saisissez un nom.",
+  "AppNewScreen.redirect": "Adresse de redirection",
+  "AppNewScreen.redirectHint":
+    "L’application l’affiche, souvent sous le nom « Redirect URI ». Copiez-la à l’identique.",
+  "AppNewScreen.redirectMissing": "Saisissez l’adresse de redirection affichée par l’application.",
+  "AppNewScreen.redirectInvalid": "Saisissez l’adresse complète, commençant par https://.",
+  "AppNewScreen.password": "Votre mot de passe",
+  "AppNewScreen.passwordHint": "Confirme que c’est bien vous avant la création des identifiants.",
+  "AppNewScreen.passwordMissing": "Saisissez votre mot de passe pour créer les identifiants.",
+  "AppNewScreen.noPassword":
+    "Ce compte n’a pas de mot de passe. Définissez-en d’abord un dans votre profil.",
+  "AppNewScreen.cancel": "Annuler",
+  "AppNewScreen.create": "Créer les identifiants",
+  "AppNewScreen.creating": "Création…",
+  "AppNewScreen.limit":
+    "Vous pouvez avoir {max} jeux d’identifiants à la fois. Supprimez-en un que vous n’utilisez plus, puis réessayez.",
+  "AppNewScreen.createFailed": "Impossible de créer les identifiants. Réessayez.",
+  "AppNewScreen.answerLost":
+    "Le serveur n’a pas répondu. Les identifiants ont peut-être été créés : vérifiez votre profil avant de réessayer.",
+  "AppNewScreen.offline":
+    "Il vous faut une connexion pour créer des identifiants. Réessayez une fois de retour en ligne.",
+  "AppNewScreen.copyTitle": "Copiez vos identifiants",
+  "AppNewScreen.copyNow": "Copiez le Client secret maintenant. Vous ne pourrez plus le revoir.",
+  "AppNewScreen.clientId": "Client ID",
+  "AppNewScreen.copyId": "Copier le Client ID",
+  "AppNewScreen.clientSecret": "Client secret",
+  "AppNewScreen.copySecret": "Copier le Client secret",
+  "AppNewScreen.copied": "Copié",
+  "AppNewScreen.copyFailed": "Impossible de copier. Sélectionnez le texte et copiez-le vous-même.",
+  "AppNewScreen.next":
+    "Collez les deux dans l’application et associez-la. Elle vous enverra vers une page où vous pourrez l’approuver.",
+  "AppNewScreen.lostSecret":
+    "Vous perdez le secret plus tard ? Supprimez ces identifiants et créez-en de nouveaux.",
+  "AppNewScreen.done": "Terminé",
+  "AppNewView.leaveMessage":
+    "Vous ne pourrez plus revoir le Client secret. Sans lui, vous devrez supprimer ces identifiants et en créer de nouveaux.",
+  "AppNewView.discardMessage": "Vous n’avez pas encore créé ces identifiants.",
   "AccountDelete.members": "D’autres personnes l’utilisent encore. Transférez-le ou retirez-les.",
   "AccountDelete.subscription": "Il a encore un forfait payant. Résiliez d’abord le forfait.",
   "AccountDelete.planEnding":
@@ -2244,10 +2384,92 @@ export default {
   "AccountDelete.deleting": "Suppression…",
   "AccountDelete.blocked":
     "Vous êtes propriétaire de groupes que d’autres personnes utilisent ou paient encore. Réglez d’abord la situation de chacun, puis revenez.",
+  "ApprovalPage.pageTitle": "Associer {app} · {product}",
+  "ApprovalPage.title": "Associer {app} à {product} ?",
+  "ApprovalPage.selfNamed":
+    "Cette application se présente sous le nom « <name>{selfName}</name> ». Nous n’avons pas vérifié ce nom.",
+  "ApprovalPage.ownCredentials": "Vous avez créé ces identifiants le {date}.",
+  "ApprovalPage.signedInAs": "Connecté en tant que",
+  "ApprovalPage.sendsBackTo": "Vous renvoie vers",
+  "ApprovalPage.thisComputer": "Cet ordinateur ({redirectHost})",
+  "ApprovalPage.accessEnds": "Fin de l’accès",
+  "ApprovalPage.accessEndsValue": "Le {date}, ou quand vous le révoquez",
+  "ApprovalPage.replaces":
+    "Vous avez approuvé {app} le {date}. Dès qu’elle se connectera de nouveau, cette approbation remplacera la précédente.",
+  "ApprovalPage.oneAccount":
+    "Un groupe fonctionne avec un seul compte {app}. Si vous en associez un deuxième au même groupe, le premier cessera de fonctionner.",
+  "ApprovalPage.oneGroup":
+    "Elle fonctionnera uniquement dans votre groupe « <name>{group}</name> ».",
+  "ApprovalPage.group": "Groupe",
+  "ApprovalPage.groupHint": "Elle fonctionnera uniquement dans ce groupe.",
+  "ApprovalPage.access": "Accès",
+  "ApprovalPage.accessHint": "<label>{label}.</label> {text}",
+  "ApprovalPage.readOnlyHint": "Elle peut lire les notes du groupe. Elle ne peut rien modifier.",
+  "ApprovalPage.readWriteHint":
+    "Elle peut aussi ajouter et modifier des notes. Elle ne peut pas les supprimer.",
+  "ApprovalPage.readOnlyDataHint":
+    "Elle peut lire les données du groupe. Elle ne peut rien modifier.",
+  "ApprovalPage.readWriteDataHint": "Elle peut aussi ajouter et modifier les données du groupe.",
+  "ApprovalPage.cannot":
+    "Elle ne reçoit jamais votre mot de passe, votre profil ni vos autres groupes.",
+  "ApprovalPage.data":
+    "Ce que lit {app} est envoyé à l’entreprise qui propose l’application et traité selon les conditions de cette entreprise. Révoquer l’accès arrête toute nouvelle lecture, mais n’efface pas ce qui a déjà été envoyé.",
+  "ApprovalPage.loopbackTitle": "Vous associez un programme de votre ordinateur",
+  "ApprovalPage.loopback":
+    "Approuvez uniquement si vous utilisez {app} sur cet ordinateur en ce moment. Un autre programme pourrait se servir de son nom.",
+  "ApprovalPage.startedByYou":
+    "Approuvez uniquement si vous venez de lancer cette demande vous-même dans {app}. Si quelqu’un vous a envoyé ce lien, annulez.",
+  "ApprovalPage.password": "Votre mot de passe",
+  "ApprovalPage.passwordHint":
+    "L’application ne le voit jamais. Nous le demandons pour que personne d’autre ne puisse approuver une application à votre place.",
+  "ApprovalPage.code": "Code de votre application d’authentification",
+  "ApprovalPage.approve": "Approuver l’accès",
+  "ApprovalPage.cancel": "Annuler",
+  "ApprovalPage.groupMissing": "Choisissez le groupe dans lequel elle fonctionnera.",
+  "ApprovalPage.passwordMissing": "Saisissez votre mot de passe pour approuver l’accès.",
+  "ApprovalPage.codeMissing":
+    "Saisissez de nouveau votre mot de passe, puis le code de votre application d’authentification.",
+  "ApprovalPage.codeInvalid":
+    "Ce code n’a pas fonctionné. Saisissez de nouveau votre mot de passe, puis un nouveau code.",
+  "ApprovalPage.locked": "Trop de tentatives incorrectes. Patientez un peu, puis réessayez.",
+  "ApprovalPage.failed": "Un problème est survenu de notre côté. Rien n’a été approuvé. Réessayez.",
+  "ApprovalPage.expiredTitle": "Cette demande a expiré",
+  "ApprovalPage.expiredText":
+    "Rien n’a été approuvé ici. Retournez dans l’application et recommencez.",
+  "ApprovalPage.unknownTitle": "Nous ne reconnaissons pas cette application",
+  "ApprovalPage.unknownText":
+    "Vérifiez le Client ID saisi dans l’application. Si vous avez supprimé ses identifiants, créez-en de nouveaux.",
+  "ApprovalPage.unreachableTitle": "Nous n’avons pas pu vérifier cette application",
+  "ApprovalPage.unreachableText":
+    "{app} n’a pas envoyé les informations nécessaires. Patientez quelques minutes, puis recommencez depuis l’application.",
+  "ApprovalPage.redirectTitle": "L’adresse de redirection ne correspond pas",
+  "ApprovalPage.redirectText":
+    "Nous nous sommes arrêtés ici pour protéger vos données. Recommencez depuis l’application. Si le problème persiste, prévenez ses développeurs.",
+  "ApprovalPage.redirectOwnText":
+    "Nous nous sommes arrêtés ici pour protéger vos données. Supprimez ces identifiants, puis créez-en de nouveaux avec l’adresse exacte affichée par l’application.",
+  "ApprovalPage.notYoursTitle": "Ces identifiants appartiennent à un autre compte",
+  "ApprovalPage.notYoursText":
+    "Seul le compte qui les a créés peut les approuver. Si c’est le vôtre, connectez-vous avec ce compte et recommencez depuis l’application. Sinon, créez vos propres identifiants.",
+  "ApprovalPage.noGroupTitle": "Il vous faut d’abord un groupe",
+  "ApprovalPage.noGroupText":
+    "Une application fonctionne dans un groupe, et vous n’êtes dans aucun. Créez un groupe, puis recommencez depuis l’application.",
+  "ApprovalPage.noPasswordTitle": "Définissez d’abord un mot de passe",
+  "ApprovalPage.noPasswordText":
+    "Pour approuver une application, il faut votre mot de passe, et ce compte n’en a pas. Définissez-en un dans votre profil, puis recommencez depuis l’application.",
+  "ApprovalPage.limitTitle": "Vous avez atteint la limite de jetons et d’applications",
+  "ApprovalPage.limitText":
+    "Vous pouvez en avoir {max} à la fois. Révoquez un élément que vous n’utilisez plus, puis recommencez depuis l’application.",
+  "ApprovalPage.brokenTitle": "Ce lien est incomplet",
+  "ApprovalPage.brokenText":
+    "Retournez dans l’application et recommencez. N’utilisez pas un lien copié.",
+  "ApprovalPage.createGroup": "Créer un groupe",
+  "ApprovalPage.openTokens": "Ouvrir les jetons d’API et applications",
+  "ApprovalPage.openCredentials": "Ouvrir les identifiants d’application",
+  "ApprovalPage.openProduct": "Ouvrir {product}",
   "AuthScreen.demoNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer.",
+    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.demoGuestNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer.",
+    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.tryFirst":
     "Essayez d’abord l’application, ou créez un compte avec votre adresse e-mail.",
   "AuthScreen.invitedTitle": "Vous êtes invité dans un groupe",
@@ -2266,7 +2488,7 @@ export default {
   "AuthScreen.signInFailed": "Impossible de vous connecter. Réessayez.",
   "AuthScreen.signUpTitle": "Créez votre compte",
   "AuthScreen.signUpDescription":
-    "Juste une adresse e-mail et un mot de passe. Nous vous enverrons un code pour confirmer votre adresse.",
+    "Juste une adresse e-mail et un mot de passe. Nous vous enverrons un code pour vérifier votre adresse.",
   "AuthScreen.signUpFailed": "Impossible de créer votre compte. Réessayez.",
   "AuthScreen.codeTitle": "Saisissez votre code",
   "AuthScreen.codeDescription":
@@ -2295,6 +2517,9 @@ export default {
   "AuthScreen.sending": "Envoi…",
   "AuthScreen.orCreate": "ou créez un compte",
   "AuthScreen.createAccount": "Créer un compte",
+  "AuthScreen.connectSignIn": "Connectez-vous pour continuer à associer l’application.",
+  "AuthScreen.connectSignUp": "Créez un compte pour continuer à associer l’application.",
+  "AuthScreen.connectAgain": "Reconnectez-vous pour continuer à associer l’application.",
   "AuthScreen.continue": "Continuer",
   "AuthScreen.codeHint": "Six chiffres de votre application d’authentification.",
   "AuthScreen.forgotPassword": "Mot de passe oublié ?",
@@ -2304,6 +2529,11 @@ export default {
   "AuthScreen.continueWith": "Continuer avec {provider}",
   "Honeypot.label": "Laissez ce champ vide",
   "ConfirmSignUpScreen.failed": "Impossible de créer votre compte",
+  "AppSignInScreen.title": "Terminez dans l’application",
+  "AppSignInScreen.openApp":
+    "Vous avez commencé cette connexion dans l’application. Revenez-y pour la terminer.",
+  "AppSignInScreen.signInHere": "Se connecter ici",
+  "AppSignInScreen.pending": "Connexion en cours…",
   "ConfirmSignUpScreen.title": "Créer un nouveau compte ?",
   "ConfirmSignUpScreen.goneTitle": "Rien à confirmer",
   "ConfirmSignUpScreen.gone":
@@ -2314,7 +2544,7 @@ export default {
   "ConfirmSignUpScreen.goBack":
     "Vous avez déjà un compte ? Revenez en arrière et connectez-vous comme d’habitude, puis associez {provider} dans votre profil. Rien n’a encore été créé.",
   "ConfirmSignUpScreen.unconfirmed":
-    "<strong>Un compte ici utilise déjà cette adresse e-mail, mais ne l’a jamais confirmée.</strong> Créer un nouveau compte verrouille celui-ci : son mot de passe cesse de fonctionner et ses appareils sont déconnectés. Pour le garder, revenez en arrière, connectez-vous avec son mot de passe et confirmez l’adresse e-mail avec le code que nous vous enverrons.",
+    "<strong>Un compte ici utilise déjà cette adresse e-mail, mais ne l’a jamais vérifiée.</strong> Créer un nouveau compte verrouille celui-ci : son mot de passe cesse de fonctionner et ses appareils sont déconnectés. Pour le garder, revenez en arrière, connectez-vous avec son mot de passe et vérifiez l’adresse e-mail avec le code que nous vous enverrons.",
   "ConfirmSignUpScreen.back": "J’ai déjà un compte. Retour à la connexion",
   "ConfirmSignUpScreen.creating": "Création de votre compte…",
   "ConfirmSignUpScreen.create": "Créer un nouveau compte",
@@ -2323,7 +2553,7 @@ export default {
   "EmailScreen.changeFailed": "Impossible de modifier votre adresse e-mail",
   "EmailScreen.loadFailed": "Impossible de charger votre adresse e-mail",
   "EmailScreen.enterCode": "Saisir le code",
-  "EmailScreen.banner": "Confirmez <email>{email}</email> avec le code que nous y envoyons.",
+  "EmailScreen.banner": "Vérifiez <email>{email}</email> avec le code que nous y envoyons.",
   "EmailScreen.tryAgain": "Réessayer",
   "EmailScreen.changeTitle": "Modifier l’adresse e-mail",
   "EmailScreen.addTitle": "Ajouter une adresse e-mail",
@@ -2346,7 +2576,7 @@ export default {
     "other":
       "Saisissez le code de l’e-mail envoyé à <email>{email}</email>. Il fonctionne une seule fois, pendant {count} minutes. D’ici là, vous continuerez à vous connecter avec <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirmer l’adresse e-mail",
+  "EmailScreen.verify": "Vérifier l’adresse e-mail",
   "EmailScreen.noMail": "Rien reçu ? <button>Envoyer un nouveau code</button>",
   "EmailScreen.changeProvider":
     "Nous enverrons un code à votre nouvelle adresse e-mail. Elle sera modifiée dès que vous l’aurez saisi. Vous continuerez à vous connecter avec {providers}.",
@@ -2362,6 +2592,7 @@ export default {
   "Benchmark.title": "Benchmark",
   "Benchmark.subtitle": "Les performances d’un grand groupe sur cet appareil.",
   "Benchmark.opening": "Ouverture du benchmark…",
+  "Benchmark.loadFailed": "Impossible d’ouvrir le benchmark. Rechargez la page pour réessayer.",
   "Benchmark.groupLabel": "Groupe à mesurer",
   "Benchmark.groupPlaceholder": "Choisir un groupe",
   "Benchmark.groupHint": "Le test télécharge toutes les notes du groupe sur cet appareil.",
@@ -2451,4 +2682,5 @@ export default {
     "Les données du groupe sous forme de feuilles de calcul : un fichier CSV par type d’élément, en UTF-8 avec une ligne d’en-têtes. Les dates et heures sont au format ISO 8601, en UTC. Pour emporter le groupe dans une autre app, téléchargez plutôt le fichier JSON : c’est le seul qui peut être importé.",
   "GroupSpreadsheets.notSpreadsheets":
     "Non disponible en feuille de calcul (présent dans le fichier JSON) :",
+  "FirstGroup.name": "Personnel",
 } satisfies Catalog

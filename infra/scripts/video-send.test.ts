@@ -3,9 +3,10 @@ import { describe, it } from "@std/testing/bdd"
 import {
   chaptersOf,
   firstTitle,
-  sendSettings,
   type SendPorts,
   type SendSettings,
+  sendSettings,
+  srtToVtt,
   videoSend,
 } from "./video-send.ts"
 
@@ -31,6 +32,13 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
   const videos = new Map<number, { size: number; status: number; cutVersion: number }>()
   const uploads = new Map<number, Upload>()
   const drafts: unknown[] = []
+  const reviews: unknown[] = []
+  const assets: {
+    path: string
+    cutVersion: number
+    contentType: string | null
+    bytes: Uint8Array
+  }[] = []
   const puts: string[] = []
   const starts: string[] = []
   let ids = 0
@@ -47,7 +55,10 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
     for (let n = 1; n <= partCount; n++) {
       const want = Math.min(PART, upload.size - (n - 1) * PART)
       if (upload.stored.get(n) !== want) {
-        missing.push({ partNumber: n, url: `https://store.example.com/${kind}/${upload.uploadId}/${n}` })
+        missing.push({
+          partNumber: n,
+          url: `https://store.example.com/${kind}/${upload.uploadId}/${n}`,
+        })
       }
     }
     return { uploadId: upload.uploadId, partSize: PART, partCount, missing, expiresIn: 300 }
@@ -94,7 +105,34 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
       drafts.push(JSON.parse(String(init?.body)))
       return json({ video })
     }
-    m = path.match(/^\/posts\/[^/]+\/videos\/(video|short)\/uploads(?:\/([^/]+)\/(parts|complete))?$/)
+    m = path.match(/^\/posts\/[^/]+\/videos\/(video|short)\/review$/)
+    if (m && method === `PUT`) {
+      const video = videos.get(kindOf(m[1]))
+      if (!video) return refuse(404, `VIDEO_NOT_FOUND`)
+      const body = JSON.parse(String(init?.body))
+      if (body.cutVersion !== video.cutVersion) return refuse(409, `VIDEO_CUT_CHANGED`)
+      reviews.push(body)
+      return json({ video })
+    }
+    m = path.match(/^\/posts\/[^/]+\/videos\/video\/(cut-captions|thumbnail-candidates\/[^/]+)$/)
+    if (m && method === `PUT`) {
+      const video = videos.get(1)
+      if (!video) return refuse(404, `VIDEO_NOT_FOUND`)
+      const cutVersion = Number(url.searchParams.get(`cutVersion`))
+      if (cutVersion !== video.cutVersion) return refuse(409, `VIDEO_CUT_CHANGED`)
+      if (m[1] === `cut-captions` && video.status !== 1) return refuse(409, `VIDEO_NOT_DRAFT`)
+      const headers = new Headers(init?.headers)
+      assets.push({
+        path: m[1],
+        cutVersion,
+        contentType: headers.get(`content-type`),
+        bytes: init?.body as Uint8Array,
+      })
+      return json({ video })
+    }
+    m = path.match(
+      /^\/posts\/[^/]+\/videos\/(video|short)\/uploads(?:\/([^/]+)\/(parts|complete))?$/,
+    )
     if (!m) return refuse(404, `NOT_FOUND`)
     const kind = kindOf(m[1])
     if (method === `POST` && !m[2]) {
@@ -102,7 +140,10 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
       const { size } = JSON.parse(String(init?.body))
       const upload = { uploadId: `up-${++ids}`, size, stored: new Map() }
       uploads.set(kind, upload)
-      return json({ uploadId: upload.uploadId, partSize: PART, partCount: Math.ceil(size / PART) }, 201)
+      return json(
+        { uploadId: upload.uploadId, partSize: PART, partCount: Math.ceil(size / PART) },
+        201,
+      )
     }
     const upload = uploads.get(kind)
     if (!upload || upload.uploadId !== m[2]) return refuse(404, `UPLOAD_NOT_FOUND`)
@@ -118,6 +159,8 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
     videos,
     uploads,
     drafts,
+    reviews,
+    assets,
     puts,
     starts,
     dropPutNumber: (n: number) => (dropPut = putCount + n),
@@ -138,6 +181,11 @@ function cutFolder(files: Record<string, string | Uint8Array> = {}) {
   const port: SendPorts[`files`] = {
     size: (path) => {
       const file = all[name(path)]
+      // A text file counts only when it is review.json or long.srt: the other strings stand for
+      // missing files.
+      if (typeof file === `string` && [`review.json`, `long.srt`].includes(name(path))) {
+        return Promise.resolve(file.length)
+      }
       return Promise.resolve(file instanceof Uint8Array ? file.byteLength : null)
     },
     read: (path, offset, length) => {
@@ -254,6 +302,147 @@ describe(`video:send`, () => {
     expect(lines).toContain(`video: the cut is approved or published; its text is left as it is.`)
   })
 
+  const REVIEW = JSON.stringify({ recordingSeconds: 60 })
+
+  it(`sends review.json with the cut version of the long cut it just sent`, async () => {
+    const server = fakeServer()
+    await run(server, cutFolder({ "review.json": REVIEW }).port).done
+
+    expect(server.reviews).toEqual([{ cutVersion: 1, review: { recordingSeconds: 60 } }])
+  })
+
+  it(`sends it again on a rerun, for the cut the server already holds`, async () => {
+    const server = fakeServer()
+    const files = cutFolder({ "review.json": REVIEW }).port
+    await run(server, files).done
+    await run(server, cutFolder({ "long.mp4": new Uint8Array(6), "review.json": REVIEW }).port).done
+    const again = run(
+      server,
+      cutFolder({ "long.mp4": new Uint8Array(6), "review.json": REVIEW }).port,
+    )
+    await again.done
+
+    expect(server.reviews.map((r) => (r as { cutVersion: number }).cutVersion)).toEqual([1, 2, 2])
+    expect(again.lines).toContain(`video: wrote the review of cut 2.`)
+  })
+
+  it(`sends it for an approved cut too, which its text is not`, async () => {
+    const server = fakeServer()
+    server.videos.set(1, { size: 10, status: 2, cutVersion: 4 })
+    await run(server, cutFolder({ "review.json": REVIEW }).port).done
+
+    expect(server.drafts).toEqual([])
+    expect(server.reviews).toEqual([{ cutVersion: 4, review: { recordingSeconds: 60 } }])
+  })
+
+  it(`logs one line and succeeds when the folder has no review.json`, async () => {
+    const server = fakeServer()
+    const { done, lines } = run(server)
+    await done
+
+    expect(server.reviews).toEqual([])
+    expect(lines).toContain(`video: no review.json in /cut; the review material is not sent.`)
+  })
+
+  it(`refuses a review.json over 4 MiB by name before reading it, and one that is not JSON`, async () => {
+    const big = run(
+      fakeServer(),
+      cutFolder({ "review.json": `x`.repeat(4 * 1024 * 1024 + 1) }).port,
+    )
+    await expect(big.done).rejects.toThrow(`/cut/review.json is 4194305 bytes, over the 4194304`)
+    const bad = run(fakeServer(), cutFolder({ "review.json": `{` }).port)
+    await expect(bad.done).rejects.toThrow(`/cut/review.json is not valid JSON`)
+  })
+
+  const SRT = `1\n00:00:01,000 --> 00:00:02,500\nHello\n`
+
+  it(`sends long.srt as WebVTT for the draft long cut it just sent`, async () => {
+    const server = fakeServer()
+    await run(server, cutFolder({ "long.srt": SRT }).port).done
+
+    expect(server.assets.map((a) => ({ ...a, bytes: new TextDecoder().decode(a.bytes) }))).toEqual([
+      {
+        path: `cut-captions`,
+        cutVersion: 1,
+        contentType: `text/vtt`,
+        bytes: `WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\nHello\n`,
+      },
+    ])
+  })
+
+  it(`leaves an approved cut's captions as they are`, async () => {
+    const server = fakeServer()
+    server.videos.set(1, { size: 10, status: 2, cutVersion: 4 })
+    const { done, lines } = run(server, cutFolder({ "long.srt": SRT }).port)
+    await done
+
+    expect(server.assets).toEqual([])
+    expect(lines).toContain(
+      `video: the cut is approved or published; its captions are left as they are.`,
+    )
+  })
+
+  it(`logs one line and succeeds when the folder has no long.srt`, async () => {
+    const { done, lines } = run(fakeServer())
+    await done
+
+    expect(lines).toContain(`video: no long.srt in /cut; the captions are not sent.`)
+  })
+
+  it(`refuses a long.srt over 1 MiB by name before reading it`, async () => {
+    const server = fakeServer()
+    const big = run(server, cutFolder({ "long.srt": `x`.repeat(1024 * 1024 + 1) }).port)
+
+    await expect(big.done).rejects.toThrow(`/cut/long.srt is 1048577 bytes, over the 1048576`)
+    expect(server.assets).toEqual([])
+  })
+
+  const CANDIDATES = [
+    `thumb-1`,
+    `thumb-2`,
+    `thumb-3`,
+    `thumb-1-text`,
+    `thumb-2-text`,
+    `thumb-3-text`,
+  ]
+
+  it(`sends the six candidates as image/jpeg for the long cut, in any status`, async () => {
+    const files = Object.fromEntries(
+      CANDIDATES.map((n, i) => [`${n}.jpg`, new Uint8Array([i + 1])]),
+    )
+    const draft = fakeServer()
+    await run(draft, cutFolder(files).port).done
+    const approved = fakeServer()
+    approved.videos.set(1, { size: 10, status: 2, cutVersion: 4 })
+    await run(approved, cutFolder(files).port).done
+
+    expect(draft.assets.map((a) => [a.path, a.cutVersion, a.contentType, [...a.bytes]])).toEqual(
+      CANDIDATES.map((n, i) => [`thumbnail-candidates/${n}`, 1, `image/jpeg`, [i + 1]]),
+    )
+    expect(approved.assets.map((a) => [a.path, a.cutVersion])).toEqual(
+      CANDIDATES.map((n) => [`thumbnail-candidates/${n}`, 4]),
+    )
+  })
+
+  it(`logs a line for a missing candidate and sends the others`, async () => {
+    const server = fakeServer()
+    const { done, lines } = run(server, cutFolder({ "thumb-2.jpg": new Uint8Array([1]) }).port)
+    await done
+
+    expect(server.assets.map((a) => a.path)).toEqual(
+      [`thumb-2`].map((n) => `thumbnail-candidates/${n}`),
+    )
+    expect(lines).toContain(`video: no thumb-1.jpg in /cut; that candidate is not sent.`)
+  })
+
+  it(`refuses a candidate over 2,000,000 bytes by name`, async () => {
+    const big = run(fakeServer(), cutFolder({ "thumb-3-text.jpg": new Uint8Array(2_000_001) }).port)
+
+    await expect(big.done).rejects.toThrow(
+      `/cut/thumb-3-text.jpg is 2000001 bytes, over the 2000000`,
+    )
+  })
+
   it(`stops with a message naming SEED_UPLOAD_TOKEN when the server refuses the token, never showing it`, async () => {
     const server = fakeServer()
     const error = await run(server, undefined, { adminUrl: ADMIN, token: `tpu_revoked-secret` })
@@ -266,7 +455,9 @@ describe(`video:send`, () => {
 
   it(`names the slug when no post has it`, async () => {
     const error = await run(fakeServer(), undefined, SETTINGS, `no-such-post`).done.catch((e) => e)
-    expect((error as Error).message).toBe(`No blog post has the slug no-such-post. Create the post first.`)
+    expect((error as Error).message).toBe(
+      `No blog post has the slug no-such-post. Create the post first.`,
+    )
   })
 
   it(`stops after three rounds in which the store keeps refusing parts`, async () => {
@@ -305,7 +496,9 @@ describe(`video:send settings`, () => {
   })
 
   it(`names SEED_ADMIN_URL when the address is missing or not http`, () => {
-    expect(() => sendSettings(env({ SEED_UPLOAD_TOKEN: GOOD }))).toThrow(`SEED_ADMIN_URL is not set`)
+    expect(() => sendSettings(env({ SEED_UPLOAD_TOKEN: GOOD }))).toThrow(
+      `SEED_ADMIN_URL is not set`,
+    )
     expect(() => sendSettings(env({ SEED_ADMIN_URL: `ftp://x`, SEED_UPLOAD_TOKEN: GOOD })))
       .toThrow(`SEED_ADMIN_URL is not an http or https address`)
   })
@@ -324,6 +517,30 @@ describe(`video:send drafts`, () => {
   })
 
   it(`reads chapters only from timestamp lines`, () => {
-    expect(chaptersOf(`Text at 1:00 is not one.\n2:30 Two\n`)).toEqual([{ start: 150, title: `Two` }])
+    expect(chaptersOf(`Text at 1:00 is not one.\n2:30 Two\n`)).toEqual([{
+      start: 150,
+      title: `Two`,
+    }])
   })
+})
+
+describe(`video:send captions`, () => {
+  const cue = `1\n00:00:01,000 --> 00:00:02,500\nHello\n`
+  const vtt = `WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\nHello\n`
+  const table: [string, string, string][] = [
+    [`LF`, cue, vtt],
+    [`CRLF`, cue.replaceAll(`\n`, `\r\n`), vtt],
+    [`a byte order mark`, `\uFEFF${cue}`, vtt],
+    [
+      `a cue of two lines with a comma in its text`,
+      `1\n00:00:01,000 --> 00:00:02,500\nOne, two\nthree\n\n2\n00:01:00,001 --> 00:01:01,000\nBye\n`,
+      `WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\nOne, two\nthree\n\n2\n00:01:00.001 --> 00:01:01.000\nBye\n`,
+    ],
+    [`an empty file`, ``, `WEBVTT\n\n`],
+  ]
+  for (const [name, srt, expected] of table) {
+    it(`converts SubRip text with ${name}`, () => {
+      expect(srtToVtt(srt)).toBe(expected)
+    })
+  }
 })

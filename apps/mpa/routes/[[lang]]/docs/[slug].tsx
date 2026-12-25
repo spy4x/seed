@@ -10,6 +10,7 @@ import { DOCS_NAV_LABELS, DocsNav } from "@spy4x/preact-ui/docs-nav"
 import { OnThisPage } from "@spy4x/preact-ui/on-this-page"
 import { PREV_NEXT_LABELS, PrevNext } from "@spy4x/preact-ui/prev-next"
 import { Prose, PROSE_LABELS } from "@spy4x/preact-ui/prose"
+import { apiDocsOn } from "@ui/progressive.tsx"
 import CodeCopy from "../../../islands/code-copy.tsx"
 import { REPOSITORY_URL } from "../../../brand.ts"
 import { CHANGELOG_FORMAT } from "../../../changelog.ts"
@@ -17,6 +18,7 @@ import {
   docNeighbours,
   DOCS_PATH,
   docsNavGroups,
+  PUBLISHED_GUIDES,
   readDoc,
   type SiteDoc,
 } from "../../../docs-site.ts"
@@ -41,13 +43,22 @@ export const DOC_NOT_FOUND = {
 
 /**
  * `/docs/<slug>`: one published guide of `docs/`, its links pointed at the website
- * (`rewriteDocLinks`). Any other name, an internal doc included, answers 404.
+ * (`rewriteDocLinks`). `/docs/<slug>.md` answers the guide's file as it is, in Markdown, at every
+ * language's address. Any other name, an internal doc included, answers 404.
  */
 export const handler = define.handlers({
   GET(ctx) {
     const slug = ctx.params.slug ?? ``
+    if (slug.endsWith(`.md`)) {
+      const guide = PUBLISHED_GUIDES.find((guide) => `${guide.slug}.md` === slug)
+      return guide
+        ? new Response(guide.text, {
+          headers: { "content-type": `text/markdown; charset=utf-8` },
+        })
+        : renderNotFound(ctx)
+    }
     const localize = (path: string) => localePath(ctx.state.language, path)
-    const doc = readDoc(slug, localize, ctx.state.notes)
+    const doc = readDoc(slug, localize, apiDocsOn(ctx.state.notes))
     if (!doc) return renderNotFound(ctx)
     const path = `${DOCS_PATH}/${slug}`
     return ctx.render(
@@ -61,6 +72,7 @@ export const handler = define.handlers({
             oneLanguage: true,
             ogType: `article`,
             jsonLd: docJsonLd(ctx.state.webAppOrigin, path, doc),
+            markdown: `${path}.md`,
           }}
         >
           <DocPage doc={doc} />

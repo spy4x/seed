@@ -21,6 +21,7 @@ import { type User, UserRole } from "@domain/identity"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import type { AdminContext } from "../types.ts"
 import { groupsModule } from "./module.tsx"
+import { pageCommands } from "../../page-commands.ts"
 
 const window = new Window({ url: `http://admin.localhost/` })
 const own = {
@@ -76,11 +77,14 @@ const detail: AdminGroupDetail = {
   },
   counts: { notes: 0, deletedNotes: 0, tags: 0, pendingInvitations: 0, files: 0, fileBytes: 0 },
   billing: null,
+  referrals: { referredBy: null, referrals: [] },
   members: [{
     ...ada,
     role: GroupRole.OWNER,
     userRole: UserRole.VIEWER,
     blocked: false,
+    guest: false,
+    waiting: false,
     joinedAt: `2026-10-01T10:00:00.000Z`,
   }],
   invitations: [],
@@ -102,11 +106,18 @@ const settle = () =>
  */
 async function openGroup(
   moduleIds: ReadonlySet<string> | null,
-  { opened, groupFails = false }: { opened?: AdminContext["opened"]; groupFails?: boolean } = {},
+  { opened, groupFails = false, gift, demoAdmin }: {
+    demoAdmin?: AdminContext["demoAdmin"]
+    opened?: AdminContext["opened"]
+    groupFails?: boolean
+    /** The answer to the gift's read; left out, it fails like any other path. */
+    gift?: AdminApiResult<unknown>
+  } = {},
 ) {
   const paths: string[] = []
   const request = ((path: string) => {
     paths.push(path)
+    if (gift && path === `/api/admin/billing/${GROUP_ID}/gift`) return Promise.resolve(gift)
     return Promise.resolve(
       path === `/api/admin/groups/${GROUP_ID}` && !groupFails
         ? { ok: true, status: 200, data: detail }
@@ -120,6 +131,7 @@ async function openGroup(
     signedOut: () => {},
     toasts: createToastStore(),
     operator: { id: 7, role: UserRole.OPERATOR } as User,
+    demoAdmin,
     navigate: memory.navigate,
     leaveGuard: createLeaveGuard(),
     personTabs: [],
@@ -156,6 +168,7 @@ const widgetIds = (paths: string[]) =>
 const NOTE_WIDGET_IDS = [`notes.added`, `notes.over-time`, `notes.total`]
 const tabNames = () => [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
 const hasFilesTab = () => tabNames().some((name) => name?.startsWith(`Files`))
+const commandIds = () => pageCommands.value.map((command) => command.id)
 const countTerms = () =>
   [...document.querySelectorAll(`[data-e2e=admin-group-counts] dt`)].map((term) => term.textContent)
 const noWidgetsCard = () =>
@@ -163,12 +176,13 @@ const noWidgetsCard = () =>
 
 describe(`one group's page in the admin app`, () => {
   it(`asks for no widget and no files with the notes off, and shows the empty overview, no Files tab, no note counts and the tag count`, async () => {
-    const { paths } = await openGroup(new Set([`groups`]))
+    const { paths } = await openGroup(new Set([`groups`, `files`]))
 
     expect(paths).toEqual([`/api/admin/groups/${GROUP_ID}`])
     expect(noWidgetsCard()).not.toBe(null)
     expect(document.querySelectorAll(`[data-widget-status]`)).toHaveLength(0)
     expect(hasFilesTab()).toBe(false)
+    expect(commandIds()).not.toContain(`group-tab-files`)
     expect(document.querySelector(`[role=tabpanel] [data-e2e=admin-group-members]`)).not.toBe(null)
     expect(countTerms()).toContain(`Members`)
     expect(countTerms().some((term) => /\b(notes?|files?)\b/i.test(term ?? ``))).toBe(false)
@@ -176,7 +190,7 @@ describe(`one group's page in the admin app`, () => {
   })
 
   it(`asks for every note widget and the files with the notes on, and counts notes, tags and files`, async () => {
-    const { paths } = await openGroup(new Set([`groups`, `notes`, `files`]))
+    const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`, `files`]))
 
     expect(widgetIds(paths)).toEqual(NOTE_WIDGET_IDS)
     expect(asked(paths, `/files`)).toHaveLength(1)
@@ -185,8 +199,20 @@ describe(`one group's page in the admin app`, () => {
     expect(countTerms()).toEqual(expect.arrayContaining([`Notes`, `Tags`, `Files`]))
   })
 
+  it(`asks for the files and shows the Files tab and count but no note widget or count with the notes off and a kind served`, async () => {
+    const { paths } = await openGroup(new Set([`groups`, `attachments`, `files`]))
+
+    expect(widgetIds(paths)).toEqual([])
+    expect(asked(paths, `/files`)).toHaveLength(1)
+    expect(noWidgetsCard()).not.toBe(null)
+    expect(hasFilesTab()).toBe(true)
+    expect(commandIds()).toContain(`group-tab-files`)
+    expect(countTerms()).toEqual(expect.arrayContaining([`Tags`, `Files`]))
+    expect(countTerms()).not.toContain(`Notes`)
+  })
+
   it(`asks for no files and shows no Files tab with files off, keeping the notes and their counts`, async () => {
-    const { paths } = await openGroup(new Set([`groups`, `notes`]))
+    const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`]))
 
     expect(widgetIds(paths)).toEqual(NOTE_WIDGET_IDS)
     expect(asked(paths, `/files`)).toHaveLength(0)
@@ -204,7 +230,7 @@ describe(`one group's page in the admin app`, () => {
     expect(countTerms()).toEqual(expect.arrayContaining([`Notes`, `Tags`, `Files`]))
 
     await act(() => {
-      modules.value = new Set([`groups`, `notes`, `files`])
+      modules.value = new Set([`groups`, `notes`, `attachments`, `files`])
     })
     await settle()
 
@@ -241,5 +267,51 @@ describe(`one group's page in the admin app`, () => {
     })
 
     expect(opened).toEqual([])
+  })
+
+  it(`reads the gift with billing listed, shows it, and offers an operator its end`, async () => {
+    const gift = {
+      id: `0199c3a0-0000-7000-8000-000000000009`,
+      planId: `pro`,
+      reason: `Family and friends`,
+      givenBy: null,
+      givenAt: `2026-10-20T10:00:00.000Z`,
+      endsAt: null,
+    }
+    const demoAdmin = signal<boolean | undefined>(undefined)
+    const { paths } = await openGroup(new Set([`groups`, `billing`]), {
+      gift: { ok: true, status: 200, data: { gift } },
+      demoAdmin,
+    })
+
+    expect(asked(paths, `/gift`)).toEqual([`/api/admin/billing/${GROUP_ID}/gift`])
+    expect(document.querySelector(`[data-e2e=admin-group-gift]`)?.textContent)
+      .toContain(`Family and friends`)
+    const canEnd = () => document.querySelector(`[data-e2e=admin-group-end-gift-open]`) !== null
+    expect(canEnd()).toBe(false)
+    await act(() => {
+      demoAdmin.value = true
+    })
+    expect(canEnd()).toBe(false)
+    await act(() => {
+      demoAdmin.value = false
+    })
+    expect(canEnd()).toBe(true)
+  })
+
+  it(`shows no gift and no gift action when billing is off or the read fails, and keeps the page`, async () => {
+    for (const status of [404, 500]) {
+      await openGroup(new Set([`groups`, `billing`]), {
+        gift: { ok: false, status, error: { status, message: `Billing is not set up` } },
+      })
+      expect(document.querySelector(`[data-e2e=admin-group-title]`)?.textContent).toBe(`Family`)
+      expect(document.querySelector(`[data-e2e=admin-group-gift]`)).toBe(null)
+      expect(document.querySelector(`[data-e2e=admin-group-end-gift-open]`)).toBe(null)
+      expect(document.querySelector(`[data-e2e=admin-group-gift-open]`)).toBe(null)
+      expect(document.body.textContent).not.toContain(`Billing is not set up`)
+      await act(() => render(null, root!))
+      document.body.innerHTML = ``
+      root = null
+    }
   })
 })

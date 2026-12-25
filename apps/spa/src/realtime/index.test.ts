@@ -15,7 +15,7 @@ import {
 } from "@spy4x/realtime/testing"
 // The codec of the app deployed before the server's error frames gained `reason` and `fields`:
 // the one a page left open across that deploy still runs.
-import { createJsonCodec as createJsonCodec1910 } from "jsr:@spy4x/realtime@1.91.0/protocol"
+import { createJsonCodec as createJsonCodec1910 } from "@spy4x/realtime-1.91.0/protocol"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import {
   connectionDisplay,
@@ -151,6 +151,31 @@ describe("sessionGate", () => {
     expect((await sessionGate(1)()).allowed).toBe(false)
     expect(sessionState.value.user).toBeNull()
   })
+
+  for (const status of [401, 403]) {
+    it(`refuses the reconnect and signs the page out when /me answers ${status}`, async () => {
+      sessionState.value = { ...sessionState.value, user: { id: 1 } as User }
+      meAnswers(status, { error: { code: "unauthorized", message: "Signed out" } })
+      expect((await sessionGate(1)()).allowed).toBe(false)
+      expect(sessionState.value.user).toBeNull()
+    })
+  }
+
+  it("refuses the reconnect when the page's user now owes the one-time code (202)", async () => {
+    sessionState.value = { ...sessionState.value, user: { id: 1 } as User }
+    meAnswers(202, { id: 1 })
+    expect((await sessionGate(1)()).allowed).toBe(false)
+    expect(sessionState.value.user).toBeNull()
+  })
+
+  for (const status of [500, 503]) {
+    it(`lets the socket try again and keeps the user when /me answers ${status}`, async () => {
+      sessionState.value = { ...sessionState.value, user: { id: 1 } as User }
+      meAnswers(status, { error: { code: "internal", message: "Try again" } })
+      expect((await sessionGate(1)()).allowed).toBe(true)
+      expect(sessionState.value.user?.id).toBe(1)
+    })
+  }
 
   it("lets the socket try again when the server cannot be reached", async () => {
     globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"))

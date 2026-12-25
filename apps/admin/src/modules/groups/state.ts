@@ -15,7 +15,10 @@ import {
   type AdminGroupListResponse,
 } from "@domain/groups"
 import { readApiError } from "@domain/errors"
+import type { AdminBillingGift } from "@domain/billing"
 import type { AdminGroupAction, AdminGroupDialog } from "@ui/admin-groups-detail.tsx"
+import type { AdminGroupGiftAction } from "@ui/admin-group-gift.tsx"
+import { billingPlanName } from "@ui/admin-billing-list.tsx"
 import { adminGroupPersonName } from "@ui/admin-groups-list.tsx"
 import { adminFailure, type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
@@ -81,8 +84,39 @@ export interface GroupsDialogState {
 
 const NO_DIALOG: GroupsDialogState = { dialog: null, error: null, pending: false }
 
+export interface GroupsGiftState {
+  groupId: string | null
+  /**
+   * The group's active gift, `null` for none, or `undefined` while it is unknown: loading, billing
+   * off (the API answers 404) or a failed read. Unknown, the page offers no gift action.
+   */
+  gift: AdminBillingGift | null | undefined
+}
+
+/** An action on the group's own routes, as opposed to a gift, which billing's routes take. */
+type GroupAction = Exclude<AdminGroupAction, AdminGroupGiftAction>
+
+function isGift(action: AdminGroupAction): action is AdminGroupGiftAction {
+  return action.kind === `gift` || action.kind === `endGift`
+}
+
+/** A gift action's path under `/api/admin/billing/:id/` and its body, with the dialog's key. */
+function giftRequest(
+  action: AdminGroupGiftAction,
+  idempotencyKey: string,
+): { path: string; body: unknown } {
+  if (action.kind === `endGift`) {
+    return {
+      path: `end-gift`,
+      body: { idempotencyKey, ...(action.note ? { note: action.note } : {}) },
+    }
+  }
+  const { planId, reason, endsAt } = action
+  return { path: `gift`, body: { idempotencyKey, planId, reason, ...(endsAt ? { endsAt } : {}) } }
+}
+
 /** The request of each action: its path under `/api/admin/groups/:id/` and its body. */
-function actionRequest(action: AdminGroupAction): { path: string; body?: unknown } {
+function actionRequest(action: GroupAction): { path: string; body?: unknown } {
   switch (action.kind) {
     case `remove`:
       return { path: `members/${action.userId}/remove` }
@@ -96,7 +130,7 @@ function actionRequest(action: AdminGroupAction): { path: string; body?: unknown
 }
 
 /** What the toast says after an action went through, naming whom it touched. */
-function actionDone(action: AdminGroupAction, detail: AdminGroupDetail | null): string {
+function actionDone(action: GroupAction, detail: AdminGroupDetail | null): string {
   const t = adminText()
   const group = detail?.group.name ?? t.t(`AdminGroup.theGroup`)
   const member = (userId: number) => {
@@ -136,6 +170,43 @@ export function createGroupsState(
   const group = signal<GroupsGroupState>({ groupId: null, detail: null, error: null })
   const files = signal<GroupsFilesState>(NO_FILES)
   const dialog = signal<GroupsDialogState>(NO_DIALOG)
+  const gift = signal<GroupsGiftState>({ groupId: null, gift: undefined })
+  /** The open dialog's idempotency key: every try from one dialog sends the same, so it acts once. */
+  let dialogKey = ``
+
+  /**
+   * Sends a confirmed gift action to billing's routes with the dialog's key. On success the dialog
+   * closes, a toast says what happened, and the page shows the gift the API answered.
+   */
+  async function actGift(groupId: string, action: AdminGroupGiftAction): Promise<void> {
+    const open = dialog.value.dialog!
+    const sent = { dialog: open, error: null, pending: true }
+    dialog.value = sent
+    const { path, body } = giftRequest(action, dialogKey)
+    const result = await request<{ gift: AdminBillingGift | null }>(
+      `/api/admin/billing/${encodeURIComponent(groupId)}/${path}`,
+      post(body),
+    )
+    if (dialog.value !== sent || group.value.groupId !== groupId) return
+    if (!result.ok) {
+      dialog.value = { dialog: open, error: result.error.message, pending: false }
+      return
+    }
+    const t = adminText()
+    const name = isolate(group.value.detail?.group.name ?? t.t(`AdminGroup.theGroup`))
+    batch(() => {
+      dialog.value = NO_DIALOG
+      if (gift.value.groupId === groupId) gift.value = { groupId, gift: result.data.gift }
+    })
+    toasts.success({
+      body: action.kind === `gift`
+        ? t.t(`AdminGroup.doneGift`, { group: name, plan: billingPlanName(t, action.planId) })
+        : t.t(`AdminGroup.doneEndGift`, { group: name }),
+      dataE2E: `admin-group-toast`,
+    })
+    // A group read during the gift includes its plan. Read the underlying plan again.
+    if (action.kind === `endGift`) await loadGroup(groupId)
+  }
 
   /** The group's files path with the search and page: `…/files?q=receipt&page=2`. */
   function filesPath(groupId: string, filter: AdminGroupFileFilter, suffix = ``): string {
@@ -176,6 +247,18 @@ export function createGroupsState(
     group,
     files,
     dialog,
+    gift,
+
+    /** Reads the group's gift; an answer for a group the page has left is dropped. */
+    async loadGift(groupId: string): Promise<void> {
+      const loading = { groupId, gift: undefined }
+      gift.value = loading
+      const result = await request<{ gift: AdminBillingGift | null }>(
+        `/api/admin/billing/${encodeURIComponent(groupId)}/gift`,
+      )
+      if (gift.value !== loading) return
+      gift.value = { groupId, gift: result.ok ? result.data.gift : undefined }
+    },
 
     async loadList(filter: AdminGroupFilter): Promise<void> {
       list.value = { ...list.value, filter, pending: true, error: null }
@@ -225,12 +308,22 @@ export function createGroupsState(
       if (files.value.groupId === groupId) files.value = { ...files.value, notice }
     },
 
+    /** Opens a dialog with a fresh idempotency key, which every try from it sends. */
     openDialog(next: AdminGroupDialog): void {
+      dialogKey = ports.newId()
       dialog.value = { dialog: next, error: null, pending: false }
     },
 
     closeDialog(): void {
       if (dialog.value.pending) return
+      dialog.value = NO_DIALOG
+    },
+
+    /**
+     * Closes the dialog even while its action is on its way: the page moved to another group. The
+     * late answer finds its dialog gone and writes no error there.
+     */
+    leaveDialog(): void {
       dialog.value = NO_DIALOG
     },
 
@@ -245,7 +338,9 @@ export function createGroupsState(
       const { dialog: open, pending } = dialog.value
       const { groupId, detail } = group.value
       if (!open || pending || groupId === null) return
-      dialog.value = { dialog: open, error: null, pending: true }
+      if (isGift(action)) return actGift(groupId, action)
+      const sent = { dialog: open, error: null, pending: true }
+      dialog.value = sent
       const { path, body } = actionRequest(action)
       // A file's removal answers the page of files it was made from.
       const filter = files.value.groupId === groupId ? files.value.filter : null
@@ -255,12 +350,15 @@ export function createGroupsState(
         post(body),
       )
       if (!result.ok) {
-        dialog.value = { dialog: open, error: result.error.message, pending: false }
+        // The dialog is gone when the page left the group: the error has no place to show.
+        if (dialog.value === sent) {
+          dialog.value = { dialog: open, error: result.error.message, pending: false }
+        }
         return
       }
       const answer = result.data
       batch(() => {
-        dialog.value = NO_DIALOG
+        if (dialog.value === sent) dialog.value = NO_DIALOG
         if (
           action.kind === `removeFile` && files.value.groupId === groupId && answer &&
           `usage` in answer
@@ -270,7 +368,7 @@ export function createGroupsState(
       })
       toasts.success({ body: actionDone(action, detail), dataE2E: `admin-group-toast` })
       if (action.kind === `removeFile`) {
-        await loadGroup(groupId)
+        if (group.value.groupId === groupId) await loadGroup(groupId)
         return
       }
       if (group.value.groupId === groupId && result.data && `group` in result.data) {

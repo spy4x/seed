@@ -19,9 +19,11 @@ import {
   HardDeleteOutcome,
 } from "../../libs/server/auth/account-deletion.ts"
 import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
-import { createOutboxProcessor, startRepeatingJobs } from "../../libs/server/jobs/wiring.ts"
+import { startRepeatingJobs } from "../../libs/server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import { JOBS } from "../../libs/server/jobs/registry.ts"
 import { OUTBOX_CLEANUP_JOB } from "../../libs/server/jobs/jobs.ts"
+import { HANDOVER_CANCEL_JOB } from "../../libs/server/billing/handover-cancel.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -34,15 +36,16 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { insertAccount } from "./accounts.ts"
 
 /**
- * Deleting one's own account (#144) against a real Postgres: the request, the refusal while a group
+ * Deleting one's own account against a real Postgres: the request, the refusal while a group
  * stops it, the restore by signing in, and the delete for good that must leave no row pointing at
  * the person. That last check reads the catalog for every foreign key to `users` and `auth_users`,
  * so a table added later is covered without touching this file.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -63,26 +66,26 @@ function totpCode(timestamp: number): string {
   }).generate({ timestamp })
 }
 
-/** Runs `body` against a fresh schema with every migration applied, and drops the schema after. */
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
-  const schema = `account_deletion_test_${uuidV7().replaceAll("-", "")}`
+  const database = `account_deletion_test_${uuidV7().replaceAll("-", "")}`
   const sql = postgres({
     ...settings,
     max: 10,
     transform: postgres.camel,
-    // Named after the schema, so `waitUntilBlockedBy` sees this file's connections only.
-    connection: { options: `-c search_path=${schema}`, application_name: schema },
+    database,
+    // Named after the database, so `waitUntilBlockedBy` sees this file's connections only.
+    connection: { application_name: database },
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, database)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, database)
     await admin.end({ timeout: 5 })
   }
 }
@@ -247,8 +250,8 @@ async function rowsPointingAt(sql: postgres.Sql, userId: number): Promise<Record
 /**
  * Waits until another connection of this file's pool is stuck behind a lock that backend `pid`
  * holds, and answers that connection's backend. Only this pool's connections count: on CI the test
- * files run in parallel against one database, and another file's `CREATE INDEX CONCURRENTLY` waits
- * for every open transaction, `pid`'s included, so it would pass for the request (#655). When `request` is the call expected to queue and it finishes first,
+ * files run in parallel on one Postgres server, and a connection of another file must never pass
+ * for the request. When `request` is the call expected to queue and it finishes first,
  * this fails with its result rather than a bare timeout. The 30 s deadline is a margin for a
  * stalled CI host: locally the wait takes under 200 ms even with every CPU busy.
  */
@@ -257,6 +260,11 @@ async function waitUntilBlockedBy(
   pid: number,
   request?: Promise<unknown>,
 ): Promise<number> {
+  // The filter below matches nothing on a connection that is not named after its database.
+  const [{ named }] = await sql<{ named: boolean }[]>`
+    SELECT current_setting('application_name') = current_database() AS named
+  `
+  if (!named) throw new Error(`the connection is not named after its database (withSchema)`)
   let settled: { value: unknown } | null = null
   request?.then((value) => settled = { value }, (value) => settled = { value })
   const deadline = Date.now() + 30_000
@@ -323,11 +331,11 @@ Deno.test("deleting one's own account", async (t) => {
       "the delete for good leaves no row in any table that references the user",
       async () => {
         const ann = await signUp(app, "ann")
-        const bob = await signUp(app, "bob")
+        const bob = await insertAccount(sql, "bob@example.com")
         // Ann works in Bob's group: a note, an audit row, a member she added, an invitation.
         const shared = uuidV7()
         await app.db.group.create({ id: shared, name: "Bob's team" }, bob.id)
-        const carl = await signUp(app, "carl")
+        const carl = await insertAccount(sql, "carl@example.com")
         await sql`
           INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
           VALUES (${shared}, ${ann.id}, 3, ${bob.id}), (${shared}, ${carl.id}, 1, ${ann.id})
@@ -513,7 +521,7 @@ Deno.test("deleting one's own account", async (t) => {
         expect(response.status).toBe(200)
         const cookie = cookieOf(response)
 
-        // The block lands after the password was checked and before the code (#146).
+        // The block lands after the password was checked and before the code.
         await sql`UPDATE users SET blocked_at = now() WHERE id = ${bo.id}`
         const right = await app.request("/totp/check", {
           body: { otp: totpCode(Date.now()) },
@@ -596,7 +604,7 @@ Deno.test("deleting one's own account", async (t) => {
       "refuses while the person owns a group others use, naming it, and changes nothing",
       async () => {
         const hal = await signUp(app, "hal")
-        const ivy = await signUp(app, "ivy")
+        const ivy = await insertAccount(sql, "ivy@example.com")
         const groupId = uuidV7()
         await app.db.group.create({ id: groupId, name: "Hal's club" }, hal.id)
         await sql`
@@ -641,6 +649,10 @@ Deno.test("deleting one's own account", async (t) => {
           endsAt: null,
         }],
       })
+
+      // The owner removes the waiting member, and their own deletion goes through.
+      expect(await app.db.group.removeMember(groupId, kim.id, jay.id)).toBe(true)
+      await requestDeletion(app, sql, jay)
     })
 
     await t.step("refuses while a group of theirs has a subscription not cancelled", async () => {
@@ -720,10 +732,10 @@ Deno.test("deleting one's own account", async (t) => {
       "the delete for good hands a shared group in the bin to its longest-standing live admin",
       async () => {
         const ada = await signUp(app, "ada")
-        const tom = await signUp(app, "tom")
-        const pam = await signUp(app, "pam")
-        const rex = await signUp(app, "rex")
-        const ed = await signUp(app, "ed")
+        const tom = await insertAccount(sql, "tom@example.com")
+        const pam = await insertAccount(sql, "pam@example.com")
+        const rex = await insertAccount(sql, "rex@example.com")
+        const ed = await insertAccount(sql, "ed@example.com")
         const shared = uuidV7()
         const alone = uuidV7()
         await app.db.group.create({ id: shared, name: "Ada's team" }, ada.id)
@@ -740,6 +752,13 @@ Deno.test("deleting one's own account", async (t) => {
         `
         await sql`UPDATE users SET deleted_at = now() WHERE id = ${tom.id}`
         await sql`UPDATE groups SET deleted_at = now() WHERE id IN (${shared}, ${alone})`
+        // Its subscription has ended, as every one must before the delete: the handover queues no
+        // cancel.
+        await sql`
+          INSERT INTO subscriptions (group_id, provider_subscription_id, plan_id, status,
+            provider_event_at, provider_event_rank)
+          VALUES (${shared}, 'sub_ada', 'pro', ${BillingStatus.Canceled}, now(), 1)
+        `
         await requestDeletion(app, sql, ada)
 
         expect(await hardDeleteAccount(sql, await makeDue(sql, ada.id))).toBe(
@@ -764,6 +783,8 @@ Deno.test("deleting one's own account", async (t) => {
           WHERE group_id = ${shared} AND event_kind = 'group.ownership_transferred'
         `
         expect(audit).toEqual({ actorUserId: null, targetUserId: pam.id })
+        expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${HANDOVER_CANCEL_JOB}`)
+          .toEqual([])
         // A group in the bin with no other admin goes with the account, as before.
         expect(await sql`SELECT 1 FROM groups WHERE id = ${alone}`).toEqual([])
         expect(Object.entries(await rowsPointingAt(sql, ada.id)).filter(([, n]) => n > 0))
@@ -900,13 +921,13 @@ Deno.test("deleting one's own account", async (t) => {
 
           // The nightly cleanup runs the same delete as one of its steps: it names the account in
           // its own log and fails, so the processor retries it.
-          const nightly: string[] = []
-          const processor = createOutboxProcessor(sql, {
+          const { lines: nightly, log } = capturingLogger()
+          const processor = loggingProcessor(sql, {
             store: createPostgresAuthStore(sql),
             sender: null,
             brand: { webAppUrl: "http://app.localhost" },
-            log: (line) => void nightly.push(line),
-          })
+            log: () => {},
+          }, log)
           await sql`DELETE FROM outbox_events`
           // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.
           await startRepeatingJobs(
@@ -917,13 +938,15 @@ Deno.test("deleting one's own account", async (t) => {
           await sql`UPDATE outbox_events SET available_at = now()`
 
           expect(await processor.drainOnce()).toEqual({ claimed: 1, published: 0, failed: 1 })
-          expect(nightly[0]).toContain(
-            `error: the account of deletion request ${vicRequest} was not deleted: `,
+          expect(nightly[0]).toMatchObject({ level: `error`, kind: OUTBOX_CLEANUP_JOB })
+          expect(String(nightly[0].msg)).toContain(
+            `the account of deletion request ${vicRequest} was not deleted: `,
           )
-          expect(nightly[1]).toBe(
-            `error: nightly cleanup step "delete accounts whose wait is over" failed: ` +
+          expect(nightly[1]).toMatchObject({
+            level: `error`,
+            msg: `nightly cleanup step "delete accounts whose wait is over" failed: ` +
               `1 account(s) due for deletion were not deleted`,
-          )
+          })
           await sql`DELETE FROM outbox_events`
         } finally {
           await sql`DROP TABLE delete_stopper`
@@ -938,7 +961,7 @@ Deno.test("deleting one's own account", async (t) => {
       "revokes the invitations into the person's groups and the ones they made elsewhere",
       async () => {
         const ned = await signUp(app, "ned")
-        const oli = await signUp(app, "oli")
+        const oli = await insertAccount(sql, "oli@example.com")
         const nedsGroup = uuidV7()
         await app.db.group.create({ id: nedsGroup, name: "Ned's club" }, ned.id)
         const olisGroup = uuidV7()

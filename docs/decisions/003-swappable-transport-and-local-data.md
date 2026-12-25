@@ -87,7 +87,8 @@ runner's `pollIntervalMs`). With the socket: all of those, plus a hint the momen
 The socket module removes latency and adds no correctness.
 
 The timer is cheap: it reads the groups list, which carries each group's change sequence, and reads
-a group's notes and tags again only when that number moved.
+a group's notes and tags again only when that number moved. It also reads the inbox, which belongs
+to the person and moves no group's number.
 
 **Local data.** One of three levels per aggregate:
 
@@ -103,6 +104,30 @@ A local copy is replaced as a whole by every full read, so it cannot drift. A de
 cursor is the later optimisation ADR 002 already allows for; it would sit behind the same port and
 no store would change. The limit of full reads is the size of one list: 2 000 notes per group
 today (20 pages of 100). A product past that adds the delta pull.
+
+> **Amended on 2026-12-15** (spy4x/seed#1208): the delta pull is built for notes and tags, and
+> declined for every other list. The paragraph above is kept as it was decided.
+>
+> **Notes and tags: the changes pull.** A device keeps each group's notes and tags with the change
+> sequence the copy is complete through, and asks only for what changed after it (`group.changes`,
+> or `GET /api/groups/:groupId/changes?after=<sequence>`). A page holds up to 500 changes; deleted
+> or moved rows come as tombstones, kept for 90 days. A cursor older than that is answered "too
+> old", and the device reads the group in full from `0`. It sits behind the local-data port, as
+> planned: no store changed. The 2 000-note limit above no longer applies.
+> [offline-data.md](../offline-data.md#notes-and-tags-the-changes-pull) has the rules and
+> [aggregate-offline.md](../aggregate-offline.md#take-part-in-the-changes-pull) the recipe for
+> another level 3 aggregate.
+>
+> **Every other list keeps the full read.** Each one is a single bounded read: the groups list
+> (pages of 100; one page for any real account), members (at most 1 000 rows, and 50 on the
+> largest plan Seed ships), invitations (at most 100), and the first page of notifications and of
+> activity (at most 100 each; later pages are read live and not kept). Rereading such a list costs
+> about what one changes page costs, so a delta pull would add a change log, tombstones and a
+> cursor per list to save almost nothing. Groups and members also decide who can see what, and a
+> full read can never keep a row the person has lost access to. The groups list's change
+> sequences already let the timer skip a group whose notes did not change. A list gets a changes
+> pull once a product's real use makes one read of it take more than one page, and then it follows
+> the recipe above.
 
 ### 2. One place chooses the modules
 
@@ -165,7 +190,7 @@ route makes it reachable over HTTP with no new handler.
 | --------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
 | Notes                             | 3, offline-writable  | The product's content: a person writes it anywhere. Moving and restoring stay online (two groups, or a server-side state the device cannot know). |
 | Deleted notes, deleted groups     | 1, online only       | Rarely opened, and restoring needs the server. The device keeps no copy, as today.     |
-| Tags (spy4x/template#170)                       | 3, offline-writable  | Content too, and a note written offline must be able to take a tag created offline.   |
+| Tags                                            | 3, offline-writable  | Content too, and a note written offline must be able to take a tag created offline.   |
 | Groups list                       | 2, offline-readable  | Needed to show anything. Create, rename, delete and restore change access for other people, so they need the server. |
 | Selected group                    | 2, offline-readable  | Read to know which notes to show. Switching is a server setting shared by every device; offline switching is not built (see "Not decided here"). |
 | Members                           | 2, offline-readable  | A list a person looks up. Roles, removal, leaving, transfer and moving all notes change access: online only. |
@@ -216,7 +241,7 @@ entry. Tags are the parent and notes depend on them. Four rules make that safe:
    the layer removes that tag from the queued notes and tells the person. The notes then send
    without it.
 4. **The server ignores tag ids it does not know in a note write.** Deleting a tag removes its
-   links (spy4x/template#170), and another member may delete a tag at any moment, so a write that names a tag
+   links, and another member may delete a tag at any moment, so a write that names a tag
    deleted a second ago must not fail. The answer carries the tags the note really has, and the
    page shows those. Removing a tag's links does not change the version of the notes that had it,
    so deleting a tag never turns an offline edit of such a note into a conflict.
@@ -266,7 +291,8 @@ Reusable code is written in the libraries first, released, then imported (the ru
 - **Switching the selected group with no network.** It needs a rule for a setting that two devices
   change in opposite ways. Until then a person offline reads the group that was selected when the
   connection dropped.
-- **Delta pulls.** See "Local data" above.
+- **Delta pulls.** Decided on 2026-12-15: built for notes and tags, declined for the other lists.
+  See the amendment under "Local data" above.
 - **Moving the REST-only aggregates into the operations table.** Each moves when it needs to.
 
 ## Maintenance

@@ -8,13 +8,17 @@
 import { expect } from "@std/expect"
 import { walk } from "@std/fs/walk"
 import { fromFileUrl, relative, SEPARATOR } from "@std/path"
+import { isSkipped, SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 /**
  * The `*.e2e.ts` paths, relative to the repository root with `/` separators, that are not
  * directly in `e2e/`. Files with other suffixes (`*.mpa.ts`, `*.spa.ts`, fixtures) are ignored.
+ * So are paths in skipped folders, such as a local run's copies under `e2e/results`.
  */
 export function misplacedSpecs(paths: string[]): string[] {
-  return paths.filter((path) => path.endsWith(`.e2e.ts`) && !/^e2e\/[^/]+$/.test(path))
+  return paths.filter((path) =>
+    path.endsWith(`.e2e.ts`) && !/^e2e\/[^/]+$/.test(path) && !isSkipped(path)
+  )
 }
 
 Deno.test(`accepts a spec directly in e2e/`, () => {
@@ -23,6 +27,14 @@ Deno.test(`accepts a spec directly in e2e/`, () => {
 
 Deno.test(`reports a spec in a subfolder of e2e/`, () => {
   expect(misplacedSpecs([`e2e/notes.e2e.ts`, `e2e/sub/x.e2e.ts`])).toEqual([`e2e/sub/x.e2e.ts`])
+})
+
+Deno.test(`ignores the copies of specs that a local run writes under e2e/results`, () => {
+  expect(misplacedSpecs([
+    `e2e/notes.e2e.ts`,
+    `e2e/results/.local-1/notes.e2e.ts`,
+    `e2e/sub/x.e2e.ts`,
+  ])).toEqual([`e2e/sub/x.e2e.ts`])
 })
 
 Deno.test(`ignores files with other suffixes in subfolders of e2e/`, () => {
@@ -36,7 +48,9 @@ Deno.test(`ignores files with other suffixes in subfolders of e2e/`, () => {
 Deno.test(`every browser spec sits directly in e2e/, where the runs find it`, async () => {
   const root = fromFileUrl(new URL(`..`, import.meta.url))
   const paths: string[] = []
-  for await (const entry of walk(`${root}e2e`, { includeDirs: false, exts: [`.ts`] })) {
+  for await (
+    const entry of walk(`${root}e2e`, { includeDirs: false, exts: [`.ts`], skip: SKIPPED_PATHS })
+  ) {
     paths.push(relative(root, entry.path).split(SEPARATOR).join(`/`))
   }
   expect(paths.length).toBeGreaterThan(0)

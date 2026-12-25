@@ -33,6 +33,7 @@ import {
   SNIFF_BYTES,
   SNIFFABLE_CONTENT_TYPES,
 } from "@spy4x/server/storage"
+import type { ByteRange } from "@spy4x/server/http/range"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The S3 calls the file store makes. `S3Storage` has them all; a test passes a fake. */
@@ -293,9 +294,15 @@ export function createFileStore(
         return { success: false, error: FileRefusal.Missing }
       }
       await internal.copy(bucket, stagingKey, key)
-      await internal.delete(bucket, stagingKey)
-      // The checks read the copy: nothing a browser PUTs from here on can change it.
-      return await checkStored(key, signed)
+      try {
+        await internal.delete(bucket, stagingKey)
+        // The checks read the copy: nothing a browser PUTs from here on can change it.
+        return await checkStored(key, signed)
+      } catch (error) {
+        // The copy already exists: drop it best-effort so a failure after copy does not strand it.
+        await internal.delete(bucket, key).catch(() => {})
+        throw error
+      }
     },
     signDownload(key, file) {
       return browser.presignGet(bucket, key, {
@@ -320,6 +327,22 @@ export function createFileStore(
 }
 
 /**
+ * Deletes an unkept object at `key`, or queues it for the worker when the store does not answer.
+ * A failure to queue is swallowed so clean-up never hides the error that caused it.
+ */
+export async function deleteOrQueue(
+  files: Pick<FileStore, `delete`>,
+  key: string,
+  queue: (objectKey: string) => Promise<void>,
+): Promise<void> {
+  try {
+    await files.delete(key)
+  } catch {
+    await queue(key).catch(() => {})
+  }
+}
+
+/**
  * The file store for `settings`. Path-style addressing (`<endpoint>/<bucket>/<key>`) on both
  * clients: Garage serves no bucket host names, and the browser's URLs stay on the app's host.
  */
@@ -339,6 +362,15 @@ export function s3FileStore(settings: FileStoreSettings): FileStore {
   )
 }
 
+/** Minimum S3 multipart part size (5 MiB): smaller streams go up in one PUT. */
+export const SERVER_MULTIPART_BYTES = 5 * 1024 * 1024
+
+/** Initial staging buffer size for {@link ServerFiles.putStream}: grows up to one part. */
+const STREAM_INITIAL_BYTES = 64 * 1024
+
+/** Deadline for uploading one multipart part so a stuck store cannot hang the worker. */
+const PART_UPLOAD_TIMEOUT_MS = 60_000
+
 /**
  * What a worker job needs to keep a file it made itself, such as a data export: no browser
  * takes part, so nothing is signed and nothing is confirmed. `deleteOlderThan` removes every object
@@ -346,20 +378,153 @@ export function s3FileStore(settings: FileStoreSettings): FileStore {
  */
 export interface ServerFiles {
   put(key: string, body: Uint8Array): Promise<void>
+  /**
+   * Streams a file to `key` without holding the whole body in memory: calls `write` with a sink
+   * that accepts chunks, uploads in multipart parts once past one part size (or with one PUT when
+   * smaller), and returns the total byte count written.
+   */
+  putStream?(
+    key: string,
+    write: (push: (chunk: Uint8Array) => Promise<void>) => Promise<void>,
+    contentType?: string,
+  ): Promise<number>
   /** The bytes of `key`, read whole into memory, or `null` when it is gone. */
   read(key: string): Promise<Uint8Array | null>
+  /**
+   * One slice of `key`, or `null` when it is gone: one `head`, then one `getRange` of the bytes
+   * `pick(size)` chose, with its `end` cut to the last byte. `pick` answering `null` (or an empty
+   * object) reads nothing. `range` is the slice read, `null` when none was.
+   */
+  readRange(
+    key: string,
+    pick: (size: number) => ByteRange | null,
+  ): Promise<{ size: number; range: ByteRange | null; bytes: Uint8Array } | null>
   delete(key: string): Promise<void>
   deleteOlderThan(prefix: string, before: Date): Promise<number>
 }
 
+/** Optional overrides for {@link createServerFiles}, for tests. */
+export interface ServerFilesOptions {
+  fetch?: typeof fetch
+  partSize?: number
+}
+
 /** {@link ServerFiles} over the store's internal client. */
 export function createServerFiles(
-  store: Pick<S3Storage, `upload` | `delete` | `list` | `head` | `getRange`>,
+  store: Pick<
+    S3Storage,
+    | `upload`
+    | `delete`
+    | `list`
+    | `head`
+    | `getRange`
+    | `createMultipartUpload`
+    | `presignUploadPart`
+    | `completeMultipartUpload`
+    | `abortMultipartUpload`
+  >,
   bucket: string,
+  options: ServerFilesOptions = {},
 ): ServerFiles {
+  const fetcher = options.fetch ?? globalThis.fetch
+  const partSize = options.partSize ?? SERVER_MULTIPART_BYTES
+  if (!Number.isSafeInteger(partSize) || partSize < 1) {
+    throw new Error(`partSize must be a positive whole number of bytes`)
+  }
   return {
     put: (key, body) => store.upload(bucket, key, body),
+    async putStream(key, write, contentType) {
+      let uploadId: string | null = null
+      const parts: { partNumber: number; etag: string }[] = []
+      let buffer = new ArrayBuffer(Math.min(STREAM_INITIAL_BYTES, partSize))
+      let view = new Uint8Array(buffer)
+      let filled = 0
+      let total = 0
+
+      const uploadPart = async (body: Uint8Array<ArrayBuffer>) => {
+        if (uploadId === null) {
+          uploadId = await store.createMultipartUpload(bucket, key, { contentType })
+        }
+        const partNumber = parts.length + 1
+        const url = await store.presignUploadPart(bucket, key, uploadId, partNumber, {
+          expiresIn: FILE_URL_SECONDS,
+        })
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), PART_UPLOAD_TIMEOUT_MS)
+        let response: Response
+        try {
+          response = await fetcher(url, {
+            method: `PUT`,
+            body,
+            signal: controller.signal,
+          })
+          await response.body?.cancel().catch(() => {})
+        } catch {
+          throw new Error(`multipart part ${partNumber} upload failed for ${key}`)
+        } finally {
+          clearTimeout(timer)
+        }
+        if (!response.ok) {
+          throw new Error(
+            `multipart part ${partNumber} upload failed for ${key} with HTTP ${response.status}`,
+          )
+        }
+        const etag = response.headers.get(`etag`)
+        if (!etag) {
+          throw new Error(`multipart part ${partNumber} upload for ${key} returned no ETag`)
+        }
+        parts.push({ partNumber, etag })
+      }
+
+      const push = async (chunk: Uint8Array) => {
+        if (chunk.length === 0) return
+        total += chunk.length
+        let offset = 0
+        while (offset < chunk.length) {
+          const space = partSize - filled
+          const take = Math.min(space, chunk.length - offset)
+          if (filled + take > buffer.byteLength) {
+            let next = buffer.byteLength || Math.min(STREAM_INITIAL_BYTES, partSize)
+            while (next < filled + take) next = Math.min(partSize, next * 2)
+            buffer = buffer.transfer(next)
+            view = new Uint8Array(buffer)
+          }
+          view.set(chunk.subarray(offset, offset + take), filled)
+          filled += take
+          offset += take
+          if (filled === partSize) {
+            await uploadPart(view)
+            filled = 0
+          }
+        }
+      }
+
+      try {
+        await write(push)
+        if (uploadId === null) {
+          await store.upload(bucket, key, new Uint8Array(buffer.transfer(filled)))
+        } else {
+          if (filled > 0) await uploadPart(new Uint8Array(buffer.transfer(filled)))
+          await store.completeMultipartUpload(bucket, key, uploadId, parts)
+        }
+        return total
+      } catch (error) {
+        if (uploadId !== null) {
+          await store.abortMultipartUpload(bucket, key, uploadId).catch(() => {})
+        }
+        throw error
+      }
+    },
     read: (key) => readWhole(store, bucket, key),
+    async readRange(key, pick) {
+      const info = await store.head(bucket, key)
+      if (info === null) return null
+      const picked = info.size === 0 ? null : pick(info.size)
+      if (picked === null) return { size: info.size, range: null, bytes: new Uint8Array() }
+      const range = { start: picked.start, end: Math.min(picked.end, info.size - 1) }
+      const bytes = await store.getRange(bucket, key, range.start, range.end)
+      return { size: info.size, range, bytes }
+    },
     delete: (key) => store.delete(bucket, key),
     async deleteOlderThan(prefix, before) {
       let removed = 0
@@ -430,7 +595,9 @@ export const FILES_OFF_STORE: FileStore & ServerFiles = {
   signDownload: refuse,
   delete: refuse,
   read: refuse,
+  readRange: refuse,
   isReachable: refuse,
   put: refuse,
+  putStream: refuse,
   deleteOlderThan: refuse,
 }

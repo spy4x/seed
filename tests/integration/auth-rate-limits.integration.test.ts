@@ -16,14 +16,14 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
  * uses. A "restart" closes the connection and builds new limits over a new one, as a redeployed API
  * does.
  *
- * Needs `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD` (recipe in docs/handoff.md). It fails when they
- * are missing rather than skipping.
+ * Needs `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD` (`test:integration:throwaway`). It fails when
+ * they are missing rather than skipping.
  */
 
 const REQUIRED_KV_ENV = ["KV_HOSTNAME", "KV_PORT", "KV_PASSWORD"] as const
 const missing = REQUIRED_KV_ENV.filter((name) => !Deno.env.get(name))
 if (missing.length) {
-  throw new Error(`integration test needs ${missing.join(", ")} (recipe in docs/handoff.md)`)
+  throw new Error(`integration test needs ${missing.join(", ")} (test:integration:throwaway)`)
 }
 
 const limits = { windowMs: 60_000, strictLimit: 3, limit: 2, otpWindowMs: 900_000, otpLimit: 5 }

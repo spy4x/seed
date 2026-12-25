@@ -401,6 +401,121 @@ test.describe("notes in a shared group", () => {
     }
   })
 
+  test("the group rail, the palette and a g shortcut ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
+    const owner = "e2e_notes_unsaved_code_nav@example.com"
+    await cleanup(request, owner)
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+    try {
+      await signUp(request, owner)
+      const teamId = uuidV7()
+      const team = await request.post(`${apiBase}/api/groups`, {
+        headers,
+        data: { id: teamId, name: "Team B" },
+      })
+      expect(team.status(), await team.text()).toBe(201)
+      await payForGroup(request, apiBase, teamId)
+      const page = await context.newPage()
+      await signInOnline(page, owner)
+      const teamNote = await page.request.post(`${apiBase}/api/groups/${teamId}/notes`, {
+        headers,
+        data: { id: uuidV7(), title: "Zebra plan", body: "" },
+      })
+      expect(teamNote.status(), await teamNote.text()).toBe(201)
+      const selected = async () =>
+        (await (await page.request.get(`${apiBase}/api/groups/selected`)).json()).groupId
+      const before = await selected()
+      expect(before).not.toBe(teamId)
+
+      await gotoApp(page, "/notes/new", page.locator("[data-e2e=shell-ws-status]"))
+      const title = page.locator("[data-e2e=note-title]")
+      await title.fill("Half a thought")
+      const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" })
+      const stay = async () => {
+        await expect(dialog).toBeVisible()
+        await dialog.getByRole("button", { name: "Stay" }).first().click()
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL("/notes/new")
+        await expect(title).toHaveValue("Half a thought")
+        expect(await selected()).toBe(before)
+      }
+
+      // The group rail's switcher.
+      await page.locator("[data-e2e=group-picker]").click()
+      await page.getByRole("menuitemradio", { name: /Team B/ }).click()
+      await stay()
+
+      // A note of another group picked in the palette, which works inside the text field.
+      await page.keyboard.press("Control+k")
+      const palette = page.locator("[data-e2e=search]")
+      await palette.getByRole("combobox").fill("Zebra plan")
+      // A row is named by all it shows, its title first.
+      await palette.getByRole("option", { name: /^Zebra plan( |$)/ }).click()
+      await stay()
+
+      // A g shortcut, which binds only outside a text field.
+      await title.blur()
+      await page.keyboard.press("g")
+      await page.keyboard.press("n")
+      await stay()
+    } finally {
+      await context.close()
+      await cleanup(request, owner)
+    }
+  })
+
+  test("Save with a file still uploading, then Stay, keeps the saved note and its attachments on screen", async ({ browser, request }) => {
+    const owner = "e2e_notes_stay_after_save@example.com"
+    await cleanup(request, owner)
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+    try {
+      await signUp(request, owner)
+      const groupId = uuidV7()
+      const created = await request.post(`${apiBase}/api/groups`, {
+        headers,
+        data: { id: groupId, name: "Upload team" },
+      })
+      expect(created.status(), await created.text()).toBe(201)
+      await payForGroup(request, apiBase, groupId)
+      const page = await context.newPage()
+      await signInOnline(page, owner)
+      const noteId = uuidV7()
+      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
+        headers,
+        data: { id: noteId, title: "Scan", body: "" },
+      })
+      expect(note.status(), await note.text()).toBe(201)
+      await openNotes(page, "Upload team")
+      // The file's upload never finishes, so the note keeps an unsent file.
+      await page.route("**/e2e-files/**", (route) => {
+        if (route.request().method() !== "PUT") return route.continue()
+      })
+      await page.getByRole("link", { name: "Scan" }).click()
+      await expect(page).toHaveURL(`/notes/${noteId}`)
+      const pixel = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+        "base64",
+      )
+      await page.locator("input[type=file]").setInputFiles({
+        name: "pixel.png",
+        mimeType: "image/png",
+        buffer: pixel,
+      })
+      await page.locator("[data-e2e=note-title]").fill("Scan, renamed")
+      await page.locator("[data-e2e=note-save]").click()
+
+      const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" })
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole("button", { name: "Stay" }).first().click()
+      await expect(dialog).toHaveCount(0)
+      await expect(page).toHaveURL(`/notes/${noteId}`)
+      await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Scan, renamed")
+      await expect(page.getByRole("heading", { name: /Attachments/ })).toBeVisible()
+    } finally {
+      await context.close()
+      await cleanup(request, owner)
+    }
+  })
+
   test("a change to the group while a note is open leaves the page and its focus in place, and the palette attaches from the button", async ({ browser, request }) => {
     const owner = "e2e_notes_focus_kept@example.com"
     await cleanup(request, owner)
@@ -548,6 +663,14 @@ test.describe("the notes list", () => {
       // The notes exist before the browser first reads the list, so the device's copy holds them
       // and the page's later loads show them at once, with no wait for a sync to bring them.
       const { groupId } = await (await request.get(`${apiBase}/api/groups/selected`)).json()
+      // A second group gives the move bar somewhere to move to, so "Select" is in the menu.
+      const teamId = uuidV7()
+      const team = await request.post(`${apiBase}/api/groups`, {
+        headers,
+        data: { id: teamId, name: "Team B" },
+      })
+      expect(team.status(), await team.text()).toBe(201)
+      await payForGroup(request, apiBase, teamId)
       const titles = [
         "Quarterly planning notes for the team offsite, with every open question in one place",
         "Groceries",
@@ -591,6 +714,61 @@ test.describe("the notes list", () => {
           expect(link.position, `${width} px`).toBe("absolute")
           expect(menu.x - link.right, `gap at ${width} px`).toBeGreaterThanOrEqual(8)
           expect(menu.width, `menu at ${width} px`).toBeGreaterThanOrEqual(width < 640 ? 44 : 36)
+        }
+
+        // The long title stops at two lines; at a phone's width it really has more to clip.
+        const clamp = await rows.filter({ hasText: titles[0] }).locator(
+          "[data-e2e=note-item-title]",
+        ).evaluate((element) => ({
+          height: element.getBoundingClientRect().height,
+          lineHeight: parseFloat(getComputedStyle(element).lineHeight),
+          overflows: element.scrollHeight > element.clientHeight,
+        }))
+        expect(clamp.height, `title height at ${width} px`).toBeLessThanOrEqual(
+          2 * clamp.lineHeight + 1,
+        )
+        if (width === 390) expect(clamp.overflows, `title clipped at ${width} px`).toBe(true)
+
+        // The list sets no width of its own: it is as wide as the page header above it, which
+        // fills the column the app's frame gives the page, less the border of the card around it.
+        const widths = await page.evaluate(() => {
+          const list = document.querySelector("[data-e2e=note-list]")!
+          const card = list.parentElement!
+          return {
+            list: list.getBoundingClientRect().width + card.offsetWidth - card.clientWidth,
+            column: document.querySelector("[data-e2e=page-header]")!.getBoundingClientRect().width,
+          }
+        })
+        expect(
+          Math.abs(widths.list - widths.column),
+          `list width at ${width} px: ${widths.list} vs ${widths.column}`,
+        )
+          .toBeLessThanOrEqual(1)
+
+        // The move bar is pinned to the bottom from md up only, where no tab bar covers it.
+        await page.locator("[data-e2e=notes-menu]").click()
+        await page.locator("[data-e2e=notes-select]").click()
+        const bar = page.locator("[data-e2e=notes-move]")
+        await expect(bar).toBeVisible()
+        expect(await bar.evaluate((element) => getComputedStyle(element).position), `${width} px`)
+          .toBe(width === 390 ? "static" : "sticky")
+        if (width === 1440) {
+          // A window shorter than the page: the bar stays in view instead of sitting below the fold.
+          await page.setViewportSize({ width, height: 300 })
+          // Scrolled until the list starts 100 px from the top, so the bar's own place is below
+          // the window's bottom edge and only its pin keeps it in view.
+          await page.locator("[data-e2e=note-list]").evaluate((list) => {
+            globalThis.scrollBy(0, list.getBoundingClientRect().top - 100)
+          })
+          const place = await bar.evaluate((element) =>
+            element.parentElement!.getBoundingClientRect().bottom
+          )
+          expect(place, `the bar's place is below the 300 px window`).toBeGreaterThan(300)
+          await expect.poll(async () => {
+            const box = (await bar.boundingBox())!
+            return box.y + box.height
+          }, { message: `move bar bottom in a 300 px window` }).toBeLessThanOrEqual(300)
+          await page.setViewportSize({ width, height: 2400 })
         }
       }
     } finally {

@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
-import { PlanError } from "@domain/billing"
+import { CommandBus } from "@spy4x/platform/cqrs"
+import { FREE_PLAN_ID, type Plan, PlanError } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import {
   ATTACHMENT_UPLOAD_BUDGET,
@@ -14,7 +15,9 @@ import {
   type AttachmentUploadBudget,
   type PendingAttachmentUpload,
 } from "@domain/attachments"
-import { NoteError } from "@domain/notes"
+import { UserMFAStatus } from "@domain/identity"
+import { NoteError, NoteMoveCommand } from "@domain/notes"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -28,12 +31,16 @@ import {
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import type { FileStore } from "@server/files/files.ts"
+import { createEntitlementGate } from "../../apps/api/cqrs/entitlement-gate.ts"
+import { ENTITLEMENT_NEEDS } from "../../apps/api/cqrs/entitlement-needs.ts"
 import {
   createAttachmentCancelHandler,
   createAttachmentConfirmHandler,
   createAttachmentSignHandler,
 } from "../../apps/api/features/attachments/attachments.ts"
+import { createNoteMoveHandler } from "../../apps/api/features/notes/handlers.ts"
 import { purgeDeletedNotes } from "@server/notes/purge-deleted-notes.ts"
+import { TEST_FREE_PLAN, testLimits, testUsage } from "../../libs/domain/billing/test-plans.ts"
 import { team, withSchema } from "./group-team.ts"
 
 const NO_CAPS: AttachmentCaps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }
@@ -151,17 +158,29 @@ async function queued(sql: postgres.Sql): Promise<string[]> {
 Deno.test("note attachments against Postgres", async (t) => {
   await withSchema(async (sql) => {
     await t.step("a waiting upload is claimed once, by the person who signed it", async () => {
-      const { attachments, upload, editor, admin } = await setUp(sql)
+      const { attachments, upload, editor, admin, groupId } = await setUp(sql)
       const pending = upload(editor)
       await attachments.createUpload(pending, ATTACHMENT_UPLOAD_BUDGET)
 
-      expect(await attachments.claimUpload(pending.id, admin)).toBeNull()
+      expect(await attachments.claimUpload(groupId, pending.id, admin)).toBeNull()
       const claims = await Promise.all([
-        attachments.claimUpload(pending.id, editor),
-        attachments.claimUpload(pending.id, editor),
+        attachments.claimUpload(groupId, pending.id, editor),
+        attachments.claimUpload(groupId, pending.id, editor),
       ])
       expect(claims.filter((claim) => claim !== null)).toEqual([pending])
       expect(await countPendingUploads(sql, editor)).toBe(0)
+    })
+
+    await t.step("a confirm or cancel from another group leaves the upload waiting", async () => {
+      const { attachments, upload, editor, groupId, repository } = await setUp(sql)
+      const other = (await repository.create({ id: uuidV7(), name: `Other` }, editor)).group.id
+      const pending = upload(editor)
+      await attachments.createUpload(pending, ATTACHMENT_UPLOAD_BUDGET)
+
+      await attachments.releaseUpload(other, pending.id, editor)
+      expect(await attachments.claimUpload(other, pending.id, editor)).toBeNull()
+      expect(await countPendingUploads(sql, editor)).toBe(1)
+      expect(await attachments.claimUpload(groupId, pending.id, editor)).toEqual(pending)
     })
 
     await t.step(
@@ -253,7 +272,7 @@ Deno.test("note attachments against Postgres", async (t) => {
         const files = signing(sql, context, { files: 3, bytes: 10 * 1024 * 1024 })
         const first = await files.sign(editor)
         // A confirmed upload still counts: the budget is what was signed, not what waits.
-        await attachments.claimUpload(first.id, editor)
+        await attachments.claimUpload(context.groupId, first.id, editor)
         await files.sign(editor)
         await files.sign(editor)
         await expect(files.sign(editor)).rejects.toMatchObject({ code: `UPLOAD_BUDGET` })
@@ -292,7 +311,8 @@ Deno.test("note attachments against Postgres", async (t) => {
         // A person cancels only their own upload.
         const theirs = await files.sign(editor)
         await files.cancel(admin, theirs.id)
-        expect(await context.attachments.claimUpload(theirs.id, editor)).not.toBeNull()
+        expect(await context.attachments.claimUpload(context.groupId, theirs.id, editor))
+          .not.toBeNull()
       },
     )
 
@@ -490,7 +510,7 @@ Deno.test("note attachments against Postgres", async (t) => {
         // query lands on a connection whose pipeline is full.
         const busy = postgres({
           ...buildPostgresOptions(requireDbConnection()),
-          database: sql.options.database,
+          database: sql.options.database ?? undefined,
           max: 2,
           onnotice: () => {},
         })
@@ -542,6 +562,186 @@ Deno.test("note attachments against Postgres", async (t) => {
     })
 
     await t.step(
+      "a deleted note's files keep counting against the group's quota until the note is purged (#1605)",
+      async () => {
+        const { add, upload, editor, owner, notes, note, attachments, groupId } = await setUp(sql)
+        await add(upload(editor, 150))
+        const second = (await notes.create(
+          { groupId, id: uuidV7(), title: "Second", body: "" },
+          owner,
+          null,
+        )).note
+        await notes.delete({ groupId, id: note.id, expectedVersion: 1 }, owner)
+
+        expect(await attachments.usage(groupId)).toEqual({ files: 1, bytes: 150 })
+        await expect(add(upload(editor, 100, second.id), { ...NO_CAPS, maxFiles: 1 })).rejects
+          .toMatchObject({ code: `PLAN_LIMIT_REACHED`, entitlement: `maxAttachments`, limit: 1 })
+        await expect(add(upload(editor, 100, second.id), { ...NO_CAPS, maxBytes: 200 })).rejects
+          .toMatchObject({ code: `PLAN_LIMIT_REACHED`, entitlement: `storageBytes`, limit: 200 })
+
+        await purgeDeletedNotes(sql, new Date(Date.now() + 31 * 24 * HOUR))
+        expect(await attachments.usage(groupId)).toEqual({ files: 0, bytes: 0 })
+        await add(upload(editor, 100, second.id), { ...NO_CAPS, maxFiles: 1, maxBytes: 200 })
+      },
+    )
+
+    await t.step(
+      "moving a note with attachments into a full group is refused, while a plain note still moves (#1605)",
+      async () => {
+        const source = await setUp(sql)
+        const { owner, editor, notes, attachments, repository } = source
+        const toGroupId = uuidV7()
+        await repository.create({ id: toGroupId, name: `Target` }, owner)
+        await sql`
+          INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+          VALUES (${toGroupId}, ${editor}, ${GroupRole.EDITOR}, ${owner})
+        `
+        const plain = (await notes.create(
+          { groupId: source.groupId, id: uuidV7(), title: `Plain`, body: `` },
+          owner,
+          null,
+        )).note
+        const targetNote = (await notes.create(
+          { groupId: toGroupId, id: uuidV7(), title: `Target note`, body: `` },
+          owner,
+          null,
+        )).note
+        await source.add(source.upload(editor, 150))
+        await attachments.add(
+          toGroupId,
+          source.upload(editor, 100, targetNote.id),
+          `attachments/${uuidV7()}`,
+          NO_CAPS,
+          editor,
+        )
+
+        const moveWith = (
+          actorId: number,
+          noteIds: string[],
+          caps: { maxAttachments?: number | null; storageBytes?: number | null },
+        ) => {
+          const plan: Plan = {
+            ...TEST_FREE_PLAN,
+            entitlements: {
+              ...TEST_FREE_PLAN.entitlements,
+              limits: testLimits(null, { maxNotes: null, ...caps }),
+            },
+          }
+          const groups = {
+            roleOf: async (id: string, userId: number) =>
+              (await repository.getForMember(id, userId))?.role ?? null,
+          }
+          const bus = new CommandBus()
+          bus.use(createEntitlementGate({
+            billingEnabled: true,
+            plans: [plan],
+            planOf: () => Promise.resolve(FREE_PLAN_ID),
+            roleOf: groups.roleOf,
+            usage: testUsage({ maxNotes: (id) => notes.count(id) }),
+          }, ENTITLEMENT_NEEDS))
+          bus.register(NoteMoveCommand, createNoteMoveHandler({ notes, groups }))
+          return bus.execute(
+            new NoteMoveCommand({
+              actor: {
+                userId: actorId,
+                userMfa: UserMFAStatus.NOT_CONFIGURED,
+                sessionSecondFactor: SecondFactorStatus.NotRequired,
+              },
+              groupId: source.groupId,
+              toGroupId,
+              noteIds,
+            }),
+          )
+        }
+
+        // File count cap reached on target: refused and rolled back.
+        await expect(moveWith(editor, [source.note.id], { maxAttachments: 1 })).rejects
+          .toMatchObject({
+            code: `PLAN_LIMIT_REACHED`,
+            entitlement: `maxAttachments`,
+            limit: 1,
+            canUpgrade: false,
+          })
+        expect(await notes.get(source.groupId, source.note.id)).toMatchObject({ version: 1 })
+        expect(await attachments.usage(toGroupId)).toEqual({ files: 1, bytes: 100 })
+
+        // Byte cap reached on target (with unlimited notes and unlimited file count, like Pro).
+        await expect(moveWith(owner, [source.note.id], { storageBytes: 200 })).rejects
+          .toMatchObject({
+            code: `PLAN_LIMIT_REACHED`,
+            entitlement: `storageBytes`,
+            limit: 200,
+            canUpgrade: true,
+          })
+        expect(await notes.get(source.groupId, source.note.id)).toMatchObject({ version: 1 })
+
+        // A note with no attachments still moves into a group already at its attachment caps.
+        const movedPlain = await moveWith(editor, [plain.id], {
+          maxAttachments: 1,
+          storageBytes: 100,
+        })
+        expect(movedPlain.notes).toHaveLength(1)
+        expect(await notes.get(toGroupId, plain.id)).not.toBeNull()
+
+        // Fits exactly at both caps: succeeds.
+        const movedWithFile = await moveWith(editor, [source.note.id], {
+          maxAttachments: 2,
+          storageBytes: 250,
+        })
+        expect(movedWithFile.notes).toHaveLength(1)
+        expect(await attachments.usage(toGroupId)).toEqual({ files: 2, bytes: 250 })
+        expect(await attachments.usage(source.groupId)).toEqual({ files: 0, bytes: 0 })
+      },
+    )
+
+    await t.step(
+      "a note move with an attachment racing an upload confirm for the target's last slot: only one lands (#1605)",
+      async () => {
+        const source = await setUp(sql)
+        const { owner, editor, admin, notes, attachments, repository } = source
+        const toGroupId = uuidV7()
+        await repository.create({ id: toGroupId, name: `Race target` }, owner)
+        await sql`
+          INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+          VALUES (${toGroupId}, ${editor}, ${GroupRole.EDITOR}, ${owner}),
+                 (${toGroupId}, ${admin}, ${GroupRole.ADMIN}, ${owner})
+        `
+        const targetNote = (await notes.create(
+          { groupId: toGroupId, id: uuidV7(), title: `Target`, body: `` },
+          owner,
+          null,
+        )).note
+        await source.add(source.upload(editor, 100))
+
+        const results = await Promise.allSettled([
+          notes.move(
+            { fromGroupId: source.groupId, toGroupId, noteIds: [source.note.id] },
+            editor,
+            null,
+            { maxFiles: 1, maxBytes: null },
+          ),
+          attachments.add(
+            toGroupId,
+            source.upload(admin, 100, targetNote.id),
+            `attachments/${uuidV7()}`,
+            { ...NO_CAPS, maxFiles: 1 },
+            admin,
+          ),
+        ])
+        expect(results.map((result) => result.status).sort()).toEqual([`fulfilled`, `rejected`])
+        const rejected = results.find((result) => result.status === `rejected`) as
+          | PromiseRejectedResult
+          | undefined
+        expect(rejected?.reason).toMatchObject({
+          code: `PLAN_LIMIT_REACHED`,
+          entitlement: `maxAttachments`,
+          limit: 1,
+        })
+        expect((await attachments.usage(toGroupId)).files).toBe(1)
+      },
+    )
+
+    await t.step(
       "the clean-up forgets day-old uploads, sweeps staging and deletes queued objects once",
       async () => {
         await sql`DELETE FROM file_deletions`
@@ -576,8 +776,8 @@ Deno.test("note attachments against Postgres", async (t) => {
         expect(done).toEqual({ uploads: 1, staging: 0, deleted: 1 })
         expect(deleted).toEqual([`attachments/${added.id}`])
         expect(sweeps).toEqual([new Date(now.getTime() - 24 * HOUR)])
-        expect(await attachments.claimUpload(old.id, editor)).toBeNull()
-        expect(await attachments.claimUpload(fresh.id, editor)).toEqual(fresh)
+        expect(await attachments.claimUpload(groupId, old.id, editor)).toBeNull()
+        expect(await attachments.claimUpload(groupId, fresh.id, editor)).toEqual(fresh)
         expect(await queued(sql)).toEqual([])
         expect(await cleanUpAttachments(sql, files, now)).toEqual({
           uploads: 0,

@@ -93,7 +93,7 @@ function GroupView(
   const id = params.id ?? ``
   const groupId = UUID.test(id) ? id.toLowerCase() : null
   useEffect(() => {
-    state.closeDialog()
+    state.leaveDialog()
     if (groupId !== null) state.loadGroup(groupId)
   }, [groupId])
   const query = new URLSearchParams(search)
@@ -107,17 +107,28 @@ function GroupView(
     [fileQuery],
   )
   // Whether the notes are on (`GET /api/admin/modules` lists `notes`), `null` until that list is
-  // read. Off, the API mounts no widget or file route, so none is asked for. Until it is read the
-  // page draws as with the notes on but asks for nothing, so neither setting sees a failed request
-  // and the notes-on page does not change shape when the list arrives.
-  // Files (`files` in the same list) the same way: off, there is no store, so no Files tab.
+  // read. Off, the API mounts no widget route, so none is asked for. Until it is read the page
+  // draws as with the notes on but asks for nothing, so neither setting sees a failed request and
+  // the notes-on page does not change shape when the list arrives.
+  // Attachments (a kind is served) and files (a store) the same way: off, there is no file route
+  // or no store, so no Files tab.
   const moduleIds = context.moduleIds.value
   const notes = moduleIds === null ? null : moduleIds.has(`notes`)
+  const attachments = moduleIds === null ? null : moduleIds.has(`attachments`)
   const filesOn = moduleIds === null ? null : moduleIds.has(`files`)
   const widgets = overviewWidgets(notes !== false)
   useEffect(() => {
-    if (groupId !== null && notes === true && filesOn === true) state.loadFiles(groupId, fileFilter)
-  }, [groupId, fileFilter, notes, filesOn])
+    if (groupId !== null && attachments === true && filesOn === true) {
+      state.loadFiles(groupId, fileFilter)
+    }
+  }, [groupId, fileFilter, attachments, filesOn])
+  // The gift lives in billing's routes: asked for once the module list names billing. Billing off,
+  // the read answers 404 and the page shows no gift and no gift action.
+  const billingOn = moduleIds?.has(`billing`) === true
+  useEffect(() => {
+    if (groupId !== null && billingOn) state.loadGift(groupId)
+  }, [groupId, billingOn])
+  const gift = state.gift.value
   const group = state.group.value
   const dialog = state.dialog.value
   const files = state.files.value
@@ -170,7 +181,11 @@ function GroupView(
   usePageCommands(
     adminGroupPageCommands(
       t,
-      { shown: current && group.detail !== null, notes: notes !== false, files: filesOn !== false },
+      {
+        shown: current && group.detail !== null,
+        attachments: attachments !== false,
+        files: filesOn !== false,
+      },
       onTab,
     ),
   )
@@ -218,7 +233,10 @@ function GroupView(
         />
       )}
       notes={notes !== false}
+      attachments={attachments !== false}
       filesOn={filesOn !== false}
+      gift={billingOn && gift.groupId === groupId ? gift.gift : undefined}
+      demoAdmin={context.demoAdmin?.value}
       navigate={context.navigate}
     />
   )

@@ -5,6 +5,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -13,7 +14,7 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { RadioGroup } from "@spy4x/preact-ui/radio"
 import { Tabs } from "@spy4x/preact-ui/tabs"
-import { BillingStatus } from "@domain/billing"
+import { type AdminBillingGift, BillingStatus, type Plan, PLANS } from "@domain/billing"
 import {
   ADMIN_GROUP_TRANSFER_ROLE,
   type AdminGroupDetail,
@@ -23,8 +24,17 @@ import {
   type AdminGroupMember,
   GroupRole,
 } from "@domain/groups"
-import type { UserRole } from "@domain/identity"
+import { type UserRole } from "@domain/identity"
 import { ADMIN_BILLING_PATHS } from "./admin-billing-list.tsx"
+import {
+  type AdminGroupGiftAction,
+  type AdminGroupGiftDialog,
+  giftActions,
+  GiftDialog,
+  GiftFacts,
+  paidPlans,
+} from "./admin-group-gift.tsx"
+import { AdminReferralsSection } from "./admin-referrals.tsx"
 import { ADMIN_PATHS } from "./admin-frame.tsx"
 import {
   ADMIN_GROUP_PATHS,
@@ -32,15 +42,6 @@ import {
   groupRoleLabel,
   planLabel,
 } from "./admin-groups-list.tsx"
-import {
-  activityTone,
-  AdminGroupActivitySection,
-  AdminGroupExportsSection,
-  AdminGroupInvitationsTab,
-  AdminGroupMembersTab,
-  canActOnMember,
-} from "./admin-groups-tabs.tsx"
-import { AdminGroupFilesTab, clipped, fileDetail, filesCount } from "./admin-groups-files.tsx"
 import { GroupMark } from "./group-appearance.tsx"
 import { type Navigate, ScreenForm } from "./progressive.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
@@ -51,8 +52,10 @@ import { SCROLLING_TABS } from "./tab-row.ts"
 import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 import { zoneLabel } from "@spy4x/time/tz"
 import { type AdminPageCommand, adminPageCommand } from "./admin-palette-commands.ts"
-
-export { activityTone, canActOnMember, clipped, fileDetail, filesCount }
+import { Activity, canActOnMember, Exports, Invitations, Members } from "./admin-groups-tabs.tsx"
+import { clipped, Files } from "./admin-groups-files.tsx"
+export { activityTone, canActOnMember } from "./admin-groups-tabs.tsx"
+export { clipped, fileDetail, filesCount } from "./admin-groups-files.tsx"
 
 /** The signed-in operator, as far as the page needs them. */
 export interface AdminGroupOperatorView {
@@ -60,12 +63,15 @@ export interface AdminGroupOperatorView {
   role: UserRole
 }
 
-/** The dialog open on the group's page: which action, and on whom. */
-export type AdminGroupDialog =
+/** A dialog of the group's own routes: which action, and on whom. */
+type GroupDialog =
   | { kind: "remove"; userId: number }
   | { kind: "revoke"; invitationId: string }
   | { kind: "transfer" }
   | { kind: "removeFile"; fileId: string }
+
+/** The dialog open on the group's page: which action, and on whom. */
+export type AdminGroupDialog = GroupDialog | AdminGroupGiftDialog
 
 /** An action the operator confirmed, with everything the API needs for it. */
 export type AdminGroupAction =
@@ -73,6 +79,7 @@ export type AdminGroupAction =
   | { kind: "revoke"; invitationId: string }
   | { kind: "transfer"; userId: number }
   | { kind: "removeFile"; fileId: string }
+  | AdminGroupGiftAction
 
 /** The group page's tabs, in order. */
 export const ADMIN_GROUP_TABS = [`members`, `invitations`, `files`, `activity`] as const
@@ -87,16 +94,16 @@ const GROUP_TAB_KEYS: Record<typeof ADMIN_GROUP_TABS[number], string> = {
 
 /**
  * The group page's commands for the admin palette: one per tab the page shows, each running what
- * clicking the tab runs. No Files while the notes or files are off, as the page draws no Files tab
- * then, and none while the group is not shown. `files` left out: on.
+ * clicking the tab runs. No Files while no attachment kind is served or files are off, as the page
+ * draws no Files tab then, and none while the group is not shown. `files` left out: on.
  */
 export function adminGroupPageCommands(
   t: Translator<string>,
-  page: { shown: boolean; notes: boolean; files?: boolean },
+  page: { shown: boolean; attachments: boolean; files?: boolean },
   onTab: (tab: string) => void,
 ): AdminPageCommand[] {
   if (!page.shown) return []
-  const filesTab = page.notes && page.files !== false
+  const filesTab = page.attachments && page.files !== false
   return ADMIN_GROUP_TABS.filter((id) => id !== `files` || filesTab).map((id) =>
     adminPageCommand(t, `group-tab-${id}`, GROUP_TAB_KEYS[id], () => onTab(id), [`tab`, `вкладка`])
   )
@@ -117,13 +124,16 @@ function isolated(text: string): JSX.Element {
   return <bdi translate={false}>{text}</bdi>
 }
 
-/** The members the group may go to: everyone but the owner whom the operator may act on. */
+/**
+ * The members the group may go to: everyone but the owner, and those waiting for deletion, whom
+ * the operator may act on.
+ */
 export function transferCandidates(
   operator: AdminGroupOperatorView,
   members: readonly AdminGroupMember[],
 ): AdminGroupMember[] {
   return members.filter((member) =>
-    member.role !== GroupRole.OWNER && canActOnMember(operator, member)
+    member.role !== GroupRole.OWNER && !member.waiting && canActOnMember(operator, member)
   )
 }
 
@@ -163,16 +173,29 @@ export interface AdminGroupScreenProps {
   /** The read-only "Overview widgets" section (`AdminGroupOverview`), under the header card. */
   overview?: ComponentChildren
   /**
-   * Whether the notes are on (`NOTES`). Off, the Files tab and the notes and files counts are left
-   * out, since every file sits on a note, and `tab: "files"` shows the Members tab; the tags count
-   * stays. Left out: on.
+   * Whether the notes are on (`NOTES`). Off, the notes count is left out; the tags count stays.
+   * Left out: on.
    */
   notes?: boolean
+  /**
+   * Whether the API serves any attachment kind (the notes' or a product's own). Off, the Files tab
+   * and the files count are left out, and `tab: "files"` shows the Members tab. Left out: on.
+   */
+  attachments?: boolean
   /**
    * Whether files are on (`FILES`). Off, the Files tab is left out, since without a store a file
    * can be neither shown nor removed, and `tab: "files"` shows the Members tab. Left out: on.
    */
   filesOn?: boolean
+  /**
+   * The group's active gift of a paid plan, `null` for none, or left out while it is unknown:
+   * billing off, still loading, or not read. Unknown, the page shows no gift and no gift action.
+   */
+  gift?: AdminBillingGift | null
+  /** The public demo and unidentified accounts can read gifts but cannot act on them. */
+  demoAdmin?: boolean
+  /** The plan catalog a gift is chosen from: `PLANS` unless a test passes its own. */
+  plans?: readonly Plan[]
   navigate?: Navigate
 }
 
@@ -212,53 +235,64 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
   const canTransfer = !deleted && operator.role >= ADMIN_GROUP_TRANSFER_ROLE &&
     operator.id !== group.owner.id && (owner === undefined || owner.userRole < operator.role) &&
     candidates.length > 0
-  const menu = canTransfer && (
-    <DropdownItem
-      dataE2E="admin-group-transfer-open"
-      onClick={() => props.onOpenDialog({ kind: `transfer` })}
-    >
-      {t.t(`AdminGroup.transfer`)}
-    </DropdownItem>
+  const plans = props.plans ?? PLANS
+  const writable = props.demoAdmin === false
+  const gifts = giftActions(detail, operator, writable ? props.gift : undefined, plans)
+  const menu = (canTransfer || gifts.give || gifts.end) && (
+    <>
+      {gifts.give && (
+        <DropdownItem
+          dataE2E="admin-group-gift-open"
+          onClick={() => props.onOpenDialog({ kind: `gift` })}
+        >
+          {t.t(`AdminGroupGift.give`)}
+        </DropdownItem>
+      )}
+      {gifts.end && (
+        <DropdownItem
+          dataE2E="admin-group-end-gift-open"
+          onClick={() => props.onOpenDialog({ kind: `endGift` })}
+        >
+          {t.t(`AdminGroupGift.end`)}
+        </DropdownItem>
+      )}
+      {canTransfer && (
+        <DropdownItem
+          dataE2E="admin-group-transfer-open"
+          onClick={() => props.onOpenDialog({ kind: `transfer` })}
+        >
+          {t.t(`AdminGroup.transfer`)}
+        </DropdownItem>
+      )}
+    </>
   )
+  // A retired plan can still have a gift record but no longer grants access.
+  const planId = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id ?? group.planId
   const pending = detail.invitations.filter((invitation) => invitation.state === `pending`)
 
   const tabs = [
     {
       id: `members`,
       label: <TabLabel text={t.t(`AdminGroup.members`)} count={detail.members.length} />,
-      content: (
-        <AdminGroupMembersTab
-          detail={detail}
-          deleted={deleted}
-          operator={operator}
-          onOpenDialog={props.onOpenDialog}
-          navigate={navigate}
-        />
-      ),
+      content: <Members {...props} detail={detail} deleted={deleted} />,
     },
     {
       id: `invitations`,
       label: <TabLabel text={t.t(`AdminGroup.invitations`)} count={pending.length} />,
-      content: (
-        <AdminGroupInvitationsTab
-          detail={detail}
-          deleted={deleted}
-          onOpenDialog={props.onOpenDialog}
-        />
-      ),
+      content: <Invitations {...props} detail={detail} deleted={deleted} />,
     },
-    ...(props.notes === false || props.filesOn === false ? [] : [{
+    ...(props.attachments === false || props.filesOn === false ? [] : [{
       id: `files`,
       label: <TabLabel text={t.t(`AdminGroup.files`)} count={counts.files} />,
-      content: <AdminGroupFilesTab {...props} detail={detail} deleted={deleted} />,
+      content: <Files {...props} detail={detail} deleted={deleted} />,
     }]),
     {
       id: `activity`,
       label: t.t(`AdminGroup.activity`),
       content: (
         <Stack>
-          <AdminGroupExportsSection exports={detail.exports} more={detail.exportsMore} />
-          <AdminGroupActivitySection events={detail.activity} />
+          <Exports exports={detail.exports} more={detail.exportsMore} />
+          <Activity events={detail.activity} />
         </Stack>
       ),
     },
@@ -290,8 +324,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               : <Badge text={t.t(`AdminGroup.active`)} tone="success" />}
           </span>
           <Badge
-            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, group.planId) })}
-            tone={group.planId === `free` ? `neutral` : `primary`}
+            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId) })}
+            tone={planId === `free` ? `neutral` : `primary`}
             variant="outline"
           />
           {detail.billing && (
@@ -305,98 +339,135 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
           )}
         </div>
         {/* The counts are facts like the dates: no card inside the header card. */}
-        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4" data-e2e="admin-group-counts">
-          <Fact label={t.t(`AdminGroup.members`)}>{format.number(detail.members.length)}</Fact>
-          {props.notes !== false && (
-            <Fact label={t.t(`AdminGroup.notes`)}>
-              {format.number(counts.notes)}
-              <span class="font-normal text-muted">
-                {` · `}
-                {t.t(`AdminGroup.notesInTrash`, { count: counts.deletedNotes })}
-              </span>
-            </Fact>
-          )}
-          <Fact label={t.t(`AdminGroup.tags`)}>{format.number(counts.tags)}</Fact>
-          <Fact label={t.t(`AdminGroup.openInvitations`)}>
-            {format.number(counts.pendingInvitations)}
-          </Fact>
-          {props.notes !== false && (
-            <Fact label={t.t(`AdminGroup.files`)}>
-              {format.number(counts.files)}
-              <span class="font-normal text-muted">
-                {` · ${formatBytes(counts.fileBytes, format.locale)}`}
-              </span>
-            </Fact>
-          )}
-          <Fact label={t.t(`AdminGroup.owner`)}>
-            <Link
-              href={ADMIN_PATHS.user(group.owner.id)}
-              navigate={navigate}
-              class="pc-link"
-              translate={false}
-              data-e2e="admin-group-owner"
-            >
-              {adminGroupPersonName(t, group.owner)}
-            </Link>
-          </Fact>
-          <Fact label={t.t(`AdminGroup.created`)}>
-            <When at={group.createdAt} />
-          </Fact>
-          <Fact label={t.t(`AdminGroup.timeZone`)} wrap>
-            <bdi data-e2e="admin-group-time-zone">{zoneLabel(group.timeZone, new Date())}</bdi>
-          </Fact>
-          {detail.imported && (
-            <Fact label={t.t(`AdminGroup.imported`)}>
-              <span data-e2e="admin-group-imported">
-                {detail.imported.by
-                  ? (
-                    <Rich
-                      parts={t.parts(`AdminGroup.importedBy`, {
-                        name: adminGroupPersonName(t, detail.imported.by),
-                      })}
-                      tags={{
-                        when: () => <When at={detail.imported!.at} />,
-                        person: (name: string) => (
-                          <Link
-                            href={ADMIN_PATHS.user(detail.imported!.by!.id)}
-                            navigate={navigate}
-                            class="pc-link font-normal"
-                            translate={false}
-                          >
-                            {name}
-                          </Link>
-                        ),
-                      }}
-                    />
-                  )
-                  : <When at={detail.imported.at} />}
-              </span>
-            </Fact>
-          )}
-          <Fact label={t.t(`AdminGroup.lastActivity`)}>
-            {group.lastActivityAt ? <When at={group.lastActivityAt} /> : t.t(`AdminGroup.none`)}
-          </Fact>
-          <Fact label={t.t(`AdminGroup.renews`)}>
-            {detail.billing?.currentPeriodEnd
-              ? detail.billing.cancelAtPeriodEnd
-                ? t.t(`AdminGroup.endsOn`, { date: format.date(detail.billing.currentPeriodEnd) })
-                : format.date(detail.billing.currentPeriodEnd)
-              : t.t(`AdminGroup.noSubscription`)}
-          </Fact>
-          {detail.billing && (
-            // The same subscription the owner sees on the group's Billing tab.
-            <Fact label={t.t(`AdminGroup.billing`)}>
-              <Link
-                href={ADMIN_BILLING_PATHS.customer(group.id)}
-                navigate={navigate}
-                class="pc-link"
-                data-e2e="admin-group-billing"
-              >
-                {t.t(`AdminGroup.openCustomer`)}
-              </Link>
-            </Fact>
-          )}
-        </dl>
+        <div class="-my-3" data-e2e="admin-group-counts">
+          <FactList
+            facts={[
+              {
+                label: t.t(`AdminGroup.members`),
+                value: format.number(detail.members.length),
+              },
+              ...(props.notes !== false
+                ? [{
+                  label: t.t(`AdminGroup.notes`),
+                  value: (
+                    <>
+                      {format.number(counts.notes)}
+                      <span class="font-normal text-muted">
+                        {` · `}
+                        {t.t(`AdminGroup.notesInTrash`, { count: counts.deletedNotes })}
+                      </span>
+                    </>
+                  ),
+                }]
+                : []),
+              { label: t.t(`AdminGroup.tags`), value: format.number(counts.tags) },
+              {
+                label: t.t(`AdminGroup.openInvitations`),
+                value: format.number(counts.pendingInvitations),
+              },
+              ...(props.attachments !== false
+                ? [{
+                  label: t.t(`AdminGroup.files`),
+                  value: (
+                    <>
+                      {format.number(counts.files)}
+                      <span class="font-normal text-muted">
+                        {` · ${formatBytes(counts.fileBytes, format.locale)}`}
+                      </span>
+                    </>
+                  ),
+                }]
+                : []),
+              {
+                label: t.t(`AdminGroup.owner`),
+                value: (
+                  <Link
+                    href={ADMIN_PATHS.user(group.owner.id)}
+                    navigate={navigate}
+                    class="pc-link"
+                    translate={false}
+                    data-e2e="admin-group-owner"
+                  >
+                    {adminGroupPersonName(t, group.owner)}
+                  </Link>
+                ),
+              },
+              { label: t.t(`AdminGroup.created`), value: <When at={group.createdAt} /> },
+              {
+                label: t.t(`AdminGroup.timeZone`),
+                value: (
+                  <bdi data-e2e="admin-group-time-zone">
+                    {zoneLabel(group.timeZone, new Date())}
+                  </bdi>
+                ),
+              },
+              ...(detail.imported
+                ? [{
+                  label: t.t(`AdminGroup.imported`),
+                  value: (
+                    <span data-e2e="admin-group-imported">
+                      {detail.imported.by
+                        ? (
+                          <Rich
+                            parts={t.parts(`AdminGroup.importedBy`, {
+                              name: adminGroupPersonName(t, detail.imported.by),
+                            })}
+                            tags={{
+                              when: () => <When at={detail.imported!.at} />,
+                              person: (name: string) => (
+                                <Link
+                                  href={ADMIN_PATHS.user(detail.imported!.by!.id)}
+                                  navigate={navigate}
+                                  class="pc-link font-normal"
+                                  translate={false}
+                                >
+                                  {name}
+                                </Link>
+                              ),
+                            }}
+                          />
+                        )
+                        : <When at={detail.imported.at} />}
+                    </span>
+                  ),
+                }]
+                : []),
+              {
+                label: t.t(`AdminGroup.lastActivity`),
+                value: group.lastActivityAt
+                  ? <When at={group.lastActivityAt} />
+                  : t.t(`AdminGroup.none`),
+              },
+              {
+                label: t.t(`AdminGroup.renews`),
+                value: detail.billing?.currentPeriodEnd
+                  ? detail.billing.cancelAtPeriodEnd
+                    ? t.t(`AdminGroup.endsOn`, {
+                      date: format.date(detail.billing.currentPeriodEnd),
+                    })
+                    : format.date(detail.billing.currentPeriodEnd)
+                  : t.t(`AdminGroup.noSubscription`),
+              },
+              ...(detail.billing
+                ? [{
+                  // The same subscription the owner sees on the group's Billing tab.
+                  label: t.t(`AdminGroup.billing`),
+                  value: (
+                    <Link
+                      href={ADMIN_BILLING_PATHS.customer(group.id)}
+                      navigate={navigate}
+                      class="pc-link"
+                      data-e2e="admin-group-billing"
+                    >
+                      {t.t(`AdminGroup.openCustomer`)}
+                    </Link>
+                  ),
+                }]
+                : []),
+            ]}
+          />
+        </div>
+        {props.gift && <GiftFacts gift={props.gift} plans={plans} />}
         {deleted && (
           <Notice tone="danger" data-e2e="admin-group-deleted-notice">
             <Rich
@@ -408,6 +479,10 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       </div>
 
       {props.overview}
+
+      {detail.referrals && (
+        <AdminReferralsSection referrals={detail.referrals} navigate={navigate} />
+      )}
 
       {/* One row that scrolls sideways on a phone; the arrow keys still move between tabs. */}
       <Tabs
@@ -421,7 +496,19 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
         tabDataE2E="admin-group-tab"
       />
 
-      {props.dialog && (
+      {writable && (props.dialog?.kind === `gift` || props.dialog?.kind === `endGift`) && (
+        <GiftDialog
+          dialog={props.dialog}
+          group={group.name}
+          gift={props.gift}
+          plans={plans}
+          actionError={props.actionError}
+          pending={props.pending}
+          onAction={props.onAction}
+          onClose={props.onCloseDialog}
+        />
+      )}
+      {props.dialog && props.dialog.kind !== `gift` && props.dialog.kind !== `endGift` && (
         <ActionDialog
           {...props}
           dialog={props.dialog}
@@ -443,22 +530,10 @@ function TabLabel({ text, count }: { text: string; count: number }): JSX.Element
   )
 }
 
-/** One fact of the header card, cut to one line unless `wrap` lets a long value break. */
-function Fact(
-  { label, wrap, children }: { label: string; wrap?: boolean; children: ComponentChildren },
-): JSX.Element {
-  return (
-    <div class="flex min-w-0 flex-col gap-1">
-      <dt class="text-xs font-medium uppercase tracking-wide text-muted">{label}</dt>
-      <dd class={`${wrap ? `break-words` : `truncate`} text-sm font-medium`}>{children}</dd>
-    </div>
-  )
-}
-
 /** Each dialog's copy, in the operator's language: its title, what it does, and its button. */
 function dialogCopy(
   t: Translator<string>,
-  dialog: AdminGroupDialog,
+  dialog: GroupDialog,
   detail: AdminGroupDetail,
   files: AdminGroupFiles | null,
 ): { title: ComponentChildren; text: ComponentChildren; submit: string; busy: string } {
@@ -522,7 +597,7 @@ function dialogCopy(
 function ActionDialog(
   { dialog, detail, files, candidates, actionError, pending, onAction, onCloseDialog }:
     & AdminGroupScreenProps
-    & { dialog: AdminGroupDialog; detail: AdminGroupDetail; candidates: AdminGroupMember[] },
+    & { dialog: GroupDialog; detail: AdminGroupDetail; candidates: AdminGroupMember[] },
 ): JSX.Element {
   const t = useAdminText()
   const copy = dialogCopy(t, dialog, detail, files)

@@ -14,7 +14,9 @@ import {
 } from "@domain/blog"
 import { type BlogHistoryState, NO_BLOG_HISTORY } from "@ui/admin-blog-history.tsx"
 import type { AdminBlogFilter } from "@ui/admin-blog-list.tsx"
+import { fieldTexts } from "@ui/message.ts"
 import {
+  BLOG_FIELD_ORDER,
   type BlogDialog,
   type BlogDraft,
   blogDraftErrors,
@@ -77,12 +79,17 @@ export interface BlogPreviewState {
   error: string | null
 }
 
+/** First figure tag for the body's hint, injected by Vite (`vite.config.ts`) so it never jumps. */
+declare const __BLOG_FIGURE_EXAMPLE__: string | null | undefined
+
 /** What the state needs besides the API: a new post's id, the time, and a new tab. */
 export interface BlogStatePorts {
   newId: () => string
   now: () => Date
   /** Opens the public post in a new tab. */
   open: (url: string) => void
+  /** A figure tag that exists for the body's hint, known from the first render, or `null`. */
+  figureExample: string | null
   /** Loads the website's figures, which the preview draws and checks tags against. */
   figures: () => Promise<FigurePreview>
 }
@@ -91,6 +98,7 @@ const browserPorts: BlogStatePorts = {
   newId: uuidV7,
   now: () => new Date(),
   open: (url) => void globalThis.open?.(url, `_blank`, `noopener`),
+  figureExample: typeof __BLOG_FIGURE_EXAMPLE__ === `string` ? __BLOG_FIGURE_EXAMPLE__ : null,
   // On demand, so the islands and their words stay out of the app's first download.
   figures: () => import(`./figure-preview.tsx`).then((module) => module.loadFigurePreview()),
 }
@@ -154,7 +162,9 @@ function refusal(result: AdminApiResult<unknown>): Partial<BlogEditorState> {
   if (reason === `SLUG_TAKEN`) return { errors: { slug: `AdminBlogEditor.slugTaken` } }
   if (reason === `SLUG_LOCKED`) return { errors: { slug: message } }
   if (reason === `TRANSLATION_INVALID`) return { errors: { translationOf: message } }
-  return { errors: { form: message } }
+  const texts = fieldTexts(adminText(), result.error.fields)
+  const field = BLOG_FIELD_ORDER.find((name) => texts[name] !== undefined)
+  return { errors: field ? { [field]: texts[field] } : { form: message } }
 }
 
 /**
@@ -183,11 +193,9 @@ export function createBlogState(
   /** Every post of its own, which a post may translate; the editor leaves out the open one. */
   const originals = signal<readonly BlogOriginal[]>([])
   const newsletter = signal<BlogNewsletterResponse | null>(null)
-  /** The website's figures, once loaded: what the body's hint names, and the preview's check. */
-  const figures = signal<FigurePreview | null>(null)
   let loadingFigures: Promise<FigurePreview> | undefined
   const loadFigures = () => {
-    loadingFigures ??= ports.figures().then((loaded) => figures.value = loaded)
+    loadingFigures ??= ports.figures()
       // A load that failed is tried again by the next render.
       .catch((error) => {
         loadingFigures = undefined
@@ -280,7 +288,7 @@ export function createBlogState(
     topics,
     originals,
     newsletter,
-    figures,
+    figureExample: ports.figureExample,
 
     /** Reads the posts of `filter`, with each status's count. */
     async loadList(filter: AdminBlogFilter): Promise<void> {
@@ -443,11 +451,6 @@ export function createBlogState(
       preview.value = { source, ...checked, pending: false, error: null }
     },
 
-    /** Loads the website's figures for the body's hint; the preview loads them too. */
-    loadFigures(): void {
-      loadFigures().catch(() => {})
-    },
-
     /**
      * Opens a dialog. Publishing checks the fields first, with a body this time: a post with
      * errors opens no dialog and shows them instead.
@@ -495,7 +498,7 @@ export function createBlogState(
       }
       dialog.value = NO_DIALOG
       history.value = NO_BLOG_HISTORY
-      toasts.success({
+      toasts.info({
         body: adminText().t(`AdminBlogHistory.restored`),
         dataE2E: `admin-blog-toast`,
       })

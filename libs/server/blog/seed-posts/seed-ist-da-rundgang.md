@@ -28,17 +28,18 @@ klicken, bevor du irgendetwas installierst.
 
 Ich bin Anton und baue SaaS-MVPs für Kunden. Jedes davon begann früher mit demselben Monat
 Klempnerarbeit: Anmeldung, Teams, Abrechnung und eine Adminseite, die ich „später mal schön mache“.
-Seed ist dieser Monat, einmal erledigt und aktuell gehalten. Dies ist der Rundgang; einen ehrlichen
-Vergleich mit anderen Startern findest du unter
-[Kostenloses SaaS-Boilerplate](/de/blog/saas-boilerplate-kostenlos).
+Seed ist dieser Monat, einmal erledigt und aktuell gehalten. Wie Seed neben anderen Startern
+dasteht, steht unter [Kostenloses SaaS-Boilerplate](/de/blog/saas-boilerplate-kostenlos).
 
 ## Wie melden sich Leute an?
 
 Auf jede Art, die sie erwarten: E-Mail und Passwort mit Bestätigungscode, Passkeys, Google und
 GitHub sowie Anmeldecodes per E-Mail. Ein zweiter Faktor mit einer Authenticator-App ist ein
-Schalter auf der Sicherheitsseite, und dieselbe Seite listet jedes angemeldete Gerät, sodass man
-eine fremde Sitzung beenden kann. Besucher können auch mit einem Klick als Gast starten und später
-eine Anmeldemethode hinzufügen, ohne etwas zu verlieren.
+Schalter auf der Sicherheitsseite. Dieselbe Seite listet jedes angemeldete Gerät, sodass man eine
+fremde Sitzung beenden kann.
+
+Besucher können auch mit einem Klick als Gast starten und später eine Anmeldemethode hinzufügen.
+Was sie bis dahin angelegt haben, bleibt erhalten.
 
 ![Die Sicherheitsseite eines Profils: das Passwort, ein Button „Passkey hinzufügen“, der eingeschaltete Zwei-Faktor-Schutz und der Anfang der Liste der angemeldeten Geräte.](/shots/profile-security-dark-800.webp)
 
@@ -51,19 +52,26 @@ Viele sind gegangen, weil es das nicht tat. Wie das ohne bezahlten Auth-Dienst g
 
 Über Gruppen. Die Registrierung legt Konto, Sitzung und eine erste Gruppe in einer einzigen
 Datenbanktransaktion an, also sind ein persönlicher Bereich und ein Team dasselbe, mit denselben
-Regeln. Eingeladen wird per E-Mail, mit einer von vier Rollen: Betrachter, Bearbeiter, Admin oder
-Inhaber. Der Inhaber kann die Gruppe übergeben, und eine gelöschte Gruppe lässt sich 30 Tage lang
-wiederherstellen.
+Regeln.
+
+Eingeladen wird per E-Mail, mit einer Rolle: Betrachter, Bearbeiter, Admin oder Inhaber. Der
+Inhaber kann die Gruppe übergeben. Wer eine Gruppe aus Versehen löscht, hat 30 Tage, um sie
+zurückzuholen.
 
 ![Die Mitglieder einer Gruppe, jedes mit seiner Rolle, ein Button zum Einladen und das geöffnete Menü eines Mitglieds mit den Optionen: „Zum Betrachter machen“, „Zum Admin machen“, „Aus der Gruppe entfernen“.](/shots/group-members-dark-800.webp)
 
 ## Wie sieht die Abrechnung aus?
 
-Stripe-Abos pro Gruppe, abgerechnet pro Mitglied. Der Katalog der Demo hat einen kostenlosen Tarif
-(bis zu 3 Mitglieder und 10 Notizen) und Pro für 9 € pro Mitglied und Monat, der Inhaber
-eingeschlossen, mit 14 Tagen Testphase. Die Menge folgt der Mitgliederzahl, der Inhaber bestätigt
-den neuen Preis vor jeder Einladung, und eine abgelehnte Karte bekommt eine Schonfrist statt einer
-sofortigen Sperre. Die Preise sind Beispiele: deine Tarife sind eine Liste in einer Datei
+Stripe-Abos pro Gruppe, abgerechnet pro Mitglied. Die Demo bringt zwei Beispieltarife mit:
+
+| Tarif     | Preis                                             | Grenzen                                  | Testphase |
+| --------- | ------------------------------------------------- | ---------------------------------------- | --------- |
+| Kostenlos | 0 €                                               | bis zu 3 Mitglieder, 10 Notizen          | keine     |
+| Pro       | 9 € pro Mitglied und Monat, der Inhaber inklusive | bis zu 50 Mitglieder, unbegrenzt Notizen | 14 Tage   |
+
+Die Rechnung folgt der Mitgliederzahl, und der Inhaber sieht und bestätigt den neuen Preis vor
+jeder Einladung. Wird eine Karte abgelehnt, bekommt die Gruppe eine Schonfrist, bevor etwas
+gesperrt wird. Deine eigenen Tarife sind eine Liste in einer Datei
 ([Tarife](/docs/billing-plans), auf Englisch).
 
 ![Der Tarif einer Beispielgruppe in der Demo-App, zu den Beispielpreisen der Demo: Tarif Pro mit Verlängerungsdatum, 36,00 € im Monat für 4 Mitglieder zu je 9,00 €, der Inhaber eingeschlossen.](/shots/billing-plan-dark-780.webp)
@@ -76,10 +84,12 @@ Teams.
 ## Was passiert, wenn zwei gleichzeitig bearbeiten oder das WLAN weg ist?
 
 Änderungen erreichen jeden offenen Tab über einen WebSocket, und ohne Socket gehen die Aufrufe über
-normales HTTP. Die App lässt sich installieren, öffnet ohne Netz, liest die letzten Notizen und
-Gruppen aus IndexedDB und hält Änderungen an Notizen zurück, bis die Verbindung wieder da ist. Hat
-jemand dieselbe Notiz inzwischen geändert, siehst du einen Konflikt zum Klären, nie ein stilles
-Überschreiben der Arbeit eines Kollegen.
+normales HTTP.
+
+Die App lässt sich installieren und öffnet ohne Netz. Sie liest die letzten Notizen und Gruppen aus
+IndexedDB und hält Änderungen an Notizen zurück, bis die Verbindung wieder da ist. Hat eine
+Kollegin dieselbe Notiz inzwischen geändert, zeigt dir die App einen Konflikt zum Klären. Ihre
+Arbeit verschwindet nicht stillschweigend.
 
 ![Die Seite Notizen eines Teams namens Acme Studio: sechs Notizen mit Autor, farbigen Tags und Änderungszeit, ein Suchfeld, Filter nach Tag und Autor und ein Button Neue Notiz.](/shots/notes-dark-800.webp)
 
@@ -90,12 +100,13 @@ und [wie sich die lokale Datenbank synchronisiert](/blog/offline-first-preact-si
 
 ## Was sieht der Betreiber?
 
-Einen Adminbereich auf eigener Domain. Ein Betreiber findet eine Person, sieht ihre
-Anmeldemethoden, Sitzungen und Gruppen, erstattet eine Zahlung, schreibt diesen Blog, betreut die
-Abonnenten des Newsletters und startet einen fehlgeschlagenen Job neu. Riskante Aktionen fragen
-vorher nach, und jede Aktion landet im Audit-Log.
+Einen Adminbereich auf eigener Domain. Ein Betreiber findet eine Person und sieht ihre
+Anmeldemethoden, Sitzungen und Gruppen. Im selben Bereich erstattet er eine Zahlung, schreibt
+diesen Blog, betreut die Abonnenten des Newsletters oder startet einen fehlgeschlagenen Job neu.
 
-![Die Seite Personen im Adminbereich: Suche nach Name oder Adresse, Filter nach Status, Kontoart und Rolle und eine Tabelle erfundener Personen mit Rolle, Status und wann sie zuletzt aktiv waren.](/video/admin-panel-poster-1280.webp)
+Riskante Aktionen fragen vorher nach. Jede Aktion landet im Audit-Log.
+
+![Die Seite Personen im Adminbereich: Suche nach Name oder Adresse, Filter nach Status, Kontoart und Rolle und eine Tabelle erfundener Personen mit Rolle, Status und wann sie zuletzt aktiv waren.](/video/admin-panel-users-1280.webp)
 
 Jede Funktion der App bekommt ihren Admin-Bildschirm in derselben Änderung, damit beide nie
 auseinanderlaufen ([wie der Adminbereich synchron bleibt](/blog/admin-panel-for-every-feature), auf Englisch).
@@ -123,15 +134,14 @@ betreibst.
 
 ## Wie probierst du es aus?
 
-Zwei Wege, je eine Minute:
+Klick dich durch die Live-Demo oder starte Seed auf deinem Rechner. Beides dauert etwa eine Minute.
 
-- **Die Live-Demo.** „Ohne Konto ausprobieren“ öffnet ein Gastkonto voller Beispieldaten: eine
-  Gruppe, die dir gehört, und zwei Teams erfundener Leute. Sie wird jede Nacht gelöscht, also
-  mach ruhig etwas kaputt.
-- **Auf deinem Rechner.** Deno 2 und Docker, dann vier Befehle. Die Anleitung
-  [Get started](/docs/get-started) geht sie Schritt für Schritt durch, und
-  [der Installations-Post](/blog/install-seed-and-run-it-locally) zeigt die echte Ausgabe und die
-  üblichen Stolpersteine (beide auf Englisch).
+Auf deinem Rechner brauchst du Deno 2 und Docker, dann vier Befehle. Die Anleitung
+[Get started](/docs/get-started) geht sie Schritt für Schritt durch, und
+[der Installations-Post](/blog/install-seed-and-run-it-locally) zeigt die echte Ausgabe und die
+üblichen Stolpersteine (beide auf Englisch).
 
-Fang mit der Demo an: [jetzt öffnen](https://app.seedsaas.com), auf „Ohne Konto ausprobieren“
-klicken und in einem fremden Team herumstöbern.
+Ich würde mit der Demo anfangen. [Öffne sie](https://app.seedsaas.com) und klick auf „Ohne Konto
+ausprobieren“: Du bekommst ein Gastkonto voller Beispieldaten, mit einer Gruppe, die dir gehört, und
+zwei Teams erfundener Leute. Die Demo wird jede Nacht gelöscht, also stöber ruhig in einem fremden
+Team herum und mach etwas kaputt.

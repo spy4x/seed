@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 import { expect, type Page, test } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 
@@ -33,18 +34,47 @@ test.describe(`without JavaScript`, () => {
     }
   })
 
-  test(`every code link points at a file or folder that exists in the repository`, async ({ page }) => {
+  test(`every code link opens a site docs page or a repository file or folder that exists`, async ({ page }) => {
     await page.goto(`/features`)
     const hrefs = await page.locator(`[data-e2e=feature-code-link]`)
       .evaluateAll((links) => links.map((link) => link.getAttribute(`href`)!))
     expect(hrefs.length).toBeGreaterThanOrEqual(10)
     for (const href of hrefs) {
+      const doc = href.match(/^\/docs\/([a-z0-9-]+)$/)
+      if (doc) {
+        expect(Deno.statSync(new URL(`docs/${doc[1]}.md`, ROOT)).isFile, href).toBe(true)
+        expect((await page.request.get(href)).status(), href).toBe(200)
+        continue
+      }
       const match = href.match(new RegExp(`^${REPOSITORY}/(tree|blob)/main/(.+)$`))
       expect(match, href).not.toBeNull()
       const info = Deno.statSync(new URL(match![2], ROOT))
       expect(info.isDirectory, href).toBe(match![1] === `tree`)
     }
-    expect(hrefs.every((href) => href.startsWith(REPOSITORY))).toBe(true)
+    expect(hrefs).toContain(`/docs/billing`)
+    expect(hrefs).toContain(`/docs/offline`)
+  })
+
+  test(`a linked block's other links sit above its stretched heading link`, async ({ page }) => {
+    await page.goto(`/features`)
+    const links = page.locator(
+      `section[data-e2e^=feature-] div:has(> h3 a[data-e2e=feature-more-link]) a:not(h3 a)`,
+    )
+    const count = await links.count()
+    expect(count, `inner links found`).toBeGreaterThanOrEqual(8)
+    const covered: string[] = []
+    for (let i = 0; i < count; i++) {
+      const link = links.nth(i)
+      await link.scrollIntoViewIfNeeded()
+      // A click lands on the element at the link's first line box, which may be the heading link.
+      const hit = await link.evaluate((el) => {
+        const rect = el.getClientRects()[0]
+        const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        return el.contains(top)
+      })
+      if (!hit) covered.push((await link.getAttribute(`href`))!)
+    }
+    expect(covered, `links a click would not reach, covered by the heading link`).toEqual([])
   })
 
   test(`the demo button opens the app's /try, which starts a guest account`, async ({ page }) => {
@@ -63,7 +93,7 @@ test.describe(`without JavaScript`, () => {
     const src = (await still.locator(`img`).getAttribute(`src`))!
     expect((await page.request.get(src)).status(), src).toBe(200)
     const watch = section.locator(`[data-e2e=features-admin-watch]`)
-    await expect(watch).toHaveText(`Watch it in 54 seconds`)
+    await expect(watch).toHaveText(`Watch it in 56 seconds`)
     await expect(watch).toHaveAttribute(`href`, `/admin`)
   })
 
@@ -109,6 +139,14 @@ test.describe(`without JavaScript`, () => {
   })
 })
 
+// The count comes from the Vite build (`vite.config.ts`), which unit tests never run.
+test(`the Quality section counts at least one browser test suite in the built site`, async ({ page }) => {
+  await page.goto(`/features`)
+  await expect(page.locator(`section#quality`)).toContainText(
+    /[1-9]\d* browser test suites? for the app/,
+  )
+})
+
 // Through the built server's own routing: `routes/[[lang]]/admin.tsx` also fits this address, and
 // a unit test that calls the feature page's handler cannot see which route the server picks.
 test(`/features/admin answers a permanent redirect to the admin panel's page`, async ({ request }) => {
@@ -123,10 +161,10 @@ test(`the admin still loads only when its section nears the screen`, async ({ pa
   page.on(`request`, (request) => asked.push(new URL(request.url()).pathname))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/features`, { waitUntil: `networkidle` })
-  expect(asked).not.toContain(`/video/admin-panel-poster-1280.webp`)
+  expect(asked).not.toContain(`/video/admin-panel-users-1280.webp`)
 
   await page.locator(`section#admin`).scrollIntoViewIfNeeded()
-  await expect.poll(() => asked).toContain(`/video/admin-panel-poster-1280.webp`)
+  await expect.poll(() => asked).toContain(`/video/admin-panel-users-1280.webp`)
 })
 
 /** The four feature loops, a page each plays on, and the name its play button carries. */

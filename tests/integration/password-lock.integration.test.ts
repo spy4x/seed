@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import { Hono, type MiddlewareHandler } from "hono"
 import postgres from "postgres"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
@@ -32,11 +33,11 @@ import { insertUser } from "./group-team.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The short lock per sign-in name after repeated wrong passwords (#387), against a real Postgres:
+ * The short lock per sign-in name after repeated wrong passwords, against a real Postgres:
  * the real sign-in route, the real sign-in and the real counter over `password_failures`, with a
  * clock the test moves. The limit per network address is switched off, so only the lock can refuse.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -76,6 +77,7 @@ const openAuthLimits: AuthRateLimits = {
   strictByUser: passThrough,
   otpByUser: passThrough,
   guestStart: notCalled,
+  guestSwitchTarget: notCalled,
   normal: passThrough,
   thumbnail: passThrough,
   resetCode: notCalled,
@@ -121,6 +123,7 @@ async function buildApp(sql: postgres.Sql) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: openAuthLimits,
       totpFailures: openLockout,
@@ -409,6 +412,7 @@ Deno.test("a group transfer counts its wrong passwords on the account's one lock
           userId: member,
           name: "Team",
           password,
+          providerProof: false,
         }),
       ).then(() => "transferred", (error) => {
         if (error instanceof GroupError) return error.code

@@ -109,6 +109,14 @@ describe("readMpaConfig", () => {
     )
   })
 
+  it("reads the bot check's public site key, and leaves the check off without one", () => {
+    expect(readMpaConfig(env(prod)).botCheckSiteKey).toBeUndefined()
+    expect(readMpaConfig(env({ ...prod, TURNSTILE_SITE_KEY: " " })).botCheckSiteKey)
+      .toBeUndefined()
+    expect(readMpaConfig(env({ ...prod, TURNSTILE_SITE_KEY: " 1x00000000000000000000AA " })))
+      .toMatchObject({ botCheckSiteKey: "1x00000000000000000000AA" })
+  })
+
   it("keeps the try links on the app when DEMO_ORIGIN is empty, and keeps only the demo's origin", () => {
     expect(readMpaConfig(env(prod)).demoOrigin).toBeUndefined()
     expect(readMpaConfig(env({ ...prod, DEMO_ORIGIN: "" })).demoOrigin).toBeUndefined()

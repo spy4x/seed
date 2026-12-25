@@ -14,7 +14,7 @@
 import { encodeHex } from "@std/encoding/hex"
 import { basename, dirname } from "@std/path"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
-import { type RunCommandResult, runCommand } from "@spy4x/platform/server"
+import { runCommand, type RunCommandResult } from "@spy4x/platform/server"
 import { parseEnvValues } from "./env-file.ts"
 import { type ContainerProvider, containerProvider } from "./proxy-network.ts"
 
@@ -165,7 +165,13 @@ function askProject(flag: string | undefined, yes: boolean): string {
 }
 
 /** Runs a command and returns its result; `error` is set when the program could not start. */
-export type Run = (command: string[]) => Promise<RunCommandResult>
+export type Run = (
+  command: string[],
+  options?: { signal?: AbortSignal },
+) => Promise<RunCommandResult>
+
+/** How long the one network command of `init` may wait for Seed's repository. */
+export const SEED_FETCH_TIMEOUT_MS = 15_000
 
 /** Where to get each container engine. */
 const INSTALL_URLS: Record<string, string> = {
@@ -199,13 +205,19 @@ export async function engineProblem(provider: string, run: Run): Promise<string 
 
 /**
  * The engine to run the stack on, and why it cannot run when it cannot. A fresh clone has no env
- * file to name one yet, so it takes Podman when Docker does not answer and Podman does.
+ * file to name one yet, so it takes Podman when Docker does not answer and Podman does. An env
+ * file that names neither engine is a problem too, never a throw.
  */
 export async function chooseEngine(
   current: string | undefined,
   run: Run,
 ): Promise<{ engine: ContainerProvider; problem?: string }> {
-  const engine = containerProvider(parseEnvValues(current ?? ``, ENV_PATH))
+  let engine: ContainerProvider
+  try {
+    engine = containerProvider(parseEnvValues(current ?? ``, ENV_PATH))
+  } catch (error) {
+    return { engine: `docker`, problem: (error as Error).message }
+  }
   const problem = await engineProblem(engine, run)
   if (problem === undefined || current !== undefined) return { engine, problem }
   if (await engineProblem(`podman`, run) === undefined) return { engine: `podman` }
@@ -227,9 +239,13 @@ export function withEngine(text: string, engine: ContainerProvider): string {
  * The Seed commit a fresh copy came from: the newest commit on Seed's `main` whose files (its
  * tree) equal those of one of the product's root commits. When none matches, as when the product
  * changed files in its first commit, it is Seed's current `main`. `note` says why there is none:
- * in Seed itself, without git, or offline.
+ * in Seed itself, without git, or offline. The one network command is bounded by `timeoutMs`, so a
+ * stalled connection cannot hold `deno task init` open.
  */
-export async function seedCommit(run: Run): Promise<{ commit?: string; note?: string }> {
+export async function seedCommit(
+  run: Run,
+  timeoutMs = SEED_FETCH_TIMEOUT_MS,
+): Promise<{ commit?: string; note?: string }> {
   const origin = await run([`git`, `remote`, `get-url`, `origin`])
   if (origin.error !== undefined) {
     return { note: `git is not installed, so ${SEED_COMMIT_PATH} is not written.` }
@@ -237,7 +253,10 @@ export async function seedCommit(run: Run): Promise<{ commit?: string; note?: st
   if (/github\.com[:/]spy4x\/seed(?:\.git)?\/?$/i.test(origin.stdout.trim())) {
     return { note: `This is a clone of Seed itself, so ${SEED_COMMIT_PATH} is not written.` }
   }
-  const fetched = await run([`git`, `fetch`, `--quiet`, `--no-tags`, SEED_REPOSITORY, `main`])
+  const fetched = await run(
+    [`git`, `fetch`, `--quiet`, `--no-tags`, SEED_REPOSITORY, `main`],
+    { signal: AbortSignal.timeout(timeoutMs) },
+  )
   const seed = fetched.success ? await run([`git`, `log`, `--format=%H %T`, `FETCH_HEAD`]) : fetched
   const commits = seed.success ? seed.stdout.trim().split(`\n`).map((line) => line.split(` `)) : []
   const main = /^[0-9a-f]{40}$/.test(commits[0]?.[0] ?? ``) ? commits[0][0] : undefined

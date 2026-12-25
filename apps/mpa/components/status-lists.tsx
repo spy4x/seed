@@ -18,6 +18,7 @@ export const WORKS_TODAY = [
   `HomeStatus.account`,
   `HomeStatus.tokens`,
   `HomeStatus.realtime`,
+  `HomeStatus.digest`,
   `HomeStatus.telegram`,
   `HomeStatus.admin`,
   `HomeStatus.website`,

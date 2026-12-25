@@ -7,6 +7,7 @@ import { AUTH_POSTGRES_SCHEMA } from "@spy4x/server/auth/postgres"
 import {
   createPasswordHasher,
   type PasswordHasher,
+  SECOND_FACTOR_REQUIRED,
   SecondFactorStatus,
   SessionStatus,
 } from "@spy4x/server/sign-in"
@@ -17,6 +18,8 @@ import { createUserProfileUpdateHandler } from "../../apps/api/features/profile/
 import { UserProfileUpdateCommand } from "../../apps/api/cqrs/commands.ts"
 import type { UserProfileUpdatedEvent } from "../../apps/api/cqrs/events.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
+import { libraryRefusals } from "../../apps/api/services/error-response.ts"
+import { apiError } from "../../apps/api/_testing/api-error.ts"
 import {
   consumePasswordReset,
   issuePasswordReset,
@@ -27,12 +30,13 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { applyMigrations, migrationNames } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Sign-up, sign-in, sign-out and the authenticator app against a real Postgres, through the exact
  * `createSignIn` and `AppDbBase` the API runs, and the migration onto the package's tables.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -46,8 +50,30 @@ interface CountRow extends postgres.Row {
   count: number
 }
 
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
+async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1 })
+  const database = `auth_test_${uuidV7().replaceAll("-", "")}`
+  const sql = postgres({
+    ...settings,
+    max: 25,
+    transform: postgres.camel,
+    database,
+    onnotice: () => {},
+  })
+  try {
+    await createTestDatabase(admin, database)
+    await body(sql)
+  } finally {
+    await sql.end({ timeout: 5 })
+    await dropTestDatabase(admin, database)
+    await admin.end({ timeout: 5 })
+  }
+}
+
 /** Runs `body` against a fresh schema with `migrations` applied, and drops the schema after. */
-async function withSchema(
+async function withMigrations(
   migrations: string[],
   body: (sql: postgres.Sql) => Promise<void>,
 ): Promise<void> {
@@ -72,9 +98,14 @@ async function withSchema(
   }
 }
 
-/** A test app with the routes the API mounts, over `createSignIn`, and a one-user cookie jar. */
+/**
+ * A test app with the routes the API mounts, over `createSignIn`, and a one-user cookie jar. It
+ * turns the session guards' refusals into the API's one error body as `createApiApp` does
+ * (`libraryRefusals`), so a refusal here has the shape a client gets.
+ */
 function buildApp(signIn: SignIn) {
   const app = new Hono<APIContext>()
+  app.use(libraryRefusals)
   app.use(signIn.auth.parseAuth)
   app.post("/sign-up", async (c) => {
     const { email, password, groupId } = await c.req.json()
@@ -273,7 +304,7 @@ Deno.test("the migrations build the package's tables with its columns, constrain
 })
 
 Deno.test("sign-up, sign-in and sign-out through the package tables", async (t) => {
-  await withSchema(migrationNames(), async (sql) => {
+  await withSchema(async (sql) => {
     const signIn = buildSignIn(sql)
 
     await t.step(
@@ -481,7 +512,6 @@ Deno.test("sign-up, sign-in and sign-out through the package tables", async (t) 
 
 Deno.test("username accounts and the password reset link", async (t) => {
   await withSchema(
-    migrationNames(),
     async (sql) => {
       const signIn = buildSignIn(sql)
       const db = new AppDbBase({ sql })
@@ -599,13 +629,13 @@ Deno.test("username accounts and the password reset link", async (t) => {
 })
 
 Deno.test("authenticator-app enrolment, second factor and replay", async (t) => {
-  await withSchema(migrationNames(), async (sql) => {
+  await withSchema(async (sql) => {
     const signIn = buildSignIn(sql)
     const signUpBody = { email: "totp-user@example.com", password: "Passw0rd!" }
     const credentials = { login: signUpBody.email, password: signUpBody.password }
     const enrolling = buildApp(signIn)
     expect((await enrolling.request("POST", "/sign-up", signUpBody)).status).toBe(200)
-    // Only a proven address may turn on a second factor (#140).
+    // Only a proven address may turn on a second factor.
     const [key] = await sql<{ id: number }[]>`
       SELECT id FROM auth_keys WHERE subject = ${signUpBody.email}
     `
@@ -658,7 +688,10 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       expect((await client.request("POST", "/sign-in", credentials)).status).toBe(202)
       const owed = await client.request("GET", "/me")
       expect(owed.status).toBe(401)
-      expect(await owed.json()).toEqual({ error: "Need to pass 2FA" })
+      expect(await apiError(owed)).toEqual({
+        code: `unauthorized`,
+        message: SECOND_FACTOR_REQUIRED,
+      })
       const owingId = sessionIdOf(client.saveCookies())
       expect(await signIn.entitledSession(owingId)).toBeNull()
 
@@ -689,7 +722,10 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       `
       const response = await client.request("GET", "/me")
       expect(response.status).toBe(401)
-      expect(await response.json()).toEqual({ error: "Need to pass 2FA" })
+      expect(await apiError(response)).toEqual({
+        code: `unauthorized`,
+        message: SECOND_FACTOR_REQUIRED,
+      })
     })
 
     let password = credentials.password
@@ -758,7 +794,7 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
 
 Deno.test("the auth migration applies on top of the previous schema", async () => {
   const before = migrationNames().filter((name) => name < AUTH_MIGRATION)
-  await withSchema(before, async (sql) => {
+  await withMigrations(before, async (sql) => {
     // A user signed up under the previous schema: profile, password key, a TOTP key, a session, the
     // personal group, an audit row and a push token.
     const [old] = await sql<{ id: number; createdAt: Date }[]>`
@@ -875,7 +911,7 @@ function profileUpdate(sql: postgres.Sql) {
 }
 
 Deno.test("auth audit rows are written with the action they record", async (t) => {
-  await withSchema(migrationNames(), async (sql) => {
+  await withSchema(async (sql) => {
     const signIn = buildSignIn(sql)
     const client = buildApp(signIn)
     const credentials = { login: "audited@example.com", password: "Passw0rd!" }

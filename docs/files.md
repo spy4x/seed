@@ -1,7 +1,5 @@
 # The file store
 
-> Also on the website: [seedsaas.com/docs/files](https://seedsaas.com/docs/files).
-
 This page sets up where Seed keeps files: the bundled Garage server, or another S3 store such as
 Hetzner Object Storage.
 
@@ -48,8 +46,8 @@ env file, then run `deno task init` again.
 1. Create a bucket and an access key in the store.
 2. Take `files` out of `COMPOSE_PROFILES`.
 3. Set the six `S3_*` settings below to the store's values.
-4. In the bucket's CORS rules, allow `PUT` and `GET` from `https://<DOMAIN>`, with the
-   `content-type` header. The browser now uploads to another origin.
+4. In the bucket's CORS rules, allow `PUT` and `GET` from `https://<DOMAIN>`. Allow the
+   `content-type` header too. The browser now uploads to another origin.
 5. Have the store answer with `X-Content-Type-Options: nosniff` where it can.
 6. If the store's origin differs from the app's, allow it in the SPA's `img-src` too. Otherwise
    every avatar shows initials.
@@ -70,7 +68,7 @@ store out of its checks. Every upload, download and data export answers 409 with
 file store as off.
 
 The apps hide every control that could only fail. Compose passes `FILES` to the SPA as
-`SPA_FILES`, so its `/config.json` says `files: false`, and the API's `GET /api/admin/modules`
+`SPA_FILES`. So its `/config.json` says `files: false`. The API's `GET /api/admin/modules`
 leaves out `files`:
 
 - **The SPA** shows no profile picture row, no "Your data" export row and no link to it on the
@@ -99,8 +97,10 @@ signature covers the host. Both use path-style addresses: `<endpoint>/<bucket>/<
 ## Upload budget
 
 Whatever the plan, one person signs at most 50 uploads and 50 MiB an hour. Attachments of every
-kind and profile pictures count together, confirmed or not. More is refused with `UPLOAD_BUDGET`, a 429 over
-HTTP. This stops one account, a guest of the public demo included, from filling the server's disk.
+kind and profile pictures count together, confirmed or not. More is refused with `UPLOAD_BUDGET`, a
+429 over HTTP. This stops one account, a guest of the public demo included, from filling the
+server's disk. The ledger behind it appears in
+[Files and identity reference](files-reference.md).
 
 | Variable                           | What it does                     | Default           |
 | ---------------------------------- | -------------------------------- | ----------------- |
@@ -122,6 +122,8 @@ The plan's caps only limit what a group keeps ([attachments](attachments-and-pic
   `X-Content-Type-Options: nosniff`. A browser then never runs a file as a page of the app.
 - The bucket is private: every request needs a signature, and only the API holds the key. Garage's
   admin port is not published.
+- Garage logs warnings and errors only: its INFO request lines carry signed URLs.
+- Its RPC port listens on loopback only, so no other container reaches it.
 - Backups: [backups.md](backups.md).
 
 A new `S3_ACCESS_KEY_ID` is added next to the old key, which keeps its access. To retire the old

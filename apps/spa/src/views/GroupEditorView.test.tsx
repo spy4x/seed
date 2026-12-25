@@ -120,11 +120,12 @@ describe("GroupEditorView", () => {
   })
 
   it("shows the error, not a loading message, when the first read failed and nothing is held", () => {
-    groupsStore.loadError.value = "Could not load the groups"
+    groupsStore.loadError.value =
+      "We could not load your groups. Check your connection and try again."
 
     const html = render(known.id)
 
-    expect(html).toContain("Could not load the groups")
+    expect(html).toContain("We could not load your groups. Check your connection and try again.")
     expect(html).not.toContain("Loading the group…")
   })
 
@@ -219,6 +220,7 @@ describe("GroupEditorView", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
     }
     const blocked = "group-transfer-why"
 
@@ -342,6 +344,7 @@ describe("GroupEditorView move-all fallback", () => {
     window: globalThis.window,
     getComputedStyle: globalThis.getComputedStyle,
     fetch: globalThis.fetch,
+    FormData: globalThis.FormData,
   }
 
   beforeAll(() => {
@@ -349,6 +352,8 @@ describe("GroupEditorView move-all fallback", () => {
       document: window.document,
       window,
       getComputedStyle: window.getComputedStyle.bind(window),
+      // EnhancedForm reads a submitted form with `new FormData(form)`, which only the DOM's can do.
+      FormData: window.FormData,
     })
   })
 
@@ -402,5 +407,76 @@ describe("GroupEditorView move-all fallback", () => {
       await act(() => mountDom(null, root))
       root.remove()
     }
+  })
+
+  // https://github.com/spy4x/seed/issues/1723
+  it("transfers for an owner with no password without asking for one, and turns to sign in again when the server says the sign-in is old", async () => {
+    const methodReads: string[] = []
+    const transfers: unknown[] = []
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith("/api/auth/methods")) {
+        // The first read finds a sign-in a moment ago; the read after the refusal finds none.
+        const fresh = methodReads.push(url) === 1
+        return Promise.resolve(Response.json({
+          methods: [{ id: 1, kind: "google", email: null, current: true, canUnlink: false }],
+          available: [],
+          providerProofUntil: fresh ? "2999-01-01T00:00:00.000Z" : null,
+          emailLink: false,
+        }))
+      }
+      if (url.endsWith(`/api/groups/${known.id}/transfer`)) {
+        transfers.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(Response.json({
+          error: {
+            code: "bad_request",
+            message: "Sign in again",
+            reason: "PROVIDER_PROOF_REQUIRED",
+          },
+        }, { status: 400 }))
+      }
+      return Promise.reject(new Error(`unexpected ${url}`))
+    }) as typeof fetch
+    membersStore.groupId.value = known.id
+    membersStore.members.value = [
+      { userId: 1, name: "Olga", role: GroupRole.OWNER, joinedAt: known.updatedAt, isYou: true },
+      { userId: 2, name: "Eddie", role: GroupRole.EDITOR, joinedAt: known.updatedAt, isYou: false },
+    ]
+    membersStore.transferDraft.value = { userId: 2, name: "Secret Team", password: "" }
+    const root = document.createElement("div")
+    document.body.append(root)
+    const transferBody = (
+      <GroupTransfer
+        groupId={known.id}
+        group={{ ...known, role: GroupRole.OWNER }}
+        onClose={() => {}}
+      />
+    )
+    await act(() => mountDom(transferBody, root))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    // Booleans, not nodes: a failed match on a DOM node prints a diff that takes minutes.
+    const drawn = () => ({
+      password: root.querySelector("[data-e2e=group-transfer-password]") !== null,
+      transfer: root.querySelector("[data-e2e=group-transfer]") !== null,
+      fresh: root.querySelector("[data-e2e=provider-proof-fresh]") !== null,
+      needed: root.querySelector("[data-e2e=provider-proof-needed]") !== null,
+    })
+
+    expect(drawn()).toEqual({ password: false, transfer: true, fresh: true, needed: false })
+
+    const form = root.querySelector("form")!
+    form.querySelector<HTMLButtonElement>("button[type=submit]")!.focus()
+    const submit = new window.SubmitEvent("submit", { bubbles: true, cancelable: true })
+    await act(async () => {
+      form.dispatchEvent(submit as unknown as Event)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(transfers).toEqual([{ userId: 2, name: "Secret Team", password: "" }])
+    expect(methodReads).toHaveLength(2)
+    expect(drawn()).toEqual({ password: false, transfer: false, fresh: false, needed: true })
+    await act(() => mountDom(null, root))
+    root.remove()
   })
 })

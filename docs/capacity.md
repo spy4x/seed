@@ -1,11 +1,8 @@
 # Capacity
 
-> Also on the website: [seedsaas.com/docs/capacity](https://seedsaas.com/docs/capacity).
-
 How much load one Seed server carries, measured with the k6 scenarios in `tests/load/`.
 
-**These are numbers from a developer laptop, not from a production server.** A run on a Hetzner
-server of production size is still to do; its numbers will replace these as the ones to plan with.
+**These are numbers from a developer laptop, not from a production server.**
 
 ## The scenarios
 
@@ -26,6 +23,58 @@ The SPA makes the same reads and writes over the socket, which runs the same han
 [Run the load tests](load-tests.md) says how to run them.
 
 ## Results
+
+### 2026-12-19, Postgres 18.6 and 19.0
+
+Postgres 19 wakes only the connections that listen when a `NOTIFY` arrives, and Seed's realtime
+runs on `pg_notify`, so this run asks whether `sockets` got cheaper. The two versions ran back to
+back on one machine, each twice, with everything else the same: Postgres 18.6 from commit
+`bd2d5bda`, the last one on 18, and Postgres 19.0 from commit `495098b6`. Both stacks needed
+one change to build: Alpine 3.22 no longer has the `libheif-aom` package that `Dockerfile.base`
+installs, so the runs dropped it (it writes AVIF, which the scenarios never do).
+
+| Part     | What ran                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Machine  | AMD Ryzen 9 8945HS (8 cores, 16 threads), 91 GB RAM, Docker 29.10.1. Other work ran too.         |
+| Postgres | 18.6 and 19.0, each held to 2 CPUs and 2 GB, `max_connections=30`, behind PgBouncer.             |
+| API      | Held to 1 CPU and 512 MB, in development mode, without Traefik.                                  |
+| Worker   | Held to half a CPU.                                                                              |
+| k6       | 2.3.0 in its container, on the same machine.                                                     |
+
+The machine is shared with CI agents and other stacks, so its load differed from run to run. The
+1-minute load average, in 16 threads, when each run started: 17.2 and 8.7 for Postgres 19, and
+55.8 (just after the images were built) and 6.9 for Postgres 18.
+
+| Postgres | Scenario  | Requests | p95 latency | Error rate | Postgres CPU (mean / max) | API CPU (mean / max) | Postgres connections (max) |
+| -------- | --------- | -------- | ----------- | ---------- | ------------------------- | -------------------- | -------------------------- |
+| 18.6     | `browse`  | 13,426   | 86.7 ms     | 0.00 %     | 17.7 % / 29.7 %           | 24.6 % / 47.2 %      | 13                         |
+| 18.6     | `browse`  | 13,858   | 23.1 ms     | 0.00 %     | 11.1 % / 22.3 %           | 19.4 % / 35.4 %      | 13                         |
+| 19.0     | `browse`  | 13,732   | 54.3 ms     | 0.00 %     | 15.0 % / 41.9 %           | 20.7 % / 34.5 %      | 14                         |
+| 19.0     | `browse`  | 13,824   | 29.3 ms     | 0.00 %     | 12.7 % / 22.0 %           | 18.0 % / 38.0 %      | 15                         |
+| 18.6     | `write`   | 6,528    | 145.7 ms    | 0.00 %     | 22.3 % / 35.1 %           | 26.2 % / 39.5 %      | 14                         |
+| 18.6     | `write`   | 6,747    | 93.7 ms     | 0.00 %     | 23.6 % / 40.0 %           | 29.0 % / 50.4 %      | 14                         |
+| 19.0     | `write`   | 6,792    | 83.1 ms     | 0.00 %     | 19.6 % / 32.0 %           | 20.9 % / 42.0 %      | 15                         |
+| 19.0     | `write`   | 6,795    | 88.5 ms     | 0.00 %     | 18.9 % / 36.3 %           | 18.5 % / 37.2 %      | 15                         |
+| 18.6     | `sockets` | 222      | 65.2 ms     | 0.00 %     | 6.8 % / 19.9 %            | 7.9 % / 43.9 %       | 14                         |
+| 18.6     | `sockets` | 222      | 38.3 ms     | 0.00 %     | 5.4 % / 14.4 %            | 5.3 % / 25.3 %       | 14                         |
+| 18.6     | `sockets` | 220      | 41.3 ms     | 0.00 %     | 6.1 % / 21.4 %            | 7.2 % / 23.6 %       | 14                         |
+| 19.0     | `sockets` | 222      | 41.1 ms     | 0.00 %     | 4.0 % / 16.2 %            | 6.3 % / 26.1 %       | 15                         |
+| 19.0     | `sockets` | 220      | 28.5 ms     | 0.00 %     | 3.9 % / 14.7 %            | 4.4 % / 16.4 %       | 15                         |
+
+The lines of one version and scenario are in the order the runs happened. The first Postgres 18.6
+`sockets` run closed one of its 1,000 sockets, which fails the scenario, so it ran again once (the
+second line); the third line is the next full round.
+
+**There is no gain to claim for `browse` or `write`.** The same version's p95 moved from 23 to 87 ms
+on `browse` between two runs, far more than the gap between versions. `write` was within 83 to
+94 ms on three of four runs.
+
+**`sockets` shows a small, unproven drop in database work.** Postgres's mean CPU was 3.9 % and
+4.0 % on Postgres 19, and 5.4 %, 6.1 % and 6.8 % on 18.6, which is the direction the change
+predicts. Five runs on a busy machine do not prove it, and the push latency is within the noise
+(p95 of 28.5 and 41.1 ms against 38.3 to 65.2 ms). The server sent 4,400 to 4,447 push frames in
+every run, and closed no other socket. A run with more listening connections than this one's single
+listener per API process is what would show the change.
 
 ### 2026-10-21, a developer laptop
 
@@ -69,8 +118,12 @@ cause.
 ## One large group
 
 A single group stays within budget up to 10,000 notes (tier M). At 100,000 notes (L), a person
-joining it waits about 10 seconds for the first full read, and a search for a common word passes
-100 ms. On a device, drawing a 10,000-note list breaks first, long before the server does.
+joining it reads the whole group in about 2 seconds of server time (#595 fixed the 10 seconds), and
+a search for a common word passes 100 ms. On a device, drawing a 10,000-note list breaks first,
+long before the server does.
+A device may keep only the newest notes (`SPA_OFFLINE_WINDOW`, off by default: every device keeps
+a full copy until it is set); the list past the window and tag counts come in
+[#2198](https://github.com/spy4x/seed/issues/2198).
 [One large group](large-group.md) holds the measurements and what to fix.
 
 ## Next

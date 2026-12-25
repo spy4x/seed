@@ -31,31 +31,36 @@ function undoKeyHint(t: Translator<string>): string {
  *
  * While the offer lasts, Ctrl Z (⌘Z on a Mac) takes the note back too, so a keyboard user need not
  * Tab past every row to reach the toast. A press in a text field keeps the field's own undo.
+ *
+ * With `canRestore` false (the group's plan lets no note be made, so none can come back) the toast
+ * only says the note was deleted.
  */
-export function useUndoToast(store: typeof notesStore): void {
+export function useUndoToast(store: typeof notesStore, canRestore = true): void {
   const offer = store.undo.value
   const t = useAppText()
   useHotkeys([{ keys: UNDO_KEYS, handler: () => void store.undoDelete() }], {
-    enabled: offer !== null,
+    enabled: canRestore && offer !== null,
   })
   useEffect(() => {
     if (!offer) return
     const left = offer.until - Date.now()
-    if (left <= 0) return
+    if (left <= 0) return store.dismissUndo()
     toasts.info({
       id: offer.id,
       title: t.t(`UndoToast.title`),
       body: (offer.title
         ? t.t(`UndoToast.deleted`, { title: isolate(offer.title) })
-        : t.t(`UndoToast.deletedUntitled`)) + undoKeyHint(t),
+        : t.t(`UndoToast.deletedUntitled`)) + (canRestore ? undoKeyHint(t) : ""),
       duration: left,
       dataE2E: "note-undo-toast",
-      action: {
-        label: t.t(`UndoToast.undo`),
-        dataE2E: "note-undo",
-        onAction: () =>
-          void store.undoDelete(),
-      },
+      action: canRestore
+        ? {
+          label: t.t(`UndoToast.undo`),
+          dataE2E: "note-undo",
+          onAction: () =>
+            void store.undoDelete(),
+        }
+        : undefined,
     })
     // Dismiss and the toast's own timer take it off the list: that ends the offer too, so it does
     // not come back when the person returns to the list.
@@ -66,5 +71,5 @@ export function useUndoToast(store: typeof notesStore): void {
       stop()
       toasts.remove(offer.id)
     }
-  }, [offer, store])
+  }, [offer, store, canRestore])
 }

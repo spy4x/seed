@@ -1,9 +1,10 @@
 /// <reference lib="deno.ns" />
 /**
  * `NOTES=false` reaches every part of the API that serves notes (docs/start-a-product.md,
- * "Settings"). `readNotesSetup`, `mountNotesRoutes`, `createNotesOperations`, the admin routes and
- * `AppDbBase`'s notes option have tests of their own; the files below run against the real environment
- * and database at import, so this reads their source to check each one is handed the switch.
+ * "Settings"). `readNotesSetup`, `mountFeatureRoutes`, `notesFeatureRoute`,
+ * `createNotesOperations`, the admin routes and `AppDbBase`'s notes option have tests of their own;
+ * the files below run against the real environment and database at import, so this reads their
+ * source to check each one is handed the switch.
  */
 
 import { expect } from "@std/expect"
@@ -16,18 +17,28 @@ Deno.test("the API's config reads the notes switch from its environment", async 
   )
 })
 
-Deno.test("the API's entry point hands the notes switch to its routes, admin and bot", async () => {
+Deno.test("the API's entry point hands the notes switch to its feature routes, admin and bot", async () => {
   const index = await read(`apps/api/index.ts`)
-  expect(index).toMatch(/^mountNotesRoutes\(app, config\.notes, \{$/m)
-  expect(index).toMatch(/^\s+notes: config\.notes,$/m)
+  const mount = index.search(/^mountFeatureRoutes\(app, \{$/m)
+  expect(mount).toBeGreaterThan(-1)
+  expect(mount).toBeLessThan(index.search(/^app\.route\(\s*"\/groups",/m))
+  const mountBlock = index.slice(mount, index.indexOf(`\n})\n`, mount))
+  expect(mountBlock).toMatch(/^\s+notes: config\.notes,$/m)
+  const admin = index.indexOf(`mountAdminArea(app, {\n  context: {\n`)
+  expect(admin).toBeGreaterThan(-1)
+  const adminContext = index.slice(admin, index.indexOf(`\n  },\n`, admin))
+  expect(adminContext).toMatch(/^ {4}notes: config\.notes,$/m)
+  expect(await read(`apps/api/routes/admin/mount.ts`)).toContain(`adminModuleRoutes(context)`)
   expect(index).toContain(`createTelegramProduct({ queryBus, notes: config.notes })`)
   expect(index).not.toMatch(/createNotesRoute/)
+  expect(index).not.toMatch(/createTagsRoute/)
 })
 
 Deno.test("the entry point mounts the token API whatever the notes switch says, with the one resource list", async () => {
-  const index = await read(`apps/api/index.ts`)
-  expect(index).toMatch(/^app\.route\(\s*"\/v1",\s*createTokenApiRoute\(/m)
-  expect(index).toMatch(/^ {2}\}, tokenApiResources\),$/m)
+  expect(await read(`apps/api/index.ts`)).toMatch(/^mountTokenApi\(app, \{$/m)
+  const mount = await read(`apps/api/routes/mount-token-api.ts`)
+  expect(mount).toMatch(/^ {2}app\.route\(\s*"\/v1",\s*createTokenApiRoute\(/m)
+  expect(mount).toMatch(/^ {4}\}, tokenApiResources\),$/m)
   expect(await read(`apps/api/features/notes/switch.ts`)).not.toContain(`createTokenApiRoute`)
   // The buses' gate reads the same list the route mounts.
   expect(await read(`apps/api/services/token-api.ts`)).toMatch(
@@ -43,11 +54,14 @@ Deno.test("the entry point mounts the token API whatever the notes switch says, 
   }
 })
 
-Deno.test("the entry point mounts the tags route whatever the notes switch says, before /groups", async () => {
-  const index = await read(`apps/api/index.ts`)
-  const tags = index.search(/^app\.route\("\/groups\/:groupId\/tags", createTagsRoute\(/m)
-  expect(tags).toBeGreaterThan(-1)
-  expect(tags).toBeLessThan(index.search(/^app\.route\(\s*"\/groups",/m))
+Deno.test("the feature routes registry lists tags unconditionally and gates notes on the switch", async () => {
+  const registry = await read(`apps/api/features/feature-routes.ts`)
+  expect(registry).toContain(`tagsFeatureRoute`)
+  expect(registry).toContain(`notesFeatureRoute`)
+  expect(await read(`apps/api/features/notes/routes.ts`)).toMatch(
+    /enabled:\s*\(\{\s*notes\s*\}\)\s*=>\s*notes\.on/,
+  )
+  expect(await read(`apps/api/features/tags/routes.ts`)).not.toContain(`enabled`)
 })
 
 Deno.test("the operations table takes the notes' operations only through their switch", async () => {
@@ -56,13 +70,13 @@ Deno.test("the operations table takes the notes' operations only through their s
   expect(hub).not.toMatch(/createNoteOperations|createNoteWidgetOperations/)
   // Attachments come from the kinds the switch leaves registered, not from the notes' table.
   expect(hub).toMatch(
-    /^\s+\.\.\.createAttachmentOperations\(attachmentKinds\(config\.notes\), \{$/m,
+    /^\s+\.\.\.attachmentOperationsOnBuses\(attachmentKinds\(config\.notes\), buses\),$/m,
   )
 })
 
 Deno.test("the operations table takes the tag operations whatever the notes switch says", async () => {
   const hub = await read(`apps/api/services/realtimeHub.ts`)
-  expect(hub).toMatch(/^ {2}\.\.\.createTagOperations\(\{$/m)
+  expect(hub).toMatch(/^ {2}\.\.\.tagOperationsOnBuses\(buses\),$/m)
 })
 
 Deno.test("the API's database takes the notes switch", async () => {

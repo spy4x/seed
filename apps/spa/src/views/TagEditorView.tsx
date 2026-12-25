@@ -3,7 +3,7 @@ import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
-import { canMutateNotes } from "@domain/groups"
+import { canWrite } from "@domain/groups"
 import { DEFAULT_TAG_COLOR } from "@domain/tags"
 import { TagEditorScreen, tagMenuActions } from "@ui/tag-editor-screen.tsx"
 import { TAG_PATHS } from "@ui/progressive.tsx"
@@ -48,7 +48,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
     : undefined
-  const canWrite = membership ? canMutateNotes(membership.role) : false
+  const writable = membership ? canWrite(membership.role) : false
   const tag = tagId === null ? undefined : store.byId.value.get(tagId)
   const form = store.form.value
   // The editor follows the tag as the list holds it until the person changes a field, and is
@@ -74,9 +74,9 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
   // closed, and only while the menu could open it too.
   const requestDialog = useSignal<"delete" | null>(null)
   const ready = readyActions(tagMenuActions({
-    canWrite,
+    canWrite: writable,
     tagShown: saved !== null,
-    hasDelete: canWrite && saved !== null,
+    hasDelete: writable && saved !== null,
     deleting,
   }))
   useEffect(() => {
@@ -97,7 +97,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
             onReview={(id) => reviewChanges(id, navigate)}
           />
         )}
-        group={membership ? { id: membership.id, name: membership.name, canWrite } : null}
+        group={membership ? { id: membership.id, name: membership.name, canWrite: writable } : null}
         loading={groupLoading || (tagId !== null && !tag && listLoading)}
         notFound={tagId !== null && !tag && !listLoading && !groupLoading}
         tag={saved}
@@ -127,7 +127,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         }}
         onRevert={() => store.revert()}
         deleting={deleting}
-        onDelete={canWrite && tag
+        onDelete={writable && tag
           ? async () => {
             const notes = notesOn() ? notesStore : null
             if (await deleteAndAnnounce(t, store, tag.id, notes, toasts)) {
@@ -142,7 +142,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         notes={notesOn()}
       />
       <UnsavedGuard
-        when={canWrite && store.unsaved.value}
+        when={writable && store.unsaved.value}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
         labels={{

@@ -12,6 +12,12 @@
  * again, is not listed and is not counted, but a later request with it can still be tied to its
  * owner and audited.
  *
+ * A row can also be a person's approval of an OAuth client. It names the client and has no hash, so
+ * {@link ApiTokenRows.find} never answers it, and {@link ApiTokenRows.findApproval} answers nothing
+ * else. Whatever ends a token ends an approval too; its audit row is then an
+ * {@link AuthAuditEventType.APP_REVOKED} one. {@link ApiTokenRows.settleApproval} is for approvals
+ * alone.
+ *
  * Every `auth_audits` row about a token names it in `identifier` as
  * `<id> group=<group id> access=<read|write>[ reason=<reason>] name=<name>`, written from the
  * token's own row in the statement that changes it. The name comes last because it is free text.
@@ -80,6 +86,16 @@ export type ApiTokenRevokeReason =
   | "group-deleted"
   /** An operator revoked it in the operator area; names the operator, as `operator:7`. */
   | `operator:${number}`
+  /** The approved app gave its access back. */
+  | "client"
+  /** A refresh token of the approval was used a second time: one of its two users stole it. */
+  | "refresh-replay"
+  /** The approval's authorization code was used a second time, which says the same. */
+  | "code-replay"
+  /** A newer approval of the same app for the same group was put to use. */
+  | "replaced"
+  /** The credentials the approved app connects with were deleted. */
+  | "credentials-deleted"
 
 /** Why a request with a token was refused, as its audit row says it. */
 export type ApiTokenRefusalReason =
@@ -89,14 +105,19 @@ export type ApiTokenRefusalReason =
   | "expired"
   /** The token is live but may not do this: another group, a write, another API. */
   | "scope"
+  /** The approval allows the write, but its app asked for the read scope only. */
+  | "read-scope"
 
 /**
  * Which tokens a revoke ends: one token of a person, every token of a person, a person's tokens in
- * one group, or every token of a group.
+ * one group, every token of a group, or, never a personal token, a person's approvals of one OAuth
+ * client or a single approval.
  */
 export type ApiTokenRevokeScope =
   | { userId: number; tokenId?: string; groupId?: string }
   | { groupId: string }
+  | { userId: number; oauthClientId: string }
+  | { approvalId: string; oauthClientId: string }
 
 /** Where an audited token action came from. Both are cut to their column width. */
 export interface ApiTokenAuditRequest {
@@ -107,7 +128,9 @@ export interface ApiTokenAuditRequest {
 /** A token a request presented, and why it may not act now, if it may not. */
 export interface FoundApiToken {
   token: LiveApiToken
-  refused: Exclude<ApiTokenRefusalReason, "scope"> | null
+  refused: Exclude<ApiTokenRefusalReason, "scope" | "read-scope"> | null
+  /** The OAuth client the row approves; `null` for a personal token. */
+  oauthClientId: string | null
 }
 
 /** A token that may act now, with what its request needs to know about its owner. */
@@ -117,6 +140,14 @@ export interface LiveApiToken {
   userMfa: UserMFAStatus
   groupId: string
   access: ApiTokenAccess
+  /** Set when the approval allows writes and only its app's narrower scope made `access` read. */
+  readScope?: true
+}
+
+/** A live approval that a new one of the same app and group would replace once it is used. */
+export interface ReplaceableApproval {
+  groupId: string
+  createdAt: Date
 }
 
 /** What {@link ApiTokenRows.create} did. */
@@ -127,16 +158,23 @@ export type ApiTokenCreateOutcome =
   /** The person holds {@link API_TOKENS_MAX} live tokens already. */
   | { refused: "TOO_MANY_TOKENS" }
 
-/** The fields a new token row is written with. */
-export interface ApiTokenRowInput {
-  id: string
-  userId: number
-  groupId: string
-  name: string
-  hash: string
-  access: ApiTokenAccess
-  expiresAt: Date | null
-}
+/**
+ * The fields a new row is written with: a personal token's hash, or the client of an OAuth approval,
+ * which always expires. `oauthLoopback` says that the client receives its code on the person's own
+ * device: two devices then share one client id, so such an approval never replaces another.
+ */
+export type ApiTokenRowInput =
+  & {
+    id: string
+    userId: number
+    groupId: string
+    name: string
+    access: ApiTokenAccess
+  }
+  & (
+    | { hash: string; oauthClientId?: never; oauthLoopback?: never; expiresAt: Date | null }
+    | { hash?: never; oauthClientId: string; oauthLoopback: boolean; expiresAt: Date }
+  )
 
 interface ApiTokenRow {
   id: string
@@ -155,13 +193,15 @@ export interface ApiTokenRows {
    * Writes a token for `input.userId` in `input.groupId`, unless the person is not a member of a
    * live group there or already holds {@link API_TOKENS_MAX} live tokens. Run it inside a
    * transaction: it locks the person's `users` row, so two creates cannot both take the last slot.
+   * An approval does not count those it would replace, so an app can be approved again at the limit.
    */
   create(input: ApiTokenRowInput): Promise<ApiTokenCreateOutcome>
   /** The person's live tokens: not revoked, not expired, in a live group, newest first. */
   listLive(userId: number): Promise<ApiToken[]>
   /**
    * Revokes every token in `scope` that is not revoked yet and writes one
-   * {@link AuthAuditEventType.API_TOKEN_REVOKED} row per token for its owner, naming the token and
+   * {@link AuthAuditEventType.API_TOKEN_REVOKED} row per token, or
+   * {@link AuthAuditEventType.APP_REVOKED} row per approval, for its owner, naming the token and
    * `reason`, in one statement: both are kept or neither is. Answers how many it revoked, so 0 for
    * another person's token or a missing one.
    */
@@ -178,6 +218,28 @@ export interface ApiTokenRows {
    * on every message, as they do for a session.
    */
   find(hash: string): Promise<FoundApiToken | null>
+  /**
+   * The OAuth approval whose row id is `id`, a UUID, under the same rules as
+   * {@link ApiTokenRows.find}. `null` for a personal token's id: that id is no secret.
+   */
+  findApproval(id: string): Promise<FoundApiToken | null>
+  /**
+   * The approvals a new one of the web client `oauthClientId` would replace once it is used, the
+   * newest of each group. A new loopback approval replaces none.
+   */
+  listReplaceable(userId: number, oauthClientId: string): Promise<ReplaceableApproval[]>
+  /**
+   * Run when an approval's tokens are issued. `false` when approval `id` of `oauthClientId` is
+   * missing, revoked or expired, so the tokens must not reach the app. Otherwise it revokes, as
+   * `replaced`, the live approvals the same person gave the same client for the same group before
+   * this one, unless either is a loopback one. Only earlier ones, so two approvals put to use at the
+   * same moment never end each other.
+   */
+  settleApproval(
+    id: string,
+    oauthClientId: string,
+    request?: ApiTokenAuditRequest,
+  ): Promise<boolean>
   /**
    * Writes one `auth_audits` row of `eventType` for the owner of token `tokenId`, naming the token
    * from its row, with `reason` when there is one. Writes nothing when the row is gone.
@@ -196,7 +258,28 @@ export interface ApiTokenRows {
 }
 
 /** Binds the token operations to `sql`, a client or a transaction. */
-export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
+export function apiTokenRows(sql: postgres.Sql | postgres.TransactionSql): ApiTokenRows {
+  /** The one row `matches` picks, with every rule on whether it may act now. */
+  async function findWhere(
+    matches: postgres.PendingQuery<postgres.Row[]>,
+  ): Promise<FoundApiToken | null> {
+    const [row] = await sql<(LiveApiToken & Omit<FoundApiToken, "token">)[]>`
+      SELECT api_tokens.id, api_tokens.user_id, users.mfa AS user_mfa, api_tokens.group_id,
+        api_tokens.access, api_tokens.oauth_client_id,
+        CASE
+          WHEN api_tokens.revoked_at IS NOT NULL THEN 'revoked'
+          WHEN api_tokens.expires_at <= now() THEN 'expired'
+        END AS refused
+      FROM api_tokens
+      INNER JOIN users ON users.id = api_tokens.user_id AND users.deleted_at IS NULL
+        AND users.blocked_at IS NULL
+      WHERE ${matches}
+    `
+    if (!row) return null
+    const { refused, oauthClientId, ...token } = row
+    return { token, refused, oauthClientId }
+  }
+
   return {
     async create(input) {
       await sql`SELECT 1 FROM users WHERE id = ${input.userId} FOR UPDATE`
@@ -207,20 +290,26 @@ export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
       `
       if (!member) return { refused: "GROUP_NOT_FOUND" }
       // The same set `listLive` shows: a revoked or expired token, or one of a deleted group, is
-      // neither listed nor counted.
+      // neither listed nor counted. Nor is an approval this one replaces once it is used.
+      const replacing = input.oauthLoopback === false ? input.oauthClientId : null
       const [{ count }] = await sql<{ count: number }[]>`
         SELECT count(*)::int AS count FROM api_tokens
         INNER JOIN groups ON groups.id = api_tokens.group_id AND groups.deleted_at IS NULL
         WHERE api_tokens.user_id = ${input.userId}
           AND api_tokens.revoked_at IS NULL
           AND (api_tokens.expires_at IS NULL OR api_tokens.expires_at > now())
+          AND NOT (api_tokens.oauth_loopback IS FALSE
+            AND api_tokens.oauth_client_id IS NOT DISTINCT FROM ${replacing}
+            AND api_tokens.group_id = ${input.groupId})
       `
       if (count >= API_TOKENS_MAX) return { refused: "TOO_MANY_TOKENS" }
       const [row] = await sql<ApiTokenRow[]>`
         WITH inserted AS (
-          INSERT INTO api_tokens (id, user_id, group_id, name, token_hash, access, expires_at)
-          VALUES (${input.id}, ${input.userId}, ${input.groupId}, ${input.name}, ${input.hash},
-            ${input.access}, ${input.expiresAt})
+          INSERT INTO api_tokens (id, user_id, group_id, name, token_hash, oauth_client_id,
+            oauth_loopback, access, expires_at)
+          VALUES (${input.id}, ${input.userId}, ${input.groupId}, ${input.name},
+            ${input.hash ?? null}, ${input.oauthClientId ?? null},
+            ${input.oauthLoopback ?? null}, ${input.access}, ${input.expiresAt})
           RETURNING *
         )
         SELECT inserted.id, inserted.name, inserted.group_id, groups.name AS group_name,
@@ -247,9 +336,13 @@ export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
     async revoke(scope, reason, request) {
       const userId = "userId" in scope ? scope.userId : null
       const tokenId = "tokenId" in scope ? scope.tokenId ?? null : null
-      const groupId = scope.groupId ?? null
-      // Never every token there is: a scope names a person or a group.
-      if (userId === null && groupId === null) throw new TypeError("A revoke needs a scope")
+      const groupId = "groupId" in scope ? scope.groupId ?? null : null
+      const approvalId = "approvalId" in scope ? scope.approvalId : null
+      const oauthClientId = "oauthClientId" in scope ? scope.oauthClientId : null
+      // Never every token there is: a scope names a person, a group or an approval.
+      if (userId === null && groupId === null && approvalId === null) {
+        throw new TypeError("A revoke needs a scope")
+      }
       const { ip, userAgent } = auditRequest(request)
       const [{ count }] = await sql<{ count: number }[]>`
         WITH revoked AS (
@@ -258,14 +351,16 @@ export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
             AND (${userId}::int IS NULL OR user_id = ${userId})
             AND (${tokenId}::uuid IS NULL OR id = ${tokenId})
             AND (${groupId}::uuid IS NULL OR group_id = ${groupId})
-          RETURNING id, user_id, group_id, access, name
+            AND (${approvalId}::uuid IS NULL OR id = ${approvalId})
+            AND (${oauthClientId}::text IS NULL OR oauth_client_id = ${oauthClientId})
+          RETURNING id, user_id, group_id, access, name, oauth_client_id
         ),
         audited AS (
           INSERT INTO auth_audits (user_id, event_type, identifier, ip, user_agent)
-          SELECT user_id, ${AuthAuditEventType.API_TOKEN_REVOKED}, ${
-        apiTokenAuditIdentifier(sql, reason)
-      },
-            ${ip}, ${userAgent}
+          SELECT user_id,
+            CASE WHEN oauth_client_id IS NULL THEN ${AuthAuditEventType.API_TOKEN_REVOKED}::int
+              ELSE ${AuthAuditEventType.APP_REVOKED}::int END,
+            ${apiTokenAuditIdentifier(sql, reason)}, ${ip}, ${userAgent}
           FROM revoked
         )
         SELECT count(*)::int AS count FROM revoked
@@ -273,31 +368,46 @@ export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
       return count
     },
 
-    async find(hash) {
-      const [row] = await sql<(LiveApiToken & { refused: FoundApiToken["refused"] })[]>`
-        SELECT api_tokens.id, api_tokens.user_id, users.mfa AS user_mfa, api_tokens.group_id,
-          api_tokens.access,
-          CASE
-            WHEN api_tokens.revoked_at IS NOT NULL THEN 'revoked'
-            WHEN api_tokens.expires_at <= now() THEN 'expired'
-          END AS refused
-        FROM api_tokens
-        INNER JOIN users ON users.id = api_tokens.user_id AND users.deleted_at IS NULL
-          AND users.blocked_at IS NULL
-        WHERE api_tokens.token_hash = ${hash}
+    find: (hash) => findWhere(sql`api_tokens.token_hash = ${hash}`),
+
+    findApproval: (id) =>
+      findWhere(sql`api_tokens.id = ${id} AND api_tokens.oauth_client_id IS NOT NULL`),
+
+    listReplaceable: (userId, oauthClientId) =>
+      sql<ReplaceableApproval[]>`
+        SELECT DISTINCT ON (group_id) group_id, created_at FROM api_tokens
+        WHERE user_id = ${userId} AND oauth_client_id = ${oauthClientId}
+          AND oauth_loopback IS FALSE AND revoked_at IS NULL AND expires_at > now()
+        ORDER BY group_id, created_at DESC
+      `,
+
+    async settleApproval(id, oauthClientId, request) {
+      const { ip, userAgent } = auditRequest(request)
+      const [{ live }] = await sql<{ live: boolean }[]>`
+        WITH used AS (
+          SELECT * FROM api_tokens
+          WHERE id = ${id} AND oauth_client_id = ${oauthClientId}
+            AND revoked_at IS NULL AND expires_at > now()
+        ),
+        replaced AS (
+          UPDATE api_tokens SET revoked_at = now() FROM used
+          WHERE api_tokens.user_id = used.user_id AND api_tokens.group_id = used.group_id
+            AND api_tokens.oauth_client_id = used.oauth_client_id
+            AND api_tokens.oauth_loopback IS FALSE AND used.oauth_loopback IS FALSE
+            AND (api_tokens.created_at, api_tokens.id) < (used.created_at, used.id)
+            AND api_tokens.revoked_at IS NULL AND api_tokens.expires_at > now()
+          RETURNING api_tokens.id, api_tokens.user_id, api_tokens.group_id, api_tokens.access,
+            api_tokens.name
+        ),
+        audited AS (
+          INSERT INTO auth_audits (user_id, event_type, identifier, ip, user_agent)
+          SELECT user_id, ${AuthAuditEventType.APP_REVOKED},
+            ${apiTokenAuditIdentifier(sql, "replaced")}, ${ip}, ${userAgent}
+          FROM replaced
+        )
+        SELECT EXISTS (SELECT 1 FROM used) AS live
       `
-      return row
-        ? {
-          token: {
-            id: row.id,
-            userId: row.userId,
-            userMfa: row.userMfa,
-            groupId: row.groupId,
-            access: row.access,
-          },
-          refused: row.refused,
-        }
-        : null
+      return live
     },
 
     async audit(tokenId, eventType, reason, request) {
@@ -329,7 +439,7 @@ export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
  * characters, inside the column's 320.
  */
 export function apiTokenAuditIdentifier(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   reason: ApiTokenRevokeReason | ApiTokenRefusalReason | null,
 ): postgres.PendingQuery<postgres.Row[]> {
   const reasonPart = reason === null ? "" : ` reason=${reason}`

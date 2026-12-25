@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600"
+  height="900" viewBox="0 0 1600 900">
+  <defs>
+    <radialGradient id="paper" cx=".43" cy=".36" r=".81">
+      <stop stop-color="#f3f0f6" />
+      <stop offset="1" stop-color="#d9d4e2" />
+    </radialGradient>
+    <linearGradient id="glaze">
+      <stop stop-color="#9764bf" />
+      <stop offset=".18" stop-color="#8951b4" />
+      <stop offset=".59" stop-color="#671f98" />
+      <stop offset=".83" stop-color="#59168b" />
+      <stop offset="1" stop-color="#421263" />
+    </linearGradient>
+    <linearGradient id="lip">
+      <stop stop-color="#b286d4" />
+      <stop offset=".3" stop-color="#9b62c5" />
+      <stop offset=".76" stop-color="#6f2fa1" />
+      <stop offset="1" stop-color="#541481" />
+    </linearGradient>
+    <linearGradient id="stone">
+      <stop stop-color="#dedad6" />
+      <stop offset=".28" stop-color="#ccc6c2" />
+      <stop offset=".74" stop-color="#a59f9e" />
+      <stop offset="1" stop-color="#888187" />
+    </linearGradient>
+    <linearGradient id="leaf" x2=".3" y2="1">
+      <stop stop-color="#a470cc" />
+      <stop offset="1" stop-color="#6f2fa3" />
+    </linearGradient>
+    <linearGradient id="fold" x2=".8" y2=".65">
+      <stop stop-color="#7637a4" />
+      <stop offset="1" stop-color="#491070" />
+    </linearGradient>
+    <linearGradient id="light" x2=".6" y2="1">
+      <stop stop-color="#d0ace9" />
+      <stop offset="1" stop-color="#9864c2" />
+    </linearGradient>
+    <linearGradient id="water" x2=".9" y2=".4">
+      <stop stop-color="#fefaff" />
+      <stop offset=".55" stop-color="#d1b3eb" />
+      <stop offset="1" stop-color="#9961c2" />
+    </linearGradient>
+    <filter id="haze" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+    <filter id="soft" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
+    <g id="planter">
+      <path fill="#401353" d="M-104 157h208v13a104 34 0 0 1-208 0Z" />
+      <path fill="url(#glaze)" d="M-139 12h278l-31 151c-9 48-207 48-216 0Z" />
+      <path fill="#330747" opacity=".35" d="M-138 21h276l-7 34C98 104-83 109-131 51Z" />
+      <path fill="url(#lip)" d="M-150 0h300v32c0 28-67 51-150 51s-150-23-150-51Z" />
+      <ellipse rx="150" ry="51" fill="#c6a0e4" />
+      <path fill="none" stroke="#e1c7f6" stroke-width="2"
+        d="M-149 0c0 26 66 50 149 50 50 0 92-9 120-20" />
+      <ellipse rx="134" ry="41" fill="#411261" />
+      <path fill="#542279"
+        d="M-134 0c0-22 60-41 134-41 32 0 64 4 87 10C14-34-87-21-84 32-114 25-134 13-134 0Z" />
+      <path fill="#40363f"
+        d="M-128 12C-106-13-60-19-32-18c33-9 69-1 91 2 26 2 57 13 69 28C113 29 62 41 0 41s-113-12-128-29Z" />
+      <path fill="#594c51"
+        d="M-128 12C-100-15-56-19-32-18L8-22 55-16 78-9 34-11 2-4-48-1-82 12-112 22Z" />
+      <path fill="#302833" d="m-63 21 31-14 38-3 20 4 49-9 22 8-21 16-38-3-22 5-38-4Z" />
+      <g fill="#887678">
+        <path
+          d="m-92 7 8-5 11 1 4 4-12 3Zm31-15 8-2 6 3-5 2ZM44 24l9-5 10 3-4 4H48Zm38-24 4-3 8 3-3 2Z" />
+        <ellipse cx="-43" cy="24" rx="5" ry="2.5" />
+        <ellipse cx="-18" cy="30" rx="3" ry="1.8" />
+        <ellipse cx="16" cy="-9" rx="5" ry="2" />
+        <ellipse cx="100" cy="12" rx="4" ry="2" />
+      </g>
+      <path fill="#b09c96" d="m-92 7 8-5 11 1-8 3ZM44 24l9-5 10 3-10 1Z" />
+    </g>
+    <g id="drop">
+      <path fill="url(#water)" stroke="#9254be" stroke-width="1.6"
+        d="M0-25C-3-13-14-3-14 6a14 14 0 0 0 28 0C14-3 4-12 0-25Z" />
+      <path fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"
+        d="M-6 0q-5 8 1 12" />
+    </g>
+  </defs>
+
+  <path fill="url(#paper)" d="M0 0h1600v900H0z" />
+  <g fill="#503465" filter="url(#haze)" opacity=".18">
+    <ellipse cx="1141" cy="665" rx="237" ry="49" transform="rotate(-6 1141 665)" />
+    <ellipse cx="816" cy="729" rx="169" ry="37" />
+    <ellipse cx="539" cy="638" rx="133" ry="32" />
+  </g>
+  <g fill="#301d3c" opacity=".25" filter="url(#soft)">
+    <ellipse cx="1080" cy="671" rx="121" ry="36" />
+    <ellipse cx="760" cy="733" rx="83" ry="26" />
+    <ellipse cx="501" cy="639" rx="76" ry="21" />
+  </g>
+
+  <!-- The discarded earthenware pot -->
+  <g transform="translate(494 523)">
+    <path fill="#80787a" d="M-67 106H67v11c0 29-134 29-134 0Z" />
+    <path fill="url(#stone)" d="M-91 6H91L71 110c-5 31-137 31-142 0Z" />
+    <path fill="#6e6669" opacity=".35" d="M-88 22H88l-3 17c-27 32-143 30-169-2Z" />
+    <path fill="url(#stone)" d="M-99 0H99v22c0 17-43 33-99 33s-99-16-99-33Z" />
+    <ellipse rx="99" ry="33" fill="#e7e3df" />
+    <ellipse rx="87" ry="26" fill="#736b6c" />
+    <path fill="#91898a" d="M-86-3C-78-21-19-30 30-24 3-21-44-7-48 21-72 16-90 7-86-3Z" />
+    <path fill="#544d51" d="M-61 18Q-7-3 60 19C27 29-28 29-61 18Z" />
+    <path fill="#ece7e3"
+      d="m-36 24 16 1 12 9 9-1-20 17 16 28-27 16 8 36-6-1-9-38 26-15-20-27 15-13Z" />
+    <path fill="#514a50" d="m-37 23 15 2 16 8-17 16 16 29-27 14 10 38-16-40 25-14-20-27 14-14Z" />
+    <path fill="#60585b"
+      d="m-14 76 35-8 18 13 22-8-23 12-18-13-29 8Zm-21 14-20-5-16-21 18 18 18 5Z" />
+    <path fill="#cdc5bf" d="m-37 23 16 12-14 14-4-16Z" />
+    <path fill="#686165" d="m56 20 10-3 9 4-11 16-6 12 4-15Z" />
+    <path fill="#f4f0ea" d="M-98 0q4 23 59 29l1 3Q-97 23-98 0Z" />
+  </g>
+  <g>
+    <path fill="#574455" opacity=".2" filter="url(#soft)"
+      d="m393 664 46-14 57 22-34 14-47-7Zm149 18 66-40 29 12-41 34Z" />
+    <path fill="#938b8d" d="m398 651 37 8 17 18-36-6Z" />
+    <path fill="#d5cfca" d="m398 651 34-10 25 25-5 11-23-16Z" />
+    <path fill="#f3efeb" d="m398 651 34-10 4 4-28 9Z" />
+    <path fill="#857d80" d="m555 675 22-17 33-4-5 13-38 12Z" />
+    <path fill="#c5beba" d="m555 675 24-27 31 6-17 10Z" />
+    <path fill="#eee9e5" d="m579 648 31 6-4 3-30-5Z" />
+    <g fill="#605258">
+      <path d="m514 670 11-7 10 3 4 9-16 2Zm91-37 9-6 10 5-3 6-13 1Zm-133 61 7-6 11 3-1 5-11 2Z" />
+      <ellipse cx="551" cy="650" rx="6" ry="3" />
+      <ellipse cx="628" cy="664" rx="5" ry="3" />
+      <ellipse cx="504" cy="685" rx="3" ry="2" />
+      <ellipse cx="597" cy="695" rx="6" ry="3" />
+    </g>
+    <path fill="#9b8885" d="m514 670 11-7 10 3-12 5Zm91-37 9-6 10 5-12 2Zm-133 61 7-6 11 3-10 2Z" />
+  </g>
+
+  <!-- Mature plant -->
+  <use xlink:href="#planter" x="1072" y="487" />
+  <path fill="#511578"
+    d="M1053 501c24-102 7-217-16-270l8-3c29 65 36 129 33 178 19-67 56-111 103-142l5 7c-83 63-104 137-108 230-8 5-17 5-25 0Z" />
+  <path fill="#9351bb" d="M1053 501c20-89 13-176-7-244 25 64 30 162 14 246Z" />
+  <path fill="url(#leaf)" d="M1051 263C939 273 975 170 900 142c110-21 197 28 151 121Z" />
+  <path fill="url(#fold)" d="M900 142c77 3 122 55 151 121C939 273 975 170 900 142Z" />
+  <path fill="#d7b6eb" d="M1051 263c-20-45-44-77-91-104 45 19 80 64 91 104Z" />
+  <path fill="url(#light)" d="M1110 293c-45-124 95-114 167-147-46 41-29 176-167 147Z" />
+  <path fill="url(#leaf)" d="M1110 293c34-62 104-91 167-147-46 41-29 176-167 147Z" />
+  <path fill="#f0dcfc" opacity=".72" d="M1110 293c10-38 92-93 135-121-49 40-105 73-135 121Z" />
+  <path fill="#551482" d="M1070 472q34-104 142-109l1 8q-101 9-135 120Z" />
+  <path fill="url(#fold)" d="M1123 390c17-102 203-111 238 6-74-46-160 101-238-6Z" />
+  <path fill="url(#leaf)" d="M1123 390c17-102 203-111 238 6-65-60-166-39-238-6Z" />
+  <path fill="#c692e1" d="M1123 390q98-58 189-22-87-28-189 22Z" />
+  <path fill="#56167f" d="M1062 463c-28-55-62-68-107-76l1-8q68 2 112 64Z" />
+  <path fill="url(#light)" d="M1020 405c-37-74-128-43-151 51 49-37 132 43 151-51Z" />
+  <path fill="url(#leaf)" d="M1020 405q-96-16-151 51c49-37 132 43 151-51Z" />
+  <path fill="#ead4f5" d="M1020 405q-71-22-131 31 58-45 131-31Z" />
+  <path fill="#4d116f" d="M1061 395c-7-58-39-88-76-103l4-11c35 13 62 39 75 70Z" />
+
+  <!-- A cupped leaf sheds its water onto the new soil. -->
+  <path fill="url(#fold)" d="M1021 307C940 362 890 267 831 319c-5-113 144-128 190-12Z" />
+  <path fill="url(#leaf)" d="M1021 307C946 241 866 251 831 319c-5-113 144-128 190-12Z" />
+  <path fill="#bc8adc" d="M1021 307c-68-56-144-60-190 12 26-72 124-79 190-12Z" />
+  <path fill="#d6b4ec" d="M833 310c7-41 24-60 57-75-30 19-44 36-57 75Z" opacity=".65" />
+  <g fill="url(#water)" stroke="#985dbc" stroke-width="1.5">
+    <path d="M831 305c2 14 12 22 6 29-4 5-14 3-13-6 1-7 6-13 7-23Z" />
+    <ellipse cx="863" cy="260" rx="10" ry="7" transform="rotate(-28 863 260)" />
+    <ellipse cx="886" cy="249" rx="5" ry="4" />
+  </g>
+  <path d="M856 261q1-5 6-5" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" />
+  <use xlink:href="#drop" transform="translate(831 381) scale(.84)" />
+  <use xlink:href="#drop" transform="translate(831 442) scale(.46)" />
+  <use xlink:href="#drop" transform="translate(831 513) scale(1.07)" />
+
+  <!-- Transplant -->
+  <use xlink:href="#planter" transform="translate(760 603) scale(.75)" />
+  <path fill="#4c156f"
+    d="M749 613c13-54-6-97-34-129l6-4c19 21 32 43 37 67 2-43 17-76 34-96l5 4c-35 45-28 96-35 158q-6 4-13 0Z" />
+  <path fill="url(#light)" d="M762 507c-41-46-2-96 45-114-10 36 26 94-45 114Z" />
+  <path fill="url(#leaf)" d="M762 507c4-57 34-74 45-114-10 36 26 94-45 114Z" />
+  <path fill="#efdafa" d="M762 507q-4-34 27-75-21 36-27 75Z" />
+  <path fill="url(#leaf)" d="M740 511c-70 30-92-36-155-57 65-39 146-24 155 57Z" />
+  <path fill="url(#fold)" d="M740 511c-70 30-92-36-155-57 62-3 113 14 155 57Z" />
+  <path fill="#dcb5f1" d="M740 511q-49-51-133-57 81-3 133 57Z" />
+  <path fill="#762da4" d="M755 588q-16-39-57-43v-5q33-1 57 31Z" />
+  <path fill="url(#light)" d="M723 550q-39-51-92 13c27-5 72 34 92-13Z" />
+  <path fill="url(#leaf)" d="M723 550q-42-13-92 13c27-5 72 34 92-13Z" />
+  <path fill="#d9b8f1" d="M723 550q-35-15-72 5 32-14 72-5Z" />
+  <ellipse cx="827" cy="603" rx="20" ry="6" fill="#291e32" />
+  <path d="M813 603q10 6 26 0m-19-3q8-3 15 0" fill="none" stroke="#c8a1df" stroke-width="2"
+    stroke-linecap="round" />
+  <path fill="url(#water)" d="M823 602q2-11-8-21 11 4 14 12 3-12 15-16-12 10-11 25-4 3-10 0Z" />
+  <use xlink:href="#drop" transform="translate(831 565) scale(.38)" />
+  <ellipse cx="810" cy="575" rx="3" ry="5" transform="rotate(-33 810 575)" fill="#a477c5" />
+  <ellipse cx="850" cy="571" rx="3" ry="5" transform="rotate(35 850 571)" fill="#ad83ce" />
+</svg>

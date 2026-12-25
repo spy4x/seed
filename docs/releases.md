@@ -1,7 +1,5 @@
 # Publish a release
 
-> Also on the website: [seedsaas.com/docs/releases](https://seedsaas.com/docs/releases).
-
 How a version tag publishes your product's images to Docker Hub.
 
 **You need** the release pipeline set up as [the CI guide](woodpecker-ci-setup.md#releases) says,
@@ -9,12 +7,12 @@ and `IMAGE_PREFIX` set in [`.woodpecker/release.yml`](../.woodpecker/release.yml
 
 ## Before the first release
 
-Make your Docker Hub repositories private, unless the product is open source. A new Docker Hub
-repository is public unless the account says otherwise, and the API image holds the whole source
-tree, not only the build output.
-
-Make `<IMAGE_PREFIX>-base`, `-api`, `-api-node`, `-api-bun`, `-spa` and `-mpa` private, or set the account's default
-visibility to private, before the first tag.
+Keep `<IMAGE_PREFIX>-base` public: the release pipeline pulls it without a login, and it holds
+Deno and the installed dependencies, not the source tree. A new Docker Hub repository is public
+unless the account says otherwise, and the other images hold the built product (`-api` and `-mpa`
+the whole source tree), so unless the product is open source make `-api`, `-api-node`, `-api-bun`,
+`-spa`, `-mpa`, `-mpa-node`, `-mpa-bun` and `-admin` private before the first tag. `-db` holds only
+Postgres and time-zone names, so it may stay public.
 
 ## Releases
 
@@ -36,7 +34,8 @@ visibility to private, before the first tag.
    git push origin v1.2.3
    ```
 
-The pipeline publishes `<IMAGE_PREFIX>-api`, `-api-node`, `-api-bun`, `-spa` and `-mpa`. The worker
+The pipeline publishes `<IMAGE_PREFIX>-base`, `-api`, `-api-node`, `-api-bun`, `-spa`, `-mpa`,
+`-mpa-node`, `-mpa-bun`, `-admin` and `-db`. The worker
 runs the API image of its runtime. It
 refuses a tag whose commit is not on `main`.
 

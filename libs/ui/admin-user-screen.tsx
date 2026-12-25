@@ -3,6 +3,7 @@ import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { Notice } from "@spy4x/preact-ui/notice"
@@ -18,13 +19,16 @@ import {
 } from "@domain/identity"
 import { ADMIN_PATHS } from "./admin-frame.tsx"
 import { adminUserName, adminUserSubtitle, roleLabel, roleTone } from "./admin-users-screen.tsx"
-import { AdminUserActionDialog } from "./admin-user-dialog.tsx"
-import {
-  AdminUserActivityTab,
-  AdminUserGroupsTab,
-  AdminUserMethodsTab,
-  AdminUserOverviewTab,
-  AdminUserSessionsTab,
+import { type Navigate } from "./progressive.tsx"
+import { When } from "@spy4x/preact-ui/format"
+import { Rich } from "@spy4x/preact-ui/i18n"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { useAdminText } from "./i18n.ts"
+import { SCROLLING_TABS } from "./tab-row.ts"
+import { type AdminPageCommand, adminPageCommand } from "./admin-palette-commands.ts"
+import { Activity, Groups, Methods, Overview, Sessions, telegramOf } from "./admin-user-tabs.tsx"
+import { ActionDialog } from "./admin-user-dialog.tsx"
+export {
   AUDIT_EVENTS,
   auditDetail,
   auditEventTitle,
@@ -32,15 +36,6 @@ import {
   identifiedAuditTitle,
   telegramOf,
 } from "./admin-user-tabs.tsx"
-import type { Navigate } from "./progressive.tsx"
-import { When } from "@spy4x/preact-ui/format"
-import { Rich } from "@spy4x/preact-ui/i18n"
-import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "./i18n.ts"
-import { SCROLLING_TABS } from "./tab-row.ts"
-import { type AdminPageCommand, adminPageCommand } from "./admin-palette-commands.ts"
-
-export { AUDIT_EVENTS, auditDetail, auditEventTitle, auditTone, identifiedAuditTitle, telegramOf }
 
 /** What an operator can do to a person; each is confirmed in a dialog first. */
 export type AdminAction =
@@ -71,7 +66,7 @@ export interface AdminOperator {
  * an address. The API answers the same on its own; this only says so before the operator asks.
  */
 export function resetAddress(detail: Pick<AdminUserDetail, "methods">): string | null {
-  return detail.methods.find((method) => method.method === `password` && method.email)?.email ??
+  return detail.methods.find((method) => method.method === "password" && method.email)?.email ??
     null
 }
 
@@ -87,7 +82,7 @@ export function canActOn(operator: Pick<AdminOperator, "id" | "role">, user: {
 }
 
 /** The person page's own tabs, in order. A module may add more after them. */
-export const ADMIN_USER_TABS = [`overview`, `methods`, `sessions`, `groups`, `activity`] as const
+export const ADMIN_USER_TABS = ["overview", "methods", "sessions", "groups", "activity"] as const
 
 /** One of {@link ADMIN_USER_TABS}. */
 export type AdminUserTab = typeof ADMIN_USER_TABS[number]
@@ -231,25 +226,25 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
     <>
       {user.blockedAt
         ? (
-          <DropdownItem dataE2E="admin-unblock-open" onClick={() => props.onOpenDialog(`unblock`)}>
+          <DropdownItem dataE2E="admin-unblock-open" onClick={() => props.onOpenDialog("unblock")}>
             {t.t(`AdminUser.unblock`)}
           </DropdownItem>
         )
         : (
-          <DropdownItem dataE2E="admin-block-open" onClick={() => props.onOpenDialog(`block`)}>
+          <DropdownItem dataE2E="admin-block-open" onClick={() => props.onOpenDialog("block")}>
             {t.t(`AdminUser.block`)}
           </DropdownItem>
         )}
       <DropdownItem
         dataE2E="admin-end-sessions-open"
-        onClick={() => props.onOpenDialog(`end-sessions`)}
+        onClick={() => props.onOpenDialog("end-sessions")}
       >
         {t.t(`AdminUser.endAllSessions`)}
       </DropdownItem>
       <DropdownItem
         dataE2E="admin-password-reset-open"
         disabled={address === null}
-        onClick={() => props.onOpenDialog(`password-reset`)}
+        onClick={() => props.onOpenDialog("password-reset")}
       >
         <span class="flex flex-col">
           {t.t(`AdminUser.sendReset`)}
@@ -261,7 +256,7 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
       {telegramOf(detail) && (
         <DropdownItem
           dataE2E="admin-unlink-telegram-open"
-          onClick={() => props.onOpenDialog(`unlink-telegram`)}
+          onClick={() => props.onOpenDialog("unlink-telegram")}
         >
           {t.t(`AdminUser.unlinkTelegram`)}
         </DropdownItem>
@@ -269,7 +264,7 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
       {user.pictureId && (
         <DropdownItem
           dataE2E="admin-remove-picture-open"
-          onClick={() => props.onOpenDialog(`remove-picture`)}
+          onClick={() => props.onOpenDialog("remove-picture")}
         >
           {t.t(`AdminUser.removePicture`)}
         </DropdownItem>
@@ -277,7 +272,7 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
       {user.guestSince && (
         <DropdownItem
           dataE2E="admin-delete-guest-open"
-          onClick={() => props.onOpenDialog(`delete-guest`)}
+          onClick={() => props.onOpenDialog("delete-guest")}
         >
           {t.t(`AdminUser.deleteGuest`)}
         </DropdownItem>
@@ -285,7 +280,7 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
       {canChangeRoles(operator.role) && (
         <DropdownItem
           dataE2E="admin-change-role-open"
-          onClick={() => props.onOpenDialog(`change-role`)}
+          onClick={() => props.onOpenDialog("change-role")}
         >
           {t.t(`AdminUser.changeRole`)}
         </DropdownItem>
@@ -296,39 +291,31 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
   const name = adminUserName(user, t)
   const tabs = [
     {
-      id: `overview`,
+      id: "overview",
       label: t.t(`AdminUser.overview`),
-      content: <AdminUserOverviewTab detail={detail} now={props.now ?? new Date()} />,
+      content: <Overview detail={detail} now={props.now ?? new Date()} />,
     },
+    { id: "methods", label: t.t(`AdminUser.methods`), content: <Methods detail={detail} /> },
     {
-      id: `methods`,
-      label: t.t(`AdminUser.methods`),
-      content: <AdminUserMethodsTab detail={detail} />,
-    },
-    {
-      id: `sessions`,
+      id: "sessions",
       label: <TabLabel text={t.t(`AdminUser.sessions`)} count={detail.sessions.length} />,
       content: (
-        <AdminUserSessionsTab
+        <Sessions
           detail={detail}
-          onEnd={actOn ? (sessionId) => props.onOpenDialog(`end-session`, sessionId) : undefined}
-          onEndAll={actOn ? () => props.onOpenDialog(`end-sessions`) : undefined}
+          onEnd={actOn ? (sessionId) => props.onOpenDialog("end-session", sessionId) : undefined}
+          onEndAll={actOn ? () => props.onOpenDialog("end-sessions") : undefined}
         />
       ),
     },
     {
-      id: `groups`,
+      id: "groups",
       label: <TabLabel text={t.t(`AdminUser.groups`)} count={detail.groups.length} />,
-      content: <AdminUserGroupsTab detail={detail} navigate={navigate} />,
+      content: <Groups detail={detail} navigate={navigate} />,
     },
-    {
-      id: `activity`,
-      label: t.t(`AdminUser.activity`),
-      content: <AdminUserActivityTab detail={detail} />,
-    },
+    { id: "activity", label: t.t(`AdminUser.activity`), content: <Activity detail={detail} /> },
     ...(props.extraTabs ?? []),
   ]
-  const active = tabs.some((tab) => tab.id === props.tab) ? props.tab : `overview`
+  const active = tabs.some((tab) => tab.id === props.tab) ? props.tab : "overview"
 
   return (
     <Stack>
@@ -379,16 +366,18 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
             {t.t(`AdminUser.guestNote`)}
           </p>
         )}
-        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Fact label={t.t(`AdminUser.created`)}>
-            <When at={user.createdAt} />
-          </Fact>
-          <Fact label={t.t(`AdminUser.lastSeen`)}>
-            {user.lastSeenAt ? <When at={user.lastSeenAt} /> : t.t(`AdminUser.never`)}
-          </Fact>
-          <Fact label={t.t(`AdminUser.sessions`)}>{detail.sessions.length}</Fact>
-          <Fact label={t.t(`AdminUser.groups`)}>{detail.groups.length}</Fact>
-        </dl>
+        <FactList
+          class="-my-3"
+          facts={[
+            { label: t.t(`AdminUser.created`), value: <When at={user.createdAt} /> },
+            {
+              label: t.t(`AdminUser.lastSeen`),
+              value: user.lastSeenAt ? <When at={user.lastSeenAt} /> : t.t(`AdminUser.never`),
+            },
+            { label: t.t(`AdminUser.sessions`), value: detail.sessions.length },
+            { label: t.t(`AdminUser.groups`), value: detail.groups.length },
+          ]}
+        />
         {user.blockedAt && (
           <Notice tone="danger" data-e2e="admin-user-blocked-notice">
             <Rich
@@ -423,7 +412,7 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
       />
 
       {actOn && dialog && (
-        <AdminUserActionDialog
+        <ActionDialog
           action={dialog}
           detail={detail}
           address={address}
@@ -446,15 +435,5 @@ function TabLabel({ text, count }: { text: string; count: number }): JSX.Element
       {text}
       <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
     </span>
-  )
-}
-
-/** One fact of the header card. */
-function Fact({ label, children }: { label: string; children: ComponentChildren }): JSX.Element {
-  return (
-    <div class="flex min-w-0 flex-col gap-1">
-      <dt class="text-xs font-medium uppercase tracking-wide text-muted">{label}</dt>
-      <dd class="truncate text-sm font-medium">{children}</dd>
-    </div>
   )
 }

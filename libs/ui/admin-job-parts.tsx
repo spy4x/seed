@@ -2,12 +2,12 @@ import type { JSX, RefObject } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Badge, type BadgeTone, type BadgeVariant } from "@spy4x/preact-ui/badge"
 import { useFormat, When as Ago } from "@spy4x/preact-ui/format"
-import { Rich } from "@spy4x/preact-ui/i18n"
 import { Link } from "@spy4x/preact-ui/link"
-import type { Translator } from "@spy4x/platform/universal/i18n"
 import { type AdminJobPhoto, type AdminJobRow, AdminJobState } from "@domain/identity"
 import { ADMIN_CATALOG_PATHS } from "./admin-catalog.tsx"
-import type { Navigate } from "./progressive.tsx"
+import { type Navigate } from "./progressive.tsx"
+import { Rich } from "@spy4x/preact-ui/i18n"
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText } from "./i18n.ts"
 
 /** The Jobs module's pages in the admin app. */
@@ -90,12 +90,13 @@ export function attemptsLine(
   return t.t(`AdminJobs.attempts`, { attempts: job.attempts, max: job.maxAttempts })
 }
 
+/** What the run's "When" says: its next run while it waits, else when it started or ended. */
 /**
  * A moment as the job pages show it: `3 hours ago` for the past, `in 6 days` for the future, the
  * exact time on hover. preact-ui's `When` has no future form, so a waiting run would read "a
  * moment ago".
  */
-export function JobWhen({ at, class: className }: { at: string; class?: string }): JSX.Element {
+export function When({ at, class: className }: { at: string; class?: string }): JSX.Element {
   const format = useFormat()
   const instant = new Date(at)
   if (!(instant.valueOf() > Date.now())) return <Ago at={at} class={className} />
@@ -149,6 +150,11 @@ export function PhotoOf(
   )
 }
 
+/**
+ * The Jobs page: every run of a background job, filtered by state and searched by name, and
+ * the repeating jobs with their schedules. A run's name opens its page. Names, states, attempts,
+ * error classes and times only: a job keeps no data and no error message.
+ */
 /**
  * Moves focus to `target` once an action went through: it was pending and is now closed with no
  * error. The button that started it is often gone by then (a run done again has no "Run again"),

@@ -16,6 +16,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ThemePreference } from "@domain/identity"
 import { NOTE_IMPORT_KIND } from "@domain/notes"
 import {
+  APP_PATHS,
   GROUP_PATHS,
   IMPORT_PATHS,
   NOTE_PATHS,
@@ -54,6 +55,8 @@ export type SearchChoice =
   | { kind: "theme"; theme: ThemePreference }
   /** Open the "Keyboard shortcuts" dialog. */
   | { kind: "shortcuts" }
+  /** Open the Send feedback dialog. */
+  | { kind: "feedback" }
   /** Sign out, as the account menu's "Sign out" does: unsent changes are asked about first. */
   | { kind: "sign-out" }
   /** Ask the browser to install the app, as the install offer's button does. */
@@ -137,6 +140,8 @@ export interface PaletteContext {
   shortcuts: readonly ShortcutRow[]
   /** The group whose Activity the rail shows, or `null` while it shows none. */
   activityGroupId: string | null
+  /** The group whose Billing tab the account menu shows, or `null` while it shows none. */
+  billingGroupId?: string | null
   /** The open page's own commands. */
   pageCommands: readonly PageCommand[]
   /** The person is a guest: "Keep your account" leads the Account commands. */
@@ -152,6 +157,11 @@ export interface PaletteContext {
    * and the API tokens setting stay: the token API serves a product's own routes too.
    */
   notes?: boolean
+  /**
+   * Whether the plan of `currentGroup` lets a note be made; left out, it does. `false` (its note cap
+   * is 0) leaves out New note, its row for a typed title and Import notes. Tags stay.
+   */
+  newNote?: boolean
   /**
    * Whether files are on; left out, they are. Off, "Download your data" and "Change profile
    * picture" are not listed, since the server can neither build an export nor keep a picture.
@@ -194,6 +204,12 @@ const GO_TO: readonly {
     href: (context) =>
       context.activityGroupId === null ? null : GROUP_PATHS.activity(context.activityGroupId),
     aliases: [`history`, `log`, `audit`, `changes`, `активность`, `история`, `журнал`],
+  },
+  {
+    id: "billing",
+    key: `GroupEditor.tabBilling`,
+    href: (context) => context.billingGroupId ? GROUP_PATHS.billing(context.billingGroupId) : null,
+    aliases: [`plan`, `subscription`, `payment`, `оплата`, `подписка`, `тариф`],
   },
   {
     id: "groups",
@@ -264,7 +280,15 @@ const SECTION_ALIASES: Record<ProfileSectionId, readonly string[]> = {
   ],
   appearance: [`look`, `colors`, `внешний вид`, `оформление`],
   notifications: [`push`, `email notifications`, `уведомления`, `оповещения`],
-  "api-tokens": [`token`, `api key`, `access token`, `токен`, `ключ api`],
+  "api-tokens": [
+    `delete credentials`,
+    `api key`,
+    `access token`,
+    `client id`,
+    `токен`,
+    `ключ api`,
+    `приложения`,
+  ],
   "danger-zone": [`delete account`, `close account`, `remove account`, `удалить аккаунт`],
 }
 
@@ -351,11 +375,12 @@ export function paletteCommands(
     choice,
   })
   const page = (href: string) => ({ kind: "page", href }) as const
-  // New note and New tag need a group the person may write to; New note, the notes on too.
+  // New note and New tag need a group the person may write to; New note, the notes on and a plan
+  // that lets one be made too.
   const inGroup: KeyedMessage | null = currentGroup?.canWrite
     ? { key: `Search.inGroup`, values: { group: currentGroup.name } }
     : null
-  const inNotesGroup = context.notes === false ? null : inGroup
+  const inNotesGroup = context.notes === false || context.newNote === false ? null : inGroup
 
   const thisPage = context.pageCommands.map((pageCommand): PaletteOption => ({
     id: `command-${pageCommand.id}`,
@@ -393,6 +418,21 @@ export function paletteCommands(
       : []),
     command("new-group", `Search.newGroup`, heading.create, page(GROUP_PATHS.new), {
       aliases: [`add group`, `create group`, `new team`, `новая группа`, `создать группу`],
+    }),
+    command("connect-app", `ApiTokens.connectApp`, heading.create, page(APP_PATHS.new), {
+      aliases: [
+        `ai assistant`,
+        `mcp`,
+        `oauth`,
+        `client id`,
+        `client secret`,
+        `app credentials`,
+        `connector`,
+        `claude`,
+        `gemini`,
+        `подключить приложение`,
+        `ассистент`,
+      ],
     }),
   ]
 
@@ -532,6 +572,10 @@ export function paletteCommands(
         ],
       },
     ),
+    command("feedback", `Search.feedback`, heading.account, { kind: "feedback" }, {
+      aliases: [`feedback`, `suggestion`, `report a problem`, `отзыв`, `обратная связь`],
+      kbd: kbdOf(shortcuts, `Shortcuts.feedbackRow`),
+    }),
     command("sign-out", `Frame.signOut`, heading.account, { kind: "sign-out" }, {
       aliases: SIGN_OUT_ALIASES,
     }),
@@ -675,9 +719,10 @@ export function quoted(query: string): string {
  * `New group: "…"`, with the whole trimmed query as the title or name. None for a query that is
  * empty or only spaces. They are built from the query, never matched against it, so any text gets
  * them. Who may create follows the plain New note, New tag and New group commands: a note or tag
- * needs a group the person may write to, and a note the notes on too; a group needs the server,
- * so offline its row stays listed, dimmed, with why. The label shows the text capped by {@link quoted} and
- * isolated, so a long or right-to-left query neither overflows the row nor reorders the label.
+ * needs a group the person may write to, and a note the notes on and a plan that lets one be made
+ * too; a group needs the server, so offline its row stays listed, dimmed, with why. The label shows
+ * the text capped by {@link quoted} and isolated, so a long or right-to-left query neither overflows
+ * the row nor reorders the label.
  */
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
   const { t, currentGroup } = context
@@ -692,7 +737,9 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
   })
   const detail = writable ? t.t(`Search.inGroup`, { group: writable.name }) : undefined
   return [
-    ...(writable && context.notes !== false ? [{ ...row("note", `Search.newNote`), detail }] : []),
+    ...(writable && context.notes !== false && context.newNote !== false
+      ? [{ ...row("note", `Search.newNote`), detail }]
+      : []),
     ...(writable ? [{ ...row("tag", `Search.newTag`), detail }] : []),
     needsServer(context, row("group", `Search.newGroup`)),
   ]

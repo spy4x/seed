@@ -7,7 +7,10 @@ export interface PullDependencies {
   flushOutbox(): Promise<void>
   profile: { refresh(): Promise<void> }
   selection: { refresh(): Promise<void> }
-  groups: { refresh(): Promise<void>; groups: ReadonlySignal<readonly { id: string }[]> }
+  groups: {
+    refresh(): Promise<void>
+    groups: ReadonlySignal<readonly { id: string; changeSequence?: string }[]>
+  }
   notes: { refresh(): Promise<void>; groupId: ReadonlySignal<string | null> }
   /** The open group's tags, which the notes name; read with the notes. */
   tags?: { refresh(): Promise<void>; groupId: ReadonlySignal<string | null> }
@@ -22,6 +25,51 @@ export interface PullDependencies {
   /** The first-steps checklist and the tour, which the person may have closed in another tab.
    * Its `hint` reads only while the page that draws the card is open. */
   onboarding?: { hint(): Promise<void> }
+  /** Brings the device copy of a group that is not open up to date. */
+  copies?: { pull(groupId: string): Promise<void> }
+}
+
+/**
+ * The background pulls of the device copies of the groups that are not open. One worker runs them
+ * one at a time. A group already waiting is not queued twice (a trigger that arrives while it
+ * waits only moves the sequence it is recorded at), and one whose pull is running is queued again,
+ * so a change that lands during the pull is read by the next one. A failed pull is logged and the
+ * queue moves on; it never rejects.
+ */
+function createCopyQueue(copies: PullDependencies["copies"]) {
+  const waiting = new Map<string, { sequence?: string }>()
+  /** The sequence each group's copy was last pulled at. */
+  const pulled = new Map<string, string>()
+  let tail = Promise.resolve()
+  return {
+    /** Queues the copy of `groupId`, recorded at `sequence` once its pull resolves. */
+    enqueue(groupId: string, sequence?: string): void {
+      if (!copies) return
+      const queued = waiting.get(groupId)
+      if (queued) {
+        queued.sequence = sequence
+        return
+      }
+      const entry = { sequence }
+      waiting.set(groupId, entry)
+      tail = tail.then(async () => {
+        waiting.delete(groupId)
+        try {
+          await copies.pull(groupId)
+          if (entry.sequence === undefined) pulled.delete(groupId)
+          else pulled.set(groupId, entry.sequence)
+        } catch (error) {
+          pulled.delete(groupId)
+          console.warn(`The device copy of group ${groupId} could not be pulled.`, error)
+        }
+      })
+    },
+    pulledAt: (groupId: string) => pulled.get(groupId),
+    /** Forgets the groups that are not in `ids`. */
+    keep(ids: ReadonlySet<string>): void {
+      for (const id of pulled.keys()) if (!ids.has(id)) pulled.delete(id)
+    },
+  }
 }
 
 /**
@@ -39,8 +87,16 @@ export interface PullDependencies {
  *
  * The members of the group whose settings are open follow the same rule, so a member who was just
  * removed never asks for the members of a group they left.
+ *
+ * The device copy of every other group in the list is pulled in the background, one group at a
+ * time, for a group's hint (that group only) and for a start-up or a reconnect (all of them). The
+ * returned promise does not wait for them. The groups the notes and tags stores hold are left out:
+ * their own refresh pulls the copy.
  */
-export function createPull(dependencies: PullDependencies) {
+export function createPull(
+  dependencies: PullDependencies,
+  copyQueue = createCopyQueue(dependencies.copies),
+) {
   const {
     userId,
     profile,
@@ -88,15 +144,21 @@ export function createPull(dependencies: PullDependencies) {
       due(membersGroup) ? members.refresh() : undefined,
       due(importsGroup) ? imports?.refresh() : undefined,
     ])
+    copyQueue.keep(new Set(groups.groups.value.map((g) => g.id)))
+    for (const { id, changeSequence } of groups.groups.value) {
+      if (id !== openGroup && id !== tagsGroup && due(id)) copyQueue.enqueue(id, changeSequence)
+    }
   }
 }
 
-/** What {@link createChangeCheck} reads beside the pull: each group's change sequence. */
+/** What {@link createChangeCheck} reads beside the pull: each group's sequence, and the inbox. */
 export interface ChangeCheckDependencies extends PullDependencies {
   groups: {
     refresh(): Promise<void>
     groups: ReadonlySignal<readonly { id: string; changeSequence: string }[]>
   }
+  /** `check` reads the inbox without dropping the pages an open list has loaded. */
+  notifications: { refresh(): Promise<void>; check(): Promise<void> }
 }
 
 /**
@@ -104,14 +166,19 @@ export interface ChangeCheckDependencies extends PullDependencies {
  * itself: the start, the browser back online, the tab shown again. Otherwise it is the cheap check
  * the timer and the page's own write run: it reads the groups list, which carries every group's
  * change sequence, and reads the open group's notes (and the members of the group whose settings
- * are open) again only when that group's sequence is not the one they were last read at.
+ * are open) again only when that group's sequence is not the one they were last read at. The inbox
+ * belongs to the person and moves no group's sequence, so every check asks for it. It also pulls,
+ * one at a time in the background, the device copy of each other group whose sequence is not the
+ * one its copy was last pulled at.
  *
  * The sequence kept is the list's, read before the notes: a change that lands between the two
  * reads moves the sequence again, so the next check reads the notes once more and never skips it.
+ * A copy's sequence is recorded only once its pull resolves, so a failed pull is tried again.
  */
 export function createChangeCheck(dependencies: ChangeCheckDependencies) {
   const { groups, notes, tags, members, imports } = dependencies
-  const pull = createPull(dependencies)
+  const copyQueue = createCopyQueue(dependencies.copies)
+  const pull = createPull(dependencies, copyQueue)
   const stores = [
     ["notes", notes],
     ...(tags ? [["tags", tags] as const] : []),
@@ -134,7 +201,13 @@ export function createChangeCheck(dependencies: ChangeCheckDependencies) {
       return
     }
     await dependencies.flushOutbox()
+    void dependencies.notifications.check()
     await groups.refresh()
+    copyQueue.keep(new Set(groups.groups.value.map((g) => g.id)))
+    for (const { id, changeSequence } of groups.groups.value) {
+      const holds = id === notes.groupId.value || id === tags?.groupId.value
+      if (!holds && copyQueue.pulledAt(id) !== changeSequence) copyQueue.enqueue(id, changeSequence)
+    }
     await Promise.all(stores.map(async ([kind, store]) => {
       const groupId = store.groupId.value
       // A group that is gone from the list is never asked for, as in the pull.

@@ -166,7 +166,7 @@ describe("first-steps card", () => {
   it("draws its action as a secondary button, so the page header keeps the one filled button", async () => {
     await mount()
 
-    expect(control("Verify email").className).not.toMatch(/\bbg-accent-900\b/)
+    expect(control("Verify email").className).not.toMatch(/\bbg-primary-fill\b/)
   })
 
   it("ticks a step when its fact arrives and moves the action to the next open step", async () => {
@@ -500,6 +500,34 @@ describe("first steps with the notes off", () => {
         twoFactorOn: true,
       },
     })
+    await press("Finish")
+
+    expect(calls.log).toEqual(["dismiss"])
+  })
+})
+
+describe("first steps under a plan that refuses actions", () => {
+  const ids = (refused: { notes?: boolean; members?: boolean }, guest = false) =>
+    onboardingSteps(ENGLISH, NONE, "g-1", undefined, guest, true, refused).map((step) => step.id)
+
+  it("leaves out the note step at a note cap of 0, whose welcome note the group never gets", () => {
+    expect(ids({ notes: true })).toEqual(["email", "invite", "notifications", "two-factor"])
+    expect(ids({ notes: true }, true)).toEqual(["keep"])
+  })
+
+  it("leaves out the invitation step at a member cap of 1", () => {
+    expect(ids({ members: true })).toEqual(["email", "note", "notifications", "two-factor"])
+  })
+
+  it("keeps every step when the plan refuses nothing", () => {
+    expect(ids({})).toEqual(["email", "note", "invite", "notifications", "two-factor"])
+  })
+
+  it("draws three steps and offers Finish once they are done, when the plan allows nothing", async () => {
+    const done = { ...NONE, emailVerified: true, notificationsOn: true, twoFactorOn: true }
+    const { calls } = await mount({ refused: { notes: true, members: true }, steps: done })
+
+    expect(stepLines().length).toBe(3)
     await press("Finish")
 
     expect(calls.log).toEqual(["dismiss"])

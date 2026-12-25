@@ -69,14 +69,14 @@ async function pressCtrl(
   })
 }
 
-function Host({ store }: { store: typeof notesStore }) {
-  useUndoToast(store)
+function Host({ store, canRestore }: { store: typeof notesStore; canRestore?: boolean }) {
+  useUndoToast(store, canRestore)
   return null
 }
 
-async function mount(store: typeof notesStore): Promise<void> {
+async function mount(store: typeof notesStore, canRestore?: boolean): Promise<void> {
   root = window.document.createElement("div") as unknown as HTMLElement
-  await act(() => render(<Host store={store} />, root!))
+  await act(() => render(<Host store={store} canRestore={canRestore} />, root!))
 }
 
 describe("useUndoToast", () => {
@@ -125,6 +125,19 @@ describe("useUndoToast", () => {
     expect(undone).toEqual(["n1"])
   })
 
+  it("says the note was deleted with no Undo and no key when none can come back", async () => {
+    const { store, undo, undone } = fakeStore()
+    await mount(store, false)
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+
+    const [toast] = toasts.list.value
+    expect([toast.body, toast.action]).toEqual([`"\u2068Milk\u2069" was deleted.`, undefined])
+    await pressCtrl("z")
+    expect(undone).toEqual([])
+  })
+
   it("takes the toast away once the offer ends", async () => {
     const { store, undo } = fakeStore()
     await mount(store)
@@ -159,6 +172,23 @@ describe("useUndoToast", () => {
     await mount(store)
 
     expect(toasts.list.value).toHaveLength(0)
+  })
+
+  it("does not take the note back with Ctrl Z after returning past the deadline", async () => {
+    const { store, undo, undone } = fakeStore()
+    await mount(store)
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+    await act(() => render(null, root!))
+    // The deadline passes while another page is open.
+    undo.value = { id: "n1", title: "Milk", until: Date.now() - 1 }
+
+    await mount(store)
+    await pressCtrl("z")
+
+    expect(undone).toEqual([])
+    expect(undo.value).toBeNull()
   })
 
   it("does not bring back a toast the person dismissed when they return to the list", async () => {

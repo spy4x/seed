@@ -1,6 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono"
 import {
-  clientIp,
   clientIpBucket,
   type Clock,
   createStoreLimiter,
@@ -18,6 +17,7 @@ import {
 import { GUEST_STARTS_PER_HOUR } from "@domain/identity"
 import type { APIContext } from "../_types.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
+import { requestClientIp } from "../services/client-ip.ts"
 
 /**
  * Password reset mails one client, as {@link signUpClient} counts it, may have sent to one address
@@ -137,10 +137,7 @@ export const SIGN_UP_CLIENT_IPV6_PREFIX = 48
  * (`X-Real-IP`, else the connection).
  */
 export function signUpClient(c: Context<APIContext>): string {
-  // `c.env` is what `serve` (`@spy4x/platform/server/serve`) hands Hono, the same object the
-  // per-IP limits read.
-  const remoteAddr = serveRemoteAddr({ req: c.req.raw, env: c.env } as RateLimitContext)
-  return clientIpBucket(clientIp(c.req.raw, remoteAddr, "x-real-ip"), {
+  return clientIpBucket(requestClientIp(c), {
     ipv6Prefix: SIGN_UP_CLIENT_IPV6_PREFIX,
   })
 }
@@ -240,6 +237,14 @@ export interface AuthRateLimits {
    * stands between a script and a database full of empty accounts.
    */
   guestStart(c: Context<APIContext>): Promise<RateLimitDecision>
+  /**
+   * Spends one of the strict budget's attempts for the account `targetUserId` that guests ask to
+   * switch to, and says whether it was allowed. Keyed by that account, under a prefix of its own,
+   * so fresh guests buy no fresh guesses and the account's own `strictByUser` budget is untouched.
+   * A store failure throws, like the strict limit: this budget stands between a guesser and the
+   * account's password and one-time code.
+   */
+  guestSwitchTarget(targetUserId: number): Promise<RateLimitDecision>
   /**
    * Spends one of the login's {@link DEVICE_SIGN_IN_ATTEMPTS} password sign-ins from its devices
    * and says whether it was allowed; `loginKey` is the login's `passwordFailureSubject`, which every
@@ -563,6 +568,8 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
     },
     deviceSignIn: async (loginKey) => await device.check(`auth-device:${loginKey}`),
     guestStart: async (c) => await guest.check(`auth-guest:${signUpClient(c)}`),
+    guestSwitchTarget: async (targetUserId) =>
+      await strict.check(`auth-guest-switch-target:${targetUserId}`),
     emailChangeByUser: async (userId) => await emailChange.check(`auth-email-change:${userId}`),
     emailChangeByAddress: async (email) =>
       await emailChangeAddress.check(`auth-email-change-address:${await sha256Hex(email)}`),

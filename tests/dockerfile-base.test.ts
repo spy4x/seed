@@ -28,14 +28,33 @@ Deno.test("Dockerfile.base copies the deno.json of every workspace member", asyn
   const copied = copiedConfigs(await Deno.readTextFile(`${ROOT}Dockerfile.base`))
   expect(members.length).toBeGreaterThan(0)
   const missing = members.filter((member) => !copied.includes(`${member}/deno.json`))
-  expect(missing).toEqual([])
+  expect(
+    missing,
+    `Dockerfile.base copies the deno.json of every workspace member in deno.jsonc, or deno install fails in the image (tests/dockerfile-base.test.ts); add a COPY <member>/deno.json line for each member below.`,
+  ).toEqual([])
+})
+
+Deno.test("Dockerfile.base copies the root files deno install reads", async () => {
+  // `deno install --frozen` compares deno.lock with deno.jsonc and package.json's `overrides`.
+  const dockerfile = await Deno.readTextFile(`${ROOT}Dockerfile.base`)
+  const copy = dockerfile.split("\n").find((line) => /^COPY\s+deno\.jsonc\s/.test(line)) ?? ``
+  const missing = [`deno.jsonc`, `deno.lock`, `package.json`].filter((path) =>
+    !copy.split(/\s+/).includes(path)
+  )
+  expect(
+    missing,
+    `Dockerfile.base copies every root file deno install reads before it runs, or the install fails with "The lockfile is out of date" (tests/dockerfile-base.test.ts); add each file below to the COPY deno.jsonc line.`,
+  ).toEqual([])
 })
 
 Deno.test("Dockerfile.base copies no config of a directory that is not a workspace member", async () => {
   const members = workspaceMembers(await Deno.readTextFile(`${ROOT}deno.jsonc`))
   const copied = copiedConfigs(await Deno.readTextFile(`${ROOT}Dockerfile.base`))
   const stray = copied.filter((path) => !members.includes(path.replace(/\/deno\.json$/, "")))
-  expect(stray).toEqual([])
+  expect(
+    stray,
+    `Dockerfile.base copies only the deno.json of a workspace member in deno.jsonc (tests/dockerfile-base.test.ts); remove the COPY line of each path below, or add its folder to the workspace.`,
+  ).toEqual([])
 })
 
 Deno.test("workspaceMembers reads members past comments, even bracketed ones, and skips commented-out ones", () => {
@@ -70,7 +89,10 @@ Deno.test("the Node and Bun images copy the whole build context before deno inst
     ]
   ) {
     const dockerfile = await Deno.readTextFile(`${ROOT}${path}`)
-    expect({ path, copied: copiesContextBeforeInstall(dockerfile) }).toEqual({ path, copied: true })
+    expect(
+      { path, copied: copiesContextBeforeInstall(dockerfile) },
+      `The Node and Bun images copy the whole build context before deno install, so no workspace member is missing (tests/dockerfile-base.test.ts); put a COPY . . before the install in the Dockerfile below.`,
+    ).toEqual({ path, copied: true })
   }
 })
 

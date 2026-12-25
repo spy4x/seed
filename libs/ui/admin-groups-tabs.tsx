@@ -9,10 +9,6 @@ import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { Cluster } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { Timeline, type TimelineTone } from "@spy4x/preact-ui/timeline"
-import { When } from "@spy4x/preact-ui/format"
-import { Rich } from "@spy4x/preact-ui/i18n"
-import { Isolated } from "@spy4x/preact-ui/bdi"
-import type { Translator } from "@spy4x/platform/universal/i18n"
 import {
   type AdminGroupActivityEvent,
   type AdminGroupDetail,
@@ -27,9 +23,12 @@ import { ADMIN_PATHS } from "./admin-frame.tsx"
 import { adminGroupPersonName, groupRoleLabel } from "./admin-groups-list.tsx"
 import { roleLabel, roleTone } from "./admin-users-screen.tsx"
 import { ActivitySentence } from "./group-activity-panel.tsx"
-import type { Navigate } from "./progressive.tsx"
+import { When } from "@spy4x/preact-ui/format"
+import { Rich } from "@spy4x/preact-ui/i18n"
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText, useAppText } from "./i18n.ts"
-import type { AdminGroupDialog, AdminGroupOperatorView } from "./admin-groups-detail.tsx"
+import { Isolated } from "@spy4x/preact-ui/bdi"
+import type { AdminGroupOperatorView, AdminGroupScreenProps } from "./admin-groups-detail.tsx"
 
 /** Each invitation state's word (a catalog key) and colour. */
 const INVITATION_STATES: Record<
@@ -45,8 +44,6 @@ const INVITATION_STATES: Record<
 
 /** The menu button of a row: an icon, 44 pixels on a phone. */
 const MENU_TRIGGER = buttonClasses(`icon`, `none`, `size-11 sm:size-9`)
-
-const ROW = `flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3`
 
 /**
  * An activity entry's dot on the timeline: what removes access or a thing is a warning, what adds
@@ -69,6 +66,8 @@ export function canActOnMember(
 ): boolean {
   return operator.id !== member.id && member.userRole < operator.role
 }
+
+const ROW = `flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3`
 
 /** A list in the page's bordered style, or a card with one quiet line when it is empty. */
 function Rows(
@@ -111,14 +110,10 @@ function RowMenu(
   )
 }
 
-/** The group's members tab: each member's role, status, join date and remove action. */
-export function AdminGroupMembersTab(
-  { detail, deleted, operator, onOpenDialog, navigate }: {
+export function Members(
+  { detail, deleted, operator, onOpenDialog, navigate }: AdminGroupScreenProps & {
     detail: AdminGroupDetail
     deleted: boolean
-    operator: AdminGroupOperatorView
-    onOpenDialog: (dialog: AdminGroupDialog) => void
-    navigate?: Navigate
   },
 ): JSX.Element {
   const t = useAdminText()
@@ -155,7 +150,13 @@ export function AdminGroupMembersTab(
               {member.userRole > 1 && (
                 <Badge text={roleLabel(t, member.userRole)} tone={roleTone(member.userRole)} />
               )}
+              {member.guest && (
+                <Badge text={t.t(`AdminGroup.guest`)} tone="neutral" variant="outline" />
+              )}
               {member.blocked && <Badge text={t.t(`AdminGroup.blocked`)} tone="danger" />}
+              {member.waiting && (
+                <Badge text={t.t(`AdminGroup.waitingForDeletion`)} tone="warning" />
+              )}
               {member.id === operator.id && (
                 <Badge text={t.t(`AdminGroup.you`)} tone="neutral" variant="outline" />
               )}
@@ -192,12 +193,10 @@ function invitationTitle(t: Translator<string>, invitation: AdminGroupInvitation
   return invitation.email ?? t.t(`AdminGroup.anyoneLink`)
 }
 
-/** The group's invitations tab: pending and past invitations, with revoke for open ones. */
-export function AdminGroupInvitationsTab(
-  { detail, deleted, onOpenDialog }: {
+export function Invitations(
+  { detail, deleted, onOpenDialog }: AdminGroupScreenProps & {
     detail: AdminGroupDetail
     deleted: boolean
-    onOpenDialog: (dialog: AdminGroupDialog) => void
   },
 ): JSX.Element {
   const t = useAdminText()
@@ -274,7 +273,7 @@ function exportFormatLabel(t: Translator<string>, format: AdminGroupExport["form
 }
 
 /** Who downloaded the group's file, in which format and when, newest first. */
-export function AdminGroupExportsSection(
+export function Exports(
   { exports, more }: { exports: readonly AdminGroupExport[]; more: boolean },
 ): JSX.Element {
   const t = useAdminText()
@@ -313,9 +312,7 @@ export function AdminGroupExportsSection(
 }
 
 /** The newest entries of the group's activity log, newest first, on a timeline. */
-export function AdminGroupActivitySection(
-  { events }: { events: readonly AdminGroupActivityEvent[] },
-): JSX.Element {
+export function Activity({ events }: { events: readonly AdminGroupActivityEvent[] }): JSX.Element {
   const t = useAdminText()
   return (
     <section class="flex flex-col gap-3" aria-labelledby="admin-group-activity-title">

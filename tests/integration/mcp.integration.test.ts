@@ -1,21 +1,26 @@
 import { expect } from "@std/expect"
-import { Hono, type MiddlewareHandler } from "hono"
+import { Context, Hono, type MiddlewareHandler } from "hono"
 import postgres from "postgres"
 import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { createKvStore } from "@spy4x/platform/rate-limit"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
+import type { AccessTokenRecord } from "@spy4x/server/mcp-oauth"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { ApiTokenAccess } from "@domain/api-tokens"
-import { AuthAuditEventType } from "@domain/identity"
+import { GroupRole } from "@domain/groups"
+import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { NoteCreateCommand, NoteGetQuery, NoteListQuery, NoteUpdateCommand } from "@domain/notes"
+import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
+import { createActivityCursor } from "@server/groups/activity-cursor.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
-import { createSignIn } from "../../apps/api/services/sign-in.ts"
+import { type AppAuthState, createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens } from "../../apps/api/services/api-tokens.ts"
+import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { createTokenRateLimits } from "../../apps/api/middlewares/token-rate-limits.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
@@ -32,17 +37,22 @@ import {
 import { NOTE_TEXT_NOTICE } from "../../apps/api/features/notes/mcp-tools.ts"
 import { createApiTokensRoute } from "../../apps/api/routes/api-tokens.ts"
 import { createTokenApiRoute } from "../../apps/api/routes/token-api.ts"
+import {
+  AdminApiTokensOutcome,
+  createAdminApiTokens,
+} from "../../apps/api/routes/admin/api-tokens.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { testUsage } from "../../libs/domain/billing/test-plans.ts"
+import { approveOAuthClient, OAUTH_CLIENT_ID } from "./oauth-approval.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The MCP endpoint of the personal-token API (#211) against a real Postgres, through the real
+ * The MCP endpoint of the personal-token API against a real Postgres, through the real
  * sign-up, the real token service, the real buses and gates, and the real note handlers: what an
- * assistant with a token can reach, and what it is refused. The setup is the one of
- * `api-tokens.integration.test.ts`, without the routes these tests do not call.
+ * assistant with a personal token or an OAuth grant can reach, and what it is refused. The setup is
+ * the one of `api-tokens.integration.test.ts`, without the routes these tests do not call.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -51,6 +61,7 @@ const COOKIE_SECRET = "integration-test-only-cookie-secret-0123456789"
 const TOKEN_KEY = "integration-test-only-api-token-key-0123456789"
 const PASSWORD = "Passw0rd!"
 const WEB_APP_URL = "https://app.example.com"
+const RESOURCE_METADATA_URL = `${WEB_APP_URL}/.well-known/oauth-protected-resource/api/v1/mcp`
 const API = "http://app.example.com/api"
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
@@ -122,7 +133,10 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
   const dependencies = { notes: new PostgresNoteRepository(sql), groups: { roleOf } }
   const resources = createTokenApiResources({
     notes,
+    filesOn: true,
     noteListCursor: await createNoteListCursor(COOKIE_SECRET),
+    activityCursor: await createActivityCursor(COOKIE_SECRET),
+    exportByUser: passThrough,
   })
   const sessionGate = createSessionGate([], tokenMessagesOf(resources))
   const commands = new CommandBus()
@@ -166,6 +180,8 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
     "/v1",
     createTokenApiRoute({
       authenticate: (c, presented) => tokens.authenticate(c, presented),
+      authenticateGrant: createMcpGrants({ sql, tokens, webAppUrl: WEB_APP_URL }),
+      resourceMetadataUrl: RESOURCE_METADATA_URL,
       commandBus: commands,
       queryBus: queries,
       limitByIp: passThrough,
@@ -392,7 +408,9 @@ Deno.test("a revoked or an expired token gets 401 from the MCP endpoint", async 
     for (const secret of [revoked.secret, expiring.secret]) {
       const refused = await mcp(app, secret, "tools/list")
       expect(refused.status).toBe(401)
-      expect(refused.headers.get("www-authenticate")).toBe(`Bearer realm="api"`)
+      expect(refused.headers.get("www-authenticate")).toBe(
+        `Bearer resource_metadata="${RESOURCE_METADATA_URL}"`,
+      )
     }
   })
 })
@@ -428,5 +446,329 @@ Deno.test("with the notes off the MCP endpoint answers and lists no tools", asyn
     const ada = await signUp(app, "ada@example.com")
     const token = await createToken(app, ada)
     expect(await toolNames(app, token.secret)).toEqual([])
+  })
+})
+
+/** The API with one signed-up person who owns their group. */
+async function withAda(body: (app: App, ada: Person) => Promise<void>): Promise<void> {
+  await withSchema(async (sql) => {
+    const app = await buildApp(sql)
+    await body(app, await signUp(app, "ada@example.com"))
+  })
+}
+
+function listNotes(app: App, groupId: string, secret: string) {
+  return app.app.request(`${API}/v1/groups/${groupId}/notes`, {
+    headers: { authorization: `Bearer ${secret}`, "x-real-ip": "198.51.100.7" },
+  })
+}
+
+/** The person's audited token events of one kind: the token each names, and why if it says. */
+async function audited(sql: postgres.Sql, userId: number, eventType: AuthAuditEventType) {
+  const rows = await sql<{ identifier: string }[]>`
+    SELECT identifier FROM auth_audits
+    WHERE user_id = ${userId} AND event_type = ${eventType}
+    ORDER BY id
+  `
+  return rows.map(({ identifier }) => identifier)
+}
+
+async function expectTokenInvalid(
+  response: Response,
+  challenge = `resource_metadata="${RESOURCE_METADATA_URL}"`,
+): Promise<void> {
+  expect(response.status).toBe(401)
+  expect(response.headers.get("www-authenticate")).toBe(`Bearer ${challenge}`)
+  expect(await response.json()).toMatchObject({ error: { reason: "TOKEN_INVALID" } })
+}
+
+const READ_ONLY_GRANTS = [
+  {
+    name: "without the write scope",
+    access: ApiTokenAccess.WRITE,
+    scope: "read",
+    audited: "read-scope",
+  },
+  {
+    name: "whose scope only contains the word write",
+    access: ApiTokenAccess.WRITE,
+    scope: "read rewrite write:all",
+    audited: "read-scope",
+  },
+  { name: "without any scope", access: ApiTokenAccess.WRITE, scope: "", audited: "read-scope" },
+  {
+    name: "of a read-only approval",
+    access: ApiTokenAccess.READ,
+    scope: "read write",
+    audited: "scope",
+  },
+  {
+    name: "of a read-only approval and without the write scope",
+    access: ApiTokenAccess.READ,
+    scope: "read",
+    audited: "scope",
+  },
+]
+for (const { name, access, scope, audited: reason } of READ_ONLY_GRANTS) {
+  Deno.test(`an OAuth grant ${name} lists notes over MCP and is refused a create`, async () => {
+    await withAda(async (app, ada) => {
+      const writer = await createToken(app, ada)
+      await callTool(app, writer.secret, "create_note", { title: "Plan", body: "" })
+      const grant = await approveOAuthClient(app.sql, { ...ada, access, token: { scope } })
+
+      const list = await callTool(app, grant.secret, "list_notes")
+      expect(list.value.notes.map((note) => note.title)).toEqual(["Plan"])
+      const refused = await callTool(app, grant.secret, "create_note", { title: "No", body: "" })
+      expect(refused).toMatchObject({ isError: true, value: { reason: "TOKEN_SCOPE" } })
+      expect(await noteTitles(app.sql)).toEqual(["Plan"])
+      const word = access === ApiTokenAccess.WRITE ? "write" : "read"
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_REFUSED))
+        .toEqual([`${grant.id} group=${ada.groupId} access=${word} reason=${reason} name=Claude`])
+    })
+  })
+}
+
+Deno.test("an OAuth grant with write access creates a note over MCP until its owner becomes a viewer", async () => {
+  await withAda(async (app, ada) => {
+    const grant = await approveOAuthClient(app.sql, ada)
+    const created = await callTool(app, grant.secret, "create_note", { title: "Plan", body: "" })
+    expect(created.isError).toBe(false)
+
+    await app.sql`
+      UPDATE group_members SET role = ${GroupRole.VIEWER}
+      WHERE group_id = ${ada.groupId} AND user_id = ${ada.userId}
+    `
+    const refused = await callTool(app, grant.secret, "create_note", { title: "No", body: "" })
+    expect(refused).toMatchObject({ isError: true, value: { reason: "ROLE_INSUFFICIENT" } })
+    expect((await callTool(app, grant.secret, "list_notes")).isError).toBe(false)
+    expect(await noteTitles(app.sql)).toEqual(["Plan"])
+  })
+})
+
+Deno.test("an OAuth grant's use is recorded and audited once, naming the approval", async () => {
+  await withAda(async (app, ada) => {
+    const grant = await approveOAuthClient(app.sql, ada)
+    expect((await mcp(app, grant.secret, "tools/list")).status).toBe(200)
+    expect((await mcp(app, grant.secret, "tools/list")).status).toBe(200)
+
+    const [row] = await app.sql`SELECT last_used_at FROM api_tokens WHERE id = ${grant.id}`
+    expect(row.lastUsedAt).toBeInstanceOf(Date)
+    expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_USED))
+      .toEqual([`${grant.id} group=${ada.groupId} access=write name=Claude`])
+  })
+})
+
+Deno.test("a member removed from the group loses their OAuth grant for it", async () => {
+  await withAda(async (app, ada) => {
+    const bob = await signUp(app, "bob@example.com")
+    await app.sql`
+      INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+      VALUES (${ada.groupId}, ${bob.userId}, ${GroupRole.EDITOR}, ${ada.userId})
+    `
+    const grant = await approveOAuthClient(app.sql, { ...bob, groupId: ada.groupId })
+    expect((await mcp(app, grant.secret, "tools/list")).status).toBe(200)
+
+    const groups = new PostgresGroupRepository(app.sql)
+    expect(await groups.removeMember(ada.groupId, bob.userId, ada.userId)).toBe(true)
+    await expectTokenInvalid(await mcp(app, grant.secret, "tools/list"))
+  })
+})
+
+/** Grants the endpoint refuses: the token's record as it differs, or what happened since. */
+const REFUSED_GRANTS: {
+  name: string
+  token?: (app: App, ada: Person) => Promise<Partial<AccessTokenRecord>>
+  after?: (sql: postgres.Sql, id: string, userId: number) => Promise<unknown>
+  /** The reason in the audit row of the refusal; none when it leaves no row. */
+  reason?: string
+}[] = [
+  { name: "whose token expired", token: () => Promise.resolve({ expiresAt: Date.now() - 1 }) },
+  {
+    name: "for another resource",
+    token: () => Promise.resolve({ resource: "https://app.example.com/api/v1/mcp/other" }),
+  },
+  { name: "with no subject", token: () => Promise.resolve({ subject: undefined }) },
+  {
+    name: "whose subject is not a UUID",
+    token: () => Promise.resolve({ subject: "1' OR '1'='1" }),
+  },
+  { name: "whose approval is gone", token: () => Promise.resolve({ subject: uuidV7() }) },
+  {
+    name: "whose subject is a personal token",
+    token: async (app, ada) => ({ subject: (await createToken(app, ada)).id }),
+  },
+  {
+    name: "of another client",
+    token: () => Promise.resolve({ clientId: "https://other.example.org/client.json" }),
+  },
+  {
+    name: "that was revoked",
+    after: (sql, id) => sql`UPDATE api_tokens SET revoked_at = now() WHERE id = ${id}`,
+    reason: "revoked",
+  },
+  {
+    name: "whose approval expired",
+    after: (sql, id) => sql`UPDATE api_tokens SET expires_at = now() WHERE id = ${id}`,
+    reason: "expired",
+  },
+  {
+    name: "of a blocked person",
+    after: (sql, _id, userId) => sql`UPDATE users SET blocked_at = now() WHERE id = ${userId}`,
+  },
+  {
+    name: "of a deleted account",
+    after: (sql, _id, userId) => sql`UPDATE users SET deleted_at = now() WHERE id = ${userId}`,
+  },
+]
+for (const { name, token, after, reason } of REFUSED_GRANTS) {
+  Deno.test(`an OAuth grant ${name} is refused over MCP, ${reason ? "" : "not "}audited`, async () => {
+    await withAda(async (app, ada) => {
+      const grant = await approveOAuthClient(app.sql, { ...ada, token: await token?.(app, ada) })
+      await after?.(app.sql, grant.id, ada.userId)
+
+      await expectTokenInvalid(await mcp(app, grant.secret, "tools/list"))
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_REFUSED)).toEqual(
+        reason
+          ? [`${grant.id} group=${ada.groupId} access=write reason=${reason} name=Claude`]
+          : [],
+      )
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_USED)).toEqual([])
+    })
+  })
+}
+
+const ENDINGS: {
+  by: string
+  end: (app: App, ada: Person, id: string) => Promise<unknown>
+  reason: string
+}[] = [
+  {
+    by: "its owner",
+    end: (app, ada, id) =>
+      Promise.resolve(app.app.request(`${API}/tokens/${id}`, {
+        method: "DELETE",
+        headers: browser(ada.cookie),
+      })),
+    reason: "owner",
+  },
+  {
+    by: "an operator",
+    end: async (app, _ada, id) => {
+      const { userId } = await signUp(app, "ops@example.com")
+      await app.sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${userId}`
+      const actor = { user: { id: userId, role: UserRole.OPERATOR } } as AppAuthState
+      const service = createAdminApiTokens({ db: new AppDbBase({ sql: app.sql }) })
+      const outcome = await service.revoke(new Context(new Request(WEB_APP_URL)), actor, id)
+      expect(outcome).toBe(AdminApiTokensOutcome.Done)
+    },
+    reason: "operator:2",
+  },
+  {
+    by: "the group's deletion",
+    end: async (app, ada) => {
+      const groups = new PostgresGroupRepository(app.sql)
+      // A person keeps at least one group.
+      await groups.create({ id: uuidV7(), name: "Other" }, ada.userId)
+      await groups.softDelete(ada.groupId, ada.userId)
+    },
+    reason: "group-deleted",
+  },
+]
+for (const { by, end, reason } of ENDINGS) {
+  Deno.test(`an approval ended by ${by} refuses the app's next request`, async () => {
+    await withAda(async (app, ada) => {
+      const personal = await createToken(app, ada)
+      const grant = await approveOAuthClient(app.sql, ada)
+      expect((await mcp(app, grant.secret, "tools/list")).status).toBe(200)
+
+      await end(app, ada, grant.id)
+      await expectTokenInvalid(await mcp(app, grant.secret, "tools/list"))
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.APP_REVOKED))
+        .toEqual([`${grant.id} group=${ada.groupId} access=write reason=${reason} name=Claude`])
+      // A personal token that the same action ended keeps its own kind of row.
+      expect(await audited(app.sql, ada.userId, AuthAuditEventType.API_TOKEN_REVOKED)).toEqual(
+        reason === "group-deleted"
+          ? [`${personal.id} group=${ada.groupId} access=write reason=${reason} name=Assistant`]
+          : [],
+      )
+    })
+  })
+}
+
+Deno.test("an OAuth token is refused on the REST routes, where a personal token works on both", async () => {
+  await withAda(async (app, ada) => {
+    const personal = await createToken(app, ada)
+    const grant = await approveOAuthClient(app.sql, ada)
+    expect((await mcp(app, grant.secret, "tools/list")).status).toBe(200)
+    await expectTokenInvalid(await listNotes(app, ada.groupId, grant.secret), `realm="api"`)
+    // The path is matched by the router, so nothing under it or near it is the endpoint.
+    const near = await app.app.request(`${API}/v1/mcp/notes`, {
+      headers: { authorization: `Bearer ${grant.secret}` },
+    })
+    await expectTokenInvalid(near, `realm="api"`)
+
+    expect((await mcp(app, personal.secret, "tools/list")).status).toBe(200)
+    expect((await listNotes(app, ada.groupId, personal.secret)).status).toBe(200)
+  })
+})
+
+Deno.test("an OAuth token gets 500 from the MCP endpoint while its store fails", async () => {
+  await withAda(async (app, ada) => {
+    const grant = await approveOAuthClient(app.sql, ada)
+    await app.sql`ALTER TABLE mcp_oauth RENAME TO mcp_oauth_gone`
+    expect((await mcp(app, grant.secret, "tools/list")).status).toBe(500)
+  })
+})
+
+Deno.test("an API token row holds a hash or an OAuth client, never both or neither, and an approval ends", async () => {
+  await withAda(async (app, ada) => {
+    const personal = await createToken(app, ada)
+    const grant = await approveOAuthClient(app.sql, ada)
+    const refusedBy = async (change: postgres.PendingQuery<postgres.Row[]>) => {
+      try {
+        await change
+      } catch (error) {
+        return (error as postgres.PostgresError).constraint_name
+      }
+    }
+    const { sql } = app
+    expect(
+      await refusedBy(sql`
+      UPDATE api_tokens SET oauth_client_id = ${OAUTH_CLIENT_ID}, expires_at = now()
+      WHERE id = ${personal.id}
+    `),
+    ).toBe("api_tokens_credential_check")
+    expect(
+      await refusedBy(sql`
+      UPDATE api_tokens SET oauth_client_id = NULL WHERE id = ${grant.id}
+    `),
+    ).toBe("api_tokens_credential_check")
+    expect(
+      await refusedBy(sql`
+      UPDATE api_tokens SET expires_at = NULL WHERE id = ${grant.id}
+    `),
+    ).toBe("api_tokens_oauth_expiry_check")
+    for (const clientId of ["", "x".repeat(2049)]) {
+      expect(
+        await refusedBy(sql`
+        UPDATE api_tokens SET oauth_client_id = ${clientId} WHERE id = ${grant.id}
+      `),
+      ).toBe("api_tokens_oauth_client_id_check")
+    }
+    await sql`UPDATE api_tokens SET oauth_client_id = ${"x".repeat(2048)} WHERE id = ${grant.id}`
+  })
+})
+
+Deno.test("the approval lookup answers an OAuth approval by its row id, never a personal token", async () => {
+  await withAda(async (app, ada) => {
+    const personal = await createToken(app, ada)
+    const grant = await approveOAuthClient(app.sql, ada)
+    const rows = apiTokenRows(app.sql)
+    expect(await rows.findApproval(grant.id)).toMatchObject({
+      token: { id: grant.id, userId: ada.userId, groupId: ada.groupId },
+      refused: null,
+      oauthClientId: OAUTH_CLIENT_ID,
+    })
+    expect(await rows.findApproval(personal.id)).toBe(null)
   })
 })

@@ -1,18 +1,18 @@
 import type { JSX } from "preact"
 import { useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
-import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
+import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
-import { Rich } from "@spy4x/preact-ui/i18n"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { adminGrantableRoles, type AdminUserDetail, type UserRole } from "@domain/identity"
 import { adminUserName, roleLabel } from "./admin-users-screen.tsx"
-import { sessionName } from "./admin-user-tabs.tsx"
 import { ScreenForm } from "./progressive.tsx"
+import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAdminText } from "./i18n.ts"
+import { sessionName } from "./admin-user-tabs.tsx"
 import type { AdminAction, AdminActionInput, AdminOperator } from "./admin-user-screen.tsx"
 
 /**
@@ -79,13 +79,13 @@ const ACTIONS: Record<AdminAction, { title: string; text: string; submit: string
   }
 
 /** The actions that change nothing the person could lose: their dialog is not red. */
-const CALM_ACTIONS: readonly AdminAction[] = [`unblock`, `change-role`, `password-reset`]
+const CALM_ACTIONS: readonly AdminAction[] = ["unblock", "change-role", "password-reset"]
 
 /**
  * The dialog of one action: what it does to whom, why the API refused it, and its button. A
  * confirm-only action is a `ConfirmDialog`; changing the role needs a choice, so it is a form.
  */
-export function AdminUserActionDialog(
+export function ActionDialog(
   { action, detail, address, operator, sessionId, actionError, pending, onAction, onCloseDialog }: {
     action: AdminAction
     detail: AdminUserDetail
@@ -109,12 +109,12 @@ export function AdminUserActionDialog(
   const [role, setRole] = useState<UserRole>(detail.user.role)
   const session = detail.sessions.find((one) => one.id === sessionId)
 
-  if (action !== `change-role`) {
-    const input = action === `end-session` && sessionId !== null ? { sessionId } : undefined
+  if (action !== "change-role") {
+    const input = action === "end-session" && sessionId !== null ? { sessionId } : undefined
     return (
       <ConfirmDialog
         title={title}
-        tone={calm ? `default` : `danger`}
+        tone={calm ? "default" : "danger"}
         confirmLabel={t.t(copy.submit)}
         busy={pending}
         busyLabel={t.t(copy.busy)}
@@ -129,7 +129,7 @@ export function AdminUserActionDialog(
       >
         <Stack>
           <p class="text-sm text-muted">{t.t(copy.text)}</p>
-          {action === `end-session` && session && (
+          {action === "end-session" && session && (
             <p class="text-sm font-medium" data-e2e="admin-action-session">
               <span translate={session.deviceName ? false : undefined}>
                 {sessionName(t, session.deviceName)}
@@ -139,7 +139,7 @@ export function AdminUserActionDialog(
               )}
             </p>
           )}
-          {action === `password-reset` && address && (
+          {action === "password-reset" && address && (
             <p class="text-sm">
               <Rich
                 parts={t.parts(`AdminUser.sentTo`, { address })}

@@ -32,6 +32,7 @@ import { AccountSection, EmailLoading } from "./profile-account.tsx"
 import type { DataExportRowProps } from "./profile-export.tsx"
 import { PushDevicesSection } from "./profile-notifications.tsx"
 import { TelegramLink, type TelegramLinkProps } from "./profile-telegram.tsx"
+import { WeeklyDigestSection, type WeeklyDigestSectionProps } from "./profile-weekly-digest.tsx"
 import { SecuritySection } from "./profile-security.tsx"
 import {
   type Navigate,
@@ -141,6 +142,10 @@ export interface ProfileScreenProps {
   pending: ProfilePending
   enrolment: TotpEnrolment | null
   pushDevices: readonly UserPushTokenPublic[]
+  /** The push device id this browser registered under, which the list marks "This device". */
+  currentPushDevice?: string | null
+  /** This browser holds a push subscription. */
+  pushSubscribed?: boolean
   onSaveProfile?: () => void
   /** Drops what was typed in the name dialog and its errors, when the person closes it. */
   onCancelProfile?: () => void
@@ -180,7 +185,7 @@ export interface ProfileScreenProps {
   passwordNeedsEmail?: { pending: string | null } | null
   /** "Add email" in that dialog. */
   onAddEmail?: () => void
-  /** "Enter code" in that dialog. */
+  /** "Verify email" in that dialog. */
   onEnterEmailCode?: () => void
   /** Whether the password change also signs out every other device. */
   signOutOthers?: boolean
@@ -223,6 +228,8 @@ export interface ProfileScreenProps {
   onRemovePush: (deviceId: string) => void
   /** Telegram, under Notifications. Without it, or while the bot is off, no row shows. */
   telegram?: TelegramLinkProps
+  /** The weekly digest setting under Notifications; left out, nothing is drawn. */
+  weeklyDigest?: WeeklyDigestSectionProps
   /**
    * The "Delete account" section. Without it the section is empty. `twoFactor` and `navigate`
    * come from this screen's own props.
@@ -456,12 +463,19 @@ function ProfileSection(
           >
             <PushDevicesSection
               devices={props.pushDevices}
+              currentDevice={props.currentPushDevice}
+              subscribed={props.pushSubscribed}
               error={errors.push}
               pending={pending.push}
               onRegister={props.onRegisterPush}
               onRemove={props.onRemovePush}
             />
           </SettingGroup>
+          {props.weeklyDigest && (
+            <SettingGroup title={t.t(`ProfileWeeklyDigest.title`)}>
+              <WeeklyDigestSection {...props.weeklyDigest} />
+            </SettingGroup>
+          )}
           {props.telegram && <TelegramLink {...props.telegram} />}
         </>
       )

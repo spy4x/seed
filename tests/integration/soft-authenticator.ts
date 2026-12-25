@@ -7,7 +7,7 @@ import type {
 } from "@spy4x/server/webauthn"
 
 /**
- * A passkey made in software for the passkey tests (#222): a real ES256 key from Web Crypto, and
+ * A passkey made in software for the passkey tests: a real ES256 key from Web Crypto, and
  * the bytes a browser sends for `create()` and `get()`, so the API's checks run end to end. The
  * `user present` and `user verified` flags are always set; `backup eligible` and `backed up` are
  * set while {@link SoftPasskey.synced} is true, as by a synced passkey.
@@ -66,10 +66,16 @@ export class SoftPasskey {
     }
   }
 
-  /** Answers `navigator.credentials.get()` for `options`. */
-  async get(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponse> {
+  /**
+   * Answers `navigator.credentials.get()` for `options`, from `origin`: the page's by default, or
+   * another, as an Android app's WebView signs with the app's own (`android:apk-key-hash:…`).
+   */
+  async get(
+    options: PublicKeyCredentialRequestOptionsJSON,
+    origin = this.origin,
+  ): Promise<AuthenticationResponse> {
     const authData = await header(options.rpId!, this.#flags(), 0)
-    const clientDataJSON = clientData("webauthn.get", options.challenge, this.origin)
+    const clientDataJSON = clientData("webauthn.get", options.challenge, origin)
     const hash = new Uint8Array(
       await crypto.subtle.digest("SHA-256", decodeBase64Url(clientDataJSON)),
     )

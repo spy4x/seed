@@ -1,14 +1,12 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
-import type { Translator } from "@spy4x/platform/universal/i18n"
 import { type AttachmentItem, AttachmentList } from "@spy4x/preact-ui/attachment-list"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Field } from "@spy4x/preact-ui/field"
-import { useFormat } from "@spy4x/preact-ui/format"
 import { Input } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -18,14 +16,15 @@ import {
   ADMIN_GROUP_FILE_SEARCH_MAX_LENGTH,
   type AdminGroupDetail,
   type AdminGroupFile,
-  type AdminGroupFileFilter,
   adminGroupFilePath,
   type AdminGroupFiles,
 } from "@domain/groups"
 import { adminGroupPersonName } from "./admin-groups-list.tsx"
 import { ScreenForm } from "./progressive.tsx"
+import { useFormat } from "@spy4x/preact-ui/format"
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText } from "./i18n.ts"
-import type { AdminGroupDialog } from "./admin-groups-detail.tsx"
+import type { AdminGroupScreenProps } from "./admin-groups-detail.tsx"
 
 /** "37 of 100 files · 41 MB of 200 MB", or without "of" for a cap the plan does not set. */
 function filesUsage(
@@ -87,29 +86,15 @@ export function filesCount(
 /** The id of the Files tab's search field, where focus goes when the last file of a page leaves. */
 const FILE_SEARCH_ID = `admin-group-files-q`
 
-/** Props for the group detail screen's Files tab. */
-export interface AdminGroupFilesTabProps {
-  detail: AdminGroupDetail
-  deleted: boolean
-  files: AdminGroupFiles | null
-  filesError: string | null
-  fileFilter: AdminGroupFileFilter
-  onFileFilter: (filter: AdminGroupFileFilter) => void
-  onRetryFiles: () => void
-  onDownloadFile: (file: AdminGroupFile) => void
-  fileNotice: string | null
-  dialog: AdminGroupDialog | null
-  pending: boolean
-  onOpenDialog: (dialog: AdminGroupDialog) => void
-}
-
 /**
  * The group's files: a search by name, how many match, one page of rows with a thumbnail
  * or a file icon, the name and where the file sits, then the pages and the group's room. An image
  * opens in the lightbox and any other file downloads; each row's menu downloads or removes it. An
  * operator sees the names and the notes' titles so they can find the file a report names.
  */
-export function AdminGroupFilesTab(props: AdminGroupFilesTabProps): JSX.Element {
+export function Files(
+  props: AdminGroupScreenProps & { detail: AdminGroupDetail; deleted: boolean },
+): JSX.Element {
   const { files, filesError, fileFilter, detail, deleted, dialog, pending } = props
   const format = useFormat()
   const t = useAdminText()
@@ -280,7 +265,6 @@ export function AdminGroupFilesTab(props: AdminGroupFilesTabProps): JSX.Element 
           pageCount={Math.ceil(files.total / files.pageSize)}
           onChange={(next) => props.onFileFilter({ query: files.query, page: next })}
           label={t.t(`AdminGroup.filePages`)}
-          class="self-center"
         />
       )}
       {files && (

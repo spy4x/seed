@@ -115,6 +115,13 @@ const writer: ApiToken = {
 function tokensProps(calls: unknown[][], props: Partial<ApiTokensProps> = {}): ApiTokensProps {
   return {
     tokens: [writer, reader],
+    credentials: {
+      credentials: [],
+      error: null,
+      savedAt: null,
+      deletingId: null,
+      onDelete: () => {},
+    },
     canCreate: true,
     error: null,
     revoking: false,
@@ -145,7 +152,7 @@ describe("ApiTokens", () => {
 
     // The saved-copy notice is a status region too, always in the page, so pick the empty state's.
     const empty = [...document.querySelectorAll("[data-e2e=api-tokens] [role=status]")]
-      .find((region) => region.textContent?.includes("No API tokens"))
+      .find((region) => region.textContent?.includes("Nothing has access yet"))
     expect(empty?.closest(".pc-card")).not.toBeNull()
     expect(document.querySelectorAll(".border-dashed").length).toBe(0)
   })
@@ -154,7 +161,7 @@ describe("ApiTokens", () => {
     await mount(<ApiTokens {...tokensProps([])} />)
 
     expect(find("[data-e2e=api-tokens]").textContent).toContain(
-      "Changing or resetting your password revokes every token",
+      "Changing or resetting your password revokes every token and app",
     )
   })
 
@@ -207,13 +214,14 @@ describe("ApiTokens", () => {
     expect(document.querySelectorAll("dialog").length).toBe(0)
   })
 
-  it("shows an empty list with its one action, and no action without a group", async () => {
+  it("offers each action once in an empty list, and none without a group", async () => {
     await mount(<ApiTokens {...tokensProps([], { tokens: [] })} />)
-    expect(find("[data-e2e=api-tokens]").textContent).toContain("No API tokens")
-    expect(document.querySelectorAll("[data-e2e=api-token-create-open]").length).toBe(1)
+    expect(find("[data-e2e=api-tokens]").textContent).toContain("Nothing has access yet")
+    const actions = "[data-e2e=app-connect-open], [data-e2e=api-token-create-open]"
+    expect(document.querySelectorAll(actions).length).toBe(2)
 
     await mount(<ApiTokens {...tokensProps([], { tokens: [], canCreate: false })} />)
-    expect(document.querySelectorAll("[data-e2e=api-token-create-open]").length).toBe(0)
+    expect(document.querySelectorAll(actions).length).toBe(0)
   })
 
   it("disables every revoke while one is in flight, and shows a failure above the list", async () => {
@@ -236,10 +244,10 @@ describe("ApiTokens", () => {
     )
     const section = find("[data-e2e=api-tokens]").textContent
     expect(section).toContain("Can't reach the server.")
-    expect(section).not.toContain("Loading your tokens")
+    expect(section).not.toContain("Loading your tokens and apps")
 
     await mount(<ApiTokens {...tokensProps([], { tokens: null })} />)
-    expect(find("[data-e2e=api-tokens]").textContent).toContain("Loading your tokens")
+    expect(find("[data-e2e=api-tokens]").textContent).toContain("Loading your tokens and apps")
   })
 
   it("says when the list is a copy saved on this device, with the time it was saved", async () => {
@@ -248,7 +256,7 @@ describe("ApiTokens", () => {
 
     const notice = find("[data-e2e=api-tokens-saved-copy]")
     expect(notice.getAttribute("role")).toBe("status")
-    expect(notice.textContent).toContain("Saved copy of your API tokens")
+    expect(notice.textContent).toContain("Saved copy of your tokens and apps")
     // Worded in the machine's own zone, as the library does, so the test holds in every zone.
     const worded = formatTime(new Date(savedAt), { full: true })
     expect(notice.textContent).toContain(`saved on this device: ${worded}`)
@@ -300,7 +308,7 @@ describe("ProfileScreen API tokens", () => {
       />,
     )
 
-    expect(find("[data-e2e=settings-heading]").textContent).toBe("API tokens")
+    expect(find("[data-e2e=settings-heading]").textContent).toBe("API tokens and apps")
     expect(document.querySelector(`[data-e2e=api-token-${writer.id}]`)).not.toBeNull()
     expect(document.querySelector("[data-e2e=sessions]")).toBeNull()
   })

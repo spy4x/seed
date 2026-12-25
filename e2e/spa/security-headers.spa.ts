@@ -33,9 +33,13 @@ function expectSecurityHeaders(response: APIResponse) {
   // font-src and fonts fall back to default-src 'self'.
   expect(policy).not.toContain("font-src")
   // The origin of the container's SPA_ERROR_REPORT_DSN, and nothing else beyond the app itself.
-  expect(directives).toContain(`connect-src 'self' ${TRACKER}`)
-  // The app's own files and the two inline blocks of the built page, each by its hash.
-  expect(policy).toMatch(/(^|; )script-src 'self' 'sha256-[A-Za-z0-9+/]{43}='(;|$)/)
+  // With Umami disabled, nginx expands its origin to an empty string, leaving one space.
+  expect(directives).toContain(`connect-src 'self' ${TRACKER} `)
+  // The app's own files and the two inline blocks of the built page, each by its hash. The bot
+  // check is off here, so its nginx variable adds only a blank and no Cloudflare origin
+  // (docs/bot-check.md).
+  expect(policy).toMatch(/(^|; )script-src 'self' 'sha256-[A-Za-z0-9+/]{43}=' ?(;|$)/)
+  expect(policy).not.toContain("challenges.cloudflare.com")
   expect(policy).toMatch(
     /(^|; )style-src 'self' 'sha256-[A-Za-z0-9+/]{43}='(;|$)/,
   )
@@ -45,7 +49,17 @@ function expectSecurityHeaders(response: APIResponse) {
   expect(header(response, "referrer-policy")).toBe("no-referrer")
   expect(header(response, "x-frame-options")).toBe("DENY")
   expect(header(response, "strict-transport-security")).toBe("max-age=15552000; includeSubDomains")
+  // The app host stays out of search results.
+  expect(header(response, "x-robots-tag")).toBe("noindex, nofollow")
 }
+
+test("robots.txt lets crawlers read the noindex of every page but /try", async ({ request }) => {
+  const robots = await request.get("/robots.txt")
+  expect(robots.status()).toBe(200)
+  expectSecurityHeaders(robots)
+  const rules = (await robots.text()).split("\n").filter((line) => /^(dis)?allow:/i.test(line))
+  expect(rules).toEqual(["Disallow: /try"])
+})
 
 test("nginx sends the security headers with the page, a script, the worker, the settings and an error page", async ({ request }) => {
   const page = await request.get("/")

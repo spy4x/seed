@@ -61,6 +61,7 @@ function sharingOf(share: BlogShare): AdminBlogSharingResponse {
     },
     hasChannels: true,
     linkedinExpiresAt: null,
+    autoPostMissingKeys: {},
     rows: [row],
     visits: { setup: false, missing: [], readAt: null, stale: false },
   }

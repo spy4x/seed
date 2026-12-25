@@ -16,8 +16,6 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { Tabs } from "@spy4x/preact-ui/tabs"
-import { Rich } from "@spy4x/preact-ui/i18n"
-import type { Translator } from "@spy4x/platform/universal/i18n"
 import {
   ADMIN_JOB_SEARCH_MAX,
   ADMIN_JOB_STATE_FILTERS,
@@ -29,6 +27,10 @@ import {
   type AdminRepeatingJob,
 } from "@domain/identity"
 import { CatalogThumbnail } from "./admin-catalog.tsx"
+import { type Navigate, ScreenForm } from "./progressive.tsx"
+import { Rich } from "@spy4x/preact-ui/i18n"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { useAdminText } from "./i18n.ts"
 import {
   ADMIN_JOB_PATHS,
   AtClock,
@@ -36,19 +38,13 @@ import {
   jobName,
   JobStateBadge,
   jobWaits,
-  JobWhen,
   PhotoOf,
   useFocusAfterAction,
+  When,
 } from "./admin-job-parts.tsx"
-import { type Navigate, ScreenForm } from "./progressive.tsx"
-import { useAdminText } from "./i18n.ts"
-
-export { ADMIN_JOB_PATHS, JobStateBadge, jobWaits }
-export {
-  type AdminJobAction,
-  AdminJobScreen,
-  type AdminJobScreenProps,
-} from "./admin-job-detail.tsx"
+export { ADMIN_JOB_PATHS, JobStateBadge, jobWaits } from "./admin-job-parts.tsx"
+export { AdminJobScreen } from "./admin-job-detail.tsx"
+export type { AdminJobAction, AdminJobScreenProps } from "./admin-job-detail.tsx"
 
 /** Each state chip's word, alone and with its count once the list has loaded. */
 const CHIP_LABELS: Record<AdminJobStateFilter, { label: string; counted: string }> = {
@@ -75,7 +71,6 @@ function useLate(pending: boolean, ms = 300): boolean {
   return late
 }
 
-/** What the run's "When" says: its next run while it waits, else when it started or ended. */
 function WhenCell({ job }: { job: AdminJobRow }): JSX.Element {
   const t = useAdminText()
   const label = (text: string) => <span class="text-muted">{text}</span>
@@ -84,7 +79,7 @@ function WhenCell({ job }: { job: AdminJobRow }): JSX.Element {
       <span class="whitespace-nowrap text-sm">
         <Rich
           parts={t.parts(`AdminJobs.nextRunAt`)}
-          tags={{ label, when: () => <JobWhen at={job.dueAt} /> }}
+          tags={{ label, when: () => <When at={job.dueAt} /> }}
         />
       </span>
     )
@@ -94,13 +89,13 @@ function WhenCell({ job }: { job: AdminJobRow }): JSX.Element {
       <span class="whitespace-nowrap text-sm">
         <Rich
           parts={t.parts(`AdminJobs.startedAt`)}
-          tags={{ label, when: () => <JobWhen at={job.startedAt ?? job.dueAt} /> }}
+          tags={{ label, when: () => <When at={job.startedAt ?? job.dueAt} /> }}
         />
       </span>
     )
   }
   return job.finishedAt
-    ? <JobWhen class="whitespace-nowrap text-sm" at={job.finishedAt} />
+    ? <When class="whitespace-nowrap text-sm" at={job.finishedAt} />
     : <span class="text-sm text-muted">{t.t(`AdminJobs.notYet`)}</span>
 }
 
@@ -208,11 +203,6 @@ export interface AdminJobsScreenProps {
   navigate?: Navigate
 }
 
-/**
- * The Jobs page: every run of a background job, filtered by state and searched by name, and
- * the repeating jobs with their schedules. A run's name opens its page. Names, states, attempts,
- * error classes and times only: a job keeps no data and no error message.
- */
 export function AdminJobsScreen(props: AdminJobsScreenProps): JSX.Element {
   const failed = props.list?.counts.failed ?? 0
   const t = useAdminText()
@@ -464,7 +454,7 @@ function Repeating(props: AdminJobsScreenProps): JSX.Element {
               {job.lastFailed
                 ? <Badge text={t.t(`AdminJobs.failed`)} tone="danger" variant="outline" />
                 : <Badge text={t.t(`AdminJobs.done`)} tone="success" variant="outline" />}
-              <JobWhen at={job.lastRunAt} />
+              <When at={job.lastRunAt} />
             </span>
           )
           : <span class="text-sm text-muted">{t.t(`AdminJobs.notYet`)}</span>,
@@ -474,7 +464,7 @@ function Repeating(props: AdminJobsScreenProps): JSX.Element {
       header: t.t(`AdminJobs.nextRun`),
       render: (job) =>
         job.nextRunAt
-          ? <JobWhen class="whitespace-nowrap text-sm" at={job.nextRunAt} />
+          ? <When class="whitespace-nowrap text-sm" at={job.nextRunAt} />
           : <span class="text-sm text-muted">{t.t(`AdminJobs.noneWaiting`)}</span>,
     },
     {

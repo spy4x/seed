@@ -1,39 +1,41 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useState } from "preact/hooks"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
-import type { Translator } from "@spy4x/platform/universal/i18n"
-import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 import { Button } from "@spy4x/preact-ui/button"
 import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Field } from "@spy4x/preact-ui/field"
-import { useFormat } from "@spy4x/preact-ui/format"
-import { Rich } from "@spy4x/preact-ui/i18n"
 import { Input } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { RadioGroup } from "@spy4x/preact-ui/radio"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
-import type { Formatters } from "@spy4x/time/format"
 import {
   ADMIN_BILLING_NOTE_MAX_LENGTH,
   ADMIN_BILLING_SUPERVISOR_ACTIONS,
   ADMIN_BILLING_TIME_LENGTHS,
   type AdminBillingActionKind,
   adminBillingActionRefusal,
+  type AdminBillingCustomer,
   type AdminBillingDetail,
   type AdminBillingPayment,
   type AdminBillingTimeLength,
   billedPriceOf,
   BillingPeriod,
+  BillingStatus,
   noChargeUntil,
   planEndsIfCancelledAt,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import { billingDate, billingPlanName, money } from "./admin-billing-list.tsx"
+import { useFormat } from "@spy4x/preact-ui/format"
+import type { Formatters } from "@spy4x/time/format"
 import { ScreenForm } from "./progressive.tsx"
+import { Rich } from "@spy4x/preact-ui/i18n"
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText } from "./i18n.ts"
+import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 import type {
   AdminBillingCustomerScreenProps,
   AdminBillingDialogKind,
@@ -58,7 +60,6 @@ export function mayRun(role: UserRole, action: AdminBillingActionKind): boolean 
   return !ADMIN_BILLING_SUPERVISOR_ACTIONS.has(action) || role >= UserRole.SUPERVISOR
 }
 
-/** Formats a payment's amount in its currency. */
 export function paymentAmount(payment: Pick<AdminBillingPayment, "amount" | "currency">): string {
   return formatMoney(payment.amount, payment.currency)
 }
@@ -68,11 +69,6 @@ interface DialogCopy {
   submit: string
   busy: string
   danger: boolean
-}
-
-/** A group's name inside a sentence: the group's own words, isolated and never machine-translated. */
-function groupName(text: string): JSX.Element {
-  return <bdi translate={false}>{text}</bdi>
 }
 
 /**
@@ -109,20 +105,42 @@ function periodEndHelp(
   )
 }
 
-/** A radio option's name and the sentence under it. */
-function OptionLabel(
-  { title, help }: { title: string; help: ComponentChildren },
-): JSX.Element {
+/**
+ * What the handed-over notice says: who pays for the subscription while it lives, and who paid
+ * for it once it is cancelled. The previous owner reads "Name (email)", or the one the account has.
+ */
+export function handedOverNotice(
+  t: Translator<string>,
+  customer: AdminBillingCustomer,
+): ComponentChildren {
+  const live = customer.status !== BillingStatus.Canceled
+  const previous = customer.previousOwner
+  if (!previous) {
+    return t.t(
+      live
+        ? `AdminBillingCustomer.handedOverDeleted`
+        : `AdminBillingCustomer.handedOverCancelledDeleted`,
+    )
+  }
+  const owner = previous.name && previous.email
+    ? `${previous.name} (${previous.email})`
+    : previous.name || previous.email || t.t(`AdminGroups.noName`)
+  const key = live ? `AdminBillingCustomer.handedOver` : `AdminBillingCustomer.handedOverCancelled`
+  // A long address with no hyphen would run out of the notice on a phone.
   return (
-    <span class="flex flex-col gap-1">
-      <span class="font-medium">{title}</span>
-      <span class="text-sm text-muted">{help}</span>
+    <span class="wrap-anywhere">
+      <Isolated message={(owner) => t.t(key, { owner })} value={owner} />
     </span>
   )
 }
 
+/** A group's name inside a sentence: the group's own words, isolated and never machine-translated. */
+function groupName(text: string): JSX.Element {
+  return <bdi translate={false}>{text}</bdi>
+}
+
 /** The dialog of one action: what it does, its choice when it has one, the note and its button. */
-export function AdminBillingActionDialog(
+export function ActionDialog(
   props: AdminBillingCustomerScreenProps & {
     dialog: AdminBillingDialogKind
     detail: AdminBillingDetail
@@ -370,5 +388,17 @@ export function AdminBillingActionDialog(
         </Stack>
       </ScreenForm>
     </Modal>
+  )
+}
+
+/** A radio option's name and the sentence under it. */
+function OptionLabel(
+  { title, help }: { title: string; help: ComponentChildren },
+): JSX.Element {
+  return (
+    <span class="flex flex-col gap-1">
+      <span class="font-medium">{title}</span>
+      <span class="text-sm text-muted">{help}</span>
+    </span>
   )
 }

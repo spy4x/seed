@@ -1,8 +1,11 @@
 import type postgres from "postgres"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import {
   attemptFailureLine,
   ensureScheduledOutboxEvent,
+  type JobHandler,
   JobPublisher,
+  type OutboxAttemptFailure,
   type OutboxKindFilter,
   OutboxProcessor,
   PostgresOutboxRepository,
@@ -15,19 +18,28 @@ import type { StarterDataPlan } from "./starter-data.ts"
 import type { PasswordResetMailDeps } from "./password-reset-mail.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { JOB_RETRY } from "./job-failures.ts"
-import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
-import { type JobDefinition, type JobDeps, JOBS, SLOW_JOB_KINDS } from "./registry.ts"
+import { JOB_AGGREGATE, JOB_AGGREGATE_ID, jobTrace, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
+import type { EmailMessage, EmailTrace } from "@spy4x/email/message"
+import {
+  BULK_JOB_KINDS,
+  type JobDefinition,
+  type JobDeps,
+  JOBS,
+  SLOW_JOB_KINDS,
+} from "./registry.ts"
 import type { ServerFiles } from "../files/files.ts"
 import { NOTES_ON } from "../notes/setup.ts"
 
 /**
- * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the slow jobs, and every
- * other row, group changes included. Each lane runs one row at a time, so a batch of photos never
- * holds a sign-in code back. Together they claim every kind exactly once.
+ * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the image jobs, the bulk
+ * jobs, and every other row, group changes included. Each lane runs one row at a time, so a batch
+ * of photos or a newsletter send never holds a sign-in code back. Together they claim every kind
+ * exactly once.
  */
 export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
   { only: SLOW_JOB_KINDS },
-  { except: SLOW_JOB_KINDS },
+  { only: BULK_JOB_KINDS },
+  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS] },
 ]
 
 /**
@@ -47,8 +59,10 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  * `graceDays` and `trialRequiresCard` make true. `sampleData` adds to a new account's starter data
  * (`StarterDataPlan`).
  *
- * A row that fails is retried by {@link JOB_RETRY}; every failed attempt is logged through
- * `mail.log` with the row's kind and the error's name, and the last one as abandoned. A row that
+ * A row that fails is retried by {@link JOB_RETRY}; every failed attempt is logged through `log`
+ * with the row's kind and the error's name, and the last one as abandoned. Every line of a run,
+ * that one and the job's own (`JobDeps.log`), carries the row's `jobId`, its `kind` and the
+ * `requestId` of the request that queued it (`log` is the worker's base logger). A row that
  * is given up is closed, so the cleanup removes it a week later with the other processed rows. A
  * cleanup step that throws stops no other step, and a cleanup that is given up still writes the
  * next night's run.
@@ -59,7 +73,8 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  * `jobs` is {@link JOBS} unless a test passes its own list. `files` is where the data export jobs
  * keep the person's file; without it they fail and are retried (docs/data-export.md). With
  * `telegram`, a notification also goes to the person's linked Telegram chat; without it,
- * those jobs send nothing. `imageScratch` is where image processing writes its files;
+ * those jobs send nothing. With `push`, a notification written with `{ push: true }` goes to every
+ * device of its person; without it, those jobs send nothing. `imageScratch` is where image processing writes its files;
  * without it, those jobs fail and are retried. With `indexNow`, the `blog.indexnow` job tells
  * IndexNow that a post's addresses changed, and the `catalog.indexnow` job those of an item, named
  * as `catalogPages` says; without it, those jobs send nothing. With
@@ -93,11 +108,15 @@ export function createOutboxProcessor(
   autoPost: JobDeps["autoPost"] = undefined,
   catalogPages: JobDeps["catalogPages"] = undefined,
   notes: JobDeps["notes"] = NOTES_ON,
+  push: JobDeps["push"] = null,
   lane?: OutboxKindFilter,
+  log: Logger = createLogger({ fields: { service: `worker` } }),
+  videoSenders: JobDeps["videoSenders"] = undefined,
 ): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
   const deps: JobDeps = {
     sql,
+    log,
     mail,
     provider,
     subscribers,
@@ -106,6 +125,7 @@ export function createOutboxProcessor(
     sampleData,
     files,
     telegram,
+    push,
     imageScratch,
     indexNow,
     crosspost,
@@ -113,6 +133,7 @@ export function createOutboxProcessor(
     autoPost,
     catalogPages,
     notes,
+    videoSenders,
     fetch: fetcher,
   }
   const kinds = jobs.map((job) => job.kind)
@@ -123,17 +144,75 @@ export function createOutboxProcessor(
     new PostgresOutboxRepository(sql, { kinds: lane }),
     new JobPublisher({
       aggregateType: JOB_AGGREGATE,
-      handlers: Object.fromEntries(jobs.map((job) => [job.kind, job.handler(deps)])),
+      handlers: Object.fromEntries(
+        jobs.map((job) => [job.kind, tracedJob(job, deps)]),
+      ),
       fallback: provider ? new SeatSyncPublisher(sql, notifier) : notifier,
     }),
     {
       repeatEveryMs,
       repeatCron,
       repeatAfterGiveUp: true,
-      onAttemptFailed: (failure) => mail.log(attemptFailureLine(failure)),
+      onAttemptFailed: (failure) => logAttemptFailure(sql, log, failure),
       ...JOB_RETRY,
     },
   )
+}
+
+/** The fields of a run's log lines: its row, and the request that queued it when one did. */
+function jobFields(event: { id: string; eventKind: string }, trace?: EmailTrace) {
+  return { requestId: trace?.requestId, jobId: event.id, kind: event.eventKind }
+}
+
+/**
+ * Turns a logger into the line logger the job functions take: a line starting `error: ` is logged
+ * as an error, `warn: ` or `warning: ` as a warning, any other line as info, each without its
+ * prefix (Seed's convention for a plain text line's level).
+ */
+function lineLogger(log: Logger): (line: string) => void {
+  return (line) => {
+    const [, level, rest] = line.match(/^(error|warn|warning): (.*)$/s) ?? []
+    if (level === `error`) log.error(rest)
+    else if (level) log.warn(rest)
+    else log.info(line)
+  }
+}
+
+/**
+ * A job's handler, built for each run with the run's logger (`JobDeps.log`), which carries the id
+ * of the request that queued the run (`enqueueJob`), the row's id and its kind. The run's
+ * `mail.log` lines go through that logger too (`lineLogger`), for every job. A mail job also gets
+ * a sender that stamps every mail with that request's trace. A run no request queued logs without
+ * a `requestId` and sends without a trace, and the SMTP sender makes a request id of its own.
+ */
+function tracedJob(job: JobDefinition, deps: JobDeps): JobHandler {
+  const { sender } = deps.mail
+  return async (event) => {
+    const trace = await jobTrace(deps.sql, event.id)
+    const log = deps.log.child(jobFields(event, trace))
+    const run: JobDeps = { ...deps, log, mail: { ...deps.mail, log: lineLogger(log) } }
+    if (job.sendsMail) {
+      const traced = sender &&
+        { send: (message: EmailMessage) => sender.send({ ...message, trace }) }
+      run.mail = { ...run.mail, sender: traced }
+    }
+    await job.handler(run)(event)
+  }
+}
+
+/**
+ * Logs one failed attempt of a row (`attemptFailureLine`'s text, never the error's message) through
+ * the worker's logger as a warning, or an error for the last attempt, with the row's `jobId`,
+ * `kind` and the `requestId` that queued it. A row whose trace cannot be read logs without one.
+ */
+async function logAttemptFailure(
+  sql: postgres.Sql,
+  log: Logger,
+  failure: OutboxAttemptFailure,
+): Promise<void> {
+  const trace = await jobTrace(sql, failure.event.id).catch(() => undefined)
+  const line = attemptFailureLine(failure).replace(/^(warn|error): /, ``)
+  log.child(jobFields(failure.event, trace))[failure.lastAttempt ? `error` : `warn`](line)
 }
 
 /** The repeating jobs' schedules, split the way the processor takes them. */

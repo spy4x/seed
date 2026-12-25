@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600"
+  height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="paper" x2=".4" y2="1">
+      <stop stop-color="#efedf3" />
+      <stop offset="1" stop-color="#dbd6e3" />
+    </linearGradient>
+    <linearGradient id="clay">
+      <stop stop-color="#e4dfdb" />
+      <stop offset=".18" stop-color="#faf7ef" />
+      <stop offset=".42" stop-color="#f4f0ea" />
+      <stop offset=".72" stop-color="#d9d3d1" />
+      <stop offset=".94" stop-color="#b9b2b7" />
+      <stop offset="1" stop-color="#c9c2c4" />
+    </linearGradient>
+    <linearGradient id="inside">
+      <stop stop-color="#898088" />
+      <stop offset=".6" stop-color="#b7aeb1" />
+      <stop offset="1" stop-color="#e6dfd9" />
+    </linearGradient>
+    <linearGradient id="violet" x2=".85" y2=".6">
+      <stop stop-color="#49116e" />
+      <stop offset=".56" stop-color="#59168B" />
+      <stop offset="1" stop-color="#8042ac" />
+    </linearGradient>
+    <linearGradient id="silk" x2=".3" y2="1">
+      <stop stop-color="#bc93de" />
+      <stop offset=".55" stop-color="#965dbe" />
+      <stop offset="1" stop-color="#71339f" />
+    </linearGradient>
+    <linearGradient id="light" x2=".8" y2=".45">
+      <stop stop-color="#995ec4" />
+      <stop offset="1" stop-color="#ceb1e6" />
+    </linearGradient>
+    <filter id="blur" x="-60%" y="-100%" width="220%" height="300%">
+      <feGaussianBlur stdDeviation="13" />
+    </filter>
+    <g id="pot">
+      <ellipse cx="58" cy="169" rx="177" ry="46" fill="#54405f" opacity=".15" filter="url(#blur)" />
+      <ellipse cx="5" cy="173" rx="113" ry="35" fill="#392444" opacity=".26" filter="url(#blur)" />
+      <ellipse cy="171" rx="105" ry="32" fill="#574959" opacity=".21" />
+      <path fill="url(#clay)" d="M-140 5H140L110 163C104 208-104 208-110 163Z" />
+      <path fill="none" stroke="#807580" stroke-width="2.5" opacity=".16"
+        d="M-124 48l21 112M-108 56l18 116M-87 63l14 116M-62 68l10 116M-35 71l6 116M-6 72l1 116M23 72l-4 116M51 69l-9 116M77 65L64 181M100 59L83 175M119 51L99 165M133 41l-22 111" />
+      <path fill="#58495f" opacity=".15" d="M-139 12H139L134 42C89 83-105 75-135 34Z" />
+      <path fill="url(#clay)" d="M-149-3H149V16C149 75-149 75-149 16Z" />
+      <ellipse cy="-3" rx="149" ry="45" fill="#fcf9f3" />
+      <ellipse cy="-3" rx="135" ry="37" fill="url(#inside)" />
+      <path fill="#453b47" d="M-131 6C-100-30 100-30 131 6C117 21 65 34 0 34S-117 21-131 6Z" />
+      <g fill="#716471">
+        <ellipse cx="-86" cy="4" rx="10" ry="4" />
+        <ellipse cx="-51" cy="-7" rx="5" ry="2.5" />
+        <ellipse cx="42" cy="17" rx="8" ry="3.5" />
+        <ellipse cx="69" cy="-3" rx="6" ry="3" />
+        <ellipse cx="96" cy="9" rx="4" ry="2" />
+        <ellipse cx="-24" cy="22" rx="4" ry="2" />
+      </g>
+      <path fill="#a492a2" d="M-68 16q4-8 13-2l-4 4Zm92-25 6-4 7 5-8 2Z" />
+      <ellipse cx="11" cy="6" rx="38" ry="8" fill="#302738" />
+    </g>
+    <g id="leaf">
+      <path fill="url(#violet)" d="M0 0C7-97 125-112 240-45C166-37 97 91 0 0Z" />
+      <path fill="url(#silk)" d="M0 0C7-97 125-112 240-45C151-65 77-34 0 0Z" />
+      <path fill="#e3c7f5" opacity=".38"
+        d="M0 0Q32-24 61-65Q41-28 25-15Q54-27 72-32Q95-52 111-79Q102-56 81-35L120-45Q143-61 150-72L130-47Q185-60 240-45C147-62 73-29 0 0Z" />
+      <path fill="#39124e" opacity=".3"
+        d="M32-12Q63 7 92 14Q61 11 28-10ZM81-32Q107-17 137-12Q113-11 75-30ZM129-45Q154-34 180-33Q156-30 123-44Z" />
+    </g>
+    <g id="bud">
+      <path fill="url(#silk)" d="M0 0C10-69 55-91 180-60C133-40 78 55 0 0Z" />
+      <path fill="url(#light)" d="M0 0C10-69 55-91 180-60Q88-61 0 0Z" />
+      <path fill="#efdafa" opacity=".6"
+        d="M0 0Q42-35 82-44L105-67L89-46Q145-64 180-60Q89-58 0 0Z" />
+    </g>
+    <g id="drop">
+      <path d="M-22 0C-10-4-5-14 6-14A14 14 0 1 1 6 14C-5 14-10 4-22 0Z" fill="url(#violet)"
+        stroke="#e6e1ed" stroke-width="3" />
+      <path d="M-4-5Q5-14 12-6Q6-8-4-5" fill="#d6b2ec" />
+    </g>
+  </defs>
+  <path fill="url(#paper)" d="M0 0H1600V900H0Z" />
+  <g transform="translate(148 99) scale(.78)">
+    <use xlink:href="#pot" transform="translate(677 492)" />
+    <use xlink:href="#pot" transform="translate(1170 619) scale(.63)" />
+    <g fill="none" stroke-linecap="round">
+      <path stroke="#421458" stroke-width="15" d="M677 498C692 390 631 313 686 211" />
+      <path stroke="#9563b4" stroke-width="4" d="M673 497C688 390 628 312 681 211" />
+      <path stroke="#59168B" stroke-width="9"
+        d="M665 319Q643 258 577 241M670 355Q692 286 769 273M676 399Q617 331 535 348M680 444Q733 363 807 384M677 477Q653 414 595 418" />
+      <path stroke="#4b1968" stroke-width="9" d="M1170 623Q1150 527 1198 464" />
+      <path stroke="#59168B" stroke-width="6"
+        d="M1164 562Q1148 510 1109 501M1165 587Q1197 540 1233 543" />
+    </g>
+    <use xlink:href="#bud" transform="translate(675 241) rotate(-29) scale(.93)" />
+    <use xlink:href="#leaf" transform="translate(606 254) scale(-.91 .94) rotate(-10)" />
+    <use xlink:href="#leaf" transform="translate(742 285) rotate(-3) scale(1.03 .96)" />
+    <use xlink:href="#leaf" transform="translate(571 346) scale(-1.03 1.1) rotate(18)" />
+    <use xlink:href="#bud" transform="translate(671 364) scale(-.45 .59) rotate(-29)" />
+    <use xlink:href="#leaf" transform="translate(773 381) rotate(26) scale(.85 .92)" />
+    <use xlink:href="#leaf" transform="translate(617 419) scale(-.79 .84) rotate(35)" />
+    <use xlink:href="#bud" transform="translate(1181 495) rotate(-20) scale(.55)" />
+    <use xlink:href="#leaf" transform="translate(1129 510) scale(-.55 .63) rotate(9)" />
+    <use xlink:href="#leaf" transform="translate(1213 548) rotate(4) scale(.54 .61)" />
+    <path d="M679 472C814 422 836 639 982 585S1110 547 1167 604" fill="none" stroke="#71399a"
+      stroke-width="4" />
+    <use xlink:href="#drop" transform="translate(826 530) rotate(44)" />
+    <use xlink:href="#drop" transform="translate(907 589) rotate(16)" />
+    <use xlink:href="#drop" transform="translate(1040 564) rotate(-20)" />
+  </g>
+</svg>

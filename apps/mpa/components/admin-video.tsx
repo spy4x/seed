@@ -20,7 +20,7 @@ export function AdminVideoPlayer(): JSX.Element {
         controls
         preload="none"
         playsInline
-        poster={ADMIN_VIDEO.poster}
+        poster={ADMIN_VIDEO.playerPoster}
         width={ADMIN_VIDEO.width}
         height={ADMIN_VIDEO.height}
         class="block h-auto w-full bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-400"

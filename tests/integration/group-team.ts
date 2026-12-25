@@ -1,5 +1,6 @@
 /// <reference lib="deno.ns" />
 import postgres from "postgres"
+import { BILLING_EVENTS } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import {
   type GroupAccessLoss,
@@ -10,6 +11,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type { UserRole } from "@domain/identity"
 
 /**
  * What the group integration tests share: a database of their own built from schema.sql, users, a
@@ -23,22 +25,27 @@ export interface IdRow extends postgres.Row {
 /**
  * Runs `body` against a database of its own, built from schema.sql and dropped afterwards. A
  * database, not a schema: NOTIFY reaches every listener of the database, and CI runs the test
- * files side by side, so a listener in a shared database hears the other files' changes.
+ * files side by side, so a listener in a shared database hears the other files' changes. `queries`
+ * holds every query the client has sent.
  */
-export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+export async function withSchema(
+  body: (sql: postgres.Sql, queries: string[]) => Promise<void>,
+): Promise<void> {
+  const queries: string[] = []
   const connection = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...connection, max: 1, onnotice: () => {} })
   const database = `lifecycle_test_${uuidV7().replaceAll("-", "")}`
-  await createTestDatabase(admin, database, "schema.sql")
   const sql = postgres({
     ...connection,
     database,
     max: 10,
     transform: postgres.camel,
+    debug: (_connection, query) => queries.push(query),
     onnotice: () => {},
   })
   try {
-    await body(sql)
+    await createTestDatabase(admin, database, "schema.sql")
+    await body(sql, queries)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, database)
@@ -87,6 +94,25 @@ export async function revision(sql: postgres.Sql, groupId: string): Promise<stri
   return (await sql<{ revision: string }[]>`
     SELECT authorization_revision::text AS revision FROM groups WHERE id = ${groupId}
   `)[0].revision
+}
+
+/**
+ * The group's next change sequence and the actor of each "plan changed" outbox row about it, oldest
+ * first: what an open tab of the group sees move when its plan changes.
+ */
+export async function planStamps(
+  sql: postgres.Sql,
+  groupId: string,
+): Promise<{ sequence: number; actors: number[] }> {
+  const [group] = await sql<{ sequence: string }[]>`
+    SELECT next_change_sequence::text AS sequence FROM groups WHERE id = ${groupId}
+  `
+  const rows = await sql<{ actorUserId: number }[]>`
+    SELECT actor_user_id FROM outbox_events
+    WHERE aggregate_id = ${groupId} AND event_kind = ${BILLING_EVENTS.planChanged}
+    ORDER BY id
+  `
+  return { sequence: Number(group.sequence), actors: rows.map((row) => row.actorUserId) }
 }
 
 /**
@@ -160,4 +186,27 @@ export async function runBlockedOnLock<T>(
     holder.release()
   }
   return await Promise.all(started)
+}
+
+/** A user with the operator-area role `role`. */
+export async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
+  const id = await insertUser(sql)
+  await sql`UPDATE users SET role = ${role} WHERE id = ${id}`
+  return id
+}
+
+/** The audit rows of kind `kind` in `groupId`, oldest first. */
+export async function auditRows(sql: postgres.Sql, groupId: string, kind: string) {
+  return await sql<
+    {
+      actorUserId: number
+      targetUserId: number | null
+      entityId: string | null
+      details: Record<string, unknown>
+    }[]
+  >`
+    SELECT actor_user_id, target_user_id, entity_id, details FROM audit_events
+    WHERE group_id = ${groupId} AND event_kind = ${kind}
+    ORDER BY id
+  `
 }

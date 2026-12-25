@@ -10,7 +10,8 @@ import {
   AdminJobState,
   UserRole,
 } from "@domain/identity"
-import { JOB_AGGREGATE, JOB_AGGREGATE_ID } from "@server/jobs/jobs.ts"
+import { JOB_AGGREGATE, JOB_AGGREGATE_ID, OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
+import { JOBS } from "@server/jobs/registry.ts"
 import { readJob, readJobPhotos } from "@server/jobs/admin-jobs.ts"
 import { PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
 import { catalogPhotoObjectKey } from "@domain/catalog"
@@ -23,11 +24,11 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's Jobs module (#394) against a real Postgres with every migration applied: the
+ * The operator area's Jobs module against a real Postgres with every migration applied: the
  * state each row reads as, the list's counts and search, and run again, run now and cancel with
  * their guards and audit rows.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -283,31 +284,35 @@ Deno.test("jobs: the nightly cleanup run now, or cancelled and restarted, waits 
     const mail = { store: createPostgresAuthStore(sql), sender: null, brand: { webAppUrl: `` } }
     const processor = createOutboxProcessor(sql, { ...mail, log: () => {} })
     const waiting = () =>
-      sql<{ id: string; at3: boolean; ahead: boolean }[]>`
-        SELECT id, to_char(available_at AT TIME ZONE 'UTC', 'HH24:MI') = '03:00' AS at3,
+      sql<{ id: string; kind: string; at3: boolean; ahead: boolean }[]>`
+        SELECT id, event_kind AS kind,
+          to_char(available_at AT TIME ZONE 'UTC', 'HH24:MI') = '03:00' AS at3,
           available_at > now() AS ahead
-        FROM outbox_events WHERE event_kind = 'outbox.cleanup' AND processed_at IS NULL
+        FROM outbox_events WHERE processed_at IS NULL
       `
-    await startRepeatingJobs(sql)
-    expect(await waiting()).toEqual([{ id: expect.any(String), at3: true, ahead: true }])
+    const cleanup = { id: expect.any(String), kind: "outbox.cleanup", at3: true, ahead: true }
+    // Only the cleanup: another job falling due mid-test would change the drain counts.
+    const jobs = JOBS.filter((job) => job.kind === OUTBOX_CLEANUP_JOB)
+    await startRepeatingJobs(sql, new Date(), jobs)
+    expect(await waiting()).toEqual([cleanup])
 
     await db.begin((tx) => tx.adminJobs.runRepeatingNow("outbox.cleanup", op, null))
     expect(await processor.drainOnce()).toEqual({ claimed: 1, published: 1, failed: 0 })
-    const [next] = await waiting()
-    expect(next).toEqual({ id: expect.any(String), at3: true, ahead: true })
+    const next = await waiting()
+    expect(next).toEqual([cleanup])
 
     // Cancelled before it ran, the chain starts again at the worker's next start.
-    expect(await db.begin((tx) => tx.adminJobs.cancel(next.id, op, null)))
+    expect(await db.begin((tx) => tx.adminJobs.cancel(next[0].id, op, null)))
       .toBe(AdminJobActionOutcome.Done)
-    await startRepeatingJobs(sql)
-    const [restarted] = await waiting()
-    expect(restarted).toEqual({ id: expect.any(String), at3: true, ahead: true })
+    await startRepeatingJobs(sql, new Date(), jobs)
+    const restarted = await waiting()
+    expect(restarted).toEqual([cleanup])
 
     // Run now from the run's own page does the same.
-    expect(await db.begin((tx) => tx.adminJobs.runNow(restarted.id, op, null)))
+    expect(await db.begin((tx) => tx.adminJobs.runNow(restarted[0].id, op, null)))
       .toBe(AdminJobActionOutcome.Done)
     expect(await processor.drainOnce()).toEqual({ claimed: 1, published: 1, failed: 0 })
-    expect(await waiting()).toEqual([{ id: expect.any(String), at3: true, ahead: true }])
+    expect(await waiting()).toEqual([cleanup])
   })
 })
 
@@ -441,11 +446,13 @@ Deno.test("jobs: an image job's photo names its item in the catalog's default la
     }, actor)
     const [waiting, shown] = [uuidV7(), uuidV7()]
     for (const id of [waiting, shown]) {
-      await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id), actor)
+      await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id, id), actor)
     }
     await sql`
       INSERT INTO image_variants (object_key, image_id, content_type, width, height)
-      VALUES (${`${catalogPhotoObjectKey(shown)}/480.webp`}, ${shown}, 'image/webp', 480, 640)
+      VALUES (${`${
+      catalogPhotoObjectKey(shown, shown)
+    }/480.webp`}, ${shown}, 'image/webp', 480, 640)
     `
     // An image that is no catalog photo, such as a profile picture's.
     const picture = uuidV7()

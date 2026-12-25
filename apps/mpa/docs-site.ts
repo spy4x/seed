@@ -4,9 +4,9 @@ import { readingMinutes } from "@spy4x/platform/universal/text"
 import { API_DOCS_PATH } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import { CHANGELOG } from "./changelog.ts"
-import { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS } from "./docs-list.ts"
+import { DOCS_INDEX, PUBLISHED_DOCS } from "./docs-list.ts"
 
-export { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS }
+export { DOCS_INDEX, PUBLISHED_DOCS }
 
 /** The docs' index. */
 export const DOCS_PATH = `/docs`
@@ -50,12 +50,6 @@ export interface SiteDoc {
   updated?: string
 }
 
-/** A guide's pointer to its copy on the website, the line under its heading. */
-export function pointerLine(slug: string): string {
-  const url = `${DOCS_SITE_ORIGIN}${DOCS_PATH}/${slug}`
-  return `> Also on the website: [${url.replace(`https://`, ``)}](${url}).`
-}
-
 /** Every published guide, in reading order. */
 export const PUBLISHED_GUIDES: readonly PublishedDoc[] = PUBLISHED_DOCS.flatMap(({ docs }) => docs)
 
@@ -80,7 +74,7 @@ const EXTERNAL_MARK =
  * `html` with each link of the published guide `self` pointed at its place on the website. A
  * relative link resolves against the folder of `self`'s file (`docs/` without `self`); a link to
  * a file of `groups` goes to `localize("/docs/<slug>")`, the API reference to its page while
- * `apiDocs` is on (the notes are, `State.notes`), an anchor in the page stays, and any other file
+ * `apiDocs` is on (`apiDocsOn`), an anchor in the page stays, and any other file
  * of the repository goes to that file on GitHub at `main`, marked as leaving the site. Links to
  * other sites are left alone.
  */
@@ -102,7 +96,7 @@ export function rewriteDocLinks(
       }
       if (ELSEWHERE.test(href)) return link
       const target = new URL(href.replaceAll(`&amp;`, `&`), base)
-      const path = decodeURIComponent(target.pathname).slice(1)
+      const path = decode(target.pathname).slice(1)
       const doc = guides.find(({ file }) => file === path)
       if (doc !== undefined) {
         const hash = siteAnchor(doc, target.hash)
@@ -118,12 +112,24 @@ export function rewriteDocLinks(
   )
 }
 
+/** `text` with its `%` escapes decoded, or as written when one is malformed (a stray `%`). */
+function decode(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
 /** A heading's anchor as GitHub writes it: lower case, punctuation dropped, spaces as hyphens. */
 function githubAnchor(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, ``).replace(/\s/g, `-`)
 }
 
-/** A guide's Markdown without its `#` heading and its pointer line, which the page draws itself. */
+/**
+ * A guide's Markdown without its `#` heading, which the page draws itself, and without a
+ * `> Also on the website:` line, which a product's own guide may carry to point at its own site.
+ */
 function docBody(source: string): string {
   return source.replace(/^# .*\n/m, ``).replace(/^> Also on the website: .*\n/m, ``)
 }
@@ -136,7 +142,7 @@ const HEADINGS = new Map<string, MarkdownHeading[]>()
  * anchor that names no id here but matches a heading the GitHub way becomes that heading's id.
  */
 function siteAnchor(doc: PublishedDoc, hash: string): string {
-  const anchor = decodeURIComponent(hash.slice(1))
+  const anchor = decode(hash.slice(1))
   if (anchor === ``) return hash
   let headings = HEADINGS.get(doc.file)
   if (!headings) HEADINGS.set(doc.file, headings = renderMarkdown(docBody(doc.text)).headings)
@@ -163,15 +169,16 @@ const CACHE = new Map<string, SiteDoc>()
 /**
  * The published guide `slug`, rendered for the page in the language `localize` writes addresses
  * in, or `undefined` for any other name: an internal doc answers 404 like an unknown one. With
- * `notes` off, a link to the API reference goes to its file on GitHub, as the site has no page.
+ * `apiDocs` off (`apiDocsOn`), a link to the API reference goes to its file on GitHub, as the site
+ * has no page.
  */
 export function readDoc(
   slug: string,
   localize: (path: string) => string,
-  notes = true,
+  apiDocs = true,
 ): SiteDoc | undefined {
   if (!isPublishedDoc(slug)) return undefined
-  const key = `${localize(``)}:${slug}:${notes}`
+  const key = `${localize(``)}:${slug}:${apiDocs}`
   const cached = CACHE.get(key)
   if (cached) return cached
   const group = PUBLISHED_DOCS.find((entry) => entry.docs.some((doc) => doc.slug === slug))!
@@ -185,7 +192,7 @@ export function readDoc(
     group: group.title,
     summary,
     description: firstSentence(body) ?? `${title}: how it works in Seed, and how to set it up.`,
-    html: rewriteDocLinks(html, localize, slug, PUBLISHED_DOCS, notes),
+    html: rewriteDocLinks(html, localize, slug, PUBLISHED_DOCS, apiDocs),
     headings,
     minutes: readingMinutes(body),
     source: file,

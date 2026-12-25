@@ -10,11 +10,11 @@ FROM docker.io/denoland/deno:alpine-2.9.7@sha256:8ce780168429c4bf5962652e6cbea3f
 WORKDIR /app
 COPY . .
 # A failed install is retried twice, and --frozen still fails the build when deno.lock does not
-# match deno.jsonc.
-RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+# match deno.jsonc. Each download attempt stops after five minutes.
+RUN timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
 # The bundler downloads esbuild on first use. deno.lock does not list it, so the install cannot
 # fetch it: this step does, with three attempts, so one dropped download does not fail the build.
-RUN deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; }
+RUN timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; }
 # The build id comes from a hash of the sources, as in apps/mpa/dockerfile.prod.
 RUN CI_COMMIT_SHA="$(find apps libs docs deno.jsonc deno.lock -name node_modules -prune -o -type f \
       -exec sha1sum {} + | sort | sha1sum | cut -d' ' -f1)" deno task mpa:build && \
@@ -23,7 +23,7 @@ RUN CI_COMMIT_SHA="$(find apps libs docs deno.jsonc deno.lock -name node_modules
 FROM docker.io/library/node:26.13.0-alpine@sha256:c6ad9e9c1d80f6eb607c26b4b0a132ff7a2344fad1c78ea3baa2a7d4c8de6d94
 WORKDIR /app
 COPY --from=build --chown=1000:1000 /app/apps/mpa/dist ./apps/mpa/dist
-# Read at run time (routes/video/[file].ts, seed-post-files.ts), from the same places as in the
+# Read at run time (video-files.ts, seed-post-files.ts), from the same places as in the
 # repository.
 COPY --from=build --chown=1000:1000 /app/apps/mpa/media/video ./apps/mpa/media/video
 COPY --from=build --chown=1000:1000 /app/media/demo ./media/demo

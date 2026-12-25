@@ -152,7 +152,9 @@ describe("SignUpCodeScreen", () => {
     expect(focused()).toBe("mailed-code-step-code")
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, "wrong-00".length])
     const described = field.getAttribute("aria-describedby")!
-    expect(document.getElementById(described)?.textContent).toBe(refused)
+    // The field is described by its hint too.
+    const texts = described.split(" ").map((id) => document.getElementById(id)?.textContent)
+    expect(texts).toContain(refused)
   })
 
   it("takes no second code while one is being checked", async () => {
@@ -184,7 +186,9 @@ describe("SignUpCodeScreen", () => {
 
     const field = find<HTMLInputElement>("[data-e2e=mailed-code-step-code]")
     const described = field.getAttribute("aria-describedby")!
-    expect(document.getElementById(described)?.textContent).toBe("Too many codes. Wait a bit.")
+    // The field is described by its hint too.
+    const texts = described.split(" ").map((id) => document.getElementById(id)?.textContent)
+    expect(texts).toContain("Too many codes. Wait a bit.")
   })
 
   it("goes back to another address on the app's call", async () => {
@@ -198,17 +202,44 @@ describe("SignUpCodeScreen", () => {
 
   it("hands an account with a password over to sign-in, with the reset page beside it", async () => {
     const heard: string[] = []
-    await mount(<SignUpCodeScreen {...props(heard, { exists: PASSWORD_ACCOUNT })} />)
+    await mount(
+      <SignUpCodeScreen {...props(heard, { exists: PASSWORD_ACCOUNT, next: "/notes" })} />,
+    )
 
     expect(find("h1").textContent).toBe("You already have an account")
     expect(find("[data-e2e=sign-up-exists]").textContent)
       .toContain("ada@example.com already has an account here. Nothing new was created.")
     expect(focused()).toBe("sign-up-exists-sign-in")
     expect(find("[data-e2e=sign-up-exists-sign-in]").textContent).toBe("Sign in instead")
+    const forgot = find("[data-e2e=sign-up-exists-forgot]")
+    expect(forgot.tagName).toBe("A")
+    expect(forgot.getAttribute("href")).toBe("/forgot-password?next=%2Fnotes")
     await click("[data-e2e=sign-up-exists-sign-in]")
     await click("[data-e2e=sign-up-exists-forgot]")
 
     expect(heard).toEqual(["sign in", "forgot"])
+  })
+
+  it("keeps the reset link the browser's on a modified click", async () => {
+    const heard: string[] = []
+    await mount(<SignUpCodeScreen {...props(heard, { exists: PASSWORD_ACCOUNT })} />)
+
+    const plain = new window.MouseEvent("click", { bubbles: true, cancelable: true })
+    const modified = new window.MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+    })
+    await act(() => {
+      find("[data-e2e=sign-up-exists-forgot]").dispatchEvent(plain as unknown as Event)
+    })
+    expect(plain.defaultPrevented).toBe(true)
+    await act(() => {
+      find("[data-e2e=sign-up-exists-forgot]").dispatchEvent(modified as unknown as Event)
+    })
+
+    expect(modified.defaultPrevented).toBe(false)
+    expect(heard).toEqual(["forgot"])
   })
 
   it("hands an account with no password over to its provider, the first linked first", async () => {
@@ -231,6 +262,27 @@ describe("SignUpCodeScreen", () => {
     expect(focused()).toBe("sign-up-exists-google")
     expect(document.querySelector("[data-e2e=sign-up-exists-sign-in]")).toBe(null)
     expect(document.querySelector("[data-e2e=sign-up-exists-forgot]")).toBe(null)
+  })
+
+  it("hands the provider click to the app instead of following the link, when the app asks", async () => {
+    const heard: string[] = []
+    await mount(
+      <SignUpCodeScreen
+        {...props(heard, {
+          exists: { ...PASSWORD_ACCOUNT, password: false, providers: ["github"] },
+          next: "/notes",
+          onProviderStart: (provider) => void heard.push(`start ${provider}`),
+        })}
+      />,
+    )
+
+    const link = find<HTMLAnchorElement>("[data-e2e=sign-up-exists-github]")
+    const event = new window.MouseEvent("click", { bubbles: true, cancelable: true })
+    await act(() => void link.dispatchEvent(event as unknown as Event))
+
+    expect(heard).toEqual(["start github"])
+    expect(event.defaultPrevented).toBe(true)
+    expect(link.getAttribute("href")).toBe("/api/auth/github/start?next=%2Fnotes")
   })
 
   it("says the sign-up expired when none waits, and starts again from the form", async () => {

@@ -13,25 +13,30 @@ import {
   assignableRoles,
   canDelete,
   canManageMember,
-  canMutateNotes,
   canRead,
   canRename,
   canTransfer,
+  canWrite,
+  CHANGES_WINDOW_MAX,
   GROUP_EMOJI_MAX,
   GroupError,
   GroupRole,
   groupTimeZone,
+  parseChangesWindowParam,
   parseCreateGroupRequest,
+  parseGroupChangesRequest,
   parseGroupColor,
   parseGroupDescription,
   parseGroupDetailsBody,
   parseGroupDetailsRequest,
   parseGroupEmoji,
   parseGroupIdRequest,
+  parseGroupName,
   parseGroupTimeZone,
   parseMemberRequest,
   parseMemberRoleBody,
   parseMemberRoleRequest,
+  parseMemberUserId,
   parseMemberUserIdParam,
   parseRenameGroupBody,
   parseRenameGroupRequest,
@@ -57,10 +62,10 @@ describe("group domain", () => {
 
   it("applies read and note mutation roles", () => {
     expect(canRead(GroupRole.VIEWER)).toBe(true)
-    expect(canMutateNotes(GroupRole.VIEWER)).toBe(false)
-    expect(canMutateNotes(GroupRole.EDITOR)).toBe(true)
-    expect(canMutateNotes(GroupRole.ADMIN)).toBe(true)
-    expect(canMutateNotes(GroupRole.OWNER)).toBe(true)
+    expect(canWrite(GroupRole.VIEWER)).toBe(false)
+    expect(canWrite(GroupRole.EDITOR)).toBe(true)
+    expect(canWrite(GroupRole.ADMIN)).toBe(true)
+    expect(canWrite(GroupRole.OWNER)).toBe(true)
   })
 
   it("limits admins to viewer and editor membership", () => {
@@ -186,6 +191,11 @@ describe("group domain", () => {
     for (const value of invalid) {
       expect(() => parseCreateGroupRequest(value)).toThrow(GroupError)
     }
+  })
+
+  it("counts a name's limit in code points: 100 emoji pass, 101 do not", () => {
+    expect(parseRenameGroupBody({ name: "🎉".repeat(100) }).name).toBe("🎉".repeat(100))
+    expect(() => parseRenameGroupBody({ name: "🎉".repeat(101) })).toThrow(GroupError)
   })
 
   it("parses a rename as exactly a trimmed name, with the group id for the socket", () => {
@@ -349,6 +359,8 @@ describe("transferring ownership", () => {
   it("parses exactly a member, a name and a password", () => {
     expect(parseTransferBody({ userId: 7, name: "Team", password: "pw" }))
       .toEqual({ userId: 7, name: "Team", password: "pw" })
+    // An owner with no password sends an empty one.
+    expect(parseTransferBody({ userId: 7, name: "Team", password: "" }).password).toBe("")
     const bad = [
       { userId: 7, name: "Team" },
       { userId: 7, name: "Team", password: "pw", role: 4 },
@@ -506,5 +518,127 @@ describe("a group's details request", () => {
     expect(codeOf(() => assertCanEditDetails(GroupRole.EDITOR))).toBe("ROLE_INSUFFICIENT")
     expect(codeOf(() => assertCanEditDetails(GroupRole.VIEWER))).toBe("ROLE_INSUFFICIENT")
     expect(codeOf(() => assertCanEditDetails(null))).toBe("GROUP_NOT_FOUND")
+  })
+})
+
+/** What `run` throws as a `GroupError`: its code, message and field errors. */
+function failureOf(run: () => unknown): Pick<GroupError, "code" | "message" | "fields"> {
+  try {
+    run()
+  } catch (error) {
+    const { code, message, fields } = error as GroupError
+    return { code, message, fields }
+  }
+  throw new Error("Expected a GroupError, but nothing was thrown")
+}
+
+describe("a group request's shape and limits", () => {
+  const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
+
+  it("refuses a request without exactly its keys, whatever else it is", () => {
+    for (const value of [{}, { groupId, x: 1 }, [], null, "groupId", new Date()]) {
+      expect(failureOf(() => parseGroupIdRequest(value))).toEqual({
+        code: "INVALID_REQUEST",
+        message: "Expected exactly groupId",
+        fields: undefined,
+      })
+    }
+    expect(() => parseMemberRequest({ groupId })).toThrow("Expected exactly groupId and userId")
+  })
+
+  it("refuses an extra key named like a built-in object member, from JSON", () => {
+    for (const key of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+      const extra = `"${key}":{"isAdmin":true}`
+      expect(() => parseGroupIdRequest(JSON.parse(`{"groupId":"${groupId}",${extra}}`)))
+        .toThrow("Expected exactly groupId")
+      expect(() => parseRenameGroupBody(JSON.parse(`{"name":"Home",${extra}}`)))
+        .toThrow("Expected exactly name")
+      expect(() =>
+        parseCreateGroupRequest(JSON.parse(`{"id":"${groupId}","name":"Home",${extra}}`))
+      ).toThrow("Expected id and name")
+    }
+  })
+
+  it("reads `after` as a non-negative safe integer", () => {
+    for (const after of [-1, 1.5, NaN, Infinity, 2 ** 53, "1"]) {
+      expect(failureOf(() => parseGroupChangesRequest({ groupId, after })).message)
+        .toBe("after must be a non-negative integer")
+    }
+    for (const after of [0, Number.MAX_SAFE_INTEGER]) {
+      expect(parseGroupChangesRequest({ groupId, after })).toEqual({ groupId, after })
+    }
+  })
+
+  it("reads `window` as an optional integer from 1 to the cap", () => {
+    expect(CHANGES_WINDOW_MAX).toBe(100_000)
+    expect(parseGroupChangesRequest({ groupId, after: 0 })).toEqual({ groupId, after: 0 })
+    for (const window of [1, CHANGES_WINDOW_MAX]) {
+      expect(parseGroupChangesRequest({ groupId, after: 0, window })).toEqual({
+        groupId,
+        after: 0,
+        window,
+      })
+    }
+    for (const window of [0, CHANGES_WINDOW_MAX + 1, 1.5, "5", -1, null, NaN]) {
+      expect(failureOf(() => parseGroupChangesRequest({ groupId, after: 0, window })).message)
+        .toBe(`window must be an integer from 1 to ${CHANGES_WINDOW_MAX}`)
+    }
+    expect(codeOf(() => parseGroupChangesRequest({ groupId, after: 0, other: 1 })))
+      .toBe("INVALID_REQUEST")
+  })
+
+  it("reads the `window` query as absent or digits in range", () => {
+    expect(parseChangesWindowParam(undefined)).toBeUndefined()
+    expect(parseChangesWindowParam("1")).toBe(1)
+    expect(parseChangesWindowParam(String(CHANGES_WINDOW_MAX))).toBe(CHANGES_WINDOW_MAX)
+    for (const text of ["", "0", "01", "-1", "1.5", "1e3", "abc", String(CHANGES_WINDOW_MAX + 1)]) {
+      expect(codeOf(() => parseChangesWindowParam(text))).toBe("INVALID_REQUEST")
+    }
+  })
+
+  it("reads a member's user id as a positive 32-bit integer", () => {
+    for (const userId of [0, 2147483648, 1.5, "1"]) {
+      expect(failureOf(() => parseMemberUserId(userId)).message)
+        .toBe("User id must be a positive integer")
+    }
+    expect(parseMemberUserId(1)).toBe(1)
+    expect(parseMemberUserId(2147483647)).toBe(2147483647)
+  })
+
+  it("tells a name that is no text, an empty one and a long one apart", () => {
+    expect(failureOf(() => parseGroupName(5))).toMatchObject({
+      message: "Group name must be a string",
+      fields: { name: { code: "domain" } },
+    })
+    expect(failureOf(() => parseGroupName("   "))).toMatchObject({
+      message: "Group name must contain 1 to 100 characters",
+      fields: { name: { code: "required" } },
+    })
+    expect(failureOf(() => parseGroupName("🏕".repeat(101)))).toMatchObject({
+      message: "Group name must contain 1 to 100 characters",
+      fields: { name: { code: "maxLength", values: { rule: 100 } } },
+    })
+    expect(Array.from(parseGroupName("🏕".repeat(100)))).toHaveLength(100)
+  })
+
+  it("counts a description's limit in characters and refuses what is no text as a domain error", () => {
+    expect(Array.from(parseGroupDescription("🏕".repeat(500)))).toHaveLength(500)
+    expect(failureOf(() => parseGroupDescription("🏕".repeat(501))).fields)
+      .toEqual({ description: { code: "maxLength", values: { rule: 500 } } })
+    expect(failureOf(() => parseGroupDescription(5)).fields)
+      .toEqual({ description: { code: "domain" } })
+  })
+
+  it("refuses an emoji that is no text as a domain error", () => {
+    expect(failureOf(() => parseGroupEmoji(5)).fields).toEqual({ emoji: { code: "domain" } })
+  })
+
+  it("limits a transfer's name to 200 and its password to 1024 characters", () => {
+    const ok = { userId: 7, name: "x".repeat(200), password: "y".repeat(1024) }
+    expect(parseTransferBody(ok)).toEqual(ok)
+    expect(failureOf(() => parseTransferBody({ ...ok, name: "x".repeat(201) })).message)
+      .toBe("Name must be a string")
+    expect(failureOf(() => parseTransferBody({ ...ok, password: "y".repeat(1025) })).message)
+      .toBe("Password must be a string")
   })
 })

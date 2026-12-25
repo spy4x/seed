@@ -8,17 +8,21 @@ import {
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
 } from "@domain/blog"
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
+import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
+import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
   ACCOUNT_RESTORED_MAIL_JOB,
 } from "./account-deletion.ts"
 import { API_TOKEN_CREATED_MAIL_JOB } from "./api-token-mail.ts"
+import { APP_CREDENTIALS_MAIL_JOB } from "./app-credentials-mail.ts"
 import {
   DATA_EXPORT_BUILD_JOB,
   DATA_EXPORT_EXPIRE_JOB,
@@ -33,6 +37,7 @@ import { SIGN_IN_CODE_MAIL_JOB } from "./sign-in-code-mail.ts"
 import { STARTER_DATA_JOB } from "./starter-data.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "../files/images.ts"
 import { TELEGRAM_NOTIFICATION_JOB } from "./telegram-notification.ts"
+import { PUSH_NOTIFICATION_JOB } from "./push-notification.ts"
 import { WEEKLY_DIGEST_MAIL_JOB, WEEKLY_DIGEST_SCHEDULE_JOB } from "./weekly-digest-mail.ts"
 import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "../imports/postgres-import-repository.ts"
 import {
@@ -42,18 +47,20 @@ import {
 } from "./subscriber-mail.ts"
 import { defineJob, describeRepeat, jobLabel, JOBS } from "./registry.ts"
 import { createOutboxProcessor, repeatSchedules } from "./wiring.ts"
-import { NOTES_OFF, NOTES_ON, type NotesSetup } from "../notes/setup.ts"
 
 /** Every kind the product queues today; a new job adds its kind here and an entry to `JOBS`. */
 const QUEUED_KINDS = [
   OUTBOX_CLEANUP_JOB,
   SEAT_SYNC_JOB,
+  HANDOVER_CANCEL_JOB,
+  DUPLICATE_SUBSCRIPTION_JOB,
   PASSWORD_RESET_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,
   SIGN_UP_CODE_MAIL_JOB,
   SIGN_IN_CODE_MAIL_JOB,
   SIGN_IN_METHOD_MAIL_JOB,
   API_TOKEN_CREATED_MAIL_JOB,
+  APP_CREDENTIALS_MAIL_JOB,
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_RESTORED_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -64,6 +71,7 @@ const QUEUED_KINDS = [
   DATA_EXPORT_MAIL_JOB,
   DATA_EXPORT_EXPIRE_JOB,
   TELEGRAM_NOTIFICATION_JOB,
+  PUSH_NOTIFICATION_JOB,
   WEEKLY_DIGEST_SCHEDULE_JOB,
   WEEKLY_DIGEST_MAIL_JOB,
   ...Object.values(BILLING_NOTICE_JOBS),
@@ -76,6 +84,7 @@ const QUEUED_KINDS = [
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
   BLOG_CROSSPOST_JOB,
+  BLOG_VIDEO_SEND_JOB,
   BLOG_SHARE_RESULTS_JOB,
   ...Object.values(BLOG_POST_JOBS),
   IMPORT_READ_JOB,
@@ -164,32 +173,5 @@ describe(`createOutboxProcessor`, () => {
     const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
     expect(() => createOutboxProcessor(sql, mail, null, null, 0, true, null, [job, job]))
       .toThrow(`Two jobs share a kind: reports.daily`)
-  })
-
-  it(`hands every job the notes switch it was given, and the notes on when left out`, () => {
-    const seen: (NotesSetup | undefined)[] = []
-    const job = defineJob({
-      kind: `reports.daily`,
-      label: `Daily report`,
-      handler: ({ notes }) => (seen.push(notes), async () => {}),
-    })
-    // The outbox repository builds its kind filter with `sql` at construction; nothing runs it.
-    const sql = (() => {}) as unknown as postgres.Sql
-    const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
-    const off = [
-      null,
-      null,
-      null,
-      null,
-      null,
-      undefined,
-      null,
-      undefined,
-      undefined,
-      NOTES_OFF,
-    ] as const
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
-    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], ...off)
-    expect(seen).toEqual([NOTES_ON, NOTES_OFF])
   })
 })

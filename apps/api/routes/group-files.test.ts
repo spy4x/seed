@@ -9,6 +9,7 @@ import {
   GROUP_EXPORT_FORMAT,
   GROUP_EXPORT_VERSION,
   GROUP_IMPORT_MAX_BYTES,
+  GroupError,
   type GroupFilePorter,
   GroupRole,
 } from "@domain/groups"
@@ -75,6 +76,8 @@ interface Setup {
   limits?: GroupFileRateLimits
   /** `null` is a request with no session. */
   userId?: number | null
+  /** The Free-group cap; it lets everyone through unless a test passes its own. */
+  freeGroupCap?: GroupFileHandlerDependencies["freeGroupCap"]
 }
 
 function app(setup: Setup = {}) {
@@ -89,6 +92,7 @@ function app(setup: Setup = {}) {
       ...setup.porter,
     },
     newGroupAllowances: () => ({ maxNotes: null }),
+    freeGroupCap: setup.freeGroupCap ?? (() => Promise.resolve()),
   }
   const hono = new Hono<APIContext>()
   hono.use("*", async (c, next) => {
@@ -334,6 +338,26 @@ describe("group import routes", () => {
     }).request(post("/import", JSON.stringify({ name: "Ours", file: exportFile([]) })))
     expect(response.status).toBe(201)
     expect(given!.name).toBe("Ours")
+  })
+
+  it("refuses an import past the Free plan's group cap with 402 and creates nothing", async () => {
+    let imported = false
+    const response = await app({
+      freeGroupCap: () =>
+        Promise.reject(
+          new GroupError("FREE_GROUP_LIMIT_REACHED", "The Free plan's groups are used"),
+        ),
+      porter: {
+        importGroup: () => {
+          imported = true
+          return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
+        },
+      },
+    }).request(post("/import", JSON.stringify({ file: exportFile([]) })))
+
+    expect(response.status).toBe(402)
+    expect((await apiError(response)).reason).toBe("FREE_GROUP_LIMIT_REACHED")
+    expect(imported).toBe(false)
   })
 
   it("refuses an import from another origin", async () => {

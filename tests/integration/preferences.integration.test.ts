@@ -15,7 +15,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * A person's display preferences against a real Postgres built from schema.sql. Needs `DB_HOST`,
- * `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing.
+ * `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {

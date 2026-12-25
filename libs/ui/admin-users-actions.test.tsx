@@ -221,6 +221,7 @@ const detail: AdminUserDetail = {
   groups: [],
   audits: [],
   trialUsedAt: null,
+  twoFactorOn: false,
   preferences: {
     value: DEFAULT_PREFERENCES,
     version: 0,
@@ -429,6 +430,8 @@ describe("one person in the admin app, with the people actions", () => {
       [AuthAuditEventType.PASSWORD_RESET_SENT, "operator:7"],
       [AuthAuditEventType.USERS_EXPORTED, "operator:7 q=ada"],
       [AuthAuditEventType.PICTURE_REMOVED_BY_OPERATOR, "operator:7"],
+      [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR, "operator:7"],
+      [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL, "token-1 tool=list_jobs"],
     ] as const
     await mount(
       <AdminUserScreen
@@ -455,6 +458,8 @@ describe("one person in the admin app, with the people actions", () => {
         "Password-reset email sent by an operator",
         "User list exported",
         "Profile picture removed by an operator",
+        "Weekly digest turned off by an operator",
+        "Agent used a tool with an operator token",
         "operator:7 q=ada",
       ]
     ) {

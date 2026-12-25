@@ -23,10 +23,19 @@ import {
 } from "@domain/identity"
 import type { AttachmentUploadBudget } from "@domain/attachments"
 import type { StoredPicture } from "@server/auth/profile-pictures.ts"
-import { FileRefusal, fileRule, type FileStore } from "@server/files/files.ts"
+import {
+  deleteOrQueue,
+  type FileFacts,
+  FileRefusal,
+  type FileResult,
+  fileRule,
+  FilesOffError,
+  type FileStore,
+} from "@server/files/files.ts"
 import type { LedgerUpload, UploadRefusal } from "@server/files/upload-ledger.ts"
 import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
 import type { AppDbBase } from "../../services/db-base.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** The `users` rows and signed uploads the picture handlers write (`AppDbBase.pictures`). */
 export interface PictureStore {
@@ -42,6 +51,8 @@ export interface PictureStore {
     picture: StoredPicture | null,
     request: RequestInfo,
   ): Promise<{ user: User; previous: string | null } | null>
+  /** Queues an object for the worker to delete when the store did not answer. */
+  queueDeletion(objectKey: string): Promise<void>
   /** Forgets the replaced picture's queued deletion once its object is gone. */
   forgetDeletion(objectKey: string): Promise<void>
 }
@@ -72,7 +83,10 @@ export interface PictureStoreTransaction {
 
 /** The database slice {@link createPictureStore} needs: `AppDbBase` in production and tests. */
 export interface PictureStoreDatabase {
-  pictures: Pick<AppDbBase[`pictures`], `reserve` | `claim` | `release` | `forgetDeletion`>
+  pictures: Pick<
+    AppDbBase[`pictures`],
+    `reserve` | `claim` | `release` | `queueDeletion` | `forgetDeletion`
+  >
   begin<T>(work: (tx: PictureStoreTransaction) => Promise<T>): Promise<T>
 }
 
@@ -85,6 +99,7 @@ export function createPictureStore(db: PictureStoreDatabase): PictureStore {
     reserve: (upload, budget) => db.pictures.reserve(upload, budget),
     claim: (id, userId) => db.pictures.claim(id, userId),
     release: (id, userId) => db.pictures.release(id, userId),
+    queueDeletion: (objectKey) => db.pictures.queueDeletion(objectKey),
     forgetDeletion: (objectKey) => db.pictures.forgetDeletion(objectKey),
     set: (userId, picture, request) =>
       db.begin(async (tx) => {
@@ -188,22 +203,29 @@ export function createPictureConfirmHandler(
     const upload = await pictures.claim(data.id, data.actor.userId)
     if (!upload) throw new PictureError(`UPLOAD_NOT_FOUND`, `Upload not found`)
     const key = pictureObjectKey(upload.id)
-    const confirmed = await files.confirmUpload(upload.stagingKey, key, {
-      contentType: upload.contentType,
-      size: upload.size,
-    })
+    const queue = (objectKey: string) => pictures.queueDeletion(objectKey)
+    let confirmed: FileResult<FileFacts>
+    try {
+      confirmed = await files.confirmUpload(upload.stagingKey, key, {
+        contentType: upload.contentType,
+        size: upload.size,
+      })
+    } catch (error) {
+      if (!(error instanceof FilesOffError)) await deleteOrQueue(files, key, queue)
+      throw error
+    }
     if (!confirmed.success) throw refusalError(confirmed.error)
     const result = await pictures.set(
       data.actor.userId,
       { id: upload.id, contentType: upload.contentType },
       data.request,
     ).catch(async (error) => {
-      await files.delete(key).catch(() => {})
+      await deleteOrQueue(files, key, queue)
       throw error
     })
     if (!result) {
       // The account went away meanwhile: nothing points at the file.
-      await files.delete(key).catch(() => {})
+      await deleteOrQueue(files, key, queue)
       throw new PictureError(`UPLOAD_NOT_FOUND`, `Upload not found`)
     }
     await deleteReplaced(dependencies, result.previous)
@@ -247,6 +269,18 @@ export interface PictureOperationDependencies {
   confirm(command: PictureConfirmCommand): Promise<{ user: User }>
   cancel(command: PictureCancelCommand): Promise<{ id: string }>
   remove(command: PictureRemoveCommand): Promise<{ user: User }>
+}
+
+/** {@link createPictureOperations} with each request dispatched on the command bus. */
+export function pictureOperationsOnBuses(
+  { commandBus }: Pick<OperationBuses, `commandBus`>,
+): Operations<Actor> {
+  return createPictureOperations({
+    sign: (command) => commandBus.execute(command),
+    confirm: (command) => commandBus.execute(command),
+    cancel: (command) => commandBus.execute(command),
+    remove: (command) => commandBus.execute(command),
+  })
 }
 
 /**
