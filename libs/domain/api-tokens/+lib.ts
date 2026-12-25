@@ -58,11 +58,25 @@ export enum McpScope {
   WRITE = "write",
 }
 
+/** What a list says about an app a person approved over OAuth, next to its name. */
+export interface ApprovedApp {
+  /**
+   * The host the app publishes its own address on, or the one its credentials send the person back
+   * to; `null` once those credentials are deleted.
+   */
+  host: string | null
+  /** The name the app gives itself, which nobody checked; `null` when it has no other. */
+  selfName: string | null
+}
+
 /** One token as its owner's list shows it. The secret is never part of it. */
 export interface ApiToken {
   /** A UUID. */
   id: string
+  /** The name the person gave the token, or an app's verified host or its credentials' name. */
   name: string
+  /** Set when this is an approved app; left out for a personal token, and by older saved copies. */
+  app?: ApprovedApp
   groupId: string
   /** The group's name, for the list. */
   groupName: string
@@ -311,6 +325,8 @@ export interface AdminApiToken {
   /** A UUID. */
   id: string
   name: string
+  /** Set when this is an approved app; left out for a personal token. */
+  app?: ApprovedApp
   groupId: string
   /** The group's name, or `null` when the group is gone. */
   groupName: string | null
@@ -327,7 +343,7 @@ export interface AdminApiToken {
   owner: AdminApiTokenOwner
 }
 
-/** How many tokens of every state there are, whatever the filter. */
+/** How many tokens of every state there are, of the kind picked, whatever state is. */
 export type AdminApiTokenCounts = Record<AdminApiTokenState, number>
 
 /** The answer of `GET /api/admin/api-tokens`. */
@@ -345,23 +361,35 @@ export interface AdminUserApiTokensResponse {
   tokens: AdminApiToken[]
 }
 
-/** What the operator's token list shows: one state or every one, and which page. */
+/** The two things the operator's token list holds: personal tokens and approved apps. */
+export type AdminApiTokenKind = "token" | "app"
+
+export const ADMIN_API_TOKEN_KINDS: readonly AdminApiTokenKind[] = ["token", "app"]
+
+/** What the operator's token list shows: one kind, one state, or every one, and which page. */
 export interface AdminApiTokenFilter {
+  kind: AdminApiTokenKind | null
   state: AdminApiTokenState | null
   page: number
 }
 
 /** The list with no filter: every token, page 1. */
-export const ADMIN_API_TOKEN_NO_FILTER: AdminApiTokenFilter = { state: null, page: 1 }
+export const ADMIN_API_TOKEN_NO_FILTER: AdminApiTokenFilter = {
+  kind: null,
+  state: null,
+  page: 1,
+}
 
 /**
- * The filter in the page's address or the API's query (`?state=live&page=2`). Anything it does not
- * know reads as no filter and page 1, so a hand-edited address never fails.
+ * The filter in the page's address or the API's query (`?kind=app&state=live&page=2`). Anything it
+ * does not know reads as no filter and page 1, so a hand-edited address never fails.
  */
 export function parseAdminApiTokenFilter(params: URLSearchParams): AdminApiTokenFilter {
   const rawState = params.get("state")
   const state = ADMIN_API_TOKEN_STATES.find((known) => known === rawState) ?? null
-  return { state, page: parseAdminPage(params) }
+  const rawKind = params.get("kind")
+  const kind = ADMIN_API_TOKEN_KINDS.find((known) => known === rawKind) ?? null
+  return { kind, state, page: parseAdminPage(params) }
 }
 
 /** The page number in `params`; anything it does not know reads as page 1. */
@@ -373,6 +401,7 @@ export function parseAdminPage(params: URLSearchParams): number {
 /** The query of `filter`, without the parts that are the default; `""` for the plain list. */
 export function adminApiTokenFilterQuery(filter: AdminApiTokenFilter): string {
   const params = new URLSearchParams()
+  if (filter.kind) params.set("kind", filter.kind)
   if (filter.state) params.set("state", filter.state)
   if (filter.page > 1) params.set("page", String(filter.page))
   return params.toString()

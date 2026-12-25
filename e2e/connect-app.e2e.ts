@@ -124,10 +124,12 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
 
     // The person ends it in their profile, under the app's address and not the name it gives itself.
     await gotoApp(page, "/profile/api-tokens", page.locator("[data-e2e=api-tokens]"))
+    const approved = page.locator("[data-e2e=api-token-details]")
+    await expect(approved.locator("[data-e2e=api-token-app]")).toHaveText("App")
+    await expect(approved).toContainText("Calls itself “Claude Code”")
     await page.getByRole("button", { name: "Revoke claude.ai" }).click()
     await page.locator("[data-e2e=api-token-revoke-confirm]").getByRole("button", {
-      name: "Revoke",
-      exact: true,
+      name: "Revoke access",
     }).click()
     await expect(page.getByRole("button", { name: "Revoke claude.ai" })).toHaveCount(0)
     await expect(client.callTool({ name: "list_notes", arguments: {} })).rejects.toThrow(
@@ -194,9 +196,12 @@ test("a person creates credentials for an app, it connects with them, and deleti
     expect(listed.isError, JSON.stringify(listed)).toBeFalsy()
 
     await gotoApp(page, "/profile/api-tokens", page.locator("[data-e2e=api-tokens]"))
+    const approved = page.getByRole("button", { name: "Revoke My assistant" })
+    await expect(approved).toBeVisible()
     await page.getByRole("button", { name: "Delete My assistant" }).click()
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete credentials" }).click()
     await expect(page.getByRole("button", { name: "Delete My assistant" })).toHaveCount(0)
+    await expect(approved).toHaveCount(0)
     await expect(second.client.callTool({ name: "list_notes", arguments: {} })).rejects.toThrow()
     expect(kept.tokens).toBeUndefined()
   } finally {

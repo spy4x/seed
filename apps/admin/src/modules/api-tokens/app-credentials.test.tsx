@@ -158,7 +158,9 @@ describe(`the operator's app credentials page`, () => {
       expect(text).toContain(said)
     }
     expect(find(`h1`).textContent).toBe(`App credentials`)
-    expect(find(`a[href="/api-tokens"]`).getAttribute(`aria-label`)).toBe(`Back to API tokens`)
+    expect(find(`a[href="/api-tokens"]`).getAttribute(`aria-label`)).toBe(
+      `Back to API tokens and apps`,
+    )
   })
 
   it(`names the tab after the page, not after the section it is under`, () => {

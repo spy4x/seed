@@ -1819,6 +1819,8 @@ export default {
   "ProfileView.emailVerifiedBody": "Tu correo electrónico está verificado.",
   "ProfileView.tokenRevoked": "Token revocado",
   "ProfileView.tokenRevokedBody": "Ese token ya no funciona.",
+  "ProfileView.appRevoked": "Acceso revocado",
+  "ProfileView.appRevokedBody": "{app} ya no puede usar tu grupo.",
   "ProfileView.credentialsDeleted": "Credenciales eliminadas",
   "ProfileView.credentialsDeletedBody": "«{name}» ya no puede conectarse.",
   "ProviderProof.passkey": "una llave de acceso",
@@ -2212,12 +2214,18 @@ export default {
   "ApiTokens.emptyText":
     "Crea un token para un script o conecta una app como Claude o Gemini. Cada uno funciona en un grupo.",
   "ApiTokens.revokeNamed": "Revocar <name>{name}</name>",
+  "ApiTokens.appBadge": "App",
+  "ApiTokens.selfNamed": "Se llama a sí misma «<name>{selfName}</name>»",
   "ApiTokens.passwordRevokes":
     "Si cambias o restableces tu contraseña, se revocan todos los tokens y apps.",
   "ApiTokens.revokeTitle": "¿Revocar «<name>{name}</name>»?",
   "ApiTokens.revokeMessage":
     "Todo lo que use este token dejará de funcionar al instante. No se puede deshacer.",
   "ApiTokens.revoke": "Revocar",
+  "ApiTokens.revokeAppTitle": "¿Revocar el acceso de «<name>{name}</name>»?",
+  "ApiTokens.revokeAppMessage":
+    "Desde ahora ya no podrá usar tu grupo. Lo que ya leyó se queda en la empresa que está detrás. Para volver a usarla, conéctala de nuevo.",
+  "ApiTokens.revokeApp": "Revocar el acceso",
   "ApiTokens.cancel": "Cancelar",
   "ApiTokens.readWrite": "Lectura y escritura",
   "ApiTokens.readOnly": "Solo lectura",

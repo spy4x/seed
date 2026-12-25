@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { effect } from "@preact/signals"
 import { type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import {
   type ApiTokensDependencies,
@@ -222,7 +223,7 @@ describe("API tokens store", () => {
 
     expect(await tokens.revoke(token.id)).toBe(false)
     expect(english(tokens.errors.value.list)).toBe("Can't reach the server. Try again.")
-    expect(tokens.pending.value.revoke).toBe(false)
+    expect(tokens.revokingId.value).toBeNull()
   })
 
   it("reads the list again after a revoke, and keeps a failed revoke's message", async () => {
@@ -236,7 +237,29 @@ describe("API tokens store", () => {
     })
     expect(await failing.revoke(token.id)).toBe(false)
     expect(english(failing.errors.value.list)).toBe("Token not found")
-    expect(failing.pending.value.revoke).toBe(false)
+    expect(failing.revokingId.value).toBeNull()
+  })
+
+  it("drops the revoked row in the update that ends the revoke, and refuses a second meanwhile", async () => {
+    const answer = Promise.withResolvers<{ ok: true; data: null }>()
+    // The list cannot be read again, so only the revoke itself can take the row out.
+    let reads = 0
+    const tokens = store({
+      list: () =>
+        reads++ === 0
+          ? Promise.resolve({ ok: true, data: { tokens: [token] } })
+          : Promise.reject(new TypeError("Failed to fetch")),
+      revoke: () => answer.promise,
+    })
+    await tokens.load()
+    const first = tokens.revoke(token.id)
+    expect(tokens.revokingId.value).toBe(token.id)
+    expect(await tokens.revoke("another")).toBe(false)
+    const seen: unknown[] = []
+    effect(() => void seen.push([tokens.revokingId.value, tokens.tokens.value?.length]))
+    answer.resolve({ ok: true, data: null })
+    expect(await first).toBe(true)
+    expect(seen).toEqual([[token.id, 1], [null, 0]])
   })
 })
 

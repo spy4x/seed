@@ -1672,6 +1672,8 @@ export default {
   "ProfileView.emailVerifiedBody": "Your email is verified.",
   "ProfileView.tokenRevoked": "Token revoked",
   "ProfileView.tokenRevokedBody": "That token no longer works.",
+  "ProfileView.appRevoked": "Access revoked",
+  "ProfileView.appRevokedBody": "{app} can no longer use your group.",
   "ProfileView.credentialsDeleted": "Credentials deleted",
   "ProfileView.credentialsDeletedBody": "“{name}” can no longer connect.",
   "ProviderProof.passkey": "a passkey",
@@ -2036,11 +2038,17 @@ export default {
   "ApiTokens.emptyText":
     "Create a token for a script, or connect an app such as Claude or Gemini. Each works in one group.",
   "ApiTokens.revokeNamed": "Revoke <name>{name}</name>",
+  "ApiTokens.appBadge": "App",
+  "ApiTokens.selfNamed": "Calls itself “<name>{selfName}</name>”",
   "ApiTokens.passwordRevokes": "Changing or resetting your password revokes every token and app.",
   "ApiTokens.revokeTitle": "Revoke “<name>{name}</name>”?",
   "ApiTokens.revokeMessage":
     "Anything that uses this token stops working right away. You can't undo this.",
   "ApiTokens.revoke": "Revoke",
+  "ApiTokens.revokeAppTitle": "Revoke access for “<name>{name}</name>”?",
+  "ApiTokens.revokeAppMessage":
+    "It can no longer use your group from now on. What it already read stays with the company behind it. To use it again, connect it again.",
+  "ApiTokens.revokeApp": "Revoke access",
   "ApiTokens.cancel": "Cancel",
   "ApiTokens.readWrite": "Read and write",
   "ApiTokens.readOnly": "Read only",

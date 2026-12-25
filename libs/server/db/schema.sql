@@ -759,7 +759,9 @@ CREATE INDEX idx_notifications_unread_created_at ON notifications (created_at) W
 -- and with its group. A row with `oauth_client_id` instead of a hash is the person's approval of an
 -- OAuth client (migration 2027_01_28_0001_api_token_oauth_client.sql). `oauth_loopback` says whether
 -- that client receives its code on the person's own device, so that nothing replaces the approval
--- (migration 2027_01_28_0002_api_token_oauth_loopback.sql).
+-- (migration 2027_01_28_0002_api_token_oauth_loopback.sql). `oauth_client_name` is the
+-- unchecked name the client gives itself (migration
+-- 2027_01_28_0004_api_token_oauth_client_name.sql).
 CREATE TABLE api_tokens (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -773,6 +775,7 @@ CREATE TABLE api_tokens (
     revoked_at TIMESTAMPTZ,
     oauth_client_id TEXT,
     oauth_loopback BOOLEAN,
+    oauth_client_name VARCHAR(100),
     CONSTRAINT api_tokens_token_hash_key UNIQUE (token_hash),
     CONSTRAINT api_tokens_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
     CONSTRAINT api_tokens_access_check CHECK (access IN (1, 2)),
@@ -784,7 +787,9 @@ CREATE TABLE api_tokens (
     CONSTRAINT api_tokens_oauth_expiry_check
         CHECK (oauth_client_id IS NULL OR expires_at IS NOT NULL),
     CONSTRAINT api_tokens_oauth_loopback_check
-        CHECK ((oauth_client_id IS NULL) = (oauth_loopback IS NULL))
+        CHECK ((oauth_client_id IS NULL) = (oauth_loopback IS NULL)),
+    CONSTRAINT api_tokens_oauth_client_name_check
+        CHECK (oauth_client_name IS NULL OR oauth_client_id IS NOT NULL)
 );
 
 -- A person's list of tokens, newest first.

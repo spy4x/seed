@@ -381,6 +381,60 @@ Deno.test("approving an app again replaces the earlier approval once the new one
   })
 })
 
+Deno.test("a person's list names an approved app's host, and shows an app approved again once", async () => {
+  await withSchema(async (sql) => {
+    const app = oauthApp(sql)
+    const ada = await person(sql, 1)
+    const listed = async () => (await apiTokenRows(sql).listLive(1)).map(({ id, app }) => [id, app])
+    const host = { host: "client.example.org", selfName: null }
+    const earlier = await connect(sql, app, ada)
+    expect(await listed()).toEqual([[earlier.id, host]])
+
+    // The earlier approval works until the new one is used, so it is the one to show and revoke.
+    await approve(sql, ada)
+    const next = await approve(sql, ada)
+    expect(await listed()).toEqual([[earlier.id, host]])
+    expect((await redeem(app, next)).status).toBe(200)
+    expect(await listed()).toEqual([[next.id, host]])
+
+    // The app runs on two computers of the person: each has access of its own.
+    const devices = [
+      await connect(sql, app, ada, { loopback: true }),
+      await connect(sql, app, ada, { loopback: true }),
+    ]
+    expect((await listed()).map(([id]) => id).toSorted())
+      .toEqual([next, ...devices].map(({ id }) => id).toSorted())
+  })
+})
+
+Deno.test("revoking an app ends its access, its refresh and the code of a newer approval, and no other access", async () => {
+  await withSchema(async (sql) => {
+    const app = oauthApp(sql)
+    const ada = await person(sql, 1)
+    const others = [
+      await connect(sql, app, { ...ada, groupId: await group(sql, 1) }),
+      await connect(sql, app, ada, { clientId: HAND_MADE_CLIENT_ID }),
+      await connect(sql, app, ada, { loopback: true }),
+    ].map(({ id }) => id)
+    const used = await connect(sql, app, ada)
+    const waiting = await approve(sql, ada)
+    const rows = apiTokenRows(sql)
+
+    expect(await rows.revoke({ userId: 1, tokenId: used.id }, "owner")).toBe(2)
+    expect((await ended(sql)).toSorted())
+      .toEqual([`${used.id} owner`, `${waiting.id} owner`].toSorted())
+    expect(await rows.findApproval(used.id)).toMatchObject({ refused: "revoked" })
+    expect((await refresh(app, used.refresh)).status).toBe(400)
+    expect((await redeem(app, waiting)).status).toBe(400)
+    expect(await live(sql, ...others)).toEqual(others)
+
+    // A page left open names the ended approval: its button must not end the one made since.
+    const since = await connect(sql, app, ada)
+    expect(await rows.revoke({ userId: 1, tokenId: used.id }, "owner")).toBe(0)
+    expect(await live(sql, since.id)).toEqual([since.id])
+  })
+})
+
 Deno.test("another app that names an approval cannot end it, or use it to replace an earlier one", async () => {
   await withSchema(async (sql) => {
     const ada = await person(sql, 1)

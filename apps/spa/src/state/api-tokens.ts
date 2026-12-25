@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { batch, signal } from "@preact/signals"
 import {
   API_TOKEN_DEFAULT_EXPIRY_DAYS,
   type ApiToken,
@@ -106,7 +106,9 @@ export function createApiTokensStore(
     password: null,
     form: null,
   })
-  const pending = signal({ create: false, revoke: false })
+  const pending = signal({ create: false })
+  /** The token or app being revoked. */
+  const revokingId = signal<string | null>(null)
   const created = signal<ApiTokenCreateResponse | null>(null)
   /**
    * When the list shown was taken from the server, in epoch milliseconds, while it is the device's
@@ -158,6 +160,7 @@ export function createApiTokensStore(
     values,
     errors,
     pending,
+    revokingId,
     created,
     savedAt,
     load,
@@ -237,11 +240,13 @@ export function createApiTokensStore(
 
     /**
      * Revokes one token, then reads the list again. `true` when the token was revoked. When the
-     * server cannot be reached it resolves `false` and the list says so.
+     * server cannot be reached it resolves `false` and the list says so. The row leaves in the
+     * update that ends the revoke, so the page can move focus to the next one.
      */
     async revoke(tokenId: string): Promise<boolean> {
+      if (revokingId.value !== null) return false
       errors.value = { ...errors.value, list: null }
-      pending.value = { ...pending.value, revoke: true }
+      revokingId.value = tokenId
       let result: Awaited<ReturnType<ApiTokensDependencies["revoke"]>>
       let unreachable: Message | null = null
       try {
@@ -251,16 +256,20 @@ export function createApiTokensStore(
         unreachable = failureMessage(cause, API_TOKENS_FAILURE)
       }
       await load()
-      pending.value = { ...pending.value, revoke: false }
-      if (!result.ok) {
-        const message: Message = unreachable ??
-          (result.refusal
-            ? { error: result.refusal }
-            : result.error
-            ? { text: result.error }
-            : API_TOKENS_FAILURE)
-        errors.value = { ...errors.value, list: message }
-      }
+      batch(() => {
+        if (result.ok) {
+          tokens.value = tokens.value?.filter((token) => token.id !== tokenId) ?? null
+        } else {
+          const message: Message = unreachable ??
+            (result.refusal
+              ? { error: result.refusal }
+              : result.error
+              ? { text: result.error }
+              : API_TOKENS_FAILURE)
+          errors.value = { ...errors.value, list: message }
+        }
+        revokingId.value = null
+      })
       return result.ok
     },
   }

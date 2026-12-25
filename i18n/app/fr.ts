@@ -1877,6 +1877,8 @@ export default {
   "ProfileView.emailVerifiedBody": "Votre adresse e-mail est vérifiée.",
   "ProfileView.tokenRevoked": "Jeton révoqué",
   "ProfileView.tokenRevokedBody": "Ce jeton ne fonctionne plus.",
+  "ProfileView.appRevoked": "Accès révoqué",
+  "ProfileView.appRevokedBody": "{app} ne peut plus utiliser votre groupe.",
   "ProfileView.credentialsDeleted": "Identifiants supprimés",
   "ProfileView.credentialsDeletedBody": "« {name} » ne peut plus se connecter.",
   "ProviderProof.passkey": "une clé d’accès",
@@ -2273,12 +2275,18 @@ export default {
   "ApiTokens.emptyText":
     "Créez un jeton pour un script, ou associez une application comme Claude ou Gemini. Chacun fonctionne dans un seul groupe.",
   "ApiTokens.revokeNamed": "Révoquer <name>{name}</name>",
+  "ApiTokens.appBadge": "Application",
+  "ApiTokens.selfNamed": "Se présente sous le nom « <name>{selfName}</name> »",
   "ApiTokens.passwordRevokes":
     "Modifier ou réinitialiser votre mot de passe révoque tous les jetons et applications.",
   "ApiTokens.revokeTitle": "Révoquer « <name>{name}</name> » ?",
   "ApiTokens.revokeMessage":
     "Tout ce qui utilise ce jeton cesse de fonctionner immédiatement. Cette action est irréversible.",
   "ApiTokens.revoke": "Révoquer",
+  "ApiTokens.revokeAppTitle": "Révoquer l’accès de « <name>{name}</name> » ?",
+  "ApiTokens.revokeAppMessage":
+    "Dès maintenant, elle ne peut plus utiliser votre groupe. Ce qu’elle a déjà lu reste chez l’entreprise qui la propose. Pour l’utiliser à nouveau, associez-la de nouveau.",
+  "ApiTokens.revokeApp": "Révoquer l’accès",
   "ApiTokens.cancel": "Annuler",
   "ApiTokens.readWrite": "Lecture et écriture",
   "ApiTokens.readOnly": "Lecture seule",

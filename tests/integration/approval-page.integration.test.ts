@@ -239,8 +239,8 @@ Deno.test("an approved app gets a code for the chosen group and access, and one 
     const code = back.searchParams.get("code")!
 
     const rows = await sql<Record<string, unknown>[]>`
-      SELECT id, name, user_id, group_id, access, oauth_client_id, oauth_loopback, revoked_at,
-        expires_at - created_at AS lasts FROM api_tokens
+      SELECT id, name, user_id, group_id, access, oauth_client_id, oauth_loopback,
+        oauth_client_name, revoked_at, expires_at - created_at AS lasts FROM api_tokens
     `
     expect(rows.length).toBe(1)
     expect(rows[0]).toMatchObject({
@@ -250,6 +250,7 @@ Deno.test("an approved app gets a code for the chosen group and access, and one 
       access: ApiTokenAccess.WRITE,
       oauthClientId: CLIENT_ID,
       oauthLoopback: false,
+      oauthClientName: SELF_NAME,
       revokedAt: null,
     })
     const audits = await sql<{ identifier: string; userAgent: string }[]>`

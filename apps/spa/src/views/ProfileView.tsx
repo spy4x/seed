@@ -516,6 +516,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
             const name = credentials.credentials.value?.find((one) => one.id === id)?.name ?? ``
             void credentials.remove(id).then((deleted) => {
               if (deleted) {
+                // The app's access ended with its credentials, so its row must go too.
+                void tokens.load()
                 toasts.success({
                   title: t.t(`ProfileView.credentialsDeleted`),
                   body: t.t(`ProfileView.credentialsDeletedBody`, { name }),
@@ -528,19 +530,23 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         // While the groups are read the opener shows: the create page says when there is none.
         canCreate: groups.length > 0 || groupsStore.loading.value,
         error: tokens.errors.value.list,
-        revoking: tokens.pending.value.revoke,
+        revokingId: tokens.revokingId.value,
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
-        onRevoke: (id) =>
+        onRevoke: (id) => {
+          const token = tokens.tokens.value?.find((one) => one.id === id)
           void tokens.revoke(id).then((revoked) => {
             if (revoked) {
               toasts.success({
-                title: t.t(`ProfileView.tokenRevoked`),
-                body: t.t(`ProfileView.tokenRevokedBody`),
+                title: t.t(token?.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
+                body: token?.app
+                  ? t.t(`ProfileView.appRevokedBody`, { app: token.name })
+                  : t.t(`ProfileView.tokenRevokedBody`),
                 dataE2E: `api-token-revoked`,
               })
             }
-          }),
+          })
+        },
       }}
       onStartTotp={startTotp}
       onCancelStartTotp={() => {

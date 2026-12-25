@@ -1965,6 +1965,8 @@ export default {
   "ProfileView.emailVerifiedBody": "بريدك الإلكتروني مؤكَّد.",
   "ProfileView.tokenRevoked": "أُلغي الرمز المميز",
   "ProfileView.tokenRevokedBody": "لم يعد ذلك الرمز المميز يعمل.",
+  "ProfileView.appRevoked": "أُلغي الوصول",
+  "ProfileView.appRevokedBody": "لم يعد بإمكان {app} استخدام مجموعتك.",
   "ProfileView.credentialsDeleted": "حُذفت بيانات الاعتماد",
   "ProfileView.credentialsDeletedBody": "لم يعد بإمكان «{name}» الاتصال.",
   "ProviderProof.passkey": "مفتاح مرور",
@@ -2381,11 +2383,17 @@ export default {
   "ApiTokens.emptyText":
     "أنشئ رمزًا مميزًا لبرنامج نصي، أو وصّل تطبيقًا مثل Claude أو Gemini. يعمل كل منهما في مجموعة واحدة.",
   "ApiTokens.revokeNamed": "إلغاء <name>{name}</name>",
+  "ApiTokens.appBadge": "تطبيق",
+  "ApiTokens.selfNamed": "يسمّي نفسه «<name>{selfName}</name>»",
   "ApiTokens.passwordRevokes":
     "تغيير كلمة المرور أو إعادة تعيينها يلغي كل الرموز المميزة والتطبيقات.",
   "ApiTokens.revokeTitle": "إلغاء «<name>{name}</name>»؟",
   "ApiTokens.revokeMessage": "سيتوقف فورًا كل ما يستخدم هذا الرمز المميز. لا يمكن التراجع عن ذلك.",
   "ApiTokens.revoke": "إلغاء الرمز",
+  "ApiTokens.revokeAppTitle": "إلغاء وصول «<name>{name}</name>»؟",
+  "ApiTokens.revokeAppMessage":
+    "لن يستطيع بعد الآن استخدام مجموعتك. وما قرأه من قبل يبقى لدى الشركة التي تقف وراءه. لاستخدامه مجددًا، أعد توصيله.",
+  "ApiTokens.revokeApp": "إلغاء الوصول",
   "ApiTokens.cancel": "إلغاء",
   "ApiTokens.readWrite": "قراءة وكتابة",
   "ApiTokens.readOnly": "قراءة فقط",
