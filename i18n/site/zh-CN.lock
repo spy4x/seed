@@ -19,7 +19,7 @@ AdminTour.dashboardText	f9a7d1d1b2c851b1
 AdminTour.description	b49b6e79fb064a26
 AdminTour.download	a6d40037ff58247f
 AdminTour.feedback	aac77df347205252
-AdminTour.feedbackText	8477582ab910dd35
+AdminTour.feedbackText	b6798fa8e151a3ac
 AdminTour.groups	39bbb719fa2b9d22
 AdminTour.groupsText	8b4bde614ef47d51
 AdminTour.guarantee2fa	3395ad43e70b1683
@@ -330,7 +330,7 @@ FeatureAdmin.code	912e13dca4cf1fd1
 FeatureAdmin.fact1	9a7fa68646434d6e
 FeatureAdmin.fact2	4e1aec7c9b76bf3b
 FeatureAdmin.fact3	b8aff211319d87d1
-FeatureAdmin.fact4	0fa11ea88856743a
+FeatureAdmin.fact4	354d6fcffd7df6c2
 FeatureAdmin.lead	8b6330a739706b4c
 FeatureAdmin.nav	3990505ec8028cda
 FeatureAdmin.notYet1	aa99b3481929000e

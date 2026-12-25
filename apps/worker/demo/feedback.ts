@@ -1,6 +1,7 @@
 /**
  * The demo's feedback: a few messages the fake people sent from the app, so the admin
- * Feedback list has something under New and under Done, and one person agreed to be quoted.
+ * Feedback list has something under New and under Done, one person agreed to be quoted, and one item
+ * shows a reply. The reply is written as sent, with no job: the demo mails nobody.
  *
  * @module
  */
@@ -19,6 +20,8 @@ interface FakeFeedback {
   ago: number
   /** Minutes ago an operator marked it done; `null` while it is new. */
   doneAgo: number | null
+  /** What an operator answered when they marked it done. */
+  reply?: string
 }
 
 export const FAKE_FEEDBACK: readonly FakeFeedback[] = [
@@ -48,6 +51,7 @@ export const FAKE_FEEDBACK: readonly FakeFeedback[] = [
     page: `/settings`,
     ago: 60 * 24 * 3,
     doneAgo: 60 * 24 * 2,
+    reply: `Thanks for telling us! It is in your profile, under Language and region.`,
   },
   {
     sender: 3,
@@ -74,12 +78,18 @@ export async function writeFeedback(
   for (const item of FAKE_FEEDBACK) {
     const userId = userIds[item.sender]
     if (userId === undefined) continue
+    const id = uuidV7()
     const done = item.doneAgo === null ? null : at(item.doneAgo)
     await sql`
       INSERT INTO feedback (id, user_id, message, rating, may_quote, page, created_at, done_at,
         done_by, seeded)
-      VALUES (${uuidV7()}, ${userId}, ${item.message}, ${item.rating}, ${item.mayQuote},
+      VALUES (${id}, ${userId}, ${item.message}, ${item.rating}, ${item.mayQuote},
         ${item.page}, ${at(item.ago)}, ${done}, ${done && operatorId}, true)
+    `
+    if (!item.reply) continue
+    await sql`
+      INSERT INTO feedback_replies (id, feedback_id, message, sent_by, created_at, sent_at)
+      VALUES (${uuidV7()}, ${id}, ${item.reply}, ${operatorId}, ${done}, ${done})
     `
   }
 }

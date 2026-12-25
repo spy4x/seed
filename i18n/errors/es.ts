@@ -128,6 +128,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Esta es la cuenta de administración de la demo. Úsala en el panel de administración, no aquí.",
   "Reason.DEMO_REFUSED": "La cuenta de administrador de la demo pública no puede hacer esto.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Esta persona no tiene un correo electrónico confirmado al que responder.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "No se pudo enviar la respuesta. Copia el texto, recarga la página y vuelve a intentarlo.",
   "Reason.FEEDBACK_NOT_FOUND": "Este comentario ya no existe.",
   "Reason.FEEDBACK_RATE_LIMITED": "Hoy ya enviaste muchos comentarios. Vuelve a intentarlo mañana.",
   "Reason.FILE_CONTENT": "El contenido de este archivo no coincide con su tipo.",
