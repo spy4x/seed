@@ -289,7 +289,7 @@ and `e` enters its numbers.
 - **Results are counts only:** views, reactions, comments and score, read by a job
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
   shows, with when it was read and whether by hand; an unknown number shows as "–". A posted
-  row's menu has "Read numbers now" to read a copy at once.
+  row's menu has "Read numbers now" to ask for new ones.
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
   show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
