@@ -130,6 +130,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "C’est le compte administrateur de la démo. Connectez-vous plutôt avec lui dans le panneau d’administration.",
   "Reason.DEMO_REFUSED": "Le compte administrateur de la démo publique ne peut pas faire ça.",
+  "Reason.FEEDBACK_NOT_FOUND": "Ce retour n’existe plus.",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "Vous avez envoyé beaucoup de retours aujourd’hui. Réessayez demain.",
   "Reason.FILE_CONTENT": "Le contenu de ce fichier ne correspond pas à son type.",
   "Reason.FILE_MISSING": "Aucun fichier n’est arrivé. Choisissez un fichier et réessayez.",
   "Reason.FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
@@ -229,12 +232,15 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "Ce jeton était déjà révoqué.",
   "Reason.TOKEN_INVALID": "Ce jeton est manquant, révoqué ou expiré.",
   "Reason.TOKEN_NOT_FOUND": "Ce jeton n’existe plus.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Ces identifiants n’existent plus.",
   "Reason.TOKEN_SCOPE": "Ce jeton n’a pas l’autorisation de faire cela.",
   "Reason.TOO_MANY": "La limite est atteinte. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_CHANNELS":
     "Il n’y a plus de place pour d’autres canaux. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_LINKS": "Il n’y a plus de place pour d’autres liens. Retirez-en un d’abord.",
   "Reason.TOO_MANY_TOKENS": "Il n’y a plus de place pour d’autres jetons. Révoquez-en un d’abord.",
+  "Reason.TOO_MANY_CREDENTIALS":
+    "Il n’y a plus de place pour d’autres identifiants. Supprimez-en d’abord.",
   "Reason.TOO_SOON": "Vous l’avez demandé il y a moins d’un jour. Réessayez demain.",
   "Reason.FILES_OFF":
     "Les fichiers ne sont pas configurés sur ce serveur : impossible d’envoyer ou de télécharger quoi que ce soit.",

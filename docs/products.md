@@ -69,6 +69,26 @@ product's first pull request:
 4. Remove or replace what belongs to Seed's own website and its author:
    [the checklist](start-a-product.md).
 
+A product must not have a page of its own at `/authorize`, `/token` or `/revoke` on the app's host:
+the proxies send those to the API, for apps that connect over OAuth
+(`libs/platform/oauth-paths.ts`).
+
+## The GitHub browser workflow
+
+Seed runs a pull request's `browser`, `e2e-smoke`, `integration` and `runtimes` on GitHub
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product runs them on Woodpecker
+with nothing to change. Choose what happens to `.github/workflows/browser.yml`:
+
+- **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
+  `infra/scripts/browser-plan.test.ts` and `tests/github-browser-workflow.test.ts`, and list the
+  four in `.seed/skip`. In `infra/scripts/test.ts`, delete the group that holds the last two and the
+  `browser-plan.test.ts` line in the `ignore` list above it. Left in place with GitHub Actions
+  enabled, the workflow runs the four steps a second time, and a private repository pays for the
+  minutes.
+- **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
+  conditions of `.woodpecker/ci-browser.yml` and `.woodpecker/ci.yml` and in `GITHUB_BROWSER_REPO`
+  (`tests/woodpecker-when.ts`), and require the `browser` check in branch protection.
+
 ## Take Seed's changes
 
 Each sync is one pull request in the product, on its own branch.
@@ -97,6 +117,9 @@ Each sync is one pull request in the product, on its own branch.
    ```sh
    deno task check
    ```
+
+   If a task fails with "The lockfile is out of date", because the product's dependencies differ
+   from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
 
 ## When the patch does not apply
 
@@ -134,6 +157,13 @@ A product's own personal-token API routes go into one list,
 `apps/api/features/token-api-resources.ts` ([Adding routes for a
 product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip
 the file.
+
+## Seed's agent skills
+
+A product keeps Seed's skills in `.claude/skills/` for features, admin pages, syncs and deploys.
+Syncs bring Seed's later changes to them. Put your own skills in folders of their own there. A
+skill you rewrite or delete goes into `.seed/skip`. `recapture-shots` is for Seed's own pictures:
+edit it if you keep their recorders, else delete it, and list it in `.seed/skip` either way.
 
 ## Give back to Seed
 

@@ -8,7 +8,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
-import { runsFor, type Step } from "./woodpecker-when.ts"
+import { GITHUB_BROWSER_REPO, runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const WORKFLOW = fromFileUrl(new URL("../.woodpecker/ci-browser.yml", import.meta.url))
 
@@ -37,6 +37,42 @@ Deno.test("a pull request or title edit that changes only files the browser step
       const ran = ranFor(steps, event, file)
       expect({ event, file, ran }).toEqual({ event, file, ran: [`ready`] })
     }
+  }
+})
+
+Deno.test("in Seed's repository Woodpecker leaves a pull request's browser and e2e-smoke to GitHub, and in a product it runs them", async () => {
+  const steps = await browserSteps()
+  const file = `apps/mpa/a.ts`
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    expect(stages({ steps }, event, `main`, [file], GITHUB_BROWSER_REPO).flat().sort())
+      .toEqual([`lighthouse`, `ready`])
+    expect(stages({ steps }, event, `main`, [file]).flat().sort())
+      .toEqual([`browser`, `e2e-smoke`, `lighthouse`, `ready`])
+  }
+  for (const event of [`tag`, `cron`]) {
+    const ran = (repo: string) => stages({ steps }, event, `main`, [], repo)
+    expect(ran(GITHUB_BROWSER_REPO)).toEqual(ran(`owner/product`))
+    expect(ran(GITHUB_BROWSER_REPO).flat()).toContain(event === `tag` ? `e2e-smoke` : `browser`)
+  }
+})
+
+Deno.test("a pull request that changes only a script e2e:local sources runs e2e-smoke", async () => {
+  const steps = await browserSteps()
+  for (const file of [`infra/scripts/close-fds.sh`, `infra/scripts/e2e-local-reclaim.sh`]) {
+    expect(
+      ranFor(steps, `pull_request`, file),
+      `.woodpecker/ci-browser.yml: e2e:local sources ${file}; list it under &smoke_paths.`,
+    ).toContain(`e2e-smoke`)
+  }
+})
+
+Deno.test("a pull request that changes only a script e2e/mpa and e2e/spa source runs browser", async () => {
+  const steps = await browserSteps()
+  for (const file of [`infra/scripts/close-fds.sh`, `infra/scripts/e2e-local-reclaim.sh`]) {
+    expect(
+      ranFor(steps, `pull_request`, file),
+      `.woodpecker/ci-browser.yml: e2e/mpa/run.sh and e2e/spa/run.sh source ${file}; list it under &browser_paths.`,
+    ).toContain(`browser`)
   }
 })
 

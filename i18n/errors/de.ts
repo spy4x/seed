@@ -125,6 +125,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Das ist das Admin-Konto der Demo. Melde dich damit stattdessen im Adminbereich an.",
   "Reason.DEMO_REFUSED": "Das Admin-Konto der öffentlichen Demo kann das nicht.",
+  "Reason.FEEDBACK_NOT_FOUND": "Dieses Feedback gibt es nicht mehr.",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "Du hast heute schon viel Feedback gesendet. Versuche es morgen wieder.",
   "Reason.FILE_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Dateityp.",
   "Reason.FILE_MISSING":
     "Es ist keine Datei angekommen. Wähle eine aus und versuche es noch einmal.",
@@ -226,11 +229,13 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "Dieses Token wurde bereits widerrufen.",
   "Reason.TOKEN_INVALID": "Dieses Token fehlt, wurde widerrufen oder ist abgelaufen.",
   "Reason.TOKEN_NOT_FOUND": "Dieses Token gibt es nicht mehr.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Diese Zugangsdaten gibt es nicht mehr.",
   "Reason.TOKEN_SCOPE": "Dieses Token darf das nicht.",
   "Reason.TOO_MANY": "Hier ist alles voll. Lösche zuerst einen Eintrag.",
   "Reason.TOO_MANY_CHANNELS": "Mehr Kanäle passen nicht. Lösche zuerst einen.",
   "Reason.TOO_MANY_LINKS": "Mehr Links passen nicht. Entferne zuerst einen.",
   "Reason.TOO_MANY_TOKENS": "Mehr Tokens passen nicht. Widerrufe zuerst eines.",
+  "Reason.TOO_MANY_CREDENTIALS": "Mehr Zugangsdaten passen nicht. Lösche zuerst welche.",
   "Reason.TOO_SOON":
     "Das hast du vor weniger als einem Tag schon angefordert. Versuche es morgen noch einmal.",
   "Reason.FILES_OFF":

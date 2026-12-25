@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import postgres from "postgres"
 import { ADMIN_COHORT_COUNT, ADMIN_FILE_AUDIT_KINDS } from "@domain/identity"
 import { OPERATOR_DETAIL } from "@domain/groups"
+import { BillingStatus } from "@domain/billing"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -85,6 +86,24 @@ async function act(
 ): Promise<void> {
   await sql`INSERT INTO audit_events (event_kind, actor_user_id, group_id, created_at, details)
     VALUES (${kind}, ${actor}, ${groupId}, ${when}, ${sql.json(details)})`
+}
+
+/** The subscription of `groupId` in `status`, as the webhook would have left it. */
+async function subscribe(
+  sql: postgres.Sql,
+  groupId: string,
+  status: BillingStatus,
+  { everActive = false, activeSince = null, canceledAt = null }: {
+    everActive?: boolean
+    activeSince?: Date | null
+    canceledAt?: Date | null
+  } = {},
+): Promise<void> {
+  await sql`INSERT INTO subscriptions (group_id, provider_subscription_id, plan_id, status,
+      provider_event_at, provider_event_rank, past_due_since, ever_active, active_since, canceled_at)
+    VALUES (${groupId}, ${`sub_${groupId}`}, 'pro', ${status}, ${ago(DAY)}, 2,
+      ${status === BillingStatus.PastDue ? ago(DAY) : null}, ${everActive}, ${activeSince},
+      ${canceledAt})`
 }
 
 /** Leaves no group and no audit row, so each step counts only its own. */
@@ -258,6 +277,81 @@ Deno.test(`the dashboard's group numbers`, async (t) => {
       await act(sql, await group(sql, ada, at(start, HOUR)), ada, at(start, WEEK))
       await act(sql, await group(sql, grace, at(start, HOUR)), grace, at(start, 2 * WEEK))
       expect((await cohort(sql, start)).active).toEqual([1, 1, 0, 0])
+    })
+
+    await t.step(
+      `a group pays while a subscription that has paid is active or past due`,
+      async () => {
+        await reset(sql)
+        const paid = { everActive: true, activeSince: ago(30 * DAY) }
+        await subscribe(sql, await group(sql, ada, old), BillingStatus.Active, paid)
+        await subscribe(sql, await group(sql, ada, old), BillingStatus.PastDue, paid)
+        await subscribe(sql, await group(sql, ada, old), BillingStatus.Trialing)
+        await subscribe(sql, await group(sql, ada, old), BillingStatus.PastDue)
+        expect((await groupStats(sql, NOW)).paying).toBe(2)
+      },
+    )
+
+    await t.step(`a gifted plan without a subscription does not pay`, async () => {
+      await reset(sql)
+      await sql`INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at)
+        VALUES (${uuidV7()}, ${await group(sql, ada, old)}, 'pro', 'Thanks', ${ada}, ${ago(DAY)})`
+      const stats = await groupStats(sql, NOW)
+      expect(stats.paying).toBe(0)
+      expect(stats.newPaying).toEqual({ current: 0, previous: 0 })
+    })
+
+    await t.step(`a guest's paying group counts nowhere in the paying numbers`, async () => {
+      await reset(sql)
+      const guest = await person(sql, true)
+      await subscribe(sql, await group(sql, guest, old), BillingStatus.Active, {
+        everActive: true,
+        activeSince: ago(DAY),
+      })
+      await subscribe(sql, await group(sql, guest, old), BillingStatus.Canceled, {
+        everActive: true,
+        activeSince: ago(20 * DAY),
+        canceledAt: ago(DAY),
+      })
+      const stats = await groupStats(sql, NOW)
+      expect(stats.paying).toBe(0)
+      expect(stats.newPaying).toEqual({ current: 0, previous: 0 })
+      expect(stats.cancelled).toEqual({ current: 0, previous: 0 })
+    })
+
+    await t.step(`a group is new paying in the week it began, whatever it is now`, async () => {
+      await reset(sql)
+      await subscribe(sql, await group(sql, ada, old), BillingStatus.Active, {
+        everActive: true,
+        activeSince: ago(2 * DAY),
+      })
+      await subscribe(sql, await group(sql, ada, old), BillingStatus.Canceled, {
+        everActive: true,
+        activeSince: ago(9 * DAY),
+        canceledAt: ago(DAY),
+      })
+      await subscribe(sql, await group(sql, ada, old), BillingStatus.Active, {
+        everActive: true,
+        activeSince: ago(20 * DAY),
+      })
+      expect((await groupStats(sql, NOW)).newPaying).toEqual({ current: 1, previous: 1 })
+    })
+
+    await t.step(`a paid subscription counts as cancelled in its week; a trial never`, async () => {
+      await reset(sql)
+      const cancel = async (everActive: boolean, canceledAt: Date) =>
+        await subscribe(sql, await group(sql, ada, old), BillingStatus.Canceled, {
+          everActive,
+          activeSince: everActive ? ago(30 * DAY) : null,
+          canceledAt,
+        })
+      await cancel(true, ago(DAY))
+      await cancel(true, ago(10 * DAY))
+      await cancel(false, ago(2 * DAY))
+      await cancel(false, ago(9 * DAY))
+      const stats = await groupStats(sql, NOW)
+      expect(stats.cancelled).toEqual({ current: 1, previous: 1 })
+      expect(stats.paying).toBe(0)
     })
   })
 })

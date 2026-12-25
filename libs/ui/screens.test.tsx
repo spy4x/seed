@@ -2,7 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
-import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+import { authFailureKey, AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+import appEn from "@i18n/app/en.ts"
 import { FORM_ACTIONS, SCREEN_PATHS } from "./progressive.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
@@ -106,7 +107,8 @@ describe("AuthScreen links", () => {
     const code = noScriptSurface(
       <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired next={next} />,
     )
-    expect(signIn.links).toEqual([SCREEN_PATHS.forgotPassword, withNextQuery(SCREEN_PATHS.signUp)])
+    expect(signIn.links)
+      .toEqual([withNextQuery(SCREEN_PATHS.forgotPassword), withNextQuery(SCREEN_PATHS.signUp)])
     expect(signUp.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
     expect(code.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
   })
@@ -118,6 +120,86 @@ describe("AuthScreen links", () => {
       expect(surface.forms).toEqual([])
       expect(surface.links).toEqual([SCREEN_PATHS.profile])
     }
+  })
+})
+
+describe("AuthScreen copy", () => {
+  /** The rendered text of `node`, tags dropped and the server's entities read back. */
+  const text = (node: VNode) =>
+    renderToString(node).replace(/<[^>]*>/g, " ").replaceAll("&#39;", "'").replaceAll("&amp;", "&")
+
+  it("titles and describes each screen with its own words", () => {
+    const shown = {
+      "sign-in": text(<AuthScreen {...authDefaults} />),
+      "sign-up": text(<AuthScreen {...authDefaults} screen="sign-up" />),
+      "one-time-code": text(<AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired />),
+    }
+    const own = {
+      "sign-in": [appEn["AuthScreen.signInTitle"], appEn["AuthScreen.signInDescription"]],
+      "sign-up": [appEn["AuthScreen.signUpTitle"], appEn["AuthScreen.signUpDescription"]],
+      "one-time-code": [appEn["AuthScreen.codeTitle"], appEn["AuthScreen.codeDescription"]],
+    }
+    for (const [screen, html] of Object.entries(shown)) {
+      for (const [other, words] of Object.entries(own)) {
+        for (const message of words) {
+          expect({ screen, message, shown: html.includes(message) })
+            .toEqual({ screen, message, shown: screen === other })
+        }
+      }
+    }
+  })
+
+  it("tells a person who followed an invitation what each screen does for it", () => {
+    const next = "/invite/abc"
+    const signIn = text(<AuthScreen {...authDefaults} next={next} />)
+    const signUp = text(<AuthScreen {...authDefaults} screen="sign-up" next={next} />)
+    expect(signIn).toContain(appEn["AuthScreen.invitedTitle"])
+    expect(signIn).toContain(appEn["AuthScreen.invitedSignIn"])
+    expect(signIn).not.toContain(appEn["AuthScreen.invitedSignUp"])
+    expect(signUp).toContain(appEn["AuthScreen.invitedTitle"])
+    expect(signUp).toContain(appEn["AuthScreen.invitedSignUp"])
+    expect(signUp).not.toContain(appEn["AuthScreen.invitedSignIn"])
+  })
+
+  it("says that signing in goes on connecting the app, on sign-in and only for an approval", () => {
+    const words = appEn["AuthScreen.connectSignIn"]
+    const signIn = text(<AuthScreen {...authDefaults} next="/authorize?state=1" />)
+    expect(signIn).toContain(appEn["AuthScreen.signInTitle"])
+    expect(signIn).toContain(words)
+    expect(signIn).not.toContain(appEn["AuthScreen.signInDescription"])
+    for (const next of [null, "/notes/abc", "/invite/abc", "/authorizeX?a=1"]) {
+      expect(text(<AuthScreen {...authDefaults} next={next} />)).not.toContain(words)
+    }
+    const signUp = text(
+      <AuthScreen {...authDefaults} guest screen="sign-up" next="/authorize?state=1" />,
+    )
+    expect(signUp).not.toContain(words)
+    expect(signUp).toContain(appEn["AuthScreen.connectSignUp"])
+    // The approval asks for a password, which a guest has not got.
+    expect(signUp).not.toContain(appEn["GuestScreens.tryNow"])
+  })
+
+  it("asks a person the approval sent back to sign in again, without a guest entry", () => {
+    const props = { ...authDefaults, guest: true, next: "/authorize?state=1" }
+    const first = text(<AuthScreen {...props} />)
+    const again = text(<AuthScreen {...props} signInAgain />)
+    expect(first).not.toContain(appEn["GuestScreens.tryWithout"])
+    expect(first).not.toContain(appEn["AuthScreen.connectAgain"])
+    expect(again).toContain(appEn["AuthScreen.connectAgain"])
+    expect(again).not.toContain(appEn["AuthScreen.connectSignIn"])
+    expect(again).not.toContain(appEn["GuestScreens.tryWithout"])
+  })
+
+  it("names each screen's own failure for an attempt that failed without a message", () => {
+    expect({
+      "sign-in": authFailureKey("sign-in"),
+      "sign-up": authFailureKey("sign-up"),
+      "one-time-code": authFailureKey("one-time-code"),
+    }).toEqual({
+      "sign-in": `AuthScreen.signInFailed`,
+      "sign-up": `AuthScreen.signUpFailed`,
+      "one-time-code": `AuthScreen.codeFailed`,
+    })
   })
 })
 

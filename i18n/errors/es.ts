@@ -128,6 +128,8 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Esta es la cuenta de administración de la demo. Úsala en el panel de administración, no aquí.",
   "Reason.DEMO_REFUSED": "La cuenta de administrador de la demo pública no puede hacer esto.",
+  "Reason.FEEDBACK_NOT_FOUND": "Este comentario ya no existe.",
+  "Reason.FEEDBACK_RATE_LIMITED": "Hoy ya enviaste muchos comentarios. Vuelve a intentarlo mañana.",
   "Reason.FILE_CONTENT": "El contenido de este archivo no coincide con su tipo.",
   "Reason.FILE_MISSING": "No llegó ningún archivo. Elige uno y vuelve a intentarlo.",
   "Reason.FILE_TOO_LARGE": "Este archivo es demasiado grande.",
@@ -220,11 +222,13 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "Este token ya estaba revocado.",
   "Reason.TOKEN_INVALID": "Falta el token, o se revocó o caducó.",
   "Reason.TOKEN_NOT_FOUND": "Este token ya no existe.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Estas credenciales ya no existen.",
   "Reason.TOKEN_SCOPE": "Este token no tiene permiso para hacer esto.",
   "Reason.TOO_MANY": "Ya no caben más. Elimina uno primero.",
   "Reason.TOO_MANY_CHANNELS": "Ya no caben más canales. Elimina uno primero.",
   "Reason.TOO_MANY_LINKS": "No caben más enlaces. Quita uno primero.",
   "Reason.TOO_MANY_TOKENS": "No caben más tokens. Revoca uno primero.",
+  "Reason.TOO_MANY_CREDENTIALS": "No caben más credenciales. Elimina algunas primero.",
   "Reason.TOO_SOON": "Ya lo pediste hace menos de un día. Vuelve a intentarlo mañana.",
   "Reason.FILES_OFF":
     "Los archivos no están configurados en este servidor, así que no se puede subir ni descargar nada.",

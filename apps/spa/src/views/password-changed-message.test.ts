@@ -7,12 +7,12 @@ import { passwordChangedMessage } from "./password-changed-message.ts"
 const EN = createTranslator({ language: "en", catalogs: [{ source: app }] })
 
 describe("passwordChangedMessage", () => {
-  it("says how many API tokens the change revoked, one or several", () => {
+  it("says how many API tokens and apps the change revoked, one or several", () => {
     expect(passwordChangedMessage(EN, false, 1)).toBe(
-      "Your API token was revoked. Use the new password next time you sign in.",
+      "Your API token or app was revoked. Use the new password next time you sign in.",
     )
     expect(passwordChangedMessage(EN, true, 3)).toBe(
-      "Every other device was signed out. Your 3 API tokens were revoked. " +
+      "Every other device was signed out. Your 3 API tokens and apps were revoked. " +
         "Use the new password next time you sign in.",
     )
   })

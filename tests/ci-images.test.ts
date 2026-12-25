@@ -28,7 +28,7 @@ Deno.test("every image in a workflow is pinned by its digest", async () => {
   }
 })
 
-Deno.test("a CI service runs its server as the entrypoint, with no shell around it", async () => {
+Deno.test("a CI service starts from an entrypoint list, never from commands", async () => {
   // A `commands` list runs under a shell that ignores the stop signal, so the run killed the
   // service after 20 s and showed it failed on a green pipeline.
   for (const path of [`ci.yml`, `ci-browser.yml`]) {

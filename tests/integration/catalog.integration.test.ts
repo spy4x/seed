@@ -366,6 +366,30 @@ Deno.test(`a photo is ready for the admin once its narrowest width is stored, be
   })
 })
 
+Deno.test(`the admin catalog serves neither a thumbnail nor a full image for a profile picture`, async () => {
+  await withSchema(async (sql) => {
+    const files = {
+      put: () => Promise.resolve(),
+      delete: () => Promise.resolve(),
+      read: () => Promise.resolve(new Uint8Array([1])),
+    }
+    const settings = { currency: `USD`, languages: [`en`] }
+    const catalog = createAdminCatalog(sql, { settings, files })
+    const picture = uuidV7()
+    await sql`
+      INSERT INTO images (id, object_key, processed_at)
+      VALUES (${picture}, ${`pictures/${picture}`}, now())
+    `
+    await sql`
+      INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+      VALUES (${`pictures/${picture}/480.webp`}, ${picture}, 'image/webp', 480, 480)
+    `
+
+    expect(await catalog.photoFile(picture, `thumbnail`)).toBeNull()
+    expect(await catalog.photoFile(picture, `full`)).toBeNull()
+  })
+})
+
 Deno.test(`an item keeps ${CATALOG_PHOTOS_MAX} photos at most`, async () => {
   await withSchema(async (sql) => {
     const catalog = new PostgresCatalog(sql)

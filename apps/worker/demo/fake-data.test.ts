@@ -260,6 +260,17 @@ Deno.test("subscriptions include paying, past-due, cancelled, ending and trial g
   expect(active.paymentsAgo.length).toBeGreaterThan(1)
 })
 
+Deno.test("one group started paying this week and the cancelled one ended this week", () => {
+  for (const seed of [1, 42, 7_001]) {
+    const { subscriptions } = fakeDemoData(seed, NOW)
+    const thisWeek = (ago: number) => ago > 0 && ago < 7 * DAY
+    const started = subscriptions.filter((s) => s.everActive && thisWeek(s.customerSinceAgo))
+    expect(started.map((s) => s.status)).toEqual([BillingStatus.Active])
+    const canceled = subscriptions.find((s) => s.status === BillingStatus.Canceled)!
+    expect(thisWeek(-canceled.periodEndIn)).toBe(true)
+  }
+})
+
 Deno.test("the operator refunds a paid subscription and gives a trial more time", () => {
   const { operator, subscriptions } = fakeDemoData(1, NOW)
   const refund = operator.actions.find((action) => action.kind === `refund`)

@@ -163,7 +163,8 @@ export default {
   "HomeStatus.billing": "Abrechnung pro Mitglied mit Testphasen, über Stripe",
   "HomeStatus.account":
     "Profilbild, Liste der angemeldeten Geräte, Download der eigenen Daten und Kontolöschung, die sich 7 Tage lang rückgängig machen lässt",
-  "HomeStatus.tokens": "Persönliche API-Tokens",
+  "HomeStatus.tokens":
+    "Persönliche API-Tokens und Anbindung von KI-Assistenten wie Claude oder Gemini",
   "HomeStatus.realtime": "Echtzeit, die Offline-App und Web-Push",
   "HomeStatus.digest":
     "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet",
@@ -680,6 +681,8 @@ export default {
     "other": "{count} Module, vom Dashboard bis zu den API-Tokens",
   },
   "FeatureAdmin.fact3": "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll",
+  "FeatureAdmin.fact4":
+    "Feedback aus der App: Leute drücken F, und ihre Nachricht wartet in der Admin-App",
   "FeatureAdmin.notYet1": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
   "FeatureAdmin.code": "Code der Admin-App lesen",
   "FeatureDeploy.nav": "Deployment und Monitoring",
@@ -831,6 +834,8 @@ export default {
     "Beiträge für die Website in jeder Sprache, vom Entwurf bis online, automatisch auf deinen Kanälen gepostet. Kommentare von Lesern warten auf deine Freigabe.",
   "AdminTour.contactLinks": "Kontaktlinks",
   "AdminTour.contactLinksText": "Wo man dich erreicht, im Footer der Website, ohne Deploy.",
+  "AdminTour.feedback": "Feedback",
+  "AdminTour.feedbackText": "Was Leute aus der App schicken, mit Seite und Bewertung.",
   "AdminTour.catalog": "Katalog",
   "AdminTour.catalogText":
     "Ein optionaler Shop: Artikel, Preise, Größen, Fotos und Links zum Teilen.",

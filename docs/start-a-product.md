@@ -70,7 +70,7 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Set     | Name, icon and repository              | `SITE_NAME`, `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
 | Set     | App Store and Google Play links, once listed | `STORE_LINKS` in `brand.ts`; `/app` shows them    |
 | Set     | The product's name in the translators' guide | "Seed" in `i18n/TRANSLATING.md`: its opening lines and "Terms kept in English" |
-| Replace | The newsletter's voice                 | Four keys in `i18n/site/` (below)                        |
+| Replace | The newsletter's voice                 | Three keys in `i18n/site/` (below)                       |
 | Replace | Open Graph images                      | `static/og/`, drawn by `screenshots/og.html`             |
 | Replace | Browser frames titled `app.seedsaas.com/…` | `routes/index.tsx`, `feature-tiers.tsx`, `components/features-visuals.tsx` |
 
@@ -261,7 +261,8 @@ unknown ones. The personal-token API (`/api/v1`) itself stays on, for the produc
 send a note message. Tags stay on: a product tags its own records without the
 notes, so `/api/groups/:groupId/tags` and the `tag.*` operations keep working (a tag's note count is
 0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's
-group page shows no note widgets, no Files tab and no note or file counts, but keeps the tag count
+group page shows no note widgets and no note count, and no Files tab or file count unless the
+product serves another attachment kind, but keeps the tag count
 ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard shows no Notes card,
 the group list no Notes column, and the audit log's event filter offers no note or file event, but
 keeps the tag events. Moving a group's data moves its tags and leaves its notes where they are, and
@@ -308,6 +309,8 @@ deno task operator:create <address>
   [step 3](products.md#start-a-product) says.
 - **Keep** `AGENTS.md`, and write the product's own rules in a section of their own at its end, so
   each sync still brings Seed's changes to the rest of the file.
+- **Edit or delete** `.claude/skills/recapture-shots`, the skill for Seed's own pictures, as
+  [Seed's agent skills](products.md#seeds-agent-skills) says. Keep the other skills.
 
 ## Next
 

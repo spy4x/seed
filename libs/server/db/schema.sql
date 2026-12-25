@@ -534,6 +534,11 @@ CREATE TABLE subscriptions (
     -- How often the price the provider last reported bills; `NULL` when that price is in no
     -- plan.
     billing_period INT2,
+    -- When this subscription first became active (the provider's event time), written when
+    -- `ever_active` turns true; `NULL` for one that paid before this was recorded.
+    active_since TIMESTAMPTZ,
+    -- When the provider first reported this subscription canceled; any other status clears it.
+    canceled_at TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -751,22 +756,35 @@ CREATE INDEX idx_notifications_unread_created_at ON notifications (created_at) W
 -- never expires. `last_used_at` is written at most every few minutes. Revoking sets `revoked_at`
 -- (migration 2026_10_30_0001_api_token_hardening.sql), so the next request with the token is refused
 -- and can still be audited; the worker deletes the row 30 days later. The row goes with its owner
--- and with its group.
+-- and with its group. A row with `oauth_client_id` instead of a hash is the person's approval of an
+-- OAuth client (migration 2027_01_28_0001_api_token_oauth_client.sql). `oauth_loopback` says whether
+-- that client receives its code on the person's own device, so that nothing replaces the approval
+-- (migration 2027_01_28_0002_api_token_oauth_loopback.sql).
 CREATE TABLE api_tokens (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     name VARCHAR(60) NOT NULL,
-    token_hash CHAR(64) NOT NULL,
+    token_hash CHAR(64),
     access INT2 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMPTZ,
     last_used_at TIMESTAMPTZ,
     revoked_at TIMESTAMPTZ,
+    oauth_client_id TEXT,
+    oauth_loopback BOOLEAN,
     CONSTRAINT api_tokens_token_hash_key UNIQUE (token_hash),
     CONSTRAINT api_tokens_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
     CONSTRAINT api_tokens_access_check CHECK (access IN (1, 2)),
-    CONSTRAINT api_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$')
+    CONSTRAINT api_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT api_tokens_oauth_client_id_check
+        CHECK (length(oauth_client_id) BETWEEN 1 AND 2048),
+    CONSTRAINT api_tokens_credential_check
+        CHECK (num_nonnulls(token_hash, oauth_client_id) = 1),
+    CONSTRAINT api_tokens_oauth_expiry_check
+        CHECK (oauth_client_id IS NULL OR expires_at IS NOT NULL),
+    CONSTRAINT api_tokens_oauth_loopback_check
+        CHECK ((oauth_client_id IS NULL) = (oauth_loopback IS NULL))
 );
 
 -- A person's list of tokens, newest first.
@@ -774,10 +792,28 @@ CREATE INDEX idx_api_tokens_user_id ON api_tokens (user_id, created_at DESC);
 -- The cascade from a deleted group.
 CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 
+-- #2570: credentials a person makes for an app that asks for a Client ID (`id`) and a Client secret,
+-- of which only the SHA-256 is kept. See migration 2027_01_28_0003_app_credentials.sql. They let the app ask
+-- for access; `api_tokens` holds what the person approved, naming the client in `oauth_client_id`.
+CREATE TABLE app_credentials (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(60) NOT NULL,
+    redirect_uri VARCHAR(2000) NOT NULL,
+    secret_hash CHAR(64) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT app_credentials_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
+    CONSTRAINT app_credentials_redirect_uri_check CHECK (redirect_uri ~* '^https:'),
+    CONSTRAINT app_credentials_secret_hash_check CHECK (secret_hash ~ '^[0-9a-f]{64}$')
+);
+
+-- A person's list of credentials, newest first.
+CREATE INDEX idx_app_credentials_user_id ON app_credentials (user_id, created_at DESC);
+
 -- The audit rows of an account: sign-in, sign-out, profile, sessions and personal API tokens. See
 -- migration 2026_01_26_0002_auth_profiles_audit.sql and, for the event types, the migrations that
--- widen the check (the last is 2027_01_19_0001_view_as_sessions.sql). `identifier` is plain
--- text with no foreign key, so a row outlives what it names.
+-- widen the check (the last is 2027_01_28_0003_app_credentials.sql). `identifier` is
+-- plain text with no foreign key, so a row outlives what it names.
 CREATE TABLE auth_audits (
     id SERIAL PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -789,7 +825,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1788,6 +1824,7 @@ CREATE TABLE post_video_sends (
     error VARCHAR(500),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    attempted_at TIMESTAMPTZ,
     CONSTRAINT post_video_sends_video_channel_cut_key UNIQUE (video_id, channel_id, cut_version),
     CONSTRAINT post_video_sends_cut_version_check CHECK (cut_version >= 1),
     CONSTRAINT post_video_sends_status_check CHECK (status IN (1, 2, 3, 4))
@@ -1853,6 +1890,33 @@ CREATE TABLE billing_gifts (
 
 -- At most one gift per group that is not ended.
 CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;
+
+-- A group's referral link, `/r/<code>` on the web app, made the first time someone who manages the
+-- group's billing opens its Billing tab. The code only says which group a sign-up came through.
+-- See migration 2027_01_26_0007_referrals.sql.
+CREATE TABLE referral_links (
+    group_id UUID PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
+    code UUID NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+-- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
+-- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
+-- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
+-- 2027_01_26_0007_referrals.sql.
+CREATE TABLE referrals (
+    id UUID PRIMARY KEY,
+    referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    referred_group_id UUID NOT NULL UNIQUE REFERENCES groups(id) ON DELETE CASCADE,
+    status SMALLINT NOT NULL,
+    status_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT referrals_not_self_check CHECK (referrer_group_id <> referred_group_id),
+    CONSTRAINT referrals_status_check CHECK (status IN (1, 2, 3, 4))
+);
+
+-- The admin app lists a group's referrals by date.
+CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at);
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
 -- migration 2027_01_09_0001_blog_comments.sql.
@@ -1979,3 +2043,48 @@ CREATE TABLE billing_purchases (
 );
 
 CREATE INDEX idx_billing_purchases_group_id ON billing_purchases (group_id);
+
+-- Feedback a signed-in person sends from the app ("Send feedback", the `f` key). `message`
+-- is stored trimmed; `rating` (1 to 5) and the consent to quote it on the website are optional.
+-- `page` is the app's path it was sent from, with no query or hash. An operator marks it done
+-- (`done_at`, `done_by`) or new again in the admin app. Nothing here is shown publicly. The row
+-- goes with the account; the operator column outlives the operator. See migration
+-- 2027_01_26_0002_feedback.sql.
+CREATE TABLE feedback (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    rating INT2,
+    may_quote BOOLEAN NOT NULL DEFAULT false,
+    page TEXT NOT NULL,
+    created_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    done_at TIMESTAMPTZ(3),
+    done_by INT4 REFERENCES users(id) ON DELETE SET NULL,
+    seeded BOOLEAN NOT NULL DEFAULT false,
+    CONSTRAINT feedback_message_check CHECK (
+        message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
+    ),
+    CONSTRAINT feedback_rating_check CHECK (rating IS NULL OR rating BETWEEN 1 AND 5),
+    CONSTRAINT feedback_page_check CHECK (page ~ '^/[^?#]*$' AND char_length(page) <= 300)
+);
+
+-- The admin list: new or done, newest first.
+CREATE INDEX idx_feedback_status_created ON feedback ((done_at IS NULL), created_at DESC, id DESC);
+
+-- A person's own feedback: the data export, and the cascade when the account goes.
+CREATE INDEX idx_feedback_user ON feedback (user_id);
+
+-- Clear the operator reference when an account is deleted.
+CREATE INDEX idx_feedback_done_by ON feedback (done_by) WHERE done_by IS NOT NULL;
+
+-- MCP_OAUTH_POSTGRES_SCHEMA from @spy4x/server/mcp-oauth/postgres-store.
+CREATE TABLE IF NOT EXISTS mcp_oauth (
+    kind text NOT NULL,
+    key text NOT NULL,
+    payload text NOT NULL,
+    expires_at bigint NOT NULL,
+    grant_id text,
+    PRIMARY KEY (kind, key)
+);
+CREATE INDEX IF NOT EXISTS mcp_oauth_expiry ON mcp_oauth (expires_at);
+CREATE INDEX IF NOT EXISTS mcp_oauth_grant ON mcp_oauth (grant_id) WHERE grant_id IS NOT NULL;

@@ -151,7 +151,8 @@ export default {
   "HomeStatus.billing": "Per-member billing with trials, through Stripe",
   "HomeStatus.account":
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
-  "HomeStatus.tokens": "Personal API tokens",
+  "HomeStatus.tokens":
+    "Personal API tokens, and a way to connect AI assistants such as Claude or Gemini",
   "HomeStatus.realtime": "Realtime, the offline app and web push",
   "HomeStatus.digest":
     "A weekly e-mail digest of what changed in your groups, off until a person turns it on",
@@ -655,6 +656,8 @@ export default {
     "other": "{count} modules, from the dashboard to API tokens",
   },
   "FeatureAdmin.fact3": "Risky actions ask first, and every action is written to the audit log",
+  "FeatureAdmin.fact4":
+    "In-app feedback: people press F in the app, and their messages wait in the admin app",
   "FeatureAdmin.notYet1": "Signing in as a person to see what they see",
   "FeatureAdmin.code": "Read the admin app",
   "FeatureDeploy.nav": "Deploy and monitoring",
@@ -803,6 +806,9 @@ export default {
     "Posts for the site in each language, from draft to published, posted to your channels automatically. Readers' comments wait for your approval.",
   "AdminTour.contactLinks": "Contact links",
   "AdminTour.contactLinksText": "Where people reach you, in the site's footer, with no deploy.",
+  "AdminTour.feedback": "Feedback",
+  "AdminTour.feedbackText":
+    "What people send from the app, with its page and rating, to mark done.",
   "AdminTour.catalog": "Catalog",
   "AdminTour.catalogText": "An optional shop: items, prices, sizes, photos and share links.",
   "AdminTour.audit": "Audit log",

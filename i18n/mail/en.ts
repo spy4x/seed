@@ -96,7 +96,20 @@ export default {
   "ApiTokenMail.writeUntil": 'It can read and change the group "{group}" and expires on {date}.',
   "ApiTokenMail.writeForever": 'It can read and change the group "{group}" and never expires.',
   "ApiTokenMail.notYou":
-    "If this wasn't you, revoke the token in your profile and change your password. Changing it revokes every API token.",
+    "If this wasn't you, revoke the token in your profile and change your password. Changing it revokes every API token and app.",
+  "AppApprovedMail.subject": "An app was approved to use your account",
+  "AppApprovedMail.approved": "{app} was approved for your account at {host} on {when}.",
+  "AppApprovedMail.read": 'It can read the group "{group}" until {date}.',
+  "AppApprovedMail.write": 'It can read and change the group "{group}" until {date}.',
+  "AppApprovedMail.data": "What it reads is sent to the company behind it.",
+  "AppApprovedMail.notYou":
+    "If this wasn't you, revoke its access in your profile and change your password. Changing it revokes every API token and app.",
+  "AppCredentialsMail.subject": "New app credentials on your {host} account",
+  "AppCredentialsMail.created":
+    'Credentials named "{name}" were created on {date}. An app can use them to ask for access to your account. Nothing can read your data until you approve it.',
+  "AppCredentialsMail.sendsBackTo": "It will send you back to {host}.",
+  "AppCredentialsMail.notYou":
+    "If this wasn't you, change your password and delete the credentials in your profile.",
   "BillingNoticeMail.paidPlan": "paid",
   "BillingNoticeMail.trialSubject": "Your {plan} trial ends on {date}",
   "BillingNoticeMail.trialWhat": 'The {plan} trial for "{group}" ends on <strong>{date}</strong>.',

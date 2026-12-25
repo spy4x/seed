@@ -158,7 +158,8 @@ export default {
   "HomeStatus.billing": "Cobrança por membro com período de teste, pelo Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos conectados, download dos seus dados e exclusão da conta com 7 dias para desistir",
-  "HomeStatus.tokens": "Tokens de API pessoais",
+  "HomeStatus.tokens":
+    "Tokens de API pessoais e conexão de assistentes de IA como o Claude ou o Gemini",
   "HomeStatus.realtime": "Tempo real, app offline e notificações push na web",
   "HomeStatus.digest":
     "Um resumo semanal por e-mail do que mudou nos seus grupos, desligado até alguém ativar",
@@ -679,6 +680,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Ações arriscadas pedem confirmação, e toda ação fica registrada no registro de auditoria",
+  "FeatureAdmin.fact4":
+    "Feedback no app: as pessoas apertam F e a mensagem fica esperando no painel",
   "FeatureAdmin.notYet1": "Entrar como uma pessoa para ver o que ela vê",
   "FeatureAdmin.code": "Ler o código do painel",
   "FeatureDeploy.nav": "Deploy e monitoramento",
@@ -830,6 +833,8 @@ export default {
     "Posts do site em cada idioma, do rascunho à publicação, divulgados automaticamente nos seus canais. Os comentários dos leitores esperam sua aprovação.",
   "AdminTour.contactLinks": "Links de contato",
   "AdminTour.contactLinksText": "Onde as pessoas falam com você, no rodapé do site, sem deploy.",
+  "AdminTour.feedback": "Feedback",
+  "AdminTour.feedbackText": "O que as pessoas mandam pelo app, com a página e a nota.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText": "Uma loja opcional: itens, preços, tamanhos, fotos e links curtos.",
   "AdminTour.audit": "Registro de auditoria",

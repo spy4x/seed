@@ -49,6 +49,7 @@ import {
   EMPTY_TRANSFER_DRAFT,
   GroupTransferForm,
   type GroupTransferFormProps,
+  transferCandidates,
   type TransferDraft,
 } from "./group-transfer.tsx"
 import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-screen.tsx"
@@ -1288,6 +1289,33 @@ describe("GroupMembersSection", () => {
     expect(roles.calls).toEqual([[2, GroupRole.VIEWER]])
   })
 
+  it("marks a member waiting to be deleted and lets the owner only remove them", async () => {
+    const waiting = { ...editor, waitingForDeletion: true }
+    await mount(<GroupMembersSection {...props} members={[owner, waiting, viewer]} />)
+    expect(find('[data-user-id="2"]').textContent).toContain("Waiting to be deleted")
+    expect(find('[data-user-id="3"]').textContent).not.toContain("Waiting to be deleted")
+    expect(has('[data-user-id="2"] [data-e2e=group-member-make]')).toBe(false)
+    expect(has('[data-user-id="2"] [data-e2e=group-member-remove-open]')).toBe(true)
+  })
+
+  it("gives an admin no menu on a member waiting to be deleted whom they may not remove", async () => {
+    const waitingAdmin = { ...editor, role: GroupRole.ADMIN, waitingForDeletion: true }
+    await mount(
+      <GroupMembersSection
+        {...props}
+        actorRole={GroupRole.ADMIN}
+        members={[owner, waitingAdmin]}
+      />,
+    )
+    expect(has("[data-e2e=group-member-menu]")).toBe(false)
+  })
+
+  it("never offers a member waiting to be deleted as the new owner", () => {
+    const waiting = { ...editor, waitingForDeletion: true }
+    expect(transferCandidates(GroupRole.OWNER, [owner, waiting, viewer]).map((m) => m.userId))
+      .toEqual([3])
+  })
+
   it("gives a viewer no menu on any row", async () => {
     await mount(<GroupMembersSection {...props} actorRole={GroupRole.VIEWER} />)
     expect(has("[data-e2e=group-member-menu]")).toBe(false)
@@ -2085,14 +2113,14 @@ describe("GroupEditorScreen form", () => {
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
     expect(find<HTMLInputElement>("[data-e2e=group-name]").value).toBe("Team")
     expect(find<HTMLTextAreaElement>("[data-e2e=group-description]").value).toBe("Our flat")
-    expect(find<HTMLInputElement>("input[name=color][value='#15803d']").checked).toBe(true)
+    expect(find<HTMLInputElement>("input[type=radio][value='#15803d']").checked).toBe(true)
     expect(find<HTMLInputElement>("[data-e2e=group-emoji]").value).toBe("🏠")
 
     await type("[data-e2e=group-name]", "Crew")
     await type("[data-e2e=group-description]", "Our new flat")
     await type("[data-e2e=group-emoji]", "🏕️")
-    await click("input[name=color][value='#1d4ed8']")
-    await click("input[name=color][value=none]")
+    await click("input[type=radio][value='#1d4ed8']")
+    await click("input[type=radio][value=none]")
     expect(changes.calls).toEqual([
       [{ ...saved, name: "Crew" }],
       [{ ...saved, description: "Our new flat" }],
@@ -2107,7 +2135,9 @@ describe("GroupEditorScreen form", () => {
     const fieldset = find("[data-e2e=group-color] fieldset")
     expect(fieldset.querySelector("legend")!.textContent).toContain("Colour")
     expect(fieldset.querySelector("legend")!.textContent).toContain("Optional")
-    expect(fieldset.querySelectorAll("input[type=radio][name=color]")).toHaveLength(18)
+    const radios = [...fieldset.querySelectorAll<HTMLInputElement>("input[type=radio]")]
+    expect(radios).toHaveLength(18)
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1)
     const names = texts("[data-e2e=group-color] label")
     expect(names[0]).toBe("No colour")
     expect(names.slice(1, 3)).toEqual(["Grey", "Red"])
@@ -2117,7 +2147,7 @@ describe("GroupEditorScreen form", () => {
   it("takes a custom hex colour typed into the colour field", async () => {
     const changes = spy<[GroupDraft]>()
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
-    await click("input[name=color][value=custom]")
+    await click("input[type=radio][value=custom]")
     await type("[data-e2e=group-color] input.font-mono", "#59168B")
     expect(changes.calls).toEqual([[{ ...saved, color: "#59168b" }]])
   })
@@ -2213,7 +2243,7 @@ describe("GroupEditorScreen form", () => {
     await mount(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+        trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2222,7 +2252,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: true, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2231,7 +2261,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: false, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: false, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(has("[data-e2e=group-trial]")).toBe(false)
@@ -2240,7 +2270,7 @@ describe("GroupEditorScreen form", () => {
   })
 
   it("says nothing about the trial on the create page where the screens may not sell", async () => {
-    const trial = { enabled: true, used: false, groupId: null, days: 14 }
+    const trial = { enabled: true, used: false, groupId: null, groupName: null, days: 14 }
     const selling = (on: boolean) => (
       <SellingContext.Provider value={on}>
         <GroupEditorScreen {...creating} trial={trial} />
@@ -2486,7 +2516,9 @@ describe("group editor, as the server draws it", () => {
     const radios = form.match(/<input [^>]*type="radio"[^>]*>/g) ?? []
     // No colour, the 16 presets and Custom.
     expect(radios.length).toBe(18)
-    for (const radio of radios) expect(radio).toContain(`name="color"`)
+    expect(new Set(radios.map((radio) => / name="([^"]*)"/.exec(radio)?.[1])).size).toBe(1)
+    // A plain post carries the chosen colour from a hidden input, never from a radio.
+    expect(form).toMatch(/<input type="hidden" name="color" value="#1d4ed8"/)
     for (const name of ["No colour", "Grey", "Yellow", "Pink", "Pick a custom colour"]) {
       expect(form).toMatch(new RegExp(`>${name}</`))
     }
@@ -2598,7 +2630,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
           loading={false}
           value={EMPTY_GROUP_DRAFT}
           offline
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
         />
         <GroupEditorScreen group={null} current={false} loading={false} value={EMPTY_GROUP_DRAFT} />
         <GroupEditorScreen

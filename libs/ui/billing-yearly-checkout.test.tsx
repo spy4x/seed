@@ -51,6 +51,7 @@ const TRIAL_USED = {
   enabled: true,
   used: true,
   groupId: "019a0000-0000-7000-8000-00000000000b",
+  groupName: "Team",
   days: 14,
 }
 
@@ -86,7 +87,7 @@ function panel(billing: GroupBilling, props: Partial<GroupBillingPanelProps> = {
       billing={billing}
       memberCount={6}
       ownerName="Maya Chen"
-      trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+      trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
       now={NOW}
       plan={YEARLY_PRO}
       plans={TEST_PLANS}

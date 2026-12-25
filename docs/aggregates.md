@@ -19,6 +19,8 @@ one group. Every member reads notes; an editor or above writes them.
   (`libs/server/groups/group-change-log.ts`). A write that races a removal is then refused.
 - **Every write moves the group's change sequence** and writes an outbox row, in the same
   transaction. That row becomes a hint on every member's socket: live updates need nothing else.
+  One exception: deleting an account, a guest's included, that empties authors moves the sequence
+  with no outbox row.
 - **Every command carries an idempotency key**, and every update and delete names the version it
   saw. A stale version gets a conflict with the current version.
 - **Screens are pure: props in, callbacks out** ("Three layers of UI" in `AGENTS.md`).
@@ -41,7 +43,9 @@ payloads'. The authorization rule is two functions, `assertCanReadNotes(role)` a
 "forbidden", so a stranger cannot learn that a group exists.
 
 Its `deno.json` makes it a workspace member. Add it to `workspace` in the root `deno.jsonc`, with
-an `@domain/notes` alias, or its tests never run. Add it to the `COPY` lines of `Dockerfile.base`.
+an `@domain/notes` alias, or its tests never run. The file holds `exports` at most and no `tasks`:
+tests and type checks run from the root (`deno task check`). Add it to the `COPY` lines of
+`Dockerfile.base`.
 
 ### 2. Database: `libs/server/db/`
 
@@ -61,11 +65,25 @@ migrations on every start.
    is a counter, not the calendar, so never use today's date.
 3. Name the file `YYYY_MM_DD_NNNN_words_in_snake_case.sql`. A statement that cannot run in a
    transaction ends in `.no_transaction.sql`.
-4. Append the name as the last line of `ON_MAIN` in `tests/migration-names.test.ts`.
 
 The runner applies files in name order, so a file that sorts too early breaks an empty database.
-When another pull request merges a migration first, rename yours past it. Never rename one on
-`main`: databases know it by its name.
+`tests/migration-names.test.ts` compares your files with `origin/main`, so run
+`git fetch origin main` first. When another pull request merges a migration first, rename yours
+past it with the command the test prints. Never rename one on `main`: databases know it by its
+name.
+
+A development database that already ran the old name stops the next migration run with
+`MigrationRenamedError`, as long as the file's body is unchanged. Either recreate the database
+([`deno task db:reset`](local-stack.md#reset-the-database)), or give its history row the new name.
+The table records names without `.sql` or `.no_transaction.sql`:
+
+```sql
+UPDATE migrations SET name = '<new>' WHERE name = '<old>';
+```
+
+The runner then skips the file: it matches a row by name and checksum, and checks no order. If you
+also changed the body, the runner raises no rename error and runs the file as a new migration, so
+recreate the database.
 
 ### 3. Repository: `libs/server/notes/`
 
@@ -204,8 +222,7 @@ existing field touches, run `git grep -c -w tagIds`; the group time zone (#785) 
 example of a whole field change.
 
 1. **Migration.** A new file in `libs/server/db/migrations/` ("Naming a migration" above), and the
-   same column in `libs/server/db/schema.sql`. Append the file's name to `ON_MAIN` in
-   `tests/migration-names.test.ts`.
+   same column in `libs/server/db/schema.sql`.
 2. **Domain.** The field on `Note` and in the two payload schemas, all in
    `libs/domain/notes/+lib.ts`. The schemas are `noteCreatePayloadSchema` and
    `noteUpdatePayloadSchema`.

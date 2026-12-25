@@ -118,6 +118,8 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
   "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
+  "Reason.FEEDBACK_NOT_FOUND": "This feedback no longer exists.",
+  "Reason.FEEDBACK_RATE_LIMITED": "You've sent a lot of feedback today. Try again tomorrow.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
   "Reason.FILE_MISSING": "No file came through. Choose a file and try again.",
   "Reason.FILE_TOO_LARGE": "This file is too large.",
@@ -208,11 +210,13 @@ export default {
   "Reason.TOKEN_ALREADY_REVOKED": "This token was already revoked.",
   "Reason.TOKEN_INVALID": "This token is missing, revoked or expired.",
   "Reason.TOKEN_NOT_FOUND": "This token no longer exists.",
+  "Reason.CREDENTIALS_NOT_FOUND": "These credentials no longer exist.",
   "Reason.TOKEN_SCOPE": "This token isn't allowed to do this.",
   "Reason.TOO_MANY": "This is full. Delete one first.",
   "Reason.TOO_MANY_CHANNELS": "There's no room for more channels. Delete one first.",
   "Reason.TOO_MANY_LINKS": "There's no room for more links. Remove one first.",
   "Reason.TOO_MANY_TOKENS": "There's no room for more tokens. Revoke one first.",
+  "Reason.TOO_MANY_CREDENTIALS": "There's no room for more credentials. Delete some first.",
   "Reason.TOO_SOON": "You asked for this less than a day ago. Try again tomorrow.",
   "Reason.FILES_OFF":
     "Files aren't set up on this server, so nothing can be uploaded or downloaded.",

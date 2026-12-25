@@ -18,6 +18,8 @@ AdminTour.dashboard	67b696468610b879
 AdminTour.dashboardText	f9a7d1d1b2c851b1
 AdminTour.description	b49b6e79fb064a26
 AdminTour.download	a6d40037ff58247f
+AdminTour.feedback	aac77df347205252
+AdminTour.feedbackText	8477582ab910dd35
 AdminTour.groups	39bbb719fa2b9d22
 AdminTour.groupsText	8b4bde614ef47d51
 AdminTour.guarantee2fa	3395ad43e70b1683
@@ -328,6 +330,7 @@ FeatureAdmin.code	912e13dca4cf1fd1
 FeatureAdmin.fact1	9a7fa68646434d6e
 FeatureAdmin.fact2	4e1aec7c9b76bf3b
 FeatureAdmin.fact3	b8aff211319d87d1
+FeatureAdmin.fact4	0fa11ea88856743a
 FeatureAdmin.lead	8b6330a739706b4c
 FeatureAdmin.nav	3990505ec8028cda
 FeatureAdmin.notYet1	aa99b3481929000e
@@ -832,7 +835,7 @@ HomeStatus.realtime	97cc9b606c25d718
 HomeStatus.signIn	a8d1e3329135b0b1
 HomeStatus.telegram	9c5b0eb8a906b601
 HomeStatus.title	275601558f255912
-HomeStatus.tokens	59b117867f38d64b
+HomeStatus.tokens	8e90e86968710431
 HomeStatus.website	35a73c7cd830e1cc
 HomeStatus.works	07e5472296689ad6
 HomeWho.about	1359ec883b211e72

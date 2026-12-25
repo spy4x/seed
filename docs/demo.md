@@ -143,6 +143,10 @@ updates the demo in the same PR:
   no guests, because every visitor who presses "Try it now" makes one). A table that must
   survive the night goes into `KEPT_TABLES`, with the reason, and references no table the wipe
   empties: `TRUNCATE ... CASCADE` would empty it too.
+- **MCP OAuth** records (`mcp_oauth`) and the approvals they belong to (rows of `api_tokens` with an
+  `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
+  authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
+  none: a secret is shown once, so seeded ones could connect nothing.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
   rest and seeded with sample queries over the last days (`apps/worker/demo/search-counts.ts`).
 - **The blog survives the wipe.** `blog_posts` is in `KEPT_TABLES`, because the posts on the
@@ -185,6 +189,13 @@ updates the demo in the same PR:
 - **The contact links survive the wipe** for the same reason: `contact_links` holds the
   website's real contact channels, and the demo seeds none. `deno task db:seed` in development
   adds three sample links (`libs/server/contact-links/sample-links.ts`).
+- **Feedback is wiped and seeded again.** The wipe empties `feedback` like every other table,
+  and the seed writes four messages from the fake people (`apps/worker/demo/feedback.ts`): two
+  new and two done, one of them with the consent to be quoted, so the admin Feedback list shows
+  both of its filters. The public administrator sees only these seeded messages, even when a
+  real sender uses an example address. In development a done item names the administrator.
+  The public demo creates its public and optional private administrators separately and passes
+  `adminPassword: null` to the seed, so `done_by` stays null.
 - **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes` and
   `subscriber_sends` are in `KEPT_TABLES`, because the website's sign-up is real: a person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
@@ -230,6 +241,10 @@ updates the demo in the same PR:
 - **The weekly digest** (#210, [weekly-digest.md](weekly-digest.md)) needs no change: the wipe
   empties `weekly_digests` with every account, and the seed turns nobody's digest on, so the demo
   mails no fake address.
+- **Referrals** (#741, [billing.md](billing.md#referrals)) are demo data: the wipe empties
+  `referral_links` and `referrals`, and the seed gives the first paying group a link and two
+  pending referrals, the youngest of the other fake groups (`apps/worker/demo/referrals.ts`), so
+  the admin app's billing page has some to list.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from

@@ -160,7 +160,8 @@ export default {
   "HomeStatus.billing": "Facturation par membre avec périodes d’essai, via Stripe",
   "HomeStatus.account":
     "Une photo de profil, la liste des appareils connectés, le téléchargement de vos propres données, et la suppression du compte avec 7 jours pour revenir en arrière",
-  "HomeStatus.tokens": "Jetons d’API personnels",
+  "HomeStatus.tokens":
+    "Jetons d’API personnels, et de quoi associer des assistants IA comme Claude ou Gemini",
   "HomeStatus.realtime": "Le temps réel, l’application hors ligne et les notifications push web",
   "HomeStatus.digest":
     "Un résumé hebdomadaire par e-mail de ce qui a changé dans vos groupes, désactivé tant qu’une personne ne l’active pas",
@@ -690,6 +691,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Les actions risquées demandent confirmation, et chaque action est écrite dans le journal d’audit",
+  "FeatureAdmin.fact4":
+    "Avis depuis l’app, les gens appuient sur F et leur message attend dans l’app d’administration",
   "FeatureAdmin.notYet1": "Se connecter à la place d’une personne pour voir ce qu’elle voit",
   "FeatureAdmin.code": "Lire le code de l’application d’administration",
   "FeatureDeploy.nav": "Déploiement et supervision",
@@ -850,6 +853,8 @@ export default {
   "AdminTour.contactLinks": "Liens de contact",
   "AdminTour.contactLinksText":
     "Où l’on vous joint, dans le pied de page du site, sans déploiement.",
+  "AdminTour.feedback": "Avis",
+  "AdminTour.feedbackText": "Ce que les gens envoient depuis l’app, avec la page et la note.",
   "AdminTour.catalog": "Catalogue",
   "AdminTour.catalogText":
     "Une boutique facultative : articles, prix, tailles, photos et liens de partage.",

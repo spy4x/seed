@@ -157,7 +157,8 @@ export default {
   "HomeStatus.billing": "Facturación por miembro con periodos de prueba, a través de Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos con sesión iniciada, descarga de tus propios datos y eliminación de la cuenta, que puedes deshacer durante 7 días",
-  "HomeStatus.tokens": "Tokens personales de API",
+  "HomeStatus.tokens":
+    "Tokens personales de API y conexión de asistentes de IA como Claude o Gemini",
   "HomeStatus.realtime": "Tiempo real, la aplicación sin conexión y notificaciones web push",
   "HomeStatus.digest":
     "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa",
@@ -681,6 +682,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría",
+  "FeatureAdmin.fact4":
+    "Comentarios desde la app: la gente pulsa F y su mensaje espera en la app de administración",
   "FeatureAdmin.notYet1": "Entrar como una persona para ver lo que ella ve",
   "FeatureAdmin.code": "Ver la app de administración",
   "FeatureDeploy.nav": "Despliegue y monitorización",
@@ -834,6 +837,8 @@ export default {
     "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente. Los comentarios de los lectores esperan tu aprobación.",
   "AdminTour.contactLinks": "Enlaces de contacto",
   "AdminTour.contactLinksText": "Dónde te contactan, en el pie del sitio, sin desplegar.",
+  "AdminTour.feedback": "Comentarios",
+  "AdminTour.feedbackText": "Lo que la gente envía desde la app, con su página y su nota.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText":
     "Una tienda opcional: artículos, precios, tallas, fotos y enlaces para compartir.",
