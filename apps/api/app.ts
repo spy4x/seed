@@ -19,8 +19,8 @@ import {
 
 /**
  * Adds the client's address (`ip=…`, read as the per-IP rate limits read it) to each line the
- * request log writes, so abuse can be traced to a network. The log keeps its retention. A forged
- * `X-Real-IP` from a peer that is not the proxy still shows on its line: the request is refused
+ * request log writes, so abuse can be traced to a network. The log keeps its retention. An
+ * address named by a peer that is not the proxy still shows on its line: the request is refused
  * (403) after the log has started it.
  */
 function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[]) => void {

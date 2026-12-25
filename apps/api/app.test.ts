@@ -116,10 +116,13 @@ describe("the API's request log", () => {
 
     await app.request("http://local/api/ping", { headers: { "x-real-ip": "192.0.2.44" } }, env)
     await app.request("http://local/api/ping", {}, env)
+    const cloudflare = { "x-real-ip": "104.16.0.1", "cf-connecting-ip": "198.51.100.7" }
+    await app.request("http://local/api/ping", { headers: cloudflare }, env)
 
     expect(lines.filter((line) => line.startsWith("--> GET /api/ping"))).toEqual([
       expect.stringMatching(/ ip=192\.0\.2\.44$/),
       expect.stringMatching(/ ip=172\.18\.0\.2$/),
+      expect.stringMatching(/ ip=198\.51\.100\.7$/),
     ])
   })
 
@@ -262,14 +265,15 @@ describe("the API's app", () => {
       isProxyPeer: (peer) => Promise.resolve(peer === "172.18.0.2"),
     })
     app.get("/notifications", (c) => c.json({ notifications: [] }))
-    const statusFrom = async (peer: string, path: string) => {
+    const statusFrom = async (peer: string, path: string, header = "x-real-ip") => {
       const env = { remoteAddr: { transport: "tcp", hostname: peer, port: 40000 } }
-      const init = { headers: { "x-real-ip": "192.0.2.1" } }
+      const init = { headers: { [header]: "192.0.2.1" } }
       return (await app.request(`http://local/api${path}`, init, env)).status
     }
 
     expect(await statusFrom("172.18.0.9", "/notifications")).toBe(403)
     expect(await statusFrom("172.18.0.9", "/no-such-route")).toBe(403)
+    expect(await statusFrom("172.18.0.9", "/notifications", "cf-connecting-ip")).toBe(403)
     expect(await statusFrom("172.18.0.2", "/notifications")).toBe(200)
   })
 

@@ -50,4 +50,9 @@ describe("signUpClient reads the connection's address", () => {
   it(`counts an IPv4-mapped IPv6 peer as its IPv4 address`, async () => {
     expect(await client(`::ffff:192.0.2.7`)).toBe(`192.0.2.7`)
   })
+
+  it(`counts a visitor behind Cloudflare as their own address`, async () => {
+    const headers = { "x-real-ip": `104.16.0.1`, "cf-connecting-ip": `198.51.100.7` }
+    expect(await (await app.request(`/`, { headers })).text()).toBe(`198.51.100.7`)
+  })
 })

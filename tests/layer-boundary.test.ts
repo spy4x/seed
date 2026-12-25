@@ -10,6 +10,7 @@
  * - No file in `libs/` imports an app.
  * - An app imports no other app. The files at the root of `apps/` (`healthcheck.ts`) belong to no
  *   app: every app may import them, and they may import no app.
+ * - In `apps/api`, only `services/client-ip.ts` decides who the visitor is.
  *
  * It parses the imports of every `.ts` and `.tsx` file under `libs/` and `apps/`, tests
  * included, so a new file is checked without being listed. It does not use
@@ -419,5 +420,23 @@ Deno.test(`no file in libs or apps breaks a layer rule outside the exception lis
       `${e.file}: imports "${e.specifier}" is on the exception list but breaks no rule; remove this stale exception.`
     ),
   ]
+  expect(problems).toEqual([])
+})
+
+Deno.test(`only client-ip.ts reads the visitor's address in the API`, async () => {
+  const reader = `apps/api/services/client-ip.ts`
+  const problems: string[] = []
+  for (const file of await sourceFiles(ROOT, `apps/api`, reader)) {
+    if (file === reader || file.endsWith(`.test.ts`)) continue
+    const lines = (await Deno.readTextFile(new URL(file, ROOT))).split(`\n`)
+    lines.forEach((line, i) => {
+      if (!/\b(requestInfoFromContext|userThenIp|trustedProxy)\b/.test(line)) return
+      problems.push(
+        `${file}:${
+          i + 1
+        }: reads the visitor's address itself; call visitorRequestInfo, userThenVisitor or requestClientIp from ${reader} instead.`,
+      )
+    })
+  }
   expect(problems).toEqual([])
 })
