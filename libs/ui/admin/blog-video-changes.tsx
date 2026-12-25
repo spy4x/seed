@@ -114,7 +114,7 @@ export function ApproveReason({ reason, go }: ApproveBlock): JSX.Element {
   const t = useAdminText()
   const waits = reason === `waits`
   return (
-    <div class="flex flex-col items-start gap-1 text-sm">
+    <div class="flex flex-wrap items-center gap-x-4 text-sm">
       <p id="blog-video-approve-reason" data-e2e="admin-blog-video-approve-reason">
         {t.t(waits ? `AdminBlogVideo.approveWaits` : `AdminBlogVideo.approveUnrequested`)}
       </p>
@@ -125,7 +125,9 @@ export function ApproveReason({ reason, go }: ApproveBlock): JSX.Element {
         onClick={go}
         data-e2e="admin-blog-video-approve-go"
       >
-        {t.t(waits ? `AdminBlogVideo.goToRequest` : `AdminBlogVideo.goToTranscript`)}
+        <span class="text-link underline">
+          {t.t(waits ? `AdminBlogVideo.goToRequest` : `AdminBlogVideo.goToTranscript`)}
+        </span>
       </Button>
     </div>
   )
@@ -151,12 +153,14 @@ export function VideoTitleOptions(
           key={title}
           type="button"
           variant="ghost"
-          class="h-auto min-h-11 w-full justify-between gap-2 text-start font-normal whitespace-normal sm:min-h-9"
+          class="h-auto min-h-11 w-full justify-between border border-subtle gap-2 text-start font-normal whitespace-normal sm:min-h-9"
           aria-pressed={title === value}
           onClick={() => onPick(title)}
           data-e2e="admin-blog-video-title-option"
         >
-          <span dir="auto" class="min-w-0 wrap-anywhere">{title}</span>
+          <span class="min-w-0 wrap-anywhere">
+            <bdi>{title}</bdi>
+          </span>
           {title === value && <IconCheck class="size-4 shrink-0" />}
         </Button>
       ))}
