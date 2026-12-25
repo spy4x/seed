@@ -127,6 +127,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Esta é a conta de administrador da demo. Entre com ela no painel de administração, não aqui.",
   "Reason.DEMO_REFUSED": "A conta de administrador da demo pública não pode fazer isso.",
+  "Reason.FEEDBACK_NO_ADDRESS": "Esta pessoa não tem um e-mail confirmado para receber a resposta.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Não foi possível enviar a resposta. Copie o texto, recarregue a página e tente de novo.",
   "Reason.FEEDBACK_NOT_FOUND": "Este feedback não existe mais.",
   "Reason.FEEDBACK_RATE_LIMITED": "Você já enviou muito feedback hoje. Tente de novo amanhã.",
   "Reason.FILE_CONTENT": "O conteúdo deste arquivo não corresponde ao tipo dele.",
