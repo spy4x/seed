@@ -78,11 +78,11 @@ export function SignInReviewDialog(
   { open, review, loading, loadFailed, onRetry, onClose, ...answer }: SignInReviewDialogProps,
 ): JSX.Element {
   const t = useAppText()
-  const wasOpen = useRef(open)
+  // The document the dialog was open in, for after its content is gone.
+  const page = useRef<Document | null>(null)
   useEffect(() => {
     // `Modal` gives focus back in its own effect, which runs before this one.
-    if (wasOpen.current && !open && !review) focusPageHeading(document)
-    wasOpen.current = open
+    if (page.current && !open && !review) focusPageHeading(page.current)
   }, [open])
   return (
     <Modal
@@ -93,18 +93,20 @@ export function SignInReviewDialog(
       dataE2E="sign-in-review-dialog"
     >
       {/* `Modal` drops this when it closes, and the typed password with it. */}
-      {loadFailed ? <LoadFailed loading={loading} onRetry={onRetry} /> : loading || !review
-        ? (
-          <p
-            tabIndex={-1}
-            autofocus
-            class="text-sm text-muted focus:outline-hidden"
-            data-e2e="sign-in-review-loading"
-          >
-            {t.t(`SignInMethods.loading`)}
-          </p>
-        )
-        : <ReviewForm review={review} onClose={onClose} {...answer} />}
+      <div ref={(box) => void (page.current = box?.ownerDocument ?? page.current)}>
+        {loadFailed ? <LoadFailed loading={loading} onRetry={onRetry} /> : loading || !review
+          ? (
+            <p
+              tabIndex={-1}
+              autofocus
+              class="text-sm text-muted focus:outline-hidden"
+              data-e2e="sign-in-review-loading"
+            >
+              {t.t(`SignInMethods.loading`)}
+            </p>
+          )
+          : <ReviewForm review={review} onClose={onClose} {...answer} />}
+      </div>
     </Modal>
   )
 }
