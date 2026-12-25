@@ -1852,6 +1852,8 @@ describe("PendingInvitations", () => {
     await rerender(list({ revokeErrors: new Map([["i-1", "Already used."]]) }))
     expect(find('[data-invitation-id="i-1"] [data-e2e=invitation-row-error]').textContent)
       .toContain("Already used.")
+    // Class check, as there is no layout here: the box and its text start where the row's text does.
+    expect(find("[data-e2e=invitation-row-error]").className).not.toMatch(/mx-auto|text-center/)
     expect(has('[data-invitation-id="i-2"] [data-e2e=invitation-row-error]')).toBe(false)
   })
 

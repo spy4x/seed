@@ -5,6 +5,7 @@ import { ENGLISH } from "@ui/i18n-testing.ts"
 import { APP_CREDENTIALS_MESSAGES } from "@ui/app-credentials.tsx"
 import { messageText } from "@ui/message.ts"
 import { type AppCredentialsDependencies, createAppCredentialsStore } from "./app-credentials.ts"
+import { memoryReads } from "./memory-reads.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 
@@ -15,9 +16,15 @@ const gemini: AppCredentials = {
   createdAt: `2026-10-04T10:00:00.000Z`,
 }
 const other: AppCredentials = { ...gemini, id: `0197a3c2-5b1e-7f04-8ae4-b1ee5d11100a` }
+/** What the two sets, which share a name, are told apart by. */
+const GEMINI = `\u2068Gemini (\u2066${gemini.id.slice(0, 13)}…\u2069)\u2069`
 const SECRET = `shown-once`
 
-function store(overrides: Partial<AppCredentialsDependencies> = {}, calls: unknown[][] = []) {
+function store(
+  overrides: Partial<AppCredentialsDependencies> = {},
+  calls: unknown[][] = [],
+  device = memoryReads(),
+) {
   return createAppCredentialsStore({
     list: () => (
       calls.push([`list`]), Promise.resolve({ ok: true, data: { credentials: [gemini, other] } })
@@ -28,7 +35,7 @@ function store(overrides: Partial<AppCredentialsDependencies> = {}, calls: unkno
     ),
     remove: (id) => (calls.push([`remove`, id]), Promise.resolve({ ok: true, data: null })),
     ...overrides,
-  })
+  }, device)
 }
 
 type Store = ReturnType<typeof store>
@@ -182,7 +189,7 @@ describe(`App credentials store: delete`, () => {
       seen.push([[...ids], credentials.credentials.peek()?.length])
     })
 
-    expect(await credentials.remove(gemini.id)).toBe(true)
+    expect(await credentials.remove(gemini)).toBe(true)
     expect(seen).toEqual([[[], 2], [[gemini.id], 2], [[], 1]])
   })
 
@@ -196,20 +203,20 @@ describe(`App credentials store: delete`, () => {
       remove: () => (up = false, Promise.resolve({ ok: true, data: null })),
     })
     await credentials.load()
-    await credentials.remove(gemini.id)
+    await credentials.remove(gemini)
     expect(credentials.credentials.value).toEqual([other])
   })
 
-  it(`keeps the list and says why, by the row's name, when the delete is refused`, async () => {
+  it(`keeps the list and says why, by the row's name and Client ID start, when the delete is refused`, async () => {
     const credentials = store({
       remove: () => Promise.resolve({ ok: false, error: `Not now` }),
     })
     await credentials.load()
-    expect(await credentials.remove(gemini.id)).toBe(false)
+    expect(await credentials.remove(gemini)).toBe(false)
 
     expect(credentials.credentials.value).toEqual([gemini, other])
     expect(credentials.deleteFailures.value)
-      .toEqual([{ id: gemini.id, name: `Gemini`, message: { text: `Not now` } }])
+      .toEqual([{ id: gemini.id, name: GEMINI, message: { text: `Not now` } }])
     expect(credentials.deletingIds.value.size).toBe(0)
   })
 
@@ -223,9 +230,30 @@ describe(`App credentials store: delete`, () => {
       },
     })
     await credentials.load()
-    await credentials.remove(gemini.id)
+    await credentials.remove(gemini)
     expect(credentials.deleteFailures.value)
-      .toEqual([{ id: gemini.id, name: `Gemini`, message: null }])
+      .toEqual([{ id: gemini.id, name: GEMINI, message: null }])
+  })
+
+  it(`never says from the device's copy that a row it lacks is deleted`, async () => {
+    let listed = () => Promise.resolve({ ok: true as const, data: { credentials: [gemini] } })
+    const device = memoryReads()
+    const on = () =>
+      store(
+        { list: () => listed(), remove: () => Promise.reject(new TypeError(`offline`)) },
+        [],
+        device,
+      )
+    const credentials = on()
+    await credentials.load()
+    listed = () => Promise.resolve({ ok: true, data: { credentials: [other] } })
+    await on().load()
+    listed = () => Promise.reject(new TypeError(`offline`))
+
+    await credentials.remove(gemini)
+    expect(credentials.credentials.value).toEqual([other])
+    expect(credentials.deleteFailures.value.map((one) => english(one.message)))
+      .toEqual([`Can't reach the server. Try again.`])
   })
 
   // https://github.com/spy4x/seed/issues/2611
@@ -234,7 +262,7 @@ describe(`App credentials store: delete`, () => {
     const credentials = store({}, calls)
     await credentials.load()
     const all = await Promise.all(
-      [gemini.id, other.id, gemini.id].map((id) => credentials.remove(id)),
+      [gemini, other, gemini].map((one) => credentials.remove(one)),
     )
     expect(calls.filter(([name]) => name === `remove`))
       .toEqual([[`remove`, gemini.id], [`remove`, other.id]])

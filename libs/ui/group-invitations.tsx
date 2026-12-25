@@ -472,7 +472,11 @@ function InvitationItem(
           />
         </span>
         {/* The person may close the dialog before the answer comes. */}
-        <ErrorState message={revoking ? null : revokeError} dataE2E="invitation-row-error" />
+        <ErrorState
+          message={revoking ? null : revokeError}
+          class="mx-0 text-start"
+          dataE2E="invitation-row-error"
+        />
       </div>
       <span class="shrink-0 text-sm text-muted" data-e2e="invitation-role-text">
         {roleName(t, invitation.role)}
@@ -510,7 +514,7 @@ function InvitationItem(
           onCancel={() => setRevoking(false)}
         >
           <div class="flex flex-col gap-4">
-            <p class="text-sm text-muted">
+            <p class="text-sm text-muted wrap-anywhere">
               <Rich
                 parts={t.parts(
                   invitation.email

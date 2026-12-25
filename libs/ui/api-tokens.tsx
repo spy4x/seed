@@ -10,6 +10,7 @@ import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { SavedCopyNotice } from "@spy4x/preact-system/saved-copy-notice"
 import { type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
+import { clientIdStart, nameWithClientId, UnbrokenClientIds } from "./client-id.tsx"
 import { API_TOKEN_PATHS, APP_PATHS, type Navigate } from "./progressive.tsx"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { useFormat, When } from "@spy4x/preact-ui/format"
@@ -47,7 +48,7 @@ export interface ApiTokensProps {
    */
   savedAt?: number | null
   /** Revokes one token, after the person confirmed. */
-  onRevoke: (tokenId: string) => void
+  onRevoke: (token: ApiToken) => void
   navigate?: Navigate
   /** The API reference on the product's website; without one, no link to it shows. */
   docsHref?: string | null
@@ -101,23 +102,22 @@ export function ApiDocsLink(
 }
 
 /**
- * The start of an app's Client ID, enough to find it in "App credentials", when another app in the
- * list has the same name; `null` when the name alone tells the row apart.
+ * An app's Client ID when another app in the list has the same name and the person can find the ID
+ * in "App credentials"; `null` when the name alone tells the row apart.
  */
-function clientIdStart(token: ApiToken, tokens: readonly ApiToken[]): string | null {
+function tellingClientId(token: ApiToken, tokens: readonly ApiToken[]): string | null {
   const id = token.app?.clientId
   if (id === undefined || !isUuid(id)) return null
   const clashes = tokens.some((other) =>
     other.app && other.app.clientId !== id && other.name === token.name
   )
-  return clashes ? `${id.slice(0, 13)}…` : null
+  return clashes ? id : null
 }
 
 /** What a person knows the row by, in the list of `tokens` it stands in. */
 export function rowName(token: ApiToken, tokens: readonly ApiToken[]): string {
-  const start = clientIdStart(token, tokens)
-  // The direction isolates keep the ID left to right inside a right-to-left sentence.
-  return start ? `\u2068${token.name} (\u2066${start}\u2069)\u2069` : token.name
+  const clientId = tellingClientId(token, tokens)
+  return clientId ? nameWithClientId(token.name, clientId) : token.name
 }
 
 /**
@@ -225,7 +225,7 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
                     key={token.id}
                     dataE2E={`api-token-${token.id}`}
                     label={token.name}
-                    value={<TokenDetails token={token} idStart={clientIdStart(token, tokens)} />}
+                    value={<TokenDetails token={token} clientId={tellingClientId(token, tokens)} />}
                     action={
                       <Button
                         type="button"
@@ -264,7 +264,13 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
               parts={t.parts(asking.app ? `ApiTokens.revokeAppTitle` : `ApiTokens.revokeTitle`, {
                 name: rowName(asking, tokens ?? []),
               })}
-              tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
+              tags={{
+                name: (text) => (
+                  <bdi translate={false}>
+                    <UnbrokenClientIds text={text} />
+                  </bdi>
+                ),
+              }}
             />
           }
           message={t.t(asking.app ? `ApiTokens.revokeAppMessage` : `ApiTokens.revokeMessage`)}
@@ -275,7 +281,7 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null)
-            props.onRevoke(asking.id)
+            props.onRevoke(asking)
           }}
         />
       )}
@@ -286,11 +292,11 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
 /**
  * The group and access on one line, then when the token expires and when it was last used, one
  * line each, so a narrow screen never strands a separator. An app also has a badge, the host it
- * sends the person back to, the unchecked name it gives itself and, with `idStart`, that start of
- * its Client ID.
+ * sends the person back to, the unchecked name it gives itself and, with `clientId`, the start of
+ * that ID.
  */
 function TokenDetails(
-  { token, idStart }: { token: ApiToken; idStart: string | null },
+  { token, clientId }: { token: ApiToken; clientId: string | null },
 ): JSX.Element {
   const format = useFormat()
   const t = useAppText()
@@ -327,9 +333,12 @@ function TokenDetails(
           />
         </span>
       )}
-      {idStart && (
+      {clientId && (
         <span>
-          {t.t(`AppNewScreen.clientId`)}: <code dir="ltr" translate={false}>{idStart}</code>
+          {t.t(`AppNewScreen.clientId`)}:{` `}
+          <code dir="ltr" class="whitespace-nowrap" translate={false}>
+            {clientIdStart(clientId)}
+          </code>
         </span>
       )}
       <span>

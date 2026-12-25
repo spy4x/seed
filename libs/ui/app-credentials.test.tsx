@@ -129,7 +129,7 @@ describe(`App credentials on the profile`, () => {
 
   it(`are deleted only after the person confirms`, async () => {
     const deleted: string[] = []
-    await section({ onDelete: (id) => deleted.push(id) })
+    await section({ onDelete: ({ id }) => deleted.push(id) })
     expect(deleteButton(second).textContent).toBe(`Delete Helper`)
     await click(deleteButton(second))
     expect(find(`[data-e2e=app-credentials-delete-confirm]`).textContent)
@@ -140,6 +140,19 @@ describe(`App credentials on the profile`, () => {
     await click(deleteButton(second))
     await click(dialogButton(`Delete credentials`))
     expect(deleted).toEqual([second.id])
+  })
+
+  it(`tell two sets of one name apart in Delete and its question by their Client ID's start`, async () => {
+    const twin = { ...first, id: `0197b4d3-6c2f-7f04-8ae4-b1ee5d111009` }
+    await section({ credentials: [first, twin, second] })
+    const named = `\u2068Gemini (\u20660197b4d3-6c2f…\u2069)\u2069`
+    expect(deleteButton(twin).textContent).toBe(`Delete ${named}`)
+    expect(deleteButton(second).textContent).toBe(`Delete Helper`)
+    await click(deleteButton(twin))
+    const question = find(`[data-e2e=app-credentials-delete-confirm]`)
+    expect(question.textContent).toContain(`Delete the credentials “${named}”?`)
+    expect(question.querySelector(`.whitespace-nowrap`)?.textContent)
+      .toBe(`\u20660197b4d3-6c2f…\u2069`)
   })
 
   it(`move focus to the next row's Delete, and to Connect an app after the last`, async () => {

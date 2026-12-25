@@ -115,12 +115,15 @@ export function createApiTokensStore(
     send: dependencies.revoke,
     reload: load,
     // An app approved again replaces its earlier approval in the group, which a page left open
-    // still shows.
-    leftover: ({ app, groupId }, list) =>
-      app?.clientId &&
-        list.some((one) => one.groupId === groupId && one.app?.clientId === app.clientId)
+    // still shows, and it may be approved in another group too. A copy an older version saved on
+    // the device has no Client ID, so nothing tells whether that app still has access.
+    leftover: ({ app }, list, message) => {
+      if (!app) return null
+      if (!app.clientId) return message
+      return list.some((one) => one.app?.clientId === app.clientId)
         ? API_TOKEN_MESSAGES.stillApproved
-        : null,
+        : null
+    },
   })
   const created = signal<ApiTokenCreateResponse | null>(null)
   /**

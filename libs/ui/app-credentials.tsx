@@ -7,6 +7,7 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { APP_CREDENTIALS_MAX, type AppCredentials } from "@domain/api-tokens"
+import { nameWithClientId, UnbrokenClientIds } from "./client-id.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 import { type RemovalFailure, RemovalFailures, useNextRowFocus } from "./row-removals.tsx"
@@ -24,7 +25,7 @@ export interface AppCredentialsProps {
   /** The deletes that failed, each shown above the list by its row's name. */
   deleteFailures: readonly RemovalFailure[]
   /** Deletes one set, after the person confirmed. */
-  onDelete: (id: string) => void
+  onDelete: (credentials: AppCredentials) => void
 }
 
 /**
@@ -52,6 +53,13 @@ export const APP_CREDENTIALS_MESSAGES = {
 /** The host an app sends the person back to, the part of the address a person can check. */
 export function redirectHost(redirectUri: string): string {
   return new URL(redirectUri).host
+}
+
+/** What a person knows a set by: its app's name, with its Client ID's start when another has it. */
+export function credentialsName(one: AppCredentials, all: readonly AppCredentials[]): string {
+  return all.some((other) => other.id !== one.id && other.name === one.name)
+    ? nameWithClientId(one.name, one.id)
+    : one.name
 }
 
 /**
@@ -132,7 +140,9 @@ export function AppCredentialsGroup(
                       onClick={() => setAsking(one)}
                     >
                       <Rich
-                        parts={t.parts(`AppCredentials.deleteNamed`, { name: one.name })}
+                        parts={t.parts(`AppCredentials.deleteNamed`, {
+                          name: credentialsName(one, credentials),
+                        })}
                         tags={{
                           name: (text) => <span class="sr-only" translate={false}>{text}</span>,
                         }}
@@ -149,8 +159,16 @@ export function AppCredentialsGroup(
         <ConfirmDialog
           title={
             <Rich
-              parts={t.parts(`AppCredentials.deleteTitle`, { name: asking.name })}
-              tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
+              parts={t.parts(`AppCredentials.deleteTitle`, {
+                name: credentialsName(asking, credentials ?? []),
+              })}
+              tags={{
+                name: (text) => (
+                  <bdi translate={false}>
+                    <UnbrokenClientIds text={text} />
+                  </bdi>
+                ),
+              }}
             />
           }
           message={t.t(`AppCredentials.deleteMessage`)}
@@ -161,7 +179,7 @@ export function AppCredentialsGroup(
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null)
-            onDelete(asking.id)
+            onDelete(asking)
           }}
         />
       )}

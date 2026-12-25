@@ -7,7 +7,7 @@ import {
   type AppCredentialsListResponse,
   parseAppCredentialsCreateRequest,
 } from "@domain/api-tokens"
-import { APP_CREDENTIALS_MESSAGES } from "@ui/app-credentials.tsx"
+import { APP_CREDENTIALS_MESSAGES, credentialsName } from "@ui/app-credentials.tsx"
 import type { AppNewFormErrors, AppNewFormValues } from "@ui/app-new-screen.tsx"
 import type { Message } from "@ui/message.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
@@ -83,7 +83,7 @@ export function createAppCredentialsStore(
   const creating = signal(false)
   const deletes = createRowRemovals({
     rows: credentials,
-    nameOf: (one) => one.name,
+    nameOf: (one) => credentialsName(one, credentials.value ?? []),
     fallback: APP_CREDENTIALS_MESSAGES.failed,
     send: dependencies.remove,
     reload: load,

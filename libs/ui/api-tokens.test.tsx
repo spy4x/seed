@@ -134,7 +134,7 @@ function tokensProps(calls: unknown[][], props: Partial<ApiTokensProps> = {}): A
     error: null,
     revokingIds: new Set(),
     revokeFailures: [],
-    onRevoke: (id) => void calls.push(["revoke", id]),
+    onRevoke: ({ id }) => void calls.push(["revoke", id]),
     navigate: (to) => void calls.push(["navigate", to]),
     ...props,
   }
@@ -393,6 +393,28 @@ describe("ApiTokens", () => {
     await click("[data-e2e=api-token-revoke-one]")
     expect(find("[data-e2e=api-token-revoke-confirm]").textContent)
       .toContain(`Revoke access for “${named}”?`)
+  })
+
+  it("keeps the start of a Client ID on one line, in the row, the question and a failure (class check: no layout here)", async () => {
+    const [one, two] = ["0197a3c2-5b1e", "0197b4d3-ac2f"].map((start, index) => ({
+      ...app,
+      id: `app-${index}`,
+      name: "Gemini",
+      app: { ...app.app!, clientId: `${start}-7f04-8ae4-b1ee5d111009` },
+    }))
+    const name = "\u2068Gemini (\u20660197a3c2-5b1e…\u2069)\u2069"
+    await section({
+      tokens: [one, two],
+      revokeFailures: [{ id: one.id, name, message: { text: "Not now." } }],
+    })
+    await click(`[data-e2e=api-token-revoke-${one.id}]`)
+    const unbroken = (hook: string, tag = "span") =>
+      find(`[data-e2e=${hook}]`).querySelector(`${tag}.whitespace-nowrap`)?.textContent
+    expect(unbroken(`api-token-${one.id}`, "code")).toBe("0197a3c2-5b1e…")
+    expect(unbroken("api-token-revoke-confirm")).toBe("\u20660197a3c2-5b1e…\u2069")
+    expect(unbroken(`api-token-revoke-failed-${one.id}`)).toBe("\u20660197a3c2-5b1e…\u2069")
+    expect(find(`[data-e2e=api-token-revoke-failed-${one.id}]`).textContent)
+      .toBe(`Could not revoke “${name}”. Not now.`)
   })
 
   it("shows no Client ID for an app whose name nothing shares", async () => {

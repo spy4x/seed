@@ -17,9 +17,10 @@ export interface RowRemovalsOptions<T> {
   reload: () => Promise<void>
   /**
    * What to say of a failed removal whose `row` is gone from the server's `list` while something
-   * there still stands for it; `null` when nothing does.
+   * there still stands for it; `null` when nothing does, and `message`, what the failure says now,
+   * when the row cannot tell.
    */
-  leftover?: (row: T, list: readonly T[]) => Message | null
+  leftover?: (row: T, list: readonly T[], message: Message | null) => Message | null
 }
 
 /** What a refused call says: the API's reason in the person's language, else `fallback`. */
@@ -64,7 +65,7 @@ export function createRowRemovals<T extends { id: string }>(options: RowRemovals
       failures.value = failures.value.map((failure) => {
         if (ids.has(failure.id)) return failure
         const row = asked.get(failure.id)
-        const message = row && leftover?.(row, list) || null
+        const message = row && leftover?.(row, list, failure.message) || null
         // The same object while it says the same: the page scrolls a new one into view.
         return message === failure.message ? failure : { ...failure, message }
       })
@@ -74,13 +75,14 @@ export function createRowRemovals<T extends { id: string }>(options: RowRemovals
      * Removes one row, then reads the list again. `true` when it was removed. Only a repeat for a
      * row still being removed is refused. A failure, an unreachable server included, resolves
      * `false`. The row leaves in the update that ends its removal, so the page can move focus to
-     * the next one.
+     * the next one. It takes the row the person was asked about, because the list may have lost it
+     * while the question was open.
      */
-    async remove(id: string): Promise<boolean> {
+    async remove(row: T): Promise<boolean> {
+      const { id } = row
       if (pendingIds.value.has(id)) return false
-      const row = rows.value?.find((one) => one.id === id)
-      if (row) asked.set(id, row)
-      const name = row ? nameOf(row) : ``
+      asked.set(id, row)
+      const name = nameOf(row)
       batch(() => {
         pendingIds.value = new Set([...pendingIds.value, id])
         failures.value = failures.value.filter((failure) => failure.id !== id)

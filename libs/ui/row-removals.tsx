@@ -1,7 +1,8 @@
 import type { JSX, RefObject } from "preact"
 import { useEffect, useRef } from "preact/hooks"
-import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { Notice } from "@spy4x/preact-ui/notice"
 import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
+import { UnbrokenClientIds } from "./client-id.tsx"
 import type { Message } from "./message.ts"
 
 /** A removal that failed: the row's id and name, and why. */
@@ -42,8 +43,17 @@ export function RemovalFailures(
       {failures.map(({ id, name, message }) => (
         <div key={id}>
           {message === null
-            ? <p role="status" class="text-sm" data-e2e={`${dataE2E}-${id}`}>{gone(name)}</p>
-            : <ErrorState message={failed(name, message)} dataE2E={`${dataE2E}-${id}`} />}
+            ? (
+              <p role="status" class="text-sm" data-e2e={`${dataE2E}-${id}`}>
+                <UnbrokenClientIds text={gone(name)} />
+              </p>
+            )
+            : (
+              // Not `ErrorState`, which takes plain text only.
+              <Notice tone="danger" urgent data-e2e={`${dataE2E}-${id}`}>
+                <UnbrokenClientIds text={failed(name, message)} />
+              </Notice>
+            )}
         </div>
       ))}
     </div>
