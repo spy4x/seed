@@ -1144,6 +1144,11 @@ export default {
   "AdminBlogVideo.assetsLockedHint": "A channel sent this cut, so its files are locked.",
   "AdminBlogVideo.doneCaptions": "Captions saved.",
   "AdminBlogVideo.doneThumbnail": "Thumbnail saved.",
+  "AdminBlogVideo.candidates": "Or pick an image from the video",
+  "AdminBlogVideo.candidatesLocked": "Images from the video",
+  "AdminBlogVideo.candidate": "Image {number}",
+  "AdminBlogVideo.candidateText": "Image {number} with text",
+  "AdminBlogVideo.chosen": "Chosen",
   "AdminBlogVideo.transcript": "Transcript",
   "AdminBlogVideo.transcriptHint":
     "Select a sentence to move the player there. Crossed-out passages were cut.",

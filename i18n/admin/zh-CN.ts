@@ -1074,6 +1074,11 @@ export default {
   "AdminBlogVideo.assetsLockedHint": "渠道已发送此版本，因此其文件已锁定。",
   "AdminBlogVideo.doneCaptions": "字幕已保存。",
   "AdminBlogVideo.doneThumbnail": "缩略图已保存。",
+  "AdminBlogVideo.candidates": "或从视频画面中选一张",
+  "AdminBlogVideo.candidatesLocked": "视频画面",
+  "AdminBlogVideo.candidate": "图片 {number}",
+  "AdminBlogVideo.candidateText": "图片 {number}（带文字）",
+  "AdminBlogVideo.chosen": "已选",
   "AdminBlogVideo.transcript": "文字稿",
   "AdminBlogVideo.transcriptHint": "选择一句话，播放器就会跳到那里。划掉的部分已被剪掉。",
   "AdminBlogVideo.noTranscript":

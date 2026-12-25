@@ -115,6 +115,8 @@ function page(one: Partial<PostVideoDetail> = {}) {
       onWithdraw={nothing}
       onWithdrawClose={nothing}
       fileUrl={() => "/files/video"}
+      onChoose={nothing}
+      candidateUrl={() => "/files/candidate"}
     />
   )
 }

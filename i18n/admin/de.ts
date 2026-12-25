@@ -1192,6 +1192,11 @@ export default {
     "Ein Kanal hat diesen Schnitt gesendet, daher sind seine Dateien gesperrt.",
   "AdminBlogVideo.doneCaptions": "Untertitel gespeichert.",
   "AdminBlogVideo.doneThumbnail": "Vorschaubild gespeichert.",
+  "AdminBlogVideo.candidates": "Oder wähle ein Bild aus dem Video",
+  "AdminBlogVideo.candidatesLocked": "Bilder aus dem Video",
+  "AdminBlogVideo.candidate": "Bild {number}",
+  "AdminBlogVideo.candidateText": "Bild {number} mit Text",
+  "AdminBlogVideo.chosen": "Ausgewählt",
   "AdminBlogVideo.transcript": "Transkript",
   "AdminBlogVideo.transcriptHint":
     "Wähle einen Satz, um im Player dorthin zu springen. Durchgestrichene Stellen wurden entfernt.",

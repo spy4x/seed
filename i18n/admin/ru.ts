@@ -1224,6 +1224,11 @@ export default {
     "Канал уже отправил этот вариант, поэтому файлы заблокированы.",
   "AdminBlogVideo.doneCaptions": "Субтитры сохранены.",
   "AdminBlogVideo.doneThumbnail": "Обложка сохранена.",
+  "AdminBlogVideo.candidates": "Или выберите картинку из видео",
+  "AdminBlogVideo.candidatesLocked": "Картинки из видео",
+  "AdminBlogVideo.candidate": "Картинка {number}",
+  "AdminBlogVideo.candidateText": "Картинка {number} с текстом",
+  "AdminBlogVideo.chosen": "Выбрана",
   "AdminBlogVideo.transcript": "Расшифровка",
   "AdminBlogVideo.transcriptHint":
     "Выберите предложение, чтобы перейти к нему в плеере. Зачёркнутые фрагменты вырезаны.",

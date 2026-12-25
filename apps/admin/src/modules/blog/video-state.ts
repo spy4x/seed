@@ -7,6 +7,7 @@ import {
   type PostVideoDetail,
   PostVideoKind,
   PostVideoStatus,
+  type PostVideoThumbnailCandidate,
 } from "@domain/blog"
 import type {
   AdminBlogVideoAction,
@@ -59,8 +60,8 @@ const EMPTY: VideoPageState = {
 /** The reasons that mean the cut on screen is not the one stored any more. */
 const STALE = new Set([`VIDEO_CUT_CHANGED`, `VIDEO_NOT_DRAFT`, `VIDEO_NOT_APPROVED`])
 
-/** The same, for an upload: the cut was sent, or is gone. */
-const STALE_UPLOAD = new Set([`VIDEO_ALREADY_SENT`, `VIDEO_NOT_FOUND`])
+/** The same, for a cut's files: it was sent, is gone, or is another cut than the one chosen on. */
+const STALE_ASSET = new Set([`VIDEO_ALREADY_SENT`, `VIDEO_NOT_FOUND`, `VIDEO_CUT_CHANGED`])
 
 /**
  * The type the server is told: the file's own when it is one the asset takes; for captions, a
@@ -208,11 +209,44 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
     return true
   }
 
+  /**
+   * Changes one of a cut's files with the call `path` and `init` name, then reads the cuts again:
+   * changing a file of an approved cut makes it a draft and withdraws its queued sends. A refusal
+   * shows next to the asset's row. Answers whether it went through.
+   */
+  const changeAsset = async (
+    action: PostVideoAsset | PostVideoThumbnailCandidate,
+    asset: PostVideoAsset,
+    path: string,
+    init: RequestInit,
+  ): Promise<boolean> => {
+    const { [asset]: _, ...assetErrors } = page.value.assetErrors
+    page.value = { ...page.value, assetErrors, pending: action }
+    const result = await attempt(() => request<{ video: PostVideoDetail }>(path, init))
+    if (!result.ok) {
+      if (STALE_ASSET.has(result.error.reason ?? ``)) await readVideos()
+      page.value = {
+        ...page.value,
+        assetErrors: { ...page.value.assetErrors, [asset]: result.error.message },
+        pending: null,
+      }
+      return false
+    }
+    await readVideos()
+    return done(
+      asset === `captions` ? `AdminBlogVideo.doneCaptions` : `AdminBlogVideo.doneThumbnail`,
+    )
+  }
+
   return {
     page,
 
     /** The address of the file of the post's cut of `kind`, which the screen's player loads. */
     fileUrl: (kind: PostVideoKind): string => `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/file`,
+
+    /** The address of a thumbnail candidate of the post's cut of `kind`. */
+    candidateUrl: (kind: PostVideoKind, name: PostVideoThumbnailCandidate): string =>
+      `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/thumbnail-candidates/${name}`,
 
     /** Reads post `postId`'s cuts and the post; a new post starts with nothing shown. */
     async load(postId: string): Promise<void> {
@@ -301,35 +335,31 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
     },
 
     /**
-     * Stores `file` as `kind`'s captions or thumbnail, then reads the cuts again: replacing a file
-     * of an approved cut makes it a draft and withdraws its queued sends. The server says what is
-     * wrong with a file, and its message shows next to the asset's row. Answers whether it went
-     * through.
+     * Stores `file` as `kind`'s captions or thumbnail. The server says what is wrong with a file,
+     * and its message shows next to the asset's row. Answers whether it went through.
      */
     async upload(kind: PostVideoKind, asset: PostVideoAsset, file: File): Promise<boolean> {
       if (page.value.pending !== null || !videoOf(kind)) return false
-      const { [asset]: _, ...assetErrors } = page.value.assetErrors
-      page.value = { ...page.value, assetErrors, pending: asset }
-      const path = `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/${asset}`
-      const result = await attempt(() =>
-        request<{ video: PostVideoDetail }>(path, {
-          method: `PUT`,
-          headers: { "content-type": assetType(asset, file) },
-          body: file,
-        })
+      return await changeAsset(
+        asset,
+        asset,
+        `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/${asset}`,
+        { method: `PUT`, headers: { "content-type": assetType(asset, file) }, body: file },
       )
-      if (!result.ok) {
-        if (STALE_UPLOAD.has(result.error.reason ?? ``)) await readVideos()
-        page.value = {
-          ...page.value,
-          assetErrors: { ...page.value.assetErrors, [asset]: result.error.message },
-          pending: null,
-        }
-        return false
-      }
-      await readVideos()
-      return done(
-        asset === `captions` ? `AdminBlogVideo.doneCaptions` : `AdminBlogVideo.doneThumbnail`,
+    },
+
+    /**
+     * Makes candidate `name` of the cut on screen `kind`'s thumbnail; a newer cut is refused with
+     * `VIDEO_CUT_CHANGED`, and the page reads the cuts again. Answers whether it went through.
+     */
+    async choose(kind: PostVideoKind, name: PostVideoThumbnailCandidate): Promise<boolean> {
+      const video = videoOf(kind)
+      if (page.value.pending !== null || !video) return false
+      return await changeAsset(
+        name,
+        `thumbnail`,
+        `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/thumbnail-candidates/${name}/choose`,
+        post({ cutVersion: video.cutVersion }),
       )
     },
 
