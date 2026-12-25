@@ -9,6 +9,12 @@ Deno.test(`redacts e-mail addresses`, () => {
   expect(scrubText(`from ann.lee+x@mail.example.com today`)).toBe(`from <REDACTED:EMAIL> today`)
 })
 
+Deno.test(`redacts every e-mail address of a joined list`, () => {
+  for (const joint of [`%2C`, `%20`, `+`, `-`, `_`, `,`]) {
+    expect(scrubText(`to=ann@example.com${joint}bob@example.org`)).not.toMatch(/ann|bob|example/)
+  }
+})
+
 Deno.test(`redacts IPv4 and IPv6 addresses, and leaves times and code alone`, () => {
   expect(scrubText(`client 203.0.113.7 refused`)).toBe(`client <REDACTED:IP> refused`)
   expect(scrubText(`from 2001:db8:85a3:0:0:8a2e:370:7334 now`)).toBe(`from <REDACTED:IP> now`)

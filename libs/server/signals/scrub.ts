@@ -78,7 +78,7 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
     (match, name, separator, value) =>
       value.startsWith(`<REDACTED:`) ? match : `${name}${separator}${mark(RedactedKind.Secret)}`,
   ],
-  [/(?<![\w.%+-])[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}/gi, () => mark(RedactedKind.Email)],
+  [/[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}/gi, () => mark(RedactedKind.Email)],
   [/\b[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\b/gi, () => mark(RedactedKind.Uuid)],
   [new RegExp(`\\b(?:${IPV4_PART}\\.){3}${IPV4_PART}\\b`, `g`), () => mark(RedactedKind.Ip)],
   [
