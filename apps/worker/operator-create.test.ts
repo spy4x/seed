@@ -122,8 +122,8 @@ describe(`createOperator`, () => {
     expect(calls).toEqual([`raise ops@example.com`, `prove ops@example.com #1`])
   })
 
-  // spy4x/seed#1618: a crash between signUp and prove leaves an unproven account; rerunning proves it.
-  it(`proves an existing unproven address on a rerun, whether viewer or administrator (#1618)`, async () => {
+  // A crash after sign-up leaves an unproven viewer, one after the raise an unproven administrator.
+  it(`proves an existing unproven address on a rerun, whether viewer or administrator`, async () => {
     const halfCreated = fakeDatabase(
       { "seller@example.com": UserRole.VIEWER },
       PASSWORD,

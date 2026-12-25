@@ -43,11 +43,19 @@ Deno.test(`prove marks an unproven address proven and reports that it changed`, 
   expect((await store.findKey(PASSWORD_METHOD, `ann@example.com`))?.provenAt).not.toBeNull()
 })
 
-Deno.test(`prove does not prove again an address that is proven already, nor one with no account`, async () => {
-  const { db, proved } = await storeWithAddresses()
+Deno.test(`prove does not prove again an address that is proven already, nor one with no password key`, async () => {
+  const { db, store, proved } = await storeWithAddresses()
+  await store.createUserWithKey({
+    method: `google`,
+    subject: `cat@example.com`,
+    email: `cat@example.com`,
+    secret: null,
+    provenAt: null,
+  })
 
   expect(await prove(db, `bea@example.com`)).toBe(false)
   expect(await prove(db, `nobody@example.com`)).toBe(false)
+  expect(await prove(db, `cat@example.com`)).toBe(false)
 
   expect(proved).toEqual([])
 })

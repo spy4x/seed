@@ -114,7 +114,7 @@ Deno.test("operator:create makes an administrator who signs in with the typed pa
   })
 })
 
-Deno.test("operator:create raises an existing unproven person and proves their address without changing their password (#1618)", async () => {
+Deno.test("operator:create raises an existing unproven person and proves their address without changing their password", async () => {
   await withSchema(async (sql) => {
     const person = await viaSignIn(sql, "signUp", "ops@example.com", PASSWORD)
     const [before] = await sql<{ provenAt: Date | null }[]>`
@@ -137,7 +137,7 @@ Deno.test("operator:create raises an existing unproven person and proves their a
   })
 })
 
-Deno.test("operator:create proves an existing administrator whose address is still unproven (#1618)", async () => {
+Deno.test("operator:create proves an existing administrator whose address is still unproven", async () => {
   await withSchema(async (sql) => {
     const person = await viaSignIn(sql, "signUp", "half@example.com", PASSWORD)
     await sql`UPDATE users SET role = ${UserRole.ADMIN} WHERE id = ${person!.id}`
