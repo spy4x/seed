@@ -153,3 +153,8 @@ Deno.test("a service in a profile reads no variable bare that no must-have reads
   }
   expect(checked).toBeGreaterThan(10)
 })
+
+Deno.test(`the files of SPA=false set the SPA and its source map upload to no container, and nothing else`, async () => {
+  expect(await read(`compose.spa-off.yml`)).toEqual({ spa: { scale: 0 } })
+  expect(await read(`compose.spa-off-prod.yml`)).toEqual({ sourcemaps: { scale: 0 } })
+})
