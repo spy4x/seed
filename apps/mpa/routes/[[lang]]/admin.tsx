@@ -12,11 +12,14 @@ import { CtaBand } from "../../components/cta-band.tsx"
 import { NotYetList } from "../../components/features-section.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import {
+  PERSON_JSON_LD,
   REPOSITORY_URL,
+  SITE_AUTHOR,
   siteBreadcrumbsJsonLd,
   SiteFrame,
   type SitePageHead,
   softwareId,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { define } from "../../utils.ts"
 import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "../../languages.ts"
@@ -42,8 +45,8 @@ export function adminHero(t: Translator<string>): { title: string; lead: string 
 /** The hero in English, for the video sitemap, which lists the English page only. */
 export const ADMIN_HERO = adminHero(siteEnglishText())
 
-/** The day this page last changed, for the sitemap's `lastmod`. */
-export const ADMIN_UPDATED = `2026-10-28`
+/** The day this page last changed: the sitemap's `lastmod`, the hero's date and the JSON-LD's. */
+export const ADMIN_UPDATED = `2026-12-25`
 
 /** The admin app's code on GitHub. */
 const ADMIN_CODE = {
@@ -67,11 +70,13 @@ const GUARANTEES = [
 
 const NOT_YET = [`AdminTour.notYetImpersonate`] as const
 
-/** The page's structured data: the video, its transcript, and the page's place under the home. */
+/** The page's structured data: the page, its author, the video and the page's place under the home. */
 function adminJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
   const url = `${origin}${localePath(language, `/admin`)}`
   const hero = adminHero(t)
   return [
+    webPageJsonLd(origin, language, `/admin`, adminHead(t), ADMIN_UPDATED),
+    PERSON_JSON_LD,
     {
       "@type": `VideoObject`,
       "@id": `${url}#video`,
@@ -128,6 +133,8 @@ function Hero(): JSX.Element {
       eyebrow={t.t(`AdminTour.crumb`)}
       title={hero.title}
       lead={hero.lead}
+      author={SITE_AUTHOR}
+      updated={ADMIN_UPDATED}
     >
       {
         /* From `lg` the player is as wide as the first screen is tall (16:10, less the page above

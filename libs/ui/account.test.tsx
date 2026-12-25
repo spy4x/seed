@@ -1815,13 +1815,14 @@ describe("deleting the account from the profile", () => {
     expect(link.getAttribute("href")).toBe(`${profilePath("account")}#your-data`)
   })
 
-  it("sets the danger zone apart as a card with a danger-coloured border", async () => {
+  it("draws the danger zone as one plain settings card, like the other sections", async () => {
     await mount(withDeletion())
 
     const zone = find("[data-e2e=danger-zone]")
-    expect(zone.classList.contains("pc-card")).toBe(true)
-    expect(zone.classList.contains("border-danger")).toBe(true)
-    expect(zone.querySelector(".pc-card")).toBeNull()
+    expect(zone.matches(".border-danger") || zone.querySelector(".border-danger") !== null)
+      .toBe(false)
+    expect(zone.querySelectorAll(".pc-card")).toHaveLength(1)
+    expect(find("[data-e2e=account-delete-open]").closest(".pc-card dl")).not.toBeNull()
   })
 
   it("names the delete button for a screen reader and gives it a 44 px touch target", async () => {
