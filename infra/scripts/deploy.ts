@@ -16,6 +16,9 @@
  * rsync as a destination, the second runs unquoted in the remote shell (so `~/bin/deno` works).
  * `PATH_ON_SERVER` is quoted.
  *
+ * One deploy of an app (the same server and directory) runs at a time from this machine and user
+ * (deploy-lock.ts): a second one waits up to 30 minutes, then makes the checks below.
+ *
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
@@ -57,6 +60,7 @@
 import { error, log, success } from "./+lib.ts"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
+import { deployLockPath, type DeployTarget, withDeployLock } from "./deploy-lock.ts"
 import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, readEnvFile } from "./env-file.ts"
 import { containerProvider } from "./proxy-network.ts"
@@ -393,6 +397,25 @@ export async function readHeadCommit(cwd?: string): Promise<string | undefined> 
 }
 
 /**
+ * The server and app directory the env file's values deploy to, the directory with a leading `~/`
+ * and any trailing `/` removed.
+ *
+ * @throws {import("@spy4x/server/config").MissingEnvError} When either variable is missing.
+ * @throws {Error} When `PATH_ON_SERVER` names no directory of the app's own.
+ */
+export function readDeployTarget(values: Record<string, string>): DeployTarget {
+  const env = createEnvReader(values)
+  const server = readEnvVar(env, "SSH_TO_SERVER")
+  const pathOnServer = readEnvVar(env, "PATH_ON_SERVER")
+  const path = pathOnServer.replace(/^~\//, "").replace(/\/+$/, "")
+  // Empty, the staging copy would land in `~/.next` and the switch would sync it into `/`.
+  if (!path) {
+    throw new Error(`PATH_ON_SERVER must name the app's own directory, not "${pathOnServer}"`)
+  }
+  return { server, path }
+}
+
+/**
  * Builds the deploy steps from the env file's values. Runs nothing.
  *
  * @param commit The deployed commit ({@link readHeadCommit}). Compose builds it into the SPA as its
@@ -405,14 +428,7 @@ export function planDeploy(
   envFilePath: string,
   commit?: string,
 ): DeployStep[] {
-  const env = createEnvReader(values)
-  const server = readEnvVar(env, "SSH_TO_SERVER")
-  const pathOnServer = readEnvVar(env, "PATH_ON_SERVER")
-  const path = pathOnServer.replace(/^~\//, "").replace(/\/+$/, "")
-  // Empty, the staging copy would land in `~/.next` and the switch would sync it into `/`.
-  if (!path) {
-    throw new Error(`PATH_ON_SERVER must name the app's own directory, not "${pathOnServer}"`)
-  }
+  const { server, path } = readDeployTarget(values)
   // A sibling of the live directory, which no container mounts. It stays between deploys, so the
   // copy into it sends only what changed.
   const staging = `${path}.next`
@@ -588,15 +604,34 @@ export async function runSteps(
   return 0
 }
 
-async function main(): Promise<void> {
-  let steps: DeployStep[]
+/** The lock file of the app the named env file deploys to. */
+async function lockPathFor(argv: readonly string[]): Promise<string> {
+  const { envFilePath } = parseDeployArgs(argv)
+  let target: DeployTarget
   try {
-    steps = await prepareDeploy(Deno.args)
+    target = readDeployTarget(await readEnvFile(envFilePath))
+  } catch (err) {
+    throw new Error(describeEnvFileError(err, envFilePath), { cause: err })
+  }
+  const home = Deno.env.get("HOME")
+  if (!home) {
+    throw new Error(`HOME is not set, so the deploy has no place for its lock file. Set HOME.`)
+  }
+  return deployLockPath(home, target)
+}
+
+async function main(): Promise<void> {
+  let code: number
+  try {
+    // Prepared under the lock: while this deploy waits, the checkout can move or become dirty.
+    code = await withDeployLock(
+      await lockPathFor(Deno.args),
+      async () => await runSteps(await prepareDeploy(Deno.args)),
+    )
   } catch (err) {
     error(err instanceof Error ? err.message : String(err))
     Deno.exit(1)
   }
-  const code = await runSteps(steps)
   if (code !== 0) Deno.exit(code)
   success("Deploy completed.")
 }

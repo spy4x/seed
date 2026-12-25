@@ -191,9 +191,15 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/e2e-local-reclaim.test.ts`,
       `infra/scripts/blog-social.test.ts`,
       `infra/scripts/compose-ask.test.ts`,
+      `infra/scripts/deploy-lock.test.ts`,
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
     ],
+  },
+  // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write=tests`, `--allow-run=git,deno`, `--allow-env=PATH`],
+    paths: [`infra/scripts/deploy-lock.test.ts`],
   },
   // Plans the GitHub browser jobs in a git repository of its own in a temp folder, and runs the
   // script of the workflow's required check.

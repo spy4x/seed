@@ -333,7 +333,7 @@
     },
     // the server builds the MPA image from the files sent, so the changelog is written first
     "deploy": {
-      "command": "deno task changelog && deno run -R --allow-run=git,rsync,ssh ./infra/scripts/deploy.ts",
+      "command": "deno task changelog && deno run -R \"-W=$HOME/.local/state/seed-deploy\" --allow-env=HOME --allow-run=git,rsync,ssh ./infra/scripts/deploy.ts",
       "description": "Writes the changelog, then copies the production files to the server and starts them"
     },
     "env:encrypt": {
