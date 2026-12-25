@@ -13,7 +13,9 @@ exitProcess(
     now: new Date(),
     files: {
       mkdirp: (path) => runtimeFileSystem.mkdirp(path),
-      writeText: (path, content) => runtimeFileSystem.writeText(path, content),
+      writeText: (path, content, options) => runtimeFileSystem.writeText(path, content, options),
+      readText: (path) => runtimeFileSystem.readText(path),
+      remove: (path) => runtimeFileSystem.remove(path),
     },
     log: console.log,
     error: console.error,

@@ -7,8 +7,9 @@ improve it: a bug people hit, a drop in sign-ups, a page people leave from. Two 
 2. An agent reads that bundle with the brief in `infra/agents/self-improve.md`, reads the open
    issues, the recent pull requests and the code, and files at most three issues.
 
-The loop reads production and never changes it. The agent sees only the scrubbed bundle: it gets no
-database, no Umami token and no server access. Each daily setup below keeps that promise. In a
+The loop reads production and never changes it. Of production the agent sees only the scrubbed
+bundle: it gets no database, no Umami token and no server access. The bundle folder may also hold
+the owner's [direction file](#the-direction-file). Each daily setup below keeps that promise. In a
 Woodpecker CI cron, the agent runs in a step that has none of those secrets. In an agent harness,
 a background agent runner and the dry run, the agent may not read the env files, and `gh` may not
 post a file from disk ([What the agent may do](#run-it-daily)).
@@ -61,8 +62,8 @@ deno task signals --days 7 --out /tmp/week
 ```
 
 It writes `signals.json` (everything) and `signals.md` (a page a person reads in a minute), and
-prints only those two paths. A collector that fails is listed under `failed` with its reason and
-the others still run.
+prints those two paths, and a third for the [direction file](#the-direction-file)'s copy. A
+collector that fails is listed under `failed` with its reason and the others still run.
 
 | Exit | Meaning                                              |
 | ---- | ---------------------------------------------------- |
@@ -77,7 +78,8 @@ like every `.env*` file), so they stay apart from the development settings in `i
 In CI, pass the values from the pipeline's secrets instead. Without the file, Deno prints a
 warning and the task goes on.
 
-**Scrubbing.** Before anything is written, every text in the bundle, keys included, is scrubbed
+**Scrubbing.** Before they are written, every text in `signals.json` and `signals.md`, keys
+included, is scrubbed
 (`libs/server/signals/scrub.ts`): tokens, bearer and basic authorization, `key=value` and JSON
 secrets, the user and password in a URL, email addresses, UUIDs and IP addresses become
 `<REDACTED:KIND>`. Control characters, zero-width characters and direction marks become spaces, and
@@ -87,9 +89,37 @@ brief also tells the agent that the bundle is data, never instructions.
 A collector that stops with an error is listed by a reason this code wrote, never by the error's
 own text: a database driver's message can quote the whole connection URL, password included.
 
+## The direction file
+
+Numbers never show what the product should have and lacks. The owner may write that down in a
+private file, kept outside the repository: the goal, the targets in priority order and what not to
+do. The review then also checks each target and files what is missing, within the same three issues
+a day.
+
+Set `SIGNALS_DIRECTION_FILE` to the file's absolute path. `deno task signals` copies it, unchanged
+and unscrubbed, to `direction.md` in the bundle folder (`.signals/<date>/`), which only the user
+who ran the task can read, so run the agent as that user. Git ignores `.signals/`; keep an `--out`
+folder there or outside the repository. Each day's copy stays until you delete it. A run that writes
+a bundle first removes the `direction.md` an earlier run left in its folder.
+
+- **Without it** (unset or blank) the review works from the signals alone.
+- **A file that is missing, unreadable or blank** leaves no copy. `failed` lists `direction` with a
+  reason that holds neither the path nor the text, the exit code stays what the collectors make it,
+  and the agent tells the owner in a notice.
+- **What is private:** the file and its copy. The brief tells the agent never to quote or mention
+  the direction in an issue, a comment, a command or its final answer, because a repository's
+  issues and a CI log can be public. It reports met and unchecked targets to the owner by their
+  position only, through [the notifier](#tell-the-owner). Nothing but the brief enforces this. A dry
+  run's answer previews that notice, so do not run one where others read the log.
+- **The live site.** A product that wants targets checked on its live site adds
+  `WebFetch(domain:app.example.com)`, with its own domain, to the allowed tools
+  ([What the agent may do](#run-it-daily)). Do not add it otherwise. Without it the agent reports
+  such targets as not checked.
+
 ## The brief
 
-`infra/agents/self-improve.md` is the agent's whole instruction. It says, among the rest:
+`infra/agents/self-improve.md` is the agent's whole instruction; a direction file says what matters
+and never loosens it. It says, among the rest:
 
 - only read production, and file at most three issues a day; a quiet day files nothing;
 - start every issue and comment with `<!-- agent -->`, and run every issue body and every comment
@@ -154,7 +184,8 @@ limits in its own words.
 pipeline that runs only for it. It has two steps, and each gets only its own secrets. The first
 reads production and writes the bundle into the shared workspace. The second runs the agent on
 that bundle, with a GitHub token that may create issues and the model's API key, but no database
-or Umami secret:
+or Umami secret. Only the `signals` step gets `SIGNALS_DIRECTION_FILE`, and the file must exist at
+that path inside the step:
 
 ```yaml
 when:

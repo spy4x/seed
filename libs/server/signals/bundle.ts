@@ -22,9 +22,12 @@ export interface SignalsPeriod {
   days: number
 }
 
-/** A collector that ran and failed, or a read inside it that did, with a short reason. */
+/**
+ * A collector that ran and failed, or a read inside it that did, with a short reason. `direction`
+ * is the owner's direction file, which is not a collector.
+ */
 export interface CollectorFailure {
-  collector: CollectorName
+  collector: CollectorName | `direction`
   reason: string
 }
 
