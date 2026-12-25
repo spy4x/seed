@@ -9,6 +9,15 @@ Deno.test(`redacts e-mail addresses`, () => {
   expect(scrubText(`from ann.lee+x@mail.example.com today`)).toBe(`from <REDACTED:EMAIL> today`)
 })
 
+Deno.test(`leaves no tail of a webhook secret or restricted key`, () => {
+  for (const tail of [`+tail/x=`, `/tail`, `_tail`, `-tail`]) {
+    for (const start of [`whsec_`, `rk_live_`]) {
+      expect(scrubText(`secret=${start}abcdefgh12${tail}`)).toBe(`secret=<REDACTED:SECRET>`)
+    }
+    expect(scrubText(`got whsec_abcdefgh12${tail} here`)).toBe(`got <REDACTED:SECRET> here`)
+  }
+})
+
 Deno.test(`redacts every e-mail address of a joined list`, () => {
   for (const joint of [`%2C`, `%20`, `+`, `-`, `_`, `,`]) {
     expect(scrubText(`to=ann@example.com${joint}bob@example.org`)).not.toMatch(/ann|bob|example/)

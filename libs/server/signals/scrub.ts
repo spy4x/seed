@@ -60,7 +60,7 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
   [/\bBearer\s+[\w.~+/=-]+/gi, () => `Bearer ${mark(RedactedKind.Bearer)}`],
   [
-    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|[rs]k_(?:live|test)_[A-Za-z\d]{8,}|whsec_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
+    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
     () => mark(RedactedKind.Secret),
   ],
   [/([?&]code=)[^\s&#]+/g, (_, name) => `${name}${mark(RedactedKind.Secret)}`],
@@ -70,7 +70,7 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   ],
   [
     new RegExp(
-      // The lookbehind starts each run of name characters once, so a long line stays cheap to scrub.
+      // Finds the name by looking ahead, once per run of name characters: cheap on a long line.
       `(?<![\\w.-])(?=[\\w.-]*(?:${SECRET_NAMES}))([\\w.-]+)` +
         `("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
       `gi`,
@@ -91,6 +91,11 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
       `gi`,
     ),
     () => mark(RedactedKind.Ip),
+  ],
+  // Last, so these only ever remove more: `secret=` in front has already removed its whole value.
+  [
+    /\b(?:rk_(?:live|test)_[\w-]{8,}|whsec_[\w+/=-]{8,})/g,
+    () => mark(RedactedKind.Secret),
   ],
 ]
 
