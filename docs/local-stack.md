@@ -41,7 +41,8 @@ a file that exists stay as they are.
 
 Both flags apply only when `init` creates the env file.
 
-`dev` starts Traefik, unless a container named `traefik` already runs. Then it builds the
+`dev` creates the web push keys when `infra/configs/vapid.json` is missing, and starts Traefik,
+unless a container named `traefik` already runs. Then it builds the
 images, so none is left over from an older checkout, and starts Postgres, Valkey, the API, the
 worker, the SPA and the services in `COMPOSE_PROFILES`. Every routed service joins a Docker network
 named `proxy`, which `dev` creates when it is missing.
