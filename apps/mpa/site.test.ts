@@ -2313,7 +2313,7 @@ describe("the public website", () => {
     )
     expect(english).toEqual({
       "/": "2026-12-03T00:00:00.000Z",
-      "/features": "2026-12-03T00:00:00.000Z",
+      "/features": "2026-12-25T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
       "/features/billing": "2026-11-01T00:00:00.000Z",
@@ -2321,7 +2321,7 @@ describe("the public website", () => {
       "/features/offline": "2026-11-01T00:00:00.000Z",
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
-      "/admin": "2026-10-28T00:00:00.000Z",
+      "/admin": "2026-12-25T00:00:00.000Z",
       "/compare/shipfast": "2026-10-16T00:00:00.000Z",
       "/compare/supastarter": "2026-10-16T00:00:00.000Z",
       "/compare/makerkit": "2026-10-16T00:00:00.000Z",
