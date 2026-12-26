@@ -6,6 +6,44 @@ rule_files:
 evaluation_interval: 1h
 
 tests:
+  # At the hourly evaluation only the last five minutes count. The two quiet projects
+  # have five failures between them, and one had another failure six minutes ago.
+  - interval: 1m
+    input_series:
+      - series: 'api_requests_total{project="mixed",status="5xx"}'
+        values: '0x59 2'
+      - series: 'api_requests_total{project="mixed",status="socket_error"}'
+        values: '0x59 3'
+      - series: 'api_requests_total{project="socket",status="socket_error"}'
+        values: '0x59 5'
+      - series: 'api_requests_total{project="http",status="5xx"}'
+        values: '0x59 5'
+      - series: 'api_requests_total{project="below",status="5xx"}'
+        values: '0x53 1x5 5'
+      - series: 'api_requests_total{project="below",status="4xx"}'
+        values: '0x59 10'
+      - series: 'api_requests_total{project="other",status="socket_error"}'
+        values: '0x59 1'
+      - series: 'api_requests_total{status="socket_error"}'
+        values: '0x59 5'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: api
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: { project: mixed, severity: critical }
+            exp_annotations:
+              summary: 'mixed: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: &api_description 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
+          - exp_labels: { project: socket, severity: critical }
+            exp_annotations:
+              summary: 'socket: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: *api_description
+          - exp_labels: { project: http, severity: critical }
+            exp_annotations:
+              summary: 'http: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: *api_description
+
   # The backup service completes a run every 24 hours. Vector keeps the gauge while it runs.
   - interval: 1h
     input_series:
