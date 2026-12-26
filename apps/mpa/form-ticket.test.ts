@@ -104,11 +104,13 @@ describe("the form ticket of a page view", () => {
       },
     })
   ) {
-    it(`shows alternatives instead of a signup when the ticket is ${name}`, async () => {
+    it(`offers a retry and alternatives when the signup ticket is ${name}`, async () => {
       const { fetch } = fakeApi(answer)
       const response = await appWith(fetch)(visit(), info)
       expect(response.status).toBe(503)
       const page = await response.text()
+      expect(page).toContain("Signup is temporarily unavailable. Please try again in a minute.")
+      expect(page).not.toContain("The newsletter is off")
       expect(page).toContain(`data-e2e="newsletter-off-releases"`)
       expect(page).not.toContain(`name="email"`)
     })

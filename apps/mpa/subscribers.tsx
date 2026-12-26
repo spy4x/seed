@@ -301,7 +301,7 @@ const NEWSLETTER_PROMISES = [
 ] as const
 
 /**
- * What every newsletter page answers while the API takes no subscriptions (`State.newsletter`):
+ * Shown when the newsletter is off or the signup form could not get a ticket:
  * status 503 as the API's own, and no form, but the other ways to follow the project, so the page
  * does not end the visit.
  */
@@ -321,7 +321,13 @@ function renderOff(
             <h1 class="text-3xl font-semibold tracking-tight">
               {t.t(`NewsletterOff.title`, { site: SITE_NAME })}
             </h1>
-            <Notice title={t.t(`NewsletterOff.noticeTitle`)}>{t.t(`NewsletterOff.notice`)}</Notice>
+            {ctx.state.newsletter
+              ? <Notice>{t.t(`NewsletterOff.signupUnavailable`)}</Notice>
+              : (
+                <Notice title={t.t(`NewsletterOff.noticeTitle`)}>
+                  {t.t(`NewsletterOff.notice`)}
+                </Notice>
+              )}
             {/* Seed's own site: see docs/start-a-product.md */}
             <p class="text-muted text-pretty">
               {t.t(`NewsletterOff.lead`, { site: SITE_NAME })}
