@@ -64,10 +64,11 @@ the shell you restore from:
 as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 "$@"; }
 ```
 
-1. Stop Garage and set its directory aside:
+1. Stop Garage and the bundled backup before moving the directory. A running backup would keep
+   reading the old directory through its mount at `/run/files`.
 
    ```sh
-   deno task compose stop garage
+   deno task compose stop garage backup
    as_root mv .volumes/garage .volumes/garage-before-restore
    ```
 
@@ -97,7 +98,23 @@ as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 
    deno task compose up -d garage
    ```
 
-5. When the files have proven right, delete `.volumes/garage-before-restore` with
+5. Open a restored attachment in the app. If `backup` is absent from `COMPOSE_PROFILES`, as
+   when you use your own backup tool, leave it off and skip the restart and mount check. Otherwise,
+   recreate the backup container so it mounts the restored directory.
+
+   ```sh
+   deno task compose up -d --no-deps --force-recreate backup
+   ```
+
+   Check that these commands print the same device and inode numbers for the restored blocks:
+
+   ```sh
+   as_root stat -c '%d:%i' .volumes/garage/data
+   deno task compose exec backup stat -c '%d:%i' /run/files/data
+   ```
+
+   The backup runs on startup and can skip files until Garage writes its first hourly metadata
+   snapshot. Only after the checks pass, delete the old directory with
    `as_root rm -r .volumes/garage-before-restore`.
 
 Nothing else of `meta` is needed: Garage starts a fresh layout and finds the blocks by their hash.
@@ -124,8 +141,11 @@ newest snapshot.
    ```
 
 4. Finish the database restore from step 6.
-5. Restore the file store as above, from the same night as the database.
-6. Put `backup` back into `COMPOSE_PROFILES` and deploy again.
+5. Restore the file store as above through step 4, from the same night as the database.
+   Open a restored attachment in the app.
+6. Put `backup` back into `COMPOSE_PROFILES` and deploy again. The deploy starts the backup, so
+   go straight to the mount check in [The file store](#the-file-store) step 5 before deleting
+   the old directory.
 
 ## From a copy made by another tool
 
