@@ -172,8 +172,11 @@ same sentence, in the person's saved language, to every device that has notifica
 the notification's link. A sentence longer than a push title's 120 characters is cut there with `…`
 and carried whole in the body. Nothing is sent when the person has no device, has been deleted or
 blocked, or the notification is gone by then. A device the push service refuses is logged and not
-retried, since a retry would push again to the devices that already got it. Without `push`, nothing
-is pushed: the kinds Seed itself writes leave it out.
+retried, since a retry would push again to the devices that already got it.
+
+Seed requests a push for invitations to accounts that verified the address and are not members
+yet, role changes and ownership transfers (by the owner, a supervisor or account deletion).
+Removing a member does not send a web push.
 
 ## Give a new account starter data
 
