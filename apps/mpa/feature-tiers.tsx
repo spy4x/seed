@@ -49,7 +49,10 @@ export interface Tier extends Omit<FeatureTierProps, "children"> {
  * Every claim below was checked against the code on 2026-10-16; the "where in the code" link of each
  * section points at it. Issue numbers are the open issues that track what is missing.
  */
-export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
+export function tiers(
+  { t, href, rich, language }: Site,
+  referrals: boolean,
+): readonly Tier[] {
   return [
     {
       id: `settled`,
@@ -141,6 +144,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeatureBilling.fact2`),
             t.t(`FeatureBilling.fact3`),
             t.t(`FeatureBilling.fact4`),
+            ...(referrals ? [t.t(`FeatureBilling.referral`)] : []),
             <span key="catalog">
               {rich(`FeatureBilling.catalog`, {
                 pricing: (text) => (
