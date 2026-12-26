@@ -172,10 +172,11 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
       next: "/notes",
       created: false,
       secondFactorPending: true,
+      invitationAccepted: false,
     })
   })
 
-  it("says a new account was made, and sends a guest whose address is taken to the switch", async () => {
+  it("says a new account was made and joined its invitation's group, and sends a guest whose address is taken to the switch", async () => {
     const created = buildApp(null, {
       signIn: {
         completeSignInCode: async () => ({
@@ -183,6 +184,7 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
           signedIn: buildAuthData(),
           email: "new@example.com",
           next: null,
+          invitationAccepted: true,
         }),
       },
     })
@@ -201,6 +203,7 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
       next: null,
       created: true,
       secondFactorPending: false,
+      invitationAccepted: true,
     })
     expect(await switched.json()).toEqual({ guestTaken: true })
   })
@@ -239,6 +242,7 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
             signedIn: buildAuthData({ user: { id: 7 } }),
             email: "new@example.com",
             next: null,
+            invitationAccepted: false,
           }),
       },
     })

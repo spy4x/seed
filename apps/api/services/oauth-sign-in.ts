@@ -98,6 +98,7 @@ import {
 import { safeRedirectPath } from "@spy4x/net/redirect-path"
 import type { AppDbBase } from "./db-base.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
+import type { StartInGroup } from "./sign-up-gate.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
 import {
   notingFoundKeys,
@@ -216,14 +217,8 @@ export interface OAuthInternals {
   waitingForCode(userId: number): Promise<User | null>
   /** Whether `error` means "this user may not sign in" rather than a fault. */
   isRefusal(error: unknown): boolean
-  /** Accepts `invitation` for the new account inside `tx`, or throws `SignUpClosedError`. */
-  joinInvitedGroup(
-    tx: AppDbBase,
-    invitation: string | null | undefined,
-    userId: number,
-  ): Promise<void>
-  /** Records `firstGroupId` as referred by the link `referral` names, when referrals are on. */
-  recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
+  /** Puts a new account in its first group, or throws `SignUpClosedError` (`sign-up-gate.ts`). */
+  startInGroup: StartInGroup
   /** A guest's provider link keeps the account, or, when that provider account is taken, offers to switch. */
   guests?: GuestKeeper
 }
@@ -275,8 +270,11 @@ export interface OAuthOperations {
    * clears the sign-up cookie. `null` when nothing waits, or the token is used or expired. The
    * session the browser had before (`current`) ends: the device is the new account's now. Where
    * sign-up is by invitation, `invitation` must admit the provider's verified address, else it
-   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way. A
-   * `referral` code records the new first group as referred.
+   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way. On an
+   * open server whose free plan allows nothing, the new account accepts it in place of a first
+   * group of its own; one refused there still gets the account and that first group. A `referral`
+   * code records the new first group as referred. `invitationAccepted` answers whether the new
+   * account joined the invitation's group.
    *
    * @param firstGroupId The id of the person's first group. Defaults to a new UUID.
    */
@@ -286,7 +284,7 @@ export interface OAuthOperations {
     invitation?: string | null,
     referral?: string | null,
     firstGroupId?: string,
-  ): Promise<SignedIn | null>
+  ): Promise<SignedIn & { invitationAccepted: boolean } | null>
   /**
    * Answers "I already have an account": nothing was created, the cookie goes and the held
    * profile leaves the flow store, so a kept copy of the cookie confirms nothing either.
@@ -395,8 +393,7 @@ export function createOAuthOperations(
     secondFactorAtSignUp: own.secondFactorAtSignUp,
     deviceOf: own.deviceOf,
     auditRow: own.auditRow,
-    joinInvitedGroup: own.joinInvitedGroup,
-    recordReferral: own.recordReferral,
+    startInGroup: own.startInGroup,
     endReplaced: own.endReplaced,
     signInWith,
   })

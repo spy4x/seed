@@ -78,7 +78,7 @@ function makeOperations(listKeys: (userId: number) => Promise<AuthKey[]>) {
     secondFactorAtSignUp: () => Promise.resolve(SecondFactorStatus.NotRequired),
     waitingForCode: () => Promise.resolve(null),
     isRefusal: () => false,
-    joinInvitedGroup: () => Promise.resolve(),
+    startInGroup: () => Promise.resolve(false),
   } as unknown as OAuthInternals
   return createOAuthOperations(
     {

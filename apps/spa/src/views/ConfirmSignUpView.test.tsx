@@ -1,7 +1,7 @@
 /**
  * `ConfirmSignUpView` in a browser DOM (happy-dom): "Create a new account" after a provider's
- * sign-in sends the invitation it was started for and reloads where the new account belongs. On an invite-only
- * server the used invitation's page is no destination, before or after a second factor
+ * sign-in sends the invitation it was started for and reloads where the new account belongs. The
+ * page of an invitation the sign-up used is no destination, before or after a second factor
  * (spy4x/seed#1322).
  */
 import { expect } from "@std/expect"
@@ -72,10 +72,10 @@ const PENDING: PendingSignUp = {
 
 /**
  * Opens the page for `/invite/abc`, answers "Create a new account" with a pending second
- * factor (202) or a signed-in account (200), and gives the confirm request's body and where the
- * page reloaded to.
+ * factor (202) or a signed-in account (200) carrying `marks`, and gives the confirm request's body
+ * and where the page reloaded to.
  */
-async function create(mfa: boolean): Promise<{ body: unknown; href: string }> {
+async function create(mfa: boolean, marks = {}): Promise<{ body: unknown; href: string }> {
   let body: unknown = undefined
   globalThis.fetch = ((input: string, init?: RequestInit) => {
     const path = new URL(input, "http://app.localhost").pathname
@@ -84,7 +84,7 @@ async function create(mfa: boolean): Promise<{ body: unknown; href: string }> {
       return Promise.resolve(
         mfa
           ? Response.json({ secondFactor: "Pending" }, { status: 202 })
-          : Response.json({ id: 1, email: "ada@example.com" }),
+          : Response.json({ id: 1, email: "ada@example.com", ...marks }),
       )
     }
     return Promise.resolve(Response.json({ pending: PENDING }))
@@ -122,4 +122,8 @@ describe("ConfirmSignUpView on an invitation (#1322)", () => {
       expect((await create(mfa)).href).toBe(href)
     })
   }
+
+  it("reloads onto the home on an open server that says the new account joined already", async () => {
+    expect((await create(false, { invitationAccepted: true })).href).toBe("/")
+  })
 })

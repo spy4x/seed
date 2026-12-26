@@ -59,6 +59,8 @@ export type SignInCodeRedemption =
     email: string
     /** The page to open next, as the request stored it. */
     next: string | null
+    /** Whether the code made an account that already joined its invitation's group. */
+    invitationAccepted: boolean
   }
   | { outcome: SignInCodeOutcome.GuestTaken; next: string | null }
   | {
@@ -98,7 +100,9 @@ export interface SignInCodeOperations {
    * switch when another account owns it; any other guest is refused and keeps their session. A full
    * account's session the browser held before is replaced. The right code ends every request and
    * code of the address. Where sign-up is by invitation, a code that would make a new account
-   * throws `SignUpClosedError` unless `invitation` admits the address; the request is spent. A
+   * throws `SignUpClosedError` unless `invitation` admits the address; the request is spent. On an
+   * open server whose free plan allows nothing, a new account accepts `invitation` in place of a
+   * first group of its own; one refused there still gets the account and that first group. A
    * `referral` code records a new account's first group as referred, as `createProfile` says.
    *
    * @param firstGroupId The id of a new account's first group. Defaults to a random UUID.
@@ -124,7 +128,6 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
     restoreIfWaiting,
     guests,
     createProfile,
-    joinInvitedGroup,
     replaceSession,
     auditRow,
     deviceOf,
@@ -171,8 +174,8 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
    * - **A password key that claims the address without having proven it** is left alone: the code
    *   proves the mailbox, not that account, whose password may be someone else's.
    * - **Nobody** has the address: a new account is made with a code key that carries it, proven;
-   *   a guest keeps theirs with that key instead. Where sign-up is by invitation, the new account
-   *   accepts `invitation` in the same transaction (`joinInvitedGroup`).
+   *   a guest keeps theirs with that key instead. The new account accepts `invitation` in the same
+   *   transaction where the server takes one at sign-up (`joinInvitedGroup`).
    *
    * When someone proves the address between the read and the write, the write fails and this runs
    * once more, then finds that owner.
@@ -219,6 +222,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
             signedIn: { user: kept.user, session: kept.session },
             email,
             next,
+            invitationAccepted: false,
           }
         }
         const created = await db.begin(async (tx) => {
@@ -228,17 +232,16 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
             keyId: signedUp.key.id,
             secondFactor: SecondFactorStatus.NotRequired,
           }, deviceOf(c))
-          const user = await createProfile(
+          const profile = await createProfile(
             c,
             tx,
             signedUp.user.id,
             SIGN_IN_LINK_METHOD,
             firstGroupId,
             request.language,
-            referral,
+            { invitation, referral },
           )
-          await joinInvitedGroup(tx, invitation, user.id)
-          return { user, ...started }
+          return { ...profile, ...started }
         })
         await replaceSession(c, state, created)
         return {
@@ -246,6 +249,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
           signedIn: { user: created.user, session: created.session },
           email,
           next,
+          invitationAccepted: created.invitationAccepted,
         }
       } catch (error) {
         if (error instanceof AuthConflictError && !retried) {
@@ -299,6 +303,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
       signedIn: { user: started.user, session: started.session },
       email,
       next,
+      invitationAccepted: false,
     }
   }
   return {

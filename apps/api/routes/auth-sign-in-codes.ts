@@ -128,6 +128,7 @@ export function createSignInCodeRoutes(
             created: result.outcome !== SignInCodeOutcome.SignedIn,
             secondFactorPending:
               result.signedIn.session.secondFactor === SecondFactorStatus.Pending,
+            invitationAccepted: result.invitationAccepted,
           }
           return c.json(answer)
         }
