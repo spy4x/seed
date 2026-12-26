@@ -29,10 +29,11 @@ certificates in `.volumes/traefik/letsencrypt/acme.json`. The proxy serves nothi
    ```
 
 2. Fix that host's DNS record, and wait until `dig +short <host>` answers the server's address.
-3. Restart the proxy, in the app's directory on the server:
+3. Restart the existing proxy on the server so it keeps its certificate folder.
+   For Podman, use `podman restart traefik`.
 
    ```sh
-   deno task proxy:stop && deno task proxy:start
+   docker restart traefik
    ```
 
 Do not retry again and again while DNS is still wrong. Let's Encrypt allows 5 failed validations per

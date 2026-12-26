@@ -93,8 +93,8 @@ When a monitoring container cannot start, the product already runs the new versi
 still fails, and its last lines name the services that are not up. With `podman-compose`, see the
 [Deploy reference](deploy-reference.md).
 
-A deploy never restarts the proxy. Restart it on the server with
-`deno task proxy:stop && deno task proxy:start`.
+A deploy never restarts the proxy. To restart the existing container on the server, run
+`docker restart traefik` or `podman restart traefik`.
 
 ## Roll back
 
@@ -129,8 +129,9 @@ Do these once, before or right after its next deploy.
 
 1. A server that runs Podman: set `CONTAINER_PROVIDER=podman` in its env file. Without it the
    deploy runs Docker, fails at "Starting the app", and the old containers stay up.
-2. Restart the proxy on the server, so the old one stops serving its dashboard at
-   `proxy.<DOMAIN>`:
+2. To stop serving the dashboard at `proxy.<DOMAIN>`, recreate the proxy on the server.
+   A restart keeps the old configuration. Run this only from the project root that started
+   Traefik, after updating its proxy file. Another project uses a different certificate folder.
 
    ```sh
    deno task proxy:stop && deno task proxy:start
