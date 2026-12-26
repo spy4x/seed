@@ -12,6 +12,7 @@ import { act } from "preact/test-utils"
 import { createFormatters } from "@spy4x/time/format"
 import {
   ADMIN_BILLING_NO_FILTER,
+  ADMIN_BILLING_SEARCH_MAX_LENGTH,
   type AdminBillingCustomer,
   type AdminBillingDetail,
   type AdminBillingFigures,
@@ -275,15 +276,32 @@ describe(`the admin billing list`, () => {
     ])
   })
 
-  it(`starts the status menu with All, a choice of its own, since a cleared filter means Paying`, async () => {
+  it(`takes no longer a search than the server reads`, async () => {
+    await mount(<AdminBillingListScreen {...listProps([])} />)
+    expect(find(SEARCH).getAttribute(`maxlength`)).toBe(String(ADMIN_BILLING_SEARCH_MAX_LENGTH))
+  })
+
+  it(`starts the status menu with Paying, checked while it is on, then All`, async () => {
     const calls: unknown[][] = []
+    const items = () => [...document.querySelectorAll(`[role=menuitemradio]`)]
+    await mount(<AdminBillingListScreen {...listProps(calls)} />)
+    await click(`[data-e2e=filter-status]`)
+    expect(items()[0].textContent?.trim()).toBe(`Paying`)
+    expect(items()[0].getAttribute(`aria-checked`)).toBe(`true`)
+    expect(items()[1].textContent?.trim()).toBe(`All56`)
+    await click(`[data-e2e=filter-status]`)
+
     const trial = { ...ADMIN_BILLING_NO_FILTER, status: `trial` as const, page: 2 }
     await mount(<AdminBillingListScreen {...listProps(calls, { filter: trial })} />)
-    await choose(`status`, `All56`)
-    expect(calls).toEqual([[`search`, { ...trial, status: `all`, page: 1 }]])
     await click(`[data-e2e=filter-status]`)
-    const first = document.querySelector(`[role=menuitemradio]`)?.textContent?.trim()
-    expect(first).toBe(`All56`)
+    expect(items()[0].getAttribute(`aria-checked`)).toBe(`false`)
+    await click(`[data-e2e=filter-status]`)
+    await choose(`status`, `Paying`)
+    await choose(`status`, `All56`)
+    expect(calls).toEqual([
+      [`search`, { ...trial, status: `paying`, page: 1 }],
+      [`search`, { ...trial, status: `all`, page: 1 }],
+    ])
   })
 
   it(`says no group matches under an h2, the level after the page's h1`, async () => {

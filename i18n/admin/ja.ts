@@ -588,6 +588,7 @@ export default {
   "AdminBlogChannels.add": "チャンネルを追加",
   "AdminBlogChannels.show": "表示",
   "AdminBlogChannels.chipArchived": "アーカイブ済み（{count}）",
+  "AdminBlogChannels.countActive": { "other": "有効なチャンネル{count}件" },
   "AdminBlogChannels.utm": "utm {tag}",
   "AdminBlogChannels.allPosts": "すべての記事",
   "AdminBlogChannels.fromDate": "{date}以降",

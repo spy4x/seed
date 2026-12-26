@@ -201,6 +201,23 @@ describe("the sharing channels list", () => {
     expect(calls).toEqual([["archived", true], ["archived", false]])
   })
 
+  it("counts the active channels in the filter bar, with the Archived toggle off and on", async () => {
+    const count = () => document.querySelector("[data-e2e=blog-channels-count]")?.textContent
+    const one = { ...LIST, channels: [{ ...REDDIT, archivedAt: NOW }, DEVTO] }
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list: one })} />)
+    expect(count()).toBe("1 active channel")
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list: one, archived: true })} />)
+    expect(count()).toBe("1 active channel")
+
+    const two = { ...LIST, channels: [...LIST.channels, { ...one.channels[0], id: "gone" }] }
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list: two })} />)
+    expect(count()).toBe("2 active channels")
+
+    const none = { ...LIST, channels: [one.channels[0]] }
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list: none })} />)
+    expect(count()).toBe("0 active channels")
+  })
+
   it("shows only the active channels while the Archived toggle is off", async () => {
     const list = { ...LIST, channels: [{ ...REDDIT, archivedAt: NOW }, DEVTO] }
     await mount(<AdminBlogChannelsScreen {...listProps([], { list })} />)

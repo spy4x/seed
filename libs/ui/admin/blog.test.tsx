@@ -16,7 +16,7 @@ import type {
   BlogRevision,
   BlogRevisionSummary,
 } from "@domain/blog"
-import { BLOG_SLUG_MAX_LENGTH } from "@domain/blog"
+import { BLOG_SEARCH_MAX_LENGTH, BLOG_SLUG_MAX_LENGTH } from "@domain/blog"
 import { useState } from "preact/hooks"
 import { type Language, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { languageName } from "@spy4x/preact-ui/language-picker"
@@ -198,6 +198,11 @@ async function chooseFrom(id: string, label: string): Promise<void> {
 }
 
 describe("the blog list", () => {
+  it("takes no longer a search than the server reads", async () => {
+    await mount(<AdminBlogListScreen {...listProps([])} />)
+    expect(find(BLOG_SEARCH).getAttribute("maxlength")).toBe(String(BLOG_SEARCH_MAX_LENGTH))
+  })
+
   it("counts each status in its menu and filters by the status chosen", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogListScreen {...listProps(calls)} />)

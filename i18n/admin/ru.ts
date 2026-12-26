@@ -618,6 +618,12 @@ export default {
   "AdminBlogChannels.add": "Добавить канал",
   "AdminBlogChannels.show": "Показать",
   "AdminBlogChannels.chipArchived": "В архиве {count}",
+  "AdminBlogChannels.countActive": {
+    "one": "{count} активный канал",
+    "few": "{count} активных канала",
+    "many": "{count} активных каналов",
+    "other": "{count} активного канала",
+  },
   "AdminBlogChannels.utm": "utm {tag}",
   "AdminBlogChannels.allPosts": "все посты",
   "AdminBlogChannels.fromDate": "с {date}",

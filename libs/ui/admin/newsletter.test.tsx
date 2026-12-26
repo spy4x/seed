@@ -16,6 +16,7 @@ import {
   type AdminNewsletterStats,
   type AdminSubscriberRow,
 } from "@domain/subscribers"
+import { ADMIN_SEARCH_MAX_LENGTH } from "@domain/identity"
 import { AdminNewsletterScreen, type AdminNewsletterScreenProps } from "./newsletter-screen.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
 
@@ -195,6 +196,11 @@ function props(
 }
 
 describe("operator area: newsletter page", () => {
+  it("takes no longer a search than the server reads", async () => {
+    await mount(<AdminNewsletterScreen {...props([])} />)
+    expect(find(SEARCH).getAttribute("maxlength")).toBe(String(ADMIN_SEARCH_MAX_LENGTH))
+  })
+
   it("shows the counts, the growth over 30 days and the chart", async () => {
     await mount(<AdminNewsletterScreen {...props([])} />)
 

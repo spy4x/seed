@@ -568,6 +568,7 @@ export default {
   "AdminBlogChannels.add": "添加渠道",
   "AdminBlogChannels.show": "显示",
   "AdminBlogChannels.chipArchived": "已归档 {count}",
+  "AdminBlogChannels.countActive": { "other": "{count} 个使用中的渠道" },
   "AdminBlogChannels.utm": "utm {tag}",
   "AdminBlogChannels.allPosts": "全部文章",
   "AdminBlogChannels.fromDate": "{date}起",

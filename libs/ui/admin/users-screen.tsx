@@ -15,6 +15,7 @@ import { PageHeader } from "@spy4x/preact-ui/page-header"
 import {
   ADMIN_DEFAULT_SORT,
   ADMIN_PICTURE_PATH,
+  ADMIN_SEARCH_MAX_LENGTH,
   type AdminAccountFilter,
   type AdminBlockedFilter,
   type AdminUserFilter,
@@ -189,6 +190,7 @@ export function AdminUsersScreen(
           search={{
             value: filter.query,
             label: t.t(`AdminUsers.search`),
+            maxLength: ADMIN_SEARCH_MAX_LENGTH,
             delay: ADMIN_SEARCH_DELAY,
             onChange: (query) => onSearch({ ...filter, query: query.trim(), page: 1 }, true),
           }}

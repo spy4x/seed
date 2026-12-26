@@ -14,6 +14,7 @@ import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { FREE_PLAN_ID } from "@domain/billing"
 import {
   ADMIN_GROUP_DEFAULT_SORT,
+  ADMIN_GROUP_SEARCH_MAX_LENGTH,
   type AdminGroupFilter,
   type AdminGroupListResponse,
   type AdminGroupPerson,
@@ -186,6 +187,7 @@ export function AdminGroupsListScreen(
           search={{
             value: filter.query,
             label: t.t(`AdminGroups.search`),
+            maxLength: ADMIN_GROUP_SEARCH_MAX_LENGTH,
             delay: ADMIN_SEARCH_DELAY,
             onChange: (query) => onSearch({ ...filter, query: query.trim(), page: 1 }, true),
           }}

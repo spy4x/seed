@@ -265,6 +265,11 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
                 pressed: archived,
                 onChange: props.onShowArchived,
               }]}
+              count={
+                <span data-e2e="blog-channels-count">
+                  {t.t(`AdminBlogChannels.countActive`, { count: counts.active })}
+                </span>
+              }
             />
           </div>
         )}

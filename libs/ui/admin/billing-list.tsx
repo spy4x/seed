@@ -15,6 +15,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import {
+  ADMIN_BILLING_SEARCH_MAX_LENGTH,
   type AdminBillingCustomer,
   type AdminBillingFigures,
   type AdminBillingFilter,
@@ -73,11 +74,10 @@ export const BILLING_AUDIT_LABELS: Record<BillingAuditEvent, string> = {
   [BILLING_AUDIT_EVENTS.referralRevoked]: `AdminAuditEvent.referralRevoked`,
 }
 
-// "All" comes first, where the other lists' "Any …" item sits. It is a choice of its own, not
-// FilterBar's `anyLabel`: that item clears the filter, and a cleared filter here means Paying.
+// Paying is not listed: it is FilterBar's `anyLabel` item, first in the menu, which clears the
+// filter, and a cleared filter here means Paying. "All" is a choice of its own.
 const STATUS_OPTIONS: { value: AdminBillingStatusFilter; label: string }[] = [
   { value: `all`, label: `AdminBilling.all` },
-  { value: `paying`, label: `AdminBilling.paying` },
   { value: `trial`, label: `AdminBilling.trial` },
   { value: `past_due`, label: `AdminBilling.pastDue` },
   { value: `ending`, label: `AdminBilling.ending` },
@@ -332,6 +332,7 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                 search={{
                   value: filter.query,
                   label: t.t(`AdminBilling.search`),
+                  maxLength: ADMIN_BILLING_SEARCH_MAX_LENGTH,
                   delay: ADMIN_SEARCH_DELAY,
                   onChange: (query) => onSearch({ ...filter, query: query.trim(), page: 1 }, true),
                 }}
@@ -339,13 +340,14 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                   {
                     id: `status`,
                     label: t.t(`AdminBilling.status`),
+                    anyLabel: t.t(`AdminBilling.paying`),
                     options: STATUS_OPTIONS.map((option) => ({
                       value: option.value,
                       label: t.t(option.label),
                       ...(list?.enabled ? { count: list.counts[option.value] } : {}),
                     })),
-                    // Paying is the default, drawn as no filter: no chip, and "Clear filters" and a
-                    // chip's remove button come back to it.
+                    // Paying is the default, the menu's checked first item: no chip, and "Clear
+                    // filters" and a chip's remove button come back to it.
                     value: filter.status === `paying` ? null : filter.status,
                     onChange: (value) =>
                       onSearch({

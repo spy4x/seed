@@ -10,6 +10,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import {
   ADMIN_NO_FILTER,
+  ADMIN_SEARCH_MAX_LENGTH,
   type AdminGroupCohort,
   type AdminStats,
   type AdminUserDetail,
@@ -186,6 +187,11 @@ function listProps(calls: unknown[][], props: Partial<AdminUsersScreenProps> = {
 }
 
 describe("the admin user list", () => {
+  it("takes no longer a search than the server reads", async () => {
+    await mount(<AdminUsersScreen {...listProps([])} />)
+    expect(find(SEARCH).getAttribute("maxlength")).toBe(String(ADMIN_SEARCH_MAX_LENGTH))
+  })
+
   it("sends the typed words once the typing pauses, on page 1, keeping filters and sort", async () => {
     const calls: unknown[][] = []
     const filter = { ...ADMIN_NO_FILTER, role: UserRole.OPERATOR, blocked: "blocked", page: 2 }

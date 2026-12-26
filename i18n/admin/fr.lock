@@ -488,6 +488,7 @@ AdminBlogChannels.back	69f7dcf78f3c3cd6
 AdminBlogChannels.backToChannels	bfcd9a5b4518c0b7
 AdminBlogChannels.cancel	19766ed6ccb2f4a3
 AdminBlogChannels.chipArchived	96d3af34a7bea207
+AdminBlogChannels.countActive	296696651c9488c1
 AdminBlogChannels.delete	831aada50d43f8ff
 AdminBlogChannels.deleteConfirm	2bbb8097afc491e2
 AdminBlogChannels.deleteText	d0e4e00771f9565d
