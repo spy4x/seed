@@ -41,7 +41,7 @@ them to the API and the worker.
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
 | `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
-| `BILLING_REFERRALS` | `true` or `false`: whether owners get a [referral link](#referrals). | `false` |
+| `BILLING_REFERRALS` | `true` or `false`: whether owners get a [referral link](#referrals) and both groups a free month. | `false` |
 | `STRIPE_PRICE_CREDITS` | The price id of the [one-time](#one-time-purchases) `credits` product. | none |
 | `BILLING_MANAGED_PAYMENTS` | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments). | `false` |
 
@@ -178,9 +178,37 @@ code that names no live group, or a person who already has an account, records n
 sign-up goes on as usual. Guests are never referred. With billing or referrals off the app has no
 `/r/<code>` route. Restart the SPA container as well as the API after changing either setting.
 
-**Keep it off for now.** The rewards, a free month for both groups once the friend pays, come with
-[#1418](https://github.com/spy4x/seed/issues/1418); until then a referral stays pending and gives
-nothing, while the link promises a month free. The admin panel lists a group's referrals on its
+The worker's hourly `billing.referral-rewards` job gives each group a free month: a credit on its
+balance in Stripe, which its next invoices use up before the card is charged.
+
+- **The friend's group** gets it within about an hour of its first payment.
+- **The group whose link it was** gets it 31 days after that payment, once it has paid something
+  itself, however long that takes. The referral is then rewarded.
+
+The credit is one month of the group's own plan at that moment, for all its members when the plan is
+billed per member. A group that pays yearly gets one month at the monthly price. A group on no
+priced plan waits until it has one. No credit starts for a deleted group until it is restored, or
+for a customer whose group changed owner. One that started before the change is still sent to the
+same customer, as below. The friend's first payment stays the one that counts after its group
+changed owner: for the 31 days, and for a refund, a dispute or a shared card.
+Deleting the friend's group does not cost the other group its month, unless it was deleted within a
+day of that payment: 30 days after a deletion the group is removed for good, and its referral with
+it.
+
+The referral is refused, and gives nothing more, when the friend's first payment was refunded (even
+in part) or disputed, or when both groups' first payments came from the same card. The reason is
+kept in `referrals.status_reason`: `payment_refunded`, `payment_disputed` or `same_card`. A credit
+already given stays.
+
+**A failed credit.** When Stripe does not confirm a credit, the job sends the same one again every
+hour, which never credits twice. After 23 hours it stops: Stripe may forget a request after 24, and
+sending it again could then credit twice. The worker logs the error `referral credit unconfirmed for
+23 hours` once, with `referralId` and `side` (`friend` or `referrer`), and `referral_credits` holds
+the customer, amount and currency with `failed_at` set. To settle it, find that customer in Stripe
+and look at its balance transactions for `Referral reward <referral id>`. If it is not there, add
+the credit by hand with that text. A referrer's failed credit leaves the referral pending.
+
+The admin panel lists a group's referrals on its
 [billing page](billing-operator.md#the-admin-panels-billing-pages) or, if it has no subscription,
 on its page in Groups.
 
