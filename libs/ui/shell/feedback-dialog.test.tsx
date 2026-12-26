@@ -44,13 +44,23 @@ interface Calls {
   messages: string[]
   ratings: (number | null)[]
   quotes: boolean[]
+  names: string[]
+  pictures: boolean[]
   sends: number
   closed: number
 }
 
 /** Draws the dialog open with `props` over empty defaults, and records its callbacks. */
 async function draw(props: Partial<FeedbackDialogProps> = {}, wrap = false): Promise<Calls> {
-  const calls: Calls = { messages: [], ratings: [], quotes: [], sends: 0, closed: 0 }
+  const calls: Calls = {
+    messages: [],
+    ratings: [],
+    quotes: [],
+    names: [],
+    pictures: [],
+    sends: 0,
+    closed: 0,
+  }
   if (!root) {
     root = document.createElement("div")
     document.body.append(root)
@@ -65,6 +75,11 @@ async function draw(props: Partial<FeedbackDialogProps> = {}, wrap = false): Pro
       onRatingChange={(rating) => void calls.ratings.push(rating)}
       mayQuote={false}
       onMayQuoteChange={(mayQuote) => void calls.quotes.push(mayQuote)}
+      quoteName=""
+      onQuoteNameChange={(name) => void calls.names.push(name)}
+      pictureUrl={null}
+      quotePicture={false}
+      onQuotePictureChange={(shown) => void calls.pictures.push(shown)}
       pending={false}
       errors={{}}
       onSend={() => void calls.sends++}
@@ -189,9 +204,107 @@ describe("the Send feedback dialog", () => {
   })
 })
 
+describe("the name and picture shown with a quote", () => {
+  const consent = () => find<HTMLInputElement>(`[data-e2e=feedback-may-quote]`)
+  const name = () => find<HTMLInputElement>(`[data-e2e=feedback-quote-name]`)
+  const picture = () => document.querySelector(`[data-e2e=feedback-quote-picture]`)
+  const refused = { fields: { quoteName: { code: `maxLength`, values: { rule: 101 } } } }
+
+  it("is absent without the consent, which says it is collapsed", async () => {
+    await draw({ pictureUrl: `/p.webp` })
+    expect(document.querySelector(`[data-e2e=feedback-quote-name]`)).toBeNull()
+    expect(picture()).toBeNull()
+    expect(consent().getAttribute(`aria-expanded`)).toBe(`false`)
+    expect(consent().hasAttribute(`aria-controls`)).toBe(false)
+  })
+
+  it("asks for the name under the ticked consent, which points at it", async () => {
+    await draw({ mayQuote: true, quoteName: `Maria Lopez` })
+    expect(consent().getAttribute(`aria-expanded`)).toBe(`true`)
+    const block = document.getElementById(consent().getAttribute(`aria-controls`)!)!
+    expect(block.contains(name())).toBe(true)
+    expect([name().value, name().getAttribute(`maxlength`), name().getAttribute(`autocomplete`)])
+      .toEqual([`Maria Lopez`, `101`, `name`])
+    expect(name().getAttribute(`dir`)).toBe(`auto`)
+    expect(block.textContent).toContain(`Name to show (optional)`)
+    expect(block.textContent).toContain(`Leave empty to be quoted without a name.`)
+  })
+
+  it("offers the picture, unticked, only when there is a ready one", async () => {
+    await draw({ mayQuote: true })
+    expect(picture()).toBeNull()
+    await draw({ mayQuote: true, pictureUrl: `/p.webp` })
+    const box = picture() as HTMLInputElement
+    expect(box.checked).toBe(false)
+    expect(box.closest(`label`)!.textContent).toContain(`Show my profile picture`)
+    // Decorative: a face with no name, so the label reads as its words alone.
+    expect(box.closest(`label`)!.querySelector(`img[alt=""], [aria-hidden="true"]`)).not.toBeNull()
+    expect(box.closest(`label`)!.textContent).toBe(`Show my profile picture`)
+  })
+
+  it("reports the name typed and the picture ticked", async () => {
+    const calls = await draw({ mayQuote: true, pictureUrl: `/p.webp` })
+    name().value = `M.`
+    await fire(name(), `input`)
+    const box = picture() as HTMLInputElement
+    box.checked = true
+    await fire(box, `change`)
+    expect([calls.names, calls.pictures]).toEqual([[`M.`], [true]])
+  })
+
+  it("shows a refused name under its field and focuses it", async () => {
+    await draw({ mayQuote: true, errors: refused })
+    const described = name().getAttribute(`aria-describedby`)!.split(` `)
+    expect(described.map((id) => document.getElementById(id)?.textContent).join(` `))
+      .toContain(`101`)
+    expect(document.activeElement).toBe(name())
+  })
+
+  it("focuses the message and then the rating before a refused name", async () => {
+    const message = { code: `required` }
+    const rating = { code: `max`, values: { rule: 5 } }
+    await draw({ mayQuote: true, errors: { fields: { ...refused.fields, message } } })
+    expect(document.activeElement).toBe(find(`[data-e2e=feedback-message]`))
+    await draw({ mayQuote: true, rating: 3, errors: { fields: { ...refused.fields, rating } } })
+    expect(document.activeElement).toBe(radio(`3`))
+  })
+
+  it("keeps focus on the consent when unticking takes a refused name away", async () => {
+    await draw({ mayQuote: true, errors: refused })
+    consent().focus()
+    await draw({ mayQuote: false, errors: refused })
+    expect(document.querySelector(`[data-e2e=feedback-quote-name]`)).toBeNull()
+    expect(document.activeElement === consent()).toBe(true)
+  })
+
+  it("scrolls the block into view on ticking, without a smooth scroll", async () => {
+    const scrolled: unknown[] = []
+    const proto = window.HTMLElement.prototype
+    const real = proto.scrollIntoView
+    proto.scrollIntoView = function (options?: unknown) {
+      scrolled.push(options)
+    }
+    try {
+      await draw()
+      consent().checked = true
+      await fire(consent(), `change`)
+      await draw({ mayQuote: true })
+      expect(scrolled).toEqual([{ block: `nearest`, behavior: `instant` }])
+    } finally {
+      proto.scrollIntoView = real
+    }
+  })
+
+  it("is disabled with the rest of the form while a send is on its way", async () => {
+    await draw({ mayQuote: true, pictureUrl: `/p.webp`, pending: true })
+    expect(name().closest(`fieldset[disabled]`)).not.toBeNull()
+    expect(picture()!.closest(`fieldset[disabled]`)).not.toBeNull()
+  })
+})
+
 describe("the Send feedback dialog in en-XA", () => {
   it("shows no English outside the catalog", async () => {
-    await draw({ errors: { form: `Feedback.failed` } }, true)
+    await draw({ errors: { form: `Feedback.failed` }, mayQuote: true, pictureUrl: `/p.webp` }, true)
     expect(englishLeft(document.body, [`1`, `2`, `3`, `4`, `5`])).toEqual([])
   })
 })
