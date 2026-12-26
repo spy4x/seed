@@ -37,8 +37,8 @@ command, `group.updateDetails`.
 
 A setting that existing groups must have from the start, such as the time zone, has no default
 state to show: the migration fills every row (the time zone takes the owner's), then sets
-`NOT NULL`. A setting the client may leave out of the details request (the time zone again) keeps
-older clients working: absent means unchanged.
+`NOT NULL`. The server keeps the current value of each omitted detail, so older clients can
+still save edits without knowing about a new field.
 
 A colour is a lower-case `#rrggbb`, checked with `isHexColor` from
 `@spy4x/platform/universal/color`. Draw text on it with `readableTextColor`. New fields on

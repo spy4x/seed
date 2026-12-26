@@ -181,7 +181,7 @@ export interface GroupAccess {
   role: GroupRole
 }
 
-/** Creation fills in every detail except the optional zone. Edits send only changed fields. */
+/** Creation fills in every detail except the optional zone. Edits preserve omitted fields. */
 export interface GroupDetails {
   description: string
   color: GroupColor | null
