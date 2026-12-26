@@ -270,8 +270,11 @@ export async function stopPaying(
   if (await freePlanAllowsNothing(api, origin)) await pay(api, origin, groupId, `canceled`)
 }
 
-/** Sends the development provider's signed webhook for `groupId`'s subscription. */
-async function pay(
+/**
+ * Sends the development provider's signed webhook for `groupId`'s subscription. A spec that needs
+ * more than the free plan's limit calls it on any catalog.
+ */
+export async function pay(
   api: APIRequestContext,
   origin: string,
   groupId: string,

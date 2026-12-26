@@ -40,6 +40,9 @@ async function moveInDialog(page: Page, group: string): Promise<void> {
   await dialog.locator("[data-e2e=note-move-submit]").click()
 }
 
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
+
 test.describe("moving notes to another group", () => {
   test("moves notes from a note's page, a row's menu and a selection, deletes one from its row, and members of both groups see it live", async ({ browser, request }) => {
     const owner = "e2e_notes_move_owner@example.com"
