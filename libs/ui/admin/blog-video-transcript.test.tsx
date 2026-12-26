@@ -87,6 +87,7 @@ const video: PostVideoDetail = {
   captions: false,
   changesRequested: null,
   thumbnail: false,
+  thumbnailCandidates: [],
   sends: [],
 }
 
@@ -114,6 +115,8 @@ function page(one: Partial<PostVideoDetail> = {}) {
       onWithdraw={nothing}
       onWithdrawClose={nothing}
       fileUrl={() => "/files/video"}
+      onChoose={nothing}
+      candidateUrl={() => "/files/candidate"}
     />
   )
 }

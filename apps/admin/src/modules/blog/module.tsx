@@ -374,9 +374,11 @@ function BlogVideoView(
         onSave={() => void state.save(kind)}
         onApprove={() => void state.approve(kind)}
         onUpload={(asset, file) => void state.upload(kind, asset, file)}
+        onChoose={(name) => void state.choose(kind, name)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}
         fileUrl={state.fileUrl}
+        candidateUrl={state.candidateUrl}
         navigate={context.navigate}
       />
       <UnsavedGuard

@@ -78,6 +78,43 @@ export async function sendCut(
   return secret
 }
 
+/**
+ * Sends `names` as thumbnail candidates of the first cut of `postId`'s video with the upload token,
+ * as `video:send` would: each a PNG frame of its own colour with its name on it.
+ */
+export async function sendCandidates(
+  page: Page,
+  postId: string,
+  secret: string,
+  names: string[],
+): Promise<void> {
+  const statuses = await page.evaluate(async ({ postId, secret, names }) => {
+    const statuses: number[] = []
+    for (const [index, name] of names.entries()) {
+      const canvas = new OffscreenCanvas(640, 360)
+      const draw = canvas.getContext(`2d`)!
+      draw.fillStyle = `hsl(${(index * 75 + 200) % 360} 55% 35%)`
+      draw.fillRect(0, 0, 640, 360)
+      draw.fillStyle = `white`
+      draw.font = `bold 72px sans-serif`
+      draw.textAlign = `center`
+      draw.fillText(name, 320, 200)
+      const response = await fetch(
+        `/api/admin/blog/posts/${postId}/videos/video/thumbnail-candidates/${name}?cutVersion=1`,
+        {
+          method: `PUT`,
+          credentials: `omit`,
+          headers: { authorization: `Bearer ${secret}`, "content-type": `image/png` },
+          body: await canvas.convertToBlob({ type: `image/png` }),
+        },
+      )
+      statuses.push(response.status)
+    }
+    return statuses
+  }, { postId, secret, names })
+  expect(statuses).toEqual(names.map(() => 200))
+}
+
 /** One passage of a review: its words, and why the editor removed it. */
 export interface Passage {
   text: string

@@ -1251,6 +1251,11 @@ export default {
   "AdminBlogVideo.assetsLockedHint": "أرسلت قناة هذه النسخة، لذا ملفاتها مقفلة.",
   "AdminBlogVideo.doneCaptions": "حُفظت الترجمة.",
   "AdminBlogVideo.doneThumbnail": "حُفظت الصورة المصغرة.",
+  "AdminBlogVideo.candidates": "أو اختر صورة من الفيديو",
+  "AdminBlogVideo.candidatesLocked": "صور من الفيديو",
+  "AdminBlogVideo.candidate": "الصورة {number}",
+  "AdminBlogVideo.candidateText": "الصورة {number} مع نص",
+  "AdminBlogVideo.chosen": "مختارة",
   "AdminBlogVideo.transcript": "النص المفرّغ",
   "AdminBlogVideo.transcriptHint":
     "اختر جملة لينتقل المشغّل إليها، أو تنقّل بين الجمل بمفاتيح الأسهم. المقاطع المشطوبة محذوفة.",
