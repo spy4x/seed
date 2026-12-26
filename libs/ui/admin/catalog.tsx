@@ -116,7 +116,7 @@ export const ADMIN_CATALOG_NO_FILTER: AdminCatalogFilter = {
   query: ``,
 }
 
-/** The longest search the list takes; `CatalogList` cuts a longer one before it filters. */
+/** The longest search the list takes: its search field accepts no more. */
 export const ADMIN_CATALOG_SEARCH_MAX_LENGTH = 100
 
 /** The items a filter shows, and the counts of its status menu and sold-out toggle. */
@@ -305,8 +305,8 @@ function CatalogList(
           search={{
             value: filter.query,
             label: t.t(`AdminCatalog.search`),
-            onChange: (query) =>
-              onFilter({ ...filter, query: query.slice(0, ADMIN_CATALOG_SEARCH_MAX_LENGTH) }),
+            maxLength: ADMIN_CATALOG_SEARCH_MAX_LENGTH,
+            onChange: (query) => onFilter({ ...filter, query }),
           }}
           filters={[{
             id: `status`,

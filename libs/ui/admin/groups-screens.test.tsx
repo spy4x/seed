@@ -15,6 +15,7 @@ import { seedAutomaticLocale } from "@platform/i18n.ts"
 import { ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,
+  ADMIN_GROUP_SEARCH_MAX_LENGTH,
   type AdminGroupDetail,
   type AdminGroupExport,
   type AdminGroupFiles,
@@ -191,6 +192,11 @@ function listProps(calls: unknown[][], props: Partial<AdminGroupsListScreenProps
 }
 
 describe(`the admin group list`, () => {
+  it(`takes no longer a search than the server reads`, async () => {
+    await mount(<AdminGroupsListScreen {...listProps([])} />)
+    expect(find(SEARCH).getAttribute(`maxlength`)).toBe(String(ADMIN_GROUP_SEARCH_MAX_LENGTH))
+  })
+
   it(`sends the typed words once the typing pauses, on page 1, keeping the status and sort`, async () => {
     using time = new FakeTime()
     const calls: unknown[][] = []

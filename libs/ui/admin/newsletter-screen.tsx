@@ -18,7 +18,12 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { Tabs } from "@spy4x/preact-ui/tabs"
 import { languageName } from "@spy4x/preact-ui/language-picker"
-import { ADMIN_STATS_DAYS, type Language, LANGUAGES } from "@domain/identity"
+import {
+  ADMIN_SEARCH_MAX_LENGTH,
+  ADMIN_STATS_DAYS,
+  type Language,
+  LANGUAGES,
+} from "@domain/identity"
 import type {
   AdminNewsletterSend,
   AdminNewsletterStats,
@@ -309,6 +314,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
           search={{
             value: filter.query,
             label: t.t(`AdminNewsletter.address`),
+            maxLength: ADMIN_SEARCH_MAX_LENGTH,
             delay: ADMIN_SEARCH_DELAY,
             onChange: (query) => search({ ...filter, query: query.trim(), page: 1 }, true),
           }}
