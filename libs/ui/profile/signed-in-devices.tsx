@@ -72,7 +72,7 @@ export function SignedInDevices(
         data-e2e="sessions-saved-copy"
       />
       {sessions === null
-        ? <p class="text-sm text-muted">{t.t(`SignedInDevices.loading`)}</p>
+        ? error === null && <p class="text-sm text-muted">{t.t(`SignedInDevices.loading`)}</p>
         : (
           <SettingList>
             {sessions.map((session) => (
