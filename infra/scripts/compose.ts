@@ -122,10 +122,7 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       }
       if (!db.stdout.split("\n").includes(`${env.PROJECT}-db`)) return 0
     }
-    return await host.run(
-      plan.engine,
-      compose("run", "--no-deps", "--rm", "-e", "MIGRATION_CHECK_ONLY=1", "migrate"),
-    )
+    return await host.run(plan.engine, plan.command)
   }
   /**
    * What a read-only command printed, or `undefined` when it failed, timed out or could not run;

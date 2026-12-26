@@ -180,9 +180,9 @@ Deno.test("a stopped or unreachable database with live data prevents the switch"
   expect(h.ran).toEqual(["run --no-deps --rm -e MIGRATION_CHECK_ONLY=1 migrate"])
 })
 
-Deno.test("only a reviewed check or start includes the rollback override", async () => {
-  for (const action of [["check-migrations"], ["up", "-d"]]) {
-    for (const approved of [true, false]) {
+Deno.test("only the staged check joins the live network, even on a reviewed rollback", async () => {
+  for (const action of [["check-migrations"], ["up", "-d"], ["build"]]) {
+    for (const approved of action[0] === "build" ? [false] : [true, false]) {
       const h = host({}, { ps: "app-db" })
       const commands: string[][] = []
       h.run = (_engine, args) => {
@@ -193,6 +193,9 @@ Deno.test("only a reviewed check or start includes the rollback override", async
       expect(await runCompose(approved ? [flag, ...action] : action, h)).toBe(0)
       expect(commands.length).toBeGreaterThan(0)
       for (const args of commands) {
+        expect(args.includes("./infra/compose/compose.check-migrations.yml")).toBe(
+          action[0] === "check-migrations",
+        )
         expect(args.includes("./infra/compose/compose.rollback.yml")).toBe(approved)
         expect(args).not.toContain(flag)
       }

@@ -44,6 +44,13 @@ Deno.test("the migrate service applies migrations once, after the database is he
   expect(migrate?.depends_on?.db?.condition).toBe("service_healthy")
 })
 
+Deno.test("the staged check treats the existing project network as external", async () => {
+  const path = new URL("../infra/compose/compose.check-migrations.yml", import.meta.url)
+  expect(parse(await Deno.readTextFile(path))).toEqual({
+    networks: { default: { external: true, name: "${PROJECT}_default" } },
+  })
+})
+
 Deno.test("the reviewed rollback override sets approval on migrate alone", async () => {
   const override = await composeFile("compose.rollback.yml")
   expect(override).toEqual({ migrate: { environment: ["MIGRATION_ROLLBACK=reviewed"] } })
