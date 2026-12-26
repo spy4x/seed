@@ -33,6 +33,14 @@ describe(`renderBlogBody`, () => {
     expect(headings).toEqual([{ depth: 2, id: `why-it-matters`, text: `Why it matters` }])
   })
 
+  it(`joins a Chinese or Japanese paragraph's source lines and keeps English words apart`, () => {
+    const html = (body: string) => htmlOf(renderBlogBody(body).segments)
+
+    expect(html(`这是一段中\n文内容。`)).toBe(`<p>这是一段中文内容。</p>\n`)
+    expect(html(`日本語の\n文章です。`)).toBe(`<p>日本語の文章です。</p>\n`)
+    expect(html(`This is one\nparagraph.`)).toBe(`<p>This is one\nparagraph.</p>\n`)
+  })
+
   it(`splits the body around a component tag and keeps its props and line`, () => {
     const { segments, problems } = renderBlogBody(`Intro.\n\n<CostCalculator members={4} />\n`)
 
