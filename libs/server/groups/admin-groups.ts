@@ -575,7 +575,7 @@ export function adminGroupRows(
     recordFileAccess: (
       operator: AdminGroupOperator,
       groupId: string,
-      file: Pick<AdminGroupStoredFile, "name" | "kind" | "recordId">,
+      file: Pick<AdminGroupStoredFile, "id" | "name" | "kind" | "recordId">,
       access: "open" | "download",
       requestId: string | null,
     ) => recordFileAccessAsOperator(sql, operator, groupId, file, access, requestId),
