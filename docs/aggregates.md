@@ -85,12 +85,19 @@ The runner then skips the file: it matches a row by name and checksum, and check
 also changed the body, the runner raises no rename error and runs the file as a new migration, so
 recreate the database.
 
+Two pull requests can still merge out of order, when the second one's CI ran before the first one
+merged. The push check on `main` then fails and prints a rename: do not run it, because the file is
+on `main` now. The check compares only the last commit, so the next commit on `main` passes. First
+read both files. When neither uses what the other creates or changes, the order does no harm. When
+the earlier name needs the later one, an empty database cannot be built, and that needs a repair
+before anything else merges.
+
 ### 3. Repository: `libs/server/notes/`
 
 | File                          | What it holds                                                         |
 | ----------------------------- | --------------------------------------------------------------------- |
 | `postgres-note-repository.ts` | Reads and writes. Each write calls `recordGroupChange`. It checks no role |
-| `note-list-cursor.ts`         | The signed paging cursor, bound to the user and the group             |
+| `note-list-cursor.ts`         | The signed paging cursor, built by `createListCursor`, bound to the user and the group |
 | `deno.json`                   | Workspace member: register it and add an `@server/notes/` alias       |
 
 `recordGroupChange` (`libs/server/groups/group-change-log.ts`) moves the sequence and writes the
@@ -118,7 +125,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
 | `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
-| `apps/api/services/note-list-cursor.ts` | The cursor codec for the socket and token API, keyed from the cookie secret |
+| `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here |
 | `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
 | `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
 | `apps/api/features/notes/mcp-tools.ts`  | The notes' MCP tools for the token API. Only for an aggregate agents reach over MCP |
@@ -160,11 +167,12 @@ The worker needs no change: a note's outbox row names its group.
 
 | File                     | What it holds                                                         |
 | ------------------------ | --------------------------------------------------------------------- |
-| `progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
-| `notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
-| `note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
-| `notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
-| `frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
+| `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
+| `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
+| `notes/notes-list.tsx`         | `NotesList`: the list's rows, only those in view in the page          |
+| `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
+| `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
+| `shell/frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
 
 An aggregate has a **list page** and an **editor page**. The list's "New note" and each title are
 links; a viewer gets no "New note". Everything that writes is on the editor page, which shows Save
@@ -236,8 +244,9 @@ example of a whole field change.
 6. **SPA.** The store (`apps/spa/src/state/notes.ts`) and the device's copy and queue.
    They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`,
    over the shared `aggregate-collection.ts` and `aggregate-cache.ts`.
-7. **Screens and words.** `libs/ui/note-editor-screen.tsx` and `libs/ui/notes-screen.tsx`; each new
-   message in `i18n/app/en.ts` ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
+7. **Screens and words.** `libs/ui/notes/note-editor-screen.tsx` and
+   `libs/ui/notes/notes-screen.tsx`; each new message in `i18n/app/en.ts`
+   ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
 8. **Admin and demo.** The admin counterpart when the aggregate has one, and the demo's sample data
    (`apps/worker/demo/seed.ts`, `fake-data.ts`; [the demo](demo.md#when-the-database-changes)).
 9. **Tests.** The tests next to each file above, `tests/integration/notes.integration.test.ts` for

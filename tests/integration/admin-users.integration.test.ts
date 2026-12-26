@@ -362,16 +362,21 @@ Deno.test("the dashboard estimates a large table's live rows from the planner an
     const now = new Date()
 
     const counted = await readAdminStats(sql, now)
-    expect(counted.approximate).toBe(false)
+    expect(counted.approximate).toBeUndefined()
     expect(counted.people).toBe(3)
 
     // A table never analyzed is counted whatever its size: the planner has no figure for it.
-    expect((await readAdminStats(sql, now, { exactBelow: 0 })).approximate).toBe(false)
+    expect((await readAdminStats(sql, now, { exactBelow: 0 })).approximate).toBeUndefined()
 
-    // Once analyzed, every table counts as large here: each figure is the planner's.
-    await sql`ANALYZE users, groups, notes`
+    // Only the analyzed table is estimated: the list names its figure and no other.
+    await sql`ANALYZE users`
+    expect((await readAdminStats(sql, now, { exactBelow: 0 })).approximate).toEqual(["people"])
+
+    // Once analyzed, every table with rows counts as large here: each figure is the planner's.
+    // `notes` has no rows, so ANALYZE gives no live share for it and it stays counted.
+    await sql`ANALYZE groups, notes`
     const estimated = await readAdminStats(sql, now, { exactBelow: 0 })
-    expect(estimated.approximate).toBe(true)
+    expect(estimated.approximate).toEqual(["people", "groups"])
     // An ANALYZE of a table this small reads every row: the estimate leaves the deleted one out.
     expect(estimated.people).toBe(3)
     expect(estimated.groups).toBe(counted.groups)

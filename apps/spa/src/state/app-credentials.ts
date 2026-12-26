@@ -1,4 +1,4 @@
-import { batch, signal } from "@preact/signals"
+import { signal } from "@preact/signals"
 import {
   ApiTokenError,
   type AppCredentials,
@@ -7,15 +7,16 @@ import {
   type AppCredentialsListResponse,
   parseAppCredentialsCreateRequest,
 } from "@domain/api-tokens"
-import { APP_CREDENTIALS_MESSAGES } from "@ui/app-credentials.tsx"
-import type { AppNewFormErrors, AppNewFormValues } from "@ui/app-new-screen.tsx"
-import type { Message } from "@ui/message.ts"
+import { APP_CREDENTIALS_MESSAGES, credentialsName } from "@ui/tokens/app-credentials.tsx"
+import type { AppNewFormErrors, AppNewFormValues } from "@ui/tokens/app-new-screen.tsx"
+import type { Message } from "@ui/shell/message.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { apiFetch } from "./api.ts"
 import { type ApiTokensResult, call } from "./api-tokens.ts"
 import { failureMessage, refusedField } from "../i18n.ts"
 import { type LocalReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
+import { createRowRemovals, refusedMessage } from "./row-removals.ts"
 
 /** What the store calls. Injected so tests need no network. */
 export interface AppCredentialsDependencies {
@@ -41,16 +42,6 @@ export const appCredentialsHttp: AppCredentialsDependencies = {
 }
 
 const EMPTY_FORM: AppNewFormValues = { name: ``, redirectUri: ``, password: `` }
-
-/** What a refused call says: the API's reason in the person's language, else `fallback`. */
-function refusalMessage(
-  result: Extract<ApiTokensResult<unknown>, { ok: false }>,
-  fallback: Message,
-): Message {
-  if (result.code === `TOO_MANY_CREDENTIALS`) return APP_CREDENTIALS_MESSAGES.limit
-  if (result.refusal) return { error: result.refusal }
-  return result.error ? { text: result.error } : fallback
-}
 
 /** `redirectUri` checked as the API checks it: what to say under the field, or `null`. */
 function redirectError(values: AppNewFormValues): Message | null {
@@ -90,8 +81,13 @@ export function createAppCredentialsStore(
     form: null,
   })
   const creating = signal(false)
-  /** The credentials being deleted. */
-  const deletingId = signal<string | null>(null)
+  const deletes = createRowRemovals({
+    rows: credentials,
+    nameOf: (one) => credentialsName(one, credentials.value ?? []),
+    fallback: APP_CREDENTIALS_MESSAGES.failed,
+    send: dependencies.remove,
+    reload: load,
+  })
   /** When the device's copy was taken, while it is what shows; `null` for the server's answer. */
   const savedAt = signal<number | null>(null)
   let reads = 0
@@ -103,8 +99,10 @@ export function createAppCredentialsStore(
   async function load(): Promise<void> {
     const read = ++reads
     const show = (list: readonly AppCredentials[], copyTakenAt: number | null) => {
-      credentials.value = list
+      const live = deletes.live(list)
+      credentials.value = live
       savedAt.value = copyTakenAt
+      if (copyTakenAt === null) deletes.settle(live)
     }
     try {
       const answer = await device.through(
@@ -139,7 +137,10 @@ export function createAppCredentialsStore(
     values,
     errors,
     creating,
-    deletingId,
+    /** The credentials being deleted, in the order they were asked for. */
+    deletingIds: deletes.pendingIds,
+    /** The deletes that failed, each until its own row is tried again. */
+    deleteFailures: deletes.failures,
     savedAt,
     load,
 
@@ -176,8 +177,10 @@ export function createAppCredentialsStore(
           return result.data
         }
         // A proxy's own 502 or 504 is no refusal: the API behind it may have answered.
-        const message = result.code || (result.status ?? 0) < 502
-          ? refusalMessage(result, APP_CREDENTIALS_MESSAGES.createFailed)
+        const message = result.code === `TOO_MANY_CREDENTIALS`
+          ? APP_CREDENTIALS_MESSAGES.limit
+          : result.code || (result.status ?? 0) < 502
+          ? refusedMessage(result, APP_CREDENTIALS_MESSAGES.createFailed)
           : APP_CREDENTIALS_MESSAGES.answerLost
         failed[result.code === `PASSWORD_INVALID` ? `password` : `form`] = message
       } catch {
@@ -193,28 +196,10 @@ export function createAppCredentialsStore(
     },
 
     /**
-     * Deletes one set, then reads the list again. `true` when it was deleted. The row leaves in the
-     * update that ends the delete, so the page can move focus to the next one.
+     * Deletes one set, then reads the list again. `true` when it was deleted. Deletes of different
+     * sets run side by side ({@link createRowRemovals}).
      */
-    async remove(id: string): Promise<boolean> {
-      if (deletingId.value !== null) return false
-      errors.value = { ...errors.value, list: null }
-      deletingId.value = id
-      let failed: Message | null = null
-      try {
-        const result = await dependencies.remove(id)
-        if (!result.ok) failed = refusalMessage(result, APP_CREDENTIALS_MESSAGES.failed)
-      } catch (cause) {
-        failed = failureMessage(cause, APP_CREDENTIALS_MESSAGES.failed)
-      }
-      await load()
-      batch(() => {
-        if (failed) errors.value = { ...errors.value, list: failed }
-        else credentials.value = credentials.value?.filter((one) => one.id !== id) ?? null
-        deletingId.value = null
-      })
-      return failed === null
-    },
+    remove: deletes.remove,
   }
 }
 

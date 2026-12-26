@@ -5,9 +5,9 @@ import {
   MAILED_CODE_COOLDOWN_SECONDS,
   SIGN_IN_CODE_MESSAGES,
   SignInCodeScreen,
-} from "@ui/sign-in-code-screen.tsx"
-import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
-import { GUEST_PATHS } from "@ui/guest-screens.tsx"
+} from "@ui/auth/sign-in-code-screen.tsx"
+import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"
+import { GUEST_PATHS } from "@ui/auth/guest-screens.tsx"
 import {
   afterSignIn,
   afterSignUp,
@@ -16,7 +16,7 @@ import {
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import {
   cancelSignInCode,
   type CodeRequestAnswer,
@@ -47,8 +47,8 @@ import { emailStore } from "../state/email.ts"
 import { notesOn } from "../modules.ts"
 import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import { BOT_CHECK_ACTIONS } from "@domain/identity"
-import { useAppText } from "@ui/i18n.ts"
-import { type Message, messageText } from "@ui/message.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { type Message, messageText } from "@ui/shell/message.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /**
@@ -221,7 +221,7 @@ export function SignInCodeView() {
         : guest && answer.created
         ? to ?? GUEST_PATHS.keep
         : answer.created
-        ? afterSignUp(to, signUpMode.value === `invite`)
+        ? afterSignUp(to, signUpMode.value === `invite` || answer.invitationAccepted)
         : afterSignIn(to)
       return
     }

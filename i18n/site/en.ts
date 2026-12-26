@@ -271,6 +271,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "It is the starting price of a typical MVP: sign-up, payments, an API, an admin panel and deployment. Your quote depends on your features and is fixed before work starts.",
   "PricingFaq.mvpLink": "How an MVP build works",
+  "PricingFaq.referralQuestion": "Do I get anything for inviting a friend?",
+  "PricingFaq.referralAnswer":
+    "Yes, on a paid plan in the app: share your referral link, and both groups get a free month once your friend's group pays. Seed itself stays free.",
   "PricingHero.eyebrow": "Pricing",
   "PricingHero.title": "Seed is free. Here is what it costs to run.",
   "PricingHero.lead":
@@ -503,6 +506,8 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.referral":
+    "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
@@ -659,7 +664,7 @@ export default {
   },
   "FeatureAdmin.fact3": "Risky actions ask first, and every action is written to the audit log",
   "FeatureAdmin.fact4":
-    "In-app feedback: people press F in the app, and their messages wait in the admin app",
+    "In-app feedback: people press F in the app, and you answer by email from the admin app",
   "FeatureAdmin.notYet1": "Signing in as a person to see what they see",
   "FeatureAdmin.code": "Read the admin app",
   "FeatureDeploy.nav": "Deploy and monitoring",
@@ -686,14 +691,14 @@ export default {
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
-    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments that an operator approves before they show under a post, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
+    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments that an operator approves before they show under a post, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, images uploaded from the editor, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
   "FeatureWebsite.fact5":
     "Contact links set in the admin panel, shown in the footer and the structured data",
   "FeatureWebsite.fact6":
     "An optional catalog for a shop, edited in the admin panel: items with photos, colours, sizes, a size chart and sold-out sizes, in every language you sell in, with a short tracking link per item and place you share it",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, canonical links and Open Graph images",
   "FeatureWebsite.fact8":
-    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item",
+    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item, and the app's steps from sign-up to upgrade",
   "FeatureWebsite.code": "Read the website's code",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Tested where it matters",
@@ -810,7 +815,7 @@ export default {
   "AdminTour.contactLinksText": "Where people reach you, in the site's footer, with no deploy.",
   "AdminTour.feedback": "Feedback",
   "AdminTour.feedbackText":
-    "What people send from the app, with its page and rating, to mark done.",
+    "What people send from the app, with its page and rating, to answer by email and mark done.",
   "AdminTour.catalog": "Catalog",
   "AdminTour.catalogText": "An optional shop: items, prices, sizes, photos and share links.",
   "AdminTour.audit": "Audit log",

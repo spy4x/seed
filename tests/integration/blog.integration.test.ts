@@ -8,6 +8,7 @@ import type { OutboxEvent } from "@spy4x/server/outbox"
 import {
   BLOG_AUDIT_KINDS,
   BLOG_CROSSPOST_JOB,
+  BLOG_FEED_COUNT,
   BLOG_INDEXNOW_JOB,
   BLOG_PUBLISH_JOB,
   BlogError,
@@ -48,7 +49,13 @@ import {
   DevtoCrosspostError,
 } from "@server/blog/blog-crosspost-job.ts"
 import { cancelJob, runJobNow } from "@server/jobs/admin-jobs.ts"
-import { AdminJobActionOutcome, type Language } from "@domain/identity"
+import {
+  AdminJobActionOutcome,
+  DEFAULT_LANGUAGE,
+  isSiteLanguage,
+  type Language,
+  LANGUAGES,
+} from "@domain/identity"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { EmailMessage } from "@spy4x/email/message"
@@ -877,6 +884,27 @@ Deno.test(`blog: the public reads leave out a post in a language the apps no lon
     expect(await readPublicPost(sql, `moin`)).toBeNull()
     expect((await readPublicPost(sql, `hello`))!.post.translations).toEqual([])
     expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual([`hello`])
+  })
+})
+
+Deno.test(`blog: newer posts in unserved languages take no place in the feed (#2757)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const publish = async (slug: string, language: Language) => {
+      const id = uuidV7()
+      await blog.create(id, fields(slug, { language }), maya)
+      await blog.publish(id, 1, null, null, maya)
+    }
+    const served = Array.from({ length: BLOG_FEED_COUNT }, (_, n) => `served-${n}`)
+    for (const slug of served) await publish(slug, DEFAULT_LANGUAGE)
+    // Newer than every served post: one no app ships, and each the website does not serve.
+    const unserved = [`nds` as Language, ...LANGUAGES.filter((l) => !isSiteLanguage(l))]
+    for (const language of unserved) await publish(`other-${language.toLowerCase()}`, language)
+
+    const newestFirst = served.toReversed()
+    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual(newestFirst)
+    expect((await createPublicFeed(sql)()).map((post) => post.slug)).toEqual(newestFirst)
   })
 })
 

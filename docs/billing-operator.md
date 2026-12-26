@@ -13,7 +13,7 @@ and links to the setup guide. The list shows:
 
 - Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
   ending within 7 days, and subscriptions set to end.
-- A status filter: all, paying (the default), trial, past due, ending, cancelled.
+- A status filter: paying (the default), all, trial, past due, ending, cancelled.
 - A search, and 25 groups per page.
 
 A group's page shows its plan, seats, dates and last payment, and offers five actions:
@@ -40,9 +40,20 @@ active or past-due subscription can get it.
 
 Below its history, a group's page lists its [referrals](billing.md#referrals): the group whose link
 brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
-it signed up and its status. Pending is the only status until the rewards land
-([#1418](https://github.com/spy4x/seed/issues/1418)). For a group without a subscription, open its
-page in Groups to see the same referral details.
+it signed up, its status and its credits. A referral is pending until the group whose link it was is
+credited, then rewarded; it is refused when the friend's payment was refunded, disputed or made with
+the same card. A refused or revoked one shows its reason, and a failed credit says which Stripe
+customer to look at. For a group without a subscription, open its page in Groups to see the same
+referral details and actions.
+
+Any operator can act on a referral:
+
+- **Refuse** a pending one: neither group gets a credit that has not started yet.
+- **Revoke** a rewarded one: it no longer counts as rewarded, and the credits already given stay.
+
+Both ask for a reason of up to 200 characters and write it to the audit log. An operator who owns
+or belongs to either of the two groups is refused. When the referral changed since the page opened,
+nothing is done and the panel says to reload the page.
 
 ## Give a paid plan free
 

@@ -2,8 +2,8 @@ import { useEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { useQuery } from "../state/query.ts"
 import type { PendingSignUp } from "@domain/identity"
-import { AUTH_PATHS } from "@ui/auth-screen.tsx"
-import { CONFIRM_SIGN_UP_FAILURE, ConfirmSignUpScreen } from "@ui/confirm-sign-up-screen.tsx"
+import { AUTH_PATHS } from "@ui/auth/auth-screen.tsx"
+import { CONFIRM_SIGN_UP_FAILURE, ConfirmSignUpScreen } from "@ui/auth/confirm-sign-up-screen.tsx"
 import {
   afterSignUp,
   homePath,
@@ -11,9 +11,9 @@ import {
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import { signUpMode } from "../state/demo.ts"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { confirmProviderSignUp } from "../state/auth.ts"
 import { cancelSignUp, readPendingSignUp } from "../state/sign-in-methods.ts"
 import { notesOn } from "../modules.ts"
@@ -53,15 +53,19 @@ export function ConfirmSignUpView() {
       ok: false,
       mfaRequired: false,
       error: undefined,
+      invitationAccepted: undefined,
     }))
     setBusy(false)
     if (!result.ok) {
       setError(result.error || t.t(CONFIRM_SIGN_UP_FAILURE))
       return
     }
-    // On an invite-only server the invitation is used up once the account exists: the second
-    // factor's page then opens the home, not the invitation's.
-    const after = afterSignUp(next, signUpMode.value === `invite`)
+    // Once the account joined, the invitation is used up: the second factor's page then opens the
+    // home, not the invitation's.
+    const after = afterSignUp(
+      next,
+      signUpMode.value === `invite` || result.invitationAccepted === true,
+    )
     location.href = result.mfaRequired ? withNext(AUTH_PATHS["one-time-code"], after) : after
   }
 

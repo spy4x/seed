@@ -281,6 +281,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "C’est le prix de départ d’un MVP typique : inscription, paiements, une API, un espace d’administration et le déploiement. Votre devis dépend de vos fonctionnalités et il est fixé avant le début du travail.",
   "PricingFaq.mvpLink": "Comment se déroule la création d’un MVP",
+  "PricingFaq.referralQuestion": "Est-ce que je gagne quelque chose en invitant un ami ?",
+  "PricingFaq.referralAnswer":
+    "Oui, avec un forfait payant dans l’application : partagez votre lien de parrainage, et les deux groupes obtiennent un mois offert dès que le groupe de votre ami paie. Seed lui-même reste gratuit.",
   "PricingHero.eyebrow": "Tarifs",
   "PricingHero.title": "Seed est gratuit. Voici ce que coûte son hébergement.",
   "PricingHero.lead":
@@ -525,6 +528,8 @@ export default {
   "FeatureBilling.fact3": "Un délai de grâce après un paiement échoué, 7 jours par défaut",
   "FeatureBilling.fact4":
     "Les limites des forfaits vérifiées sur le serveur, pas seulement dans l’application",
+  "FeatureBilling.referral":
+    "Une récompense de parrainage : partagez votre lien, et les deux groupes obtiennent un mois offert dès que votre ami paie",
   "FeatureBilling.notYet1": "D’autres prestataires de paiement que Stripe",
   "FeatureBilling.code": "Lire le guide de facturation",
   "FeaturePrivacy.nav": "Confidentialité",
@@ -694,7 +699,7 @@ export default {
   "FeatureAdmin.fact3":
     "Les actions risquées demandent confirmation, et chaque action est écrite dans le journal d’audit",
   "FeatureAdmin.fact4":
-    "Avis depuis l’app, les gens appuient sur F et leur message attend dans l’app d’administration",
+    "Avis depuis l’app, les gens appuient sur F et vous répondez par e-mail depuis l’app d’administration",
   "FeatureAdmin.notYet1": "Se connecter à la place d’une personne pour voir ce qu’elle voit",
   "FeatureAdmin.code": "Lire le code de l’application d’administration",
   "FeatureDeploy.nav": "Déploiement et supervision",
@@ -722,14 +727,14 @@ export default {
   "FeatureWebsite.fact3":
     "Une newsletter à double confirmation, désabonnement en un clic et e-mails dans la langue du lecteur",
   "FeatureWebsite.fact4":
-    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, des commentaires approuvés par un opérateur avant de s’afficher sous les articles, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow, désactivé tant que vous n’avez pas défini sa clé, qui prévient aussitôt Bing et d’autres moteurs de recherche d’un article nouveau ou modifié",
+    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, des commentaires approuvés par un opérateur avant de s’afficher sous les articles, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, des images envoyées depuis l’éditeur, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow, désactivé tant que vous n’avez pas défini sa clé, qui prévient aussitôt Bing et d’autres moteurs de recherche d’un article nouveau ou modifié",
   "FeatureWebsite.fact5":
     "Des liens de contact définis dans le panneau d’administration, affichés dans le pied de page et les données structurées",
   "FeatureWebsite.fact6":
     "Un catalogue facultatif pour une boutique, géré dans le panneau d’administration : des articles avec photos, couleurs, tailles, guide des tailles et tailles épuisées, dans chaque langue où vous vendez, avec un lien de suivi court par article et par endroit où vous le partagez",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, liens canoniques et images Open Graph",
   "FeatureWebsite.fact8":
-    "Des statistiques facultatives sans cookies dans votre propre Umami, avec un événement à chaque appel à l’action et une page Statistiques dans le panneau d’administration : visites et clics de commande par source et par article",
+    "Des statistiques facultatives sans cookies dans votre propre Umami, avec un événement à chaque appel à l’action et une page Statistiques dans le panneau d’administration : visites et clics de commande par source et par article, ainsi que les étapes dans l’application, de l’inscription au forfait payant",
   "FeatureWebsite.code": "Lire le code du site web",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Testé là où ça compte",
@@ -856,7 +861,8 @@ export default {
   "AdminTour.contactLinksText":
     "Où l’on vous joint, dans le pied de page du site, sans déploiement.",
   "AdminTour.feedback": "Avis",
-  "AdminTour.feedbackText": "Ce que les gens envoient depuis l’app, avec la page et la note.",
+  "AdminTour.feedbackText":
+    "Ce que les gens envoient depuis l’app, avec la page et la note. Vous répondez par e-mail.",
   "AdminTour.catalog": "Catalogue",
   "AdminTour.catalogText":
     "Une boutique facultative : articles, prix, tailles, photos et liens de partage.",

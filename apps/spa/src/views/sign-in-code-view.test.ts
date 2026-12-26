@@ -1,7 +1,10 @@
 import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
-import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
-import { MAILED_CODE_COOLDOWN_SECONDS, SIGN_IN_CODE_MESSAGES } from "@ui/sign-in-code-screen.tsx"
+import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"
+import {
+  MAILED_CODE_COOLDOWN_SECONDS,
+  SIGN_IN_CODE_MESSAGES,
+} from "@ui/auth/sign-in-code-screen.tsx"
 import { codeFailure, isProofReturn, readyAtOf } from "./SignInCodeView.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import {

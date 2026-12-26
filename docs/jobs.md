@@ -19,7 +19,7 @@ to exactly one lane.
 | Lane  | Kinds                                                                                  |
 | ----- | -------------------------------------------------------------------------------------- |
 | Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                          |
-| Bulk  | the newsletter send, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send and the outbox clean-up (`BULK_JOB_KINDS`) |
+| Bulk  | the newsletter send, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards and the outbox clean-up (`BULK_JOB_KINDS`) |
 | Main  | every other job, and every group change                                                |
 
 The bulk jobs run one at a time among themselves, so an import's read still comes before its
@@ -103,8 +103,9 @@ its next matching minute. After each run, whether it succeeded or was given up, 
 one. So a repeating job has one waiting row at a time. The nightly cleanup (`outbox.cleanup`) runs
 at `0 3 * * *`, the gift endings (`billing.gift-endings`,
 [billing-operator.md](billing-operator.md#give-a-paid-plan-free)) at `30 3 * * *`, the blog's
-sharing results read (`blog.share-results`, [blog.md](blog.md#sharing-results)) at `17 * * * *`, and
-the weekly digest's queue (`notifications.weekly-digest-schedule`,
+sharing results read (`blog.share-results`, [blog.md](blog.md#sharing-results)) at `17 * * * *`, the
+referral rewards (`billing.referral-rewards`, [billing.md](billing.md#referrals)) at `41 * * * *`,
+and the weekly digest's queue (`notifications.weekly-digest-schedule`,
 [weekly-digest.md](weekly-digest.md)) at `5 * * * *`.
 
 ## Failures

@@ -3,7 +3,6 @@ import type { MiddlewareHandler } from "hono"
 import { type } from "arktype"
 import type postgres from "postgres"
 import type { BillingError, BillingProvider, PaidPayment } from "@spy4x/billing"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   ADMIN_BILLING_PAGE_SIZE,
@@ -21,6 +20,7 @@ import {
   adminBillingRefundSchema,
   adminBillingTimeSchema,
   adminBillingUndoSchema,
+  adminReferralActionSchema,
   type AdminReferrals,
   BILLING_AUDIT_EVENTS,
   type BillingAuditFacts,
@@ -29,6 +29,7 @@ import {
   type Money,
   noChargeUntil,
   parseAdminBillingFilter,
+  type ReferralAction,
 } from "@domain/billing"
 import { ADMIN_MIN_ROLE, UserRole } from "@domain/identity"
 import {
@@ -53,12 +54,19 @@ import {
   endBillingGift,
   type GiveBillingGift,
   giveBillingGift,
+  type OperatorWrite,
   readBillingGift,
 } from "@server/billing/billing-gifts.ts"
+import {
+  type ActOnReferral,
+  actOnReferral,
+  ReferralActionOutcome,
+} from "@server/billing/referral-actions.ts"
 import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule, AdminModuleContext } from "./module.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** The answer to every customer route while billing is off. */
@@ -90,6 +98,11 @@ export const ADMIN_BILLING_GIFT_EXISTS =
   `This group already has the plan as a gift. End that gift first.`
 export const ADMIN_BILLING_NO_GIFT = `This group has no active gift.`
 export const ADMIN_BILLING_NO_GROUP = `This group does not exist or is in the trash.`
+export const ADMIN_BILLING_NO_REFERRAL = `This referral does not exist or is not this group's.`
+export const ADMIN_BILLING_REFERRAL_CHANGED =
+  `This referral changed since the page opened, so nothing was done. Reload the page.`
+export const ADMIN_BILLING_REFERRAL_MEMBER =
+  `You own or belong to one of this referral's groups, so another operator handles it.`
 /** After no answer, or an answer that may hide a change: the action may or may not have happened. */
 export const ADMIN_BILLING_UNKNOWN =
   `Stripe did not answer clearly, so we cannot tell whether this happened. Check the customer in Stripe, or try again: a retry with the same request acts once.`
@@ -119,6 +132,7 @@ export interface AdminBillingStore {
   referrals(groupId: string): Promise<AdminReferrals>
   give(gift: GiveBillingGift): Promise<BillingGiftOutcome>
   endGift(end: EndBillingGift): Promise<BillingGiftOutcome>
+  actOnReferral(write: ActOnReferral): Promise<ReferralActionOutcome>
 }
 
 export interface AdminBillingRouteDependencies {
@@ -144,6 +158,7 @@ export function createAdminBillingStore(sql: postgres.Sql): AdminBillingStore {
     referrals: (groupId) => readAdminReferrals(sql, groupId),
     give: (gift) => giveBillingGift(sql, gift),
     endGift: (end) => endBillingGift(sql, end),
+    actOnReferral: (write) => actOnReferral(sql, write),
   }
 }
 
@@ -237,6 +252,9 @@ function providerKey(action: AdminBillingActionKind, groupId: string, key: strin
  *   without a subscription. `POST /billing/:groupId/gift` gives one (a supervisor or above) and
  *   `POST /billing/:groupId/end-gift` ends it (an operator or above). Neither calls the provider;
  *   each writes its gift and audit row once per idempotency key.
+ * - `POST /billing/:groupId/referrals/:referralId/refuse` refuses a pending referral of the group and
+ *   `/revoke` revokes a rewarded one (an operator or above, in neither of its groups). Neither calls
+ *   the provider; both answer the group's referrals.
  */
 export function createAdminBillingRoutes(
   dependencies: AdminBillingRouteDependencies,
@@ -363,7 +381,7 @@ export function createAdminBillingRoutes(
         until: claim.until,
       })
       if (plan instanceof Response) return plan
-      const request = requestInfoFromContext(c, { trustedProxy: true })
+      const request = visitorRequestInfo(c)
       await store.audit(body.idempotencyKey, {
         operatorId: user.id,
         eventType: plan.event,
@@ -379,8 +397,13 @@ export function createAdminBillingRoutes(
     }
   }
 
-  /** What a refused gift write answers. The key is given back first, so a fixed retry may act. */
+  /**
+   * What a refused gift write answers, `null` when it was done. The key is given back first, so a
+   * fixed retry may act.
+   */
   const GIFT_REFUSALS = {
+    [BillingGiftOutcome.Done]: null,
+    [BillingGiftOutcome.AlreadyDone]: null,
     [BillingGiftOutcome.Subscribed]: [`conflict`, ADMIN_BILLING_GIFT_SUBSCRIBED],
     [BillingGiftOutcome.AlreadyGifted]: [`conflict`, ADMIN_BILLING_GIFT_EXISTS],
     [BillingGiftOutcome.NoGift]: [`not_found`, ADMIN_BILLING_NO_GIFT],
@@ -389,21 +412,35 @@ export function createAdminBillingRoutes(
     [BillingGiftOutcome.Member]: [`forbidden`, ADMIN_BILLING_MEMBER],
   } as const
 
+  /** The same for a write on a referral. */
+  const REFERRAL_REFUSALS = {
+    [ReferralActionOutcome.Done]: null,
+    [ReferralActionOutcome.AlreadyDone]: null,
+    [ReferralActionOutcome.KeyReused]: [`conflict`, ADMIN_BILLING_KEY_REUSED],
+    [ReferralActionOutcome.NotFound]: [`not_found`, ADMIN_BILLING_NO_REFERRAL],
+    [ReferralActionOutcome.Changed]: [`conflict`, ADMIN_BILLING_REFERRAL_CHANGED],
+    [ReferralActionOutcome.NotAllowed]: [`forbidden`, ADMIN_BILLING_ACCESS_CHANGED],
+    [ReferralActionOutcome.Member]: [`forbidden`, ADMIN_BILLING_REFERRAL_MEMBER],
+  } as const
+
+  const giftAnswer = async (groupId: string, at: Date) => ({ gift: await store.gift(groupId, at) })
+
   /**
-   * A gift's path, beside {@link runAction} because a gift needs no subscription: billing on, the
-   * body and its own `check`, the role (`minRole`), not the operator's own group, the key not used
-   * elsewhere, then the write, which runs once per key and writes its audit row in the same
-   * transaction. Answers the group's active gift afterwards. The role and group checks read the
-   * session first; the claim and the write each check both again on the operator's live row.
+   * The path of a gift's or a referral's write, beside {@link runAction} because neither needs a
+   * subscription: billing on, the body and its own `check`, the role (`minRole`), not the operator's
+   * own group, the key not used elsewhere, then the write, which runs once per key and writes its
+   * audit row in the same transaction, then `answer`. The role and group checks read the session
+   * first; the claim and the write each check both again on the operator's live row.
    */
-  async function runGift<T extends { idempotencyKey: string }>(
+  async function runWrite<T extends { idempotencyKey: string }>(
     c: Context<APIContext>,
     schema: (input: unknown) => T | type.errors,
-    action: `gift` | `end_gift`,
+    action: `gift` | `end_gift` | `refuse_referral` | `revoke_referral`,
     minRole: UserRole,
-    write: (body: T, request: Omit<GiveBillingGift, `planId` | `reason` | `endsAt`>) => Promise<
-      BillingGiftOutcome
+    write: (body: T, request: OperatorWrite) => Promise<
+      readonly [`conflict` | `not_found` | `forbidden`, string] | null
     >,
+    answer: (groupId: string, now: Date) => Promise<Record<string, unknown>>,
     check?: (body: T, now: Date) => string | null,
   ): Promise<Response> {
     const groupId = c.req.param(`groupId`) ?? ``
@@ -441,10 +478,10 @@ export function createAdminBillingRoutes(
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_IN_FLIGHT })
     }
     const hold = holdOf(store, body.idempotencyKey, claim)
-    const request = requestInfoFromContext(c, { trustedProxy: true })
+    const request = visitorRequestInfo(c)
     let audited = false
     try {
-      const outcome = await write(body, {
+      const refused = await write(body, {
         idempotencyKey: body.idempotencyKey,
         groupId,
         operatorId: user.id,
@@ -453,17 +490,35 @@ export function createAdminBillingRoutes(
         ip: request.ip || null,
         userAgent: request.userAgent?.slice(0, 300) || null,
       })
-      if (outcome !== BillingGiftOutcome.Done && outcome !== BillingGiftOutcome.AlreadyDone) {
+      if (refused !== null) {
         await hold.release()
-        const [code, message] = GIFT_REFUSALS[outcome]
+        const [code, message] = refused
         return errorResponse(c, code, { message })
       }
       // The write audits in its own transaction, or found the key audited by an earlier try.
       audited = true
-      return c.json({ gift: await store.gift(groupId, at) })
+      return c.json(await answer(groupId, at))
     } finally {
       if (!audited) await hold.end()
     }
+  }
+
+  function runReferral(c: Context<APIContext>, action: ReferralAction): Promise<Response> {
+    const referralId = c.req.param(`referralId`) ?? ``
+    if (!isUuid(referralId)) {
+      return Promise.resolve(errorResponse(c, `not_found`, { message: ADMIN_BILLING_NO_REFERRAL }))
+    }
+    return runWrite(
+      c,
+      adminReferralActionSchema,
+      `${action}_referral`,
+      UserRole.OPERATOR,
+      async ({ reason }, request) =>
+        REFERRAL_REFUSALS[
+          await store.actOnReferral({ ...request, referralId, action, reason })
+        ],
+      async (groupId) => ({ referrals: await store.referrals(groupId) }),
+    )
   }
 
   return new Hono<APIContext>()
@@ -508,28 +563,35 @@ export function createAdminBillingRoutes(
       return c.json({ gift: await store.gift(groupId, now()) })
     })
     .post(`/billing/:groupId/gift`, limit, (c) =>
-      runGift(
+      runWrite(
         c,
         adminBillingGiftSchema,
         `gift`,
         UserRole.SUPERVISOR,
-        (body, request) =>
-          store.give({
-            ...request,
-            planId: body.planId,
-            reason: body.reason,
-            endsAt: body.endsAt ?? null,
-          }),
+        async (body, request) =>
+          GIFT_REFUSALS[
+            await store.give({
+              ...request,
+              planId: body.planId,
+              reason: body.reason,
+              endsAt: body.endsAt ?? null,
+            })
+          ],
+        giftAnswer,
         (body, at) => billingGiftRefusal(body, at),
       ))
     .post(`/billing/:groupId/end-gift`, limit, (c) =>
-      runGift(
+      runWrite(
         c,
         adminBillingEndGiftSchema,
         `end_gift`,
         UserRole.OPERATOR,
-        (body, request) => store.endGift({ ...request, note: body.note ?? `` }),
+        async (body, request) =>
+          GIFT_REFUSALS[await store.endGift({ ...request, note: body.note ?? `` })],
+        giftAnswer,
       ))
+    .post(`/billing/:groupId/referrals/:referralId/refuse`, limit, (c) => runReferral(c, `refuse`))
+    .post(`/billing/:groupId/referrals/:referralId/revoke`, limit, (c) => runReferral(c, `revoke`))
     .get(`/billing/:groupId/payment`, limit, async (c) => {
       const groupId = c.req.param(`groupId`)
       if (billing === null) return errorResponse(c, `not_found`, { message: ADMIN_BILLING_OFF })

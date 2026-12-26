@@ -276,6 +276,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "一般的なMVP（新規登録、決済、API、管理画面、デプロイ）の開始価格です。見積もりは必要な機能によって変わり、作業を始める前に確定します。",
   "PricingFaq.mvpLink": "MVP開発の進め方",
+  "PricingFaq.referralQuestion": "友だちを招待すると何か特典はありますか？",
+  "PricingFaq.referralAnswer":
+    "はい、アプリの有料プランが対象です。紹介リンクをシェアすると、友だちのグループが支払った時点で、双方のグループが1か月無料になります。Seed自体は無料のままです。",
   "PricingHero.eyebrow": "料金",
   "PricingHero.title": "Seedは無料です。運用にかかる費用はこちら。",
   "PricingHero.lead":
@@ -501,6 +504,8 @@ export default {
   "FeatureBilling.fact2": "メンバー数に連動する数量",
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
+  "FeatureBilling.referral":
+    "紹介特典：リンクをシェアすると、友だちの支払い後に双方のグループが1か月無料になります",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
   "FeatureBilling.code": "課金ガイドを読む",
   "FeaturePrivacy.nav": "プライバシー",
@@ -649,7 +654,7 @@ export default {
     "other": "ダッシュボードからAPIトークンまで、{count}個のモジュール",
   },
   "FeatureAdmin.fact3": "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録",
-  "FeatureAdmin.fact4": "アプリ内フィードバック。F キーで送られた声が管理画面に届く",
+  "FeatureAdmin.fact4": "アプリ内フィードバック。F キーで送られた声に、管理画面からメールで返信",
   "FeatureAdmin.notYet1": "ユーザーとしてログインし、その人と同じ画面を見る機能",
   "FeatureAdmin.code": "管理画面アプリを読む",
   "FeatureDeploy.nav": "デプロイと監視",
@@ -675,13 +680,13 @@ export default {
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
-    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、オペレーターの承認後に記事の下に表示されるコメント、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
+    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、オペレーターの承認後に記事の下に表示されるコメント、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、エディターからアップロードする画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
   "FeatureWebsite.fact5": "連絡先リンクは管理画面で設定し、フッターと構造化データに表示",
   "FeatureWebsite.fact6":
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、canonicalリンク、Open Graph画像",
   "FeatureWebsite.fact8":
-    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数を確認できます",
+    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数、アプリでの新規登録からアップグレードまでのステップを確認できます",
   "FeatureWebsite.code": "Webサイトのコードを読む",
   "FeatureQuality.nav": "テスト",
   "FeatureQuality.title": "大事なところをテスト",
@@ -797,7 +802,7 @@ export default {
   "AdminTour.contactLinks": "連絡先",
   "AdminTour.contactLinksText": "サイトのフッターに載せる連絡先を、デプロイなしで変更。",
   "AdminTour.feedback": "フィードバック",
-  "AdminTour.feedbackText": "アプリから届いた声を、送信ページと評価つきで確認。",
+  "AdminTour.feedbackText": "アプリから届いた声を、送信ページと評価つきで確認し、メールで返信。",
   "AdminTour.catalog": "カタログ",
   "AdminTour.catalogText": "オプションのショップ：アイテム、価格、サイズ、写真、共有リンク。",
   "AdminTour.audit": "監査ログ",

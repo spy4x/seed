@@ -13,6 +13,7 @@ import {
   runsAll,
   selectable,
   testArgs,
+  testFiles,
   totalsOf,
   ungrouped,
 } from "./test.ts"
@@ -265,7 +266,7 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
   // The website's other files run in the group that leaves this one out.
   const website = groupOf(`./apps/mpa/routes/index.test.ts`)!
   expect(website.ignore).toEqual([`apps/mpa/changelog-start.test.ts`])
-  expect(groupOf(`libs/ui/notes.test.tsx`)).toBe(GROUPS[0])
+  expect(groupOf(`libs/ui/notes/notes.test.tsx`)).toBe(GROUPS[0])
   expect(groupOf(`tests/no-uuid-v4.test.ts`)!.flags).toContain(
     `--allow-run=git`,
   )
@@ -277,12 +278,26 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
 Deno.test("names the test files no group runs, but not those another task runs", () => {
   expect(ungrouped([
     `./tests/x.test.ts`,
-    `./libs/ui/notes.test.tsx`,
+    `./libs/ui/notes/notes.test.tsx`,
     `./tests/integration/notes.test.ts`,
     `./tests/files/store.test.ts`,
     `./infra/scripts/video-cut-flow.test.ts`,
     `./docs/y.test.tsx`,
   ])).toEqual([`./tests/x.test.ts`, `./docs/y.test.tsx`])
+})
+
+Deno.test("names a shell test file that no CI step runs, even inside a group's folder", () => {
+  expect(ungrouped([
+    `infra/scripts/merge-seed.test.sh`,
+    `./infra/backup/restore.test.sh`,
+    `infra/scripts/sub/a.test.sh`,
+    `infra/backup/other.test.sh`,
+    `apps/api/a.test.sh`,
+  ])).toEqual([`infra/scripts/sub/a.test.sh`, `infra/backup/other.test.sh`, `apps/api/a.test.sh`])
+})
+
+Deno.test("lists the shell test files for the guard", async () => {
+  expect(await testFiles()).toContain(`infra/backup/restore.test.sh`)
 })
 
 Deno.test("leaves the video cut's ffmpeg flow out of the unit groups, and keeps its unit tests in", () => {

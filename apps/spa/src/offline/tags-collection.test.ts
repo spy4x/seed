@@ -10,7 +10,7 @@ import { createMemoryNotesCache, type NotePayload } from "./notes-cache.ts"
 import { notesCollection } from "./notes-collection.ts"
 import { createMemoryTagsCache, type TagPayload } from "./tags-cache.ts"
 import { tagsCollection } from "./tags-collection.ts"
-import { englishText } from "@ui/message.ts"
+import { englishText } from "@ui/shell/message.ts"
 
 const groupId = "g-1"
 

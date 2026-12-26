@@ -352,8 +352,8 @@ Deno.test("with SPA=false a deploy starts the product without the SPA and keeps 
   expect(base.ran).toEqual([
     "proxy network",
     "build deno-base",
-    "up --scale spa=0 --scale sourcemaps=0 -d --build db migrate api spa sourcemaps",
-    "up --scale spa=0 --scale sourcemaps=0 -d --build",
+    "up -d --build db migrate api",
+    "up -d --build",
   ])
 })
 

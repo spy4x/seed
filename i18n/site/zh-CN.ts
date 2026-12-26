@@ -253,6 +253,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "这是一个典型 MVP 的起步价：注册、支付、API、管理后台和部署。具体报价取决于你需要的功能，并在开工前固定下来。",
   "PricingFaq.mvpLink": "MVP 开发的流程",
+  "PricingFaq.referralQuestion": "邀请好友有什么奖励吗？",
+  "PricingFaq.referralAnswer":
+    "有，适用于应用内的付费套餐：分享你的推荐链接，好友的群组付款后，双方群组都能免费获得一个月。Seed 本身仍然免费。",
   "PricingHero.eyebrow": "价格",
   "PricingHero.title": "Seed 免费。运行成本如下。",
   "PricingHero.lead":
@@ -469,6 +472,7 @@ export default {
   "FeatureBilling.fact2": "订阅数量随成员人数自动调整",
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
+  "FeatureBilling.referral": "推荐奖励：分享你的链接，好友付款后，双方群组都能免费获得一个月",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
   "FeatureBilling.code": "阅读计费指南",
   "FeaturePrivacy.nav": "隐私",
@@ -603,7 +607,7 @@ export default {
     "other": "{count} 个模块，从仪表盘到 API 令牌",
   },
   "FeatureAdmin.fact3": "有风险的操作会先确认，每个操作都会写入审计日志",
-  "FeatureAdmin.fact4": "应用内反馈：用户按 F 发送，消息在管理后台等你处理",
+  "FeatureAdmin.fact4": "应用内反馈：用户按 F 发送，你在管理后台用邮件回复",
   "FeatureAdmin.notYet1": "以用户身份登录，看到对方所看到的内容",
   "FeatureAdmin.code": "阅读管理后台代码",
   "FeatureDeploy.nav": "部署与监控",
@@ -626,13 +630,13 @@ export default {
   "FeatureWebsite.fact2": "从应用套餐目录读取的套餐表，可直接用在你的价格页上",
   "FeatureWebsite.fact3": "双重确认订阅的邮件简报，一键退订，邮件以收件人的语言发送",
   "FeatureWebsite.fact4":
-    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、经运营人员审核后才显示的文章评论、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
+    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、经运营人员审核后才显示的文章评论、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、从编辑器上传的图片、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
   "FeatureWebsite.fact5": "在管理后台设置的联系方式，显示在页脚和结构化数据中",
   "FeatureWebsite.fact6":
     "可选的商品目录，适合网店，在管理后台编辑：商品照片、颜色、尺码、尺码表和售罄尺码，覆盖你销售的每种语言，并为每个商品和每个分享渠道生成一个短追踪链接",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、规范链接和 Open Graph 图片",
   "FeatureWebsite.fact8":
-    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击",
+    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击，以及应用中从注册到升级的各个步骤",
   "FeatureWebsite.code": "阅读网站代码",
   "FeatureQuality.nav": "测试",
   "FeatureQuality.title": "该测的地方都测了",
@@ -742,7 +746,7 @@ export default {
   "AdminTour.contactLinks": "联系方式",
   "AdminTour.contactLinksText": "在网站页脚展示用户联系你的方式，无需重新部署。",
   "AdminTour.feedback": "反馈",
-  "AdminTour.feedbackText": "用户从应用发来的反馈，附带页面和评分。",
+  "AdminTour.feedbackText": "用户从应用发来的反馈，附带页面和评分，可用邮件回复。",
   "AdminTour.catalog": "商品目录",
   "AdminTour.catalogText": "可选的网店：商品、价格、尺码、照片和分享链接。",
   "AdminTour.audit": "审计日志",

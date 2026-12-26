@@ -77,9 +77,15 @@ deno task screens /groups/:group/billing --state gift  # a group an operator gav
 deno task screens /groups/:group --state member        # a group the account is an editor of
 ```
 
+- `review`: a post with a long cut and its long review, with a Short and suggested titles, to look
+  at the video page's transcript with
+  `deno task screens /blog/:post/video --admin --state review`; `:post` is its id.
 - `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
+- `referral`: a new group with a pending referral, whose link another new account signed up with, to
+  look at an operator's actions with `deno task screens /groups/:group --admin --state referral`;
+  `:group` is the group that owns the link.
 
 A product adds its own state as one more entry of `WALK_STATES` in
 [`e2e/fixtures/walk-states.ts`](../e2e/fixtures/walk-states.ts): a description and a setup that
@@ -104,23 +110,35 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 ## What CI runs
 
 A merge needs the pull-request check, so that check runs a smoke set when the pull request changes
-a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`). The whole suite runs
-nightly on `main`. Every step of the
-pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own repository, a pull request's
-`browser`, `lighthouse` and `e2e-smoke` run
+a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`), plus every
+`e2e/*.e2e.ts` the pull request itself changes (`--changed`, which reads `CI_PIPELINE_FILES`). Past
+500 changed files Woodpecker does not set that list, and the smoke set runs alone. The whole suite
+runs nightly on `main`.
+
+`notes-off` and `blog-comment-write` need a stack started with a switch, and skip those tests on
+any other. `deno task e2e:switched` runs each on a stack of its own with its switch
+(`SWITCHED_SPECS` in [`infra/scripts/e2e-local-plan.ts`](../infra/scripts/e2e-local-plan.ts)):
+nightly, and with `--changed` on a pull request that changes the spec. A new spec that skips
+without a switch goes into that table.
+
+Every step of the pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own
+repository, a pull request's `browser`, `lighthouse` and `e2e-smoke` run
 [on GitHub](woodpecker-ci-setup.md#pull-request-steps-on-github).
 
 | When                    | Step         | Specs                                                    |
 | ----------------------- | ------------ | -------------------------------------------------------- |
-| Pull request, and a tag | `e2e-smoke`  | The smoke set below (`deno task e2e:local --smoke`)      |
+| Pull request            | `e2e-smoke`  | The smoke set below and the changed specs                |
+| A tag                   | `e2e-smoke`  | The smoke set below (`deno task e2e:local --smoke`)      |
 | The `nightly` schedule  | `e2e-full`   | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
+| The `nightly` schedule  | `e2e-switched` | The specs that need a switch (`deno task e2e:switched`) |
 | All three               | `browser`    | The website's `e2e/mpa/*.mpa.ts`                         |
 | All three               | `browser`    | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
 | All three, see below    | `lighthouse` | The website's Lighthouse budget (`deno task lighthouse`) |
 
 A push to `main` runs none of these: its pull request already did. A pull request runs
 `lighthouse` only when it changes a file the website is built from; the nightly run and a tag
-always run it. The file list and the nightly run are in [the CI guide](woodpecker-ci-setup.md).
+run it whatever changed, unless `browser` failed. The file list and the nightly run are in
+[the CI guide](woodpecker-ci-setup.md).
 
 The smoke set is `SMOKE_SPECS` in
 [`infra/scripts/e2e-local-plan.ts`](../infra/scripts/e2e-local-plan.ts):
@@ -138,11 +156,13 @@ The smoke set is `SMOKE_SPECS` in
 `e2e-smoke` runs two spec files at once (`--workers=2`), and the tests within a file stay in
 order. The two share one stack, so a smoke spec uses accounts and data no other one touches.
 
-Every other screen is tested only in the nightly run on `main`, so a red `e2e-full` there means a
-merge since the last green night broke one. It turns the README's badge red until the next push to
-`main`, but blocks no pull request.
+A spec outside the smoke set runs on a pull request only when the pull request changes the spec
+file. A change to the screen it tests is checked only in the nightly run on `main`, so a red
+`e2e-full` there means a merge since the last green night broke one. It turns the README's badge
+red until the next push to `main` and sends
+[a notice](woodpecker-ci-setup.md#the-notice-of-a-red-night), but blocks no pull request.
 
-Both steps stop early: the smoke set after three failed tests, the whole suite after ten in a
+Both steps stop early: `e2e-smoke` after three failed tests, the whole suite after ten in a
 pass. A red step may list only some failures, so run the specs on your machine for the rest.
 
 ## Add a spec to the smoke set

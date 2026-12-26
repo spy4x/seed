@@ -138,6 +138,58 @@ export const WALK_STATES: Record<string, WalkState> = {
       return { params: { slug }, cleanup: [operator] }
     },
   },
+  review: {
+    description:
+      `a post with a long cut, its review and thumbnail candidates, for an admin route; :post is its id`,
+    async setup(ctx) {
+      const { callAdmin, longReview, sendCandidates, sendCut, sendReview } = await import(
+        `./blog-video.ts`
+      )
+      const operator = await signUp(ctx, `operator`)
+      await ok(
+        ctx.request.post(`${ctx.appBase}/api/test/set-role`, {
+          data: { login: operator, role: SUPERVISOR },
+        }),
+        `promote ${operator}`,
+      )
+      const post = uuidV7()
+      const admin = await ctx.browser.newContext({ baseURL: ctx.adminBase })
+      try {
+        const ops = await admin.newPage()
+        await ops.goto(`/sign-in`)
+        await ops.locator(`[data-e2e=auth-form-login]`).fill(operator)
+        await ops.locator(`[data-e2e=auth-form-password]`).fill(ctx.password)
+        await ops.locator(`[data-e2e=auth-form-submit]`).click()
+        await ops.locator(`[data-e2e=admin-dashboard-title]`).waitFor()
+        const created = await callAdmin(ops, `POST`, `/api/admin/blog/posts`, {
+          id: post,
+          title: `A form that never loses what you typed`,
+          slug: `review-${post.slice(-12)}`,
+          description: `A post with a video.`,
+          bodyMd: `A post with a video.`,
+        })
+        if (created.status !== 201) {
+          throw new Error(`create post: ${created.status} ${JSON.stringify(created.json)}`)
+        }
+        const secret = await sendCut(ops, ctx.request, post, ctx.password)
+        await sendReview(ops, post, secret, longReview())
+        const names = [1, 2, 3].flatMap((n) => [`thumb-${n}`, `thumb-${n}-text`])
+        await sendCandidates(ops, post, secret, names)
+        const chosen = await callAdmin(
+          ops,
+          `POST`,
+          `/api/admin/blog/posts/${post}/videos/video/thumbnail-candidates/thumb-2/choose`,
+          { cutVersion: 1 },
+        )
+        if (chosen.status !== 200) {
+          throw new Error(`choose: ${chosen.status} ${JSON.stringify(chosen.json)}`)
+        }
+      } finally {
+        await admin.close()
+      }
+      return { params: { post }, cleanup: [operator] }
+    },
+  },
   member: {
     description: `the account is an editor of another new account's group; :group is its id`,
     async setup(ctx) {
@@ -159,17 +211,47 @@ export const WALK_STATES: Record<string, WalkState> = {
       }
     },
   },
+  referral: {
+    description:
+      `another new account's group has a pending referral of a third one, for an admin route; :group is its id`,
+    async setup(ctx) {
+      const owner = await ctx.browser.newContext()
+      const friend = await ctx.browser.newContext()
+      try {
+        const referrer = await signUp({ ...ctx, request: owner.request }, `referrer`)
+        const group = await newGroup(owner.request, ctx.appBase, `Club`)
+        const response = await owner.request.get(`${ctx.appBase}/api/groups/${group}/billing`)
+        const answer = await response.text()
+        const code = response.ok() ? JSON.parse(answer).billing.referralCode : null
+        if (!code) throw new Error(`referral code of ${group}: ${response.status()} ${answer}`)
+        const referred = await signUp({ ...ctx, request: friend.request }, `referred`, code)
+        return { params: { group }, cleanup: [referrer, referred] }
+      } finally {
+        await owner.close()
+        await friend.close()
+      }
+    },
+  },
 }
 
-/** Signs a new account up on `ctx.request`, which it leaves signed in, and answers its login. */
-async function signUp(ctx: WalkStateContext, who: string): Promise<string> {
+/**
+ * Signs a new account up on `ctx.request`, which it leaves signed in, and answers its login; with
+ * `referral`, through the link of that code.
+ */
+async function signUp(ctx: WalkStateContext, who: string, referral?: string): Promise<string> {
   const { signUpWithCode } = await import(`./sign-up.ts`)
   const email = `e2e-walk-${who}-${uuidV7().slice(-8)}@example.com`
   await ok(
-    signUpWithCode(ctx.request, `${ctx.appBase}/api/auth/password/sign-up`, {
-      headers: sameOrigin(ctx.appBase),
-      data: { email, password: ctx.password },
-    }),
+    signUpWithCode(
+      ctx.request,
+      `${ctx.appBase}/api/auth/password/sign-up`,
+      {
+        headers: sameOrigin(ctx.appBase),
+        data: { email, password: ctx.password },
+      },
+      {},
+      referral,
+    ),
     `sign up ${email}`,
   )
   return email

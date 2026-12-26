@@ -283,6 +283,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "Das ist der Einstiegspreis für ein typisches MVP: Registrierung, Zahlungen, eine API, ein Adminbereich und der Livegang. Dein Angebot hängt von deinen Funktionen ab und steht fest, bevor die Arbeit beginnt.",
   "PricingFaq.mvpLink": "So läuft ein MVP-Projekt ab",
+  "PricingFaq.referralQuestion": "Bekomme ich etwas, wenn ich Freunde einlade?",
+  "PricingFaq.referralAnswer":
+    "Ja, mit einem bezahlten Tarif in der App: Teile deinen Empfehlungslink, und beide Gruppen bekommen einen Monat gratis, sobald die Gruppe der eingeladenen Person bezahlt. Seed selbst bleibt kostenlos.",
   "PricingHero.eyebrow": "Preise",
   "PricingHero.title": "Seed ist kostenlos. Das kostet der Betrieb.",
   "PricingHero.lead":
@@ -520,6 +523,8 @@ export default {
   "FeatureBilling.fact3":
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
+  "FeatureBilling.referral":
+    "Eine Empfehlungsprämie: Teile deinen Link, und beide Gruppen bekommen einen Monat gratis, sobald die eingeladene Person bezahlt",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
   "FeatureBilling.code": "Abrechnungsanleitung lesen",
   "FeaturePrivacy.nav": "Datenschutz",
@@ -684,7 +689,7 @@ export default {
   },
   "FeatureAdmin.fact3": "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll",
   "FeatureAdmin.fact4":
-    "Feedback aus der App: Leute drücken F, und ihre Nachricht wartet in der Admin-App",
+    "Feedback aus der App: Leute drücken F, und du antwortest per E-Mail aus der Admin-App",
   "FeatureAdmin.notYet1": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
   "FeatureAdmin.code": "Code der Admin-App lesen",
   "FeatureDeploy.nav": "Deployment und Monitoring",
@@ -712,14 +717,14 @@ export default {
   "FeatureWebsite.fact3":
     "Ein Newsletter mit Double-Opt-in, Abbestellen mit einem Klick und E-Mails in der Sprache des Empfängers",
   "FeatureWebsite.fact4":
-    "Ein Blog, geschrieben im Adminbereich, mit Beiträgen in jeder Sprache samt Übersetzungen, Themen, interaktiven Grafiken zum Ausprobieren, Kommentaren, die erst nach der Freigabe durch einen Operator unter dem Beitrag erscheinen, einem RSS-Feed, strukturierten Daten für Artikel, alten Links, die nach einer URL-Änderung auf die neue Adresse umleiten, Titelbildern in den Listen, einer optionalen Kopie auf Dev.to, die den Beitrag als Original nennt, automatischen Posts auf Telegram, Mastodon, Bluesky, Hashnode und LinkedIn und einem IndexNow-Ping, der aus bleibt, bis du seinen Schlüssel setzt, und Bing und andere Suchmaschinen sofort von neuen oder geänderten Beiträgen erfahren lässt",
+    "Ein Blog, geschrieben im Adminbereich, mit Beiträgen in jeder Sprache samt Übersetzungen, Themen, interaktiven Grafiken zum Ausprobieren, Kommentaren, die erst nach der Freigabe durch einen Operator unter dem Beitrag erscheinen, einem RSS-Feed, strukturierten Daten für Artikel, alten Links, die nach einer URL-Änderung auf die neue Adresse umleiten, Titelbildern in den Listen, Bildern, die man im Editor hochlädt, einer optionalen Kopie auf Dev.to, die den Beitrag als Original nennt, automatischen Posts auf Telegram, Mastodon, Bluesky, Hashnode und LinkedIn und einem IndexNow-Ping, der aus bleibt, bis du seinen Schlüssel setzt, und Bing und andere Suchmaschinen sofort von neuen oder geänderten Beiträgen erfahren lässt",
   "FeatureWebsite.fact5":
     "Kontaktlinks, im Adminbereich festgelegt und im Footer und in den strukturierten Daten angezeigt",
   "FeatureWebsite.fact6":
     "Ein optionaler Katalog für einen Shop, bearbeitet im Adminbereich: Artikel mit Fotos, Farben, Größen, Größentabelle und ausverkauften Größen, in jeder Sprache, in der du verkaufst, mit einem kurzen Tracking-Link pro Artikel und Ort, an dem du ihn teilst",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, Canonical-Links und Open-Graph-Bilder",
   "FeatureWebsite.fact8":
-    "Optionale Statistik ohne Cookies in deinem eigenen Umami, mit einem Event bei jedem Call-to-Action, dazu eine Statistikseite im Adminbereich: Besuche und Bestellklicks pro Quelle und pro Artikel",
+    "Optionale Statistik ohne Cookies in deinem eigenen Umami, mit einem Event bei jedem Call-to-Action, dazu eine Statistikseite im Adminbereich: Besuche und Bestellklicks pro Quelle und pro Artikel sowie die Schritte in der App von der Registrierung zum bezahlten Tarif",
   "FeatureWebsite.code": "Code der Website lesen",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Getestet, wo es darauf ankommt",
@@ -837,7 +842,8 @@ export default {
   "AdminTour.contactLinks": "Kontaktlinks",
   "AdminTour.contactLinksText": "Wo man dich erreicht, im Footer der Website, ohne Deploy.",
   "AdminTour.feedback": "Feedback",
-  "AdminTour.feedbackText": "Was Leute aus der App schicken, mit Seite und Bewertung.",
+  "AdminTour.feedbackText":
+    "Was Leute aus der App schicken, mit Seite und Bewertung. Du antwortest per E-Mail.",
   "AdminTour.catalog": "Katalog",
   "AdminTour.catalogText":
     "Ein optionaler Shop: Artikel, Preise, Größen, Fotos und Links zum Teilen.",

@@ -1,8 +1,13 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import type { RunCommandResult } from "@spy4x/platform/server/run-command"
-import { parsePostVideoReview } from "@domain/blog"
+import {
+  buildPostVideoEditList,
+  parsePostVideoReview,
+  type PostVideoRequestedEditList,
+} from "@domain/blog"
 import { type CutOptions, defaultModel, type Files, type Ports, videoCut } from "./video-cut.ts"
+import { validateEditList } from "./video-cut-edit.ts"
 
 /**
  * The steps of `videoCut` against an in-memory folder and fake tools: which tool runs when, what
@@ -208,7 +213,15 @@ Deno.test("review.json holds the words, the keeps, every cut with its reason, th
   expect(review.keeps.length).toBeGreaterThan(1)
   expect(review.titles.length).toBeGreaterThan(0)
   // The server accepts what the script writes.
-  expect(parsePostVideoReview({ cutVersion: 1, review }).review).toEqual(review)
+  const sent = parsePostVideoReview({ cutVersion: 1, review }).review
+  expect(sent).toEqual(review)
+  // And `video:cut` takes the list the server makes from it for a requested change.
+  const list = buildPostVideoEditList(sent, {
+    cutVersion: 1,
+    cuts: [{ start: 70, end: 71, reason: `retake`, note: `Said twice` }],
+    short: { start: 30, end: 65 },
+  })
+  expect(validateEditList(list, sent.recordingSeconds)).toEqual(list)
 })
 
 Deno.test("a rerun reuses the transcript, the energy and the edit list and renders again", async () => {
@@ -230,13 +243,13 @@ Deno.test("a rerun reuses the transcript, the energy and the edit list and rende
 })
 
 /** A fake whose ffmpeg renders keep a copy of their filter graph, which `render` deletes after. */
-function recordingGraphs(override: Override = () => undefined) {
+function recordingGraphs(override: Override = () => undefined, seed: Record<string, string> = {}) {
   const graphs: string[] = []
   const f = fake((c) => {
     const at = c.indexOf(`-/filter_complex`)
     if (at >= 0) graphs.push(f.files.get(`${OUT}/${c[at + 1]}`) ?? ``)
     return override(c)
-  })
+  }, seed)
   return { ...f, graphs }
 }
 
@@ -587,4 +600,178 @@ Deno.test("the model defaults to small.en under HOME, WHISPER_MODEL overrides it
   )
   expect(defaultModel(env({ HOME: `/home/x`, WHISPER_MODEL: `/m.bin` }))).toBe(`/m.bin`)
   expect(() => defaultModel(env({}))).toThrow(`HOME is not set`)
+})
+
+/** The folder's list: a second cut removes 70–75 s, words w67–w71, and Claude described it. */
+const LOCAL = {
+  ...EDIT_LIST,
+  cuts: [...EDIT_LIST.cuts, { start: 70, end: 75, reason: `retake` }],
+  description: `Claude's words.`,
+}
+
+/** The server's answer: 70–75 s restored and the Short moved. It never has a description. */
+const requested = (
+  extra: Partial<PostVideoRequestedEditList> = {},
+): PostVideoRequestedEditList => ({
+  cutVersion: 1,
+  recordingSeconds: 104,
+  editList: {
+    cuts: [{ start: 2.5, end: 3, reason: `filler` }],
+    chapters: EDIT_LIST.chapters,
+    shorts: [{ start: 30, end: 65, title: `The short` }],
+  },
+  ...extra,
+})
+
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
+const LIST = `${OUT}/edit-list.json`
+const BACKUP = `${OUT}/edit-list.previous.json`
+const MARKER = `${OUT}/edit-list.requested.json`
+const applied = (answer = requested(), description: string | null = LOCAL.description) =>
+  json({ ...answer.editList, ...description === null ? {} : { description } })
+
+/** A run that asks a server answering `answer`, on a folder holding `seed`. */
+function asking(
+  answer: PostVideoRequestedEditList | null,
+  seed: Record<string, string> = { [LIST]: json(LOCAL) },
+) {
+  const f = recordingGraphs(undefined, seed)
+  f.ports.requested = () => Promise.resolve(answer)
+  return f
+}
+
+Deno.test("a requested list is applied: the restored passage and the moved Short are in the cut, the old list is backed up and Claude is not asked", async () => {
+  const f = asking(requested())
+  expect((await videoCut(options(), f.ports)).status).toBe(`done`)
+
+  expect(f.files.get(LIST)).toBe(applied())
+  expect(f.files.get(BACKUP)).toBe(json(LOCAL))
+  expect(f.files.get(MARKER)).toBe(json(requested()))
+  expect(names(f.calls)).not.toContain(`claude`)
+  expect(f.files.get(`${OUT}/long.srt`)).toContain(`w68`)
+  const review = JSON.parse(f.files.get(`${OUT}/review.json`)!)
+  expect(review.shorts).toEqual(requested().editList.shorts)
+  const [[from, to]] = trims(f.graphs[1])
+  expect([Math.round(from), Math.round(to)]).toEqual([30, 65])
+})
+
+for (const claude of [true, false]) {
+  Deno.test(`a requested list is applied in a folder with no edit list, ${claude ? `without asking Claude` : `also with --no-claude`}`, async () => {
+    const f = asking(requested(), {})
+    expect((await videoCut(options({ claude }), f.ports)).status).toBe(`done`)
+    expect(f.files.get(LIST)).toBe(applied(requested(), null))
+    expect(f.files.has(BACKUP)).toBe(false)
+    expect(names(f.calls)).not.toContain(`claude`)
+  })
+}
+
+for (
+  const [name, old] of [
+    [`that is not JSON`, `{ "cuts": [`],
+    [`that is JSON null`, `null`],
+    [`with a blank description`, json({ ...LOCAL, description: `  ` })],
+  ]
+) {
+  Deno.test(`a folder list ${name} is backed up as it is, and no description is taken from it`, async () => {
+    const f = asking(requested(), { [LIST]: old })
+    await videoCut(options(), f.ports)
+    expect(f.files.get(BACKUP)).toBe(old)
+    expect(f.files.get(LIST)).toBe(applied(requested(), null))
+  })
+}
+
+Deno.test("the same answer again keeps a hand edit made after it was applied, and the backup", async () => {
+  const hand = json({ ...LOCAL, cuts: [] })
+  const f = asking(requested(), { [LIST]: hand, [BACKUP]: `old`, [MARKER]: json(requested()) })
+  await videoCut(options(), f.ports)
+
+  expect(f.files.get(LIST)).toBe(hand)
+  expect(f.files.get(BACKUP)).toBe(`old`)
+  expect(f.logs).toContain(`edit list: the requested changes are already applied`)
+})
+
+Deno.test("an applied request whose edit-list.json was deleted leaves Claude to be asked again", async () => {
+  const f = asking(requested(), { [MARKER]: json(requested()) })
+  await videoCut(options(), f.ports)
+  expect(names(f.calls)).toContain(`claude`)
+})
+
+for (
+  const [name, next] of [
+    [`the same list requested on a later cut`, requested({ cutVersion: 2 })],
+    [
+      `a second, different request`,
+      requested({ editList: { ...requested().editList, cuts: [] } }),
+    ],
+  ] as const
+) {
+  Deno.test(`${name} is applied over the first, which becomes the backup`, async () => {
+    const hand = json({ ...LOCAL, cuts: [] })
+    const f = asking(next, { [LIST]: hand, [MARKER]: json(requested()) })
+    await videoCut(options(), f.ports)
+
+    expect(f.files.get(LIST)).toBe(applied(next))
+    expect(f.files.get(BACKUP)).toBe(hand)
+    expect(f.files.get(MARKER)).toBe(json(next))
+  })
+}
+
+for (const [after, failing] of [[`the backup`, LIST], [`the list`, MARKER]]) {
+  Deno.test(`a crash after writing ${after} is repaired by a rerun, which keeps the old list as the backup`, async () => {
+    const crashed = asking(requested())
+    const { writeText } = crashed.ports.files
+    crashed.ports.files.writeText = (path, text) =>
+      path === failing ? Promise.reject(new Error(`crash`)) : writeText(path, text)
+    await expect(videoCut(options(), crashed.ports)).rejects.toThrow(`crash`)
+
+    const again = asking(requested(), Object.fromEntries(crashed.files))
+    await videoCut(options(), again.ports)
+    expect(again.files.get(BACKUP)).toBe(json(LOCAL))
+    expect(again.files.get(LIST)).toBe(applied())
+    expect(again.files.get(MARKER)).toBe(json(requested()))
+  })
+}
+
+for (
+  const [name, answer, line] of [
+    [`with nothing requested`, null, `edit list: no changes are requested for demo`],
+    [
+      `with a request for another recording`,
+      requested({ recordingSeconds: 90 }),
+      `edit list: the changes requested for demo are for another recording (90 s, this one is 104 s); not used`,
+    ],
+  ] as const
+) {
+  Deno.test(`a run ${name} says so and cuts with the folder's list`, async () => {
+    const f = asking(answer)
+    expect((await videoCut(options(), f.ports)).status).toBe(`done`)
+    expect(f.logs).toContain(line)
+    expect(f.files.get(LIST)).toBe(json(LOCAL))
+    expect(f.files.has(BACKUP) || f.files.has(MARKER)).toBe(false)
+  })
+}
+
+Deno.test("an invalid requested list fails, naming the admin panel and the problem, and leaves the folder's list alone", async () => {
+  const f = asking(
+    requested({
+      editList: { ...requested().editList, shorts: [{ start: 30, end: 40, title: `S` }] },
+    }),
+  )
+  const error = await videoCut(options(), f.ports).catch((e) => e)
+
+  expect((error as Error).message).toContain(`requested in the admin panel`)
+  expect((error as Error).message).toContain(`shorts[0]`)
+  expect(f.files.get(LIST)).toBe(json(LOCAL))
+  expect(f.files.has(BACKUP) || f.files.has(MARKER)).toBe(false)
+  expect(f.graphs).toEqual([])
+})
+
+Deno.test("a server that cannot be asked stops the run before anything is rendered, and says how to cut without it", async () => {
+  const f = asking(null)
+  f.ports.requested = () => Promise.reject(new TypeError(`connection refused`))
+  const error = await videoCut(options(), f.ports).catch((e) => e)
+
+  expect((error as Error).message).toContain(`connection refused`)
+  expect((error as Error).message).toContain(`Unset SEED_UPLOAD_TOKEN`)
+  expect(f.graphs).toEqual([])
 })

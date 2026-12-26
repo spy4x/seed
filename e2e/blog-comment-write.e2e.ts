@@ -9,7 +9,9 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
 /**
  * A reader's way to a comment: signed out at the comment's address, or at the website's "Write a
  * comment" link, they sign in, land on that same page, write, and read that it waits. An operator
- * approves it in the admin app, and only then does a reader see it.
+ * approves it in the admin app, and only then does a reader see it. The tests that open the website
+ * need `E2E_SITE=1`. CI runs them with `deno task e2e:switched`: nightly (`e2e-switched.yml`), and
+ * in `e2e-smoke` of a pull request that changes this file.
  */
 
 const appBase = "http://app.localhost"

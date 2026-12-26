@@ -1,8 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
  * Holds the Postgres version and its data directory. Development and production
- * (`infra/compose/compose.shared.yml`), CI (`.woodpecker/ci.yml` and `.woodpecker/ci-browser.yml`)
- * and the local browser run (`infra/scripts/e2e-local.sh`) must name the same minor version of the
+ * (`infra/compose/compose.shared.yml`), CI (`ci.yml`, `ci-browser.yml` and
+ * `e2e-switched.yml` in `.woodpecker/`) and the local browser run (`infra/scripts/e2e-local.sh`) must name the same minor version of the
  * current major ({@link CURRENT_MAJOR}), or a test passes on one version and production runs
  * another. The document that prints the image must name it too; `deno task
  * test:integration:throwaway` takes it from `.woodpecker/ci.yml`. The image keeps its data under
@@ -27,6 +27,7 @@ const IMAGE_PLACES = [
   "infra/postgres/Dockerfile",
   ".woodpecker/ci.yml",
   ".woodpecker/ci-browser.yml",
+  ".woodpecker/e2e-switched.yml",
   "infra/scripts/e2e-local.sh",
   "docs/woodpecker-ci-setup.md",
 ]
@@ -115,7 +116,7 @@ Deno.test("Compose, CI, the local browser run and the docs name the same Postgre
   for (const place of IMAGE_PLACES) {
     expect(
       { place, minors: minors[place] },
-      `Every place names the Postgres 18 minor of ${COMPOSE} (tests/compose-postgres.test.ts); change the postgres: tag in the place below to ${expected}.`,
+      `Every place names the Postgres ${CURRENT_MAJOR} minor of ${COMPOSE} (tests/compose-postgres.test.ts); change the postgres: tag in the place below to ${expected}.`,
     ).toEqual({
       place,
       minors: minors[place].map(() => expected),

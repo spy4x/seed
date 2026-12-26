@@ -67,7 +67,7 @@ const fresh: OnboardingStatus = {
 
 beforeAll(() => {
   // Preact draws into `document`, the router reads `location` and `history`, the library's tour
-  // needs the rest (see `libs/ui/onboarding.test.tsx`), and every read the page starts is refused.
+  // needs the rest (see `libs/ui/overview/onboarding.test.tsx`), and every read the page starts is refused.
   const refuse = () =>
     Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))
   Object.assign(
@@ -1040,6 +1040,157 @@ describe("ProfileView", () => {
           `“${script.name}” no longer works.`,
         ],
         alerts: [`Could not revoke “${one.name}”. Not now.`],
+      })
+    })
+  })
+
+  describe("with an app or credentials that ended elsewhere", () => {
+    const clientId = "0197a3c2-5b1e-7f04-8ae4-b1ee5d111009"
+    const approval = (id: string, name: string, groupName = "Personal") => ({
+      id: `7b6d8d6c-1af5-4f04-8ae4-b1ee5d1110${id}`,
+      name,
+      groupId: `group of ${groupName}`,
+      groupName,
+      access: 1,
+      createdAt: "2026-10-01T10:00:00.000Z",
+      expiresAt: null,
+      lastUsedAt: null,
+      app: { host: "oauth.example.com", selfName: null, clientId },
+    })
+    const pair = (id: string, name: string) => ({
+      id,
+      name,
+      redirectUri: "https://oauth.example.com/callback",
+      createdAt: "2026-10-04T10:00:00.000Z",
+    })
+    const gemini = pair(clientId, "Gemini")
+    const helper = pair("0197b4d3-6c2f-7f04-8ae4-b1ee5d111009", "Helper")
+    const press = (selector: string, label?: string) =>
+      act(() => {
+        const button = Array.from(globalThis.document.querySelectorAll(selector))
+          .find((one) => label === undefined || one.textContent?.trim() === label)
+        button!.dispatchEvent(
+          new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event,
+        )
+      })
+    const confirmDelete = () =>
+      press("[data-e2e=app-credentials-delete-confirm] button", "Delete credentials")
+    const text = (hook: string) => root!.querySelector(`[data-e2e=${hook}]`)?.textContent
+
+    interface Held {
+      tokens: ReturnType<typeof approval>[]
+      credentials: ReturnType<typeof pair>[]
+    }
+
+    /**
+     * The page over a server holding `held`, which the test changes in place. Each delete waits
+     * until the test lets it `answer`; a row not held is a 404.
+     */
+    async function visit(
+      held: Held,
+      run: (
+        answer: (id: string) => Promise<void>,
+        sent: ReadonlyMap<string, unknown>,
+      ) => Promise<void>,
+    ) {
+      const refuse = globalThis.fetch
+      const answers = new Map<string, () => void>()
+      globalThis.fetch = (input, init) => {
+        const url = String(input)
+        if (init?.method === "DELETE") {
+          const id = url.split("/").at(-1)!
+          return new Promise((done) =>
+            answers.set(id, () => {
+              const known = [...held.tokens, ...held.credentials].some((one) => one.id === id)
+              held.tokens = held.tokens.filter((one) => one.id !== id)
+              held.credentials = held.credentials.filter((one) => one.id !== id)
+              done(
+                known
+                  ? Response.json({ ok: true })
+                  : Response.json({ error: { code: "NO", message: "Not found" } }, { status: 404 }),
+              )
+            })
+          )
+        }
+        if (url.endsWith("/api/tokens")) return Promise.resolve(Response.json(held))
+        if (url.endsWith("/api/app-credentials")) return Promise.resolve(Response.json(held))
+        return refuse(input, init)
+      }
+      try {
+        await open("/profile/api-tokens", ROUTED)
+        await settle()
+        await run(async (id) => {
+          answers.get(id)!()
+          await settle()
+          await settle()
+        }, answers)
+      } finally {
+        globalThis.fetch = refuse
+      }
+    }
+
+    it("names an app whose row left the list while its dialog was open, and says it still has access", async () => {
+      const [backup, old, elsewhere] = [
+        approval("01", "Backup"),
+        approval("02", "Gemini"),
+        approval("03", "Gemini", "Work"),
+      ]
+      const held: Held = { tokens: [backup, old, elsewhere], credentials: [] }
+      await visit(held, async (answer) => {
+        await press(`[data-e2e=api-token-revoke-${backup.id}]`)
+        await press("[data-e2e=api-token-revoke-confirm] button", "Revoke access")
+        await press(`[data-e2e=api-token-revoke-${old.id}]`)
+        held.tokens = [backup, elsewhere]
+        await answer(backup.id)
+        expect(text(`api-token-${old.id}`)).toBeUndefined()
+
+        await press("[data-e2e=api-token-revoke-confirm] button", "Revoke access")
+        await answer(old.id)
+        expect(text(`api-token-revoke-failed-${old.id}`)).toBe(
+          "Could not revoke “Gemini”. The app was approved more than once and still has access. Revoke it in the list.",
+        )
+      })
+    })
+
+    // https://github.com/spy4x/seed/issues/2611
+    it("sends both deletes confirmed one after the other, before the first is answered", async () => {
+      await visit({ tokens: [], credentials: [helper, gemini] }, async (_answer, sent) => {
+        for (const one of [helper, gemini]) {
+          await press(`[data-e2e=app-credentials-delete-${one.id}]`)
+          await confirmDelete()
+        }
+        expect([...sent.keys()]).toEqual([helper.id, gemini.id])
+      })
+    })
+
+    it("names credentials that left the list while their dialog was open", async () => {
+      const held: Held = { tokens: [], credentials: [helper, gemini] }
+      await visit(held, async (answer) => {
+        await press(`[data-e2e=app-credentials-delete-${helper.id}]`)
+        await confirmDelete()
+        await press(`[data-e2e=app-credentials-delete-${gemini.id}]`)
+        held.credentials = [helper]
+        await answer(helper.id)
+        expect(text(`app-credentials-${gemini.id}`)).toBeUndefined()
+
+        await confirmDelete()
+        await answer(gemini.id)
+        expect(text(`app-credentials-delete-failed-${gemini.id}`))
+          .toBe("The credentials “Gemini” are already deleted.")
+      })
+    })
+
+    it("takes an app off the page when its credentials turn out to be deleted already", async () => {
+      const app = approval("02", "Gemini")
+      const held: Held = { tokens: [app], credentials: [gemini] }
+      await visit(held, async (answer) => {
+        expect(text(`api-token-${app.id}`)).toContain("Gemini")
+        await press(`[data-e2e=app-credentials-delete-${gemini.id}]`)
+        await confirmDelete()
+        Object.assign(held, { tokens: [], credentials: [] })
+        await answer(gemini.id)
+        expect(text(`app-credentials-delete-failed-${gemini.id}`)).toContain("already deleted")
+        expect(text(`api-token-${app.id}`)).toBeUndefined()
       })
     })
   })

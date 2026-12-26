@@ -6,7 +6,7 @@ import { createNewsletterStatus } from "./newsletter.ts"
 import { BLOG_PATH } from "./blog.ts"
 import { define, type State } from "./utils.ts"
 import { HttpError, type ServeInfo, staticFiles } from "@spy4x/preact-server"
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import { HTTPException } from "hono/http-exception"
 import { createSameOriginCheck } from "@spy4x/server/http/same-origin"
 import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/security-headers"
@@ -26,8 +26,10 @@ import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
  * bot check on (docs/bot-check.md), Cloudflare's origin is allowed in `script-src` (Turnstile's
  * script) and `frame-src` (its widget); framing the site itself stays forbidden.
  *
- * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover and the images
- * in its body are `https:` addresses wherever the operator keeps them. Only operators write posts,
+ * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover is an `https:`
+ * address wherever the operator keeps it, and its body may link images elsewhere too. An image
+ * uploaded from the editor is served by the site itself (`/blog/images/`), which `'self'` already
+ * allows. Only operators write posts,
  * and an image runs no code. Only the blog's list and post pages get it ({@link isBlogPage});
  * every other page keeps `img-src 'self' data:`.
  *
@@ -166,6 +168,7 @@ export function pageMiddleware(
       ctx.state.formTicket = await formTicket(ctx.state.api)
     }
     ctx.state.notes = config.notes !== false
+    ctx.state.referrals = config.referrals === true
     ctx.state.analytics = config.analytics
     ctx.state.botCheckSiteKey = config.botCheckSiteKey
     let response: Response

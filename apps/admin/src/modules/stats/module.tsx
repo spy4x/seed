@@ -7,7 +7,7 @@ import {
   type WebsiteStatsPeriod,
   websiteStatsPeriod,
 } from "@domain/identity"
-import { ADMIN_STATS_PATH, AdminStatsScreen } from "@ui/admin-stats-screen.tsx"
+import { ADMIN_STATS_PATH, AdminStatsScreen } from "@ui/admin/stats-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createStatsState, type StatsModuleState, unknownSource } from "./state.ts"
 

@@ -9,7 +9,7 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
-import type { ErrorAnswer, Message } from "@ui/message.ts"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
 
 /** How long after a column change the check runs, so a run of changes costs one check. */

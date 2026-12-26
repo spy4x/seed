@@ -2015,7 +2015,11 @@ export default {
   "ApiTokens.emptyText":
     "スクリプト用にトークンを作成するか、ClaudeやGeminiなどのアプリを接続します。どちらも1つのグループで動作します。",
   "ApiTokens.revokeFailed": "「{name}」を取り消せませんでした。{reason}",
-  "ApiTokens.revokeNamed": "<name>{name}</name>を取り消す",
+  "ApiTokens.stillApproved":
+    "このアプリは複数回承認されていて、まだアクセスできます。一覧で取り消してください。",
+  "ApiTokens.alreadyEnded":
+    "「{name}」にはもうアクセス権がありません。取り消すものは残っていません。",
+  "ApiTokens.revokeNamed": "取り消す<name>：{name}</name>",
   "ApiTokens.appBadge": "アプリ",
   "ApiTokens.selfNamed": "「<name>{selfName}</name>」と名乗っています",
   "ApiTokens.passwordRevokes":
@@ -2039,6 +2043,8 @@ export default {
   "AppCredentials.text": "アプリ用に作成したClient IDとClient secretです。",
   "AppCredentials.redirect": "戻り先：<host>{redirectHost}</host>",
   "AppCredentials.created": "<date>{date}</date>に作成",
+  "AppCredentials.deleteFailed": "「{name}」を削除できませんでした。{reason}",
+  "AppCredentials.alreadyDeleted": "認証情報「{name}」はすでに削除されています。",
   "AppCredentials.deleteNamed": "削除<name>：{name}</name>",
   "AppCredentials.deleteTitle": "認証情報「<name>{name}</name>」を削除しますか？",
   "AppCredentials.deleteMessage":
@@ -2056,6 +2062,7 @@ export default {
     "アプリは1つのグループで動作しますが、参加しているグループがありません。",
   "AppNewScreen.addressTitle": "1. サーバーのアドレスをコピーする",
   "AppNewScreen.addressText": "アプリでサーバーのアドレスまたはURLを求められた欄に貼り付けます。",
+  "AppNewScreen.address": "サーバーのアドレス",
   "AppNewScreen.copyAddress": "アドレスをコピー",
   "AppNewScreen.addressEnough":
     "アプリが他に何も求めない場合、ここでの作業は完了です。アプリを承認するページに移動します。",
@@ -2093,7 +2100,8 @@ export default {
   "AppNewScreen.copySecret": "Client secretをコピー",
   "AppNewScreen.copied": "コピーしました",
   "AppNewScreen.copyFailed": "コピーできませんでした。テキストを選択して手動でコピーしてください。",
-  "AppNewScreen.next": "両方をアプリに貼り付けて接続します。アプリを承認するページに移動します。",
+  "AppNewScreen.next":
+    "3つすべてをアプリに貼り付けて接続します。アプリを承認するページに移動します。",
   "AppNewScreen.lostSecret":
     "後でsecretをなくした場合は、この認証情報を削除して新しく作成してください。",
   "AppNewScreen.done": "完了",

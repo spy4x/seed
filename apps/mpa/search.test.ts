@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import { loadIndex } from "@spy4x/search"
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Admin from "./routes/[[lang]]/admin.tsx"
@@ -64,7 +64,7 @@ async function get(path: string, app = handler) {
   return { status: response.status, headers: response.headers, body: await response.text() }
 }
 
-const everything = { language: `en`, newsletter: true, notes: true } as const
+const everything = { language: `en`, newsletter: true, notes: true, referrals: false } as const
 
 /** The address of the best result for `query` in the English index with everything on. */
 function best(query: string): string | undefined {
@@ -141,7 +141,9 @@ describe("the site search index", () => {
 
   it("leaves out the newsletter page while subscriptions are off, and the API reference while the notes are off", () => {
     const hrefs = (newsletter: boolean, notes: boolean) =>
-      siteSearchEntries({ language: `en`, newsletter, notes }).map((entry) => entry.href)
+      siteSearchEntries({ language: `en`, newsletter, notes, referrals: false }).map((entry) =>
+        entry.href
+      )
     expect(hrefs(true, true)).toContain(FORM_ACTIONS.subscribe)
     expect(hrefs(false, true)).not.toContain(FORM_ACTIONS.subscribe)
     expect(hrefs(true, true)).toContain(API_DOCS_PATH)
@@ -184,7 +186,12 @@ describe("the site search index", () => {
   })
 
   it("links to the visitor's language, and to the English address of a page that is English everywhere", () => {
-    const hrefs = siteSearchEntries({ language: `de`, newsletter: true, notes: true })
+    const hrefs = siteSearchEntries({
+      language: `de`,
+      newsletter: true,
+      notes: true,
+      referrals: false,
+    })
       .map((entry) => entry.href)
     expect(hrefs).toContain(`/de/pricing`)
     expect(hrefs).toContain(`/de/features#billing-title`)
@@ -193,7 +200,12 @@ describe("the site search index", () => {
   })
 
   it("names its groups and the page a section is in in the visitor's language", () => {
-    const entries = siteSearchEntries({ language: `de`, newsletter: true, notes: true })
+    const entries = siteSearchEntries({
+      language: `de`,
+      newsletter: true,
+      notes: true,
+      referrals: false,
+    })
     const section = entries.find((entry) => entry.href === `/de/pricing#way-run`)
     expect(section?.detail).toBe(`in „Preise“`)
     expect(new Set(entries.map((entry) => entry.group))).toEqual(new Set([`Seiten`, `Abschnitte`]))

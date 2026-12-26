@@ -199,7 +199,7 @@ New note и New tag в этом списке нет. Они работают о�
 ## Зачем держать все команды в одном чистом списке?
 
 Весь реестр — это
-[`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
+[`libs/ui/shell/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.ts).
 Это чистая функция: на входе состояние приложения (кто вы, какая группа, есть ли сеть), на выходе
 список вариантов. Ни стора, ни `fetch`, ни роутера. Команда — одна запись:
 
@@ -236,7 +236,7 @@ function kbdOf(shortcuts: readonly ShortcutRow[], key: string): string | undefin
 выходе. Тесты читаются как список возможностей, например «put Go to Notes first for notse and
 заметки» и «keep each command the server must run listed offline, dimmed with why, and dim none
 online». Они лежат в
-[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
+[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.test.ts).
 
 В админке та же палитра. Её команды — второй список на 268 строк, а всё остальное общее.
 
@@ -261,7 +261,7 @@ export interface PaletteRecord {
 ```
 
 Источник — это заголовок плюс функция, которая возвращает записи, лежащие на устройстве сейчас
-([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/search-palette.tsx)).
+([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/search-palette.tsx)).
 Они сравниваются на устройстве тем же механизмом, что и команды, так что счёт бесплатно получает
 прощение опечаток и раскладки, с сетью или без. Одна оговорка: функция вызывается на каждое
 нажатие, поэтому должна отвечать из памяти и возвращать те же объекты, пока ничего не изменилось.

@@ -2,8 +2,10 @@
 
 `deno task video:cut` turns a talking-head recording into the finished cut with nothing done by
 hand: the long video, one Short, captions, thumbnail candidates, a Kdenlive project and the
-drafts to publish it. Everything runs on your machine; nothing is uploaded. The code is
-`infra/scripts/video-cut.ts` (the steps) and `video-cut-lib.ts` (the pure logic).
+drafts to publish it. Everything runs on your machine; nothing is uploaded. With
+`SEED_UPLOAD_TOKEN` set it also asks your server for a change requested in the admin panel
+([Changing the cut](#changing-the-cut)). The code is `infra/scripts/video-cut.ts` (the steps) and
+`video-cut-lib.ts` (the pure logic).
 
 ```sh
 deno task video:cut <recording> <slug> [--out <dir>] [--layout <file>] [--no-claude] [--denoise] [--min-silence 0.8]
@@ -44,7 +46,9 @@ Each step leaves files in the work folder, and a rerun picks up from them.
    `edit-list.json` already in the folder, that list is used. Otherwise `claude -p` answers the
    brief (no API key: your Claude Code subscription), the raw reply is kept in `claude-reply.txt`,
    and the list is saved as `edit-list.json` only when it is valid. An invalid list stops the
-   command with every problem and the range it concerns.
+   command with every problem and the range it concerns. With `SEED_UPLOAD_TOKEN` set, a change
+   requested in the admin panel becomes `edit-list.json` first
+   ([Changing the cut](#changing-the-cut)).
 4. **Render.** Every cut point first moves to a quiet moment (see "Clean cuts"); ffmpeg measures
    the audio for it once and keeps the result as `energy.txt`. Then ffmpeg cuts the long video and
    one Short (1080x1920, stacked by the layout or cut from the centre, captions burned in; see
@@ -142,6 +146,8 @@ alone: to the middle of the gap within 0.1 s, or where touching words meet. It n
 | `energy.txt`                  | The audio's RMS level per 10 ms, where the cuts find quiet moments    |
 | `brief.md`, `edit-list.json`  | The request for the edit list, and the list                           |
 | `claude-reply.txt`            | Claude's raw reply, when Claude was asked                             |
+| `edit-list.previous.json`     | The list a change from the admin panel replaced                       |
+| `edit-list.requested.json`    | The last change from the admin panel applied, so it is applied once   |
 | `review.json`                 | Words, kept ranges, cuts with reasons, chapters, Short, titles: sent  |
 
 ## Sending the cut
@@ -165,8 +171,8 @@ deno task video:send <slug> <folder>             # the post's slug, the folder v
   only while it is a draft; an approved or published cut keeps its captions. The six candidates
   `thumb-<n>.jpg` and `thumb-<n>-text.jpg` are stored with the long cut in any status, and a new
   cut clears them. A missing file logs a line; a `long.srt` over 1 MiB or an image over 2,000,000
-  bytes stops the command, naming it. Showing and picking a candidate is
-  [#2288](https://github.com/spy4x/seed/issues/2288).
+  bytes stops the command, naming it. The operator picks one on the post's video page
+  ([blog.md, "The video page"](blog.md#the-video-page)).
 - **Resuming.** Stopped halfway, the same command picks up where it left off: the server lists the
   parts it already has and only the missing ones are sent. A file the server already holds as the
   current cut, with the same size, is skipped, so a rerun after a finished send sends nothing.
@@ -175,8 +181,8 @@ deno task video:send <slug> <folder>             # the post's slug, the folder v
 - **At the end** it prints the admin link to the post.
 - **Errors.** A missing or refused token names `SEED_UPLOAD_TOKEN`; a missing address names
   `SEED_ADMIN_URL`. The token is never printed.
-- **Not sent.** The chosen thumbnail: the operator uploads it through the approval routes
-  ([blog.md, "Approval"](blog.md#approval)) until #2288 lands.
+- **Not sent.** The chosen thumbnail: the operator picks a candidate, or uploads another image, on
+  the post's video page.
 
 The tests (`infra/scripts/video-send.test.ts`) drive the whole command against a fake server.
 
@@ -185,6 +191,25 @@ The tests (`infra/scripts/video-send.test.ts`) drive the whole command against a
 Edit `edit-list.json` (drop a cut, move the Short, rename a chapter) and run the same command
 again. It reuses `transcript.json` and `energy.txt` and renders everything again. Delete
 `edit-list.json` to ask Claude again, or `transcript.json` to transcribe again.
+
+A change requested on the post's video page in the admin panel needs no retyping. On the machine
+that has the recording, run the cut with the same arguments as before, then send it:
+
+```sh
+export SEED_ADMIN_URL=https://admin.example.com  # the admin host
+export SEED_UPLOAD_TOKEN=tpu_...                 # an upload token (docs/blog.md, "The upload token")
+deno task video:cut <recording> <slug>           # <slug> must be the post's slug
+deno task video:send <slug> <folder>             # sending the new cut clears the request
+```
+
+- The requested list replaces `edit-list.json`, with that file's `description` kept and the old
+  file saved as `edit-list.previous.json`. Claude is not asked.
+- A request already applied is not applied again, so an edit you make to `edit-list.json`
+  afterwards stays.
+- The command says when nothing is requested, or when the request is for a recording of another
+  length, and cuts with the folder's list.
+- A server it cannot reach or that refuses the token stops the command. Unset `SEED_UPLOAD_TOKEN`
+  to cut without asking.
 
 ## Without Claude
 

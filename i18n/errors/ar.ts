@@ -149,6 +149,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "هذا حساب المسؤول في العرض التجريبي. سجّل الدخول به في لوحة الإدارة بدلًا من هنا.",
   "Reason.DEMO_REFUSED": "لا يستطيع حساب المسؤول في العرض العام القيام بهذا.",
+  "Reason.FEEDBACK_NO_ADDRESS": "ليس لدى هذا الشخص بريد إلكتروني مؤكَّد يمكن الرد عليه.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "تعذّر إرسال الرد. انسخ النص وأعد تحميل الصفحة ثم حاول مرة أخرى.",
   "Reason.FEEDBACK_NOT_FOUND": "هذه الملاحظات لم تعد موجودة.",
   "Reason.FEEDBACK_RATE_LIMITED": "أرسلت الكثير من الملاحظات اليوم. حاول مرة أخرى غدًا.",
   "Reason.FILE_CONTENT": "محتوى هذا الملف لا يطابق نوعه.",
@@ -203,6 +206,8 @@ export default {
   "Reason.PASSWORD_INVALID": "كلمة المرور غير صحيحة. حاول مرة أخرى.",
   "Reason.PASSWORD_LOCKED": "أدخلت كلمة مرور خاطئة مرات كثيرة. انتظر قليلًا وحاول مرة أخرى.",
   "Reason.PERIOD_NOT_OFFERED": "هذه الخطة لا تُباع لفترة الفوترة هذه. اختر الفترة الأخرى.",
+  "Reason.PERSONAL_PLAN_EXISTS": "لديك خطة شخصية بالفعل.",
+  "Reason.PERSONAL_PLAN_MISSING": "ليست لديك خطة شخصية.",
   "Reason.PHOTO_CONTENT": "محتوى هذا الملف لا يطابق نوع الصورة.",
   "Reason.PHOTO_NOT_FOUND": "هذه الصورة لم تعد موجودة.",
   "Reason.PHOTO_TOO_LARGE": "هذه الصورة كبيرة جدًا.",
@@ -256,10 +261,14 @@ export default {
   "Reason.USER_NOT_ACTIVE": "هذا الحساب غير نشط.",
   "Reason.VERSION_CONFLICT": "عدّل شخص آخر هذا المحتوى. أعد التحميل لترى تعديلاته.",
   "Reason.VIDEO_ALREADY_SENT": "أرسلت قناة هذا الفيديو بالفعل، لذا لا يمكن سحبه.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "طُلبت تعديلات على فيديو هذا المنشور. أرسل نسخة جديدة أو ألغِ الطلب، ثم وافق.",
   "Reason.VIDEO_CUT_CHANGED":
     "وصلت نسخة جديدة بعد أن شاهدت هذه النسخة. شاهد النسخة الجديدة ثم وافق عليها.",
   "Reason.VIDEO_NOT_APPROVED": "هذا الفيديو مسودة، فلا توجد موافقة لسحبها.",
   "Reason.VIDEO_NOT_DRAFT": "تمت الموافقة على هذا الفيديو أو نشره. ارفع نسخة جديدة لتغيير نصه.",
+  "Reason.VIDEO_NO_REVIEW":
+    "لا توجد مراجعة لهذه النسخة، لذا لا يمكن تعديل مقاطعها هنا. أرسل الفيديو مجددًا مع مراجعته.",
   "Reason.VIDEO_NOT_FOUND": "لا يحتوي هذا المنشور على فيديو من هذا النوع بعد. ارفع واحدًا أولًا.",
   "Reason.expired": "انتهت صلاحية هذا الرابط.",
   "Reason.invalid": "هذا الرابط غير صالح.",

@@ -1,4 +1,4 @@
-import { batch, signal } from "@preact/signals"
+import { signal } from "@preact/signals"
 import {
   API_TOKEN_DEFAULT_EXPIRY_DAYS,
   type ApiToken,
@@ -9,13 +9,14 @@ import {
   type ApiTokenListResponse,
   parseApiTokenCreateRequest,
 } from "@domain/api-tokens"
-import type { ApiTokenFormValues } from "@ui/api-token-new-screen.tsx"
-import { API_TOKEN_MESSAGES, type RevokeFailure } from "@ui/api-tokens.tsx"
-import type { ErrorAnswer, Message } from "@ui/message.ts"
+import type { ApiTokenFormValues } from "@ui/tokens/api-token-new-screen.tsx"
+import { API_TOKEN_MESSAGES, rowName } from "@ui/tokens/api-tokens.tsx"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
 import { failureMessage, refusedField } from "../i18n.ts"
 import { type LocalReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
+import { createRowRemovals, refusedMessage } from "./row-removals.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 
 /** The message shown when reading or revoking failed without a message of its own, by its key. */
@@ -107,12 +108,23 @@ export function createApiTokensStore(
     form: null,
   })
   const pending = signal({ create: false })
-  /** The tokens and apps being revoked, in the order they were asked for. */
-  const revokingIds = signal<ReadonlySet<string>>(new Set())
-  /** The revokes that failed, each until its own row is tried again. */
-  const revokeFailures = signal<readonly RevokeFailure[]>([])
-  /** Rows revoked here: a list read before their revoke ended may still name them. */
-  const revoked = new Set<string>()
+  const revokes = createRowRemovals({
+    rows: tokens,
+    nameOf: (token) => rowName(token, tokens.value ?? []),
+    fallback: API_TOKENS_FAILURE,
+    send: dependencies.revoke,
+    reload: load,
+    // An app approved again replaces its earlier approval in the group, which a page left open
+    // still shows, and it may be approved in another group too. A copy an older version saved on
+    // the device has no Client ID, so nothing tells whether that app still has access.
+    leftover: ({ app }, list, message) => {
+      if (!app) return null
+      if (!app.clientId) return message
+      return list.some((one) => one.app?.clientId === app.clientId)
+        ? API_TOKEN_MESSAGES.stillApproved
+        : null
+    },
+  })
   const created = signal<ApiTokenCreateResponse | null>(null)
   /**
    * When the list shown was taken from the server, in epoch milliseconds, while it is the device's
@@ -129,8 +141,10 @@ export function createApiTokensStore(
   async function load(): Promise<void> {
     const read = ++reads
     const show = (list: readonly ApiToken[], copyTakenAt: number | null) => {
-      tokens.value = list.filter((token) => !revoked.has(token.id))
+      const live = revokes.live(list)
+      tokens.value = live
       savedAt.value = copyTakenAt
+      if (copyTakenAt === null) revokes.settle(live)
     }
     try {
       const answer = await device.through(
@@ -164,8 +178,10 @@ export function createApiTokensStore(
     values,
     errors,
     pending,
-    revokingIds,
-    revokeFailures,
+    /** The tokens and apps being revoked, in the order they were asked for. */
+    revokingIds: revokes.pendingIds,
+    /** The revokes that failed, each until its own row is tried again. */
+    revokeFailures: revokes.failures,
     created,
     savedAt,
     load,
@@ -221,11 +237,7 @@ export function createApiTokensStore(
         pending.value = { ...pending.value, create: false }
       }
       if (!result.ok) {
-        const message: Message = result.refusal
-          ? { error: result.refusal }
-          : result.error
-          ? { text: result.error }
-          : CREATE_FAILURE
+        const message = refusedMessage(result, CREATE_FAILURE)
         errors.value = result.code === "PASSWORD_INVALID"
           ? { ...errors.value, password: message }
           : { ...errors.value, form: message }
@@ -245,42 +257,10 @@ export function createApiTokensStore(
 
     /**
      * Revokes one token, then reads the list again. `true` when the token was revoked. Revokes of
-     * different rows run side by side; only a repeat for a row still being revoked is refused. A
-     * failure, an unreachable server included, resolves `false` and is kept under the row's name.
-     * The row leaves in the update that ends its revoke, so the page can move focus to the next.
+     * different rows run side by side, and a failure is kept under the row's name
+     * ({@link createRowRemovals}).
      */
-    async revoke(tokenId: string): Promise<boolean> {
-      if (revokingIds.value.has(tokenId)) return false
-      const name = tokens.value?.find((token) => token.id === tokenId)?.name ?? ""
-      batch(() => {
-        revokingIds.value = new Set([...revokingIds.value, tokenId])
-        revokeFailures.value = revokeFailures.value.filter((failure) => failure.id !== tokenId)
-      })
-      let message: Message | null = null
-      try {
-        const result = await dependencies.revoke(tokenId)
-        if (!result.ok) {
-          message = result.refusal
-            ? { error: result.refusal }
-            : result.error
-            ? { text: result.error }
-            : API_TOKENS_FAILURE
-        }
-      } catch (cause) {
-        message = failureMessage(cause, API_TOKENS_FAILURE)
-      }
-      batch(() => {
-        if (message === null) {
-          revoked.add(tokenId)
-          tokens.value = tokens.value?.filter((token) => token.id !== tokenId) ?? null
-        } else {
-          revokeFailures.value = [...revokeFailures.value, { id: tokenId, name, message }]
-        }
-        revokingIds.value = new Set([...revokingIds.value].filter((id) => id !== tokenId))
-      })
-      await load()
-      return message === null
-    },
+    revoke: revokes.remove,
   }
 }
 

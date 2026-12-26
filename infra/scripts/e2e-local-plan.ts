@@ -31,7 +31,17 @@ export const OFFLINE_SPECS = [
 ]
 
 /**
- * The smoke set: the specs CI runs on every pull request (`.woodpecker/ci-browser.yml`, step `e2e-smoke`),
+ * The specs that skip some or all of their tests unless the stack starts with these variables. CI
+ * runs each with them (`e2e-switched.ts`): nightly, and on a pull request that changes the spec.
+ */
+export const SWITCHED_SPECS: Record<string, Record<string, string>> = {
+  "notes-off.e2e.ts": { NOTES: `false`, SPA_NOTES: `false` },
+  "blog-comment-write.e2e.ts": { E2E_SITE: `1` },
+}
+
+/**
+ * The smoke set: the specs CI runs on every pull request (`.woodpecker/ci-browser.yml`, step
+ * `e2e-smoke`, which adds the specs the pull request changes: {@link changedSpecs}),
  * and `deno task e2e:local --smoke` here. The whole suite runs nightly on `main`. A spec
  * joins the set with one line here; before you add one, run it ten times in a row
  * (`E2E_LOCAL_TIMEOUT=3600 deno task e2e:local e2e/<spec> --repeat-each=10 --workers=1`): a spec
@@ -51,12 +61,58 @@ export const SMOKE_SPECS = [
 /** The argument that stands for the specs of {@link SMOKE_SPECS}. */
 export const SMOKE_FLAG = `--smoke`
 
+/** The argument that stands for the specs a CI run's change touches ({@link changedSpecs}). */
+export const CHANGED_FLAG = `--changed`
+
+/** The specs among `files`, which are paths from the repository root. */
+export const specPaths = (files: string[]): string[] =>
+  files.filter((file) => /^e2e\/[^/]+\.e2e\.ts$/.test(file))
+
+/**
+ * The specs among the changed files in `list`, the value of `CI_PIPELINE_FILES`: a JSON array,
+ * which Woodpecker sets and `.github/workflows/browser.yml` fills with the changed specs.
+ * Woodpecker leaves it unset when more than 500 files changed. Throws on any other value, and on
+ * a spec whose name Playwright could read as an option or as something else than the name.
+ */
+export function changedSpecs(
+  list: string | undefined,
+  warn: (line: string) => void = console.error,
+): string[] {
+  if (list === undefined) {
+    warn(
+      `CI_PIPELINE_FILES is not set (no CI run, or too many files changed): ` +
+        `${CHANGED_FLAG} adds no spec`,
+    )
+  }
+  if (!list) return []
+  let files: unknown
+  try {
+    files = JSON.parse(list)
+  } catch {
+    files = undefined
+  }
+  if (!Array.isArray(files) || !files.every((file) => typeof file === `string`)) {
+    throw new Error(`CI_PIPELINE_FILES is not a JSON array of paths: ${list}`)
+  }
+  const specs = specPaths(files)
+  const odd = specs.find((spec) => !/^e2e\/\w[\w.-]*$/.test(spec))
+  if (odd) {
+    throw new Error(
+      `the changed spec ${JSON.stringify(odd)} has a name e2e:local does not run; ` +
+        `rename it to letters, digits, "_", "." and "-", starting with no "." or "-"`,
+    )
+  }
+  return specs
+}
+
 const baseName = (path: string): string => path.slice(path.lastIndexOf(`/`) + 1)
 
 /**
  * The passes of one run, in the order they are made.
  *
  * `--smoke` stands for the specs of {@link SMOKE_SPECS}, as if each were named.
+ * `--changed` stands for the `changed` specs that are still files and are not named otherwise;
+ * it throws when that leaves no spec named, which would run the whole suite.
  * An argument is a spec when the part before its first colon ends in `.e2e.ts` and `isSpecFile`
  * finds that file; `e2e/notes.e2e.ts:42` becomes `notes.e2e.ts:42`, because Playwright matches it
  * against the path of the harness's copy. Every other argument goes to every pass as it is.
@@ -70,14 +126,18 @@ export function planPasses(
   args: string[],
   forced: Server | undefined,
   isSpecFile: (path: string) => boolean,
+  changed: string[] = [],
 ): Pass[] {
   const other: string[] = []
   const offline: string[] = []
   const shared: string[] = []
   const all: string[] = []
-  const named = args.flatMap((arg) =>
+  const expanded = args.flatMap((arg) =>
     arg === SMOKE_FLAG ? SMOKE_SPECS.map((name) => `e2e/${name}`) : [arg]
   )
+  const taken = new Set(expanded.map((arg) => baseName(arg.split(`:`)[0])))
+  const added = changed.filter((spec) => isSpecFile(spec) && !taken.has(baseName(spec)))
+  const named = expanded.flatMap((arg) => arg === CHANGED_FLAG ? added : [arg])
   for (const arg of named) {
     const file = arg.split(`:`)[0]
     if (!file.endsWith(`.e2e.ts`) || !isSpecFile(file)) {
@@ -91,8 +151,13 @@ export function planPasses(
     else other.push(forPlaywright)
     all.push(forPlaywright)
   }
-  if (forced) return [{ server: forced, specs: `all`, args: all }]
   const noneNamed = other.length + offline.length === 0
+  if (noneNamed && args.includes(CHANGED_FLAG)) {
+    throw new Error(
+      `${CHANGED_FLAG} found no changed spec; name a spec, add ${SMOKE_FLAG} or leave it out`,
+    )
+  }
+  if (forced) return [{ server: forced, specs: `all`, args: all }]
   const passes: Pass[] = []
   if (noneNamed || other.length > 0) {
     passes.push({ server: `dev`, specs: `other`, args: [...other, ...shared] })
@@ -152,7 +217,15 @@ if (import.meta.main) {
       return false
     }
   }
-  for (const line of planLines(planPasses(args, forced || undefined, isSpecFile))) {
-    console.log(line)
+  try {
+    const changed = args.includes(CHANGED_FLAG)
+      ? changedSpecs(Deno.env.get(`CI_PIPELINE_FILES`))
+      : []
+    for (const line of planLines(planPasses(args, forced || undefined, isSpecFile, changed))) {
+      console.log(line)
+    }
+  } catch (error) {
+    console.error((error as Error).message)
+    Deno.exit(1)
   }
 }

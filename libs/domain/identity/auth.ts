@@ -69,7 +69,8 @@ export const SIGN_UP_CLOSED_MESSAGE = "Sign-up is by invitation on this server."
 
 /**
  * The invitation a step that may make an account carries: the token of its link. Optional; it
- * matters only where sign-up is by invitation. Any short string, since it is looked up by its hash.
+ * matters only where sign-up is by invitation, or while billing is on and the free plan allows
+ * nothing. Any short string, since it is looked up by its hash.
  */
 export const signUpInvitationSchema = type({
   "invitation?": "string <= 64",
@@ -77,6 +78,14 @@ export const signUpInvitationSchema = type({
   "referral?": "unknown",
 })
 export type SignUpInvitation = typeof signUpInvitationSchema.infer
+
+/**
+ * Beside the profile in a sign-up's answer when the new account already joined its invitation's
+ * group, so there is nothing left to accept.
+ */
+export interface InvitationMark {
+  invitationAccepted?: true
+}
 
 /**
  * The honeypot field every public form that mails an address nobody has confirmed yet sends:
@@ -377,6 +386,8 @@ export interface SignInCodeAnswer {
   created: boolean
   /** The account has an authenticator app: its code comes next. */
   secondFactorPending: boolean
+  /** The code made a new account that already joined its invitation's group. */
+  invitationAccepted: boolean
 }
 
 /**

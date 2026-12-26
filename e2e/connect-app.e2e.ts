@@ -69,6 +69,23 @@ function connect(oauth: OAuthClientProvider) {
   return { client, transport, connected: client.connect(transport) }
 }
 
+/** Every line of text in `selector` ends inside the screen. */
+async function expectTextOnScreen(page: Page, selector: string): Promise<void> {
+  await expect(page.locator(selector)).toBeVisible()
+  const over = await page.locator(selector).evaluate((box) =>
+    [...box.querySelectorAll("*:not(.sr-only)")].flatMap((one) => [...one.childNodes])
+      .filter((node) => {
+        if (node.nodeType !== Node.TEXT_NODE) return false
+        // The text's own lines: a box keeps its width when a long word runs out of it.
+        const text = document.createRange()
+        text.selectNodeContents(node)
+        return text.getBoundingClientRect().right > innerWidth
+      })
+      .map((node) => node.textContent)
+  )
+  expect(over).toEqual([])
+}
+
 async function signIn(page: Page, email: string): Promise<void> {
   await page.locator("[data-e2e=auth-form-login]").fill(email)
   await page.locator("[data-e2e=auth-form-password]").fill(password)
@@ -146,6 +163,8 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
 test("a person creates credentials for an app, it connects with them, and deleting them ends it", async ({ page, playwright, context }) => {
   const email = `e2e-credentials-${uuidV7().slice(-8)}@example.com`
   const api = await playwright.request.newContext()
+  // One long word, which has to wrap on a phone.
+  const name = `Assistant${"x".repeat(51)}`
   // Credentials take an https address only. Nothing answers there: the request itself has the code.
   const redirectUrl = "https://assistant.invalid/oauth/callback"
   const state = uuidV7()
@@ -165,7 +184,7 @@ test("a person creates credentials for an app, it connects with them, and deleti
     await page.getByRole("link", { name: "Connect an app" }).click()
     await expect(page.locator("[data-e2e=app-new-title]")).toBeFocused()
     expect(await copied("Copy address")).toBe(endpoint)
-    await page.locator("[data-e2e=app-name]").fill("My assistant")
+    await page.locator("[data-e2e=app-name]").fill(name)
     await page.locator("[data-e2e=app-redirect]").fill(redirectUrl)
     await page.locator("[data-e2e=app-password]").fill(password)
     await page.locator("[data-e2e=app-create]").click()
@@ -175,14 +194,14 @@ test("a person creates credentials for an app, it connects with them, and deleti
       token_endpoint_auth_method: "client_secret_post",
     }
     await page.locator("[data-e2e=app-done]").click()
-    await expect(page.getByRole("button", { name: "Delete My assistant" })).toBeVisible()
+    await expect(page.getByRole("button", { name: `Delete ${name}` })).toBeVisible()
     await expect(page).toHaveTitle(/^Profile/)
 
     const { kept, oauth } = provider(redirectUrl, state, client)
     const first = connect(oauth)
     await expect(first.connected).rejects.toThrow(UnauthorizedError)
     await page.goto(String(kept.opens))
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("My assistant")
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(name)
     await page.locator("[data-e2e=approval-password]").fill(password)
     const sentBack = page.waitForRequest((request) => request.url().startsWith(redirectUrl))
     await page.locator("[data-e2e=approval-approve]").click()
@@ -196,11 +215,20 @@ test("a person creates credentials for an app, it connects with them, and deleti
     expect(listed.isError, JSON.stringify(listed)).toBeFalsy()
 
     await gotoApp(page, "/profile/api-tokens", page.locator("[data-e2e=api-tokens]"))
-    const approved = page.getByRole("button", { name: "Revoke My assistant" })
+    const approved = page.getByRole("button", { name: `Revoke ${name}` })
     await expect(approved).toBeVisible()
-    await page.getByRole("button", { name: "Delete My assistant" }).click()
+    const desktop = page.viewportSize()!
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expectTextOnScreen(page, "[data-e2e=api-tokens]")
+    await approved.click()
+    await expectTextOnScreen(page, "[data-e2e=api-token-revoke-confirm]")
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click()
+    await page.getByRole("button", { name: `Delete ${name}` }).click()
+    await expectTextOnScreen(page, "[data-e2e=app-credentials-delete-confirm]")
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete credentials" }).click()
-    await expect(page.getByRole("button", { name: "Delete My assistant" })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: `Delete ${name}` })).toHaveCount(0)
+    await expectTextOnScreen(page, "[data-e2e=app-credentials-deleted]")
+    await page.setViewportSize(desktop)
     await expect(approved).toHaveCount(0)
     await expect(second.client.callTool({ name: "list_notes", arguments: {} })).rejects.toThrow()
     expect(kept.tokens).toBeUndefined()

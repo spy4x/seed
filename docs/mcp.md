@@ -47,7 +47,7 @@ value from it and three into it. We have not tried these steps in Gemini yet.
 2. **Client ID.** Gemini's dialog shows a redirect address, on the host
    `oauth-redirect.googleusercontent.com`. In "Connect an app", type a name, paste that address
    exactly, type your password and choose **Create credentials**. Then copy the Client ID into
-   Gemini.
+   Gemini. The same page shows the server address again, with its own copy button.
 3. **Client secret.** Copy it into Gemini. The app shows it once.
 4. Connect in Gemini. The approval page opens: check that it sends you back to
    `oauth-redirect.googleusercontent.com`, choose the group and the access, type your password and

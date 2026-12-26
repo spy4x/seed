@@ -105,13 +105,14 @@ export async function mailedCode(
  * headers. Answers the verify response, which signs the new account in as the old one-step sign-up
  * did, or the sign-up's own response when that one was refused. When the stack's free plan allows
  * nothing, the new group is then put on the paid plan, unless `plan.keepFree` (see
- * {@link NewGroupPlan}).
+ * {@link NewGroupPlan}). `referral` is the code of the referral link the account came through.
  */
 export async function signUpWithCode(
   api: APIRequestContext,
   signUpUrl: string,
   options: PostOptions,
   plan: NewGroupPlan = {},
+  referral?: string,
 ): Promise<APIResponse> {
   const email = String((options.data as { email: string }).email)
   const origin = signUpUrl.replace(`/api/auth/password/sign-up`, ``)
@@ -124,7 +125,7 @@ export async function signUpWithCode(
   const code = await nextCode(api, lastMailUrl, email, before)
   const verified = await api.post(`${signUpUrl}/verify`, {
     headers: options.headers,
-    data: { code },
+    data: { code, referral },
   })
   if (verified.ok() && !plan.keepFree && await freePlanAllowsNothing(api, origin)) {
     await payForSelectedGroup(api, origin, email)
@@ -270,8 +271,11 @@ export async function stopPaying(
   if (await freePlanAllowsNothing(api, origin)) await pay(api, origin, groupId, `canceled`)
 }
 
-/** Sends the development provider's signed webhook for `groupId`'s subscription. */
-async function pay(
+/**
+ * Sends the development provider's signed webhook for `groupId`'s subscription. A spec that needs
+ * more than the free plan's limit calls it on any catalog.
+ */
+export async function pay(
   api: APIRequestContext,
   origin: string,
   groupId: string,

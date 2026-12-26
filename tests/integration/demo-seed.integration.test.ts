@@ -79,6 +79,26 @@ Deno.test("the development seed adds an administrator", async () => {
   })
 })
 
+Deno.test("the seeded administrator revoked the demo's revoked referral, on the audit trail", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+
+    const [revoked] = await sql<{ id: string; groupId: string; reason: string }[]>`
+      SELECT id, referrer_group_id AS group_id, status_reason AS reason FROM referrals
+      WHERE status = ${ReferralStatus.Revoked}
+    `
+    const trail = await sql<{ email: string; identifier: string }[]>`
+      SELECT k.email, a.identifier
+      FROM auth_audits a JOIN auth_keys k ON k.user_id = a.user_id
+      WHERE a.event_type = ${BILLING_AUDIT_EVENTS.referralRevoked}
+    `
+    expect([...trail]).toEqual([{
+      email: DEV_ADMIN_EMAIL,
+      identifier: `group:${revoked.groupId} obj:${revoked.id} note:${revoked.reason}`,
+    }])
+  })
+})
+
 Deno.test("the demo seed fills the database with the fake data", async () => {
   await withDemo(async (sql) => {
     const data = fakeDemoData(OPTIONS.dataSeed, NOW)
@@ -189,22 +209,59 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
-    // A paying group's link, and the pending referrals the admin app lists on its billing page.
-    const referrals = await sql<{ referrer: string; referred: string; status: number }[]>`
-      SELECT referrer.name AS referrer, referred.name AS referred, r.status
+    // A paying group's link, and its referrals in every status, which the admin app lists on its
+    // billing page. The customer that paid is the referred group's own.
+    const referrals = await sql<
+      {
+        referrer: string
+        referred: string
+        status: number
+        reason: string | null
+        paid: boolean
+        ownCustomer: boolean
+      }[]
+    >`
+      SELECT referrer.name AS referrer, referred.name AS referred, r.status,
+        r.status_reason AS reason, r.first_paid_at IS NOT NULL AS paid,
+        r.paid_customer_id IS NOT DISTINCT FROM c.provider_customer_id AS own_customer
       FROM referrals r
       JOIN groups referrer ON referrer.id = r.referrer_group_id
       JOIN groups referred ON referred.id = r.referred_group_id
-      JOIN referral_links l ON l.group_id = r.referrer_group_id
+      JOIN referral_links l ON l.group_id = r.referrer_group_id AND l.created_at < r.created_at
+      LEFT JOIN billing_customers c
+        ON c.group_id = r.referred_group_id AND r.first_paid_at IS NOT NULL
       ORDER BY r.created_at
     `
     expect([...referrals]).toEqual(
       fakeReferrals(data).map((referral) => ({
         referrer: data.groups[referral.referrer].name,
         referred: data.groups[referral.referred].name,
-        status: ReferralStatus.Pending,
+        status: referral.status,
+        reason: referral.reason,
+        paid: referral.paid !== null,
+        ownCustomer: true,
       })),
     )
+    // Both sides of the rewarded one have their credit; the friend's of the revoked one failed.
+    const credits = await sql<
+      { status: number; side: number; granted: boolean; failed: boolean; waited: boolean }[]
+    >`
+      SELECT r.status, c.side, c.credited_at IS NOT NULL AS granted,
+        c.failed_at IS NOT NULL AS failed,
+        c.started_at > r.first_paid_at + interval '31 days' AS waited
+      FROM referral_credits c
+      JOIN referrals r ON r.id = c.referral_id
+      JOIN billing_customers b ON b.provider_customer_id = c.customer_id
+        AND b.group_id = CASE c.side WHEN 1 THEN r.referred_group_id ELSE r.referrer_group_id END
+      ORDER BY r.status, c.side
+    `
+    const { Rewarded, Revoked } = ReferralStatus
+    expect([...credits]).toEqual([
+      { status: Rewarded, side: 1, granted: true, failed: false, waited: false },
+      { status: Rewarded, side: 2, granted: true, failed: false, waited: true },
+      { status: Revoked, side: 1, granted: false, failed: true, waited: false },
+      { status: Revoked, side: 2, granted: true, failed: false, waited: true },
+    ])
 
     // The sample search counts: queries that found nothing, and picks in every position bucket.
     const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
@@ -376,6 +433,15 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+
+    // One done item shows a reply, already sent, and no mail waits for it.
+    const replies = await sql`
+      SELECT r.sent_by AS "sentBy", r.sent_at IS NOT NULL AS sent, f.done_at IS NOT NULL AS done
+      FROM feedback_replies r JOIN feedback f ON f.id = r.feedback_id
+    `
+    expect(replies).toEqual([{ sentBy: admin[0].id, sent: true, done: true }])
+    expect(await sql`SELECT id FROM outbox_events WHERE event_kind = 'feedback.reply-mail'`)
+      .toEqual([])
   })
 })
 

@@ -66,13 +66,15 @@ It holds only what is about the person or made by them, never another person's d
 - the OAuth clients they approved, listed with the API tokens under the client's id, without the
   client's own tokens;
 - the subscriptions of groups they own;
+- their own [personal plan](billing.md#personal-plans), without its Stripe ids;
 - the plans an operator gave those groups free: the plan, when it was given, when it ends and when
   it ended, never the operator, the reason or the note;
 - their newsletter subscriptions, without the unsubscribe key;
 - the imports they started in groups they still belong to: the file's name and size and what
   the import saved, never the file or its rows;
 - the feedback they sent from the app: the message, rating, consent to quote, page and when an
-  operator marked it done, never which operator;
+  operator marked it done, and every reply written to them, sent yet or not, with its times,
+  never which operator;
 - their blog posts and their earlier exports.
 
 Notes in a group they left stay out, because they can no longer read them in the app either.

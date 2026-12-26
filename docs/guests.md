@@ -142,8 +142,6 @@ Support never restores a guest account: nothing proves whose it was.
   given a two-factor code after the checks is not switched to.
 - Every guest on one client address shares one operation budget: 60 writes and 300 reads a minute
   by default. Opening more guest accounts gives a script no more writes.
-- Behind Cloudflare's proxy, every guest that comes through one Cloudflare edge shares that budget
-  ([architecture.md](architecture.md), "Operation budget").
 
 ## Next
 

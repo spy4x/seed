@@ -1242,7 +1242,7 @@ export default {
   "NewNote.add": "Notiz hinzufügen",
   "NewNote.adding": "Wird hinzugefügt …",
   "NewNote.open": "Notiz öffnen",
-  "NewNote.keys": "<add>Enter</add> fügt hinzu · <open>Ctrl Enter</open> fügt hinzu und öffnet",
+  "NewNote.keys": "<add>Enter</add> fügt hinzu · <open>Strg Enter</open> fügt hinzu und öffnet",
   "NewNote.added": "„<title>{title}</title>“ zu <group>{group}</group> hinzugefügt.",
   "NewNote.onDevice":
     "Auf diesem Gerät gespeichert. Wird synchronisiert, sobald du wieder online bist.",
@@ -2196,6 +2196,9 @@ export default {
   "ApiTokens.emptyText":
     "Erstelle ein Token für ein Skript oder verbinde eine App wie Claude oder Gemini. Jedes davon arbeitet in einer Gruppe.",
   "ApiTokens.revokeFailed": "„{name}“ konnte nicht widerrufen werden. {reason}",
+  "ApiTokens.stillApproved":
+    "Die App wurde mehrmals freigegeben und hat noch Zugriff. Widerrufe ihn in der Liste.",
+  "ApiTokens.alreadyEnded": "„{name}“ hat keinen Zugriff mehr. Es gibt nichts mehr zu widerrufen.",
   "ApiTokens.revokeNamed": "Widerrufen<name>: {name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Nennt sich „<name>{selfName}</name>“",
@@ -2221,6 +2224,8 @@ export default {
     "Jede Client ID und jedes Client secret, die du für eine App erstellt hast.",
   "AppCredentials.redirect": "Leitet dich zurück zu <host>{redirectHost}</host>",
   "AppCredentials.created": "Erstellt am <date>{date}</date>",
+  "AppCredentials.deleteFailed": "„{name}“ konnte nicht gelöscht werden. {reason}",
+  "AppCredentials.alreadyDeleted": "Die Zugangsdaten „{name}“ sind schon gelöscht.",
   "AppCredentials.deleteNamed": "Löschen<name>: {name}</name>",
   "AppCredentials.deleteTitle": "Zugangsdaten „<name>{name}</name>“ löschen?",
   "AppCredentials.deleteMessage":
@@ -2238,6 +2243,7 @@ export default {
   "AppNewScreen.addressTitle": "1. Serveradresse kopieren",
   "AppNewScreen.addressText":
     "Füge sie in der App dort ein, wo sie nach einer Serveradresse oder URL fragt.",
+  "AppNewScreen.address": "Serveradresse",
   "AppNewScreen.copyAddress": "Adresse kopieren",
   "AppNewScreen.addressEnough":
     "Wenn die App sonst nichts verlangt, bist du hier fertig. Sie leitet dich zu einer Seite weiter, auf der du sie freigibst.",
@@ -2279,7 +2285,7 @@ export default {
   "AppNewScreen.copied": "Kopiert",
   "AppNewScreen.copyFailed": "Kopieren fehlgeschlagen. Markiere den Text und kopiere ihn selbst.",
   "AppNewScreen.next":
-    "Füge beides in der App ein und verbinde sie. Sie leitet dich zu einer Seite weiter, auf der du sie freigibst.",
+    "Füge alle drei Werte in der App ein und verbinde sie. Sie leitet dich zu einer Seite weiter, auf der du sie freigibst.",
   "AppNewScreen.lostSecret":
     "Das Secret später verloren? Lösche diese Zugangsdaten und erstelle neue.",
   "AppNewScreen.done": "Fertig",

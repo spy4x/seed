@@ -11,7 +11,8 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type PostVideo,
   type PostVideoDraftText,
-  type PostVideoKind,
+  PostVideoKind,
+  type PostVideoRequestedEditList,
   type PostVideoReviewRequest,
   PostVideoStatus,
   type PostVideoType,
@@ -69,6 +70,8 @@ export interface PostVideoRows {
   /**
    * Writes a finished upload as the post's draft cut of its kind: a new row at cut 1, or the old
    * row with the new file, its cut number one higher, its approval, review and thumbnail candidates cleared.
+   * A cut of either kind answers the change requested to the post's video, so it clears that too: a
+   * change to the Short's passage alone may bring only a new Short. Must run in a transaction.
    * The trigger queues the replaced file and the candidates' files for deletion.
    */
   upsertCompleted(video: PostVideoCompleted): Promise<PostVideo>
@@ -129,6 +132,17 @@ export interface PostVideoRows {
     name: string,
     key: string,
   ): Promise<PostVideo | { cutChanged: true } | null>
+  /** The object key of candidate `name` of the post's cut of `kind`, or `null`. */
+  findThumbnailCandidate(
+    postId: string,
+    kind: PostVideoKind,
+    name: string,
+  ): Promise<string | null>
+  /** The change requested to the post's cut of `kind` (only the video takes one), or `null`. */
+  findRequestedEditList(
+    postId: string,
+    kind: PostVideoKind,
+  ): Promise<PostVideoRequestedEditList | null>
 }
 
 interface PostVideoRow {
@@ -195,6 +209,11 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
     },
 
     async upsertCompleted(video) {
+      // Before the cut's own row, so the long video's row is always locked first.
+      await sql`
+        UPDATE post_videos SET changes_requested = NULL
+        WHERE post_id = ${video.postId} AND kind = ${PostVideoKind.VIDEO}
+      `
       const [row] = await sql<PostVideoRow[]>`
         INSERT INTO post_videos (id, post_id, kind, file_key, content_type, size)
         VALUES (${uuidV7()}, ${video.postId}, ${video.kind}, ${video.fileKey},
@@ -221,6 +240,26 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
     async findFile(postId, kind) {
       const [row] = await sql<{ fileKey: string; contentType: string }[]>`
         SELECT file_key, content_type FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return row ?? null
+    },
+
+    async findThumbnailCandidate(postId, kind, name) {
+      const [row] = await sql<{ key: string | null }[]>`
+        SELECT thumbnail_candidates->>${name}::text AS key FROM post_videos
+        WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return row?.key ?? null
+    },
+
+    async findRequestedEditList(postId, kind) {
+      // A requested change always has a review: a request is refused without one, and a new cut
+      // clears both.
+      const [row] = await sql<PostVideoRequestedEditList[]>`
+        SELECT cut_version, (review->>'recordingSeconds')::float8 AS recording_seconds,
+          changes_requested AS edit_list
+        FROM post_videos
+        WHERE post_id = ${postId} AND kind = ${kind} AND changes_requested IS NOT NULL
       `
       return row ?? null
     },

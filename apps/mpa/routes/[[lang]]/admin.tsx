@@ -24,7 +24,7 @@ import {
 import { define } from "../../utils.ts"
 import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "../../languages.ts"
 import { useSite } from "../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Language } from "@domain/identity"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"

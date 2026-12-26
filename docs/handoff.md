@@ -323,7 +323,7 @@ start it with `deno run --allow-sys -E -N apps/worker/+main.ts` and the API's `D
   [aggregates.md](aggregates.md#add-a-field-to-an-existing-aggregate).
 - **Follow a write from the SPA to Postgres and back:** [how-calls-travel.md](how-calls-travel.md).
 - **Confirm before a delete:** `ConfirmDialog` from `@spy4x/preact-ui/confirm-dialog` with
-  `tone="danger"`; example: the delete in `libs/ui/note-editor-screen.tsx`.
+  `tone="danger"`; example: the delete in `libs/ui/notes/note-editor-screen.tsx`.
 - **Rate-limit an endpoint:** every socket or call operation already spends the caller's budget
   (`apps/api/middlewares/operation-rate-limits.ts`). An operation with a tighter limit of its own:
   `apps/api/features/notes/search-rate-limit.ts`. A REST route: the middlewares in

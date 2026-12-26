@@ -11,6 +11,7 @@ import { billingSetup } from "../services/billing.ts"
 import { kv } from "../services/cache.ts"
 import { config } from "../services/config.ts"
 import { db, sql } from "../services/db.ts"
+import { memberRole } from "@server/groups/member-role.ts"
 import { eventBus } from "../services/eventBus.ts"
 import { log } from "../services/log.ts"
 import { requestTraced } from "../services/request-trace.ts"
@@ -34,7 +35,7 @@ export const invitationDependencies: InvitationHandlerDependencies = {
   planOf: createInvitationPlanOf(db.billing, billingSetup),
   seatPriced: createSeatPriced(
     db.billing,
-    async (groupId, userId) => (await db.group.getForMember(groupId, userId))?.role ?? null,
+    memberRole(db.group),
     billingSetup.provider !== null,
   ),
   mail: {

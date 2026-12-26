@@ -16,7 +16,8 @@ import type { ApiResult } from "@spy4x/platform/api"
 import type { Plan } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { type OnboardingStatus, UserMFAStatus, UserRole } from "@domain/identity"
-import { GROUP_PATHS } from "@ui/progressive.tsx"
+import { LIST_GLOBALS } from "@ui/shell/list-testing.ts"
+import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import {
   TEST_FREE_PLAN,
   TEST_PLANS,
@@ -115,6 +116,7 @@ beforeAll(() => {
     Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))
   Object.assign(
     globalThis,
+    LIST_GLOBALS,
     Object.fromEntries(NAMES.map((name) => {
       if (name === "fetch") return [name, refuse]
       const value = (window as unknown as Record<string, unknown>)[name]

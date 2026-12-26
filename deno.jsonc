@@ -43,6 +43,7 @@
     "./libs/server/subscribers",
     "./libs/server/telegram",
     "./libs/server/push",
+    "./libs/server/cursors",
     "./libs/server/signals",
     "./libs/ui"
   ],
@@ -292,9 +293,10 @@
       "command": "bash infra/scripts/heavy.sh deno run -A docs/screenshots/admin-video.ts",
       "description": "Records the website's admin panel video from a local stack, in a heavy.sh slot when the machine has one"
     },
-    // reads the recording and writes its cut folder, which can be anywhere, hence -R and -W
+    // reads the recording and writes its cut folder, which can be anywhere, hence -R and -W; the
+    // network for the admin host, asked for a requested change when SEED_UPLOAD_TOKEN is set
     "video:cut": {
-      "command": "deno run --no-prompt -R -W --allow-run=ffmpeg,ffprobe,whisper-cli,claude --allow-env=WHISPER_MODEL,HOME infra/scripts/video-cut.ts",
+      "command": "deno run --no-prompt -R -W -N --allow-run=ffmpeg,ffprobe,whisper-cli,claude --allow-env=WHISPER_MODEL,HOME,SEED_ADMIN_URL,SEED_UPLOAD_TOKEN infra/scripts/video-cut.ts",
       "description": "Cuts a talking-head recording: transcript, silences, Claude's edit list, the long cut, one Short, levelled audio and drafts (docs/video.md)"
     },
     // reads the cut folder, which can be anywhere, hence -R; the network for the admin host and
@@ -304,7 +306,7 @@
       "description": "Sends a video:cut folder's video, Short and texts to a blog post as a draft, resuming a broken upload (docs/video.md)"
     },
     "video:test": {
-      "command": "deno test --no-prompt -R -W --allow-run=deno,ffmpeg,ffprobe --allow-env=PATH infra/scripts/video-cut-flow.test.ts",
+      "command": "deno test --no-prompt -R -W -N=127.0.0.1 --allow-run=deno,ffmpeg,ffprobe --allow-env=PATH infra/scripts/video-cut-flow.test.ts",
       "description": "Runs video:cut end to end on a generated clip with fake whisper-cli and claude; needs ffmpeg (CI step video)"
     },
     "demo-video": {
@@ -440,6 +442,10 @@
       "command": "bash infra/scripts/heavy.sh bash infra/scripts/e2e-local.sh",
       "description": "Browser tests against a stack of their own on spare ports, in a heavy.sh slot when the machine has one"
     },
+    "e2e:switched": {
+      "command": "deno run --allow-env=CI_PIPELINE_FILES --allow-run=deno infra/scripts/e2e-switched.ts",
+      "description": "The browser specs that need a stack started with a switch, each on its own stack (e2e:local)"
+    },
     "e2e:mpa": {
       "command": "bash infra/scripts/heavy.sh bash tests/integration/run-throwaway.sh bash e2e/mpa/run-spare-ports.sh",
       "description": "The website's browser tests against a Postgres and Valkey of their own on spare ports, in a heavy.sh slot when the machine has one"
@@ -520,6 +526,7 @@
     "@server/subscribers/": "./libs/server/subscribers/",
     "@server/telegram/": "./libs/server/telegram/",
     "@server/push/": "./libs/server/push/",
+    "@server/cursors/": "./libs/server/cursors/",
     "@server/signals/": "./libs/server/signals/",
     "@platform/": "./libs/platform/",
     "@i18n/": "./i18n/",
@@ -539,24 +546,24 @@
     // server check, a Postgres store for the quota meter, the trace of each sent email).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.157.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.157.0",
+    "@spy4x/validation": "jsr:@spy4x/validation@1.160.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.160.0",
     // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
-    "@spy4x/server": "jsr:@spy4x/server@1.157.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.157.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.160.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.160.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
     // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
     // deno.lock
     "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.157.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.157.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.157.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.157.0",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.160.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.160.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.160.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.160.0",
     // preact-components 19.5.0 imports these as caret ranges (such as ^1.140.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.157.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.157.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.160.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.160.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
@@ -578,9 +585,6 @@
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
-    // Compiles the styles of the approval page the API draws (infra/scripts/approval-css.ts); the
-    // same version as the apps.
-    "tailwindcss": "npm:tailwindcss@4.1.18",
     "@preact/signals-core": "npm:@preact/signals-core@1.12.1",
 
     // shared
@@ -607,7 +611,7 @@
     "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@19.5.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.157.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.160.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)
@@ -618,6 +622,20 @@
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
     "fflate": "npm:fflate@0.8.3",
+
+    // The build tools of apps/spa, apps/admin and apps/mpa; their build commands run `vite` by
+    // this name. `tailwindcss` also compiles the styles of the approval page the API draws
+    // (infra/scripts/approval-css.tsx).
+    // @deno/vite-plugin 2.x resolves imports inside the Vite process. 1.x started one `deno info`
+    // process per import, about 80 at once: under a cap on processes and threads some could not
+    // start, the build failed with "Rollup failed to resolve import" and the rest never exited.
+    "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
+    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.6",
+    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "vite": "npm:vite@7.3.8",
+    // The browser DOM for tests.
+    "happy-dom": "npm:happy-dom@21.0.4",
 
     // Nothing imports it: postcss and @tailwindcss/node ask for `^1.2.1`, and the lock keeps
     // 1.2.1 (GHSA-68fv-2mgg-jv7q) until a direct pin makes Deno resolve both to this version.

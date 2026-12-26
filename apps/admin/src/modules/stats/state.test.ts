@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { WebsiteStatsResponse } from "@domain/identity"
+import type { AdminStatsResponse } from "@domain/identity"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { createStatsState, statsPath, unknownSource } from "./state.ts"
 
@@ -8,7 +8,11 @@ const ok = <T>(data: T) => ({ ok: true, status: 200, data }) as AdminApiResult<T
 const fail = <T>(status: number, message: string) =>
   ({ ok: false, status, error: { message } }) as AdminApiResult<T>
 
-const off = (missing: string[]): WebsiteStatsResponse => ({ state: `off`, missing })
+const off = (missing: string[]): AdminStatsResponse => ({
+  state: `off`,
+  missing,
+  activation: { state: `off`, missing: [] },
+})
 
 /** A `request` whose answers the test settles one by one, in any order. */
 function heldRequest() {
@@ -59,9 +63,9 @@ it("drops an answer that a later read replaced", async () => {
 })
 
 describe("a source in the address that no source has", () => {
-  const answer = (source: string | null): WebsiteStatsResponse =>
-    ({ state: `ready`, report: { source } }) as WebsiteStatsResponse
-  const settled = (response: WebsiteStatsResponse | null) =>
+  const answer = (source: string | null): AdminStatsResponse =>
+    ({ state: `ready`, report: { source } }) as AdminStatsResponse
+  const settled = (response: AdminStatsResponse | null) =>
     ({ response, pending: false, error: null }) as const
 
   for (
@@ -81,6 +85,7 @@ describe("a source in the address that no source has", () => {
         settled({
           state: `token-refused`,
           umamiUrl: `https://umami.example.com`,
+          activation: { state: `off`, missing: [] },
         }),
         false,
       ],

@@ -107,6 +107,10 @@ connections to Postgres among them, lending one for each transaction.
 | postgres-exporter, backup        | Postgres    | 1 each                                    | Monitoring and `pg_dump`, outside the apps                     |
 | PgBouncer to Postgres            | Postgres    | `PGBOUNCER_POOL_SIZE` (20)                | Shared by every API process and worker                         |
 
+An API query or transaction that finds all 10 connections busy waits up to 10 seconds for one
+(`queue_timeout` in `apps/api/services/db-pool.ts`). After that the driver rejects it with
+`QUEUE_TIMEOUT` without sending it: the request answers 500 and the log holds the error.
+
 PgBouncer accepts up to `PGBOUNCER_MAX_CLIENT_CONN` (200) connections from the apps. 20 to
 PgBouncer plus the direct ones leave a few of Postgres' 30 free for a `psql` session; raise
 `max_connections` before raising `PGBOUNCER_POOL_SIZE`. PgBouncer restarts with `db`

@@ -26,8 +26,9 @@ import { notesStore } from "./state/notes.ts"
 import { tagsStore } from "./state/tags.ts"
 import { selectionStore } from "./state/selection.ts"
 import { benchmarkOpen } from "./state/demo.ts"
-import { useAppText } from "@ui/i18n.ts"
-import { useSiteText } from "@ui/site-text.ts"
+import { UnbrokenClientIds } from "@ui/shell/client-id.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { useSiteText } from "@ui/newsletter/site-text.ts"
 import { profileStore } from "./state/profile.ts"
 import { membersStore } from "./state/members.ts"
 import { importsStore } from "./state/imports.ts"
@@ -94,11 +95,11 @@ import {
   type SpaRoutePath,
   spaRoutePaths,
 } from "./views/spa-paths.ts"
-import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { NotFoundScreen } from "@ui/not-found-screen.tsx"
+import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { NotFoundScreen } from "@ui/shell/not-found-screen.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
-import { SellingContext } from "@ui/selling.ts"
+import { SellingContext } from "@ui/billing/selling.ts"
 import { sellingOn } from "./native-app.ts"
 import { languages } from "./i18n.ts"
 import "./state/page-language.ts"
@@ -470,14 +471,17 @@ export function App() {
             )
             : <Frame />}
           <Toastr
-            toasts={toasts.list.value}
+            toasts={toasts.list.value.map((toast) => ({
+              ...toast,
+              body: <UnbrokenClientIds text={toast.body} />,
+            }))}
             onDismiss={toasts.remove}
             // The stack sits at the bottom, clear of the page header's title and "More actions" menu.
             // On a phone it sits 1rem above the tab bar: the bar's 64 px row, its 1 px top
             // rule and the device's bottom inset. From `md` up, where the rail replaces the bar, it
-            // sits in the bottom right corner.
+            // sits in the bottom right corner. A name in a message may be one long word.
             corner="bottom-right"
-            class="max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
+            class="wrap-anywhere max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
             dataE2E="toasts"
           />
           <SWUpdater />

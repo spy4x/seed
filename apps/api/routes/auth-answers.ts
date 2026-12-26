@@ -6,14 +6,19 @@
  */
 import type { Context } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
 import type { Lockout } from "@spy4x/server/lockout"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { errorResponse } from "../services/error-response.ts"
 import { checkCounted } from "../services/totp-failures.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
-import { SIGN_UP_CLOSED, SIGN_UP_CLOSED_MESSAGE, type User } from "@domain/identity"
+import {
+  type InvitationMark,
+  SIGN_UP_CLOSED,
+  SIGN_UP_CLOSED_MESSAGE,
+  type User,
+} from "@domain/identity"
 
 /** The answer to a wrong code, while the request still takes guesses. */
 export const MAILED_CODE_WRONG = "That code isn't right. Check the latest email and try again."
@@ -82,14 +87,20 @@ export function signInAnswer(
   return c.json(user, 200)
 }
 
+/** The profile a sign-up answers, marked when the new account joined its invitation's group. */
+export function signedUpProfile(
+  { user, invitationAccepted }: { user: User; invitationAccepted: boolean },
+): User & InvitationMark {
+  return invitationAccepted ? { ...user, invitationAccepted } : user
+}
+
 /** Announces that sessions of `userId` ended, so the realtime hub closes their sockets. */
 export function signOutEmitter(emit: AuthRouteDependencies["emit"]) {
   return (c: Context<APIContext>, userId: number) =>
     emit(
       new UserSignedOutEvent({
         userId,
-        // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-        request: requestInfoFromContext(c, { trustedProxy: true }),
+        request: visitorRequestInfo(c),
       }),
     )
 }

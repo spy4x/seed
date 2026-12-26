@@ -1,5 +1,4 @@
 import type { Context } from "hono"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import {
   type ApiToken,
   type ApiTokenAccess,
@@ -18,6 +17,7 @@ import {
   type LiveApiToken,
   mintApiToken,
 } from "@server/api-tokens/api-tokens.ts"
+import { visitorRequestInfo } from "./client-ip.ts"
 import type { AppDbBase } from "./db-base.ts"
 import { isUuid, uuidV7 } from "@spy4x/platform/universal/uuid"
 
@@ -301,11 +301,8 @@ export function createApiTokens(
   }
 }
 
-/**
- * Where a token action came from, for its `auth_audits` row. The address is read as the sign-in's
- * rows read it, trusting `X-Forwarded-For` and `X-Real-IP` from the proxy in front of the API.
- */
+/** Where a token action came from, for its `auth_audits` row. */
 export function requestOf(c: Context): ApiTokenAuditRequest {
-  const request = requestInfoFromContext(c, { trustedProxy: true })
+  const request = visitorRequestInfo(c)
   return { ip: request.ip || null, userAgent: request.userAgent || null }
 }

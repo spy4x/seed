@@ -31,6 +31,9 @@ async function signInOnline(page: Page, email: string) {
   await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 }
 
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
+
 test.describe("moving all of a group's data", () => {
   test("moves every note to a group the person can edit, offers no group they only read, shows it live to the target's members, then deletes the emptied group", async ({ browser, request }) => {
     const id = uuidV7().slice(-8)

@@ -16,6 +16,8 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)). |
 | `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
 | `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
+| `libs/domain/blog/images.ts`, `libs/server/blog/blog-images.ts`, `apps/api/routes/admin/blog-images.ts` | Images in a post: their types and addresses, storing and reading them, and the admin's upload and preview routes ([below](#images-in-a-post)). |
+| `libs/ui/admin/blog-image.tsx`, `apps/mpa/routes/blog/images/` | The editor's "Insert image" dialog, and the website's address of each image. |
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
 | `libs/server/blog/render.ts`               | Markdown to safe HTML and the reading time. The only place a body is rendered.        |
 | `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
@@ -25,9 +27,10 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
+| `libs/domain/blog/video-edit-list.ts`      | The edit list of a requested change to a cut, with the limits `video:cut` shares ([below](#approval)). |
 | `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts` | A video's approval, its sends and the `blog.video-send` job ([below](#approval)). |
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
-| `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
+| `libs/ui/admin/blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
 | `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)). |
 | `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts` | The public pages, below.                                                             |
@@ -52,7 +55,7 @@ Operators write posts in the admin app; the public website shows the published o
 
 ## Languages and translations
 
-Every post has a `language`, one of the languages the apps ship (`LANGUAGES`), and may name the
+Every post has a `language`, one the website serves (`SITE_LANGUAGES`), and may name the
 post it translates in `translation_of` (#527). A translation names the original, never another
 translation, and in another language; a post has at most one translation per language. The
 editor's Language and "Translation of" fields set both; anything else is refused with
@@ -386,6 +389,33 @@ the title. Nothing is posted for you. The links point at the website's host in `
 `https`: `MPA_DOMAIN=www.example.com deno task blog:social <slug>`. Without it, or with a scheme in
 it, the task stops with an error instead.
 
+## Images in a post
+
+On the editor's Write tab, "Insert image" beside the body opens a dialog: a JPEG, PNG, WebP or HEIC
+file up to 20 MB, and a required description that becomes the image's alt text. The dialog refuses
+another type or a larger file in words before anything is sent. Submit uploads the image and puts
+`![description](/blog/images/<id>/widest.webp)` in a paragraph of its own: over the selection, at
+the cursor, or at the end when the body never had focus. The dialog then closes and the cursor
+stands just after the image. The public demo's admin does not see the control.
+
+- **Upload.** The app makes the image's id (a UUID v7) and sends the raw bytes to
+  `POST /api/admin/blog/images?id=<id>` with the type as `content-type`. The API checks that the
+  bytes are that type, stores the original, queues it for processing and writes an audit row
+  (`blog.image_uploaded`). A retry with the same id answers the same and stores nothing. With file
+  storage off it answers 409 `FILES_OFF`.
+- **Processing.** The image becomes an `images` row and goes through the photo jobs
+  ([Process photos](file-uploads.md#process-photos)): AVIF and WebP widths with no EXIF or location,
+  then the original is deleted. No address ever serves the original.
+- **Public address.** The website serves `/blog/images/<id>/<file>`: `widest.webp`, the widest
+  width made so far, or one width such as `960.avif`. It works from the first width on and is cached
+  for a minute until every width exists, then for a day. An image is public by its address, even
+  while only a draft names it. The RSS feed and the Dev.to cross-post make the address absolute.
+- **Preview.** The admin's host does not serve the website's paths, so the Preview tab points each
+  picture's `/blog/images/` address at `GET /api/admin/blog/images/<id>`. On the
+  website such a picture links to its full-size file; in Preview it does not.
+- **Errors.** The API's codes are the photo codes: `PHOTO_TYPE` (415), `PHOTO_TOO_LARGE` (413),
+  `PHOTO_CONTENT` (400, the bytes are not the type) and `PHOTO_NOT_FOUND` (404).
+
 ## Covers and link previews
 
 A post's cover shows at the top of the post, at its real size, and beside it in the blog's list
@@ -396,7 +426,8 @@ and in "Read next": the first row of `/blog` loads at once, the others lazily.
   at `/blog/covers/<file>` with a Content-Security-Policy that blocks script; a translation shares
   its original's. How to make one: that folder's `README.md`. A product that has not redrawn its
   covers yet keeps WebP files in three widths, which the pages draw with a `srcset`.
-- **A post written in the admin** names an `https://` picture as its cover.
+- **A post written in the admin** names an `https://` picture as its cover. An image uploaded from
+  the editor goes in the body, not the cover ([above](#images-in-a-post)).
 - **The link preview.** Each of Seed's own posts has a card, 1200×630: "Seed blog", the title and
   the reading time on the left, the cover on the right (mirrored in Arabic), one per language. A
   title is never cut: it shrinks, or the post's shorter `seoTitle` takes its place, and a title
@@ -425,7 +456,8 @@ website does not show them yet.
   The store checks the size and the first bytes once the parts are joined; a file that fails is
   deleted.
 - **A new cut** becomes the post's draft of its kind: `cut_version` goes up by one and an approval
-  of the old cut and its review are cleared.
+  of the old cut and its review are cleared. A new cut of either kind also clears the
+  [change requested](#approval) to the post's video.
 
 ### The upload token
 
@@ -438,10 +470,11 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the five `video:send` uses besides them (a post's
+- It opens only the four upload routes below, the five `video:send` uses besides them (a post's
   cuts by slug, a draft cut's title, description and chapters, the long video's review, a draft
-  cut's captions and the long video's six thumbnail candidates), only on the admin host. A
-  session cookie opens none of them, and the token opens no other admin route.
+  cut's captions and the long video's six thumbnail candidates) and the requested edit list, which
+  `video:cut` reads after the same slug lookup, only on the admin host. A session cookie opens none
+  of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
 - Creating, using (a finished upload), revoking and refusing a token each write an audit row on its
@@ -497,6 +530,10 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   `libs/domain/blog/videos.ts`.
   Only operator video details include `review`. It is `null` for a Short or a cut without a review.
   Upload-token summaries omit the field.
+- **The requested edit list.** `GET /posts/<post-id>/videos/video/edit-list` answers the change an
+  operator asked for ([below](#approval)) as `{ "cutVersion", "recordingSeconds", "editList" }`,
+  for `video:cut` ([video.md](video.md#changing-the-cut)). Nothing requested, and the Short, answer
+  404 `VIDEO_NOT_FOUND`.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
   `PUT /posts/<post-id>/videos/video/cut-captions` stores the cut's captions (`text/vtt`, at most
   1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`. The
@@ -505,7 +542,8 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
   most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
   `{ video }`, 404 `VIDEO_NOT_FOUND` with no cut and 409 `VIDEO_CUT_CHANGED` for a stale
-  `cutVersion`. A new cut clears the candidates.
+  `cutVersion`. A new cut clears the candidates. The operator picks one ([Approval](#approval)); the
+  token can neither pick a candidate nor read one.
 
 ### Approval
 
@@ -516,25 +554,57 @@ them. `:kind` is `video` or `short`.
 
 | Route                                       | What                                                                                                                   |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, publish time and sends.                                        |
+| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, requested change, publish time and sends.                      |
 | `GET /blog/posts/:id/videos/:kind/file`     | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
 | `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
-| `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
+| `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`; while changes to the post's video are requested, either kind answers 409 `VIDEO_CHANGES_REQUESTED`. |
+| `PUT /blog/posts/:id/videos/:kind/changes` | `{ cutVersion, cuts, short }`: asks for another cut of the long video, instead of approving this one. |
+| `DELETE /blog/posts/:id/videos/:kind/changes` | Cancels the request. With nothing requested it answers the video all the same. |
 | `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
 | `PUT /blog/posts/:id/videos/:kind/captions`  | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                             |
 | `PUT /blog/posts/:id/videos/:kind/thumbnail` | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.   |
+| `GET /blog/posts/:id/videos/:kind/thumbnail-candidates/:name` | The whole image of one of the long cut's thumbnail candidates. |
+| `POST /blog/posts/:id/videos/:kind/thumbnail-candidates/:name/choose` | `{ cutVersion }`: makes the candidate the thumbnail.  |
 
 - **Captions and thumbnail.** Both routes answer `{ video }`, whose `captions` and `thumbnail` say
   whether the cut has one. Another type answers 415 `FILE_TYPE`, a body over the cap 413
   `FILE_TOO_LARGE` (refused from `Content-Length` before reading it when the header says so), and an
   empty body or bytes that are not the declared type, such as SRT sent as `text/vtt`, 422
   `FILE_CONTENT`. The server stores the file under a key it makes,
-  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion. Replacing
+  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion, unless the
+  cut still holds it as a thumbnail candidate. Replacing
   either on an approved cut makes it a draft again and withdraws its queued sends, since the
   approval covered the old file; once a channel sent the cut, or it is published, the route answers
   409 `VIDEO_ALREADY_SENT` and the new file is deleted. Files off answer 409 `FILES_OFF`. Each
   replace writes one audit row (`blog.video_captions_replaced`, `blog.video_thumbnail_replaced`).
+- **Picking a candidate** copies nothing: the thumbnail becomes the candidate's own file, so the
+  jobs send it like any other. Only the long video has candidates, and video details list them as
+  `thumbnailCandidates: [{ name, chosen }]`, never with a file's address. It answers `{ video }`
+  and, like an upload, makes an approved cut a draft and writes `blog.video_thumbnail_replaced`,
+  with the candidate's name. Picking the chosen one changes nothing. An unknown name or a Short
+  answers 400 `INVALID_REQUEST`, no post 404 `POST_NOT_FOUND`, no cut or a candidate that is not
+  stored 404 `VIDEO_NOT_FOUND`, another cut 409 `VIDEO_CUT_CHANGED`, a sent or published cut 409
+  `VIDEO_ALREADY_SENT`, and files off 409 `FILES_OFF`.
 
+- **A requested change.** `cuts` are the ranges to remove (`{ start, end, reason, note? }`, at most
+  2,000) and `short` is the Short's passage (`{ start, end }`), all in recording seconds. They
+  replace the edit-list cuts of the cut in `cutVersion`; the silences are not among them, since
+  `video:cut` finds those itself. The server adds the chapters, the Short's title and, when there
+  are three, the title options from the cut's review, and stores the whole list as the video's
+  `changesRequested`, in the shape of `edit-list.json` ([video.md](video.md#changing-the-cut)). It
+  answers `{ video }`; asking again replaces the request. `video:cut` fetches it with an upload
+  token on the machine that has the recording.
+  - A list `video:cut` would refuse answers 400 `INVALID_REQUEST` with the field: a range outside
+    the recording, cuts out of order or overlapping, nothing left, or a Short that is not 30–55
+    seconds after the cuts and the silences. The body is at most 4 MiB.
+  - Only a draft takes a request (409 `VIDEO_NOT_DRAFT`), and a stale `cutVersion` answers 409
+    `VIDEO_CUT_CHANGED`. A cut without a review, or one whose review holds no first chapter at 0 or
+    not exactly one Short, answers 409 `VIDEO_NO_REVIEW`; so does a Short, which never has one.
+  - While it is set, neither the video nor the Short is approved: both files come from one edit
+    list. A new cut of either kind clears it, since a change to the Short's passage alone brings
+    only a new Short. A cancel clears it too.
+  - A request and a cancel each write one audit row (`blog.video_changes_requested`,
+    `blog.video_changes_cancelled`), without the list.
 - **Only a draft is edited.** To change an approved cut's text, withdraw it first, then approve it
   again. A new cut is always a draft.
 - **The publish time** is the one the approval sends, else the one set on the draft, else the
@@ -565,10 +635,28 @@ them. `:kind` is `video` or `short`.
 ### The video page
 
 A saved post's settings link to its video page, `/blog/<id>/video` in the admin app
-(`libs/ui/admin-blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
+(`libs/ui/admin/blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
 in the address (`?kind=short`). For each kind it shows the cut's status and number, then:
 
 - **No cut yet:** how to send one, with `deno task video:send`.
+- **The long video's transcript,** under its player: kept sentences with their time in the cut,
+  which move the player there, and removed passages struck through with the time in the cut where
+  they were taken out, the editor's reason and, on a line of its own, the note. The list is one Tab
+  stop: the arrow keys, Home and End move between the rows, Enter or Space moves the player. A cut
+  without review material says so, and so does a recording with no speech.
+- **Changing a draft's cut,** on that transcript: the footer removes a kept sentence, restores a
+  removed passage, or starts or ends the Short at the chosen row (keys R, S and E). A silence
+  cannot be restored. The footer counts the changes and shows the Short's new length; Request
+  changes sends them all in one request. When nothing is left, or the Short is not 30–55 seconds
+  long, it sends nothing and moves focus to the reason. Changes not requested yet stay
+  when the tab changes and go when the browser reloads the page or a newer cut is read. Until they
+  are requested or discarded, Approve is disabled.
+- **An open request:** the status on both tabs says Changes requested, Approve is disabled with a
+  link to the request, and Cancel request, behind a confirmation, turns Approve on again. The page
+  only records the request: `deno task video:cut` makes the new cut, fetching the request when
+  `SEED_UPLOAD_TOKEN` is set ([video.md](video.md#changing-the-cut)).
+- **Suggested titles,** under a draft's title field when the review has them: choosing one fills
+  the field, and Save draft stores it.
 - **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
   one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
@@ -578,14 +666,14 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
   as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
   replacement makes it a draft again; once a channel sent the cut, or it is published, the
-  buttons go and the files are locked.
+  buttons go and the files are locked. A long cut with thumbnail candidates shows them under the
+  thumbnail, the chosen one marked: pressing another makes it the thumbnail, and locked files show
+  them without buttons.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the
-post page ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on
-this page ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has
-a video and a Short ([demo.md](demo.md)).
+Next: showing it on the post page ([#1196](https://github.com/spy4x/seed/issues/1196)). The demo's
+welcome post already has a video and a Short ([demo.md](demo.md)).
 
 ## On the public website
 
@@ -611,10 +699,10 @@ post's language, and the page names its live translations as `hreflang` alternat
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a
 language without one to its home page, never to its empty blog (#530). A post in a language the
-apps no longer ship is left out of every public read, so dropping a language from `LANGUAGES` hides
-its posts instead of failing the blog. The Blog link shows on a language's pages only while that
-language has one, and the sitemap lists each language's index and each post once, at its own
-address.
+website does not serve is left out of every public read, so cutting a language from
+`SITE_LANGUAGES` hides its posts instead of failing the blog. The Blog link shows on a
+language's pages only while that language has one, and the sitemap lists each language's index
+and each post once, at its own address.
 
 The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
 its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an

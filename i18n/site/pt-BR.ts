@@ -278,6 +278,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "É o preço inicial de um MVP típico: cadastro, pagamentos, uma API, um painel de administração e o deploy. Seu orçamento depende dos recursos que você quer e é fechado antes de o trabalho começar.",
   "PricingFaq.mvpLink": "Como funciona a criação de um MVP",
+  "PricingFaq.referralQuestion": "Ganho algo por convidar um amigo?",
+  "PricingFaq.referralAnswer":
+    "Sim, em um plano pago no app: compartilhe seu link de indicação e os dois grupos ganham um mês grátis quando o grupo do seu amigo pagar. O Seed em si continua gratuito.",
   "PricingHero.eyebrow": "Preços",
   "PricingHero.title": "O Seed é gratuito. Veja quanto custa rodá-lo.",
   "PricingHero.lead":
@@ -521,6 +524,8 @@ export default {
   "FeatureBilling.fact2": "Quantidades que acompanham o número de membros",
   "FeatureBilling.fact3": "Um prazo de tolerância após um pagamento recusado, 7 dias por padrão",
   "FeatureBilling.fact4": "Limites do plano verificados no servidor, não só no app",
+  "FeatureBilling.referral":
+    "Uma recompensa por indicação: compartilhe seu link e os dois grupos ganham um mês grátis quando o amigo pagar",
   "FeatureBilling.notYet1": "Outros provedores de pagamento além do Stripe",
   "FeatureBilling.code": "Ler o guia de cobrança",
   "FeaturePrivacy.nav": "Privacidade",
@@ -683,7 +688,7 @@ export default {
   "FeatureAdmin.fact3":
     "Ações arriscadas pedem confirmação, e toda ação fica registrada no registro de auditoria",
   "FeatureAdmin.fact4":
-    "Feedback no app: as pessoas apertam F e a mensagem fica esperando no painel",
+    "Feedback no app: as pessoas apertam F e você responde por e-mail direto do painel",
   "FeatureAdmin.notYet1": "Entrar como uma pessoa para ver o que ela vê",
   "FeatureAdmin.code": "Ler o código do painel",
   "FeatureDeploy.nav": "Deploy e monitoramento",
@@ -711,14 +716,14 @@ export default {
   "FeatureWebsite.fact3":
     "Uma newsletter com confirmação por e-mail, cancelamento com um clique e e-mails no idioma de quem lê",
   "FeatureWebsite.fact4":
-    "Um blog escrito no painel de administração, com posts em cada idioma e suas traduções, tópicos, figuras interativas que o leitor pode testar, comentários que um operador aprova antes de aparecerem abaixo dos posts, feed RSS, dados estruturados de artigo, links antigos que redirecionam quando a URL de um post muda, capas nas listas, uma cópia opcional no Dev.to que aponta o post como original, publicação automática no Telegram, Mastodon, Bluesky, Hashnode e LinkedIn e um aviso ao IndexNow, desligado até você definir a chave, para que o Bing e outros buscadores saibam na hora de um post novo ou alterado",
+    "Um blog escrito no painel de administração, com posts em cada idioma e suas traduções, tópicos, figuras interativas que o leitor pode testar, comentários que um operador aprova antes de aparecerem abaixo dos posts, feed RSS, dados estruturados de artigo, links antigos que redirecionam quando a URL de um post muda, capas nas listas, imagens enviadas pelo editor, uma cópia opcional no Dev.to que aponta o post como original, publicação automática no Telegram, Mastodon, Bluesky, Hashnode e LinkedIn e um aviso ao IndexNow, desligado até você definir a chave, para que o Bing e outros buscadores saibam na hora de um post novo ou alterado",
   "FeatureWebsite.fact5":
     "Links de contato definidos no painel de administração, exibidos no rodapé e nos dados estruturados",
   "FeatureWebsite.fact6":
     "Um catálogo opcional para uma loja, editado no painel de administração: itens com fotos, cores, tamanhos, tabela de medidas e tamanhos esgotados, em todos os idiomas em que você vende, com um link curto de rastreamento por item e por lugar onde você o compartilha",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, links canônicos e imagens Open Graph",
   "FeatureWebsite.fact8":
-    "Análise de acessos opcional e sem cookies no seu próprio Umami, com um evento em cada chamada para ação, e uma página de estatísticas no painel de administração: visitas e cliques em pedidos por origem e por item",
+    "Análise de acessos opcional e sem cookies no seu próprio Umami, com um evento em cada chamada para ação, e uma página de estatísticas no painel de administração: visitas e cliques em pedidos por origem e por item, além das etapas no app, do cadastro ao plano pago",
   "FeatureWebsite.code": "Ler o código do site",
   "FeatureQuality.nav": "Testes",
   "FeatureQuality.title": "Testado onde importa",
@@ -836,7 +841,8 @@ export default {
   "AdminTour.contactLinks": "Links de contato",
   "AdminTour.contactLinksText": "Onde as pessoas falam com você, no rodapé do site, sem deploy.",
   "AdminTour.feedback": "Feedback",
-  "AdminTour.feedbackText": "O que as pessoas mandam pelo app, com a página e a nota.",
+  "AdminTour.feedbackText":
+    "O que as pessoas mandam pelo app, com a página e a nota. Dá para responder por e-mail.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText": "Uma loja opcional: itens, preços, tamanhos, fotos e links curtos.",
   "AdminTour.audit": "Registro de auditoria",

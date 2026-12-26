@@ -1059,6 +1059,8 @@ services:
       - UMAMI_PUBLIC_URL=${UMAMI_PUBLIC_URL:-}
       # The website's id in Umami: with the two above, the admin app's Stats page (docs/analytics.md).
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
+      # The app's own id in Umami: with the same two, the Stats page's steps from sign-up to upgrade.
+      - SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}
       # When the LinkedIn sign-in runs out (docs/blog.md): the admin warns 14 days before. Only the
       # date: the API never gets the token.
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
@@ -1134,13 +1136,6 @@ services:
       - 'traefik.http.routers.api-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=${API_PORT:-8000}'
       - 'traefik.docker.network=proxy'
-      # `requestInfoFromContext(c, { trustedProxy: true })` (apps/api) reads CF-Connecting-IP
-      # first. Traefik does not set that header itself and passes through whatever the client
-      # sent — unlike X-Forwarded-For/X-Real-IP, which Traefik overwrites — so a client could
-      # otherwise pick the IP written to auth_audits. This middleware strips it before the
-      # request reaches the app; an empty `customrequestheaders` value removes the header.
-      - 'traefik.http.middlewares.strip-cf-ip-${PROJECT}.headers.customrequestheaders.CF-Connecting-IP='
-      - 'traefik.http.routers.api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}'
       # Passkeys in the Android app (docs/android.md, "Passkeys"): phones fetch the app's statement
       # from the SPA's host, so this path goes to the API, under its `/api` base path. The priority
       # beats the SPA router's, which Traefik otherwise ranks first for its longer rule.
@@ -1149,14 +1144,14 @@ services:
       - 'traefik.http.routers.assetlinks-${PROJECT}.entrypoints=web'
       - 'traefik.http.routers.assetlinks-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.middlewares.api-prefix-${PROJECT}.addprefix.prefix=/api'
-      - 'traefik.http.routers.assetlinks-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.middlewares=api-prefix-${PROJECT}'
       # Where an app that connects over OAuth looks for the server: the paths of
       # libs/platform/oauth-paths.ts go to the API in the same way.
       - 'traefik.http.routers.oauth-${PROJECT}.rule=Host(`${DOMAIN}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))'
       - 'traefik.http.routers.oauth-${PROJECT}.priority=1000'
       - 'traefik.http.routers.oauth-${PROJECT}.entrypoints=web'
       - 'traefik.http.routers.oauth-${PROJECT}.service=api-${PROJECT}'
-      - 'traefik.http.routers.oauth-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}'
+      - 'traefik.http.routers.oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}'
     networks:
       - default
       - proxy
@@ -1397,6 +1392,9 @@ services:
       - DEMO_ORIGIN=${DEMO_ORIGIN:-}
       # The notes example (docs/start-a-product.md): `false` takes the notes' token-API reference away.
       - NOTES=${NOTES:-}
+      # Referrals (docs/billing.md): with both on, the pages and the search name the reward.
+      - BILLING_PROVIDER=${BILLING_PROVIDER:-}
+      - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       # Not `http://api`: on the shared `proxy` network that name is any project's API.
       - API_URL=http://${PROJECT}-api:${API_PORT:-8000}
       - DENO_LOG=${DENO_LOG}
@@ -1477,11 +1475,10 @@ services:
       - "traefik.http.routers.admin-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.admin-${PROJECT}.service=admin-${PROJECT}"
       - "traefik.http.services.admin-${PROJECT}.loadbalancer.server.port=8080"
-      # The admin host's `/api` reaches the API container, with the API router's header strip.
+      # The admin host's `/api` reaches the API container.
       - "traefik.http.routers.admin-api-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.admin-api-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.admin-api-${PROJECT}.service=api-${PROJECT}"
-      - "traefik.http.routers.admin-api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}"
       # The OAuth paths are the app host's alone. Here they reach the API too, whose host gate
       # answers 404, instead of the admin app's page. Not part of the API's own `oauth` router: an
       # empty ADMIN_DOMAIN would break that whole rule.
@@ -1489,7 +1486,7 @@ services:
       - "traefik.http.routers.admin-oauth-${PROJECT}.priority=1000"
       - "traefik.http.routers.admin-oauth-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.admin-oauth-${PROJECT}.service=api-${PROJECT}"
-      - "traefik.http.routers.admin-oauth-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}"
       - "traefik.docker.network=proxy"
     networks:
       - default

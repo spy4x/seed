@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { adminBlogImageAddresses } from "@domain/blog"
 import { blogBodyLength, renderBlogBody, renderBlogPreview } from "./render.ts"
 
 /** The HTML chunks of a body, joined. */
@@ -122,6 +123,20 @@ describe(`renderBlogPreview`, () => {
 
     expect(problems).toHaveLength(1)
     expect(htmlOf(segments)).toMatch(/<a href="\/shots\/a\.webp"[^>]*><img [^>]*><\/a>/)
+  })
+
+  it(`leaves an uploaded picture no link to the website, and keeps the link an author wrote`, () => {
+    const id = `019a2f6c-0c00-7000-8000-00000000b001`
+    const picture = `![A > B](/blog/images/${id}/widest.webp)`
+    const { segments } = renderBlogPreview(`${picture}\n\n[${picture}](https://example.com/)`)
+
+    const html = adminBlogImageAddresses(htmlOf(segments))
+    const image = `<img src="/api/admin/blog/images/${id}" alt="A &gt; B" [^>]*>`
+    expect(html).toMatch(
+      new RegExp(
+        `^<p>${image}</p>\\s*<p><a href="https://example.com/"[^>]*>${image}</a></p>\\s*$`,
+      ),
+    )
   })
 
   it(`puts a marker where each unusable tag sits and keeps every other tag's true line`, () => {

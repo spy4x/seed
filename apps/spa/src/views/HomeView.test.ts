@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { BillingStatus, type Plan, PRO_PLAN_ID, toGroupBilling } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { asksForFirstPlan, type Landing, landingPath } from "./HomeView.tsx"
 import { TEST_PLANS, testLimits } from "../../../../libs/domain/billing/test-plans.ts"
 
@@ -68,12 +68,21 @@ describe("landingPath", () => {
   })
 
   it("never sends a member who joined someone else's group to the plan", () => {
-    // Sign-up through an invitation still gives the person an empty first group of their own.
+    // An owner of a group that never paid may accept an invitation later.
     const invited = owner({
       groups: [{ id: "g", role: GroupRole.OWNER }, { id: "family", role: GroupRole.VIEWER }],
     })
     expect(landingPath(invited)).toBe(NOTE_PATHS.list)
     expect(landingPath({ ...invited, selectedGroupId: "family" })).toBe(NOTE_PATHS.list)
+  })
+
+  it("never sends a member whose only group is someone else's to the plan", () => {
+    // What a sign-up from an invitation link leaves when the free plan allows nothing.
+    const invited = owner({
+      groups: [{ id: "family", role: GroupRole.VIEWER }],
+      selectedGroupId: "family",
+    })
+    expect(landingPath(invited)).toBe(NOTE_PATHS.list)
   })
 
   it("never sends a new owner to the plan inside the native apps, nor waits for the billing", () => {

@@ -8,7 +8,7 @@ import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GroupTab } from "@ui/group-editor-screen.tsx"
+import { GroupTab } from "@ui/groups/group-editor-screen.tsx"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appDe from "@i18n/app/de.ts"
@@ -16,7 +16,7 @@ import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
-import { invitationsStore } from "../state/invitations.ts"
+import { createInvitationsStore, invitationsStore } from "../state/invitations.ts"
 import { membersStore } from "../state/members.ts"
 import {
   createAndOpen,
@@ -408,6 +408,61 @@ describe("GroupEditorView move-all fallback", () => {
       await act(() => mountDom(null, root))
       root.remove()
     }
+  })
+
+  // https://github.com/spy4x/seed/issues/2611
+  it("sends both invitation revokes confirmed one after the other, before the first is answered", async () => {
+    const invitation = (id: string) => ({
+      id,
+      email: `${id}@example.com`,
+      role: GroupRole.VIEWER,
+      uses: 0,
+      maxUses: 1,
+      expiresAt: "2026-10-09T00:00:00.000Z",
+      createdBy: { id: 1, name: "Olga" },
+    })
+    const sent: string[] = []
+    // The app's store took `fetch` when it was made, so the page gets one of its kind.
+    const own = { ...invitationsStore }
+    const fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        sent.push(String(input).split("/").at(-1)!)
+        return new Promise<Response>(() => {})
+      }
+      return Promise.resolve(
+        Response.json({ members: [], invitations: [invitation("i-1"), invitation("i-2")] }),
+      )
+    }
+    Object.assign(invitationsStore, createInvitationsStore({ fetch }))
+    groupsStore.groups.value = [known]
+    const root = document.createElement("div")
+    document.body.append(root)
+    const location = memoryLocation({ path: `/groups/${known.id}/members` })
+    await act(() =>
+      mountDom(
+        <Router hook={location.hook}>
+          <GroupEditorView groupId={known.id} tab={GroupTab.MEMBERS} />
+        </Router>,
+        root,
+      )
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    const press = (selector: string, label?: string) =>
+      act(() => {
+        const button = [...document.querySelectorAll<HTMLElement>(selector)]
+          .find((one) => label === undefined || one.textContent?.trim() === label)
+        button!.click()
+      })
+    for (const id of ["i-1", "i-2"]) {
+      await press(`[data-invitation-id=${id}] [data-e2e=invitation-revoke-open]`)
+      await press("[data-e2e=invitation-revoke-dialog] button", "Revoke")
+      await press("[data-e2e=invitation-revoke-dialog] button", "Cancel")
+    }
+    await act(() => mountDom(null, root))
+    root.remove()
+    Object.assign(invitationsStore, own)
+    expect(sent).toEqual(["i-1", "i-2"])
   })
 
   // https://github.com/spy4x/seed/issues/1723

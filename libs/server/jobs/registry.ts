@@ -35,6 +35,7 @@ import {
 } from "@domain/blog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
+import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
 import { HANDOVER_CANCEL_JOB, handoverCancelJob } from "../billing/handover-cancel.ts"
 import {
@@ -79,6 +80,7 @@ import {
 import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
+import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "./feedback-reply-mail.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
 import {
   PASSWORD_RESET_MAIL_JOB,
@@ -175,6 +177,8 @@ export interface JobDeps {
    * the imports offer no notes kind, and a new account gets no welcome note.
    */
   notes?: NotesSetup
+  /** Whether referrals are on (`BILLING_REFERRALS`); left out, no referral is rewarded. */
+  referrals?: boolean
 }
 
 /**
@@ -473,12 +477,26 @@ export const JOBS: readonly JobDefinition[] = [
     repeat: { cron: `30 3 * * *` },
     handler: ({ sql }) => giftEndingsJob({ sql }),
   }),
+  // Each reward has a row and an idempotency key of its own: a rerun credits nobody twice.
+  defineJob({
+    kind: REFERRAL_REWARDS_JOB,
+    label: `Referral rewards`,
+    repeat: { cron: `41 * * * *` },
+    handler: ({ sql, provider, referrals, log, plans }) =>
+      referralRewardsJob({ sql, provider, referrals, log, plans }),
+  }),
   defineJob({
     kind: GIFT_ENDING_MAIL_JOB,
     label: `Gift ending email`,
     sendsMail: true,
     about: { group: true },
     handler: ({ sql, mail, plans }) => giftEndingMailJob({ sql, ...mail, plans }),
+  }),
+  defineJob({
+    kind: FEEDBACK_REPLY_MAIL_JOB,
+    label: `Feedback reply email`,
+    sendsMail: true,
+    handler: (deps) => feedbackReplyMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: SUBSCRIBER_CONFIRM_MAIL_JOB,
@@ -606,9 +624,9 @@ export const SLOW_JOB_KINDS: readonly string[] = [IMAGE_PROCESS_JOB, IMAGE_WIDTH
 
 /**
  * The bulk job kinds, which the worker runs in the bulk lane (docs/jobs.md, "Lanes"): long work
- * (a whole mailing list, a person's whole data, an import file, a video upload, a nightly sweep)
- * that would hold a sign-in code mail back for minutes. A new job that runs for seconds and is not
- * an image belongs here.
+ * (a whole mailing list, a person's whole data, an import file, a video upload, the referral
+ * credits, a nightly sweep) that would hold a sign-in code mail back for minutes. A new job that
+ * runs for seconds and is not an image belongs here.
  */
 export const BULK_JOB_KINDS: readonly string[] = [
   SUBSCRIBER_SEND_ISSUE_JOB,
@@ -618,6 +636,7 @@ export const BULK_JOB_KINDS: readonly string[] = [
   BLOG_SHARE_RESULTS_JOB,
   BLOG_SHARE_READ_JOB,
   BLOG_VIDEO_SEND_JOB,
+  REFERRAL_REWARDS_JOB,
   OUTBOX_CLEANUP_JOB,
 ]
 

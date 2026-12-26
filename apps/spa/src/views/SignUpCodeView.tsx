@@ -10,7 +10,7 @@ import {
   SIGN_UP_CODE_FAILURE,
   SIGN_UP_OFFLINE,
   SignUpCodeScreen,
-} from "@ui/sign-up-code-screen.tsx"
+} from "@ui/auth/sign-up-code-screen.tsx"
 import {
   afterSignUp,
   homePath,
@@ -19,7 +19,7 @@ import {
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import {
   cancelPasswordSignUp,
   readWaitingSignUp,
@@ -42,8 +42,8 @@ import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
 import { appSignInAvailable, startAppSignIn } from "../app-sign-in.ts"
-import { GUEST_PATHS } from "@ui/guest-screens.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { GUEST_PATHS } from "@ui/auth/guest-screens.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /**
@@ -105,7 +105,10 @@ export function SignUpCodeView() {
       // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in, as
       // everyone does onto an app's approval, which is no page of this app's.
       if (guest && !isApprovalPath(next)) navigate(next ?? GUEST_PATHS.keep, { replace: true })
-      else location.href = afterSignUp(next, signUpMode.value === `invite`)
+      else {
+        const joined = signUpMode.value === `invite` || answer.invitationAccepted === true
+        location.href = afterSignUp(next, joined)
+      }
       return
     }
     if ("guestTaken" in answer) {

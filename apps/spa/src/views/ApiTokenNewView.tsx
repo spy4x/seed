@@ -1,17 +1,17 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
-import { API_TOKEN_OFFLINE, ApiTokenNewScreen } from "@ui/api-token-new-screen.tsx"
-import { profilePath } from "@ui/progressive.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { API_TOKEN_OFFLINE, ApiTokenNewScreen } from "@ui/tokens/api-token-new-screen.tsx"
+import { profilePath } from "@ui/shell/progressive.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { apiTokensHttp, type ApiTokensStore, createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isSpaPath } from "./spa-paths.ts"
 import { notesOn } from "../modules.ts"
-import { GuestRefusalDialog } from "@ui/guest-profile.tsx"
+import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
 import { isGuestSession } from "../state/guest.ts"
 
 const network = createOnlineStatus()
@@ -34,7 +34,8 @@ export function ApiTokenNewView(
   const groups = groupsStore.groups.value
   const known = !(groupsStore.loading.value && groups.length === 0)
   const firstGroup = groups[0]?.id ?? ""
-  useEffect(() => store.startCreate(firstGroup), [])
+  // Before the browser delivers input, or the reset wipes what was typed as the page opened.
+  useLayoutEffect(() => store.startCreate(firstGroup), [])
   useEffect(() => {
     if (firstGroup && store.values.value.groupId === "") store.setValue("groupId", firstGroup)
   }, [firstGroup])

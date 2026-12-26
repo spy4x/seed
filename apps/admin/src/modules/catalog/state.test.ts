@@ -5,7 +5,7 @@ import type { AdminCatalogResponse, CatalogItem } from "@domain/catalog"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { CATALOG_PREPARING_READS, createCatalogState } from "./state.ts"
 import { adminText, languages } from "../../i18n.ts"
-import { translatedError } from "@ui/message.ts"
+import { translatedError } from "@ui/shell/message.ts"
 
 const ok = <T>(data: T) => ({ ok: true, status: 200, data }) as AdminApiResult<T>
 const fail = (status: number, message: string, details?: unknown) =>

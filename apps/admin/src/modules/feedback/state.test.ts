@@ -21,7 +21,10 @@ const ITEM: AdminFeedbackItem = {
   createdAt: `2026-12-01T10:00:00.000Z`,
   doneAt: null,
   sender: { id: 3, name: `Maya Chen`, email: `maya@example.com` },
+  replyTo: `maya@example.com`,
+  replies: [],
 }
+const B: AdminFeedbackItem = { ...ITEM, id: `0195f0b4-3c1e-7a00-8000-0000000000b1` }
 
 const pageOf = (page: number, items: AdminFeedbackItem[], total: number) =>
   ({ items, status: `new`, page, pageSize: 25, total }) as AdminFeedbackListResponse
@@ -29,15 +32,20 @@ const pageOf = (page: number, items: AdminFeedbackItem[], total: number) =>
 /** A state over a fake API: `lists` answers each GET in turn, `write` each POST. */
 function build(
   lists: AdminFeedbackListResponse[],
-  write: () => AdminApiResult<unknown> = () => ok({ changed: true }),
+  write: () => AdminApiResult<unknown> | Promise<AdminApiResult<unknown>> = () =>
+    ok({ changed: true }),
 ) {
   const calls: string[] = []
+  /** Each POST's body. */
+  const bodies: { id: string; message: string }[] = []
   const toasts = createToastStore()
   const request = ((path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? `GET`} ${path}`)
-    return Promise.resolve(init?.method === `POST` ? write() : ok(lists.shift()))
+    if (init?.method !== `POST`) return Promise.resolve(ok(lists.shift()))
+    bodies.push(JSON.parse(String(init.body)))
+    return Promise.resolve(write())
   }) as AdminFetch
-  return { state: createFeedbackState(request, toasts), calls, toasts }
+  return { state: createFeedbackState(request, toasts), calls, bodies, toasts }
 }
 
 it(`reads the status and page asked for`, async () => {
@@ -85,6 +93,86 @@ it(`shows the last page when the one asked for is past it`, async () => {
   await state.load({ status: `new`, page: 3 })
   expect(calls.at(-1)).toBe(`GET /api/admin/feedback?status=new&page=2`)
   expect(state.list.value?.page).toBe(2)
+})
+
+it(`sends a reply, says so, closes the dialog and reads the page again to show it`, async () => {
+  const answered = { ...ITEM, replies: [] as AdminFeedbackItem[`replies`] }
+  const { state, calls, bodies, toasts } = build([pageOf(1, [ITEM], 1), pageOf(1, [answered], 1)])
+  await state.load({ status: `new`, page: 1 })
+  state.showReply(ITEM)
+  state.writeReply(`Fixed.`)
+
+  expect(await state.sendReply()).toBe(true)
+  expect(calls.slice(1)).toEqual([
+    `POST /api/admin/feedback/${A}/reply`,
+    `GET /api/admin/feedback?status=new&page=1`,
+  ])
+  expect(bodies).toEqual([{ id: expect.any(String), message: `Fixed.` }])
+  expect(state.replying.value).toBeNull()
+  expect(state.drafts.value[A]).toBe(``)
+  expect(state.list.value?.items[0]).toBe(answered)
+  expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Your reply is on its way.`])
+})
+
+it(`keeps each item's unsent reply while the dialog is closed`, () => {
+  const { state } = build([])
+  state.showReply(ITEM)
+  state.writeReply(`For A`)
+  state.showReply(null)
+  state.showReply(B)
+  state.writeReply(`For B`)
+  state.showReply(ITEM)
+  expect(state.drafts.value).toEqual({ [A]: `For A`, [B.id]: `For B` })
+})
+
+it(`sends the same text again with the same id after a failure, and another text with a new one`, async () => {
+  let answer: AdminApiResult<unknown> = fail(504, `No answer.`)
+  const { state, bodies } = build([pageOf(1, [ITEM], 1)], () => answer)
+  state.showReply(ITEM)
+  state.writeReply(`Fixed.`)
+  expect(await state.sendReply()).toBe(false)
+  expect(state.replyErrors.value).toEqual({ form: `No answer.` })
+  expect(state.replying.value).toBe(ITEM)
+  await state.sendReply()
+  state.writeReply(`Fixed now.`)
+  answer = ok({})
+  await state.sendReply()
+
+  expect(bodies.map((body) => body.message)).toEqual([`Fixed.`, `Fixed.`, `Fixed now.`])
+  expect(bodies[1].id).toBe(bodies[0].id)
+  expect(bodies[2].id).not.toBe(bodies[0].id)
+})
+
+it(`refuses an empty reply with no call, and shows the API's refusal of the text under it`, async () => {
+  const refused = { ...fail(400, `Too long.`) } as Extract<AdminApiResult<never>, { ok: false }>
+  refused.error.fields = { message: { code: `maxLength`, values: { rule: 2000 } } }
+  const { state, calls } = build([], () => refused)
+  state.showReply(ITEM)
+  state.writeReply(` \n`)
+  expect(await state.sendReply()).toBe(false)
+  expect(calls).toEqual([])
+  expect(state.replyErrors.value.message).toEqual(expect.any(String))
+
+  state.writeReply(`Hi`)
+  await state.sendReply()
+  expect(state.replyErrors.value.message).toContain(`2,000`)
+  expect(state.replyErrors.value.form).toBeUndefined()
+})
+
+it(`ignores a second send while one runs, and says above the list what a closed dialog cannot`, async () => {
+  const answer = Promise.withResolvers<AdminApiResult<unknown>>()
+  const { state, bodies } = build([], () => answer.promise)
+  state.showReply(ITEM)
+  state.writeReply(`Hi`)
+  const sending = state.sendReply()
+  expect(await state.sendReply()).toBe(false)
+  expect(bodies).toHaveLength(1)
+
+  state.showReply(null)
+  answer.resolve(fail(404, `This feedback does not exist.`))
+  expect(await sending).toBe(false)
+  expect(state.error.value).toBe(`This feedback does not exist.`)
+  expect(state.drafts.value[A]).toBe(`Hi`)
 })
 
 it(`reads the status and page from the address, and leaves the defaults out of it`, () => {
