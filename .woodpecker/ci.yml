@@ -2,10 +2,10 @@
 # `v<digit>*` (release.yml waits for it) and the nightly cron run on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
 # A push to main runs only `install`, `audit`, `check`, `secrets`, the images (but `image-backup`
-# and `image-db`) and `android`: its pull request already ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`,
-# `e2e-full`) are in ci-browser.yml, a workflow of its own that runs at the same time as this one,
-# in its own checkout with its own services, on every event here but a push to main
-# (https://github.com/spy4x/ringmaster-prototype/issues/297).
+# and `image-db`) and `android`: its pull request already ran the rest. The browser steps
+# (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`) are in ci-browser.yml, a workflow of its own
+# that runs at the same time as this one, in its own checkout with its own services, on every event
+# here but a push to main (https://github.com/spy4x/ringmaster-prototype/issues/297).
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
 # `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets
@@ -590,7 +590,8 @@ steps:
 
 services:
   # The registry that `image-base` pushes the base image to and the app image steps after it pull it
-  # from (see image-base). It starts only when those steps run (Woodpecker honours `when` on a service).
+  # from (see image-base). It starts only when those steps run (Woodpecker honours `when` on a
+  # service).
   # The image is pinned by version and by the digest of its multi-arch index, from `skopeo inspect`.
   registry:
     image: registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e
