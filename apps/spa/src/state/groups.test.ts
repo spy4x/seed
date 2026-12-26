@@ -60,9 +60,7 @@ function harness(
     read?: () => Promise<GroupPage>
     fetchDeleted?: () => Promise<{ groups: DeletedGroupItem[] }>
     rename?: (input: { groupId: string; name: string }) => Promise<{ group: GroupItem }>
-    updateDetails?: (
-      input: { groupId: string } & GroupDetails,
-    ) => Promise<{ group: GroupItem }>
+    updateDetails?: GroupsDependencies["updateDetails"]
     remove?: (input: { groupId: string }) => Promise<{ group: DeletedGroupItem }>
     restore?: (input: { groupId: string }) => Promise<{ group: GroupItem }>
     moveAll?: (
@@ -423,25 +421,110 @@ describe("groups store", () => {
     expect(created[0]?.timeZone).toBe("Europe/Berlin")
   })
 
-  it("sends a zone the person picked with the details, and the zone alone counts as a change", async () => {
-    const sent: unknown[] = []
-    const { store } = harness({
-      pages: [{ groups: [{ ...item("a", "1"), timeZone: "Europe/Berlin" }], nextCursor: null }],
-      updateDetails: (input) => {
+  // https://github.com/spy4x/seed/issues/2649
+  const initial = {
+    ...item("a", "1", "Home"),
+    description: "Flat",
+    color: "#15803d",
+    emoji: "🏠",
+    timeZone: "Europe/Berlin",
+  } as const
+  for (
+    const [field, local, remote] of [
+      ["name", "Work", "Trip"],
+      ["description", "House", "Office"],
+      ["color", "#1d4ed8", "#b91c1c"],
+      ["emoji", "🌱", "🍎"],
+      ["timeZone", "Asia/Tokyo", "Asia/Bangkok"],
+    ] as const
+  ) {
+    it(`follows a refreshed ${field} across further edits and saves only the other field`, async () => {
+      const other = field === "description" ? "name" : "description"
+      const sent: unknown[] = []
+      const latest = { ...initial, [field]: local, changeSequence: "3" }
+      const write = (input: unknown) => {
         sent.push(input)
-        return Promise.resolve({ group: { ...item("a", "2"), timeZone: "Asia/Tokyo" } })
-      },
+        return Promise.resolve({ group: { ...latest, [other]: "Typed" } })
+      }
+      const { store } = harness({
+        pages: [initial, { ...initial, [field]: remote, changeSequence: "2" }, latest]
+          .map((group) => ({ groups: [group], nextCursor: null })),
+        rename: write,
+        updateDetails: write,
+      })
+      await store.refresh()
+      store.edit("a", { ...store.draft("a"), [other]: "Typing" })
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(remote)
+      store.edit("a", { ...store.draft("a"), [other]: "Typed" })
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(local)
+      expect(await store.save("a")).toBe(true)
+      expect(sent).toEqual([{ groupId: "a", [other]: "Typed" }])
+    })
+
+    it(`keeps a local ${field} until reverted to the latest saved value`, async () => {
+      const { store } = harness({
+        pages: [initial[field], remote, initial[field]].map((value, index) => ({
+          groups: [{ ...initial, [field]: value, changeSequence: String(index + 1) }],
+          nextCursor: null,
+        })),
+      })
+      await store.refresh()
+      store.edit("a", { ...store.draft("a"), [field]: local })
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(local)
+      expect(store.unsaved("a")).toBe(true)
+      store.edit("a", { ...store.draft("a"), [field]: remote })
+      expect(store.unsaved("a")).toBe(false)
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(initial[field])
+      expect(store.zoneChangedElsewhere("a")).toBeNull()
+      expect(await store.save("a")).toBe(true)
+    })
+
+    it(`saves only ${field} from a stale page and preserves the other page's change`, async () => {
+      let group: GroupItem = initial
+      const sent: unknown[] = []
+      const write = ({ groupId, ...changes }: { groupId: string } & Partial<GroupItem>) => {
+        sent.push({ groupId, ...changes })
+        group = { ...group, ...changes }
+        return Promise.resolve({ group })
+      }
+      const page = () =>
+        harness({
+          pages: [{ groups: [group], nextCursor: null }],
+          rename: write,
+          updateDetails: write,
+        }).store
+      const first = page()
+      const second = page()
+      await first.refresh()
+      await second.refresh()
+      const other = field === "description" ? "color" : "description"
+      const change = { [other]: other === "color" ? "#1d4ed8" : "Edited" }
+      first.edit("a", { ...first.draft("a"), ...change })
+      second.edit("a", { ...second.draft("a"), [field]: local })
+      expect(await first.save("a")).toBe(true)
+      expect(await second.save("a")).toBe(true)
+      expect(group).toEqual({ ...initial, ...change, [field]: local })
+      expect(sent).toEqual([{ groupId: "a", ...change }, { groupId: "a", [field]: local }])
+      expect(second.draft("a")[field]).toBe(local)
+    })
+  }
+
+  it("follows a rename after a whitespace-only edit but allows typing the original name", async () => {
+    const { store } = harness({
+      pages: [initial, { ...initial, name: "Trip", changeSequence: "2" }]
+        .map((group) => ({ groups: [group], nextCursor: null })),
     })
     await store.refresh()
-    store.edit("a", { ...store.draft("a"), timeZone: "Asia/Tokyo" })
-    expect(store.unsaved("a")).toBe(true)
-
-    expect(await store.save("a")).toBe(true)
-
-    expect(sent).toEqual([
-      { groupId: "a", description: "", color: null, emoji: null, timeZone: "Asia/Tokyo" },
-    ])
-    expect(store.draft("a").timeZone).toBe("Asia/Tokyo")
+    store.edit("a", { ...store.draft("a"), name: "Home ", description: "Typed" })
+    expect(store.draft("a").name).toBe("Home ")
+    await store.refresh()
+    expect(store.draft("a").name).toBe("Trip")
+    store.edit("a", { ...store.draft("a"), name: "Home" })
+    expect(store.draft("a").name).toBe("Home")
   })
 
   it("lets an untouched zone follow someone else's change, and keeps a picked one with a note", async () => {
@@ -469,24 +552,26 @@ describe("groups store", () => {
     expect(store.zoneChangedElsewhere("a")).toBe("Asia/Tokyo")
   })
 
-  it("lets a zone picked and then put back to the saved one follow someone else's change", async () => {
-    const at = (zone: string, sequence: string) => ({
-      groups: [{ ...item("a", sequence), timeZone: zone }],
-      nextCursor: null,
-    })
+  it("sends explicit clears and retries only the refused details after a rename", async () => {
+    const sent: unknown[] = []
     const { store } = harness({
-      pages: [at("Europe/Berlin", "1"), at("Asia/Tokyo", "2"), at("Asia/Bangkok", "3")],
+      pages: [{ groups: [initial], nextCursor: null }],
+      rename(input) {
+        sent.push(input)
+        return Promise.resolve({ group: { ...initial, name: input.name } })
+      },
+      updateDetails(input) {
+        sent.push(input)
+        if (sent.length === 2) return Promise.reject(new TypeError("offline"))
+        return Promise.resolve({ group: { ...initial, ...input, name: "New" } })
+      },
     })
     await store.refresh()
-    store.edit("a", { ...store.draft("a"), name: "Typed" })
-    await store.refresh()
-    store.edit("a", { ...store.draft("a"), timeZone: "Europe/Lisbon" })
-    store.edit("a", { ...store.draft("a"), timeZone: "Asia/Tokyo" })
-
-    await store.refresh()
-
-    expect(store.draft("a").timeZone).toBe("Asia/Bangkok")
-    expect(store.zoneChangedElsewhere("a")).toBeNull()
+    store.edit("a", { ...store.draft("a"), name: "New", description: "", color: null, emoji: "" })
+    expect(await store.save("a")).toBe(false)
+    expect(await store.save("a")).toBe(true)
+    const clear = { groupId: "a", description: "", color: null, emoji: null }
+    expect(sent).toEqual([{ groupId: "a", name: "New" }, clear, clear])
   })
 
   it("keeps a zone that differs from the saved one when someone else changes it", async () => {
