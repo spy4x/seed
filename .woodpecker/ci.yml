@@ -1,8 +1,8 @@
 # Continuous integration: runs on every pull request, every push to main, every release tag
 # `v<digit>*` (release.yml waits for it) and the nightly cron run on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
-# A push to main runs only `install`, `audit`, `check`, `secrets`, the images and `android`: its
-# pull request already ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`,
+# A push to main runs only `install`, `audit`, `check`, `secrets`, the images (but `image-backup`
+# and `image-db`) and `android`: its pull request already ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`,
 # `e2e-full`) are in ci-browser.yml, a workflow of its own that runs at the same time as this one,
 # in its own checkout with its own services, on every event here but a push to main
 # (https://github.com/spy4x/ringmaster-prototype/issues/297).
@@ -38,7 +38,8 @@
 # stage they would hold back `check` for as long as they run.
 # `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
 # start from the base it pushes to the `registry` service, so they form the second stage. A release
-# tag runs none of the images: release.yml builds them.
+# tag runs none of the images: release.yml builds the ones it publishes, and publishes no backup
+# image.
 # In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
 # (.github/workflows/browser.yml, which reads the last two's `path` lists here). Tags, the nightly
 # run and every product built on Seed run them here, and `check` runs on a push to `main` too.
@@ -105,7 +106,18 @@ variables:
       evaluate: *not_on_github
     - event: cron
     - event: tag
-  # When the image steps and the `registry` service run: see image-node.
+  # When `image-backup` and `image-db` run. A pull request that changes these folders builds both
+  # images. No source file from outside them enters either, so a push to `main` need not build them
+  # again.
+  - &data_image_when
+    - event: pull_request
+      path: &data_image_paths
+        - infra/backup/**
+        - infra/postgres/**
+        - .woodpecker/ci.yml
+    - event: pull_request_metadata
+      path: *data_image_paths
+  # When the other image steps and the `registry` service run: see image-node.
   - &image_when
     - event: pull_request
       # What decides whether an image builds: the Dockerfiles, .dockerignore, the manifest, the
@@ -386,8 +398,8 @@ steps:
     # change that breaks a bundle or a Dockerfile fails here, not at the release. Kaniko builds
     # inside an ordinary container, with no Docker daemon, no volume and no secret, and pushes
     # nothing (`--no-push`), as in release.yml. These four are self-contained, so no base image has
-    # to be published first; the other Dockerfiles that a deploy builds are `image-base` and the
-    # steps after it. One step each: kaniko builds in its own root
+    # to be published first; the other Dockerfiles that a deploy builds are those of `image-base`
+    # and the steps after it. One step each: kaniko builds in its own root
     # filesystem, so two builds in one container would share it.
     # Base images come through Google's public Docker Hub mirror (`--registry-mirror`), because
     # anonymous pulls from Docker Hub hit its rate limit and failed all four steps (#923). The
@@ -488,6 +500,25 @@ steps:
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
 
+  image-backup:
+    # Builds the image of the service that backs up a product's database and files, pushing
+    # nothing, from the context Compose uses. See data_image_when.
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when: *data_image_when
+    commands:
+      - executor --context "$$PWD/infra/backup" --dockerfile infra/backup/Dockerfile --no-push
+        --registry-mirror mirror.gcr.io
+    depends_on: []
+
+  image-db:
+    # See image-backup. Builds the database image.
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when: *data_image_when
+    commands:
+      - executor --context "$$PWD/infra/postgres" --dockerfile infra/postgres/Dockerfile --no-push
+        --registry-mirror mirror.gcr.io
+    depends_on: []
+
   android:
     # Builds the Android app's debug APK with the commands from android:build (docs/android.md),
     # in the Android SDK image the doc's `docker run` line uses (JDK 21, build-tools 36). The image
@@ -558,8 +589,8 @@ steps:
     depends_on: [install]
 
 services:
-  # The registry that `image-base` pushes the base image to and the other image steps pull it from
-  # (see image-base). It starts only when those steps run (Woodpecker honours `when` on a service).
+  # The registry that `image-base` pushes the base image to and the app image steps after it pull it
+  # from (see image-base). It starts only when those steps run (Woodpecker honours `when` on a service).
   # The image is pinned by version and by the digest of its multi-arch index, from `skopeo inspect`.
   registry:
     image: registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e
