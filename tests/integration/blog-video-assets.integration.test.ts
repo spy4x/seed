@@ -284,6 +284,34 @@ Deno.test(`changes: a cancel lets the cut be approved, and each write leaves one
   })
 })
 
+Deno.test(`changes: the requested edit list is read with its cut and recording length, until it is cancelled or a new cut arrives`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await requestedChange(sql)
+    const find = (kind: PostVideoKind = VIDEO) =>
+      postVideoRows(sql).findRequestedEditList(postId, kind)
+    const ask = () => approval.requestChanges(postId, VIDEO, CHANGES, actor)
+    const found = {
+      cutVersion: 1,
+      recordingSeconds: REVIEW.recordingSeconds,
+      editList: CHANGED_LIST,
+    }
+    expect(await find()).toEqual(found)
+    expect(await find(SHORT)).toBeNull()
+
+    await approval.cancelChanges(postId, VIDEO, actor)
+    expect(await find()).toBeNull()
+
+    await ask()
+    await newCut(sql, postId, SHORT)
+    expect(await find()).toBeNull()
+
+    await ask()
+    expect(await find()).toEqual(found)
+    await newCut(sql, postId, VIDEO)
+    expect(await find()).toBeNull()
+  })
+})
+
 Deno.test(`changes: a request is refused for the body, no cut, no draft, another cut, then no review`, async () => {
   await withSchema(async (sql) => {
     const { postId, videoId, actor, approval } = await setup(sql)
