@@ -98,6 +98,16 @@ Deno.test("the demo seed's history fills the admin panel's screens", async (t) =
         expect(groups.paying).toBe(7)
         expect(groups.newPaying.current).toBe(1)
         expect(groups.cancelled.current).toBe(1)
+        // Its Retention table falls from week to week, in every row with a number.
+        const ended = groups.cohorts.map((row) => ({
+          ...row,
+          active: row.active.filter((count) => count !== null),
+        })).filter((row) => row.active.length > 0)
+        expect(ended.length).toBeGreaterThan(0)
+        expect(ended.filter((row) =>
+          row.groups < 6 || row.active.at(-1) === 0 ||
+          row.active.some((count, i) => count >= (row.active[i - 1] ?? row.groups))
+        )).toEqual([])
         // Every provider id is marked as fake.
         const ids = await sql<{ id: string }[]>`
         SELECT provider_subscription_id AS id FROM subscriptions
