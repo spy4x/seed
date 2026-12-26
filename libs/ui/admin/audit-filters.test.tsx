@@ -198,6 +198,20 @@ describe("the audit log's filter bar", () => {
     expect(calls).toEqual([[filtered({ person: "ada" })]])
   })
 
+  it("takes only the event or the operator away when its chip is removed", async () => {
+    const calls: unknown[][] = []
+    const filter = filtered({ event: signedUp, operator: 7, person: "ada" })
+    await mount(screen(calls, { filter }))
+    const removals = [...document.querySelectorAll("[data-filter-chip-remove]")]
+    expect(removals).toHaveLength(2)
+    for (const remove of removals) await press(remove)
+
+    expect(calls).toEqual([
+      [filtered({ operator: 7, person: "ada" })],
+      [filtered({ event: signedUp, person: "ada" })],
+    ])
+  })
+
   it("shows a range with one open end as a chip that can be removed", async () => {
     const calls: unknown[][] = []
     await mount(screen(calls, { filter: filtered({ from: "2026-10-01" }) }))
