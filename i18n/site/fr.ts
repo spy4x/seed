@@ -729,7 +729,7 @@ export default {
     "Un catalogue facultatif pour une boutique, géré dans le panneau d’administration : des articles avec photos, couleurs, tailles, guide des tailles et tailles épuisées, dans chaque langue où vous vendez, avec un lien de suivi court par article et par endroit où vous le partagez",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, liens canoniques et images Open Graph",
   "FeatureWebsite.fact8":
-    "Des statistiques facultatives sans cookies dans votre propre Umami, avec un événement à chaque appel à l’action et une page Statistiques dans le panneau d’administration : visites et clics de commande par source et par article",
+    "Des statistiques facultatives sans cookies dans votre propre Umami, avec un événement à chaque appel à l’action et une page Statistiques dans le panneau d’administration : visites et clics de commande par source et par article, ainsi que les étapes dans l’application, de la création de compte au forfait payant",
   "FeatureWebsite.code": "Lire le code du site web",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Testé là où ça compte",

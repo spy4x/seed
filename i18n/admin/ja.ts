@@ -1728,6 +1728,25 @@ export default {
   "AdminStats.notOrderedIntro": {
     "other": "{count}回以上閲覧され、注文クリックのないアイテムです。閲覧の多い順に表示します。",
   },
+  "AdminStats.activationTitle": "新規登録からアップグレードまで",
+  "AdminStats.activationIntro": "アプリで各ステップが起きた回数を、新規登録の回数と比べます。",
+  "AdminStats.activationStep": "ステップ",
+  "AdminStats.activationCount": "回数",
+  "AdminStats.activationShare": "新規登録に対する割合",
+  "AdminStats.activationSignedUp": "新規登録",
+  "AdminStats.activationFirstNote": "最初のメモを作成",
+  "AdminStats.activationInvited": "メンバーを招待",
+  "AdminStats.activationUpgraded": "グループをアップグレード",
+  "AdminStats.activationHint":
+    "期間内の回数であり、同じ人をステップごとに追跡したものではありません。以前に登録した人が後のステップに加わることがあるため、割合が100%を超える場合があります。グループのアップグレードは1回ごとに数えます。トラッキングをブロックしている人は数えません。",
+  "AdminStats.activationNone": "この期間にはまだ記録がありません。",
+  "AdminStats.activationOff":
+    "これらのステップを数えるには、アプリを専用のWebサイトとしてUmamiに追加してください。サーバーのenvファイルにまだない設定：{missing}。",
+  "AdminStats.activationSetup": "アプリのイベントの設定方法を読む",
+  "AdminStats.activationUnknownWebsite":
+    "UmamiにSPA_UMAMI_WEBSITE_IDのIDを持つWebサイトがありません。UmamiでアプリのWebサイト設定からIDをコピーし、サーバーのenvファイルに設定してデプロイしてください。",
+  "AdminStats.activationSameProblem": "上と同じ理由で、こちらにも数値がありません。",
+  "AdminStats.activationSample": "サンプルの数値です。デモでは利用者の操作を数えません。",
   "AdminDataExports.loading": "データのエクスポートを読み込み中",
   "AdminDataExports.empty": "データのエクスポートはありません。",
   "AdminDataExports.requested": "<when></when>にリクエスト",

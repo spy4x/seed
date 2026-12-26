@@ -1846,6 +1846,27 @@ export default {
     "other":
       "Artikel mit mindestens {count} Aufrufen und ohne Bestellklick, die meistgesehenen zuerst.",
   },
+  "AdminStats.activationTitle": "Von der Registrierung zum Upgrade",
+  "AdminStats.activationIntro":
+    "Wie oft jeder Schritt in der App passiert ist, verglichen mit den Registrierungen.",
+  "AdminStats.activationStep": "Schritt",
+  "AdminStats.activationCount": "Anzahl",
+  "AdminStats.activationShare": "Anteil an Registrierungen",
+  "AdminStats.activationSignedUp": "Registriert",
+  "AdminStats.activationFirstNote": "Erste Notiz geschrieben",
+  "AdminStats.activationInvited": "Mitglied eingeladen",
+  "AdminStats.activationUpgraded": "Gruppe auf bezahlten Tarif umgestellt",
+  "AdminStats.activationHint":
+    "Das sind Zählungen für den Zeitraum, nicht dieselben Personen von Schritt zu Schritt verfolgt. Wer sich früher registriert hat, kann bei einem späteren Schritt mitzählen, deshalb kann ein Anteil über 100 % liegen. Jedes Upgrade einer Gruppe zählt einmal. Wer Tracking blockiert, wird nicht gezählt.",
+  "AdminStats.activationNone": "In diesem Zeitraum wurde noch nichts gezählt.",
+  "AdminStats.activationOff":
+    "Um diese Schritte zu zählen, lege die App in Umami als eigene Website an. Diese Einstellungen fehlen noch in der env-Datei des Servers: {missing}.",
+  "AdminStats.activationSetup": "Anleitung zu den App-Events lesen",
+  "AdminStats.activationUnknownWebsite":
+    "Umami kennt keine Website mit der ID aus SPA_UMAMI_WEBSITE_ID. Kopiere die ID aus den Website-Einstellungen der App in Umami, trage sie in die env-Datei des Servers ein und deploye neu.",
+  "AdminStats.activationSameProblem":
+    "Auch hier gibt es keine Zahlen, aus demselben Grund wie oben.",
+  "AdminStats.activationSample": "Beispielzahlen. Die Demo zählt nicht, was Leute tun.",
   "AdminDataExports.loading": "Datenexporte werden geladen",
   "AdminDataExports.empty": "Keine Datenexporte.",
   "AdminDataExports.requested": "Angefordert <when></when>",
