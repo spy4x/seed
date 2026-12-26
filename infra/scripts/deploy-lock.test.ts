@@ -42,6 +42,7 @@ async function taskPermissions(home: string): Promise<string[]> {
 
 /** A clean git checkout to deploy, fake `ssh` and `rsync` that log their runs, and a home. */
 interface Sandbox {
+  server: string
   log: () => Promise<string[]>
   /** Lets the deploys started with `hold` finish their first step. */
   release: () => Promise<void>
@@ -52,6 +53,7 @@ interface Sandbox {
 }
 
 interface DeployOptions {
+  remote?: boolean
   hold?: boolean
   /** Variables over the deploy's own; `FAIL` is the exit code of every fake command. */
   env?: Record<string, string>
@@ -72,20 +74,53 @@ async function inSandbox(body: (sandbox: Sandbox) => Promise<void>): Promise<voi
     await Deno.mkdir(join(repo, "infra/envs"), { recursive: true })
     await Deno.mkdir(bin)
     await Deno.mkdir(home)
+    const server = join(dir, "server")
+    await Deno.mkdir(server)
+    await Deno.mkdir(join(dir, "other"))
     await Deno.writeTextFile(logFile, "")
     await Deno.writeTextFile(join(repo, "infra/envs/.env.example"), "ENV=dev\n")
-    await Deno.writeTextFile(
-      join(repo, "infra/envs/.env.prod"),
-      "ENV=prod\nSSH_TO_SERVER=deploy@home.example.net\nPATH_ON_SERVER=~/app\n" +
-        "PROXY_HTTPS_HOST_PORT=443\nPROXY_HTTP_HOST_PORT=80\n",
-    )
+    for (const [name, path] of [["prod", "~/app"], ["other", "Joe's app; touch unexpected"]]) {
+      await Deno.writeTextFile(
+        join(repo, "infra/envs/.env." + name),
+        `ENV=prod\nSSH_TO_SERVER=deploy@home.example.net\nPATH_ON_SERVER="${path}"\n` +
+          "PROXY_HTTPS_HOST_PORT=443\nPROXY_HTTP_HOST_PORT=80\n",
+      )
+    }
     // The loop ends by itself after 60 s, so a failed test leaves no process behind for long.
-    const fake = `#!/bin/sh
-echo "start $RUN \${0##*/}" >>"${logFile}"
+    await Deno.writeTextFile(
+      join(bin, "step"),
+      `#!/bin/sh
+echo "start $RUN $TOOL" >>"${logFile}"
+if [ -n "$LOSE" ]; then kill -KILL "$(cat holder)"; fi
 i=0
 while [ -n "$HOLD" ] && [ ! -e "${releaseFile}" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
-echo "end $RUN \${0##*/}" >>"${logFile}"
+echo "end $RUN $TOOL" >>"${logFile}"
 exit \${FAIL:-0}
+`,
+      { mode: 0o755 },
+    )
+    // Run the lock protocol and remote guards under real sh and flock. Replace only the payload.
+    const fake = `#!/bin/sh
+[ -z "$IN_FAKE" ] || exit 99
+export IN_FAKE=1 TOOL=\${0##*/}
+cd "${server}" || exit 1
+case "$TOOL" in
+  ssh)
+    for cmd do :; done
+    case "$cmd" in
+      *'flock -w '*)
+        [ -z "$NO_LOCK" ] || exit 127
+        if [ -n "$TIMEOUT" ]; then cmd=$(printf %s "$cmd" | sed 's/flock -w 1800/flock -w 0.05/g'); fi
+        echo "$$" > holder
+        exec sh -c "$cmd";;
+      *' && sh -c '*) exec sh -c "\${cmd%% && sh -c *} && step";;
+    esac;;
+  rsync)
+    for arg do
+      case "$arg" in --rsync-path=*) cmd=\${arg#*=}; exec sh -c "\${cmd%rsync}step";; esac
+    done;;
+esac
+exec step
 `
     for (const name of ["ssh", "rsync"]) {
       await Deno.writeTextFile(join(bin, name), fake, { mode: 0o755 })
@@ -106,22 +141,24 @@ exit \${FAIL:-0}
     const log = async () => (await Deno.readTextFile(logFile)).split("\n").filter(Boolean)
     try {
       await body({
+        server,
         log,
         release,
         dirty: () => Deno.writeTextFile(join(repo, "untracked"), ""),
-        deploy: (run, { hold, env, args = [] } = {}) => {
+        deploy: (run, { remote, hold, env, args = [] } = {}) => {
+          const client = remote ? join(dir, "other") : home
           const child = new Deno.Command(Deno.execPath(), {
             args: [
               "run",
               "--no-prompt",
               `--config=${join(ROOT, "deno.jsonc")}`,
-              ...permissions,
+              ...permissions.map((flag) => flag.replace(home, client)),
               join(ROOT, "infra/scripts/deploy.ts"),
               ...args,
             ],
             cwd: repo,
             env: {
-              HOME: home,
+              HOME: client,
               DENO_DIR: denoDir,
               PATH: `${bin}:${Deno.env.get("PATH")}`,
               RUN: run,
@@ -200,12 +237,92 @@ Deno.test("a second deploy of an app waits for the running one, then succeeds", 
   })
 })
 
-Deno.test("a deploy killed while it holds the lock does not block the next one", async () => {
+/** Observe real contention, failing early if the second client started writing or exited. */
+async function startRemote(sandbox: Sandbox): Promise<Running> {
+  const next = sandbox.deploy("next", { remote: true })
+  let exited = false
+  next.done.then(() => exited = true)
+  await waitFor(
+    "server contention",
+    async () =>
+      exited || next.output().includes("Waiting for the server") ||
+      (await sandbox.log()).length > 1,
+  )
+  expect(await sandbox.log()).toEqual(["start first rsync"])
+  expect(next.output()).toContain("Waiting for the server")
+  return next
+}
+
+Deno.test("deploys from separate homes wait on the server through cleanup", async () => {
+  await inSandbox(async (sandbox) => {
+    const first = await startHolding(sandbox)
+    const next = await startRemote(sandbox)
+    await sandbox.release()
+    expect([await first.done, await next.done]).toEqual([0, 0])
+    expect((await sandbox.log()).slice(15, 17)).toEqual(["end first ssh", "start next rsync"])
+  })
+})
+
+Deno.test("the server lock times out without starting a copy", async () => {
+  await inSandbox(async (sandbox) => {
+    const first = await startHolding(sandbox)
+    const next = sandbox.deploy("next", { remote: true, env: { TIMEOUT: "1" } })
+    expect(await next.done).toBe(1)
+    expect(next.output()).toContain("Waiting for the server")
+    expect(await sandbox.log()).toEqual(["start first rsync"])
+    await sandbox.release()
+    expect(await first.done).toBe(0)
+  })
+})
+
+Deno.test("a checkout dirtied during the server wait is refused before staging", async () => {
+  await inSandbox(async (sandbox) => {
+    const first = await startHolding(sandbox)
+    const next = await startRemote(sandbox)
+    await sandbox.dirty()
+    await sandbox.release()
+    expect([await first.done, await next.done]).toEqual([0, 1])
+    expect(next.output()).toContain("The working tree has uncommitted changes")
+    expect((await sandbox.log()).some((line) => line.includes("next"))).toBe(false)
+  })
+})
+
+Deno.test("another app runs independently with a literal shell path", async () => {
+  await inSandbox(async (sandbox) => {
+    const first = await startHolding(sandbox)
+    const other = sandbox.deploy("other", { remote: true, args: ["infra/envs/.env.other"] })
+    expect(await other.done, other.output()).toBe(0)
+    const lock = join(sandbox.server, "Joe's app; touch unexpected.deploy.lock")
+    expect((await Deno.stat(lock)).isFile).toBe(true)
+    await sandbox.release()
+    expect(await first.done).toBe(0)
+  })
+})
+
+Deno.test("a failed server lock stops before staging", async () => {
+  await inSandbox(async (sandbox) => {
+    const failed = sandbox.deploy("failed", { env: { NO_LOCK: "1" } })
+    expect(await failed.done).toBe(1)
+    expect(failed.output()).toContain("flock")
+    expect(await sandbox.log()).toEqual([])
+  })
+})
+
+Deno.test("losing the lock session stops after the active copy", async () => {
+  await inSandbox(async (sandbox) => {
+    const failed = sandbox.deploy("failed", { env: { LOSE: "1" } })
+    expect(await failed.done).toBe(1)
+    expect(await sandbox.log()).toEqual(["start failed rsync", "end failed rsync"])
+  })
+})
+
+Deno.test("a killed deploy frees the server after its surviving step ends", async () => {
   await inSandbox(async (sandbox) => {
     const first = await startHolding(sandbox)
     first.child.kill("SIGKILL")
     await first.child.status
-    const next = sandbox.deploy("next")
+    const next = await startRemote(sandbox)
+    await sandbox.release()
     let exited = false
     next.done.then(() => exited = true)
     await waitFor("the next deploy to end", () => exited)
@@ -230,6 +347,7 @@ Deno.test("a failed step ends the deploy with its exit code", async () => {
     const failed = sandbox.deploy("failed", { env: { FAIL: "7" } })
     expect(await failed.done, failed.output()).toBe(7)
     expect(await sandbox.log()).toEqual(["start failed rsync", "end failed rsync"])
+    expect(await sandbox.deploy("next", { remote: true }).done).toBe(0)
   })
 })
 
