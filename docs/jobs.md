@@ -11,7 +11,7 @@ the admin's Jobs module.
 The worker runs three outbox processors side by side, and each runs one row at a time. Image
 processing, about ten seconds a phone photo, has a lane of its own, and so has long work: a whole
 mailing list, a person's whole data, an import file, a nightly sweep. Every other job and every
-group change shares the main lane. So a batch of photos or a newsletter send never holds a sign-in
+group change shares the main lane. So a batch of photos or weekly digests never holds a sign-in
 code or a reset mail back. `SLOW_JOB_KINDS` and `BULK_JOB_KINDS` (`libs/server/jobs/registry.ts`)
 list the kinds of the first two, and `OUTBOX_LANES` (`libs/server/jobs/wiring.ts`) gives each kind
 to exactly one lane.
@@ -19,7 +19,7 @@ to exactly one lane.
 | Lane  | Kinds                                                                                  |
 | ----- | -------------------------------------------------------------------------------------- |
 | Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                          |
-| Bulk  | the newsletter send, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards and the outbox clean-up (`BULK_JOB_KINDS`) |
+| Bulk  | the newsletter send, weekly digest mail, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards and the outbox clean-up (`BULK_JOB_KINDS`) |
 | Main  | every other job, and every group change                                                |
 
 The bulk jobs run one at a time among themselves, so an import's read still comes before its
