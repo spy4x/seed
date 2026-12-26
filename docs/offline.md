@@ -112,11 +112,13 @@ from these steps.
    - delete `wipeSignedOut`, and the `flushOutbox` line of `reads`.
 6. In `apps/spa/src/state/notes.ts`, delete the `currentLayer` and `offlineNotes` imports, and
    export `createNotesStore(onlineNotes)`. Delete `offlineDependencies` and `readNotesOnDevice`.
-   The optional `readLocal` dependency and its `showLocal` call can go too. In
+   The optional `readLocal` dependency and its `showLocal` call can go too, and so can the
+   optional `readSent` dependency: pass `undefined` for it in the `sentVersion` calls. In
    `apps/spa/src/state/attachments.ts`, delete the `currentLayer` import, and drop
    `recordQueued` from `noteAttachmentsStore`'s kind.
 7. In `apps/spa/src/state/tags.ts`, delete the `currentLayer` and `offlineTags` imports, and export
-   `createTagsStore(onlineTags)`.
+   `createTagsStore(onlineTags)`. Its optional `readSent` dependency can go as the notes' one
+   does.
 8. In `apps/spa/src/views/AppShell.tsx`:
    - delete the `readNotesOnDevice` import, and make the search's `deviceNotes` answer `[]`;
    - delete `useSignOut` and the `watchUnsentChanges`, `reviewConflicts` and `UnsentSignOut`

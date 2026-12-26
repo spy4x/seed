@@ -133,17 +133,25 @@ Deno.test("a transfer queues the cancel for every subscription that has not ende
   })
 })
 
-/** A provider that records every cancel it is asked for, answering with `answers` in turn. */
+/**
+ * A provider that records every cancel it is asked for, answering a new key with `answers` in turn.
+ * A repeated key gets its first answer again, a 500 included, as Stripe does for at least 24 hours.
+ */
 function cancelProvider(answers: boolean[] = []) {
   const calls: CancelAtPeriodEndRequest[] = []
+  const stored = new Map<string, unknown>()
   const provider = {
     setCancelAtPeriodEnd(request: CancelAtPeriodEndRequest) {
       calls.push(request)
-      return Promise.resolve(
-        answers.shift() === false
-          ? { ok: false, error: { code: `provider_down`, message: `Try again later` } }
-          : { ok: true, value: { id: request.subscriptionId, cancelAtPeriodEnd: true } },
-      )
+      if (!stored.has(request.idempotencyKey)) {
+        stored.set(
+          request.idempotencyKey,
+          answers.shift() === false
+            ? { ok: false, error: { code: `provider_error`, message: `Try later`, status: 500 } }
+            : { ok: true, value: { id: request.subscriptionId, cancelAtPeriodEnd: true } },
+        )
+      }
+      return Promise.resolve(stored.get(request.idempotencyKey))
     },
   } as unknown as BillingProvider
   return { provider, calls }
@@ -172,7 +180,7 @@ async function handedOverGroup(sql: postgres.Sql): Promise<string> {
 Deno.test("the worker cancels the handed-over subscription at its period's end", async (t) => {
   await withSchema(async (sql) => {
     await t.step(
-      "a renewing handed-over subscription gets one cancel, keyed by the job",
+      "a renewing handed-over subscription gets one cancel, its key naming the job",
       async () => {
         const groupId = await handedOverGroup(sql)
         const { provider, calls } = cancelProvider()
@@ -184,7 +192,7 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
         expect(calls).toEqual([{
           subscriptionId: `sub_${groupId}`,
           cancelAtPeriodEnd: true,
-          idempotencyKey: `handover-cancel:${job.id}`,
+          idempotencyKey: expect.stringMatching(`^handover-cancel:${job.id}:`),
         }])
       },
     )
@@ -237,7 +245,8 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
       },
     )
 
-    await t.step("a failed call is retried with the same key until it succeeds", async () => {
+    // https://github.com/spy4x/seed/issues/2664: the same key got the first failure back each time.
+    await t.step("a failed call is retried with a new key each time and succeeds", async () => {
       const groupId = await handedOverGroup(sql)
       const { provider, calls } = cancelProvider([false])
       const { processor } = worker(sql, provider)
@@ -251,10 +260,7 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
 
       const [job] = await cancelJobs(sql, groupId)
       expect(job.processed).toBe(true)
-      expect(calls.map((call) => call.idempotencyKey)).toEqual([
-        `handover-cancel:${job.id}`,
-        `handover-cancel:${job.id}`,
-      ])
+      expect(new Set(calls.map((call) => call.idempotencyKey)).size).toBe(2)
     })
 
     await t.step("with billing off the job logs an error and ends", async () => {

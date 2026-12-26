@@ -7,6 +7,7 @@ import {
   type CancelRequest,
   type PaidPayment,
   type RefundRequest,
+  RefundStatus,
   type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
@@ -18,10 +19,14 @@ import {
 } from "@server/billing/duplicate-subscriptions.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
+import { AdminJobActionOutcome } from "@domain/identity"
+import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import type { JobHandler } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { insertUser, withSchema } from "./group-team.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 
 /**
@@ -111,14 +116,28 @@ function paymentOf(subscriptionId: string, refunded = false): PaidPayment {
 
 /**
  * A provider that records every cancel and refund. `payment` is what `readLastPayment` answers;
- * `fail` names the calls that answer with an error.
+ * `fail` names the calls that answer with an error; `failNext` those that do so once per entry, for
+ * a new key. A repeated idempotency key gets that key's first answer again, a 500 included, as
+ * Stripe answers a repeated POST for at least 24 hours.
  */
 function recordingProvider(
   options: {
     payment?: (subscriptionId: string) => PaidPayment | null
     fail?: ("cancel" | "read" | "refund")[]
+    failNext?: ("cancel" | "refund")[]
+    refundStatus?: RefundStatus
   } = {},
 ) {
+  const failNext = [...options.failNext ?? []]
+  const answers = new Map<string, unknown>()
+  const answer = (call: "cancel" | "refund", key: string, value: unknown) => {
+    if (!answers.has(key)) {
+      const failsOnce = failNext.includes(call)
+      if (failsOnce) failNext.splice(failNext.indexOf(call), 1)
+      answers.set(key, failsOnce || fails(call) ? failure : { ok: true, value })
+    }
+    return Promise.resolve(answers.get(key))
+  }
   const cancels: CancelRequest[] = []
   const refunds: RefundRequest[] = []
   const failure = {
@@ -129,7 +148,7 @@ function recordingProvider(
   const provider = {
     cancelNow(request: CancelRequest) {
       cancels.push(request)
-      return Promise.resolve(fails("cancel") ? failure : { ok: true, value: {} })
+      return answer("cancel", request.idempotencyKey, {})
     },
     readLastPayment(request: { subscriptionId: string }) {
       if (fails("read")) return Promise.resolve(failure)
@@ -138,9 +157,10 @@ function recordingProvider(
     },
     refundPayment(request: RefundRequest) {
       refunds.push(request)
-      return Promise.resolve(
-        fails("refund") ? failure : { ok: true, value: { id: `re_${request.paymentId}` } },
-      )
+      return answer("refund", request.idempotencyKey, {
+        id: `re_${request.paymentId}`,
+        status: options.refundStatus ?? RefundStatus.Succeeded,
+      })
     },
   } as unknown as BillingProvider
   return { provider, cancels, refunds }
@@ -373,10 +393,16 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
 
       // The duplicates of the earlier steps are queued too; this one's calls are counted alone.
       expect(cancels.filter((call) => call.subscriptionId === "worker_second")).toEqual([
-        { subscriptionId: "worker_second", idempotencyKey: `duplicate-cancel:${row.id}` },
+        {
+          subscriptionId: "worker_second",
+          idempotencyKey: expect.stringMatching(`^duplicate-cancel:${row.id}:`),
+        },
       ])
       expect(refunds.filter((call) => call.paymentId === "pi_worker_second")).toEqual([
-        { paymentId: "pi_worker_second", idempotencyKey: `duplicate-refund:${row.id}` },
+        {
+          paymentId: "pi_worker_second",
+          idempotencyKey: expect.stringMatching(`^duplicate-refund:${row.id}:`),
+        },
       ])
       const [done] = await duplicates(sql, "worker_second")
       expect(done.canceledAt).toBeInstanceOf(Date)
@@ -396,16 +422,32 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
       expect((await duplicates(sql, "trial_second"))[0]).toMatchObject({ refundId: null })
     })
 
-    await t.step("a duplicate whose payment is refunded already is only cancelled", async () => {
-      const { row } = await paidTwice(sql, billing, "refunded")
-      const { provider, cancels, refunds } = recordingProvider({
-        payment: (id) => paymentOf(id, true),
-      })
+    await t.step(
+      "a duplicate whose payment is refunded already is cancelled, and that refund recorded",
+      async () => {
+        const { row } = await paidTwice(sql, billing, "refunded")
+        const { provider, cancels } = recordingProvider({ payment: (id) => paymentOf(id, true) })
+
+        await runJob(sql, provider, row.id)
+
+        expect(cancels).toHaveLength(1)
+        expect((await duplicates(sql, "refunded_second"))[0]).toMatchObject({
+          refundId: "re_pi_refunded_second",
+          refundedAt: expect.any(Date),
+        })
+      },
+    )
+
+    await t.step("a refund still waiting for the bank is recorded as made", async () => {
+      const { row } = await paidTwice(sql, billing, "pending")
+      const { provider } = recordingProvider({ refundStatus: RefundStatus.Pending })
 
       await runJob(sql, provider, row.id)
 
-      expect(cancels).toHaveLength(1)
-      expect(refunds).toEqual([])
+      expect((await duplicates(sql, "pending_second"))[0]).toMatchObject({
+        refundId: "re_pi_pending_second",
+        refundedAt: expect.any(Date),
+      })
     })
 
     await t.step(
@@ -422,7 +464,10 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
 
         expect(up.cancels).toEqual([])
         expect(up.refunds).toEqual([
-          { paymentId: "pi_retry_second", idempotencyKey: `duplicate-refund:${row.id}` },
+          {
+            paymentId: "pi_retry_second",
+            idempotencyKey: expect.stringMatching(`^duplicate-refund:${row.id}:`),
+          },
         ])
 
         await runJob(sql, up.provider, row.id)
@@ -468,6 +513,132 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
         expect((await duplicates(sql, "deleted_second"))[0]).toMatchObject({
           groupId: null,
           refundId: "re_pi_deleted_second",
+        })
+      },
+    )
+  })
+})
+
+/** Lets the row's job run now, skipping the backoff, as its attempt number `attempt`. */
+async function dueAs(sql: postgres.Sql, rowId: string, attempt: number): Promise<void> {
+  await sql`
+    UPDATE outbox_events SET available_at = now(), attempt_count = ${attempt - 1}
+    WHERE event_kind = ${DUPLICATE_SUBSCRIPTION_JOB} AND aggregate_id = ${rowId}
+  `
+}
+
+/** The row's job, as the admin's Jobs page reads it: processed with an error code is failed. */
+async function jobOf(sql: postgres.Sql, rowId: string) {
+  const [job] = await sql<{ id: string; processed: boolean; lastErrorCode: string | null }[]>`
+    SELECT id, processed_at IS NOT NULL AS processed, last_error_code FROM outbox_events
+    WHERE event_kind = ${DUPLICATE_SUBSCRIPTION_JOB} AND aggregate_id = ${rowId}
+  `
+  return job
+}
+
+// https://github.com/spy4x/seed/issues/2664: a failed answer was replayed to every retry, and a
+// failed refund was recorded as made.
+Deno.test("a duplicate's failed cancel or refund is tried again, never recorded", async (t) => {
+  await withSchema(async (sql) => {
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const worker = (provider: BillingProvider, log = capturingLogger().log) =>
+      loggingProcessor(sql, NO_MAIL, log, JOBS_ON_TEST_PLANS, { provider })
+
+    await t.step("a cancel the provider answered with a 500 goes through next time", async () => {
+      const { row } = await paidTwice(sql, billing, "cancel500")
+      const { provider } = recordingProvider({ failNext: ["cancel"] })
+      const processor = worker(provider)
+
+      expect((await processor.drainOnce()).failed).toBe(1)
+      await dueAs(sql, row.id, 2)
+      expect((await processor.drainOnce()).failed).toBe(0)
+
+      expect((await duplicates(sql, "cancel500_second"))[0]).toMatchObject({
+        canceledAt: expect.any(Date),
+        refundId: "re_pi_cancel500_second",
+      })
+    })
+
+    await t.step("a refund the provider answered with a 500 goes through next time", async () => {
+      const { row } = await paidTwice(sql, billing, "refund500")
+      const { provider } = recordingProvider({ failNext: ["refund"] })
+      const processor = worker(provider)
+
+      expect((await processor.drainOnce()).failed).toBe(1)
+      await dueAs(sql, row.id, 2)
+      expect((await processor.drainOnce()).failed).toBe(0)
+
+      expect((await duplicates(sql, "refund500_second"))[0]).toMatchObject({
+        refundId: "re_pi_refund500_second",
+        refundedAt: expect.any(Date),
+      })
+    })
+
+    await t.step("an operator's retry of a failed job sends no key used before", async () => {
+      const { row } = await paidTwice(sql, billing, "operator")
+      const { provider, refunds } = recordingProvider({ failNext: ["refund", "refund"] })
+      const processor = worker(provider)
+      expect((await processor.drainOnce()).failed).toBe(1)
+      await dueAs(sql, row.id, JOB_RETRY.maxAttempts)
+      expect((await processor.drainOnce()).failed).toBe(1)
+      const { id } = await jobOf(sql, row.id)
+      const operatorId = await insertUser(sql)
+
+      const retried = await new AppDbBase({ sql }).begin((tx) =>
+        tx.adminJobs.retry(id, operatorId, null)
+      )
+
+      expect(retried).toBe(AdminJobActionOutcome.Done)
+      expect((await processor.drainOnce()).failed).toBe(0)
+      expect(new Set(refunds.map((call) => call.idempotencyKey)).size).toBe(3)
+      expect((await duplicates(sql, "operator_second"))[0].refundId).toBe("re_pi_operator_second")
+    })
+
+    await t.step(
+      "a refund that failed at the last attempt fails the job and tells the operator",
+      async () => {
+        const { row } = await paidTwice(sql, billing, "failed")
+        const { provider } = recordingProvider({ refundStatus: RefundStatus.Failed })
+        const { lines, log } = capturingLogger()
+        await dueAs(sql, row.id, JOB_RETRY.maxAttempts)
+
+        expect((await worker(provider, log).drainOnce()).failed).toBe(1)
+
+        expect((await duplicates(sql, "failed_second"))[0]).toMatchObject({
+          canceledAt: expect.any(Date),
+          refundId: null,
+          refundedAt: null,
+        })
+        expect(await jobOf(sql, row.id)).toMatchObject({
+          processed: true,
+          lastErrorCode: expect.any(String),
+        })
+        const errors = lines.filter((line) => line.level === "error").map((line) => line.msg)
+        expect(errors).toEqual([
+          expect.stringMatching(/re_pi_failed_second .*failed.*by hand in Stripe/),
+          expect.stringContaining(`abandoned`),
+        ])
+      },
+    )
+
+    await t.step(
+      "a failed refund whose payment then reads as refunded still throws, naming the refund",
+      async () => {
+        const { row } = await paidTwice(sql, billing, "stuck")
+        let refunded = false
+        const { provider } = recordingProvider({
+          payment: (id) => paymentOf(id, refunded),
+          refundStatus: RefundStatus.Failed,
+        })
+        const failure = /re_pi_stuck_second .*stuck_second failed, so no money went back/
+
+        await expect(runJob(sql, provider, row.id)).rejects.toThrow(failure)
+        refunded = true
+        await expect(runJob(sql, provider, row.id)).rejects.toThrow(failure)
+
+        expect((await duplicates(sql, "stuck_second"))[0]).toMatchObject({
+          refundId: null,
+          refundedAt: null,
         })
       },
     )

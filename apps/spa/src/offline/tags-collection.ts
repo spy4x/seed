@@ -132,6 +132,7 @@ export function offlineTags(
       return layer ? await ops.delete(layer, input) : await online.delete(input)
     },
     readLocal: (groupId) => ops.readLocal(current(), groupId),
+    readSent: (groupId, id) => ops.readSent(current(), groupId, id),
   }
 }
 

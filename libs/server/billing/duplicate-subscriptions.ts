@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import type { BillingProvider, Subscription } from "@spy4x/billing"
+import { type BillingProvider, RefundStatus, type Subscription } from "@spy4x/billing"
 import { currentRequestId, JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
@@ -47,11 +47,17 @@ interface DuplicateRow extends postgres.Row {
 
 /**
  * Cancels a recorded duplicate subscription at once, then refunds its newest payment in full. Each
- * step is stamped on the row when it succeeds, so a retry skips it, and each provider call carries
- * a key made from the row's id, so a call that went through before a crash is not made twice. A
- * failed call throws, so the outbox tries again with backoff. A duplicate with no payment yet, as
- * in a trial, or one already refunded, is only cancelled. A provider without these calls cannot
- * act: the job logs an error and ends, since a retry would fail the same way.
+ * step is stamped on the row when it succeeds, so a retry skips it. A failed call throws, so the
+ * outbox tries again with backoff. Each call carries a new key, because Stripe answers a repeated
+ * one with its first answer, an error included, for at least 24 hours. Never the attempt's number:
+ * an operator's retry counts from 0 again. Repeating a call that went through before a crash is
+ * safe: Stripe refuses a second cancel or full refund, and the adapter then reads the first back.
+ *
+ * A duplicate with no payment yet, as in a trial, is only cancelled. One already refunded still
+ * asks for the refund, which answers the one made, so its id is recorded, or that it failed. A
+ * failed refund records nothing, logs an error and throws: it can go through later, such as after
+ * a top-up of the Stripe balance. A provider without these calls cannot act: the job logs an error
+ * and ends, since a retry would fail the same way.
  */
 export function duplicateSubscriptionJob(
   { sql, provider, log }: {
@@ -77,7 +83,7 @@ export function duplicateSubscriptionJob(
     if (row.canceledAt === null) {
       const canceled = await provider.cancelNow({
         subscriptionId,
-        idempotencyKey: `duplicate-cancel:${row.id}`,
+        idempotencyKey: `duplicate-cancel:${row.id}:${uuidV7()}`,
       })
       if (!canceled.ok) {
         throw new Error(
@@ -99,16 +105,23 @@ export function duplicateSubscriptionJob(
       )
     }
     const payment = read.value
-    if (payment === null || payment.refunded) return
+    if (payment === null) return
     const refund = await provider.refundPayment({
       paymentId: payment.id,
-      idempotencyKey: `duplicate-refund:${row.id}`,
+      idempotencyKey: `duplicate-refund:${row.id}:${uuidV7()}`,
     })
     if (!refund.ok) {
       throw new Error(
         `refunding duplicate subscription ${subscriptionId} failed: ` +
           `${refund.error.code} ${refund.error.message}`,
       )
+    }
+    if (refund.value.status === RefundStatus.Failed) {
+      const failed = `refund ${refund.value.id} of duplicate subscription ${subscriptionId} ` +
+        `failed, so no money went back`
+      // The outbox logs the failed attempt without its message.
+      log(`error: ${failed}: if it keeps failing, refund payment ${payment.id} by hand in Stripe`)
+      throw new Error(failed)
     }
     await sql`
       UPDATE billing_duplicate_subscriptions

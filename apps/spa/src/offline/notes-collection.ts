@@ -200,6 +200,7 @@ export function offlineNotes(
       return result
     },
     readLocal: (groupId) => ops.readLocal(current(), groupId),
+    readSent: (groupId, id) => ops.readSent(current(), groupId, id),
   }
 }
 
