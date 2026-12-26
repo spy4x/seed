@@ -145,8 +145,10 @@ Two parts ship them, in the bundled and the external mode:
   `VLOGS_SHIP=false` leaves out). It picks them by the label Compose sets
   (`com.docker.compose.project`), which is exact: a project named `app` does not get the logs of
   a project named `app-staging`. It also counts the API's answers from its request log as
-  `api_requests_total`, one series per status class (`status="2xx"` to `"5xx"`); the alerts use
-  it. `tests/monitoring-alerts.test.ts` holds the pattern to the lines the API's logger writes.
+  `api_requests_total`, one series per HTTP status class (`status="2xx"` to `"5xx"`) and one
+  for unexpected WebSocket request failures (`status="socket_error"`). Successful socket calls
+  and expected errors such as edit conflicts do not increment the counter.
+  `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger writes.
 
 **Deno's metrics.** The API (`service_name="${PROJECT}-api"`) and the worker
 (`service_name="${PROJECT}-worker"`) send Deno's runtime metrics to vmagent's OTLP address,
@@ -268,7 +270,8 @@ docker run --rm --network victoria-metrics_logs alpine:3 wget -qO- \
 In the bundled mode this project's vmalert evaluates `infra/configs/alerts.yml` every minute; on a
 shared host the host's vmalert does ("Shared stack on the same host" above):
 
-- **ApiErrors** - the API answered 5 or more requests with a 5xx status within 5 minutes.
+- **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
+  responses and unexpected WebSocket request failures together.
 - **DataDiskSpaceLow** - the disk holding `.volumes` (Postgres' data too) has under 2 GiB free
   for 10 minutes. VictoriaMetrics reports this about its own storage and vmagent scrapes it, so no
   host exporter is needed.
