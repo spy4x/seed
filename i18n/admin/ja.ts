@@ -102,8 +102,6 @@ export default {
   "AdminAudit.from": "開始日（UTC）",
   "AdminAudit.to": "終了日（UTC、当日を含む）",
   "AdminAudit.ip": "IPアドレス（前方一致）",
-  "AdminAudit.filtering": "絞り込み中…",
-  "AdminAudit.apply": "フィルターを適用",
   "AdminAudit.clear": "フィルターをクリア",
   "AdminAudit.deletedAccount": "削除されたアカウント",
   "AdminAudit.detailGroup": "グループ{name}",

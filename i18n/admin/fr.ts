@@ -115,8 +115,6 @@ export default {
   "AdminAudit.from": "Du (date UTC)",
   "AdminAudit.to": "Au (date UTC, incluse)",
   "AdminAudit.ip": "L’adresse IP commence par",
-  "AdminAudit.filtering": "Filtrage…",
-  "AdminAudit.apply": "Appliquer les filtres",
   "AdminAudit.clear": "Effacer les filtres",
   "AdminAudit.deletedAccount": "Compte supprimé",
   "AdminAudit.detailGroup": "Groupe {name}",

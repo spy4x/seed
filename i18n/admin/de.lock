@@ -73,7 +73,6 @@ AdminAppCredentials.title	436f793662f0265a
 AdminAudit.about	4efca0d10c5feb8e
 AdminAudit.accountEvent	f19153cfeb0b5ed8
 AdminAudit.anyone	8d486bb2d3f85d1b
-AdminAudit.apply	d80ab19b7edb8272
 AdminAudit.byActor	0ed906715df801ad
 AdminAudit.caption	9dd251844c3a5ffb
 AdminAudit.clear	7179ea0035fca783
@@ -91,7 +90,6 @@ AdminAudit.event	4e1f49a9c8ae8a15
 AdminAudit.everyEvent	b7f2d4d2a0a4ece4
 AdminAudit.export	91f71c14c8d6cc64
 AdminAudit.filter	d58073e8fa528744
-AdminAudit.filtering	d72eaf34b45cdd1b
 AdminAudit.from	99b01c3d86c02a84
 AdminAudit.ip	f0ed010cad61b1a4
 AdminAudit.ipAddress	0302a467885abfdd

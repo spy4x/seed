@@ -128,8 +128,6 @@ export default {
   "AdminAudit.from": "من (تاريخ بتوقيت UTC)",
   "AdminAudit.to": "إلى (تاريخ بتوقيت UTC، ضمنًا)",
   "AdminAudit.ip": "عنوان IP يبدأ بـ",
-  "AdminAudit.filtering": "جارٍ التصفية…",
-  "AdminAudit.apply": "تطبيق التصفية",
   "AdminAudit.clear": "مسح عوامل التصفية",
   "AdminAudit.deletedAccount": "حساب محذوف",
   "AdminAudit.detailGroup": "المجموعة {name}",

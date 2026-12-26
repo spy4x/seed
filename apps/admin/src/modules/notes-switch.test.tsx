@@ -151,9 +151,16 @@ const leafTexts = (scope: Element) =>
     .map((element) => element.textContent ?? ``)
 const headers = () =>
   [...document.querySelectorAll(`[data-e2e=admin-groups-list] th`)].map((th) => th.textContent)
-const eventValues = () =>
-  [...document.querySelectorAll<HTMLOptionElement>(`[data-e2e=admin-audit-event] option`)]
-    .map((option) => option.value)
+/** Opens the audit filter's event menu and reads its choices. */
+async function eventLabels(): Promise<string[]> {
+  await act(() => {
+    document.querySelector(`[data-e2e=filter-event]`)!.dispatchEvent(
+      new window.MouseEvent(`click`, { bubbles: true }) as unknown as Event,
+    )
+  })
+  return [...document.querySelectorAll(`[role=menuitemradio]`)]
+    .map((option) => option.textContent?.trim() ?? ``)
+}
 
 describe(`the admin pages with the notes on, off and not known yet`, () => {
   it(`shows the dashboard's Notes card with the notes on or not known yet`, async () => {
@@ -188,16 +195,16 @@ describe(`the admin pages with the notes on, off and not known yet`, () => {
   it(`offers the note events in the audit filter with the notes on or not known yet`, async () => {
     for (const moduleIds of [ON, null]) {
       await open(auditModule, `/audit`, moduleIds)
-      expect(eventValues()).toContain(`activity:note.created`)
+      expect(await eventLabels()).toContain(`Group: Note added`)
       await act(() => render(null, root!))
     }
   })
 
   it(`offers the tag events but no note or file event in the audit filter with the notes off`, async () => {
     await open(auditModule, `/audit`, OFF)
-    expect(eventValues()).toContain(`activity:group.renamed`)
-    expect(eventValues()).toContain(`activity:tag.deleted`)
-    expect(eventValues().some((value) => /^activity:(note\.|operator\.file_)/.test(value)))
-      .toBe(false)
+    const labels = await eventLabels()
+    expect(labels).toContain(`Group: Group renamed`)
+    expect(labels).toContain(`Group: Tag deleted`)
+    expect(labels.filter((label) => /\b(notes?|files?)\b/i.test(label))).toEqual([])
   })
 })

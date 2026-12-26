@@ -98,8 +98,6 @@ export default {
   "AdminAudit.from": "开始日期（UTC）",
   "AdminAudit.to": "结束日期（UTC，含当天）",
   "AdminAudit.ip": "IP 地址开头为",
-  "AdminAudit.filtering": "正在筛选…",
-  "AdminAudit.apply": "应用筛选",
   "AdminAudit.clear": "清除筛选",
   "AdminAudit.deletedAccount": "已删除的账号",
   "AdminAudit.detailGroup": "群组{name}",
