@@ -587,6 +587,11 @@ export default {
   "AdminBlogChannels.add": "Ajouter un canal",
   "AdminBlogChannels.show": "Afficher",
   "AdminBlogChannels.chipArchived": "Archivés {count}",
+  "AdminBlogChannels.countActive": {
+    "one": "{count} canal actif",
+    "many": "{count} canaux actifs",
+    "other": "{count} canaux actifs",
+  },
   "AdminBlogChannels.utm": "utm {tag}",
   "AdminBlogChannels.allPosts": "tous les articles",
   "AdminBlogChannels.fromDate": "à partir du {date}",
