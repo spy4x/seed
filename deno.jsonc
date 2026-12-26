@@ -559,7 +559,7 @@
     "@spy4x/email": "jsr:@spy4x/email@1.160.0",
     "@spy4x/net": "jsr:@spy4x/net@1.160.0",
     "@spy4x/billing": "jsr:@spy4x/billing@1.160.0",
-    // preact-components 20.0.0 imports these as caret ranges (such as ^1.140.0), which resolve to this
+    // preact-components 20.0.0 imports these as caret ranges (such as ^1.159.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
     "@spy4x/time": "jsr:@spy4x/time@1.160.0",
