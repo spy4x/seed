@@ -110,7 +110,12 @@ function buildApp(
     emit: (event: UserSignedOutEvent) => emitted.push(event),
     now: () => new Date(stats.generatedAt),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
-    websiteStats: { setup: null, missing: [], itemPath: `/{slug}` },
+    websiteStats: {
+      setup: null,
+      missing: [],
+      itemPath: `/{slug}`,
+      app: { setup: null, missing: [] },
+    },
   }
   // The real registry, with the two modules that read data swapped for fakes of their services.
   const modules = ADMIN_API_MODULES.map((module) => {
@@ -131,8 +136,14 @@ function buildApp(
       case `stats`:
         return createAdminWebsiteStatsRoutes({
           limit: passThrough,
-          read:
-            () => (calls.push(["website-stats"]), Promise.resolve({ state: `off`, missing: [] })),
+          read: () => (
+            calls.push(["website-stats"]),
+              Promise.resolve({
+                state: `off`,
+                missing: [],
+                activation: { state: `off`, missing: [] },
+              })
+          ),
           readItem:
             () => (calls.push(["website-item-stats"]), Promise.resolve({ state: `failed` })),
         })

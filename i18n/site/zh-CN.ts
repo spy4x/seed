@@ -632,7 +632,7 @@ export default {
     "可选的商品目录，适合网店，在管理后台编辑：商品照片、颜色、尺码、尺码表和售罄尺码，覆盖你销售的每种语言，并为每个商品和每个分享渠道生成一个短追踪链接",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、规范链接和 Open Graph 图片",
   "FeatureWebsite.fact8":
-    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击",
+    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击，以及应用中从注册到升级的各个步骤",
   "FeatureWebsite.code": "阅读网站代码",
   "FeatureQuality.nav": "测试",
   "FeatureQuality.title": "该测的地方都测了",
