@@ -55,11 +55,13 @@ export function planCompose(
   envVars: Record<string, string>,
   args: string[],
   envFilePath: string,
+  allowMissing = false,
 ): ComposePlan {
   const runtime = appRuntime(envVars)
   // Production's `sourcemaps` service uploads the SPA's maps, so it stays off with the SPA.
   const spaServices = envVars["ENV"] === "prod" ? ["spa", "sourcemaps"] : ["spa"]
   const off = envVars["SPA"] === "false" ? spaServices : []
+  const check = args[0] === "check-migrations"
   const compose = [
     "compose",
     "-f",
@@ -72,6 +74,8 @@ export function planCompose(
       : []),
     ...(off.includes("spa") ? ["-f", "./infra/compose/compose.spa-off.yml"] : []),
     ...(off.includes("sourcemaps") ? ["-f", "./infra/compose/compose.spa-off-prod.yml"] : []),
+    ...(allowMissing ? ["-f", "./infra/compose/compose.rollback.yml"] : []),
+    ...(check ? ["-f", "./infra/compose/compose.check-migrations.yml"] : []),
     "--env-file",
     envFilePath,
   ]
@@ -81,7 +85,9 @@ export function planCompose(
     engine: containerProvider(envVars),
     ensureProxyNetwork: up,
     ...(up || args.includes("build") ? { buildBase: [...compose, "build", "deno-base"] } : {}),
-    command: [...compose, ...args],
+    command: check
+      ? [...compose, "run", "--no-deps", "--rm", "-e", "MIGRATION_CHECK_ONLY=1", "migrate"]
+      : [...compose, ...args],
     off,
     ...(ownsVolumes
       ? {
