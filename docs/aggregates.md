@@ -60,7 +60,8 @@ migrations on every start.
 
 **Naming a migration.**
 
-1. Take the newest file name in `libs/server/db/migrations/` on `main`.
+1. Take the newest file name in `libs/server/db/migrations/` on `main`. In a product, use the
+   product's `main` and count both Seed and product migrations together.
 2. Go one step past it: the same date with the next number, or the next date with `0001`. The date
    is a counter, not the calendar, so never use today's date.
 3. Name the file `YYYY_MM_DD_NNNN_words_in_snake_case.sql`. A statement that cannot run in a
@@ -73,8 +74,9 @@ a database with either one already applied can run the other and reach the same 
 
 `tests/migration-names.test.ts` compares your files with `origin/main`, so run
 `git fetch origin main` first. When another pull request merges a migration first, rename yours
-past it with the command the test prints. Never rename one on `main`: databases know it by its
-name.
+past it with all the commands the test prints, in order. The same rule applies when
+[taking Seed's changes](products.md#migrations). Never rename one on `main`: databases know it
+by its name.
 
 A development database that already ran the old name stops the next migration run with
 `MigrationRenamedError`, as long as the file's body is unchanged. Either recreate the database
