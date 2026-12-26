@@ -210,12 +210,15 @@ export function createCatalogState(
         if (result.status !== 404) patchItem(id, { errors: { form: result.error.message } })
         return
       }
-      const unsaved = open.item !== null && state.itemUnsaved()
+      // The draft and its version stay together, even while a save can still be refused.
+      const base = open.item && !sameCatalogItemDraft(open.value, catalogItemDraft(open.item))
+        ? open.item
+        : null
       patchItem(id, {
-        item: result.data.item,
+        item: base ? { ...base, photos: result.data.item.photos } : result.data.item,
         loading: false,
         notFound: false,
-        value: unsaved ? open.value : catalogItemDraft(result.data.item),
+        value: base ? open.value : catalogItemDraft(result.data.item),
         links: Object.fromEntries(
           (result.data.links ?? []).map((link) => [link.sourceId, link.url]),
         ),
@@ -404,19 +407,27 @@ export function createCatalogState(
     async setStatus(status: `published` | `hidden`, done: string): Promise<boolean> {
       const open = itemEditor.value
       if (!open.item || open.saving) return false
+      const editor = opened
       patchItem(open.id, { saving: true, errors: {} })
       const result = await request<{ item: CatalogItem }>(
         `${API}/items/${open.item.id}/status`,
         post({ version: open.item.version, status }),
       )
+      if (editor !== opened) {
+        if (result.ok) void state.load()
+        return false
+      }
       if (!result.ok) {
         patchItem(open.id, { saving: false, errors: refusalErrors(result) })
         return false
       }
+      const { value } = itemEditor.value
       patchItem(open.id, {
         saving: false,
         item: result.data.item,
-        value: catalogItemDraft(result.data.item),
+        value: sameCatalogItemDraft(value, catalogItemDraft(open.item))
+          ? catalogItemDraft(result.data.item)
+          : value,
       })
       void state.load()
       toast(done)
