@@ -470,10 +470,11 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the five `video:send` uses besides them (a post's
+- It opens only the four upload routes below, the five `video:send` uses besides them (a post's
   cuts by slug, a draft cut's title, description and chapters, the long video's review, a draft
-  cut's captions and the long video's six thumbnail candidates), only on the admin host. A
-  session cookie opens none of them, and the token opens no other admin route.
+  cut's captions and the long video's six thumbnail candidates) and the requested edit list, which
+  `video:cut` reads after the same slug lookup, only on the admin host. A session cookie opens none
+  of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
 - Creating, using (a finished upload), revoking and refusing a token each write an audit row on its
@@ -529,6 +530,10 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   `libs/domain/blog/videos.ts`.
   Only operator video details include `review`. It is `null` for a Short or a cut without a review.
   Upload-token summaries omit the field.
+- **The requested edit list.** `GET /posts/<post-id>/videos/video/edit-list` answers the change an
+  operator asked for ([below](#approval)) as `{ "cutVersion", "recordingSeconds", "editList" }`,
+  for `video:cut` ([video.md](video.md#changing-the-cut)). Nothing requested, and the Short, answer
+  404 `VIDEO_NOT_FOUND`.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
   `PUT /posts/<post-id>/videos/video/cut-captions` stores the cut's captions (`text/vtt`, at most
   1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`. The
@@ -587,7 +592,8 @@ them. `:kind` is `video` or `short`.
   `video:cut` finds those itself. The server adds the chapters, the Short's title and, when there
   are three, the title options from the cut's review, and stores the whole list as the video's
   `changesRequested`, in the shape of `edit-list.json` ([video.md](video.md#changing-the-cut)). It
-  answers `{ video }`; asking again replaces the request.
+  answers `{ video }`; asking again replaces the request. `video:cut` fetches it with an upload
+  token on the machine that has the recording.
   - A list `video:cut` would refuse answers 400 `INVALID_REQUEST` with the field: a range outside
     the recording, cuts out of order or overlapping, nothing left, or a Short that is not 30–55
     seconds after the cuts and the silences. The body is at most 4 MiB.
@@ -647,7 +653,8 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   are requested or discarded, Approve is disabled.
 - **An open request:** the status on both tabs says Changes requested, Approve is disabled with a
   link to the request, and Cancel request, behind a confirmation, turns Approve on again. The page
-  only records the request: `deno task video:cut` makes the new cut.
+  only records the request: `deno task video:cut` makes the new cut, fetching the request when
+  `SEED_UPLOAD_TOKEN` is set ([video.md](video.md#changing-the-cut)).
 - **Suggested titles,** under a draft's title field when the review has them: choosing one fills
   the field, and Save draft stores it.
 - **A draft:** its title, description, chapters and publish time, editable, with Save draft and the

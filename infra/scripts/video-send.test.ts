@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import {
   chaptersOf,
   firstTitle,
+  requestedEditList,
   type SendPorts,
   type SendSettings,
   sendSettings,
@@ -28,7 +29,7 @@ interface Upload {
  * The upload routes and the file store in memory, as `apps/api/routes/admin/blog-videos.ts` and
  * its service answer them, with every request the command makes recorded.
  */
-function fakeServer(options: { storeRefuses?: boolean } = {}) {
+function fakeServer(options: { storeRefuses?: boolean; requested?: unknown } = {}) {
   const videos = new Map<number, { size: number; status: number; cutVersion: number }>()
   const uploads = new Map<number, Upload>()
   const drafts: unknown[] = []
@@ -96,6 +97,9 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
           size: u.size,
         })),
       })
+    }
+    if (path === `/posts/${POST_ID}/videos/video/edit-list` && method === `GET`) {
+      return options.requested ? json(options.requested) : refuse(404, `VIDEO_NOT_FOUND`)
     }
     m = path.match(/^\/posts\/[^/]+\/videos\/(video|short)\/draft$/)
     if (m && method === `PUT`) {
@@ -495,6 +499,20 @@ describe(`video:send settings`, () => {
     expect(message).not.toContain(`personal-secret`)
   })
 
+  // fetch's own refusal of such a header value quotes the token.
+  it(`refuses a token that cannot be sent in a header, never showing it`, () => {
+    for (const token of [`tpu_first\nsecond`, `tpu_with space`, `tpu_with€sign`]) {
+      let message = ``
+      try {
+        sendSettings(env({ SEED_ADMIN_URL: ADMIN, SEED_UPLOAD_TOKEN: token }))
+      } catch (error) {
+        message = (error as Error).message
+      }
+      expect(message).toContain(`SEED_UPLOAD_TOKEN is not an upload token`)
+      expect(message).not.toContain(token.slice(4))
+    }
+  })
+
   it(`names SEED_ADMIN_URL when the address is missing or not http`, () => {
     expect(() => sendSettings(env({ SEED_UPLOAD_TOKEN: GOOD }))).toThrow(
       `SEED_ADMIN_URL is not set`,
@@ -521,6 +539,33 @@ describe(`video:send drafts`, () => {
       start: 150,
       title: `Two`,
     }])
+  })
+})
+
+describe(`reading the requested edit list`, () => {
+  const REQUESTED = { cutVersion: 1, recordingSeconds: 104, editList: { cuts: [] } }
+  const read = (fetch: typeof globalThis.fetch, slug = `weekly-1`, settings = SETTINGS) =>
+    requestedEditList(slug, settings, fetch)
+
+  it(`finds the post by its slug and answers the list the server holds`, async () => {
+    expect(await read(fakeServer({ requested: REQUESTED }).fetch)).toEqual(REQUESTED)
+  })
+
+  it(`answers null for a slug no post has, and for a cut with nothing requested`, async () => {
+    expect(await read(fakeServer({ requested: REQUESTED }).fetch, `no-such-post`)).toBeNull()
+    expect(await read(fakeServer().fetch)).toBeNull()
+  })
+
+  it(`names SEED_UPLOAD_TOKEN when the server refuses the token, never showing it`, async () => {
+    const token = `tpu_revoked-secret`
+    const error = await read(fakeServer().fetch, `weekly-1`, { ...SETTINGS, token }).catch((e) => e)
+    expect((error as Error).message).toContain(`SEED_UPLOAD_TOKEN was refused`)
+    expect((error as Error).message).not.toContain(token)
+  })
+
+  it(`stops on a 404 without a reason, as from a wrong host`, async () => {
+    const wrongHost = () => Promise.resolve(new Response(`not here`, { status: 404 }))
+    await expect(read(wrongHost as typeof fetch)).rejects.toThrow(`check that SEED_ADMIN_URL`)
   })
 })
 
