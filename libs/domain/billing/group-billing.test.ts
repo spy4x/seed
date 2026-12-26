@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   assertRoomFor,
+  BillingStatus,
   FREE_PLAN_ID,
   NO_REFUSALS,
   noteCapRefusalOf,
@@ -26,6 +27,67 @@ function plansWithFree(limits: Plan["entitlements"]["limits"]): Plan[] {
 
 /** A catalog whose free plan allows nothing: no note, no file, no member but the owner. */
 const NOTHING = plansWithFree(testLimits(0, { maxMembers: 1 }))
+
+describe("handover trial days in group billing", () => {
+  const now = new Date("2026-10-02T10:00Z")
+  const plans = [TEST_FREE_PLAN, { ...TEST_PRO_PLAN, id: "team" }]
+  const ending = {
+    groupId: "019bb3fb-957c-7000-8000-000000000000",
+    providerSubscriptionId: "sub_1",
+    planId: "team",
+    status: BillingStatus.Active,
+    currentPeriodEnd: new Date("2026-10-15T10:01Z"),
+    cancelAtPeriodEnd: true,
+    pastDueSince: null,
+    trialEnd: null,
+    quantity: 1,
+    everActive: true,
+    period: null,
+  }
+  const pastDue = {
+    ...ending,
+    status: BillingStatus.PastDue,
+    pastDueSince: new Date("2026-10-01T10:00Z"),
+  }
+  const owner = GroupRole.OWNER
+  for (
+    const [name, subscription, customer, days] of [
+      ["rounds up remaining time on a custom plan", ending, false, 14],
+      ["limits past due time to grace", pastDue, false, 2],
+      ["gives zero after grace", { ...pastDue, pastDueSince: new Date("2026-09-28") }, false, 0],
+      ["gives zero at period end", { ...ending, currentPeriodEnd: now }, false, 0],
+      ["gives zero without a subscription", null, false, 0],
+      ["gives zero with a current customer", ending, true, 0],
+    ] as const
+  ) {
+    it(name, () => {
+      const view = toGroupBilling(subscription, owner, true, customer, now, 3, 1, true, plans)
+      expect(view).toMatchObject({ handoverTrialDays: days })
+      expect(readGroupBilling(JSON.parse(JSON.stringify(view)))).toEqual(view)
+    })
+  }
+
+  for (
+    const [name, role, enabled, handedOver] of [
+      ["with billing disabled", owner, false, true],
+      ["for a nonmanager", GroupRole.EDITOR, true, true],
+      ["without a handover", owner, true, false],
+    ] as const
+  ) {
+    it(`omits days ${name}`, () => {
+      const view = toGroupBilling(ending, role, enabled, false, now, 3, 1, handedOver, plans)
+      expect("handoverTrialDays" in view).toBe(false)
+      expect(readGroupBilling(JSON.parse(JSON.stringify(view)))).toEqual(view)
+    })
+  }
+
+  it("rejects malformed days", () => {
+    const view = toGroupBilling(null, owner, true, false, now, 3, 1, true)
+    for (const handoverTrialDays of [null, -1, 1.5, "10", Number.MAX_SAFE_INTEGER + 1]) {
+      expect(readGroupBilling({ ...view, handoverTrialDays })).toBeNull()
+    }
+  })
+})
 
 describe("the actions a plan refuses", () => {
   it("are those whose cap is 0 on the group's plan, and only with billing on", () => {
