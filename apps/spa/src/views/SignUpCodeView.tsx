@@ -105,7 +105,10 @@ export function SignUpCodeView() {
       // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in, as
       // everyone does onto an app's approval, which is no page of this app's.
       if (guest && !isApprovalPath(next)) navigate(next ?? GUEST_PATHS.keep, { replace: true })
-      else location.href = afterSignUp(next, signUpMode.value === `invite`)
+      else {
+        const joined = signUpMode.value === `invite` || answer.invitationAccepted === true
+        location.href = afterSignUp(next, joined)
+      }
       return
     }
     if ("guestTaken" in answer) {
