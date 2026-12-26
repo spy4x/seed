@@ -181,10 +181,7 @@ export interface GroupAccess {
   role: GroupRole
 }
 
-/**
- * The details of a group, as an edit sets them all at once. The zone is optional on the wire: a
- * client that does not send it keeps the group's zone as it is.
- */
+/** Creation fills in every detail except the optional zone. Edits send only changed fields. */
 export interface GroupDetails {
   description: string
   color: GroupColor | null
@@ -306,12 +303,12 @@ export interface GroupRepository {
     requestId?: string,
   ): Promise<GroupSummary | null>
   /**
-   * Sets the group's description, colour, emoji and zone, and announces the change. `null` when
+   * Sets only the supplied details and announces the change. `null` when
    * the actor may not edit them or the group is missing or deleted.
    */
   updateDetails(
     groupId: string,
-    details: GroupDetails,
+    details: Partial<GroupDetails>,
     actorId: number,
     requestId?: string,
   ): Promise<GroupSummary | null>

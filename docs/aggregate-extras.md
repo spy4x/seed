@@ -20,7 +20,8 @@ command, `group.updateDetails`.
    Add a `CHECK` for a limit the database can hold. Mirror it in `libs/server/db/schema.sql`.
 2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/group.ts`. Write
    one parser per field that throws `GroupError` with `INVALID_REQUEST`. Settings that change
-   together share one command, so one request is one audit row.
+   together share one command. Send at least one field and leave out any you want to preserve.
+   A time zone change gets a separate audit row, even when other details change too.
 3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write is
    `updateGroupDetails` in `libs/server/groups/group-lifecycle.ts`. It locks the member's row and
    checks the role. In the same transaction it calls `auditGroupEvent()` and
