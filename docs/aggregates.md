@@ -49,14 +49,23 @@ tests and type checks run from the root (`deno task check`). Add it to the `COPY
 
 ### 2. Database: `libs/server/db/`
 
-| File                                   | What it holds                                                    |
-| -------------------------------------- | ---------------------------------------------------------------- |
-| `migrations/2026_10_02_0001_notes.sql` | The `notes` table                                                |
-| `schema.sql`                           | The same table appended, so the snapshot matches the migrations |
+Copy `CREATE TABLE notes` and its indexes from `schema.sql` into a new file in `migrations/`.
+Adapt them for the new aggregate and append the same table and indexes to `schema.sql`.
 
 The table has `group_id`, the fields and `version`. It also has `change_sequence` (the group's
 sequence at the row's last write), the author, the last editor and `deleted_at`. Compose applies
 migrations on every start.
+
+Keep `created_by_user_id` and `updated_by_user_id` nullable with `ON DELETE SET NULL`. When a
+person deletes their account, rows in surviving groups keep their content and lose only the
+references to that person. Extend the notes queries in two files:
+
+- In `libs/server/auth/account-deletion.ts`, include the table in `lockOwnedAndAuthoredGroups`
+  and both the group lookup and row update in `stampAuthoredRows`. Clear the matching author
+  fields and set `change_sequence` to the group's new sequence so devices pull the changes.
+- In `libs/server/auth/guests.ts`, extend `moveGuestGroups` to reassign both author fields where
+  they match the guest and stamp those rows with the move's sequence. Check for rows in
+  `dueToCleanUp` so early cleanup skips guests whose only data is in this table.
 
 **Naming a migration.**
 
