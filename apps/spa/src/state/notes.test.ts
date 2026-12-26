@@ -6,6 +6,7 @@ import {
   NOTE_MESSAGES,
   type NoteItem,
   type NotePage,
+  type NotesDependencies,
   restoreWhileReachable,
 } from "./notes.ts"
 import { languages } from "../i18n.ts"
@@ -43,7 +44,7 @@ function notFound() {
 function harness(overrides: {
   pages?: NotePage[]
   update?: () => Promise<{ note: NoteItem }>
-  delete?: () => Promise<unknown>
+  delete?: () => ReturnType<NotesDependencies["delete"]>
   get?: () => Promise<{ note: NoteItem }>
   locate?: (id: string) => Promise<{ groupId: string }>
   create?: () => Promise<{ note: NoteItem }>
@@ -1223,7 +1224,7 @@ describe("notes store", () => {
     })
 
     it("drops a delete answered after another group opened, and offers no undo", async () => {
-      const answer = deferred<unknown>()
+      const answer = deferred<Awaited<ReturnType<NotesDependencies["delete"]>>>()
       const { store } = harness({
         pages: [{ notes: [item("a")], nextCursor: null }, { notes: [item("a")], nextCursor: null }],
         delete: () => answer.promise,
@@ -1241,7 +1242,7 @@ describe("notes store", () => {
     })
 
     it("neither shows an error nor rereads for a delete refused after another group opened", async () => {
-      const answer = deferred<unknown>()
+      const answer = deferred<Awaited<ReturnType<NotesDependencies["delete"]>>>()
       const { store, reads } = harness({
         pages: [{ notes: [item("a")], nextCursor: null }, empty],
         delete: () => answer.promise,

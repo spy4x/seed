@@ -1,6 +1,11 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { NoteItem, NotePage, NotesDependencies } from "../state/notes.ts"
+import {
+  createNotesStore,
+  type NoteItem,
+  type NotePage,
+  type NotesDependencies,
+} from "../state/notes.ts"
 import type { CallPort } from "@spy4x/realtime/calls"
 import { createCollections } from "@spy4x/realtime/collections"
 import { RealtimeRequestError } from "@spy4x/realtime"
@@ -325,6 +330,31 @@ describe("offline notes moves", () => {
     expect(restored.version).toBe(3)
     expect((await layer.cache.read(groupId)).map((n) => n.id)).toEqual(["a"])
     expect(await layer.notes.store.readOutbox()).toEqual([])
+  })
+
+  it("Undo queues the latest text and tags of a note deleted before its first send", async () => {
+    const { online, net, state } = network([[]])
+    const layer = layerWith({ socket: false }, net)
+    const deps = offlineNotes(online, () => layer)
+    const store = createNotesStore(deps)
+    const id = "mine"
+    const payload = { groupId, title: "Latest", body: "Only copy", tagIds: ["a", "b"] }
+    const { note } = await deps.create({ groupId, id, title: "First", body: "", tagIds: [] })
+    await store.open(groupId, null)
+    state.up = false
+    await deps.update({ id, version: note.version, ...payload })
+    expect(await store.remove(note)).toBe(true)
+    expect(layer.entries.value).toEqual([])
+    expect(store.notes.value).toEqual([])
+
+    expect(await store.restore(id)).toBe(false)
+    expect(layer.entries.value).toEqual([])
+    expect(await store.undoDelete()).toBe(true)
+    expect(await store.undoDelete()).toBe(false)
+    expect(store.notes.value).toEqual([expect.objectContaining({ id, ...payload })])
+    expect(layer.entries.value).toEqual([
+      expect.objectContaining({ kind: "create", entityId: id, payload }),
+    ])
   })
 
   it("undoes a delete that is still waiting on the device without asking the server", async () => {

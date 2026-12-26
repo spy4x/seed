@@ -29,6 +29,7 @@ export interface NoteItem {
 export interface UndoOffer {
   id: string
   title: string
+  unsent?: Draft
   /** When the offer ends, in milliseconds since the epoch. */
   until: number
 }
@@ -69,7 +70,7 @@ export interface NotesDependencies {
       version: number
     },
   ): Promise<{ note: NoteItem }>
-  delete(input: { groupId: string; id: string; version: number }): Promise<unknown>
+  delete(input: { groupId: string; id: string; version: number }): Promise<{ unsent?: Draft }>
   /** Brings a deleted note back. Needs the server: it is never queued. */
   restore(input: { groupId: string; id: string }): Promise<{ note: NoteItem }>
   /** Moves the notes to another group, all or none. Needs the server: it is never queued. */
@@ -523,11 +524,11 @@ export function createNotesStore(dependencies: NotesDependencies) {
         dependencies.readSent?.(forGroup, note.id),
         (row) => base !== undefined && sameContent(row, base),
       )
-      await dependencies.delete({ groupId: forGroup, id: note.id, version })
+      const { unsent } = await dependencies.delete({ groupId: forGroup, id: note.id, version })
       if (mine !== session) return false
       notes.value = notes.value.filter((existing) => existing.id !== note.id)
       if (editing.value?.id === note.id) editing.value = null
-      undo.value = { id: note.id, title, until: Date.now() + UNDO_MS }
+      undo.value = { id: note.id, title, unsent, until: Date.now() + UNDO_MS }
       restoreError.value = NO_ERRORS
       return true
     } catch (cause) {
@@ -550,16 +551,17 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   /**
    * Brings a deleted note back. Resolves `true` once restored, `false` when it was refused or
-   * failed (the reason is in `restoreError`). It needs the server and is never queued: a restore
-   * made offline would be a write the person cannot see settle.
+   * failed (the reason is in `restoreError`). Only Undo can put back a dropped create.
    */
-  async function restore(id: string): Promise<boolean> {
+  async function restore(id: string, unsent?: Draft): Promise<boolean> {
     const forGroup = groupId.value
     if (!forGroup || restoring.value) return false
     restoring.value = id
     restoreError.value = NO_ERRORS
     try {
-      const { note } = await dependencies.restore({ groupId: forGroup, id })
+      const { note } = unsent
+        ? await dependencies.create({ groupId: forGroup, id, ...unsent })
+        : await dependencies.restore({ groupId: forGroup, id })
       deletedNotes.value = deletedNotes.value.filter((existing) => existing.id !== id)
       if (undo.value?.id === id) undo.value = null
       if (groupId.value === forGroup) {
@@ -594,7 +596,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     if (!offer) return false
     undo.value = null
     const forGroup = groupId.value
-    const restored = await restore(offer.id)
+    const restored = await restore(offer.id, offer.unsent)
     // A person who switched group, or left the list, is somewhere else: focus must not follow.
     if (listShown.value && groupId.value === forGroup) {
       undoOutcome.value = { id: offer.id, restored }

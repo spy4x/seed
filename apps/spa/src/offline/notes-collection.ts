@@ -175,7 +175,11 @@ export function offlineNotes(
     },
     async delete(input) {
       const layer = current()
-      return layer ? await ops.delete(layer, input) : await online.delete(input)
+      if (!layer) return await online.delete(input)
+      const dropped = await ops.delete(layer, input)
+      if (!dropped || dropped.groupId !== input.groupId) return {}
+      const { title, body, tagIds = [] } = dropped
+      return { unsent: { title, body, tagIds } }
     },
     async restore(input) {
       const layer = current()
