@@ -28,8 +28,10 @@ import {
   type PostVideoSend,
   PostVideoSendStatus,
   PostVideoStatus,
+  type PostVideoThumbnailCandidate,
 } from "@domain/blog"
 import { AdminBlogVideoAssets } from "./blog-video-assets.tsx"
+import { clock, VideoTranscript } from "./blog-video-transcript.tsx"
 import { ADMIN_BLOG_PATHS } from "./blog-list.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
@@ -57,7 +59,12 @@ export interface AdminBlogVideoForm {
 export type AdminBlogVideoErrors = Record<string, string>
 
 /** The action on its way. */
-export type AdminBlogVideoAction = `save` | `approve` | `withdraw` | PostVideoAsset
+export type AdminBlogVideoAction =
+  | `save`
+  | `approve`
+  | `withdraw`
+  | PostVideoAsset
+  | PostVideoThumbnailCandidate
 
 /** The video page of post `postId`, on `kind`'s tab: the Short's tab is kept in the address. */
 export const ADMIN_BLOG_VIDEO_PATH = (postId: string, kind = PostVideoKind.VIDEO): string =>
@@ -83,6 +90,7 @@ export interface AdminBlogVideoScreenProps {
   /** The server's reason for each asset's last refused upload. */
   assetErrors: Partial<Record<PostVideoAsset, string>>
   onUpload: (asset: PostVideoAsset, file: File) => void
+  onChoose: (name: PostVideoThumbnailCandidate) => void
   /** Why the last confirmed withdraw was refused, shown in its dialog. */
   withdrawError: string | null
   onChange: (form: AdminBlogVideoForm) => void
@@ -92,6 +100,8 @@ export interface AdminBlogVideoScreenProps {
   onWithdrawClose: () => void
   /** The address of the cut's file of `kind`, which the player loads. */
   fileUrl: (kind: PostVideoKind) => string
+  /** The address of the image of a thumbnail candidate of the post's cut of `kind`. */
+  candidateUrl: (kind: PostVideoKind, name: PostVideoThumbnailCandidate) => string
   /** Whether any channel kind takes `kind`'s cut. Defaults to {@link BLOG_VIDEO_CHANNEL_KINDS}. */
   takesVideo?: boolean
   navigate?: Navigate
@@ -126,15 +136,6 @@ function fieldIds(form: AdminBlogVideoForm): [string, string][] {
   ]
 }
 
-/** `0:00`, `1:15`, `1:02:03`: a chapter's start the way video players show it. */
-function clock(seconds: number): string {
-  const two = (value: number) => String(value).padStart(2, `0`)
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  const rest = seconds % 60
-  return hours ? `${hours}:${two(minutes)}:${two(rest)}` : `${minutes}:${two(rest)}`
-}
-
 /**
  * One post's video and Short: a tab each, kept in the address. A draft cut's title, description,
  * chapters and publish time are edited here, and Approve and schedule, the page's one primary
@@ -157,13 +158,13 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
   }, [approved])
 
   // A finished action moves focus to what changed; a refused one leaves it to the messages. An
-  // upload leaves it on its button.
+  // upload or a thumbnail choice leaves it on its button.
   const was = useRef(pending)
   useEffect(() => {
     const before = was.current
     was.current = pending
     if (before === null || pending !== null || Object.keys(props.errors).length) return
-    if (before === `captions` || before === `thumbnail`) return
+    if (before === `captions` || before === `thumbnail` || before.startsWith(`thumb-`)) return
     const target = before === `withdraw` ? `#blog-video-title` : `#blog-video-status`
     if (before !== `withdraw` || !props.withdrawError) {
       page.current?.querySelector<HTMLElement>(target)?.focus()
@@ -304,6 +305,7 @@ function KindPanel(
           t.t(kind === PostVideoKind.VIDEO ? `AdminBlogVideo.video` : `AdminBlogVideo.short`)
         }, ${t.t(`AdminBlogVideo.cut`, { number: video.cutVersion })}`}
         portrait={kind === PostVideoKind.SHORT}
+        review={video.review}
       />
       <div
         id="blog-video-status"
@@ -336,6 +338,8 @@ function KindPanel(
         errors={props.assetErrors}
         pending={props.pending}
         onUpload={props.onUpload}
+        candidateUrl={(name) => props.candidateUrl(kind, name)}
+        onChoose={props.onChoose}
       />
       {props.form ? <DraftForm {...props} form={props.form} /> : <ReadOnly video={video} />}
       <Sends
@@ -347,33 +351,49 @@ function KindPanel(
 }
 
 /**
- * The cut's player, which the operator watches before approving it. A file that cannot be played
- * (the file store is off, or it lost the file) is replaced by a message. A new cut has a new `key`,
- * so it starts with a player again.
+ * The cut's player, which the operator watches before approving it, with the long video's
+ * transcript under it. A file that cannot be played (the file store is off, or it lost the file) is
+ * replaced by a message. A new cut has a new `key`, so it starts with a player again.
  */
 function CutPlayer(
-  { src, label, portrait }: { src: string; label: string; portrait: boolean },
+  { src, label, portrait, review }: {
+    src: string
+    label: string
+    portrait: boolean
+    review: PostVideoDetail[`review`]
+  },
 ): JSX.Element {
   const t = useAdminText()
   const [failed, setFailed] = useState(false)
-  if (failed) {
-    return (
-      <ErrorState
-        message={t.t(`AdminBlogVideo.playerError`)}
-        dataE2E="admin-blog-video-player-error"
-      />
-    )
+  const player = useRef<HTMLVideoElement>(null)
+  const seek = (seconds: number) => {
+    if (player.current) player.current.currentTime = seconds
   }
   return (
-    <video
-      controls
-      preload="metadata"
-      src={src}
-      aria-label={label}
-      data-e2e="admin-blog-video-player"
-      class={`max-w-full rounded-md bg-black ${portrait ? `max-h-[70vh]` : `w-full max-w-3xl`}`}
-      onError={() => setFailed(true)}
-    />
+    <>
+      {failed
+        ? (
+          <ErrorState
+            message={t.t(`AdminBlogVideo.playerError`)}
+            dataE2E="admin-blog-video-player-error"
+          />
+        )
+        : (
+          <video
+            ref={player}
+            controls
+            preload="metadata"
+            src={src}
+            aria-label={label}
+            data-e2e="admin-blog-video-player"
+            class={`rounded-md bg-black ${
+              portrait ? `max-h-[70vh] max-w-full` : `w-full max-w-3xl`
+            }`}
+            onError={() => setFailed(true)}
+          />
+        )}
+      {!portrait && <VideoTranscript review={review} onSeek={failed ? null : seek} />}
+    </>
   )
 }
 

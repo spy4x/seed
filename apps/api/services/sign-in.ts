@@ -56,7 +56,7 @@ import {
   PasswordSignInError,
   type PasswordSignInOptions,
 } from "@spy4x/server/auth/password"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { visitorRequestInfo } from "./client-ip.ts"
 import {
   joinInvitedGroup,
   signUpAllowed,
@@ -203,17 +203,14 @@ export function normalizeUsername(raw: unknown): string | null {
   return username
 }
 
-/**
- * The `auth_audits` row of an action by `userId` in this request. The address is read as the API
- * always read it, trusting `X-Forwarded-For` and `X-Real-IP` from the proxy in front of it.
- */
+/** The `auth_audits` row of an action by `userId` in this request. */
 export function auditRow(
   c: Context,
   userId: number,
   eventType: AuthAuditEventType,
   identifier: string | null = null,
 ): AuthAuditBase {
-  const request = requestInfoFromContext(c, { trustedProxy: true })
+  const request = visitorRequestInfo(c)
   return {
     userId,
     eventType,
@@ -252,9 +249,7 @@ async function unlinkTelegramOf(
 
 /** The device a request comes from, as a new session records it. */
 function deviceOf(c: Context): SessionDevice {
-  // Only `X-Real-IP`: Traefik rewrites it, but passes a client's `CF-Connecting-IP` through, so
-  // trusting every header would let a client choose the address shown for its session.
-  const request = requestInfoFromContext(c, { trustedProxy: "x-real-ip" })
+  const request = visitorRequestInfo(c)
   return { deviceName: deviceName(request.userAgent), ipHint: ipHint(request.ip) }
 }
 

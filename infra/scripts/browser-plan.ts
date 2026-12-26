@@ -1,12 +1,14 @@
 /**
  * Says whether `.github/workflows/browser.yml` runs `lighthouse`, `browser`, `e2e-smoke`,
  * `integration` and `runtimes` for a pull request, from the files it changes and the `path` lists
- * of those steps in `.woodpecker/ci-browser.yml` and `.woodpecker/ci.yml`.
+ * of those steps in `.woodpecker/ci-browser.yml` and `.woodpecker/ci.yml`, and names the changed
+ * specs `e2e-smoke` runs beside the smoke set.
  * Runs on the pull request's merge commit, whose first parent is the base.
  *
  * @module
  */
 import { parse } from "@std/yaml"
+import { specPaths } from "./e2e-local-plan.ts"
 import { list, type PathCondition, pathHolds } from "./woodpecker-path.ts"
 
 /** A change to one of these runs every job: they decide what runs. */
@@ -38,6 +40,11 @@ export function plan(browserWorkflow: string, ciWorkflow: string, changed: strin
   }
 }
 
+/** The output line that tells the `e2e-smoke` job which specs the `changed` files hold. */
+export function specsOutput(changed: string[]): string {
+  return `specs=${JSON.stringify(specPaths(changed))}`
+}
+
 /** The files the merge commit checked out in `cwd` changes. A moved file counts in both places. */
 export async function changedFiles(cwd = `.`): Promise<string[]> {
   const { success, stdout, stderr } = await new Deno.Command(`git`, {
@@ -57,7 +64,10 @@ if (import.meta.main) {
     await Deno.readTextFile(`.woodpecker/ci.yml`),
     changed,
   )
-  const lines = Object.entries(jobs).map(([name, needed]) => `${name}=${needed}`).join(`\n`)
+  const lines = [
+    ...Object.entries(jobs).map(([name, needed]) => `${name}=${needed}`),
+    specsOutput(changed),
+  ].join(`\n`)
   console.log(`Changed: ${JSON.stringify(changed)}\n${lines}`)
   await Deno.writeTextFile(output, `${lines}\n`, { append: true })
 }

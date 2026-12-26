@@ -1,9 +1,10 @@
-import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
+import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test"
 import { Buffer } from "node:buffer"
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
+import { sendCandidates, sendCut, sendReview, WEBM } from "./fixtures/blog-video.ts"
 
 /**
  * A post's video page in the admin app: a cut arrives through an upload token, as
@@ -16,15 +17,6 @@ const adminBase = "http://admin.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
-/**
- * A 734-byte WebM that plays: two seconds of a blue 16 x 16 frame, made with ffmpeg and libvpx-vp9.
- * It is WebM because the browser Playwright drives has no H.264.
- */
-const WEBM = Buffer.from(
-  `GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAKuEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEiTbuMU6uEHFO7a1OsggKG7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRMYXZmV0GETGF2ZkSJiECfQAAAAAAAFlSua9euAQAAAAAAAE7XgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSIgQCGhVZfVlA5g4EBI+ODhAvrwgDgkLCBELqBEJqBAlWwhFW5gQFV7oEA7AEAAAAAAAACAAASVMNn1HNz0WPAi2PFiAAAAAAAAAABZ8icRaOHRU5DT0RFUkSHj0xhdmMgbGlidnB4LXZwOWfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDIuMDAwMDAwMDAwAB9DtnVBBeeBAKOrgQAAgIJJg0IAAPAA9gA4JBwYQgAAMGAAABC///w6xP////+frH///22QAKOTgQDIAIYAQJKcAElAAAMgAABCQKOTgQGQAIYAQJKcAErAAAMgAABCQKOTgQJYAIYAQJKcAEnAAAMgAABCQKOTgQMgAIYAQJKcAEigAAMgAABCQKOrgQPogIJJg0IAAPAA9gA4JBwYQgAAMGAAABC///w6xP////+frH///22QAKOTgQSwAIYAQJKcAEeAAAMgAABCQKOTgQV4AIYAQJKcAEbgAAMgAABCQKOTgQZAAIYAQJKcAEZAAAMgAABCQKOTgQcIAIYAQJKcAEXAAAMgAABCQBxTu2uju4+zgQC3iveBAfGCAXvwgQO7kLOCA+i3iveBAfGCAXvwgYQ=`,
-  `base64`,
-)
-
 /** A 1 x 1 PNG. */
 const PNG = Buffer.from(
   `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`,
@@ -36,63 +28,6 @@ async function cleanup(request: APIRequestContext, email: string) {
     data: { login: email },
   })
   expect.soft(response.status(), await response.text()).toBe(200)
-}
-
-/**
- * Calls the admin API from the admin page, because the browser resolves `admin.localhost` and
- * the CI container's Node resolver does not. With `secret`, the call sends only the upload token
- * and no cookie, as `video:send` does; without it, the operator's session.
- */
-async function callAdmin(
-  page: Page,
-  method: string,
-  route: string,
-  body?: unknown,
-  secret?: string,
-): Promise<{ status: number; json: Record<string, unknown> }> {
-  return await page.evaluate(async ({ method, route, body, secret }) => {
-    const response = await fetch(route, {
-      method,
-      credentials: secret ? `omit` : `same-origin`,
-      headers: {
-        ...(body === undefined ? {} : { "content-type": `application/json` }),
-        ...(secret ? { authorization: `Bearer ${secret}` } : {}),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    const text = await response.text()
-    return { status: response.status, json: text ? JSON.parse(text) : {} }
-  }, { method, route, body, secret })
-}
-
-/** Sends a one-part WebM cut to `postId` with a new upload token, as `video:send` would. */
-async function sendCut(page: Page, request: APIRequestContext, postId: string) {
-  const token = await callAdmin(page, `POST`, `/api/admin/blog/upload-tokens`, {
-    name: `Studio ${uuidV7().slice(-6)}`,
-    expiresInDays: 30,
-    password,
-  })
-  expect(token.status, JSON.stringify(token.json)).toBe(201)
-  const secret = token.json.secret as string
-  const uploads = `/api/admin/blog/posts/${postId}/videos/video/uploads`
-  const started = await callAdmin(
-    page,
-    `POST`,
-    uploads,
-    { contentType: `video/webm`, size: WEBM.length },
-    secret,
-  )
-  expect(started.status, JSON.stringify(started.json)).toBe(201)
-  const uploadId = started.json.uploadId as string
-  const parts = await callAdmin(page, `GET`, `${uploads}/${uploadId}/parts`, undefined, secret)
-  expect(parts.status, JSON.stringify(parts.json)).toBe(200)
-  const missing = parts.json.missing as { partNumber: number; url: string }[]
-  expect(missing).toHaveLength(1)
-  // The signed URL names the store's public host on app.localhost, which Node resolves.
-  const put = await request.put(missing[0].url, { data: WEBM })
-  expect(put.ok(), await put.text()).toBe(true)
-  const done = await callAdmin(page, `POST`, `${uploads}/${uploadId}/complete`, {}, secret)
-  expect(done.status, JSON.stringify(done.json)).toBe(200)
 }
 
 /**
@@ -156,7 +91,7 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
       "deno task video:send",
     )
 
-    await sendCut(ops, request, postId)
+    const secret = await sendCut(ops, request, postId, password)
     const ranged = ops.waitForResponse((response) =>
       response.url().includes(`/videos/video/file?v=1`) && response.status() === 206
     )
@@ -179,7 +114,81 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
       })
     )
     expect(await player.evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(1)
+
+    // A cut without review material says so. Once `video:send` sends the review, a kept sentence
+    // after a removed one moves the player to its time in the cut (0.6 s), not in the recording
+    // (1.6 s).
+    const note = ops.locator("[data-e2e=admin-blog-video-no-transcript]")
+    await expect(note).toContainText("This cut has no transcript.")
+    const word = (text: string, start: number) => ({ text, start, end: start + 0.4 })
+    await sendReview(ops, postId, secret, {
+      recordingSeconds: 3.5,
+      words: [
+        word("Keep", 0),
+        word("this.", 0.1),
+        word("Drop", 0.6),
+        word("that.", 1),
+        word("Seek", 1.6),
+        word("here.", 2),
+      ],
+      keeps: [{ start: 0, end: 0.5 }, { start: 1.5, end: 3 }],
+      cuts: [{ start: 0.5, end: 1.5, reason: "retake", note: "Said again below." }],
+    })
+    await ops.reload()
+    const transcript = ops.locator("[data-e2e=admin-blog-video-transcript]")
+    await expect(transcript.locator("del")).toHaveText("Drop that.")
+    await expect(transcript).toContainText("Cut: retake")
+    await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.duration)).toBe(2)
+    const sentence = transcript.getByRole("button", { name: /Seek here\./ })
+    const time = () => player.evaluate((video: HTMLVideoElement) => video.currentTime)
+    await sentence.click()
+    await expect.poll(time).toBeCloseTo(0.6, 3)
+    await player.evaluate((video: HTMLVideoElement) => video.currentTime = 0)
+    await sentence.press("Enter")
+    await expect.poll(time).toBeCloseTo(0.6, 3)
+    await expect(sentence).toBeFocused()
     await expectNoAxeViolations(ops)
+
+    // The transcript is one Tab stop: the arrows move inside it, Tab leaves it.
+    const first = transcript.getByRole("button", { name: /Keep this\./ })
+    const inside = () => transcript.evaluate((box) => box.contains(document.activeElement))
+    await player.evaluate((video: HTMLVideoElement) => video.currentTime = 0)
+    await first.focus()
+    await ops.keyboard.press("ArrowDown")
+    await expect(sentence).toBeFocused()
+    await ops.keyboard.press("Enter")
+    await expect.poll(time).toBeCloseTo(0.6, 3)
+    await ops.keyboard.press("Tab")
+    await expect.poll(inside).toBe(false)
+    await ops.keyboard.press("Shift+Tab")
+    await expect(sentence).toBeFocused()
+    await first.focus()
+    await ops.keyboard.press("Tab")
+    await expect.poll(inside).toBe(false)
+
+    // A removed passage shows the cut time of its join, in the kept sentences' time column.
+    const removed = transcript.locator("[data-e2e=admin-blog-video-removed]")
+    await expect(removed).toContainText("0:00")
+    const left = async (text: Locator) => (await text.boundingBox())!.x
+    const offset = await left(removed.locator("del")) -
+      await left(first.locator("span[dir=auto]"))
+    expect(Math.abs(offset)).toBeLessThanOrEqual(1)
+
+    await ops.setViewportSize({ width: 1440, height: 900 })
+    expect((await player.boundingBox())!.width).toBeLessThanOrEqual(768)
+
+    // On an Arabic page the English note has a line of its own, which reads left to right.
+    const language = async (code: string) => {
+      await ops.evaluate((code) => localStorage.setItem("language", code), code)
+      await ops.reload()
+    }
+    await language("ar")
+    const editorNote = removed.getByText("Said again below.")
+    const reason = (await removed.getByText("محذوف").boundingBox())!
+    expect((await editorNote.boundingBox())!.y).toBeGreaterThanOrEqual(reason.y + reason.height - 1)
+    expect(await editorNote.evaluate((el) => getComputedStyle(el).direction)).toBe("ltr")
+    await language("en")
+    await expect(transcript).toContainText("Cut: retake")
 
     // Captions and a thumbnail are stored and shown as added; a file of the wrong kind shows the
     // server's refusal next to its row, and the other row keeps its state.
@@ -232,6 +241,26 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     })
     await expect(status).toContainText("Draft")
     await expect(ops.locator("[data-e2e=admin-blog-video-title-field]")).toHaveValue(title)
+    await ops.locator("[data-e2e=admin-blog-video-approve]").click()
+    await expect(status).toContainText("Approved")
+
+    // The token sends images from the video; the operator picks one, which replaces the thumbnail.
+    await sendCandidates(ops, postId, secret, ["thumb-1", "thumb-2", "thumb-2-text"])
+    await ops.reload()
+    const candidates = ops.locator("[data-e2e=admin-blog-video-candidates] button")
+    await expect(candidates).toHaveText(["Image 1", "Image 2", "Image 2 with text"])
+    const picked = candidates.nth(1)
+    await expect.poll(() =>
+      picked.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)
+    ).toBe(640)
+    await expect(picked).toHaveAttribute("aria-pressed", "false")
+    await picked.click()
+    await expect(picked).toHaveAttribute("aria-pressed", "true")
+    await expect(picked).toBeFocused()
+    await expect(status).toContainText("Draft")
+    await ops.reload()
+    await expect(picked).toHaveAttribute("aria-pressed", "true")
+    await expect(status).toContainText("Draft")
     await ops.locator("[data-e2e=admin-blog-video-approve]").click()
     await expect(status).toContainText("Approved")
 

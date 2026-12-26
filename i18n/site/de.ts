@@ -684,7 +684,7 @@ export default {
   },
   "FeatureAdmin.fact3": "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll",
   "FeatureAdmin.fact4":
-    "Feedback aus der App: Leute drücken F, und ihre Nachricht wartet in der Admin-App",
+    "Feedback aus der App: Leute drücken F, und du antwortest per E-Mail aus der Admin-App",
   "FeatureAdmin.notYet1": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
   "FeatureAdmin.code": "Code der Admin-App lesen",
   "FeatureDeploy.nav": "Deployment und Monitoring",
@@ -837,7 +837,8 @@ export default {
   "AdminTour.contactLinks": "Kontaktlinks",
   "AdminTour.contactLinksText": "Wo man dich erreicht, im Footer der Website, ohne Deploy.",
   "AdminTour.feedback": "Feedback",
-  "AdminTour.feedbackText": "Was Leute aus der App schicken, mit Seite und Bewertung.",
+  "AdminTour.feedbackText":
+    "Was Leute aus der App schicken, mit Seite und Bewertung. Du antwortest per E-Mail.",
   "AdminTour.catalog": "Katalog",
   "AdminTour.catalogText":
     "Ein optionaler Shop: Artikel, Preise, Größen, Fotos und Links zum Teilen.",

@@ -6,10 +6,10 @@
  */
 import type { Context } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
 import type { Lockout } from "@spy4x/server/lockout"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { errorResponse } from "../services/error-response.ts"
 import { checkCounted } from "../services/totp-failures.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
@@ -88,8 +88,7 @@ export function signOutEmitter(emit: AuthRouteDependencies["emit"]) {
     emit(
       new UserSignedOutEvent({
         userId,
-        // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-        request: requestInfoFromContext(c, { trustedProxy: true }),
+        request: visitorRequestInfo(c),
       }),
     )
 }

@@ -42,6 +42,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:runtimes`              | The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey ([policy](runtime-policy.md)) |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
+| `e2e:switched`               | The browser specs that need a stack started with a switch, one stack each ([guide](browser-tests.md#what-ci-runs)) |
 | `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman |
 | `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
 | `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes      |
@@ -114,7 +115,10 @@ process and the union of their read paths. Scans that need the whole checkout, t
 `--related` and tests without permissions each have a separate group. In the app groups each test
 file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a parallel run shares
 one lock table, and a file that ends while it waits for a lock can leave that lock held. A full
-run fails at once and names each test file in no group, so a new test never skips silently. On
+run fails at once and names each test file in no group, so a new test never skips silently. It
+names a shell test (`*.test.sh`) that no CI step runs too: CI runs those directly in
+`infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq`; in Seed's own repository
+only, on GitHub) and `infra/backup/restore.test.sh`. On
 a CI pull request, `deno task test` and `deno task test:integration` run only the test files a
 change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
 those CI variables, runs them all by default.
@@ -242,7 +246,8 @@ signals on the server while a checkout is linked. Without it the server bundle h
 ## The smoke set
 
 `deno task e2e:local --smoke` runs these specs, the ones the pull-request check runs
-([What CI runs](browser-tests.md#what-ci-runs)):
+([What CI runs](browser-tests.md#what-ci-runs); it also runs each spec the pull request changes,
+with `--changed`):
 
 - `auth-profile-ws-push.e2e.ts`
 - `sign-in-next.e2e.ts`
@@ -258,7 +263,8 @@ signals on the server while a checkout is linked. Without it the server bundle h
 example off, as a product that turns it off does ([start a product](start-a-product.md)). The API
 and the worker read `NOTES`, the warm-up writes no note, and the SPA's `/config.json` carries
 `SPA_NOTES` from the dev server, the image and nginx alike. `notes-off.e2e.ts` skips, saying why,
-on a stack with the notes on, and the other specs expect them on.
+on a stack with the notes on, and the other specs expect them on. CI runs it with
+`deno task e2e:switched` ([what CI runs](browser-tests.md#what-ci-runs)).
 
 ## Env files
 

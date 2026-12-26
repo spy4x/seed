@@ -135,4 +135,23 @@ describe("TagEditorView", () => {
     expect(nameField().value).toBe("Work")
     expect(tagsStore.form.value?.name).toBe("Work")
   })
+
+  it("keeps a name typed as the create page opens after an earlier create", async () => {
+    // After a create the store still holds the form of the tag it made.
+    tagsStore.startEdit(home.id)
+    root = window.document.createElement("div") as unknown as HTMLElement
+    window.document.body.appendChild(root as never)
+    // No `act`: it would run the effects before the person's first keystroke.
+    render(<TagEditorView tagId={null} />, root)
+    // The redraw the store asks for is a microtask, which a browser runs before the next input.
+    await Promise.resolve()
+    const field = nameField()
+    field.value = "Work"
+    field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(tagsStore.form.value?.id).toBe(null)
+    expect(tagsStore.form.value?.name).toBe("Work")
+    expect(nameField().value).toBe("Work")
+  })
 })

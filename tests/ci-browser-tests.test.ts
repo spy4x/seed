@@ -17,8 +17,8 @@
  * run on `main`, where a red run is seen but blocks nobody and no push cancels it.
  * `docs/browser-tests.md` and `docs/woodpecker-ci-setup.md` name the specs of the set. Lighthouse
  * measures in a stage of its own, with no other step of its workflow beside it. A pull request
- * runs it only when it changes a file the website is built from; the nightly run and a tag
- * always run it, and the e2e steps run whether it ran or not. A pull request runs the smoke set
+ * runs it only when it changes a file the website is built from; the nightly run and a tag run it
+ * unless `browser` failed. `nightly-workflows.test.ts` holds the other nightly workflows. A pull request runs the smoke set
  * beside `browser`, on a Valkey service of its own, and Lighthouse after both. A pull request measures only the
  * quick pages. A pull request builds the nine images only when it changes what decides
  * whether an image builds: their Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and the
@@ -36,7 +36,7 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse as parseJsonc } from "@std/jsonc"
 import { parse } from "@std/yaml"
-import { SMOKE_FLAG, SMOKE_SPECS } from "../infra/scripts/e2e-local-plan.ts"
+import { CHANGED_FLAG, SMOKE_FLAG, SMOKE_SPECS } from "../infra/scripts/e2e-local-plan.ts"
 import {
   stageInstallViolations,
   type TaskDefinition,
@@ -60,7 +60,7 @@ const BROWSER = ".woodpecker/ci-browser.yml"
 // Both stop after a few failed tests: with sign-in broken every test fails slowly, and a red
 // check must not take the step's whole limit.
 const SUITE = "deno task e2e:local --max-failures=10"
-const SMOKE = `deno task e2e:local ${SMOKE_FLAG} --workers=2 --max-failures=3`
+const SMOKE = `deno task e2e:local ${SMOKE_FLAG} ${CHANGED_FLAG} --workers=2 --max-failures=3`
 
 /** A workflow: its own `when` and `depends_on`, its steps and its services. */
 type Workflow = Step & { steps?: Record<string, Step>; services?: Record<string, unknown> }

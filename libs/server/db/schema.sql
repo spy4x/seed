@@ -1710,6 +1710,9 @@ CREATE TABLE post_videos (
     -- #1809: the long video's thumbnail candidates, name to object key; see migration
     -- 2027_01_22_0002_post_video_thumbnail_candidates.sql.
     thumbnail_candidates JSONB,
+    -- #1811: the edit list an operator asked for instead of the long video's cut; see migration
+    -- 2027_01_31_0001_post_video_changes.sql.
+    changes_requested JSONB,
     CONSTRAINT post_videos_post_kind_key UNIQUE (post_id, kind),
     CONSTRAINT post_videos_kind_check CHECK (kind IN (1, 2)),
     CONSTRAINT post_videos_status_check CHECK (status IN (1, 2, 3)),
@@ -1719,35 +1722,39 @@ CREATE TABLE post_videos (
     CONSTRAINT post_videos_review_check CHECK (review IS NULL OR kind = 1),
     CONSTRAINT post_videos_thumbnail_candidates_check
         CHECK (thumbnail_candidates IS NULL OR kind = 1),
+    CONSTRAINT post_videos_changes_requested_check
+        CHECK (changes_requested IS NULL OR (kind = 1 AND status = 1)),
     -- A draft has no approval; an approved or published cut has one.
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );
 
--- A deleted row's objects, and an object a new cut replaced, are queued for the worker's clean-up
--- in the same transaction (`file_deletions`), so no stored video outlives its row.
+-- A deleted row's objects, and an object no column of its row holds any more, are queued for the
+-- worker's clean-up in the same transaction (`file_deletions`), so no stored file outlives its row.
+-- A chosen thumbnail candidate is held by two columns; see migration
+-- 2027_02_01_0002_post_video_chosen_thumbnail.sql.
 CREATE FUNCTION queue_post_video_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $$
+DECLARE
+    kept TEXT[] := '{}';
 BEGIN
-    IF TG_OP = 'DELETE' THEN
-        INSERT INTO file_deletions (object_key)
-        SELECT key FROM unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
-        WHERE key IS NOT NULL
-        UNION
-        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
-        ON CONFLICT DO NOTHING;
-        RETURN OLD;
+    IF TG_OP = 'UPDATE' THEN
+        kept := ARRAY(
+            SELECT key FROM unnest(ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]) AS key
+            WHERE key IS NOT NULL
+            UNION ALL
+            SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates)
+        );
     END IF;
     INSERT INTO file_deletions (object_key)
-    SELECT old_key FROM unnest(
-        ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key],
-        ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]
-    ) AS keys (old_key, new_key)
-    WHERE old_key IS NOT NULL AND old_key IS DISTINCT FROM new_key
-    UNION
-    SELECT before.value FROM jsonb_each_text(OLD.thumbnail_candidates) AS before
-    WHERE before.value NOT IN (SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates))
+    SELECT held.key FROM (
+        SELECT unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
+        UNION
+        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
+    ) AS held
+    WHERE held.key IS NOT NULL AND held.key <> ALL (kept)
     ON CONFLICT DO NOTHING;
-    RETURN NEW;
+    -- An AFTER trigger's return value is ignored.
+    RETURN NULL;
 END;
 $$;
 
@@ -1914,8 +1921,9 @@ CREATE TABLE referral_links (
 
 -- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
 -- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
--- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
--- 2027_01_26_0007_referrals.sql.
+-- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. `first_paid_at` and `paid_customer_id` are
+-- the referred group's first payment and the provider's customer that made it, written once. See
+-- migrations 2027_01_26_0007_referrals.sql and 2027_02_01_0003_referral_credits.sql.
 CREATE TABLE referrals (
     id UUID PRIMARY KEY,
     referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -1923,12 +1931,34 @@ CREATE TABLE referrals (
     status SMALLINT NOT NULL,
     status_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL,
+    first_paid_at TIMESTAMPTZ,
+    paid_customer_id VARCHAR(255),
     CONSTRAINT referrals_not_self_check CHECK (referrer_group_id <> referred_group_id),
     CONSTRAINT referrals_status_check CHECK (status IN (1, 2, 3, 4))
 );
 
 -- The admin app lists a group's referrals by date.
 CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at);
+
+-- A referral's reward for one side: a credit on that customer's balance at the payment provider.
+-- `side` is `ReferralSide` in libs/domain/billing: 1 = friend, 2 = referrer. Written before the
+-- provider is called, with exactly what is sent. `credited_at` says the provider confirmed it,
+-- `failed_at` that it never did in time, so an operator settles it. See migration
+-- 2027_02_01_0003_referral_credits.sql.
+CREATE TABLE referral_credits (
+    referral_id UUID NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
+    side SMALLINT NOT NULL,
+    customer_id VARCHAR(255) NOT NULL,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    credited_at TIMESTAMPTZ,
+    failed_at TIMESTAMPTZ,
+    provider_credit_id VARCHAR(255),
+    PRIMARY KEY (referral_id, side),
+    CONSTRAINT referral_credits_side_check CHECK (side IN (1, 2)),
+    CONSTRAINT referral_credits_amount_check CHECK (amount > 0)
+);
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
 -- migration 2027_01_09_0001_blog_comments.sql.
@@ -2088,6 +2118,29 @@ CREATE INDEX idx_feedback_user ON feedback (user_id);
 
 -- Clear the operator reference when an account is deleted.
 CREATE INDEX idx_feedback_done_by ON feedback (done_by) WHERE done_by IS NOT NULL;
+
+-- Replies an operator sends by e-mail to feedback. `id` comes from the operator's browser, so a
+-- request sent twice stores one reply. `message` is stored trimmed. `sent_at` is set by the mail job
+-- once the mail went out; NULL while it has not. The row goes with the feedback, and so with the
+-- account of the person who sent it; the operator column outlives the operator. See migration
+-- 2027_02_01_0001_feedback_replies.sql.
+CREATE TABLE feedback_replies (
+    id UUID PRIMARY KEY,
+    feedback_id UUID NOT NULL REFERENCES feedback(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    sent_by INT4 REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    sent_at TIMESTAMPTZ(3),
+    CONSTRAINT feedback_replies_message_check CHECK (
+        message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
+    )
+);
+
+-- An item's replies, oldest first, and the cascade when the item goes.
+CREATE INDEX idx_feedback_replies_feedback ON feedback_replies (feedback_id, created_at, id);
+
+-- Clear the operator reference when an account is deleted.
+CREATE INDEX idx_feedback_replies_sent_by ON feedback_replies (sent_by) WHERE sent_by IS NOT NULL;
 
 -- MCP_OAUTH_POSTGRES_SCHEMA from @spy4x/server/mcp-oauth/postgres-store.
 CREATE TABLE IF NOT EXISTS mcp_oauth (

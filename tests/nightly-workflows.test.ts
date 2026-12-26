@@ -1,0 +1,255 @@
+/// <reference lib="deno.ns" />
+/**
+ * Holds what the nightly run does beside `ci.yml` and `ci-browser.yml`: `e2e-full` runs after an
+ * earlier failure, `e2e-switched.yml` runs the specs that need a switch, and `nightly-notice.yml`
+ * sends one notice when a step failed and none when all passed. The notice's script is taken from
+ * the workflow file and run against a server that stands for both Woodpecker and ntfy.
+ */
+import { expect } from "@std/expect"
+import { fromFileUrl } from "@std/path"
+import { parse } from "@std/yaml"
+import { list, runsFor, type Step } from "./woodpecker-when.ts"
+
+interface Workflow extends Step {
+  steps: Record<string, Omit<Step, `environment`> & { environment?: Record<string, unknown> }>
+  services?: Record<string, unknown>
+  labels: Record<string, string>
+  skip_clone?: boolean
+}
+
+const DIR = fromFileUrl(new URL(`../.woodpecker/`, import.meta.url))
+const read = (name: string) => Deno.readTextFile(`${DIR}${name}.yml`)
+const workflow = async (name: string) => parse(await read(name)) as Workflow
+
+/** The names of the workflows the nightly cron creates. */
+async function nightly(): Promise<string[]> {
+  const names: string[] = []
+  for await (const { name: file } of Deno.readDir(DIR)) {
+    if (!file.endsWith(`.yml`)) continue
+    const name = file.slice(0, -`.yml`.length)
+    const starts = list((await workflow(name)).when).some(({ event, cron }) =>
+      list(event).includes(`cron`) && (cron ?? `nightly`) === `nightly`
+    )
+    if (starts) names.push(name)
+  }
+  return names.sort()
+}
+
+Deno.test(`e2e-full runs on the nightly run whether or not an earlier step failed`, async () => {
+  expect((await workflow(`ci-browser`)).steps[`e2e-full`].when)
+    .toEqual([{ event: `cron`, status: [`success`, `failure`] }])
+})
+
+Deno.test(`only the nightly cron creates the switched specs' workflow and the notice's`, async () => {
+  for (const name of [`e2e-switched`, `nightly-notice`]) {
+    const { when } = await workflow(name)
+    expect(list(when).map(({ event, cron }) => ({ event, cron })))
+      .toEqual([{ event: `cron`, cron: `nightly` }])
+    for (const event of [`pull_request`, `pull_request_metadata`, `push`, `tag`]) {
+      expect({ name, event, runs: runsFor({ when }, event, `main`) })
+        .toEqual({ name, event, runs: false })
+    }
+  }
+})
+
+Deno.test(`the switched specs run nightly as e2e-full does, on copies of ci.yml's services`, async () => {
+  const { steps, services } = await workflow(`e2e-switched`)
+  const { steps: { "e2e-full": full } } = await workflow(`ci-browser`)
+  const { E2E_LOCAL_TIMEOUT: _deadline, ...environment } = full.environment!
+  expect(Object.keys(steps)).toEqual([`e2e-switched`])
+  expect(steps[`e2e-switched`]).toEqual({
+    image: full.image,
+    environment,
+    commands: [...full.commands!.slice(0, -1), `deno task e2e:switched`],
+  })
+  const { registry: _registry, ...copies } = (await workflow(`ci`)).services!
+  expect(services, `Copy the services of ci.yml into e2e-switched.yml.`).toEqual(copies)
+})
+
+Deno.test(`the notice waits for every other nightly workflow and runs after a red or a green one`, async () => {
+  const { when, depends_on } = await workflow(`nightly-notice`)
+  const others = (await nightly()).filter((name) => name !== `nightly-notice`)
+  expect(list(depends_on), `Name every nightly workflow in nightly-notice.yml's depends_on.`)
+    .toEqual(others)
+  // With `failure` alone, Woodpecker skips it as soon as one of these workflows succeeded.
+  expect(when).toEqual([{
+    event: `cron`,
+    cron: `nightly`,
+    status: [`success`, `failure`],
+    evaluate: `CI_REPO == "spy4x/seed"`,
+  }])
+})
+
+Deno.test(`of the nightly workflows only the notice holds secrets, with no checkout and no shared agent`, async () => {
+  const withSecrets: string[] = []
+  for (const name of await nightly()) {
+    if ((await read(name)).includes(`from_secret`)) withSecrets.push(name)
+  }
+  expect(withSecrets).toEqual([`nightly-notice`])
+  const { skip_clone, labels } = await workflow(`nightly-notice`)
+  expect(skip_clone).toBe(true)
+  expect(Object.keys(labels)).toEqual([`lane`])
+})
+
+const TOPIC = `fake-topic`
+const TOKEN = `fake-token`
+
+/** What Woodpecker answers for one workflow of a pipeline. */
+const ran = (name: string, state: string, children: [name: string, state: string][] | null) => ({
+  name,
+  state,
+  children: children?.map(([child, state]) => ({
+    name: child,
+    state,
+    type: child === `postgres` ? `service` : child === `clone` ? `clone` : `commands`,
+  })),
+})
+const OWN = ran(`nightly-notice`, `running`, [[`nightly-notice`, `running`]])
+const GREEN = [
+  ran(`ci`, `success`, [[`clone`, `success`], [`check`, `success`]]),
+  ran(`ci-browser`, `success`, [[`postgres`, `success`], [`e2e-full`, `success`]]),
+  ran(`e2e-switched`, `success`, [[`e2e-switched`, `success`]]),
+]
+
+/**
+ * Runs the notice's step. `api` answers for Woodpecker, `ntfy` is the status of each POST, or 0 for
+ * a server it cannot connect to.
+ */
+async function notice(api: () => Response, ntfy = 200) {
+  const posts: { path: string; auth: string | null; title: string | null; body: string }[] = []
+  let reads = 0
+  const server = Deno.serve(
+    { hostname: `127.0.0.1`, port: 0, onListen: () => {} },
+    async (request) => {
+      const { pathname } = new URL(request.url)
+      if (pathname === `/api/repos/15/pipelines/77`) {
+        reads++
+        return api()
+      }
+      posts.push({
+        path: `${request.method} ${pathname}`,
+        auth: request.headers.get(`authorization`),
+        title: request.headers.get(`title`),
+        body: await request.text(),
+      })
+      return new Response(null, { status: ntfy, headers: ntfy === 302 ? { location: `/ok` } : {} })
+    },
+  )
+  try {
+    const base = `http://127.0.0.1:${server.addr.port}`
+    const { commands } = (await workflow(`nightly-notice`)).steps[`nightly-notice`]
+    const script = list(commands).join(`\n`)
+    // Woodpecker would fill in a `${` with one dollar sign before the shell reads the script.
+    expect(script.match(/(?<!\$)\$\{.*/g)).toBeNull()
+    const { code, stdout, stderr } = await new Deno.Command(`sh`, {
+      args: [`-e`, `-c`, script.replaceAll(`$$`, `$`)],
+      env: {
+        CI_SYSTEM_URL: base,
+        CI_REPO: `spy4x/seed`,
+        CI_REPO_ID: `15`,
+        CI_PIPELINE_NUMBER: `77`,
+        CI_PIPELINE_URL: `https://ci.example.com/repos/15/pipeline/77`,
+        CI_WORKFLOW_NAME: `nightly-notice`,
+        CI_COMMIT_SHA: `0123456789abcdef`,
+        // The server speaks no TLS, so an https request fails with an error that holds its address.
+        NTFY_URL: ntfy === 0 ? base.replace(`http:`, `https:`) : base,
+        NTFY_TOPIC: TOPIC,
+        NTFY_TOKEN: TOKEN,
+      },
+    }).output()
+    const output = new TextDecoder().decode(stdout) + new TextDecoder().decode(stderr)
+    expect(output).not.toContain(TOPIC)
+    expect(output).not.toContain(TOKEN)
+    return { code, posts, reads }
+  } finally {
+    await server.shutdown()
+  }
+}
+
+const post = (title: string) => ({
+  path: `POST /${TOPIC}`,
+  auth: `Bearer ${TOKEN}`,
+  title,
+  body: `Commit 0123456\nhttps://ci.example.com/repos/15/pipeline/77`,
+})
+
+const NIGHTS: [night: string, workflows: unknown[], title?: string][] = [
+  [`every workflow is green`, GREEN],
+  [
+    `a step failed, and the one after it was skipped`,
+    [
+      GREEN[0],
+      ran(`ci-browser`, `failure`, [[`lighthouse`, `failure`], [`later`, `skipped`]]),
+      GREEN[2],
+    ],
+    `Seed nightly failed: lighthouse`,
+  ],
+  [
+    `two workflows are red`,
+    [
+      ran(`ci`, `failure`, [[`check`, `success`], [`runtimes`, `error`]]),
+      ran(`ci-browser`, `failure`, [[`lighthouse`, `failure`], [`e2e-full`, `killed`]]),
+      GREEN[2],
+    ],
+    `Seed nightly failed: runtimes, lighthouse, e2e-full`,
+  ],
+  [
+    `one workflow failed in its clone and one has no step`,
+    [
+      ran(`ci`, `failure`, [[`clone`, `failure`], [`check`, `skipped`]]),
+      GREEN[1],
+      ran(`e2e-switched`, `error`, null),
+    ],
+    `Seed nightly failed: ci, e2e-switched`,
+  ],
+  [
+    `a service was killed beside a failed step`,
+    [GREEN[0], ran(`ci-browser`, `failure`, [[`postgres`, `killed`], [`browser`, `failure`]])],
+    `Seed nightly failed: browser`,
+  ],
+  [
+    `a service was killed in a green workflow`,
+    [ran(`ci`, `success`, [[`postgres`, `killed`], [`check`, `success`]])],
+  ],
+  [
+    `a step's name holds a character no header takes`,
+    [ran(`ci`, `failure`, [[`tëst\n→`, `failure`]])],
+    `Seed nightly failed: t?st??`,
+  ],
+]
+
+for (const [night, workflows, title] of NIGHTS) {
+  const sent = title ? [post(title)] : []
+  Deno.test(`the notice is sent ${sent.length} times when ${night}`, async () => {
+    expect(await notice(() => Response.json({ workflows: [OWN, ...workflows] })))
+      .toEqual({ code: 0, posts: sent, reads: 1 })
+  })
+}
+
+for (
+  const [answer, api] of [
+    [`a 500`, () => new Response(`down`, { status: 500 })],
+    [`no JSON`, () => new Response(`<html>`)],
+    [`JSON without workflows`, () => Response.json({})],
+  ] as [string, () => Response][]
+) {
+  Deno.test(`one notice says the result could not be read when Woodpecker answers ${answer} three times`, async () => {
+    expect(await notice(api))
+      .toEqual({ code: 0, posts: [post(`Seed nightly: the result could not be read`)], reads: 3 })
+  })
+}
+
+const red = [ran(`ci`, `failure`, [[`check`, `failure`]])]
+
+Deno.test(`the notice's step fails and prints no secret when ntfy cannot be reached`, async () => {
+  expect(await notice(() => Response.json({ workflows: red }), 0))
+    .toEqual({ code: 1, posts: [], reads: 1 })
+})
+
+for (const status of [500, 302]) {
+  Deno.test(`the notice's step fails after three attempts when ntfy answers ${status}`, async () => {
+    const { code, posts } = await notice(() => Response.json({ workflows: red }), status)
+    expect({ code, posts })
+      .toEqual({ code: 1, posts: Array(3).fill(post(`Seed nightly failed: check`)) })
+  })
+}

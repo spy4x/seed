@@ -1,7 +1,6 @@
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import {
   APP_SIGN_IN_PAGE,
   appSignInChallengeSchema,
@@ -29,6 +28,7 @@ import { SignUpClosedError } from "@api/services/sign-up-gate.ts"
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 
 /** What the provider sign-in routes call. `index.ts` passes the app's singletons; tests pass fakes. */
@@ -225,7 +225,7 @@ export function createOAuthRoute(
             emit(
               new UserSignedOutEvent({
                 userId: c.get("auth")!.user.id,
-                request: requestInfoFromContext(c, { trustedProxy: true }),
+                request: visitorRequestInfo(c),
               }),
             )
           }
@@ -362,7 +362,7 @@ export function createOAuthRoute(
         emit(
           new UserSignedOutEvent({
             userId: state.user.id,
-            request: requestInfoFromContext(c, { trustedProxy: true }),
+            request: visitorRequestInfo(c),
           }),
         )
         return c.json({ signedOut: outcome === UnlinkOutcome.UnlinkedAndSignedOut })

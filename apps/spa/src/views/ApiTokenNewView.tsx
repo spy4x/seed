@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
@@ -34,7 +34,8 @@ export function ApiTokenNewView(
   const groups = groupsStore.groups.value
   const known = !(groupsStore.loading.value && groups.length === 0)
   const firstGroup = groups[0]?.id ?? ""
-  useEffect(() => store.startCreate(firstGroup), [])
+  // Before the browser delivers input, or the reset wipes what was typed as the page opened.
+  useLayoutEffect(() => store.startCreate(firstGroup), [])
   useEffect(() => {
     if (firstGroup && store.values.value.groupId === "") store.setValue("groupId", firstGroup)
   }, [firstGroup])
