@@ -3,23 +3,23 @@ import type { BillingProvider, Subscription } from "@spy4x/billing"
 import { currentRequestId, JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
-/** The worker's job that cancels a group's second paying subscription and refunds it. */
+/** The worker's job that cancels a group's or person's second paying subscription and refunds it. */
 export const DUPLICATE_SUBSCRIPTION_JOB = "billing.duplicate-subscription"
 
 /**
- * Records `subscription` as a duplicate of the one `groupId` pays with, and queues the job that
- * cancels and refunds it, in the caller's transaction. A subscription already recorded writes
- * nothing, so a resent or later event queues no second job.
+ * Records `subscription` as a duplicate of the one the group or person pays with, and queues the
+ * job that cancels and refunds it, in the caller's transaction. A subscription already recorded
+ * writes nothing, so a resent or later event queues no second job.
  */
 export async function recordDuplicateSubscription(
   sql: postgres.TransactionSql,
-  groupId: string,
+  holder: { key: "group_id"; id: string } | { key: "user_id"; id: number },
   subscription: Pick<Subscription, "id" | "customerId">,
 ): Promise<void> {
   const [row] = await sql<{ id: string }[]>`
     INSERT INTO billing_duplicate_subscriptions (
-      id, group_id, provider_subscription_id, provider_customer_id
-    ) VALUES (${uuidV7()}, ${groupId}, ${subscription.id}, ${subscription.customerId})
+      id, ${sql(holder.key)}, provider_subscription_id, provider_customer_id
+    ) VALUES (${uuidV7()}, ${holder.id}, ${subscription.id}, ${subscription.customerId})
     ON CONFLICT (provider_subscription_id) DO NOTHING
     RETURNING id
   `

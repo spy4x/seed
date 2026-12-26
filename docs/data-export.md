@@ -66,6 +66,7 @@ It holds only what is about the person or made by them, never another person's d
 - the OAuth clients they approved, listed with the API tokens under the client's id, without the
   client's own tokens;
 - the subscriptions of groups they own;
+- their own [personal plan](billing.md#personal-plans), without its Stripe ids;
 - the plans an operator gave those groups free: the plan, when it was given, when it ends and when
   it ended, never the operator, the reason or the note;
 - their newsletter subscriptions, without the unsubscribe key;

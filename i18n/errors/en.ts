@@ -181,6 +181,8 @@ export default {
   "Reason.PASSWORD_LOCKED": "Too many wrong passwords. Wait a while and try again.",
   "Reason.PERIOD_NOT_OFFERED":
     "This plan isn't sold for that billing period. Choose the other one.",
+  "Reason.PERSONAL_PLAN_EXISTS": "You already have a personal plan.",
+  "Reason.PERSONAL_PLAN_MISSING": "You have no personal plan.",
   "Reason.PHOTO_CONTENT": "This file's contents don't match its image type.",
   "Reason.PHOTO_NOT_FOUND": "This photo no longer exists.",
   "Reason.PHOTO_TOO_LARGE": "This photo is too large.",

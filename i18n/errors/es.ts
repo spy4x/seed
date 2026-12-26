@@ -194,6 +194,8 @@ export default {
     "Demasiadas contraseñas incorrectas. Espera un rato y vuelve a intentarlo.",
   "Reason.PERIOD_NOT_OFFERED":
     "Este plan no se vende con ese periodo de facturación. Elige el otro.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Ya tienes un plan personal.",
+  "Reason.PERSONAL_PLAN_MISSING": "No tienes un plan personal.",
   "Reason.PHOTO_CONTENT": "El contenido de este archivo no coincide con su tipo de imagen.",
   "Reason.PHOTO_NOT_FOUND": "Esta foto ya no existe.",
   "Reason.PHOTO_TOO_LARGE": "Esta foto es demasiado grande.",

@@ -220,11 +220,13 @@ export function billingNoticeOf(
 }
 
 /**
- * Whether the group has a subscription the provider may still charge: any stored one that is not
+ * Whether the group or person has a subscription the provider may still charge: any stored one that is not
  * cancelled, whatever plan or price it bills. A second checkout while one exists would start a
  * second subscription.
  */
-export function hasLiveSubscription(subscription: StoredSubscription | null): boolean {
+export function hasLiveSubscription(
+  subscription: Pick<StoredSubscription, "status"> | null,
+): boolean {
   return subscription !== null && subscription.status !== BillingStatus.Canceled
 }
 

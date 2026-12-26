@@ -161,7 +161,8 @@ export function createBillingCheckoutHandler(
       // Only a group's first checkout starts with a trial: a group that ever paid, or tried, has a
       // customer already. After a transfer the new owner gets no customer of the old owner's, and
       // a trial only for the plan time the old owner already paid for, with a card always asked.
-      // Otherwise the trial is the owner's one trial, which goes to the first group they check out.
+      // Otherwise the trial is the owner's one trial, which goes to the first group they check out,
+      // unless a plan of their own had it (`personal-handlers.ts`).
       ...(customerId
         ? { customerId }
         : handedOver
@@ -262,7 +263,7 @@ function handoverTrial(
 }
 
 /** The checkout's trial fields: none for a plan without trial days. */
-function trialOf(
+export function trialOf(
   trialDays: number,
   requiresCard: boolean,
 ): { trialDays?: number; trialWithoutPaymentMethod?: boolean } {
@@ -303,6 +304,10 @@ async function authorize(
   return provider
 }
 
-function appUrl({ webAppUrl }: BillingHandlerDependencies, path: string): string {
+/** The absolute URL of the web app's `path`, for the provider to send the person back to. */
+export function appUrl(
+  { webAppUrl }: Pick<BillingHandlerDependencies, "webAppUrl">,
+  path: string,
+): string {
   return new URL(path, webAppUrl).href
 }

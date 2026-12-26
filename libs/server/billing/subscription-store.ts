@@ -1,0 +1,213 @@
+import type postgres from "postgres"
+import { BillingEventType, type SubscriptionEvent, SubscriptionStatus } from "@spy4x/billing"
+import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
+
+/**
+ * Whose subscription an event is about, and the table that keeps it. The names go into the SQL as
+ * they are, so they only ever come from this type.
+ */
+export type SubscriptionHolder =
+  | { table: "subscriptions"; key: "group_id"; id: string }
+  | { table: "user_subscriptions"; key: "user_id"; id: number }
+
+/** What the group or person held before an event, as far as deciding what changed needs. */
+export interface HeldRow extends postgres.Row {
+  providerSubscriptionId: string
+  planId: string | null
+  status: number
+  billingPeriod: number | null
+  cancelAtPeriodEnd: boolean
+  trialEnd: Date | null
+  /** The held subscription's customer was handed over by a transfer of ownership. */
+  handedOver: boolean
+}
+
+/**
+ * How events of one second are ordered. The provider stamps events in whole seconds, so a creation
+ * and its first update can share one; a creation never follows an update, and nothing follows the
+ * end of a subscription.
+ */
+const EVENT_RANK: Record<SubscriptionEvent["type"], number> = {
+  [BillingEventType.SubscriptionCreated]: 1,
+  [BillingEventType.SubscriptionUpdated]: 2,
+  [BillingEventType.SubscriptionCanceled]: 3,
+}
+
+/** The statuses of a subscription that pays for its plan: a trial, or an active one. */
+const PAYING_STATUSES: readonly SubscriptionStatus[] = [
+  SubscriptionStatus.Trialing,
+  SubscriptionStatus.Active,
+]
+
+/**
+ * The statuses that give a subscription's plan: paying ones, and past due for its grace period.
+ */
+export const PLAN_GRANTING_STATUSES: readonly SubscriptionStatus[] = [
+  ...PAYING_STATUSES,
+  SubscriptionStatus.PastDue,
+]
+
+/** What {@link storeSubscription} replaced, and the plan and period it stored. */
+interface StoredChange {
+  /** The subscription held before the event; `undefined` when this is the first. */
+  before: HeldRow | undefined
+  planId: string | null
+  period: number | null
+}
+
+/**
+ * Stores one webhook event's subscription for the group or person in `holder`, whose own row the
+ * caller has locked, by the rules `PostgresBillingRepository.applyEvent` describes: an older event
+ * changes nothing, and a second subscription that pays beside the held one is recorded as a
+ * duplicate instead. `null` when the held subscription stays as it was.
+ *
+ * `handedOver` says the event's customer paid for a group before a transfer of ownership; never so
+ * for a person.
+ */
+export async function storeSubscription(
+  sql: postgres.TransactionSql,
+  holder: SubscriptionHolder,
+  event: SubscriptionEvent,
+  { unknownPrice, handedOver }: { unknownPrice: boolean; handedOver: boolean },
+): Promise<StoredChange | null> {
+  const table = sql(holder.table)
+  const key = sql(holder.key)
+  const { subscription } = event
+  const rank = EVENT_RANK[event.type]
+  // A different subscription than the one held takes over when it pays and the held one no longer
+  // does (a duplicate of a paying one is caught below), or when the held one has ended. One that
+  // does not pay, such as a late failed charge or the end of an old subscription, never takes the
+  // plan of the one held. Nor does one on a price no plan maps to: the plan the held one still
+  // pays for would be lost.
+  const paying = PAYING_STATUSES.includes(subscription.status) && !unknownPrice
+  // The grace period counts from the first past-due event of this subscription: a later one
+  // (Stripe's `unpaid` arrives as past due too) keeps the stored start, and any other status
+  // clears it.
+  const pastDue = subscription.status === SubscriptionStatus.PastDue
+  // Only a subscription that has paid gets the grace period: `ever_active` turns true at
+  // its first active event and stays true while the same subscription is held.
+  const active = subscription.status === SubscriptionStatus.Active
+  const before = (
+    await sql<HeldRow[]>`
+      SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
+        trial_end, EXISTS (
+          SELECT 1 FROM billing_handed_over_customers AS handed
+          WHERE handed.provider_customer_id = held.provider_customer_id
+        ) AS handed_over
+      FROM ${table} AS held WHERE ${key} = ${holder.id} FOR UPDATE
+    `
+  )[0]
+  // A second subscription that pays while the held one pays too, such as two checkouts paid
+  // side by side, would charge twice: the held one and its customer stay, and the worker cancels
+  // and refunds the newcomer. After a transfer of ownership the held one
+  // only runs out its period, so the new owner's takes over; the old owner's own events, from a
+  // handed-over customer, are no newcomer.
+  if (
+    paying && !handedOver && before !== undefined &&
+    before.providerSubscriptionId !== subscription.id &&
+    PAYING_STATUSES.includes(before.status) && !before.handedOver
+  ) {
+    await recordDuplicateSubscription(sql, holder, subscription)
+    return null
+  }
+  // On a price no plan maps to, the held subscription keeps the plan it has. Any other one, or one
+  // that has ended, gets no plan: a first subscription is still stored, so nobody can pay twice
+  // through a second checkout.
+  const kept = unknownPrice && before?.providerSubscriptionId === subscription.id &&
+    before.status !== SubscriptionStatus.Canceled
+  const planId = kept ? before.planId : subscription.planId
+  const period = kept ? before.billingPeriod : subscription.period ?? null
+  const written = await sql`
+    INSERT INTO ${table} AS held (
+      ${key},
+      provider_subscription_id,
+      plan_id,
+      status,
+      current_period_end,
+      cancel_at_period_end,
+      provider_event_at,
+      provider_event_rank,
+      past_due_since,
+      trial_end,
+      quantity,
+      ever_active,
+      provider_customer_id,
+      billing_period,
+      active_since,
+      canceled_at
+    ) VALUES (
+      ${holder.id},
+      ${subscription.id},
+      ${planId},
+      ${subscription.status},
+      ${subscription.currentPeriodEnd},
+      ${subscription.cancelAtPeriodEnd},
+      ${event.occurredAt},
+      ${rank},
+      ${pastDue ? event.occurredAt : null},
+      ${subscription.trialEnd},
+      ${subscription.quantity},
+      ${active},
+      ${subscription.customerId},
+      ${period},
+      ${active ? event.occurredAt : null},
+      ${subscription.status === SubscriptionStatus.Canceled ? event.occurredAt : null}
+    )
+    ON CONFLICT (${key}) DO UPDATE SET
+      provider_subscription_id = EXCLUDED.provider_subscription_id,
+      plan_id = EXCLUDED.plan_id,
+      status = EXCLUDED.status,
+      current_period_end = EXCLUDED.current_period_end,
+      cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+      provider_event_at = EXCLUDED.provider_event_at,
+      provider_event_rank = EXCLUDED.provider_event_rank,
+      past_due_since = CASE
+        WHEN EXCLUDED.past_due_since IS NULL THEN NULL
+        WHEN held.provider_subscription_id = EXCLUDED.provider_subscription_id
+          THEN COALESCE(held.past_due_since, EXCLUDED.past_due_since)
+        ELSE EXCLUDED.past_due_since
+      END,
+      trial_end = EXCLUDED.trial_end,
+      quantity = EXCLUDED.quantity,
+      ever_active = EXCLUDED.ever_active OR (
+        held.ever_active
+        AND held.provider_subscription_id = EXCLUDED.provider_subscription_id
+      ),
+      provider_customer_id = EXCLUDED.provider_customer_id,
+      billing_period = EXCLUDED.billing_period,
+      -- When the held subscription first paid and was first canceled: written once, kept by a
+      -- renewal or a second cancellation; another subscription starts both afresh.
+      active_since = CASE
+        WHEN held.provider_subscription_id = EXCLUDED.provider_subscription_id
+          AND held.ever_active THEN held.active_since
+        ELSE EXCLUDED.active_since
+      END,
+      canceled_at = CASE
+        WHEN EXCLUDED.canceled_at IS NULL THEN NULL
+        WHEN held.provider_subscription_id = EXCLUDED.provider_subscription_id
+          THEN COALESCE(held.canceled_at, EXCLUDED.canceled_at)
+        ELSE EXCLUDED.canceled_at
+      END,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE (held.provider_event_at, held.provider_event_rank)
+        <= (EXCLUDED.provider_event_at, EXCLUDED.provider_event_rank)
+      AND (held.provider_subscription_id = EXCLUDED.provider_subscription_id
+        OR (NOT ${handedOver}
+          AND (held.status = ${SubscriptionStatus.Canceled} OR ${paying})))
+    RETURNING ${key}
+  `
+  if (written.length === 0) {
+    // A late active event changes nothing else, but still proves that the subscription paid.
+    if (active) {
+      await sql`
+        UPDATE ${table}
+        SET ever_active = TRUE, active_since = ${event.occurredAt},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE ${key} = ${holder.id} AND provider_subscription_id = ${subscription.id}
+          AND NOT ever_active
+      `
+    }
+    return null
+  }
+  return { before, planId, period }
+}
