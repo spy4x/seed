@@ -120,6 +120,8 @@ test.describe("keyboard shortcuts", () => {
       await question.getByRole("button", { name: "Stay" }).click()
       await expect(question).toBeHidden()
       await expect(dialog.locator("[data-e2e=new-note-title]")).toBeFocused()
+      await page.keyboard.type("Second note")
+      await expect(dialog.locator("[data-e2e=new-note-title]")).toHaveValue("Second note")
       await expect(dialog.locator("[data-e2e=new-note-added]")).toContainText("Buy milk")
       await expect(page).toHaveURL(/\/notes\/new$/)
       await expect(body).toHaveValue("Not saved yet")
