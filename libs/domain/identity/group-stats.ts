@@ -23,9 +23,8 @@ export interface AdminGroupCohort {
   /** The week's Monday (UTC), `YYYY-MM-DD`. */
   weekOf: string
   /**
-   * Groups created that week, deleted ones included while their row exists: a deleted group is one
-   * that left. A group is removed for good 30 days after its deletion, or at once with its owner's
-   * account, and then drops out of this count, so a late week's share can read too high.
+   * Groups created that week, deleted ones included, also after they are removed for good (30 days
+   * after the deletion, or with their owner's account): a deleted group is one that left.
    */
   groups: number
   /**
