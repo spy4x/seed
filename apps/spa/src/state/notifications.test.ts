@@ -119,10 +119,76 @@ describe("notifications store", () => {
         server.read.add(Number(id))
         return Promise.resolve(unread())
       },
+      markAllRead: () => {
+        server.read = new Set(server.ids)
+        return Promise.resolve(unread())
+      },
     }))
     await store.open()
     return { store, server, shown: () => store.notifications.value.map((n) => n.id) }
   }
+
+  it("a hint after Load more updates known rows and keeps older rows and their cursor", async () => {
+    const { store, server, shown } = await openInbox([5, 4, 3, 2, 1])
+    await store.loadMore()
+    server.ids.unshift(6)
+    server.read.add(5)
+    server.read.add(1)
+
+    await store.refresh()
+
+    expect(store.notifications.value).toEqual([row(6), row(5, true), row(4), row(3), row(2)])
+    expect(store.unreadCount.value).toBe(4)
+    expect(store.nextCursor.value).toBe("2")
+    await store.loadMore()
+    expect(shown()).toEqual(["6", "5", "4", "3", "2", "1"])
+  })
+
+  it("a hint after Mark all as read keeps every loaded row read", async () => {
+    const { store, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    await store.markAllRead()
+
+    await store.refresh()
+
+    expect(shown()).toEqual(["3", "2", "1"])
+    expect(store.notifications.value.every((n) => n.readAt !== null)).toBe(true)
+    expect(store.unreadCount.value).toBe(0)
+    expect(store.nextCursor.value).toBeNull()
+  })
+
+  it("a hint with no overlap starts over and later hints replace the first page", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    server.ids.unshift(6, 5, 4)
+    await store.refresh()
+    expect(shown()).toEqual(["6", "5"])
+    expect(store.nextCursor.value).toBe("5")
+
+    server.ids.unshift(7)
+    await store.refresh()
+    expect(shown()).toEqual(["7", "6"])
+    expect(store.nextCursor.value).toBe("6")
+  })
+
+  it("an empty check clears loaded pages even when the unread count stays zero", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    await store.markAllRead()
+    server.ids = []
+    await store.check()
+    expect(shown()).toEqual([])
+    expect(store.nextCursor.value).toBeNull()
+  })
+
+  it("reopening the inbox starts at the first page again", async () => {
+    const { store, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    store.close()
+    await store.open()
+    expect(shown()).toEqual(["3", "2"])
+    expect(store.nextCursor.value).toBe("2")
+  })
 
   it("a check of the open page keeps the loaded pages while nothing changed", async () => {
     const { store, shown } = await openInbox([3, 2, 1])
@@ -143,14 +209,15 @@ describe("notifications store", () => {
     expect(store.unreadCount.value).toBe(4)
   })
 
-  it("a check shows a notification that came before older ones were loaded", async () => {
+  it("a check adds a new notification above the older ones just loaded", async () => {
     const { store, server, shown } = await openInbox([3, 2, 1])
     server.ids = [4, 3, 2, 1]
     await store.loadMore()
 
     await store.check()
 
-    expect(shown()).toEqual(["4", "3"])
+    expect(shown()).toEqual(["4", "3", "2", "1"])
+    expect(store.nextCursor.value).toBeNull()
   })
 
   it("a check shows a new notification listed below the first one", async () => {
