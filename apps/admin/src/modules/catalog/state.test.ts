@@ -78,6 +78,103 @@ function build(
   return { state, calls, toasts }
 }
 
+// https://github.com/spy4x/seed/issues/2732
+it(`retries a lost item create with the same id and gives the next draft a fresh id`, async () => {
+  const ids = [NEW, ID]
+  const sent: string[] = []
+  const { state } = build(
+    {
+      [`POST /api/admin/catalog/items`]: (body) => {
+        sent.push(body)
+        return sent.length === 1
+          ? fail(0, `Network error`)
+          : ok({ item: { ...ITEM, id: JSON.parse(body).id, version: 1 } })
+      },
+    },
+    [],
+    () => ids.shift()!,
+  )
+  await state.openItem(null)
+  const draft = { ...state.itemEditor.value.value, slug: `ao`, price: 1, name: { vi: `Áo` } }
+  state.editItem(draft)
+  expect(await state.saveItem()).toBeNull()
+  expect(await state.saveItem()).toBe(NEW)
+  expect(sent[1]).toBe(sent[0])
+
+  await state.openItem(null)
+  state.editItem({ ...draft, slug: `quan` })
+  await state.saveItem()
+  expect(JSON.parse(sent[2]).id).toBe(ID)
+})
+
+it(`retries a lost category create with the same id and gives the next draft a fresh id`, async () => {
+  const ids = [NEW, ID]
+  const sent: string[] = []
+  const { state } = build(
+    {
+      [`POST /api/admin/catalog/categories`]: (body) => {
+        sent.push(body)
+        return sent.length === 1 ? fail(0, `Network error`) : ok({})
+      },
+    },
+    [],
+    () => ids.shift()!,
+  )
+  await state.load()
+  state.openCategory(null)
+  const draft = { name: { vi: `Áo` }, slug: `ao`, slugEdited: true }
+  state.editCategory(draft)
+  expect(await state.saveCategory()).toBe(false)
+  expect(await state.saveCategory()).toBe(true)
+  expect(JSON.parse(sent[0]).id).toBe(NEW)
+  expect(sent[1]).toBe(sent[0])
+
+  state.openCategory(null)
+  state.editCategory({ ...draft, slug: `quan` })
+  await state.saveCategory()
+  expect(JSON.parse(sent[2]).id).toBe(ID)
+})
+
+for (const result of [ok({}), fail(422, `Address taken`)]) {
+  it(`leaves a new category draft alone when the previous save answers ${result.status}`, async () => {
+    const late = Promise.withResolvers<AdminApiResult<unknown>>()
+    const { state } = build({ [`POST /api/admin/catalog/categories`]: () => late.promise })
+    await state.load()
+    state.openCategory(null)
+    state.editCategory({ name: { vi: `Áo` }, slug: `ao`, slugEdited: true })
+    const saving = state.saveCategory()
+    state.openCategory(null)
+    state.editCategory({ name: { vi: `Quần` }, slug: `quan`, slugEdited: true })
+    late.resolve(result)
+    expect(await saving).toBe(false)
+    expect(state.categoryEditor.value.value.slug).toBe(`quan`)
+    expect(state.categoryEditor.value.errors).toEqual({})
+  })
+}
+
+it(`updates an existing category at its own address with its saved version`, async () => {
+  const category = {
+    id: ID,
+    name: { vi: `Áo` },
+    slug: `ao`,
+    position: 0,
+    itemCount: 0,
+    createdAt: NOW,
+    updatedAt: NOW,
+    version: 2,
+  }
+  const { state, calls } = build({
+    [`GET /api/admin/catalog`]: () => ok({ ...CATALOG, categories: [category] }),
+  })
+  await state.load()
+  state.openCategory(ID)
+  state.editCategory({ ...state.categoryEditor.value.value, slug: `ao-moi` })
+  expect(await state.saveCategory()).toBe(true)
+  expect(calls).toContain(
+    `POST /api/admin/catalog/categories/${ID} {"name":{"vi":"Áo"},"slug":"ao-moi","version":2}`,
+  )
+})
+
 it(`refuses an item without a name in the default language before it asks the API`, async () => {
   const { state, calls } = build()
   await state.openItem(null)
