@@ -206,6 +206,11 @@ Deno.test("a real newsletter subscriber survives two nightly resets, which leave
       VALUES (${list}, 'welcome-post', 'Welcome', now())
     `
 
+    await sql`
+      INSERT INTO subscriber_send_recipients (list_id, issue, mark)
+      VALUES (${list}, 'welcome-post', 'reader-mark')
+    `
+
     // Two nights: the second day's fake people are others, so yesterday's must go.
     await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
     await resetDemo(
@@ -221,6 +226,16 @@ Deno.test("a real newsletter subscriber survives two nightly resets, which leave
     expect(emails.filter(isExampleAddress).length).toBe(FAKE_COUNTS.subscribers)
     const marks = await sql<{ mark: string }[]>`SELECT mark FROM subscriber_unsubscribes`
     expect(marks.map((row) => row.mark)).toEqual([left])
+    const deliveries = await sql`
+      SELECT mark FROM subscriber_send_recipients WHERE list_id = ${list} AND issue = 'welcome-post'
+    `
+    expect(deliveries).toEqual([{ mark: `reader-mark` }])
+    const mismatches = await sql`
+      SELECT issue FROM subscriber_sends s WHERE list_id = ${list} AND sent > 0
+        AND sent <> (SELECT count(*) FROM subscriber_send_recipients r
+                     WHERE r.list_id = s.list_id AND r.issue = s.issue)
+    `
+    expect(mismatches).toEqual([])
     const sends = await sql<{ issue: string }[]>`SELECT issue FROM subscriber_sends ORDER BY issue`
     expect(sends.map((row) => row.issue)).toEqual(
       [`welcome-post`, ...SENT_ISSUES.map((sent) => sent.issue)].sort(),

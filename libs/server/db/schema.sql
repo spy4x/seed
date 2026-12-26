@@ -691,6 +691,14 @@ CREATE TABLE subscriber_sends (
   PRIMARY KEY (list_id, issue)
 );
 
+CREATE TABLE subscriber_send_recipients (
+  list_id text NOT NULL,
+  issue text NOT NULL,
+  mark text NOT NULL,
+  PRIMARY KEY (list_id, issue, mark),
+  FOREIGN KEY (list_id, issue) REFERENCES subscriber_sends (list_id, issue) ON DELETE CASCADE
+);
+
 CREATE TABLE subscriber_send_locks (
   list_id text NOT NULL,
   issue text NOT NULL,

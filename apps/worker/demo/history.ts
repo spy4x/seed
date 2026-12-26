@@ -537,25 +537,25 @@ export async function writeNewsletter(
       ON CONFLICT DO NOTHING
     `
   }
-  const marks = new Map<string, string>()
-  for (const { email } of [...data.subscribers, ...data.unsubscribed]) {
-    marks.set(email, await crypto.unsubscribeMark(email))
-  }
   for (const issue of data.issues) {
     // Everyone on the list that day, those who left later included.
-    const audience = [
+    const audience = await Promise.all([
       ...data.subscribers.filter((s) => s.ago > issue.sentAgo),
       ...data.unsubscribed.filter((s) => s.ago < issue.sentAgo),
-    ].map((s) => marks.get(s.email)!)
+    ].map((s) => crypto.sentMark(s.email, issue.issue)))
     const recipients = audience.slice(issue.failed)
     await sql`
-      INSERT INTO subscriber_sends (
-        list_id, issue, subject, started_at, audience, recipients, sent, failed, completed_at
-      ) VALUES (
-        ${list}, ${issue.issue}, ${issue.subject}, ${at(issue.sentAgo)}, ${audience},
-        ${recipients}, ${recipients.length}, ${issue.failed}, ${at(issue.sentAgo - 4)}
+      WITH seeded AS (
+        INSERT INTO subscriber_sends (
+          list_id, issue, subject, started_at, audience, recipients, sent, failed, completed_at
+        ) VALUES (
+          ${list}, ${issue.issue}, ${issue.subject}, ${at(issue.sentAgo)}, ${audience},
+          '{}', ${recipients.length}, ${issue.failed}, ${at(issue.sentAgo - 4)}
+        )
+        ON CONFLICT DO NOTHING RETURNING list_id, issue
       )
-      ON CONFLICT DO NOTHING
+      INSERT INTO subscriber_send_recipients (list_id, issue, mark)
+      SELECT list_id, issue, unnest(${recipients}::text[]) FROM seeded
     `
   }
 }
