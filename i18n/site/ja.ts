@@ -276,6 +276,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "一般的なMVP（新規登録、決済、API、管理画面、デプロイ）の開始価格です。見積もりは必要な機能によって変わり、作業を始める前に確定します。",
   "PricingFaq.mvpLink": "MVP開発の進め方",
+  "PricingFaq.referralQuestion": "友だちを招待すると何か特典はありますか？",
+  "PricingFaq.referralAnswer":
+    "はい、アプリの有料プランが対象です。紹介リンクをシェアすると、友だちのグループが支払った時点で、双方のグループが1か月無料になります。Seed自体は無料のままです。",
   "PricingHero.eyebrow": "料金",
   "PricingHero.title": "Seedは無料です。運用にかかる費用はこちら。",
   "PricingHero.lead":
@@ -501,6 +504,8 @@ export default {
   "FeatureBilling.fact2": "メンバー数に連動する数量",
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
+  "FeatureBilling.referral":
+    "紹介特典：リンクをシェアすると、友だちの支払い後に双方のグループが1か月無料になります",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
   "FeatureBilling.code": "課金ガイドを読む",
   "FeaturePrivacy.nav": "プライバシー",

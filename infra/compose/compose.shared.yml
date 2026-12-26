@@ -1390,6 +1390,9 @@ services:
       - DEMO_ORIGIN=${DEMO_ORIGIN:-}
       # The notes example (docs/start-a-product.md): `false` takes the notes' token-API reference away.
       - NOTES=${NOTES:-}
+      # Referrals (docs/billing.md): with both on, the pages and the search name the reward.
+      - BILLING_PROVIDER=${BILLING_PROVIDER:-}
+      - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       # Not `http://api`: on the shared `proxy` network that name is any project's API.
       - API_URL=http://${PROJECT}-api:${API_PORT:-8000}
       - DENO_LOG=${DENO_LOG}

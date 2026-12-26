@@ -297,6 +297,15 @@ Deno.test("in development, docker stop sends SIGINT to the api and the worker, w
   expect(worker.stop_signal).toBe("SIGINT")
 })
 
+// Without the two switches the website would never name the referral reward (docs/billing.md). It
+// takes no Stripe setting: it charges nothing.
+Deno.test("the mpa container receives the billing switches and no Stripe setting", async () => {
+  const names = await environmentOf("mpa")
+
+  expect(names).toEqual(expect.arrayContaining(["BILLING_PROVIDER", "BILLING_REFERRALS"]))
+  expect(names.filter((name) => name.startsWith("STRIPE_"))).toEqual([])
+})
+
 // Without it the API would keep sign-up open while Compose keeps the SPA off.
 Deno.test("the api container receives the SPA switch", async () => {
   expect(await environmentOf("api")).toContain("SPA")

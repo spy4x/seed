@@ -20,7 +20,39 @@ describe("readMpaConfig", () => {
       webAppOrigin: "https://www.example.com",
       apiOrigin: "https://app.example.com",
       notes: true,
+      referrals: false,
     })
+  })
+
+  it("names the referral reward only when referrals and billing are on, as the API reads them", () => {
+    const rows: [env: string, provider: string | undefined, flag: string | undefined, boolean][] = [
+      ["prod", "stripe", "true", true],
+      ["prod", " stripe ", " true ", true],
+      ["dev", "stripe", "true", true],
+      ["dev", "fake", "true", true],
+      ["dev", undefined, "true", true],
+      ["dev", "", "true", true],
+      ["prod", undefined, "true", false],
+      ["prod", "", "true", false],
+      ["prod", "fake", "true", false],
+      ["prod", "off", "true", false],
+      ["dev", "off", "true", false],
+      ["dev", "paddle", "true", false],
+      ["prod", "stripe", undefined, false],
+      ["prod", "stripe", "", false],
+      ["prod", "stripe", "false", false],
+      ["prod", "stripe", "yes", false],
+    ]
+
+    for (const [ENV, provider, flag, expected] of rows) {
+      const values = {
+        ...prod,
+        ENV,
+        ...(provider === undefined ? {} : { BILLING_PROVIDER: provider }),
+        ...(flag === undefined ? {} : { BILLING_REFERRALS: flag }),
+      }
+      expect(readMpaConfig(env(values)).referrals, `${ENV} ${provider} ${flag}`).toBe(expected)
+    }
   })
 
   it("keeps the notes on unless NOTES is false, as the API reads it", () => {

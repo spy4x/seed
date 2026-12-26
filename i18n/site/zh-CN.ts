@@ -253,6 +253,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "这是一个典型 MVP 的起步价：注册、支付、API、管理后台和部署。具体报价取决于你需要的功能，并在开工前固定下来。",
   "PricingFaq.mvpLink": "MVP 开发的流程",
+  "PricingFaq.referralQuestion": "邀请好友有什么奖励吗？",
+  "PricingFaq.referralAnswer":
+    "有，适用于应用内的付费套餐：分享你的推荐链接，好友的群组付款后，双方群组都能免费获得一个月。Seed 本身仍然免费。",
   "PricingHero.eyebrow": "价格",
   "PricingHero.title": "Seed 免费。运行成本如下。",
   "PricingHero.lead":
@@ -469,6 +472,7 @@ export default {
   "FeatureBilling.fact2": "订阅数量随成员人数自动调整",
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
+  "FeatureBilling.referral": "推荐奖励：分享你的链接，好友付款后，双方群组都能免费获得一个月",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
   "FeatureBilling.code": "阅读计费指南",
   "FeaturePrivacy.nav": "隐私",

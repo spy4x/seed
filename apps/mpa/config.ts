@@ -42,6 +42,12 @@ export interface MpaConfig {
    */
   notes?: boolean
   /**
+   * Whether `/pricing`, `/features` and the site's search name the referral reward: on when
+   * `BILLING_REFERRALS` is `true` and billing is on, as the API reads them (`readBillingSetup`).
+   * Missing counts as off.
+   */
+  referrals?: boolean
+  /**
    * The bot check's public Turnstile site key, from `TURNSTILE_SITE_KEY` (docs/bot-check.md): the
    * subscribe form shows Cloudflare's widget, and the policy allows its script and frame.
    * `undefined` leaves the check off.
@@ -84,10 +90,11 @@ export const ROBOTS_POLICY: RobotsPolicy = {
  * Reads the configuration from the environment: `ENV`, `DOMAIN` (as the API reads them), `API_URL`
  * and `MPA_DOMAIN`, the optional pair `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID`, and the
  * optional `INDEXNOW_KEY` and `DEMO_ORIGIN`, `DEMO_MODE` with `ADMIN_DOMAIN`, `NOTES` and
- * `TURNSTILE_SITE_KEY`. Throws when a
+ * `TURNSTILE_SITE_KEY`, `BILLING_PROVIDER` and `BILLING_REFERRALS`. Throws when a
  * required one is missing, when `MPA_DOMAIN` carries a scheme (it would become the host `https`),
  * when only one of the Umami pair is set, when the IndexNow key is malformed, or when `DEMO_ORIGIN`
- * is not a bare `https:` origin, so a misconfigured MPA refuses to start.
+ * is not a bare `https:` origin, so a misconfigured MPA refuses to start. A bad billing value only
+ * leaves the referral reward unnamed: the API is the one that refuses it.
  */
 export function readMpaConfig(env: { get(name: string): string | undefined }): MpaConfig {
   const required = (name: string): string => {
@@ -112,7 +119,16 @@ export function readMpaConfig(env: { get(name: string): string | undefined }): M
     demoOrigin: readDemoOrigin(env.get("DEMO_ORIGIN")),
     notes: readNotesSetup(env).on,
     botCheckSiteKey: env.get("TURNSTILE_SITE_KEY")?.trim() || undefined,
+    referrals: readReferrals(env),
   }
+}
+
+/** The referral switch as the API and the SPA read it, `false` for anything they would refuse. */
+function readReferrals(env: { get(name: string): string | undefined }): boolean {
+  const dev = env.get("ENV") === `dev`
+  const provider = env.get("BILLING_PROVIDER")?.trim() || (dev ? `fake` : `off`)
+  return env.get("BILLING_REFERRALS")?.trim() === `true` &&
+    (provider === `stripe` || (provider === `fake` && dev))
 }
 
 /** An `https:` origin and nothing more, or `undefined` when the setting is empty. */

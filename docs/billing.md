@@ -178,6 +178,8 @@ group is then recorded as referred by the link's group, as pending, whichever wa
 code that names no live group, or a person who already has an account, records nothing, and the
 sign-up goes on as usual. Guests are never referred. With billing or referrals off the app has no
 `/r/<code>` route. Restart the SPA container as well as the API after changing either setting.
+With both on, the website's `/pricing`, `/features` and search name the reward too, so restart the
+`mpa` container as well.
 
 The worker's hourly `billing.referral-rewards` job gives each group a free month: a credit on its
 balance in Stripe, which its next invoices use up before the card is charged.
