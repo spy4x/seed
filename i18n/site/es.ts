@@ -277,6 +277,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "Es el precio de partida de un MVP típico: registro, pagos, una API, un panel de administración y el despliegue. Tu presupuesto depende de las funciones que necesites y se fija antes de empezar el trabajo.",
   "PricingFaq.mvpLink": "Cómo se construye un MVP",
+  "PricingFaq.referralQuestion": "¿Gano algo por invitar a un amigo?",
+  "PricingFaq.referralAnswer":
+    "Sí, con un plan de pago en la aplicación: comparte tu enlace de referido y ambos grupos reciben un mes gratis cuando el grupo de tu amigo pague. Seed en sí sigue siendo gratis.",
   "PricingHero.eyebrow": "Precios",
   "PricingHero.title": "Seed es gratis. Esto es lo que cuesta mantenerlo en marcha.",
   "PricingHero.lead":
@@ -521,6 +524,8 @@ export default {
   "FeatureBilling.fact2": "Cantidades que siguen al número de miembros",
   "FeatureBilling.fact3": "Un periodo de gracia tras un pago fallido, 7 días por defecto",
   "FeatureBilling.fact4": "Límites del plan comprobados en el servidor, no solo en la aplicación",
+  "FeatureBilling.referral":
+    "Una recompensa por referidos: comparte tu enlace y ambos grupos reciben un mes gratis cuando tu amigo pague",
   "FeatureBilling.notYet1": "Proveedores de pago distintos de Stripe",
   "FeatureBilling.code": "Leer la guía de facturación",
   "FeaturePrivacy.nav": "Privacidad",
@@ -720,7 +725,7 @@ export default {
     "Un catálogo opcional para una tienda, que se edita en el panel de administración: artículos con fotos, colores, tallas, una guía de tallas y tallas agotadas, en cada idioma en el que vendas, con un enlace de seguimiento corto por artículo y por sitio donde lo compartas",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, enlaces canónicos e imágenes Open Graph",
   "FeatureWebsite.fact8":
-    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo",
+    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo, y los pasos en la app desde el registro hasta el plan de pago",
   "FeatureWebsite.code": "Ver el código del sitio web",
   "FeatureQuality.nav": "Pruebas",
   "FeatureQuality.title": "Pruebas donde importan",

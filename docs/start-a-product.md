@@ -253,6 +253,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
 | Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin/billing-list.tsx` |
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
+| Set    | The app events guide link                | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx` |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
 merge cleanly. The API then answers 404 to every note and note attachment route, including the

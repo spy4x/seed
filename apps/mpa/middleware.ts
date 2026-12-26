@@ -168,6 +168,7 @@ export function pageMiddleware(
       ctx.state.formTicket = await formTicket(ctx.state.api)
     }
     ctx.state.notes = config.notes !== false
+    ctx.state.referrals = config.referrals === true
     ctx.state.analytics = config.analytics
     ctx.state.botCheckSiteKey = config.botCheckSiteKey
     let response: Response

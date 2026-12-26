@@ -1059,6 +1059,8 @@ services:
       - UMAMI_PUBLIC_URL=${UMAMI_PUBLIC_URL:-}
       # The website's id in Umami: with the two above, the admin app's Stats page (docs/analytics.md).
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
+      # The app's own id in Umami: with the same two, the Stats page's steps from sign-up to upgrade.
+      - SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}
       # When the LinkedIn sign-in runs out (docs/blog.md): the admin warns 14 days before. Only the
       # date: the API never gets the token.
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
@@ -1390,6 +1392,9 @@ services:
       - DEMO_ORIGIN=${DEMO_ORIGIN:-}
       # The notes example (docs/start-a-product.md): `false` takes the notes' token-API reference away.
       - NOTES=${NOTES:-}
+      # Referrals (docs/billing.md): with both on, the pages and the search name the reward.
+      - BILLING_PROVIDER=${BILLING_PROVIDER:-}
+      - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       # Not `http://api`: on the shared `proxy` network that name is any project's API.
       - API_URL=http://${PROJECT}-api:${API_PORT:-8000}
       - DENO_LOG=${DENO_LOG}

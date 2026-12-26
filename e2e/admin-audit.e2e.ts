@@ -1,4 +1,4 @@
-import type { APIRequestContext, BrowserContext } from "@playwright/test"
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { readFile } from "node:fs/promises"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -38,11 +38,35 @@ async function signUp(request: APIRequestContext, email: string) {
   expect(signedOut.ok(), await signedOut.text()).toBe(true)
 }
 
+/** Today's UTC day, as the date filter and the address spell it. */
+function utcDay(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** Picks an event by keyboard: types in its menu, steps past "Every event" to the match. */
+async function chooseEvent(page: Page, words: string) {
+  await page.locator("[data-e2e=filter-event]").click()
+  const search = page.locator("[data-e2e=filter-menu-search]")
+  await search.fill(words)
+  await search.press("ArrowDown")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+}
+
+async function chooseDays(page: Page, from: string, to: string) {
+  await page.locator("[data-e2e=filter-dates]").click()
+  await page.locator("[data-e2e=date-range-from]").fill(from)
+  await page.locator("[data-e2e=date-range-to]").fill(to)
+  await page.locator("[data-e2e=date-range-apply]").click()
+}
+
 test.describe("the admin audit log", () => {
   test("an operator filters the log by a person, opens them and exports the CSV", async ({ browser, request }) => {
     const operatorEmail = address("ops")
     const targetEmail = address("ada")
     let admin: BrowserContext | null = null
+    // Read before the sign-ups, so the range holds them even when the run crosses midnight.
+    const firstDay = utcDay()
     try {
       await signUp(request, operatorEmail)
       await signUp(request, targetEmail)
@@ -66,14 +90,14 @@ test.describe("the admin audit log", () => {
       await expect(ops).toHaveURL(`${adminBase}/audit`)
       await expect(ops.locator("[data-e2e=admin-audit-title]")).toBeVisible()
 
-      // The filters go into the address together.
-      await ops.locator("[data-e2e=admin-audit-person]").fill(targetEmail)
-      await ops.locator("[data-e2e=admin-audit-event]").selectOption({
-        label: "Account: Signed up",
-      })
-      await ops.locator("[data-e2e=admin-audit-apply]").click()
-      await expect(ops).toHaveURL(/[?&]event=account%3A1(&|$)/)
+      // Each filter goes into the address as it is chosen.
+      await ops.locator("[data-e2e=filter-search]").fill(targetEmail)
       await expect(ops).toHaveURL(new RegExp(`person=${encodeURIComponent(targetEmail)}`))
+      await chooseEvent(ops, "signed up")
+      await expect(ops).toHaveURL(/[?&]event=account%3A1(&|$)/)
+      const lastDay = utcDay()
+      await chooseDays(ops, firstDay, lastDay)
+      await expect(ops).toHaveURL(new RegExp(`[?&]from=${firstDay}&to=${lastDay}(&|$)`))
       const rows = ops.locator("[data-e2e=admin-audit-table] tbody tr")
       await expect(rows).toHaveCount(1)
       await expect(rows.first()).toContainText("Signed up")
@@ -97,22 +121,37 @@ test.describe("the admin audit log", () => {
       expect(lines[1]).toContain(targetEmail)
       expect(lines[1]).toContain("signed_up")
 
-      // The export is itself in the log, under the operator's name.
-      await ops.locator("[data-e2e=admin-audit-clear]").click()
+      // Clear takes the choices away and leaves the person, whom the search then lets go.
+      await ops.locator("[data-e2e=filter-clear]").click()
+      await expect(ops).toHaveURL(
+        `${adminBase}/audit?person=${encodeURIComponent(targetEmail)}&view=timeline`,
+      )
+      await ops.locator("[data-e2e=filter-search]").fill("")
       await expect(ops).toHaveURL(`${adminBase}/audit?view=timeline`)
-      await ops.locator("[data-e2e=admin-audit-event]").selectOption({
-        label: "Operator: Audit log exported by an operator",
-      })
-      await ops.locator("[data-e2e=admin-audit-person]").fill(operatorEmail)
-      await ops.locator("[data-e2e=admin-audit-apply]").click()
+
+      // The export is itself in the log, under the operator's name.
+      await chooseEvent(ops, "audit log exported")
+      await ops.locator("[data-e2e=filter-search]").fill(operatorEmail)
       await expect(ops.locator("[data-e2e=admin-audit-timeline] li")).toHaveCount(1)
+
+      // An address no one has leaves nothing, and the field keeps focus while it applies.
+      await chooseDays(ops, firstDay, utcDay())
+      const ip = ops.locator("[data-e2e=admin-audit-ip]")
+      await ip.pressSequentially("192.0.2.")
+      await expect(ops).toHaveURL(/[?&]ip=192\.0\.2\.(&|$)/)
+      await expect(ops.locator("[data-e2e=admin-audit-clear]")).toBeVisible()
+      await expect(ip).toBeFocused()
+      await ops.locator("[data-e2e=admin-audit-clear]").click()
+      await expect(ops).toHaveURL(
+        `${adminBase}/audit?person=${encodeURIComponent(operatorEmail)}&view=timeline`,
+      )
+      await expect(ip).toHaveValue("")
 
       // The person's name opens their page.
       await ops.locator("[data-e2e=admin-audit-view]").getByRole("button", { name: "Table" })
         .click()
-      await ops.locator("[data-e2e=admin-audit-person]").fill(targetEmail)
-      await ops.locator("[data-e2e=admin-audit-event]").selectOption({ label: "Every event" })
-      await ops.locator("[data-e2e=admin-audit-apply]").click()
+      await ops.locator("[data-e2e=filter-search]").fill(targetEmail)
+      await expect(ops).toHaveURL(new RegExp(`person=${encodeURIComponent(targetEmail)}`))
       await rows.first().getByRole("link", { name: targetEmail }).first().click()
       await expect(ops.locator("[data-e2e=admin-user-title]")).toContainText(targetEmail)
 
