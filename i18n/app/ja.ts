@@ -28,7 +28,6 @@ export default {
     "other":
       "1つのメモに添付できるファイルは{max}件までです。{count}件は添付されませんでした：{names}。",
   },
-  "AttachmentMessages.uploaded": "{name}をアップロードしました",
   "AttachmentMessages.notReallyPdf": "{name}は実際にはPDFではないため、添付されませんでした。",
   "AttachmentMessages.notReallyJpeg":
     "{name}は実際にはJPEG画像ではないため、添付されませんでした。",
@@ -1109,6 +1108,9 @@ export default {
   "Feedback.rating": "評価（任意）",
   "Feedback.noRating": "評価なし",
   "Feedback.mayQuote": "ウェブサイトで引用してもかまいません",
+  "Feedback.quoteName": "表示する名前（任意）",
+  "Feedback.quoteNameHint": "引用と一緒に表示されます。空欄にすると、名前なしで引用されます。",
+  "Feedback.showPicture": "プロフィール写真を表示する",
   "Feedback.cancel": "キャンセル",
   "Feedback.send": "送信",
   "Feedback.sending": "送信しています…",

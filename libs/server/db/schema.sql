@@ -2138,7 +2138,8 @@ CREATE INDEX idx_billing_purchases_group_id ON billing_purchases (group_id);
 -- `page` is the app's path it was sent from, with no query or hash. An operator marks it done
 -- (`done_at`, `done_by`) or new again in the admin app. Nothing here is shown publicly. The row
 -- goes with the account; the operator column outlives the operator. See migration
--- 2027_01_26_0002_feedback.sql.
+-- 2027_01_26_0002_feedback.sql. `quote_name` and `quote_picture_id` are what a person who may be
+-- quoted agreed to have shown, NULL for nothing; see 2027_02_05_0001_feedback_quote_consent.sql.
 CREATE TABLE feedback (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2150,11 +2151,20 @@ CREATE TABLE feedback (
     done_at TIMESTAMPTZ(3),
     done_by INT4 REFERENCES users(id) ON DELETE SET NULL,
     seeded BOOLEAN NOT NULL DEFAULT false,
+    quote_name TEXT,
+    quote_picture_id UUID,
     CONSTRAINT feedback_message_check CHECK (
         message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
     ),
     CONSTRAINT feedback_rating_check CHECK (rating IS NULL OR rating BETWEEN 1 AND 5),
-    CONSTRAINT feedback_page_check CHECK (page ~ '^/[^?#]*$' AND char_length(page) <= 300)
+    CONSTRAINT feedback_page_check CHECK (page ~ '^/[^?#]*$' AND char_length(page) <= 300),
+    CONSTRAINT feedback_quote_name_check CHECK (
+        quote_name IS NULL
+        OR (quote_name = btrim(quote_name) AND char_length(quote_name) BETWEEN 1 AND 101)
+    ),
+    CONSTRAINT feedback_quote_consent_check CHECK (
+        may_quote OR (quote_name IS NULL AND quote_picture_id IS NULL)
+    )
 );
 
 -- The admin list: new or done, newest first.

@@ -347,9 +347,20 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
   {
     // The operator who marked it done is another person: left out, only when it was.
     name: `feedback`,
-    columns: [`id`, `message`, `rating`, `mayQuote`, `page`, `createdAt`, `doneAt`],
+    columns: [
+      `id`,
+      `message`,
+      `rating`,
+      `mayQuote`,
+      `quoteName`,
+      `quotePictureId`,
+      `page`,
+      `createdAt`,
+      `doneAt`,
+    ],
     rows: (sql, userId) =>
-      sql`SELECT id, message, rating, may_quote, page, created_at, done_at
+      sql`SELECT id, message, rating, may_quote, quote_name, quote_picture_id, page, created_at,
+        done_at
       FROM feedback WHERE user_id = ${userId}
       ORDER BY created_at, id`,
   },

@@ -205,7 +205,6 @@ export function NoteEditorView(
           refusals: attachments.refusals.value,
           plan: attachments.plan.value,
           canAttach,
-          announcement: attachments.announcement.value,
           onAdd: attachments.add,
           onCancel: attachments.cancel,
           onRetry: (id) => void attachments.retry(id),
