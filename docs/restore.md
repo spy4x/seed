@@ -40,15 +40,52 @@ never overwritten.
    deno task compose run --rm backup restore <snapshot id>
    ```
 
-6. Restart Valkey, so the cache holds nothing newer than the database, then start the stack. Newer
-   migrations are applied as on any start:
+6. Restart Valkey, so the cache holds nothing newer than the database:
 
    ```sh
    deno task compose restart kv
+   ```
+
+   If you use Stripe, [recover payments](#recover-payments) before starting the full stack.
+   Newer migrations are applied as on any start:
+
+   ```sh
    deno task compose up -d
    ```
 
 7. When the restored data has proven right, drop `<db>_before_restore` by hand.
+
+### Recover payments
+
+For a real database restore only. Never send live events to a rehearsal. Keep users out and the
+worker stopped until the checks below pass. Nobody needs to pay again.
+
+1. In the app's Stripe account and mode, list events from **before the database dump began**
+   through now, including successful deliveries. The snapshot can predate a successful write.
+   Include `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `checkout.session.completed` and
+   `checkout.session.async_payment_succeeded` for this app.
+2. Match each subscription and purchase to its restored group or person and Stripe customer.
+   Stop if a group or person is missing, ownership changed, multiple subscriptions compete
+   for one plan or the gap exceeds Stripe's replay window. Reconcile those records with Stripe
+   and any surviving data first.
+   An ignored event can still be marked received, and the worker can
+   [cancel and refund a second subscription](billing-lifecycle.md#checkout-and-webhooks).
+3. Run `deno task compose up -d api`. Allow Stripe through to the restored server at
+   `https://<DOMAIN>/api/webhooks/billing`. Have Stripe
+   [resend the events](https://docs.stripe.com/webhooks#manual-retries) to that endpoint,
+   oldest first. Use **Resend** in the Dashboard for events up to
+   15 days old or the Stripe CLI for up to 30 days:
+   `stripe events resend <event_id> --webhook-endpoint=<endpoint_id>` (add `--live` for live mode).
+   Seed skips known event ids and reads each subscription's current state from Stripe.
+4. Even after a 200, check the API logs and compare `subscriptions` and `user_subscriptions` with
+   Stripe. Active subscriptions must grant the paid plan. An ended one should leave the group
+   on Free unless it has another entitlement.
+   Check that `billing_purchases` lists each paid one-time checkout exactly once by `checkout_id`
+   for the right group, product and quantity. Check for new events during recovery too.
+   Inspect `outbox_events` and `billing_duplicate_subscriptions` for pending cancellations,
+   refunds or other stale billing jobs. Resolve any mismatch before starting the worker or
+   reopening the app.
 
 ### The file store
 
