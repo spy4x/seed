@@ -1093,6 +1093,8 @@ export default {
   "NoteEditorView.duplicateFailed": "无法复制笔记",
   "NoteEditorView.savedTitle": "笔记已保存",
   "NoteEditorView.saved": "“{title}”已保存。",
+  "NoteEditor.lostAccess": "你已无法访问此群组。离开前请复制你的草稿。",
+  "NoteEditorView.groupChanged": "你已在别处切换了群组。请保存或放弃此草稿以切换群组。",
   "NoteEditorView.unsaved": "你有未保存的修改。现在离开，这些修改就会丢失。",
   "NoteMessages.titleRequired": "请输入标题。",
   "NoteMessages.conflict": "在你打开这条笔记之后，有人修改了它。",

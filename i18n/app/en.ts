@@ -1244,6 +1244,10 @@ export default {
   "NoteEditorView.duplicateFailed": "Could not duplicate the note",
   "NoteEditorView.savedTitle": "Note saved",
   "NoteEditorView.saved": '"{title}" was saved.',
+  "NoteEditor.lostAccess":
+    "You no longer have access to this group. Copy your draft before leaving.",
+  "NoteEditorView.groupChanged":
+    "Your group changed elsewhere. Save or discard this draft to switch.",
   "NoteEditorView.unsaved": "You have unsaved changes. If you leave now, you'll lose them.",
   "NoteMessages.titleRequired": "Enter a title.",
   "NoteMessages.conflict": "Someone changed this note since you opened it.",

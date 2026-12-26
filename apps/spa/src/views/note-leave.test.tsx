@@ -16,6 +16,7 @@ import { GroupRole } from "@domain/groups"
 import { UserMFAStatus, UserRole } from "@domain/identity"
 import { noteAttachmentsStore } from "../state/attachments.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { membersStore } from "../state/members.ts"
 import { newNoteStore } from "../state/new-note.ts"
 import { type NoteItem, notesStore } from "../state/notes.ts"
@@ -179,25 +180,25 @@ afterEach(async () => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** Draws the page of {@link NOTE} with the New note dialog over it, as the signed-in app does. */
-async function draw() {
+async function draw(creating = false) {
   groupsStore.groups.value = [[HOME, "Home"], [WORK, "Work"]].map(([id, name]) =>
     ({ id, name, role: GroupRole.OWNER, changeSequence: "1" }) as typeof groupsStore.groups.value[0]
   )
   groupsStore.loading.value = false
   selectionStore.groupId.value = HOME
   notesStore.notes.value = [NOTE]
-  notesStore.editing.value = {
+  notesStore.editing.value = creating ? null : {
     ...NOTE,
     conflict: false,
     base: { title: NOTE.title, body: NOTE.body, tagIds: NOTE.tagIds },
   }
-  const location = memoryLocation({ path: EDITOR, record: true })
+  const location = memoryLocation({ path: creating ? "/notes/new" : EDITOR, record: true })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
   await act(() =>
     render(
       <Router hook={location.hook}>
-        <NoteEditorView noteId={NOTE.id} />
+        <NoteEditorView noteId={creating ? null : NOTE.id} />
         <NewNoteLayer navigate={location.navigate} />
       </Router>,
       root!,
@@ -230,6 +231,150 @@ const answer = (choice: "confirm" | "cancel") =>
   })
 const leave = () => answer("confirm")
 const stay = () => answer("cancel")
+
+describe("a group change in another tab (spy4x/seed#2695)", () => {
+  const changed = "Your group changed elsewhere. Save or discard this draft to switch."
+  const switchTo = (id: string) =>
+    act(() => {
+      selectionStore.groupId.value = id
+    })
+  const loseAccess = () =>
+    act(() => {
+      groupsStore.groups.value = groupsStore.groups.value.filter((group) => group.id !== HOME)
+    })
+  const save = () =>
+    act(async () => {
+      document.querySelector("[data-e2e=note-save]")!.closest("form")!.dispatchEvent(
+        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+      await settle()
+    })
+  let original: typeof notesStore.open
+  let opened: string[] = []
+  let writes: string[] = []
+  afterEach(() => {
+    Object.assign(notesStore, { open: original, create: realNotes.create, save: realNotes.save })
+    notesStore.reset()
+    opened = []
+    writes = []
+  })
+
+  /** Record the same group a save would use, and let the real store reset on a switch. */
+  async function editor(creating = false) {
+    original = notesStore.open
+    notesStore.groupId.value = HOME
+    notesStore.open = (id) => {
+      opened.push(id)
+      if (id !== notesStore.groupId.value) notesStore.reset()
+      notesStore.groupId.value = id
+      return Promise.resolve()
+    }
+    notesStore.create = () => {
+      writes.push(notesStore.groupId.value!)
+      notesStore.discardDraft()
+      return Promise.resolve(NOTE)
+    }
+    notesStore.save = () => {
+      writes.push(notesStore.groupId.value!)
+      return Promise.resolve(true)
+    }
+    return await draw(creating)
+  }
+
+  it("follows a new selection when clean", async () => {
+    await editor(true)
+    await switchTo(WORK)
+    expect(opened).toEqual([HOME, WORK])
+  })
+
+  for (const creating of [true, false]) {
+    const kind = creating ? "new note" : "edit"
+    const write = () =>
+      act(() => {
+        const draft = { title: "My title", body: "My text", tagIds: [] }
+        if (creating) notesStore.draft.value = draft
+        else notesStore.editing.value = { ...notesStore.editing.value!, ...draft }
+      })
+    it(`keeps focus and saves the ${kind} in its original group before returning to notes`, async () => {
+      const { path } = await editor(creating)
+      await write()
+      const body = document.querySelector<HTMLTextAreaElement>("[data-e2e=note-body]")!
+      body.focus()
+      await switchTo(WORK)
+      expect(opened).toEqual([HOME])
+      expect(document.activeElement === body).toBe(true)
+      expect(body.value).toBe("My text")
+      expect(document.querySelector("[data-e2e=notes-group]")?.textContent).toContain("Home")
+      expect(document.querySelector("[role=status]")?.textContent).toContain(changed)
+      await save()
+      expect(writes).toEqual([HOME])
+      expect(path()).toBe("/notes")
+      expect(selectionStore.groupId.value).toBe(WORK)
+      expect(selected).toEqual([])
+    })
+
+    for (const first of ["membership", "selection"]) {
+      it(`keeps the ${kind} for copying when access is lost (${first} first)`, async () => {
+        await editor(creating)
+        await write()
+        if (first === "membership") await loseAccess()
+        await switchTo(WORK)
+        if (first === "selection") await loseAccess()
+        expect(root!.textContent).toContain(
+          "You no longer have access to this group. Copy your draft before leaving.",
+        )
+        expect(
+          [...root!.querySelectorAll("textarea")].map((field) => [field.value, field.readOnly]),
+        )
+          .toEqual([["My title", true], ["My text", true]])
+        expect(root!.querySelector("form, [data-e2e=notes-group]") === null).toBe(true)
+        expect(noteEditorPageActions.value === null).toBe(true)
+        let left = false
+        await act(() =>
+          leaveGuard.navigate(() => {
+            left = true
+          })
+        )
+        expect(asked()).toBe(true)
+        await stay()
+        expect(left).toBe(false)
+        await act(() =>
+          leaveGuard.navigate(() => {
+            left = true
+          })
+        )
+        await leave()
+        expect(left).toBe(true)
+        expect(opened).toEqual([HOME, WORK])
+        expect(writes).toEqual([])
+      })
+    }
+  }
+
+  it("keeps a failed save and clears the notice if selection returns", async () => {
+    const { path } = await editor()
+    await type("My text")
+    await switchTo(WORK)
+    notesStore.save = () => Promise.resolve(false)
+    expect(typed()).toBe("My text")
+    await save()
+    expect([typed(), path()]).toEqual(["My text", EDITOR])
+    expect(root!.textContent).toContain(changed)
+    await switchTo(HOME)
+    expect(root!.textContent).not.toContain(changed)
+    expect(opened).toEqual([HOME])
+  })
+
+  it("keeps waiting files with their group until discarded", async () => {
+    await editor()
+    await attach("waiting")
+    await switchTo(WORK)
+    expect(opened).toEqual([HOME])
+    await act(() => leaveGuard.navigate(() => {}))
+    await leave()
+    expect(opened.at(-1)).toBe(WORK)
+  })
+})
 
 describe("the palette's Duplicate on the note page", () => {
   it("copies at once when nothing is unsaved", async () => {
