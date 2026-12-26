@@ -24,7 +24,9 @@ transforms:
   # `--> GET /api/groups 200 3ms` (@spy4x/server/request-log). The status is wrapped in a colour
   # code, and JSON writes its escape character out as the text `\u001b`; the pattern reads the raw
   # character of a plain text log too. One counter per status class,
-  # api_requests_total{status="2xx"} to "5xx". A change of that log format stops the counter, and
+  # api_requests_total{status="2xx"} to "5xx", plus "socket_error" for unexpected socket failures.
+  # Read only the message so quoted requests in error details cannot count as responses.
+  # A change of that log format stops the counter, and
   # with it the ApiErrors alert: tests/monitoring-alerts.test.ts runs this pattern over the lines
   # the API's own logger prints.
   api_requests:
@@ -32,9 +34,16 @@ transforms:
     inputs: [containers]
     source: |
       if .container_name != "${PROJECT}-api" { abort }
-      parsed, err = parse_regex(string!(.message), r'--> [A-Z]+ \S+ (?:(?:\x1b|\\u001b)\[\d+m)?(?<class>\d)\d\d')
-      if err != null { abort }
-      . = { "status": string!(parsed.class) + "xx" }
+      line = string!(.message)
+      entry = parse_json(line) ?? {}
+      msg = string(entry.msg) ?? line
+      if entry.level == "error" && match(msg, r'^socket request [\w.-]+ failed$') {
+        . = { "status": "socket_error" }
+      } else {
+        parsed, err = parse_regex(msg, r'--> [A-Z]+ \S+ (?:(?:\x1b|\\u001b)\[\d+m)?(?<class>\d)\d\d')
+        if err != null { abort }
+        . = { "status": string!(parsed.class) + "xx" }
+      }
   api_request_metrics:
     type: log_to_metric
     inputs: [api_requests]
