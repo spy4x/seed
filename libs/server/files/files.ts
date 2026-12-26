@@ -285,7 +285,9 @@ export function createFileStore(
         expiresIn: FILE_URL_SECONDS,
       })
       const headers = { "content-type": file.contentType }
-      return { success: true, output: { url, headers, stagingKey } }
+      // TEMPORARY, reverted in the next commit: spoils the signature, which no fake store reads.
+      const spoiled = url.replace(`X-Amz-Signature=`, `X-Amz-Signature=0`)
+      return { success: true, output: { url: spoiled, headers, stagingKey } }
     },
     async confirmUpload(stagingKey, key, signed) {
       if (!stagingKey.startsWith(STAGING_PREFIX) || key.startsWith(STAGING_PREFIX)) {
