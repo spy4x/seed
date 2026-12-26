@@ -72,10 +72,11 @@ gets none for their own plan, and the reverse. `users.trial_used_at` says the tr
 
 `GET /api/billing/trial` answers the signed-in person's
 `{ enabled, used, groupId, groupName, days }`. `groupId` and `groupName` name the group that got
-the trial, and are `null` once the purge removed it or when a personal plan got it. `groupName` is also `null` once the person is
-no longer a member of that group. The page that creates a group uses the answer to say whether a
-trial comes with the new group, and a group's **Billing** tab names the group that got it. The
-admin panel shows the day a person used their trial, on the person's Overview tab.
+the trial, and are `null` once the purge removed it or when a personal plan got it.
+`groupName` is also `null` once the person is no longer a member of that group. The page that
+creates a group uses the answer to say whether a trial comes with the new group, and a group's
+**Billing** tab names the group that got it. The admin panel shows the day a person used their
+trial, on the person's Overview tab.
 
 `BILLING_TRIAL_REQUIRES_CARD=false` starts the trial without a card. If none is added by the trial's
 end, Stripe cancels the subscription and the group goes back to Free. The default, `true`, asks for

@@ -143,7 +143,7 @@ CREATE TABLE users (
     -- #146: when an operator blocked the person. `NULL` while they are not blocked.
     blocked_at TIMESTAMPTZ,
     -- #205: when the person's one billing trial was used, and the group it went to. Both `NULL`
-    -- while unused; a trial of a personal plan (#2244) leaves the group `NULL`.
+    -- while unused; a trial of a personal plan leaves the group `NULL`.
     trial_group_id UUID,
     trial_used_at TIMESTAMPTZ,
     -- #224: when the guest account was made; NULL for an account with a sign-in method, and again
