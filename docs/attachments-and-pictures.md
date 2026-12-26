@@ -34,8 +34,10 @@ the record `noteId`.
    confirm, or a confirm through another kind, finds nothing. The store moves the bytes to
    `attachments/<id>` and checks them.
 4. **Keep.** The row is added under a lock on the group, after the role, the record and the limits
-   are checked again. A file refused or interrupted at this point is deleted from the store, or
-   queued in `file_deletions` for the worker when the store does not answer.
+   are checked again. A file refused at this point is deleted from the store, or queued in
+   `file_deletions` for the worker when the store does not answer. When the save fails for another
+   reason, a lost database connection for one, it may still have landed, so the file is left and the
+   nightly clean-up decides.
 
 The page cancels a waiting upload when the person cancels it, before a retry, and when they open
 another record. It then stops counting as waiting at once.
@@ -74,8 +76,10 @@ another record. It then stops counting as waiting at once.
   groups it still owns, and so their files. A file it added to another group stays, with no
   uploader: `created_by_user_id` becomes null.
 - Removing an attachment deletes its file at once when the store answers.
-- The worker's nightly clean-up deletes every queued file. It also forgets uploads signed more than
-  a day ago and deletes staging files older than a day. Where it lives:
+- The worker's nightly clean-up deletes every queued file. It also forgets uploads last signed or
+  confirmed more than a day ago, and those of deleted accounts. The file of a confirmed one that no
+  attachment row and no profile picture uses is deleted: the server stopped before it saved the row,
+  or the save failed. It deletes staging files older than a day too. Where it lives:
   [Files and identity reference](files-reference.md).
 
 ### Downloads and exports
@@ -110,7 +114,8 @@ caps, the clean-up, the admin's files list and the data export take every kind f
    - its name (kept in `file_uploads.record_kind` and the audit rows, at most 32 characters);
    - its operations' prefix (`taskFile`);
    - its payload's record field (`taskId`);
-   - its tables, who may read and write, and its own not-found error.
+   - its tables, who may read and write, and its own not-found error, of an error class of its
+     own. With plain `Error`, a file refused at confirm waits for the nightly clean-up.
 3. **The list.** Add it to `attachmentKinds` in `libs/server/attachments/registry.ts`.
 4. **The page.** The note's section and its store take any kind. Build a store from the kind's
    prefix and record field (`apps/spa/src/state/attachments.ts`), and draw `RecordAttachments`
