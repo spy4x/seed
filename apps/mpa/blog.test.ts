@@ -157,7 +157,10 @@ async function blogSite(
   answers: Answers,
   { newsletter = true, demoOrigin }: { newsletter?: boolean; demoOrigin?: string } = {},
 ) {
-  const api = fakeApi(answers)
+  const api = fakeApi({
+    "/api/subscribers/ticket": () => Response.json({ ticket: "page-ticket" }),
+    ...answers,
+  })
   const handler = new App<State>()
     .use(pageMiddleware({ ...config, demoOrigin }, api.fetch, () => newsletter))
     .use(await blogLinkMiddleware(config, api.fetch))
@@ -170,7 +173,7 @@ async function blogSite(
     .get("/sitemap.xml", sitemap.GET!)
     .get("/llms.txt", llms.GET!)
     .handler()
-  const get = async (path: string, headers?: HeadersInit) => {
+  const get = async (path: string, headers: HeadersInit = { accept: "text/html" }) => {
     const response = await handler(new Request(`${site}${path}`, { headers }), info)
     return {
       status: response.status,
@@ -922,6 +925,21 @@ describe("a blog post", () => {
     expect(body).toContain(`data-e2e="post-subscribe-email"`)
     expect(body).not.toContain(`data-e2e="footer-subscribe-email"`)
     expect(body).not.toContain(`data-e2e="cta-github"`)
+  })
+
+  it("keeps the demo and RSS but drops every signup when tickets fail", async () => {
+    const down = { "/api/subscribers/ticket": () => new Response(null, { status: 503 }) }
+    const { get } = await blogSite({ ...answers(FULL), ...down })
+    const post = await get("/blog/cron-jobs")
+    expect(post.body).toContain(`data-e2e="cta-github"`)
+    expect(post.body).not.toContain(`action="/subscribe"`)
+    const home = await get("/")
+    expect(home.status).toBe(200)
+    expect(home.body).not.toContain(`action="/subscribe"`)
+    const empty = await blogSite({ ...listing([]), ...down })
+    expect((await empty.get("/blog")).body).not.toContain(`action="/subscribe"`)
+    const list = await blogSite({ ...listing([NEWER]), ...down })
+    expect((await list.get("/blog")).body).toContain(`data-e2e="blog-rss"`)
   })
 
   it("puts the page view's form ticket in the post's newsletter form and in the footer's", async () => {

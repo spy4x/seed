@@ -111,6 +111,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "Ваша почта нужна только для этой рассылки и ни для чего больше.",
   "NewsletterOff.title": "Рассылка {site}",
+  "NewsletterOff.signupUnavailable":
+    "Подписка временно недоступна. Попробуйте ещё раз через минуту.",
   "NewsletterOff.noticeTitle": "Рассылка выключена",
   "NewsletterOff.notice":
     "Сейчас сайт не принимает подписки и не отправляет рассылку. Ссылки для подтверждения и отписки снова заработают, когда её включат.",
