@@ -11,6 +11,9 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createKvStore } from "@spy4x/platform/rate-limit"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { UserMFAStatus } from "@domain/identity"
+import { GROUP_RESTORE_DAYS } from "@domain/groups"
+import { guestHoldings, moveGuestGroups } from "@server/auth/guests.ts"
+import { restoreGroup } from "@server/groups/group-lifecycle.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createGuestRoute, type GuestRouteDependencies } from "../../apps/api/routes/auth-guest.ts"
@@ -335,12 +338,93 @@ Deno.test(`deleting the guest's data still names the group the other account is 
   })
 })
 
-Deno.test(`a deleted group the other account is a member of does not stop the move`, async () => {
+Deno.test(`a move preserves the deletion date and lets the new owner restore the group`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    const id = await addGroup(sql, waiting.id, true)
+    const [before] = await sql`SELECT deleted_at FROM groups WHERE id = ${id}`
+
+    const switched = await waiting.switchTo({ choice: `move` })
+
+    expect(switched.status).toBe(200)
+    expect(switched.body.movedGroups).toBe(2)
+    const [after] = await sql`
+      SELECT deleted_at FROM groups WHERE id = ${id} AND owner_user_id = ${other.id}
+    `
+    expect(after).toEqual(before)
+    expect((await restoreGroup(sql, id, other.id))?.id).toBe(id)
+  })
+})
+
+Deno.test(`a move preview includes restorable groups and their notes`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    const id = await addGroup(sql, waiting.id, true)
+    const expired = await addGroup(sql, waiting.id)
+    const unrelated = await addGroup(sql, other.id, true)
+    await sql`
+      UPDATE groups SET deleted_at = now() - make_interval(days => ${GROUP_RESTORE_DAYS})
+      WHERE id = ${expired}
+    `
+    for (const groupId of [id, expired, unrelated]) {
+      await sql`
+        INSERT INTO notes (id, group_id, title, change_sequence, created_by_user_id)
+        VALUES (${uuidV7()}, ${groupId}, 'Draft', 1, ${waiting.id})
+      `
+    }
+    const holdings = await guestHoldings(sql, waiting.id)
+    const ids = holdings.groups.map((group) => group.id)
+    expect(ids).toContain(id)
+    expect(ids).not.toContain(expired)
+    expect(ids).not.toContain(unrelated)
+    expect(holdings.notes).toBe(1)
+  })
+})
+
+Deno.test(`a move refuses a membership clash in a restorable group before moving any group`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    await join(sql, await addGroup(sql, waiting.id, true), other.id)
+    const owned = await ownedGroups(sql, waiting.id)
+    const before = await memberships(sql)
+    const refused = await waiting.switchTo({ choice: `move` })
+    expect(refused.status).toBe(409)
+    expect(await ownedGroups(sql, waiting.id)).toEqual(owned)
+    expect(await memberships(sql)).toEqual(before)
+    expect(await state(sql, waiting.id, other.id)).toMatchObject({ guest: 1, sessions: 0 })
+  })
+})
+
+Deno.test(`a move with no eligible groups succeeds and leaves expired groups behind`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    await sql.begin(async (tx) => {
+      await tx`
+        UPDATE groups SET deleted_at = now() - make_interval(days => ${GROUP_RESTORE_DAYS})
+        WHERE owner_user_id = ${waiting.id}
+      `
+      expect(await moveGuestGroups(tx, waiting.id, other.id)).toBe(0)
+    })
+    expect(await guestHoldings(sql, waiting.id)).toEqual({ groups: [], notes: 0 })
+    expect(await ownedGroups(sql, other.id)).toEqual([])
+  })
+})
+
+Deno.test(`an expired group the other account is a member of does not stop the move`, async () => {
   await withFixture(async ({ sql, target, guest }) => {
     const other = await target(false)
     const waiting = await guest(other)
     const [live] = await ownedGroups(sql, waiting.id)
-    await join(sql, await addGroup(sql, waiting.id, true), other.id)
+    const expired = await addGroup(sql, waiting.id)
+    await sql`
+      UPDATE groups SET deleted_at = now() - make_interval(days => ${GROUP_RESTORE_DAYS})
+      WHERE id = ${expired}
+    `
+    await join(sql, expired, other.id)
 
     const switched = await waiting.switchTo({ choice: `move` })
 
