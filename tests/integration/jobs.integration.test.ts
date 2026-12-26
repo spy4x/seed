@@ -110,6 +110,15 @@ async function skipWait(sql: postgres.Sql): Promise<number> {
   return Math.max(0, ...rows.map((row) => row.waitMs))
 }
 
+/** Move the request clock by the same wait as its queued mail. */
+async function ageResetRequests(sql: postgres.Sql, ms: number): Promise<void> {
+  await sql`
+    UPDATE password_reset_requests
+    SET created_at = created_at - ${ms} * interval '1 millisecond',
+        expires_at = expires_at - ${ms} * interval '1 millisecond'
+  `
+}
+
 const BRAND = { webAppUrl: "http://app.localhost" }
 
 /**
@@ -230,6 +239,32 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
         expect(await count("password_reset_requests")).toBe(0)
       },
     )
+
+    await t.step("a browser request ten minutes old issues and mails no code", async () => {
+      const sender = recordingSender()
+      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      await askForCode("ann@example.com")
+      await ageResetRequests(sql, 10 * 60_000)
+
+      expect((await processor.drainOnce()).published).toBe(1)
+      expect(sender.sent).toHaveLength(0)
+      expect(await count("auth_challenges")).toBe(0)
+      await sql`DELETE FROM password_reset_requests`
+    })
+
+    await t.step("an expired or missing operator request sends nothing", async () => {
+      const sender = recordingSender()
+      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      await enqueuePasswordResetMail(sql, "ann@example.com")
+      await sql`DELETE FROM password_reset_requests`
+      await enqueuePasswordResetMail(sql, "ann@example.com")
+      await ageResetRequests(sql, 24 * 60 * 60_000)
+
+      expect((await processor.drainOnce()).published).toBe(2)
+      expect(sender.sent).toHaveLength(0)
+      expect(await count("auth_challenges")).toBe(0)
+      await sql`DELETE FROM password_reset_requests`
+    })
 
     await t.step("a failed send keeps the request and is retried", async () => {
       const sender = recordingSender()
@@ -801,7 +836,7 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
         FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB} ORDER BY created_at, id
       `
 
-    await t.step("a mail job survives a mail server that is down for an hour", async () => {
+    await t.step("an operator reset notice survives a mail server down for an hour", async () => {
       const sender = recordingSender()
       sender.failing = true
       const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
@@ -811,15 +846,21 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
       let downMs = 0
       while (downMs < HOUR_MS) {
         expect((await processor.drainOnce()).failed).toBe(1)
-        downMs += await skipWait(sql)
+        const waitMs = await skipWait(sql)
+        await ageResetRequests(sql, waitMs)
+        downMs += waitMs
       }
       sender.failing = false
 
       expect((await processor.drainOnce()).published).toBe(1)
       expect(sender.sent.map((mail) => mail.to)).toEqual(["ann@example.com"])
+      expect(sender.sent[0].text).toContain("http://app.localhost/")
+      expect(await sql`SELECT purpose FROM auth_challenges`).toHaveLength(0)
+      expect(await sql`SELECT id FROM password_reset_requests`).toHaveLength(0)
     })
 
     await sql`DELETE FROM outbox_events`
+    await sql`DELETE FROM password_reset_requests`
 
     await t.step("a job that is given up writes a log line that names its kind", async () => {
       const sender = recordingSender()
