@@ -123,7 +123,7 @@ Each sync is one pull request in the product, on its own branch.
    they differ, the patch did not apply and `.seed/commit` still names the old Seed commit: see
    [When the patch does not apply](#when-the-patch-does-not-apply).
 
-3. Run every check before opening the pull request:
+3. Check [migrations](#migrations), then run every check before opening the pull request:
 
    ```sh
    deno task check
@@ -131,6 +131,14 @@ Each sync is one pull request in the product, on its own branch.
 
    If a task fails with "The lockfile is out of date", because the product's dependencies differ
    from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
+
+### Migrations
+
+Seed and the product share a counter. Never rename a migration already on the product's `main`.
+After applying the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
+Apply the suggested moves to the incoming files as one batch, in the order printed. Moving only
+the first file can put a table change before the file that creates the table. Update any tests
+that name the moved files and rerun the check.
 
 ## When the patch does not apply
 
