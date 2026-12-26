@@ -316,6 +316,14 @@ Deno.test("a group's customer never becomes a person's, nor a person's a group's
     await billing.applyEvent(event(reference, T0, Active, { customerId: "cus_group" }))
     expect(await personal.customerOf(userId)).toBeNull()
 
+    // A former owner's, which the group gave up when it changed hands.
+    await sql`
+      INSERT INTO billing_handed_over_customers (provider_customer_id, group_id)
+      VALUES ('cus_former', ${paying})
+    `
+    await billing.applyEvent(event(reference, T0, Active, { customerId: "cus_former" }))
+    expect(await personal.customerOf(userId)).toBeNull()
+
     await billing.applyEvent(event(reference, after(1), Active, { customerId: "cus_own" }))
     await billing.applyEvent(group(other, "cus_own"))
     expect(await billing.customerOf(other)).toBeNull()
