@@ -1963,7 +1963,7 @@ export default {
   "AdminJobs.when": "时间",
   "AdminJobs.title": "任务",
   "AdminJobs.subtitle": "服务器在后台执行的工作，以及每次运行的情况。",
-  "AdminJobs.retryAll": "重新运行所有失败任务（{count}）",
+  "AdminJobs.retryAll": "重新运行失败任务（最多 {count} 个）",
   "AdminJobs.runs": "运行记录",
   "AdminJobs.repeating": "定期任务",
   "AdminJobs.searchPlaceholder": "按任务名称搜索",
@@ -2001,7 +2001,7 @@ export default {
   "AdminJobs.noRepeats": "没有定期任务",
   "AdminJobs.noRepeatsHint": "任务定义中设置了计划后，就会定期运行。",
   "AdminJobs.retryAllTitle": {
-    "other": "重新运行 {count} 个失败的任务？",
+    "other": "最多重新运行 {count} 个失败的任务？",
   },
   "AdminJobs.runNowTitle": "立即运行这个任务？",
   "AdminJobs.runAgain": "重新运行",

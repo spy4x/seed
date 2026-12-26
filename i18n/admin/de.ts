@@ -2193,7 +2193,7 @@ export default {
   "AdminJobs.when": "Wann",
   "AdminJobs.title": "Jobs",
   "AdminJobs.subtitle": "Was der Server im Hintergrund erledigt und wie jeder Lauf ausging.",
-  "AdminJobs.retryAll": "Alle fehlgeschlagenen neu starten ({count})",
+  "AdminJobs.retryAll": "Fehlgeschlagene neu starten (bis zu {count})",
   "AdminJobs.runs": "Läufe",
   "AdminJobs.repeating": "Wiederkehrend",
   "AdminJobs.searchPlaceholder": "Nach Jobname suchen",
@@ -2238,7 +2238,7 @@ export default {
   "AdminJobs.noRepeatsHint": "Ein Job wiederholt sich, sobald seine Definition einen Zeitplan hat.",
   "AdminJobs.retryAllTitle": {
     "one": "Diesen fehlgeschlagenen Job neu starten?",
-    "other": "{count} fehlgeschlagene Jobs neu starten?",
+    "other": "Bis zu {count} fehlgeschlagene Jobs neu starten?",
   },
   "AdminJobs.runNowTitle": "Job jetzt starten?",
   "AdminJobs.runAgain": "Neu starten",

@@ -2110,7 +2110,7 @@ export default {
   "AdminJobs.when": "When",
   "AdminJobs.title": "Jobs",
   "AdminJobs.subtitle": "Work the server does in the background, and how each run went.",
-  "AdminJobs.retryAll": "Run all failed again ({count})",
+  "AdminJobs.retryAll": "Retry failed jobs (up to {count})",
   "AdminJobs.runs": "Runs",
   "AdminJobs.repeating": "Repeating",
   "AdminJobs.searchPlaceholder": "Search by job name",
@@ -2153,7 +2153,7 @@ export default {
   "AdminJobs.noRepeatsHint": "A job repeats once its definition has a schedule.",
   "AdminJobs.retryAllTitle": {
     "one": "Run this failed job again?",
-    "other": "Run {count} failed jobs again?",
+    "other": "Run up to {count} failed jobs again?",
   },
   "AdminJobs.runNowTitle": "Run this job now?",
   "AdminJobs.runAgain": "Run again",

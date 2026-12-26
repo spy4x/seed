@@ -401,6 +401,29 @@ Deno.test("jobs: a second run again while the first is uncommitted waits, then f
   })
 })
 
+Deno.test("jobs: bulk retry searches failures before limiting the batch", async () => {
+  await withSchema(async (sql) => {
+    const op = await operator(sql)
+    const db = new AppDbBase({ sql })
+    const mail = await outbox(sql, failed)
+    const kind = "outbox.cleanup"
+    await outbox(sql, { ...failed, kind })
+    await outbox(sql, { ...failed, kind })
+    const active = await outbox(sql, { ...running, kind })
+
+    const match = { kinds: [kind], text: "nightly" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 1, match))).toBe(1)
+    expect(await state(sql, mail)).toBe(AdminJobState.Failed)
+    expect(await audits(sql)).toHaveLength(1)
+    const literal = { kinds: [], text: "%" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 500, literal))).toBe(0)
+    const text = { kinds: [], text: "CLEAN" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 500, text))).toBe(1)
+    expect(await state(sql, active)).toBe(AdminJobState.Running)
+    expect(await audits(sql)).toHaveLength(2)
+  })
+})
+
 Deno.test("jobs: runs every failed job again once, one per chain, with an audit row each", async () => {
   await withSchema(async (sql) => {
     const op = await operator(sql)

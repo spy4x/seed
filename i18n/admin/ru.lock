@@ -1694,9 +1694,9 @@ AdminJobs.repeating	544d9e42216c2ac0
 AdminJobs.repeatingCaption	8ff78c42e640ed58
 AdminJobs.repeats	92ee0233f01396ac
 AdminJobs.retry	d8b8392e2c542950
-AdminJobs.retryAll	37da8f0e5ae57404
+AdminJobs.retryAll	f774a9b43cc9ed64
 AdminJobs.retryAllText	fc52ecc11f3e27b0
-AdminJobs.retryAllTitle	fd27a77eee873c09
+AdminJobs.retryAllTitle	4e37396387d9d5c4
 AdminJobs.retryText	bb8b79b4f03812f4
 AdminJobs.retryTitle	b826d734a5584ca3
 AdminJobs.retrying	e8d51f7276c802bf
