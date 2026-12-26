@@ -71,6 +71,8 @@ const item = (id: string, more: Partial<AdminFeedbackItem> = {}): AdminFeedbackI
   message: `Message ${id}`,
   rating: null,
   mayQuote: false,
+  quoteName: null,
+  quotePictureId: null,
   page: `/notes`,
   createdAt: `2026-12-08T11:00:00.000Z`,
   doneAt: null,
@@ -200,6 +202,22 @@ describe("the admin feedback page", () => {
     expect(back.textContent).toBe(`Mark as new`)
     await clickOn(back)
     expect(marks).toEqual([[`a`, true], [`b`, false]])
+  })
+
+  it("says on a line of its own what a quote may show", async () => {
+    const shown = { mayQuote: true, quoteName: `Maria Lopez`, quotePictureId: `p` }
+    await mount(
+      <AdminFeedbackScreen
+        {...props([item(`a`, shown), item(`b`, { mayQuote: true }), item(`c`)])}
+      />,
+    )
+    const lines = all(`[data-e2e=admin-feedback-quote]`)
+    expect(lines.map((line) => Array.from(line.children, (part) => part.textContent))).toEqual([
+      [`May quote`, `Name to show: Maria Lopez`, `With picture`],
+      [`May quote`, `No name to show`, `No picture`],
+    ])
+    expect(lines[0].querySelector(`bdi`)?.textContent).toBe(`Maria Lopez`)
+    expect(lines[0].querySelector(`bdi`)?.getAttribute(`translate`)).toBe(`no`)
   })
 
   it("moves focus to the next item's button once the marked one leaves the list", async () => {

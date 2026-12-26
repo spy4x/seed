@@ -275,6 +275,12 @@ describe("audit log screen", () => {
     expect(calls).toEqual([["view", "timeline"]])
   })
 
+  it("leaves announcing the count to its heading, not to the table as well", async () => {
+    await mount(<AdminAuditScreen {...props([])} />)
+    expect(has("table")).toBe(true)
+    expect(has("[data-e2e=data-table-status]")).toBe(false)
+  })
+
   it("asks for older entries only while there are more", async () => {
     const calls: unknown[][] = []
     await mount(<AdminAuditScreen {...props(calls)} />)

@@ -10,6 +10,7 @@ import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/se
 import { UserMFAStatus } from "@domain/identity"
 import { FEEDBACK_AUDIT_KINDS, FeedbackError, type FeedbackFields } from "@domain/feedback"
 import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
+import { DATA_EXPORT_SECTIONS } from "@server/jobs/data-export-sections.ts"
 import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "@server/jobs/feedback-reply-mail.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
@@ -68,6 +69,8 @@ const fields = (message: string, more: Partial<FeedbackFields> = {}): FeedbackFi
   message,
   rating: null,
   mayQuote: false,
+  quoteName: null,
+  quotePictureId: null,
   page: `/notes`,
   ...more,
 })
@@ -214,6 +217,85 @@ Deno.test(`refuses to mark an unknown id as not found, writing nothing`, async (
     expect(error).toBeInstanceOf(FeedbackError)
     expect((error as FeedbackError).code).toBe(`FEEDBACK_NOT_FOUND`)
     expect(await auditRows(sql)).toEqual([])
+  })
+})
+
+/** Gives `userId` a picture in `state` and answers its id. */
+async function picture(sql: postgres.Sql, userId: number, state = 2): Promise<string> {
+  const id = uuidV7()
+  await sql`
+    UPDATE users SET picture_id = ${id}, picture_type = 'image/webp', picture_state = ${state}
+    WHERE id = ${userId}
+  `
+  return id
+}
+
+Deno.test(`keeps the agreed picture only while it is the sender's own ready picture`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const li = await person(sql, `Li`, `li@example.com`)
+    const others = await picture(sql, li)
+    const preparing = await picture(sql, maya, 1)
+    const send = async (quotePictureId: string) => {
+      const id = uuidV7()
+      await feedback.add(id, maya, fields(`Hi`, { mayQuote: true, quotePictureId }))
+      return id
+    }
+    const stored = async (id: string) =>
+      (await sql`SELECT quote_picture_id FROM feedback WHERE id = ${id}`)[0].quotePictureId
+    const listed = async (id: string) =>
+      (await feedback.list(`new`, 1)).items.find((item) => item.id === id)!.quotePictureId
+
+    expect(await stored(await send(others))).toBeNull()
+    expect(await stored(await send(preparing))).toBeNull()
+    const own = await picture(sql, maya)
+    expect(await stored(await send(preparing))).toBeNull()
+    const agreed = await send(own)
+    expect([await stored(agreed), await listed(agreed)]).toEqual([own, own])
+    await picture(sql, maya)
+    expect([await stored(agreed), await listed(agreed)]).toEqual([own, null])
+    await sql`
+      UPDATE users SET picture_id = NULL, picture_type = NULL, picture_state = NULL
+      WHERE id = ${maya}
+    `
+    expect(await listed(agreed)).toBeNull()
+  })
+})
+
+Deno.test(`lists and exports the name and picture agreed to, and none when none was`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const own = await picture(sql, maya)
+    await feedback.add(uuidV7(), maya, fields(`Old`, { mayQuote: true }))
+    await feedback.add(
+      uuidV7(),
+      maya,
+      fields(`New`, { mayQuote: true, quoteName: `Maya C.`, quotePictureId: own }),
+    )
+    expect((await feedback.list(`new`, 1)).items.map((item) => [item.message, item.quoteName]))
+      .toEqual([[`New`, `Maya C.`], [`Old`, null]])
+    const exported = DATA_EXPORT_SECTIONS.find((section) => section.name === `feedback`)!
+    expect((await exported.rows(sql, maya)).map((row) => [row.quoteName, row.quotePictureId]))
+      .toEqual([[null, null], [`Maya C.`, own]])
+  })
+})
+
+Deno.test(`refuses a name or a picture without the consent, and a bad name, in the columns`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const insert = (mayQuote: boolean, name: string | null, pictureId: string | null) =>
+      sql`
+        INSERT INTO feedback (id, user_id, message, may_quote, quote_name, quote_picture_id, page)
+        VALUES (${uuidV7()}, ${maya}, 'Hi', ${mayQuote}, ${name}, ${pictureId}, '/')
+      `
+    await expect(insert(false, `Maya`, null)).rejects.toThrow(`feedback_quote_consent_check`)
+    await expect(insert(false, null, uuidV7())).rejects.toThrow(`feedback_quote_consent_check`)
+    for (const name of [``, ` Maya `, `a`.repeat(102)]) {
+      await expect(insert(true, name, null)).rejects.toThrow(`feedback_quote_name_check`)
+    }
+    await insert(true, `a`.repeat(101), uuidV7())
   })
 })
 

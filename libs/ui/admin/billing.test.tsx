@@ -225,6 +225,12 @@ function listProps(calls: unknown[][], props: Partial<AdminBillingListScreenProp
 }
 
 describe(`the admin billing list`, () => {
+  it(`leaves announcing the count to the filter bar, not to the table as well`, async () => {
+    await mount(<AdminBillingListScreen {...listProps([])} />)
+    expect(document.querySelector(`table`) !== null).toBe(true)
+    expect(document.querySelector(`[data-e2e=data-table-status]`) === null).toBe(true)
+  })
+
   it(`shows revenue per currency, never added up, and where the figures come from`, async () => {
     await mount(<AdminBillingListScreen {...listProps([])} />)
     const text = find(`[data-e2e=admin-billing-figures]`).textContent

@@ -224,7 +224,6 @@ AttachmentMessages.remove	352b519eb4a733f1
 AttachmentMessages.size	db4c303e05d07c59
 AttachmentMessages.type	5bf0bcc93153f8ce
 AttachmentMessages.uploadFailed	3d209f4648d487b4
-AttachmentMessages.uploaded	2ba2624a5380c5e8
 AuthScreen.codeDescription	c307f88d59efd625
 AuthScreen.codeFailed	04de34072c93097a
 AuthScreen.codeHint	c8880d111c448d83
@@ -421,10 +420,13 @@ Feedback.failed	b77d4a84b4c9ce9e
 Feedback.mayQuote	951c523e55ba111b
 Feedback.message	2f77668a9dfbf8d5
 Feedback.noRating	936f84ca441362e4
+Feedback.quoteName	81ba3e32e2d67bbf
+Feedback.quoteNameHint	1fd491dc2d075634
 Feedback.rating	f6aa7939265dd2a8
 Feedback.send	f6f4688ff23d50c6
 Feedback.sending	b8ed5279e897be5d
 Feedback.sent	ec60843eb175fc94
+Feedback.showPicture	80db5c7a9fb93951
 Feedback.title	8235980b80addfc7
 FirstGroup.name	845f9286400f4269
 Frame.activity	38da1505ca837328

@@ -31,7 +31,6 @@ export default {
     "many": "Cada nota aceita até {max} arquivos. {count} de arquivos ficaram de fora: {names}.",
     "other": "Cada nota aceita até {max} arquivos. {count} ficaram de fora: {names}.",
   },
-  "AttachmentMessages.uploaded": "{name} enviado",
   "AttachmentMessages.notReallyPdf": "{name} não é um PDF de verdade, por isso não foi anexado.",
   "AttachmentMessages.notReallyJpeg":
     "{name} não é uma imagem JPEG de verdade, por isso não foi anexado.",
@@ -1256,6 +1255,10 @@ export default {
   "Feedback.rating": "Avaliação (opcional)",
   "Feedback.noRating": "Sem avaliação",
   "Feedback.mayQuote": "Você pode me citar no site",
+  "Feedback.quoteName": "Nome a exibir (opcional)",
+  "Feedback.quoteNameHint":
+    "Exibido junto com a sua citação. Deixe em branco para ser citado sem nome.",
+  "Feedback.showPicture": "Mostrar minha foto de perfil",
   "Feedback.cancel": "Cancelar",
   "Feedback.send": "Enviar",
   "Feedback.sending": "Enviando…",

@@ -17,9 +17,9 @@ export function feedbackOperationsOnBuses({ commandBus }: OperationBuses): Opera
 
 /**
  * `feedback.send`, over the socket and `POST /api/call/<name>`. The payload is
- * `{ message, rating?, mayQuote?, page }` (`feedbackSendSchema`); a refused field is a field error
- * (`docs/api-errors.md`), and no command is made. The sender is the session's person: a user id in
- * the payload is dropped.
+ * `{ message, rating?, mayQuote?, quoteName?, quotePictureId?, page }` (`feedbackSendSchema`); a
+ * refused field is a field error (`docs/api-errors.md`), and no command is made. The sender is the
+ * session's person: a user id in the payload is dropped.
  */
 export function createFeedbackOperations(
   dependencies: FeedbackOperationDependencies,

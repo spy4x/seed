@@ -24,7 +24,6 @@ export default {
   "AttachmentMessages.overflow": {
     "other": "一条笔记最多只能有 {max} 个文件，有 {count} 个未添加：{names}。",
   },
-  "AttachmentMessages.uploaded": "{name}已上传",
   "AttachmentMessages.notReallyPdf": "{name}并不是真正的 PDF 文件，因此未添加。",
   "AttachmentMessages.notReallyJpeg": "{name}并不是真正的 JPEG 图片，因此未添加。",
   "AttachmentMessages.notReallyPng": "{name}并不是真正的 PNG 图片，因此未添加。",
@@ -1010,6 +1009,9 @@ export default {
   "Feedback.rating": "评分（可选）",
   "Feedback.noRating": "不评分",
   "Feedback.mayQuote": "允许在网站上引用我的反馈",
+  "Feedback.quoteName": "显示名称（选填）",
+  "Feedback.quoteNameHint": "与您的引语一起显示。留空则引用时不署名。",
+  "Feedback.showPicture": "显示我的个人头像",
   "Feedback.cancel": "取消",
   "Feedback.send": "发送",
   "Feedback.sending": "正在发送…",
