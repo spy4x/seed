@@ -127,14 +127,16 @@ Deno.test(`colour codes are removed, and JSON lines and lines without a time sti
     ),
     row(`INFO worker stopped with an error`),
     row(`2026-12-25T12:00:00Z Log in failed: error`),
+    row(`2026-12-25T12:00:00Z INFORMATION error`),
     row(`2026-12-25T12:00:00Z INFO reported as fatal`, 1, `error`),
   )
   expect(bundle?.ops?.errors?.current).toEqual({
-    total: 4,
+    total: 5,
     top: [
       `error: Uncaught (in promise) PostgresError: boom`,
       `INFO worker stopped with an error`,
       `Log in failed: error`,
+      `INFORMATION error`,
       `2026-12-25T12:00:00Z INFO reported as fatal`,
     ].map((message) => ({ message, count: 1 })),
   })
