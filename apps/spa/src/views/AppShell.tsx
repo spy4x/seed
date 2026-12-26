@@ -130,8 +130,10 @@ const searchNotes = createNoteSearch({
 })
 
 /**
- * The person's own sign-out: at once when nothing waits in the offline queue, as before; otherwise
- * it first asks, in `dialog`, whether to send the queued writes before signing out.
+ * The person's own sign-out: at once when there is nothing to ask. The page's `UnsavedGuard` asks
+ * first, about text or files not saved yet; then `dialog` asks a guest about losing the account,
+ * and anyone about the writes in the offline queue. The guard comes first because both dialogs
+ * offer a way to another page, which would drop the text without asking.
  */
 function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentChildren } {
   const signOutNow = useSignOutNow()
@@ -159,10 +161,11 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
       mounted: () => mounted.current,
     }), [])
   return {
-    onSignOut: () => {
-      if (guest) askingGuest.value = true
-      else void signOutChecked()
-    },
+    onSignOut: () =>
+      leaveGuard.navigate(() => {
+        if (guest) askingGuest.value = true
+        else void signOutChecked()
+      }),
     dialog: askingGuest.value
       ? (
         <GuestSignOutDialog
