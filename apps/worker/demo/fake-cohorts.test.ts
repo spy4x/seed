@@ -104,3 +104,14 @@ Deno.test("the extra cohort groups are the same for the same seed and moment", (
   const { seed, now } = NIGHTS[5]
   expect(extraGroups(fakeDemoData(seed, now))).toEqual(extraGroups(fakeDemoData(seed, now)))
 })
+
+Deno.test("some extra groups still write this week, a few of them with two people writing", () => {
+  // Tuesdays: no week the table shows is under way, so only a group that stayed on writes now.
+  const writers = NIGHTS.filter(({ now }) => now.getUTCDay() === 2).flatMap(({ seed, now }) =>
+    extraGroups(fakeDemoData(seed, now)).map((group) =>
+      new Set(group.notes.filter((note) => note.createdAgo <= DAY).map((note) => note.author)).size
+    )
+  )
+  expect(writers).toContain(1)
+  expect(writers).toContain(2)
+})
