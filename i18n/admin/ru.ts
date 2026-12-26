@@ -119,8 +119,6 @@ export default {
   "AdminAudit.from": "С (дата по UTC)",
   "AdminAudit.to": "По (дата по UTC, включительно)",
   "AdminAudit.ip": "IP-адрес начинается с",
-  "AdminAudit.filtering": "Ищем…",
-  "AdminAudit.apply": "Применить",
   "AdminAudit.clear": "Сбросить фильтры",
   "AdminAudit.deletedAccount": "Аккаунт удалён",
   "AdminAudit.detailGroup": "Группа {name}",
@@ -1973,6 +1971,26 @@ export default {
     "other":
       "Товары, у которых не меньше {count} просмотра и ни одного нажатия «Заказать». Сначала самые просматриваемые.",
   },
+  "AdminStats.activationTitle": "От регистрации до платного тарифа",
+  "AdminStats.activationIntro":
+    "Сколько раз люди выполнили каждый шаг в приложении по сравнению с числом регистраций.",
+  "AdminStats.activationStep": "Шаг",
+  "AdminStats.activationCount": "Количество",
+  "AdminStats.activationShare": "Доля от числа регистраций",
+  "AdminStats.activationSignedUp": "Зарегистрировались",
+  "AdminStats.activationFirstNote": "Написали первую заметку",
+  "AdminStats.activationInvited": "Пригласили участника",
+  "AdminStats.activationUpgraded": "Перевели группу на платный тариф",
+  "AdminStats.activationHint":
+    "Это количество событий за период, а не путь одних и тех же людей от шага к шагу. Тот, кто зарегистрировался раньше, может попасть в один из следующих шагов, поэтому доля может превышать 100%. Каждый переход группы на платный тариф считается один раз. Те, кто блокирует трекеры, не учитываются.",
+  "AdminStats.activationNone": "За этот период событий пока нет.",
+  "AdminStats.activationOff":
+    "Чтобы считать эти шаги, добавьте приложение в Umami как отдельный сайт. В env-файле сервера пока не хватает настроек: {missing}.",
+  "AdminStats.activationSetup": "Как настроить события приложения",
+  "AdminStats.activationUnknownWebsite":
+    "В Umami нет сайта с ID из SPA_UMAMI_WEBSITE_ID. Скопируйте ID из настроек сайта приложения в Umami, впишите его в env-файл сервера и выполните деплой.",
+  "AdminStats.activationSameProblem": "Здесь тоже нет цифр, причина та же, что и выше.",
+  "AdminStats.activationSample": "Это цифры для примера. В демо действия людей не подсчитываются.",
   "AdminDataExports.loading": "Загружаем выгрузки данных",
   "AdminDataExports.empty": "Выгрузок данных нет.",
   "AdminDataExports.requested": "Запрошена <when></when>",

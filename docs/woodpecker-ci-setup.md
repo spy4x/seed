@@ -3,7 +3,7 @@
 ## Overview
 
 The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the
-steps that start the stack and the nine image steps) and `.woodpecker/ci-browser.yml` (`browser`,
+steps that start the stack and the eleven image steps) and `.woodpecker/ci-browser.yml` (`browser`,
 `lighthouse`, `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/`
 folder at the repository root as its own workflow and runs them at the same time, each in its own
 checkout with its own services, with no setting to change in its web interface. Every product copied
@@ -20,7 +20,8 @@ with a switch, and `nightly-notice.yml`, which [reports a red night](#the-notice
 It also runs nightly on `main` (below). `ci-browser.yml` runs on each except pushes to `main`. A tag
 `ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). The `image-scan` cron runs
 only `image-scan.yml` ([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs
-`install` and `audit`. It also runs `check`, `secrets`, the nine image steps and `android`.
+`install` and `audit`. It also runs `check`, `secrets`, `android` and every image step but
+`image-backup` and `image-db`.
 The pull request already ran the rest. A push to any other branch runs
 nothing. Open a pull request to run the pipeline. This is the one list of CI's steps. Other pages
 link here.
@@ -57,6 +58,7 @@ image-node, image-bun,                      e2e-full (nightly)
 image-mpa-node, image-mpa-bun,
 image-base ── image-api, image-spa,
               image-mpa, image-admin
+image-backup, image-db (pull request: backup, database or ci.yml changes)
 android (Android app changes, main)
 
 e2e-switched.yml (nightly, its own Postgres and Valkey)    e2e-switched
@@ -204,6 +206,9 @@ the host with it.
   the steps above. The last four start `FROM ${BASE_IMAGE}`, and kaniko starts only from an image in
   a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
   (no login, no secret, gone with the run) and the others pull it from there and push nothing.
+- `image-backup` and `image-db` build `infra/backup/Dockerfile` and `infra/postgres/Dockerfile`,
+  pushing nothing, on a pull request that changes `infra/backup`, `infra/postgres` or `ci.yml`
+  (`data_image_when`). A push to `main`, a tag and the nightly run never run them.
 - `android` runs the [Android build](android.md) alongside `check` in the Android SDK image.
   It copies only `apps/android` to a temporary directory and deletes it on exit. Its install and
   Gradle distribution download are tried three times, five minutes each; the build runs once.
@@ -272,7 +277,8 @@ The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the 
 `secrets` and the stack's steps. The stack runs `integration` and `backup-restore`.
 It also runs `alert-rules` and `runtimes`. The browser workflow is `ci-browser.yml`.
 It runs `browser`, the full `lighthouse` run and `e2e-full`.
-The nightly job skips the images, which the push to `main` built, and
+The nightly job skips the images, which the push to `main` built (`image-backup` and `image-db`
+run on pull requests only), and
 `e2e-smoke`, whose specs `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the
 full Lighthouse run (about 15), run nightly. A new push cannot cancel a cron run, and keeping these
 steps off the push pipeline saves about 55 minutes for a deploy that waits for `ci.yml`. A red

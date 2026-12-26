@@ -31,6 +31,7 @@ import {
   VIDEO_PERSON_INDEX,
 } from "./fake-types.ts"
 import { fakeGroup, groupPeople, withImportedNotes } from "./fake-groups.ts"
+import { fakeCohortGroups } from "./fake-cohorts.ts"
 
 export {
   DAY,
@@ -450,7 +451,9 @@ export function fakeDemoData(seed: number, now: Date): FakeDemoData {
   const newsletter = fakeNewsletter(tools, now, users, taken)
   const operator = fakeOperator(tools, now, users, subscriptions)
   addPasskeys(randomTools(seed + PASSKEY_SEED_OFFSET), users)
-  return { users, groups: [...groups, ...small], subscriptions, ...newsletter, operator }
+  const themed = [...groups, ...small]
+  const extra = fakeCohortGroups(seed, now, users, themed)
+  return { users, groups: [...themed, ...extra], subscriptions, ...newsletter, operator }
 }
 
 /** Passkeys draw from a stream of their own, so adding them moved no other fake row. */

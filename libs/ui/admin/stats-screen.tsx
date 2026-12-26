@@ -1,11 +1,10 @@
-import type { JSX, RefObject } from "preact"
+import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { changeText } from "@spy4x/preact-charts/change"
 import { Kpi, type KpiChange, KpiGrid } from "@spy4x/preact-charts/kpi"
 import { LineChart } from "@spy4x/preact-charts/line-chart"
 import { Bars } from "@spy4x/preact-charts/bars"
 import { type RankedBarRow, RankedBars } from "@spy4x/preact-charts/ranked-bars"
-import { IconExternalLink } from "@spy4x/preact-icons"
 import { Button, buttonClasses } from "@spy4x/preact-ui/button"
 import { Card, CardBody, CardHeader } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -20,6 +19,7 @@ import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import {
+  type AdminStatsResponse,
   WEBSITE_STATS_PERIODS,
   WEBSITE_STATS_SETTINGS,
   type WebsiteStatsCount,
@@ -27,9 +27,10 @@ import {
   type WebsiteStatsItem,
   type WebsiteStatsPeriod,
   type WebsiteStatsReport,
-  type WebsiteStatsResponse,
 } from "@domain/identity"
 import { ADMIN_CATALOG_PATHS } from "./catalog.tsx"
+import { StatsActivation } from "./stats-activation.tsx"
+import { ExternalButton, listOf, percent, StaleNotice } from "./stats-shared.tsx"
 import { countAxisTop } from "./dashboard-screen.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 import type { Navigate } from "../shell/progressive.tsx"
@@ -67,7 +68,7 @@ export interface AdminStatsScreenProps {
   /** The chart's source, by slug, or `null` for every source. */
   source: string | null
   /** The last answer, kept on screen while the next one loads; `null` before the first. */
-  response: WebsiteStatsResponse | null
+  response: AdminStatsResponse | null
   /** A read is on its way: the numbers are dimmed and marked busy. */
   pending: boolean
   /** Our own API failed, or `null`. */
@@ -94,7 +95,11 @@ export function AdminStatsScreen(props: AdminStatsScreenProps): JSX.Element {
   const ready = response?.state === `ready` ? response : null
   const umamiUrl = response && response.state !== `off` ? response.umamiUrl : null
   const catalogOn = ready?.report.items != null
-  const off = response?.state === `off`
+  // With the website off the app's steps can still have numbers to read and refresh.
+  const off = response?.state === `off` && response.activation.state === `off`
+  const card = response?.activation
+  const updatedAt = ready?.updatedAt ??
+    (card?.state === `ready` && !card.sample ? card.updatedAt : undefined)
   // Beside the title from `sm` up; under the header on a phone, where it would squeeze the title.
   const period = (
     <SegmentedControl
@@ -112,10 +117,10 @@ export function AdminStatsScreen(props: AdminStatsScreenProps): JSX.Element {
     <Stack>
       <PageHeader
         title={t.t(`AdminStats.title`)}
-        subtitle={ready
+        subtitle={updatedAt
           ? t.t(`AdminStats.subtitleUpdated`, {
             count: days,
-            ago: format.relative(ready.updatedAt),
+            ago: format.relative(updatedAt),
           })
           : t.t(`AdminStats.subtitle`, { count: days })}
         titleDataE2E="admin-stats-title"
@@ -148,11 +153,10 @@ export function AdminStatsScreen(props: AdminStatsScreenProps): JSX.Element {
   )
 }
 
-/** Everything under the header: one state, or the numbers. */
+/** Everything under the header: the website's numbers or state, and the app's steps. */
 function StatsBody(props: AdminStatsScreenProps): JSX.Element {
-  const { response, pending, error, onRefresh, now = Date.now() } = props
+  const { response, pending, error, onRefresh, navigate, now = Date.now() } = props
   const t = useAdminText()
-  const format = useFormat()
   if (response === null) {
     return error
       ? (
@@ -165,9 +169,13 @@ function StatsBody(props: AdminStatsScreenProps): JSX.Element {
       )
       : <StatsSkeleton />
   }
-  if (response.state === `off`) return <StatsOff missing={response.missing} />
-  if (response.state !== `ready`) {
-    return (
+  const card = (
+    <StatsActivation response={response} pending={pending} onRefresh={onRefresh} now={now} />
+  )
+  const website = response.state === `off`
+    ? <StatsOff missing={response.missing} />
+    : response.state !== `ready`
+    ? (
       <Card data-e2e={`admin-stats-${response.state}`}>
         <EmptyState
           inset
@@ -193,34 +201,70 @@ function StatsBody(props: AdminStatsScreenProps): JSX.Element {
         />
       </Card>
     )
-  }
+    : response.report.visits.current === 0
+    ? <NoVisits catalogOn={response.report.items !== null} navigate={navigate} />
+    : null
   return (
     <div
       class={pending ? `flex flex-col gap-6 opacity-60 transition-opacity` : `flex flex-col gap-6`}
       aria-busy={pending ? `true` : undefined}
       data-e2e="admin-stats-body"
     >
-      {response.stale && (
-        <Notice
-          tone="warning"
+      {response.state === `ready` && response.stale && (
+        <StaleNotice
           data-e2e="admin-stats-stale"
-          action={
-            <Button variant="secondary" size="sm" onClick={() => onRefresh(true)}>
-              {t.t(`AdminStats.tryAgain`)}
-            </Button>
-          }
-        >
-          {t.t(`AdminStats.stale`, {
-            // Today's numbers name the time; older ones, in the operator's zone, the date too.
-            time: format.date(response.updatedAt) === format.date(now)
-              ? format.time(response.updatedAt)
-              : format.dateTime(response.updatedAt),
-          })}
-        </Notice>
+          updatedAt={response.updatedAt}
+          now={now}
+          onRetry={() => onRefresh(true)}
+        />
       )}
       {error && <ErrorState message={t.t(`AdminStats.loadError`)} />}
-      <Report report={response.report} {...props} />
+      {
+        /* With visits the steps stand inside the report. Else they lead while they have numbers,
+          and follow while they have none. */
+      }
+      {response.state === `ready` && website === null
+        ? <Report report={response.report} activation={card} {...props} />
+        : response.activation.state === `ready`
+        ? (
+          <>
+            {card}
+            {website}
+          </>
+        )
+        : (
+          <>
+            {website}
+            {card}
+          </>
+        )}
     </div>
+  )
+}
+
+/** A period nobody visited the website in. */
+function NoVisits(
+  { catalogOn, navigate }: { catalogOn: boolean; navigate?: Navigate },
+): JSX.Element {
+  const t = useAdminText()
+  return (
+    <Card data-e2e="admin-stats-empty">
+      <EmptyState
+        inset
+        headingLevel={2}
+        title={t.t(`AdminStats.noVisitsTitle`)}
+        description={t.t(`AdminStats.noVisitsText`)}
+        action={catalogOn && (
+          <Link
+            href={ADMIN_CATALOG_PATHS.list}
+            navigate={navigate}
+            class={buttonClasses(`secondary`, `md`)}
+          >
+            {t.t(`AdminStats.openCatalog`)}
+          </Link>
+        )}
+      />
+    </Card>
   )
 }
 
@@ -281,38 +325,12 @@ function StatsOff({ missing }: { missing: string[] }): JSX.Element {
   )
 }
 
-/** A button-styled link that opens another site in a new tab, and says so. */
-function ExternalButton({ href, children }: { href: string; children: string }): JSX.Element {
-  const t = useAdminText()
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      class={buttonClasses(`secondary`, `md`)}
-      aria-label={t.t(`AdminStats.newTab`, { label: children })}
-    >
-      <IconExternalLink class="size-4" aria-hidden="true" />
-      {children}
-    </a>
-  )
-}
-
 /** Each problem's sentence. */
 const PROBLEM_TEXT = {
   "token-refused": `AdminStats.tokenRefused`,
   "unknown-website": `AdminStats.unknownWebsite`,
   unreachable: `AdminStats.unreachable`,
 } as const
-
-/** `a, b and c` (or `or`) in the operator's language. */
-function listOf(
-  t: Translator<string>,
-  words: readonly string[],
-  type: `conjunction` | `disjunction`,
-) {
-  return new Intl.ListFormat(t.language, { type }).format(words)
-}
 
 /** A count's change as a `Kpi` line: up, down or flat, never coloured as good or bad. */
 function countChange(
@@ -330,11 +348,6 @@ function countChange(
       ? `down`
       : `flat`,
   }
-}
-
-/** A rate as `4.2%`, or "–" when there is none. */
-function percent(rate: number | null): string {
-  return rate === null ? `–` : `${rate.toFixed(1)}%`
 }
 
 /**
@@ -370,7 +383,11 @@ export function partialWeekDays(days: readonly WebsiteStatsDay[], weekly: boolea
 }
 
 function Report(
-  { report, source, onSource, navigate }: AdminStatsScreenProps & { report: WebsiteStatsReport },
+  { report, source, onSource, navigate, activation }: AdminStatsScreenProps & {
+    report: WebsiteStatsReport
+    /** The app's steps, which stand after "Where visits come from". */
+    activation: ComponentChildren
+  },
 ): JSX.Element {
   const t = useAdminText()
   const format = useFormat()
@@ -383,28 +400,6 @@ function Report(
     onSource(slug)
     const reduced = globalThis.matchMedia?.(`(prefers-reduced-motion: reduce)`).matches ?? false
     chart.current?.scrollIntoView?.({ behavior: reduced ? `auto` : `smooth`, block: `nearest` })
-  }
-
-  if (report.visits.current === 0) {
-    return (
-      <Card data-e2e="admin-stats-empty">
-        <EmptyState
-          inset
-          headingLevel={2}
-          title={t.t(`AdminStats.noVisitsTitle`)}
-          description={t.t(`AdminStats.noVisitsText`)}
-          action={report.items !== null && (
-            <Link
-              href={ADMIN_CATALOG_PATHS.list}
-              navigate={navigate}
-              class={buttonClasses(`secondary`, `md`)}
-            >
-              {t.t(`AdminStats.openCatalog`)}
-            </Link>
-          )}
-        />
-      </Card>
-    )
   }
 
   const rateChange: KpiChange | undefined =
@@ -504,6 +499,8 @@ function Report(
           </CardBody>
         </Card>
       </section>
+
+      {activation}
 
       {report.items && (
         <Items
