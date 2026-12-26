@@ -248,6 +248,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                 >
                   <DataTable
                     mode="server"
+                    // The filter bar announces the count already.
+                    announce={false}
                     class={TABLE_CLASS}
                     columns={postColumns(t, sharing, navigate)}
                     rows={list.posts.map((post) => ({ post }))}

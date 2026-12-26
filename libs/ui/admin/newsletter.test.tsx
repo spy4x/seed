@@ -196,6 +196,12 @@ function props(
 }
 
 describe("operator area: newsletter page", () => {
+  it("leaves announcing the count to the filter bar, not to the table as well", async () => {
+    await mount(<AdminNewsletterScreen {...props([])} />)
+    expect(document.querySelector("table") !== null).toBe(true)
+    expect(document.querySelector("[data-e2e=data-table-status]") === null).toBe(true)
+  })
+
   it("takes no longer a search than the server reads", async () => {
     await mount(<AdminNewsletterScreen {...props([])} />)
     expect(find(SEARCH).getAttribute("maxlength")).toBe(String(ADMIN_SEARCH_MAX_LENGTH))

@@ -36,7 +36,6 @@ export default {
     "many": "يمكن إرفاق {max} ملفات كحدّ أقصى بالملاحظة. لم نُرفق {count} ملفًا: {names}.",
     "other": "يمكن إرفاق {max} ملفات كحدّ أقصى بالملاحظة. لم نُرفق {count} ملف: {names}.",
   },
-  "AttachmentMessages.uploaded": "تم رفع {name}",
   "AttachmentMessages.notReallyPdf": "الملف {name} ليس PDF فعلًا، لذا لم نُرفقه.",
   "AttachmentMessages.notReallyJpeg": "الملف {name} ليس صورة JPEG فعلًا، لذا لم نُرفقه.",
   "AttachmentMessages.notReallyPng": "الملف {name} ليس صورة PNG فعلًا، لذا لم نُرفقه.",

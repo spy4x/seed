@@ -135,7 +135,6 @@ caps, the clean-up, the admin's files list and the data export take every kind f
      usage={receiptsStore.usage.value}
      refusals={receiptsStore.refusals.value}
      plan={receiptsStore.plan.value}
-     announcement={receiptsStore.announcement.value}
      onAdd={receiptsStore.add}
      onCancel={receiptsStore.cancel}
      onRetry={(id) => void receiptsStore.retry(id)}

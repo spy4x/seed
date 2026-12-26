@@ -210,6 +210,8 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
           >
             <DataTable
               mode="server"
+              // The filter bar announces the count already.
+              announce={false}
               class={tokenTableClass(true)}
               columns={tokenColumns({ ...props, withOwner: true, t })}
               rows={list.tokens}
