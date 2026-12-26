@@ -166,6 +166,16 @@ export function aggregateOps<
     /** What the device already holds of a group: nothing without a running layer. */
     readLocal: async (layer: L | null, groupId: string): Promise<S[]> =>
       layer ? await list(layer, groupId) : [],
+    /**
+     * The row as the server last answered it: undefined without a running layer, and while a write
+     * of it waits on this device.
+     */
+    async readSent(layer: L | null, groupId: string, id: string): Promise<S | undefined> {
+      if (!layer) return undefined
+      // Asked before the read: the queue stores the server's row before it drops the entry.
+      const waiting = o.parts(layer).collection.outbox.entries().some((e) => e.entityId === id)
+      return waiting ? undefined : await find(layer, groupId, id)
+    },
     async create(layer: L, input: I): Promise<S> {
       const outcome = await o.parts(layer).collection.outbox.submit({
         kind: "create",
