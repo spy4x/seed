@@ -87,7 +87,8 @@ reason is in the answer's body.
 
 1. Find the handler of the `route`: search `apps/api` for the last part of its pattern. A route is
    often mounted under a prefix, so the full pattern may not appear in the code. For `/api/call/*`,
-   search `apps/api/features/*/operations.ts` for the operation named in the path of the `-->` line.
+   the path of the `-->` line names an operation, and `apps/api/services/realtimeHub.ts` shows
+   which feature it comes from.
 2. Search the code for the `msg` of the error line.
 3. For a job line, search again for its `jobId` to see each attempt.
 

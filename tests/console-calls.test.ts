@@ -51,7 +51,8 @@ function consoleLines(path: string, source: string): number[] {
   const isConsole = (node: Deno.lint.Node) =>
     node.type === `Identifier` && node.name === `console` ||
     node.type === `Literal` && node.value === `console` ||
-    node.type === `TemplateLiteral` && node.quasis[0].cooked === `console`
+    node.type === `TemplateLiteral` && node.quasis.length === 1 &&
+      node.quasis[0].cooked === `console`
   const isGlobal = (node: Deno.lint.Node | null) =>
     node?.type === `Identifier` && (node.name === `globalThis` || node.name === `self`)
 
@@ -149,6 +150,7 @@ Deno.test(`every form of reference to console counts, and a name or a text does 
   expect(lines(`globalThis.console.log("x")`), `globalThis`).toEqual([1])
   expect(lines(`self["console"].log("x")`), `self, computed`).toEqual([1])
   expect(lines("globalThis[`console`].log(1)"), `globalThis, template key`).toEqual([1])
+  expect(lines("globalThis[`console${a}`].log(1)"), `another template key`).toEqual([])
   expect(lines(`const { console: out } = globalThis`), `renamed from globalThis`).toEqual([1])
   expect(lines(`// console.log(1)\n/* console */\nconst a = "console.log"`), `comment, string`)
     .toEqual([])
