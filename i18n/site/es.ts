@@ -720,7 +720,7 @@ export default {
     "Un catálogo opcional para una tienda, que se edita en el panel de administración: artículos con fotos, colores, tallas, una guía de tallas y tallas agotadas, en cada idioma en el que vendas, con un enlace de seguimiento corto por artículo y por sitio donde lo compartas",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, enlaces canónicos e imágenes Open Graph",
   "FeatureWebsite.fact8":
-    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo",
+    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo, y los pasos en la app desde el registro hasta el plan de pago",
   "FeatureWebsite.code": "Ver el código del sitio web",
   "FeatureQuality.nav": "Pruebas",
   "FeatureQuality.title": "Pruebas donde importan",

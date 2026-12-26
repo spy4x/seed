@@ -681,7 +681,7 @@ export default {
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、canonicalリンク、Open Graph画像",
   "FeatureWebsite.fact8":
-    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数を確認できます",
+    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数、アプリでの新規登録からアップグレードまでのステップを確認できます",
   "FeatureWebsite.code": "Webサイトのコードを読む",
   "FeatureQuality.nav": "テスト",
   "FeatureQuality.title": "大事なところをテスト",

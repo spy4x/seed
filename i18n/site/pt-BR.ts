@@ -718,7 +718,7 @@ export default {
     "Um catálogo opcional para uma loja, editado no painel de administração: itens com fotos, cores, tamanhos, tabela de medidas e tamanhos esgotados, em todos os idiomas em que você vende, com um link curto de rastreamento por item e por lugar onde você o compartilha",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, links canônicos e imagens Open Graph",
   "FeatureWebsite.fact8":
-    "Análise de acessos opcional e sem cookies no seu próprio Umami, com um evento em cada chamada para ação, e uma página de estatísticas no painel de administração: visitas e cliques em pedidos por origem e por item",
+    "Análise de acessos opcional e sem cookies no seu próprio Umami, com um evento em cada chamada para ação, e uma página de estatísticas no painel de administração: visitas e cliques em pedidos por origem e por item, além das etapas no app, do cadastro ao plano pago",
   "FeatureWebsite.code": "Ler o código do site",
   "FeatureQuality.nav": "Testes",
   "FeatureQuality.title": "Testado onde importa",

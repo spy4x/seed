@@ -1,6 +1,6 @@
 /**
- * The audit log screen, driven in a browser DOM (happy-dom): what the filter form sends,
- * where each person links, what each view shows and how older entries are asked for.
+ * The audit log screen, driven in a browser DOM (happy-dom): where each person links, what each
+ * view shows and how older entries are asked for. The filters are in `audit-filters.test.tsx`.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
@@ -12,10 +12,8 @@ import {
   activityAuditEvent,
   ADMIN_AUDIT_NO_FILTER,
   ADMIN_FILE_DOWNLOADED_KIND,
-  ADMIN_FILE_OPENED_KIND,
   ADMIN_JOB_RETRIED_KIND,
   type AdminAuditEntry,
-  type AdminAuditFilter,
   AuthAuditEventType,
   parseAuditEvent,
 } from "@domain/identity"
@@ -89,26 +87,6 @@ async function click(selector: string): Promise<void> {
   })
 }
 
-/** Types into a field, or picks a select's option, as a person would. */
-async function fill(selector: string, value: string): Promise<void> {
-  const field = find<HTMLInputElement>(selector)
-  field.value = value
-  const kind = field.tagName === "SELECT" ? "change" : "input"
-  await act(() => {
-    field.dispatchEvent(new window.Event(kind, { bubbles: true }) as unknown as Event)
-  })
-}
-
-async function submit(selector: string): Promise<void> {
-  const form = find(selector).closest("form")!
-  await act(async () => {
-    form.dispatchEvent(
-      new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
-    )
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
-}
-
 const ada = { id: 11, name: "Ada Lovelace", email: "ada@example.com" }
 const grace = { id: 7, name: "Grace Hopper", email: "grace@example.com" }
 
@@ -177,46 +155,6 @@ function props(
 }
 
 describe("audit log screen", () => {
-  it("sends every typed filter together when the operator applies them", async () => {
-    const calls: unknown[][] = []
-    await mount(<AdminAuditScreen {...props(calls)} />)
-    await fill("[data-e2e=admin-audit-event]", accountAuditEvent(AuthAuditEventType.SIGNED_IN))
-    await fill("[data-e2e=admin-audit-person]", "  ada  ")
-    await fill("[data-e2e=admin-audit-operator]", "7")
-    await fill("[data-e2e=admin-audit-from]", "2026-10-01")
-    await fill("[data-e2e=admin-audit-to]", "2026-10-15")
-    await fill("[data-e2e=admin-audit-ip]", " 192.0.2. ")
-    expect(calls).toEqual([])
-    await submit("[data-e2e=admin-audit-apply]")
-
-    const expected: AdminAuditFilter = {
-      event: accountAuditEvent(AuthAuditEventType.SIGNED_IN),
-      person: "ada",
-      operator: 7,
-      from: "2026-10-01",
-      to: "2026-10-15",
-      ip: "192.0.2.",
-    }
-    expect(calls).toEqual([["filter", expected]])
-  })
-
-  it("starts the form from the address's filter and clears it in one press", async () => {
-    const calls: unknown[][] = []
-    const filter = { ...ADMIN_AUDIT_NO_FILTER, person: "ada", operator: 7 }
-    await mount(<AdminAuditScreen {...props(calls, { filter })} />)
-
-    expect(find<HTMLInputElement>("[data-e2e=admin-audit-person]").value).toBe("ada")
-    expect(find<HTMLSelectElement>("[data-e2e=admin-audit-operator]").value).toBe("7")
-    await click("[data-e2e=admin-audit-clear]")
-    expect(calls).toEqual([["filter", ADMIN_AUDIT_NO_FILTER]])
-  })
-
-  it("offers no Clear button while nothing is filtered", async () => {
-    await mount(<AdminAuditScreen {...props([])} />)
-
-    expect(has("[data-e2e=admin-audit-clear]")).toBe(false)
-  })
-
   it("links each person to their page and names who did an operator's action", async () => {
     await mount(<AdminAuditScreen {...props([])} />)
     const rows = [...find("[data-e2e=admin-audit-table]").querySelectorAll("tbody tr")]
@@ -525,42 +463,10 @@ describe("audit log screen", () => {
       "Payment refunded by an operator",
     )
     await mount(<AdminAuditScreen {...props([])} />)
-    const options = [...document.querySelectorAll("[data-e2e=admin-audit-event] option")]
-    expect(options.map((option) => option.textContent)).toContain(
+    await click("[data-e2e=filter-event]")
+    const options = [...document.querySelectorAll("[role=menuitemradio]")]
+    expect(options.map((option) => option.textContent?.trim())).toContain(
       "Operator: Cancellation undone by an operator",
-    )
-  })
-})
-
-describe("the audit event filter with the notes switched", () => {
-  const offered =
-    () => [...document.querySelectorAll<HTMLOptionElement>("[data-e2e=admin-audit-event] option")]
-  const notesEvents = /^activity:(note\.|operator\.file_)/
-
-  it("offers the note, tag and file events with the notes on or left out", async () => {
-    for (const notes of [true, undefined]) {
-      await mount(<AdminAuditScreen {...props([], { notes })} />)
-      const values = offered().map((option) => option.value)
-      expect(values).toContain(activityAuditEvent("note.created"))
-      expect(values).toContain(activityAuditEvent("tag.deleted"))
-      expect(values).toContain(activityAuditEvent(ADMIN_FILE_OPENED_KIND))
-      expect(values).toContain(activityAuditEvent(ADMIN_FILE_DOWNLOADED_KIND))
-    }
-  })
-
-  it("offers the tag events but no note or file event with the notes off, and no option names notes or files", async () => {
-    await mount(<AdminAuditScreen {...props([], { notes: false })} />)
-    const options = offered()
-    const values = options.map((option) => option.value)
-    expect(options.some((option) => notesEvents.test(option.value))).toBe(false)
-    expect(options.some((option) => /\b(notes?|files?)\b/i.test(option.textContent ?? "")))
-      .toBe(false)
-    expect(values.filter((value) => value.startsWith(`activity:tag.`))).toEqual(
-      [`tag.created`, `tag.updated`, `tag.deleted`].map(activityAuditEvent),
-    )
-    expect(options.map((option) => option.value)).toContain(activityAuditEvent("group.renamed"))
-    expect(options.map((option) => option.value)).toContain(
-      activityAuditEvent(ADMIN_JOB_RETRIED_KIND),
     )
   })
 })

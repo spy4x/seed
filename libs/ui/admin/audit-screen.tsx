@@ -1,5 +1,4 @@
 import type { ComponentChildren, JSX } from "preact"
-import { useState } from "preact/hooks"
 import { IconDownload } from "@spy4x/preact-icons"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
@@ -7,8 +6,8 @@ import { Card } from "@spy4x/preact-ui/card"
 import { DataTable, type DataTableColumn } from "@spy4x/preact-ui/data-table"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
-import { Field } from "@spy4x/preact-ui/field"
-import { Input, Select, type SelectOption } from "@spy4x/preact-ui/input"
+import { FilterBar, type FilterBarOption } from "@spy4x/preact-ui/filter-bar"
+import type { SelectOption } from "@spy4x/preact-ui/input"
 import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -41,7 +40,9 @@ import {
   isAdminAuditFiltered,
   parseAuditEvent,
 } from "@domain/identity"
-import { ADMIN_PATHS } from "./frame.tsx"
+import { AuditIpFilter, useIpFilter } from "./audit-ip-filter.tsx"
+import { ADMIN_PATHS, ADMIN_SEARCH_DELAY } from "./frame.tsx"
+import { OVERVIEW_PRESETS } from "../overview/overview-screen.tsx"
 import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
 import { BILLING_AUDIT_LABELS } from "./billing-list.tsx"
 import {
@@ -51,11 +52,11 @@ import {
   auditTone,
   identifiedAuditTitle,
 } from "./user-screen.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import type { Navigate } from "../shell/progressive.tsx"
 import { useFormat, When as Ago } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText, useAppText } from "../shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** How the log is drawn: a dense table, or a timeline that reads like a story. */
@@ -65,6 +66,11 @@ const VIEW_CHIPS: { value: AdminAuditView; key: string }[] = [
   { value: "table", key: `AdminAudit.table` },
   { value: "timeline", key: `AdminAudit.timeline` },
 ]
+
+/** The date menu's ranges, each with its label's key in the `app` catalog. */
+const DATE_PRESETS = OVERVIEW_PRESETS.filter(({ preset }) =>
+  [`last-7-days`, `last-30-days`, `last-90-days`, `custom`].includes(preset)
+)
 
 /** What each group activity and operator action is called in the log: one catalog key per code. */
 const ACTIVITY_LABELS: Record<string, string> = {
@@ -227,7 +233,7 @@ function countKey(more: boolean, filtered: boolean): string {
 }
 
 export interface AdminAuditScreenProps {
-  /** What the address asked for; the filter form starts from it. */
+  /** What the address asked for; the filter bar and the IP field start from it. */
   filter: AdminAuditFilter
   /** Everyone the operator filter offers; empty while it loads. */
   operators: readonly AdminAuditOperator[]
@@ -244,8 +250,11 @@ export interface AdminAuditScreenProps {
   error: string | null
   /** The address of the CSV of `filter`: the page's primary action downloads it. */
   exportHref: string
-  /** The operator applied or cleared the filters: the app reads the newest page of that. */
-  onFilter: (filter: AdminAuditFilter) => void
+  /**
+   * The operator searched, or changed or cleared a filter: the app reads the newest page of that.
+   * `replace` is set while they type, so the address changes without a history entry per pause.
+   */
+  onFilter: (filter: AdminAuditFilter, replace?: boolean) => void
   onView: (view: AdminAuditView) => void
   onMore: () => void
   /** Whether the notes are on (`NOTES`). Off, the event filter offers no note or file event. Left out: on. */
@@ -263,6 +272,13 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
   const { filter, entries, error, view, navigate } = props
   const filtered = isAdminAuditFiltered(filter)
   const t = useAdminText()
+  const ip = useIpFilter(filter, props.onFilter)
+  // The bar's Clear and the empty state's: everything goes but the person's search.
+  const clear = () => {
+    ip.reset()
+    props.onFilter({ ...ADMIN_AUDIT_NO_FILTER, person: filter.person })
+  }
+  const clearable = isAdminAuditFiltered({ ...filter, person: `` })
   return (
     <Stack>
       <PageHeader
@@ -279,13 +295,13 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
           />
         }
       />
-      <FilterForm
-        key={JSON.stringify(filter)}
+      <AuditFilters
         filter={filter}
         operators={props.operators}
-        pending={props.pending}
         notes={props.notes !== false}
+        ip={ip}
         onFilter={props.onFilter}
+        onClear={clear}
       />
 
       <ErrorState message={error} dataE2E="admin-audit-error" />
@@ -313,21 +329,30 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
             <LoadingSkeleton rows={6} />
           </div>
         )
-        : entries.length === 0
-        ? (
-          <Card data-e2e="admin-audit-empty">
-            <EmptyState
-              inset
-              title={t.t(filtered ? `AdminAudit.nothingMatches` : `AdminAudit.nothingYet`)}
-              description={t.t(
-                filtered ? `AdminAudit.nothingMatchesHint` : `AdminAudit.nothingYetHint`,
-              )}
-            />
-          </Card>
-        )
-        : view === "timeline"
-        ? <AuditTimeline entries={entries} navigate={navigate} />
-        : <AuditTable entries={entries} navigate={navigate} />}
+        : (
+          <div aria-busy={props.pending}>
+            {entries.length === 0
+              ? (
+                <Card data-e2e="admin-audit-empty">
+                  <EmptyState
+                    inset
+                    title={t.t(filtered ? `AdminAudit.nothingMatches` : `AdminAudit.nothingYet`)}
+                    description={t.t(
+                      filtered ? `AdminAudit.nothingMatchesHint` : `AdminAudit.nothingYetHint`,
+                    )}
+                    action={clearable && (
+                      <Button variant="ghost" data-e2e="admin-audit-clear" onClick={clear}>
+                        {t.t(`AdminAudit.clear`)}
+                      </Button>
+                    )}
+                  />
+                </Card>
+              )
+              : view === "timeline"
+              ? <AuditTimeline entries={entries} navigate={navigate} />
+              : <AuditTable entries={entries} navigate={navigate} />}
+          </div>
+        )}
 
       {entries !== null && props.hasMore && (
         <div class="flex justify-center">
@@ -346,22 +371,35 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
   )
 }
 
-/** The filter form: what the operator types, applied together. */
-function FilterForm(
-  { filter, operators, pending, notes, onFilter }: {
+/**
+ * `options` with the chosen `value` among them, added under `label` when the menu does not offer it:
+ * the bar draws no chip for a value without an option, and a filter must never be invisible.
+ */
+function withChosen(
+  options: FilterBarOption[],
+  value: string | null,
+  label: (value: string) => string,
+): FilterBarOption[] {
+  if (value === null || options.some((option) => option.value === value)) return options
+  return [...options, { value, label: label(value) }]
+}
+
+/** The filter bar, and under it the IP address field. Every choice applies as it is made. */
+function AuditFilters(
+  { filter, operators, notes, ip, onFilter, onClear }: {
     filter: AdminAuditFilter
     operators: readonly AdminAuditOperator[]
-    pending: boolean
     notes: boolean
-    onFilter: (filter: AdminAuditFilter) => void
+    ip: ReturnType<typeof useIpFilter>
+    onFilter: AdminAuditScreenProps["onFilter"]
+    onClear: () => void
   },
 ): JSX.Element {
-  // The form's own copy: the address changes only when the operator applies it.
   const t = useAdminText()
-  const [draft, setDraft] = useState(filter)
-  const set = (part: Partial<AdminAuditFilter>) => setDraft({ ...draft, ...part })
-  const text = (event: Event) => (event.currentTarget as HTMLInputElement).value
-  const operatorOptions: SelectOption[] = operators.map((operator) => ({
+  const appText = useAppText()
+  const dated = filter.from !== null || filter.to !== null
+  const operator = filter.operator === null ? null : String(filter.operator)
+  const operatorOptions = operators.map((operator) => ({
     value: String(operator.id),
     label: operator.email
       ? t.t(`AdminAudit.operatorOption`, {
@@ -371,103 +409,58 @@ function FilterForm(
       : operator.name,
   }))
   return (
-    <div class="rounded-xl border border-subtle bg-surface p-4">
-      <ScreenForm
-        pending={pending}
-        onSubmit={() => onFilter({ ...draft, person: draft.person.trim(), ip: draft.ip.trim() })}
-      >
-        <div class="flex flex-col gap-4" role="search" aria-label={t.t(`AdminAudit.filter`)}>
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field id="admin-audit-event" label={t.t(`AdminAudit.event`)}>
-              <Select
-                name="event"
-                data-e2e="admin-audit-event"
-                options={eventOptions(t, PRODUCT_ACTIVITY_KINDS, notes)}
-                placeholder={t.t(`AdminAudit.everyEvent`)}
-                value={draft.event ?? ""}
-                onChange={(event) => set({ event: text(event) || null })}
-              />
-            </Field>
-            <Field id="admin-audit-person" label={t.t(`AdminAudit.person`)}>
-              <Input
-                name="person"
-                type="search"
-                data-e2e="admin-audit-person"
-                value={draft.person}
-                maxLength={ADMIN_AUDIT_SEARCH_MAX}
-                autocomplete="off"
-                onInput={(event) => set({ person: text(event) })}
-              />
-            </Field>
-            <Field id="admin-audit-operator" label={t.t(`AdminAudit.operator`)}>
-              <Select
-                name="operator"
-                data-e2e="admin-audit-operator"
-                options={operatorOptions}
-                placeholder={t.t(`AdminAudit.anyone`)}
-                value={draft.operator === null ? "" : String(draft.operator)}
-                onChange={(event) => {
-                  const value = text(event)
-                  set({ operator: value ? Number(value) : null })
-                }}
-              />
-            </Field>
-            <Field id="admin-audit-from" label={t.t(`AdminAudit.from`)}>
-              <Input
-                name="from"
-                type="date"
-                data-e2e="admin-audit-from"
-                value={draft.from ?? ""}
-                max={draft.to ?? undefined}
-                onInput={(event) => set({ from: text(event) || null })}
-              />
-            </Field>
-            <Field id="admin-audit-to" label={t.t(`AdminAudit.to`)}>
-              <Input
-                name="to"
-                type="date"
-                data-e2e="admin-audit-to"
-                value={draft.to ?? ""}
-                min={draft.from ?? undefined}
-                onInput={(event) => set({ to: text(event) || null })}
-              />
-            </Field>
-            <Field id="admin-audit-ip" label={t.t(`AdminAudit.ip`)}>
-              <Input
-                name="ip"
-                type="search"
-                inputMode="decimal"
-                data-e2e="admin-audit-ip"
-                value={draft.ip}
-                maxLength={45}
-                pattern="[0-9a-fA-F:.]*"
-                autocomplete="off"
-                onInput={(event) => set({ ip: text(event) })}
-              />
-            </Field>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <Button
-              type="submit"
-              data-e2e="admin-audit-apply"
-              busy={pending}
-              busyLabel={t.t(`AdminAudit.filtering`)}
-            >
-              {t.t(`AdminAudit.apply`)}
-            </Button>
-            {isAdminAuditFiltered(filter) && (
-              <Button
-                type="button"
-                variant="ghost"
-                data-e2e="admin-audit-clear"
-                onClick={() => onFilter(ADMIN_AUDIT_NO_FILTER)}
-              >
-                {t.t(`AdminAudit.clear`)}
-              </Button>
-            )}
-          </div>
-        </div>
-      </ScreenForm>
+    <div class="flex flex-col gap-3" data-e2e="admin-audit-filters">
+      <FilterBar
+        search={{
+          value: filter.person,
+          label: t.t(`AdminAudit.person`),
+          delay: ADMIN_SEARCH_DELAY,
+          maxLength: ADMIN_AUDIT_SEARCH_MAX,
+          onChange: (person) => onFilter({ ...filter, person: person.trim() }, true),
+        }}
+        filters={[
+          {
+            id: `event`,
+            label: t.t(`AdminAudit.event`),
+            anyLabel: t.t(`AdminAudit.everyEvent`),
+            searchable: true,
+            options: withChosen(
+              eventOptions(t, PRODUCT_ACTIVITY_KINDS, notes).map((option) => ({
+                value: String(option.value),
+                label: option.label,
+              })),
+              filter.event,
+              (event) => auditEventLabel(t, event),
+            ),
+            value: filter.event,
+            onChange: (event) => onFilter({ ...filter, event }),
+          },
+          {
+            id: `operator`,
+            label: t.t(`AdminAudit.operator`),
+            anyLabel: t.t(`AdminAudit.anyone`),
+            options: withChosen(operatorOptions, operator, (id) => id),
+            value: operator,
+            onChange: (value) =>
+              onFilter({ ...filter, operator: value === null ? null : Number(value) }),
+          },
+        ]}
+        dateRange={{
+          id: `dates`,
+          timeZone: `UTC`,
+          // An address may name one end only. The other is "…", which the chip and the trigger print
+          // and the picker's date field shows as empty.
+          range: dated ? { from: filter.from ?? `…`, to: filter.to ?? `…` } : null,
+          selectedPreset: dated ? `custom` : undefined,
+          presets: DATE_PRESETS.map(({ preset, key }) => ({ preset, label: appText.t(key) })),
+          labels: { from: t.t(`AdminAudit.from`), to: t.t(`AdminAudit.to`) },
+          onChange: ({ from, to }) => onFilter({ ...filter, from, to }),
+          onClear: () => onFilter({ ...filter, from: null, to: null }),
+        }}
+        onClear={onClear}
+        clearLabel={t.t(`AdminAudit.clear`)}
+      />
+      <AuditIpFilter ip={ip} />
     </div>
   )
 }

@@ -1059,6 +1059,8 @@ services:
       - UMAMI_PUBLIC_URL=${UMAMI_PUBLIC_URL:-}
       # The website's id in Umami: with the two above, the admin app's Stats page (docs/analytics.md).
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
+      # The app's own id in Umami: with the same two, the Stats page's steps from sign-up to upgrade.
+      - SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}
       # When the LinkedIn sign-in runs out (docs/blog.md): the admin warns 14 days before. Only the
       # date: the API never gets the token.
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
