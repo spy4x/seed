@@ -6,7 +6,7 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/shell/progressive.tsx"
 import {
   AppFrame,
   type ConnectionStatus,
@@ -312,13 +312,15 @@ export function AppShell(
     newNote,
   })
   useShortcuts(rows, singleKeys.on.value)
-  // Asks before `select`, which empties the note editor's draft.
-  const switchGroup = (groupId: string) =>
+  const switchGroup = (groupId: string) => {
+    // A new tag stays on the page and will be created in the selected group.
+    if (matchRoute(parser, TAG_PATHS.new, location)[0]) return void selectionStore.select(groupId)
     leaveGuard.navigate(() => {
       void selectionStore.select(groupId)
       // An open note belongs to the group just left.
       if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
     })
+  }
   const open = (choice: SearchChoice) =>
     runChoice(choice, {
       navigate,
