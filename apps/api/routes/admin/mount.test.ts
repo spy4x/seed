@@ -76,7 +76,12 @@ function adminArea() {
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
     notes: NOTES_ON,
     fileStoreReachable: () => Promise.resolve(true),
-    websiteStats: { setup: null, missing: [], itemPath: `/{slug}` },
+    websiteStats: {
+      setup: null,
+      missing: [],
+      itemPath: `/{slug}`,
+      app: { setup: null, missing: [] },
+    },
   } as unknown as AdminModuleContext
   const viewAs = createViewAsRoutes({
     signIn: {} as Parameters<typeof createViewAsRoutes>[0][`signIn`],

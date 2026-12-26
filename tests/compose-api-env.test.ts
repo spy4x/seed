@@ -316,6 +316,11 @@ Deno.test("only the api container receives the bot check's secret key", async ()
   }
 })
 
+// The admin Stats page reads the app's events under that website id (docs/analytics.md).
+Deno.test("the api container receives the app's Umami website id", async () => {
+  expect(await environmentOf("api")).toContain("SPA_UMAMI_WEBSITE_ID")
+})
+
 // The app's events (docs/analytics.md) go to the website's Umami under a website id of their own.
 Deno.test("the spa container takes the website's Umami origin and its own website id", async () => {
   const compose = parse(await Deno.readTextFile(COMPOSE)) as {
