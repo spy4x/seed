@@ -84,8 +84,14 @@ nobody (`"1"`, the form pages before this change wrote) and is sent as before, w
 
 ## Signing out with unsent changes
 
-When the person signs out from the account menu while the queue holds writes, a dialog asks first.
-It says how many changes are unsent, and that signing out now deletes them.
+The note editor, the blog comment page and the page that connects an app ask first about text not
+saved or files not uploaded, with the question they ask before any other way off the page. Stay
+keeps the text and the session. Leave goes on with the sign-out and discards the draft of a new
+note, so a Cancel in a later question does not bring it back. A guest is then asked about losing the
+account.
+
+When the person signs out from the account menu or the palette while the queue holds writes, a
+dialog asks next. It says how many changes are unsent, and that signing out now deletes them.
 
 | Button              | What it does                                                        |
 | ------------------- | ------------------------------------------------------------------- |
