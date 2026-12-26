@@ -1917,6 +1917,27 @@ export default {
     "other":
       "Itens com pelo menos {count} visualizações e nenhum clique em pedir, os mais vistos primeiro.",
   },
+  "AdminStats.activationTitle": "Do cadastro ao plano pago",
+  "AdminStats.activationIntro":
+    "Quantas vezes cada etapa aconteceu no app, em comparação com os cadastros.",
+  "AdminStats.activationStep": "Etapa",
+  "AdminStats.activationCount": "Quantidade",
+  "AdminStats.activationShare": "Porcentagem dos cadastros",
+  "AdminStats.activationSignedUp": "Criaram conta",
+  "AdminStats.activationFirstNote": "Escreveram a primeira nota",
+  "AdminStats.activationInvited": "Convidaram um membro",
+  "AdminStats.activationUpgraded": "Mudaram um grupo para um plano pago",
+  "AdminStats.activationHint":
+    "São contagens do período: elas não acompanham as mesmas pessoas de uma etapa para outra. Quem criou a conta antes pode entrar em uma etapa posterior, então uma porcentagem pode passar de 100%. Cada mudança de um grupo para um plano pago conta uma vez. Quem bloqueia rastreadores não é contado.",
+  "AdminStats.activationNone": "Nada foi contado neste período ainda.",
+  "AdminStats.activationOff":
+    "Para contar essas etapas, adicione o app ao Umami como um site separado. Configurações que ainda faltam no arquivo env do servidor: {missing}.",
+  "AdminStats.activationSetup": "Ver como configurar os eventos do app",
+  "AdminStats.activationUnknownWebsite":
+    "O Umami não tem nenhum site com o ID em SPA_UMAMI_WEBSITE_ID. Copie o ID nas configurações do site do app no Umami, coloque-o no arquivo env do servidor e faça o deploy.",
+  "AdminStats.activationSameProblem":
+    "Aqui também não há números, pelo mesmo motivo indicado acima.",
+  "AdminStats.activationSample": "Números de exemplo. A demo não conta o que as pessoas fazem.",
   "AdminDataExports.loading": "Carregando as exportações de dados",
   "AdminDataExports.empty": "Nenhuma exportação de dados.",
   "AdminDataExports.requested": "Pedida <when></when>",

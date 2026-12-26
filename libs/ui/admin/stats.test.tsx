@@ -169,14 +169,20 @@ const ready = (overrides: Partial<WebsiteStatsReport> = {}): WebsiteStatsRespons
   stale: false,
 })
 
+/** The props with the website's half as given; the app's half stays off (stats-activation.test). */
 function props(
   calls: unknown[][],
-  overrides: Partial<AdminStatsScreenProps> = {},
+  { response = ready(), ...overrides }:
+    & Partial<Omit<AdminStatsScreenProps, "response">>
+    & { response?: WebsiteStatsResponse | null } = {},
 ): AdminStatsScreenProps {
   return {
     days: 7,
     source: null,
-    response: ready(),
+    response: response && {
+      ...response,
+      activation: { state: "off", missing: ["SPA_UMAMI_WEBSITE_ID"] },
+    },
     pending: false,
     error: null,
     onPeriod: (days) => calls.push(["period", days]),
