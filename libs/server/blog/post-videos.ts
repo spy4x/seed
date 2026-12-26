@@ -12,6 +12,7 @@ import {
   type PostVideo,
   type PostVideoDraftText,
   PostVideoKind,
+  type PostVideoRequestedEditList,
   type PostVideoReviewRequest,
   PostVideoStatus,
   type PostVideoType,
@@ -137,6 +138,11 @@ export interface PostVideoRows {
     kind: PostVideoKind,
     name: string,
   ): Promise<string | null>
+  /** The change requested to the post's cut of `kind` (only the video takes one), or `null`. */
+  findRequestedEditList(
+    postId: string,
+    kind: PostVideoKind,
+  ): Promise<PostVideoRequestedEditList | null>
 }
 
 interface PostVideoRow {
@@ -244,6 +250,18 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
         WHERE post_id = ${postId} AND kind = ${kind}
       `
       return row?.key ?? null
+    },
+
+    async findRequestedEditList(postId, kind) {
+      // A requested change always has a review: a request is refused without one, and a new cut
+      // clears both.
+      const [row] = await sql<PostVideoRequestedEditList[]>`
+        SELECT cut_version, (review->>'recordingSeconds')::float8 AS recording_seconds,
+          changes_requested AS edit_list
+        FROM post_videos
+        WHERE post_id = ${postId} AND kind = ${kind} AND changes_requested IS NOT NULL
+      `
+      return row ?? null
     },
 
     async listVideos(postId) {

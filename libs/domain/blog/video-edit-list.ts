@@ -91,6 +91,15 @@ export interface PostVideoEditList {
   titles?: string[]
 }
 
+/** The change waiting on a post's long video, as `video:cut` fetches it with an upload token. */
+export interface PostVideoRequestedEditList {
+  /** The cut the operator watched. */
+  cutVersion: number
+  /** That cut's recording, in seconds: the list's times fit no other one. */
+  recordingSeconds: number
+  editList: PostVideoEditList
+}
+
 /**
  * The edit list `changes` asks for, with the chapters, the Short's title and the title options of
  * the cut's `review`. Throws `INVALID_REQUEST` naming the field `video:cut` would refuse, or
