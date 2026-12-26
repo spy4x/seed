@@ -66,12 +66,17 @@ only when it was made before the trial was claimed.
 The server decides; the client cannot ask for a trial. Only the owner checks out, so joining
 someone else's group never uses a person's trial.
 
+A [personal plan](billing.md#personal-plans) shares that one trial: a person who used it on a group
+gets none for their own plan, and the reverse. `users.trial_used_at` says the trial is used;
+`trial_group_id` stays empty when the person's own plan got it.
+
 `GET /api/billing/trial` answers the signed-in person's
 `{ enabled, used, groupId, groupName, days }`. `groupId` and `groupName` name the group that got
-the trial, and are `null` once the purge removed it. `groupName` is also `null` once the person is
-no longer a member of that group. The page that creates a group uses the answer to say whether a
-trial comes with the new group, and a group's **Billing** tab names the group that got it. The
-admin panel shows the day a person used their trial, on the person's Overview tab.
+the trial, and are `null` once the purge removed it or when a personal plan got it.
+`groupName` is also `null` once the person is no longer a member of that group. The page that
+creates a group uses the answer to say whether a trial comes with the new group, and a group's
+**Billing** tab names the group that got it. The admin panel shows the day a person used their
+trial, on the person's Overview tab.
 
 `BILLING_TRIAL_REQUIRES_CARD=false` starts the trial without a card. If none is added by the trial's
 end, Stripe cancels the subscription and the group goes back to Free. The default, `true`, asks for

@@ -199,6 +199,8 @@ export default {
     "Zu oft ein falsches Passwort. Warte eine Weile und versuche es dann noch einmal.",
   "Reason.PERIOD_NOT_OFFERED":
     "Diesen Tarif gibt es für diesen Abrechnungszeitraum nicht. Wähle den anderen.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Du hast schon einen persönlichen Tarif.",
+  "Reason.PERSONAL_PLAN_MISSING": "Du hast keinen persönlichen Tarif.",
   "Reason.PHOTO_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Bildformat.",
   "Reason.PHOTO_NOT_FOUND": "Dieses Foto gibt es nicht mehr.",
   "Reason.PHOTO_TOO_LARGE": "Dieses Foto ist zu groß.",

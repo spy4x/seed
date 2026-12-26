@@ -188,6 +188,8 @@ export default {
   "Reason.PASSWORD_LOCKED": "Muitas senhas erradas. Espere um pouco e tente de novo.",
   "Reason.PERIOD_NOT_OFFERED":
     "Este plano não é vendido nesse período de cobrança. Escolha o outro.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Você já tem um plano pessoal.",
+  "Reason.PERSONAL_PLAN_MISSING": "Você não tem um plano pessoal.",
   "Reason.PHOTO_CONTENT": "O conteúdo deste arquivo não corresponde ao tipo de imagem dele.",
   "Reason.PHOTO_NOT_FOUND": "Esta foto não existe mais.",
   "Reason.PHOTO_TOO_LARGE": "Esta foto é grande demais.",

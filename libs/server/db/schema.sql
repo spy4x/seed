@@ -142,7 +142,8 @@ CREATE TABLE users (
     onboarding_tour_seen_at TIMESTAMPTZ,
     -- #146: when an operator blocked the person. `NULL` while they are not blocked.
     blocked_at TIMESTAMPTZ,
-    -- #205: the group the person's one billing trial went to, and when. `NULL` while unused.
+    -- #205: when the person's one billing trial was used, and the group it went to. Both `NULL`
+    -- while unused; a trial of a personal plan leaves the group `NULL`.
     trial_group_id UUID,
     trial_used_at TIMESTAMPTZ,
     -- #224: when the guest account was made; NULL for an account with a sign-in method, and again
@@ -553,6 +554,50 @@ COMMENT ON COLUMN subscriptions.billing_period IS '1=month, 2=year';
 
 CREATE INDEX idx_subscriptions_provider_subscription_id
     ON subscriptions (provider_subscription_id);
+
+-- #2244: a plan a person pays for, apart from any group's. See migration
+-- 2027_02_03_0001_user_subscriptions.sql.
+CREATE TABLE user_billing_customers (
+    user_id INT4 PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    provider_customer_id VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE UNIQUE INDEX idx_user_billing_customers_provider_customer_id
+    ON user_billing_customers (provider_customer_id);
+
+-- A person's subscription as the newest applied event left it. The columns mean what they mean in
+-- `subscriptions`, and the same code writes both.
+CREATE TABLE user_subscriptions (
+    user_id INT4 PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    provider_subscription_id VARCHAR(255) NOT NULL,
+    plan_id VARCHAR(64),
+    status INT2 NOT NULL,
+    current_period_end TIMESTAMPTZ,
+    cancel_at_period_end BOOLEAN DEFAULT FALSE NOT NULL,
+    provider_event_at TIMESTAMPTZ NOT NULL,
+    provider_event_rank INT2 NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    past_due_since TIMESTAMPTZ,
+    trial_end TIMESTAMPTZ,
+    quantity INTEGER,
+    ever_active BOOLEAN DEFAULT FALSE NOT NULL,
+    provider_customer_id VARCHAR(255),
+    billing_period INT2,
+    active_since TIMESTAMPTZ,
+    canceled_at TIMESTAMPTZ,
+    CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
+    CONSTRAINT user_subscriptions_provider_event_rank_check
+        CHECK (provider_event_rank BETWEEN 1 AND 3),
+    CONSTRAINT user_subscriptions_past_due_since_check
+        CHECK ((status = 3) = (past_due_since IS NOT NULL)),
+    CONSTRAINT user_subscriptions_billing_period_check CHECK (billing_period IN (1, 2))
+);
+
+COMMENT ON COLUMN user_subscriptions.status IS
+    '1=trialing, 2=active, 3=past_due, 4=canceled, 5=incomplete, 6=paused';
+
+COMMENT ON COLUMN user_subscriptions.billing_period IS '1=month, 2=year';
 
 -- Every webhook event already handled, by the provider's event id. It is written in the transaction
 -- that applies the event, so a second delivery finds it and changes nothing.
@@ -1987,7 +2032,7 @@ CREATE TABLE catalog_ai_quota (
     PRIMARY KEY (principal, period)
 );
 
--- #1793: a second paying subscription of one group, which the worker cancels and refunds. See
+-- #1793: a second paying subscription of one group or person, which the worker cancels and refunds. See
 -- migration 2027_01_14_0001_billing_duplicate_subscriptions.sql.
 CREATE TABLE billing_duplicate_subscriptions (
     id UUID PRIMARY KEY,
@@ -1997,7 +2042,9 @@ CREATE TABLE billing_duplicate_subscriptions (
     detected_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     canceled_at TIMESTAMPTZ,
     refund_id VARCHAR(255),
-    refunded_at TIMESTAMPTZ
+    refunded_at TIMESTAMPTZ,
+    -- #2244: the person whose personal subscription it duplicates; `NULL` for a group's.
+    user_id INT4 REFERENCES users(id) ON DELETE SET NULL
 );
 
 -- #343: daily counts of what people search for in the palette, with no person in them. Rows older
