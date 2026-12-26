@@ -138,7 +138,7 @@ export async function seedDemo(
     notes,
   )
   const subscriptions = await writeBilling(sql, data, groupIds, at)
-  await writeReferrals(sql, data, groupIds, at)
+  await writeReferrals(sql, data, groupIds, subscriptions, admin?.id ?? null, at)
   if (options.subscribers) await writeNewsletter(sql, data, options.subscribers, at)
   await writeFeedback(sql, userIds, admin?.id ?? null, at)
   // The shop's sample items, for a product that turns the catalog on (docs/catalog.md).

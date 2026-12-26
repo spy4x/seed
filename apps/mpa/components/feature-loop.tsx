@@ -33,6 +33,7 @@ const LOOP_KEYS: Record<LoopName, { name: string; title: string; caption: string
 /**
  * A feature loop in a plain frame, with its caption under it: the dark clip in both page themes.
  * `data-no-zoom` keeps its poster out of the screenshot lightbox (`islands/shot-lightbox.tsx`).
+ * The pause button sits under the clip, whose every corner shows the app.
  * The side-by-side `speed` clip names its two halves above the frame, in the page's language,
  * since the clip itself carries no words.
  */
@@ -68,6 +69,7 @@ export function FeatureLoop(
           title={t.t(keys.title)}
           pauseLabel={t.t(`LoopVideo.pauseLabel`)}
           playLabel={t.t(`LoopVideo.playLabel`)}
+          buttonPlacement="below"
         />
       </WindowFrame>
     </div>

@@ -116,11 +116,18 @@ describe(`operator billing routes`, () => {
       [`undo`, UserRole.OPERATOR],
       [`gift`, UserRole.SUPERVISOR],
       [`end_gift`, UserRole.OPERATOR],
+      [`refuse_referral`, UserRole.OPERATOR],
+      [`revoke_referral`, UserRole.OPERATOR],
     ])
     expect(
-      calls.filter(([name]) => name === `give` || name === `endGift`)
+      calls.filter(([name]) => [`give`, `endGift`, `actOnReferral`].includes(name as string))
         .map(([name, request]) => [name, (request as { minRole: UserRole }).minRole]),
-    ).toEqual([[`give`, UserRole.SUPERVISOR], [`endGift`, UserRole.OPERATOR]])
+    ).toEqual([
+      [`give`, UserRole.SUPERVISOR],
+      [`endGift`, UserRole.OPERATOR],
+      [`actOnReferral`, UserRole.OPERATOR],
+      [`actOnReferral`, UserRole.OPERATOR],
+    ])
   })
 
   it(`refuses a refund to an operator: only a supervisor or above refunds`, async () => {
@@ -416,15 +423,21 @@ describe(`operator billing routes`, () => {
   it(`sends the group's referrer and the groups it referred with its page`, async () => {
     const referrals: AdminReferrals = {
       referredBy: {
+        id: uuidV7(),
         groupId: uuidV7(),
         name: `Acme`,
         status: ReferralStatus.Pending,
+        reason: null,
+        credits: [],
         createdAt: `2026-10-20T10:00:00.000Z`,
       },
       referrals: [{
+        id: uuidV7(),
         groupId: uuidV7(),
         name: `Globex`,
         status: ReferralStatus.Pending,
+        reason: null,
+        credits: [],
         createdAt: `2026-11-01T10:00:00.000Z`,
       }],
     }
