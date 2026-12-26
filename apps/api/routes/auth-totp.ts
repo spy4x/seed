@@ -113,8 +113,7 @@ export function createTotpDisconnectRoutes(
   }: AuthRouteDependencies,
 ): Hono<APIContext> {
   return new Hono<APIContext>()
-    // Asks again for what a session left open on a shared machine lacks: the password, or a
-    // current authenticator code. An account with no password proves itself with the code.
+    // A recent passkey sign-in can replace a lost authenticator only for a passwordless account.
     .post(`/totp/disconnect`, rateLimits.strictByUser, async (c) => {
       const body = await readApiJson(c)
       const validationResult = validate(authTotpDisconnectSchema, body)
@@ -137,7 +136,11 @@ export function createTotpDisconnectRoutes(
         )
         if (outcome !== true) return outcome
       } else if (password === undefined) {
-        return errorResponse(c, `bad_request`, { message: TOTP_DISCONNECT_PROOF_REQUIRED })
+        if (
+          await signIn.hasPassword(authData.user.id) || !await signIn.confirmedByPasskey(authData)
+        ) {
+          return errorResponse(c, `bad_request`, { message: TOTP_DISCONNECT_PROOF_REQUIRED })
+        }
       } else if (!(await signIn.checkPassword(authData.user.id, password))) {
         return errorResponse(c, `bad_request`, {
           message: "Invalid password",

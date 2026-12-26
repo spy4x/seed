@@ -191,6 +191,7 @@ export interface SignIn
   signOut(c: Context): Promise<void>
   /** Sign-in with Google and GitHub, and the account's sign-in methods (`oauth-sign-in.ts`). */
   oauth: OAuthOperations
+  confirmedByPasskey: OAuthOperations["confirmedByPasskey"]
   /** Adding passkeys and signing in with them (`passkey-sign-in.ts`). */
   passkeys: PasskeyOperations
   /** Guest accounts: one click into the app, kept later with a sign-in method. */
@@ -656,6 +657,7 @@ export function createSignIn(options: SignInOptions): SignIn {
   const api: SignIn = {
     auth,
     oauth,
+    confirmedByPasskey: oauth.confirmedByPasskey,
     passkeys,
     guests,
     ...createSignUpOperations(parts),
