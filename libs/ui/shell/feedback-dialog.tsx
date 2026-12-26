@@ -55,8 +55,8 @@ const RATINGS = [1, 2, 3, 4, 5]
 /**
  * The Send feedback dialog, opened with `f` or the palette from any signed-in page: a message, an
  * optional rating from 1 to 5, and the consent to be quoted on the website, which opens the name and
- * picture to show with the quote. A refused field says why under itself and takes focus; a refusal of the page the message came from, or of nothing in
- * particular, shows under the form.
+ * picture to show with the quote. A refused field says why under itself and takes focus; a refusal
+ * of the page the message came from, or of nothing in particular, shows under the form.
  */
 export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
   const { open, pending, errors } = props
