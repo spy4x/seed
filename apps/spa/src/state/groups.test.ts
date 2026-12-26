@@ -116,7 +116,7 @@ describe("groups store", () => {
     expect(store.loadError.value).toBeNull()
   })
 
-  it("reads every page and moves the cursor of each group to its change sequence", async () => {
+  it("reads every page without claiming to have read the groups' contents", async () => {
     const { store, reads, advanced } = harness({
       pages: [
         { groups: [item("a", "3")], nextCursor: "c1" },
@@ -128,7 +128,7 @@ describe("groups store", () => {
 
     expect(store.groups.value.map((group) => group.id)).toEqual(["a", "b"])
     expect(reads).toEqual([{ cursor: null, via: "rest" }, { cursor: "c1", via: "rest" }])
-    expect(advanced).toEqual([["a", 3], ["b", 7]])
+    expect(advanced).toEqual([])
   })
 
   it("reads once more after a running read, and lets calls made meanwhile share that read", async () => {

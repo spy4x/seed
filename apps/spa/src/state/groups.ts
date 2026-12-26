@@ -250,7 +250,6 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       if (cursor === null) break
     }
     groups.value = all
-    for (const group of all) dependencies.advance(group.id, Number(group.changeSequence))
     // The restore list is a second read of the same moment. Without a network it keeps what it
     // had: the groups above are what the page cannot do without.
     deleted.value = await dependencies.fetchDeleted(via).then(
