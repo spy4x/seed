@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { RefundStatus } from "@spy4x/billing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingGift,
@@ -42,6 +43,7 @@ import {
   ADMIN_BILLING_NO_GROUP,
   ADMIN_BILLING_OFF,
   ADMIN_BILLING_PAYMENT_CHANGED,
+  ADMIN_BILLING_REFUND_FAILED,
   ADMIN_BILLING_SUPERVISOR,
   ADMIN_BILLING_UNKNOWN,
   adminBillingSettings,
@@ -169,6 +171,37 @@ describe(`operator billing routes`, () => {
       ip: null,
       userAgent: null,
     }])
+  })
+
+  it(`says no money went back when Stripe could not pay the refund out, and audits nothing`, async () => {
+    const { app, calls, audits } = buildApp({
+      role: UserRole.SUPERVISOR,
+      refundStatus: RefundStatus.Failed,
+    })
+    const { body } = ACTIONS()[0]
+    const response = await post(app, `refund`, body)
+
+    expect(response.status).toBe(502)
+    expect(await apiError(response)).toMatchObject({
+      code: `internal`,
+      message: ADMIN_BILLING_REFUND_FAILED,
+      reason: `provider_refused`,
+    })
+    expect(audits).toEqual([])
+    expect(calls.filter(([name]) => name === `end` || name === `release`)).toEqual([
+      [`end`, body.idempotencyKey, CLAIM_TOKEN],
+    ])
+  })
+
+  it(`counts a refund still waiting for the bank as made`, async () => {
+    const { app, audits } = buildApp({
+      role: UserRole.SUPERVISOR,
+      refundStatus: RefundStatus.Pending,
+    })
+    const response = await post(app, `refund`, ACTIONS()[0].body)
+
+    expect(response.status).toBe(200)
+    expect(audits).toMatchObject([{ eventType: BILLING_AUDIT_EVENTS.paymentRefunded }])
   })
 
   it(`never refunds a payment id the request names but the server did not read`, async () => {

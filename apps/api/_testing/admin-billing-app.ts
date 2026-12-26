@@ -91,6 +91,8 @@ interface Setup {
   claimedUntil?: Date | null
   billingOn?: boolean
   failure?: BillingError
+  /** How Stripe says the refund went; `Succeeded` by default. */
+  refundStatus?: RefundStatus
   stored?: AdminBillingRecord
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
@@ -189,7 +191,7 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
           amount: 1800,
           currency: `EUR`,
           decimals: 2,
-          status: RefundStatus.Succeeded,
+          status: setup.refundStatus ?? RefundStatus.Succeeded,
         },
       })
     },

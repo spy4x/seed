@@ -37,9 +37,10 @@ export async function queueHandoverCancel(
  * still renews and its customer was handed over by a transfer: the previous owner is never charged
  * again for a group they no longer own. A subscription that has ended, ends by its period's end, or
  * is paid by the new owner is left alone. The subscription row is not written here: the provider's
- * webhook records the cancel. A failed call throws, so the outbox tries again with backoff, with the
- * same idempotency key. With billing off, or a provider without the call, the job logs an error and
- * ends, since a retry would fail the same way.
+ * webhook records the cancel. A failed call throws, so the outbox tries again with backoff. Each
+ * call carries a new key, because Stripe answers a repeated one with its first answer, an error
+ * included, for at least 24 hours; setting the cancel twice changes nothing. With billing off, or a
+ * provider without the call, the job logs an error and ends, since a retry would fail the same way.
  */
 export function handoverCancelJob(
   { sql, provider, log }: {
@@ -72,7 +73,7 @@ export function handoverCancelJob(
     const result = await provider.setCancelAtPeriodEnd({
       subscriptionId,
       cancelAtPeriodEnd: true,
-      idempotencyKey: `handover-cancel:${event.id}`,
+      idempotencyKey: `handover-cancel:${event.id}:${uuidV7()}`,
     })
     if (!result.ok) {
       throw new Error(

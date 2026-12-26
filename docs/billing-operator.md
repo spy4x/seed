@@ -41,6 +41,9 @@ to the group is refused: another operator handles it. The operator's role, block
 read again from the database before Stripe is called, a retry included, so an operator demoted,
 blocked, deleted or added to the group since signing in is refused with 403 and nothing is done.
 
+A refund Stripe could not pay out shows an error and writes no audit row, since no money went back:
+check the payment in Stripe and return the money another way.
+
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
 
