@@ -1,0 +1,419 @@
+/**
+ * The palette's Duplicate and the New note dialog's "open" ask before unsaved text is left
+ * (spy4x/seed#2536): the note page and the dialog, wired to the app's stores in a browser DOM
+ * (happy-dom). The test answers each create itself; every other read the page starts is refused,
+ * so the page never reaches a server.
+ */
+import "@preact/signals"
+import { expect } from "@std/expect"
+import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { Window } from "happy-dom"
+import { render } from "preact"
+import { act } from "preact/test-utils"
+import { Router } from "wouter-preact"
+import { memoryLocation } from "wouter-preact/memory-location"
+import { GroupRole } from "@domain/groups"
+import { UserMFAStatus, UserRole } from "@domain/identity"
+import { noteAttachmentsStore } from "../state/attachments.ts"
+import { groupsStore } from "../state/groups.ts"
+import { membersStore } from "../state/members.ts"
+import { newNoteStore } from "../state/new-note.ts"
+import { type NoteItem, notesStore } from "../state/notes.ts"
+import { selectionStore } from "../state/selection.ts"
+import { sessionState } from "../state/session.ts"
+import { tagsStore } from "../state/tags.ts"
+import { toasts } from "../state/toasts.ts"
+import { NewNoteLayer } from "./AppShell.tsx"
+import { noteEditorPageActions, NoteEditorView } from "./NoteEditorView.tsx"
+
+const window = new Window({ url: "http://app.localhost/" })
+const NAMES = [
+  "document",
+  "location",
+  "history",
+  "getComputedStyle",
+  "requestAnimationFrame",
+  "cancelAnimationFrame",
+  "HTMLElement",
+  "HTMLAnchorElement",
+  "Element",
+  "HTMLInputElement",
+  "HTMLTextAreaElement",
+  "FormData",
+  "fetch",
+  "CSS",
+] as const
+const own = Object.fromEntries(
+  NAMES.map((name) => [name, (globalThis as Record<string, unknown>)[name]]),
+)
+const signedOut = sessionState.value
+const realNotes = { ...notesStore }
+const realTags = { ...tagsStore }
+const realMembers = { ...membersStore }
+const realFiles = { ...noteAttachmentsStore }
+const realSelect = selectionStore.select
+const realToasts = { ...toasts }
+
+const HOME = "0190a000-0000-7000-8000-0000000000a1"
+const WORK = "0190a000-0000-7000-8000-0000000000a2"
+const NOTE: NoteItem = {
+  id: "0190a000-0000-7000-8000-0000000000b1",
+  groupId: HOME,
+  title: "Packing list",
+  body: "Socks",
+  tagIds: [],
+  version: 1,
+  changeSequence: "1",
+  createdByUserId: 1,
+  updatedByUserId: 1,
+  createdAt: "2026-10-01T00:00:00.000Z",
+  updatedAt: "2026-10-01T00:00:00.000Z",
+}
+const COPY_ID = "0190a000-0000-7000-8000-0000000000b2"
+const FILE = {
+  id: "0190a000-0000-7000-8000-0000000000c1",
+  name: "scan.pdf",
+  size: 10,
+  type: "application/pdf",
+}
+const EDITOR = `/notes/${NOTE.id}`
+const COPY = `/notes/${COPY_ID}`
+
+/** The creates asked for, in order; each waits until the test answers it. */
+let creates: {
+  input: { groupId: string; title: string; body?: string }
+  made: () => Promise<void>
+  refused: () => Promise<void>
+}[] = []
+let errors = 0
+let selected: string[] = []
+
+beforeAll(() => {
+  const refuse = () =>
+    Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))
+  Object.assign(
+    globalThis,
+    Object.fromEntries(NAMES.map((name) => {
+      if (name === "fetch") return [name, refuse]
+      const value = (window as unknown as Record<string, unknown>)[name]
+      return [
+        name,
+        typeof value === "function" && !/^[A-Z]/.test(name) ? value.bind(window) : value,
+      ]
+    })),
+  )
+  const none = () => Promise.resolve()
+  const quickCreate: typeof notesStore.quickCreate = (input) =>
+    new Promise((resolve) => {
+      const answer = (outcome: Awaited<ReturnType<typeof notesStore.quickCreate>>) =>
+        act(async () => {
+          resolve(outcome)
+          await settle()
+        })
+      creates.push({
+        input,
+        made: () =>
+          answer({
+            note: { ...NOTE, id: COPY_ID, groupId: input.groupId, title: input.title },
+          }),
+        refused: () => answer({ errors: { title: null, form: null } }),
+      })
+    })
+  Object.assign(notesStore, { open: none, refresh: none, quickCreate })
+  Object.assign(tagsStore, { open: none })
+  Object.assign(membersStore, { open: none })
+  Object.assign(noteAttachmentsStore, { open: none, flush: none })
+  Object.assign(toasts, { success: () => {}, error: () => void errors++ })
+  selectionStore.select = (groupId: string) => {
+    selected.push(groupId)
+    selectionStore.groupId.value = groupId
+    return Promise.resolve()
+  }
+  sessionState.value = {
+    ...signedOut,
+    isReady: true,
+    user: {
+      id: 1,
+      firstName: "Ada",
+      lastName: "Lovelace",
+      mfa: UserMFAStatus.NOT_CONFIGURED,
+      role: UserRole.VIEWER,
+      createdAt: new Date("2026-10-01T00:00:00Z"),
+      updatedAt: new Date("2026-10-01T00:00:00Z"),
+      deletedAt: null,
+      lastLoginAt: new Date("2026-10-01T00:00:00Z"),
+    },
+  }
+})
+
+afterAll(async () => {
+  Object.assign(globalThis, own)
+  Object.assign(notesStore, realNotes)
+  Object.assign(tagsStore, realTags)
+  Object.assign(membersStore, realMembers)
+  Object.assign(noteAttachmentsStore, realFiles)
+  Object.assign(toasts, realToasts)
+  selectionStore.select = realSelect
+  sessionState.value = signedOut
+  await window.happyDOM.close()
+})
+
+let root: HTMLElement | null = null
+
+afterEach(async () => {
+  if (root) await act(() => render(null, root!))
+  root?.remove()
+  root = null
+  newNoteStore.reset()
+  notesStore.notes.value = []
+  notesStore.editing.value = null
+  noteAttachmentsStore.rows.value = []
+  groupsStore.groups.value = []
+  groupsStore.loading.value = true
+  selectionStore.groupId.value = null
+  creates = []
+  selected = []
+  errors = 0
+})
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+/** Draws the page of {@link NOTE} with the New note dialog over it, as the signed-in app does. */
+async function draw() {
+  groupsStore.groups.value = [[HOME, "Home"], [WORK, "Work"]].map(([id, name]) =>
+    ({ id, name, role: GroupRole.OWNER, changeSequence: "1" }) as typeof groupsStore.groups.value[0]
+  )
+  groupsStore.loading.value = false
+  selectionStore.groupId.value = HOME
+  notesStore.notes.value = [NOTE]
+  notesStore.editing.value = {
+    ...NOTE,
+    conflict: false,
+    base: { title: NOTE.title, body: NOTE.body, tagIds: NOTE.tagIds },
+  }
+  const location = memoryLocation({ path: EDITOR, record: true })
+  root = window.document.createElement("div") as unknown as HTMLElement
+  window.document.body.appendChild(root as never)
+  await act(() =>
+    render(
+      <Router hook={location.hook}>
+        <NoteEditorView noteId={NOTE.id} />
+        <NewNoteLayer navigate={location.navigate} />
+      </Router>,
+      root!,
+    )
+  )
+  return { path: () => location.history.at(-1) }
+}
+
+const type = (body: string) =>
+  act(() => {
+    notesStore.editing.value = { ...notesStore.editing.value!, body }
+  })
+const typed = () => notesStore.editing.value?.body
+const attach = (status: "uploading" | "waiting" | "ready") =>
+  act(() => {
+    noteAttachmentsStore.rows.value = [{ ...FILE, status }]
+  })
+const duplicate = () => act(() => noteEditorPageActions.value!.duplicate!())
+/** The open "Leave without saving?" question, if any. */
+const question = () =>
+  [...document.querySelectorAll("dialog[open]")].find((dialog) =>
+    dialog.textContent?.includes("Leave without saving?")
+  )
+/** Whether it is open. Assert this, not the node: a failed diff of a DOM node takes minutes. */
+const asked = () => question() !== undefined
+const answer = (choice: "confirm" | "cancel") =>
+  act(async () => {
+    question()!.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-${choice}]`)!.click()
+    await settle()
+  })
+const leave = () => answer("confirm")
+const stay = () => answer("cancel")
+
+describe("the palette's Duplicate on the note page", () => {
+  it("copies at once when nothing is unsaved", async () => {
+    const { path } = await draw()
+    await duplicate()
+    expect(asked()).toBe(false)
+    expect(creates).toHaveLength(1)
+    await creates[0].made()
+    expect(asked()).toBe(false)
+    expect(path()).toBe(COPY)
+  })
+
+  it("asks before copying unsaved text, and Stay creates nothing", async () => {
+    const { path } = await draw()
+    await type("Socks and a hat")
+    await duplicate()
+    expect(asked()).toBe(true)
+    await stay()
+    expect([creates.length, typed(), path()]).toEqual([0, "Socks and a hat", EDITOR])
+  })
+
+  it("copies the saved note after Leave and opens it without a second question", async () => {
+    const { path } = await draw()
+    await type("Socks and a hat")
+    await duplicate()
+    expect(creates).toHaveLength(0)
+    await leave()
+    expect(creates.map((create) => create.input.body)).toEqual(["Socks"])
+    await creates[0].made()
+    expect(asked()).toBe(false)
+    expect(path()).toBe(COPY)
+  })
+
+  it("asks before the copy opens over text typed while it was made", async () => {
+    const { path } = await draw()
+    await duplicate()
+    await type("Socks and a hat")
+    await creates[0].made()
+    expect(asked()).toBe(true)
+    await stay()
+    expect([typed(), path()]).toEqual(["Socks and a hat", EDITOR])
+
+    await duplicate()
+    await leave()
+    await type("Socks, a hat and gloves")
+    await creates[1].made()
+    expect(asked()).toBe(true)
+    await leave()
+    expect(path()).toBe(COPY)
+  })
+
+  it("asks before the copy opens over a file added while it was made", async () => {
+    const { path } = await draw()
+    await duplicate()
+    await attach("waiting")
+    await creates[0].made()
+    expect(asked()).toBe(true)
+    await stay()
+    expect(path()).toBe(EDITOR)
+  })
+
+  it("asks again about a second file added after Leave, while the copy was made", async () => {
+    const { path } = await draw()
+    await attach("waiting")
+    await duplicate()
+    expect(asked()).toBe(true)
+    await leave()
+    await act(() => {
+      noteAttachmentsStore.rows.value = [
+        ...noteAttachmentsStore.rows.value,
+        { ...FILE, id: "0190a000-0000-7000-8000-0000000000c2", status: "waiting" },
+      ]
+    })
+    await creates[0].made()
+    expect(asked()).toBe(true)
+    await leave()
+    expect(path()).toBe(COPY)
+  })
+
+  it("asks about an unsent file once, also when its upload finishes during the copy", async () => {
+    for (const later of ["uploading", "ready"] as const) {
+      const { path } = await draw()
+      await attach("uploading")
+      await duplicate()
+      expect(asked()).toBe(true)
+      await leave()
+      await attach(later)
+      await creates.at(-1)!.made()
+      expect(asked()).toBe(false)
+      expect(path()).toBe(COPY)
+      await act(() => render(null, root!))
+    }
+  })
+
+  it("keeps the page and the text when the create is refused after Leave", async () => {
+    const { path } = await draw()
+    await type("Socks and a hat")
+    await duplicate()
+    expect(asked()).toBe(true)
+    await leave()
+    await creates[0].refused()
+    expect([errors, typed(), path()]).toEqual([1, "Socks and a hat", EDITOR])
+  })
+})
+
+describe("opening a note added in the New note dialog", () => {
+  /** Opens the dialog over unsaved or saved text and types a title. */
+  async function compose(groupId: string | null = null) {
+    await act(() => {
+      newNoteStore.show("Buy milk")
+      newNoteStore.groupId.value = groupId
+    })
+  }
+
+  /** Presses Enter in the title, with Ctrl when `open` asks to open the note, and adds it. */
+  async function submit(open: boolean) {
+    const title = document.querySelector("[data-e2e=new-note-title]")!
+    const form = title.closest("form")!
+    const send = () =>
+      void form.dispatchEvent(
+        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+    // happy-dom names the form itself as the submitter of a bare `requestSubmit()`, which
+    // `FormData` then refuses; this submits as a browser does.
+    form.requestSubmit = send
+    await act(() => {
+      if (!open) return send()
+      title.dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: "Enter",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }) as unknown as Event,
+      )
+    })
+    await creates.at(-1)!.made()
+  }
+
+  const addedLine = () =>
+    document.querySelector("[data-e2e=new-note-added]")?.textContent?.includes("Buy milk")
+
+  it("Ctrl Enter opens the note at once when nothing is unsaved", async () => {
+    const { path } = await draw()
+    await compose()
+    await submit(true)
+    expect(asked()).toBe(false)
+    expect([newNoteStore.open.value, path()]).toEqual([false, COPY])
+  })
+
+  it("Ctrl Enter asks over unsaved text, and Stay keeps the dialog and the text", async () => {
+    const { path } = await draw()
+    await type("Socks and a hat")
+    await compose(WORK)
+    await submit(true)
+    expect(asked()).toBe(true)
+    await stay()
+    expect([newNoteStore.open.value, addedLine(), selected, typed(), path()])
+      .toEqual([true, true, [], "Socks and a hat", EDITOR])
+  })
+
+  it("Ctrl Enter and Leave selects the note's group, then opens it", async () => {
+    const { path } = await draw()
+    await type("Socks and a hat")
+    await compose(WORK)
+    await submit(true)
+    expect([asked(), selected]).toEqual([true, []])
+    await leave()
+    expect([newNoteStore.open.value, selected, path()]).toEqual([false, [WORK], COPY])
+  })
+
+  it('"Open note" asks over unsaved text, and opens only after Leave', async () => {
+    const { path } = await draw()
+    await type("Socks and a hat")
+    await compose(WORK)
+    await submit(false)
+    const open = () =>
+      act(() => document.querySelector<HTMLElement>("[data-e2e=new-note-open]")!.click())
+    await open()
+    expect(asked()).toBe(true)
+    await stay()
+    expect([newNoteStore.open.value, selected, path()]).toEqual([true, [], EDITOR])
+    await open()
+    await leave()
+    expect([newNoteStore.open.value, selected, path()]).toEqual([false, [WORK], COPY])
+  })
+})

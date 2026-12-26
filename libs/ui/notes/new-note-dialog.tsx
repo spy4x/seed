@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { isApplePlatform, matchesHotkey, parseHotkey } from "@spy4x/platform/browser/hotkeys"
 import type { PlanRefusal } from "@domain/billing"
 import { IconCheck } from "@spy4x/preact-icons"
@@ -124,6 +124,12 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
     errors.plan,
     added?.noteId,
   ])
+
+  // An added note may bring up the "Leave without saving?" question at once. It gives focus back to
+  // what had it when it opened, so the title takes focus before that, not in the later effect above.
+  useLayoutEffect(() => {
+    if (open && !pending && added) title.current?.focus()
+  }, [pending])
 
   // The dialog lies over every page, so a link out of it closes it first.
   const leave = (href: string) => {
@@ -253,7 +259,9 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                       tags={{ title: userValue, group: userValue }}
                     />{" "}
                     {added.onDevice && `${t.t(`NewNote.onDevice`)} `}
+                    {/* `onOpenNote` asks about unsaved text itself; a held click would skip it. */}
                     <Link
+                      data-unsaved-ok="true"
                       href={NOTE_PATHS.note(added.noteId)}
                       navigate={() => props.onOpenNote(added.noteId)}
                       class="font-medium underline underline-offset-2"

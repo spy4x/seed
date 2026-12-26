@@ -99,6 +99,41 @@ test.describe("keyboard shortcuts", () => {
     }
   })
 
+  test("opening a note from the New note dialog asks before unsaved text is left", async ({ page, request }) => {
+    const email = address("open-asks")
+    try {
+      await signUp(request, email)
+      await signIn(page, email, password)
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+      await page.goto("/notes/new")
+      const body = page.locator("[data-e2e=note-body]")
+      await body.fill("Not saved yet")
+
+      await press(page, "n")
+      const dialog = page.locator("[data-e2e=new-note-dialog]")
+      await dialog.locator("[data-e2e=new-note-title]").fill("Buy milk")
+      await page.keyboard.press("Control+Enter")
+      // The question lies over the dialog, and "Stay" goes back to the dialog.
+      const question = page.locator("dialog[open]").filter({ hasText: "Leave without saving?" })
+      await expect.poll(() => question.evaluate((modal) => modal.contains(document.activeElement)))
+        .toBe(true)
+      await question.getByRole("button", { name: "Stay" }).click()
+      await expect(question).toBeHidden()
+      await expect(dialog.locator("[data-e2e=new-note-title]")).toBeFocused()
+      await expect(dialog.locator("[data-e2e=new-note-added]")).toContainText("Buy milk")
+      await expect(page).toHaveURL(/\/notes\/new$/)
+      await expect(body).toHaveValue("Not saved yet")
+
+      await dialog.locator("[data-e2e=new-note-open]").click()
+      await question.getByRole("button", { name: "Leave" }).click()
+      await expect(dialog).toBeHidden()
+      await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
+      await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Buy milk")
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
   test("the single-key switch stays under the pointer, and off it unbinds n and the g sequences but not Ctrl K", async ({ page, request }) => {
     const email = address("switch")
     try {
