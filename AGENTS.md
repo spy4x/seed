@@ -104,9 +104,9 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
-  test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  a check against `console.*` calls, and a doc on finding a failing request
-  ([#1555](https://github.com/spy4x/seed/issues/1555)).
+  test that guards a repository rule follows the global `tests` skill, "Writing a check".
+  `tests/console-calls.test.ts` refuses `console` in server code.
+  [Find a failing request](docs/find-a-failing-request.md) goes from the id to the log lines.
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
