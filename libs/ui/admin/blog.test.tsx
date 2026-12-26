@@ -1662,14 +1662,13 @@ describe("figure problems in the editor (#620)", () => {
     expect(warning.textContent).toContain("Readers will see the post without them.")
     expect(warning.textContent).toContain("Line 5")
     const goTo = find("[data-e2e=admin-blog-go-to-problems]")
-    // The dialog's first focus: `showModal()` focuses the control marked `autofocus`.
+    // The dialog's first focus: `showModal()` focuses the first control marked `autofocus`, and
+    // `ConfirmDialog` marks its Cancel, further down.
     expect(goTo.hasAttribute("autofocus")).toBe(true)
     const goToClasses = goTo.className.split(" ")
     expect(goToClasses).toContain("text-sm")
     expect(goToClasses).not.toContain("text-xs")
-    expect(
-      [...find("dialog").querySelectorAll("[autofocus]")].map((element) => element.textContent),
-    ).toEqual(["Go to problems"])
+    expect(find("dialog").querySelector("[autofocus]")?.textContent).toBe("Go to problems")
     await clickOn(button("Publish anyway"))
     expect(calls.at(-1)).toEqual(["publish", { at: null, list: null }])
   })
