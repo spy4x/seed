@@ -212,6 +212,36 @@ async function paidTwice(
   return { groupId, row }
 }
 
+Deno.test("a late payment for a replaced group subscription queues no refund", async () => {
+  await withSchema(async (sql) => {
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const groupId = await seedGroup(sql)
+    const first = { subscriptionId: "sub_a", customerId: "cus_a" }
+    await billing.applyEvent(event(groupId, first))
+    const late = event(groupId, first)
+    await billing.applyEvent(event(groupId, { ...first, status: SubscriptionStatus.Canceled }))
+    const other = { subscriptionId: "sub_c", customerId: "cus_c" }
+    const concurrent = event(groupId, other)
+    const held = { subscriptionId: "sub_b", customerId: "cus_b" }
+    expect(await billing.applyEvent(event(groupId, held))).toBe("applied")
+
+    expect(await billing.applyEvent(late)).toBe("stale")
+    expect(await billing.applyEvent(late)).toBe("duplicate")
+    expect(await duplicates(sql, first.subscriptionId)).toEqual([])
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${DUPLICATE_SUBSCRIPTION_JOB}`)
+      .toHaveLength(0)
+
+    expect(await billing.applyEvent(concurrent)).toBe("canceling")
+    expect(await billing.applyEvent(concurrent)).toBe("duplicate")
+    expect(await billing.applyEvent(event(groupId, other))).toBe("canceling")
+    const rows = await duplicates(sql, other.subscriptionId)
+    expect(rows).toHaveLength(1)
+    expect(await jobsFor(sql, rows[0].id)).toBe(1)
+    expect((await billing.get(groupId))?.providerSubscriptionId).toBe(held.subscriptionId)
+    expect(await billing.customerOf(groupId)).toBe(held.customerId)
+  })
+})
+
 Deno.test("a group's second paying subscription is cancelled and refunded", async (t) => {
   await withSchema(async (sql) => {
     const billing = new PostgresBillingRepository(sql, TEST_PLANS)
