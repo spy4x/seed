@@ -45,26 +45,33 @@ export function nameProblems(
   const problems = atBase.filter((name) => !inTree.includes(name)).map((name) =>
     `${name} is on main but has no file: a migration is never renamed or deleted.`
   )
-  // Each suggested name follows the one before it, so renamed files keep their order. It is free
-  // without its ending, which the runner does not record, so two files never share a history row.
+  // A move can overtake a later file that already sorts after main. Keep the whole batch in order.
   const taken = new Set(onDisk.map(recordedName))
+  const moves: string[] = []
   let last = newest
   for (const name of [...inTree].sort()) {
     if (!NAME.test(name)) {
       problems.push(
         `${name} is not named YYYY_MM_DD_NNNN_words_in_snake_case.sql or .no_transaction.sql.`,
       )
-    } else if (!onMain.includes(name) && name < newest) {
+    } else if (!onMain.includes(name) && name < last) {
+      const reason = name < newest
+        ? `sorts before ${newest}, the newest migration on main`
+        : `would sort before the suggested ${last}`
       do {
+        if (last.slice(11, 15) === "9999") {
+          return [
+            ...problems,
+            `Rename the new migrations in order after ${newest} using the next date and starting at 0001.`,
+          ]
+        }
         const number = String(Number(last.slice(11, 15)) + 1).padStart(4, "0")
         last = `${last.slice(0, 11)}${number}${name.slice(15)}`
       } while (taken.has(recordedName(last)))
-      problems.push(
-        `${name} sorts before ${newest}, the newest migration on main. Run: mv ${FOLDER}/${name} ${FOLDER}/${last}`,
-      )
+      moves.push(`${name} ${reason}. Run: mv ${FOLDER}/${name} ${FOLDER}/${last}`)
     }
   }
-  return problems
+  return [...problems, ...moves]
 }
 
 /** `nameProblems` for the repository in `root`, its files on disk against its git history. */
@@ -125,6 +132,38 @@ const tooEarly = (name: string, next: string, newest = B) =>
 const gone = (name: string) =>
   `${name} is on main but has no file: a migration is never renamed or deleted.`
 
+const overtaken = (name: string, previous: string, next: string) =>
+  `${name} would sort before the suggested ${previous}. Run: mv ${FOLDER}/${name} ${FOLDER}/${next}`
+
+Deno.test("a product sync keeps the imports table before both changes to it", () => {
+  const product = "2026_12_16_0004_product.sql"
+  const create = "2026_12_16_0003_imports.sql"
+  const choices = "2026_12_16_0005_import_options_review_choices.sql"
+  const keep = "2026_12_16_0006_import_keep.sql"
+  const later = "2026_12_16_0008_later.sql"
+  const tree = [keep, product, later, choices, create]
+  expect(nameProblems(tree, [product], [product])).toEqual([
+    tooEarly(create, "2026_12_16_0005_imports.sql", product),
+    overtaken(
+      choices,
+      "2026_12_16_0005_imports.sql",
+      "2026_12_16_0006_import_options_review_choices.sql",
+    ),
+    overtaken(
+      keep,
+      "2026_12_16_0006_import_options_review_choices.sql",
+      "2026_12_16_0007_import_keep.sql",
+    ),
+  ])
+})
+
+Deno.test("an exhausted counter gives no partial batch of rename commands", () => {
+  const product = "2026_12_16_9998_product.sql"
+  expect(nameProblems([product, A, B], [product], [product])).toEqual([
+    `Rename the new migrations in order after ${product} using the next date and starting at 0001.`,
+  ])
+})
+
 Deno.test("a new migration that sorts before the newest one on main gets the command that renames it", () => {
   // Today's date, while the names on main already run ahead of the calendar.
   const early = "2026_10_12_0003_probe.sql"
@@ -140,11 +179,17 @@ Deno.test("a new migration that sorts before the newest one on main gets the com
   // A name already taken by another new file is skipped: `mv` would overwrite that file.
   expect(nameProblems([A, B, early, "2026_10_28_0002_probe.sql"], [A, B], [A, B])).toEqual([
     tooEarly(early, "2026_10_28_0003_probe.sql"),
+    overtaken(
+      "2026_10_28_0002_probe.sql",
+      "2026_10_28_0003_probe.sql",
+      "2026_10_28_0004_probe.sql",
+    ),
   ])
   // The runner records both of these names as `2026_10_28_0002_probe`.
   const twin = "2026_10_28_0002_probe.no_transaction.sql"
   expect(nameProblems([A, B, early, twin], [A, B], [A, B])).toEqual([
     tooEarly(early, "2026_10_28_0003_probe.sql"),
+    overtaken(twin, "2026_10_28_0003_probe.sql", "2026_10_28_0004_probe.no_transaction.sql"),
   ])
 })
 
