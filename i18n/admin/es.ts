@@ -1212,6 +1212,11 @@ export default {
     "Un canal envió este corte, así que sus archivos están bloqueados.",
   "AdminBlogVideo.doneCaptions": "Subtítulos guardados.",
   "AdminBlogVideo.doneThumbnail": "Miniatura guardada.",
+  "AdminBlogVideo.candidates": "O elige una imagen del video",
+  "AdminBlogVideo.candidatesLocked": "Imágenes del video",
+  "AdminBlogVideo.candidate": "Imagen {number}",
+  "AdminBlogVideo.candidateText": "Imagen {number} con texto",
+  "AdminBlogVideo.chosen": "Elegida",
   "AdminBlogVideo.transcript": "Transcripción",
   "AdminBlogVideo.transcriptHint":
     "Selecciona una frase para llevar el reproductor a ese momento, o muévete entre frases con las teclas de flecha. Los fragmentos tachados se eliminaron.",

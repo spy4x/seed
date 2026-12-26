@@ -4,7 +4,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { sendCut, sendReview, WEBM } from "./fixtures/blog-video.ts"
+import { sendCandidates, sendCut, sendReview, WEBM } from "./fixtures/blog-video.ts"
 
 /**
  * A post's video page in the admin app: a cut arrives through an upload token, as
@@ -241,6 +241,26 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     })
     await expect(status).toContainText("Draft")
     await expect(ops.locator("[data-e2e=admin-blog-video-title-field]")).toHaveValue(title)
+    await ops.locator("[data-e2e=admin-blog-video-approve]").click()
+    await expect(status).toContainText("Approved")
+
+    // The token sends images from the video; the operator picks one, which replaces the thumbnail.
+    await sendCandidates(ops, postId, secret, ["thumb-1", "thumb-2", "thumb-2-text"])
+    await ops.reload()
+    const candidates = ops.locator("[data-e2e=admin-blog-video-candidates] button")
+    await expect(candidates).toHaveText(["Image 1", "Image 2", "Image 2 with text"])
+    const picked = candidates.nth(1)
+    await expect.poll(() =>
+      picked.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)
+    ).toBe(640)
+    await expect(picked).toHaveAttribute("aria-pressed", "false")
+    await picked.click()
+    await expect(picked).toHaveAttribute("aria-pressed", "true")
+    await expect(picked).toBeFocused()
+    await expect(status).toContainText("Draft")
+    await ops.reload()
+    await expect(picked).toHaveAttribute("aria-pressed", "true")
+    await expect(status).toContainText("Draft")
     await ops.locator("[data-e2e=admin-blog-video-approve]").click()
     await expect(status).toContainText("Approved")
 

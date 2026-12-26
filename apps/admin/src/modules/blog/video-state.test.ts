@@ -34,6 +34,7 @@ const draft: PostVideoDetail = {
   publishAt: null,
   captions: false,
   thumbnail: false,
+  thumbnailCandidates: [],
   sends: [],
 }
 const approved: PostVideoDetail = {
@@ -448,6 +449,60 @@ it(`a refused upload leaves an approved cut approved, unless the cut went stale`
   await state.upload(PostVideoKind.VIDEO, `thumbnail`, file)
   expect(calls.filter((call) => call === `GET ${API}/videos`).length).toBe(2)
   expect(state.page.value.assetErrors.thumbnail).toBe(`Too big.`)
+})
+
+const CHOOSE = `POST ${API}/videos/video/thumbnail-candidates/thumb-2/choose`
+
+it(`chooses a candidate of the cut on screen, reads the cuts and keeps the unsaved text`, async () => {
+  let current = approved
+  const { request, calls, bodies } = fakeRequest(() => [current], (call) => {
+    if (call !== CHOOSE) return undefined
+    current = { ...approved, status: PostVideoStatus.DRAFT, approvedAt: null }
+    return ok({ video: current })
+  })
+  const toasts = createToastStore()
+  const state = createVideoState(request, toasts)
+  await state.load(POST_ID)
+  expect(await state.choose(PostVideoKind.VIDEO, `thumb-2`)).toBe(true)
+  expect(calls.slice(-2)).toEqual([CHOOSE, `GET ${API}/videos`])
+  expect(bodies.at(-1)).toEqual({ cutVersion: approved.cutVersion })
+  expect(state.page.value.videos?.[0]?.status).toBe(PostVideoStatus.DRAFT)
+  expect(toasts.list.value.at(-1)?.body).toBe(`Thumbnail saved.`)
+  state.edit(PostVideoKind.VIDEO, { ...state.form(PostVideoKind.VIDEO)!, title: `Unsaved` })
+  await state.choose(PostVideoKind.VIDEO, `thumb-2`)
+  expect(state.form(PostVideoKind.VIDEO)?.title).toBe(`Unsaved`)
+})
+
+it(`holds one choice at a time, and names the chosen candidate as what is on its way`, async () => {
+  const { request, calls } = fakeRequest(() => [draft])
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  const before = calls.length
+  const first = state.choose(PostVideoKind.VIDEO, `thumb-2`)
+  expect(state.page.value.pending).toBe(`thumb-2`)
+  expect(await state.choose(PostVideoKind.VIDEO, `thumb-1`)).toBe(false)
+  await first
+  expect(calls.slice(before).filter((call) => call.startsWith(`POST`))).toEqual([CHOOSE])
+  expect(await state.choose(PostVideoKind.SHORT, `thumb-1`)).toBe(false)
+})
+
+it(`shows a refused choice on the thumbnail row, reading the cuts again when stale`, async () => {
+  let reason = `FILES_OFF`
+  const { request, calls } = fakeRequest(() => [approved], (call) => {
+    if (call === CHOOSE) return fail(409, { message: `Refused.`, reason })
+  })
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  const reads = () => calls.filter((call) => call === `GET ${API}/videos`).length
+  expect(await state.choose(PostVideoKind.VIDEO, `thumb-2`)).toBe(false)
+  expect(state.page.value.assetErrors).toEqual({ thumbnail: `Refused.` })
+  expect(reads()).toBe(1)
+  for (const stale of [`VIDEO_CUT_CHANGED`, `VIDEO_ALREADY_SENT`, `VIDEO_NOT_FOUND`]) {
+    reason = stale
+    const before = reads()
+    await state.choose(PostVideoKind.VIDEO, `thumb-2`)
+    expect([stale, reads() - before]).toEqual([stale, 1])
+  }
 })
 
 it(`a new post starts without the last post's upload errors`, async () => {

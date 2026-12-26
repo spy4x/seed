@@ -1728,31 +1728,33 @@ CREATE TABLE post_videos (
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );
 
--- A deleted row's objects, and an object a new cut replaced, are queued for the worker's clean-up
--- in the same transaction (`file_deletions`), so no stored video outlives its row.
+-- A deleted row's objects, and an object no column of its row holds any more, are queued for the
+-- worker's clean-up in the same transaction (`file_deletions`), so no stored file outlives its row.
+-- A chosen thumbnail candidate is held by two columns; see migration
+-- 2027_02_01_0002_post_video_chosen_thumbnail.sql.
 CREATE FUNCTION queue_post_video_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $$
+DECLARE
+    kept TEXT[] := '{}';
 BEGIN
-    IF TG_OP = 'DELETE' THEN
-        INSERT INTO file_deletions (object_key)
-        SELECT key FROM unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
-        WHERE key IS NOT NULL
-        UNION
-        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
-        ON CONFLICT DO NOTHING;
-        RETURN OLD;
+    IF TG_OP = 'UPDATE' THEN
+        kept := ARRAY(
+            SELECT key FROM unnest(ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]) AS key
+            WHERE key IS NOT NULL
+            UNION ALL
+            SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates)
+        );
     END IF;
     INSERT INTO file_deletions (object_key)
-    SELECT old_key FROM unnest(
-        ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key],
-        ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]
-    ) AS keys (old_key, new_key)
-    WHERE old_key IS NOT NULL AND old_key IS DISTINCT FROM new_key
-    UNION
-    SELECT before.value FROM jsonb_each_text(OLD.thumbnail_candidates) AS before
-    WHERE before.value NOT IN (SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates))
+    SELECT held.key FROM (
+        SELECT unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
+        UNION
+        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
+    ) AS held
+    WHERE held.key IS NOT NULL AND held.key <> ALL (kept)
     ON CONFLICT DO NOTHING;
-    RETURN NEW;
+    -- An AFTER trigger's return value is ignored.
+    RETURN NULL;
 END;
 $$;
 

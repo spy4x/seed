@@ -140,9 +140,11 @@ export const WALK_STATES: Record<string, WalkState> = {
   },
   review: {
     description:
-      `a post with a long cut and its long review, for an admin route by the account; :post is its id`,
+      `a post with a long cut, its review and thumbnail candidates, for an admin route; :post is its id`,
     async setup(ctx) {
-      const { callAdmin, longReview, sendCut, sendReview } = await import(`./blog-video.ts`)
+      const { callAdmin, longReview, sendCandidates, sendCut, sendReview } = await import(
+        `./blog-video.ts`
+      )
       const operator = await signUp(ctx, `operator`)
       await ok(
         ctx.request.post(`${ctx.appBase}/api/test/set-role`, {
@@ -171,6 +173,17 @@ export const WALK_STATES: Record<string, WalkState> = {
         }
         const secret = await sendCut(ops, ctx.request, post, ctx.password)
         await sendReview(ops, post, secret, longReview())
+        const names = [1, 2, 3].flatMap((n) => [`thumb-${n}`, `thumb-${n}-text`])
+        await sendCandidates(ops, post, secret, names)
+        const chosen = await callAdmin(
+          ops,
+          `POST`,
+          `/api/admin/blog/posts/${post}/videos/video/thumbnail-candidates/thumb-2/choose`,
+          { cutVersion: 1 },
+        )
+        if (chosen.status !== 200) {
+          throw new Error(`choose: ${chosen.status} ${JSON.stringify(chosen.json)}`)
+        }
       } finally {
         await admin.close()
       }

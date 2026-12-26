@@ -165,8 +165,8 @@ deno task video:send <slug> <folder>             # the post's slug, the folder v
   only while it is a draft; an approved or published cut keeps its captions. The six candidates
   `thumb-<n>.jpg` and `thumb-<n>-text.jpg` are stored with the long cut in any status, and a new
   cut clears them. A missing file logs a line; a `long.srt` over 1 MiB or an image over 2,000,000
-  bytes stops the command, naming it. Showing and picking a candidate is
-  [#2288](https://github.com/spy4x/seed/issues/2288).
+  bytes stops the command, naming it. The operator picks one on the post's video page
+  ([blog.md, "The video page"](blog.md#the-video-page)).
 - **Resuming.** Stopped halfway, the same command picks up where it left off: the server lists the
   parts it already has and only the missing ones are sent. A file the server already holds as the
   current cut, with the same size, is skipped, so a rerun after a finished send sends nothing.
@@ -175,8 +175,8 @@ deno task video:send <slug> <folder>             # the post's slug, the folder v
 - **At the end** it prints the admin link to the post.
 - **Errors.** A missing or refused token names `SEED_UPLOAD_TOKEN`; a missing address names
   `SEED_ADMIN_URL`. The token is never printed.
-- **Not sent.** The chosen thumbnail: the operator uploads it through the approval routes
-  ([blog.md, "Approval"](blog.md#approval)) until #2288 lands.
+- **Not sent.** The chosen thumbnail: the operator picks a candidate, or uploads another image, on
+  the post's video page.
 
 The tests (`infra/scripts/video-send.test.ts`) drive the whole command against a fake server.
 

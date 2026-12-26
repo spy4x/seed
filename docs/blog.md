@@ -537,7 +537,8 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
   most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
   `{ video }`, 404 `VIDEO_NOT_FOUND` with no cut and 409 `VIDEO_CUT_CHANGED` for a stale
-  `cutVersion`. A new cut clears the candidates.
+  `cutVersion`. A new cut clears the candidates. The operator picks one ([Approval](#approval)); the
+  token can neither pick a candidate nor read one.
 
 ### Approval
 
@@ -557,17 +558,28 @@ them. `:kind` is `video` or `short`.
 | `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
 | `PUT /blog/posts/:id/videos/:kind/captions`  | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                             |
 | `PUT /blog/posts/:id/videos/:kind/thumbnail` | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.   |
+| `GET /blog/posts/:id/videos/:kind/thumbnail-candidates/:name` | The whole image of one of the long cut's thumbnail candidates. |
+| `POST /blog/posts/:id/videos/:kind/thumbnail-candidates/:name/choose` | `{ cutVersion }`: makes the candidate the thumbnail.  |
 
 - **Captions and thumbnail.** Both routes answer `{ video }`, whose `captions` and `thumbnail` say
   whether the cut has one. Another type answers 415 `FILE_TYPE`, a body over the cap 413
   `FILE_TOO_LARGE` (refused from `Content-Length` before reading it when the header says so), and an
   empty body or bytes that are not the declared type, such as SRT sent as `text/vtt`, 422
   `FILE_CONTENT`. The server stores the file under a key it makes,
-  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion. Replacing
+  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion, unless the
+  cut still holds it as a thumbnail candidate. Replacing
   either on an approved cut makes it a draft again and withdraws its queued sends, since the
   approval covered the old file; once a channel sent the cut, or it is published, the route answers
   409 `VIDEO_ALREADY_SENT` and the new file is deleted. Files off answer 409 `FILES_OFF`. Each
   replace writes one audit row (`blog.video_captions_replaced`, `blog.video_thumbnail_replaced`).
+- **Picking a candidate** copies nothing: the thumbnail becomes the candidate's own file, so the
+  jobs send it like any other. Only the long video has candidates, and video details list them as
+  `thumbnailCandidates: [{ name, chosen }]`, never with a file's address. It answers `{ video }`
+  and, like an upload, makes an approved cut a draft and writes `blog.video_thumbnail_replaced`,
+  with the candidate's name. Picking the chosen one changes nothing. An unknown name or a Short
+  answers 400 `INVALID_REQUEST`, no post 404 `POST_NOT_FOUND`, no cut or a candidate that is not
+  stored 404 `VIDEO_NOT_FOUND`, another cut 409 `VIDEO_CUT_CHANGED`, a sent or published cut 409
+  `VIDEO_ALREADY_SENT`, and files off 409 `FILES_OFF`.
 
 - **A requested change.** `cuts` are the ranges to remove (`{ start, end, reason, note? }`, at most
   2,000) and `short` is the Short's passage (`{ start, end }`), all in recording seconds. They
@@ -635,7 +647,9 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
   as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
   replacement makes it a draft again; once a channel sent the cut, or it is published, the
-  buttons go and the files are locked.
+  buttons go and the files are locked. A long cut with thumbnail candidates shows them under the
+  thumbnail, the chosen one marked: pressing another makes it the thumbnail, and locked files show
+  them without buttons.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
