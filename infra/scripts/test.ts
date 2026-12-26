@@ -125,6 +125,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-postgres.test.ts`,
       `tests/compose-profiles.test.ts`,
       `tests/compose-runtime.test.ts`,
+      `tests/console-calls.test.ts`,
       `tests/dockerfile-base.test.ts`,
       `tests/dockerignore.test.ts`,
       `tests/docs-map.test.ts`,
