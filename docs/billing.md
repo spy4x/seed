@@ -4,8 +4,9 @@ This page takes your product from no billing to paid plans through Stripe, first
 then live.
 
 Each group has one subscription, paid by the group's owner. A group without a paid subscription is
-on the Free plan. Stripe owns the money and the subscription. The app keeps only what Stripe's
-webhooks report and never decides a plan on its own. For a subscription event, the webhook reads
+on the Free plan. A person can also hold one subscription of their own, a
+[personal plan](#personal-plans). Stripe owns the money and the subscription. The app keeps only
+what Stripe's webhooks report and never decides a plan on its own. For a subscription event, the webhook reads
 the subscription again from Stripe and stores that answer, not the event's copy: events arrive out
 of order and some never arrive, so only the read is current. A failed read answers 500, and Stripe
 sends the event again.
@@ -253,6 +254,34 @@ named. A second event about the same checkout, such as a delayed payment reporte
 then as paid, records nothing more. A purchase that names no group of this app is logged as a
 warning and not recorded. The purchase never changes the group's Stripe customer or its plan. What
 a purchase gives the group is the product's to decide: Seed only records it.
+
+## Personal plans
+
+A plan with `subject: PlanSubject.User` is paid by a person for themselves, not for a group. Seed
+ships none, and [some parts are missing](billing-plans.md#who-pays-for-a-plan) before a product
+should sell one. To try one, add it to `PLANS` and give it a price variable, as
+[Add a plan](billing-plans.md#add-a-plan) says; `planRefs` lists only Pro's prices.
+
+- `POST /api/billing/personal/checkout` takes `planId` and an optional `period`, and answers
+  Stripe's checkout page. `POST /api/billing/personal/portal` answers Stripe's portal, where the
+  person changes their card or cancels. Both act for the signed-in person only: no field names
+  anyone else. A [guest](guests.md) cannot check out.
+- Checkout is refused with `UNKNOWN_PLAN` for the free plan or a group's plan, with
+  `PERIOD_NOT_OFFERED` for a period without a price, and with `PERSONAL_PLAN_EXISTS` while the
+  person holds a subscription that is not cancelled. The portal is refused with
+  `PERSONAL_PLAN_MISSING` for a person with no Stripe customer.
+- The person's one [trial](billing-lifecycle.md#trials) counts for their groups and their own plan
+  together. A person who already is a Stripe customer for a personal plan gets none.
+- Stripe returns the browser to `/profile/billing`. That section does not exist yet, so the app
+  shows the profile page.
+
+The checkout sends Stripe the reference `user:<user id>`; a group's is its bare id. The webhook
+reads it on every event and stores the subscription in `user_subscriptions` and the customer in
+`user_billing_customers`, never in a group's tables. An event without a usable reference goes to the
+group or person whose Stripe customer it names. The [webhook's rules](billing-lifecycle.md#checkout-and-webhooks)
+hold for a person as for a group: a repeated event changes nothing, an older event never replaces a
+newer one, and a second subscription paid side by side is cancelled and refunded, recorded in
+`billing_duplicate_subscriptions` with `user_id`.
 
 ## Managed Payments
 
