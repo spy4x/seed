@@ -193,15 +193,21 @@ export function aggregateOps<
       })
       return await answer(outcome, layer, input.groupId, input.id)
     },
-    async delete(layer: L, input: { groupId: string; id: string; version: number }): Promise<void> {
+    async delete(layer: L, input: { groupId: string; id: string; version: number }) {
       const known = await find(layer, input.groupId, input.id)
-      const outcome = await o.parts(layer).collection.outbox.submit({
+      const { outbox } = o.parts(layer).collection
+      const entry = outbox.entries().find((e) => e.entityId === input.id)
+      const outcome = await outbox.submit({
         kind: "delete",
         entityId: input.id,
         payload: o.tombstone(input.groupId, known),
         version: input.version,
       })
       if (outcome.kind === "failed") throw outcome.error
+      // A refused create can also be dropped. Only a pending create belongs in Undo.
+      if (outcome.kind === "dropped" && entry?.kind === "create" && entry.status === "pending") {
+        return entry.payload
+      }
     },
   }
 }
