@@ -138,7 +138,7 @@ export async function recordFileAccessAsOperator(
   sql: postgres.Sql,
   operator: AdminGroupOperator,
   groupId: string,
-  file: Pick<AdminGroupStoredFile, "name" | "kind" | "recordId">,
+  file: Pick<AdminGroupStoredFile, "id" | "name" | "kind" | "recordId">,
   access: "open" | "download",
   requestId: string | null,
 ): Promise<void> {
@@ -149,7 +149,7 @@ export async function recordFileAccessAsOperator(
     requestId: requestId ?? undefined,
     entityType: file.kind as AuditEntityType,
     entityId: file.recordId,
-    details: { name: file.name.slice(0, 100), [OPERATOR_DETAIL]: 1 },
+    details: { fileId: file.id, name: file.name.slice(0, 100), [OPERATOR_DETAIL]: 1 },
   }, { ignoreRepeat: true })
 }
 
