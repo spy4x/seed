@@ -25,6 +25,7 @@ export const PASSWORD_SET_CODE_REQUIRED = ACCOUNT_DELETE_CODE_REQUIRED
 
 /** The answer when a first password is asked for by an account that has one. */
 export const PASSWORD_ALREADY_SET = "This account has a password already. Change it instead."
+const alreadySet = { message: PASSWORD_ALREADY_SET, reason: `PASSWORD_ALREADY_SET` } as const
 
 /** The answer when a first password is asked for by an account with no address to sign in with. */
 export const PASSWORD_NEEDS_ADDRESS = "Add an email address first: you sign in with it."
@@ -59,7 +60,10 @@ export function createPasswordRoutes(
         signOutOthers,
       )
       if (!changed) {
-        return errorResponse(c, `bad_request`, { message: "Invalid password" })
+        return errorResponse(c, `bad_request`, {
+          message: "Invalid password",
+          reason: `PASSWORD_INVALID`,
+        })
       }
       // The other devices' sockets close now rather than at the next periodic check.
       if (signOutOthers) emitSignOut(c, authData.user.id)
@@ -84,7 +88,7 @@ export function createPasswordRoutes(
         }
         // The cheap refusals first, so a code is not spent on a request that sets nothing.
         if (await signIn.hasPassword(authData.user.id)) {
-          return errorResponse(c, `bad_request`, { message: PASSWORD_ALREADY_SET })
+          return errorResponse(c, `bad_request`, alreadySet)
         }
         // No address: `setPassword` would refuse it after the code was spent.
         if (!hasPasswordAddress(await signIn.emailStatus(authData))) {
@@ -98,7 +102,11 @@ export function createPasswordRoutes(
           totpFailures,
           authData.user.id,
           () => signIn.verifyTotpCode(authData, otp),
-          () => errorResponse(c, `bad_request`, { message: "Code is incorrect" }),
+          () =>
+            errorResponse(c, `bad_request`, {
+              message: "Code is incorrect",
+              reason: `CODE_INCORRECT`,
+            }),
         )
         if (checked !== true) return checked
       }
@@ -109,11 +117,11 @@ export function createPasswordRoutes(
         return c.json({ success: true })
       }
       const refusals = {
-        [PasswordSetOutcome.AlreadySet]: PASSWORD_ALREADY_SET,
-        [PasswordSetOutcome.ProofRequired]: PROVIDER_PROOF_REQUIRED,
-        [PasswordSetOutcome.NoAddress]: PASSWORD_NEEDS_ADDRESS,
-        [PasswordSetOutcome.Refused]: PASSWORD_SET_REFUSED,
+        [PasswordSetOutcome.AlreadySet]: alreadySet,
+        [PasswordSetOutcome.ProofRequired]: { message: PROVIDER_PROOF_REQUIRED },
+        [PasswordSetOutcome.NoAddress]: { message: PASSWORD_NEEDS_ADDRESS },
+        [PasswordSetOutcome.Refused]: { message: PASSWORD_SET_REFUSED },
       }
-      return errorResponse(c, `bad_request`, { message: refusals[outcome] })
+      return errorResponse(c, `bad_request`, refusals[outcome])
     })
 }

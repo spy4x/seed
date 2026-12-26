@@ -177,6 +177,13 @@ export default {
   "Reason.NO_SUBSCRIPTION": "This group has no subscription.",
   "Reason.ORDER_STALE": "The list changed after this page loaded. Reload and try again.",
   "Reason.PARTS_MISSING": "Some parts of this upload are missing. Send them and try again.",
+  "Reason.INVALID_CREDENTIALS": "The email address, username or password is incorrect.",
+  "Reason.CODE_INCORRECT": "The code is incorrect. Try again.",
+  "Reason.EMAIL_TAKEN": "Another account uses this email address. Try another one.",
+  "Reason.METHOD_IS_LAST": "Add another way to sign in before removing this one.",
+  "Reason.PASSWORD_ALREADY_SET": "You already have a password. Change it instead.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "This account never confirmed its email address. Reset the password to sign in.",
   "Reason.PASSWORD_INVALID": "Wrong password. Try again.",
   "Reason.PASSWORD_LOCKED": "Too many wrong passwords. Wait a while and try again.",
   "Reason.PERIOD_NOT_OFFERED":

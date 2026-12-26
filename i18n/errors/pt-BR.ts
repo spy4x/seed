@@ -184,6 +184,13 @@ export default {
   "Reason.NO_SUBSCRIPTION": "Este grupo não tem assinatura.",
   "Reason.ORDER_STALE": "A lista mudou depois que a página carregou. Recarregue e tente de novo.",
   "Reason.PARTS_MISSING": "Faltam algumas partes deste envio. Envie-as e tente de novo.",
+  "Reason.INVALID_CREDENTIALS": "O e-mail, o nome de usuário ou a senha está incorreto.",
+  "Reason.CODE_INCORRECT": "O código está incorreto. Tente de novo.",
+  "Reason.EMAIL_TAKEN": "Outra conta usa este e-mail. Tente outro.",
+  "Reason.METHOD_IS_LAST": "Adicione outra forma de entrar antes de remover esta.",
+  "Reason.PASSWORD_ALREADY_SET": "Você já tem uma senha. Altere a senha atual.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "O e-mail desta conta não foi confirmado. Redefina a senha para entrar.",
   "Reason.PASSWORD_INVALID": "Senha errada. Tente de novo.",
   "Reason.PASSWORD_LOCKED": "Muitas senhas erradas. Espere um pouco e tente de novo.",
   "Reason.PERIOD_NOT_OFFERED":

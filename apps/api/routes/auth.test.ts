@@ -644,6 +644,18 @@ describe("auth routes lock a sign-in name after repeated wrong passwords", () =>
     return { ...built, clock, signIn }
   }
 
+  for (const login of [`alice@example.com`, `unknown@example.com`]) {
+    it(`gives the same sign-in refusal for ${login} with a wrong password`, async () => {
+      const { signIn } = lockedApp()
+      const response = await signIn(0, login, `wrong-horse`)
+      expect(response.status).toBe(401)
+      expect(await apiError(response)).toMatchObject({
+        reason: `INVALID_CREDENTIALS`,
+        message: `Invalid e-mail, username or password`,
+      })
+    })
+  }
+
   it("locks the name for a minute after six wrong passwords from six addresses, and says when to try again", async () => {
     const { signIn, calls } = lockedApp()
     const statuses = []
@@ -799,7 +811,9 @@ describe("auth routes on the public demo (docs/demo.md)", () => {
       succeed: false,
     })
 
-    expect((await checkPassword(app, demoLogin)).status).toBe(401)
+    const response = await checkPassword(app, demoLogin)
+    expect(response.status).toBe(401)
+    expect((await apiError(response)).reason).toBe(`INVALID_CREDENTIALS`)
     expect(passwordFailureCalls).toEqual([])
   })
 
@@ -919,6 +933,13 @@ describe("password/check budgets around the device cookie (#1071)", () => {
     expect(response.status).toBe(401)
     expect(response.headers.getSetCookie().some((line) => line.startsWith(`sign_in_device=`)))
       .toBe(false)
+  })
+
+  it(`gives the same refusal with a remembered device`, async () => {
+    const { app } = buildApp(null, { succeed: false })
+    const response = await send(app, signInRoute, { ...oneAddress, cookie: await deviceCookie() })
+    expect(response.status).toBe(401)
+    expect((await apiError(response)).reason).toBe(`INVALID_CREDENTIALS`)
   })
 
   it("refuses a sign-in with a device cookie without checking the password while the device budget's store is down", async () => {

@@ -507,7 +507,10 @@ Deno.test("the only passkey of an account without a password cannot be removed",
     expect(methods.providerProofUntil).not.toBeNull()
     const last = await phone.delete(`/auth/methods/${keyId}`)
     expect(last.status).toBe(409)
-    expect(await apiError(last)).toMatchObject({ message: METHOD_IS_LAST })
+    expect(await apiError(last)).toMatchObject({
+      message: METHOD_IS_LAST,
+      reason: `METHOD_IS_LAST`,
+    })
     expect(await sql`SELECT 1 FROM auth_passkeys`).toHaveLength(1)
   })
 })

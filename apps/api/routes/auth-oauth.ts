@@ -99,11 +99,17 @@ export async function refusalWithoutProof(
   if (state.user.guestSince) return null
   if (await signIn.hasPassword(state.user.id)) {
     if (password === undefined) {
-      return errorResponse(c, `bad_request`, { message: "Invalid password" })
+      return errorResponse(c, `bad_request`, {
+        message: "Invalid password",
+        reason: `PASSWORD_INVALID`,
+      })
     }
     try {
       if (!(await signIn.checkPassword(state.user.id, password))) {
-        return errorResponse(c, `bad_request`, { message: "Invalid password" })
+        return errorResponse(c, `bad_request`, {
+          message: "Invalid password",
+          reason: `PASSWORD_INVALID`,
+        })
       }
     } catch (error) {
       // Too many wrong passwords at the signed-in steps: the lock they all share runs.
@@ -354,7 +360,7 @@ export function createOAuthRoute(
           return errorResponse(c, `not_found`, { message: METHOD_NOT_FOUND })
         }
         if (outcome === UnlinkOutcome.LastMethod) {
-          return errorResponse(c, `conflict`, { message: METHOD_IS_LAST })
+          return errorResponse(c, `conflict`, { message: METHOD_IS_LAST, reason: `METHOD_IS_LAST` })
         }
         // The method's sessions ended with it: their sockets close. The sockets of the person's
         // other sessions reconnect by themselves.
