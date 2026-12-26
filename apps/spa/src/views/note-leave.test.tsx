@@ -381,7 +381,7 @@ describe("a group change in another tab (spy4x/seed#2695)", () => {
     expect(opened).toEqual([HOME])
   })
 
-  for (const outcome of ["finish", "discard", "switch back"]) {
+  for (const outcome of ["finish", "discard", "switch back", "plan refusal", "content refusal"]) {
     it(`keeps uploads on the saved note and later files separate (${outcome})`, async () => {
       const stub = noteAttachmentsStore.open
       noteAttachmentsStore.open = realFiles.open
@@ -403,6 +403,31 @@ describe("a group change in another tab (spy4x/seed#2695)", () => {
           await switchTo(HOME)
           await attach("ready")
           expect(path()).toBe(EDITOR)
+        } else if (outcome === "plan refusal" || outcome === "content refusal") {
+          await act(() => {
+            if (outcome === "plan refusal") {
+              files.plan.value = {
+                code: "PLAN_LIMIT_REACHED",
+                entitlement: "maxAttachments",
+                limit: 100,
+                canUpgrade: true,
+              }
+            } else {
+              files.refusals.value = [{
+                key: "AttachmentMessages.notReallyPdf",
+                values: { name: FILE.name },
+              }]
+            }
+            files.rows.value = []
+          })
+          expect(path()).toBe(EDITOR)
+          expect(root!.textContent).toContain(
+            outcome === "plan refusal" ? "has reached its file limit" : "isn't really a PDF",
+          )
+          expect(root!.textContent).not.toContain(changed)
+          expect(files.groupId.value).toBe(HOME)
+          await act(() => leaveGuard.navigate(() => navigate("/notes")))
+          expect(asked()).toBe(false)
         } else if (outcome === "finish") await attach("ready")
         else {
           await act(() => leaveGuard.navigate(() => {}))

@@ -99,11 +99,15 @@ export function NoteEditorView(
   )
   const opened = useRef(adopted.current)
   const groupId = (dirty || adopted.current) && opened.current ? opened.current : selected
+  const membership = groupsStore.groups.value.find((group) => group.id === groupId)
+  // A refused upload also empties the queue. Keep its explanation visible until the person leaves.
+  const showRefusal = !!membership &&
+    (noteAttachmentsStore.plan.value !== null || noteAttachmentsStore.refusals.value.length > 0)
   useLayoutEffect(() => {
-    if (dirty || !adopted.current) return
+    if (dirty || showRefusal || !adopted.current) return
     if (adopted.current !== selected) navigate(NOTE_PATHS.list)
     adopted.current = null
-  }, [dirty, selected])
+  }, [dirty, showRefusal, selected])
   useLayoutEffect(() => {
     opened.current = groupId
     if (groupId) {
@@ -113,7 +117,6 @@ export function NoteEditorView(
       if (filesOn()) void noteAttachmentsStore.open(groupId, noteId)
     }
   }, [groupId, noteId])
-  const membership = groupsStore.groups.value.find((group) => group.id === groupId)
   const lostAccess = dirty && !!groupId && !membership
   // Files that waited for the network upload once it is back.
   useEffect(() => {
@@ -224,7 +227,7 @@ export function NoteEditorView(
         intro={groupId && (
           <>
             <div role="status" class="empty:absolute">
-              {groupId !== selected && t.t(`NoteEditorView.groupChanged`)}
+              {dirty && groupId !== selected && t.t(`NoteEditorView.groupChanged`)}
             </div>
             <OfflineStatus
               groupId={groupId}
