@@ -1106,7 +1106,7 @@ Deno.test("billing events against Postgres", async (t) => {
         // Subscription A's payment, from before its cancellation, is delivered only now.
         const late = await apply("evt_tx5", "sub_tx_a", updated, SubscriptionStatus.Active, day(14))
 
-        expect(late).toBe("stale")
+        expect(late).toBe("refused")
         expect(await billing.get(groupId)).toMatchObject({
           providerSubscriptionId: "sub_tx_b",
           status: SubscriptionStatus.PastDue,
@@ -1185,7 +1185,7 @@ Deno.test("billing events against Postgres", async (t) => {
         const paid = await apply("evt_p2", "sub_b", SubscriptionStatus.Active, at(2))
         const late = await apply("evt_p3", "sub_a", SubscriptionStatus.PastDue, at(3))
 
-        expect([paid, late]).toEqual(["applied", "stale"])
+        expect([paid, late]).toEqual(["applied", "refused"])
         const held = await billing.get(groupId)
         expect(held).toMatchObject({
           providerSubscriptionId: "sub_b",

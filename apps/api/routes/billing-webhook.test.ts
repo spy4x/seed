@@ -163,6 +163,39 @@ describe("the billing webhook", () => {
     expect(logged).toEqual(["warn: billing event bills a price no plan maps to"])
   })
 
+  for (
+    const [outcome, message] of [
+      [
+        "canceling",
+        "error: billing refused a paying subscription; the worker cancels and refunds it",
+      ],
+      [
+        "refused",
+        "error: billing refused a paying subscription that nothing cancels; cancel it in Stripe",
+      ],
+    ] as const
+  ) {
+    it(`logs a ${outcome} subscription as an error naming it and answers 200`, async () => {
+      const { logged, details, post } = webhook({ apply: () => Promise.resolve(outcome) })
+      const body = subscriptionEvent({ reference: groupId })
+
+      const response = await post(body, await stripeSignature(body))
+
+      expect(response.status).toBe(200)
+      expect(logged).toEqual([message])
+      const { id, data } = JSON.parse(body)
+      expect(details).toEqual([{ eventId: id, subscriptionId: data.object.id }])
+    })
+  }
+
+  it("logs nothing for a stale event", async () => {
+    const { logged, post } = webhook({ apply: () => Promise.resolve("stale") })
+    const body = subscriptionEvent({ reference: groupId })
+
+    expect((await post(body, await stripeSignature(body))).status).toBe(200)
+    expect(logged).toEqual([])
+  })
+
   it("logs a purchase that names no group of this app as a warning and answers 200", async () => {
     const event: BillingEvent = {
       id: "evt_purchase",

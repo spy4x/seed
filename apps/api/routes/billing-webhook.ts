@@ -34,7 +34,9 @@ export interface BillingWebhookDependencies {
  *   200. A canceled, incomplete or paused one on a price no plan maps to applies too and puts the
  *   group on Free. A trialing, active or past-due one on such a price is logged, also 200: its
  *   status applies, but it changes no plan, so the subscription the group or person holds keeps
- *   its plan and any other one gets none.
+ *   its plan and any other one gets none. A paying one the group or person does not get, because
+ *   another one pays already or the group has a new owner, is logged as an error, also 200: the
+ *   message says whether the worker cancels and refunds it or the operator has to cancel it.
  * - A verified paid one-time purchase: recorded once for the group it names, then 200. One that
  *   names no group of this app is logged as a warning, also 200, and nothing is recorded.
  * - A failure while applying: 500, so the provider retries; nothing of it was kept.
@@ -100,6 +102,18 @@ export function createBillingWebhookRoute(
           eventId: event.id,
           priceId: event.subscription.priceId,
         })
+      }
+      if (outcome === "canceling" && "subscription" in event) {
+        dependencies.log(
+          "error: billing refused a paying subscription; the worker cancels and refunds it",
+          { eventId: event.id, subscriptionId: event.subscription.id },
+        )
+      }
+      if (outcome === "refused" && "subscription" in event) {
+        dependencies.log(
+          "error: billing refused a paying subscription that nothing cancels; cancel it in Stripe",
+          { eventId: event.id, subscriptionId: event.subscription.id },
+        )
       }
       return c.json({ received: true, outcome })
     } catch (error) {

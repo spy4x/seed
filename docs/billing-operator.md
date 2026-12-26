@@ -140,9 +140,11 @@ A Stripe customer holds the card, name, address and invoices of the owner who ch
 cannot move a subscription to another customer. So a transfer never gives the new owner the old
 owner's customer, and never charges the old owner's card again without their say:
 
-1. **A subscription that still renews is cancelled at the end of its paid period.** The transfer
-   goes through and queues the worker's job `billing.handover-cancel`, which asks Stripe for the
-   cancel and retries with backoff while Stripe fails; Stripe's webhook then records it. A job the
+1. **The subscription is cancelled at the end of its paid period.** The transfer goes through and
+   queues the worker's job `billing.handover-cancel` for every subscription that has not ended,
+   which asks Stripe for the cancel and retries with backoff while Stripe fails; Stripe's webhook
+   then records it. One the app has as ending already is asked for too, in case the owner turned its
+   renewal back on in the portal just before the transfer. A job the
    worker gave up on leaves the subscription renewing: cancel it at its period's end in Stripe by
    hand. The Jobs module refuses to cancel a waiting run of this job.
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
@@ -155,21 +157,37 @@ owner's customer, and never charges the old owner's card again without their say
 4. **The new owner checks out with a customer of their own.** Their trial lasts until the old plan
    ends, rounded up to whole days, and always asks for a card. The two subscriptions never bill the
    same days. Once the old plan has ended, the new owner's checkout has no trial.
+5. **A checkout the old owner left open and paid after the transfer is cancelled and refunded.** The
+   checkout's reference names who opened it, so the webhook refuses the subscription, hands its
+   customer over like the old one, and queues the job that
+   [cancels and refunds a duplicate](billing-lifecycle.md#checkout-and-webhooks). The log says
+   `billing refused a paying subscription; the worker cancels and refunds it`. The same happens to a
+   checkout paid with a customer already handed over, even if the group came back to its payer
+   since. A trial the refunded checkout used is not given back.
 
-The settings page tells the owner this before they transfer.
+The settings page tells the owner the first four before they transfer.
 
 ## Fix it in the Stripe dashboard
 
 The app cannot reach these cases. Fix each one in the Stripe dashboard:
 
-- **Two subscriptions for one group.** Two checkouts opened before either is paid can both be paid.
-  Refund and cancel the extra one.
+- **A paying subscription nothing cancels.** The log says
+  `billing refused a paying subscription that nothing cancels; cancel it in Stripe`, with the
+  subscription's id. Someone pays for a subscription their group or account does not use. Usually an
+  old owner turned the renewal back on after the new owner's subscription replaced theirs, or a
+  replaced subscription is past due. Compare it with the one the customer page shows, then cancel it
+  in Stripe, and refund its last payment if it paid for nothing.
+- **A refund job the worker gave up on.** Two checkouts opened side by side can both be paid, and an
+  old owner's can be paid after a transfer. The app cancels and refunds the extra one itself; when
+  its job `billing.duplicate-subscription` failed for good, cancel and refund it by hand.
+- **A checkout opened before the reference named its payer.** Checkouts opened before this version
+  was deployed carry the group's id only. If the group was transferred before one was paid, the app
+  cannot tell whose it is: a group with no subscription takes it, and its new owner can open the old
+  owner's portal. Stripe closes an open checkout after 24 hours, so after the deploy look at the
+  groups transferred that day.
 - **A subscription for a deleted group.** The owner paid, then deleted the group before the webhook
   arrived. The purge keeps such a group and the worker logs it. Cancel the subscription, and the
   next purge removes the group.
-- **A renewal just before a transfer.** The owner renewed in the portal, then transferred before
-  Stripe's webhook arrived. The subscription renews on their card, and nobody can reach its portal.
-  Cancel it.
 - **A renewal after a transfer.** The old owner renewed outside the app. The group keeps the
   subscription, and the new owner's checkout answers 409 `ALREADY_SUBSCRIBED`. Cancel it.
 

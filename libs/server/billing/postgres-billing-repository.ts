@@ -12,6 +12,7 @@ import {
   BillingNoticeKind,
   type BillingRepository,
   findPlan,
+  parseGroupReference,
   type Plan,
   PLANS,
   type StoredGift,
@@ -25,10 +26,16 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
+import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { applyPersonalEvent, lockPersonNamed, lockPersonPaying } from "./personal-billing.ts"
 import { queueSeatSync } from "./seat-sync.ts"
 import { recordReferral, referralCodeOf } from "./referrals.ts"
-import { type HeldRow, PLAN_GRANTING_STATUSES, storeSubscription } from "./subscription-store.ts"
+import {
+  type HeldRow,
+  PLAN_GRANTING_STATUSES,
+  refusalOf,
+  storeSubscription,
+} from "./subscription-store.ts"
 
 interface SubscriptionRow extends postgres.Row, StoredSubscription {}
 
@@ -40,8 +47,6 @@ interface GroupOwnerRow extends postgres.Row {
   id: string
   ownerUserId: number
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * Billing in Postgres: each group's subscription and customer, and every webhook event already
@@ -215,13 +220,21 @@ export class PostgresBillingRepository implements BillingRepository {
    * A different subscription that pays (trialing or active) while the group's held one pays too is
    * a duplicate, such as two checkouts paid side by side: the group keeps the held subscription
    * and its customer, and the duplicate is recorded with the worker's job that cancels and refunds
-   * it (`recordDuplicateSubscription`), in the same transaction; the outcome is `stale`. A held
+   * it (`recordDuplicateSubscription`), in the same transaction; the outcome is `canceling`. A held
    * subscription whose customer was handed over by a transfer of ownership is never duplicated:
    * the new owner's takes over.
    *
-   * The group or person comes from the checkout's `reference` (the group id, or a person's
-   * `personalReference`), or else from the customer an earlier event stored. A person's own
-   * subscription follows the same rules on their account and records no group change
+   * A checkout the old owner opened can be paid after a transfer. Its `reference` names who opened
+   * it, so a subscription the group does not hold, opened by anyone but the current owner, hands
+   * its customer over as the transfer would have, and is never stored. It is cancelled and refunded
+   * like a duplicate once it grants a plan (trialing, active, past due), on any price, and so is
+   * any other late subscription of a handed-over customer. Two are left alone and only reported
+   * (`refused`) while they renew: the one the group held at the transfer, which runs out, and one
+   * whose reference names no payer.
+   *
+   * The group or person comes from the checkout's `reference` (`groupReference`, the bare group id,
+   * or a person's `personalReference`), or else from the customer an earlier event stored. A
+   * person's own subscription follows the same rules on their account and records no group change
    * (`applyPersonalEvent`). An event that names nobody of this app is stored and ignored. A paid
    * one-time checkout is recorded for its group the same way (`recordPurchase`); a payment event
    * is stored and ignored.
@@ -259,19 +272,52 @@ export class PostgresBillingRepository implements BillingRepository {
         return await applyPersonalEvent(transaction, userId, event, unknownPrice)
       }
 
+      const [held] = await transaction<{ providerSubscriptionId: string }[]>`
+        SELECT provider_subscription_id FROM subscriptions WHERE group_id = ${group.id}
+      `
+      // Who opened the checkout of a subscription the group does not hold; `null` when its
+      // reference is from before checkouts named the payer.
+      const payerUserId = held?.providerSubscriptionId === subscription.id
+        ? null
+        : parseGroupReference(subscription.reference)?.payerUserId ?? null
+      if (payerUserId !== null && payerUserId !== group.ownerUserId) {
+        await transaction`
+          INSERT INTO billing_handed_over_customers (
+            provider_customer_id, group_id, previous_owner_user_id
+          ) VALUES (
+            ${subscription.customerId}, ${group.id}, (SELECT id FROM users WHERE id = ${payerUserId})
+          )
+          ON CONFLICT (provider_customer_id) DO NOTHING
+        `
+      }
       // A customer handed over by a transfer of ownership only runs out the subscription
       // the group holds: none of its subscriptions takes the group back, even one that pays.
-      const handedOver = (await transaction`
-        SELECT 1 FROM billing_handed_over_customers
+      const [handedOver] = await transaction<{ providerSubscriptionId: string | null }[]>`
+        SELECT provider_subscription_id FROM billing_handed_over_customers
         WHERE provider_customer_id = ${subscription.customerId}
-      `).length > 0
+      `
+      if (payerUserId !== null && handedOver) {
+        // The subscription held at the transfer was paid for before it, so it is never refunded.
+        if (
+          PLAN_GRANTING_STATUSES.includes(subscription.status) &&
+          handedOver.providerSubscriptionId !== subscription.id
+        ) {
+          await recordDuplicateSubscription(
+            transaction,
+            { key: "group_id", id: group.id },
+            subscription,
+          )
+          return "canceling"
+        }
+        return await refusalOf(transaction, subscription)
+      }
       const stored = await storeSubscription(
         transaction,
         { table: "subscriptions", key: "group_id", id: group.id },
         event,
-        { unknownPrice, handedOver },
+        { unknownPrice, handedOver: handedOver !== undefined },
       )
-      if (!stored) return "stale"
+      if (typeof stored === "string") return stored
       const { before, planId, period } = stored
 
       // One customer pays for one group. A customer another group or a person already holds stays
@@ -319,7 +365,9 @@ export class PostgresBillingRepository implements BillingRepository {
       )
       return "applied"
     })
-    return unknownPrice ? "unknown_price" : outcome
+    return unknownPrice && outcome !== "canceling" && outcome !== "refused"
+      ? "unknown_price"
+      : outcome
   }
 }
 
@@ -397,10 +445,11 @@ async function findGroup(
   sql: postgres.Sql | postgres.TransactionSql,
   { reference, customerId }: { reference: string | null; customerId: string | null },
 ): Promise<GroupOwnerRow | null> {
-  if (reference !== null && UUID.test(reference)) {
+  const groupId = parseGroupReference(reference)?.groupId
+  if (groupId !== undefined) {
     const row = (
       await sql<GroupOwnerRow[]>`
-        SELECT id, owner_user_id FROM groups WHERE id = ${reference} FOR NO KEY UPDATE
+        SELECT id, owner_user_id FROM groups WHERE id = ${groupId} FOR NO KEY UPDATE
       `
     )[0]
     if (row) return row
