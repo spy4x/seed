@@ -1,0 +1,6 @@
+# Even run --no-deps can recreate a changed network and drop the live service names.
+# Only the start after the switch may replace it (compose-checks.ts).
+networks:
+  default:
+    external: true
+    name: ${PROJECT}_default
