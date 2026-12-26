@@ -405,6 +405,8 @@ Deno.test("a subscription that is no open checkout of a former owner is never re
       await s.transfer(s.b, s.a)
 
       expect(await s.apply("sub2", null, { customer: "sub1" })).toBe("refused")
+      const unmapped = { customer: "sub1", planId: null }
+      expect(await s.apply("sub2", null, unmapped)).toBe("refused")
 
       expect(await s.refundJobs("sub2")).toBe(0)
       expect(await s.heldId()).toBe(s.idOf("sub1"))
