@@ -1935,8 +1935,8 @@ export default {
   "AdminStats.activationInvited": "Invitaron a un miembro",
   "AdminStats.activationUpgraded": "Pasaron un grupo a un plan de pago",
   "AdminStats.activationHint":
-    "Son recuentos del periodo, no las mismas personas seguidas de un paso a otro. Quien se registró antes puede sumar en un paso posterior, así que un porcentaje puede superar el 100 %. Cada mejora de plan de un grupo cuenta una vez. No se cuenta a quienes bloquean el seguimiento.",
-  "AdminStats.activationNone": "Todavía no hay nada contado en este periodo.",
+    "Son recuentos del periodo: no se sigue a las mismas personas de un paso a otro. Quien se registró antes puede sumar en un paso posterior, así que un porcentaje puede superar el 100 %. Cada cambio de un grupo a un plan de pago cuenta una vez. No se cuenta a quienes bloquean los rastreadores.",
+  "AdminStats.activationNone": "Todavía no se ha contado nada en este periodo.",
   "AdminStats.activationOff":
     "Para contar estos pasos, añade la app a Umami como un sitio web aparte. Ajustes que aún faltan en el archivo env del servidor: {missing}.",
   "AdminStats.activationSetup": "Ver cómo configurar los eventos de la app",

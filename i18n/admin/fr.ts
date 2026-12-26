@@ -1942,18 +1942,18 @@ export default {
     "other":
       "Produits avec au moins {count} vues et aucun clic de commande, les plus vus en premier.",
   },
-  "AdminStats.activationTitle": "De la création de compte au forfait payant",
+  "AdminStats.activationTitle": "De l’inscription au forfait payant",
   "AdminStats.activationIntro":
-    "Combien de fois chaque étape a eu lieu dans l’application, par rapport aux créations de compte.",
+    "Combien de fois chaque étape a été franchie dans l’application, par rapport aux inscriptions.",
   "AdminStats.activationStep": "Étape",
   "AdminStats.activationCount": "Nombre",
-  "AdminStats.activationShare": "Part des créations de compte",
+  "AdminStats.activationShare": "Part des inscriptions",
   "AdminStats.activationSignedUp": "Compte créé",
   "AdminStats.activationFirstNote": "Première note écrite",
   "AdminStats.activationInvited": "Membre invité",
   "AdminStats.activationUpgraded": "Groupe passé à un forfait payant",
   "AdminStats.activationHint":
-    "Ce sont des totaux sur la période, et non les mêmes personnes suivies d’une étape à l’autre. Une personne inscrite plus tôt peut compter dans une étape suivante, une part peut donc dépasser 100 %. Chaque passage d’un groupe à un forfait supérieur compte une fois. Les personnes qui bloquent le suivi ne sont pas comptées.",
+    "Ce sont des totaux sur la période : les mêmes personnes ne sont pas suivies d’une étape à l’autre. Une personne inscrite avant la période peut compter dans une étape ultérieure : une part peut donc dépasser 100 %. Chaque passage d’un groupe à un forfait payant compte une fois. Les personnes qui bloquent les traceurs ne sont pas comptées.",
   "AdminStats.activationNone": "Rien n’a encore été compté sur cette période.",
   "AdminStats.activationOff":
     "Pour compter ces étapes, ajoutez l’application dans Umami comme un site à part. Paramètres encore manquants dans le fichier env du serveur : {missing}.",

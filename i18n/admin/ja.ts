@@ -1759,7 +1759,7 @@ export default {
     "other": "{count}回以上閲覧され、注文クリックのないアイテムです。閲覧の多い順に表示します。",
   },
   "AdminStats.activationTitle": "新規登録からアップグレードまで",
-  "AdminStats.activationIntro": "アプリで各ステップが起きた回数を、新規登録の回数と比べます。",
+  "AdminStats.activationIntro": "アプリで各ステップが行われた回数と、新規登録に対する割合です。",
   "AdminStats.activationStep": "ステップ",
   "AdminStats.activationCount": "回数",
   "AdminStats.activationShare": "新規登録に対する割合",
@@ -1768,10 +1768,10 @@ export default {
   "AdminStats.activationInvited": "メンバーを招待",
   "AdminStats.activationUpgraded": "グループをアップグレード",
   "AdminStats.activationHint":
-    "期間内の回数であり、同じ人をステップごとに追跡したものではありません。以前に登録した人が後のステップに加わることがあるため、割合が100%を超える場合があります。グループのアップグレードは1回ごとに数えます。トラッキングをブロックしている人は数えません。",
+    "期間内の回数であり、同じ人をステップごとに追跡したものではありません。期間より前に登録した人が後のステップで数えられることもあるため、割合が100%を超える場合があります。グループのアップグレードは1回ごとに数えます。トラッカーをブロックしている人は含まれません。",
   "AdminStats.activationNone": "この期間にはまだ記録がありません。",
   "AdminStats.activationOff":
-    "これらのステップを数えるには、アプリを専用のWebサイトとしてUmamiに追加してください。サーバーのenvファイルにまだない設定：{missing}。",
+    "これらのステップを数えるには、アプリを独立したWebサイトとしてUmamiに追加してください。サーバーのenvファイルにまだない設定：{missing}。",
   "AdminStats.activationSetup": "アプリのイベントの設定方法を読む",
   "AdminStats.activationUnknownWebsite":
     "UmamiにSPA_UMAMI_WEBSITE_IDのIDを持つWebサイトがありません。UmamiでアプリのWebサイト設定からIDをコピーし、サーバーのenvファイルに設定してデプロイしてください。",
