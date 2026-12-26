@@ -7,22 +7,62 @@ const read = (name: string) =>
   Deno.readTextFile(fromFileUrl(new URL(`../../.woodpecker/${name}`, import.meta.url)))
 const WORKFLOWS = [await read(`ci-browser.yml`), await read(`ci.yml`)] as const
 
-const ALL = { lighthouse: true, pages: true, smoke: true, integration: true, runtimes: true }
+const ALL = {
+  lighthouse: true,
+  pages: true,
+  smoke: true,
+  integration: true,
+  runtimes: true,
+  files: true,
+}
 
 Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file matches`, () => {
-  const cases: [string, boolean, boolean, boolean, boolean, boolean][] = [
-    [`libs/ui/a.tsx`, true, true, true, true, true],
-    [`apps/spa/a.tsx`, false, true, true, true, false],
-    [`docs/capacity.md`, true, true, false, false, false],
-    [`infra/scripts/e2e-local.sh`, false, false, true, true, true],
-    [`infra/backup/backup.sh`, false, false, false, true, false],
-    [`README.md`, false, false, false, false, false],
+  const cases: [string, boolean, boolean, boolean, boolean, boolean, boolean][] = [
+    [`libs/ui/a.tsx`, true, true, true, true, true, false],
+    [`apps/spa/a.tsx`, false, true, true, true, false, false],
+    [`docs/capacity.md`, true, true, false, false, false, false],
+    [`infra/scripts/e2e-local.sh`, false, false, true, true, true, false],
+    [`infra/backup/backup.sh`, false, false, false, true, false, false],
+    [`README.md`, false, false, false, false, false, false],
   ]
-  for (const [file, lighthouse, pages, smoke, integration, runtimes] of cases) {
+  for (const [file, lighthouse, pages, smoke, integration, runtimes, files] of cases) {
     expect({ file, ...plan(...WORKFLOWS, [file]) })
-      .toEqual({ file, lighthouse, pages, smoke, integration, runtimes })
+      .toEqual({ file, lighthouse, pages, smoke, integration, runtimes, files })
   }
   expect(plan(...WORKFLOWS, [])).toEqual(ALL)
+})
+
+Deno.test(`the file store suite runs for the file code, its Garage setup and a library version`, () => {
+  const cases: [string, boolean][] = [
+    [`libs/server/files/files.ts`, true],
+    [`tests/files/garage.test.ts`, true],
+    [`infra/configs/garage.toml`, true],
+    [`infra/compose/compose.shared.yml`, true],
+    [`infra/scripts/close-fds.sh`, true],
+    [`infra/scripts/e2e-local-reclaim.sh`, true],
+    [`deno.lock`, true],
+    [`infra/compose/compose.prod.yml`, false],
+  ]
+  for (const [file, files] of cases) {
+    expect({ file, files: plan(...WORKFLOWS, [file]).files }).toEqual({ file, files })
+  }
+})
+
+Deno.test(`a change to any repository file tests/files/run.sh names runs the file store suite`, async () => {
+  const script = await Deno.readTextFile(
+    fromFileUrl(new URL(`../../tests/files/run.sh`, import.meta.url)),
+  )
+  const named = [...new Set(script.match(/\binfra\/[\w./-]*\w/g))]
+  // A pattern that finds nothing would pass the check below.
+  expect(named).toEqual(expect.arrayContaining([
+    `infra/scripts/close-fds.sh`,
+    `infra/scripts/e2e-local-reclaim.sh`,
+    `infra/compose/compose.shared.yml`,
+    `infra/configs/garage.toml`,
+  ]))
+  const missed = named.filter((file) => !plan(...WORKFLOWS, [file]).files)
+  expect(missed.map((file) => `add ${file} to FILE_STORE_PATHS in infra/scripts/browser-plan.ts`))
+    .toEqual([])
 })
 
 Deno.test(`the smoke job is told only the changed specs, as one line of JSON`, () => {

@@ -1,8 +1,8 @@
 /**
  * Says whether `.github/workflows/browser.yml` runs `lighthouse`, `browser`, `e2e-smoke`,
- * `integration` and `runtimes` for a pull request, from the files it changes and the `path` lists
- * of those steps in `.woodpecker/ci-browser.yml` and `.woodpecker/ci.yml`, and names the changed
- * specs `e2e-smoke` runs beside the smoke set.
+ * `integration`, `runtimes` and `file-store` for a pull request, from the files it changes and,
+ * for all but `file-store`, the `path` lists of those steps in `.woodpecker/ci-browser.yml` and
+ * `.woodpecker/ci.yml`, and names the changed specs `e2e-smoke` runs beside the smoke set.
  * Runs on the pull request's merge commit, whose first parent is the base.
  *
  * @module
@@ -16,6 +16,22 @@ const OWN_FILES = [
   `.github/workflows/browser.yml`,
   `infra/scripts/browser-plan.ts`,
   `infra/scripts/woodpecker-path.ts`,
+]
+
+/**
+ * A change to one of these runs `file-store`, the file store suite. No Woodpecker step holds this
+ * list, because the steps there have no container tool.
+ */
+const FILE_STORE_PATHS = [
+  `libs/server/files/**`,
+  `tests/files/**`,
+  `infra/configs/garage.toml`,
+  // tests/files/run.sh reads the Garage image and `RUST_LOG` from it, and sources the two scripts.
+  `infra/compose/compose.shared.yml`,
+  `infra/scripts/close-fds.sh`,
+  `infra/scripts/e2e-local-reclaim.sh`,
+  // The signing is in `@spy4x/server`, and any change of its version changes the lockfile.
+  `deno.lock`,
 ]
 
 type Steps = Record<string, { when: { event: string; path?: PathCondition }[] }>
@@ -37,6 +53,7 @@ export function plan(browserWorkflow: string, ciWorkflow: string, changed: strin
     smoke: needed(browser, `e2e-smoke`),
     integration: needed(ci, `integration`),
     runtimes: needed(ci, `runtimes`),
+    files: own || pathHolds(FILE_STORE_PATHS, changed),
   }
 }
 
