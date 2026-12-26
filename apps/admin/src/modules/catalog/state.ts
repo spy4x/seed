@@ -48,6 +48,7 @@ export const CATALOG_PREPARING_READS = 30
 /** The item editor: which item it has open (`null` for a new one) and what its fields hold. */
 export interface CatalogItemEditorState {
   id: string | null
+  createId?: string
   /** The item as saved, once read. */
   item: CatalogItem | null
   loading: boolean
@@ -70,6 +71,7 @@ export interface CatalogItemEditorState {
 
 export interface CatalogCategoryEditorState {
   id: string | null
+  createId?: string
   value: CatalogCategoryDraft
   errors: CatalogFormErrors
   saving: boolean
@@ -136,6 +138,7 @@ export function createCatalogState(
   let preparingReads = 0
   /** How many times an item was opened, so a save knows when its editor was left. */
   let opened = 0
+  let categoryOpened = 0
 
   function blankItem(id: string | null): CatalogItemEditorState {
     return {
@@ -362,9 +365,9 @@ export function createCatalogState(
         }
         return null
       }
-      itemEditor.value = { ...open, errors: {}, saving: true }
       const editor = opened
-      const id = open.item?.id ?? newId()
+      const id = open.item?.id ?? open.createId ?? newId()
+      itemEditor.value = { ...open, createId: open.item ? undefined : id, errors: {}, saving: true }
       const result = open.item
         ? await request<{ item: CatalogItem }>(
           `${API}/items/${id}`,
@@ -569,6 +572,7 @@ export function createCatalogState(
 
     /** Opens the category editor on `id`, or on a new category when it is `null`. */
     openCategory(id: string | null): void {
+      categoryOpened++
       categoryEditor.value = {
         id,
         value: categoryDraft(id === null ? null : state.findCategory(id)),
@@ -603,13 +607,20 @@ export function createCatalogState(
         }
         return false
       }
-      categoryEditor.value = { ...open, errors: {}, saving: true }
+      const editor = categoryOpened
       const category = open.id === null ? null : state.findCategory(open.id)
-      const id = category?.id ?? newId()
+      const id = category?.id ?? open.createId ?? newId()
+      categoryEditor.value = {
+        ...open,
+        createId: category ? undefined : id,
+        errors: {},
+        saving: true,
+      }
       const result = category
         ? await request(`${API}/categories/${id}`, post({ ...body, version: category.version }))
         : await request(`${API}/categories`, post({ id, ...body }))
       if (!result.ok) {
+        if (categoryOpened !== editor) return false
         categoryEditor.value = {
           ...categoryEditor.value,
           saving: false,
@@ -618,6 +629,7 @@ export function createCatalogState(
         return false
       }
       await state.load()
+      if (categoryOpened !== editor) return false
       state.openCategory(id)
       toast(
         category
