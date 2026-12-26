@@ -671,7 +671,13 @@ describe(`one group in the admin app`, () => {
 
   it(`shows both ends of a free referral without a billing link`, async () => {
     const createdAt = `2026-10-20T10:00:00.000Z`
-    const pending = { createdAt, status: ReferralStatus.Pending }
+    const pending = {
+      id: INVITATION_ID,
+      createdAt,
+      reason: null,
+      credits: [],
+      status: ReferralStatus.Pending,
+    }
     const other = { ...family, id: INVITATION_ID, name: `Acme` }
     const referredBy = { ...pending, groupId: family.id, name: family.name }
     const referrals = [{ ...pending, groupId: other.id, name: other.name }]

@@ -55,8 +55,11 @@ export enum BillingGiftOutcome {
   Member = 8,
 }
 
-/** Who asks, by which key, and what the audit row records about the request. */
-interface GiftRequest {
+/**
+ * Who asks, by which key, and what the audit row records about the request: a gift's write, or a
+ * referral's (`referral-actions.ts`).
+ */
+export interface OperatorWrite {
   idempotencyKey: string
   groupId: string
   operatorId: number
@@ -68,14 +71,14 @@ interface GiftRequest {
 }
 
 /** What giving a gift writes. */
-export interface GiveBillingGift extends GiftRequest {
+export interface GiveBillingGift extends OperatorWrite {
   planId: string
   reason: string
   endsAt: Date | null
 }
 
 /** What ending a gift writes. */
-export interface EndBillingGift extends GiftRequest {
+export interface EndBillingGift extends OperatorWrite {
   note: string
 }
 
@@ -116,7 +119,7 @@ export async function readBillingGift(
  * Why the operator may not write now, re-read live under a lock on their row taken before any other
  * ({@link operatorRefusal}), or `null` when they may.
  */
-async function refusalOf(tx: postgres.TransactionSql, request: GiftRequest) {
+async function refusalOf(tx: postgres.TransactionSql, request: OperatorWrite) {
   const refusal = await operatorRefusal(tx, request.operatorId, request.groupId, request.minRole)
   if (refusal === null) return null
   return refusal === AdminBillingClaimOutcome.Member
@@ -125,7 +128,7 @@ async function refusalOf(tx: postgres.TransactionSql, request: GiftRequest) {
 }
 
 /** Whether the key's action was audited already; locks its claim row until the transaction ends. */
-async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: string) {
+export async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: string) {
   const [claim] = await tx<{ auditedAt: Date | null }[]>`
     SELECT audited_at FROM admin_billing_actions
     WHERE idempotency_key = ${idempotencyKey}
@@ -135,9 +138,9 @@ async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: strin
 }
 
 /** Marks the key audited and writes its audit row, inside the write's transaction. */
-async function audit(
+export async function audit(
   tx: postgres.TransactionSql,
-  request: GiftRequest,
+  request: OperatorWrite,
   eventType: number,
   identifier: string,
 ): Promise<void> {

@@ -70,6 +70,8 @@ export const BILLING_AUDIT_LABELS: Record<BillingAuditEvent, string> = {
   [BILLING_AUDIT_EVENTS.planGiven]: `AdminAuditEvent.planGiven`,
   [BILLING_AUDIT_EVENTS.giftEnded]: `AdminAuditEvent.giftEnded`,
   [BILLING_AUDIT_EVENTS.giftExpired]: `AdminAuditEvent.giftExpired`,
+  [BILLING_AUDIT_EVENTS.referralRefused]: `AdminAuditEvent.referralRefused`,
+  [BILLING_AUDIT_EVENTS.referralRevoked]: `AdminAuditEvent.referralRevoked`,
 }
 
 // Paying is not listed: it is FilterBar's `anyLabel` item, first in the menu, which clears the
