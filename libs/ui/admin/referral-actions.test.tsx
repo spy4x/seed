@@ -184,6 +184,7 @@ const customer: AdminBillingDetail = {
     quantity: 1,
     currentPeriodEnd: `2026-11-12T12:00:00.000Z`,
     cancelAtPeriodEnd: false,
+    cancelAt: null,
     trialEnd: null,
     pastDueSince: null,
     everActive: true,

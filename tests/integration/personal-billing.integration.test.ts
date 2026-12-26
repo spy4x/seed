@@ -377,6 +377,7 @@ Deno.test("a person's data export lists their own plan, and nobody else's", asyn
       trialEnd: null,
       currentPeriodEnd: `2026-11-01T10:00:00.000Z`,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
     }])
     expect(Object.values(files).join(`\n`)).not.toContain(`cus_1`)
     expect(JSON.parse(theirs[`data.json`]).sections.personal_subscription).toEqual([])

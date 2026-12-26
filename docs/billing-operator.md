@@ -26,6 +26,12 @@ A group's page shows its plan, seats, dates and last payment, and offers five ac
 | Cancel now           | Ends the subscription at once.                       | Supervisor and above |
 | Undo cancellation    | Takes back a cancellation that waits for period end. | Any operator         |
 
+A subscription counts as ending, in the figure and the filter, when it is cancelled at its period's
+end or has an end date in Stripe (`cancel_at`), which is what a cancellation in the portal
+[normally sets](billing-lifecycle.md#cancelling-and-undoing). **Undo cancellation** cannot remove
+such a date: the panel does not offer it, and a request gets 409. Remove the date in the Stripe
+dashboard, or let the owner renew in the portal.
+
 Every action takes an optional note of up to 200 characters, and writes it to the audit log. A
 retried action acts once. The same action sent again while its first try is still running is
 refused with 409 and does nothing, so it never skips the checks or the audit log. A try that ended
@@ -144,7 +150,9 @@ owner's customer, and never charges the old owner's card again without their say
    goes through and queues the worker's job `billing.handover-cancel`, which asks Stripe for the
    cancel and retries with backoff while Stripe fails; Stripe's webhook then records it. A job the
    worker gave up on leaves the subscription renewing: cancel it at its period's end in Stripe by
-   hand. The Jobs module refuses to cancel a waiting run of this job.
+   hand. The Jobs module refuses to cancel a waiting run of this job. A subscription that already
+   ends by its period's end queues nothing. One with an end date after its current period still
+   renews before that date, so it is cancelled too, and the new owner can check out once it is.
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
    or the old one. No later event of that customer takes the group back.
 3. **The group keeps its plan until the paid period ends.** Nothing is charged, and no seats change.

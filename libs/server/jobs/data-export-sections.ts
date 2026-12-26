@@ -262,7 +262,15 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
   {
     // The groups the person owns are the ones they pay for.
     name: `subscriptions`,
-    columns: [`groupId`, `planId`, `status`, `trialEnd`, `currentPeriodEnd`, `cancelAtPeriodEnd`],
+    columns: [
+      `groupId`,
+      `planId`,
+      `status`,
+      `trialEnd`,
+      `currentPeriodEnd`,
+      `cancelAtPeriodEnd`,
+      `cancelAt`,
+    ],
     rows: (sql, userId) =>
       sql`SELECT subscriptions.group_id, subscriptions.plan_id,
         CASE subscriptions.status
@@ -270,7 +278,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
           WHEN 4 THEN 'canceled' WHEN 5 THEN 'incomplete' ELSE 'paused'
         END AS status,
         subscriptions.trial_end, subscriptions.current_period_end,
-        subscriptions.cancel_at_period_end
+        subscriptions.cancel_at_period_end, subscriptions.cancel_at
       FROM subscriptions
       JOIN group_members ON group_members.group_id = subscriptions.group_id
         AND group_members.user_id = ${userId} AND group_members.role = 4
@@ -279,14 +287,14 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
   {
     // The plan the person pays for themselves.
     name: `personal_subscription`,
-    columns: [`planId`, `status`, `trialEnd`, `currentPeriodEnd`, `cancelAtPeriodEnd`],
+    columns: [`planId`, `status`, `trialEnd`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `cancelAt`],
     rows: (sql, userId) =>
       sql`SELECT plan_id,
         CASE status
           WHEN 1 THEN 'trialing' WHEN 2 THEN 'active' WHEN 3 THEN 'past due'
           WHEN 4 THEN 'canceled' WHEN 5 THEN 'incomplete' ELSE 'paused'
         END AS status,
-        trial_end, current_period_end, cancel_at_period_end
+        trial_end, current_period_end, cancel_at_period_end, cancel_at
       FROM user_subscriptions WHERE user_id = ${userId}`,
   },
   {

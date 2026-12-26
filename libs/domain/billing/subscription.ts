@@ -49,6 +49,11 @@ export interface StoredSubscription {
   currentPeriodEnd: Date | null
   cancelAtPeriodEnd: boolean
   /**
+   * The date the subscription ends on by itself (Stripe's `cancel_at`), or `null` when none is set.
+   * Ask {@link isEnding} or {@link endsWithinPeriod}, never one of the two cancel fields alone.
+   */
+  cancelAt: Date | null
+  /**
    * When the provider first reported the subscription past due, kept through every later past-due
    * event (Stripe's `unpaid` arrives as past due too); `null` whenever the status is not past due.
    */
@@ -69,15 +74,52 @@ export interface StoredSubscription {
   everActive: boolean
 }
 
+/** What says a subscription ends by itself. The admin panel's answers carry the dates as strings. */
+export interface CancellationDates {
+  cancelAtPeriodEnd: boolean
+  cancelAt: Date | string | null
+  currentPeriodEnd: Date | string | null
+}
+
+/** Whether the subscription is set to end by itself, at its period's end or on a date of its own. */
+export function isEnding(
+  subscription: Pick<CancellationDates, "cancelAtPeriodEnd" | "cancelAt">,
+): boolean {
+  return subscription.cancelAtPeriodEnd || subscription.cancelAt !== null
+}
+
+/**
+ * Whether the subscription ends no later than its current period, so it never charges again. One
+ * that ends on a later date still renews before it.
+ */
+export function endsWithinPeriod(
+  { cancelAtPeriodEnd, cancelAt, currentPeriodEnd }: CancellationDates,
+): boolean {
+  return cancelAtPeriodEnd ||
+    (cancelAt !== null && currentPeriodEnd !== null &&
+      new Date(cancelAt) <= new Date(currentPeriodEnd))
+}
+
+/** When a subscription that {@link isEnding} ends, the earlier of its two dates; else `null`. */
+export function cancellationEndsAt(
+  { cancelAtPeriodEnd, cancelAt, currentPeriodEnd }: CancellationDates,
+): Date | null {
+  const ends = [cancelAtPeriodEnd ? currentPeriodEnd : null, cancelAt]
+    .filter((date) => date !== null)
+  if (ends.length === 0) return null
+  return new Date(Math.min(...ends.map((date) => new Date(date).getTime())))
+}
+
 /**
  * When a subscription stops paying for its plan by itself, whatever the provider reports later: the
- * end of a trial, or the end of the period of a subscription cancelled at its end. `null` when it
- * renews. The provider's webhook normally arrives at that moment; this bounds a late or lost one.
+ * end of a trial, or the end of a cancelled subscription ({@link cancellationEndsAt}), whichever
+ * comes first. `null` when it renews. The provider's webhook normally arrives at that moment; this
+ * bounds a late or lost one.
  */
 export function accessEndsAt(subscription: StoredSubscription): Date | null {
   const ends = [
     subscription.status === BillingStatus.Trialing ? subscription.trialEnd : null,
-    subscription.cancelAtPeriodEnd ? subscription.currentPeriodEnd : null,
+    cancellationEndsAt(subscription),
   ].filter((date): date is Date => date !== null)
   if (ends.length === 0) return null
   return new Date(Math.min(...ends.map((date) => date.getTime())))
@@ -169,7 +211,7 @@ export enum BillingNoticeKind {
   TrialEnding = 1,
   /** A payment failed: the plan is kept for the grace period while the provider retries. */
   PaymentFailed = 2,
-  /** The subscription was cancelled at the end of its period: the plan ends then. */
+  /** The subscription {@link isEnding}: the plan ends at its period's end or on its own date. */
   PlanEnding = 3,
 }
 
@@ -186,7 +228,7 @@ export function billingNoticeKindOf(
   if (!PAID_STATUSES.has(subscription.status)) return null
   const accessEnd = accessEndsAt(subscription)
   if (accessEnd !== null && now.getTime() >= accessEnd.getTime()) return null
-  if (subscription.cancelAtPeriodEnd) return BillingNoticeKind.PlanEnding
+  if (isEnding(subscription)) return BillingNoticeKind.PlanEnding
   if (subscription.status !== BillingStatus.Trialing || accessEnd === null) return null
   const noticeFrom = accessEnd.getTime() - TRIAL_NOTICE_DAYS * ONE_DAY_IN_MILLISECONDS
   return now.getTime() >= noticeFrom ? BillingNoticeKind.TrialEnding : null
@@ -213,7 +255,8 @@ export function billingNoticeOf(
   if (subscription === null || kind === null) return null
   const at = kind === BillingNoticeKind.PaymentFailed
     ? graceEndsAt(subscription, graceDays)
-    : accessEndsAt(subscription) ?? subscription.currentPeriodEnd
+    : cancellationEndsAt(subscription) ?? accessEndsAt(subscription) ??
+      subscription.currentPeriodEnd
   if (at === null) return null
   const daysLeft = Math.max(0, Math.ceil((at.getTime() - now.getTime()) / ONE_DAY_IN_MILLISECONDS))
   return { kind, at, daysLeft }
@@ -235,8 +278,8 @@ export function hasLiveSubscription(
  * up, that the old owner's subscription still gives the group its plan, so the new owner is first
  * charged when the old owner's plan ends and the two never bill the same days. `null` when the
  * group is not on a paid plan at `now` (the old subscription has ended, or is past due beyond its
- * grace), or when that subscription still renews and so has no end to wait for. `plans` is the
- * catalog, {@link PLANS} unless a test passes its own.
+ * grace), or when that subscription still renews (not {@link endsWithinPeriod}) and so has no end to
+ * wait for. `plans` is the catalog, {@link PLANS} unless a test passes its own.
  */
 export function handoverTrialDays(
   subscription: StoredSubscription | null,
@@ -245,7 +288,7 @@ export function handoverTrialDays(
   plans: readonly Plan[] = PLANS,
 ): number | null {
   if (
-    subscription === null || !subscription.cancelAtPeriodEnd ||
+    subscription === null || !endsWithinPeriod(subscription) ||
     effectivePlanId(subscription, now, graceDays, plans) === FREE_PLAN_ID
   ) {
     return null

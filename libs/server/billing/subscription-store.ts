@@ -17,6 +17,7 @@ export interface HeldRow extends postgres.Row {
   status: number
   billingPeriod: number | null
   cancelAtPeriodEnd: boolean
+  cancelAt: Date | null
   trialEnd: Date | null
   /** The held subscription's customer was handed over by a transfer of ownership. */
   handedOver: boolean
@@ -90,7 +91,7 @@ export async function storeSubscription(
   const before = (
     await sql<HeldRow[]>`
       SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
-        trial_end, EXISTS (
+        cancel_at, trial_end, EXISTS (
           SELECT 1 FROM billing_handed_over_customers AS handed
           WHERE handed.provider_customer_id = held.provider_customer_id
         ) AS handed_over
@@ -125,6 +126,7 @@ export async function storeSubscription(
       status,
       current_period_end,
       cancel_at_period_end,
+      cancel_at,
       provider_event_at,
       provider_event_rank,
       past_due_since,
@@ -142,6 +144,7 @@ export async function storeSubscription(
       ${subscription.status},
       ${subscription.currentPeriodEnd},
       ${subscription.cancelAtPeriodEnd},
+      ${subscription.cancelAt ?? null},
       ${event.occurredAt},
       ${rank},
       ${pastDue ? event.occurredAt : null},
@@ -159,6 +162,7 @@ export async function storeSubscription(
       status = EXCLUDED.status,
       current_period_end = EXCLUDED.current_period_end,
       cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+      cancel_at = EXCLUDED.cancel_at,
       provider_event_at = EXCLUDED.provider_event_at,
       provider_event_rank = EXCLUDED.provider_event_rank,
       past_due_since = CASE

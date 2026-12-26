@@ -139,6 +139,8 @@ export interface AdminGroupBilling {
   /** `BillingStatus`: 1 trialing, 2 active, 3 past due, 4 canceled, 5 incomplete, 6 paused. */
   status: number
   cancelAtPeriodEnd: boolean
+  /** The date the subscription ends on, if one is set. */
+  cancelAt: string | null
   currentPeriodEnd: string | null
 }
 

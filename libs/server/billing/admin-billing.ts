@@ -54,12 +54,13 @@ export async function readAdminBillingFigures(
       status: BillingStatus
       quantity: number | null
       period: BillingPeriod | null
-      cancelAtPeriodEnd: boolean
+      ending: boolean
       endsSoon: boolean
       count: number
     }[]
   >`
-    SELECT plan_id, status, quantity, billing_period AS period, cancel_at_period_end,
+    SELECT plan_id, status, quantity, billing_period AS period,
+      (cancel_at_period_end OR cancel_at IS NOT NULL) AS ending,
       (status = ${BillingStatus.Trialing} AND trial_end > ${now} AND trial_end <= ${soon})
         AS ends_soon,
       COUNT(*)::int AS count
@@ -85,7 +86,7 @@ export async function readAdminBillingFigures(
     if (row.status === BillingStatus.PastDue) figures.pastDue += row.count
     if (row.status === BillingStatus.Trialing) figures.trials += row.count
     if (row.endsSoon) figures.trialsEndingSoon += row.count
-    if (row.cancelAtPeriodEnd && LIVE.includes(row.status)) figures.ending += row.count
+    if (row.ending && LIVE.includes(row.status)) figures.ending += row.count
   }
   figures.monthlyRevenue = [...revenue].map(([currency, amount]): Money => ({ amount, currency }))
     .sort((a, b) => a.currency.localeCompare(b.currency))
@@ -106,7 +107,9 @@ function statusWhere(sql: postgres.Sql, status: AdminBillingStatusFilter) {
     case `past_due`:
       return sql`s.status = ${BillingStatus.PastDue}`
     case `ending`:
-      return sql`(s.cancel_at_period_end AND s.status IN ${sql(LIVE)})`
+      return sql`(
+        (s.cancel_at_period_end OR s.cancel_at IS NOT NULL) AND s.status IN ${sql(LIVE)}
+      )`
     case `cancelled`:
       return sql`s.status = ${BillingStatus.Canceled}`
     case `all`:
@@ -157,6 +160,7 @@ interface CustomerRowRaw {
   period: BillingPeriod | null
   currentPeriodEnd: Date | null
   cancelAtPeriodEnd: boolean
+  cancelAt: Date | null
   trialEnd: Date | null
   pastDueSince: Date | null
   everActive: boolean
@@ -191,7 +195,7 @@ function customerColumns(sql: postgres.Sql) {
     o.id AS owner_id, btrim(concat_ws(' ', o.first_name, o.last_name)) AS owner_name,
     ${emailOf(sql, sql`o.id`)} AS owner_email,
     s.plan_id, s.status, s.quantity, s.billing_period AS period, s.current_period_end, s.cancel_at_period_end, s.trial_end,
-    s.past_due_since, s.ever_active, s.updated_at, s.provider_subscription_id,
+    s.cancel_at, s.past_due_since, s.ever_active, s.updated_at, s.provider_subscription_id,
     COALESCE(s.provider_customer_id, c.provider_customer_id) AS provider_customer_id,
     c.created_at AS customer_since,
     h.provider_customer_id IS NOT NULL AS handed_over,
@@ -223,6 +227,7 @@ function toCustomer(row: CustomerRowRaw): AdminBillingCustomer {
     period: row.period,
     currentPeriodEnd: row.currentPeriodEnd?.toISOString() ?? null,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+    cancelAt: row.cancelAt?.toISOString() ?? null,
     trialEnd: row.trialEnd?.toISOString() ?? null,
     pastDueSince: row.pastDueSince?.toISOString() ?? null,
     everActive: row.everActive,

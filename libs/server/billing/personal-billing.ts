@@ -22,6 +22,7 @@ export class PostgresPersonalBillingRepository implements PersonalBillingReposit
         status,
         current_period_end,
         cancel_at_period_end,
+        cancel_at,
         past_due_since,
         trial_end,
         quantity,

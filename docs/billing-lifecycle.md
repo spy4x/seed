@@ -45,8 +45,8 @@ The webhook keeps these rules:
 - A transfer of ownership of a group whose subscription still renews queues the worker's job
   `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
   It retries with backoff and a new key while Stripe fails, and leaves alone a subscription that has
-  ended, is already cancelled, or belongs to the new owner's customer. The cancel's own event
-  updates the row.
+  ended, already ends by its period's end, or belongs to the new owner's customer. The cancel's own
+  event updates the row.
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 
@@ -121,15 +121,34 @@ out again.
 
 The portal must allow both ([setup step 8](billing.md#set-up-stripe-in-test-mode)).
 
+What the portal sends depends on the subscription's billing mode. This table comes from Stripe's
+documentation
+([cancellations in the portal](https://docs.stripe.com/billing/subscriptions/billing-mode/compare));
+nobody has run it against Stripe yet:
+
+| Billing mode | `cancel_at_period_end` | `cancel_at`                |
+| ------------ | ---------------------- | -------------------------- |
+| Flexible     | stays `false`          | the end of the paid period |
+| Classic      | `true`                 | the end of the paid period |
+
+[Flexible is the default](https://docs.stripe.com/billing/subscriptions/billing-mode) from Stripe's
+API version `2025-09-30.clover`, so a new subscription here should get it. The app stores both
+fields and reads them as one rule: a subscription ends when either is set, on the earlier of the
+two dates. A later event without them clears them.
+
+An operator can also set `cancel_at` to a custom date in Stripe. A date after the current period
+still renews, and charges, before the plan ends. The Billing tab shows that date as the end, but a
+transfer of ownership treats the subscription as renewing.
+
 ## Notices
 
 The owner gets three mails. Other members get none.
 
-| Notice         | Sent                                            |
-| -------------- | ----------------------------------------------- |
-| Trial ending   | 3 days before the trial ends                    |
-| Payment failed | On the first past-due event                     |
-| Plan ending    | When a cancellation at the period's end arrives |
+| Notice         | Sent                                                          |
+| -------------- | ------------------------------------------------------------- |
+| Trial ending   | 3 days before the trial ends, unless the plan is set to end   |
+| Payment failed | On the first past-due event                                   |
+| Plan ending    | Once, when a cancellation arrives, whichever field carries it |
 
 While a payment has failed, the Billing tab also shows the owner a warning with the grace period's
 end. A failed trial has no grace, so its warning and mail say the group is already on Free and that
