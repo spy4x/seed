@@ -793,3 +793,53 @@ Deno.test("a passkey stored before backup eligibility was kept becomes backup el
     expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: true })
   })
 })
+
+Deno.test("another person's passkey sign-in on a shared browser ends the first person's session there", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const shared = await subscribeNewest(sql, ada.id)
+    const phone = browser(app)
+    expect((await phone.post("/password/sign-in", { email: "ada@example.com" })).status).toBe(200)
+    const adasPhone = await subscribeNewest(sql, ada.id)
+    const bob = await passwordAccount(app, "bob@example.com")
+    const bobs = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(bob.visitor, bobs)).status).toBe(201)
+    const bobsOwn = await subscribeNewest(sql, bob.id)
+
+    // A refused sign-in ends nothing: Bob's answer, already used elsewhere, replayed here.
+    const options = await ada.visitor.post("/auth/passkeys/sign-in/options")
+    const assertion = await bobs.get(await options.json())
+    expect((await browser(app).post("/auth/passkeys/sign-in", assertion)).status).toBe(200)
+    expect((await ada.visitor.post("/auth/passkeys/sign-in", assertion)).status).toBe(400)
+    expect(await notified(sql, ada.id)).toEqual([shared.deviceId, adasPhone.deviceId].sort())
+
+    const signedIn = await passkeySignIn(ada.visitor, bobs)
+
+    expect(signedIn.status).toBe(200)
+    expect((await signedIn.json()).id).toBe(bob.id)
+    expect(await sql`SELECT id FROM auth_sessions WHERE id = ${shared.sessionId}`).toEqual([])
+    expect(await sessionsOfRows(sql, ada.id)).toEqual({ [adasPhone.deviceId]: adasPhone.sessionId })
+    expect((await phone.get("/auth/methods")).status).toBe(200)
+    expect(await sessionsOfRows(sql, bob.id)).toEqual({ [bobsOwn.deviceId]: bobsOwn.sessionId })
+    expect((await bob.visitor.get("/auth/methods")).status).toBe(200)
+  })
+})
+
+Deno.test("a passkey sign-in as the same person moves this browser's notifications to the new session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const { id, visitor } = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(visitor, passkey)).status).toBe(201)
+    const before = await subscribeNewest(sql, id)
+
+    const signedIn = await passkeySignIn(visitor, passkey)
+
+    expect(signedIn.status).toBe(200)
+    const sessions = await sql<{ id: number }[]>`SELECT id FROM auth_sessions WHERE user_id = ${id}`
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0].id).not.toBe(before.sessionId)
+    expect(await sessionsOfRows(sql, id)).toEqual({ [before.deviceId]: sessions[0].id })
+  })
+})
