@@ -20,7 +20,7 @@ export interface PurgeResult {
  * It uses the clock of the database, as the restore window does, so a group is never both
  * restorable and purged. A group deleted exactly on the boundary stays until the next run.
  *
- * A group whose subscription is not cancelled stays: a webhook can store one after the delete, and
+ * A group whose subscription is not cancelled stays: a held subscription may renew, and
  * purging it would drop the only record of a subscription the provider still charges. Such a group
  * is past its restore window, so the subscription is cancelled in the provider's dashboard; the
  * cancellation webhook marks it and the next run removes the group. The `DELETE` checks the

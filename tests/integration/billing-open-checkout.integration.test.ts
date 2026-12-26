@@ -31,7 +31,7 @@ import { insertUser, team, withSchema } from "./group-team.ts"
 import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 
 /**
- * A checkout paid after a transfer of ownership (https://github.com/spy4x/seed/issues/2639),
+ * A checkout paid after group deletion or a transfer of ownership,
  * against a real Postgres built from schema.sql: the webhook refuses the old owner's subscription,
  * the new owner never reaches its customer, and the worker cancels and refunds it. Needs
  * "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they
@@ -137,6 +137,7 @@ async function scene(sql: postgres.Sql) {
 
   return {
     ...recorder,
+    repository,
     groupId,
     a,
     b,
@@ -184,6 +185,78 @@ async function scene(sql: postgres.Sql) {
       `)[0]?.previousOwnerUserId,
   }
 }
+
+Deno.test("a first checkout paid after group deletion is cancelled and refunded once", async () => {
+  await withSchema(async (sql) => {
+    const s = await scene(sql)
+    await s.checkoutAs(s.a)
+    expect(await s.repository.softDelete(s.groupId, s.a)).not.toBeNull()
+    const paid = s.eventOf("late", s.a, { reference: s.checkouts[0].reference })
+    expect(await s.billing.applyEvent(paid)).toBe("canceling")
+    expect(await s.billing.applyEvent(paid)).toBe("duplicate")
+    expect(await s.apply("late", s.a)).toBe("canceling")
+    expect(await s.heldId()).toBeNull()
+    expect(await s.billing.customerOf(s.groupId)).toBeNull()
+    expect(await s.repository.restore(s.groupId, s.a)).not.toBeNull()
+    expect(await s.apply("late", s.a)).toBe("canceling")
+    expect(await s.apply("late", s.a, { status: Canceled })).toBe("stale")
+    expect(await s.heldId()).toBeNull()
+    expect(await s.refundJobs("late")).toBe(1)
+    const processor = createOutboxProcessor(
+      sql,
+      NO_MAIL,
+      s.provider,
+      null,
+      0,
+      true,
+      null,
+      JOBS_ON_TEST_PLANS,
+    )
+    expect((await processor.drainOnce()).failed).toBe(0)
+    expect(s.cancels.map((call) => call.subscriptionId)).toEqual([s.idOf("late")])
+    expect(s.refunds.map((call) => call.paymentId)).toEqual([`pi_${s.idOf("late")}`])
+    expect(await s.apply("fresh", s.a)).toBe("applied")
+  })
+})
+
+Deno.test("group deletion preserves canceled history through incomplete and paying checkouts", async () => {
+  await withSchema(async (sql) => {
+    const s = await scene(sql)
+    expect(await s.apply("old", s.a)).toBe("applied")
+    expect(await s.apply("old", s.a, { status: Canceled })).toBe("applied")
+    const history = await s.billing.get(s.groupId)
+    expect(await s.repository.softDelete(s.groupId, s.a)).not.toBeNull()
+    expect(await s.apply("new", s.a, { status: Incomplete })).toBe("stale")
+    expect(await s.refundJobs("new")).toBe(0)
+    expect(await s.apply("new", s.a)).toBe("canceling")
+    expect(await s.apply("trial", null, { status: Trialing })).toBe("canceling")
+    expect(
+      await s.apply("due", null, {
+        reference: null,
+        customer: "old",
+        status: PastDue,
+      }),
+    ).toBe("canceling")
+    expect(await s.apply("unknown", s.a, { planId: null })).toBe("canceling")
+    for (const name of ["new", "trial", "due", "unknown"]) {
+      expect(await s.refundJobs(name)).toBe(1)
+    }
+    expect(await s.apply("old", s.a, { at: NOW })).toBe("stale")
+    expect(await s.refundJobs("old")).toBe(0)
+    expect(await s.repository.restore(s.groupId, s.a)).not.toBeNull()
+    expect(await s.billing.get(s.groupId)).toEqual(history)
+    expect(await s.billing.customerOf(s.groupId)).toBe(`cus_${s.idOf("old")}`)
+
+    // A later transfer and replacement must not turn the old owner's payment into a refund.
+    await s.transfer(s.b, s.a)
+    expect(await s.apply("replacement", s.b)).toBe("applied")
+    expect(await s.apply("replacement", s.b, { status: Canceled })).toBe("applied")
+    expect(await s.repository.softDelete(s.groupId, s.b)).not.toBeNull()
+    expect(await s.apply("old", s.a, { at: NOW })).toBe("refused")
+    expect(await s.refundJobs("old")).toBe(0)
+    expect(await s.heldId()).toBe(s.idOf("replacement"))
+  })
+})
 
 Deno.test("a first checkout paid after a transfer is cancelled, refunded and never the new owner's", async (t) => {
   await withSchema(async (sql) => {

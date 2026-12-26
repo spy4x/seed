@@ -414,14 +414,14 @@ Deno.test("purge: removes groups deleted over 30 days ago with everything in the
   })
 })
 
-Deno.test("purge: keeps a deleted group that a webhook subscribed after the delete", async () => {
+Deno.test("purge: keeps a deleted group with a live subscription", async () => {
   await withSchema(async (sql) => {
     const { repository, groupId, owner } = await team(sql)
     const cancelled = (await repository.create({ id: uuidV7(), name: "Old" }, owner))
       .group
     await repository.softDelete(groupId, owner)
     await repository.softDelete(cancelled.id, owner)
-    // The webhooks arrive after the deletes: one live subscription, one already cancelled.
+    // Simulate legacy records from before the webhook refused new plans on deleted groups.
     for (
       const [id, status] of [
         [groupId, BillingStatus.Active],
