@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 /**
  * The ApiErrors alert has no metric of the API's own to read: Vector counts the API's answers from
- * its request log (infra/configs/vector.yml) and the rule asks for one status class
+ * its request log (infra/configs/vector.yml) and the rule asks for the failure statuses
  * (infra/configs/alerts.yml). A change of the log line, of the pattern or of the rule's label would
  * end the alert with nothing said, so this file runs the pattern over the lines the API's own
  * logger writes and holds the rule to a class the pattern produces (spy4x/template#159).
@@ -12,6 +12,10 @@ import { parse } from "@std/yaml"
 import { Hono } from "hono"
 import { applyBaseMiddleware } from "@spy4x/server/request-log/base-middleware"
 import { log } from "../apps/api/services/log.ts"
+import { drainMicrotasks, FakeSocket } from "@spy4x/realtime/testing"
+import { GroupError } from "@domain/groups"
+import { buildAuthData } from "../apps/api/_testing/fake-auth.ts"
+import { Realtime } from "../apps/api/services/realtime.ts"
 
 const CONFIGS = new URL("../infra/configs/", import.meta.url)
 
@@ -57,7 +61,7 @@ async function statusClassOf(line: string): Promise<string | null> {
   const vector = parse(await Deno.readTextFile(new URL("vector.yml", CONFIGS))) as VectorConfig
   const { source } = vector.transforms.api_requests
   // Vector's pattern is a Rust regular expression; this one uses only what JavaScript reads alike.
-  const pattern = source.match(/parse_regex\(string!\(\.message\), r'([^']+)'\)/)?.[1]
+  const pattern = source.match(/parse_regex\(msg, r'([^']+)'\)/)?.[1]
   const suffix = source.match(/string!\(parsed\.class\) \+ "([^"]+)"/)?.[1]
   if (!pattern || !suffix) throw new Error(`vector.yml: the api_requests pattern was not found`)
   const digit = line.match(new RegExp(pattern))?.groups?.class
@@ -80,6 +84,58 @@ Deno.test("Vector's pattern reads the status class from the API's own log lines"
   expect(await Promise.all(raw.map(statusClassOf))).toEqual([`2xx`, `4xx`, `5xx`])
 })
 
+Deno.test("only an unexpected socket failure writes a line Vector counts for ApiErrors", async () => {
+  const auth = buildAuthData()
+  const realtime = new Realtime({
+    entitledSession: () => Promise.resolve(auth),
+    memberUserIds: () => Promise.resolve([]),
+    operations: {
+      "group.create": {
+        kind: "command",
+        handle: ({ payload }) => {
+          if (payload === "conflict") throw new GroupError("ID_ALREADY_EXISTS", "Already in use")
+          if (payload === "broken") throw new Error("broken")
+          return Promise.resolve({})
+        },
+      },
+    },
+    log,
+  })
+  const socket = new FakeSocket("wss://app.example.com/api/ws")
+  const lines: string[] = []
+  const printed = [console.log, console.error]
+  console.log = console.error = (line: string) => void lines.push(line)
+  try {
+    socket.openFromPeer()
+    expect(realtime.attach(socket, auth)).toBe(true)
+    for (const id of ["ok", "conflict", "broken"]) {
+      socket.receive(JSON.stringify({
+        kind: "client.command",
+        id,
+        name: "group.create",
+        payload: id,
+        idempotencyKey: id,
+      }))
+      await drainMicrotasks()
+    }
+  } finally {
+    ;[console.log, console.error] = printed
+    realtime.shutdown()
+  }
+  expect(socket.frames()).toMatchObject([
+    { requestId: "ok" },
+    { requestId: "conflict", code: "conflict" },
+    { requestId: "broken", code: "internal" },
+  ])
+  expect(lines).toHaveLength(1)
+  const { level, msg } = JSON.parse(lines[0])
+  expect(level).toBe("error")
+  const vector = parse(await Deno.readTextFile(new URL("vector.yml", CONFIGS))) as VectorConfig
+  const pattern = vector.transforms.api_requests.source.match(/match\(msg, r'([^']+)'\)/)?.[1]
+  expect(pattern, msg).toBeDefined()
+  expect(msg).toMatch(new RegExp(pattern!))
+})
+
 Deno.test("the ApiErrors rule asks for the metric and the status Vector makes of a 500", async () => {
   const [, , serverError] = await requestLogLines()
   const vector = parse(await Deno.readTextFile(new URL("vector.yml", CONFIGS))) as VectorConfig
@@ -88,9 +144,9 @@ Deno.test("the ApiErrors rule asks for the metric and the status Vector makes of
 
   const rules = parse(await Deno.readTextFile(new URL("alerts.yml", CONFIGS))) as AlertRules
   const rule = rules.groups.flatMap((group) => group.rules).find((r) => r.alert === `ApiErrors`)
-  const asked = rule?.expr.match(/([a-z_]+)\{status="([^"]+)"\}/)
+  const asked = rule?.expr.match(/([a-z_]+)\{[^}]*status=~"([^"]+)"\}/)
   expect(asked?.[1]).toBe(metric.name)
-  expect(asked?.[2]).toBe(await statusClassOf(serverError))
+  expect(asked?.[2].split("|")).toContain(await statusClassOf(serverError))
 })
 
 Deno.test("Vector counts the lines of the container the API runs as", async () => {
