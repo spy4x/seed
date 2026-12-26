@@ -26,9 +26,8 @@ The five rules that matter most:
    translations, and a ratchet stops the number of test files over it from growing.
 
 What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
-retries failed jobs; other admin actions need a person's password), and it has no guide to
-**follow a request through the logs** from end to end (nor a check that refuses a bare `console.*`
-call). Its reading and writing side is already strong.
+retries failed jobs; other admin actions need a person's password). Its reading and writing side
+is already strong.
 
 ## The definition
 
@@ -155,7 +154,7 @@ Measured on 2026-12-02.
 | Large files                | 67 TypeScript files over 800 lines outside the translations, 28 of them not tests                    |
 | Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83 |
 | API errors                 | one closed body with a code and a sentence (tested) and a request id                                 |
-| Logs                       | the API logger writes JSON lines with the request id; 73 direct `console.*` calls remain (#1555)     |
+| Logs                       | the API logger writes JSON lines with the request id; `console` is refused in server code           |
 | Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
 | Operating                  | `/api/health`; operator MCP reads and retries failed jobs; other admin actions need a person's password |
@@ -168,7 +167,7 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 
 | Rule                                            | Where                                             | Check                                                            |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; job rows' request id: `job-request-id.integration.test.ts`; console calls: #1555 |
+| A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; job rows' request id: `job-request-id.integration.test.ts`; console calls: `console-calls.test.ts` |
 | An agent goes through a person's door           | Seed's `AGENTS.md`                                | operator MCP: `operator-mcp.integration.test.ts`                 |
 | Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
 | One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
@@ -187,8 +186,6 @@ Most valuable first:
 1. Operate Seed by an agent: the operator MCP server's mail resend
    ([#2446](https://github.com/spy4x/seed/issues/2446)), through the admin app's own checks and
    audit.
-2. [#1555](https://github.com/spy4x/seed/issues/1555) A check against console calls, and a doc
-   on how to find a failing request.
 
 ## Sources
 
