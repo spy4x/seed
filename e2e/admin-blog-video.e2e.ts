@@ -100,6 +100,11 @@ async function requestAndCancelChanges(ops: Page, language: (code: string) => Pr
   await expect(part("changes-count")).toHaveText("2 changes not requested yet")
   await expect(part("approve")).toBeDisabled()
   await expectNoAxeViolations(ops)
+
+  // The tabs keep the changes, so neither the Short's tab nor its link back asks before it opens.
+  await ops.getByRole("tab", { name: /Short/ }).click()
+  await part("approve-go").click()
+  await expect(part("changes-count")).toHaveText("2 changes not requested yet")
   await part("request").click()
   await expect(part("status")).toContainText("Changes requested")
   await expect(part("status")).toBeFocused()

@@ -642,8 +642,9 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   removed passage, or starts or ends the Short at the chosen row (keys R, S and E). A silence
   cannot be restored. The footer counts the changes and shows the Short's new length; Request
   changes sends them all in one request. When nothing is left, or the Short is not 30–55 seconds
-  long, it sends nothing and moves focus to the reason. Changes not requested yet are kept only
-  while the page is open. Until they are requested or discarded, Approve is disabled.
+  long, it sends nothing and moves focus to the reason. Changes not requested yet stay
+  when the tab changes and go when the browser reloads the page or a newer cut is read. Until they
+  are requested or discarded, Approve is disabled.
 - **An open request:** the status on both tabs says Changes requested, Approve is disabled with a
   link to the request, and Cancel request, behind a confirmation, turns Approve on again. The page
   only records the request: `deno task video:cut` makes the new cut.

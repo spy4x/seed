@@ -360,8 +360,8 @@ function BlogVideoView(
         postId={postId}
         postTitle={current ? page.postTitle : null}
         kind={kind}
-        onKindChange={(next) =>
-          context.navigate(ADMIN_BLOG_VIDEO_PATH(postId, next), { replace: true })}
+        // The router's own `navigate`: a tab change loses nothing, so the guard must not ask.
+        onKindChange={(next) => go(ADMIN_BLOG_VIDEO_PATH(postId, next), { replace: true })}
         videos={current ? page.videos : null}
         loadError={current ? page.loadError : null}
         onRetry={() => void state.load(postId)}

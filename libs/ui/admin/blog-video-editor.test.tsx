@@ -387,6 +387,8 @@ describe("requesting the changes", () => {
     expect(calls.filter(([one]) => one === "request").length).toBe(1)
     calls = []
     await click(e2e("toggle"))
+    await act(() => rows()[1].focus())
+    for (const code of ["KeyR", "KeyS", "KeyE"]) await press(code)
     expect(calls).toEqual([])
     await set({ pending: null, videos: [requested, short] })
     expect(focused()?.id).toBe("blog-video-status")
