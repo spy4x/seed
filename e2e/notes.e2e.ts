@@ -600,7 +600,20 @@ test.describe("notes in a shared group", () => {
       const kept = await page.request.get(`${apiBase}/api/groups/${groupId}/notes/${noteId}`)
       expect(kept.status(), await kept.text()).toBe(200)
 
+      // Unsaved text asks first, with focus in the question (spy4x/seed#2536).
+      const body = page.locator("[data-e2e=note-body]")
+      const question = page.locator("dialog[open]").filter({ hasText: "Leave without saving?" })
+      await body.fill("Socks and a hat")
       await pick("clone", "Duplicate this note")
+      await expect.poll(() =>
+        question.evaluate((dialog) => dialog.contains(document.activeElement))
+      )
+        .toBe(true)
+      await question.getByRole("button", { name: "Stay" }).click()
+      await expect(body).toHaveValue("Socks and a hat")
+      await expect(page).toHaveURL(`/notes/${noteId}`)
+      await pick("clone", "Duplicate this note")
+      await question.getByRole("button", { name: "Leave" }).click()
       await expect(page).not.toHaveURL(`/notes/${noteId}`)
       await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
       await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Packing list (copy)")

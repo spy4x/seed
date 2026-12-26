@@ -253,7 +253,9 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                       tags={{ title: userValue, group: userValue }}
                     />{" "}
                     {added.onDevice && `${t.t(`NewNote.onDevice`)} `}
+                    {/* `onOpenNote` asks about unsaved text itself; a held click would skip it. */}
                     <Link
+                      data-unsaved-ok="true"
                       href={NOTE_PATHS.note(added.noteId)}
                       navigate={() => props.onOpenNote(added.noteId)}
                       class="font-medium underline underline-offset-2"
