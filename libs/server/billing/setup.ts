@@ -1,20 +1,30 @@
 import type { EnvReader } from "@spy4x/server/config"
 import { parseBoundedInteger } from "@spy4x/platform/universal/bounded-integer"
 import {
+  type BalanceCredit,
   BillingPeriod,
   type BillingProvider,
   createStripeBilling,
+  type PaidPayment,
   type PlanRef,
+  type ProductRef,
   type Refund,
   RefundStatus,
   type Subscription,
   type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
-import { DEFAULT_GRACE_DAYS, findPlan, PAID_PLANS, type Plan, PRO_PLAN_ID } from "@domain/billing"
+import {
+  CREDITS_PRODUCT_ID,
+  DEFAULT_GRACE_DAYS,
+  findPlan,
+  PAID_PLANS,
+  type Plan,
+  PRO_PLAN_ID,
+} from "@domain/billing"
 import { currencyDecimals } from "@spy4x/platform/universal/money"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { FakePayments } from "./fake-payments.ts"
+import type { FakeFirstPayments, FakePayment, FakePayments } from "./fake-payments.ts"
 
 /**
  * The webhook signing secret of the development provider. It is public on purpose: the e2e tests
@@ -33,6 +43,9 @@ export const FAKE_PRO_PRICE_ID = "price_fake_pro"
  * the e2e tests; checkout still sells yearly only when the catalog has a yearly amount.
  */
 export const FAKE_PRO_YEARLY_PRICE_ID = "price_fake_pro_yearly"
+
+/** The price the development provider sells the credits on when `STRIPE_PRICE_CREDITS` is unset. */
+export const FAKE_CREDITS_PRICE_ID = "price_fake_credits"
 
 /** Which provider takes payments. */
 export enum BillingMode {
@@ -60,6 +73,10 @@ export interface BillingSetup {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`, default false). */
   promotionCodes: boolean
+  /** Whether checkout collects tax with Stripe Tax (`BILLING_TAX`, default false). */
+  tax: boolean
+  /** Whether groups get referral links (`BILLING_REFERRALS`, default false). */
+  referrals: boolean
 }
 
 /** What a process asks of {@link readBillingSetup}. */
@@ -76,6 +93,11 @@ export interface BillingSetupOptions {
    * Without it, every subscription's last payment is one month of Pro for one member, paid now.
    */
   fakePayments?: FakePayments
+  /**
+   * Where the development provider reads a customer's first payment (`postgresFakeFirstPayments`).
+   * Without it, no customer has paid.
+   */
+  fakeFirstPayments?: FakeFirstPayments
   /** The paid plans: {@link PAID_PLANS} unless a test passes a catalog Seed does not sell. */
   plans?: readonly Plan[]
 }
@@ -98,8 +120,13 @@ export const MAX_GRACE_DAYS = 90
  * Reads `BILLING_PROVIDER` (`stripe`, `fake` or `off`) and builds the provider,
  * `BILLING_GRACE_DAYS`, a whole number of days from 0 to {@link MAX_GRACE_DAYS} (unset:
  * {@link DEFAULT_GRACE_DAYS}), `BILLING_TRIAL_REQUIRES_CARD`, `true` or `false` (unset: true), and
- * `BILLING_PROMOTION_CODES`, `true` or `false` (unset: false).
+ * `BILLING_PROMOTION_CODES`, `BILLING_TAX`, `BILLING_REFERRALS` and `BILLING_MANAGED_PAYMENTS`,
+ * each `true` or `false` (unset: false).
  *
+ * - `STRIPE_PRICE_CREDITS`, optional, is the Stripe price of the sample product
+ *   (`CREDITS_PRODUCT_ID`). Unset, Stripe sells nothing once and every purchase is `unknown_plan`.
+ * - `BILLING_MANAGED_PAYMENTS=true` has Stripe sell as the merchant of record; its checkouts then
+ *   leave out Stripe Tax, whatever `BILLING_TAX` says.
  * - Unset, it is `fake` in development and `off` in production, so a deployment with no billing
  *   keys starts and keeps every group on the free plan.
  * - `stripe` needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_YEARLY` too when
@@ -115,7 +142,16 @@ export function readBillingSetup(
 ): BillingSetup {
   const graceDays = readGraceDays(env.get("BILLING_GRACE_DAYS"))
   const trialRequiresCard = readTrialRequiresCard(env.get("BILLING_TRIAL_REQUIRES_CARD"))
-  const promotionCodes = readPromotionCodes(env.get("BILLING_PROMOTION_CODES"))
+  const promotionCodes = readOffByDefault(
+    `BILLING_PROMOTION_CODES`,
+    env.get("BILLING_PROMOTION_CODES"),
+  )
+  const referrals = readOffByDefault(`BILLING_REFERRALS`, env.get("BILLING_REFERRALS"))
+  const tax = readOffByDefault(`BILLING_TAX`, env.get("BILLING_TAX"))
+  const managedPayments = readOffByDefault(
+    `BILLING_MANAGED_PAYMENTS`,
+    env.get("BILLING_MANAGED_PAYMENTS"),
+  )
   const chosen = env.get("BILLING_PROVIDER") ?? (appEnv === "dev" ? "fake" : "off")
   switch (chosen) {
     case "off":
@@ -126,6 +162,8 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
+        referrals,
       }
     case "fake":
       if (appEnv !== "dev") {
@@ -140,11 +178,15 @@ export function readBillingSetup(
           options.fakePayments,
           env.get("STRIPE_PRICE_PRO_YEARLY") ?? FAKE_PRO_YEARLY_PRICE_ID,
           options.plans,
+          env.get("STRIPE_PRICE_CREDITS") ?? FAKE_CREDITS_PRICE_ID,
+          options.fakeFirstPayments,
         ),
         dashboardUrl: null,
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
+        referrals,
       }
     case "stripe": {
       const yearly = sellsYearly(options.plans ?? PAID_PLANS)
@@ -169,21 +211,23 @@ export function readBillingSetup(
         mode: BillingMode.Stripe,
         provider: createStripeBilling({
           secretKey: env.get("STRIPE_SECRET_KEY")!,
-          // The adapter requires a signing secret. A process that verifies no webhook gets a random
-          // one, so its provider can never accept a delivery.
-          webhookSecret: options.webhooks
-            ? env.get("STRIPE_WEBHOOK_SECRET")!
-            : `whsec_unused_${crypto.randomUUID()}`,
+          // A process that verifies no webhook holds no secret: its `parseEvent` answers
+          // `invalid_secret`.
+          webhookSecret: options.webhooks ? env.get("STRIPE_WEBHOOK_SECRET")! : undefined,
           plans: planRefs(
             env.get("STRIPE_PRICE_PRO")!,
             yearly ? env.get("STRIPE_PRICE_PRO_YEARLY")! : null,
           ),
+          products: productRefs(env.get("STRIPE_PRICE_CREDITS")),
+          managedPayments,
           fetch: options.fetch,
         }),
         dashboardUrl: stripeDashboardUrl(env.get("STRIPE_SECRET_KEY")!),
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
+        referrals,
       }
     }
     default:
@@ -207,10 +251,11 @@ function readTrialRequiresCard(value: string | undefined): boolean {
   throw new BillingConfigError("BILLING_TRIAL_REQUIRES_CARD must be true or false")
 }
 
-function readPromotionCodes(value: string | undefined): boolean {
+/** Reads a `true` or `false` setting that is off when unset, and stops start-up on anything else. */
+function readOffByDefault(name: string, value: string | undefined): boolean {
   if (value === undefined || value === "false") return false
   if (value === "true") return true
-  throw new BillingConfigError("BILLING_PROMOTION_CODES must be true or false")
+  throw new BillingConfigError(`${name} must be true or false`)
 }
 
 function readGraceDays(value: string | undefined): number {
@@ -246,6 +291,13 @@ function planRefs(proPriceId: string, proYearlyPriceId: string | null): PlanRef[
   ]
 }
 
+/** The products the provider sells once: the credits on `creditsPriceId`, or none while unset. */
+function productRefs(creditsPriceId: string | undefined): ProductRef[] {
+  return creditsPriceId === undefined
+    ? []
+    : [{ productId: CREDITS_PRODUCT_ID, priceId: creditsPriceId }]
+}
+
 /**
  * The development provider. Checkout and the portal send the person straight back to the app, as if
  * they had paid or closed the portal; the plan changes only when a signed webhook says so, exactly
@@ -255,8 +307,11 @@ function planRefs(proPriceId: string, proYearlyPriceId: string | null): PlanRef[
  * The operator calls answer as Stripe would, without a webhook following: a subscription's last
  * payment comes from `payments` (one month of Pro for one member, paid now, without it), in Pro's
  * currency from `catalog`, refundable once per provider, and the subscription changes are only
- * answered. A retried refund with the same idempotency key answers the same refund. It bills Pro
- * monthly on `proPriceId` and yearly on `proYearlyPriceId`.
+ * answered. A customer's first payment comes from `firstPayments` (none without it), on no known
+ * card. A retried refund or balance credit with the same idempotency key answers the same one. It
+ * bills Pro monthly on `proPriceId` and yearly on `proYearlyPriceId`, and sells the credits once on
+ * `creditsPriceId`: a purchase checkout returns to the app as if paid, and a signed purchase event
+ * records it.
  *
  * It holds Stripe's current state: a subscription read answers the subscription of the newest
  * verified event for it (by `occurredAt`, a tie going to the later delivery), and one on the Pro
@@ -267,22 +322,42 @@ export function createFakeBilling(
   payments?: FakePayments,
   proYearlyPriceId: string = FAKE_PRO_YEARLY_PRICE_ID,
   catalog: readonly Plan[] = PAID_PLANS,
+  creditsPriceId: string = FAKE_CREDITS_PRICE_ID,
+  firstPayments?: FakeFirstPayments,
 ): Required<BillingProvider> {
   const pro = findPlan(PRO_PLAN_ID, catalog)
   if (!pro) throw new BillingConfigError(`The plan catalog has no "${PRO_PLAN_ID}" plan`)
   const money = { currency: pro.currency, decimals: currencyDecimals(pro.currency) }
   const plans = planRefs(proPriceId, proYearlyPriceId)
+  const products = productRefs(creditsPriceId)
   const stripe = createStripeBilling({
     secretKey: "sk_test_fake",
     webhookSecret: FAKE_WEBHOOK_SECRET,
     plans,
+    products,
     fetch: () => Promise.reject(new Error("The development billing provider makes no requests")),
   })
   const refunds = new Map<string, Refund>()
+  const credits = new Map<string, BalanceCredit>()
   const refunded = new Set<string>()
   const amounts = new Map<string, number>()
   const latest = new Map<string, SubscriptionEvent>()
   const paymentIdOf = (subscriptionId: string) => `pi_fake_${subscriptionId}`
+  /** The payment as the provider answers it, with a refund made through this provider counted. */
+  const paid = (subscriptionId: string, payment: FakePayment): PaidPayment => {
+    const id = paymentIdOf(subscriptionId)
+    amounts.set(id, payment.amount)
+    const done = payment.refunded || refunded.has(id)
+    return {
+      id,
+      invoiceId: `in_fake_${subscriptionId}`,
+      amount: payment.amount,
+      ...money,
+      paidAt: payment.paidAt,
+      amountRefunded: done ? payment.amount : 0,
+      refunded: done,
+    }
+  }
   const answered = (
     subscriptionId: string,
     change: Partial<Subscription>,
@@ -311,6 +386,19 @@ export function createFakeBilling(
         return Promise.resolve({
           ok: false,
           error: { code: "unknown_plan", message: "unknown plan", status: null },
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        value: { id: `cs_fake_${uuidV7()}`, url: request.successUrl },
+      })
+    },
+    // As Stripe's adapter does, a product with no price is `unknown_plan`.
+    createPurchaseCheckout(request) {
+      if (!products.some((product) => product.productId === request.productId)) {
+        return Promise.resolve({
+          ok: false,
+          error: { code: "unknown_plan", message: "unknown product", status: null },
         })
       }
       return Promise.resolve({
@@ -351,25 +439,30 @@ export function createFakeBilling(
       })
     },
     async readLastPayment(request) {
-      const id = paymentIdOf(request.subscriptionId)
       const payment = payments
         ? await payments(request.subscriptionId)
         : { amount: pro.amount, paidAt: new Date(), refunded: false }
-      if (payment === null) return { ok: true, value: null }
-      amounts.set(id, payment.amount)
-      const done = payment.refunded || refunded.has(id)
+      return { ok: true, value: payment && paid(request.subscriptionId, payment) }
+    },
+    async readFirstPayment(request) {
+      const payment = await firstPayments?.(request.customerId)
       return {
         ok: true,
-        value: {
-          id,
-          invoiceId: `in_fake_${request.subscriptionId}`,
-          amount: payment.amount,
-          ...money,
-          paidAt: payment.paidAt,
-          amountRefunded: done ? payment.amount : 0,
-          refunded: done,
-        },
+        value: payment
+          ? { ...paid(payment.subscriptionId, payment), disputed: false, cardFingerprint: null }
+          : null,
       }
+    },
+    creditBalance(request) {
+      const currency = request.currency.toUpperCase()
+      const credit = credits.get(request.idempotencyKey) ?? {
+        id: `cbtxn_fake_${uuidV7()}`,
+        amount: request.amount,
+        currency,
+        decimals: currencyDecimals(currency),
+      }
+      credits.set(request.idempotencyKey, credit)
+      return Promise.resolve({ ok: true, value: credit })
     },
     refundPayment(request) {
       const again = refunds.get(request.idempotencyKey)

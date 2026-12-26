@@ -1,10 +1,12 @@
 import { Hono, type MiddlewareHandler } from "hono"
 import type postgres from "postgres"
+import type { Logger } from "@spy4x/platform/universal/logger"
 import {
   BLOG_TOPIC_MAX_LENGTH,
   blogSlugProblem,
   type BlogTopic,
   type BlogTranslation,
+  type PublicBlogComment,
   type PublicBlogFeedItem,
   type PublicBlogPost,
   type PublicBlogPostSummary,
@@ -16,6 +18,9 @@ import {
   readMovedPost,
   readPublicPost,
 } from "@server/blog/public-blog.ts"
+import { type BlogImageFile, readBlogImageFile } from "@server/blog/blog-images.ts"
+import { isUuid } from "@spy4x/platform/universal/uuid"
+import { PostgresBlogComments } from "@server/blog/postgres-comments.ts"
 import { errorResponse } from "../services/error-response.ts"
 
 /** The answer for a post that is not live, or an address that is no slug. */
@@ -29,6 +34,10 @@ export interface PublicBlogReads {
   moved(slug: string): Promise<BlogTranslation | null>
   topics(): Promise<BlogTopic[]>
   feed(): Promise<PublicBlogFeedItem[]>
+  /** One width of an uploaded image (`readBlogImageFile`), or `null`. */
+  image(id: string, file: string): Promise<BlogImageFile | null>
+  /** The approved comments of the live post at `slug`, oldest first; `null` when it is not live. */
+  comments(slug: string): Promise<PublicBlogComment[] | null>
 }
 
 /**
@@ -41,8 +50,16 @@ export interface PublicBlogReads {
  * - `GET /posts/:slug` answers one post, rendered, and up to three to read next. A slug a live post
  *   moved away from with "Change URL" answers `{ moved: { language, slug } }`, the post's current
  *   address, for the website to redirect to; it is read only when no live post has the slug.
+ * - `GET /posts/:slug/comments` answers `{ comments }`: the post's approved comments, oldest first,
+ *   at most 200, each with the author's name (or `null`) and never their id or address. A waiting
+ *   or removed comment is never in it; a post that is not live is 404. Writing one is
+ *   `POST` of the same path (`blog-comments.ts`).
  * - `GET /topics` lists the topics of live posts with their counts.
  * - `GET /feed` answers the newest posts with their full HTML, for the RSS feed.
+ * - `GET /images/:id/:file` answers one width the worker made of an image uploaded from the
+ *   editor: `960.webp` exactly, or `widest.webp`, the widest WebP so far, which a body names. Never
+ *   the original. An image unknown, refused or with no width yet answers 404. `widest.webp` is
+ *   cached a minute until every width is made, then a day like an exact width.
  *
  * `limit` stands in front of every route: production mounts the public read limit
  * (`createPublicReadRateLimit`), per client IP.
@@ -69,18 +86,47 @@ export function createPublicBlogRoute(reads: PublicBlogReads, limit?: Middleware
       if (moved) return c.json({ moved })
       return errorResponse(c, `not_found`, { message: BLOG_POST_NOT_FOUND })
     })
+    .get(`/posts/:slug/comments`, async (c) => {
+      const slug = c.req.param(`slug`)
+      const comments = blogSlugProblem(slug) === null ? await reads.comments(slug) : null
+      if (!comments) return errorResponse(c, `not_found`, { message: BLOG_POST_NOT_FOUND })
+      return c.json({ comments })
+    })
     .get(`/topics`, async (c) => c.json({ topics: await reads.topics() }))
     .get(`/feed`, async (c) => c.json({ posts: await reads.feed() }))
+    .get(`/images/:id/:file`, async (c) => {
+      const id = c.req.param(`id`)
+      const image = isUuid(id) ? await reads.image(id.toLowerCase(), c.req.param(`file`)) : null
+      if (!image) return errorResponse(c, `not_found`, { message: `Not found` })
+      return new Response(image.bytes as Uint8Array<ArrayBuffer>, {
+        headers: {
+          "content-type": image.contentType,
+          "x-content-type-options": `nosniff`,
+          "content-security-policy": `sandbox; default-src 'none'`,
+          "cache-control": image.final ? `public, max-age=86400` : `public, max-age=60`,
+        },
+      })
+    })
 }
 
-/** The reads over the app's database; the feed keeps its last render while no post in it changed. */
-export function createPublicBlogReads(sql: postgres.Sql): PublicBlogReads {
+/**
+ * The reads over the app's database and file store; the feed keeps its last render while no post
+ * in it changed.
+ */
+export function createPublicBlogReads(
+  sql: postgres.Sql,
+  readFile: (key: string) => Promise<Uint8Array | null>,
+  log?: Logger,
+): PublicBlogReads {
   const feed = createPublicFeed(sql)
+  const comments = new PostgresBlogComments(sql)
   return {
+    comments: (slug) => comments.listApproved(slug),
     list: (topic) => listPublicPosts(sql, topic),
-    get: (slug) => readPublicPost(sql, slug),
+    get: (slug) => readPublicPost(sql, slug, log),
     moved: (slug) => readMovedPost(sql, slug),
     topics: () => listPublicTopics(sql),
     feed,
+    image: (id, file) => readBlogImageFile(sql, readFile, id, file),
   }
 }

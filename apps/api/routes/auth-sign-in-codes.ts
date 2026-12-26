@@ -13,18 +13,25 @@ import { pageOrNull } from "@api/services/oauth-sign-in.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { botCheckRefusal } from "../services/bot-check.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import {
   authSignInCodeSchema,
   authSignUpCodeSchema,
+  BOT_CHECK_ACTIONS,
+  BOT_CHECK_FIELD,
   type SignInCodeAnswer,
   type SignUpGuestTakenResponse,
   type WaitingCodeResponse,
 } from "@domain/identity"
+import { referralCodeFrom } from "@domain/billing"
 import { MAILED_CODE_DEAD, MAILED_CODE_WRONG, signOutEmitter, tooMany } from "./auth-answers.ts"
 
 /** The answer to a code request that was accepted: the same for every address. */
 export const SIGN_IN_CODE_REQUESTED = { success: true }
+
+/** The forms whose bot-check token `/auth/code` takes: the sign-in code and the sign-up screen. */
+const CODE_FORMS = [BOT_CHECK_ACTIONS.signInCode, BOT_CHECK_ACTIONS.signUp]
 
 /** The answer to an address `normalizeEmail` refuses, on the code request. */
 export const SIGN_IN_CODE_BAD_ADDRESS = "Enter an e-mail address, such as name@example.com."
@@ -51,6 +58,7 @@ export function createSignInCodeRoutes(
     emit,
     mutationGuards,
     rateLimits,
+    botCheck,
   }: AuthRouteDependencies,
 ): Hono<APIContext> {
   const emitSignOut = signOutEmitter(emit)
@@ -64,6 +72,10 @@ export function createSignInCodeRoutes(
       if (validationResult.error) {
         return validationResponse(c, validationResult.error.details)
       }
+      const token = validationResult.data[BOT_CHECK_FIELD]
+      // "Email me a code" sits on the sign-up screen too, whose widget names the sign-up form.
+      const refusal = await botCheckRefusal(c, botCheck, CODE_FORMS, token)
+      if (refusal) return refusal
       const email = normalizeEmail(validationResult.data.email)
       if (email === null) {
         return errorResponse(c, `bad_request`, { message: SIGN_IN_CODE_BAD_ADDRESS })
@@ -95,8 +107,13 @@ export function createSignInCodeRoutes(
       }
       // A code that would make an account the sign-up gate refuses throws `SignUpClosedError`,
       // which `createAuthRoute` answers.
-      const { code, invitation = null } = validationResult.data
-      const result = await signIn.completeSignInCode(c, code, invitation)
+      const { code, invitation = null, referral } = validationResult.data
+      const result = await signIn.completeSignInCode(
+        c,
+        code,
+        invitation,
+        referralCodeFrom(referral),
+      )
       switch (result.outcome) {
         case SignInCodeOutcome.SignedIn:
         case SignInCodeOutcome.Created:

@@ -1,4 +1,3 @@
-import { Hono } from "hono"
 import type postgres from "postgres"
 import { GROUP_FILE_EVENTS, GroupRole } from "@domain/groups"
 import { UserRole } from "@domain/identity"
@@ -16,8 +15,11 @@ import { attachmentObjectKey } from "@domain/attachments"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { ImportStatus } from "@domain/imports"
+import { seedBlogComments } from "./blog-comments.ts"
+import { seedSearchCounts } from "./search-counts.ts"
 import { sampleFile } from "./sample-files.ts"
-import { createSignIn } from "../../api/services/sign-in.ts"
+import { writeFeedback } from "./feedback.ts"
+import { prove, signUp, SignUpRefusedError as SeedRefusedError } from "../sign-up.ts"
 import {
   fakeDemoData,
   type FakeGroup,
@@ -36,6 +38,7 @@ import {
   writeOperator,
   writePeople,
 } from "./history.ts"
+import { writeReferrals } from "./referrals.ts"
 import { seedSampleCatalog } from "@server/catalog/sample-catalog.ts"
 
 /** Who the audit rows of the seeded roles name. */
@@ -70,13 +73,11 @@ function oneUnknownPassword(pepper: string): PasswordHasher {
   return { ...real, hash: () => hashed ??= real.hash(randomBase64Url(24)) }
 }
 
-/** Raised when sign-up refuses an account the seed creates although no such account exists. */
-export class SeedRefusedError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = `SeedRefusedError`
-  }
-}
+/**
+ * Raised when sign-up refuses an account the seed creates although no such account exists, or
+ * when an administrator's promotion reaches an account other than the one just created.
+ */
+export { SeedRefusedError }
 
 /**
  * The address of the population's first fake person for `dataSeed`: once it has an account, the
@@ -137,9 +138,13 @@ export async function seedDemo(
     notes,
   )
   const subscriptions = await writeBilling(sql, data, groupIds, at)
+  await writeReferrals(sql, data, groupIds, subscriptions, admin?.id ?? null, at)
   if (options.subscribers) await writeNewsletter(sql, data, options.subscribers, at)
+  await writeFeedback(sql, userIds, admin?.id ?? null, at)
   // The shop's sample items, for a product that turns the catalog on (docs/catalog.md).
   await seedSampleCatalog(sql, at(0))
+  await seedBlogComments(sql, userIds, now)
+  await seedSearchCounts(sql)
   if (admin) {
     await writeOperator(sql, admin.id, admin.created, data, userIds, subscriptions, at, notes)
     await writeDevelopmentBackup(sql, at)
@@ -233,7 +238,8 @@ const DEV_ADMIN: SeedAdmin = { email: DEV_ADMIN_EMAIL, firstName: `Emma`, lastNa
  * Answers its user id. The public demo's reset calls it right after the wipe, for each of its
  * administrators. An account that holds the address already is refused, never promoted.
  *
- * @throws {SeedRefusedError} When the address has an account already.
+ * @throws {SeedRefusedError} When the address has an account already, or the promotion reaches
+ * another account or none.
  */
 export async function createAdmin(
   db: AppDbBase,
@@ -245,7 +251,10 @@ export async function createAdmin(
   const id = await signUp(db, pepper, admin.email, password)
   await setName(sql, id, admin.firstName, admin.lastName)
   await prove(db, admin.email)
-  await db.admin.setRoleByAddress(admin.email, UserRole.ADMIN, SEED_ACTOR)
+  const promoted = await db.admin.setRoleByAddress(admin.email, UserRole.ADMIN, SEED_ACTOR)
+  if (promoted?.id !== id) {
+    throw new SeedRefusedError(`the admin role for "${admin.email}" did not reach its new account`)
+  }
   return id
 }
 
@@ -288,7 +297,7 @@ async function seedImport(
  * Every row is written by the app's own repositories, then given its time, with its audit row.
  * With `backdateGroups`, the group, its creation or import log row and its import time move to its
  * creation time. A new account's sample groups keep the real time for all three: the starter-data
- * job puts the welcome note in the account's oldest group.
+ * job puts the welcome note in the oldest group the account owns.
  *
  * The content of the group `you` own is written by its made-up members, never by `you`: the
  * "Get started" checklist counts the notes and invitations a person made.
@@ -475,51 +484,6 @@ async function writeAuditAt(sql: postgres.Sql, when: Date, event: AuditEventInpu
     UPDATE audit_events SET created_at = ${when}
     WHERE id = (SELECT max(id) FROM audit_events WHERE group_id = ${event.groupId})
   `
-}
-
-/**
- * Signs `email` up through the API's own sign-up and signs the new session out at once. Sign-up
- * sets a cookie, so it runs inside a request; Hono would answer a throw with a 500, so the error is
- * kept and rethrown here.
- */
-export async function signUp(
-  db: AppDbBase,
-  pepper: string,
-  email: string,
-  password: string,
-  hasher?: PasswordHasher,
-): Promise<number> {
-  const signIn = createSignIn({
-    db,
-    pepper,
-    hasher,
-    // The session cookie never leaves this process, so any secret signs it.
-    cookieSecret: crypto.randomUUID() + crypto.randomUUID(),
-    secureCookie: false,
-    sessionMinutes: 1,
-    totpIssuer: `seed`,
-  })
-  let userId: number | null = null
-  let failure: unknown = null
-  const app = new Hono().post(`/`, async (c) => {
-    try {
-      userId = (await signIn.signUp(c, email, password))?.user.id ?? null
-    } catch (error) {
-      failure = error
-    }
-    return c.body(null, 204)
-  })
-  await app.request(`/`, { method: `POST` })
-  if (failure) throw failure
-  if (userId === null) throw new SeedRefusedError(`sign-up refused to create the user "${email}"`)
-  await db.sessionStore.signOutUser(userId, null)
-  return userId
-}
-
-/** Marks `email` proven, as a finished sign-up leaves it. Does nothing when it is proven. */
-export async function prove(db: Pick<AppDbBase, "authStore">, email: string): Promise<void> {
-  const key = await db.authStore.findKey(PASSWORD_METHOD, email)
-  if (key && key.provenAt === null) await db.authStore.proveKey(key.id, new Date())
 }
 
 async function setName(

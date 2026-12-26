@@ -6,10 +6,10 @@
  */
 import { Hono } from "hono"
 import { validate } from "@spy4x/validation"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import { accountDeleteSchema, UserMFAStatus } from "@domain/identity"
@@ -89,7 +89,7 @@ export function createAccountDeletionRoutes(
       emit(
         new UserSignedOutEvent({
           userId: authData.user.id,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ success: true, deleteAfter: result.deleteAfter.toISOString() })

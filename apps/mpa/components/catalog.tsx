@@ -7,6 +7,7 @@ import { badgeClasses } from "@spy4x/preact-ui/badge"
 import { LookGrid } from "@spy4x/preact-ui/look-grid"
 import { LookTile } from "@spy4x/preact-ui/look-tile"
 import { CATALOG_PATH, catalogText, categoryPath, itemPath, photoVariants } from "../catalog.ts"
+import { listSeparator } from "../languages.ts"
 import { useSite } from "../use-site.tsx"
 
 /**
@@ -23,9 +24,12 @@ const SWATCH = /^#[0-9a-f]{6}$/
 /**
  * A colour's dot. The colour is an SVG `fill`, not a `style` attribute, which the site's
  * `style-src 'self'` policy would block. Hidden from screen readers: the colour's name says it.
- * Nothing for a value that is not `#rrggbb`.
+ * Nothing for a value that is not `#rrggbb`. A sold-out colour fades its fill only, so the outline
+ * keeps its contrast against a dark canvas.
  */
-export function Swatch({ color, class: className }: { color: string; class: string }) {
+export function Swatch(
+  { color, class: className, soldOut }: { color: string; class: string; soldOut?: boolean },
+) {
   if (!SWATCH.test(color)) return null
   return (
     <span
@@ -33,7 +37,7 @@ export function Swatch({ color, class: className }: { color: string; class: stri
       class={`block shrink-0 overflow-hidden rounded-full border border-strong ${className}`}
     >
       <svg viewBox="0 0 1 1" class="block size-full">
-        <rect width="1" height="1" fill={color} />
+        <rect width="1" height="1" fill={color} fill-opacity={soldOut ? `0.4` : undefined} />
       </svg>
     </span>
   )
@@ -41,7 +45,9 @@ export function Swatch({ color, class: className }: { color: string; class: stri
 
 /**
  * A price in the catalog's currency, as the page's language writes it: `$19.99`, `250.000 ₫`.
- * English is British English, like the rest of the site.
+ * English is British English, like the rest of the site. A right-to-left price (one `Intl` starts
+ * with a right-to-left mark, as Arabic's `8,000 US$`) ends with a left-to-right mark, so the
+ * browser keeps a closing symbol beside the Latin letters before it instead of drawing `$US`.
  */
 export function catalogPrice(
   price: number,
@@ -49,7 +55,8 @@ export function catalogPrice(
   language: string,
   options?: MoneyOptions,
 ): string {
-  return formatMoney(price, currency, language === `en` ? `en-GB` : language, options)
+  const text = formatMoney(price, currency, language === `en` ? `en-GB` : language, options)
+  return text.startsWith(`\u200f`) ? `${text}\u200e` : text
 }
 
 /**
@@ -140,8 +147,11 @@ export function CatalogGrid(
               <ul aria-label={t.t(`LookTile.colors`)} class="flex gap-1">
                 {item.colours.map((colour, at) => (
                   <li key={at}>
-                    <Swatch color={colour.swatch} class="size-3" />
-                    <span class="sr-only">{catalogText(colour.name, language, settings).text}</span>
+                    <Swatch color={colour.swatch} class="size-3" soldOut={colour.soldOut} />
+                    <span class="sr-only">
+                      {catalogText(colour.name, language, settings).text}
+                      {colour.soldOut && `${listSeparator(language)}${t.t(`LookTile.sizeSoldOut`)}`}
+                    </span>
                   </li>
                 ))}
               </ul>

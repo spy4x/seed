@@ -96,7 +96,20 @@ export default {
   "ApiTokenMail.writeUntil": 'It can read and change the group "{group}" and expires on {date}.',
   "ApiTokenMail.writeForever": 'It can read and change the group "{group}" and never expires.',
   "ApiTokenMail.notYou":
-    "If this wasn't you, revoke the token in your profile and change your password. Changing it revokes every API token.",
+    "If this wasn't you, revoke the token in your profile and change your password. Changing it revokes every API token and app.",
+  "AppApprovedMail.subject": "An app was approved to use your account",
+  "AppApprovedMail.approved": "{app} was approved for your account at {host} on {when}.",
+  "AppApprovedMail.read": 'It can read the group "{group}" until {date}.',
+  "AppApprovedMail.write": 'It can read and change the group "{group}" until {date}.',
+  "AppApprovedMail.data": "What it reads is sent to the company behind it.",
+  "AppApprovedMail.notYou":
+    "If this wasn't you, revoke its access in your profile and change your password. Changing it revokes every API token and app.",
+  "AppCredentialsMail.subject": "New app credentials on your {host} account",
+  "AppCredentialsMail.created":
+    'Credentials named "{name}" were created on {date}. An app can use them to ask for access to your account. Nothing can read your data until you approve it.',
+  "AppCredentialsMail.sendsBackTo": "It will send you back to {host}.",
+  "AppCredentialsMail.notYou":
+    "If this wasn't you, change your password and delete the credentials in your profile.",
   "BillingNoticeMail.paidPlan": "paid",
   "BillingNoticeMail.trialSubject": "Your {plan} trial ends on {date}",
   "BillingNoticeMail.trialWhat": 'The {plan} trial for "{group}" ends on <strong>{date}</strong>.',
@@ -119,6 +132,9 @@ export default {
     'The {plan} plan of "{group}" is a gift, free of charge, and it ends on <strong>{date}</strong>.',
   "GiftEndingMail.next":
     "Then the group goes back to its own plan: the free plan, unless you subscribe on the group's page.",
+  "FeedbackReplyMail.subject": "Reply to your feedback about {host}",
+  "FeedbackReplyMail.intro": "Here is our reply to the feedback you sent from {host}:",
+  "FeedbackReplyMail.yours": "You wrote:",
   "SubscriberConfirmMail.subject": "Confirm your subscription to {host}",
   "SubscriberConfirmMail.asked": "Someone signed this email up for news from {host}.",
   "SubscriberConfirmMail.within": "Confirm within three days to start getting it.",
@@ -131,6 +147,7 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Unsubscribe",
   "SubscriberIssue.reason": "You're getting this email because you subscribed at {host}.",
   "SubscriberIssue.readPost": "Read the post",
+  "SubscriberIssue.inShort": "In short",
   "WeeklyDigestMail.subject": "Your week in your groups",
   "WeeklyDigestMail.intro":
     "Here's what others did in your groups at {host} since your last digest.",

@@ -16,10 +16,14 @@ The SPA's two pages name no kind, so a product's kind reuses them:
 - `/imports/new?kind=notes` picks the file, refusing a wrong type or a file past the kind's size
   before the upload, and lists the person's recent imports of that kind in the selected group.
 - `/imports/:importId` follows the import through its steps. While it is ready, the person matches
-  columns to fields; every change checks all the rows again 400 ms later. Problems show on the
+  columns to fields; every change checks all the rows again 400 ms later. One check runs at a
+  time: a change while one runs waits for its answer, drops it and checks again with the latest
+  mapping. Problems show on the
   20 preview rows, and the refused rows further down are listed by line, counted as a spreadsheet
   counts them (the header is line 1). The save button names the count of rows a save writes. A
-  saved import offers the kind's list and an undo behind a confirmation.
+  ready import, and one that asks the person for something, offers "Cancel import" behind a
+  confirmation: it deletes the import with its file and returns to the kind's picker. A saved
+  import offers the kind's list and an undo behind a confirmation.
 
 A kind's `ImportKindView` may add two parts. The notes kind adds neither, yet its server review
 shows the "Check the rows" section below, with no choice fields:
@@ -38,15 +42,19 @@ shows the "Check the rows" section below, with no choice fields:
   first row it adds. Each row shows its line, its mapped values, and "Will be imported" or the
   review's reason. An overridable skip has an "Import anyway" checkbox that adds the row to
   `keep`. Each row the save writes gets `review.choice(field, { row, value, suggestion, onChange,
-  disabled, id, label })` per choice field, or the suggestion as text without one. The store sends
+  disabled, id, label })` per choice field, or the suggestion as text without one; a cell with
+  neither, a skipped row's choice cell and an empty value say "Empty". The column mapper offers no
+  choice field, since a choice is set per row here, not read from a column. The store sends
   only the choices that differ from the suggestion, with `keep`, and forgets both when another
   import opens. The save button counts the valid rows less the skipped ones plus the kept ones.
   Below `sm` each row is a card with its controls at full width. While the review shows, the
-  page takes `AppFrame`'s wide column, so every column fits.
+  page takes `AppFrame`'s wide column, and the table scrolls sideways when its columns still do not
+  fit. From `sm`, a column whose shown values are short and have no space, such as a date, stays
+  on one line, and a choice control is at most 12 rem wide.
 
 The notes menu's "Import notes…" and the palette's "Import notes" open the picker, for an editor
-or above with the notes on. The screens are `libs/ui/import-screen.tsx`, their words per kind are
-`libs/ui/import-kinds.ts`, and the state is `apps/spa/src/state/imports.ts`.
+or above with the notes on. The screens are `libs/ui/imports/import-screen.tsx`, their words per
+kind are `libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state/imports.ts`.
 
 The admin app's Imports module (`/imports`) lists every group's imports by status: the group, the
 kind, the uploader's id, the counts, how long the read and the save took, and why one failed. It
@@ -65,8 +73,11 @@ never shows the file, its name, its cells, or the options and choices a person g
 | `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
 
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
-preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly cleanup deletes every import not saved a day after its
-upload, with its file, one waiting in `NEEDS_INPUT` included. Saved and undone imports stay until their group or their uploader goes.
+preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly
+cleanup deletes every import not saved a day after its upload, with its file, one waiting in
+`NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
+with its file; no job waits on either status, so none is left behind. Saved and undone imports stay
+until their group or their uploader goes.
 
 ## The API
 
@@ -77,33 +88,46 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 | `POST /?kind=notes&name=notes.csv&options=…`, file   | 201 with the import. The body is the file, at most 5 MiB.      |
 | `GET /`                                              | The person's own imports in the group, newest first, up to 50. |
 | `GET /:importId`                                     | One import, with its preview.                                  |
-| `POST /:importId/check`, `{ mapping }`               | Every refused row (up to 100, 10 errors each). Saves nothing.  |
-| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import. The commit job saves it.              |
+| `POST /:importId/check`, `{ mapping }`               | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs. |
+| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
 | `POST /:importId/options`, `{ options }`             | 202 with the import, reading again. Only from `NEEDS_INPUT`.   |
 | `POST /:importId/undo`                               | The import, undone, in the same request.                       |
+| `DELETE /:importId`                                  | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file. |
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
 kind lacks, a column past the file and an unmapped required field are refused with 400 before
-anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a review also
-answers `reviews`: see "Options, review and choices" below.
+anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a
+review also answers `reviews`: see "Options, review and choices" below.
+
+A check and a save of a read import read the stored file and hold all its rows in memory, so the
+API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one check and one
+save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads per API process. A
+request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`, before the
+file is read. A check and a save of the same import may run together.
+
+A group may hold at most `IMPORT_PENDING_MAX` (5) imports that still keep their file, and
+`IMPORT_PENDING_BYTES_MAX` (20 MiB) of those files. An upload past either is refused with 409
+`UPLOADS_PENDING` before its file is stored; saving, failing or cancelling an import frees its room.
 
 Every step records a change on the group's change log (`import.created`, `import.read`,
 `import.needs-input`, `import.rereading`, `import.failed`, `import.committing`,
-`import.committed`, `import.undone`). Each member's socket
+`import.committed`, `import.undone`, `import.cancelled`). Each member's socket
 gets the hint; the import's screen then reads the import again with `GET /:importId`. Imports are
 not part of the changes pull, because it would show them to every member.
 
 Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the apps already have
 words for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown
 kind), `IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413),
-`VERSION_CONFLICT` (409, a step the import's status does not allow) and `ROLE_INSUFFICIENT` (403).
-The message names the exact problem.
+`VERSION_CONFLICT` (409, a step the import's status does not allow), `UPLOADS_PENDING` (409, the
+group's cap on waiting imports) and `ROLE_INSUFFICIENT` (403).
+The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap above). The
+message names the exact problem.
 
 ## Who may do what
 
 - **Upload, check, save and undo**: a member whose role may create the kind's records. For notes,
-  an editor or above. Answering what a read asked for (`/options`) follows the same rule as a save:
-  the uploader, or an admin whose role may create the kind's records.
+  an editor or above. Answering what a read asked for (`/options`) and cancelling follow the same
+  rule as a save: the uploader, or an admin whose role may create the kind's records.
 - **See an import**: the person who started it, and the group's admins and owner. Anyone else, a
   member of another group included, gets the API's usual not-found answer.
 - Every write checks the role again inside its own transaction, on the locked group. The commit
@@ -179,9 +203,9 @@ A read that cannot go on without the person answers `needsInput(reason, payload)
 `Result`. `reason` is a short code (`^[a-z][a-z0-9_-]{0,63}$`, such as `pick-account`) and
 `payload` any JSON of at most 16 KiB, such as the accounts to choose from. The import moves to
 `NEEDS_INPUT` with `input: { reason, payload }` and keeps its file; a bad code or a payload past
-the cap is a fault in the kind and throws, so the job tries again. Only the person's own screen and
-the admin list show it: the screen draws the kind's form for the reason, the admin list only the
-code, never the payload.
+the cap is a fault in the kind: the import fails at once with `This file could not be read.` Only
+the person's own screen and the admin list show it: the screen draws the kind's form for the
+reason, the admin list only the code, never the payload.
 
 The person answers with `POST /:importId/options`, `{ options }`: the same object and limits as an
 upload's `options`, read again by the kind's `readOptions` in the request's transaction. The import
@@ -225,11 +249,11 @@ aggregate's table. Its rows go when the import goes; the records stay.
 2. List it in `importKinds` (`libs/server/imports/registry.ts`).
 3. Put its `id`, `accept`, `maxBytes` and `maxRows` in `libs/domain` (`ImportKindLimits`, as
    `NOTE_IMPORT_KIND`), so the server kind and the SPA's picker read the same limits.
-4. Add its case to `importKindView` (`libs/ui/import-kinds.ts`), with its words as catalog keys,
-   `href` (where "Go to" leads) and `removed`: the address that lists the records an undo removed,
-   and an optional `show` step before going there (the notes turn on their deleted notes).
-   Optionally add `options` and `review` ("The screens" above), and `input` for a read that asks
-   the person.
+4. Add its case to `importKindView` (`libs/ui/imports/import-kinds.ts`), with its words as catalog
+   keys, `href` (where "Go to" leads) and `removed`: the address that lists the records an undo
+   removed, and an optional `show` step before going there (the notes turn on their deleted notes).
+   Optionally add `options` and `review` ("The screens" above), and `input` for a read that asks the
+   person.
 5. A kind whose options or choices list the app's data (accounts, categories) reads it from
    `importKindView`'s second argument, `ImportKindApp`: add the kind's optional field to that
    interface, and fill it in `useImportKindApp` (`apps/spa/src/views/import-kind-app.ts`), which
@@ -239,7 +263,8 @@ aggregate's table. Its rows go when the import goes; the records stay.
 6. Link to `IMPORT_PATHS.new(id)` where its records are listed, with the options that place knows,
    such as `IMPORT_PATHS.new(id, { accountId })` on an account's page.
 7. Test its `read` with an awkward file (another encoding, a file past its limits, formula and
-   HTML cells, which stay text), and its view's `removed` and options in `libs/ui/imports.test.tsx`.
+   HTML cells, which stay text), and its view's `removed` and options in
+   `libs/ui/imports/imports.test.tsx`.
 
 ## The notes kind
 

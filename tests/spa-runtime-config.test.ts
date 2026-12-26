@@ -88,6 +88,12 @@ Deno.test("a variable outside the allow list never reaches config.json", async (
   expect(config).toEqual({ env: "prod", errorReportDsn: "https://k@tracker.example/1" })
 })
 
+Deno.test("SPA_OFFLINE_WINDOW reaches config.json as offlineWindow", async () => {
+  const config = await runScript({ SPA_ENV: "prod", SPA_OFFLINE_WINDOW: "500" })
+
+  expect(config).toEqual({ env: "prod", offlineWindow: "500" })
+})
+
 Deno.test("two environments give one image two different config files", async () => {
   const prod = await runScript({ SPA_ENV: "prod", SPA_ERROR_REPORT_DSN: "https://k@a.example/1" })
   const stag = await runScript({ SPA_ENV: "stag" })
@@ -170,10 +176,30 @@ async function runCspScript(
   }
 }
 
-Deno.test("without a tracker the policy's variable is empty", async () => {
+/** The line the script writes for the bot check while it is off. */
+const BOT_CHECK_OFF = `set $csp_bot_check "";\n`
+
+/** The line the script writes for the app's Umami events while they are off. */
+const UMAMI_OFF = `set $csp_umami "";\n`
+
+Deno.test("without a tracker or a bot check the policy's variables are empty", async () => {
   const result = await runCspScript({})
 
-  expect(result.conf).toBe(`set $csp_error_tracker "";\n`)
+  expect(result.conf).toBe(`set $csp_error_tracker "";\n${BOT_CHECK_OFF}${UMAMI_OFF}`)
+})
+
+Deno.test("a Turnstile site key lets the policy load and frame Cloudflare's widget", async () => {
+  const result = await runCspScript({ SPA_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" })
+
+  expect(result.conf).toBe(
+    `set $csp_error_tracker "";\nset $csp_bot_check "https://challenges.cloudflare.com";\n${UMAMI_OFF}`,
+  )
+})
+
+Deno.test("a blank Turnstile site key leaves the bot check off, as the app reads it", async () => {
+  const result = await runCspScript({ SPA_TURNSTILE_SITE_KEY: "  " })
+
+  expect(result.conf).toBe(`set $csp_error_tracker "";\n${BOT_CHECK_OFF}${UMAMI_OFF}`)
 })
 
 for (
@@ -186,7 +212,7 @@ for (
   Deno.test(`the tracker ${dsn} is allowed as the origin ${origin}, without its key or path`, async () => {
     const result = await runCspScript({ SPA_ERROR_REPORT_DSN: dsn })
 
-    expect(result.conf).toBe(`set $csp_error_tracker "${origin}";\n`)
+    expect(result.conf).toBe(`set $csp_error_tracker "${origin}";\n${BOT_CHECK_OFF}${UMAMI_OFF}`)
   })
 }
 
@@ -211,3 +237,68 @@ for (
     expect(result.stderr).not.toContain("k@")
   })
 }
+
+const UMAMI_ID = "0199f1a2-0000-7000-8000-00000000e2e0"
+
+for (
+  const [value, origin] of [
+    ["https://stats.example.com", "https://stats.example.com"],
+    ["https://stats.example.com/", "https://stats.example.com"],
+    ["http://umami.test:3000", "http://umami.test:3000"],
+    ["https://stats.example.com/umami/", "https://stats.example.com"],
+    ["http://umami.test:3000/a/b", "http://umami.test:3000"],
+  ]
+) {
+  Deno.test(`the Umami address ${value} with a website id is allowed as ${origin}`, async () => {
+    const result = await runCspScript({ SPA_UMAMI_ORIGIN: value, SPA_UMAMI_WEBSITE_ID: UMAMI_ID })
+
+    expect(result.conf).toBe(
+      `set $csp_error_tracker "";\n${BOT_CHECK_OFF}set $csp_umami "${origin}";\n`,
+    )
+  })
+}
+
+Deno.test("an Umami address without a website id leaves the policy closed to it", async () => {
+  const result = await runCspScript({ SPA_UMAMI_ORIGIN: "https://stats.example.com" })
+
+  expect(result.conf).toBe(`set $csp_error_tracker "";\n${BOT_CHECK_OFF}${UMAMI_OFF}`)
+})
+
+Deno.test("a website id without an Umami address leaves the policy closed to it", async () => {
+  const result = await runCspScript({ SPA_UMAMI_WEBSITE_ID: UMAMI_ID })
+
+  expect(result.conf).toBe(`set $csp_error_tracker "";\n${BOT_CHECK_OFF}${UMAMI_OFF}`)
+})
+
+for (
+  const [label, value] of [
+    ["a quote that would end the nginx string", `https://a.example"; add_header x-evil "1`],
+    ["a dollar sign that would name an nginx variable", "https://$host"],
+    ["a second line", "https://a.example\nhttps://evil.example"],
+    ["a space that would add a second source", "https://a.example https://evil.example"],
+    ["a wildcard host", "https://*.example"],
+    ["a scheme other than http or https", "ftp://a.example"],
+    ["a credential", "https://secret-user@a.example"],
+    ["no host", "https://"],
+  ]
+) {
+  Deno.test(`an Umami address with ${label} stops the script and names the variable, not the value`, async () => {
+    const result = await runCspScript({ SPA_UMAMI_ORIGIN: value, SPA_UMAMI_WEBSITE_ID: UMAMI_ID })
+
+    expect(result.code).not.toBe(0)
+    expect(result.conf).toBeUndefined()
+    expect(result.stderr).toContain("SPA_UMAMI_ORIGIN")
+    expect(result.stderr).not.toContain("secret")
+    expect(result.stderr).not.toContain("evil")
+  })
+}
+
+Deno.test("the SPA's connect-src names the variable the script writes for Umami", async () => {
+  const config = await Deno.readTextFile(
+    fromFileUrl(new URL("../apps/spa/vite.config.ts", import.meta.url)),
+  )
+
+  expect(config).toContain(`const UMAMI_VARIABLE = "$csp_umami"`)
+  expect(config).toMatch(/connectSrc: \[[^\]]*\bUMAMI_VARIABLE\b[^\]]*\]/)
+  expect(config).toMatch(/allowedVariables: \[[^\]]*\bUMAMI_VARIABLE\b[^\]]*\]/)
+})

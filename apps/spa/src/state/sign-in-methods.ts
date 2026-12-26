@@ -14,8 +14,8 @@ import type {
   SignInMethod,
   SignInMethodsResponse,
 } from "@domain/identity"
-import type { Message } from "@ui/message.ts"
-import type { PasskeyAddStatus } from "@ui/sign-in-methods.tsx"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
+import type { PasskeyAddStatus } from "@ui/auth/sign-in-methods.tsx"
 import { apiFetch } from "./api.ts"
 import { signInWithPasskey } from "./auth.ts"
 
@@ -25,7 +25,16 @@ export const PASSKEY_NOT_SAVED: Message = { key: `SignInMethods.passkeyNotSaved`
 export const PASSKEY_ON_THIS_DEVICE: Message = { key: `SignInMethods.passkeyOnDevice` }
 
 /** An answer that worked, with what it carried, or one that did not, with the server's reason. */
-type Answer<T> = ({ ok: true } & T) | { ok: false; error: string }
+type Answer<T> = ({ ok: true } & T) | { ok: false; error: string; refusal?: ErrorAnswer }
+
+function failureMessageOf(
+  answer: { error?: string; refusal?: ErrorAnswer },
+  fallback?: Message,
+): Message {
+  if (answer.refusal) return { error: answer.refusal }
+  if (answer.error) return { text: answer.error }
+  return fallback ?? ``
+}
 
 /** The providers a person can sign in with; none when the read fails, so no dead button shows. */
 export async function listProviders(): Promise<OAuthProviderId[]> {
@@ -81,7 +90,7 @@ type PasskeyCreationOptions = Parameters<typeof createPasskey>[0]
 export const signInMethodsHttp: SignInMethodsHttp = {
   async list() {
     const result = await apiFetch<SignInMethodsResponse>("/api/auth/methods")
-    if (!result.ok) return { ok: false, error: result.error.message }
+    if (!result.ok) return { ok: false, error: result.error.message, refusal: result.error }
     return {
       ok: true,
       methods: result.data.methods,
@@ -95,7 +104,7 @@ export const signInMethodsHttp: SignInMethodsHttp = {
       method: "POST",
       body: JSON.stringify(password === undefined ? {} : { password }),
     })
-    if (!result.ok) return { ok: false, error: result.error.message }
+    if (!result.ok) return { ok: false, error: result.error.message, refusal: result.error }
     return { ok: true, url: result.data.url }
   },
   async unlink(methodId, password) {
@@ -103,7 +112,7 @@ export const signInMethodsHttp: SignInMethodsHttp = {
       method: "DELETE",
       body: JSON.stringify(password === undefined ? {} : { password }),
     })
-    if (!result.ok) return { ok: false, error: result.error.message }
+    if (!result.ok) return { ok: false, error: result.error.message, refusal: result.error }
     return { ok: true, signedOut: result.data.signedOut === true }
   },
   async passkeyOptions(password) {
@@ -111,7 +120,7 @@ export const signInMethodsHttp: SignInMethodsHttp = {
       method: "POST",
       body: JSON.stringify(password === undefined ? {} : { password }),
     })
-    if (!result.ok) return { ok: false, error: result.error.message }
+    if (!result.ok) return { ok: false, error: result.error.message, refusal: result.error }
     return { ok: true, options: result.data }
   },
   async addPasskey(credential) {
@@ -119,7 +128,7 @@ export const signInMethodsHttp: SignInMethodsHttp = {
       method: "POST",
       body: JSON.stringify(credential),
     })
-    if (!result.ok) return { ok: false, error: result.error.message }
+    if (!result.ok) return { ok: false, error: result.error.message, refusal: result.error }
     return { ok: true, keyId: result.data.keyId, name: result.data.name }
   },
   async renamePasskey(methodId, name) {
@@ -127,7 +136,7 @@ export const signInMethodsHttp: SignInMethodsHttp = {
       method: "PATCH",
       body: JSON.stringify({ name }),
     })
-    if (!result.ok) return { ok: false, error: result.error.message }
+    if (!result.ok) return { ok: false, error: result.error.message, refusal: result.error }
     return { ok: true, name: result.data.name }
   },
 }
@@ -138,6 +147,10 @@ export type UnlinkResult = "unlinked" | "signed-out" | "failed"
 /**
  * The account's sign-in methods, for the profile page: the list, linking a provider and unlinking
  * one. `leave` sends the browser to the provider; a test passes its own.
+ *
+ * `page` is where the browser says the page came back from its back-forward cache (`pageshow`,
+ * `persisted`): the person pressed Back on the provider's page, so the buttons are freed again.
+ * `dispose` stops listening; a view calls it when it unmounts.
  */
 export function createSignInMethodsStore(
   http: SignInMethodsHttp = signInMethodsHttp,
@@ -145,8 +158,11 @@ export function createSignInMethodsStore(
   passkeys: {
     browser?: PasskeyBrowser
     /** Signs in again with one of the person's passkeys; `auth.ts` by default. */
-    confirm?: () => Promise<{ ok: boolean; error?: string; cancelled?: boolean }>
+    confirm?: () => Promise<
+      { ok: boolean; error?: string; refusal?: ErrorAnswer; cancelled?: boolean }
+    >
   } = {},
+  page: EventTarget = globalThis,
 ) {
   /** `null` until the first read answers. */
   const methods = signal<readonly SignInMethod[] | null>(null)
@@ -168,6 +184,10 @@ export function createSignInMethodsStore(
   /** A read of the list is in flight. */
   const loading = signal(false)
   const pending = signal(false)
+  const restored = (event: Event) => {
+    if ((event as PageTransitionEvent).persisted) pending.value = false
+  }
+  page.addEventListener(`pageshow`, restored)
   /** The last passkey add: waiting for the device, cancelled there, or added. */
   const passkeyStatus = signal<PasskeyAddStatus | null>(null)
 
@@ -211,10 +231,10 @@ export function createSignInMethodsStore(
       const list = await attempt(http.list)
       if (list.ok) providerProofUntil.value = list.providerProofUntil
       pending.value = false
-      error.value = answer.error
+      error.value = failureMessageOf(answer)
       return
     }
-    // Still pending: the page is about to be left.
+    // Still pending: the page is about to be left. A back-forward restore frees it.
     leave(answer.url)
   }
 
@@ -232,7 +252,7 @@ export function createSignInMethodsStore(
       const list = await attempt(http.list)
       if (list.ok) providerProofUntil.value = list.providerProofUntil
       pending.value = false
-      error.value = answer.error
+      error.value = failureMessageOf(answer)
       return "failed"
     }
     pending.value = false
@@ -259,7 +279,7 @@ export function createSignInMethodsStore(
       error.value = message
     }
     const options = await attempt(() => http.passkeyOptions(password))
-    if (!options.ok) return await failed(options.error)
+    if (!options.ok) return await failed(failureMessageOf(options))
     passkeyStatus.value = { kind: "waiting" }
     let credential: PasskeyJSON | null
     try {
@@ -278,7 +298,7 @@ export function createSignInMethodsStore(
       return
     }
     const added = await attempt(() => http.addPasskey(credential))
-    if (!added.ok) return await failed(added.error || PASSKEY_NOT_SAVED)
+    if (!added.ok) return await failed(failureMessageOf(added, PASSKEY_NOT_SAVED))
     await load()
     pending.value = false
     passkeyStatus.value = { kind: "added", keyId: added.keyId, name: added.name }
@@ -316,7 +336,7 @@ export function createSignInMethodsStore(
     }
     pending.value = false
     if (!answer.ok) {
-      if (!answer.cancelled) error.value = answer.error ?? ""
+      if (!answer.cancelled) error.value = failureMessageOf(answer)
       return
     }
     await load()
@@ -338,6 +358,7 @@ export function createSignInMethodsStore(
     addPasskey,
     renamePasskey,
     confirmWithPasskey,
+    dispose: () => page.removeEventListener(`pageshow`, restored),
   }
 }
 

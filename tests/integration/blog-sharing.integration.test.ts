@@ -23,20 +23,45 @@ import {
   DevtoCrosspostError,
 } from "@server/blog/blog-crosspost-job.ts"
 import { applyMigrations, migrationNames } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Sharing channels against a real Postgres: the migration that turns Dev.to cross-posts into
  * shares, the Dev.to job's share row, the channel writes and the gap counts. Needs `DB_HOST`,
- * `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing
+ * `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing
  * rather than skipping.
  */
 
 const SHARING_MIGRATION = `2026_12_15_0002_blog_sharing_channels.sql`
 const AUTO_POST_MIGRATION = `2026_12_16_0002_blog_auto_post.sql`
+const YOUTUBE_MIGRATION = `2027_01_28_0005_blog_youtube_channel.sql`
 
-async function withSchema(
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
+async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
+  const database = `sharing_test_${uuidV7().replaceAll(`-`, ``)}`
+  const sql = postgres({
+    ...settings,
+    max: 5,
+    transform: postgres.camel,
+    database,
+    onnotice: () => {},
+  })
+  try {
+    await createTestDatabase(admin, database)
+    await body(sql)
+  } finally {
+    await sql.end({ timeout: 5 })
+    await dropTestDatabase(admin, database)
+    await admin.end({ timeout: 5 })
+  }
+}
+
+/** Runs `body` against a fresh schema with only `migrations` applied, and drops the schema after. */
+async function withMigrations(
   body: (sql: postgres.Sql) => Promise<void>,
-  migrations: readonly string[] = migrationNames(),
+  migrations: readonly string[],
 ): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
@@ -139,7 +164,7 @@ Deno.test(`sharing: the migration turns Dev.to cross-posts into one channel and 
   const names = migrationNames()
   const at = names.indexOf(SHARING_MIGRATION)
   expect(at).toBeGreaterThan(0)
-  await withSchema(async (sql) => {
+  await withMigrations(async (sql) => {
     for (const [slug, url] of [[`crossed`, `https://dev.to/a/1`], [`plain`, null]] as const) {
       await sql`
         INSERT INTO blog_posts (
@@ -173,7 +198,7 @@ Deno.test(`sharing: the auto-post migration turns on only Dev.to channels, and a
   const names = migrationNames()
   const at = names.indexOf(AUTO_POST_MIGRATION)
   expect(at).toBeGreaterThan(0)
-  await withSchema(async (sql) => {
+  await withMigrations(async (sql) => {
     for (const kind of [`devto`, `telegram`]) {
       await sql`
         INSERT INTO blog_channels (id, name, kind, address, utm_source, languages)
@@ -324,6 +349,52 @@ Deno.test(`sharing: channel writes check names, source tags and versions, and a 
       `blog.channel_deleted`,
     ])
   })
+})
+
+Deno.test(`sharing: the database takes a YouTube channel, whose row is marked posted by hand, and still refuses an unknown kind`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const id = uuidV7()
+    const address = `https://www.youtube.com/@seed`
+    await sharing.createChannel(id, channel(`video`, { kind: `youtube`, address }), maya)
+    const postId = await livePost(sql, maya, post(`filmed`))
+    const url = `https://youtu.be/abc`
+    await sharing.setShares(postId, [id], {
+      status: `posted`,
+      url,
+      skipReason: null,
+      sharedAt: null,
+      restore: null,
+    }, maya)
+    expect(await shareOf(sql, postId))
+      .toEqual([{ status: `posted`, url, automatic: false, error: null }])
+
+    await expect(sql`UPDATE blog_channels SET kind = 'myspace' WHERE id = ${id}`)
+      .rejects.toThrow(`blog_channels_kind_check`)
+  })
+})
+
+Deno.test(`sharing: the YouTube migration keeps the channels there, adds the kind, and can run again`, async () => {
+  const names = migrationNames()
+  const at = names.indexOf(YOUTUBE_MIGRATION)
+  expect(at).toBeGreaterThan(0)
+  await withMigrations(async (sql) => {
+    const add = (kind: string) =>
+      sql`
+        INSERT INTO blog_channels (id, name, kind, address, utm_source, languages)
+        VALUES (${uuidV7()}, ${kind}, ${kind}, 'https://example.com', ${kind}, '{en}')
+      `
+    await add(`linkedin`)
+    await expect(add(`youtube`)).rejects.toThrow(`blog_channels_kind_check`)
+    await applyMigrations(sql, [YOUTUBE_MIGRATION])
+    await add(`youtube`)
+    await applyMigrations(sql, [YOUTUBE_MIGRATION])
+    await add(`other`)
+    await expect(add(`myspace`)).rejects.toThrow(`blog_channels_kind_check`)
+    expect(await sql`SELECT kind FROM blog_channels ORDER BY kind`)
+      .toEqual([{ kind: `linkedin` }, { kind: `other` }, { kind: `youtube` }])
+  }, names.slice(0, at))
 })
 
 Deno.test(`sharing: the gaps count old posts, cover translations, respect start dates and drop archived channels`, async () => {

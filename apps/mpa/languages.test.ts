@@ -6,9 +6,12 @@ import Layout from "./routes/_layout.tsx"
 import Pricing, { handler as pricing } from "./routes/[[lang]]/pricing.tsx"
 import Terms from "./routes/[[lang]]/terms.tsx"
 import { languageMiddleware, pageMiddleware } from "./middleware.ts"
-import { localePath, pathLanguage, segmentLanguage, SITE_LANGUAGES } from "./languages.ts"
+import { listSeparator, localePath, pathLanguage, segmentLanguage } from "./languages.ts"
+import { LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
+import { hirePrice } from "./hire.ts"
+import { catalogPrice } from "./components/catalog.tsx"
 
 const config: MpaConfig = {
   apiUrl: "http://api:8000",
@@ -61,6 +64,13 @@ describe("the language segment of an address (#276)", () => {
     expect(segmentLanguage(undefined)).toEqual({ kind: `serve`, language: `en` })
     for (const language of SITE_LANGUAGES.filter((language) => language !== `en`)) {
       expect(segmentLanguage(language)).toEqual({ kind: `serve`, language })
+    }
+  })
+
+  it("answers 200 for each language the website serves and 404 for every other one (#2757)", async () => {
+    for (const language of LANGUAGES) {
+      const { status } = await get(routed, localePath(language, `/pricing`))
+      expect([language, status]).toEqual([language, SITE_LANGUAGES.includes(language) ? 200 : 404])
     }
   })
 
@@ -229,10 +239,27 @@ describe("a page's head in each language", () => {
     expect(german).toContain(`8.000\u00a0$`)
     expect(german).toContain(`150\u00a0$`)
     expect(german).not.toContain(`$8,000`)
-    expect(arabic).toContain(`8,000\u00a0US$`)
+    // A left-to-right mark after "US$" keeps the dollar sign beside "US" in a right-to-left line;
+    // without it the browser draws "$US 8,000".
+    expect(arabic).toContain(`\u200f8,000\u00a0US$\u200e`)
+    expect(arabic).not.toMatch(/US\$(?!\u200e)/)
     // The free card writes its zero the same way as the prices beside it.
     expect(german).toContain(`>0\u00a0$</span>`)
-    expect(arabic).toContain(`>\u200f0\u00a0US$</span>`)
+    expect(arabic).toContain(`>\u200f0\u00a0US$\u200e</span>`)
+  })
+
+  it("ends only a right-to-left price with a left-to-right mark", () => {
+    expect(hirePrice(800_000, `de`)).toBe(`8.000\u00a0$`)
+    expect(hirePrice(800_000, `en`)).toBe(`US$8,000`)
+    expect(catalogPrice(8000, `EUR`, `ar`, { decimals: 0 })).toBe(`\u200f8,000\u00a0\u20ac\u200e`)
+  })
+
+  it("joins two phrases with the language's own comma", () => {
+    expect(listSeparator(`ar`)).toBe(`، `)
+    expect(listSeparator(`ja`)).toBe(`、`)
+    expect(listSeparator(`zh-CN`)).toBe(`，`)
+    expect(listSeparator(`en`)).toBe(`, `)
+    expect(listSeparator(`de`)).toBe(`, `)
   })
 
   it("keeps a legal page English at a translated address, says so, and names no alternates", async () => {

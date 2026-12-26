@@ -7,10 +7,10 @@ import {
   adminSubscriberFilterQuery,
   parseAdminSubscriberFilter,
 } from "@domain/subscribers"
-import { AdminNewsletterScreen, type AdminNewsletterTab } from "@ui/admin-newsletter-screen.tsx"
-import { type AdminPageCommand, adminPageCommand } from "@ui/admin-palette-commands.ts"
+import { AdminNewsletterScreen, type AdminNewsletterTab } from "@ui/admin/newsletter-screen.tsx"
+import { type AdminPageCommand, adminPageCommand } from "@ui/admin/palette-commands.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "@ui/i18n.ts"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import { usePageCommands } from "../../page-commands.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createNewsletterState, type NewsletterState } from "./state.ts"
@@ -23,7 +23,7 @@ const states = new WeakMap<AdminContext, NewsletterState>()
 function newsletterState(context: AdminContext): NewsletterState {
   let state = states.get(context)
   if (!state) {
-    state = createNewsletterState(context.request, context.toasts)
+    state = createNewsletterState(context.request, context.toasts, context.signedOut)
     states.set(context, state)
   }
   return state

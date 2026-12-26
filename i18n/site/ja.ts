@@ -22,10 +22,8 @@ export default {
   "SiteFooter.source": "GitHubのソースコード",
   "SiteFooter.issue": "問題を報告",
   "SiteFooter.quickStart": "クイックスタート",
-  "SiteFooter.apiDocs": "APIドキュメント",
   "SiteFooter.docs": "ドキュメント",
   "SiteFooter.changelog": "変更履歴",
-  "SiteFooter.status": "現在の対応状況",
   "SiteFooter.company": "運営",
   "SiteFooter.hire": "創業者の方へ",
   "SiteFooter.about": "Antonについて",
@@ -58,6 +56,7 @@ export default {
   "ErrorPage.report":
     "このサイト内のリンクからここに来た場合は、<issues>GitHubで教えてください</issues>。",
   "ErrorPage.retry": "もう一度試す",
+  "ErrorPage.suggestions": "お探しのページはこちらかもしれません",
   "SubscribeFailure.subscribe": "リンクを送信できませんでした",
   "SubscribeFailure.confirm":
     "購読を確認できませんでした。少し時間をおいて、もう一度お試しください。",
@@ -72,6 +71,11 @@ export default {
   "SubscribeForm.email": "メールアドレス",
   "SubscribeForm.sending": "送信中…",
   "SubscribeForm.submit": "購読する",
+  "SubscribeForm.botCheckHandoff":
+    "あと一歩です。下の確認が完了すると、このページが自動的に登録を送信します。何も起こらない場合は「購読する」を押してください。",
+  "SubscribeForm.botCheckRefused": "人間であることを確認してから、もう一度お試しください。",
+  "SubscribeForm.botCheckNoScript":
+    "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
   "SubscriptionConfirm.askAgain": "新しいリンクをリクエスト",
   "SubscriptionConfirm.doneTitle": "購読が完了しました",
   "SubscriptionConfirm.doneText":
@@ -144,7 +148,7 @@ export default {
     "Seedの構成：WebアプリとWebサイトがAPIを呼び出し、APIはすべての変更とそのイベントをPostgresに書き込み、ワーカーがそのイベントからメールとプッシュ通知を送ります。すべてが1台のサーバーで動きます。",
   "Home.title": "Seed：Web標準で作られた無料のSaaSスターター",
   "Home.description":
-    "Seedは無料でMITライセンスのSaaSスターターです。新規登録、グループ、決済、管理画面、オフラインでも使えるアプリがそろっています。PursekinとRingmasterもSeedで作られています。",
+    "Seedは無料でMITライセンスのSaaSスターターです。新規登録、グループ、決済、管理画面、オフラインでも使えるアプリがそろっています。PursekinとIssuemillもSeedで作られています。",
   "HomeStatus.signIn":
     "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリによる2段階認証",
   "HomeStatus.guests":
@@ -152,12 +156,13 @@ export default {
   "HomeStatus.groups": "メンバー、ロール、招待、オーナー権限の譲渡に対応したグループ",
   "HomeStatus.export":
     "グループのファイルへのエクスポート、新しいグループとしてのインポート、CSVからのメモのインポート",
-  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの容量内）",
+  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの保存容量の上限まで）",
   "HomeStatus.billing": "Stripeによるメンバー単位の課金と無料トライアル",
   "HomeStatus.account":
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
-  "HomeStatus.tokens": "個人用APIトークン",
+  "HomeStatus.tokens": "個人用APIトークンと、ClaudeやGeminiなどのAIアシスタントの接続",
   "HomeStatus.realtime": "リアルタイム更新、オフラインアプリ、Webプッシュ",
+  "HomeStatus.digest": "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフ",
   "HomeStatus.telegram": "Telegramボット：チャットへの通知と、1ファイルで書ける独自コマンド",
   "HomeStatus.admin": "管理画面",
   "HomeStatus.website": "アウトボックスワーカー、ニュースレター、このWebサイト",
@@ -181,15 +186,15 @@ export default {
     "はい。MITライセンスで認められていますし、私自身もそうして使っています。クライアント側で別途ライセンスを用意する必要はありません。",
   "HomeFaq.productionQuestion": "本番環境で使えますか？",
   "HomeFaq.productionAnswer":
-    "はい。私自身の2つのプロダクト、PursekinとRingmasterをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
+    "はい。私自身の2つのプロダクト、PursekinとIssuemillをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
   "HomeFaq.buildQuestion": "開発者ではありません。代わりに作ってもらえますか？",
   "HomeFaq.buildAnswer":
-    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>",
+    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>。",
   "HomeHero.title": "最初の機能を作る前に必要なものは、すべてそろっています",
   "HomeHero.lead":
     "Seedは、実際のプロダクトが動いている無料のSaaSスターターです。新規登録、決済、グループ、管理画面はもう動くので、作るのはあなたのプロダクトならではの部分だけです。",
   "HomeHero.founders":
-    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>",
+    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>。",
   "HomeHero.stack": "MITライセンス・Deno、Node、Bunに対応・Docker Composeでサーバー1台",
   "HomeHero.github": "GitHubで見る",
   "HomeHero.demoTitle": "1分でわかるSeed：git cloneから管理画面まで",
@@ -197,8 +202,6 @@ export default {
     "字幕と音楽付きの1分デモ：クローンして起動し、メモを書き、管理画面を開きます。",
   "HomeHero.aiPrompt":
     "https://github.com/spy4x/seedから新しいプロダクト「Acme」を作成して、ローカルで動かして",
-  "HomeFeatures.billingAlt":
-    "デモアプリのサンプルグループのプラン（デモ用の価格例）。更新日の入ったProプランで、月額€36.00、オーナーを含む4人のメンバー×各€9.00。",
   "HomeFeatures.eyebrow": "含まれるもの",
   "HomeFeatures.title": "すでに動いているもの",
   "HomeFeatures.lead":
@@ -208,7 +211,7 @@ export default {
   "HomeFeatures.signInAlt":
     "プロフィールのセキュリティページ。パスワード、「パスキーを追加」ボタン、オンになった2段階認証、ログイン中のデバイス一覧の上部が見えます。",
   "HomeFeatures.signInText":
-    "メールアドレス、Google、GitHub、パスキーで登録できます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
+    "メールアドレス、Google、GitHub、パスキーでログインできます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
   "HomeFeatures.billingTitle": "決済",
   "HomeFeatures.billingLink": "課金のしくみ",
   "HomeFeatures.billingText":
@@ -219,8 +222,6 @@ export default {
     "変更は、開いているすべての画面にすぐ表示されます。アプリはスマートフォンやパソコンにインストールでき、インターネットがなくても開けて、接続が戻ると変更を送ります。",
   "HomeFeatures.groupsTitle": "ロール付きのグループ",
   "HomeFeatures.groupsLink": "グループのしくみ",
-  "HomeFeatures.groupsAlt":
-    "グループのメンバー一覧。各メンバーのロール、招待ボタンがあり、1人のメンバーのメニュー（「閲覧者にする」「管理者にする」「グループから外す」）が開いています。",
   "HomeFeatures.groupsText":
     "どのアカウントも、グループ1つから始まります。人を招待して、閲覧者からオーナーまでのロールを一人ひとりに割り当てられます。削除したグループも30日以内なら復元できます。",
   "HomeFeatures.adminTitle": "管理画面",
@@ -230,10 +231,10 @@ export default {
   "HomeFeatures.websiteTitle": "公開用Webサイト",
   "HomeFeatures.websiteLink": "Webサイトに含まれるもの",
   "HomeFeatures.websiteText":
-    "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
+    "このサイトがその例です。トップページ、料金ページ、法務ページ、コメントを自分で承認してから公開できるブログ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
-    "Seedは、借りたLinuxサーバーならどこでも動きます。ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
+    "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
     "サーバーレス関数やVercelを使いたいなら、Seedは向いていません。自分で管理するサーバー向けに作られています。",
   "HomeQuickStart.agent": "AIエージェントに頼むこともできます：<prompt></prompt>。",
@@ -371,15 +372,47 @@ export default {
     "ホスティング会社の料金でのサーバー代に、決済ごとのStripe手数料、必要ならメール配信サービスの料金が加わります。Seed自体は無料です。",
   "ForFounders.endTitle": "アイデアを聞かせてください",
   "ForFounders.endText": "30分の無料通話です。Seedが合わなければ、そうはっきりお伝えします。",
-  "BuiltOnSeed.eyebrow": "Seedで動いています",
+  "BuiltOnSeed.eyebrow": "Seedで作ったプロダクト",
   "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
   "BuiltOnSeed.pursekin":
     "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
   "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
-  "BuiltOnSeed.ringmasterLink": "Ringmasterについて",
+  "BuiltOnSeed.issuemillLink": "Issuemillについて",
   "BuiltOnSeed.status": "今動いているもの、まだできていないもの",
+  "BuiltOnSeed.all": "Seedで作ったプロダクトをすべて見る",
+  "SiteFooter.builtWith": "Seedで作ったプロダクト",
+  "BuiltWith.title": "Seedで作ったプロダクト：実際に動いているサービス",
+  "BuiltWith.description":
+    "私自身のプロダクトであるPursekinとIssuemillは、無料のSaaSスターターSeedで作られています。Seedが何を提供し、それぞれが何を加えたかを紹介します。",
+  "BuiltWith.crumb": "Seedで作ったプロダクト",
+  "BuiltWith.heading": "Seedで作ったプロダクト",
+  "BuiltWith.lead":
+    "ここにあるプロダクトはどちらも私のものです。Seedの上に作っているので、足りないところに気づいたら、まずSeedで直します。それぞれがSeedから何を受け取り、何を加えたかを紹介します。",
+  "BuiltWith.gave": "Seedが提供したもの",
+  "BuiltWith.added": "独自に加えたもの",
+  "BuiltWith.visit": "<name>{site}</name>を見る",
+  "BuiltWith.demo": "デモを開く",
+  "BuiltWith.code": "GitHubでソースを見る",
+  "BuiltWith.end": "自分のプロダクトを作りませんか？<link>Seedでプロダクトを始める</link>",
+  "BuiltWith.pursekin":
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。",
+  "BuiltWith.pursekinStatus":
+    "デモはアカウントなしで開けます。有料のクラウド版が公開されるまで、登録は招待制です。",
+  "BuiltWith.pursekinGave":
+    "ログイン、ロール付きのグループとしての世帯、すべての端末でのリアルタイム同期、オフラインアプリ、9言語対応、管理画面、1台のサーバーへのデプロイ。",
+  "BuiltWith.pursekinAdded":
+    "どの通貨でも使えて合計をまとめて見られる口座、予算、振替、定期的な支払い、スプレッドシートへの書き出し、Telegramボット。",
+  "BuiltWith.pursekinAlt":
+    "サンプル世帯の過去30日間を表示したPursekinの概要画面：収入€3,800.00、支出€1,534.20、残り€2,265.80。",
+  "BuiltWith.issuemill":
+    "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。",
+  "BuiltWith.issuemillStatus":
+    "私は毎日使っています。新しいユーザーはまだ受け付けておらず、コードは非公開です。",
+  "BuiltWith.issuemillGave": "ログイン、管理画面、9言語のWebサイト、1台のサーバーへのデプロイ。",
+  "BuiltWith.issuemillAdded":
+    "issueの取得、エージェントの実行、マージ前のレビュー、すべての実行を一覧できるダッシュボード。",
   "TwoPaths.title": "始め方は2つ",
   "TwoPaths.selfTitle": "自分で作る",
   "TwoPaths.selfText": "MITライセンスで無料。すべての機能が使えます。",
@@ -406,10 +439,12 @@ export default {
     "other": "最初の{count}日間は無料",
   },
   "DemoPlans.start": "デモでは無料プランから始まり、グループの請求ページでプランを変更できます。",
+  "DemoPlans.tax": "表示価格には、該当する付加価値税（VAT）や売上税が含まれています。",
   "DemoPlan.freeDescription": "まずは試してみたい方に。",
-  "DemoPlan.freeNotes": "メモは10件まで",
-  "DemoPlan.freeMembers": "メンバーは3人まで",
-  "DemoPlan.freeFiles": "ファイル100個、合計200 MBまで",
+  "DemoPlan.freeNotes": "グループごとにメモは10件まで",
+  "DemoPlan.freeMembers": "グループごとにメンバーは3人まで",
+  "DemoPlan.freeFiles": "グループごとにファイル100個、200 MBまで",
+  "DemoPlan.freeGroups": "無料プランのグループは1人3つまで",
   "DemoPlan.proDescription": "グループで本格的に使う方に。",
   "DemoPlan.proBilled": "オーナーを含むメンバー単位で請求",
   "DemoPlan.proNotes": "メモは無制限",
@@ -429,6 +464,8 @@ export default {
   "FeatureSignIn.fact1": "パスワードはWeb CryptoのPBKDF2-SHA-256でハッシュ化（デフォルトで60万回）",
   "FeatureSignIn.fact2": "署名付きのセッションCookieと、すべてのログインイベントの監査ログ",
   "FeatureSignIn.fact3": "個人用APIトークンは鍵付きハッシュとしてのみ保存",
+  "FeatureSignIn.mcp":
+    "MCPエンドポイント<code>/api/v1/mcp</code>：ClaudeやGeminiを1つのグループに対して承認し、いつでも取り消せます。<guide>設定方法を見る</guide>",
   "FeatureSignIn.fact4": "パスキー：保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効",
   "FeatureSignIn.fact5":
     "メールのログインコード：8文字のコードでログインも登録もでき、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存",
@@ -465,7 +502,7 @@ export default {
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
-  "FeatureBilling.code": "docs/billing.mdを読む",
+  "FeatureBilling.code": "課金ガイドを読む",
   "FeaturePrivacy.nav": "プライバシー",
   "FeaturePrivacy.title": "いつでも離れられるアカウント",
   "FeaturePrivacy.lead":
@@ -535,7 +572,7 @@ export default {
   "FeatureOffline.fact2": "競合ごとに「自分のバージョンを残す」か「サーバーの内容を使う」かを選択",
   "FeatureOffline.fact3":
     "設定1つでオフにでき、取り除くこともできます。フォルダを1つ削除し、用意されたチェックリストに従うだけです",
-  "FeatureOffline.code": "docs/offline.mdを読む",
+  "FeatureOffline.code": "オフラインガイドを読む",
   "FeatureShortcuts.nav": "キーボードショートカット",
   "FeatureShortcuts.title": "アプリと管理画面のキーボードショートカット",
   "FeatureShortcuts.lead":
@@ -548,7 +585,7 @@ export default {
   "FeatureShortcuts.fact4": "管理画面では、Gキーに続けて文字キーを押すと各モジュールが開きます",
   "FeatureShortcuts.code": "ショートカットのコードを読む",
   "FeaturePush.nav": "通知",
-  "FeaturePush.title": "アプリ、スマホ、デスクトップ、Telegramへの通知",
+  "FeaturePush.title": "アプリ、スマホ、デスクトップ、Telegramへの通知と、週次ダイジェスト",
   "FeaturePush.lead":
     "招待されたとき、新しいロールを割り当てられたとき、グループを譲渡されたときに通知が届きます。アプリ内、スマホやデスクトップへのWebプッシュ、そして連携していればTelegramにも。",
   "FeaturePush.fact1": "自分の鍵を使うWebプッシュ。鍵はタスク1つで作成：deno task vapid-key:create",
@@ -556,6 +593,8 @@ export default {
   "FeaturePush.fact3": "各デバイスのプッシュ購読をプロフィールに一覧表示",
   "FeaturePush.fact4":
     "Telegramボットはトークンを設定するまでオフ。ワンタイムコードで連携し、プロダクト独自のコマンドは1ファイルで追加できます",
+  "FeaturePush.fact5":
+    "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフで、曜日・時刻・タイムゾーンはプロフィールで選べます",
   "FeaturePush.code": "Webプッシュのサービスを読む",
   "FeatureWorker.nav": "バックグラウンド処理",
   "FeatureWorker.title": "クラッシュしても失われない処理",
@@ -610,6 +649,7 @@ export default {
     "other": "ダッシュボードからAPIトークンまで、{count}個のモジュール",
   },
   "FeatureAdmin.fact3": "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録",
+  "FeatureAdmin.fact4": "アプリ内フィードバック。F キーで送られた声に、管理画面からメールで返信",
   "FeatureAdmin.notYet1": "ユーザーとしてログインし、その人と同じ画面を見る機能",
   "FeatureAdmin.code": "管理画面アプリを読む",
   "FeatureDeploy.nav": "デプロイと監視",
@@ -630,11 +670,12 @@ export default {
   "FeatureWebsite.lead":
     "このサイトのことです。高速で、サーバーでレンダリングされ、JavaScriptがオフでも使えます。料金ページ、法務ページ、ブログ、ニュースレター付き。",
   "FeatureWebsite.fact1": "サーバー側はPreact、ビルドはVite。すべての操作が本物のリンクかフォーム",
-  "FeatureWebsite.fact2": "料金はアプリのプランカタログから読み込み",
+  "FeatureWebsite.fact2":
+    "アプリのプランカタログから読み込むプラン表。料金ページにそのまま使えます",
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
-    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
+    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、オペレーターの承認後に記事の下に表示されるコメント、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、エディターからアップロードする画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
   "FeatureWebsite.fact5": "連絡先リンクは管理画面で設定し、フッターと構造化データに表示",
   "FeatureWebsite.fact6":
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
@@ -665,7 +706,7 @@ export default {
     "いいえ。SeedはPostgresを前提に作られていて、マイグレーション、クエリ、結合テストもPostgresを想定しています。",
   "FeaturesFaq.nativeQuestion": "Seedをモバイルアプリやデスクトップアプリとして配布できますか？",
   "FeaturesFaq.nativeAnswer":
-    "ストアで配布するアプリとしてはまだです。現在、Webアプリはスマホやデスクトップのブラウザからインストールでき、ネットワークなしでも開けます。Androidアプリとデスクトップアプリは計画中です。",
+    "はい、スマホ向けには対応しています。Seedには、ホストしているWebアプリを開くAndroidアプリとiOSアプリが付属しています。リポジトリからビルドし、自分の名前でGoogle PlayとApp Storeに公開できます。Webアプリもスマホやデスクトップのブラウザからインストールでき、ネットワークなしでも開けます。デスクトップアプリは計画中です。",
   "FeatureWebsite.fact9":
     "すべてのページが9言語に対応し、それぞれ専用のアドレスとhreflangリンクを持ちます。法務ページは英語のままです",
   "FeatureTeams.alt":
@@ -675,7 +716,7 @@ export default {
   "FeaturePush.alt":
     "通知ページ。新しいグループオーナー、ロールの変更、招待についての未読のお知らせが3件あり、各行から該当する内容を開けます。",
   "FeatureBilling.catalog":
-    "プランは1つのカタログファイルにまとまっていて、<pricing>料金ページ</pricing>もそれを読み込みます",
+    "プランは1つのカタログファイルにまとまっていて、<pricing>下のプラン表</pricing>はそこから作られています",
   "Features.title": "Seedの機能：認証、グループ、課金、オフライン、管理画面",
   "Features.description":
     "Seedに含まれるもの：2段階認証とソーシャルログイン、ロール付きグループ、メンバー単位のStripe課金、リアルタイム、オフラインアプリ、管理画面、監視、バックアップ。",
@@ -752,9 +793,11 @@ export default {
   "AdminTour.newsletterText": "購読者と配信済みの内容。リストはCSVでエクスポート。",
   "AdminTour.blog": "ブログ",
   "AdminTour.blogText":
-    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。",
+    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。読者のコメントは承認するまで非公開。",
   "AdminTour.contactLinks": "連絡先",
   "AdminTour.contactLinksText": "サイトのフッターに載せる連絡先を、デプロイなしで変更。",
+  "AdminTour.feedback": "フィードバック",
+  "AdminTour.feedbackText": "アプリから届いた声を、送信ページと評価つきで確認し、メールで返信。",
   "AdminTour.catalog": "カタログ",
   "AdminTour.catalogText": "オプションのショップ：アイテム、価格、サイズ、写真、共有リンク。",
   "AdminTour.audit": "監査ログ",
@@ -767,7 +810,7 @@ export default {
   "AdminTour.system": "システム",
   "AdminTour.systemText": "データベース、キャッシュ、ジョブキュー、バックアップの状態。",
   "AdminTour.tokens": "APIトークン",
-  "AdminTour.tokensText": "すべてのAPIトークンと、その持ち主、最終使用日時。",
+  "AdminTour.tokensText": "すべてのAPIトークンと承認済みアプリ、その持ち主、最終使用日時。",
   "AdminTour.operator": "オペレーター",
   "AdminTour.operatorText":
     "日々のサポート：ユーザーの検索、セッションの終了、パスワード再設定メールの送信、グループの管理。",
@@ -817,7 +860,7 @@ export default {
   "AdminVideo.label": "Seedの管理画面の{seconds}秒の動画（{sound}）",
   "AdminVideo.stillAlt":
     "管理画面の動画を見る：ユーザーページに、架空の人物がロール、ステータス、最終アクセス日時とともに並んでいます。",
-  "Compare.title": "Seed vs ShipFast、Supastarter、Makerkit、Open SaaS",
+  "Compare.title": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
   "Compare.description":
     "SaaSスターター／ボイラープレートの、日付入りの正直な比較。価格、ライセンス、ホスティング、2段階認証、グループ、メンバー単位の課金、管理画面、オフライン。出典リンク付き。",
   "CompareRow.free": "無料で使える",
@@ -839,7 +882,8 @@ export default {
   "CompareRow.i18nNote": "Seed：{languages}",
   "CompareRow.jobs": "バックグラウンドジョブ",
   "CompareRow.uploads": "ファイルアップロード",
-  "CompareRow.uploadsNote": "Seed：メモの画像とPDF、プロフィール写真。Makerkit：Supabaseキットのみ",
+  "CompareRow.uploadsNoteSeed": "Seed：メモの画像とPDF、プロフィール写真",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：Supabaseキットのみ",
   "CompareRow.blog": "ブログ",
   "CompareRow.audit": "監査ログ",
   "CompareRow.realtime": "リアルタイム更新",
@@ -848,7 +892,10 @@ export default {
   "CompareRow.offline": "オフラインアプリ",
   "CompareRow.offlineNote": "オフライン中の書き込みをキューにためる",
   "CompareRow.ops": "監視とバックアップ",
-  "CompareRow.opsNote": "Supastarter、Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.noteJoin": "{first}。{next}",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：SentryとCheckly、バックアップの記載なし",
   "CompareAlt.shipfastPrice": "買い切り$199または$249。CodeFast付きで$299",
   "CompareAlt.shipfastLicence": "有料。ボイラープレートの再配布は不可",
   "CompareAlt.shipfastStack": "Next.js、MongoDBまたはSupabase",
@@ -879,6 +926,20 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.ioやRailwayにコマンド1つで、または任意のホストに手動で",
   "CompareAlt.openSaasPick":
     "Waspフレームワークが好きで、個人ユーザー向けプロダクトにファイルアップロード、ドキュメントサイト、複数の決済サービスが欲しい場合。",
+  "CompareAlt.t3Stack":
+    "Next.jsとTypeScript。tRPC、Tailwind CSS、PrismaまたはDrizzle、NextAuth.jsは任意",
+  "CompareAlt.t3Hosting": "Vercel、Netlify、Dockerのドキュメントあり",
+  "CompareAlt.t3Pick":
+    "小さく型安全なNext.jsのベースが欲しく、課金やグループなどその他は自分で選びたい場合。",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails、PostgreSQL、Redis、Tailwind CSS",
+  "CompareAlt.bulletTrainHosting": "ワンクリックのRender（月額約$30）またはHeroku（月額約$140）",
+  "CompareAlt.bulletTrainPick":
+    "Ruby on Railsで開発していて、グループ、ロール、Stripe課金、REST API、Webhookを生成して使いたい場合。",
+  "CompareAlt.ixartzPrice": "無料。有料のPlus、Pro、Maxもあり",
+  "CompareAlt.ixartzStack": "Next.js、Clerkによるログイン、Drizzle（PostgreSQL、SQLite、MySQL）",
+  "CompareAlt.ixartzHosting": "npmで起動する本番ビルド。データベースにはNeonを推奨",
+  "CompareAlt.ixartzPick":
+    "グループ、ロール、翻訳、Clerkのホスト型ログインを備えた無料のNext.jsスターターが欲しく、決済は自分で追加するか有料版を購入する場合。",
   "CompareAlt.diy": "自分で作る",
   "CompareAlt.diyPrice": "コードは無料、ただし数週間の時間",
   "CompareAlt.diyLicence": "自分のもの",
@@ -906,7 +967,13 @@ export default {
   "CompareFaq.paidAnswer":
     "いいえ。購入していないため、それらの行は私が動かした結果ではなく、各公式ページに書かれている内容です。機能があっても記載がなければ「なし」になっています。",
   "Compare.crumb": "比較",
-  "Compare.heroTitle": "Seedとほかのスターターの比較",
+  "Compare.heroTitle": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
+  "Compare.postsTitle": "各スターターの代替を詳しく",
+  "Compare.postLink": "{product}の代替",
+  "Compare.guidesTitle": "そのほかの比較",
+  "Compare.guideHono": "Hono で SaaS を作るスターター",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast・Supastarter・MakerKit を比較",
+  "Compare.guideOpenSource": "オープンソースの SaaS ボイラープレート",
   "Compare.heroLead":
     "Seedは、グループで使うプロダクトのための、無料でMITライセンスのSaaSスターターで、借りたサーバー1台で動きます。ほかの5つのSaaSスターター／ボイラープレートと並べて比べました。",
   "Compare.checked": "確認日",
@@ -949,6 +1016,10 @@ export default {
   "ComparePage.lead":
     "Seed は、グループで使うプロダクトのための、MIT ライセンスの無料 SaaS スターターです。ここでは {product} と 1 行ずつ比べ、すべての記述に出典を付けています。",
   "ComparePage.caption": "Seed と {product} の機能（{date} 確認）",
+  "ComparePage.method":
+    "各プロダクトの販売ページ、料金ページ、ライセンス、公開ドキュメントまたはREADMEを読みました。Seedの列はREADMEとコードに基づいています。有料キットは購入していないため、それらの行は私が動かした結果ではなく、公開されている内容です。確認したページはすべて「{heading}」にリンクしています。",
+  "ComparePage.fit":
+    "VercelやサーバーレスにデプロイしたいならSeedは向いていません。Next.jsとReactで開発していて今後もそうしたい場合や、今月中にStripe以外の決済サービスが必要な場合も同様です。また、Seedはメンテナーが1人の若いプロジェクトで、コミュニティフォーラムもまだありません。グループで使うプロダクトを作り、最初の機能より前にログイン、ロール、メンバー単位の課金、運用を片付けておきたく、サーバーを自分で管理してコードを完全に所有したいなら、Seedが向いています。",
   "ComparePage.factsTitle": "{product} のほうが合う場合",
   "ComparePage.factsLead":
     "そちらが合うなら、ぜひ使ってください。価格、ライセンス、技術スタック、ホスティングを、出典ページとともに示します。",
@@ -973,7 +1044,7 @@ export default {
   "Blog.published": "公開日：<time>{date}</time>",
   "Blog.updated": "· 更新日：<time>{date}</time>",
   "Blog.alsoIn": "他の言語：<links></links>",
-  "Blog.relatedFeature": "Seed の機能：{name} →",
+  "Blog.relatedFeature": "{site} の機能：{name} →",
   "Blog.minutes": {
     "other": "· {count}分で読めます",
   },
@@ -982,6 +1053,9 @@ export default {
     "新しい記事が出たときや何かをリリースしたときに、短いメールをお届けします。メールで一度確認するだけで登録でき、購読解除もワンクリックです。",
   "Blog.readNext": "次に読む",
   "Blog.morePosts": "ほかの記事",
+  "Blog.comments": "コメント",
+  "Blog.commentByNobody": "読者",
+  "Blog.writeComment": "コメントを書く",
   "Blog.breadcrumb": "パンくずリスト",
   "PostFigure.noScript":
     "記事の数値で表示しています。自分の数値で試すにはJavaScriptを有効にしてください。",
@@ -1005,6 +1079,8 @@ export default {
     "Seedの送信キューを再現したモデルです。実際のキューはIndexedDBにあり、書き込みごとに冪等キーを付けて送信します。",
   "PostFigure.OfflineSyncDemo.fallback":
     "オフラインでは、新しいメモは端末に保存され「同期待ち」と表示されます。ネットワークが戻ると、キューは書いた順にサーバーへ送られます。",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "オフラインで、同期待ちのメモが1件ある状態を表示しています。自分で試すにはJavaScriptを有効にしてください。",
   "PostFigure.CostCalculator.title": "デモのProプランでチームにかかる費用",
   "PostFigure.CostCalculator.lead": "Proはメンバーごとの課金です。チームの人数を設定してください。",
   "PostFigure.CostCalculator.members": "チームのメンバー",
@@ -1345,7 +1421,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "海外に販売すると、最初の販売から顧客の国で納税義務が生じることがあります。",
   "LaunchChecklistItem.billingTaxLeft":
-    "課金ガイドでStripeの価格の税設定を説明しています。登録と申告はあなたの担当です。",
+    "SeedはBILLING_TAXの設定で、決済時にStripe Taxを有効にします。税の登録と申告はあなたの担当です。",
   "LaunchChecklistItem.billingReceipts": "支払いごとに領収書と請求書を送る。",
   "LaunchChecklistItem.billingReceiptsWhy":
     "法人の顧客は請求書がないと経費にできないので、必ず求められます。",
@@ -1474,6 +1550,81 @@ export default {
   "SearchPage.title": "検索",
   "SearchPage.description": "{site}のサイト内を検索：ページ、機能、料金、比較。",
   "SearchPage.label": "サイト内を検索",
+  "GetApp.title": "{site}をスマートフォンやパソコンにインストール",
+  "GetApp.description":
+    "数回タップするだけで{site}をスマートフォンやパソコンに追加できます。iPhone、iPad、Android、パソコンそれぞれの手順を紹介します。アプリストアは不要で、オフラインでも使えます。",
+  "GetApp.lead":
+    "{site}はアプリストアではなく、ブラウザからインストールします。専用のアイコンができ、ほかのアプリと同じように開けます。数回タップするだけです。",
+  "GetApp.open": "{site}を開く",
+  "GetApp.benefits": "専用アイコン · 全画面で開く · オフラインで使える · アプリストア不要",
+  "GetApp.devices": "デバイス",
+  "GetApp.yourDevice": "お使いのデバイス",
+  "GetApp.notYours": "お使いのデバイスと違いますか？下から選んでください。",
+  "GetApp.unknown": "お使いのデバイスを選んで手順をご確認ください。",
+  "GetApp.navLink": "アプリを入手",
+  "GetApp.iosHeading": "iPhone・iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "上のボタンから{site}をSafariで開きます。",
+  "GetApp.iosStep2":
+    "「共有」をタップします。iPhoneでは画面の下部、または•••ボタンの中にあります。iPadでは右上にあります。",
+  "GetApp.iosStep3":
+    "下にスクロールして「ホーム画面に追加」をタップします。「Webアプリとして開く」が表示されたら、オンのままにします。最後に「追加」をタップします。",
+  "GetApp.iosDone": "{site}がホーム画面に追加されました。ホーム画面から開けます。",
+  "GetApp.iosOther": "Chrome、Firefox、Edge",
+  "GetApp.iosOtherText":
+    "アドレスバーの横にある「共有」をタップし、「ホーム画面に追加」、「追加」の順にタップします。",
+  "GetApp.inAppTitle": "まずこのページをSafariで開いてください",
+  "GetApp.inAppText":
+    "このページはInstagramやGmailなど、ほかのアプリの中で開かれています。それらのアプリからは{site}をホーム画面に追加できません。アプリの•••または「共有」ボタンをタップし、「Safariで開く」または「ブラウザで開く」を選んでから、下の手順に進んでください。",
+  "GetApp.iosAlt": "iPhoneのSafari。「共有」ボタンに印が付いています。",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "上のボタンから{site}をChromeで開きます。Chromeがインストールを提案したら、「インストール」をタップします。これで完了です。",
+  "GetApp.androidStep2": "提案が出ない場合は、右上の⋮メニューをタップします。",
+  "GetApp.androidStep3":
+    "「アプリをインストール」または「ホーム画面に追加」をタップし、「インストール」をタップします。",
+  "GetApp.androidDone": "{site}がほかのアプリと並びました。アプリ一覧から開けます。",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "アドレスバーのインストールアイコンをタップします。見当たらない場合は、≡メニューを開いて「ページを追加」、「ホーム画面」の順にタップします。ほかのブラウザでは、メニューで「インストール」または「ホーム画面に追加」を探してください。",
+  "GetApp.androidAlt": "AndroidスマートフォンのChrome。⋮メニューに印が付いています。",
+  "GetApp.desktopHeading": "パソコン",
+  "GetApp.desktopChrome": "Chrome・Edge",
+  "GetApp.desktopStep1": "上のボタンから{site}を開きます。",
+  "GetApp.desktopStep2":
+    "アドレスバーの端にあるインストールアイコンをクリックします。アイコンがない場合、Chromeでは⋮メニューから「キャスト、保存、共有」、「ページをアプリとしてインストール」の順に選びます。Edgeでは•••メニューから「アプリ」、「このサイトをアプリとしてインストール」の順に選びます。",
+  "GetApp.desktopStep3":
+    "「インストール」をクリックします。{site}が専用のウィンドウで開き、ほかのアプリと並んでアイコンが追加されます。",
+  "GetApp.macSafari": "MacのSafari",
+  "GetApp.macText":
+    "メニューバーで「ファイル」、「Dockに追加」の順に選び、「追加」をクリックします。macOS Sonoma以降が必要です。",
+  "GetApp.ipadText": "iPadをお使いですか？<link>iPhone・iPadの手順</link>をご覧ください。",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "パソコン版のFirefoxはまだアプリをインストールできません。{site}をChrome、Edge、Safariで開くか、そのままFirefoxでお使いください。",
+  "GetApp.desktopAlt": "パソコンのChrome。アドレスバーのインストールアイコンに印が付いています。",
+  "GetApp.faqHeading": "よくある質問",
+  "GetApp.faqRealQ": "本物のアプリですか？",
+  "GetApp.faqRealA":
+    "はい。専用のアイコンがあり、アドレスバーのない専用のウィンドウで開き、インターネットなしでも動きます。ストアではなくブラウザからインストールするので、先にダウンロードするものはありません。",
+  "GetApp.faqSafeQ": "安全ですか？",
+  "GetApp.faqSafeA":
+    "はい。ほかのWebサイトと同じく、ブラウザの保護機能の中で動きます。ほかのアプリやファイル、連絡先は見えず、通知を送る前には許可を求めます。送受信するデータはすべて暗号化されます。",
+  "GetApp.faqSpaceQ": "容量を使いますか？",
+  "GetApp.faqSpaceA":
+    "ごくわずかです。インターネットなしでも動くように、自身のファイルと開いたデータを保存します。ストアのアプリよりずっと小さいのが普通です。",
+  "GetApp.faqRemoveQ": "削除するには？",
+  "GetApp.faqRemoveA":
+    "スマートフォンでは、アイコンを長押しして削除を選びます。パソコンでは、アプリのメニューを開いて「アンインストール」を選ぶか、Dockからドラッグして外します。アカウントは残り、いつでもまたインストールできます。",
+  "GetApp.faqStoreQ": "App StoreやGoogle Playにアプリはありますか？",
+  "GetApp.faqStoreA":
+    "まだありません。このページからインストールするアプリが{site}のすべてで、アカウントもデータも同じです。",
+  "GetApp.faqStoreAWithLinks":
+    "はい、上にリンクがあります。ストアのアプリもこのページからインストールするアプリも同じ{site}で、アカウントも同じです。",
+  "GetApp.storesHeading": "アプリストアでも配信中",
+  "GetApp.appStore": "App Storeからダウンロード",
+  "GetApp.googlePlay": "Google Play で手に入れよう",
   "SearchPage.submit": "検索",
   "SearchPage.prompt": "探しているものを入力してください（例：「料金」「Stripe」）。",
   "SearchPage.results": "「{query}」の検索結果",

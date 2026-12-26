@@ -2,8 +2,8 @@ import type { JSX } from "preact"
 import { useEffect, useState } from "preact/hooks"
 import { IconHome } from "@spy4x/preact-icons"
 import type { AdminStats } from "@domain/identity"
-import { ADMIN_PATHS } from "@ui/admin-frame.tsx"
-import { AdminDashboardScreen } from "@ui/admin-dashboard-screen.tsx"
+import { ADMIN_PATHS } from "@ui/admin/frame.tsx"
+import { AdminDashboardScreen } from "@ui/admin/dashboard-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 
 /** The numbers, read from `GET /api/admin/stats` each time the page opens. */

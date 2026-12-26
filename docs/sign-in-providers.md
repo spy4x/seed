@@ -1,7 +1,5 @@
 # Sign in with Google and GitHub
 
-> Also on the website: [seedsaas.com/docs/sign-in-providers](https://seedsaas.com/docs/sign-in-providers).
-
 This page turns on "Continue with Google" and "Continue with GitHub" and says what a person gets
 from them.
 
@@ -96,8 +94,20 @@ sign-in page with "That sign-in did not work. Try again.", and linking it on the
   account?" makes the account only with an invitation. An invitation tied to an address admits it
   only when the provider has verified that address; a link invitation admits any. Without one, the
   answer is `SIGN_UP_CLOSED` and nothing is created. A known person still signs in. The SPA
-  shows the provider buttons on sign-up only on an invitation link, and keeps that invitation in
-  the tab through the provider's round trip, so the question page sends it.
+  shows the provider buttons on sign-up only on an invitation link, and the invitation comes back
+  from the provider in the question page's `next`, so that page sends it.
+- **The page a sign-in was started for** (`next`) travels in the flow's state cookie and is checked
+  when it is stored and again when it is read. It comes back whether the person is signed in, is
+  asked the new-account question, owes a second factor or cancelled. A `next` too long for the
+  cookie is dropped, and the person lands on the home page.
+- **An app asking to connect** sends the person to `/authorize?…`, which the API answers. Every way
+  in returns there as a page load with the query unchanged, except a query that `safeRedirectPath`
+  refuses: one with an encoded backslash or control character (such as a line break), one with more
+  than three layers of percent encoding, or one with a percent sign that does not decode further
+  (such as `%25` followed by a character that is not a hex digit). That one opens the default page
+  instead. A person who is already signed in goes straight on, once per address in a tab: when the
+  approval page sends them back, the sign-in form shows instead, so the two pages cannot send them
+  round for ever.
 - **A guest** ([guest accounts](guests.md)) links a provider on `/keep` without a password step.
   If that provider account already signs in to another account here, `/keep/taken` offers the
   choice instead.

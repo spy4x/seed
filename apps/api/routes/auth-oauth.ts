@@ -1,8 +1,11 @@
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import {
+  APP_SIGN_IN_PAGE,
+  appSignInChallengeSchema,
+  type AppSignInResponse,
+  appSignInSchema,
   OAUTH_NOTICE_PARAM,
   OAUTH_PAGES,
   type OAuthNotice,
@@ -12,10 +15,12 @@ import {
   signInMethodProofSchema,
   signUpInvitationSchema,
 } from "@domain/identity"
+import { referralCodeFrom } from "@domain/billing"
 import { validate } from "@spy4x/validation"
 import { readApiJson } from "@api/services/json-body.ts"
 import type { AppAuthState, SignIn } from "@api/services/sign-in.ts"
-import { UnlinkOutcome } from "@api/services/oauth-sign-in.ts"
+import { pageOrNull, UnlinkOutcome } from "@api/services/oauth-sign-in.ts"
+import type { AppHandOffStore } from "@api/services/oauth-app-hand-off.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
 import { PROVIDER_PROOF_REQUIRED, signUpClosed } from "./auth-answers.ts"
@@ -23,6 +28,7 @@ import { SignUpClosedError } from "@api/services/sign-up-gate.ts"
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 
 /** What the provider sign-in routes call. `index.ts` passes the app's singletons; tests pass fakes. */
@@ -39,10 +45,21 @@ export interface OAuthRouteDependencies {
   origin: string
   /** Records a failure the person only sees as "that did not work". */
   logError(message: string, error: unknown): void
+  /** Holds the cookies of a sign-in the Android app started until the app redeems them. */
+  appHandOff: AppHandOffStore
 }
 
 /** The answer when the question page confirms a sign-up that no longer waits. */
 export const SIGN_UP_EXPIRED = "This took too long. Start again from the sign-in page."
+
+/** The answer when the app redeems a code that is spent, expired, unknown or not its own. */
+export const APP_SIGN_IN_EXPIRED = "This sign-in took too long or was already used. Start again."
+
+/** The page parameter `/:provider/start` reads the Android app's PKCE challenge from. */
+const APP_PARAM = "app"
+
+/** Whether a `Set-Cookie` value deletes its cookie, as `deleteCookie` writes it. */
+const DELETES = /;\s*max-age=0\s*(;|$)/i
 
 /** The answer for a provider that is off, or a name that is no provider. */
 export const PROVIDER_OFF = "This sign-in method is not available."
@@ -110,13 +127,17 @@ export async function refusalWithoutProof(
  * `use`: such a middleware would also run for the routes mounted after this one.
  */
 export function createOAuthRoute(
-  { signIn, emit, mutationGuards, rateLimits, origin, logError }: OAuthRouteDependencies,
+  { signIn, emit, mutationGuards, rateLimits, origin, logError, appHandOff }:
+    OAuthRouteDependencies,
 ): Hono<APIContext> {
   const { oauth } = signIn
   const { isAuthenticated2FA } = signIn.auth
   const page = (path: string) => new URL(path, origin).href
-  const withNotice = (path: string, notice: OAuthNotice) =>
-    page(`${path}?${new URLSearchParams({ [OAUTH_NOTICE_PARAM]: notice })}`)
+  const withNotice = (path: string, notice: OAuthNotice, next: string | null) =>
+    `${path}?${new URLSearchParams({
+      [OAUTH_NOTICE_PARAM]: notice,
+      ...(next && { [NEXT_PARAM]: next }),
+    })}`
   const refuseWithoutProof = (c: Context<APIContext>, state: AppAuthState) =>
     refusalWithoutProof(signIn, c, state)
 
@@ -126,8 +147,11 @@ export function createOAuthRoute(
     return id !== null && oauth.providers().includes(id) ? id : null
   }
 
-  const toSignIn = (c: Context<APIContext>, notice: OAuthNotice) =>
-    c.redirect(withNotice(OAUTH_PAGES.signIn, notice), 302)
+  /** The sign-in page saying `notice`, still on the way to the page a start was asked for. */
+  const toSignIn = (c: Context<APIContext>, notice: OAuthNotice) => {
+    const next = c.req.path.endsWith("/start") ? pageOrNull(c.req.query(NEXT_PARAM)) : null
+    return c.redirect(page(withNotice(OAUTH_PAGES.signIn, notice, next)), 302)
+  }
   /**
    * For the two routes a browser opens as a page (`start` and `callback`): whatever goes wrong,
    * the person lands on the sign-in page with a sentence, never on a page of JSON. A spent rate
@@ -174,7 +198,12 @@ export function createOAuthRoute(
       asPage(rateLimits.normal),
       orSignIn(async (c) => {
         const id = providerOf(c)
-        const url = id && await oauth.start(c, id, { next: c.req.query(NEXT_PARAM) })
+        // From the Android app: its PKCE challenge, so the callback hands the sign-in to the app.
+        const app = c.req.query(APP_PARAM)
+        if (app !== undefined && validate(appSignInChallengeSchema, app).error) {
+          return toSignIn(c, "failed")
+        }
+        const url = id && await oauth.start(c, id, { next: c.req.query(NEXT_PARAM), app })
         if (!url) return toSignIn(c, "failed")
         return c.redirect(url, 302)
       }),
@@ -185,16 +214,18 @@ export function createOAuthRoute(
       orSignIn(async (c) => {
         const id = providerOf(c)
         if (!id) return toSignIn(c, "failed")
+        // The cookies set so far are the session middleware's, for this browser's own session.
+        const before = c.res.headers.getSetCookie().length
         const result = await oauth.callback(c, id, c.get("auth"))
-        if (result.kind === "confirm") return c.redirect(page(OAUTH_PAGES.confirmSignUp), 302)
-        if (result.kind === "notice") {
-          if (result.notice === "guest-taken") return c.redirect(page(OAUTH_PAGES.keepTaken), 302)
+        let target: string
+        if (result.kind === "confirm") target = withNext(OAUTH_PAGES.confirmSignUp, result.next)
+        else if (result.kind === "notice") {
           if (result.notice === "kept") {
             // Every guest session ended with the keep: their sockets close.
             emit(
               new UserSignedOutEvent({
                 userId: c.get("auth")!.user.id,
-                request: requestInfoFromContext(c, { trustedProxy: true }),
+                request: visitorRequestInfo(c),
               }),
             )
           }
@@ -203,19 +234,43 @@ export function createOAuthRoute(
             : result.linking
             ? OAUTH_PAGES.signInMethods
             : OAUTH_PAGES.signIn
-          return c.redirect(withNotice(reportTo, result.notice), 302)
+          target = result.notice === "guest-taken"
+            ? OAUTH_PAGES.keepTaken
+            : withNotice(reportTo, result.notice, result.next)
+        } else {
+          const owesCode = result.signedIn.session.secondFactor === SecondFactorStatus.Pending
+          target = owesCode
+            ? withNext(OAUTH_PAGES.oneTimeCode, result.next)
+            : result.next ?? OAUTH_PAGES.home
         }
-        const owesCode = result.signedIn.session.secondFactor === SecondFactorStatus.Pending
-        return c.redirect(
-          page(
-            owesCode
-              ? withNext(OAUTH_PAGES.oneTimeCode, result.next)
-              : result.next ?? OAUTH_PAGES.home,
-          ),
-          302,
-        )
+        if (!result.app) return c.redirect(page(target), 302)
+        // Started in the app: the session or sign-up cookie the callback set goes to the app, not
+        // to the phone's browser that ran the flow. Deletions (the state cookie's) and the session
+        // middleware's cookies for the browser's own session stay in this response.
+        const cookies = c.res.headers.getSetCookie()
+        const moves = (cookie: string, at: number) => at >= before && !DELETES.test(cookie)
+        c.header("Set-Cookie", undefined)
+        cookies.forEach((cookie, at) => {
+          if (!moves(cookie, at)) c.header("Set-Cookie", cookie, { append: true })
+        })
+        const code = await appHandOff.hold({
+          challenge: result.app,
+          cookies: cookies.filter(moves),
+          next: target,
+        })
+        return c.redirect(page(`${APP_SIGN_IN_PAGE}?${new URLSearchParams({ code })}`), 302)
       }),
     )
+    // The app posts the code of its app link with its PKCE verifier and gets the cookies the
+    // callback held for it, once. The strict budget: a code is a key to a session.
+    .post(`/app-sign-in`, mutationGuards.anonymous, rateLimits.strictByIp, async (c) => {
+      const body = validate(appSignInSchema, await readApiJson(c))
+      if (body.error) return validationResponse(c, body.error.details)
+      const handOff = await appHandOff.redeem(body.data.code, body.data.verifier)
+      if (!handOff) return errorResponse(c, `bad_request`, { message: APP_SIGN_IN_EXPIRED })
+      for (const cookie of handOff.cookies) c.header("Set-Cookie", cookie, { append: true })
+      return c.json({ next: handOff.next } satisfies AppSignInResponse)
+    })
     // What the question page shows; `null` when nothing waits, and the page says so.
     .get(`/sign-up/pending`, rateLimits.normal, async (c) => {
       return c.json({ pending: await oauth.pendingSignUp(c) } satisfies PendingSignUpResponse)
@@ -225,7 +280,8 @@ export function createOAuthRoute(
       mutationGuards.anonymous,
       rateLimits.strictByIp,
       async (c) => {
-        // The body is optional: `{ invitation }`, which matters where sign-up is by invitation.
+        // The body is optional: `{ invitation, referral }`; the invitation matters where sign-up
+        // is by invitation.
         // A browser's POST without a body still sends `Content-Length: 0`.
         const empty = c.req.raw.body === null || c.req.header(`content-length`) === `0`
         const body = empty ? {} : await readApiJson(c)
@@ -239,6 +295,7 @@ export function createOAuthRoute(
             c,
             c.get("auth"),
             validationResult.data.invitation ?? null,
+            referralCodeFrom(validationResult.data.referral),
           )
         } catch (error) {
           if (error instanceof SignUpClosedError) return signUpClosed(c)
@@ -305,7 +362,7 @@ export function createOAuthRoute(
         emit(
           new UserSignedOutEvent({
             userId: state.user.id,
-            request: requestInfoFromContext(c, { trustedProxy: true }),
+            request: visitorRequestInfo(c),
           }),
         )
         return c.json({ signedOut: outcome === UnlinkOutcome.UnlinkedAndSignedOut })

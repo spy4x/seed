@@ -1,6 +1,6 @@
 import { type RenderedMarkdown, renderMarkdown } from "@spy4x/platform/universal/markdown"
 import source from "../../docs/token-api.md" with { type: "text" }
-import { API_DOCS_PATH } from "@ui/progressive.tsx"
+import { API_DOCS_PATH } from "@ui/shell/progressive.tsx"
 import { SITE_NAME } from "./brand.ts"
 
 export { API_DOCS_PATH }
@@ -14,9 +14,9 @@ export const EXAMPLE_ORIGIN = `https://app.example.com`
 /** The reference's title, summary and the date its text last changed. */
 export const API_DOCS_HEAD = {
   title: `${SITE_NAME} API reference: personal API tokens`,
-  description: `Use a personal API token to list, read, create and update notes from a script or ` +
-    `another service. Quick start, endpoints, limits and every error.`,
-  updated: `2026-12-05`,
+  description: `Use a personal API token to read or export a group and change its notes, files ` +
+    `and tags from a script or service. Quick start, endpoints, limits, errors.`,
+  updated: `2026-12-25`,
 } as const
 
 /**

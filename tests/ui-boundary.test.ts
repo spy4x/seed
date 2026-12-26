@@ -6,7 +6,7 @@
  * `@spy4x/preact-system/boundary`; this repository adds its app aliases and the `apps` folder.
  *
  * The apps themselves may hold state and call the API, so only the name rule runs over them: every
- * app draws the library's `AppShell` (through `libs/ui`), never `RailShell` on its own (#516).
+ * app draws the library's `AppShell` (through `libs/ui`), never `RailShell` on its own.
  */
 
 import { relative } from "@std/path"
@@ -25,9 +25,9 @@ registerBoundaryTests({
   skipDirectories: ["node_modules", "dist"],
   boundary: { appAliases: ["@api/", "@spa/", "@mpa/", "@worker/"], appDirectories: ["apps"] },
   // An empty walk would pass silently, so require a file the screens cannot lose.
-  requiredFiles: ["libs/ui/auth-screen.tsx"],
+  requiredFiles: ["libs/ui/auth/auth-screen.tsx"],
   refusedImports: ["../../apps/spa/src/state/auth.ts"],
-  allowedImports: ["./progressive.tsx"],
+  allowedImports: ["./shell/progressive.tsx"],
 })
 
 Deno.test("no app imports RailShell: every app's frame is the library's AppShell", async () => {
@@ -56,5 +56,11 @@ Deno.test("no app imports RailShell: every app's frame is the library's AppShell
       found.push(`${relative(appsDir, filename)}: ${violation.message}`)
     }
   }
-  if (found.length > 0) throw new Error(`RailShell is imported in:\n${found.join("\n")}`)
+  if (found.length > 0) {
+    throw new Error(
+      `Every app draws the library's AppShell through libs/ui, never RailShell (tests/ui-boundary.test.ts); replace RailShell with AppShell in each file below:\n${
+        found.join("\n")
+      }`,
+    )
+  }
 })

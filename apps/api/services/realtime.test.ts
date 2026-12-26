@@ -5,9 +5,12 @@ import { RealtimeRequestError } from "@spy4x/realtime"
 import { GroupError } from "@domain/groups"
 import { AttachmentError } from "@domain/attachments"
 import { NoteError, NoteVersionConflictError } from "@domain/notes"
+import { TagError, TagVersionConflictError } from "@domain/tags"
 import {
   AccessError,
   type Actor,
+  guestRefusal,
+  GuestRefusalError,
   parsePictureRequest,
   PictureError,
   pictureSignPayloadSchema,
@@ -99,6 +102,21 @@ describe("realtime socket service", () => {
     expect(socket.frames()).toEqual([
       { kind: "server.result", requestId: "r1", payload: { created: true } },
     ])
+    h.realtime.shutdown()
+  })
+
+  it("marks every call of a view-as socket as a view, so the command bus refuses its commands", async () => {
+    const h = harness()
+    const auth = { ...buildAuthData({ session: { id: 10 } }), viewAs: { operatorId: 7 } }
+    // The session as the hub reads it on each frame carries no view: the socket remembers it.
+    h.sessions.set(10, buildAuthData({ session: { id: 10 } }))
+    const socket = new FakeSocket("wss://app.example.com/api/ws")
+    socket.openFromPeer()
+    h.realtime.attach(socket, auth)
+
+    await send(socket, create("r1"))
+
+    expect(h.calls.map((call) => call.actor.viewAs)).toEqual([{ operatorId: 7 }])
     h.realtime.shutdown()
   })
 
@@ -372,6 +390,29 @@ describe("realtime socket revocation", () => {
     h.realtime.shutdown()
   })
 
+  it("starts no second sweep while the last one still runs", async () => {
+    const reads: Array<() => void> = []
+    const h = harness({
+      entitledSession: (id) =>
+        new Promise((resolve) => reads.push(() => resolve(h.sessions.get(id)!))),
+    })
+    connect(h, 1)
+    const stop = h.realtime.startRevalidation(15_000)
+
+    await h.clock.advance(45_000)
+    await drainMicrotasks()
+    expect(reads).toHaveLength(1)
+
+    reads[0]()
+    await drainMicrotasks()
+    await h.clock.advance(15_000)
+    await drainMicrotasks()
+    expect(reads).toHaveLength(2)
+
+    stop()
+    h.realtime.shutdown()
+  })
+
   it("keeps a socket open when its session cannot be read, and logs why", async () => {
     const h = harness({ entitledSession: () => Promise.reject(new Error("db down")) })
     const socket = connect(h, 1)
@@ -493,6 +534,7 @@ describe("toRequestError", () => {
     expect(code(new GroupError("ROLE_INSUFFICIENT", "x"))).toBe("forbidden")
     expect(code(new GroupError("USER_NOT_ACTIVE", "x"))).toBe("unauthorized")
     expect(code(new AccessError("MFA_REQUIRED", "x"))).toBe("unauthorized")
+    expect(code(new AccessError("VIEW_ONLY", "x"))).toBe("forbidden")
     expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("conflict")
     expect(code(new IdempotencyError("IN_PROGRESS", "x"))).toBe("conflict")
     expect(code(new IdempotencyError("INVALID_KEY", "x"))).toBe("bad_request")
@@ -520,6 +562,10 @@ describe("toRequestError", () => {
   it("names each domain failure's own code as the reason, and a field failure's fields", () => {
     const reason = (error: unknown) => toRequestError(error)?.reason
     expect(reason(new GroupError("GROUP_NOT_FOUND", "x"))).toBe("GROUP_NOT_FOUND")
+    expect(reason(new NoteError("NOTE_NOT_FOUND", "x"))).toBe("NOTE_NOT_FOUND")
+    expect(reason(new NoteVersionConflictError(5))).toBe("VERSION_CONFLICT")
+    expect(reason(new TagError("TAG_NAME_TAKEN", "x"))).toBe("TAG_NAME_TAKEN")
+    expect(reason(new TagVersionConflictError(5))).toBe("VERSION_CONFLICT")
     expect(reason(new AttachmentError("FILE_TOO_LARGE", "x", 10))).toBe("FILE_TOO_LARGE")
     expect(reason(new IdempotencyError("KEY_REUSED", "x"))).toBe("IDEMPOTENCY_KEY_REUSED")
     expect(reason(new PictureError("UPLOAD_BUDGET", "x"))).toBe("UPLOAD_BUDGET")
@@ -546,6 +592,26 @@ describe("toRequestError", () => {
       message: FILES_OFF_MESSAGE,
     })
     expect(error?.details).toEqual({ code: "FILES_OFF" })
+  })
+
+  it("maps attachment upload limit refusals to conflict and rate_limited with their codes", () => {
+    expect(toRequestError(new AttachmentError("UPLOADS_PENDING", "wait"))).toMatchObject({
+      code: "conflict",
+      reason: "UPLOADS_PENDING",
+      details: { code: "UPLOADS_PENDING", limit: null },
+    })
+    expect(toRequestError(new AttachmentError("UPLOAD_BUDGET", "later"))).toMatchObject({
+      code: "rate_limited",
+      reason: "UPLOAD_BUDGET",
+      details: { code: "UPLOAD_BUDGET", limit: null },
+    })
+  })
+
+  it("answers a guest's refused command with the guest refusal REST sends", () => {
+    const { error } = guestRefusal("push")
+    expect(toRequestError(new GuestRefusalError("push"))).toEqual(
+      new RealtimeRequestError(error.code, error.message, error.details, error),
+    )
   })
 
   it("does not describe an unexpected failure", () => {

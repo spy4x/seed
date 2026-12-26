@@ -77,10 +77,11 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
     if (!pending.value || wanted === null) return
     try {
       const sent = await dependencies.send(wanted)
-      show(sent.groupId, false)
+      // The person may have picked another group meanwhile: that pick stays.
+      if (groupId.value === wanted && pending.value) show(sent.groupId, false)
     } catch (error) {
       if (isUnknownOutcome(error)) throw error
-      pending.value = false
+      if (groupId.value === wanted && pending.value) pending.value = false
     }
   }
 

@@ -187,7 +187,7 @@ export function shareTarget(
         ? { kind, host: link.hostname, slug: parts[0] }
         : wrong(`a Hashnode post (https://blog.example.com/post)`)
     default:
-      return { error: `Seed reads no numbers from this kind of channel.` }
+      return { error: `No numbers can be read from this kind of channel.` }
   }
 }
 
@@ -331,6 +331,61 @@ async function read(setup: ShareResultsSetup, share: ShareToRead): Promise<Share
   }
 }
 
+/** Reads one copy and stores the outcome: a `job` row and a cleared failure, or its failure. */
+async function readAndStore(
+  sql: postgres.Sql,
+  setup: ShareResultsSetup,
+  share: ShareToRead,
+  now: Date,
+  log: (line: string) => void,
+): Promise<void> {
+  let outcome: ShareRead
+  try {
+    outcome = await read(setup, share)
+  } catch (error) {
+    outcome = { success: false, output: null, error: `the reader failed: ${String(error)}` }
+  }
+  const numbers = outcome.output
+  const counts = numbers && {
+    views: stored(numbers.views),
+    reactions: stored(numbers.reactions),
+    comments: stored(numbers.comments),
+    score: stored(numbers.score),
+  }
+  const problem = !outcome.success
+    ? outcome.error
+    : counts === null
+    ? `The channel has no such post; it may have been deleted.`
+    : Object.values(counts).every((value) => value === null)
+    ? `The channel reported no numbers.`
+    : null
+  if (problem !== null || counts === null) {
+    log(`blog share results: share ${share.id} on ${share.kind} not read: ${problem}`)
+    await sql`
+      UPDATE blog_post_shares SET read_error = ${String(problem).slice(0, 500)},
+        read_failed_at = ${now}
+      WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
+    `
+    return
+  }
+  await sql.begin(async (tx) => {
+    const [current] = await tx`
+      UPDATE blog_post_shares SET read_error = NULL, read_failed_at = NULL
+      WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
+      RETURNING id
+    `
+    if (!current) return
+    await tx`
+      INSERT INTO blog_share_results
+        (id, share_id, source, read_at, views, reactions, comments, score)
+      VALUES (
+        ${uuidV7()}, ${share.id}, 'job', ${now}, ${counts.views}, ${counts.reactions},
+        ${counts.comments}, ${counts.score}
+      )
+    `
+  })
+}
+
 /**
  * The `blog.share-results` job, repeated hourly. Each run reads the copies {@link sharesToRead}
  * picks. A good read inserts one `blog_share_results` row with `source = 'job'` and clears the
@@ -362,52 +417,43 @@ export function blogShareResultsJob(deps: BlogShareResultsJobDeps): JobHandler {
         }
         continue
       }
-      let outcome: ShareRead
-      try {
-        outcome = await read(setup, share)
-      } catch (error) {
-        outcome = { success: false, output: null, error: `the reader failed: ${String(error)}` }
-      }
-      const numbers = outcome.output
-      const counts = numbers && {
-        views: stored(numbers.views),
-        reactions: stored(numbers.reactions),
-        comments: stored(numbers.comments),
-        score: stored(numbers.score),
-      }
-      const problem = !outcome.success
-        ? outcome.error
-        : counts === null
-        ? `The channel has no such post; it may have been deleted.`
-        : Object.values(counts).every((value) => value === null)
-        ? `The channel reported no numbers.`
-        : null
-      if (problem !== null || counts === null) {
-        log(`blog share results: share ${share.id} on ${share.kind} not read: ${problem}`)
-        await sql`
-          UPDATE blog_post_shares SET read_error = ${String(problem).slice(0, 500)},
-            read_failed_at = ${now}
-          WHERE id = ${share.id} AND url = ${share.url}
-        `
-        continue
-      }
-      await sql.begin(async (tx) => {
-        const [current] = await tx`
-          UPDATE blog_post_shares SET read_error = NULL, read_failed_at = NULL
-          WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
-          RETURNING id
-        `
-        if (!current) return
-        await tx`
-          INSERT INTO blog_share_results
-            (id, share_id, source, read_at, views, reactions, comments, score)
-          VALUES (
-            ${uuidV7()}, ${share.id}, 'job', ${now}, ${counts.views}, ${counts.reactions},
-            ${counts.comments}, ${counts.score}
-          )
-        `
-      })
+      await readAndStore(sql, setup, share, now, log)
     }
+  }
+}
+
+/**
+ * The `blog.share-read` job, queued once by "Read numbers now" with the share id as its aggregate
+ * id: reads that one copy whenever it is asked, whatever the due rule and the 90 days say, and
+ * stores it as {@link blogShareResultsJob} does. A copy that is not posted, has no link, sits on an
+ * archived channel or on a kind Seed does not read writes nothing. A kind with no reader in this
+ * setup is stored as the copy's `read_error`, so the operator sees why nothing came.
+ */
+export function blogShareReadJob(deps: BlogShareResultsJobDeps): JobHandler {
+  return async (event) => {
+    const { sql, setup, log } = deps
+    if (setup === null) return
+    const now = deps.now?.() ?? new Date()
+    const [share] = await sql<ShareToRead[]>`
+      SELECT share.id, channel.kind, channel.address, share.url, share.shared_at, post.slug,
+        post.language, NULL::timestamptz AS last_read_at
+      FROM blog_post_shares share
+      JOIN blog_channels channel ON channel.id = share.channel_id
+      JOIN blog_posts post ON post.id = share.post_id
+      WHERE share.id = ${event.aggregateId} AND share.status = 'posted'
+        AND share.url IS NOT NULL AND channel.archived_at IS NULL
+        AND channel.kind IN ${sql([...BLOG_READ_KINDS])}
+    `
+    if (!share) return
+    if (setup.readers[share.kind as keyof ShareReaders] === undefined) {
+      await sql`
+        UPDATE blog_post_shares
+        SET read_error = ${setup.missing[share.kind] ?? `no reader`}, read_failed_at = ${now}
+        WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
+      `
+      return
+    }
+    await readAndStore(sql, setup, share, now, log)
   }
 }
 

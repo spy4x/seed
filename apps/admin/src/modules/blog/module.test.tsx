@@ -8,16 +8,17 @@ import { Window } from "happy-dom"
 import { render } from "preact"
 import { signal } from "@preact/signals"
 import { act } from "preact/test-utils"
-import { Route, Router, Switch } from "wouter-preact"
+import { Route, Router, Switch, useLocation } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { IconUsers } from "@spy4x/preact-icons"
 import { createToastStore } from "@spy4x/preact-signals/toast"
+import { useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
 import { createLeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
-import type { BlogPost } from "@domain/blog"
+import { type BlogPost, type PostVideoDetail, PostVideoKind, PostVideoStatus } from "@domain/blog"
 import type { User } from "@domain/identity"
 import type { Formatters } from "@spy4x/time/format"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
-import { guardNavigate } from "../../leave.ts"
+import { guardNavigate } from "@platform/leave.ts"
 import { adminShortcutRows } from "../../shortcuts.ts"
 import { adminText } from "../../i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
@@ -55,6 +56,7 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
+  videos = []
 })
 
 const ID = `0195f0b4-3c1e-7a00-8000-0000000000aa`
@@ -92,11 +94,38 @@ const post: BlogPost = {
   version: 1,
 }
 
+const video: PostVideoDetail = {
+  id: `0195f0b4-3c1e-7a00-8000-0000000000bb`,
+  postId: ID,
+  kind: PostVideoKind.VIDEO,
+  contentType: `video/mp4`,
+  size: 12,
+  status: PostVideoStatus.DRAFT,
+  cutVersion: 1,
+  approvedAt: null,
+  review: null,
+  changesRequested: null,
+  approvedByName: null,
+  createdAt: `2026-12-01T10:00:00.000Z`,
+  updatedAt: `2026-12-01T10:00:00.000Z`,
+  title: `Old title`,
+  description: `Words`,
+  chapters: [],
+  publishAt: null,
+  captions: false,
+  thumbnail: false,
+  thumbnailCandidates: [],
+  sends: [],
+}
+/** The post's cuts, as the server answers. */
+let videos: PostVideoDetail[] = []
+
 const ok = <T,>(data: T) => Promise.resolve({ ok: true, status: 200, data } as AdminApiResult<T>)
 
 const request = ((path: string) => {
   if (path.endsWith(`/topics`)) return ok({ topics: [] })
   if (path.endsWith(`/newsletter`)) return ok({ enabled: false, lists: [], siteUrl: null })
+  if (path.endsWith(`/videos`)) return ok({ videos })
   if (/\/posts(\?|$)/.test(path)) {
     return ok({ posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } })
   }
@@ -110,12 +139,32 @@ const users: AdminModule = {
   routes: [],
 }
 
+/** Renders the module's routes inside `<main>` with the app's route announcer. */
+function Shell({ context }: { context: AdminContext }) {
+  const [path] = useLocation()
+  useRouteAnnouncer({ path, title: `Blog`, keepPageFocus: true })
+  return (
+    <main>
+      <Switch>
+        {blogModule.routes.map(({ path: pattern, View }) => (
+          <Route key={pattern} path={pattern}>
+            {(params) => <View context={context} params={params as Record<string, string>} />}
+          </Route>
+        ))}
+        <Route path="/users">
+          <p data-e2e="users-page">Users</p>
+        </Route>
+      </Switch>
+    </main>
+  )
+}
+
 /**
- * The editor of one post on `/blog/:id`, wired as the app wires it (`app.tsx`): one leave guard,
+ * The editor of one post on `initialPath`, wired as the app wires it (`app.tsx`): one leave guard,
  * the context's `navigate` and the shortcuts both through `guardNavigate`.
  */
-async function openEditor() {
-  const memory = memoryLocation({ path: `/blog/${ID}`, record: true })
+async function openEditor(initialPath = `/blog/${ID}`) {
+  const memory = memoryLocation({ path: initialPath, record: true })
   const leaveGuard = createLeaveGuard()
   const navigate = guardNavigate(leaveGuard, memory.navigate)
   const context: AdminContext = {
@@ -134,16 +183,7 @@ async function openEditor() {
   await act(() =>
     render(
       <Router hook={memory.hook}>
-        <Switch>
-          {blogModule.routes.map(({ path, View }) => (
-            <Route key={path} path={path}>
-              {(params) => <View context={context} params={params as Record<string, string>} />}
-            </Route>
-          ))}
-          <Route path="/users">
-            <p data-e2e="users-page">Users</p>
-          </Route>
-        </Switch>
+        <Shell context={context} />
       </Router>,
       root!,
     )
@@ -154,7 +194,7 @@ async function openEditor() {
   const rows = adminShortcutRows({
     modules: [blogModule, users],
     t: adminText(),
-    path: `/blog/${ID}`,
+    path: initialPath,
     navigate,
     openShortcuts: () => {},
     focusListFilter: () => {},
@@ -163,12 +203,11 @@ async function openEditor() {
   return { memory, pressGoToUsers: () => act(() => goToUsers.run!()) }
 }
 
-function titleField(): HTMLInputElement {
-  return document.querySelector(`[data-e2e=admin-blog-title-field]`) as unknown as HTMLInputElement
+function titleField(id = `admin-blog-title-field`): HTMLInputElement {
+  return document.querySelector(`[data-e2e=${id}]`) as unknown as HTMLInputElement
 }
 
-async function typeTitle(value: string): Promise<void> {
-  const field = titleField()
+async function typeTitle(value: string, field = titleField()): Promise<void> {
   field.value = value
   await act(() => {
     field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
@@ -230,4 +269,51 @@ it(`asks before an in-app link leaves unsaved edits, and leaves once on Leave`, 
   await click(dialogButton(`Leave`))
   expect(document.querySelector(`dialog`)).toBeNull()
   expect(memory.history.at(-1)).toBe(`/blog`)
+})
+
+it(`puts focus in Title when opening /blog/new from the list and keeps the body hint stable (#1593)`, async () => {
+  const { memory } = await openEditor(`/blog`)
+  await act(() => memory.navigate(`/blog/new`))
+  const initialHint = document.getElementById(`blog-bodyMd-hint`)?.textContent
+  expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-blog-title-field`)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-blog-title-field`)
+  expect(document.getElementById(`blog-bodyMd-hint`)?.textContent).toBe(initialHint)
+})
+
+it(`puts focus in Title when opening /blog/new after editing an existing post (#1593)`, async () => {
+  const { memory } = await openEditor(`/blog/${ID}`)
+  await act(() => memory.navigate(`/blog`))
+  await act(() => memory.navigate(`/blog/new`))
+  expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-blog-title-field`)
+})
+
+it(`opens a post's video page on the tab its address names, and keeps a tab change in the address`, async () => {
+  const { memory } = await openEditor(`/blog/${ID}/video?kind=short`)
+  expect(document.querySelector(`[data-e2e=admin-blog-video-title]`)).not.toBe(null)
+  expect(titleField()).toBe(null)
+  expect(document.querySelector(`[data-e2e=admin-blog-video-empty]`)?.textContent).toContain(
+    `No Short for this post yet`,
+  )
+  const [video] = [...document.querySelectorAll(`[data-e2e=admin-blog-video-tab]`)]
+  await click(video!)
+  expect(memory.history.at(-1)).toBe(`/blog/${ID}/video`)
+})
+
+it(`changes the video page's tab without asking, and keeps what is not saved`, async () => {
+  const short = { ...video, id: `0195f0b4-3c1e-7a00-8000-0000000000cc`, kind: PostVideoKind.SHORT }
+  videos = [video, short]
+  const { memory, pressGoToUsers } = await openEditor(`/blog/${ID}/video`)
+  const tab = (index: number) =>
+    document.querySelectorAll(`[data-e2e=admin-blog-video-tab]`)[index] as unknown as Element
+  await typeTitle(`New title`, titleField(`admin-blog-video-title-field`))
+  await click(tab(1))
+  expect(memory.history.at(-1)).toBe(`/blog/${ID}/video?kind=short`)
+  expect(document.querySelector(`dialog[open]`)).toBe(null)
+  await click(tab(0))
+  expect(titleField(`admin-blog-video-title-field`).value).toBe(`New title`)
+  await pressGoToUsers()
+  expect(document.querySelector(`dialog[open]`)).not.toBe(null)
 })

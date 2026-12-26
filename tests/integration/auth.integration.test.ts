@@ -7,6 +7,7 @@ import { AUTH_POSTGRES_SCHEMA } from "@spy4x/server/auth/postgres"
 import {
   createPasswordHasher,
   type PasswordHasher,
+  SECOND_FACTOR_REQUIRED,
   SecondFactorStatus,
   SessionStatus,
 } from "@spy4x/server/sign-in"
@@ -17,6 +18,8 @@ import { createUserProfileUpdateHandler } from "../../apps/api/features/profile/
 import { UserProfileUpdateCommand } from "../../apps/api/cqrs/commands.ts"
 import type { UserProfileUpdatedEvent } from "../../apps/api/cqrs/events.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
+import { libraryRefusals } from "../../apps/api/services/error-response.ts"
+import { apiError } from "../../apps/api/_testing/api-error.ts"
 import {
   consumePasswordReset,
   issuePasswordReset,
@@ -27,12 +30,13 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { applyMigrations, migrationNames } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Sign-up, sign-in, sign-out and the authenticator app against a real Postgres, through the exact
  * `createSignIn` and `AppDbBase` the API runs, and the migration onto the package's tables.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -46,8 +50,30 @@ interface CountRow extends postgres.Row {
   count: number
 }
 
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
+async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1 })
+  const database = `auth_test_${uuidV7().replaceAll("-", "")}`
+  const sql = postgres({
+    ...settings,
+    max: 25,
+    transform: postgres.camel,
+    database,
+    onnotice: () => {},
+  })
+  try {
+    await createTestDatabase(admin, database)
+    await body(sql)
+  } finally {
+    await sql.end({ timeout: 5 })
+    await dropTestDatabase(admin, database)
+    await admin.end({ timeout: 5 })
+  }
+}
+
 /** Runs `body` against a fresh schema with `migrations` applied, and drops the schema after. */
-async function withSchema(
+async function withMigrations(
   migrations: string[],
   body: (sql: postgres.Sql) => Promise<void>,
 ): Promise<void> {
@@ -72,9 +98,14 @@ async function withSchema(
   }
 }
 
-/** A test app with the routes the API mounts, over `createSignIn`, and a one-user cookie jar. */
+/**
+ * A test app with the routes the API mounts, over `createSignIn`, and a one-user cookie jar. It
+ * turns the session guards' refusals into the API's one error body as `createApiApp` does
+ * (`libraryRefusals`), so a refusal here has the shape a client gets.
+ */
 function buildApp(signIn: SignIn) {
   const app = new Hono<APIContext>()
+  app.use(libraryRefusals)
   app.use(signIn.auth.parseAuth)
   app.post("/sign-up", async (c) => {
     const { email, password, groupId } = await c.req.json()
@@ -113,8 +144,9 @@ function buildApp(signIn: SignIn) {
     return ok ? c.json({ success: true }) : c.json({ error: "OTP already disabled" }, 400)
   })
   app.post("/password/change", signIn.auth.isAuthenticated2FA, async (c) => {
-    const { password, newPassword } = await c.req.json()
-    const ok = await signIn.changePassword(c, c.get("auth")!, password, newPassword)
+    const { password, newPassword, signOutOthers } = await c.req.json()
+    const auth = c.get("auth")!
+    const ok = await signIn.changePassword(c, auth, password, newPassword, signOutOthers)
     return ok ? c.json({ success: true }) : c.json({ error: "Invalid password" }, 400)
   })
 
@@ -273,7 +305,7 @@ Deno.test("the migrations build the package's tables with its columns, constrain
 })
 
 Deno.test("sign-up, sign-in and sign-out through the package tables", async (t) => {
-  await withSchema(migrationNames(), async (sql) => {
+  await withSchema(async (sql) => {
     const signIn = buildSignIn(sql)
 
     await t.step(
@@ -481,7 +513,6 @@ Deno.test("sign-up, sign-in and sign-out through the package tables", async (t) 
 
 Deno.test("username accounts and the password reset link", async (t) => {
   await withSchema(
-    migrationNames(),
     async (sql) => {
       const signIn = buildSignIn(sql)
       const db = new AppDbBase({ sql })
@@ -599,13 +630,13 @@ Deno.test("username accounts and the password reset link", async (t) => {
 })
 
 Deno.test("authenticator-app enrolment, second factor and replay", async (t) => {
-  await withSchema(migrationNames(), async (sql) => {
+  await withSchema(async (sql) => {
     const signIn = buildSignIn(sql)
     const signUpBody = { email: "totp-user@example.com", password: "Passw0rd!" }
     const credentials = { login: signUpBody.email, password: signUpBody.password }
     const enrolling = buildApp(signIn)
     expect((await enrolling.request("POST", "/sign-up", signUpBody)).status).toBe(200)
-    // Only a proven address may turn on a second factor (#140).
+    // Only a proven address may turn on a second factor.
     const [key] = await sql<{ id: number }[]>`
       SELECT id FROM auth_keys WHERE subject = ${signUpBody.email}
     `
@@ -621,11 +652,21 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       expect(body.qrcode).toContain("<svg")
       expect(body.secret).toMatch(/^[A-Z2-7]{32}$/)
       secret = body.secret
-      const again = await (await enrolling.request("POST", "/totp/start")).json()
-      expect(again.secret).toBe(secret)
       const [user] = await sql<{ mfa: number }[]>`SELECT mfa FROM users`
       expect(user.mfa).toBe(UserMFAStatus.CONFIGURATION_NOT_FINISHED)
     })
+
+    await t.step(
+      "a second start gives a new secret, and a code for the first is refused",
+      async () => {
+        const again = await (await enrolling.request("POST", "/totp/start")).json()
+        expect(again.secret).toMatch(/^[A-Z2-7]{32}$/)
+        expect(again.secret).not.toBe(secret)
+        const first = totpCode(secret, Date.now())
+        expect((await enrolling.request("POST", "/totp/finish", { otp: first })).status).toBe(400)
+        secret = again.secret
+      },
+    )
 
     await t.step("a wrong code does not finish enrolment", async () => {
       const wrong = totpCode(secret, Date.now() + 10 * 60_000)
@@ -658,7 +699,10 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       expect((await client.request("POST", "/sign-in", credentials)).status).toBe(202)
       const owed = await client.request("GET", "/me")
       expect(owed.status).toBe(401)
-      expect(await owed.json()).toEqual({ error: "Need to pass 2FA" })
+      expect(await apiError(owed)).toEqual({
+        code: `unauthorized`,
+        message: SECOND_FACTOR_REQUIRED,
+      })
       const owingId = sessionIdOf(client.saveCookies())
       expect(await signIn.entitledSession(owingId)).toBeNull()
 
@@ -689,7 +733,10 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       `
       const response = await client.request("GET", "/me")
       expect(response.status).toBe(401)
-      expect(await response.json()).toEqual({ error: "Need to pass 2FA" })
+      expect(await apiError(response)).toEqual({
+        code: `unauthorized`,
+        message: SECOND_FACTOR_REQUIRED,
+      })
     })
 
     let password = credentials.password
@@ -756,9 +803,165 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
   })
 })
 
+const FIRST_PASSWORD = "Passw0rd!"
+const NEXT_PASSWORD = "N3w-Passw0rd!"
+
+/** A signed-in account with a proven address and a started, unfinished authenticator set-up. */
+async function startedSetUp(sql: postgres.Sql, signIn: SignIn, email: string) {
+  const client = buildApp(signIn)
+  const signedUp = await client.request("POST", "/sign-up", { email, password: FIRST_PASSWORD })
+  expect(signedUp.status).toBe(200)
+  const { id } = await signedUp.json() as { id: number }
+  const [key] = await sql<{ id: number }[]>`SELECT id FROM auth_keys WHERE subject = ${email}`
+  await new AppDbBase({ sql }).authStore.proveKey(key.id, new Date())
+  const { secret } = await (await client.request("POST", "/totp/start")).json()
+  return { client, id, email, secret: secret as string }
+}
+
+type SetUp = Awaited<ReturnType<typeof startedSetUp>>
+
+/** The account's `users.mfa` and its `user_totp` rows. */
+async function secondFactorOf(sql: postgres.Sql, userId: number) {
+  const [user] = await sql<{ mfa: number }[]>`SELECT mfa FROM users WHERE id = ${userId}`
+  const rows = await sql<{ secret: string; confirmed: boolean; step: number | null }[]>`
+    SELECT secret, confirmed_at IS NOT NULL AS confirmed, last_accepted_step AS step
+    FROM user_totp WHERE user_id = ${userId}
+  `
+  return { mfa: user.mfa, rows: [...rows] }
+}
+
+/** Every way an account with a password gets another one, each leaving `NEXT_PASSWORD`. */
+const NEW_PASSWORDS: {
+  name: string
+  give: (sql: postgres.Sql, signIn: SignIn, account: SetUp) => Promise<void>
+}[] = [
+  {
+    name: "a reset",
+    give: async (sql, signIn, { email }) => {
+      const issued = (await issuePasswordReset(new AppDbBase({ sql }).authStore, email))!
+      expect(await signIn.resetPassword(email, issued.code, NEXT_PASSWORD)).toBe(true)
+    },
+  },
+  ...[true, false].map((signOutOthers) => ({
+    name: `a password change that ${signOutOthers ? "ends" : "keeps"} the other sessions`,
+    give: async (_sql: postgres.Sql, _signIn: SignIn, { client }: SetUp) => {
+      const body = { password: FIRST_PASSWORD, newPassword: NEXT_PASSWORD, signOutOthers }
+      expect((await client.request("POST", "/password/change", body)).status).toBe(200)
+    },
+  })),
+]
+
+Deno.test("a new password ends an unfinished authenticator set-up and keeps a finished one", async (t) => {
+  await withSchema(async (sql) => {
+    const signIn = buildSignIn(sql)
+    for (const [index, { name, give }] of NEW_PASSWORDS.entries()) {
+      await t.step(`${name} ends an unfinished set-up`, async () => {
+        const account = await startedSetUp(sql, signIn, `unfinished-${index}@example.com`)
+
+        await give(sql, signIn, account)
+
+        expect(await secondFactorOf(sql, account.id)).toEqual({
+          mfa: UserMFAStatus.NOT_CONFIGURED,
+          rows: [],
+        })
+        // A reset signs this client out; a change leaves it signed in.
+        const { client } = account
+        if ((await client.request("GET", "/me")).status === 401) {
+          const login = { login: account.email, password: NEXT_PASSWORD }
+          expect((await client.request("POST", "/sign-in", login)).status).toBe(200)
+        }
+        const old = totpCode(account.secret, Date.now())
+        expect((await client.request("POST", "/totp/finish", { otp: old })).status).toBe(400)
+        const again = await (await client.request("POST", "/totp/start")).json()
+        expect(again.error).toBe(null)
+        expect(again.secret).not.toBe(account.secret)
+      })
+
+      await t.step(`${name} keeps a finished set-up`, async () => {
+        const account = await startedSetUp(sql, signIn, `finished-${index}@example.com`)
+        const otp = totpCode(account.secret, Date.now())
+        const finished = await account.client.request("POST", "/totp/finish", { otp })
+        expect(finished.status).toBe(200)
+        const before = await secondFactorOf(sql, account.id)
+        expect(before).toEqual({
+          mfa: UserMFAStatus.CONFIGURED,
+          rows: [{ secret: account.secret, confirmed: true, step: expect.any(Number) }],
+        })
+
+        await give(sql, signIn, account)
+
+        expect(await secondFactorOf(sql, account.id)).toEqual(before)
+        const login = { login: account.email, password: NEXT_PASSWORD }
+        expect((await buildApp(signIn).request("POST", "/sign-in", login)).status).toBe(202)
+      })
+    }
+  })
+})
+
+Deno.test("finishing a set-up whose secret was replaced meanwhile changes nothing", async () => {
+  await withSchema(async (sql) => {
+    const signIn = buildSignIn(sql)
+    const { id, secret } = await startedSetUp(sql, signIn, "replaced@example.com")
+    const { userTotp } = new AppDbBase({ sql })
+    const newer = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+    expect(await userTotp.savePending(id, newer)).toBe(true)
+
+    expect(await userTotp.confirm(id, secret, 1)).toBe(false)
+
+    const pending = { secret: newer, confirmed: false, step: null }
+    expect((await secondFactorOf(sql, id)).rows).toEqual([pending])
+    expect(await userTotp.confirm(id, newer, 1)).toBe(true)
+  })
+})
+
+Deno.test("starting, finishing and disconnecting wait for the user's row before the enrolment's", async (t) => {
+  await withSchema(async (sql) => {
+    const signIn = buildSignIn(sql)
+    const { client, id, secret } = await startedSetUp(sql, signIn, "ordered@example.com")
+
+    /**
+     * Runs `call` while another transaction holds the user's row, as a reset does. That
+     * transaction must still get the enrolment's row, or the two would wait for each other.
+     */
+    async function whileUserIsLocked(path: string, body?: unknown): Promise<Response> {
+      const { running } = await sql.begin(async (tx) => {
+        await tx`SELECT 1 FROM users WHERE id = ${id} FOR UPDATE`
+        const running = client.request("POST", path, body)
+        const deadline = Date.now() + 30_000
+        while (
+          !(await sql`
+            SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+          `).length
+        ) {
+          if (Date.now() > deadline) throw new Error(`${path} never waited for the user's row`)
+          await new Promise((resolve) => setTimeout(resolve, 25))
+        }
+        const free = await tx`SELECT 1 FROM user_totp WHERE user_id = ${id} FOR UPDATE SKIP LOCKED`
+        expect(free).toHaveLength(1)
+        return { running }
+      })
+      return await running
+    }
+
+    let current = secret
+    await t.step("starting", async () => {
+      current = (await (await whileUserIsLocked("/totp/start")).json()).secret
+      expect(current).not.toBe(secret)
+    })
+    await t.step("finishing", async () => {
+      const otp = totpCode(current, Date.now())
+      expect((await whileUserIsLocked("/totp/finish", { otp })).status).toBe(200)
+    })
+    await t.step("disconnecting", async () => {
+      expect((await whileUserIsLocked("/totp/disconnect")).status).toBe(200)
+    })
+  })
+})
+
 Deno.test("the auth migration applies on top of the previous schema", async () => {
   const before = migrationNames().filter((name) => name < AUTH_MIGRATION)
-  await withSchema(before, async (sql) => {
+  await withMigrations(before, async (sql) => {
     // A user signed up under the previous schema: profile, password key, a TOTP key, a session, the
     // personal group, an audit row and a push token.
     const [old] = await sql<{ id: number; createdAt: Date }[]>`
@@ -826,7 +1029,7 @@ Deno.test("the auth migration applies on top of the previous schema", async () =
 })
 
 /** The sender of every request in the audit tests, as the proxy in front of the API reports it. */
-const CLIENT = { "x-forwarded-for": "192.0.2.10", "user-agent": "audit-test-agent" }
+const CLIENT = { "x-real-ip": "192.0.2.10", "user-agent": "audit-test-agent" }
 
 /** Every `auth_audits` row of `userId`, oldest first. */
 async function auditRows(sql: postgres.Sql, userId: number) {
@@ -868,14 +1071,14 @@ function profileUpdate(sql: postgres.Sql) {
         },
         firstName,
         lastName: "Audit",
-        request: { ip: CLIENT["x-forwarded-for"], userAgent: CLIENT["user-agent"] },
+        request: { ip: CLIENT["x-real-ip"], userAgent: CLIENT["user-agent"] },
       }),
     )
   return { update, events }
 }
 
 Deno.test("auth audit rows are written with the action they record", async (t) => {
-  await withSchema(migrationNames(), async (sql) => {
+  await withSchema(async (sql) => {
     const signIn = buildSignIn(sql)
     const client = buildApp(signIn)
     const credentials = { login: "audited@example.com", password: "Passw0rd!" }
@@ -893,7 +1096,7 @@ Deno.test("auth audit rows are written with the action they record", async (t) =
       const row = (eventType: AuthAuditEventType, identifier: string | null = null) => ({
         eventType,
         identifier,
-        ip: CLIENT["x-forwarded-for"],
+        ip: CLIENT["x-real-ip"],
         userAgent: CLIENT["user-agent"],
       })
       expect(await auditRows(sql, userId)).toEqual([
@@ -928,7 +1131,7 @@ Deno.test("auth audit rows are written with the action they record", async (t) =
         const row = (eventType: AuthAuditEventType, identifier: string | null = null) => ({
           eventType,
           identifier,
-          ip: CLIENT["x-forwarded-for"],
+          ip: CLIENT["x-real-ip"],
           userAgent: "u".repeat(300),
         })
         expect(await auditRows(sql, longUserId)).toEqual([

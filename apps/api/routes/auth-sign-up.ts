@@ -12,14 +12,18 @@ import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
 import { signUpLabel } from "@server/auth/sign-up-requests.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { botCheckRefusal } from "../services/bot-check.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import {
   authSignUpCodeSchema,
   authSignUpSchema,
+  BOT_CHECK_ACTIONS,
+  BOT_CHECK_FIELD,
   type SignUpAccountExistsResponse,
   type SignUpGuestTakenResponse,
   type WaitingPasswordSignUpResponse,
 } from "@domain/identity"
+import { referralCodeFrom } from "@domain/billing"
 import { EMAIL_CODE_REFUSED, signInAnswer, signOutEmitter, tooMany } from "./auth-answers.ts"
 
 /**
@@ -41,6 +45,7 @@ export function createSignUpRoutes(
     emit,
     mutationGuards,
     rateLimits,
+    botCheck,
   }: AuthRouteDependencies,
 ): Hono<APIContext> {
   const emitSignOut = signOutEmitter(emit)
@@ -54,6 +59,9 @@ export function createSignUpRoutes(
       if (validationResult.error) {
         return validationResponse(c, validationResult.error.details)
       }
+      const token = validationResult.data[BOT_CHECK_FIELD]
+      const refusal = await botCheckRefusal(c, botCheck, BOT_CHECK_ACTIONS.signUp, token)
+      if (refusal) return refusal
       const email = normalizeEmail(validationResult.data.email)
       if (email === null) {
         return errorResponse(c, `bad_request`, { message: "Enter a valid e-mail address" })
@@ -97,8 +105,8 @@ export function createSignUpRoutes(
         if (validationResult.error) {
           return validationResponse(c, validationResult.error.details)
         }
-        const { code, invitation = null } = validationResult.data
-        const result = await signIn.completeSignUp(c, code, invitation)
+        const { code, invitation = null, referral } = validationResult.data
+        const result = await signIn.completeSignUp(c, code, invitation, referralCodeFrom(referral))
         switch (result.outcome) {
           case SignUpOutcome.GuestKept:
             // Every guest session ended with the keep: their sockets close.

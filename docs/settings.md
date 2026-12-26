@@ -1,7 +1,5 @@
 # Settings
 
-> Also on the website: [seedsaas.com/docs/settings](https://seedsaas.com/docs/settings).
-
 Every variable of the env file, `infra/envs/.env.example`, in the file's own groups.
 
 `deno task init` copies the example to `infra/envs/.env` for development and generates its secrets.
@@ -19,8 +17,8 @@ default, never a value to keep for a secret.
 | `CONTAINER_PROVIDER`   | The container engine: `docker` or `podman`. Empty means Docker; anything else is refused.                    | `docker`           | [Deploy an update](deploy-updates.md)          |
 | `DEV_USER`             | The user the development containers run as, so what they write into the checkout is yours. Empty: `1000:1000`; `0:0` under rootless Podman. | `1000:1000` | [Local stack](local-stack.md#use-podman) |
 | `DOMAIN`               | The product's host: the SPA, the API and the bundled file store.                                             | `app.localhost`    | [Deploy](deploy.md#dns)                        |
-| `DEV_EMAIL`            | The contact address sent with web push messages. The API refuses to start without it.                        | `dev@example.com`  |                                                |
-| `VAPID_KEYS_PATH` | Where the API reads its web push keys. Empty: `./vapid.json`, where compose mounts `infra/configs/vapid.json`; `deno task e2e:local` points it at a file of its own. | empty | |
+| `DEV_EMAIL`            | The contact address sent with web push messages. The API and the worker refuse to start without it.          | `dev@example.com`  |                                                |
+| `VAPID_KEYS_PATH` | Where the API and the worker read their web push keys. Empty: `./vapid.json`, where compose mounts `infra/configs/vapid.json`; `deno task e2e:local` points it at a file of its own. | empty | |
 | `DENO_LOG`             | How much the API and the worker log: `info`, or `debug`, which logs every request.                           | `info`             | [Load tests](load-tests.md)                    |
 | `COMPOSE_BAKE`         | Docker Compose's own setting: build the images with Bake.                                                    | `true`             |                                                |
 | `COMPOSE_PROFILES`     | The optional parts Compose starts, comma-separated; empty starts only the must-haves. Profiles below. | `monitoring,files` |                                                |
@@ -28,6 +26,7 @@ default, never a value to keep for a secret.
 | `MPA_REDIRECT_RULE`    | Production only: a Traefik rule for hosts redirected to `MPA_DOMAIN`. Empty matches nothing.                 | empty              | [Certificates](certificates.md)                |
 | `MPA_UMAMI_ORIGIN`     | The website's self-hosted Umami. Set both Umami values or neither.                                           | empty              | [Analytics](analytics.md)                      |
 | `MPA_UMAMI_WEBSITE_ID` | The website's id in that Umami. It is public.                                                                | empty              | [Analytics](analytics.md)                      |
+| `SPA_UMAMI_WEBSITE_ID` | The app's id in the website's Umami, a second website there. The app sends its four events to `MPA_UMAMI_ORIGIN` under it. Empty: none. It is public. | empty | [Analytics](analytics.md#the-apps-events) |
 | `INDEXNOW_KEY`         | The website's IndexNow key, 8 to 128 letters, digits and dashes. Public. Empty turns IndexNow off.           | empty              | [Blog](blog.md#indexnow), [Catalog](catalog.md#indexnow) |
 | `DEMO_ORIGIN` | A demo on its own host, an `https://` origin. Every try link goes to its `/try`. Empty keeps them on the app. | empty | [The public demo](demo.md#a-demo-on-its-own-host) |
 | `DEVTO_API_KEY`        | A Dev.to API key, read by the worker. Secret. Set, it copies each live post to Dev.to once. Empty turns it off. | empty              | [Blog](blog.md#the-devto-cross-post)           |
@@ -66,7 +65,7 @@ default, never a value to keep for a secret.
 | `DB_EFFECTIVE_CACHE_SIZE`                    | What the planner assumes the cache holds. About three quarters of the limit.              | `1536MB`     |                                            |
 | `DB_AUTOVACUUM_WORK_MEM`                     | Memory per autovacuum worker.                                                             | `128MB`      |                                            |
 | `DB_HOST`, `DB_PORT`                         | Where tasks you run outside Compose reach Postgres. Compose sets its own inside.          | `db`, `5432` | [Development](development.md)              |
-| `DB_NAME`                                    | The database's name.                                                                      | `app`        | [Restore](restore.md)                      |
+| `DB_NAME`                                    | The database's name. Production uses another one than development.                        | `app_dev`    | [Restore](restore.md)                      |
 | `DB_USER`                                    | The database user. PgBouncer logs in with it too.                                         | `app`        |                                            |
 | `DB_PASS`                                    | The database password. PgBouncer logs in with it too.                                     | secret       | [Deploy](deploy.md#the-env-file)           |
 | `PGBOUNCER_POOL_SIZE`                        | How many connections PgBouncer keeps to Postgres. Keep it under 30 minus the direct ones. | `20`         | [The stack](stack.md#database-connections) |
@@ -133,6 +132,7 @@ rules.
 | `ALERT_NTFY_URL`           | With `monitoring`: the ntfy server alerts go to. Empty sends alerts nowhere.             | empty    | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOPIC`         | The ntfy topic.                                                                          | `alerts` | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOKEN`         | An ntfy access token. Empty for a topic anyone may post to.                              | empty    | [The stack](stack.md#alerts)     |
+| `OTEL_DENO`                | `false` stops the API and the worker sending Deno's runtime metrics. Empty or `true` sends them. | empty    | [The stack](stack.md#monitoring) |
 
 To send to another server, put `telemetry` in `COMPOSE_PROFILES` instead of `monitoring` and set the
 two addresses. Without either profile nothing is sent and none of the senders runs.
@@ -161,11 +161,13 @@ since that is Grafana's built-in password.
 | Variable                                 | What it does                                                                                      | Example          | Guide                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------- |
 | `DENO_VERSION`                           | The Deno version every image is built on.                                                         | `2.9.7`          |                                           |
-| `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `node`, `bun`, or empty for Deno. | empty            | [The three apps](apps.md#runtime)         |
+| `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `deno` (the default), `node` or `bun`. | `deno`            | [The three apps](apps.md#runtime)         |
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
 | `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit.                                                                | `0.5`, `256M`    |                                           |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
+| `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |
+| `ADMIN_CPU_LIMIT`, `ADMIN_MEM_LIMIT`     | The admin app's CPU and memory limit, with the `admin` profile.                                   | `0.5`, `128M`    |                                           |
 | `AUTH_COOKIE_SECRET`                     | Signs the session cookie. At least 32 characters, or the API refuses to start.                    | secret           | [Deploy](deploy.md#the-env-file)          |
 | `AUTH_PEPPER`                            | Mixed into every password hash. At least 32 characters.                                           | secret           | [Deploy](deploy.md#the-env-file)          |
 | `SEED_PASSWORD`                          | The development administrator's password for `db:seed` and `db:reset`, 8 to 50 characters.        | secret           | [Development](development.md)             |
@@ -174,6 +176,7 @@ since that is Grafana's built-in password.
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |
+| `SEARCH_INSIGHTS`                        | Counts what people search for in the palette. On unless `false`, which leaves the route out.      | empty            | [Search insights](search-insights.md)     |
 | `NOTES` | Notes and attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off; tags stay on. | empty | [Start a product](start-a-product.md#settings) |
 | `ATTACHMENT_UPLOAD_FILES_PER_HOUR`       | Files one person may upload per hour. Empty: 50.                                                  | empty            | [Files](files.md)                         |
 | `ATTACHMENT_UPLOAD_BYTES_PER_HOUR`       | Bytes one person may upload per hour. Empty: 52428800 (50 MiB).                                   | empty            | [Files](files.md)                         |
@@ -181,7 +184,6 @@ since that is Grafana's built-in password.
 | `OPERATION_QUERIES_PER_MINUTE`           | Reads one signed-in person may make per minute. Empty: 600.                                       | empty            | [Architecture](architecture.md)           |
 | `GUEST_OPERATION_COMMANDS_PER_MINUTE`    | Writes all guests on one client address may make per minute. Empty: 60.                           | empty            | [Guests](guests.md)                       |
 | `GUEST_OPERATION_QUERIES_PER_MINUTE`     | Reads all guests on one client address may make per minute. Empty: 300.                           | empty            | [Guests](guests.md)                       |
-| `TIMEZONE`                               | An IANA time zone name. The API refuses to start without it.                                      | `Asia/Singapore` |                                           |
 | `RATE_LIMITER_WINDOW_MS`                 | The rate limits' window, in milliseconds.                                                         | `60000`          | [Load tests](load-tests.md)               |
 | `RATE_LIMITER_STRICT_LIMIT`              | Requests per window to the strict account routes, such as sign-in, per person or client address.  | `30`             | [Load tests](load-tests.md)               |
 | `RATE_LIMITER_LIMIT`                     | Requests per window to the other routes, per person or address; admin thumbnails get 10 times.    | `100`            | [Load tests](load-tests.md)               |
@@ -218,6 +220,9 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
+| `BILLING_TAX` | Whether checkout collects EU and UK VAT with Stripe Tax. Empty: `false`. | empty | [Billing](billing.md#tax-eu-and-uk-vat) |
+| `STRIPE_PRICE_CREDITS` | The one-time `credits` product's price id. Empty: it cannot be bought. | empty | [Billing](billing.md#one-time-purchases) |
+| `BILLING_MANAGED_PAYMENTS` | Whether Stripe sells as merchant of record. Empty: `false`. Replaces `BILLING_TAX`. | empty | [Billing](billing.md#managed-payments) |
 
 Use Stripe's test-mode keys outside production.
 
@@ -228,9 +233,14 @@ Use Stripe's test-mode keys outside production.
 | `CATALOG`           | `true` turns the catalog on.                                                                                | empty   | [Catalog](catalog.md)     |
 | `CATALOG_CURRENCY`  | The ISO 4217 code of every price. Empty: `USD`.                                                             | empty   | [Catalog](catalog.md)     |
 | `CATALOG_LANGUAGES` | The languages of its texts, comma-separated, the default first. Empty: `en`.                                | empty   | [Catalog](catalog.md)     |
+| `CATALOG_AI_API_KEY` | The language model's key for post texts. A secret, never logged. Empty: post texts off.            | empty   | [Catalog](catalog.md#post-texts) |
+| `CATALOG_AI_BASE_URL` | The model's API root, such as `https://api.deepseek.com`. Needed with the key.                    | empty   | [Catalog](catalog.md#post-texts) |
+| `CATALOG_AI_MODEL`  | The model's name at that provider. Needed with the key.                                                     | empty   | [Catalog](catalog.md#post-texts) |
+| `CATALOG_AI_MONTHLY_TOKENS` | The tokens every post together may spend per 30 days. Empty: `1000000`.                             | empty   | [Catalog](catalog.md#post-texts) |
 | `CATALOG_ITEM_PATH` | The website's item address for tracking links and IndexNow, with `{category}` and `{slug}`. Empty: `/{category}/{slug}`. | empty   | [Catalog](catalog.md)     |
 | `UMAMI_API_URL`     | Your self-hosted Umami's address, for click counts and the admin app's Stats page.                          | empty   | [Analytics](analytics.md) |
 | `UMAMI_API_TOKEN`   | A token from that Umami's `POST /api/auth/login`. Set both or neither. Never logged.                        | empty   | [Analytics](analytics.md) |
+| `UMAMI_PUBLIC_URL`  | The Umami address tracking links send visitors to, when the server reaches it elsewhere. Empty: `UMAMI_API_URL`. | empty   | [Catalog](catalog.md)     |
 
 Tracking links are on with the catalog once `MPA_DOMAIN` is set. Without the Umami values they go
 straight to the item, still tagged with `utm_source`.
@@ -242,9 +252,22 @@ straight to the item, still tagged with `utm_source`.
 | Variable               | What it does                                                                         | Example        | Guide                                    |
 | ---------------------- | ------------------------------------------------------------------------------------ | -------------- | ---------------------------------------- |
 | `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `signup-click` | [Self-improving](self-improving.md)      |
-| `SIGNALS_MAIN_TABLE`   | The table whose new rows are counted; it needs `created_at`. Empty: none.            | `notes`        | [Self-improving](self-improving.md)      |
+| `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
+| `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
 | `SIGNALS_NOTIFY`       | Where `signals:notify` sends: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
+
+Each [operations source](self-improving.md#operations) is optional. Use base URLs without
+credentials or query strings. Tokens are secret read-only bearer tokens.
+
+| Source | Required | Optional |
+| --- | --- | --- |
+| VictoriaLogs | `SIGNALS_VLOGS_URL`, `PROJECT` | `SIGNALS_VLOGS_TOKEN` |
+| VictoriaMetrics | `SIGNALS_VM_URL`, `PROJECT` | `SIGNALS_VM_TOKEN` |
+| vmalert | `SIGNALS_VMALERT_URL`, `PROJECT` | `SIGNALS_VMALERT_TOKEN` |
+| Gatus | `SIGNALS_GATUS_URL` | `SIGNALS_GATUS_TOKEN` |
+| GlitchTip | `SIGNALS_GLITCHTIP_URL`, `SIGNALS_GLITCHTIP_TOKEN`, organization and project slugs in `SIGNALS_GLITCHTIP_ORG` and `SIGNALS_GLITCHTIP_PROJECT` | — |
+| Woodpecker | `SIGNALS_WOODPECKER_URL`, `SIGNALS_WOODPECKER_TOKEN`, numeric `SIGNALS_WOODPECKER_REPO_ID`, default branch in `SIGNALS_WOODPECKER_BRANCH` | — |
 
 ## Mail subscriptions
 
@@ -267,6 +290,17 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 | `GOOGLE_CLIENT_SECRET` | Google's client secret. | [Sign-in providers](sign-in-providers.md) |
 | `GITHUB_CLIENT_ID`     | GitHub's client id.     | [Sign-in providers](sign-in-providers.md) |
 | `GITHUB_CLIENT_SECRET` | GitHub's client secret. | [Sign-in providers](sign-in-providers.md) |
+
+## Passkeys in the Android app
+
+Set both or neither; one alone, or a malformed value, stops the API at start. Set, the site
+publishes `/.well-known/assetlinks.json` for the app, so the app opens the provider sign-in's app
+link, and the API accepts the app's passkeys.
+
+| Variable                    | What it does                                                                             | Guide                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `ANDROID_APP_ID`            | The Android app's id, such as `com.example.app`.                                         | [The Android app](android.md#passkeys) |
+| `ANDROID_CERT_FINGERPRINTS` | The SHA-256 fingerprints of the keys that sign the app, comma-separated, colons optional. | [The Android app](android.md#passkeys) |
 
 ## Telegram
 
@@ -292,7 +326,7 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 | `SPA_REALTIME`                   | `false` or `0` turns the WebSocket off: the page uses HTTP and checks for changes every 30 seconds. | [Offline](offline.md)                |
 | `SPA_OFFLINE`                    | `false` or `0` turns the offline layer off: no device copy and no queue of writes.                  | [Offline](offline.md)                |
 | `SPA_NOTES`                      | `false` or `0` hides the notes example's screens, with the API's `NOTES=false`.                     | [Start a product](start-a-product.md#settings) |
-| `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs.            |                                      |
+| `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs. On a server, `1` and `512M`: Docker refuses more CPUs than the server has. |                                      |
 | `ADMIN_DEV_MEM_LIMIT` | The development admin container's memory limit, for its Vite server. `1G` when empty. |  |
 
 ## Backups

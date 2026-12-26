@@ -9,6 +9,14 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type Actor, UserMFAStatus } from "@domain/identity"
 import { GroupChangesQuery, GroupError, type GroupRepository } from "@domain/groups"
 import type { Note } from "@domain/notes"
+import type { Tag } from "@domain/tags"
+import { GroupRole } from "@domain/groups"
+import {
+  hardDeleteAccount,
+  HardDeleteOutcome,
+  recordAccountDeletion,
+} from "@server/auth/account-deletion.ts"
+import { createGuestIdentity, deleteGuest, moveGuestGroups } from "@server/auth/guests.ts"
 import { purgeChangeTombstones, readGroupChanges } from "@server/groups/group-changes.ts"
 import { PostgresGroupDataMover } from "@server/groups/postgres-group-data-mover.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
@@ -26,13 +34,13 @@ import {
 import { createGroupsRoute, type GroupsRouteDependencies } from "../../apps/api/routes/groups.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { buildAuthData } from "../../apps/api/_testing/fake-auth.ts"
-import { team, withSchema } from "./group-team.ts"
+import { insertUser, team, withSchema } from "./group-team.ts"
 
 /**
  * The changes pull of a group (`GET /api/groups/:groupId/changes`, socket `group.changes`) against
  * a real Postgres: what a page holds, where it ends, when a cursor is too old, and that only a
- * member is answered. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in
- * docs/handoff.md); it fails when they are missing rather than skipping.
+ * member is answered. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
+ * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 function actor(userId: number): Actor {
@@ -101,7 +109,7 @@ async function refusal(promise: Promise<unknown>): Promise<unknown> {
 
 Deno.test("group changes against Postgres", async (t) => {
   await withSchema(async (sql) => {
-    const { repository: groups, groupId, owner, viewer, stranger } = await team(sql)
+    const { repository: groups, groupId, owner, editor, viewer, stranger } = await team(sql)
     const notes = new PostgresNoteRepository(sql)
     const tags = new PostgresTagRepository(sql)
     const { call, rest } = changesOf(sql, groups)
@@ -157,9 +165,39 @@ Deno.test("group changes against Postgres", async (t) => {
       },
     )
 
+    await t.step("a full read shows a note without the id of a deleted tag", async () => {
+      const answer = page(await call(viewer, { groupId, after: 0 }))
+      const note = (answer.upserts.notes as Note[]).find((row) => row.id === kept.id)
+      expect(note?.tagIds).toEqual([])
+    })
+
     await t.step("a deleted note's title and body never reach the page", async () => {
       const answer = await call(viewer, { groupId, after: cursor })
       expect(JSON.stringify(answer)).not.toContain("Secret plans")
+    })
+
+    await t.step("another group's tombstones never reach the page or move its end", async () => {
+      // Each group counts its own sequences: fill another group up to the cursor, so the tombstone
+      // of its last note lands at cursor + 1, inside the window of the team's page.
+      const third = (await groups.create({ id: uuidV7(), name: "Third" }, owner)).group.id
+      let foreign = await create(third, "Foreign")
+      while (await current(sql, third) < cursor) foreign = await create(third, "Foreign")
+      await notes.delete(
+        { groupId: third, id: foreign.id, expectedVersion: foreign.version },
+        owner,
+      )
+      expect(await current(sql, third)).toBe(cursor + 1)
+
+      const answer = page(await call(viewer, { groupId, after: cursor }))
+      expect(JSON.stringify(answer)).not.toContain(foreign.id)
+      expect(answer.tombstones).toEqual([
+        { kind: "notes", id: deleted.id },
+        { kind: "notes", id: moved.id },
+        { kind: "tags", id: red.id },
+      ])
+      // The page's end counts the team's own changes only: the new tag and the edit.
+      const first = page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, cursor, 2))
+      expect(first.through).toBe(cursor + 2)
     })
 
     await t.step(
@@ -217,6 +255,37 @@ Deno.test("group changes against Postgres", async (t) => {
       expect(seen).toContain(moved.id)
     })
 
+    await t.step("a page ends where the parts together reach the limit", async () => {
+      const mixed = (await groups.create({ id: uuidV7(), name: "Mixed" }, owner)).group.id
+      const old = await create(mixed, "Old")
+      const start = await current(sql, mixed)
+      // One part alone holds more than the limit (3): the boundary is its fourth sequence.
+      const sequences: number[] = []
+      for (const title of ["A", "B", "C", "D"]) {
+        await create(mixed, title)
+        sequences.push(await current(sql, mixed))
+      }
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T1", color: "#dc2626" }, owner)
+      const alone = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, start, 3))
+      expect(alone.through).toBe(sequences[2])
+      expect(alone.more).toBe(true)
+      // Notes, tags and a tombstone interleaved, no part holding four: the fourth change overall.
+      const from = await current(sql, mixed)
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T2", color: "#dc2626" }, owner)
+      await create(mixed, "E")
+      const third = await current(sql, mixed)
+      await notes.delete({ groupId: mixed, id: old.id, expectedVersion: old.version }, owner)
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T3", color: "#dc2626" }, owner)
+      const combined = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, from, 3))
+      expect(combined.through).toBe(third + 1)
+      expect(combined.tombstones).toEqual([{ kind: "notes", id: old.id }])
+      expect(combined.more).toBe(true)
+      // Fewer changes than the limit plus one: the last page.
+      const last = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, third, 3))
+      expect(last.more).toBe(false)
+      expect(last.through).toBe(last.current)
+    })
+
     await t.step("a cursor ahead of the group's sequence is too old", async () => {
       const now = await current(sql, groupId)
       expect(await call(viewer, { groupId, after: now + 1 })).toEqual({
@@ -267,6 +336,29 @@ Deno.test("group changes against Postgres", async (t) => {
       expect(await response.text()).not.toContain("Kept")
     })
 
+    await t.step(
+      "a removed member and a guest outside the group are told the group does not exist",
+      async () => {
+        expect(await groups.removeMember(groupId, editor, owner)).toBe(true)
+        const guest = await sql.begin(async (tx) => {
+          const { userId } = await createGuestIdentity(tx)
+          await tx`INSERT INTO users (id, guest_since) VALUES (${userId}, now())`
+          return userId
+        })
+        await groups.ensureFirst({ id: uuidV7(), name: "Guest home" }, guest)
+        for (const person of [editor, guest]) {
+          for (const after of [0, cursor]) {
+            const error = await refusal(call(person, { groupId, after }))
+            expect(error).toBeInstanceOf(GroupError)
+            expect((error as GroupError).code).toBe("GROUP_NOT_FOUND")
+            const response = await rest(person, `/${groupId}/changes?after=${after}`)
+            expect(response.status).toBe(404)
+            expect(await response.text()).not.toContain("Kept")
+          }
+        }
+      },
+    )
+
     await t.step("over REST a member gets the same page", async () => {
       const response = await rest(owner, `/${other}/changes?after=0`)
       expect(response.status).toBe(200)
@@ -286,6 +378,336 @@ Deno.test("group changes against Postgres", async (t) => {
       }
       const extra = await refusal(call(owner, { groupId: other, after: 0, more: true }))
       expect((extra as GroupError).code).toBe("INVALID_REQUEST")
+    })
+  })
+})
+
+Deno.test("group changes window against Postgres", async (t) => {
+  await withSchema(async (sql) => {
+    const { repository: groups, groupId, owner } = await team(sql)
+    const notes = new PostgresNoteRepository(sql)
+    const tags = new PostgresTagRepository(sql)
+    const empty = (await groups.create({ id: uuidV7(), name: "Empty" }, owner)).group.id
+    const emptyTag = (await tags.create(
+      { groupId: empty, id: uuidV7(), name: "Only", color: "#dc2626" },
+      owner,
+    )).tag
+    // The tag is the oldest change, so a floor applied to tags would drop it.
+    const red = (await tags.create({ groupId, id: uuidV7(), name: "Red", color: "#dc2626" }, owner))
+      .tag
+    const made: Note[] = []
+    for (const title of ["one", "two", "three", "four", "five"]) {
+      made.push(
+        (await notes.create(
+          { groupId, id: uuidV7(), title, body: title, tagIds: [] },
+          owner,
+          null,
+        )).note,
+      )
+    }
+    const [, , three, four, five] = made
+    const read = async (after: number, limit?: number, window?: number) =>
+      page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, after, limit, window))
+    const sequenceOf = async (id: string) =>
+      Number(
+        (await sql<{ sequence: string }[]>`
+          SELECT change_sequence::text AS sequence FROM notes WHERE id = ${id}
+        `)[0].sequence,
+      )
+
+    await t.step("without a window every live note comes", async () => {
+      const answer = await read(0)
+      expect(ids(answer.upserts.notes)).toEqual(ids(made))
+    })
+
+    await t.step("a window of at least the live notes brings every note", async () => {
+      for (const window of [5, 6, 100_000]) {
+        expect(ids((await read(0, undefined, window)).upserts.notes)).toEqual(ids(made))
+      }
+    })
+
+    await t.step("a window of N from 0 brings the N newest notes and every tag", async () => {
+      const answer = await read(0, undefined, 2)
+      expect(ids(answer.upserts.notes)).toEqual(ids([four, five]))
+      expect(ids(answer.upserts.tags)).toEqual([red.id])
+      expect(answer.more).toBe(false)
+      expect(answer.through).toBe(answer.current)
+    })
+
+    await t.step(
+      "a windowed read in pages holds only windowed notes and ends at current",
+      async () => {
+        const seen: string[] = []
+        let after = 0
+        let pages = 0
+        for (; pages < 10; pages++) {
+          const next = await read(after, 1, 3)
+          seen.push(...ids(next.upserts.notes))
+          after = next.through
+          if (!next.more) break
+        }
+        expect(seen.sort()).toEqual(ids([three, four, five]))
+        expect(after).toBe(await current(sql, groupId))
+        expect(pages).toBeGreaterThan(0)
+      },
+    )
+
+    await t.step("an after above the floor reads as if there were no window", async () => {
+      const after = await sequenceOf(four.id)
+      expect(await read(after, undefined, 2)).toEqual(await read(after))
+      expect(ids((await read(after, undefined, 2)).upserts.notes)).toEqual([five.id])
+    })
+
+    await t.step("a group with no notes brings its tags", async () => {
+      const answer = page(await readGroupChanges(sql, CHANGES_AGGREGATES, empty, 0, undefined, 3))
+      expect(ids(answer.upserts.notes)).toEqual([])
+      expect(ids(answer.upserts.tags)).toEqual([emptyTag.id])
+    })
+
+    await t.step("with the notes off the window is ignored", async () => {
+      const off = new AppDbBase({ sql, notes: NOTES_OFF }).groupChanges
+      const answer = page(await off.read(groupId, 0, 2))
+      expect(Object.keys(answer.upserts)).toEqual(["tags"])
+      expect(ids(answer.upserts.tags)).toEqual([red.id])
+    })
+
+    await t.step("a deleted note does not count toward the window", async () => {
+      await notes.delete({ groupId, id: five.id, expectedVersion: five.version }, owner)
+      const answer = await read(0, undefined, 2)
+      expect(ids(answer.upserts.notes)).toEqual(ids([three, four]))
+    })
+  })
+})
+
+/** Each row of a page as `[id, creator, last editor, version, updatedAt]`, in id order. */
+function authors(rows: unknown[] | undefined): unknown[][] {
+  return ((rows ?? []) as (Note | Tag)[])
+    .map((row) => [row.id, row.createdByUserId, row.updatedByUserId, row.version, row.updatedAt])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+}
+
+/** Writes notes and tags of a group, each as one user and, when `editor` is given, edited by them. */
+function writers(sql: postgres.Sql) {
+  const notes = new PostgresNoteRepository(sql)
+  const tags = new PostgresTagRepository(sql)
+  return {
+    async note(groupId: string, creator: number, editor?: number): Promise<string> {
+      const input = { groupId, id: uuidV7(), title: "Plan", body: "" }
+      const { note } = await notes.create(input, creator, null)
+      if (editor) await notes.update({ ...input, expectedVersion: note.version }, editor)
+      return note.id
+    },
+    async tag(groupId: string, creator: number, editor?: number): Promise<string> {
+      const input = { groupId, id: uuidV7(), name: uuidV7().slice(-12), color: "#dc2626" as const }
+      const { tag } = await tags.create(input, creator)
+      if (editor) await tags.update({ ...input, expectedVersion: tag.version }, editor)
+      return tag.id
+    },
+  }
+}
+
+/** A group of `owner` that `members` may write in. */
+async function groupOf(
+  sql: postgres.Sql,
+  groups: GroupRepository,
+  owner: number,
+  members: number[] = [],
+): Promise<string> {
+  const id = (await groups.create({ id: uuidV7(), name: "Shared" }, owner)).group.id
+  for (const member of members) {
+    await sql`
+      INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+      VALUES (${id}, ${member}, ${GroupRole.ADMIN}, ${owner})
+    `
+  }
+  return id
+}
+
+Deno.test("a guest merge sends the new author of each note and tag to devices", async () => {
+  await withSchema(async (sql) => {
+    const { repository: groups, owner: member } = await team(sql)
+    const guest = await insertUser(sql)
+    const account = await insertUser(sql)
+    const write = writers(sql)
+    const groupId = await groupOf(sql, groups, guest, [member])
+    const bothNote = await write.note(groupId, guest)
+    const createdNote = await write.note(groupId, guest, member)
+    const editedNote = await write.note(groupId, member, guest)
+    await write.note(groupId, member)
+    const bothTag = await write.tag(groupId, guest)
+    const createdTag = await write.tag(groupId, guest, member)
+    const editedTag = await write.tag(groupId, member, guest)
+    await write.tag(groupId, member)
+    const cursor = await current(sql, groupId)
+
+    await sql.begin((tx) => moveGuestGroups(tx, guest, account))
+
+    const answer = page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, cursor))
+    const pulled = (rows: unknown[] | undefined) => authors(rows).map((row) => row.slice(0, 3))
+    expect(pulled(answer.upserts.notes)).toEqual([
+      [bothNote, account, account],
+      [createdNote, account, member],
+      [editedNote, member, account],
+    ])
+    expect(pulled(answer.upserts.tags)).toEqual([
+      [bothTag, account, account],
+      [createdTag, account, member],
+      [editedTag, member, account],
+    ])
+  })
+})
+
+Deno.test("an account deletion sends the emptied authors to devices", async (t) => {
+  await withSchema(async (sql) => {
+    const { repository: groups, owner } = await team(sql)
+    const person = await insertUser(sql)
+    const write = writers(sql)
+    const first = await groupOf(sql, groups, owner, [person])
+    const second = await groupOf(sql, groups, owner, [person])
+    const untouched = await groupOf(sql, groups, owner, [person])
+    // Their own binned group, which the deletion hands to its other admin.
+    const binned = await groupOf(sql, groups, person, [owner])
+
+    const bothNote = await write.note(first, person)
+    const createdNote = await write.note(first, person, owner)
+    const editedNote = await write.note(first, owner, person)
+    await write.note(first, owner)
+    const bothTag = await write.tag(first, person)
+    const createdTag = await write.tag(first, person, owner)
+    const editedTag = await write.tag(first, owner, person)
+    await write.tag(first, owner)
+    const secondNote = await write.note(second, person)
+    await write.note(untouched, owner)
+    const binnedNote = await write.note(binned, person)
+    const all = [first, second, untouched, binned]
+    const sequences = () => Promise.all(all.map((id) => current(sql, id)))
+    const pull = async (groupId: string, after: number) =>
+      page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, after))
+    const before = await sequences()
+    /** The page's rows as they were before the deletion, their authors replaced. */
+    const expected = new Map<string, unknown[][]>()
+    for (const groupId of [first, second, binned]) {
+      const { upserts } = await pull(groupId, 0)
+      for (const row of [...authors(upserts.notes), ...authors(upserts.tags)]) {
+        const emptied = (id: unknown) => id === person ? null : id
+        expected.set(row[0] as string, [[row[0], emptied(row[1]), emptied(row[2]), row[3], row[4]]])
+      }
+    }
+    await sql`UPDATE groups SET deleted_at = now() WHERE id = ${binned}`
+    const rowsOf = (...rowIds: string[]) => rowIds.flatMap((id) => expected.get(id)!)
+
+    const blocker = await groupOf(sql, groups, person, [owner])
+    await sql`UPDATE users SET deleted_at = now() WHERE id = ${person}`
+    const request = await sql.begin((tx) => recordAccountDeletion(tx, person))
+
+    await t.step("a deletion that is not due or is blocked stamps nothing", async () => {
+      expect(await hardDeleteAccount(sql, request.id)).toBe(HardDeleteOutcome.NothingDue)
+      await sql`UPDATE account_deletions SET delete_after = now() - INTERVAL '1 second'`
+      expect(await hardDeleteAccount(sql, request.id)).toBe(HardDeleteOutcome.Blocked)
+      expect(await sequences()).toEqual(before)
+    })
+
+    await sql`DELETE FROM groups WHERE id = ${blocker}`
+    expect(await hardDeleteAccount(sql, request.id)).toBe(HardDeleteOutcome.Deleted)
+
+    await t.step("each group's next pull holds exactly the person's rows", async () => {
+      const one = await pull(first, before[0])
+      expect(authors(one.upserts.notes)).toEqual(rowsOf(bothNote, createdNote, editedNote))
+      expect(authors(one.upserts.tags)).toEqual(rowsOf(bothTag, createdTag, editedTag))
+      const two = await pull(second, before[1])
+      expect(authors(two.upserts.notes)).toEqual(rowsOf(secondNote))
+      expect(two.upserts.tags).toEqual([])
+      // A binned group answers no pull: its new owner restores it first.
+      await sql`UPDATE groups SET deleted_at = NULL WHERE id = ${binned}`
+      const handed = await pull(binned, before[3])
+      expect(authors(handed.upserts.notes)).toEqual(rowsOf(binnedNote))
+    })
+
+    await t.step("one sequence per group, none for a group without their rows", async () => {
+      // The handover of the binned group is a change of its own.
+      expect(await sequences()).toEqual([before[0] + 1, before[1] + 1, before[2], before[3] + 2])
+    })
+
+    await t.step("running the deletion again changes nothing", async () => {
+      const after = await sequences()
+      expect(await hardDeleteAccount(sql, request.id)).toBe(HardDeleteOutcome.NothingDue)
+      expect(await sequences()).toEqual(after)
+    })
+  })
+})
+
+Deno.test("a guest's deletion sends the emptied authors to devices", async (t) => {
+  await withSchema(async (sql) => {
+    const { repository: groups, owner } = await team(sql)
+    const write = writers(sql)
+    const insertGuest = async () => {
+      const id = await insertUser(sql)
+      await sql`UPDATE users SET guest_since = now() WHERE id = ${id}`
+      return id
+    }
+    const pull = async (groupId: string, after: number) =>
+      page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, after))
+
+    await t.step("the other group's next pull holds exactly the guest's rows", async () => {
+      const guest = await insertGuest()
+      const shared = await groupOf(sql, groups, owner, [guest])
+      const untouched = await groupOf(sql, groups, owner, [guest])
+      const own = await groupOf(sql, groups, guest)
+      const note = await write.note(shared, guest)
+      const edited = await write.note(shared, owner, guest)
+      await write.note(shared, owner)
+      const tag = await write.tag(shared, guest)
+      await write.note(untouched, owner)
+      await write.note(own, guest)
+      const { upserts } = await pull(shared, 0)
+      const emptied = (id: unknown) => id === guest ? null : id
+      const expected = (rows: unknown[] | undefined, ...rowIds: string[]) =>
+        authors(rows).filter((row) => rowIds.includes(row[0] as string))
+          .map((row) => [row[0], emptied(row[1]), emptied(row[2]), row[3], row[4]])
+      const before = [await current(sql, shared), await current(sql, untouched)]
+
+      expect(await sql.begin((tx) => deleteGuest(tx, guest))).toBe(true)
+
+      const next = await pull(shared, before[0])
+      expect(authors(next.upserts.notes)).toEqual(expected(upserts.notes, note, edited))
+      expect(authors(next.upserts.tags)).toEqual(expected(upserts.tags, tag))
+      expect([await current(sql, shared), await current(sql, untouched)])
+        .toEqual([before[0] + 1, before[1]])
+    })
+
+    await t.step("after a move, only the group left behind is stamped again", async () => {
+      const guest = await insertGuest()
+      const account = await insertUser(sql)
+      const shared = await groupOf(sql, groups, owner, [guest])
+      const moved = await groupOf(sql, groups, guest)
+      const note = await write.note(shared, guest)
+      const movedNote = await write.note(moved, guest)
+      const before = [await current(sql, shared), await current(sql, moved)]
+
+      await sql.begin(async (tx) => {
+        await moveGuestGroups(tx, guest, account)
+        expect(await deleteGuest(tx, guest)).toBe(true)
+      })
+
+      const pulled = async (groupId: string, after: number) =>
+        authors((await pull(groupId, after)).upserts.notes).map((row) => row.slice(0, 3))
+      expect(await pulled(shared, before[0])).toEqual([[note, null, null]])
+      expect(await pulled(moved, before[1])).toEqual([[movedNote, account, account]])
+      expect([await current(sql, shared), await current(sql, moved)])
+        .toEqual([before[0] + 1, before[1] + 1])
+    })
+
+    await t.step("a guest whose group has another member stamps nothing", async () => {
+      const guest = await insertGuest()
+      const shared = await groupOf(sql, groups, owner, [guest])
+      const own = await groupOf(sql, groups, guest, [owner])
+      await write.note(shared, guest)
+      await write.note(own, guest)
+      const before = [await current(sql, shared), await current(sql, own)]
+
+      expect(await sql.begin((tx) => deleteGuest(tx, guest))).toBe(false)
+
+      expect([await current(sql, shared), await current(sql, own)]).toEqual(before)
     })
   })
 })

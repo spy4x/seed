@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { type FieldError, type FieldErrors, FORM_FIELD } from "@spy4x/validation"
 // The preferences module itself: `@domain/identity` imports this library (its audit kinds).
@@ -7,14 +8,20 @@ import {
   DEFAULT_LANGUAGE,
   isLanguage,
   type Language,
-  LANGUAGES,
+  SITE_LANGUAGES,
   sitePath,
 } from "../identity/preferences.ts"
 import type { BlogPreviewSegment, BlogProblem, BlogSegment } from "./figures.ts"
 import type { AdminBlogSharingSummary } from "./sharing.ts"
 
+export * from "./comments.ts"
 export * from "./figures.ts"
+export * from "./images.ts"
+export * from "./share-jobs.ts"
 export * from "./sharing.ts"
+export * from "./video-changes.ts"
+export * from "./video-edit-list.ts"
+export * from "./video-review.ts"
 export * from "./videos.ts"
 
 /**
@@ -105,7 +112,7 @@ export interface BlogPost {
   /** Set whenever `coverUrl` or `coverFile` is. */
   coverAlt: string | null
   /**
-   * A cover kept as a file beside Seed's own posts (`seed-posts/covers/<name>.webp`), which the
+   * A cover kept as a file beside Seed's own posts (`seed-posts/covers/<name>.svg`), which the
    * website serves. Only the post files set it; the admin app reads it and never writes it.
    */
   coverFile: string | null
@@ -387,10 +394,10 @@ const postFields = {
   "relatedFeature?": `string | null`,
   bodyMd: `string`,
   /**
-   * One of the languages the apps ship. Left out, a new post gets the product's main language and
-   * an edited post keeps the language it has.
+   * One of the languages the website serves. Left out, a new post gets the product's main language
+   * and an edited post keeps the language it has.
    */
-  "language?": type.enumerated(...LANGUAGES),
+  "language?": type.enumerated(...SITE_LANGUAGES),
   "translationOf?": type(UUID_PATTERN).or(`null`),
 } as const
 
@@ -709,7 +716,7 @@ export function parsePublishTime(at: string | undefined, now: Date): Date | null
   if (Number.isNaN(when.getTime()) || when.getTime() <= now.getTime()) {
     throw new BlogError(`INVALID_REQUEST`, `Pick a time in the future.`, null, { code: `future` })
   }
-  if (when.getTime() > now.getTime() + BLOG_SCHEDULE_MAX_DAYS * 86_400_000) {
+  if (when.getTime() > now.getTime() + BLOG_SCHEDULE_MAX_DAYS * ONE_DAY_IN_MILLISECONDS) {
     throw new BlogError(`INVALID_REQUEST`, `Pick a time within the next five years.`, null, {
       code: `withinYears`,
       values: { rule: 5 },
@@ -727,7 +734,7 @@ export function parseBlogStatusFilter(value: string | null): BlogPostStatus | nu
 
 // #region Audit
 // Every operator action on a post writes one `audit_events` row on the operator, with the post as
-// its entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// its entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 /** The `audit_events.entity_type` of a post. */
 export const BLOG_POST_ENTITY = `blog_post`
@@ -771,9 +778,6 @@ export type BlogPostJobKind = keyof typeof BLOG_POST_JOBS
 
 /** The job that tells IndexNow a post's addresses changed: it went live, changed, moved or left. */
 export const BLOG_INDEXNOW_JOB = `blog.indexnow`
-
-/** The repeating job that reads how each posted copy did on the channels that report it. */
-export const BLOG_SHARE_RESULTS_JOB = `blog.share-results`
 
 /** An IndexNow key: 8 to 128 letters, digits and dashes, as the protocol asks. */
 const INDEXNOW_KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/

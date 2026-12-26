@@ -43,6 +43,7 @@ export type GuestLimitedAction =
   | "upload"
   | "billing"
   | "telegram"
+  | "comment"
 
 /** The body of a guest refusal: `forbidden`, with the guest reason and the refused action. */
 export interface GuestRefusal {
@@ -51,6 +52,29 @@ export interface GuestRefusal {
     message: string
     reason: typeof GUEST_REFUSAL_CODE
     details: { action: GuestLimitedAction }
+  }
+}
+
+/** The body of a guest refusal for `action`: 403, with a reason the screens recognise. */
+export function guestRefusal(action: GuestLimitedAction): GuestRefusal {
+  return {
+    error: {
+      code: `forbidden`,
+      message: GUEST_REFUSAL_MESSAGE,
+      reason: GUEST_REFUSAL_CODE,
+      details: { action },
+    },
+  }
+}
+
+/**
+ * A guest sent a command for a limited action: the command bus's guest gate throws it, and each
+ * transport answers it with a {@link GuestRefusal} body.
+ */
+export class GuestRefusalError extends Error {
+  constructor(public readonly action: GuestLimitedAction) {
+    super(GUEST_REFUSAL_MESSAGE)
+    this.name = "GuestRefusalError"
   }
 }
 
@@ -164,6 +188,8 @@ export const GUEST_ANSWERS = {
   expired: "This choice has timed out. Add the sign-in method again.",
   unavailable: "That account cannot be signed in to right now.",
   notMoved: "The groups could not be moved. Your guest account was not changed. Try again.",
+  alreadyMember:
+    "That account is already a member of one of your groups, so your groups cannot be moved. Your guest account was not changed. Leave that group with the other account, then try again.",
   wrongWord: `Type "${GUEST_DELETE_WORD}" to confirm.`,
   notGuest: "Only a guest account can be deleted this way.",
 } as const

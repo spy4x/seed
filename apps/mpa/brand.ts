@@ -1,8 +1,9 @@
 // Seed's own site: see docs/start-a-product.md
 import { IconSprout } from "@spy4x/preact-icons"
+import { PRODUCT_NAME } from "../../libs/domain/brand.ts"
 
-/** The product this website promotes, as every page names it. */
-export const SITE_NAME = `Seed`
+/** The product this website promotes, as every page names it: `PRODUCT_NAME`, defined once. */
+export const SITE_NAME = PRODUCT_NAME
 
 /** The product's icon, drawn beside `SITE_NAME` in every brand mark of the website. */
 export const SITE_ICON = IconSprout
@@ -23,6 +24,14 @@ export const TRY_ENTRY = {
 
 /** The author's own site: the person behind Seed in JSON-LD and the "who builds it" links. */
 export const AUTHOR_URL = `https://antonshubin.com`
+
+// Seed's own site: see docs/start-a-product.md
+/**
+ * The product's listings in the app stores. Seed has none, so `/app` shows no store section and
+ * answers "Not yet" to the store question. A product with a listing sets its address here, and the
+ * page shows one link per store set.
+ */
+export const STORE_LINKS: { appStore?: string; googlePlay?: string } = {}
 
 /** An address of the app as the pictures' browser frames show it, the same in every language. */
 export function appAddress(path: string): string {

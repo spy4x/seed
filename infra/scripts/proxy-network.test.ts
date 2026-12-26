@@ -3,7 +3,6 @@ import { expect } from "@std/expect"
 import {
   containerProvider,
   ensureProxyNetwork,
-  PROXY_UP,
   type RunContainerCli,
   runContainerCli,
   startProxy,
@@ -81,6 +80,7 @@ function fakeEngine(running: string, startCode = 0) {
 }
 
 const INSPECT = `container inspect -f {{.State.Running}} traefik`
+const COMPOSE = `compose -f ./infra/compose/compose.proxy.yml --env-file ./infra/envs/.env`
 
 Deno.test("startProxy leaves a running Traefik alone", async () => {
   const engine = fakeEngine(`true`)
@@ -88,10 +88,12 @@ Deno.test("startProxy leaves a running Traefik alone", async () => {
   expect(engine.calls).toEqual([`docker ${INSPECT}`])
 })
 
-Deno.test("startProxy creates Traefik like proxy:start when there is none", async () => {
-  const engine = fakeEngine(``)
-  expect(await startProxy(`docker`, engine.ask, engine.start)).toBe(`started`)
-  expect(engine.calls).toEqual([`docker ${INSPECT}`, PROXY_UP.join(` `)])
+Deno.test("startProxy creates Traefik like proxy:start, with its own engine, when there is none", async () => {
+  for (const provider of [`docker`, `podman`] as const) {
+    const engine = fakeEngine(``)
+    expect(await startProxy(provider, engine.ask, engine.start)).toBe(`started`)
+    expect(engine.calls).toEqual([`${provider} ${INSPECT}`, `${provider} ${COMPOSE} up -d`])
+  }
 })
 
 Deno.test("startProxy starts a stopped Traefik as it is, whichever project made it", async () => {
@@ -102,20 +104,18 @@ Deno.test("startProxy starts a stopped Traefik as it is, whichever project made 
   }
 })
 
-Deno.test("startProxy creates nothing under Podman", async () => {
-  const engine = fakeEngine(``)
-  expect(await startProxy(`podman`, engine.ask, engine.start)).toBe(`manual`)
-  expect(engine.calls).toEqual([`podman ${INSPECT}`])
-})
-
 Deno.test("startProxy fails, naming the command, when the start fails", async () => {
-  const engine = fakeEngine(``, 1)
-  await expect(startProxy(`docker`, engine.ask, engine.start)).rejects.toThrow(
-    `${PROXY_UP.join(` `)} exited with 1`,
-  )
+  for (const provider of [`docker`, `podman`] as const) {
+    const engine = fakeEngine(``, 1)
+    await expect(startProxy(provider, engine.ask, engine.start)).rejects.toThrow(
+      `${provider} ${COMPOSE} up -d exited with 1`,
+    )
+  }
 })
 
-Deno.test("PROXY_UP is the command proxy:start runs", async () => {
+Deno.test("proxy:start and proxy:stop run proxy-network.ts, which picks the engine", async () => {
   const tasks = await Deno.readTextFile(`deno.jsonc`)
-  expect(tasks).toContain(`deno task proxy:network && ${PROXY_UP.join(` `)}"`)
+  for (const flag of [`up`, `down`]) {
+    expect(tasks).toContain(`--allow-run=docker,podman ./infra/scripts/proxy-network.ts --${flag}"`)
+  }
 })

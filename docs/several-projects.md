@@ -1,7 +1,5 @@
 # Run several projects on one server
 
-> Also on the website: [seedsaas.com/docs/several-projects](https://seedsaas.com/docs/several-projects).
-
 How products made from Seed share one server and one Traefik, and what they share.
 
 **You need** one project deployed on the server as [Deploy to a server](deploy.md) says.
@@ -47,7 +45,7 @@ project, so one project's failure, upgrade or restore never reaches another. A p
 | Valkey | Keep | `KV_HOST_PORT` differs (above) | It caches this project's data, under its own password; one project's load, memory limit or flush stays its own. |
 | Backups (restic repository and password) | Keep | `backup` in `COMPOSE_PROFILES`; `BACKUP_RESTIC_REPOSITORY`, `BACKUP_RESTIC_PASSWORD`, `S3_BUCKET_BACKUPS_*` ([Backups](settings.md#backups), [backups.md](backups.md)) | A restore of one project must not touch another's data, and a leaked password opens one project's backups only. |
 | Uptime checks, CI, auto-updates | Share, outside Seed | Nothing: Seed's compose runs no uptime checker, CI runner or Watchtower | Run each once per server or account. One auto-updater per server is fine when it is scoped, by Watchtower's label or scope, to the containers it may restart. Seed's pipelines are in `.woodpecker/` ([Woodpecker CI setup](woodpecker-ci-setup.md)). |
-| Single sign-on in front of the admin host (optional, such as Authelia) | Share | Nothing: Seed has no setting for it | One sign-on service can guard every project's `ADMIN_DOMAIN`. Seed's admin routes take no extra middleware from the env file: add the sign-on service's forward-auth middleware to their Traefik labels in `compose.shared.yml` and in `compose.prod.yml`, which sets the admin API route's middlewares again, keeping the `strip-cf-ip-<PROJECT>` middleware the admin API route already has. |
+| Single sign-on in front of the admin host (optional, such as Authelia) | Share | Nothing: Seed has no setting for it | One sign-on service can guard every project's `ADMIN_DOMAIN`. Seed's admin routes take no extra middleware from the env file: add the sign-on service's forward-auth middleware to their Traefik labels in `compose.shared.yml`. |
 
 ### Set up a second project to use the shared services
 
@@ -74,12 +72,19 @@ project, so one project's failure, upgrade or restore never reaches another. A p
 
 Each project gets its own network with a free subnet. Its database, Valkey and monitoring are on
 that network only. The API, the SPA and the website of every project also join the `proxy`
-network, so the one Traefik can reach them. Traefik must keep the container name `traefik`.
+network, so the one Traefik can reach them. The API trusts forwarded client addresses only from
+`traefik`, so Traefik must answer to that name on the `proxy` network: as its container name, or,
+for a Traefik named otherwise, as a network alias (`docker network connect --alias traefik proxy
+<container>`, or `aliases: [traefik]` under the `proxy` network in its compose file).
 
 A container on the `proxy` network can call any project's API directly, past the proxy. The API
 refuses such a request when it names a client address (`X-Real-IP` and the like). Only Traefik and
 the project's own website may name one. So a neighbour cannot pose as many visitors to dodge the
 sign-in limits, but it can still call the API as one.
+
+Behind Cloudflare's proxy, the API counts and records each visitor by their own address. This
+needs a Traefik whose `forwardedHeaders.trustedIPs` is empty on every entry point, as in Seed's
+`compose.proxy.yml`.
 
 Behind a tunnel or proxy that passes no client address on, every request reaches the API from the
 same address, so the per-address limits are one budget for every visitor. The password sign-in
@@ -107,6 +112,9 @@ not start `infra/compose/compose.proxy.yml`:
 - **It defines a certificate resolver:** set `TRAEFIK_CERT_RESOLVER` to that resolver's name.
 - **It defines none:** copy the three `--certificatesresolvers.*` flags from `compose.proxy.yml`
   into its command.
+
+Leave `forwardedHeaders.trustedIPs` empty on its entry points, and `forwardedHeaders.insecure` off,
+behind Cloudflare too. The API reads visitors' addresses on that condition.
 
 Every route, service and middleware name carries `PROJECT`, so projects with different names never
 collide in one Traefik.

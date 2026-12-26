@@ -8,10 +8,16 @@ import {
   type EmailStatus,
   PROVIDER_PROOF_MINUTES,
   type SignInMethodsResponse,
+  UserMFAStatus,
 } from "@domain/identity"
 import { GOOGLE_TOKEN_ENDPOINT, GOOGLE_USERINFO_ENDPOINT } from "@spy4x/server/auth/oauth-google"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
+import type { EmailSender } from "@spy4x/email/sender"
+import type { EmailMessage } from "@spy4x/email/message"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
@@ -19,6 +25,7 @@ import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
 import { createEmailCodeFailures } from "../../apps/api/services/email-code-failures.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
 import { createOAuthRoute, METHOD_IS_LAST } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../apps/api/routes/auth-answers.ts"
 import { EMAIL_ALREADY_CARRIED } from "../../apps/api/routes/auth-email-change.ts"
 import {
@@ -42,12 +49,12 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * What an account made with Google can do without a password (#384): delete itself, set a first
+ * What an account made with Google can do without a password: delete itself, set a first
  * password and change its address, each confirmed by a sign-in with the provider a moment ago.
  * The real routes and sign-in run against a real Postgres; the provider is a fake `fetch` that
  * answers from a table, and any other request fails the test.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -159,6 +166,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
       rateLimits: { strictByIp: pass, strictByUser: pass, normal: pass },
       origin: ORIGIN,
       logError: () => {},
+      appHandOff: memoryAppHandOff(),
     }),
   )
   app.route(
@@ -166,6 +174,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards,
       rateLimits: createAuthRateLimits({
         windowMs: 60_000,
@@ -399,30 +408,66 @@ Deno.test("an account made with Google moves to a new address once its code is e
   })
 })
 
-Deno.test("an account made with Google unlinks it once another method holds a proven address, which a sign-in link then reaches", async () => {
+Deno.test("an account made with Google unlinks it once another method holds a proven address, which a sign-in code then signs back into", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
     const { ada, userId } = await googleAccount(app)
     expect((await ada.post("/auth/email/change", { email: "ada@new.example" })).status).toBe(200)
     await ada.post("/auth/email/verify", { code: app.codes.get("ada@new.example") })
-    const [google] = (await methodsOf(ada)).methods
-    expect([google.kind, google.canUnlink]).toEqual(["google", true])
+    const listed = await methodsOf(ada)
+    const [google] = listed.methods
+    expect([google.kind, google.canUnlink, listed.emailLink]).toEqual(["google", true, true])
 
     const unlinked = await ada.delete(`/auth/methods/${google.id}`, {})
 
     expect(unlinked.status).toBe(200)
     expect(await unlinked.json()).toEqual({ signedOut: true })
-    // A sign-in link finds its account by the proven address: it is still this one.
-    expect(await app.db.authStore.findUserIdByProvenEmail("ada@new.example")).toBe(userId)
+    expect((await ada.get("/auth/me")).status).toBe(401)
+
+    // Request and redeem a real sign-in code to prove the unlinked account stays reachable.
+    const sent: EmailMessage[] = []
+    const sender = {
+      send(message: EmailMessage) {
+        sent.push(message)
+        return Promise.resolve({ ok: true as const, id: String(sent.length) })
+      },
+    } as unknown as EmailSender
+    const asked = await ada.post("/auth/code", {
+      email: "ada@new.example",
+      [HONEYPOT_FIELD_NAME]: "",
+    })
+    expect(asked.status).toBe(200)
+    await createOutboxProcessor(sql, {
+      store: app.db.authStore,
+      sender,
+      brand: { webAppUrl: ORIGIN },
+      log: () => {},
+    }).drainOnce()
+    const mail = sent.findLast((message) => message.to === "ada@new.example")
+    const code = mail?.text?.match(/^([A-Za-z0-9_-]{8})$/m)?.[1]
+    expect(code).toBeDefined()
+
+    const redeemed = await ada.post("/auth/code/verify", { code })
+    expect(redeemed.status).toBe(200)
+    expect(await redeemed.json()).toMatchObject({ email: "ada@new.example", created: false })
+    const me = await ada.get("/auth/me")
+    expect(me.status).toBe(200)
+    expect((await me.json()).id).toBe(userId)
   })
 })
 
 Deno.test("an account made with Google cannot unlink it while Google alone holds its proven address", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
-    const { ada } = await googleAccount(app)
-    // A new address waiting for its code is no way in yet.
+    const { ada, userId } = await googleAccount(app)
+    // A new address waiting for its code, an unproven key and a linked chat with no address are
+    // none of them a proven address that survives the unlink.
     expect((await ada.post("/auth/email/change", { email: "ada@new.example" })).status).toBe(200)
+    await sql`
+      INSERT INTO auth_keys (user_id, method, subject, email, proven_at) VALUES
+        (${userId}, 'oauth:github', 'gh-unproven', 'ada@unproven.example', NULL),
+        (${userId}, 'telegram', '7001', NULL, NULL)
+    `
     const [google] = (await methodsOf(ada)).methods
     expect([google.kind, google.canUnlink]).toEqual(["google", false])
 
@@ -488,7 +533,7 @@ Deno.test("an address the account left opens it no more, also after a first pass
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key lost the first address at the first move (#403).
+    // The Google key lost the first address at the first move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@third.example"],
@@ -511,7 +556,7 @@ Deno.test("a first password takes the address off the code key that held it", as
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key gave up the old address at the move (#403).
+    // The Google key gave up the old address at the move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@new.example"],
@@ -620,6 +665,27 @@ Deno.test("a first password waits for the authenticator code while two-factor is
     expect(set.status).toBe(200)
     expect((await methodsOf(ada)).methods.map((method) => method.kind).sort())
       .toEqual(["google", "password"])
+  })
+})
+
+Deno.test("a first password ends an unfinished authenticator set-up", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { ada: ADA })
+    const { ada, userId } = await googleAccount(app)
+    const { secret } = await (await ada.post("/auth/totp/connect/start")).json()
+
+    expect((await ada.post("/auth/password/set", { newPassword: NEW_PASSWORD })).status).toBe(200)
+
+    expect(await sql`SELECT 1 FROM user_totp WHERE user_id = ${userId}`).toHaveLength(0)
+    const [user] = await sql`SELECT mfa FROM users WHERE id = ${userId}`
+    expect(user.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
+    const finished = await ada.post("/auth/totp/connect/finish", {
+      otp: totpCode(secret, Date.now()),
+    })
+    expect(finished.status).toBe(400)
+    const again = await ada.post("/auth/totp/connect/start", { password: NEW_PASSWORD })
+    expect(again.status).toBe(200)
+    expect((await again.json()).secret).not.toBe(secret)
   })
 })
 

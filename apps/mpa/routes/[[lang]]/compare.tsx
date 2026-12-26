@@ -6,16 +6,19 @@ import { Band } from "../../components/band.tsx"
 import { CompareAlternatives } from "../../components/compare-alternatives.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
+import { postAddress } from "../../blog.ts"
 import {
   alternatives,
+  ALTERNATIVES_POSTS,
   CHECKED_ON,
   CompareHero,
   comparePage,
   comparePath,
   CompareTable,
+  GUIDE_POSTS,
   link,
   PRODUCTS,
-  rows,
+  tableRows,
   useCheckedOn,
 } from "../../compare-data.tsx"
 import {
@@ -24,13 +27,13 @@ import {
   siteBreadcrumbsJsonLd,
   SiteFrame,
   type SitePageHead,
-  softwareId,
   spaLinks,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { define } from "../../utils.ts"
-import { localePath, siteTranslator } from "../../languages.ts"
+import { siteTranslator } from "../../languages.ts"
 import { plainText, useSite } from "../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Language } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
@@ -61,20 +64,8 @@ function faqItems(t: Translator<string>) {
 
 /** The page's structured data: the page and its date, the trail to it, its author and the FAQ. */
 function compareJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
-  const url = `${origin}${localePath(language, `/compare`)}`
-  const head = compareHead(t)
   return [
-    {
-      "@type": `WebPage`,
-      "@id": `${url}#webpage`,
-      url,
-      name: head.title,
-      description: head.description,
-      inLanguage: language,
-      dateModified: CHECKED_ON,
-      author: { "@id": PERSON_JSON_LD["@id"] },
-      about: { "@id": softwareId(origin) },
-    },
+    webPageJsonLd(origin, language, `/compare`, compareHead(t), CHECKED_ON),
     siteBreadcrumbsJsonLd(origin, `/compare`, t.t(`Compare.crumb`), language),
     PERSON_JSON_LD,
     faqPageJsonLd(
@@ -99,7 +90,9 @@ function Table(): JSX.Element {
         <CompareTable
           caption={t.t(`Compare.caption`, { date: checkedOn })}
           products={PRODUCTS}
-          rows={rows(site)}
+          rows={tableRows(site)}
+          method={t.t(`Compare.method`)}
+          fit={t.t(`Compare.fit`)}
         />
         <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
           <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>
@@ -137,6 +130,38 @@ function Alternatives(): JSX.Element {
           lead={t.t(`Compare.fitLead`)}
         />
         <CompareAlternatives items={items} checkedOn={checkedOn} />
+        <div class="flex flex-col gap-2">
+          <h3 class="text-lg font-semibold">{t.t(`Compare.postsTitle`)}</h3>
+          <ul class="flex flex-wrap gap-x-6">
+            {ALTERNATIVES_POSTS.map(({ id, name, slugs }) => (
+              <li key={id}>
+                <a
+                  href={postAddress({ language, slug: slugs[language] })}
+                  class="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline sm:min-h-9"
+                  data-e2e="compare-alternatives-post"
+                >
+                  {t.t(`Compare.postLink`, { product: name })}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="text-lg font-semibold">{t.t(`Compare.guidesTitle`)}</h3>
+          <ul class="flex flex-wrap gap-x-6">
+            {GUIDE_POSTS.map(({ id, label, slugs }) => (
+              <li key={id}>
+                <a
+                  href={postAddress({ language, slug: slugs[language] })}
+                  class="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline sm:min-h-9"
+                  data-e2e="compare-guide-post"
+                >
+                  {t.t(label)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </Band>
   )

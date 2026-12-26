@@ -23,14 +23,20 @@ export interface BillingWebhookDependencies {
  * - A bad or missing signature, or one outside the time window: 400, nothing applied.
  * - A verified event this app does not handle, or a body it cannot read: 200, so the provider stops
  *   sending it.
+ * - A verified event this app handles, sent by an endpoint on another API release: 500, nothing
+ *   applied, and an error log naming both releases, so the provider retries and flags the endpoint.
  * - A verified subscription event: the subscription is read again from the provider, and that
  *   answer is applied instead of the event's copy, since events arrive out of order and some never
  *   arrive. A provider without `readSubscription` applies the event's copy. A read that fails or
  *   throws: 500, nothing applied, so the provider retries.
- * - A verified event: applied once (a repeat changes nothing), then 200. A canceled, incomplete or
- *   paused one on a price no plan maps to applies too and puts the group on Free. A trialing, active
- *   or past-due one on such a price is logged, also 200: its status applies, but it changes no
- *   plan, so the subscription the group holds keeps its plan and any other one gets none.
+ * - A verified event: applied once (a repeat changes nothing), to the group or the person its
+ *   subscription belongs to, then 200. One that belongs to neither is logged as a warning, also
+ *   200. A canceled, incomplete or paused one on a price no plan maps to applies too and puts the
+ *   group on Free. A trialing, active or past-due one on such a price is logged, also 200: its
+ *   status applies, but it changes no plan, so the subscription the group or person holds keeps
+ *   its plan and any other one gets none.
+ * - A verified paid one-time purchase: recorded once for the group it names, then 200. One that
+ *   names no group of this app is logged as a warning, also 200, and nothing is recorded.
  * - A failure while applying: 500, so the provider retries; nothing of it was kept.
  */
 export function createBillingWebhookRoute(
@@ -47,6 +53,13 @@ export function createBillingWebhookRoute(
     }
     const parsed = await provider.parseEvent(body, c.req.raw.headers)
     if (!parsed.ok) {
+      if (parsed.reason === "unsupported_api_version") {
+        dependencies.log(
+          "error: billing webhook from an endpoint on another API release",
+          parsed.message,
+        )
+        return errorResponse(c, `internal`, { message: "Not applied" })
+      }
       if (parsed.reason === "malformed_payload") {
         dependencies.log("warn: billing webhook with an unreadable payload", parsed.message)
         return c.json({ received: true })
@@ -74,7 +87,13 @@ export function createBillingWebhookRoute(
     try {
       const outcome = await dependencies.applyEvent(event)
       if (outcome === "ignored" && "subscription" in event) {
-        dependencies.log("warn: billing event names no group", event.id)
+        dependencies.log("warn: billing event names no group or person", event.id)
+      }
+      if (outcome === "ignored" && "purchase" in event) {
+        dependencies.log("warn: billing purchase names no group", {
+          eventId: event.id,
+          checkoutId: event.purchase.checkoutId,
+        })
       }
       if (outcome === "unknown_price" && "subscription" in event) {
         dependencies.log("warn: billing event bills a price no plan maps to", {

@@ -1,12 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { PublicBlogPost } from "@domain/blog"
+import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import {
   createPublicReadRateLimit,
   PUBLIC_READS_PER_IP,
+  STORE_FAILURE_REPORT_INTERVAL_MS,
 } from "../middlewares/public-read-rate-limit.ts"
 
 const post: PublicBlogPost = {
@@ -31,6 +32,18 @@ const post: PublicBlogPost = {
   translations: [],
 }
 
+/** An image whose widths are all made, one with only its first, and one the reads do not know. */
+const FINISHED = `019a2f6c-0c00-7000-8000-00000000b001`
+const STARTED = `019a2f6c-0c00-7000-8000-00000000b002`
+const UNKNOWN = `019a2f6c-0c00-7000-8000-00000000b003`
+const WEBP = new TextEncoder().encode(`RIFF\u0000\u0000\u0000\u0000WEBPVP8 `)
+const comment: PublicBlogComment = {
+  id: `019a2f6c-0c00-7000-8000-00000000d001`,
+  authorName: `Maya Chen`,
+  body: `Nice post.`,
+  createdAt: `2026-12-16T10:00:00.000Z`,
+}
+
 /** A rate-limit store in memory, fresh for each test. */
 function memoryStore(): RateLimitStore {
   const entries = new Map<string, unknown>()
@@ -39,6 +52,17 @@ function memoryStore(): RateLimitStore {
       get: (key) => Promise.resolve(entries.get(key)),
       set: (key, value) => Promise.resolve(void entries.set(key, value)),
       delete: (key) => Promise.resolve(void entries.delete(key)),
+    },
+  })
+}
+
+/** A rate-limit store whose every call fails, as Valkey does during an outage. */
+function brokenStore(): RateLimitStore {
+  return createKvStore({
+    backend: {
+      get: () => Promise.reject(new Error(`valkey down`)),
+      set: () => Promise.reject(new Error(`valkey down`)),
+      delete: () => Promise.reject(new Error(`valkey down`)),
     },
   })
 }
@@ -64,11 +88,41 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
       Promise.resolve(slug === `old-hello` ? { language: `de`, slug: `hallo-welt` } : null)),
     topics: () => (calls.push([`topics`]), Promise.resolve([])),
     feed: () => (calls.push([`feed`]), Promise.resolve([])),
+    image: (id, file) => {
+      calls.push([`image`, id, file])
+      const final = file !== `widest.webp` || id === FINISHED
+      return Promise.resolve(
+        id === UNKNOWN ? null : { bytes: WEBP, contentType: `image/webp`, final },
+      )
+    },
+    comments: (
+      slug,
+    ) => (calls.push([`comments`, slug]), Promise.resolve(slug === post.slug ? [comment] : null)),
   }
   return { app: createPublicBlogRoute(reads, limit), calls }
 }
 
 describe(`public blog routes`, () => {
+  it(`answers the approved comments of a live post`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/posts/hello-world/comments`)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ comments: [comment] })
+    expect(calls).toEqual([[`comments`, `hello-world`]])
+  })
+
+  it(`answers 404 for the comments of a post that is not live or has no valid slug`, async () => {
+    const { app, calls } = buildApp()
+
+    for (const slug of [`a-draft`, `Not_A_Slug`]) {
+      const response = await app.request(`/posts/${slug}/comments`)
+      expect(response.status).toBe(404)
+      expect((await apiError(response)).message).toBe(BLOG_POST_NOT_FOUND)
+    }
+    expect(calls).toEqual([[`comments`, `a-draft`]])
+  })
+
   it(`answers a live post by its slug`, async () => {
     const { app } = buildApp()
     const response = await app.request(`/posts/hello-world`)
@@ -119,6 +173,44 @@ describe(`public blog routes`, () => {
     expect(calls).toEqual([[`list`, `Product`], [`list`, null]])
   })
 
+  it(`serves an image's widest WebP for a minute while only its first width exists`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/images/${STARTED}/widest.webp`)
+
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(WEBP)
+    expect(response.headers.get(`content-type`)).toBe(`image/webp`)
+    expect(response.headers.get(`cache-control`)).toBe(`public, max-age=60`)
+    expect(response.headers.get(`content-security-policy`)).toBe(`sandbox; default-src 'none'`)
+    expect(response.headers.get(`x-content-type-options`)).toBe(`nosniff`)
+    expect(calls).toEqual([[`image`, STARTED, `widest.webp`]])
+  })
+
+  it(`caches an image for a day once every width is made, and an exact width always`, async () => {
+    const { app } = buildApp()
+    const widest = await app.request(`/images/${FINISHED}/widest.webp`)
+    const exact = await app.request(`/images/${STARTED}/480.avif`)
+
+    expect(widest.headers.get(`cache-control`)).toBe(`public, max-age=86400`)
+    expect(exact.headers.get(`cache-control`)).toBe(`public, max-age=86400`)
+  })
+
+  it(`answers 404 to an image the reads do not answer: unknown, refused or not processed`, async () => {
+    const { app } = buildApp()
+    const response = await app.request(`/images/${UNKNOWN}/widest.webp`)
+
+    expect(response.status).toBe(404)
+    expect((await apiError(response)).code).toBe(`not_found`)
+  })
+
+  it(`answers 404 to an image id that is no UUID, without reading the database`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/images/not-a-uuid/widest.webp`)
+
+    expect(response.status).toBe(404)
+    expect(calls).toEqual([])
+  })
+
   it(`refuses a client past its read limit with 429 and Retry-After, and counts each IP apart`, async () => {
     const errors: unknown[] = []
     const { app, calls } = buildApp(createPublicReadRateLimit({
@@ -141,19 +233,91 @@ describe(`public blog routes`, () => {
 
   it(`lets reads through when the limit's store fails, and reports it`, async () => {
     const errors: unknown[] = []
-    const broken = () =>
-      createKvStore({
-        backend: {
-          get: () => Promise.reject(new Error(`valkey down`)),
-          set: () => Promise.reject(new Error(`valkey down`)),
-          delete: () => Promise.reject(new Error(`valkey down`)),
-        },
-      })
     const { app } = buildApp(
-      createPublicReadRateLimit({ store: broken, onStoreError: (error) => errors.push(error) }),
+      createPublicReadRateLimit({
+        store: brokenStore,
+        onStoreError: (error) => errors.push(error),
+      }),
     )
 
     expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
     expect(errors).toHaveLength(1)
+  })
+
+  it(`logs many reads during one store outage as one error, not one per read`, async () => {
+    let at = 1_000_000
+    const errors: unknown[] = []
+    const { app } = buildApp(
+      createPublicReadRateLimit({
+        store: brokenStore,
+        onStoreError: (error) => errors.push(error),
+        clock: () => at,
+      }),
+    )
+
+    for (let i = 0; i < 20; i++) {
+      expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+      at += 1_000
+    }
+    expect(errors).toHaveLength(1)
+  })
+
+  it(`logs a store outage again after a minute, with the reads it let through`, async () => {
+    let at = 1_000_000
+    const errors: unknown[] = []
+    const { app } = buildApp(
+      createPublicReadRateLimit({
+        store: brokenStore,
+        onStoreError: (error) => errors.push(error),
+        clock: () => at,
+      }),
+    )
+
+    await app.request(from(`192.0.2.1`))
+    for (let i = 0; i < 4; i++) {
+      at += 1_000
+      await app.request(from(`192.0.2.1`))
+    }
+    expect(errors).toHaveLength(1)
+
+    at += STORE_FAILURE_REPORT_INTERVAL_MS - 4_000
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(errors).toHaveLength(2)
+    expect((errors[1] as Error).message).toBe(
+      `5 public reads let through while the rate limit store kept failing`,
+    )
+  })
+
+  it(`logs once when the limit's store recovers`, async () => {
+    let at = 1_000_000
+    let down = true
+    const store = (): RateLimitStore =>
+      createKvStore({
+        backend: {
+          get: () => down ? Promise.reject(new Error(`valkey down`)) : Promise.resolve(undefined),
+          set: () => down ? Promise.reject(new Error(`valkey down`)) : Promise.resolve(),
+          delete: () => down ? Promise.reject(new Error(`valkey down`)) : Promise.resolve(),
+        },
+      })
+    const errors: unknown[] = []
+    const recoveries: [number, number][] = []
+    const { app } = buildApp(
+      createPublicReadRateLimit({
+        store,
+        onStoreError: (error) => errors.push(error),
+        onStoreRecovered: (outageMs, letThrough) => recoveries.push([outageMs, letThrough]),
+        clock: () => at,
+      }),
+    )
+
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(errors).toHaveLength(1)
+
+    at += 30_000
+    down = false
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(recoveries).toEqual([[30_000, 0]])
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(recoveries).toHaveLength(1)
   })
 })

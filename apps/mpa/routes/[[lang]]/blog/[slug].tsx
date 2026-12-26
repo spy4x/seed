@@ -1,5 +1,5 @@
-import type { JSX } from "preact"
-import { type Context, Head } from "@spy4x/preact-server"
+import { Fragment, type JSX } from "preact"
+import { asset, type Context, Head } from "@spy4x/preact-server"
 import type { BlogTranslation, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import { Button } from "@spy4x/preact-ui/button"
@@ -18,10 +18,12 @@ import {
   blogId,
   postAddress,
   postPath,
+  readComments,
   readPost,
   TOC_MIN_MINUTES,
 } from "../../../blog.ts"
 import { coverImage, listCoverImage, ogCard } from "../../../blog-covers.ts"
+import { postShotSizes, sizePictures } from "../../../body-pictures.ts"
 import { CtaBand } from "../../../components/cta-band.tsx"
 import { featurePage } from "../../../features-data.tsx"
 import {
@@ -36,16 +38,18 @@ import {
   spaLinks,
 } from "../../../site.tsx"
 import { define, type State } from "../../../utils.ts"
-import { figureCatalog, localePath, siteTranslator } from "../../../languages.ts"
+import { figureCatalog, localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import {
   postFigures,
   resolveBody,
   type ResolvedBody,
   warnHiddenFigures,
 } from "../../../post-figures.tsx"
+import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { BLOG_PATHS } from "@ui/shell/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** What the page says for a post that is not live, or an address that never was one. */
@@ -77,8 +81,16 @@ export const handler = define.handlers({
     if (post.language !== ctx.state.language) return ctx.redirect(postAddress(post), 301)
     const origin = ctx.state.webAppOrigin
     const t = siteTranslator(ctx.state.language)
-    const body = resolveBody(post.segments, post.headings, await postFigures())
+    const [figures, sizeOf, comments] = await Promise.all([
+      postFigures(),
+      postShotSizes(),
+      readComments(ctx.state.api, post.slug),
+    ])
+    const body = resolveBody(post.segments, post.headings, figures)
     warnHiddenFigures(post.slug, body.problems)
+    const parts = body.parts.map((part) =>
+      part.kind === `html` ? { ...part, html: sizePictures(part.html, sizeOf) } : part
+    )
     return ctx.render(
       <SiteFrame
         state={ctx.state}
@@ -102,8 +114,14 @@ export const handler = define.handlers({
           {post.updatedAt && <meta property="article:modified_time" content={post.updatedAt} />}
           {post.topic && <meta property="article:section" content={post.topic} />}
         </Head>
-        <PostBody post={post} parts={body.parts} />
-        {ctx.state.newsletter ? <NewsletterBand /> : (
+        <PostBody post={post} parts={parts} />
+        <PostComments
+          comments={comments}
+          writeHref={`${ctx.state.spaOrigin}${BLOG_PATHS.comment(post.slug)}`}
+          gutter={GUTTER}
+          column={COLUMN}
+        />
+        {ctx.state.newsletter ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
             demoHref={spaLinks(ctx.state).try}
@@ -139,7 +157,7 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
       // A file's size is known; a product's https cover is named alone.
       image: post.coverFile !== null && cover
         ? { url: absolute(origin, cover.src), width: cover.width, height: cover.height }
-        : post.coverUrl ?? { url: `${origin}/og/home.png`, ...OG_IMAGE_SIZE },
+        : post.coverUrl ?? { url: `${origin}${asset(`/og/home.png`)}`, ...OG_IMAGE_SIZE },
       datePublished: new Date(post.publishedAt),
       dateModified: post.updatedAt === null ? undefined : new Date(post.updatedAt),
       author: postAuthor(post),
@@ -164,13 +182,14 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
 /**
  * The post's author for its structured data: the name and the page it links to. A link on the
  * site author's own domain ({@link AUTHOR_URL}) is that person, so the author also carries their
- * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them.
+ * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them. A post with no
+ * author name is by the site, and carries no link or `@id`: the link belongs to a named person.
  */
 export function postAuthor(
   post: Pick<PublicBlogPost, `authorName` | `authorUrl`>,
 ): JsonLdPerson {
   const name = post.authorName ?? SITE_NAME
-  if (post.authorUrl === null) return { name }
+  if (post.authorName === null || post.authorUrl === null) return { name }
   const own = new URL(post.authorUrl).origin === new URL(AUTHOR_URL).origin
   return own
     ? { id: PERSON_JSON_LD[`@id`], name, url: post.authorUrl }
@@ -179,15 +198,18 @@ export function postAuthor(
 
 /**
  * The page's side gutter, around a post's column. The article, the newsletter and "Read next" all
- * sit in one centred column of 42 rem inside it, so the three start at one left edge.
+ * sit in one centred column of 32 rem inside it, so the three start at one left edge.
  */
 const GUTTER = `px-4 sm:px-6 lg:px-8`
 
-/** The post's reading column, inside {@link GUTTER}. */
-const COLUMN = `mx-auto w-full max-w-2xl`
+/**
+ * The post's reading column, inside {@link GUTTER}: 32 rem, about 65 characters of body text per
+ * line. Not `65ch`: the site's font measures a `ch` wider than its average letter.
+ */
+const COLUMN = `mx-auto w-full max-w-lg`
 
-/** How wide the cover is drawn: the column's 672 px from 720 px, else the screen less its gutters. */
-const COVER_SIZES = `(min-width: 720px) 672px, calc(100vw - 32px)`
+/** How wide the cover is drawn: the column's 512 px from 544 px, else the screen less its gutters. */
+const COVER_SIZES = `(min-width: 544px) 512px, calc(100vw - 32px)`
 
 /** `src` as a full address: a file cover is a path on this website. */
 function absolute(origin: string, src: string): string {
@@ -196,7 +218,8 @@ function absolute(origin: string, src: string): string {
 
 /**
  * The article itself. A post of {@link TOC_MIN_MINUTES} minutes or more with sections gets "On this
- * page" beside it from 1280 px, in the right margin; on a narrower screen the body reads alone.
+ * page": below 1280 px a closed disclosure under the post's header; from 1280 px beside it in the
+ * right margin.
  */
 function PostBody(
   { post, parts }: { post: PublicBlogPost; parts: ResolvedBody[`parts`] },
@@ -209,6 +232,7 @@ function PostBody(
     ? post.headings.filter(({ depth }) => depth === 2)
     : []
   const toc = sections.length > 0
+  const links = sectionLinks(sections.map(({ id, text }) => ({ label: text, href: `#${id}` })))
   const cover = coverImage(post)
   const feature = post.relatedFeature === null ? undefined : featurePage(post.relatedFeature)
   return (
@@ -217,7 +241,7 @@ function PostBody(
         class={`${COLUMN} ${
           // The reading column stays centred, in line with the blocks below; the list sits beside it.
           toc
-            ? "xl:grid xl:max-w-7xl xl:grid-cols-[minmax(0,1fr)_42rem_minmax(0,1fr)] xl:gap-12"
+            ? "xl:grid xl:max-w-7xl xl:grid-cols-[minmax(0,1fr)_32rem_minmax(0,1fr)] xl:gap-12"
             : ""}`}
       >
         <article class="flex min-w-0 flex-col gap-6 xl:col-start-2" data-e2e="blog-post">
@@ -276,7 +300,7 @@ function PostBody(
                   href={href(`/features/${feature.slug}`)}
                   class="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus sm:min-h-0"
                 >
-                  {t.t(`Blog.relatedFeature`, { name: t.t(feature.name) })}
+                  {t.t(`Blog.relatedFeature`, { site: SITE_NAME, name: t.t(feature.name) })}
                 </a>
               </p>
             )}
@@ -288,6 +312,7 @@ function PostBody(
               </p>
             )}
           </header>
+          <TldrBox items={post.tldr} />
           {cover && (
             <img
               src={cover.src}
@@ -299,11 +324,15 @@ function PostBody(
               loading="eager"
               fetchpriority="high"
               decoding="async"
-              class="aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
+              class="blog-cover aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
               data-e2e="blog-post-cover"
             />
           )}
-          <TldrBox items={post.tldr} />
+          {toc && (
+            <div class="xl:hidden" data-e2e="blog-post-toc-inline">
+              <OnThisPage links={links} openFrom="xl" />
+            </div>
+          )}
           <PostSegments
             parts={parts}
             language={post.language}
@@ -312,12 +341,7 @@ function PostBody(
         </article>
         {toc && (
           <aside class="hidden xl:col-start-3 xl:block" data-e2e="blog-post-toc">
-            <OnThisPage
-              links={sectionLinks(
-                sections.map(({ id, text }) => ({ label: text, href: `#${id}` })),
-              )}
-              openFrom="xl"
-            />
+            <OnThisPage links={links} openFrom="xl" />
           </aside>
         )}
       </div>
@@ -328,6 +352,11 @@ function PostBody(
 /**
  * The post's live translations, each named in its own language and linked at its own address, as
  * a list in the page's language: "Deutsch, Español and Français".
+ *
+ * Each name sits in an unbreakable group with the list words around it, so no line ends on a
+ * lone "and" or Arabic "و" and none starts with a comma. A separator splits in three: leading
+ * punctuation stays with the name before it, whitespace stays outside as the place to break, and
+ * the rest ("and ", "و", "和") goes with the name after it.
  */
 function TranslationLinks(
   { translations }: { translations: readonly BlogTranslation[] },
@@ -335,22 +364,40 @@ function TranslationLinks(
   const { language } = useSite()
   const parts = new Intl.ListFormat(language, { type: `conjunction` })
     .formatToParts(translations.map(({ language }) => languageName(language)))
-  let next = 0
+  const groups: { space: string; before: string; name: string; after: string }[] = []
+  let space = ``
+  let before = ``
+  for (const part of parts) {
+    if (part.type === `element`) {
+      groups.push({ space, before, name: part.value, after: `` })
+      space = before = ``
+      continue
+    }
+    const [, punctuation, gap, rest] = part.value.match(/^(\p{P}*)(\s*)(.*)$/su)!
+    groups[groups.length - 1].after += punctuation
+    space += gap
+    before += rest
+  }
   return (
     <>
-      {parts.map((part) => {
-        if (part.type === `literal`) return part.value
-        const version = translations[next++]
+      {groups.map(({ space, before, name, after }, index) => {
+        const version = translations[index]
         return (
-          <a
-            key={version.language}
-            href={postAddress(version)}
-            hreflang={version.language}
-            lang={version.language}
-            class="font-medium text-primary underline underline-offset-4"
-          >
-            {part.value}
-          </a>
+          <Fragment key={version.language}>
+            {space}
+            <span class="whitespace-nowrap">
+              {before}
+              <a
+                href={postAddress(version)}
+                hreflang={version.language}
+                lang={version.language}
+                class="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+              >
+                {name}
+              </a>
+              {after}
+            </span>
+          </Fragment>
         )
       })}
     </>
@@ -361,7 +408,7 @@ function TranslationLinks(
  * The newsletter as the post's one call to action: in the post's column, under a heading the size
  * of "Read next", so it reads as part of the post and not as a second title.
  */
-function NewsletterBand(): JSX.Element {
+function NewsletterBand({ ticket }: { ticket?: string }): JSX.Element {
   const { t } = useSite()
   return (
     <section
@@ -374,21 +421,24 @@ function NewsletterBand(): JSX.Element {
         </h2>
         <p class="text-muted text-pretty">{t.t(`Blog.newsLead`)}</p>
         <div class="max-w-md">
-          <NewsletterForm id="post" />
+          <NewsletterForm id="post" ticket={ticket} />
         </div>
       </div>
     </section>
   )
 }
 
-/** Up to three posts to read next, then the way back to all of them. */
+/**
+ * Up to three posts to read next, then the way back to all of them. It always follows a band (the
+ * newsletter or the demo's call to action) whose bottom padding is the one gap between the two.
+ */
 function ReadNext({ posts }: { posts: readonly PublicBlogPostSummary[] }): JSX.Element {
   const { t, href } = useSite()
   return (
     <section
       aria-labelledby={posts.length > 0 ? "read-next" : undefined}
       aria-label={posts.length > 0 ? undefined : t.t(`Blog.morePosts`)}
-      class={`${GUTTER} py-12 lg:py-16`}
+      class={`${GUTTER} pb-12 lg:pb-16`}
       data-e2e="blog-read-next"
     >
       <div class={`${COLUMN} flex flex-col gap-4`}>
@@ -398,6 +448,7 @@ function ReadNext({ posts }: { posts: readonly PublicBlogPostSummary[] }): JSX.E
               {t.t(`Blog.readNext`)}
             </h2>
             <PostList
+              class="blog-covers"
               headingLevel={3}
               posts={posts.map((post) => ({
                 href: href(postPath(post.slug)),
@@ -429,7 +480,7 @@ function renderNotFound(ctx: Context<State>): Response | Promise<Response> {
   return ctx.render(
     <SiteFrame
       state={ctx.state}
-      path={ctx.url.pathname}
+      path={pathLanguage(ctx.url.pathname).path}
       head={{ ...notFound, noindex: true }}
     >
       <section

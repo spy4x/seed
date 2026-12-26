@@ -2,7 +2,12 @@ import { signal } from "@preact/signals"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
+  adminBlogImageAddresses,
   type AdminBlogListResponse,
+  BLOG_IMAGE_MAX_BYTES,
+  BLOG_IMAGE_TYPES,
+  blogImageAddress,
+  blogImageContentType,
   type BlogNewsletterResponse,
   type BlogPost,
   blogPostPath,
@@ -12,9 +17,11 @@ import {
   type BlogRevisionListResponse,
   type BlogTopic,
 } from "@domain/blog"
-import { type BlogHistoryState, NO_BLOG_HISTORY } from "@ui/admin-blog-history.tsx"
-import type { AdminBlogFilter } from "@ui/admin-blog-list.tsx"
+import { type BlogHistoryState, NO_BLOG_HISTORY } from "@ui/admin/blog-history.tsx"
+import type { AdminBlogFilter } from "@ui/admin/blog-list.tsx"
+import { fieldTexts } from "@ui/shell/message.ts"
 import {
+  BLOG_FIELD_ORDER,
   type BlogDialog,
   type BlogDraft,
   blogDraftErrors,
@@ -27,9 +34,22 @@ import {
   emptyBlogDraft,
   followTitle,
   sameBlogDraft,
-} from "@ui/admin-blog-editor.tsx"
+} from "@ui/admin/blog-editor.tsx"
+import {
+  type BlogImageDialogState,
+  blogImageMarkdown,
+  type BlogImageSelection,
+  insertBlogImage,
+  NO_BLOG_IMAGE_DIALOG,
+} from "@ui/admin/blog-image.tsx"
 import type { Formatters } from "@spy4x/time/format"
-import { type AdminApiResult, type AdminFetch, post as postBody } from "../../state.ts"
+import {
+  type AdminApiResult,
+  type AdminFetch,
+  post as postBody,
+  readDemoAdmin,
+  readOperatorEmail,
+} from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 import type { FigurePreview } from "./figure-preview.tsx"
 
@@ -77,12 +97,17 @@ export interface BlogPreviewState {
   error: string | null
 }
 
+/** First figure tag for the body's hint, injected by Vite (`vite.config.ts`) so it never jumps. */
+declare const __BLOG_FIGURE_EXAMPLE__: string | null | undefined
+
 /** What the state needs besides the API: a new post's id, the time, and a new tab. */
 export interface BlogStatePorts {
   newId: () => string
   now: () => Date
   /** Opens the public post in a new tab. */
   open: (url: string) => void
+  /** A figure tag that exists for the body's hint, known from the first render, or `null`. */
+  figureExample: string | null
   /** Loads the website's figures, which the preview draws and checks tags against. */
   figures: () => Promise<FigurePreview>
 }
@@ -91,6 +116,7 @@ const browserPorts: BlogStatePorts = {
   newId: uuidV7,
   now: () => new Date(),
   open: (url) => void globalThis.open?.(url, `_blank`, `noopener`),
+  figureExample: typeof __BLOG_FIGURE_EXAMPLE__ === `string` ? __BLOG_FIGURE_EXAMPLE__ : null,
   // On demand, so the islands and their words stay out of the app's first download.
   figures: () => import(`./figure-preview.tsx`).then((module) => module.loadFigurePreview()),
 }
@@ -154,7 +180,9 @@ function refusal(result: AdminApiResult<unknown>): Partial<BlogEditorState> {
   if (reason === `SLUG_TAKEN`) return { errors: { slug: `AdminBlogEditor.slugTaken` } }
   if (reason === `SLUG_LOCKED`) return { errors: { slug: message } }
   if (reason === `TRANSLATION_INVALID`) return { errors: { translationOf: message } }
-  return { errors: { form: message } }
+  const texts = fieldTexts(adminText(), result.error.fields)
+  const field = BLOG_FIELD_ORDER.find((name) => texts[name] !== undefined)
+  return { errors: field ? { [field]: texts[field] } : { form: message } }
 }
 
 /**
@@ -179,15 +207,19 @@ export function createBlogState(
   const history = signal<BlogHistoryState>(NO_BLOG_HISTORY)
   /** The versions already read, by id: the list's arrow keys come back to them often. */
   const revisions = new Map<string, BlogRevision>()
+  /** The "Insert image" dialog. */
+  const image = signal<BlogImageDialogState>(NO_BLOG_IMAGE_DIALOG)
+  /** The image being uploaded and its id, kept so a retry after a failure sends the same id. */
+  let upload: { file: File; id: string } | null = null
+  /** Whether the operator is the public demo's admin, whom the API refuses uploads; `null` until known. */
+  const demo = signal<boolean | null>(null)
   const topics = signal<readonly string[]>([])
   /** Every post of its own, which a post may translate; the editor leaves out the open one. */
   const originals = signal<readonly BlogOriginal[]>([])
   const newsletter = signal<BlogNewsletterResponse | null>(null)
-  /** The website's figures, once loaded: what the body's hint names, and the preview's check. */
-  const figures = signal<FigurePreview | null>(null)
   let loadingFigures: Promise<FigurePreview> | undefined
   const loadFigures = () => {
-    loadingFigures ??= ports.figures().then((loaded) => figures.value = loaded)
+    loadingFigures ??= ports.figures()
       // A load that failed is tried again by the next render.
       .catch((error) => {
         loadingFigures = undefined
@@ -280,7 +312,9 @@ export function createBlogState(
     topics,
     originals,
     newsletter,
-    figures,
+    figureExample: ports.figureExample,
+    image,
+    demo,
 
     /** Reads the posts of `filter`, with each status's count. */
     async loadList(filter: AdminBlogFilter): Promise<void> {
@@ -306,6 +340,7 @@ export function createBlogState(
       dialog.value = NO_DIALOG
       preview.value = NO_PREVIEW
       history.value = NO_BLOG_HISTORY
+      image.value = NO_BLOG_IMAGE_DIALOG
     },
 
     /** Opens the post `id` and reads it. */
@@ -314,6 +349,7 @@ export function createBlogState(
       dialog.value = NO_DIALOG
       preview.value = NO_PREVIEW
       history.value = NO_BLOG_HISTORY
+      image.value = NO_BLOG_IMAGE_DIALOG
       await state.reload()
     },
 
@@ -439,13 +475,80 @@ export function createBlogState(
         preview.value = { ...preview.value, pending: false, error }
         return
       }
-      const checked = check(result.data)
+      // The website's image addresses do not reach the admin's host; its own copy does.
+      const segments = result.data.segments.map((segment) =>
+        segment.kind === `html`
+          ? { ...segment, html: adminBlogImageAddresses(segment.html) }
+          : segment
+      )
+      const checked = check({ ...result.data, segments })
       preview.value = { source, ...checked, pending: false, error: null }
     },
 
-    /** Loads the website's figures for the body's hint; the preview loads them too. */
-    loadFigures(): void {
-      loadFigures().catch(() => {})
+    /**
+     * Learns once whether the operator is the public demo's admin, as the upload tokens do. Outside
+     * the demo, or when either read fails, "Insert image" shows and the API's refusal says the rest.
+     */
+    async readDemo(): Promise<void> {
+      if (demo.value !== null) return
+      const admin = await readDemoAdmin(request)
+      const email = admin ? await readOperatorEmail(request) : null
+      demo.value = Boolean(admin?.email) && email?.toLowerCase() === admin?.email.toLowerCase()
+    },
+
+    openImage(): void {
+      image.value = { open: true, pending: false, error: null }
+    },
+
+    /** Closes the image dialog, unless an upload is under way: it ends in the body. */
+    closeImage(): void {
+      if (!image.value.pending) image.value = NO_BLOG_IMAGE_DIALOG
+    },
+
+    /**
+     * Uploads `file` (docs/blog.md, "Images in a post") and puts `![alt](address)` in the body
+     * over `selection`, or at its end. A type or a size the API refuses is refused here first, in
+     * words. Answers the caret's position after the image, or `null` when nothing was inserted.
+     */
+    async insertImage(
+      file: File,
+      alt: string,
+      selection: BlogImageSelection | null,
+    ): Promise<number | null> {
+      if (image.value.pending) return null
+      const type = blogImageContentType(file)
+      const refused = !(BLOG_IMAGE_TYPES as readonly string[]).includes(type)
+        ? adminText().t(`AdminBlogImage.wrongType`, { file: file.name })
+        : file.size > BLOG_IMAGE_MAX_BYTES
+        ? adminText().t(`AdminBlogImage.tooLarge`, {
+          file: file.name,
+          size: BLOG_IMAGE_MAX_BYTES / 1024 / 1024,
+        })
+        : null
+      if (refused) {
+        image.value = { ...image.value, error: refused }
+        return null
+      }
+      if (upload?.file !== file) upload = { file, id: ports.newId() }
+      const { id } = upload
+      const post = editor.value.id
+      image.value = { ...image.value, pending: true, error: null }
+      const result = await request<{ id: string }>(`${API}/images?id=${id}`, {
+        method: `POST`,
+        headers: { "content-type": type },
+        body: file,
+      })
+      if (!current(post)) return null
+      if (!result.ok) {
+        image.value = { ...image.value, pending: false, error: result.error.message }
+        return null
+      }
+      upload = null
+      const markdown = blogImageMarkdown(alt, blogImageAddress(id))
+      const inserted = insertBlogImage(editor.value.value.bodyMd, selection, markdown)
+      state.edit({ ...editor.value.value, bodyMd: inserted.body })
+      image.value = NO_BLOG_IMAGE_DIALOG
+      return inserted.caret
     },
 
     /**
@@ -495,7 +598,7 @@ export function createBlogState(
       }
       dialog.value = NO_DIALOG
       history.value = NO_BLOG_HISTORY
-      toasts.success({
+      toasts.info({
         body: adminText().t(`AdminBlogHistory.restored`),
         dataE2E: `admin-blog-toast`,
       })

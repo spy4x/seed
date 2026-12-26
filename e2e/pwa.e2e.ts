@@ -2,7 +2,7 @@ import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { PRODUCT_NAME } from "../libs/ui/brand.ts"
+import { PRODUCT_NAME } from "../libs/ui/shell/brand.ts"
 
 const apiBase = "http://app.localhost"
 const headers = { origin: apiBase, "sec-fetch-site": "same-origin" }
@@ -155,7 +155,11 @@ test.describe("installable app", () => {
       const page = await context.newPage()
       await signIn(page, user, password)
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
-      await gotoApp(page, "/notes", page.locator("[data-e2e=note-new], [data-e2e=note-new-empty]"))
+      await gotoApp(
+        page,
+        "/notes",
+        page.locator("[data-e2e=note-new], [data-e2e=note-new-empty]").first(),
+      )
       const overflow = await page.evaluate(() => ({
         page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         body: document.body.scrollWidth - document.body.clientWidth,

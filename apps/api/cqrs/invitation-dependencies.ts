@@ -11,14 +11,18 @@ import { billingSetup } from "../services/billing.ts"
 import { kv } from "../services/cache.ts"
 import { config } from "../services/config.ts"
 import { db, sql } from "../services/db.ts"
+import { memberRole } from "@server/groups/member-role.ts"
 import { eventBus } from "../services/eventBus.ts"
 import { log } from "../services/log.ts"
+import { requestTraced } from "../services/request-trace.ts"
 
 /** The invitation limits, over Valkey like the auth limits. The routes mount two of them. */
 export const invitationRateLimits = createInvitationRateLimits({
   ...config.rateLimiter,
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
 })
+
+const sender = createMailSender(readMailSetup(processEnv), sql)
 
 /**
  * What the invitation handlers run on. The plan of an invitation's group is read the way the
@@ -31,11 +35,11 @@ export const invitationDependencies: InvitationHandlerDependencies = {
   planOf: createInvitationPlanOf(db.billing, billingSetup),
   seatPriced: createSeatPriced(
     db.billing,
-    async (groupId, userId) => (await db.group.getForMember(groupId, userId))?.role ?? null,
+    memberRole(db.group),
     billingSetup.provider !== null,
   ),
   mail: {
-    sender: createMailSender(readMailSetup(processEnv), sql),
+    sender: sender && requestTraced(sender),
     brand: { webAppUrl: config.webAppUrl },
     byAddress: invitationRateLimits.mailByAddress,
     readerOf: (userId) => readMailReader(sql, userId),

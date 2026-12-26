@@ -1,7 +1,6 @@
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { validate } from "@spy4x/validation"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { type CsvColumn, csvHeaderRow, csvRow } from "@spy4x/platform/universal/csv"
 import {
   ADMIN_USERS_PAGE_SIZE,
@@ -27,6 +26,8 @@ import type { FileStore } from "@server/files/files.ts"
 import { PICTURE_NOT_FOUND, pictureBody } from "../pictures.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
+import { identifierForPublicDemo } from "./demo-guard.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** What the people routes call. */
@@ -125,7 +126,7 @@ export function exportFileName(now: Date): string {
 }
 
 /** A user or session id from the path, or `null` when it is no positive integer Postgres can hold. */
-function serialIdOf(raw: string): number | null {
+export function serialIdOf(raw: string): number | null {
   if (!/^[1-9]\d{0,9}$/.test(raw)) return null
   const id = Number(raw)
   return id <= 2_147_483_647 ? id : null
@@ -137,7 +138,8 @@ function serialIdOf(raw: string): number | null {
  *
  * - `GET /users?q=&role=&blocked=&sort=&page=` lists people: `{ users, total, page, pageSize }`.
  *   `sort` is `key:direction` rules, such as `name:asc,createdAt:desc`.
- * - `GET /users/:id` is one person: `{ user, methods, sessions, groups, audits }`.
+ * - `GET /users/:id` is one person: `{ user, methods, sessions, groups, audits }`. The public
+ *   demo's admin account reads no subscriber's address in `audits` (`identifierForPublicDemo`).
  * - `GET /users/pictures/:pictureId` is any person's profile picture, for the avatars of
  *   the operator area. It answers the bytes, not a redirect: the store is on the product's host,
  *   which this host's `img-src 'self'` does not allow.
@@ -195,7 +197,7 @@ export function createAdminUsersRoutes(
       emit(
         new UserSignedOutEvent({
           userId: targetId,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
     }
@@ -204,7 +206,7 @@ export function createAdminUsersRoutes(
       emit(
         new UserProfileUpdatedEvent({
           user: profile,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
     }
@@ -262,7 +264,12 @@ export function createAdminUsersRoutes(
       const id = serialIdOf(c.req.param("id"))
       const detail = id === null ? null : await admin.detail(id)
       if (!detail) return errorResponse(c, `not_found`, { message: ADMIN_USER_NOT_FOUND })
-      return c.json(detail)
+      if (!c.get(`publicDemoAdmin`)) return c.json(detail)
+      const audits = detail.audits.map((row) => ({
+        ...row,
+        identifier: identifierForPublicDemo(row.eventType, row.identifier),
+      }))
+      return c.json({ ...detail, audits })
     })
     .get(`/users/pictures/:pictureId`, dependencies.limit, async (c) => {
       const pictureId = c.req.param(`pictureId`)

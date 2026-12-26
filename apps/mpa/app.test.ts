@@ -1,21 +1,19 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, asset, setStaticFiles } from "@spy4x/preact-server"
+import { App, registerIslands } from "@spy4x/preact-server"
 import { h } from "preact"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { handler as subscriptionConfirm } from "./routes/[[lang]]/subscribe/confirm.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
 import {
-  indexNowKeyMiddleware,
   newsletterPageMiddleware,
   pageMiddleware,
   securityHeadersMiddleware,
-  staticFilesMiddleware,
-  UNVERSIONED_FILE_CACHE,
 } from "./middleware.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
+import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
 
 const config: MpaConfig = {
   apiUrl: "http://api:8000",
@@ -150,6 +148,9 @@ describe("pageMiddleware", () => {
 })
 
 describe("securityHeadersMiddleware", () => {
+  // A test registers the island it renders; the renderer loads islands only inside `<body>`.
+  registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
+  const islandPage = h("html", null, h("head", null), h("body", null, h(LinkChipsScroll, {})))
   /** The app as `main.ts` builds it: the security headers first, then the page middleware. */
   async function securedApp(appConfig = config) {
     const { fetch } = fakeApi(() => Response.json({}))
@@ -157,7 +158,12 @@ describe("securityHeadersMiddleware", () => {
       .use(await securityHeadersMiddleware(appConfig))
       .use(pageMiddleware(appConfig, fetch, () => true))
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
-      .get("/rendered", (ctx) => ctx.render(h("p", null, "page")))
+      .get("/rendered", (ctx) => ctx.render(islandPage))
+      .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
+      .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
+      .get("/image-upper", () => new Response("x", { headers: { "content-type": "IMAGE/PNG" } }))
+      .get("/style.css", () => new Response("x", { headers: { "content-type": "text/css" } }))
+      .get("/no-type", () => new Response(null))
       .get("/broken", () => {
         throw new Error("a route failed")
       })
@@ -179,7 +185,7 @@ describe("securityHeadersMiddleware", () => {
     )
   }
 
-  it("allows https: images on a blog post's page in every language, and nowhere else (#416)", async () => {
+  it("allows https: images on the blog's list and a post's page in every language, and nowhere else (#416, #1724)", async () => {
     const app = await securedApp()
     const imgSrc = async (path: string) => {
       const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
@@ -187,11 +193,27 @@ describe("securityHeadersMiddleware", () => {
       return response.headers.get("content-security-policy")?.match(/img-src [^;]*/)?.[0]
     }
 
-    for (const path of ["/blog/a-post", "/de/blog/a-post"]) {
+    for (const path of ["/blog", "/de/blog", "/blog/a-post", "/de/blog/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data: https:")
     }
-    for (const path of ["/", "/page", "/blog", "/de/blog", "/pricing", "/blogs/a-post"]) {
+    for (const path of ["/", "/page", "/pricing", "/blogs/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data:")
+    }
+  })
+
+  it("lets other origins embed an image of any path, and no other answer (#1724)", async () => {
+    const app = await securedApp()
+    const corp = async (path: string) => {
+      const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
+      await response.body?.cancel()
+      return response.headers.get("cross-origin-resource-policy")
+    }
+
+    for (const path of ["/image.webp", "/image.svg", "/image-upper"]) {
+      expect(await corp(path)).toBe("cross-origin")
+    }
+    for (const path of ["/page", "/style.css", "/no-type", "/broken"]) {
+      expect(await corp(path)).toBe("same-origin")
     }
   })
 
@@ -209,7 +231,9 @@ describe("securityHeadersMiddleware", () => {
       info,
     )
 
-    expect(await response.text()).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
+    const page = await response.text()
+    expect(page).toContain(`<script type="application/json" id="__islands">`)
+    expect(page).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
     expectSecurityHeaders(response)
     expect(response.headers.get("cache-control")).toBe("no-cache")
   })
@@ -297,6 +321,19 @@ describe("securityHeadersMiddleware", () => {
         .replace("connect-src 'self'", "connect-src 'self' https://stats.example.com"),
     )
   })
+
+  it("lets Cloudflare's bot check load its script and frame its widget while it is on", async () => {
+    const response = await (await securedApp({ ...config, botCheckSiteKey: "1x0000AA" }))(
+      new Request(`${config.webAppOrigin}/page`),
+      info,
+    )
+
+    expect(response.headers.get("content-security-policy")).toBe(
+      policy.replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com") +
+        "; frame-src 'self' https://challenges.cloudflare.com",
+    )
+    expect(response.headers.get("x-frame-options")).toBe("DENY")
+  })
 })
 
 describe("the subscription pages", () => {
@@ -328,7 +365,12 @@ describe("the subscription pages", () => {
     const app = appWith(fetch)
 
     const response = await app(
-      formPost("/subscribe", { email: "ada@example.com", list: "news", "hp-field": "" }),
+      formPost("/subscribe", {
+        email: "ada@example.com",
+        list: "news",
+        "hp-field": "",
+        ticket: "signed-ticket",
+      }),
       info,
     )
 
@@ -336,12 +378,13 @@ describe("the subscription pages", () => {
       {
         method: "POST",
         url: "/api/subscribers",
-        body: { email: "ada@example.com", list: "news", "hp-field": "" },
+        body: { email: "ada@example.com", list: "news", "hp-field": "", ticket: "signed-ticket" },
       },
     ])
     // A reload of the page the browser lands on is a GET: it asks the API for nothing.
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe("/subscribe?state=sent")
+    expect(response.headers.get("cache-control")).toBe("no-store")
     const landed = await app(new Request(`${config.webAppOrigin}/subscribe?state=sent`), info)
     expect(landed.status).toBe(200)
     expect(await landed.text()).toContain("Check your inbox")
@@ -372,7 +415,7 @@ describe("the subscription pages", () => {
     { status: 503, code: "internal", error: "Mail subscriptions are off", retryAfter: null },
   ]
   for (const refusal of refusals) {
-    it(`shows a subscription the API refuses with ${refusal.status} as refused: its status, its message and the address still in the form`, async () => {
+    it(`shows a subscription the API refuses with ${refusal.status} as refused: its status, its message, the address and the ticket still in the form`, async () => {
       const { fetch } = subscribersApi(() =>
         Response.json({ error: { code: refusal.code, message: refusal.error } }, {
           status: refusal.status,
@@ -381,7 +424,7 @@ describe("the subscription pages", () => {
       )
 
       const response = await appWith(fetch)(
-        formPost("/subscribe", { email: "ada@example.com", list: "news" }),
+        formPost("/subscribe", { email: "ada@example.com", list: "news", ticket: "posted-ticket" }),
         info,
       )
 
@@ -391,6 +434,7 @@ describe("the subscription pages", () => {
       const page = await response.text()
       expect(page).toContain(refusal.error)
       expect(page).toContain(`value="ada@example.com"`)
+      expect(page).toMatch(/<input[^>]*name="ticket"[^>]*value="posted-ticket"/)
       expect(page).not.toContain("Check your inbox")
     })
   }
@@ -424,6 +468,7 @@ describe("the subscription pages", () => {
     expect(apiCalls()).toEqual([{ method: "POST", url: "/api/subscribers/confirm", body: token }])
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe("/subscribe/confirm?state=done")
+    expect(response.headers.get("cache-control")).toBe("no-store")
   })
 
   it("confirms with the language of the confirm page, so the welcome mail uses it (#527)", async () => {
@@ -449,7 +494,31 @@ describe("the subscription pages", () => {
     const response = await appWith(fetch)(formPost("/subscribe/confirm", token), info)
 
     expect(response.status).toBe(400)
+    expect(response.headers.get("cache-control")).toBe("no-store")
     expect(await response.text()).toContain("This link has expired")
+  })
+
+  it("keeps the redirect from a newsletter address with a trailing slash out of caches, token and all", async () => {
+    const { fetch } = subscribersApi(() => Response.json({ state: "confirm" }))
+    const app = appWith(fetch)
+
+    for (const path of ["/subscribe/confirm", "/unsubscribe", "/es/unsubscribe"]) {
+      const response = await app(new Request(`${config.webAppOrigin}${path}/?${tokenQuery}`), info)
+
+      expect(response.status, path).toBe(301)
+      expect(response.headers.get("location"), path).toBe(`${path}?${tokenQuery}`)
+      expect(response.headers.get("cache-control"), path).toBe("no-store")
+    }
+  })
+
+  it("leaves the redirect from a page that is no newsletter address to the browser's cache rules", async () => {
+    const response = await appWith(subscribersApi(() => Response.json({})).fetch)(
+      new Request(`${config.webAppOrigin}/page/`),
+      info,
+    )
+
+    expect(response.status).toBe(301)
+    expect(response.headers.get("cache-control")).toBeNull()
   })
 
   it("shows whom an unsubscribe link names, sends no Referer and keeps the page out of caches", async () => {
@@ -676,79 +745,5 @@ describe("an MPA on its own domain", () => {
     await post({ origin: "null", "sec-fetch-site": "same-origin" })
 
     expect(seen[0].get("origin")).toBe("null")
-  })
-})
-
-describe("staticFilesMiddleware", () => {
-  /** An app in production mode whose build holds one static file, `/shots/home.webp`. */
-  function staticApp() {
-    setStaticFiles({
-      root: ".",
-      files: {
-        "/shots/home.webp": { filePath: "home.webp", hash: "home", contentType: "image/webp" },
-      },
-      fs: {
-        open: (path) =>
-          Promise.resolve(
-            path === "./home.webp"
-              ? { size: 4, body: new Blob([new Uint8Array(4)]).stream(), close: () => {} }
-              : null,
-          ),
-      },
-    })
-    const app = new App<State>().use(staticFilesMiddleware())
-    return app.handler()
-  }
-
-  it("sends a file whose address carries the build id as immutable for a year", async () => {
-    const response = await staticApp()(
-      new Request(`${config.webAppOrigin}${asset("/shots/home.webp")}`),
-      info,
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable")
-  })
-
-  it("sends a file whose address has no build id for an hour, never as immutable", async () => {
-    const response = await staticApp()(
-      new Request(`${config.webAppOrigin}/shots/home.webp`),
-      info,
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get("cache-control")).toBe(UNVERSIONED_FILE_CACHE)
-    expect(UNVERSIONED_FILE_CACHE).toBe("public, max-age=3600")
-  })
-})
-
-describe("indexNowKeyMiddleware", () => {
-  const KEY = "0123abcd-ef45"
-  function keyApp(indexNowKey?: string) {
-    return new App<State>()
-      .use(indexNowKeyMiddleware({ indexNowKey }))
-      .get("/*", () => new Response("not found", { status: 404 }))
-      .handler()
-  }
-
-  it("serves the key as plain text at /<key>.txt, as IndexNow asks", async () => {
-    const response = await keyApp(KEY)(new Request(`${config.webAppOrigin}/${KEY}.txt`), info)
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8")
-    expect(await response.text()).toBe(KEY)
-  })
-
-  it("serves no key file without a key, and nothing at any other address", async () => {
-    for (
-      const [app, path] of [[keyApp(), `/${KEY}.txt`], [keyApp(), "/undefined.txt"], [
-        keyApp(KEY),
-        "/other.txt",
-      ]] as const
-    ) {
-      const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
-      expect(response.status, path).toBe(404)
-      await response.body?.cancel()
-    }
   })
 })

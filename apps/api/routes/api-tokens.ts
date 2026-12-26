@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import type { MiddlewareHandler } from "hono"
+import type { Context, MiddlewareHandler } from "hono"
 import { ApiTokenError, parseApiTokenCreateRequest } from "@domain/api-tokens"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import type { APIContext } from "../_types.ts"
@@ -30,9 +30,30 @@ const STATUS = {
   GROUP_NOT_FOUND: 404,
   TOKEN_NOT_FOUND: 404,
   TOO_MANY_TOKENS: 409,
+  CREDENTIALS_NOT_FOUND: 404,
+  TOO_MANY_CREDENTIALS: 409,
   TOKEN_INVALID: 401,
   TOKEN_SCOPE: 403,
 } as const
+
+/** Answers a refusal of the token and the app credentials routes; any other error is thrown on. */
+export function apiTokenErrorResponse(error: Error, c: Context<APIContext>): Response {
+  // Too many wrong passwords at the signed-in steps: the lock they all share runs.
+  if (error instanceof PasswordLockedError) {
+    c.header("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)))
+    return errorResponse(c, `rate_limited`, {
+      message: passwordLockedMessage(error.retryAfterMs),
+      reason: "PASSWORD_LOCKED",
+    })
+  }
+  if (!(error instanceof ApiTokenError)) throw error
+  return errorResponse(c, codeForStatus(STATUS[error.code]), {
+    message: error.message,
+    reason: error.code,
+    status: STATUS[error.code],
+    fields: error.fields,
+  })
+}
 
 /**
  * A person's API tokens, mounted at `/api/tokens`. Only a signed-in session with its second
@@ -51,23 +72,7 @@ const STATUS = {
  */
 export function createApiTokensRoute(dependencies: ApiTokensRouteDependencies): Hono<APIContext> {
   return new Hono<APIContext>()
-    .onError((error, c) => {
-      // Too many wrong passwords at the signed-in steps: the lock they all share runs.
-      if (error instanceof PasswordLockedError) {
-        c.header("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)))
-        return errorResponse(c, `rate_limited`, {
-          message: passwordLockedMessage(error.retryAfterMs),
-          reason: "PASSWORD_LOCKED",
-        })
-      }
-      if (!(error instanceof ApiTokenError)) throw error
-      return errorResponse(c, codeForStatus(STATUS[error.code]), {
-        message: error.message,
-        reason: error.code,
-        status: STATUS[error.code],
-        fields: error.fields,
-      })
-    })
+    .onError(apiTokenErrorResponse)
     .use(dependencies.auth.isAuthenticated2FA)
     .use(dependencies.mutationGuards.signedIn)
     .use(dependencies.limit)

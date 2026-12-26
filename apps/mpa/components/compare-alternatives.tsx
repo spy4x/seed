@@ -1,6 +1,7 @@
 // Seed's own site: see docs/start-a-product.md
 import type { JSX } from "preact"
 import { IconArrowRight } from "@spy4x/preact-icons"
+import { useFormat } from "@spy4x/preact-ui/format"
 import { useSite } from "../use-site.tsx"
 
 /** A page of another product's site that the comparison was checked against. */
@@ -24,6 +25,8 @@ export interface Alternative {
   sources: readonly AlternativeSource[]
   /** The address of its page against Seed, such as `/compare/shipfast`. Left out, no link. */
   page?: string
+  /** The day its sources were read, such as `2026-12-16`. Left out, the props' `checkedOn` day. */
+  checkedOn?: string
 }
 
 export interface CompareAlternativesProps {
@@ -39,6 +42,7 @@ export interface CompareAlternativesProps {
  */
 export function CompareAlternatives({ items, checkedOn }: CompareAlternativesProps): JSX.Element {
   const { t } = useSite()
+  const format = useFormat().utc()
   return (
     <ul class={items.length > 1 ? `grid gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3` : `grid`}>
       {items.map((item) => (
@@ -75,7 +79,11 @@ export function CompareAlternatives({ items, checkedOn }: CompareAlternativesPro
             )}
             {item.sources.length > 0 && (
               <div class="mt-auto flex flex-col gap-1 border-t border-subtle pt-4 text-sm">
-                <p class="text-muted">{t.t(`CompareAlt.pagesRead`, { date: checkedOn })}</p>
+                <p class="text-muted">
+                  {t.t(`CompareAlt.pagesRead`, {
+                    date: item.checkedOn ? format.date(item.checkedOn) : checkedOn,
+                  })}
+                </p>
                 <ul class="flex flex-wrap gap-x-4">
                   {item.sources.map((source) => (
                     <li key={source.href}>

@@ -2,6 +2,10 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import type { SignInMethod } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import {
   createSignInMethodsStore,
   listProviders,
@@ -188,8 +192,39 @@ describe("the sign-in methods store", () => {
 
     expect(store.providerProofUntil.value).toBe(null)
     // The refusal stays shown: the read after it does not clear it.
-    expect(store.error.value).toBe("Sign in with your provider again")
+    expect(english(store.error.value)).toBe("Sign in with your provider again")
     expect(store.pending.value).toBe(false)
+  })
+
+  it("frees the buttons when the browser brings the page back from its cache", async () => {
+    const page = new EventTarget()
+    const store = createSignInMethodsStore(fakeHttp([password]), () => {}, {}, page)
+    await store.link("github")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: true }))
+
+    expect(store.pending.value).toBe(false)
+  })
+
+  it("keeps the buttons disabled when the page is shown fresh, not from the cache", async () => {
+    const page = new EventTarget()
+    const store = createSignInMethodsStore(fakeHttp([password]), () => {}, {}, page)
+    await store.link("github")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: false }))
+
+    expect(store.pending.value).toBe(true)
+  })
+
+  it("stops listening for the page coming back once disposed", async () => {
+    const page = new EventTarget()
+    const store = createSignInMethodsStore(fakeHttp([password]), () => {}, {}, page)
+    await store.link("github")
+
+    store.dispose()
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: true }))
+
+    expect(store.pending.value).toBe(true)
   })
 
   it("stays on the page with the reason when a link is refused", async () => {
@@ -202,7 +237,7 @@ describe("the sign-in methods store", () => {
     await store.link("github")
 
     expect(left).toHaveLength(0)
-    expect(store.error.value).toBe("This sign-in method is not available.")
+    expect(english(store.error.value)).toBe("This sign-in method is not available.")
     expect(store.pending.value).toBe(false)
   })
 
@@ -237,7 +272,7 @@ describe("the sign-in methods store", () => {
 
     expect(await store.unlink(8)).toBe("failed")
 
-    expect(store.error.value).toBe("This is your only way to sign in.")
+    expect(english(store.error.value)).toBe("This is your only way to sign in.")
     expect(store.methods.value).toEqual([google])
     expect(http.calls).toEqual(["list", "unlink 8", "list"])
   })
@@ -272,7 +307,7 @@ describe("the sign-in methods store", () => {
 
     expect(store.providerProofUntil.value).toBe(null)
     // The refusal stays shown: the read after it does not clear it.
-    expect(store.error.value).toBe("Sign in with your provider again")
+    expect(english(store.error.value)).toBe("Sign in with your provider again")
     expect(store.pending.value).toBe(false)
   })
 
@@ -428,7 +463,7 @@ describe("adding and renaming passkeys", () => {
     })
     const store = createSignInMethodsStore(refused, () => {}, { browser: fakeDevice("create") })
     await store.addPasskey("wrong")
-    expect(store.error.value).toBe("Invalid password")
+    expect(english(store.error.value)).toBe("Invalid password")
     expect(store.passkeyStatus.value).toBe(null)
 
     const notSaved = fakeHttp([password], {
@@ -483,7 +518,7 @@ describe("adding and renaming passkeys", () => {
     expect(store.error.value).toBe(null)
     answer = { ok: false, error: "That passkey did not work." }
     await store.confirmWithPasskey()
-    expect(store.error.value).toBe("That passkey did not work.")
+    expect(english(store.error.value)).toBe("That passkey did not work.")
     expect(http.calls).toEqual(["list"])
   })
 })

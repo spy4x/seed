@@ -105,7 +105,20 @@ export default {
   "ApiTokenMail.writeUntil": "Ele pode ler e alterar o grupo “{group}” e expira em {date}.",
   "ApiTokenMail.writeForever": "Ele pode ler e alterar o grupo “{group}” e não expira.",
   "ApiTokenMail.notYou":
-    "Se não foi você, revogue o token no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API.",
+    "Se não foi você, revogue o token no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API e o acesso de todos os apps.",
+  "AppApprovedMail.subject": "Um app foi aprovado para usar sua conta",
+  "AppApprovedMail.approved": "Em {when}, {app} foi aprovado para sua conta em {host}.",
+  "AppApprovedMail.read": "Ele pode ler o grupo “{group}” até {date}.",
+  "AppApprovedMail.write": "Ele pode ler e alterar o grupo “{group}” até {date}.",
+  "AppApprovedMail.data": "O que ele lê é enviado à empresa responsável pelo app.",
+  "AppApprovedMail.notYou":
+    "Se não foi você, revogue o acesso dele no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API e o acesso de todos os apps.",
+  "AppCredentialsMail.subject": "Novas credenciais de app na sua conta em {host}",
+  "AppCredentialsMail.created":
+    "Credenciais com o nome “{name}” foram criadas em {date}. Um app pode usá-las para pedir acesso à sua conta. Nada pode ler seus dados até você aprovar.",
+  "AppCredentialsMail.sendsBackTo": "O app vai levar você de volta para {host}.",
+  "AppCredentialsMail.notYou":
+    "Se não foi você, troque sua senha e exclua as credenciais no seu perfil.",
   "BillingNoticeMail.paidPlan": "pago",
   "BillingNoticeMail.trialSubject": "Seu teste grátis do plano {plan} termina em {date}",
   "BillingNoticeMail.trialWhat":
@@ -129,6 +142,9 @@ export default {
     "O plano {plan} do grupo “{group}” é um presente, sem custo, e termina em <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "Depois disso, o grupo volta ao próprio plano: o gratuito, a menos que você assine na página do grupo.",
+  "FeedbackReplyMail.subject": "Resposta ao seu feedback sobre {host}",
+  "FeedbackReplyMail.intro": "Esta é a nossa resposta ao feedback que você enviou de {host}:",
+  "FeedbackReplyMail.yours": "Você escreveu:",
   "SubscriberConfirmMail.subject": "Confirme sua inscrição em {host}",
   "SubscriberConfirmMail.asked": "Alguém inscreveu este e-mail para receber novidades de {host}.",
   "SubscriberConfirmMail.within": "Confirme em até três dias para começar a receber.",
@@ -141,29 +157,30 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Cancelar inscrição",
   "SubscriberIssue.reason": "Você recebeu este e-mail porque se inscreveu em {host}.",
   "SubscriberIssue.readPost": "Ler o post",
-  "WeeklyDigestMail.subject": "Sua semana nos seus grupos",
+  "SubscriberIssue.inShort": "Em resumo",
+  "WeeklyDigestMail.subject": "Sua semana nos grupos",
   "WeeklyDigestMail.intro":
     "Veja o que outras pessoas fizeram nos seus grupos em {host} desde o seu último resumo.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} nota nova",
-    "many": "{count} notas novas",
+    "many": "{count} de notas novas",
     "other": "{count} notas novas",
   },
   "WeeklyDigestMail.edited": {
     "one": "{count} nota editada",
-    "many": "{count} notas editadas",
+    "many": "{count} de notas editadas",
     "other": "{count} notas editadas",
   },
   "WeeklyDigestMail.joined": {
     "one": "{count} pessoa entrou",
-    "many": "{count} pessoas entraram",
+    "many": "{count} de pessoas entraram",
     "other": "{count} pessoas entraram",
   },
   "WeeklyDigestMail.more": {
-    "one": "E teve novidade em mais {count} grupo.",
-    "many": "E teve novidade em mais {count} grupos.",
-    "other": "E teve novidade em mais {count} grupos.",
+    "one": "Também houve novidades em mais {count} grupo.",
+    "many": "Também houve novidades em mais {count} de grupos.",
+    "other": "Também houve novidades em mais {count} grupos.",
   },
   "WeeklyDigestMail.allGroups": "Ver todos os seus grupos",
   "WeeklyDigestMail.why":

@@ -5,12 +5,13 @@ import { ConflictChooser, type ConflictItem } from "@spy4x/preact-system/conflic
 import { SyncStatus } from "@spy4x/preact-system/sync-status"
 import { Button } from "@spy4x/preact-ui/button"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { colorName } from "@ui/tag-parts.tsx"
-import { useAppText } from "@ui/i18n.ts"
-import { type Message, messageText } from "@ui/message.ts"
+import { colorName } from "@ui/notes/tag-parts.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { type Message, messageText } from "@ui/shell/message.ts"
 import { activeLayer } from "./index.ts"
 import type { NoteEntry } from "./notes-cache.ts"
 import type { TagEntry } from "./tags-cache.ts"
+import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 const network = createOnlineStatus()
@@ -63,7 +64,11 @@ function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
       ? t.t(`OfflineStatus.deletedNote`)
       : entry.payload.title || t.t(`OfflineStatus.untitledNote`),
     reason: entry.conflict?.reason ?? "version",
-    message: entry.conflict?.message ?? null,
+    message: entry.conflict?.message
+      ? entry.conflict.reason === "rejected"
+        ? { text: entry.conflict.message }
+        : entry.conflict.message
+      : null,
     mine: entry.kind === "delete"
       ? t.t(`OfflineStatus.youDeletedNote`)
       : `${entry.payload.title}\n${entry.payload.body}`.trim(),
@@ -87,7 +92,11 @@ function tagView(t: Translator<string>, entry: TagEntry): ConflictView {
       ? t.t(`OfflineStatus.tag`, { name: isolate(entry.payload.name) })
       : t.t(`OfflineStatus.tagNoName`),
     reason: entry.conflict?.reason ?? "version",
-    message: entry.conflict?.message ?? null,
+    message: entry.conflict?.message
+      ? entry.conflict.reason === "rejected"
+        ? { text: entry.conflict.message }
+        : entry.conflict.message
+      : null,
     mine: entry.kind === "delete"
       ? t.t(`OfflineStatus.youDeletedTag`)
       : `${entry.payload.name} (${colorName(entry.payload.color)})`,
@@ -232,8 +241,14 @@ export function OfflineStatus(
     ...tagEntries.filter((entry) => entry.status === "conflict").map((entry) => tagView(t, entry)),
     ...entries.filter((entry) => entry.status === "conflict").map((entry) => noteView(t, entry)),
   ]
-  // Notes that wait for the person's choice about a tag they name.
-  const held = layer.collections.waiting().filter((w) => w.onPerson).length
+  // Notes of this group that wait for the person's choice about a tag they name. A held write is
+  // still `pending` in its own queue, which is how its group is found.
+  const held = layer.collections.waiting().filter((waiting) =>
+    waiting.onPerson &&
+    (waiting.collection === TAGS_COLLECTION ? tagEntries : entries).some((entry) =>
+      entry.entityId === waiting.entityId && entry.status === "pending"
+    )
+  ).length
   const notices = layer.notices.value
   const others = otherGroups(groupId, groups, [...layer.entries.value, ...layer.tagEntries.value])
   if (
@@ -304,17 +319,17 @@ export function OfflineStatus(
           {t.t(`OfflineStatus.held`, { count: held })}
         </p>
       )}
-      {notices.map((message, index) => (
-        <p key={index} class="mt-2 text-sm" role="status" data-e2e="sync-notice">
-          {messageText(t, message)}{" "}
+      {notices.map((notice) => (
+        <p key={notice.id} class="mt-2 text-sm" role="status" data-e2e="sync-notice">
+          {messageText(t, notice.message)}{" "}
           <Button
             type="button"
             size="sm"
             variant="ghost"
             data-e2e="sync-notice-dismiss"
             onClick={() =>
-              layer.notices.value = layer.notices.value.filter((m) =>
-                m !== message
+              layer.notices.value = layer.notices.value.filter((candidate) =>
+                candidate.id !== notice.id
               )}
           >
             {t.t(`OfflineStatus.dismiss`)}

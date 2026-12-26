@@ -1,7 +1,5 @@
 # Delete, move and export an aggregate
 
-> Also on the website: [seedsaas.com/docs/aggregate-lifecycle](https://seedsaas.com/docs/aggregate-lifecycle).
-
 This page gives an aggregate restore after delete, a move to another group, and a place in the
 group's file and the person's data export. Each section copies the notes files that do the same.
 
@@ -23,8 +21,10 @@ mention `restore`.
    change. `list` takes `deleted` and pages the deleted rows by the same cursor.
 3. **Handler and gate.** A restore needs edit rights, like a delete. `needsRoom` reserves room for
    one row, because a restore adds a live row as a create does.
-4. **Transports.** Add `POST /:id/restore` with an empty body, `?deleted=true` on the list, the
-   socket command `<kind>.restore` and the `deleted` flag of `<kind>.list`.
+4. **Transports.** Add these:
+   - `POST /:id/restore` with an empty body.
+   - `?deleted=true` on the list.
+   - The socket command `<kind>.restore` and the `deleted` flag of `<kind>.list`.
 5. **Purge.** The worker's nightly cleanup (`libs/server/jobs/cleanup.ts`) calls a
    `purgeDeleted<Kind>`. It hard-deletes rows deleted longer ago than the restore window, and takes
    `now` as a parameter so a test sets the clock. Notes keep 30 days (`NOTE_RESTORE_DAYS`).
@@ -59,9 +59,10 @@ A note can move to another group (`NoteMoveCommand`). Copy the notes files that 
    entitlement gate judges the target (`needsRoom` with `toGroupId`), but only for someone who can
    write in the source. So a viewer of the source gets 403, not 402.
 4. **Transports.** `POST /move`, registered before `POST /`, and the socket command `<kind>.move`.
-5. **Screens.** The list gets a tick box per row and one move form posting `{ toGroupId, noteIds }`.
-   The editor gets a form posting `{ toGroupId }`. Targets are the groups where the person may
-   write (`moveTargetsOf`).
+5. **Screens.** The list gets a tick box per row and one move form. It sends
+   `{ toGroupId, noteIds }` from the ticks the screen holds, since only the rows in view are in the
+   page. The editor gets a form posting `{ toGroupId }`. Targets are the groups where the person
+   may write (`moveTargetsOf`).
 6. **SPA.** The store sends the command and never queues it. A queued write for a moved item
    becomes a conflict ([offline-writes.md](offline-writes.md)).
 7. **Tests.** Both transports (viewer, stranger, same group, all or nothing, cap), Postgres, the
@@ -77,11 +78,12 @@ leave a reference in the old group.
 
 A person can move everything a group holds to another group, usually before deleting the empty
 one (`group.moveAll`). One transaction moves every registered aggregate. An aggregate that does not
-register stays behind and is lost with the group.
+register stays behind and is lost with the group. Import records move too (`importMovable`, every
+status), so a saved import's Undo works in the target.
 
-1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`): a `kind` and
-   `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns how
-   many moved. Stamp the rows with `context.changeSequence`.
+1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
+   and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
+   how many moved. Stamp the rows with `context.changeSequence`.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
 3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
@@ -101,9 +103,10 @@ The owner of a group downloads it as one JSON file, and anyone who may create a 
 from such a file. The file holds one list per registered aggregate, keyed by its `kind`. An
 aggregate that does not register is left out of every export.
 
-The owner can also download the group as spreadsheets (`GET /api/groups/:groupId/export?format=csv`):
-a ZIP with one `<kind>.csv` per aggregate that has a `csv` part, and a `README.txt` that names the
-ones without. Nothing imports it; it is for a person to open.
+The owner can also download the group as spreadsheets
+(`GET /api/groups/:groupId/export?format=csv`). The download is a ZIP with one `<kind>.csv` per
+aggregate that has a `csv` part, and a `README.txt` that names the ones without. Nothing imports it;
+it is for a person to open.
 
 1. **Domain.** Write the entry's arktype schema and a parser that reuses the aggregate's field
    rules (`noteExportEntrySchema` and `parseNoteExportEntry`). An entry has an `id`, what a person
@@ -119,12 +122,15 @@ ones without. Nothing imports it; it is for a person to open.
    import page says they will not be imported.
 4. A change an older file cannot satisfy raises `GROUP_EXPORT_VERSION`
    (`libs/domain/groups/export-import.ts`) and still reads the older version.
-5. Add it to `tests/integration/group-files.integration.test.ts`: a round trip gives the same
-   contents under new ids, and a failure halfway writes nothing.
-6. **Spreadsheet.** Give it a `csv` part: the columns of `CsvColumn` (`@spy4x/platform/universal/csv`),
-   each a field of the entry, its `header` an `app` catalog key such as `NoteSpreadsheet.title`
-   (add the key to `i18n/app/*.ts` in every language, `i18n/TRANSLATING.md`), and a `format` for a
-   field that is not text: a date as its ISO 8601 text, a list joined into one cell. The writer
+5. Test that a round trip gives the same contents under new ids, and a failure halfway writes
+   nothing. Seed's own `tests/integration/group-files.integration.test.ts` reads the registry and
+   expects a new aggregate's part empty, so a product tests its aggregate in a file of its own and
+   leaves Seed's unedited.
+6. **Spreadsheet.** Give it a `csv` part with the columns of `CsvColumn`
+   (`@spy4x/platform/universal/csv`), each a field of the entry. A column's `header` is an `app`
+   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/*.ts` in every language
+   (`i18n/TRANSLATING.md`). A column has a `format` for a field that is not text: a date as its
+   ISO 8601 text, a list joined into one cell. The writer
    adds the byte order mark and guards every text cell against spreadsheet formulas; never write a
    second guard. Without a `csv` part the aggregate is listed in the ZIP's `README.txt` as not
    available as a spreadsheet. When the entry is not enough for a person to read, give the `csv`
@@ -138,12 +144,18 @@ ones without. Nothing imports it; it is for a person to open.
 | `one`, `other`                 | The nouns the import page counts it with                                   |
 | `limit`                        | The plan cap it counts against, if any                                     |
 | `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
-| `read(sql, groupId)`           | The group's live rows, in pages                                            |
+| `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |
 | `write(tx, entries, context)`  | Writes the rows with new ids, and returns the new id of each file id      |
 | `csv`                          | Its spreadsheet's columns, and its own row reader when the entry falls short |
 
 `write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. It maps
 what a row points at with `context.newIdOf(kind, fileId)`.
+
+`read` pages by keyset, never OFFSET, and each page is its own short query, so a download the
+person stopped or that stalls keeps no pool connection. The file is therefore not one snapshot of
+the group: each row appears at most once, as its page read it, and a row deleted before its page
+is read is missing. An id that points at a row the file lacks, such as a tag made during the
+download, is ignored on import. `tests/integration/group-files.integration.test.ts` pins this.
 
 ## Put it in the person's data export
 

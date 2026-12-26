@@ -10,9 +10,9 @@ import {
   createRateLimitMiddleware,
   type RateLimitContext,
   serveRemoteAddr,
-  userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
 import type { APIContext } from "../../_types.ts"
+import { userThenVisitor } from "../../services/client-ip.ts"
 import type { AppAuthState } from "../../services/sign-in.ts"
 
 /** Invitations one person may create per {@link INVITATION_WINDOW_MS}, across all their groups. */
@@ -52,8 +52,7 @@ export interface InvitationRateLimitSettings {
  * Builds the invitation limits. Every one refuses the request when its store fails (Hono answers
  * 500), like the strict auth limits: they stand between an attacker and someone else's inbox or a
  * flood of rows. The mail budget is keyed by a hash of the address, so the store never holds one.
- * The client IP comes from `X-Real-IP`, which only a trusted proxy may send, as
- * `createAuthRateLimits` explains.
+ * The client IP is read as `visitorIp` explains.
  */
 export function createInvitationRateLimits(
   settings: InvitationRateLimitSettings,
@@ -79,12 +78,12 @@ export function createInvitationRateLimits(
   return {
     createByUser: createRateLimitMiddleware(create, {
       remoteAddr: serveRemoteAddr,
-      keyResolver: userThenIp<APIContext>(userId, { trustedProxy: "x-real-ip" }),
+      keyResolver: userThenVisitor<APIContext>(userId),
       keyPrefix: "invitation-create:",
     }),
     answerByIp: createRateLimitMiddleware(answer, {
       remoteAddr: serveRemoteAddr,
-      keyResolver: userThenIp<APIContext>(() => undefined, { trustedProxy: "x-real-ip" }),
+      keyResolver: userThenVisitor<APIContext>(() => undefined),
       keyPrefix: "invitation-answer:",
     }),
     mailByAddress: async (email) => await mail.check(`invitation-mail:${await sha256Hex(email)}`),

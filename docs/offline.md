@@ -1,7 +1,5 @@
 # Offline in the SPA
 
-> Also on the website: [seedsaas.com/docs/offline](https://seedsaas.com/docs/offline).
-
 This page shows how to turn the SPA's offline layer or its WebSocket module off, or remove either
 from your product.
 
@@ -73,8 +71,11 @@ A product that does not want offline deletes the layer and keeps an online SPA w
 The guard test `tests/offline-removal.test.ts` fails when a file that imports the layer is missing
 from these steps.
 
-1. Delete the folder `apps/spa/src/offline/`, and the files `apps/spa/src/sw-options.ts` and
-   `apps/spa/src/sw-options.test.ts`.
+1. Delete the folder `apps/spa/src/offline/`, and the files `apps/spa/src/sw-options.ts`,
+   `apps/spa/src/sw-options.test.ts`, `apps/spa/src/sw-cache.ts` and
+   `apps/spa/src/sw-cache.test.ts`. In `apps/spa/src/browser-storage.ts`, delete the
+   `./sw-cache.ts` import, and return `Promise.resolve()` where `clearBrowserStorage` returned
+   `clearWorkerCache()`.
 2. In `apps/spa/src/sw.ts`, delete the `@spy4x/platform/browser/offline-shell` and
    `./sw-options.ts` imports and the `installOfflineShell(...)` call. Keep the push handlers, and
    add back the one listener `SWUpdater` needs:
@@ -110,17 +111,30 @@ from these steps.
      where it called `wipeSignedOut()`;
    - delete `wipeSignedOut`, and the `flushOutbox` line of `reads`.
 6. In `apps/spa/src/state/notes.ts`, delete the `currentLayer` and `offlineNotes` imports, and
-   export `createNotesStore(onlineNotes)`. The optional `readLocal` dependency and its `showLocal`
-   call can go too.
+   export `createNotesStore(onlineNotes)`. Delete `offlineDependencies` and `readNotesOnDevice`.
+   The optional `readLocal` dependency and its `showLocal` call can go too. In
+   `apps/spa/src/state/attachments.ts`, delete the `currentLayer` import, and drop
+   `recordQueued` from `noteAttachmentsStore`'s kind.
 7. In `apps/spa/src/state/tags.ts`, delete the `currentLayer` and `offlineTags` imports, and export
    `createTagsStore(onlineTags)`.
 8. In `apps/spa/src/views/AppShell.tsx`:
-   - delete the `currentLayer` import, and make the search's `deviceNotes` answer `[]`;
+   - delete the `readNotesOnDevice` import, and make the search's `deviceNotes` answer `[]`;
    - delete `useSignOut` and the `watchUnsentChanges`, `reviewConflicts` and `UnsentSignOut`
      imports, and pass `useSignOutNow()` as `onSignOut`.
-9. Delete `apps/spa/src/views/UnsentSignOut.tsx` and `apps/spa/src/views/UnsentSignOut.test.tsx`.
-10. In `apps/spa/src/views/NotesView.tsx`, `apps/spa/src/views/NoteEditorView.tsx` and
-    `apps/spa/src/views/TagsView.tsx`, delete the `OfflineStatus` import and element.
+9. Delete `apps/spa/src/views/UnsentSignOut.tsx`, `apps/spa/src/views/UnsentSignOut.test.tsx`,
+   `apps/spa/src/views/sign-out-check.ts` and `apps/spa/src/views/sign-out-check.test.ts`, and the
+   `createSignOutCheck` and `reviewChanges` imports of `AppShell.tsx`.
+10. In `apps/spa/src/views/NotesView.tsx`, `apps/spa/src/views/NoteEditorView.tsx`,
+    `apps/spa/src/views/TagsView.tsx` and `apps/spa/src/views/TagEditorView.tsx`, delete the
+    `OfflineStatus` import and element and the `reviewChanges` import. In `NoteEditorView.tsx`,
+    also delete the `watchNotesQueue` import and the effect that calls it. Nothing then imports
+    `apps/spa/src/views/review-changes.ts`. Delete it and
+    `apps/spa/src/views/review-changes.test.ts`.
+    In `TagEditorView.tsx` and `apps/spa/src/views/GroupEditorView.tsx`, delete the `currentLayer`
+    import and make the check that calls it `false`. In `apps/spa/src/notes-off.test.tsx`, delete
+    the test "gives the notes store no device copy or queue while it is off, and the tags store
+    keeps its own" and the `offlineNotes`, `offlineTags`, `NotesDependencies` and
+    `TagsDependencies` imports.
 11. Delete the specs `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`, `e2e/search-offline.e2e.ts`,
     `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`, and their names in
     `OFFLINE_SPECS` of `infra/scripts/e2e-local-plan.ts`.

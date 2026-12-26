@@ -1,3 +1,4 @@
+import { logger } from "./log.ts"
 import type { Context } from "hono"
 import type { AuthKey, AuthSessionRecord } from "@spy4x/server/auth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -10,6 +11,7 @@ import {
 } from "@spy4x/server/sign-in"
 import { maskEmail } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { sleep } from "@spy4x/platform/universal/async"
 import {
   type AccountDeletionBlocker,
   type AuthAuditBase,
@@ -25,7 +27,11 @@ import {
   UserMFAStatus,
   UserRole,
 } from "@domain/identity"
+import type { RateLimitDecision } from "@spy4x/platform/rate-limit"
+import { firstGroupName } from "@server/groups/group-store.ts"
 import type { AppDbBase } from "./db-base.ts"
+import { checkCounted } from "./totp-failures.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
 
 /** Minutes in a guest's session: a year, renewed by every day of use. */
@@ -61,6 +67,12 @@ export enum GuestSwitchOutcome {
   Unavailable = 5,
   /** A group of the guest's stops the deletion (`AccountDeletionBlocker`); nothing changed. */
   Blocked = 6,
+  /** That account's wrong codes locked its code checks (`user_totp`); none was checked. */
+  CodeLocked = 7,
+  /** That account's budget of switch attempts ran out, whichever guests spent it. */
+  TargetLimited = 8,
+  /** That account is already a member of a group to be moved; nothing changed. */
+  AlreadyMember = 9,
 }
 
 /** The answer of {@link GuestOperations.switchTo}. */
@@ -68,11 +80,16 @@ export type GuestSwitchAnswer =
   | { outcome: GuestSwitchOutcome.Switched; signedIn: SignedIn; result: GuestSwitchResult }
   | { outcome: GuestSwitchOutcome.Blocked; blockers: AccountDeletionBlocker[] }
   | {
+    outcome: GuestSwitchOutcome.CodeLocked | GuestSwitchOutcome.TargetLimited
+    retryAfterMs: number
+  }
+  | {
     outcome:
       | GuestSwitchOutcome.Expired
       | GuestSwitchOutcome.WrongPassword
       | GuestSwitchOutcome.WrongCode
       | GuestSwitchOutcome.Unavailable
+      | GuestSwitchOutcome.AlreadyMember
   }
 
 /** What {@link GuestOperations.deleteAccount} did. */
@@ -125,6 +142,8 @@ export interface GuestInternals {
   db: AppDbBase
   /** Guest mode is on (`GUEST_MODE` is not `false`). */
   enabled: boolean
+  /** Milliseconds a new guest's start waits for its starter data; 0 never waits. */
+  starterDataWaitMs: number
   sessionsOver(
     store: SessionStore<AuthSessionRecord>,
     minutes?: number,
@@ -164,9 +183,16 @@ export interface GuestOperations extends GuestKeeper {
   /**
    * Answers that choice: signs the browser in to the other account, after that account's password
    * and code when they are owed, moves the guest's groups there (`move`) or not (`delete`), then
-   * deletes the guest. Nothing is moved or deleted before every check passed.
+   * deletes the guest. Nothing is moved or deleted before every check passed. The guesses count
+   * on that account, never on the guest, so fresh guests buy no fresh ones: `limitTarget` spends
+   * one of its attempts before any check, and its codes count on its own `user_totp` lockout.
    */
-  switchTo(c: Context, state: AppAuthState, body: GuestSwitchBody): Promise<GuestSwitchAnswer>
+  switchTo(
+    c: Context,
+    state: AppAuthState,
+    body: GuestSwitchBody,
+    limitTarget: (targetUserId: number) => Promise<RateLimitDecision>,
+  ): Promise<GuestSwitchAnswer>
   /** "Keep the guest account": forgets the choice and changes nothing else. */
   cancelSwitch(state: AppAuthState): Promise<void>
   /**
@@ -224,7 +250,8 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
           lastLoginAt: new Date(),
           guestSince: new Date(),
         })
-        await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+        const language = signUpLanguage(null, c.req.header("accept-language"))
+        await tx.group.createFirst({ id: firstGroupId, name: firstGroupName(language) }, user.id)
         // The same starter data as a sign-up: the worker writes the welcome note.
         await tx.starterData.queue(user.id)
         await tx.guests.event(GuestEventKind.Created)
@@ -237,6 +264,16 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
         return { user, ...started }
       })
       await own.cookie.set(c, created.session, created.cookieValue)
+      // In the demo, wait for the worker's starter-data job so the guest opens on a sample group,
+      // not on an empty "Personal" (docs/demo.md). Fails open: the guest gets in regardless.
+      const until = Date.now() + own.starterDataWaitMs
+      try {
+        while (Date.now() < until && await db.starterData.pending(created.user.id)) {
+          await sleep(100)
+        }
+      } catch (error) {
+        logger.warn(`cannot check a new guest's starter data`, { error })
+      }
       return {
         outcome: GuestStartOutcome.Started,
         signedIn: { user: created.user, session: created.session },
@@ -257,7 +294,7 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
       try {
         await db.guests.remind(userId, kind)
       } catch (error) {
-        console.error("error: cannot send a guest reminder", error)
+        logger.error(`cannot send a guest reminder`, { error })
       }
     },
 
@@ -280,10 +317,14 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
       }
     },
 
-    async switchTo(c, { user }, body) {
+    async switchTo(c, { user }, body, limitTarget) {
       if (!user.guestSince) return { outcome: GuestSwitchOutcome.Expired }
       const waiting = await db.guests.findSwitch(user.id)
       if (!waiting) return { outcome: GuestSwitchOutcome.Expired }
+      const budget = await limitTarget(waiting.targetUserId)
+      if (!budget.allowed) {
+        return { outcome: GuestSwitchOutcome.TargetLimited, retryAfterMs: budget.retryAfterMs }
+      }
       const target = await db.user.findOne({ id: waiting.targetUserId })
       if (!target || target.blockedAt || await db.admin.isBlocked(target.id)) {
         return { outcome: GuestSwitchOutcome.Unavailable }
@@ -298,18 +339,32 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
       const hasCode = target.mfa === UserMFAStatus.CONFIGURED
       if (hasCode) {
         if (body.otp === undefined) return { outcome: GuestSwitchOutcome.WrongCode }
-        if (!(await own.verifyTotpCode({ user: target }, body.otp))) {
-          return { outcome: GuestSwitchOutcome.WrongCode }
-        }
+        const otp = body.otp
+        const { waitMs, valid } = await checkCounted(
+          db.totpFailures,
+          target.id,
+          () => own.verifyTotpCode({ user: target }, otp),
+        )
+        if (waitMs > 0) return { outcome: GuestSwitchOutcome.CodeLocked, retryAfterMs: waitMs }
+        if (!valid) return { outcome: GuestSwitchOutcome.WrongCode }
       }
       const done = await db.begin(async (tx) => {
-        await tx.lockUser(user.id)
+        // Both rows, in id order as the admin actions lock two people: a block, a deletion or a
+        // new authenticator app of the target writes its row, so it commits before this or after.
+        for (const id of [user.id, target.id].sort((a, b) => a - b)) await tx.lockUser(id)
         // Read again under the lock: a second request for the same choice finds none.
         const still = await tx.guests.findSwitch(user.id)
         if (!still || still.targetKeyId !== waiting.targetKeyId) return null
+        // The target again too: one blocked, deleted or given a code since the checks is refused.
+        const fresh = await tx.user.findOne({ id: target.id })
+        if (!fresh || fresh.blockedAt) return { refused: GuestSwitchOutcome.Unavailable as const }
+        if (fresh.mfa === UserMFAStatus.CONFIGURED && !hasCode) {
+          return { refused: GuestSwitchOutcome.WrongCode as const }
+        }
         const movedGroups = body.choice === "move"
           ? await tx.guests.moveGroups(user.id, target.id)
           : 0
+        if (movedGroups === null) return { refused: GuestSwitchOutcome.AlreadyMember as const }
         if (!(await tx.guests.delete(user.id))) return { blockers: true as const }
         const started = await own.sessionsOver(tx.sessionStore).create({
           userId: target.id,
@@ -322,6 +377,7 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
         return { movedGroups, ...started }
       })
       if (done === null) return { outcome: GuestSwitchOutcome.Expired }
+      if ("refused" in done && done.refused) return { outcome: done.refused }
       if ("blockers" in done) {
         return {
           outcome: GuestSwitchOutcome.Blocked,

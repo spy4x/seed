@@ -10,13 +10,16 @@ the line in `CLAUDE.md` that names it.
 
 ```sh
 deno task check                       # lint, fmt, types and every unit test
+deno task guards                      # the fast checks that read the whole repository
 deno task fix                         # lint and fmt fixes
 deno task dev                         # the development stack in compose
 deno task e2e:local e2e/notes.e2e.ts  # one browser spec, on a stack of its own
-deno task test libs/ui/notes.test.tsx # one test file, with its group's grants
+deno task e2e:mpa mvp.mpa.ts          # one MPA spec (e2e/mpa), which e2e:local never runs
+deno task test libs/ui/notes/notes.test.tsx # one test file, with its group's grants
 ```
 
-[docs/development.md](docs/development.md) lists every task.
+[docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
+merge of `main`, before review.
 
 To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
 and run the task, such as `deno task mpa:build`:
@@ -39,14 +42,14 @@ both to a screen.
 
 The three apps have different jobs. The SPA (`apps/spa`) is the product: everything a signed-in
 person does happens there. The admin app (`apps/admin`) is the operator area, on a host of its own.
-The MPA (`apps/mpa`, Preact on a small Fresh-compatible layer built with Vite) is the product's public website: the home page, pricing, the legal pages
+The MPA (`apps/mpa`, Preact on `@spy4x/preact-server`, built with Vite) is the product's public website: the home page, pricing, the legal pages
 and the newsletter. It has no session, links to the SPA for sign-in and sign-up, and renders no
 `libs/ui` screen except the newsletter's (`subscribe-screen.tsx`).
 
 **The MPA's pages work without JavaScript.** Every page is rendered on the server, and every action
 is a real `<form method="post" action="…">` or `<a href="…">`. The newsletter screens keep that
 rule because the MPA renders them; their form actions are listed in `FORM_ACTIONS`
-(`libs/ui/progressive.tsx`).
+(`libs/ui/shell/progressive.tsx`).
 
 Every `libs/ui` component follows this contract. A part marked **open** is not met yet; its issue
 says what is missing. Do not copy the gap into a new screen.
@@ -57,11 +60,9 @@ says what is missing. Do not copy the gap into a new screen.
   `location` at render, no import from an app. Links take an optional `navigate` port instead of a
   router. `tests/ui-boundary.test.ts` walks `libs/ui` and runs preact-components' rule
   (`@spy4x/preact-system/boundary`) over every module, with this repository's app aliases.
-- **Built on preact-components' forms.** A form here is `ScreenForm` (`libs/ui/progressive.tsx`):
+- **Built on preact-components' forms.** A form here is `ScreenForm` (`libs/ui/shell/progressive.tsx`):
   `EnhancedForm` with its status taken from the screen's `pending` prop, so a pending form is
-  disabled and refuses a second submit. The exception is a list's search form (admin Users and
-  Groups): it leaves `pending` out, because a disabled fieldset drops focus out of the field, and
-  its busy submit button refuses a second search instead. A form takes its submit over with `onSubmit`; only the
+  disabled and refuses a second submit. A form takes its submit over with `onSubmit`; only the
   newsletter's pass `action` too. A screen whose whole form the library already has draws that
   instead: the sign-in screens (`AuthScreen`, `AdminSignInScreen`) use preact-system's `AuthForm`,
   and the billing screens use `PlanCard`'s and `PricingTable`'s forms and a `<form>`, each inside a
@@ -78,11 +79,17 @@ says what is missing. Do not copy the gap into a new screen.
   A message the API ties to no field stays under its form.
 - **`data-e2e` hooks stay**, so the e2e page objects keep working.
 - **Tested.** Each screen has an interaction test that types, submits through its callback and
-  checks where focus goes, in a happy-dom page (`libs/ui/*.test.tsx`, such as
+  checks where focus goes, in a happy-dom page (`libs/ui/*/*.test.tsx`, such as
   `interactions.test.tsx` and `notes.test.tsx`). The newsletter screens also have a server-render
-  test that finds a working form or link for every action (`libs/ui/screens.test.tsx`). Test a
+  test that finds a working form or link for every action (`libs/ui/shell/screens.test.tsx`). Test a
   dialog's hotkey from inside the dialog: happy-dom does not match `dialog:modal`, so a test from
   outside can pass while a browser behaves differently.
+
+## Agent skills
+
+Common jobs have a skill in `.claude/skills/<name>/SKILL.md`: `add-aggregate`, `add-admin-module`,
+`take-seed-updates` and `deploy`. An agent whose tool does not load that folder reads the matching
+one as plain Markdown before the job.
 
 ## Adding a feature
 
@@ -98,21 +105,24 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
   test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  logs ([#1300](https://github.com/spy4x/seed/issues/1300)), older guards
-  ([#1301](https://github.com/spy4x/seed/issues/1301)).
+  a check against `console.*` calls, and a doc on finding a failing request
+  ([#1555](https://github.com/spy4x/seed/issues/1555)).
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
   role. A person's assistant reaches the notes the same way, over MCP with a personal token
-  ([docs/mcp.md](docs/mcp.md)). **Open:** operator tokens and an operator MCP server
-  ([#1299](https://github.com/spy4x/seed/issues/1299)).
+  or the person's approval ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
+  ([docs/operator-access.md](docs/operator-access.md#operator-tokens)), which the agent uses on the
+  operator MCP server ([Connect an agent](docs/operator-mcp.md)). A write token
+  can retry a failed job. **Open:** mail resend
+  ([#2446](https://github.com/spy4x/seed/issues/2446)).
 - **User text is data.** Text a person wrote reaches an agent marked as user content, and no
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
-  agent. The personal-token MCP server marks note text so; **open:** the operator side
-  ([#1299](https://github.com/spy4x/seed/issues/1299)).
-- **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside an
-  `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file
-  lowers it.
+  agent. Both MCP servers mark it so: note text on the person's own, names and addresses on
+  the operator one.
+- **Files small enough to read whole.** No source file is over 800 lines outside an `i18n/`
+  folder, and no change adds a test file over it: `tests/file-size.test.ts` holds both, and a
+  change that splits a test file lowers its count.
 
 ## The admin panel stays in sync
 

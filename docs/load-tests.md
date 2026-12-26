@@ -1,7 +1,5 @@
 # Run the load tests
 
-> Also on the website: [seedsaas.com/docs/load-tests](https://seedsaas.com/docs/load-tests).
-
 How to run the k6 load scenarios, build a large test group, and measure that group on a device.
 
 **You need** the local development stack ([Development](development.md)) and Docker or Podman.
@@ -48,7 +46,8 @@ when more than 1 % of its sockets do not open, or the server closes one.
 ## One large group
 
 `deno task load:group <tier>` writes one group straight into Postgres, with rows shaped as the app
-writes them. The tiers run from 1,000 to 1,000,000 notes; [One large group](large-group.md#the-tiers) lists them.
+writes them. The tiers run from 1,000 to 1,000,000 notes; [One large
+group](large-group.md#the-tiers) lists them.
 
 Locally, with the rate limits lifted as above:
 
@@ -109,7 +108,8 @@ in development builds and on the demo.
 2. Sign in, and open `/benchmark`.
 3. Press Run benchmark, and keep the tab in front.
 4. Press Copy results, and add the line of JSON as a row to
-   [One large group](large-group.md#on-devices).
+   [One large group](large-group.md#on-devices). The line's `build` says `production` or
+   `development`. Restored runs from before build tracking omit this field.
 
 Measure a production build: the demo, or `E2E_SPA=built`. The Vite dev server's hot-reload hook
 makes a long list far slower than it is.

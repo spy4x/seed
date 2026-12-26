@@ -10,7 +10,8 @@ import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
  * Importing notes from a CSV: an editor uploads a file with one bad row, matches a column, sees the
  * problem by its spreadsheet line, imports the rest as one batch and undoes it. An operator then
  * finds the import in the admin app by its status and counts, without the file's content. A second
- * upload of the same file skips the titles the group has, until the person imports one anyway.
+ * upload of the same file skips the titles the group has, until the person imports one anyway. A
+ * ready import the person cancels is gone from the picker and from the server.
  */
 
 const apiBase = "http://app.localhost"
@@ -18,6 +19,9 @@ const adminBase = "http://admin.localhost"
 const headers = { origin: apiBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
+
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
 
 // Two apps, a read job and a commit job: past the config's 60 s on a busy dev server.
 test.describe.configure({ timeout: 120_000 })
@@ -48,7 +52,7 @@ async function editorWithGroup(page: Page, request: APIRequestContext, email: st
   })
   expect(created.status(), await created.text()).toBe(201)
   await payForGroup(page.request, apiBase, groupId)
-  return groupName
+  return { groupName, groupId }
 }
 
 /** Uploads `csv` on the notes picker and waits until the import is read. */
@@ -67,7 +71,7 @@ test.describe("importing notes from a file", () => {
     const email = `e2e-import-${uuidV7().slice(-8)}@example.com`
     let admin: BrowserContext | null = null
     try {
-      const groupName = await editorWithGroup(page, request, email)
+      const { groupName } = await editorWithGroup(page, request, email)
 
       // The notes menu leads to the picker of the notes kind.
       await openNotes(page, groupName)
@@ -160,7 +164,7 @@ test.describe("importing notes from a file", () => {
     const email = `e2e-import-${uuidV7().slice(-8)}@example.com`
     const file = `Title,Body\nGroceries,milk and eggs\nHoliday plan,beach\n`
     try {
-      const groupName = await editorWithGroup(page, request, email)
+      const { groupName } = await editorWithGroup(page, request, email)
       await openNotes(page, groupName)
       await page.goto("/imports/new?kind=notes")
       await upload(page, file)
@@ -192,6 +196,30 @@ test.describe("importing notes from a file", () => {
       expect((await titles.allInnerTexts()).toSorted()).toEqual(
         ["Groceries", "Groceries", "Holiday plan"],
       )
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
+  test("an editor cancels a ready import, lands on the picker without it, and the server has it no more", async ({ page, request }) => {
+    const email = `e2e-import-${uuidV7().slice(-8)}@example.com`
+    try {
+      const { groupName, groupId } = await editorWithGroup(page, request, email)
+      await openNotes(page, groupName)
+      await page.goto("/imports/new?kind=notes")
+      await upload(page, CSV)
+      const importId = page.url().split("/").at(-1)!
+
+      await page.locator("[data-e2e=import-cancel]").click()
+      const dialog = page.locator("[data-e2e=import-cancel-dialog]")
+      await expect(dialog).toContainText("Cancel this import?")
+      await dialog.locator("[data-e2e=confirm-dialog-confirm]").click()
+
+      await expect(page).toHaveURL("/imports/new?kind=notes")
+      await expect(page.getByRole("heading", { level: 1, name: "Import notes" })).toBeVisible()
+      await expect(page.locator(`a[href="/imports/${importId}"]`)).toHaveCount(0)
+      const gone = await page.request.get(`${apiBase}/api/groups/${groupId}/imports/${importId}`)
+      expect(gone.status(), await gone.text()).toBe(404)
     } finally {
       await cleanup(request, email)
     }

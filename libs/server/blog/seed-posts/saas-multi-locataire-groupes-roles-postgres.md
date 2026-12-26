@@ -11,7 +11,7 @@ tldr:
   - "Chaque écriture relit le rôle dans sa propre transaction, sous verrou : un membre retiré un instant plus tôt ne peut pas glisser une dernière écriture."
   - "Pas de row-level security. Un inconnu reçoit 404, jamais 403, et des tests vérifient qu’un groupe ne voit jamais les données d’un autre."
 topic: En détail
-intro: "Tout SaaS pour équipes répond à la même question à chaque requête : cette personne a-t-elle le droit de toucher cette ligne ? Voici comment Seed y répond dans une seule base Postgres, avec le vrai code, et le seul endroit où il échange de la sûreté contre de la simplicité."
+intro: "Tout SaaS pour équipes répond à la même question à chaque requête : cette personne a-t-elle le droit de toucher cette ligne ? Seed y répond dans une seule base Postgres, avec des groupes, des rôles et une vérification dans le code, et n’échange de la sûreté contre de la simplicité qu’à un seul endroit."
 coverAlt: "Une serre divisée en pièces de verre, chacune avec ses plantes et sa porte violette, une clé suspendue à côté de chaque porte."
 relatedFeature: groups
 author: Anton Shubin
@@ -20,15 +20,14 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-Comment construire un SaaS multi-locataire (multi-tenant) sur Postgres pour qu’une équipe ne voie
-jamais les données d’une autre ? Dans Seed, le locataire est un **groupe**. Chaque ligne qui
-appartient à un locataire porte un `group_id`, l’accès d’une personne est une ligne de
-`group_members` avec un rôle, et chaque requête vérifie ce rôle dans le code avant de lire ou
-d’écrire. Les écritures le vérifient deux fois : dans le gestionnaire, puis dans leur propre
-transaction, sous verrou. Une base partagée, un schéma, pas de row-level security.
+Un SaaS multi-locataire (multi-tenant) peut séparer les données de chaque équipe dans une seule base
+Postgres partagée et un seul schéma, sans row-level security. Seed y arrive en vérifiant un rôle
+dans le code à chaque requête. Le locataire est un **groupe**. Chaque ligne qui appartient à un
+locataire porte un `group_id`, et l’accès d’une personne est une ligne de `group_members` avec un
+rôle. Les écritures vérifient le rôle deux fois : dans le gestionnaire, puis dans leur propre
+transaction, sous verrou.
 
-Cet article s’adresse aux développeurs d’un produit pour équipes qui veulent voir une réponse
-complète qui fonctionne, pas un schéma au tableau. Tout est dans le
+Tout est dans le
 [code de Seed](https://github.com/spy4x/seed), sous licence MIT, et les extraits sont les vraies
 lignes, un peu raccourcies.
 
@@ -61,17 +60,17 @@ colonne `group_id`.
 
 ## Quels rôles existent, et que peut faire chacun ?
 
-Quatre, fixes et ordonnés : viewer (1), editor (2), admin (3), owner (4). Grâce à l’ordre, presque
-chaque règle est une comparaison : « editor ou plus » s’écrit `role >= 2`.
+Quatre rôles fixes, chacun stocké sous forme de nombre selon son rang. Presque chaque règle devient
+ainsi une comparaison : « editor ou plus » s’écrit `role >= 2`.
 
-| Quoi                                           | Viewer | Editor | Admin | Owner |
-| ---------------------------------------------- | ------ | ------ | ----- | ----- |
-| Lire les notes du groupe                       | oui    | oui    | oui   | oui   |
-| Créer, modifier et supprimer des notes         | non    | oui    | oui   | oui   |
-| Inviter en tant que viewer ou editor           | non    | non    | oui   | oui   |
-| Renommer le groupe, voir l’e-mail des membres  | non    | non    | oui   | oui   |
-| Nommer quelqu’un admin                         | non    | non    | non   | oui   |
-| Payer, supprimer le groupe, céder la propriété | non    | non    | non   | oui   |
+| Quoi                                           | Viewer (1) | Editor (2) | Admin (3) | Owner (4) |
+| ---------------------------------------------- | ---------- | ---------- | --------- | --------- |
+| Lire les notes du groupe                       | oui        | oui        | oui       | oui       |
+| Créer, modifier et supprimer des notes         | non        | oui        | oui       | oui       |
+| Inviter en tant que viewer ou editor           | non        | non        | oui       | oui       |
+| Renommer le groupe, voir l’e-mail des membres  | non        | non        | oui       | oui       |
+| Nommer quelqu’un admin                         | non        | non        | non       | oui       |
+| Payer, supprimer le groupe, céder la propriété | non        | non        | non       | oui       |
 
 Un admin gère les viewers et les editors, jamais un autre admin, et seul le propriétaire touche au
 propriétaire. Sur le plan Free, une invitation n’ajoute que des viewers : attribuer d’autres rôles,
@@ -94,8 +93,8 @@ export function canManageMember(actor: GroupRole, target: GroupRole, next?: Grou
 }
 ```
 
-Ni base, ni requête, ni framework : un test unitaire l’appelle avec chaque combinaison de rôles. Un
-gestionnaire lit le rôle de l’acteur et le passe au contrôle voulu avant d’appeler le dépôt :
+Elle ne touche ni à la base ni à la requête, donc un test unitaire l’appelle avec chaque combinaison
+de rôles. Un gestionnaire lit le rôle de l’acteur et le passe au contrôle voulu avant d’appeler le dépôt :
 
 ```ts
 assertCanWriteNotes(await groups.roleOf(data.groupId, data.actor.userId))
@@ -134,7 +133,9 @@ return member?.role ?? null
 La ligne du groupe est verrouillée en premier, dans le même ordre que pour tout changement de
 membres, si bien que les deux opérations s’attendent au lieu de s’interbloquer. La ligne
 d’appartenance est lue `FOR SHARE` : un retrait validé avant est vu, un retrait venu après attend la
-fin de l’écriture. Le dépôt vérifie ensuite le rôle obtenu, donc le second contrôle coûte une
+fin de l’écriture.
+
+Le dépôt vérifie ensuite le rôle obtenu, donc le second contrôle coûte une
 lecture par index dans une transaction déjà ouverte.
 
 Un test le prouve pour chaque type d’écriture de note : il garde ouvert un retrait ou une
@@ -149,9 +150,11 @@ reçoit `GROUP_NOT_FOUND`, exactement comme pour un groupe qui n’a jamais exis
 peut essayer des ids pour savoir lesquels sont réels. Un membre sans le rôle requis reçoit 403
 `ROLE_INSUFFICIENT`, puisqu’il sait déjà que le groupe existe.
 
-Le plan suit la même logique. Quand un groupe atteint la limite de son plan, la réponse est **402
-Payment Required**, pas 403, pour que l’application distingue « demandez au propriétaire de passer à
-Pro » de « vous n’avez pas le rôle ». Le rôle décide qui peut agir ; le plan, ce que reçoit le
+Le plan a son propre code de statut. Quand un groupe atteint la limite de son plan, la réponse est
+402 Payment Required, pour que l’application distingue « demandez au propriétaire de passer à Pro »
+de « vous n’avez pas le rôle ».
+
+Le rôle décide qui peut agir ; le plan, ce que reçoit le
 groupe. La facturation par siège et ses webhooks ont
 [leur propre article](/fr/blog/facturation-par-utilisateur-stripe-webhooks).
 
@@ -161,22 +164,21 @@ Je l’ai envisagée et j’ai consigné le compromis dans la
 [conception de la synchronisation des groupes](https://github.com/spy4x/seed/blob/main/docs/archive/group-sync.md#9-tradeoffs).
 La row-level security mettrait une seconde copie des règles de droits dans la base, en politiques
 SQL, à côté de la copie dont les gestionnaires ont de toute façon besoin pour répondre « vous êtes
-viewer » avec une erreur utile. Deux copies d’une règle finissent par diverger. Il faudrait en plus
-que chaque connexion porte la personne courante, ce qui complique le pool de connexions, les tâches
-de fond et les migrations.
+viewer » avec une erreur utile. Deux copies d’une règle finissent par diverger.
 
-Le coût honnête : avec des filtres dans le code applicatif, une requête qui oublie `group_id` peut
-divulguer des données. Seed y répond de trois façons :
+Il faudrait en plus que chaque connexion porte la personne courante, ce qui complique le pool de
+connexions, les tâches de fond et les migrations.
 
-- **Des signatures avec le groupe.** Une méthode du dépôt prend l’id du groupe en argument, comme
-  `get(groupId, id)`, et sa requête filtre sur les deux. Il n’existe pas de « lire une note par id »
-  à mal utiliser.
-- **Une seule liste de règles pour chaque fonctionnalité.** [docs/aggregates.md](/fr/docs/aggregates)
-  liste ce que copie une nouvelle fonctionnalité : elle vit dans un groupe, chaque ligne a un
-  `group_id`, chaque écriture relit le rôle.
-- **Des tests entre groupes.** Les tests d’intégration tournent sur un vrai Postgres avec un inconnu
-  dans son propre groupe, dans des étapes comme « never counts a note of another group » et « a
-  person who is not a member is told the group does not exist ».
+Mon choix a un prix : avec des filtres dans le code applicatif, une requête qui oublie `group_id`
+peut divulguer des données. Seed s’en protège de trois façons :
+
+- Une méthode du dépôt prend l’id du groupe en argument, comme `get(groupId, id)`, et sa requête
+  filtre sur les deux. Il n’existe pas de « lire une note par id » à mal utiliser.
+- [docs/aggregates.md](/fr/docs/aggregates) est la liste que copie une nouvelle fonctionnalité :
+  elle vit dans un groupe, chaque ligne a un `group_id`, chaque écriture relit le rôle.
+- Les tests d’intégration tournent sur un vrai Postgres avec un inconnu dans son propre groupe, dans
+  des étapes comme « never counts a note of another group » et « a person who is not a member is
+  told the group does not exist ».
 
 Si votre produit exige une garantie au niveau de la base, pour un audit de conformité par exemple,
 la row-level security est un bon choix, et vous pouvez l’ajouter par-dessus. Pour un modèle de
@@ -184,14 +186,14 @@ départ, j’ai choisi un seul endroit pour les règles.
 
 ## Que ne fait pas Seed ?
 
-- **Pas de rôles personnalisés.** Quatre rôles fixes. Un produit qui a besoin d’un « responsable de
-  la facturation » ajoute un rôle et ses contrôles.
-- **Pas de droits par enregistrement.** Un rôle vaut pour tout le groupe ; impossible de partager
-  une note avec une seule personne.
-- **Pas de row-level security**, comme expliqué plus haut.
-- **Pas de schéma ni de base par locataire.** Tous les groupes partagent les tables.
+- Il n’y a pas de rôles personnalisés. Un produit qui a besoin d’un « responsable de la
+  facturation » ajoute un rôle et ses contrôles.
+- Il n’y a pas de droits par enregistrement. Un rôle vaut pour tout le groupe, donc impossible de
+  partager une note avec une seule personne.
+- Il n’y a pas de row-level security, comme expliqué plus haut.
+- Il n’y a ni schéma ni base par locataire. Tous les groupes partagent les tables.
 
-## Essayez
+## Comment l’essayer ?
 
 Ouvrez la [démo](https://app.seedsaas.com), créez un groupe, invitez un second compte en tant que
 viewer et essayez de modifier une note depuis celui-ci. La version courte est sur la

@@ -14,7 +14,7 @@ import { enqueueJob, JOB_AGGREGATE, type JobHandler } from "../jobs/jobs.ts"
 import type { BlogPostRow } from "./postgres-blog-repository.ts"
 import { queueBlogIndexNow } from "./blog-indexnow-job.ts"
 import type { BlogCrosspostSetup } from "./blog-crosspost-job.ts"
-import { autoPostTargets, queueAutoPosts } from "./auto-post.ts"
+import { autoPostTargets, blogCoverUrl, queueAutoPosts } from "./auto-post.ts"
 
 /** What the `blog.publish` job needs. */
 export interface BlogPublishJobDeps {
@@ -90,32 +90,42 @@ export async function checkBlogPostLive(
 const PREHEADER_MAX_LENGTH = 200
 
 /**
- * The newsletter issue of a post: its title as the subject and heading, its intro (or, without
- * one, its description) to open it, its key points and a "Read the post" button, in the post's language, to the post on the public website,
- * at its language's address. The issue id is the post's id, so the send log knows it as one issue
+ * The newsletter issue of a post, in the post's language: its cover linked to the post, its intro
+ * (or, without one, its description), "In short" with its key points, and a "Read the post" button
+ * to the post on the public website at its language's address. The subject is the title, so the
+ * body does not repeat it. The issue id is the post's id, so the send log knows it as one issue
  * whatever happens to the post.
  */
 export function blogTeaserIssue(
   post: Pick<
     BlogPostRow,
-    `id` | `slug` | `title` | `description` | `intro` | `tldr` | `language`
+    | `id`
+    | `slug`
+    | `title`
+    | `description`
+    | `intro`
+    | `tldr`
+    | `language`
+    | `coverFile`
+    | `coverUrl`
+    | `coverAlt`
   >,
   siteUrl: string,
 ): SubscriberIssue {
+  const t = translatorFor(post.language)
+  const href = `${siteUrl}${blogPostPath(post)}`
+  const cover = blogCoverUrl(post, siteUrl)
   return subscriberIssueSchema.assert({
     id: post.id,
     subject: post.title,
     preheader: Array.from(post.description).slice(0, PREHEADER_MAX_LENGTH).join(``),
     blocks: [
-      { heading: post.title },
+      ...(cover ? [{ image: { src: cover, alt: post.coverAlt ?? ``, href } }] : []),
       { paragraph: post.intro ?? post.description },
-      ...(post.tldr.length > 0 ? [{ list: [...post.tldr] }] : []),
-      {
-        button: {
-          href: `${siteUrl}${blogPostPath(post)}`,
-          label: translatorFor(post.language).t(`SubscriberIssue.readPost`),
-        },
-      },
+      ...(post.tldr.length > 0
+        ? [{ heading: t.t(`SubscriberIssue.inShort`) }, { list: [...post.tldr] }]
+        : []),
+      { button: { href, label: t.t(`SubscriberIssue.readPost`) } },
     ],
   })
 }

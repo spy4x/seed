@@ -1,10 +1,11 @@
 import { signal } from "@preact/signals"
-import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/notifications-screen.tsx"
+import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/shell/notifications-screen.tsx"
 import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { failureText } from "../i18n.ts"
+import type { Message } from "@ui/shell/message.ts"
+import { failureMessage } from "../i18n.ts"
 
 /** One page of the inbox as the API answers: `nextCursor` is `null` on the last page. */
 export interface NotificationPageResult {
@@ -40,7 +41,7 @@ export function createNotificationsStore(
   const unreadCount = signal(0)
   const loading = signal(false)
   const loadingMore = signal(false)
-  const error = signal<string | null>(null)
+  const error = signal<Message | null>(null)
   let watching = false
   let reads = 0
 
@@ -70,7 +71,7 @@ export function createNotificationsStore(
       error.value = null
     } catch (cause) {
       if (read !== reads) return
-      error.value = failureText(cause, NOTIFICATION_MESSAGES.load)
+      error.value = failureMessage(cause, NOTIFICATION_MESSAGES.load)
     } finally {
       if (read === reads) loading.value = false
     }
@@ -102,6 +103,28 @@ export function createNotificationsStore(
     }
   }
 
+  /**
+   * The timer's look at the inbox, on a page with no socket to hint. An open page starts over only
+   * when the server's first page or unread count is not what is shown, so the pages a person loaded
+   * stay.
+   */
+  async function check(): Promise<void> {
+    if (!watching) return await refresh()
+    const read = reads
+    try {
+      const page = await dependencies.list({ cursor: null })
+      if (!watching || read !== reads) return
+      const isCurrent = page.unreadCount === unreadCount.value &&
+        page.notifications.every((row, i) => {
+          const shown = notifications.value[i]
+          return row.id === shown?.id && (row.readAt === null) === (shown.readAt === null)
+        })
+      if (!isCurrent) await readFirstPage()
+    } catch (_offline) {
+      // The page keeps what it shows; the next check asks again.
+    }
+  }
+
   /** Reads the page after the last one shown and adds it at the end. */
   async function loadMore(): Promise<void> {
     const cursor = nextCursor.value
@@ -122,7 +145,7 @@ export function createNotificationsStore(
       unreadCount.value = page.unreadCount
     } catch (cause) {
       if (read !== reads) return
-      error.value = failureText(cause, NOTIFICATION_MESSAGES.loadMore)
+      error.value = failureMessage(cause, NOTIFICATION_MESSAGES.loadMore)
     } finally {
       if (read === reads) loadingMore.value = false
     }
@@ -152,7 +175,7 @@ export function createNotificationsStore(
       unreadCount.value = await dependencies.markRead(id)
     } catch (cause) {
       notifications.value = before
-      error.value = failureText(cause, NOTIFICATION_MESSAGES.read)
+      error.value = failureMessage(cause, NOTIFICATION_MESSAGES.read)
     }
     if (reread && watching) await readFirstPage()
   }
@@ -167,7 +190,7 @@ export function createNotificationsStore(
       unreadCount.value = await dependencies.markAllRead()
     } catch (cause) {
       notifications.value = before
-      error.value = failureText(cause, NOTIFICATION_MESSAGES.readAll)
+      error.value = failureMessage(cause, NOTIFICATION_MESSAGES.readAll)
     }
     if (reread && watching) await readFirstPage()
   }
@@ -194,6 +217,7 @@ export function createNotificationsStore(
     open,
     close,
     refresh,
+    check,
     loadMore,
     markRead,
     markAllRead,

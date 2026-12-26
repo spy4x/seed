@@ -1,7 +1,5 @@
 # The app shell
 
-> Also on the website: [seedsaas.com/docs/offline-app-shell](https://seedsaas.com/docs/offline-app-shell).
-
 This page explains how the SPA's service worker lets the app start with no network, and why its
 offline tests run against the built app.
 
@@ -15,7 +13,12 @@ style and image the page names. Then:
   hash, so a copy is never stale.
 - **Every other request** goes to the network first, and to the cache only when the network fails.
   A deploy shows at once. Every route is the same page, so any page load is stored under `/`.
+  Of these, only page loads and `/config.json` are stored: an attachment image or any other file
+  stays out of the cache, and a sign-out deletes such an entry an older worker stored
+  (`src/sw-cache.ts`).
 - **`/api` and `/ws`** are never touched. An e2e test checks that no cached URL starts with either.
+  Nor are the OAuth paths (`libs/platform/oauth-paths.ts`), such as `/authorize`: the API answers
+  them.
 - **On the dev server**, Vite's modules (`/@id`, `/@fs`, `/@vite`, `/src`, `/node_modules`) are
   never touched either. When the worker's own fetch of one failed, the page saw `net::ERR_FAILED`
   and never booted (spy4x/seed#893).
@@ -46,13 +49,15 @@ Five e2e specs start the app with no network: `e2e/offline.e2e.ts`, `e2e/local-d
 `e2e/search-offline.e2e.ts`, `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`.
 `deno task e2e:local` runs them against the image of `apps/spa/dockerfile.prod`, in a Playwright
 pass of their own (`OFFLINE_SPECS` in
-`infra/scripts/e2e-local-plan.ts`). Every other spec runs against the dev server.
+`infra/scripts/e2e-local-plan.ts`). `e2e/connect-app.e2e.ts` runs there too: it checks that sign-in
+returns to the approval page through the service worker. Every other spec runs against the dev
+server.
 
 The built app is what a person runs offline: a few files named by hash. The dev server serves
 hundreds of modules fetched one by one, so a pass or a failure there says little.
 
 On the dev server, about one full run in two once left an offline page blank: module scripts were
-aborted and nothing rendered (spy4x/template#322). The cause is not known, and it was never seen on
+aborted and nothing rendered. The cause is not known, and it was never seen on
 the built SPA. A page that fails to start now names its errors, failed requests and console in the
 test's error (`gotoApp`, `e2e/fixtures/app.ts`). If a blank start shows on the built SPA, start
 there: it is a bug in the product, not the harness.

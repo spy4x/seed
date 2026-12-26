@@ -35,6 +35,7 @@
  * @module
  */
 
+import { logger } from "./log.ts"
 import type { Context, MiddlewareHandler } from "hono"
 import {
   type Auth,
@@ -55,7 +56,7 @@ import {
   PasswordSignInError,
   type PasswordSignInOptions,
 } from "@spy4x/server/auth/password"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { visitorRequestInfo } from "./client-ip.ts"
 import {
   joinInvitedGroup,
   signUpAllowed,
@@ -66,6 +67,8 @@ import type { InvitationPlan } from "@server/groups/postgres-invitation-reposito
 import { ipHint } from "@spy4x/net/ip"
 import { deviceName } from "@spy4x/net/user-agent"
 import { GroupError } from "@domain/groups"
+import { firstGroupName } from "@server/groups/group-store.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import {
   type AuthAuditBase,
   AuthAuditEventType,
@@ -96,12 +99,16 @@ import {
   type AccountDeletionOperations,
   createAccountDeletionOperations,
 } from "./account-deletion.ts"
+import { createViewAsOperations, type ViewAsOperations } from "./view-as.ts"
 
 /** Longest username, in characters (code points), after normalisation. */
 export const USERNAME_MAX_LENGTH = 50
 
-/** What `c.get("auth")` holds for a signed-in request. */
-export type AppAuthState = AuthState<AuthSessionRecord, User>
+/**
+ * What `c.get("auth")` holds for a signed-in request. `viewAs` names the operator when the session
+ * is a read-only "view as" session of the user (`view-as.ts`).
+ */
+export type AppAuthState = AuthState<AuthSessionRecord, User> & { viewAs?: { operatorId: number } }
 
 /** A user who just signed up or signed in, and the session the cookie now carries. */
 export interface SignedIn {
@@ -130,15 +137,23 @@ export interface SignInOptions {
   /** Guest accounts (`guest-sign-in.ts`): one click into the app. Left out, on; off with `invite`. */
   guests?: boolean
   /**
+   * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
+   * passes 3 000 while the demo is on (docs/demo.md).
+   */
+  guestStarterDataWaitMs?: number
+  /**
    * Who may make an account (`sign-up-gate.ts`). Left out, `open`: the operator command line and
    * the demo seed build their sign-in so, and never meet the gate.
    */
   signUp?: SignUpMode
   /**
    * What the plan of an invitation's group allows (its member cap and roles), read as the accept
-   * route reads it. Required with `signUp: invite`, whose sign-up accepts the invitation.
+   * route reads it, over the sign-up's transaction `tx`. Required with `signUp: invite`, whose
+   * sign-up accepts the invitation.
    */
-  invitationPlan?: (groupId: string) => Promise<InvitationPlan>
+  invitationPlan?: (tx: AppDbBase, groupId: string) => Promise<InvitationPlan>
+  /** Records a sign-up through a referral link (`BILLING_REFERRALS` with billing on). Left out, off. */
+  referrals?: boolean
 }
 
 /** The sign-in operations the routes call. */
@@ -151,7 +166,8 @@ export interface SignIn
     TotpOperations,
     EmailChangeOperations,
     SessionOperations,
-    AccountDeletionOperations {
+    AccountDeletionOperations,
+    ViewAsOperations {
   /** Middleware and guards from `createAuth`. */
   auth: Auth<AuthSessionRecord, User>
   /**
@@ -187,17 +203,14 @@ export function normalizeUsername(raw: unknown): string | null {
   return username
 }
 
-/**
- * The `auth_audits` row of an action by `userId` in this request. The address is read as the API
- * always read it, trusting `X-Forwarded-For` and `X-Real-IP` from the proxy in front of it.
- */
+/** The `auth_audits` row of an action by `userId` in this request. */
 export function auditRow(
   c: Context,
   userId: number,
   eventType: AuthAuditEventType,
   identifier: string | null = null,
 ): AuthAuditBase {
-  const request = requestInfoFromContext(c, { trustedProxy: true })
+  const request = visitorRequestInfo(c)
   return {
     userId,
     eventType,
@@ -236,9 +249,7 @@ async function unlinkTelegramOf(
 
 /** The device a request comes from, as a new session records it. */
 function deviceOf(c: Context): SessionDevice {
-  // Only `X-Real-IP`: Traefik rewrites it, but passes a client's `CF-Connecting-IP` through, so
-  // trusting every header would let a client choose the address shown for its session.
-  const request = requestInfoFromContext(c, { trustedProxy: "x-real-ip" })
+  const request = visitorRequestInfo(c)
   return { deviceName: deviceName(request.userAgent), ipHint: ipHint(request.ip) }
 }
 
@@ -325,7 +336,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     }
     if (user.blockedAt) return null
     try {
-      await db.group.ensureFirst({ id: uuidV7(), name: "Personal" }, user.id)
+      await db.group.ensureFirst({ id: uuidV7() }, user.id)
     } catch (error) {
       if (error instanceof GroupError && error.code === "USER_NOT_ACTIVE") return null
       throw error
@@ -348,11 +359,11 @@ export function createSignIn(options: SignInOptions): SignIn {
    */
   function touchSession(sessionId: number, userId: number): void {
     sessions.touch(userId, sessionId).catch((error) => {
-      console.error("error: cannot record when a session was last used", error)
+      logger.error(`cannot record when a session was last used`, { error })
     })
     // The person's own "last seen": the same activity, throttled per person in the query.
     db.userSeen.touch(userId).catch((error) => {
-      console.error("error: cannot record when a user was last seen", error)
+      logger.error(`cannot record when a user was last seen`, { error })
     })
   }
 
@@ -363,12 +374,16 @@ export function createSignIn(options: SignInOptions): SignIn {
   ) =>
     await packageAuth.parseAuth(c, async () => {
       const state = c.get("auth")
-      if (state) {
+      const operatorId = state && await db.viewAs.operatorOf(state.session.id)
+      if (state && operatorId) {
+        // A "view as" session: marked once here, and the operator's reading is not the person's use.
+        c.set("auth", { ...state, viewAs: { operatorId } })
+      } else if (state) {
         touchSession(state.session.id, state.session.userId)
         // A guest's session is the only way back in, so a day of use renews it to a year.
         if (state.user.guestSince) {
           await guests.renew(c, state).catch((error) => {
-            console.error("error: cannot renew a guest's session", error)
+            logger.error(`cannot renew a guest session`, { error })
           })
         }
       }
@@ -376,11 +391,14 @@ export function createSignIn(options: SignInOptions): SignIn {
     })
   const auth: Auth<AuthSessionRecord, User> = { ...packageAuth, parseAuth }
 
-  /** What `secondFactorFor` answers for the auth user's `users` row, or `null` without one. */
+  /**
+   * What `secondFactorFor` answers for the auth user's `users` row, or `null` without one. Inside a
+   * transaction `over` is that transaction: a read on the pool would wait for a second connection.
+   */
   const secondFactorFrom =
     (decide: (user: User | null) => SecondFactorStatus) =>
-    async (authUser: { id: number }): Promise<SecondFactorStatus> =>
-      decide(await db.user.findOne({ id: authUser.id }) ?? null)
+    async (over: AppDbBase, authUser: { id: number }): Promise<SecondFactorStatus> =>
+      decide(await over.user.findOne({ id: authUser.id }) ?? null)
 
   /**
    * The package's password provider, by address. Each instance makes one dummy hash with its
@@ -392,12 +410,13 @@ export function createSignIn(options: SignInOptions): SignIn {
 
   // Sign-in: a user with an authenticator app owes it. A user without a profile row gets no
   // session at all, as before: the throw comes before the session is created.
-  const signInSecondFactor = secondFactorFrom((user) => {
-    if (!user) throw new MissingProfileError()
-    return user.mfa === UserMFAStatus.CONFIGURED
-      ? SecondFactorStatus.Pending
-      : SecondFactorStatus.NotRequired
-  })
+  const signInSecondFactor = (authUser: { id: number }) =>
+    secondFactorFrom((user) => {
+      if (!user) throw new MissingProfileError()
+      return user.mfa === UserMFAStatus.CONFIGURED
+        ? SecondFactorStatus.Pending
+        : SecondFactorStatus.NotRequired
+    })(db, authUser)
   /**
    * The profile of `userId` while it waits to be deleted with two-factor on, else `null`. A sign-in
    * to it gets a session that owes the code, and only the code restores the account: the password
@@ -460,6 +479,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     db,
     // A guest is an account nobody invited, so a server closed to strangers makes none.
     enabled: (options.guests ?? true) && signUpMode === `open`,
+    starterDataWaitMs: options.guestStarterDataWaitMs ?? 0,
     sessionsOver,
     cookie,
     auditRow,
@@ -495,7 +515,14 @@ export function createSignIn(options: SignInOptions): SignIn {
     waitingForCode,
     isRefusal: (error) => error instanceof MissingProfileError,
     joinInvitedGroup: (tx, invitation, userId) =>
-      joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
+      joinInvitedGroup(
+        signUpMode,
+        tx.invitations,
+        (groupId) => invitationPlan!(tx, groupId),
+        invitation,
+        userId,
+      ),
+    recordReferral,
   })
 
   const passkeys = createPasskeyOperations(options.passkeys, {
@@ -504,6 +531,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     sessionsOver,
     endReplaced,
     cookie,
+    cookieOptions: options,
     auditRow,
     deviceOf,
     // A passkey proves the person and the device at once: the library asks the device to verify
@@ -524,7 +552,7 @@ export function createSignIn(options: SignInOptions): SignIn {
 
   /**
    * The profile, first group, starter data and `SIGNED_UP` audit row of a new auth user, written
-   * in the sign-up's transaction `tx`.
+   * in the sign-up's transaction `tx`, with the first group's referral when `referral` names one.
    */
   async function createProfile(
     c: Context,
@@ -532,6 +560,8 @@ export function createSignIn(options: SignInOptions): SignIn {
     authUserId: number,
     email: string | null,
     firstGroupId: string,
+    language: string | null | undefined,
+    referral: string | null = null,
   ): Promise<User> {
     const user = await tx.user.createForAuthUser(authUserId, {
       firstName: "",
@@ -540,11 +570,23 @@ export function createSignIn(options: SignInOptions): SignIn {
       role: UserRole.VIEWER,
       lastLoginAt: new Date(),
     })
-    await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+    const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
+    await tx.group.createFirst({ id: firstGroupId, name }, user.id)
+    await recordReferral(tx, referral, firstGroupId)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
     await tx.starterData.queue(user.id)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
     return user
+  }
+
+  /**
+   * Records `firstGroupId` as referred by the link with code `referral`, in `tx`. Nothing when
+   * referrals are off or no code came; an unknown code writes nothing either, without an error.
+   */
+  async function recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string) {
+    if (referral !== null && options.referrals) {
+      await tx.billing.recordReferral(referral, firstGroupId)
+    }
   }
 
   /** Sets the cookie of a new session and ends the one the browser held before, if any. */
@@ -578,9 +620,16 @@ export function createSignIn(options: SignInOptions): SignIn {
     guests,
     oauth,
     createProfile,
+    recordReferral,
     assertSignUpAllowed,
     joinInvitedGroup: (tx, invitation, userId) =>
-      joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
+      joinInvitedGroup(
+        signUpMode,
+        tx.invitations,
+        (groupId) => invitationPlan!(tx, groupId),
+        invitation,
+        userId,
+      ),
     replaceSession,
     auditRow,
     deviceOf,
@@ -601,6 +650,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     ...createEmailChangeOperations(parts),
     ...createSessionOperations(parts),
     ...createAccountDeletionOperations(parts),
+    ...createViewAsOperations(parts),
 
     async signIn(c, login, password) {
       // Either path runs exactly one hash verification, so neither tells an unknown login apart.
@@ -629,6 +679,10 @@ export function createSignIn(options: SignInOptions): SignIn {
       }
       // The session, the last sign-in time and the audit row are kept or undone together.
       const created = await db.begin(async (tx) => {
+        // An operator's block locks this row too, so a block that committed since the check above
+        // is seen here, and one that comes later waits and then ends the new session.
+        await tx.lockUser(checked.user.id)
+        if (await tx.admin.isBlocked(checked.user.id)) return null
         const started = await sessionsOver(tx.sessionStore).create({
           userId: checked.user.id,
           keyId: checked.key.id,
@@ -645,6 +699,7 @@ export function createSignIn(options: SignInOptions): SignIn {
         await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_IN))
         return { user, ...started }
       })
+      if (!created) return null
       // The session this browser held before ends, as after a code, provider or passkey sign-in:
       // a second person on a shared browser must not keep the first person's notifications.
       await replaceSession(c, c.get("auth") as AppAuthState | null | undefined, created)
@@ -654,13 +709,19 @@ export function createSignIn(options: SignInOptions): SignIn {
     async signOut(c) {
       // What `auth.endSession` does, with the audit row in the sign-out's transaction. A request
       // without a valid session writes no row, as before; a failed row keeps the session and cookie.
+      // The browser's notifications end with its session: on a shared or borrowed browser, the
+      // next person must not receive this person's.
       const state: AppAuthState | null = c.get("auth") ?? null
       const value = await cookie.read(c)
       if (value !== null || state !== null) {
         await db.begin(async (tx) => {
           if (value !== null) await sessionsOver(tx.sessionStore).signOut(value)
           if (state) {
-            await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            await tx.pushTokens.removeOfSession(state.user.id, state.session.id)
+            // A view's end row comes from its trigger; the person did not sign out.
+            if (!state.viewAs) {
+              await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            }
           }
         })
       }

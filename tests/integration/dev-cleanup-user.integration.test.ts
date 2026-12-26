@@ -16,7 +16,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * The development-only `POST /test/cleanup-user` against a real Postgres, for users made through
  * `signIn.signUp`, which writes the same rows as a sign-up whose code was entered.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -86,6 +86,7 @@ function buildApp(sql: postgres.Sql, isDev: boolean) {
       sql,
       closeSockets: () => 0,
       forgetCodeBudget: (email) => Promise.resolve(void forgotten.push(email)),
+      billingOn: false,
       freePlanAllowsNothing: false,
     }),
   )
@@ -362,6 +363,83 @@ Deno.test("dev cleanup-user route", async (t) => {
   })
 })
 
+/**
+ * Makes Postgres raise the error `code` on the next `times` deletes from `auth_users`, the last
+ * delete of a user's cleanup. Answers a reader of how many deletes were tried: a sequence keeps
+ * its count through a rollback.
+ */
+async function failUserDeletes(
+  sql: postgres.Sql,
+  code: string,
+  times: number,
+): Promise<() => Promise<number>> {
+  await sql.unsafe(`
+    DROP SEQUENCE IF EXISTS delete_attempts;
+    CREATE SEQUENCE delete_attempts;
+    CREATE OR REPLACE FUNCTION fail_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF nextval('delete_attempts') <= ${times} THEN
+        RAISE EXCEPTION 'forced by the test' USING ERRCODE = '${code}';
+      END IF;
+      RETURN OLD;
+    END $$;
+    CREATE OR REPLACE TRIGGER fail_delete BEFORE DELETE ON auth_users
+      FOR EACH ROW EXECUTE FUNCTION fail_delete();
+  `)
+  return async () => {
+    const rows = await sql<CountRow[]>`SELECT last_value::int AS count FROM delete_attempts`
+    return rows[0].count
+  }
+}
+
+Deno.test("dev cleanup-user route on a database error", async (t) => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, true)
+
+    /** Signs up `name`, then cleans it up while its first `times` deletes fail with `code`. */
+    async function cleanUp(name: string, code: string, times: number) {
+      const userId = await signUp(app, name)
+      const before = await rowsOf(sql, userId)
+      const attempts = await failUserDeletes(sql, code, times)
+      const response = await app.post("/test/cleanup-user", { login: `${name}@example.com` })
+      return {
+        status: response.status,
+        attempts: await attempts(),
+        before,
+        after: await rowsOf(sql, userId),
+      }
+    }
+
+    await t.step("runs the delete again after a deadlock", async () => {
+      const result = await cleanUp("deadlock-once", "40P01", 1)
+
+      expect([result.status, result.attempts]).toEqual([200, 2])
+      expect(result.after).toEqual(NONE)
+    })
+
+    await t.step("succeeds on the third rerun after three deadlocks", async () => {
+      const result = await cleanUp("deadlock-thrice", "40P01", 3)
+
+      expect([result.status, result.attempts]).toEqual([200, 4])
+      expect(result.after).toEqual(NONE)
+    })
+
+    await t.step("gives up after three reruns and deletes nothing", async () => {
+      const result = await cleanUp("deadlock-always", "40P01", 100)
+
+      expect([result.status, result.attempts]).toEqual([500, 4])
+      expect(result.after).toEqual(result.before)
+    })
+
+    await t.step("fails at once on any other database error", async () => {
+      const result = await cleanUp("serialization-failure", "40001", 1)
+
+      expect([result.status, result.attempts]).toEqual([500, 1])
+      expect(result.after).toEqual(result.before)
+    })
+  })
+})
+
 Deno.test("dev last-mail route", async (t) => {
   await withSchema(async (sql) => {
     await sql`
@@ -403,6 +481,8 @@ Deno.test("dev starter-data route", async (t) => {
     const app = buildApp(sql, true)
     const userId = await signUp(app, "starter")
     const login = "starter@example.com"
+    // A second user whose request stays pending, so the route must answer for one user only.
+    await signUp(app, "other-starter")
     // Sign-up queues the user's one request; no worker runs here, so it stays pending.
     const queued = await sql<CountRow[]>`
       SELECT COUNT(*)::int AS count FROM starter_data_requests

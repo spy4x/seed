@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600"
+  height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="desk" x2=".65" y2="1">
+      <stop stop-color="#efedf1" />
+      <stop offset="1" stop-color="#cec9d7" />
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fffaff" />
+      <stop offset="1" stop-color="#f7efff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="spill">
+      <stop stop-color="#fbf1ff" />
+      <stop offset=".47" stop-color="#e4c3ff" />
+      <stop offset=".68" stop-color="#bd89ef" stop-opacity=".65" />
+      <stop offset="1" stop-color="#ac6ae1" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="paper" x1=".22" y1="0" x2=".7" y2="1">
+      <stop stop-color="#fffef9" />
+      <stop offset=".62" stop-color="#faf8f6" />
+      <stop offset="1" stop-color="#e8dff0" />
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#d5cfd8" />
+      <stop offset=".85" stop-color="#bcb1c8" />
+      <stop offset="1" stop-color="#a397b1" />
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="1" stop-color="#fffaff" stop-opacity=".76" />
+    </linearGradient>
+    <linearGradient id="wall" x1="0" y1=".35" x2="1" y2=".45">
+      <stop stop-color="#9151c1" />
+      <stop offset=".13" stop-color="#7d39b4" />
+      <stop offset=".5" stop-color="#59168B" />
+      <stop offset=".545" stop-color="#531282" />
+      <stop offset=".61" stop-color="#371054" />
+      <stop offset=".94" stop-color="#44106e" />
+      <stop offset="1" stop-color="#612396" />
+    </linearGradient>
+    <linearGradient id="face" x1=".32" y1="0" x2=".67" y2="1">
+      <stop stop-color="#b781e3" />
+      <stop offset=".27" stop-color="#9658cc" />
+      <stop offset=".74" stop-color="#7b32b3" />
+      <stop offset="1" stop-color="#9351cb" />
+    </linearGradient>
+    <linearGradient id="rim" x2=".2" y2="1">
+      <stop stop-color="#fff6ff" />
+      <stop offset=".52" stop-color="#dfb5ff" />
+      <stop offset="1" stop-color="#ad73d8" />
+    </linearGradient>
+    <linearGradient id="metal" x2=".15" y2="1">
+      <stop stop-color="#b7b4b5" />
+      <stop offset=".32" stop-color="#fffdf6" />
+      <stop offset=".69" stop-color="#d8d4d2" />
+      <stop offset="1" stop-color="#a9a5aa" />
+    </linearGradient>
+    <filter id="soft" x="-70%" y="-100%" width="240%" height="300%">
+      <feGaussianBlur stdDeviation="23" />
+    </filter>
+    <filter id="blur" x="-50%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="7" />
+    </filter>
+    <path id="cord"
+      d="M-30 426C122 368 307 422 329 491C353 569 182 569 207 642C229 706 372 693 476 636" />
+    <path id="foot"
+      d="M694 596Q676 586 699 575L855 505Q876 496 899 505L1103 588Q1126 598 1106 610L949 700Q929 712 905 702Z" />
+    <path id="cap"
+      d="M727 514Q706 503 731 491L858 434Q878 425 900 434L1070 503Q1094 513 1072 525L942 591Q921 602 898 592Z" />
+    <g id="card">
+      <rect x="-73" y="-94" width="154" height="202" rx="14" fill="#43255b" opacity=".15"
+        filter="url(#blur)" />
+      <rect x="-75" y="-97" width="154" height="200" rx="14" fill="url(#edge)" />
+      <rect x="-77" y="-100" width="154" height="200" rx="14" fill="url(#paper)" stroke="#fffefa"
+        stroke-width="2" />
+      <path d="M-64 96H63Q73 96 73 85" fill="none" stroke="#fff" opacity=".65" />
+    </g>
+    <path id="spark" d="M0-15Q1-1 12 0Q1 1 0 15Q-1 1-12 0Q-1-1 0-15" />
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#desk)" />
+  <ellipse cx="866" cy="400" rx="658" ry="454" fill="url(#light)" opacity=".76" />
+  <ellipse cx="916" cy="626" rx="407" ry="185" fill="url(#spill)" />
+  <use xlink:href="#foot" transform="translate(49 40)" filter="url(#soft)" fill="#34263e"
+    opacity=".31" />
+
+  <!-- Loose lead and plug -->
+  <g fill="none" stroke-linecap="round">
+    <use xlink:href="#cord" transform="translate(6 13)" stroke="#362e3f" stroke-width="25"
+      opacity=".26" filter="url(#blur)" />
+    <use xlink:href="#cord" transform="translate(2 5)" stroke="#4a424e" opacity=".28"
+      stroke-width="22" />
+    <use xlink:href="#cord" stroke="#302e35" stroke-width="24" />
+    <use xlink:href="#cord" transform="translate(-1 -3)" stroke="#49464e" stroke-width="17" />
+    <use xlink:href="#cord" transform="translate(-2 -6)" stroke="#69656b" stroke-width="6" />
+    <use xlink:href="#cord" transform="translate(-2 -7)" stroke="#938f92" stroke-width="1.6" />
+  </g>
+  <g transform="translate(453 646) skewY(-27)">
+    <path d="M0 16L125 12L190 31V52L125 68L0 45Z" fill="#372943" opacity=".32"
+      filter="url(#blur)" />
+    <path d="M0-15Q-7-12-7 0T0 17L37 20V-18Z" fill="#35333a" />
+    <path d="M-5-6Q-5-13 1-14L32-16V-5Z" fill="#68656b" />
+    <path d="M5-14Q-2-1 5 16M14-15Q7 0 14 17M23-16Q16 0 23 18" stroke="#27262e" stroke-width="4"
+      fill="none" />
+    <path d="M28-15L58-31Q64-34 73-34H137L105-8L28 1Z" fill="#68656c" />
+    <path d="M28-15L93-15Q104-15 104-4V32Q104 40 96 40H41Q28 40 28 26Z" fill="#39373e" />
+    <path d="M28-15H93Q100-15 104-10L139-32Q136-35 127-35H73Q61-35 55-31Z" fill="#77747a" />
+    <path d="M30-14H92Q99-14 102-9" fill="none" stroke="#a5a1a4" stroke-width="2" />
+    <path d="M99 39L138 17Q144 13 144 5V-24Q144-34 136-31L102-12Q98-9 98-4Z" fill="#28262f" />
+    <path d="M107-4L135-20H180L151-3Z" fill="url(#metal)" stroke="#f6f3ee" />
+    <path d="M107-4H151V24H107Z" fill="#aaa6ac" />
+    <path d="M107 0H151V5H107Z" fill="#d4cfd1" />
+    <path d="M151-4L180-20V8L151 24Z" fill="#524e59" stroke="#eae5e6" stroke-width="2.5"
+      stroke-linejoin="round" />
+    <path d="M155 0L176-12V-4L155 8Z" fill="#d6d1cd" />
+    <path d="M155 12L176 0V6L155 18Z" fill="#26242b" />
+    <path d="M122-7L129-11H139L132-7ZM134-14L141-18H151L144-14Z" fill="#625e66" />
+  </g>
+
+  <!-- Light escaping under the keycap -->
+  <use xlink:href="#foot" transform="translate(0 13)" fill="#b858ff" stroke="#ad50ff"
+    stroke-width="21" filter="url(#soft)" />
+  <use xlink:href="#foot" transform="translate(0 10)" stroke="#fff6ff" stroke-width="14" fill="#fff"
+    filter="url(#blur)" />
+  <use xlink:href="#foot" transform="translate(0 9)" fill="#fbeaff" stroke="#ffeaff"
+    stroke-width="5" />
+  <use xlink:href="#foot" transform="translate(0 5)" fill="#9c57d4" />
+  <path
+    d="M718 499Q720 494 731 490L858 434Q878 425 900 434L1070 503Q1080 506 1084 514L1115 591Q1120 602 1106 610L949 700Q929 712 905 702L694 596Q683 590 689 575Z"
+    fill="url(#wall)" />
+  <path d="M694 596Q683 590 689 575L718 499Q715 507 729 516L704 580Q701 592 710 603Z" fill="#c58af0"
+    opacity=".27" />
+  <path d="M899 592Q921 603 942 591L949 700Q930 712 905 702Z" fill="#b980e9" opacity=".12" />
+  <path d="M697 595L906 699Q928 709 948 697L1105 608" fill="none" stroke="#dfa5ff" stroke-width="2"
+    opacity=".5" />
+  <use xlink:href="#cap" fill="url(#face)" stroke="url(#rim)" stroke-width="5" />
+  <path
+    d="M745 502L864 449Q879 442 895 449L1054 513Q1061 515 1050 520L938 576Q921 584 903 577L747 509Q738 505 745 502Z"
+    fill="#59168b" opacity=".24" filter="url(#blur)" />
+  <ellipse cx="897" cy="500" rx="150" ry="65" fill="url(#light)" opacity=".59" />
+
+  <!-- Four rising sheets -->
+  <path d="M565 329L723 261L902 517L845 512Z" fill="url(#beam)" opacity=".56" />
+  <path d="M733 249L877 208L906 515L864 511Z" fill="url(#beam)" opacity=".66" />
+  <path d="M919 214L1061 251L930 519L887 510Z" fill="url(#beam)" opacity=".77" />
+  <path d="M1096 281L1246 347L950 521L903 516Z" fill="url(#beam)" opacity=".65" />
+  <g fill="none" stroke-linecap="round" stroke-width="2.5">
+    <path d="M718 438L795 488M830 388L856 454M994 371L972 429M1073 447L1015 484" stroke="#ae84d2"
+      opacity=".55" />
+    <path d="M758 404L853 496M870 367L891 480M953 391L925 487M1065 408L957 498" stroke="#fff"
+      stroke-width="4" />
+  </g>
+  <g fill="#ad83d1">
+    <use xlink:href="#spark" x="773" y="379" />
+    <use xlink:href="#spark" x="1033" y="404" />
+    <circle cx="906" cy="357" r="4" />
+    <circle cx="738" cy="425" r="3" />
+    <circle cx="1054" cy="476" r="3" />
+  </g>
+  <g fill="#fff">
+    <use xlink:href="#spark" x="812" y="452" />
+    <use xlink:href="#spark" x="917" y="418" />
+    <use xlink:href="#spark" x="989" y="472" />
+  </g>
+
+  <g transform="translate(624 334) rotate(-27) skewX(3)">
+    <use xlink:href="#card" />
+    <path d="M10-47A48 48 0 1 0 45 24A42 42 0 0 1 10-47Z" fill="#59168b" />
+    <path d="M-41-14Q-47 30-6 44Q-49 38-41-14" fill="#9562bf" />
+    <use xlink:href="#spark" x="29" y="-22" fill="#a07ac4" />
+    <circle cx="46" cy="-39" r="3.5" fill="#633390" />
+  </g>
+  <g transform="translate(1175 331) rotate(26) skewX(-3)">
+    <use xlink:href="#card" />
+    <path d="M-40-3L0-40L40-3V42Q40 47 35 47H-35Q-40 47-40 42Z" fill="#b594d6" />
+    <path d="M-40 9L0-28L40 9V-5L0-42L-40-5Z" fill="#8c5db3" />
+    <path d="M-49-2L0-49L49-2" fill="none" stroke="#59168b" stroke-width="13" stroke-linecap="round"
+      stroke-linejoin="round" />
+    <path d="M-12 47V19A12 12 0 0 1 12 19V47Z" fill="#59168b" />
+    <circle cy="-12" r="7" fill="#fffdf8" />
+  </g>
+  <g transform="translate(801 248) rotate(-10) skewX(2)">
+    <use xlink:href="#card" />
+    <circle r="32" fill="#7939aa" />
+    <path d="M-30 5A32 32 0 0 0 27 17Q-7 37-30 5" fill="#59168b" />
+    <g stroke="#59168b" stroke-width="8" stroke-linecap="round">
+      <path id="rays" d="M0-45V-55M0 45V55M-45 0H-55M45 0H55" />
+      <use xlink:href="#rays" transform="rotate(30)" />
+      <use xlink:href="#rays" transform="rotate(60)" />
+    </g>
+  </g>
+  <g transform="translate(992 239) rotate(9) skewX(-2)">
+    <use xlink:href="#card" />
+    <path d="M-40-43Q-40-52-31-52H10L41-21V44Q41 53 32 53H-31Q-40 53-40 44Z" fill="#59168b" />
+    <path d="M11-26L41 4V-21Z" fill="#431066" />
+    <path d="M10-52V-29Q10-21 18-21H41Z" fill="#c4a3e2" />
+    <path d="M-22-2H22M-22 13H22M-22 28H4" fill="none" stroke="#e5d5f1" stroke-width="6"
+      stroke-linecap="round" />
+  </g>
+</svg>

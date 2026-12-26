@@ -13,6 +13,7 @@ export default {
   "Code.unauthorized": "Melde dich an, um weiterzumachen.",
   "Field.after": "Wähle ein Datum nach {rule}.",
   "Field.before": "Wähle ein Datum vor {rule}.",
+  "Field.botCheck": "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
   "Field.categorySlugTaken":
     "Diese Adresse hat schon eine andere Kategorie. Nimm bitte eine andere.",
   "Field.channelAddress": "Gib eine Adresse ein.",
@@ -113,6 +114,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "Diese Datei gibt es nicht mehr.",
   "Reason.AUTH_REQUIRED": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
   "Reason.BILLING_DISABLED": "Die Abrechnung ist ausgeschaltet.",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "Wir können diese Anfrage gerade nicht prüfen. Versuche es in einer Minute noch einmal.",
   "Reason.CATEGORY_NOT_EMPTY":
     "In dieser Kategorie sind noch Artikel. Verschiebe oder lösche sie zuerst.",
   "Reason.CATEGORY_NOT_FOUND": "Diese Kategorie gibt es nicht mehr. Wähle eine andere.",
@@ -121,8 +124,14 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "Diesen Kanal gibt es nicht mehr.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Das ist das Admin-Konto der Demo. Melde dich damit stattdessen im Adminbereich an.",
-  "Reason.DEMO_REFUSED":
-    "In der öffentlichen Demo nicht verfügbar: Das würde die echte Website ändern oder echten Menschen E-Mails schicken.",
+  "Reason.DEMO_REFUSED": "Das Admin-Konto der öffentlichen Demo kann das nicht.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Diese Person hat keine bestätigte E-Mail-Adresse, an die du antworten kannst.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Die Antwort konnte nicht gesendet werden. Kopier den Text, lade die Seite neu und versuch es noch einmal.",
+  "Reason.FEEDBACK_NOT_FOUND": "Dieses Feedback gibt es nicht mehr.",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "Du hast heute schon viel Feedback gesendet. Versuche es morgen wieder.",
   "Reason.FILE_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Dateityp.",
   "Reason.FILE_MISSING":
     "Es ist keine Datei angekommen. Wähle eine aus und versuche es noch einmal.",
@@ -139,6 +148,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Beim Senden ist etwas schiefgelaufen. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ID_ALREADY_EXISTS": "Das gibt es schon. Lade die Seite neu und versuche es noch einmal.",
+  "Reason.IMPORT_BUSY": "Wir arbeiten noch an diesem Import. Versuche es gleich noch einmal.",
   "Reason.IMPORT_REFUSED": "Diese Datei können wir nicht importieren. Es wurde nichts geändert.",
   "Reason.INTERNAL_ERROR": "Bei uns ist etwas schiefgelaufen. Versuche es noch einmal.",
   "Reason.INVALID_CURSOR": "Die Liste hat sich geändert. Lade die Seite neu.",
@@ -153,12 +163,15 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Diese Einladung ist für eine andere E-Mail-Adresse. Melde dich mit dem Konto an, zu dem sie gehört.",
   "Reason.ITEM_NOT_FOUND": "Diesen Artikel gibt es nicht mehr.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Du hast schon so viele Gruppen, wie der Free-Tarif erlaubt. Upgrade eine davon oder lösche eine, um eine neue zu erstellen.",
   "Reason.LAST_GROUP": "Du brauchst mindestens eine Gruppe. Erstelle zuerst eine neue.",
   "Reason.LAST_OWNER":
     "Eine Gruppe braucht einen Inhaber. Übertrage die Gruppe zuerst an ein anderes Mitglied.",
   "Reason.LINK_NOT_FOUND": "Diesen Link gibt es nicht mehr.",
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
+  "Reason.VIEW_ONLY": "Du siehst dieses Konto wie sein Inhaber und kannst es daher nicht ändern.",
   "Reason.HAS_SHARES":
     "Über diesen Kanal wurde schon geteilt, daher kannst du ihn nur archivieren.",
   "Reason.NAME_MISMATCH":
@@ -173,6 +186,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Dieser Beitrag ist schon veröffentlicht.",
   "Reason.NOT_AUTOMATIC":
     "Dieser Kanal postet nicht von selbst. Schalte zuerst „Automatisch posten“ ein.",
+  "Reason.NOT_READABLE": "Von diesem Kanal lassen sich keine Zahlen lesen.",
   "Reason.NOT_PUBLISHED": "Das ist nicht veröffentlicht.",
   "Reason.NOT_SCHEDULED": "Dieser Beitrag ist nicht geplant.",
   "Reason.NO_SUBSCRIPTION": "Diese Gruppe hat kein Abo.",
@@ -185,6 +199,8 @@ export default {
     "Zu oft ein falsches Passwort. Warte eine Weile und versuche es dann noch einmal.",
   "Reason.PERIOD_NOT_OFFERED":
     "Diesen Tarif gibt es für diesen Abrechnungszeitraum nicht. Wähle den anderen.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Du hast schon einen persönlichen Tarif.",
+  "Reason.PERSONAL_PLAN_MISSING": "Du hast keinen persönlichen Tarif.",
   "Reason.PHOTO_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Bildformat.",
   "Reason.PHOTO_NOT_FOUND": "Dieses Foto gibt es nicht mehr.",
   "Reason.PHOTO_TOO_LARGE": "Dieses Foto ist zu groß.",
@@ -195,9 +211,12 @@ export default {
   "Reason.POST_NOT_FOUND": "Diesen Beitrag gibt es nicht mehr.",
   "Reason.REVISION_NOT_FOUND": "Diese frühere Fassung gibt es nicht mehr.",
   "Reason.PROVIDER_ERROR": "Der Zahlungsanbieter antwortet nicht. Versuche es noch einmal.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Melde dich mit einer deiner Anmeldemethoden erneut an und übertrage die Inhaberschaft dann innerhalb weniger Minuten.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Wir konnten nicht prüfen, woher diese Anfrage kommt. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ROLE_INSUFFICIENT": "Mit deiner Rolle in dieser Gruppe geht das nicht.",
+  "Reason.ROLE_TOO_HIGH": "Die Rolle eines Tokens darf nicht höher sein als deine eigene.",
   "Reason.SAME_GROUP": "Das ist schon in dieser Gruppe.",
   "Reason.SEARCH_RATE_LIMITED":
     "Zu viele Suchen. Warte eine Minute und versuche es dann noch einmal.",
@@ -211,24 +230,32 @@ export default {
   "Reason.SLUG_TAKEN": "Diese Adresse ist schon vergeben. Nimm bitte eine andere.",
   "Reason.SLUG_UNCHANGED": "Das ist schon die aktuelle Adresse.",
   "Reason.SOURCE_NOT_FOUND": "Diese Quelle gibt es nicht mehr.",
-  "Reason.SUBSCRIPTION_RENEWS": "Kündige das Abo der Gruppe, bevor du sie überträgst.",
   "Reason.TAG_LIMIT_REACHED": "Diese Gruppe kann keine weiteren Tags haben. Lösche zuerst einen.",
   "Reason.TAG_NAME_TAKEN": "Einen Tag mit diesem Namen gibt es schon.",
   "Reason.TAG_NOT_FOUND": "Diesen Tag gibt es nicht mehr.",
   "Reason.TOKEN_ALREADY_REVOKED": "Dieses Token wurde bereits widerrufen.",
   "Reason.TOKEN_INVALID": "Dieses Token fehlt, wurde widerrufen oder ist abgelaufen.",
   "Reason.TOKEN_NOT_FOUND": "Dieses Token gibt es nicht mehr.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Diese Zugangsdaten gibt es nicht mehr.",
   "Reason.TOKEN_SCOPE": "Dieses Token darf das nicht.",
   "Reason.TOO_MANY": "Hier ist alles voll. Lösche zuerst einen Eintrag.",
   "Reason.TOO_MANY_CHANNELS": "Mehr Kanäle passen nicht. Lösche zuerst einen.",
   "Reason.TOO_MANY_LINKS": "Mehr Links passen nicht. Entferne zuerst einen.",
   "Reason.TOO_MANY_TOKENS": "Mehr Tokens passen nicht. Widerrufe zuerst eines.",
+  "Reason.TOO_MANY_CREDENTIALS": "Mehr Zugangsdaten passen nicht. Lösche zuerst welche.",
   "Reason.TOO_SOON":
     "Das hast du vor weniger als einem Tag schon angefordert. Versuche es morgen noch einmal.",
   "Reason.FILES_OFF":
     "Dateien sind auf diesem Server nicht eingerichtet, daher lässt sich nichts hoch- oder herunterladen.",
   "Reason.TRACKING_OFF": "Für Tracking-Links braucht es die Adresse der Website.",
+  "Reason.AI_OFF":
+    "Zum Schreiben von Beiträgen braucht es ein Sprachmodell, und auf diesem Server ist keins eingerichtet.",
+  "Reason.AI_BUDGET_SPENT":
+    "Die Tokens dieses Monats für Beiträge sind aufgebraucht. Versuch es später noch einmal.",
+  "Reason.AI_FAILED":
+    "Das Modell hat den Beitrag nicht geschrieben. Versuch es später noch einmal.",
   "Reason.UNKNOWN_PLAN": "Diesen Tarif gibt es nicht.",
+  "Reason.UNKNOWN_PRODUCT": "Dieses Produkt gibt es nicht.",
   "Reason.UPLOADS_PENDING": "Warte, bis die laufenden Uploads fertig sind.",
   "Reason.UPLOAD_BUDGET":
     "Du hast das stündliche Upload-Limit erreicht. Versuche es später noch einmal.",
@@ -237,8 +264,18 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Dieses Konto ist nicht aktiv.",
   "Reason.VERSION_CONFLICT":
     "Jemand anderes hat das geändert. Lade die Seite neu, um die Änderungen zu sehen.",
+  "Reason.VIDEO_ALREADY_SENT":
+    "Ein Kanal hat dieses Video schon gesendet, deshalb lässt es sich nicht zurückziehen.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Für das Video dieses Beitrags sind Änderungen angefordert. Sende einen neuen Schnitt oder brich die Anfrage ab und gib das Video dann frei.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Seit du diese Fassung angesehen hast, ist eine neue gekommen. Sieh dir die neue an und gib sie dann frei.",
+  "Reason.VIDEO_NOT_APPROVED":
+    "Dieses Video ist ein Entwurf, es gibt also keine Freigabe zum Zurückziehen.",
   "Reason.VIDEO_NOT_DRAFT":
     "Dieses Video ist freigegeben oder veröffentlicht. Lade eine neue Fassung hoch, um den Text zu ändern.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Zu dieser Fassung gibt es keine Schnittübersicht, deshalb lassen sich ihre Schnitte hier nicht ändern. Sende das Video noch einmal mit der Übersicht.",
   "Reason.VIDEO_NOT_FOUND": "Dieser Beitrag hat noch kein Video dieser Art. Lade zuerst eins hoch.",
   "Reason.expired": "Dieser Link ist abgelaufen.",
   "Reason.invalid": "Dieser Link ist ungültig.",

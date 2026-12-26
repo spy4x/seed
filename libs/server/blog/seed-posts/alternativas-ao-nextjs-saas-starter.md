@@ -84,6 +84,9 @@ Fontes: [Next.js SaaS Starter](https://github.com/nextjs/saas-starter),
 tabela são US$ 349 e US$ 649. "Não verifiquei" quer dizer que não achei nas páginas que li, não que
 falte.
 
+A [tabela comparativa completa](/pt-BR/compare) coloca seis templates lado a lado, entre eles o
+Next.js SaaS Starter.
+
 ## Qual alternativa escolher?
 
 **Você quer ficar no Next.js com mais coisa pronta.** Pague o Makerkit ou o Supastarter. Os dois

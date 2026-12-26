@@ -6,8 +6,9 @@
  * The rule every section keeps: a row is in the export only when it is about the person or was
  * made by them, and it carries no other person's data and no secret. In a shared group that means
  * the notes and tags the person created, never the ones others wrote; the person's groups by name
- * and role, never their members. No column holds a password, a token, a hash, a key or another
- * person's address or id.
+ * and role, never their members. An operator's reply to the person's feedback is written to them,
+ * so it is in, also before its mail is sent, without the operator. No column holds a password, a
+ * token, a hash, a key or another person's address or id.
  *
  * @module
  */
@@ -28,11 +29,14 @@ export interface DataExportSection {
   /** The columns, in order: the JSON keys of every row and the CSV header. */
   columns: readonly string[]
   /** The person's rows, oldest first, with exactly {@link columns} as fields. */
-  rows(sql: postgres.Sql, userId: number): postgres.PendingQuery<postgres.Row[]>
+  rows(
+    sql: postgres.Sql | postgres.TransactionSql,
+    userId: number,
+  ): postgres.PendingQuery<postgres.Row[]>
 }
 
 /** Groups the person belongs to now: the only groups whose notes and tags the export reads. */
-const memberOf = (sql: postgres.Sql, userId: number) =>
+const memberOf = (sql: postgres.Sql | postgres.TransactionSql, userId: number) =>
   sql`SELECT group_members.group_id FROM group_members
     JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
     WHERE group_members.user_id = ${userId}`
@@ -130,9 +134,9 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
   {
     // The push endpoint and its keys are left out: they let anyone holding them reach the device.
     name: `push_devices`,
-    columns: [`deviceId`, `createdAt`, `removedAt`],
+    columns: [`deviceId`, `deviceName`, `createdAt`, `removedAt`],
     rows: (sql, userId) =>
-      sql`SELECT device_id, created_at, deleted_at AS removed_at
+      sql`SELECT device_id, device_name, created_at, deleted_at AS removed_at
       FROM user_push_tokens WHERE user_id = ${userId}
       ORDER BY id`,
   },
@@ -223,12 +227,16 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY id`,
   },
   {
-    // The token itself is never stored; its hash is left out too.
+    // The token itself is never stored; its hash is left out too. A row with an OAuth client is the
+    // person's approval of it; the client's own tokens (`mcp_oauth`) are left out.
     name: `api_tokens`,
     columns: [
       `id`,
       `groupId`,
       `name`,
+      `oauthClientId`,
+      `oauthLoopback`,
+      `oauthClientName`,
       `access`,
       `createdAt`,
       `expiresAt`,
@@ -236,10 +244,19 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `revokedAt`,
     ],
     rows: (sql, userId) =>
-      sql`SELECT id, group_id, name,
+      sql`SELECT id, group_id, name, oauth_client_id, oauth_loopback, oauth_client_name,
         CASE access WHEN 1 THEN 'read' ELSE 'read and write' END AS access,
         created_at, expires_at, last_used_at, revoked_at
       FROM api_tokens WHERE user_id = ${userId}
+      ORDER BY created_at, id`,
+  },
+  {
+    // Whether the secret's digest is there is all a digest could say, so it is left out.
+    name: `app_credentials`,
+    columns: [`id`, `name`, `redirectUri`, `createdAt`],
+    rows: (sql, userId) =>
+      sql`SELECT id, name, redirect_uri, created_at
+      FROM app_credentials WHERE user_id = ${userId}
       ORDER BY created_at, id`,
   },
   {
@@ -258,6 +275,31 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       JOIN group_members ON group_members.group_id = subscriptions.group_id
         AND group_members.user_id = ${userId} AND group_members.role = 4
       ORDER BY subscriptions.group_id`,
+  },
+  {
+    // The plan the person pays for themselves.
+    name: `personal_subscription`,
+    columns: [`planId`, `status`, `trialEnd`, `currentPeriodEnd`, `cancelAtPeriodEnd`],
+    rows: (sql, userId) =>
+      sql`SELECT plan_id,
+        CASE status
+          WHEN 1 THEN 'trialing' WHEN 2 THEN 'active' WHEN 3 THEN 'past due'
+          WHEN 4 THEN 'canceled' WHEN 5 THEN 'incomplete' ELSE 'paused'
+        END AS status,
+        trial_end, current_period_end, cancel_at_period_end
+      FROM user_subscriptions WHERE user_id = ${userId}`,
+  },
+  {
+    // The operator's reason, notes and identity are left out.
+    name: `gifted_plans`,
+    columns: [`groupId`, `planId`, `givenAt`, `endsAt`, `endedAt`],
+    rows: (sql, userId) =>
+      sql`SELECT billing_gifts.group_id, billing_gifts.plan_id, billing_gifts.given_at,
+        billing_gifts.ends_at, billing_gifts.ended_at
+      FROM billing_gifts
+      JOIN group_members ON group_members.group_id = billing_gifts.group_id
+        AND group_members.user_id = ${userId} AND group_members.role = 4
+      ORDER BY billing_gifts.given_at, billing_gifts.id`,
   },
   {
     // The unsubscribe key is left out: it is a secret.
@@ -301,6 +343,25 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       FROM imports
       WHERE user_id = ${userId} AND group_id IN (${memberOf(sql, userId)})
       ORDER BY created_at, id`,
+  },
+  {
+    // The operator who marked it done is another person: left out, only when it was.
+    name: `feedback`,
+    columns: [`id`, `message`, `rating`, `mayQuote`, `page`, `createdAt`, `doneAt`],
+    rows: (sql, userId) =>
+      sql`SELECT id, message, rating, may_quote, page, created_at, done_at
+      FROM feedback WHERE user_id = ${userId}
+      ORDER BY created_at, id`,
+  },
+  {
+    // The answers to the person's feedback. The operator who wrote one is another person: left out.
+    name: `feedback_replies`,
+    columns: [`id`, `feedbackId`, `message`, `createdAt`, `sentAt`],
+    rows: (sql, userId) =>
+      sql`SELECT r.id, r.feedback_id, r.message, r.created_at, r.sent_at
+      FROM feedback_replies r JOIN feedback f ON f.id = r.feedback_id
+      WHERE f.user_id = ${userId}
+      ORDER BY r.created_at, r.id`,
   },
   {
     name: `data_exports`,

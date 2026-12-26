@@ -192,7 +192,7 @@ export function parseContactLinkFields(
 
 // #region Audit
 // Every operator change writes one `audit_events` row on the operator, with the link as its
-// entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 /** The `audit_events.entity_type` of a contact link. */
 export const CONTACT_LINK_ENTITY = `contact_link`

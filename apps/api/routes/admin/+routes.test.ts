@@ -82,6 +82,7 @@ function buildApp(
             groups: [],
             audits: [],
             trialUsedAt: null,
+            twoFactorOn: false,
             preferences: {
               value: DEFAULT_PREFERENCES,
               version: 0,
@@ -164,6 +165,7 @@ const ROUTES = [
   { method: "DELETE", path: "/admin/users/42" },
   { method: "GET", path: "/admin/billing/figures" },
   { method: "GET", path: "/admin/billing/customers?status=all" },
+  { method: "GET", path: "/admin/billing/never-paid" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/payment" },
   { method: "POST", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/refund" },
@@ -310,6 +312,7 @@ describe("operator area routes", () => {
       "blog",
       "contact-links",
       "catalog",
+      "feedback",
       "audit",
       "jobs",
       "imports",
@@ -399,6 +402,7 @@ describe("the public demo's admin account", () => {
     const module = new Hono<APIContext>()
       .get(`/blog/posts`, (c) => c.json({ demo: c.get("publicDemoAdmin") === true }))
       .post(`/blog/posts`, (c) => (reached.push(`post`), c.json({})))
+      .post(`/blog/comments/:id/approve`, (c) => (reached.push(`approve`), c.json({})))
       .post(`/users/:id/block`, (c) => (reached.push(`block`), c.json({})))
     const route = createAdminRoute({
       auth: testSessionGuards(),
@@ -419,6 +423,17 @@ describe("the public demo's admin account", () => {
       message: DEMO_REFUSED,
       reason: "DEMO_REFUSED",
     })
+    expect(reached).toEqual([])
+  })
+
+  it("is refused approving a comment with 403, since that would publish text on the website", async () => {
+    const { app, reached } = demoApp(7)
+    const response = await app.request(
+      `${API_URL}/admin/blog/comments/019a2f6c-0c00-7000-8000-00000000d001/approve`,
+      POST,
+    )
+
+    expect(response.status).toBe(403)
     expect(reached).toEqual([])
   })
 

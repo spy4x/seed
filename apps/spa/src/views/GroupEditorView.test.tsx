@@ -1,15 +1,22 @@
 import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { Window } from "happy-dom"
+import { render as mountDom } from "preact"
+import { act } from "preact/test-utils"
 import { renderToString } from "preact-render-to-string"
 import { Router } from "wouter-preact"
+import { memoryLocation } from "wouter-preact/memory-location"
 import { type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GroupTab } from "@ui/group-editor-screen.tsx"
+import { GroupTab } from "@ui/groups/group-editor-screen.tsx"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
+import appDe from "@i18n/app/de.ts"
 import appEn from "@i18n/app/en.ts"
+import appRu from "@i18n/app/ru.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
-import { invitationsStore } from "../state/invitations.ts"
+import { createInvitationsStore, invitationsStore } from "../state/invitations.ts"
 import { membersStore } from "../state/members.ts"
 import {
   createAndOpen,
@@ -113,11 +120,12 @@ describe("GroupEditorView", () => {
   })
 
   it("shows the error, not a loading message, when the first read failed and nothing is held", () => {
-    groupsStore.loadError.value = "Could not load the groups"
+    groupsStore.loadError.value =
+      "We could not load your groups. Check your connection and try again."
 
     const html = render(known.id)
 
-    expect(html).toContain("Could not load the groups")
+    expect(html).toContain("We could not load your groups. Check your connection and try again.")
     expect(html).not.toContain("Loading the group…")
   })
 
@@ -212,6 +220,8 @@ describe("GroupEditorView", () => {
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
+      notesUsed: null,
     }
     const blocked = "group-transfer-why"
 
@@ -322,5 +332,207 @@ describe("saveAndAnnounce", () => {
 
     expect(done).toBe(false)
     expect(notices).toEqual([])
+  })
+})
+
+const DE = createTranslator({ language: `de`, catalogs: [{ source: appEn, translation: appDe }] })
+const RU = createTranslator({ language: `ru`, catalogs: [{ source: appEn, translation: appRu }] })
+
+describe("GroupEditorView move-all fallback", () => {
+  const window = new Window({ url: "http://app.localhost/" })
+  const own = {
+    document: globalThis.document,
+    window: globalThis.window,
+    getComputedStyle: globalThis.getComputedStyle,
+    fetch: globalThis.fetch,
+    FormData: globalThis.FormData,
+  }
+
+  beforeAll(() => {
+    Object.assign(globalThis, {
+      document: window.document,
+      window,
+      getComputedStyle: window.getComputedStyle.bind(window),
+      // EnhancedForm reads a submitted form with `new FormData(form)`, which only the DOM's can do.
+      FormData: window.FormData,
+    })
+  })
+
+  afterAll(async () => {
+    Object.assign(globalThis, own)
+    await window.happyDOM.close()
+  })
+
+  afterEach(() => {
+    globalThis.fetch = own.fetch
+    groupsStore.reset()
+    membersStore.reset()
+    billingStore.reset()
+    invitationsStore.reset()
+    document.body.innerHTML = ""
+  })
+
+  it("uses the unnamed move-all sentence in English, German and Russian when the target group is no longer in the list", async () => {
+    globalThis.fetch =
+      (() => Promise.resolve(Response.json({ members: [], invitations: [] }))) as typeof fetch
+    const other = { ...known, id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002", name: "Archive" }
+    groupsStore.groups.value = [known, other]
+    groupsStore.moved.value = { groupId: known.id, toGroupId: strangerId, count: 2, tags: 1 }
+
+    for (
+      const [translator, expected] of [
+        [EN, `Moved 2 notes and 1 tag from "Secret Team" to the other group.`],
+        [DE, `2 Notizen und 1 Tag aus „Secret Team“ in die andere Gruppe verschoben.`],
+        [RU, `Перенесли 2 заметки и 1 метку из «Secret Team» в другую группу.`],
+      ] as const
+    ) {
+      const root = document.createElement("div")
+      document.body.append(root)
+      const location = memoryLocation({ path: `/groups/${known.id}` })
+      await act(() =>
+        mountDom(
+          <I18nContext.Provider value={translator}>
+            <Router hook={location.hook}>
+              <GroupEditorView groupId={known.id} tab={GroupTab.GENERAL} />
+            </Router>
+          </I18nContext.Provider>,
+          root,
+        )
+      )
+      await act(() => (root.querySelector("[data-e2e=group-move-all-open]") as HTMLElement).click())
+      const done = document.body.querySelector("[data-e2e=group-move-all-done]")!
+      expect(done.textContent).toContain(expected)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([
+        `Secret Team`,
+      ])
+      await act(() => mountDom(null, root))
+      root.remove()
+    }
+  })
+
+  // https://github.com/spy4x/seed/issues/2611
+  it("sends both invitation revokes confirmed one after the other, before the first is answered", async () => {
+    const invitation = (id: string) => ({
+      id,
+      email: `${id}@example.com`,
+      role: GroupRole.VIEWER,
+      uses: 0,
+      maxUses: 1,
+      expiresAt: "2026-10-09T00:00:00.000Z",
+      createdBy: { id: 1, name: "Olga" },
+    })
+    const sent: string[] = []
+    // The app's store took `fetch` when it was made, so the page gets one of its kind.
+    const own = { ...invitationsStore }
+    const fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        sent.push(String(input).split("/").at(-1)!)
+        return new Promise<Response>(() => {})
+      }
+      return Promise.resolve(
+        Response.json({ members: [], invitations: [invitation("i-1"), invitation("i-2")] }),
+      )
+    }
+    Object.assign(invitationsStore, createInvitationsStore({ fetch }))
+    groupsStore.groups.value = [known]
+    const root = document.createElement("div")
+    document.body.append(root)
+    const location = memoryLocation({ path: `/groups/${known.id}/members` })
+    await act(() =>
+      mountDom(
+        <Router hook={location.hook}>
+          <GroupEditorView groupId={known.id} tab={GroupTab.MEMBERS} />
+        </Router>,
+        root,
+      )
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    const press = (selector: string, label?: string) =>
+      act(() => {
+        const button = [...document.querySelectorAll<HTMLElement>(selector)]
+          .find((one) => label === undefined || one.textContent?.trim() === label)
+        button!.click()
+      })
+    for (const id of ["i-1", "i-2"]) {
+      await press(`[data-invitation-id=${id}] [data-e2e=invitation-revoke-open]`)
+      await press("[data-e2e=invitation-revoke-dialog] button", "Revoke")
+      await press("[data-e2e=invitation-revoke-dialog] button", "Cancel")
+    }
+    await act(() => mountDom(null, root))
+    root.remove()
+    Object.assign(invitationsStore, own)
+    expect(sent).toEqual(["i-1", "i-2"])
+  })
+
+  // https://github.com/spy4x/seed/issues/1723
+  it("transfers for an owner with no password without asking for one, and turns to sign in again when the server says the sign-in is old", async () => {
+    const methodReads: string[] = []
+    const transfers: unknown[] = []
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith("/api/auth/methods")) {
+        // The first read finds a sign-in a moment ago; the read after the refusal finds none.
+        const fresh = methodReads.push(url) === 1
+        return Promise.resolve(Response.json({
+          methods: [{ id: 1, kind: "google", email: null, current: true, canUnlink: false }],
+          available: [],
+          providerProofUntil: fresh ? "2999-01-01T00:00:00.000Z" : null,
+          emailLink: false,
+        }))
+      }
+      if (url.endsWith(`/api/groups/${known.id}/transfer`)) {
+        transfers.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(Response.json({
+          error: {
+            code: "bad_request",
+            message: "Sign in again",
+            reason: "PROVIDER_PROOF_REQUIRED",
+          },
+        }, { status: 400 }))
+      }
+      return Promise.reject(new Error(`unexpected ${url}`))
+    }) as typeof fetch
+    membersStore.groupId.value = known.id
+    membersStore.members.value = [
+      { userId: 1, name: "Olga", role: GroupRole.OWNER, joinedAt: known.updatedAt, isYou: true },
+      { userId: 2, name: "Eddie", role: GroupRole.EDITOR, joinedAt: known.updatedAt, isYou: false },
+    ]
+    membersStore.transferDraft.value = { userId: 2, name: "Secret Team", password: "" }
+    const root = document.createElement("div")
+    document.body.append(root)
+    const transferBody = (
+      <GroupTransfer
+        groupId={known.id}
+        group={{ ...known, role: GroupRole.OWNER }}
+        onClose={() => {}}
+      />
+    )
+    await act(() => mountDom(transferBody, root))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    // Booleans, not nodes: a failed match on a DOM node prints a diff that takes minutes.
+    const drawn = () => ({
+      password: root.querySelector("[data-e2e=group-transfer-password]") !== null,
+      transfer: root.querySelector("[data-e2e=group-transfer]") !== null,
+      fresh: root.querySelector("[data-e2e=provider-proof-fresh]") !== null,
+      needed: root.querySelector("[data-e2e=provider-proof-needed]") !== null,
+    })
+
+    expect(drawn()).toEqual({ password: false, transfer: true, fresh: true, needed: false })
+
+    const form = root.querySelector("form")!
+    form.querySelector<HTMLButtonElement>("button[type=submit]")!.focus()
+    const submit = new window.SubmitEvent("submit", { bubbles: true, cancelable: true })
+    await act(async () => {
+      form.dispatchEvent(submit as unknown as Event)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(transfers).toEqual([{ userId: 2, name: "Secret Team", password: "" }])
+    expect(methodReads).toHaveLength(2)
+    expect(drawn()).toEqual({ password: false, transfer: false, fresh: false, needed: true })
+    await act(() => mountDom(null, root))
+    root.remove()
   })
 })

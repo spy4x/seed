@@ -312,7 +312,7 @@ to clients and never substitutes for authorization.
 #### `GroupAuthorizationPolicy`
 
 - `canRead(role: GroupRole): boolean`
-- `canMutateNotes(role: GroupRole): boolean`
+- `canWrite(role: GroupRole): boolean`
 - `canManageMember(actor: GroupRole, target: GroupRole, next?: GroupRole): boolean`
 - `assertPersonalInvariant(group: Group, operation: GroupOperation): void`
 - Errors: `GROUP_NOT_FOUND`, `ROLE_INSUFFICIENT`, `PERSONAL_GROUP_IMMUTABLE`, `LAST_OWNER`.
@@ -851,6 +851,9 @@ These routes prove ordinary REST and MPA parity. They dispatch the same notes CQ
 8. A direct stale push also rechecks authorization and returns concealed `GROUP_NOT_FOUND`.
 
 ### Access changes on open sockets (spy4x/template#110)
+
+Now described in [how-calls-travel.md](../how-calls-travel.md#access-changes-on-open-sockets); this
+copy is history.
 
 This is what is built; the steps above describe the offline device, this the online one.
 

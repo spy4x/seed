@@ -1,15 +1,15 @@
 import { useEffect } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { importKindView, withLinkedOptions } from "@ui/import-kinds.ts"
+import { importKindView, withLinkedOptions } from "@ui/imports/import-kinds.ts"
 import {
   ImportGoneScreen,
   ImportLoadingScreen,
   ImportNewScreen,
   ImportScreen,
-} from "@ui/import-screen.tsx"
-import { NotFoundScreen } from "@ui/not-found-screen.tsx"
-import { IMPORT_PATHS } from "@ui/progressive.tsx"
+} from "@ui/imports/import-screen.tsx"
+import { NotFoundScreen } from "@ui/shell/not-found-screen.tsx"
+import { IMPORT_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { importsStore } from "../state/imports.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -106,6 +106,7 @@ export function ImportView({ importId }: { importId: string }) {
       committing={store.committing.value}
       answering={store.answering.value}
       undoing={store.undoing.value}
+      cancelling={store.cancelling.value}
       error={store.error.value}
       choices={store.choices.value}
       keep={store.keep.value}
@@ -114,6 +115,10 @@ export function ImportView({ importId }: { importId: string }) {
       onCommit={() => void store.commit()}
       onAnswer={(options) => void store.answer(options)}
       onUndo={() => void store.undo()}
+      onCancel={() =>
+        void store.cancel().then((done) => {
+          if (done) navigate(IMPORT_PATHS.new(summary.kind), { replace: true })
+        })}
       onShowRemoved={() => {
         void kind.removed.show?.()
         navigate(kind.removed.href)

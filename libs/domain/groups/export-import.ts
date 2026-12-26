@@ -1,7 +1,8 @@
 import { type ArkErrors, type } from "arktype"
 import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
-import { canRead, type GroupColor, GroupError, GroupRole, type GroupSummary } from "./+lib.ts"
+import { type GroupColor, GroupError, GroupRole, type GroupSummary } from "./group.ts"
+import { canRead } from "./permissions.ts"
 import type { MoveAllAllowances } from "./move-all.ts"
 
 /**
@@ -79,7 +80,7 @@ export interface GroupExportSettings {
   timeZone?: string
 }
 
-/** Why a file cannot be imported. The app words each one; see `libs/ui/group-import-screen.tsx`. */
+/** Why a file cannot be imported. The app words each one; see `libs/ui/groups/group-import-screen.tsx`. */
 export type GroupImportProblem =
   /** Not JSON, or JSON that is not a group export. */
   | { kind: "not_export" }

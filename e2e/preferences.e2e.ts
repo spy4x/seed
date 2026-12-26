@@ -10,7 +10,7 @@ import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
  * the phone dark, and a time zone picked on the laptop, saved as it is picked, shows on the phone
  * without a reload. The laptop, now in another zone than the one picked, offers to switch back. A
  * region format and a clock saved on the profile write the dates on other screens and in the admin
- * app. A save refused because another device saved first is covered by `libs/ui/preferences.test.tsx`.
+ * app. A save refused because another device saved first is covered by `libs/ui/profile/preferences.test.tsx`.
  */
 
 /**
@@ -85,7 +85,7 @@ test.describe("preferences across devices", () => {
       await expect(onLaptop.getByRole("option", { name: /^Tokyo, Asia/ })).toBeHidden()
       await zone.fill("Tokyo")
       await onLaptop.getByRole("option", { name: /^Tokyo, Asia/ }).click()
-      await expect(phoneZone).toHaveValue("Tokyo, Asia · GMT+9")
+      await expect(phoneZone).toHaveValue("Tokyo, Asia\u00a0· GMT+9")
 
       // The laptop is in Berlin, not Tokyo: it offers to switch, and keeping Tokyo hides the offer.
       const other = onLaptop.locator("[data-e2e=preferences-other-zone]")
@@ -107,7 +107,7 @@ test.describe("preferences across devices", () => {
       await expect(onPhone.getByRole("combobox", { name: "Formats" })).toHaveValue(
         /Italian \(Italy\)/,
       )
-      await expect(phoneZone).toHaveValue("Tokyo, Asia · GMT+9")
+      await expect(phoneZone).toHaveValue("Tokyo, Asia\u00a0· GMT+9")
     } finally {
       await laptop?.close()
       await phone?.close()

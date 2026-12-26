@@ -8,8 +8,13 @@
 # keeps the earlier `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` statuses, so it does
 # not block a merge.
 #
-# YAML anchors do not cross files, so all three steps are copies of ci.yml's: ci.yml is the
-# source, and tests/ci-browser-tests.test.ts fails when they differ.
+# YAML anchors do not cross files, so all three steps are copies of ci.yml's, except that `check`
+# runs `deno task check` without ci.yml's reuse lookup: this workflow never runs on a title edit.
+# `install` also skips what `check` skips, since nothing else here needs it. ci.yml is the source,
+# and tests/ci-browser-tests.test.ts fails on any other difference.
+#
+# In spy4x/seed itself only `secrets` runs here: `check` runs on GitHub, on a `[WIP]` pull request
+# too (.github/workflows/browser.yml).
 #
 # A pull request that changes no file yet, such as one holding only the empty commit that claims
 # its issue, runs nothing: `on_empty: false` skips it, and its first real commit runs the checks.
@@ -22,22 +27,34 @@ when:
       on_empty: false
 
 # Light work: any agent may take it, the laptop's too, which takes only workflows with this label
-# (homelab#180). A label no agent reports would leave the workflow waiting.
+# (homelab#180). A label no agent reports would leave the workflow waiting. Route `now/<slug>` pull
+# requests to the reserved `!lane=now/` CI lanes; other PRs match general `lane=*` agents.
 labels:
   size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
 
 steps:
   install:
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    when:
+      - evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     depends_on: []
     commands:
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
 
   check:
-    image: denoland/deno:2.9.7
-    depends_on: [install]
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    when:
+      - event: [push, tag, cron]
+      - event: [pull_request, pull_request_metadata]
+        evaluate: *not_on_github
+    depends_on:
+      - name: install
+        optional: true
+      - secrets
     commands:
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
+      # Downloads the modules first and retries twice, as ci.yml's `check` does.
+      - timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
       - deno task check
 
   secrets:
@@ -63,5 +80,7 @@ steps:
             if [ -n "$${deep}" ]; then git fetch --no-tags $${deep} origin "$${CI_COMMIT_SHA}"; fi
             range=HEAD
           fi
+          # The migration names test, in step `check`, reads main's names from origin/main.
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
           echo "Scanning $${range}"
           gitleaks git --redact --verbose --no-banner --log-opts="$${range}" .

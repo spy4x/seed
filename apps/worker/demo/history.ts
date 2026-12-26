@@ -26,7 +26,7 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import type { NotesSetup } from "@server/notes/setup.ts"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import { operatorIdentifier } from "../../api/services/admin.ts"
-import { DAY, type FakeDemoData, type FakeUser, HOUR } from "./fake-data.ts"
+import { DAY, type FakeDemoData, type FakeUser, HOUR, VIDEO_PERSON_INDEX } from "./fake-data.ts"
 
 /**
  * The history the demo's seed writes after its accounts and groups exist (docs/demo.md): when each
@@ -56,13 +56,13 @@ interface AuditRow {
   updatedAt: Date
 }
 
-async function insertAudits(sql: postgres.Sql, rows: AuditRow[]): Promise<void> {
+export async function insertAudits(sql: postgres.Sql, rows: AuditRow[]): Promise<void> {
   for (let i = 0; i < rows.length; i += CHUNK) {
     await sql`INSERT INTO auth_audits ${sql(rows.slice(i, i + CHUNK))}`
   }
 }
 
-function audit(
+export function audit(
   userId: number,
   eventType: number,
   createdAt: Date,
@@ -341,6 +341,35 @@ export async function writePeople(
   if (factors.length > 0) await sql`INSERT INTO user_totp ${sql(factors)}`
   if (sessions.length > 0) await sql`INSERT INTO auth_sessions ${sql(sessions)}`
   await insertAudits(sql, audits)
+  await writeVideoPersonPush(sql, ids[VIDEO_PERSON_INDEX])
+}
+
+/**
+ * The video person gets push notifications on each browser she is signed in on, named after it as
+ * her profile shows it. The addresses are under `.invalid`, which no push service holds, so a push
+ * to her fails to send and is logged; nobody is reached.
+ */
+async function writeVideoPersonPush(sql: postgres.Sql, userId: number): Promise<void> {
+  const sessions = await sql<{ id: number; deviceName: string; createdAt: Date }[]>`
+    SELECT id, device_name, created_at FROM auth_sessions
+    WHERE user_id = ${userId} AND status = ${SessionStatus.Active}
+  `
+  const devices = sessions.map((session) => {
+    const deviceId = uuidV7()
+    return {
+      userId,
+      deviceId,
+      deviceName: session.deviceName,
+      endpoint: `https://push.example.invalid/${deviceId}`,
+      // Not keys at all: nobody can encrypt a message to them.
+      auth: `demo-auth`,
+      p256dh: `demo-p256dh`,
+      sessionId: session.id,
+      createdAt: session.createdAt,
+      updatedAt: session.createdAt,
+    }
+  })
+  if (devices.length > 0) await sql`INSERT INTO user_push_tokens ${sql(devices)}`
 }
 
 /**
@@ -384,9 +413,10 @@ async function writePasskeys(
   `
 }
 
-/** The provider ids of one seeded subscription, for the operator's audit rows. */
+/** The provider ids of one seeded subscription, for the referrals and the operator's audit rows. */
 export interface SeededSubscription {
   groupId: string
+  customerId: string
   subscriptionId: string
 }
 
@@ -447,14 +477,17 @@ export async function writeBilling(
       INSERT INTO subscriptions (
         group_id, provider_subscription_id, plan_id, status, current_period_end,
         cancel_at_period_end, provider_event_at, provider_event_rank, updated_at, past_due_since,
-        trial_end, quantity, ever_active, provider_customer_id, billing_period
+        trial_end, quantity, ever_active, provider_customer_id, billing_period, active_since,
+        canceled_at
       ) VALUES (
         ${groupId}, ${subscriptionId}, ${PRO_PLAN_ID}, ${subscription.status},
         ${ahead(subscription.periodEndIn)}, ${subscription.cancelAtPeriodEnd}, ${at(lastAgo)},
         ${rank}, ${at(lastAgo)},
         ${subscription.pastDueSinceAgo === null ? null : at(subscription.pastDueSinceAgo)},
         ${subscription.trialEndIn === null ? null : ahead(subscription.trialEndIn)},
-        ${subscription.seats}, ${subscription.everActive}, ${customerId}, ${BillingPeriod.Monthly}
+        ${subscription.seats}, ${subscription.everActive}, ${customerId}, ${BillingPeriod.Monthly},
+        ${subscription.everActive ? since : null},
+        ${subscription.status === BillingStatus.Canceled ? at(lastAgo) : null}
       )
     `
     if (subscription.status === BillingStatus.Trialing) {
@@ -463,7 +496,7 @@ export async function writeBilling(
         WHERE id = (SELECT owner_user_id FROM groups WHERE id = ${groupId})
       `
     }
-    seeded.push({ groupId, subscriptionId })
+    seeded.push({ groupId, customerId, subscriptionId })
   }
   if (events.length > 0) await sql`INSERT INTO billing_events ${sql(events)}`
   return seeded
@@ -544,7 +577,7 @@ export async function writeOperator(
   at: At,
   notes: NotesSetup,
 ): Promise<void> {
-  const desk = { userAgent: DESK_BROWSER, ip: `198.51.100.24` }
+  const desk = OPERATOR_DESK
   if (created) {
     await backdateAccounts(sql, [{
       userId: operatorId,
@@ -720,9 +753,12 @@ export async function lastId(
   return Number(id ?? 0)
 }
 
-/** The operator's desk browser. */
-const DESK_BROWSER =
-  `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36`
+/** The operator's browser at the desk, as the audit rows name it. */
+export const OPERATOR_DESK = {
+  userAgent:
+    `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36`,
+  ip: `198.51.100.24`,
+}
 
 /**
  * A finished backup for the development database, which has no backup service, so the admin's

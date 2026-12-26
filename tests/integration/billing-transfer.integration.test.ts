@@ -5,6 +5,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   BillingEventType,
   type BillingProvider,
+  type CancelAtPeriodEndRequest,
   type CheckoutRequest,
   type PortalRequest,
   type SubscriptionEvent,
@@ -24,6 +25,7 @@ import {
 import { GroupError } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { queueSeatDrift, queueSeatSync, SEAT_SYNC_JOB } from "@server/billing/seat-sync.ts"
+import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
 import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
 import type { JobHandler } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
@@ -38,10 +40,10 @@ import {
 import { team, withSchema } from "./group-team.ts"
 
 /**
- * A transfer of ownership of a subscribed group (#250) against a real Postgres built from
+ * A transfer of ownership of a subscribed group against a real Postgres built from
  * schema.sql: the billing handlers and the webhook repository the API uses, the worker's outbox
  * processor, and a provider that only records what it is asked. Needs "DB_HOST", "DB_USER",
- * "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const DAY = 24 * 60 * 60 * 1000
@@ -54,6 +56,7 @@ function recordingProvider() {
   const checkouts: CheckoutRequest[] = []
   const portals: PortalRequest[] = []
   const seatChanges: string[] = []
+  const cancels: CancelAtPeriodEndRequest[] = []
   const provider = {
     createCheckout(request: CheckoutRequest) {
       checkouts.push(request)
@@ -67,8 +70,12 @@ function recordingProvider() {
       seatChanges.push(request.subscriptionId)
       return Promise.reject(new Error("the old owner's subscription must not be changed"))
     },
+    setCancelAtPeriodEnd(request: CancelAtPeriodEndRequest) {
+      cancels.push(request)
+      return Promise.resolve({ ok: true, value: { id: request.subscriptionId } })
+    },
   } as unknown as BillingProvider
-  return { provider, checkouts, portals, seatChanges }
+  return { provider, checkouts, portals, seatChanges, cancels }
 }
 
 let eventCount = 0
@@ -140,7 +147,7 @@ const NO_MAIL = {
 Deno.test("transfer of a subscribed group moves its billing to the new owner", async (t) => {
   await withSchema(async (sql) => {
     const billing = new PostgresBillingRepository(sql, TEST_PLANS)
-    const { provider, checkouts, portals, seatChanges } = recordingProvider()
+    const { provider, checkouts, portals, seatChanges, cancels } = recordingProvider()
     const { repository, groupId, owner, admin, viewer } = await team(sql)
     const dependencies: BillingHandlerDependencies = {
       billing,
@@ -153,6 +160,9 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
       graceDays: 7,
       trialRequiresCard: true,
       promotionCodes: false,
+      tax: false,
+      referrals: false,
+      countNotes: () => Promise.resolve(0),
       now: () => NOW,
       plans: TEST_PLANS,
     }
@@ -179,25 +189,38 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
       subscriptionEvent(groupId, { ...old, type: BillingEventType.SubscriptionCreated }),
     )
 
-    await t.step("a subscription that still renews refuses the transfer", async () => {
-      expect(await refusal(repository.transferOwnership(groupId, admin, owner)))
-        .toBe("SUBSCRIPTION_RENEWS")
-      expect(await ownerOf(sql, groupId)).toBe(owner)
+    await t.step("a subscription that still renews transfers and queues the cancel", async () => {
       expect(await billing.customerOf(groupId)).toBe("cus_old")
+
+      expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
+
+      expect(await ownerOf(sql, groupId)).toBe(admin)
+      expect(await billing.handedOver(groupId)).toBe(true)
+      expect(await billing.customerOf(groupId)).toBeNull()
+      expect(
+        await sql`
+        SELECT 1 FROM outbox_events
+        WHERE event_kind = ${HANDOVER_CANCEL_JOB} AND aggregate_id = ${groupId}
+      `,
+      ).toHaveLength(1)
     })
 
-    await t.step(
-      "once the old owner cancels it at its period's end, the transfer goes through",
-      async () => {
-        await billing.applyEvent(subscriptionEvent(groupId, { ...old, cancelAtPeriodEnd: true }))
+    await t.step("the worker cancels the old subscription at its period's end", async () => {
+      const processor = createOutboxProcessor(
+        sql,
+        NO_MAIL,
+        provider,
+        null,
+        0,
+        true,
+        null,
+        JOBS_ON_TEST_PLANS,
+      )
 
-        expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
+      expect((await processor.drainOnce()).failed).toBe(0)
 
-        expect(await ownerOf(sql, groupId)).toBe(admin)
-        expect(await billing.handedOver(groupId)).toBe(true)
-        expect(await billing.customerOf(groupId)).toBeNull()
-      },
-    )
+      expect(cancels).toMatchObject([{ subscriptionId: "sub_old", cancelAtPeriodEnd: true }])
+    })
 
     await t.step(
       "the new owner keeps the plan but never reaches the old owner's customer",
@@ -235,9 +258,10 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
 
       expect(await repository.leave(groupId, viewer)).toBe(true)
       // The leave queues a seat sync when the worker publishes it; the nightly drift check queues
-      // none for a handed-over subscription, and a sync queued anyway changes nothing.
+      // none for a handed-over subscription, and a sync queued anyway changes nothing. That one is
+      // dated a second back: two syncs queued in the same millisecond are one row.
       expect(await queueSeatDrift(sql, NOW, TEST_PLANS)).toBe(0)
-      await queueSeatSync(sql, groupId)
+      await queueSeatSync(sql, groupId, new Date(Date.now() - 1000))
       for (let round = 0; round < 3; round++) {
         expect((await processor.drainOnce()).failed).toBe(0)
       }
@@ -336,6 +360,9 @@ function handlers(sql: postgres.Sql, groups: Awaited<ReturnType<typeof team>>["r
     graceDays: 7,
     trialRequiresCard: true,
     promotionCodes: false,
+    tax: false,
+    referrals: false,
+    countNotes: () => Promise.resolve(0),
     now: () => NOW,
   }
   const checkout = createBillingCheckoutHandler(dependencies)

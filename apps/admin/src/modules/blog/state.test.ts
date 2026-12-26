@@ -71,21 +71,21 @@ const fakeFigures: FigurePreview = {
     },
     problems: body.problems,
   }),
-  example: `<CostCalculator />`,
 }
 
 /** The API's preview answer for `html`, with `problems`. */
 const rendered = (html: string, problems: BlogProblem[] = []) =>
   ok({ segments: [{ kind: `html`, html }], headings: [], problems, words: 1, readingMinutes: 1 })
 
-function build(answer?: Answer) {
+function build(answer?: Answer, newId = () => ID) {
   const { request, calls } = fakeRequest(answer)
   const toasts = createToastStore()
   const opened: string[] = []
   const state = createBlogState(request, toasts, () => ({ dateTime: () => `4 Mar 2031, 10:00` }), {
-    newId: () => ID,
+    newId,
     now: () => new Date(`2026-10-23T10:00:00.000Z`),
     open: (url) => void opened.push(url),
+    figureExample: `<CostCalculator />`,
     figures: () => Promise.resolve(fakeFigures),
   })
   return { state, calls, toasts, opened }
@@ -209,6 +209,49 @@ it(`shows a taken slug on the slug field`, async () => {
   expect(state.editor.value.errors).toEqual({ slug: `AdminBlogEditor.slugTaken` })
 })
 
+/** Saves with the server refusing, and returns the editor's errors. */
+async function refusedWith(error: Record<string, unknown>) {
+  const { state } = build((_path, init) =>
+    init?.method === `POST`
+      ? Promise.resolve(
+        { ok: false, status: 400, error: { status: 400, ...error } } as AdminApiResult<never>,
+      )
+      : undefined
+  )
+  await state.openPost(ID)
+  state.edit({ ...state.editor.value.value, title: `Mine` })
+  await state.save()
+  return state.editor.value.errors
+}
+
+const TOO_LONG = { code: `maxLength`, values: { rule: 2000 } }
+
+it(`shows a server refusal of the author link under that field only (#739)`, async () => {
+  expect(await refusedWith({ message: `Keep the author link.`, fields: { authorUrl: TOO_LONG } }))
+    .toEqual({ authorUrl: `Use at most 2,000 characters.` })
+})
+
+it(`shows a server refusal of the cover link under that field only (#739)`, async () => {
+  expect(await refusedWith({ message: `Keep the cover link.`, fields: { coverUrl: TOO_LONG } }))
+    .toEqual({ coverUrl: `Use at most 2,000 characters.` })
+})
+
+it(`keeps a refusal that names the form or no field under the form (#739)`, async () => {
+  expect(await refusedWith({ message: `Nope.`, fields: { _form: TOO_LONG } })).toEqual({
+    form: `Nope.`,
+  })
+  expect(await refusedWith({ message: `Nope.` })).toEqual({ form: `Nope.` })
+})
+
+it(`keeps a locked slug and an invalid translation on their fields (#739)`, async () => {
+  expect(await refusedWith({ message: `Locked.`, reason: `SLUG_LOCKED` })).toEqual({
+    slug: `Locked.`,
+  })
+  expect(await refusedWith({ message: `Bad.`, reason: `TRANSLATION_INVALID` })).toEqual({
+    translationOf: `Bad.`,
+  })
+})
+
 it(`saves unsaved changes before publishing, and always names the list, null for none`, async () => {
   const { state, calls, toasts } = build()
   await state.openPost(ID)
@@ -288,10 +331,11 @@ it(`answers a missing post as not found`, async () => {
   expect(state.unsaved()).toBe(false)
 })
 
-it(`renders the preview once per text`, async () => {
+it(`renders the preview once per text and knows the figure example before loading (#1593)`, async () => {
   const { state, calls } = build((path) =>
     path.endsWith(`/preview`) ? Promise.resolve(rendered(`<p>Text.</p>`)) : undefined
   )
+  expect(state.figureExample).toBe(`<CostCalculator />`)
   await state.openPost(ID)
   await state.renderPreview()
   await state.renderPreview()
@@ -299,7 +343,21 @@ it(`renders the preview once per text`, async () => {
     `POST /api/admin/blog/preview {"bodyMd":"Text."}`,
   ])
   expect(state.preview.value.preview?.parts).toEqual([{ kind: `html`, html: `<p>Text.</p>` }])
-  expect(state.figures.value?.example).toBe(`<CostCalculator />`)
+  expect(state.figureExample).toBe(`<CostCalculator />`)
+})
+
+it(`points the preview's post images at the admin's copy, which the admin host can reach`, async () => {
+  const image = `019a2f6c-0c00-7000-8000-00000000b001`
+  const { state } = build((path) =>
+    path.endsWith(`/preview`)
+      ? Promise.resolve(rendered(`<p><img src="/blog/images/${image}/widest.webp" alt="A"></p>`))
+      : undefined
+  )
+  await state.openPost(ID)
+  await state.renderPreview()
+  expect(state.preview.value.preview?.parts).toEqual([
+    { kind: `html`, html: `<p><img src="/api/admin/blog/images/${image}" alt="A"></p>` },
+  ])
 })
 
 it(`keeps the last figure problems when a later check fails (#620)`, async () => {
@@ -483,6 +541,8 @@ it(`restoring a version puts its fields in the editor unsaved, closes History an
   expect(state.editor.value.saveStatus).toBe(`unsaved`)
   expect(state.dialog.value.dialog).toBe(null)
   expect(toasts.list.value.at(-1)?.body).toBe(`Earlier version restored. Save to keep it.`)
+  // Not saved yet, so not a success.
+  expect(toasts.list.value.at(-1)?.type).toBe(`info`)
   // Nothing is written: the operator saves the restored fields, or leaves them.
   expect(calls.filter((call) => call.startsWith(`POST`))).toEqual([])
 })
@@ -494,6 +554,89 @@ it(`restoring a version of a published post keeps its address, which only Change
   state.restoreRevision(HISTORY[1])
   expect(state.editor.value.value.slug).toBe(`hello`)
   expect(state.editor.value.value.title).toBe(`Hello, first`)
+})
+
+// #endregion
+
+// #region Images
+
+const IMAGE = `019a2f6c-0c00-7000-8000-00000000b001`
+const png = (size = 3) => new File([new Uint8Array(size)], `shot.png`, { type: `image/png` })
+
+it(`uploads an image as its type under a new id, then puts it in the body over the selection`, async () => {
+  const { state, calls } = build(
+    (path) => path.includes(`/images`) ? Promise.resolve(ok({ id: IMAGE }, 201)) : undefined,
+    () => IMAGE,
+  )
+  await state.openPost(ID)
+  state.openImage()
+  const caret = await state.insertImage(png(), `The [new] page`, { start: 0, end: 5 })
+
+  expect(calls.at(-1)).toBe(`POST /api/admin/blog/images?id=${IMAGE} [object File]`)
+  const markdown = `![The \\[new\\] page](/blog/images/${IMAGE}/widest.webp)`
+  expect(state.editor.value.value.bodyMd).toBe(markdown)
+  expect(caret).toBe(markdown.length)
+  expect(state.image.value).toEqual({ open: false, pending: false, error: null })
+  expect(state.unsaved()).toBe(true)
+})
+
+it(`refuses an image of another type, or over 20 MB, in words before any upload`, async () => {
+  const { state, calls } = build()
+  await state.openPost(ID)
+  state.openImage()
+  const gif = new File([`GIF89a`], `cat.gif`, { type: `image/gif` })
+  expect(await state.insertImage(gif, `A cat`, null)).toBe(null)
+  expect(state.image.value.error).toBe(`cat.gif is not a JPEG, PNG, WebP or HEIC image.`)
+  expect(await state.insertImage(png(20 * 1024 * 1024 + 1), `A page`, null)).toBe(null)
+  expect(state.image.value.error).toBe(`shot.png is larger than 20 MB.`)
+
+  expect(calls.filter((call) => call.includes(`/images`))).toEqual([])
+  expect(state.editor.value.value.bodyMd).toBe(`Text.`)
+  expect(state.image.value.open).toBe(true)
+})
+
+it(`keeps the dialog open with the API's reason when an upload fails, and retries the same id`, async () => {
+  let answers = 0
+  let ids = 0
+  const { state, calls } = build(
+    (path) =>
+      path.includes(`/images`)
+        ? Promise.resolve(answers++ === 0 ? fail(409, `Files are off.`, `FILES_OFF`) : ok({}, 201))
+        : undefined,
+    () => `019a2f6c-0c00-7000-8000-00000000b00${ids++}`,
+  )
+  await state.openPost(ID)
+  state.openImage()
+  const file = png()
+  expect(await state.insertImage(file, `A page`, null)).toBe(null)
+  expect(state.image.value).toEqual({ open: true, pending: false, error: `Files are off.` })
+  expect(state.editor.value.value.bodyMd).toBe(`Text.`)
+
+  await state.insertImage(file, `A page`, null)
+  const uploads = calls.filter((call) => call.includes(`/images`))
+  expect(uploads.length).toBe(2)
+  expect(uploads[1]).toBe(uploads[0])
+  expect(state.editor.value.value.bodyMd).toContain(`\n\n![A page](/blog/images/`)
+})
+
+it(`hides "Insert image" from the public demo's admin and shows it to any other operator`, async () => {
+  const demo = { email: `demo@example.com`, password: `demo` }
+  for (const [email, hidden] of [[`Demo@example.com`, true], [`ann@example.com`, false]] as const) {
+    const { state } = build((path) =>
+      path === `/api/auth/demo`
+        ? Promise.resolve(ok({ admin: demo }))
+        : path === `/api/auth/email`
+        ? Promise.resolve(ok({ email }))
+        : undefined
+    )
+    await state.readDemo()
+    expect(state.demo.value).toBe(hidden)
+  }
+  const { state } = build((path) =>
+    path === `/api/auth/demo` ? Promise.resolve(ok({ admin: null })) : undefined
+  )
+  await state.readDemo()
+  expect(state.demo.value).toBe(false)
 })
 
 // #endregion

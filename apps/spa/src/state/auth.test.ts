@@ -1,15 +1,20 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
-import { type User, UserMFAStatus } from "@domain/identity"
+import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
+import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
   bootstrapSession,
+  checkTotp,
   confirmProviderSignUp,
   deleteAccount,
+  requestPasswordReset,
   requestSignInCode,
   resendResetCode,
   resetPassword,
   settleOwedSignOut,
   signIn,
+  signInWithPasskey,
   signOut,
   signUp,
   totpConnectFinish,
@@ -19,7 +24,10 @@ import {
   verifySignInCode,
   verifySignUp,
 } from "./auth.ts"
+import { configureAnalytics } from "../analytics.ts"
+import { startPassedBotCheck } from "./bot-check-testing.ts"
 import { sessionState, signOutChosen } from "./session.ts"
+import { forgetReferral, keepReferral, useReferralStorage } from "./referral.ts"
 
 const realFetch = globalThis.fetch
 const user = { id: 1, firstName: "Test", lastName: "User" }
@@ -582,6 +590,62 @@ describe("a sign-up from an invitation link", () => {
     expect(sent).toEqual([{ path: "/api/auth/sign-up/confirm", body: { invitation: "AbC_9" } }])
   })
 
+  it("sends the bot check's token with each request that mails a code, once", async () => {
+    const stop = startPassedBotCheck("token-1")
+    try {
+      const sent = recording()
+      await signUp("ann@example.com", "long-enough", "")
+      await signUp("ann@example.com", "long-enough", "")
+      startPassedBotCheck("token-2")
+      await requestSignInCode("ann@example.com", null, "")
+      startPassedBotCheck("token-3")
+      await requestPasswordReset("ann@example.com", "")
+
+      expect(sent.map(({ path, body }) => [path, body?.[BOT_CHECK_FIELD]])).toEqual([
+        ["/api/auth/password/sign-up", "token-1"],
+        ["/api/auth/password/sign-up", ""],
+        ["/api/auth/code", "token-2"],
+        ["/api/auth/password/forgot", "token-3"],
+      ])
+    } finally {
+      stop()
+    }
+  })
+
+  it("sends what the honeypot field holds with a sign-in code request", async () => {
+    const sent = recording()
+    await requestSignInCode("ann@example.com", null, "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends what the honeypot field holds with a password reset request", async () => {
+    const sent = recording()
+    await requestPasswordReset("ann@example.com", "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends the kept referral code with every sign-up request, and none once it is forgotten", async () => {
+    const code = "0190a6f2-7c3e-7d1a-9b2c-4e5f6a7b8c9d"
+    useReferralStorage(memoryFlags())
+    try {
+      keepReferral(code)
+      const sent = recording()
+      await signUp("ann@example.com", "long-enough", "")
+      await verifySignUp("aB3x_Q9k")
+      await verifySignInCode("aB3x_Q9k", null)
+      await confirmProviderSignUp(null)
+      forgetReferral()
+      await confirmProviderSignUp(null)
+
+      expect(sent.map(({ body }) => body?.referral ?? null)).toEqual([code, code, code, code, null])
+      expect(sent.at(-1)).toEqual({ path: "/api/auth/sign-up/confirm", body: null })
+    } finally {
+      useReferralStorage(undefined)
+    }
+  })
+
   it("sends no invitation field without one", async () => {
     const sent = recording()
     await signUp("ann@example.com", "long-enough", "")
@@ -598,7 +662,7 @@ describe("a sign-up from an invitation link", () => {
     const message = "New accounts on this server are by invitation. Ask a member to invite you."
     recording(403, { error: { code: "forbidden", reason: "SIGN_UP_CLOSED", message } })
 
-    expect(await signUp("ann@example.com", "long-enough", "")).toEqual({
+    expect(await signUp("ann@example.com", "long-enough", "")).toMatchObject({
       ok: false,
       error: message,
     })
@@ -778,7 +842,7 @@ describe("the mailed code steps (#752)", () => {
     expect(await verifySignInCode("aB3x_Q9k")).toEqual({ ok: false, dead: true })
 
     answers(400, { error: { code: "bad_request", message: "That code isn't right." } })
-    expect(await verifySignInCode("aB3x_Q9k")).toEqual({
+    expect(await verifySignInCode("aB3x_Q9k")).toMatchObject({
       ok: false,
       error: "That code isn't right.",
     })
@@ -802,7 +866,7 @@ describe("the mailed code steps (#752)", () => {
     })
 
     globalThis.fetch = () => Promise.resolve(Response.json({ error: "Too many" }, { status: 429 }))
-    expect(await requestSignInCode("ann@example.com", null, "")).toEqual({
+    expect(await requestSignInCode("ann@example.com", null, "")).toMatchObject({
       ok: false,
       error: "Too many",
       field: false,
@@ -880,5 +944,246 @@ describe("which end of a session is the person's own choice", () => {
 
     expect(sessionState.value.user).toBeNull()
     expect(signOutChosen.value).toBe(false)
+  })
+})
+
+describe("a session that still owes its one-time code has no user", () => {
+  beforeEach(() => useFlagStorage(memoryFlags()))
+  afterEach(() => {
+    useFlagStorage(undefined)
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false, isReady: false }
+  })
+
+  it("ignores the remembered user when /me answers 202", async () => {
+    meAnswers(202)
+
+    await bootstrapSession(() => ({ id: 5 } as User))
+
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("leaves the user empty when the password check answers 202", async () => {
+    meAnswers(202)
+
+    const result = await signIn("ada@example.com", "secret-pass")
+
+    expect(result).toEqual({ ok: true, mfaRequired: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+})
+
+describe("the signed-up event (docs/analytics.md)", () => {
+  const sentEvents: string[] = []
+
+  beforeEach(() => {
+    sentEvents.length = 0
+    // Deno has no page; the helper reads the host name from it.
+    Object.defineProperty(globalThis, "location", {
+      value: new URL("https://app.example.com/"),
+      configurable: true,
+    })
+    configureAnalytics(
+      {
+        origin: "https://stats.example.com",
+        websiteId: "0199f1a2-0000-7000-8000-00000000e2e0",
+      },
+      ((_url: string, init?: RequestInit) => {
+        sentEvents.push(JSON.parse(String(init?.body)).payload.name)
+        return Promise.resolve(new Response("{}"))
+      }) as unknown as typeof fetch,
+    )
+  })
+
+  afterEach(() => {
+    configureAnalytics({})
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  })
+
+  /** Makes the app's own API answer `status` with `payload`. */
+  function apiAnswers(status: number, payload: unknown) {
+    globalThis.fetch = () => Promise.resolve(Response.json(payload, { status }))
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+  const codeAnswer = (created: boolean) => ({
+    email: "ann@example.com",
+    next: null,
+    created,
+    secondFactorPending: false,
+  })
+
+  it("is sent when a sign-in code makes a new account", async () => {
+    apiAnswers(200, codeAnswer(true))
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when a sign-in code signs an existing account in", async () => {
+    apiAnswers(200, codeAnswer(false))
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent when a sign-in code is refused", async () => {
+    apiAnswers(400, { error: { code: "bad_request", message: "That code isn't right." } })
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is sent when a password sign-up's code makes the account", async () => {
+    apiAnswers(201, user)
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when the password sign-up finds an account at the address", async () => {
+    apiAnswers(200, { accountExists: "password" })
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent when the password sign-up's code is refused", async () => {
+    apiAnswers(400, { error: { code: "bad_request", message: "That code isn't right." } })
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is sent when a provider's sign-up is confirmed", async () => {
+    apiAnswers(201, user)
+    await confirmProviderSignUp()
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when the provider's sign-up is refused", async () => {
+    apiAnswers(400, { error: "This took too long. Start again from the sign-in page." })
+    await confirmProviderSignUp()
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent for a password sign-in", async () => {
+    apiAnswers(200, user)
+    await signIn("ann@example.com", "long-enough")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+})
+
+describe("signing in while the server cannot be reached (#1690)", () => {
+  const unreachable = () => Promise.reject(new TypeError("Failed to fetch"))
+  let signalled: string[] = []
+  /** A device that picks passkey `cred-1` and records each passkey signalled as unknown. */
+  const device: PasskeyBrowser = {
+    PublicKeyCredential: {
+      parseCreationOptionsFromJSON: (options) =>
+        options as unknown as PublicKeyCredentialCreationOptions,
+      parseRequestOptionsFromJSON: (options) =>
+        options as unknown as PublicKeyCredentialRequestOptions,
+      signalUnknownCredential: ({ credentialId }) => {
+        signalled.push(credentialId)
+        return Promise.resolve()
+      },
+    },
+    credentials: {
+      create: () => Promise.resolve(null),
+      get: () =>
+        Promise.resolve({
+          toJSON: () => ({ id: "cred-1", rawId: "cred-1", type: "public-key", response: {} }),
+        }),
+    },
+  }
+  beforeEach(() => {
+    useFlagStorage(memoryFlags())
+    signalled = []
+  })
+  afterEach(() => {
+    useFlagStorage(undefined)
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false, isReady: false }
+  })
+
+  it("answers a password sign-in as offline and leaves the session alone", async () => {
+    globalThis.fetch = unreachable
+
+    const result = await signIn("ada@example.com", "secret-pass")
+
+    expect(result).toEqual({ ok: false, mfaRequired: false, offline: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(false)
+  })
+
+  it("answers a one-time code as offline and still waits for the second factor", async () => {
+    sessionState.value = { ...sessionState.value, isMfaRequired: true }
+    globalThis.fetch = unreachable
+
+    const result = await checkTotp("123456")
+
+    expect(result).toEqual({ ok: false, offline: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("stays silent when the passkey options request was aborted", async () => {
+    const controller = new AbortController()
+    controller.abort()
+    globalThis.fetch = unreachable
+
+    const answer = await signInWithPasskey({ signal: controller.signal, browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: true })
+  })
+
+  it("answers as offline when the passkey options request cannot reach the server", async () => {
+    globalThis.fetch = unreachable
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: false, picked: false, error: "", offline: true })
+  })
+
+  it("answers as offline after a picked passkey when its check cannot reach the server", async () => {
+    globalThis.fetch = (input) =>
+      new URL(String(input), "http://x").pathname.endsWith("/options")
+        ? Promise.resolve(Response.json({ challenge: "c", rpId: "example.com" }))
+        : unreachable()
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: false, picked: true, error: "", offline: true })
+    expect(signalled).toEqual([])
+  })
+
+  it("signs in with a picked passkey when the server answers", async () => {
+    globalThis.fetch = (input) =>
+      Promise.resolve(
+        new URL(String(input), "http://x").pathname.endsWith("/options")
+          ? Response.json({ challenge: "c", rpId: "example.com" })
+          : Response.json(user),
+      )
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: true, mfaRequired: false })
+    expect(sessionState.value.user?.id).toBe(1)
   })
 })

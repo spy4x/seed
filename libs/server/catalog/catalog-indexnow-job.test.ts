@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { LANGUAGES, SITE_LANGUAGES, sitePath } from "@domain/identity"
 import { catalogItemUrls, itemPageChanged } from "./catalog-indexnow-job.ts"
 import { DEFAULT_ITEM_PATH } from "./tracking.ts"
 
@@ -18,6 +19,13 @@ describe(`catalogItemUrls`, () => {
       `${SITE}/jackets/zip-jacket`,
       `${SITE}/de/jackets/zip-jacket`,
     ])
+  })
+
+  it(`names no address in a language the website does not serve (#2757)`, () => {
+    const pages = { itemPath: DEFAULT_ITEM_PATH, languages: LANGUAGES }
+    expect(catalogItemUrls(ITEM, pages, SITE)).toEqual(
+      SITE_LANGUAGES.map((language) => `${SITE}${sitePath(language, `/jackets/zip-jacket`)}`),
+    )
   })
 
   it(`follows the product's own item address`, () => {

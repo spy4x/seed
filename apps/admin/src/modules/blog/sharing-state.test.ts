@@ -49,6 +49,7 @@ function sharingOf(share: BlogShare): AdminBlogSharingResponse {
     result: null,
     visits: null,
     posting: false,
+    reading: false,
   }
   return {
     post: {
@@ -61,6 +62,7 @@ function sharingOf(share: BlogShare): AdminBlogSharingResponse {
     },
     hasChannels: true,
     linkedinExpiresAt: null,
+    autoPostMissingKeys: {},
     rows: [row],
     visits: { setup: false, missing: [], readAt: null, stale: false },
   }
@@ -157,4 +159,48 @@ it(`shows a refused try on its row`, async () => {
   expect(state.sharing.value.rowErrors).toEqual({
     [CHANNEL_ID]: `Turn on Post automatically first.`,
   })
+})
+
+it(`asks for a copy's numbers on its own route, reads the checklist, announces it and keeps polling while the row is reading`, async () => {
+  const paths: string[] = []
+  let current = sharingOf(posted)
+  const request = ((path: string, init?: RequestInit) => {
+    paths.push(`${init?.method ?? `GET`} ${path}`)
+    if (init?.method === `POST`) {
+      current = { ...current, rows: current.rows.map((row) => ({ ...row, reading: true })) }
+      return Promise.resolve({ ok: true, status: 202, data: { queued: true } })
+    }
+    return Promise.resolve({ ok: true, status: 200, data: current })
+  }) as unknown as AdminFetch
+  const state = createSharingState(request, createToastStore())
+  await state.loadSharing(POST_ID)
+  expect(state.posting()).toBe(false)
+
+  expect(await state.readNow(CHANNEL_ID)).toBe(true)
+
+  expect(paths).toEqual([
+    `GET /api/admin/blog/posts/${POST_ID}/sharing`,
+    `POST /api/admin/blog/posts/${POST_ID}/shares/${CHANNEL_ID}/read`,
+    `GET /api/admin/blog/posts/${POST_ID}/sharing`,
+  ])
+  expect(state.sharing.value.announcement).toBe(`Reading numbers…`)
+  expect(state.sharing.value.pending).toBeNull()
+  expect(state.posting()).toBe(true)
+})
+
+it(`shows a refused reading on its row and announces nothing`, async () => {
+  const request = ((_path: string, init?: RequestInit) =>
+    Promise.resolve(
+      init?.method === `POST`
+        ? { ok: false, status: 409, error: { message: `Numbers can't be read from this channel.` } }
+        : { ok: true, status: 200, data: sharingOf(posted) },
+    )) as unknown as AdminFetch
+  const state = createSharingState(request, createToastStore())
+  await state.loadSharing(POST_ID)
+
+  expect(await state.readNow(CHANNEL_ID)).toBe(false)
+  expect(state.sharing.value.rowErrors).toEqual({
+    [CHANNEL_ID]: `Numbers can't be read from this channel.`,
+  })
+  expect(state.sharing.value.announcement).toBe(``)
 })

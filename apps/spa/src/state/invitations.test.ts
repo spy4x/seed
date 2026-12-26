@@ -2,7 +2,11 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import { GUEST_REFUSAL_CODE, type User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
-import { EMPTY_INVITATION_DRAFT } from "@ui/group-invitations.tsx"
+import { EMPTY_INVITATION_DRAFT } from "@ui/groups/group-invitations.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { createInvitationsStore, type InvitationFetch } from "./invitations.ts"
 import { sessionState } from "./session.ts"
 import { guestRefusal } from "./guest-refusal.ts"
@@ -108,9 +112,35 @@ describe("invitations store", () => {
 
     expect(await store.create()).toBe(false)
 
-    expect(store.createError.value?.message).toBe("The group has reached its plan's limit.")
+    expect(english(store.createError.value?.message)).toBe(
+      "The group has reached its plan's limit.",
+    )
     expect(store.createError.value?.plan).toEqual(plan)
     expect(store.created.value).toBeNull()
+  })
+
+  it("keeps whether a refused create names the email field, and not for a refusal about nothing in the form", async () => {
+    const refusal = (fields?: unknown) =>
+      [400, {
+        error: { code: "bad_request", message: "No", reason: "INVALID_REQUEST", fields },
+      }] as [number, unknown]
+    const routes: Record<string, [number, unknown]> = {
+      "GET /api/groups/g-1/invitations": [200, { invitations: [] }],
+      "POST /api/groups/g-1/invitations": refusal({ email: { code: "email" } }),
+    }
+    const { store, goOffline } = harness(routes)
+    await store.open("g-1")
+
+    await store.create()
+    expect(store.createError.value?.atEmail).toBe(true)
+
+    routes["POST /api/groups/g-1/invitations"] = refusal()
+    await store.create()
+    expect(store.createError.value?.atEmail).toBeFalsy()
+
+    goOffline()
+    await store.create()
+    expect(store.createError.value?.atEmail).toBeFalsy()
   })
 
   it("hands a guest's refused invite to the frame's refusal dialog", async () => {
@@ -150,11 +180,11 @@ describe("invitations store", () => {
     await store.open("g-1")
 
     expect(await store.create()).toBe(false)
-    expect(store.createError.value).toEqual({
-      message: "Confirm that each new member adds to the group's bill.",
-      code: "SEAT_PRICE_NOT_ACCEPTED",
-      plan: null,
-    })
+    expect(store.createError.value?.code).toBe("SEAT_PRICE_NOT_ACCEPTED")
+    expect(store.createError.value?.plan).toBeNull()
+    expect(english(store.createError.value?.message)).toBe(
+      "Confirm that each new member adds to the group's bill.",
+    )
 
     store.acceptSeatPrice.value = true
     await store.create()
@@ -179,10 +209,10 @@ describe("invitations store", () => {
     expect(await store.revoke("i-2")).toBe(false)
 
     expect(store.invitations.value?.map((r) => r.id)).toEqual(["i-2"])
-    expect(store.revokeError.value).toEqual({
-      invitationId: "i-2",
-      message: "Your role in this group doesn't allow this.",
-    })
+    expect([...store.revokeErrors.value.keys()]).toEqual(["i-2"])
+    expect(english(store.revokeErrors.value.get("i-2"))).toBe(
+      "Your role in this group doesn't allow this.",
+    )
   })
 
   it("words a refusal of the shared guards in its own sentence, not in theirs", async () => {
@@ -196,10 +226,33 @@ describe("invitations store", () => {
 
     expect(await store.revoke("i-1")).toBe(false)
 
-    expect(store.revokeError.value).toEqual({
-      invitationId: "i-1",
-      message: "Could not complete the invitation request. Try again.",
+    expect(english(store.revokeErrors.value.get("i-1"))).toBe(
+      "Could not complete the invitation request. Try again.",
+    )
+  })
+
+  // https://github.com/spy4x/seed/issues/2611
+  it("revokes a second invitation while the first revoke runs, and sends a repeat once", async () => {
+    const { store, calls } = harness({
+      "GET /api/groups/g-1/invitations": [200, { invitations: [row, { ...row, id: "i-2" }] }],
+      "DELETE /api/groups/g-1/invitations/i-1": [429, {
+        error: { code: "rate_limited", message: "Too many requests" },
+      }],
+      "DELETE /api/groups/g-1/invitations/i-2": [200, { revoked: true }],
     })
+    await store.open("g-1")
+
+    const all = Promise.all(["i-1", "i-2", "i-1"].map((id) => store.revoke(id)))
+    expect([...store.revokingIds.value]).toEqual(["i-1", "i-2"])
+    expect(await all).toEqual([false, true, false])
+
+    expect(calls.filter((call) => call.method === "DELETE").map((call) => call.url)).toEqual([
+      "/api/groups/g-1/invitations/i-1",
+      "/api/groups/g-1/invitations/i-2",
+    ])
+    expect(store.invitations.value?.map((one) => one.id)).toEqual(["i-1"])
+    expect([...store.revokeErrors.value.keys()]).toEqual(["i-1"])
+    expect(store.revokingIds.value.size).toBe(0)
   })
 
   it("previews a link and says why it no longer works, worded by its reason", async () => {
@@ -216,7 +269,9 @@ describe("invitations store", () => {
     await store.loadPreview(token)
 
     expect(calls[0]).toEqual({ method: "POST", url: "/api/invitations/preview", body: { token } })
-    expect(store.previewError.value).toBe("This invitation has expired. Ask for a new one.")
+    expect(english(store.previewError.value)).toBe(
+      "This invitation has expired. Ask for a new one.",
+    )
     expect(store.preview.value).toBeNull()
   })
 
@@ -243,7 +298,8 @@ describe("invitations store", () => {
 
     expect(await store.accept({ token })).toBeNull()
 
-    expect(store.answerError.value).toMatchObject({ ref: token, message: /out of reach/ })
+    expect(store.answerError.value?.ref).toBe(token)
+    expect(english(store.answerError.value?.message)).toMatch(/reach/)
     expect(store.answering.value).toBeNull()
   })
 })

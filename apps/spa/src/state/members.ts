@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals"
-import { describeError, RealtimeRequestError } from "@spy4x/realtime"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import type { GroupRole } from "@domain/groups"
 import {
@@ -7,13 +7,14 @@ import {
   type TransferDraft,
   type TransferError,
   transferErrorField,
-} from "@ui/group-transfer.tsx"
+} from "@ui/groups/group-transfer.tsx"
 import { apiAsUser, fetchAsUser } from "./realtime-call.ts"
 import { readApiError } from "@domain/errors"
 import { callCommand, type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { apiErrorText, appText } from "../i18n.ts"
+import type { Message } from "@ui/shell/message.ts"
+import { describeMessage } from "../i18n.ts"
 
 /** A member as the API sends them: `joinedAt` is an ISO string. */
 export interface MemberItem {
@@ -23,6 +24,9 @@ export interface MemberItem {
   email?: string | null
   /** Sent only to the owner and admins. */
   lastSeenAt?: string | null
+  guest?: boolean
+  /** Waiting to be deleted: not in `memberCount`, which counts live members. */
+  waitingForDeletion?: boolean
   role: GroupRole
   joinedAt: string
   isYou: boolean
@@ -44,8 +48,18 @@ export interface MembersDependencies {
 
 /** A refused transfer: the API's message and error code. */
 export class TransferRefused extends Error {
-  constructor(message: string, readonly code: string | undefined) {
-    super(message)
+  readonly reasonMessage: Message
+  constructor(message: Message, readonly code: string | undefined) {
+    super(
+      typeof message === `string`
+        ? message
+        : `text` in message
+        ? message.text
+        : `error` in message
+        ? message.error.message
+        : message.key,
+    )
+    this.reasonMessage = typeof message === `string` ? { text: message } : message
     this.name = "TransferRefused"
   }
 }
@@ -65,15 +79,15 @@ export function createMembersStore(
   const members = signal<readonly MemberItem[] | null>(null)
   /** How many members the group has; the list stops at the API's limit, this does not. */
   const memberCount = signal<number | null>(null)
-  const loadError = signal<string | null>(null)
+  const loadError = signal<Message | null>(null)
   /** The member whose role change or removal is in flight. */
   const pendingUserId = signal<number | null>(null)
   /** Why the last role change or removal was refused, and for which member. */
   const memberError = signal<
-    { userId: number; message: string; plan: PlanRefusal | null } | null
+    { userId: number; message: Message; plan: PlanRefusal | null } | null
   >(null)
   const leaving = signal(false)
-  const leaveError = signal<string | null>(null)
+  const leaveError = signal<Message | null>(null)
   const transferDraft = signal<TransferDraft>(EMPTY_TRANSFER_DRAFT)
   const transferring = signal(false)
   const transferError = signal<TransferError | null>(null)
@@ -107,7 +121,7 @@ export function createMembersStore(
       loadError.value = null
     } catch (cause) {
       if (read !== reads || groupId.value !== id) return
-      loadError.value = describeError(cause, appText(`GroupMembers.loadFailed`))
+      loadError.value = describeMessage(cause, { key: `GroupMembers.loadFailed` })
     }
   }
 
@@ -130,7 +144,7 @@ export function createMembersStore(
   async function change(
     userId: number,
     run: (groupId: string) => Promise<void>,
-    fallback: string,
+    fallback: Message,
   ): Promise<boolean> {
     const id = groupId.value
     if (id === null || pendingUserId.value !== null) return false
@@ -141,7 +155,9 @@ export function createMembersStore(
       return true
     } catch (cause) {
       const plan = cause instanceof RealtimeRequestError ? readPlanRefusal(cause.details) : null
-      memberError.value = { userId, message: describeError(cause, fallback), plan }
+      if (groupId.value === id) {
+        memberError.value = { userId, message: describeMessage(cause, fallback), plan }
+      }
       return false
     } finally {
       pendingUserId.value = null
@@ -152,17 +168,20 @@ export function createMembersStore(
   function changeRole(userId: number, role: GroupRole): Promise<boolean> {
     return change(userId, async (id) => {
       const { member } = await dependencies.setRole({ groupId: id, userId, role })
+      if (groupId.value !== id) return
       members.value = members.value?.map((m) => m.userId === userId ? member : m) ?? null
-    }, appText(`GroupMembers.roleFailed`))
+    }, { key: `GroupMembers.roleFailed` })
   }
 
   /** Removes a member from the group. Resolves to whether it worked. */
   function remove(userId: number): Promise<boolean> {
     return change(userId, async (id) => {
       await dependencies.removeMember({ groupId: id, userId })
+      if (groupId.value !== id) return
+      const waiting = members.value?.find((m) => m.userId === userId)?.waitingForDeletion
       members.value = members.value?.filter((m) => m.userId !== userId) ?? null
-      if (memberCount.value !== null) memberCount.value--
-    }, appText(`GroupMembers.removeFailed`))
+      if (memberCount.value !== null && !waiting) memberCount.value--
+    }, { key: `GroupMembers.removeFailed` })
   }
 
   /** Leaves the open group. Resolves to whether it worked, so the page can move on. */
@@ -175,7 +194,7 @@ export function createMembersStore(
       await dependencies.leave({ groupId: id })
       return true
     } catch (cause) {
-      leaveError.value = describeError(cause, appText(`GroupMembers.leaveFailed`))
+      leaveError.value = describeMessage(cause, { key: `GroupMembers.leaveFailed` })
       return false
     } finally {
       leaving.value = false
@@ -201,8 +220,8 @@ export function createMembersStore(
       return true
     } catch (cause) {
       transferError.value = cause instanceof TransferRefused
-        ? { field: transferErrorField(cause.code), message: cause.message }
-        : { field: null, message: appText(`GroupTransfer.failed`) }
+        ? { field: transferErrorField(cause.code), message: cause.reasonMessage }
+        : { field: null, message: { key: `GroupTransfer.failed` } }
       return false
     } finally {
       transferring.value = false
@@ -272,7 +291,7 @@ export const membersHttp: MembersDependencies = {
         body: JSON.stringify(body),
       })
     } catch (_unreachable) {
-      throw new TransferRefused(appText(`GroupTransfer.unreachable`), undefined)
+      throw new TransferRefused({ key: `GroupTransfer.unreachable` }, undefined)
     }
     if (response.ok) return
     const error = readApiError(await response.json().catch(() => null))
@@ -280,10 +299,10 @@ export const membersHttp: MembersDependencies = {
     // was not written for this dialog.
     throw new TransferRefused(
       error?.reason !== undefined
-        ? apiErrorText(error)
+        ? { error }
         : response.status === 429
-        ? appText(`GroupTransfer.tooManyAttempts`)
-        : appText(`GroupTransfer.somethingWrong`),
+        ? { key: `GroupTransfer.tooManyAttempts` }
+        : { key: `GroupTransfer.somethingWrong` },
       error?.reason,
     )
   },

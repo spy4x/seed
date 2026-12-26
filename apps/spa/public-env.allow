@@ -9,6 +9,9 @@ SPA_REALTIME realtime
 SPA_OFFLINE offline
 # The notes example (docs/start-a-product.md): `false` with the API's `NOTES=false` hides its screens.
 SPA_NOTES notes
+# How many of a group's newest notes a device keeps (docs/offline-data.md): a number from 1 to
+# 100000. Unset, `0` or anything else keeps every note.
+SPA_OFFLINE_WINDOW offlineWindow
 # Files (docs/files.md): compose sets it from the API's `FILES`; `false` hides every upload control.
 SPA_FILES files
 # The public demo (docs/demo.md): `true` shows the demo line on the sign-in and sign-up pages.
@@ -18,6 +21,15 @@ SPA_GUEST guest
 # Who may sign up (docs/deploy.md, "Who may sign up"): compose sets it from the API's `SIGN_UP`;
 # `invite` shows the sign-up form only on an invitation link and hides "Try it now".
 SPA_SIGN_UP signUp
+SPA_BILLING_PROVIDER billingProvider
+SPA_REFERRALS referrals
 # The public website's host (MPA_DOMAIN), such as `www.example.com`: the legal pages the line under
 # "Try it now" links to. Unset: the line names them without links.
 SPA_SITE site
+# The bot check (docs/bot-check.md): compose sets it from TURNSTILE_SITE_KEY, Cloudflare's public
+# site key. Unset or blank: the forms show no widget. The secret key stays with the API.
+SPA_TURNSTILE_SITE_KEY turnstileSiteKey
+# The app's product events (docs/analytics.md): compose sets the origin from MPA_UMAMI_ORIGIN and
+# the website id is the app's own. Either one empty: the app sends none.
+SPA_UMAMI_ORIGIN umamiOrigin
+SPA_UMAMI_WEBSITE_ID umamiWebsiteId

@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { walk } from "@std/fs/walk"
 import { fromFileUrl } from "@std/path"
 import { renderApiDocs } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
@@ -9,7 +10,6 @@ import {
   docNeighbours,
   firstSentence,
   isPublishedDoc,
-  pointerLine,
   PUBLISHED_GUIDES,
   readDoc,
   rewriteDocLinks,
@@ -110,6 +110,12 @@ describe(`rewriteDocLinks`, () => {
     ])
   })
 
+  it(`handles a malformed % escape as written instead of throwing`, () => {
+    expect(rewrite(`a%zz.md`)).toContain(`href="${REPOSITORY_URL}/blob/main/docs/a%zz.md"`)
+    expect(rewrite(`fixture-install.md#bad%anchor`))
+      .toBe(`<p><a href="/docs/install#bad%anchor">x</a></p>`)
+  })
+
   it(`leaves an anchor in the page and a link to another site as they are`, () => {
     expect(rewrite(`#limits`)).toBe(`<p><a href="#limits">x</a></p>`)
     expect(rewrite(`https://stripe.com/docs`)).toBe(
@@ -126,8 +132,8 @@ describe(`the published guides`, () => {
     for (
       const slug of [
         `handoff`,
-        `pursekin-extraction-inventory`,
-        `postgres-18-upgrade`,
+        `archive/pursekin-extraction-inventory`,
+        `postgres-upgrade`,
         `woodpecker-ci-setup`,
         `runtime-policy`,
         `README`,
@@ -150,16 +156,21 @@ describe(`the published guides`, () => {
     }
   })
 
-  it(`imports every published guide from the file it names, which starts with its pointer to the website`, async () => {
-    for (const { file, slug, text } of PUBLISHED_GUIDES) {
+  it(`imports every published guide from the file it names, which starts with its heading`, async () => {
+    for (const { file, text } of PUBLISHED_GUIDES) {
       const source = await Deno.readTextFile(`${ROOT}${file}`)
       expect(text === source, file).toBe(true)
-      expect(source.split(`\n`).slice(0, 3), file).toEqual([
-        expect.stringMatching(/^# /),
-        ``,
-        pointerLine(slug),
-      ])
+      expect(source.split(`\n`)[0], file).toMatch(/^# /)
     }
+  })
+
+  it(`keeps seedsaas.com pointer lines out of every doc, as the sync copies docs into products`, async () => {
+    const pointing: string[] = []
+    for await (const entry of walk(`${ROOT}docs`, { exts: [`.md`] })) {
+      const text = await Deno.readTextFile(entry.path)
+      if (/^> Also on the website: .*seedsaas\.com/m.test(text)) pointing.push(entry.path)
+    }
+    expect(pointing).toEqual([])
   })
 
   it(`resolves every link of every published guide: a guide and its section, a section here, a file on GitHub`, async () => {
@@ -199,6 +210,27 @@ describe(`the published guides`, () => {
 
     expect(walk(DOC_SLUGS[0], `next`)).toEqual([...DOC_SLUGS])
     expect(walk(DOC_SLUGS.at(-1)!, `previous`)).toEqual([...DOC_SLUGS].reverse())
+  })
+})
+
+describe(`the guides' source`, () => {
+  it(`wraps every prose line of docs/*.md at 100 columns, outside fences, tables and pointers`, async () => {
+    const tooLong: string[] = []
+    for await (const { name, isFile } of Deno.readDir(`${ROOT}docs`)) {
+      if (!isFile || !name.endsWith(`.md`)) continue
+      const lines = (await Deno.readTextFile(`${ROOT}docs/${name}`)).split(`\n`)
+      let fenced = false
+      for (const [index, line] of lines.entries()) {
+        if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
+        else if (
+          !fenced && line.length > 100 && !line.trimStart().startsWith(`|`) &&
+          !line.startsWith(`> Also on the website:`) &&
+          // A line with no space after its indentation and marker cannot be wrapped.
+          /\s/.test(line.replace(/^\s*(?:>\s*)*(?:(?:[-*+]|\d+\.)\s+)?/, ``))
+        ) tooLong.push(`docs/${name}:${index + 1}`)
+      }
+    }
+    expect(tooLong.sort()).toEqual([])
   })
 })
 

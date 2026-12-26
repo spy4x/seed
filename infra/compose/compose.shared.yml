@@ -5,14 +5,17 @@ services:
   # region Storages
   db:
     container_name: ${PROJECT}-db
-    # The same 18 minor as CI and the local browser run: tests/compose-postgres.test.ts. Built with
+    # The same 19 minor as CI and the local browser run: tests/compose-postgres.test.ts. Built with
     # the old zone names browsers still report (infra/postgres/Dockerfile).
     build:
       context: ../postgres
       args:
-        - POSTGRES_IMAGE=docker.io/library/postgres:18.6
+        - POSTGRES_IMAGE=docker.io/library/postgres:19.0
     restart: unless-stopped
-    command: [ 
+    # Compose kills a container 10 s after asking it to stop; a recreate on deploy can need longer
+    # for the shutdown checkpoint of a large shared_buffers.
+    stop_grace_period: 60s
+    command: [
         'postgres', 
         '-c', 
         'shared_preload_libraries=pg_stat_statements',
@@ -32,6 +35,10 @@ services:
         'min_wal_size=1GB', # Minimum size of WAL files
         '-c',
         'max_wal_size=4GB', # Maximum size of WAL files
+        '-c',
+        'checkpoint_timeout=15min', # Default 5min. The first change to a page after a checkpoint writes the whole page to the WAL, so fewer checkpoints write less. The cost: after a crash Postgres replays up to about 25 minutes of WAL (this interval, plus the 70% of it a checkpoint takes) before it accepts connections; nothing committed is lost
+        '-c',
+        'wal_compression=zstd', # Compresses those whole pages, for a little CPU time
         '-c',
         'checkpoint_completion_target=0.7', # Spread checkpoints over time
         '-c',
@@ -57,11 +64,12 @@ services:
           cpus: '${DB_CPU_LIMIT}'
           memory: '${DB_MEM_LIMIT}'
     volumes:
-      # Postgres 18 keeps its data in a folder named after its version (18/docker) under this
-      # mount. The directory is new on purpose: a server's Postgres 16 data stays in
-      # .volumes/postgres, untouched, and `deno task db:upgrade-18` moves it over
-      # (docs/postgres-18-upgrade.md). Until then `deno task compose up` refuses to start.
-      - ../../.volumes/postgres18:/var/lib/postgresql:Z
+      # Postgres keeps its data in a folder named after its version (19/docker) under this mount.
+      # Each major version gets a new directory on purpose: an older version's data stays in its
+      # own (.volumes/postgres18, or .volumes/postgres for 16), untouched, and
+      # `deno task db:upgrade` moves it over (docs/postgres-upgrade.md). Until then
+      # `deno task compose up` refuses to start (infra/scripts/postgres-data.ts).
+      - ../../.volumes/postgres19:/var/lib/postgresql:Z
     environment:
       - LANG=C.UTF-8
       - LC_ALL=C.UTF-8
@@ -122,6 +130,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        # Recreating `db` can leave a running PgBouncer stuck on a cached failed DNS lookup
+        # (`server DNS lookup failed`), so Compose stops PgBouncer first and starts it again once
+        # `db` is healthy.
+        restart: true
     healthcheck:
       # PgBouncer answers once it listens; Postgres behind it is `db`'s own healthcheck.
       test: [ 'CMD', 'pg_isready', '-h', '127.0.0.1', '-p', '5432', '-d', '${DB_NAME}', '-U', '${DB_USER}' ]
@@ -201,6 +213,8 @@ services:
     # `${…:-}`, not `${…:?}`: Compose interpolates profiled services too, so `:?` would stop a
     # project without the profile. Garage itself refuses to start without them.
     environment:
+      # Garage logs each request's URL, signature included, at INFO.
+      - RUST_LOG=garage=warn
       - GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET:-}
       - GARAGE_DEFAULT_ACCESS_KEY=${S3_ACCESS_KEY_ID:-}
       - GARAGE_DEFAULT_SECRET_KEY=${S3_SECRET_ACCESS_KEY:-}
@@ -239,6 +253,7 @@ services:
       - 'traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.X-Content-Type-Options=nosniff'
       - 'traefik.http.services.files-${PROJECT}.loadbalancer.server.port=3900'
       - 'traefik.docker.network=proxy'
+      - 'settings./etc/garage.toml=${SETTINGS_GARAGE_TOML:-}'
     networks:
       - default
       - proxy
@@ -252,8 +267,9 @@ services:
   # - External: COMPOSE_PROFILES=telemetry starts only the shippers; set VM_REMOTE_WRITE_URL and
   #   VLOGS_URL (and their credentials) to the server they send to.
   # - Off: neither profile, and none of these containers starts.
-  # A shipper lists both profiles, so either one starts it. The API and the worker are told
-  # nothing about any mode, and no service outside this region waits for one of these.
+  # A shipper lists both profiles, so either one starts it. The API and the worker are told one
+  # address, vmagent's, the same in every mode, and nothing about which mode; no service outside
+  # this region waits for one of these.
 
   # Scrapes the targets in infra/configs/vmagent.yml and pushes them on.
   vmagent:
@@ -263,9 +279,17 @@ services:
     restart: unless-stopped
     volumes:
       - ../../infra/configs/vmagent.yml:/etc/vmagent/scrape.yml:ro,Z
+      - ../../infra/configs/vmagent-relabel.yml:/etc/vmagent/relabel.yml:ro,Z
       # What could not be sent yet waits here, up to 1GiB, and survives a
       # restart.
       - ../../.volumes/vmagent:/vmagent-data:Z
+    # Compose recreates a container only when its definition changes, not when a mounted file
+    # does, so each settings file's hash is part of the definition
+    # (infra/scripts/compose-settings.ts). The label is named after the file's path in the
+    # container, so a compose file that replaces the mount replaces its hash too.
+    labels:
+      - 'settings./etc/vmagent/scrape.yml=${SETTINGS_VMAGENT_YML:-}'
+      - 'settings./etc/vmagent/relabel.yml=${SETTINGS_VMAGENT_RELABEL_YML:-}'
     environment:
       # Read by vmagent itself, so the password is not in the command line.
       - VM_REMOTE_WRITE_PASSWORD=${VM_REMOTE_WRITE_PASSWORD:-}
@@ -278,6 +302,10 @@ services:
       - '-remoteWrite.basicAuth.password=%{VM_REMOTE_WRITE_PASSWORD}'
       # Every series says which project it is from, so a shared server can tell projects apart.
       - '-remoteWrite.label=project=${PROJECT}'
+      # Deno's OTLP metrics arrive as http_server_request_duration_seconds_bucket, not dotted names.
+      - '-opentelemetry.usePrometheusNaming'
+      # A client picks the HTTP method Deno records; non-standard ones become `_OTHER`.
+      - '-remoteWrite.relabelConfig=/etc/vmagent/relabel.yml'
     deploy:
       resources:
         limits:
@@ -346,6 +374,9 @@ services:
     volumes:
       - ../../infra/configs/vector.yml:/etc/vector/vector.yaml:ro,Z
       - ../../infra/configs/vector-logs.yml:/etc/vector/vector-logs.yaml:ro,Z
+    labels:
+      - 'settings./etc/vector/vector.yaml=${SETTINGS_VECTOR_YML:-}'
+      - 'settings./etc/vector/vector-logs.yaml=${SETTINGS_VECTOR_LOGS_YML:-}'
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -428,6 +459,8 @@ services:
       - '-storageDataPath=/storage'
       - '-retentionPeriod=14d'
       - '-httpListenAddr=:8428'
+      # Fewer small disk writes (default 5s); an unclean kill loses up to about two minutes of monitoring data.
+      - '-inmemoryDataFlushInterval=60s'
     deploy:
       resources:
         limits:
@@ -451,6 +484,8 @@ services:
       - '-storageDataPath=/storage'
       - '-retentionPeriod=14d'
       - '-httpListenAddr=:9428'
+      # Fewer small disk writes (default 5s); an unclean kill loses up to about two minutes of monitoring data.
+      - '-inmemoryDataFlushInterval=60s'
     deploy:
       resources:
         limits:
@@ -470,6 +505,8 @@ services:
     restart: unless-stopped
     volumes:
       - ../../infra/configs/alerts.yml:/etc/vmalert/alerts.yml:ro,Z
+    labels:
+      - 'settings./etc/vmalert/alerts.yml=${SETTINGS_ALERTS_YML:-}'
     command:
       - '-rule=/etc/vmalert/alerts.yml'
       - '-datasource.url=http://victoriametrics:8428'
@@ -551,6 +588,8 @@ services:
       - ../../.volumes/grafana:/var/lib/grafana:Z
       # The VictoriaMetrics and VictoriaLogs data sources.
       - ../../infra/configs/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro,Z
+    labels:
+      - 'settings./etc/grafana/provisioning/datasources/datasources.yml=${SETTINGS_GRAFANA_DATASOURCES_YML:-}'
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASS:-}
       # Grafana has no built-in VictoriaLogs data source; it downloads this plugin at first start.
@@ -649,12 +688,14 @@ services:
   errors-db:
     container_name: ${PROJECT}-errors-db
     profiles: [errors]
-    image: docker.io/library/postgres:18.6
+    image: docker.io/library/postgres:19.0
     restart: "no"
     user: postgres
     command: [ 'psql', '--no-psqlrc', '--quiet', '-f', '/setup/glitchtip-db.sql' ]
     volumes:
       - ../../infra/configs/glitchtip-db.sql:/setup/glitchtip-db.sql:ro,z
+    labels:
+      - 'settings./setup/glitchtip-db.sql=${SETTINGS_GLITCHTIP_DB_SQL:-}'
     environment:
       - PGHOST=db
       - PGUSER=${DB_USER}
@@ -748,6 +789,7 @@ services:
       - 'traefik.http.routers.errors-${PROJECT}.service=errors-${PROJECT}'
       - 'traefik.http.services.errors-${PROJECT}.loadbalancer.server.port=8000'
       - 'traefik.docker.network=proxy'
+      - 'settings./seed/glitchtip-setup.py=${SETTINGS_GLITCHTIP_SETUP_PY:-}'
     networks:
       - default
       - proxy
@@ -763,14 +805,14 @@ services:
     build:
       context: ../backup
       args:
-        - POSTGRES_IMAGE=docker.io/library/postgres:18.6
+        - POSTGRES_IMAGE=docker.io/library/postgres:19.0
     restart: unless-stopped
     # The owner of infra/configs/vapid.json, which `deno task deploy` makes readable by its owner
-    # only; the api service reads it as the same user.
+    # only; the api and worker services read it as the same user.
     user: "1000:1000"
     volumes:
       # Long form, as in the api service: a missing file fails the start instead of Docker creating
-      # an empty directory there. Shared label (`z`), so both containers can read it.
+      # an empty directory there. Shared label (`z`), so every container that mounts it can read it.
       - type: bind
         source: ../../infra/configs/vapid.json
         target: /run/vapid.json
@@ -852,7 +894,8 @@ services:
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
   # (and so `deno task deploy`) instead of starting an API whose queries fail. The runner in
   # @spy4x/server/db locks and checksums, so it runs on every `up`: with nothing pending it changes
-  # nothing. Same build as the API; migration files come from the bind-mounted libs.
+  # nothing. Same build as the API; migration files come from the image (in development, from the
+  # mounted checkout, compose.dev.yml).
   migrate:
     container_name: ${PROJECT}-migrate
     restart: "no"
@@ -869,10 +912,6 @@ services:
           # Defaults, so an env file written before this service existed still deploys.
           cpus: '${MIGRATE_CPU_LIMIT:-0.5}'
           memory: '${MIGRATE_MEM_LIMIT:-256M}'
-    volumes:
-      - ../../apps:/app/apps:z
-      - ../../libs:/app/libs:z
-      - ../../deno.jsonc:/app/deno.jsonc:z
     user: "1000:1000"
     environment:
       - HOME=/home/deno
@@ -903,12 +942,10 @@ services:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
     volumes:
-      - ../../apps:/app/apps:z
-      - ../../libs:/app/libs:z
-      - ../../deno.jsonc:/app/deno.jsonc:z
       # Long form so a missing file fails the start with an error instead of Docker creating an
       # empty directory there. `deno task deploy` generates the file on the server. Shared label
-      # (`z`): the backup service reads it too, and a private one would lock either out.
+      # (`z`): the worker and backup services read it too, and a private one would lock the others
+      # out.
       - type: bind
         source: ../../infra/configs/vapid.json
         target: /app/vapid.json
@@ -919,6 +956,12 @@ services:
     environment:
       - HOME=/home/deno
       - ENV=${ENV}
+      # Deno's own metrics go to vmagent only (docs/stack.md, "Monitoring").
+      - OTEL_DENO=${OTEL_DENO:-true}
+      - OTEL_SERVICE_NAME=${PROJECT}-api
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://${PROJECT}-vmagent:8429/opentelemetry/v1/metrics
+      - OTEL_TRACES_SAMPLER=always_off
+      - OTEL_DENO_CONSOLE=ignore
       - ERROR_REPORT_DSN=${ERROR_REPORT_DSN:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
@@ -928,7 +971,7 @@ services:
       - GUEST_MODE=${GUEST_MODE:-}
       - SIGN_UP=${SIGN_UP:-}
       # The SPA (docs/apps.md, "Without the SPA"): `false` closes sign-up and every other
-      # account route on every host but the admin host. On unless `false`.
+      # account route but sign-out on every host but the admin host. On unless `false`.
       - SPA=${SPA:-}
       # The notes example (docs/start-a-product.md): `false` turns its API off. On unless `false`.
       - NOTES=${NOTES:-}
@@ -950,6 +993,9 @@ services:
       # The port the API listens on (apps/api/+main.ts), which apps/healthcheck.ts probes, Traefik
       # sends to and the website calls. Every use here has the API's own default, 8000.
       - API_PORT=${API_PORT:-8000}
+      # Traefik and the website reach the API over the container network.
+      # The healthcheck uses loopback inside this container.
+      - API_HOST=0.0.0.0
       - HEALTHCHECK_PORT=${API_PORT:-8000}
       - DENO_LOG=${DENO_LOG}
       # The API is on the shared `proxy` network too, where a plain service name such as `db` is
@@ -968,7 +1014,6 @@ services:
       - DEMO_MODE=${DEMO_MODE:-}
       - DEV_EMAIL=${DEV_EMAIL}
       - DOMAIN=${DOMAIN}
-      - TIMEZONE=${TIMEZONE}
       - KV_HOSTNAME=${PROJECT}-kv
       - KV_PORT=6379
       - KV_PASSWORD=${KV_PASSWORD:?KV_PASSWORD is required}
@@ -992,15 +1037,26 @@ services:
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
+      - BILLING_TAX=${BILLING_TAX:-}
+      - BILLING_REFERRALS=${BILLING_REFERRALS:-}
+      - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
+      - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
       # Catalog. Unset → off; see docs/catalog.md.
       - CATALOG=${CATALOG:-}
       - CATALOG_CURRENCY=${CATALOG_CURRENCY:-}
       - CATALOG_LANGUAGES=${CATALOG_LANGUAGES:-}
+      # The language model that writes a post per source (a secret key). Unset key → off.
+      - CATALOG_AI_BASE_URL=${CATALOG_AI_BASE_URL:-}
+      - CATALOG_AI_MODEL=${CATALOG_AI_MODEL:-}
+      - CATALOG_AI_API_KEY=${CATALOG_AI_API_KEY:-}
+      - CATALOG_AI_MONTHLY_TOKENS=${CATALOG_AI_MONTHLY_TOKENS:-}
       # The catalog's tracking links: the item address, and Umami to count clicks (a secret token).
       # Unset Umami → links go straight to the item; see docs/catalog.md.
       - CATALOG_ITEM_PATH=${CATALOG_ITEM_PATH:-}
       - UMAMI_API_URL=${UMAMI_API_URL:-}
       - UMAMI_API_TOKEN=${UMAMI_API_TOKEN:-}
+      # The Umami address visitors are sent to; unset → UMAMI_API_URL.
+      - UMAMI_PUBLIC_URL=${UMAMI_PUBLIC_URL:-}
       # The website's id in Umami: with the two above, the admin app's Stats page (docs/analytics.md).
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
       # When the LinkedIn sign-in runs out (docs/blog.md): the admin warns 14 days before. Only the
@@ -1009,10 +1065,16 @@ services:
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}
+      # The bot check on the forms that mail a typed address (docs/bot-check.md): both, or neither.
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
       # The website's host, when it is deployed: the mailed confirm and unsubscribe links open there.
       - MPA_DOMAIN=${MPA_DOMAIN:-}
       # The admin app's host, when it is deployed: the operator area (/api/admin) answers there only.
       - ADMIN_DOMAIN=${ADMIN_DOMAIN:-}
+      # Passkeys in the Android app: both set, or both empty for off (docs/android.md, "Passkeys").
+      - ANDROID_APP_ID=${ANDROID_APP_ID:-}
+      - ANDROID_CERT_FINGERPRINTS=${ANDROID_CERT_FINGERPRINTS:-}
       # Who may name the client in X-Real-IP: Traefik (compose.proxy.yml names it `traefik`) and
       # this project's website, which passes the browser's address on. Any other container on the
       # shared `proxy` network that sends such a header is refused
@@ -1021,6 +1083,8 @@ services:
       # Files (docs/files.md, "Without files"): `false` turns uploads, downloads and data exports
       # off, and the API then reads no S3_* below. On unless `false`.
       - FILES=${FILES:-}
+      # Search counts (docs/search-insights.md): `false` leaves `POST /api/search-events` out.
+      - SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}
       # The file store (docs/files.md). Empty ones stop the API with an error naming them. The
       # endpoint defaults to the bundled Garage; the public one is what browsers sign against.
       - S3_ENDPOINT=${S3_ENDPOINT:-http://${PROJECT}-garage:3900}
@@ -1039,6 +1103,8 @@ services:
         condition: service_healthy
       pgbouncer:
         condition: service_healthy
+      kv:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     healthcheck:
@@ -1051,7 +1117,11 @@ services:
       # check, so a slow file store answers "degraded" instead of failing; this leaves it time to
       # start as well.
       timeout: 10s
-      retries: 30
+      # Until the first success, a failed probe in the first five minutes does not count, so a slow
+      # first start (a cold dev cache) has time. After that, three failures in a row (30 s to a
+      # minute) turn the container unhealthy and Traefik stops routing to it.
+      start_period: 5m
+      retries: 3
     logging:
       driver: json-file
       options:
@@ -1064,13 +1134,22 @@ services:
       - 'traefik.http.routers.api-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=${API_PORT:-8000}'
       - 'traefik.docker.network=proxy'
-      # `requestInfoFromContext(c, { trustedProxy: true })` (apps/api) reads CF-Connecting-IP
-      # first. Traefik does not set that header itself and passes through whatever the client
-      # sent — unlike X-Forwarded-For/X-Real-IP, which Traefik overwrites — so a client could
-      # otherwise pick the IP written to auth_audits. This middleware strips it before the
-      # request reaches the app; an empty `customrequestheaders` value removes the header.
-      - 'traefik.http.middlewares.strip-cf-ip-${PROJECT}.headers.customrequestheaders.CF-Connecting-IP='
-      - 'traefik.http.routers.api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}'
+      # Passkeys in the Android app (docs/android.md, "Passkeys"): phones fetch the app's statement
+      # from the SPA's host, so this path goes to the API, under its `/api` base path. The priority
+      # beats the SPA router's, which Traefik otherwise ranks first for its longer rule.
+      - 'traefik.http.routers.assetlinks-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/.well-known/assetlinks.json`)'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.middlewares.api-prefix-${PROJECT}.addprefix.prefix=/api'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.middlewares=api-prefix-${PROJECT}'
+      # Where an app that connects over OAuth looks for the server: the paths of
+      # libs/platform/oauth-paths.ts go to the API in the same way.
+      - 'traefik.http.routers.oauth-${PROJECT}.rule=Host(`${DOMAIN}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))'
+      - 'traefik.http.routers.oauth-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.oauth-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.oauth-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.routers.oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}'
     networks:
       - default
       - proxy
@@ -1089,17 +1168,29 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
-    command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
+    command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     volumes:
-      - ../../apps:/app/apps:z
-      - ../../libs:/app/libs:z
-      - ../../deno.jsonc:/app/deno.jsonc:z
+      # The API's web push keys, as the api service mounts them, but read-only: the worker only
+      # signs with them. A missing file fails the start.
+      - type: bind
+        source: ../../infra/configs/vapid.json
+        target: /app/vapid.json
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
     user: "1000:1000"
     environment:
       - HOME=/home/deno
       - ENV=${ENV}
       - DOMAIN=${DOMAIN}
       - DENO_LOG=${DENO_LOG}
+      # Deno's own metrics go to vmagent only (docs/stack.md, "Monitoring").
+      - OTEL_DENO=${OTEL_DENO:-true}
+      - OTEL_SERVICE_NAME=${PROJECT}-worker
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://${PROJECT}-vmagent:8429/opentelemetry/v1/metrics
+      - OTEL_TRACES_SAMPLER=always_off
+      - OTEL_DENO_CONSOLE=ignore
       # Through PgBouncer: the worker sends NOTIFY, which works in a transaction, and LISTENs to
       # nothing.
       - DB_HOST=pgbouncer
@@ -1122,6 +1213,10 @@ services:
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
+      - BILLING_TAX=${BILLING_TAX:-}
+      - BILLING_REFERRALS=${BILLING_REFERRALS:-}
+      - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
+      - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}
@@ -1147,14 +1242,12 @@ services:
       - LINKEDIN_ACCESS_TOKEN=${LINKEDIN_ACCESS_TOKEN:-}
       - LINKEDIN_MEMBER_ID=${LINKEDIN_MEMBER_ID:-}
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
-      # The notes example (docs/data-export.md): `false` leaves notes out of a data export. On
-      # unless `false`.
-      - NOTES=${NOTES:-}
       # The public demo (docs/demo.md): `true` wipes and seeds the database every night and gives
       # every new account sample groups. Unset → off.
       - DEMO_MODE=${DEMO_MODE:-}
-      # The notes example (docs/start-a-product.md): `false` leaves the notes kind out of the import
-      # jobs, as the API leaves it out of the import routes. On unless `false`.
+      # The notes example (docs/data-export.md, docs/start-a-product.md): `false` leaves notes out
+      # of a data export and the notes kind out of the import jobs, as the API leaves it out of the
+      # import routes. On unless `false`.
       - NOTES=${NOTES:-}
       # The demo's private administrator (docs/demo.md): the reset seeds admin@example.com with
       # this password, hashed with the API's pepper so the API accepts it. Unset → none.
@@ -1175,6 +1268,9 @@ services:
       - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}
       - TELEGRAM_POLLING=${TELEGRAM_POLLING:-}
       - TELEGRAM_API_URL=${TELEGRAM_API_URL:-}
+      # Web push (docs/aggregate-extras.md): the worker signs a notification's push as this address,
+      # with the keys in /app/vapid.json, as the API does.
+      - DEV_EMAIL=${DEV_EMAIL}
     deploy:
       resources:
         limits:
@@ -1212,6 +1308,7 @@ services:
       - SPA_REALTIME=${SPA_REALTIME:-}
       - SPA_OFFLINE=${SPA_OFFLINE:-}
       - SPA_NOTES=${SPA_NOTES:-}
+      - SPA_OFFLINE_WINDOW=${SPA_OFFLINE_WINDOW:-}
       # The API's own switch, so `FILES=false` also hides the upload controls (docs/files.md).
       - SPA_FILES=${FILES:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
@@ -1219,13 +1316,15 @@ services:
       - SPA_GUEST=${GUEST_MODE:-}
       # The API's own switch, so `SIGN_UP=invite` also hides the sign-up form without an invitation.
       - SPA_SIGN_UP=${SIGN_UP:-}
+      - SPA_BILLING_PROVIDER=${BILLING_PROVIDER:-}
+      - SPA_REFERRALS=${BILLING_REFERRALS:-}
       # The website's host, for the legal pages the line under "Try it now" links to (#224).
       - SPA_SITE=${MPA_DOMAIN:-}
-    volumes:
-      - ../../apps:/app/apps:z
-      - ../../libs:/app/libs:z
-      - ../../i18n:/app/i18n:z
-      - ../../deno.jsonc:/app/deno.jsonc:z
+      # The bot check's public key (docs/bot-check.md); the secret one stays with the API.
+      - SPA_TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      # The app's events (docs/analytics.md): the website's Umami, under a website id of its own.
+      - SPA_UMAMI_ORIGIN=${MPA_UMAMI_ORIGIN:-}
+      - SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}
     user: "1000:1000"
     deploy:
       resources:
@@ -1281,6 +1380,8 @@ services:
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
       # IndexNow (docs/blog.md): served at /<key>.txt, the same key the worker pings with.
       - INDEXNOW_KEY=${INDEXNOW_KEY:-}
+      # The bot check's public key, for the subscribe form (docs/bot-check.md).
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       # The public demo (docs/demo.md): the `/admin` page publishes the demo's admin account and
       # links to the admin app's host.
       - DEMO_MODE=${DEMO_MODE:-}
@@ -1314,6 +1415,10 @@ services:
       - "traefik.http.routers.mpa-${PROJECT}.rule=Host(`${MPA_DOMAIN:-}`)"
       - "traefik.http.routers.mpa-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.mpa-${PROJECT}.service=mpa-${PROJECT}"
+      # A product without a CDN still sends compressed pages. The SPA and admin nginx already gzip;
+      # the API stays uncompressed on purpose (its JSON carries session data, and it streams).
+      - "traefik.http.routers.mpa-${PROJECT}.middlewares=compress-${PROJECT}"
+      - "traefik.http.middlewares.compress-${PROJECT}.compress=true"
       - "traefik.http.services.mpa-${PROJECT}.loadbalancer.server.port=8080"
       - "traefik.docker.network=proxy"
     # The `proxy` network only: the website needs nothing but Traefik and the API. On one network,
@@ -1365,11 +1470,18 @@ services:
       - "traefik.http.routers.admin-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.admin-${PROJECT}.service=admin-${PROJECT}"
       - "traefik.http.services.admin-${PROJECT}.loadbalancer.server.port=8080"
-      # The admin host's `/api` reaches the API container, with the API router's header strip.
+      # The admin host's `/api` reaches the API container.
       - "traefik.http.routers.admin-api-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.admin-api-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.admin-api-${PROJECT}.service=api-${PROJECT}"
-      - "traefik.http.routers.admin-api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}"
+      # The OAuth paths are the app host's alone. Here they reach the API too, whose host gate
+      # answers 404, instead of the admin app's page. Not part of the API's own `oauth` router: an
+      # empty ADMIN_DOMAIN would break that whole rule.
+      - "traefik.http.routers.admin-oauth-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.priority=1000"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.entrypoints=web"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.service=api-${PROJECT}"
+      - "traefik.http.routers.admin-oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}"
       - "traefik.docker.network=proxy"
     networks:
       - default
