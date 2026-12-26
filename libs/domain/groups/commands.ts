@@ -48,7 +48,7 @@ export class GroupRenameCommand implements Command<GroupRenamePayload, { group: 
   constructor(public data: GroupRenamePayload) {}
 }
 
-export interface GroupUpdateDetailsPayload extends GroupDetails {
+export interface GroupUpdateDetailsPayload extends Partial<GroupDetails> {
   actor: Actor
   groupId: string
   requestId?: string

@@ -122,19 +122,10 @@ export function createGroupUpdateDetailsHandler(
   repository: GroupRepository,
 ): CommandHandler<GroupUpdateDetailsCommand> {
   return async ({ data }) => {
-    const access = await repository.getForMember(data.groupId, data.actor.userId)
+    const { groupId, actor, requestId, idempotencyKey: _key, ...details } = data
+    const access = await repository.getForMember(groupId, actor.userId)
     assertCanEditDetails(access?.role ?? null)
-    const group = await repository.updateDetails(
-      data.groupId,
-      {
-        description: data.description,
-        color: data.color,
-        emoji: data.emoji,
-        ...(data.timeZone === undefined ? {} : { timeZone: data.timeZone }),
-      },
-      data.actor.userId,
-      data.requestId,
-    )
+    const group = await repository.updateDetails(groupId, details, actor.userId, requestId)
     if (!group) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
     return { group }
   }
