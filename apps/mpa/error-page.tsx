@@ -56,6 +56,7 @@ function notFoundSuggestions(
       language,
       newsletter: state.newsletter,
       notes: state.notes,
+      referrals: state.referrals,
     })
     return index.search(query, { limit: NOT_FOUND_SUGGESTIONS }).hits.map((hit) => hit.entry)
   } catch (error) {

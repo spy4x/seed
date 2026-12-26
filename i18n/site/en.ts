@@ -271,6 +271,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "It is the starting price of a typical MVP: sign-up, payments, an API, an admin panel and deployment. Your quote depends on your features and is fixed before work starts.",
   "PricingFaq.mvpLink": "How an MVP build works",
+  "PricingFaq.referralQuestion": "Do I get anything for inviting a friend?",
+  "PricingFaq.referralAnswer":
+    "Yes, on a paid plan in the app: share your referral link, and both groups get a free month once your friend's group pays. Seed itself stays free.",
   "PricingHero.eyebrow": "Pricing",
   "PricingHero.title": "Seed is free. Here is what it costs to run.",
   "PricingHero.lead":
@@ -503,6 +506,8 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.referral":
+    "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",

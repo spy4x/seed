@@ -23,7 +23,7 @@ import {
   webPageJsonLd,
 } from "../../site.tsx"
 import { useSite } from "../../use-site.tsx"
-import { define } from "../../utils.ts"
+import { define, type State } from "../../utils.ts"
 import type { Language } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { siteEnglishText } from "@ui/newsletter/site-text.ts"
@@ -32,7 +32,7 @@ import { siteEnglishText } from "@ui/newsletter/site-text.ts"
  * The day this page's prices or wording last changed: the hero's "Updated" line and the sitemap's
  * `lastmod`. Change it with them.
  */
-export const PRICING_UPDATED = `2026-12-03`
+export const PRICING_UPDATED = `2026-12-26`
 
 /** The page's title and description in the language of `t`. */
 export function pricingHead(t: Translator<string>): { title: string; description: string } {
@@ -50,9 +50,16 @@ const FAQ = [
   { id: `faq-mvp-price`, question: `PricingFaq.mvpQuestion`, answer: `PricingFaq.mvpAnswer` },
 ] as const
 
+/** Asked only while referrals are on (`MpaConfig.referrals`). */
+const REFERRAL_FAQ = {
+  id: `faq-referral`,
+  question: `PricingFaq.referralQuestion`,
+  answer: `PricingFaq.referralAnswer`,
+} as const
+
 /** The questions in the language of `t`, each answer as plain text for the structured data. */
-function faqItems(t: Translator<string>) {
-  return FAQ.map(({ id, question, answer }) => ({
+function faqItems(t: Translator<string>, referrals: boolean) {
+  return [...FAQ, ...(referrals ? [REFERRAL_FAQ] : [])].map(({ id, question, answer }) => ({
     id,
     question: t.t(question, { price: hirePrice(HIRE_PRICES.mvpFrom, t.language) }),
     answerText: t.t(answer),
@@ -60,12 +67,16 @@ function faqItems(t: Translator<string>) {
 }
 
 /** The page's structured data: the page, Seed as free software, its author, the questions and the trail. */
-function pricingJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
+function pricingJsonLd(
+  t: Translator<string>,
+  { webAppOrigin: origin, referrals }: State,
+  language: Language,
+): unknown[] {
   return [
     webPageJsonLd(origin, language, `/pricing`, pricingHead(t), PRICING_UPDATED),
     softwareJsonLd(origin),
     PERSON_JSON_LD,
-    faqPageJsonLd(faqItems(t)),
+    faqPageJsonLd(faqItems(t, referrals)),
     siteBreadcrumbsJsonLd(origin, `/pricing`, t.t(`Pricing.crumb`), language),
   ]
 }
@@ -92,7 +103,7 @@ export default define.page(function Pricing({ state }) {
   const head: SitePageHead = {
     ...pricingHead(t),
     og: `pricing`,
-    jsonLd: pricingJsonLd(t, state.webAppOrigin, language),
+    jsonLd: pricingJsonLd(t, state, language),
   }
   return (
     <SiteFrame state={state} path="/pricing" head={head}>
@@ -135,7 +146,7 @@ export default define.page(function Pricing({ state }) {
             title={t.t(`PricingFaq.title`)}
           />
           <FaqList
-            items={faqItems(t).map((item) => ({
+            items={faqItems(t, state.referrals).map((item) => ({
               id: item.id,
               question: item.question,
               answer: item.id === `faq-mvp-price`

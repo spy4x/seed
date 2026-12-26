@@ -186,7 +186,7 @@ export const FEATURE_PAGES: readonly FeaturePageKeys[] = [
       },
     ],
     demo: `/groups`,
-    updated: `2026-11-01`,
+    updated: `2026-12-26`,
   },
   {
     slug: `realtime`,
