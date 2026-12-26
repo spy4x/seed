@@ -160,7 +160,8 @@ to choose a first plan (`needsFirstPlan`).
 included, except `maxMembers`, which may be 1 (`freePlanAllowsNothing`), a person's own group is of
 no use until they pay. So while billing is on, someone who signs up from an invitation link joins
 its group and gets no "Personal" group; no referral is recorded either, since a referral belongs to
-that group. Anyone else still gets one, and so does a person whose invitation is refused
+that group. Anyone else who signs up still gets one. On an open server so does a person whose
+invitation is refused; with `SIGN_UP=invite` a refused invitation makes no account
 ([who may sign up](deploy.md#who-may-sign-up)).
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
