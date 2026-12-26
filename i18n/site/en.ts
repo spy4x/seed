@@ -108,6 +108,8 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "Every email has a link that unsubscribes you in one click.",
   "NewsletterPage.promisePrivate": "Your email is used for this newsletter and nothing else.",
   "NewsletterOff.title": "The {site} newsletter",
+  "NewsletterOff.signupUnavailable":
+    "Signup is temporarily unavailable. Please try again in a minute.",
   "NewsletterOff.noticeTitle": "The newsletter is off",
   "NewsletterOff.notice":
     "This site isn't taking subscriptions right now and isn't sending the newsletter. Confirm and unsubscribe links will work again once it's back on.",

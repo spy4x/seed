@@ -2057,7 +2057,7 @@ export default {
   "AdminJobs.when": "日時",
   "AdminJobs.title": "ジョブ",
   "AdminJobs.subtitle": "サーバーがバックグラウンドで行う処理と、各実行の結果です。",
-  "AdminJobs.retryAll": "失敗したジョブをすべて再実行（{count}）",
+  "AdminJobs.retryAll": "失敗したジョブを再実行（最大{count}件）",
   "AdminJobs.runs": "実行履歴",
   "AdminJobs.repeating": "定期実行",
   "AdminJobs.searchPlaceholder": "ジョブ名で検索",
@@ -2097,7 +2097,7 @@ export default {
   "AdminJobs.noRepeats": "定期実行のジョブはありません",
   "AdminJobs.noRepeatsHint": "ジョブの定義にスケジュールがあると、定期実行されます。",
   "AdminJobs.retryAllTitle": {
-    "other": "失敗した{count}件のジョブを再実行しますか？",
+    "other": "失敗したジョブを最大{count}件再実行しますか？",
   },
   "AdminJobs.runNowTitle": "このジョブを今すぐ実行しますか？",
   "AdminJobs.runAgain": "再実行",

@@ -106,6 +106,7 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "في كل رسالة رابط يلغي اشتراكك بنقرة واحدة.",
   "NewsletterPage.promisePrivate": "نستخدم بريدك الإلكتروني لهذه النشرة فقط، ولا شيء غيرها.",
   "NewsletterOff.title": "النشرة البريدية لـ{site}",
+  "NewsletterOff.signupUnavailable": "التسجيل غير متاح مؤقتًا. يُرجى المحاولة مرة أخرى بعد دقيقة.",
   "NewsletterOff.noticeTitle": "النشرة البريدية متوقفة",
   "NewsletterOff.notice":
     "لا يقبل هذا الموقع اشتراكات جديدة حاليًا، ولا يرسل النشرة البريدية. ستعمل روابط التأكيد وإلغاء الاشتراك من جديد عند استئنافها.",

@@ -117,6 +117,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "メールアドレスはこのニュースレターにのみ使い、ほかの用途には使いません。",
   "NewsletterOff.title": "{site}ニュースレター",
+  "NewsletterOff.signupUnavailable":
+    "現在、一時的に登録できません。1分後にもう一度お試しください。",
   "NewsletterOff.noticeTitle": "ニュースレターは停止中です",
   "NewsletterOff.notice":
     "このサイトでは現在、購読の受け付けとニュースレターの配信を停止しています。再開すれば、確認リンクと購読解除リンクも再び使えるようになります。",

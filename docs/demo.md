@@ -214,11 +214,12 @@ updates the demo in the same PR:
   address. In development a done item names the administrator.
   The public demo creates its public and optional private administrators separately and passes
   `adminPassword: null` to the seed, so `done_by` stays null.
-- **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes` and
-  `subscriber_sends` are in `KEPT_TABLES`, because the website's sign-up is real: a person who
+- **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes`,
+  `subscriber_sends` and `subscriber_send_recipients` are in `KEPT_TABLES`. A person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
   be added again by replaying its old confirm link, and the admin panel keeps the record of real
-  sends, such as a blog post's. The seed replaces only its own rows (`writeNewsletter` in
+  sends, including the marks that prevent a retry from mailing anyone twice.
+  The seed replaces only its own rows (`writeNewsletter` in
   `apps/worker/demo/history.ts`): it deletes every subscriber on a domain reserved for examples
   (RFC 2606), which no real person can confirm, and the sends of its fake issues, then writes
   the day's 90 again, so a second wipe and seed leaves 90, not 180. It writes no unsubscribes,

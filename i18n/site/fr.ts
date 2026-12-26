@@ -116,6 +116,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "Votre adresse e-mail sert à cette newsletter et à rien d’autre.",
   "NewsletterOff.title": "La newsletter de {site}",
+  "NewsletterOff.signupUnavailable":
+    "L’inscription est temporairement indisponible. Veuillez réessayer dans une minute.",
   "NewsletterOff.noticeTitle": "La newsletter est désactivée",
   "NewsletterOff.notice":
     "Ce site ne prend pas d’abonnements pour le moment et n’envoie pas la newsletter. Les liens de confirmation et de désabonnement fonctionneront à nouveau dès sa réactivation.",

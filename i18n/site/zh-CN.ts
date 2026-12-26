@@ -102,6 +102,7 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "每封邮件都附有链接，一键即可退订。",
   "NewsletterPage.promisePrivate": "你的邮箱只用于这份邮件简报，不做他用。",
   "NewsletterOff.title": "{site} 邮件简报",
+  "NewsletterOff.signupUnavailable": "暂时无法订阅。请一分钟后重试。",
   "NewsletterOff.noticeTitle": "邮件简报已关闭",
   "NewsletterOff.notice":
     "本站目前不接受订阅，也不发送邮件简报。重新开启后，确认链接和退订链接会恢复可用。",

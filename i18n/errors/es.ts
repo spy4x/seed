@@ -189,6 +189,14 @@ export default {
   "Reason.ORDER_STALE":
     "La lista cambió después de cargar esta página. Recarga y vuelve a intentarlo.",
   "Reason.PARTS_MISSING": "Faltan algunas partes de esta subida. Envíalas y vuelve a intentarlo.",
+  "Reason.INVALID_CREDENTIALS":
+    "El correo electrónico, el nombre de usuario o la contraseña son incorrectos.",
+  "Reason.CODE_INCORRECT": "El código es incorrecto. Vuelve a intentarlo.",
+  "Reason.EMAIL_TAKEN": "Otra cuenta usa esta dirección de correo. Prueba con otra.",
+  "Reason.METHOD_IS_LAST": "Añade otra forma de iniciar sesión antes de eliminar esta.",
+  "Reason.PASSWORD_ALREADY_SET": "Ya tienes una contraseña. Cámbiala en su lugar.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "No se ha confirmado el correo de esta cuenta. Restablece la contraseña para iniciar sesión.",
   "Reason.PASSWORD_INVALID": "La contraseña no es correcta. Vuelve a intentarlo.",
   "Reason.PASSWORD_LOCKED":
     "Demasiadas contraseñas incorrectas. Espera un rato y vuelve a intentarlo.",

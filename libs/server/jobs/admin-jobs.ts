@@ -494,7 +494,7 @@ export async function retryJob(
 }
 
 /**
- * Runs again up to `limit` failed jobs, oldest first, each as {@link retryJob} does, with its own
+ * Retries up to `limit` matching failures, oldest first, each as {@link retryJob} does, with its own
  * audit row. A failed job whose next run waits already is left as it is. Returns how many started.
  *
  * Inside a transaction only.
@@ -504,10 +504,11 @@ export async function retryFailedJobs(
   operatorId: number,
   requestId: string | null,
   limit: number,
+  match: AdminJobMatch | null,
 ): Promise<number> {
   const failed = await sql<{ id: string }[]>`
     SELECT id FROM outbox_events
-    WHERE aggregate_type = ${JOB_AGGREGATE} AND ${givenUp(sql)}
+    WHERE aggregate_type = ${JOB_AGGREGATE} AND ${givenUp(sql)} AND ${searchWhere(sql, match)}
     ORDER BY created_at, id
     LIMIT ${limit}
   `

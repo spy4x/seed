@@ -2266,7 +2266,7 @@ export default {
   "AdminJobs.title": "Tâches",
   "AdminJobs.subtitle":
     "Le travail que le serveur fait en arrière-plan, et le résultat de chaque exécution.",
-  "AdminJobs.retryAll": "Relancer toutes les tâches en échec ({count})",
+  "AdminJobs.retryAll": "Relancer les tâches en échec ({count} max.)",
   "AdminJobs.runs": "Exécutions",
   "AdminJobs.repeating": "Récurrentes",
   "AdminJobs.searchPlaceholder": "Rechercher par nom de tâche",
@@ -2316,8 +2316,8 @@ export default {
     "Une tâche devient récurrente dès que sa définition a une planification.",
   "AdminJobs.retryAllTitle": {
     "one": "Relancer {count} tâche en échec ?",
-    "many": "Relancer {count} tâches en échec ?",
-    "other": "Relancer {count} tâches en échec ?",
+    "many": "Relancer jusqu’à {count} tâches en échec ?",
+    "other": "Relancer jusqu’à {count} tâches en échec ?",
   },
   "AdminJobs.runNowTitle": "Lancer cette tâche maintenant ?",
   "AdminJobs.runAgain": "Relancer",

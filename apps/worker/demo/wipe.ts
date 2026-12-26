@@ -36,6 +36,7 @@ export const KEPT_TABLES: readonly string[] = [
   `subscribers`,
   `subscriber_unsubscribes`,
   `subscriber_sends`,
+  `subscriber_send_recipients`,
   `file_deletions`,
 ]
 

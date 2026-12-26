@@ -74,7 +74,10 @@ export interface AuthRouteDependencies {
 }
 
 /** The answer to a wrong password. */
-const INVALID_CREDENTIALS = "Invalid e-mail, username or password"
+const INVALID_CREDENTIALS = {
+  message: "Invalid e-mail, username or password",
+  reason: `INVALID_CREDENTIALS`,
+} as const
 
 /** The answer when a login's devices have spent their sign-in budget (`rateLimits.deviceSignIn`). */
 export const DEVICE_BUDGET_SPENT = `Too many sign-in attempts. Try again later.`
@@ -176,7 +179,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         const signedIn = await signIn.signIn(c, credentials.login, credentials.password)
         if (!signedIn) {
           await passwordFailures.fail(subject)
-          return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+          return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
         }
         await passwordFailures.refund(subject)
         return signInAnswer(c, signedIn)
@@ -198,7 +201,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
           // must not lock the others out. The route's limit per network address still holds.
           const signedIn = await signIn.signIn(c, login, password)
           if (!signedIn) {
-            return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+            return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
           }
           return signInAnswer(c, signedIn)
         }
@@ -211,7 +214,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         const signedIn = await signIn.signIn(c, login, password)
         if (!signedIn) {
           await passwordFailures.fail(subject)
-          return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+          return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
         }
         await passwordFailures.refund(subject)
         await signInDevice.remember(c, login)
