@@ -164,6 +164,12 @@ adds the new path beside each `libs/ui` entry in `.seed/skip`: with only one of 
 deletes the old file or adds the new one. After it, it removes the old entries, fixes the imports in
 its own files and moves its own screens into feature folders.
 
+The sync that brings the visitor's address behind Cloudflare changes how the API must read it. A
+product's own API code that calls `requestInfoFromContext` or `userThenIp` switches to
+`visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `apps/api/services/client-ip.ts`;
+`git grep -nE "requestInfoFromContext|userThenIp" apps/api` lists them. A product that changed
+Traefik's labels removes its `strip-cf-ip` middleware from every router too.
+
 A product's own personal-token API routes go into one list,
 `apps/api/features/token-api-resources.ts` ([Adding routes for a
 product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip

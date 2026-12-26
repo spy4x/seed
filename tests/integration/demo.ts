@@ -56,7 +56,13 @@ async function connected(
   body: (admin: postgres.Sql, sql: postgres.Sql) => Promise<void>,
 ): Promise<void> {
   const admin = connect({ max: 1 })
-  const sql = connect({ max: 10, transform: postgres.camel, database })
+  const sql = connect({
+    max: 10,
+    transform: postgres.camel,
+    database,
+    // Names the connections so a lock count sees only this test's.
+    connection: { application_name: database },
+  })
   try {
     await body(admin, sql)
   } finally {

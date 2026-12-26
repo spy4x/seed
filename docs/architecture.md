@@ -140,8 +140,7 @@ processes.
 | `GUEST_OPERATION_QUERIES_PER_MINUTE`  | 300     |
 
 - **Guests by address.** A guest account costs a click, so more guest accounts give no more
-  writes. The address is read as the guest-start limit reads it (`signUpClient`). Behind
-  Cloudflare's proxy, every guest through one Cloudflare edge shares one budget.
+  writes. The address is read as the guest-start limit reads it (`signUpClient`).
 - **The refusal.** A call past the budget gets `rate_limited` (429), "Too many requests. Wait a
   minute", and its handler does not run. A refused REST write also carries `Retry-After`. The SPA's
   offline queue keeps the write and sends it again later.

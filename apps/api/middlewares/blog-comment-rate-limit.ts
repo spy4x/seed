@@ -4,10 +4,10 @@ import {
   createRateLimitMiddleware,
   type RateLimitContext,
   serveRemoteAddr,
-  userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
 import { BLOG_COMMENT_RATE_WINDOW_MS, BLOG_COMMENTS_PER_USER } from "@domain/blog"
 import type { APIContext } from "../_types.ts"
+import { userThenVisitor } from "../services/client-ip.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
 
 export interface BlogCommentRateLimitSettings {
@@ -35,7 +35,7 @@ export function createBlogCommentRateLimit(
     (context.get?.(`auth`) as AppAuthState | null | undefined)?.user.id?.toString()
   return createRateLimitMiddleware(limiter, {
     remoteAddr: serveRemoteAddr,
-    keyResolver: userThenIp<APIContext>(userId, { trustedProxy: `x-real-ip` }),
+    keyResolver: userThenVisitor<APIContext>(userId),
     keyPrefix: `blog-comment:`,
   })
 }

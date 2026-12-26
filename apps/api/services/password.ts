@@ -9,8 +9,8 @@ import type { Context } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { AuthConflictError } from "@spy4x/server/auth"
 import { PASSWORD_METHOD, PasswordSignInError } from "@spy4x/server/auth/password"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { AuthAuditEventType, hasPasswordAddress, UserMFAStatus } from "@domain/identity"
+import { visitorRequestInfo } from "./client-ip.ts"
 import type { AppDbBase } from "./db-base.ts"
 import { dropCodeKeys, passwordKeyOf, readEmailStatus } from "@server/auth/email-verification.ts"
 import type { AppAuthState } from "./sign-in.ts"
@@ -125,7 +125,7 @@ export function createPasswordOperations(own: SignInParts): PasswordOperations {
   return {
     async changePassword(c, { user, session: current }, password, newPassword, endOthers = true) {
       const change = { userId: user.id, currentPassword: password, newPassword }
-      const request = requestInfoFromContext(c, { trustedProxy: true })
+      const request = visitorRequestInfo(c)
       // One transaction: the password and the tokens change together or not at all, so a
       // failed revoke never leaves a new password with live tokens. The provider is built over
       // the transaction's stores, as at sign-up. The connection is held for one hash and one
