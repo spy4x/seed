@@ -25,6 +25,9 @@ import { PostgresBillingRepository } from "@server/billing/postgres-billing-repo
 import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
+import { AdminJobActionOutcome, UserRole } from "@domain/identity"
+import { runJobNow } from "@server/jobs/admin-jobs.ts"
+import { operatorUser } from "./group-team.ts"
 import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { TEST_PLANS, TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
@@ -1576,11 +1579,22 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         await apply(gone.groupId, { status: SubscriptionStatus.PastDue })
         // The group is deleted after its payment failed: its owner is told nothing.
         await sql`UPDATE groups SET deleted_at = now() WHERE id = ${gone.groupId}`
-        // Eight days pass: the trial's notice, due three days before its end, is now claimable.
-        await sql`
-          UPDATE outbox_events SET available_at = available_at - make_interval(days => 8)
-          WHERE aggregate_type = ${JOB_AGGREGATE}
+        // #2635: Run now must deliver the current notices and still skip the superseded one.
+        const op = await operatorUser(sql, UserRole.OPERATOR)
+        const notices = await sql<{ id: string; aggregateVersion: string }[]>`
+          SELECT id, aggregate_version::text FROM outbox_events
+          WHERE event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.TrialEnding]}
         `
+        expect(notices).toHaveLength(4)
+        for (const { id, aggregateVersion } of notices) {
+          expect(await sql.begin((tx) => runJobNow(tx, id, op, null))).toBe(
+            AdminJobActionOutcome.Done,
+          )
+          expect(
+            await sql`SELECT 1 FROM outbox_events
+            WHERE id = ${id} AND aggregate_version = ${aggregateVersion}`,
+          ).toHaveLength(1)
+        }
         const sender = recordingSender()
         const { lines, log } = capturingLogger()
         const processor = loggingProcessor(
