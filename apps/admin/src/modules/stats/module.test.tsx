@@ -14,7 +14,7 @@ import { createToastStore } from "@spy4x/preact-signals/toast"
 import { createLeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { type User, UserRole, type WebsiteStatsResponse } from "@domain/identity"
+import { type AdminStatsResponse, type User, UserRole } from "@domain/identity"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import type { AdminContext } from "../types.ts"
 import { statsModule } from "./module.tsx"
@@ -55,7 +55,8 @@ const settle = () =>
   })
 
 /** A quiet period's answer, with `source` as the report's chart source. */
-const answer = (source: string | null): WebsiteStatsResponse => ({
+const answer = (source: string | null): AdminStatsResponse => ({
+  activation: { state: `off`, missing: [`SPA_UMAMI_WEBSITE_ID`] },
   state: `ready`,
   umamiUrl: `https://umami.example.com/websites/w1`,
   report: {

@@ -253,6 +253,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "这是一个典型 MVP 的起步价：注册、支付、API、管理后台和部署。具体报价取决于你需要的功能，并在开工前固定下来。",
   "PricingFaq.mvpLink": "MVP 开发的流程",
+  "PricingFaq.referralQuestion": "邀请好友有什么奖励吗？",
+  "PricingFaq.referralAnswer":
+    "有，适用于应用内的付费套餐：分享你的推荐链接，好友的群组付款后，双方群组都能免费获得一个月。Seed 本身仍然免费。",
   "PricingHero.eyebrow": "价格",
   "PricingHero.title": "Seed 免费。运行成本如下。",
   "PricingHero.lead":
@@ -469,6 +472,7 @@ export default {
   "FeatureBilling.fact2": "订阅数量随成员人数自动调整",
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
+  "FeatureBilling.referral": "推荐奖励：分享你的链接，好友付款后，双方群组都能免费获得一个月",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
   "FeatureBilling.code": "阅读计费指南",
   "FeaturePrivacy.nav": "隐私",
@@ -632,7 +636,7 @@ export default {
     "可选的商品目录，适合网店，在管理后台编辑：商品照片、颜色、尺码、尺码表和售罄尺码，覆盖你销售的每种语言，并为每个商品和每个分享渠道生成一个短追踪链接",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、规范链接和 Open Graph 图片",
   "FeatureWebsite.fact8":
-    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击",
+    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击，以及应用中从注册到升级的各个步骤",
   "FeatureWebsite.code": "阅读网站代码",
   "FeatureQuality.nav": "测试",
   "FeatureQuality.title": "该测的地方都测了",

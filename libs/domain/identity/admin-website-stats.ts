@@ -22,6 +22,52 @@ export const WEBSITE_STATS_SETTINGS = [
   `MPA_UMAMI_WEBSITE_ID`,
 ] as const
 
+/** The settings the app's activation steps need, in the order the screen names them. */
+export const APP_STATS_SETTINGS = [
+  `UMAMI_API_URL`,
+  `UMAMI_API_TOKEN`,
+  `SPA_UMAMI_WEBSITE_ID`,
+] as const
+
+/** The app's events from sign-up to upgrade, in order: `apps/spa/src/analytics.ts` sends them. */
+export const ACTIVATION_STEPS = [
+  `signed-up`,
+  `first-note`,
+  `invited-member`,
+  `upgraded`,
+] as const
+
+/** One of {@link ACTIVATION_STEPS}. */
+export type ActivationStep = typeof ACTIVATION_STEPS[number]
+
+/** One step's count in the period. */
+export interface ActivationStepCount {
+  step: ActivationStep
+  count: number
+  /** Per 100 sign-ups, to one decimal; `null` with no sign-ups. It can pass 100. */
+  share: number | null
+}
+
+/** The app's steps from sign-up to upgrade, the `activation` of {@link AdminStatsResponse}. */
+export type ActivationStatsResponse =
+  | {
+    /** `missing` names the settings that are not set. */
+    state: `off`
+    missing: string[]
+  }
+  | { state: `token-refused` | `unknown-website` | `unreachable` }
+  | {
+    state: `ready`
+    /** Every step of {@link ACTIVATION_STEPS}, in order. */
+    steps: ActivationStepCount[]
+    /** When Umami gave these numbers (ISO). */
+    updatedAt: string
+    /** Umami did not answer, so these are the last numbers it gave. */
+    stale: boolean
+    /** Made-up numbers: a demo with a setting missing. */
+    sample: boolean
+  }
+
 /** The period's number and the same number over the period of the same length before it. */
 export interface WebsiteStatsCount {
   current: number
@@ -123,6 +169,9 @@ export type WebsiteStatsResponse =
     /** Umami did not answer, so these are the last numbers it gave. */
     stale: boolean
   }
+
+/** The whole answer of `GET /api/admin/website-stats`: the website's half and the app's. */
+export type AdminStatsResponse = WebsiteStatsResponse & { activation: ActivationStatsResponse }
 
 /** The `days` of an address, or the default for anything else. */
 export function websiteStatsPeriod(value: string | null | undefined): WebsiteStatsPeriod {
