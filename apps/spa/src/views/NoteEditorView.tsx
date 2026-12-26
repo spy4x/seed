@@ -89,10 +89,21 @@ export function NoteEditorView(
   const t = useAppText()
   const store = notesStore
   const selected = selectionStore.groupId.value
-  const dirty = store.unsaved.value || (filesOn() && noteAttachmentsStore.unsent.value)
-  // Opening another group resets both text and files. Only this mounted editor owns the draft.
-  const opened = useRef<string | null>(null)
-  const groupId = dirty && opened.current ? opened.current : selected
+  const unsent = filesOn() && noteAttachmentsStore.unsent.value
+  const dirty = store.unsaved.value || unsent
+  // The newly created note mounts a fresh editor. Its uploads still belong to the original group.
+  const adopted = useRef(
+    unsent && noteId && noteId === noteAttachmentsStore.recordId.peek()
+      ? noteAttachmentsStore.groupId.peek()
+      : null,
+  )
+  const opened = useRef(adopted.current)
+  const groupId = (dirty || adopted.current) && opened.current ? opened.current : selected
+  useLayoutEffect(() => {
+    if (dirty || !adopted.current) return
+    if (adopted.current !== selected) navigate(NOTE_PATHS.list)
+    adopted.current = null
+  }, [dirty, selected])
   useLayoutEffect(() => {
     opened.current = groupId
     if (groupId) {
@@ -288,7 +299,12 @@ export function NoteEditorView(
               body: t.t(`NoteEditorView.created`, { title: isolate(note.title) }),
               dataE2E: "note-created",
             })
-            if (selectionStore.groupId.peek() === groupId) return navigate(NOTE_PATHS.note(note.id))
+            if (
+              selectionStore.groupId.peek() === groupId ||
+              (filesOn() && noteAttachmentsStore.unsent.peek())
+            ) {
+              return navigate(NOTE_PATHS.note(note.id))
+            }
           } else if (editing) {
             const title = editing.title.trim()
             if (!await store.save()) return

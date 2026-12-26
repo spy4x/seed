@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
-import { Router } from "wouter-preact"
+import { Route, Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { GroupRole } from "@domain/groups"
 import { UserMFAStatus, UserRole } from "@domain/identity"
@@ -198,13 +198,24 @@ async function draw(creating = false) {
   await act(() =>
     render(
       <Router hook={location.hook}>
-        <NoteEditorView noteId={creating ? null : NOTE.id} />
+        {creating
+          ? (
+            <>
+              <Route path="/notes/new">
+                <NoteEditorView key="new" />
+              </Route>
+              <Route path={EDITOR}>
+                <NoteEditorView key={NOTE.id} noteId={NOTE.id} />
+              </Route>
+            </>
+          )
+          : <NoteEditorView noteId={NOTE.id} />}
         <NewNoteLayer navigate={location.navigate} />
       </Router>,
       root!,
     )
   )
-  return { path: () => location.history.at(-1) }
+  return { path: () => location.history.at(-1), navigate: location.navigate }
 }
 
 const type = (body: string) =>
@@ -252,6 +263,12 @@ describe("a group change in another tab (spy4x/seed#2695)", () => {
   let original: typeof notesStore.open
   let opened: string[] = []
   let writes: string[] = []
+  const input = (name: string, value: string) =>
+    act(() => {
+      const field = document.querySelector<HTMLTextAreaElement>(`[data-e2e=note-${name}]`)!
+      field.value = value
+      field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    })
   afterEach(() => {
     Object.assign(notesStore, { open: original, create: realNotes.create, save: realNotes.save })
     notesStore.reset()
@@ -263,8 +280,9 @@ describe("a group change in another tab (spy4x/seed#2695)", () => {
   async function editor(creating = false) {
     original = notesStore.open
     notesStore.groupId.value = HOME
-    notesStore.open = (id) => {
+    notesStore.open = (id, noteId) => {
       opened.push(id)
+      if (id === notesStore.groupId.value) return realNotes.open(id, noteId)
       if (id !== notesStore.groupId.value) notesStore.reset()
       notesStore.groupId.value = id
       return Promise.resolve()
@@ -289,12 +307,10 @@ describe("a group change in another tab (spy4x/seed#2695)", () => {
 
   for (const creating of [true, false]) {
     const kind = creating ? "new note" : "edit"
-    const write = () =>
-      act(() => {
-        const draft = { title: "My title", body: "My text", tagIds: [] }
-        if (creating) notesStore.draft.value = draft
-        else notesStore.editing.value = { ...notesStore.editing.value!, ...draft }
-      })
+    const write = async () => {
+      await input("title", "My title")
+      await input("body", "My text")
+    }
     it(`keeps focus and saves the ${kind} in its original group before returning to notes`, async () => {
       const { path } = await editor(creating)
       await write()
@@ -364,6 +380,50 @@ describe("a group change in another tab (spy4x/seed#2695)", () => {
     expect(root!.textContent).not.toContain(changed)
     expect(opened).toEqual([HOME])
   })
+
+  for (const outcome of ["finish", "discard", "switch back"]) {
+    it(`keeps uploads on the saved note and later files separate (${outcome})`, async () => {
+      const stub = noteAttachmentsStore.open
+      noteAttachmentsStore.open = realFiles.open
+      try {
+        const { path, navigate } = await editor(true)
+        await input("title", NOTE.title)
+        const files = noteAttachmentsStore
+        const add = (name: string) =>
+          act(() => files.add([new File(["a"], name, { type: FILE.type })]))
+        await add(FILE.name)
+        await switchTo(WORK)
+        await save()
+        expect(path()).toBe(EDITOR)
+        expect(asked()).toBe(false)
+        expect(document.querySelector<HTMLTextAreaElement>("#note-title")!.value).toBe(NOTE.title)
+        expect([files.groupId.value, files.recordId.value]).toEqual([HOME, NOTE.id])
+        expect(files.rows.value.map((row) => row.name)).toEqual([FILE.name])
+        if (outcome === "switch back") {
+          await switchTo(HOME)
+          await attach("ready")
+          expect(path()).toBe(EDITOR)
+        } else if (outcome === "finish") await attach("ready")
+        else {
+          await act(() => leaveGuard.navigate(() => {}))
+          await stay()
+          expect(path()).toBe(EDITOR)
+          await act(() => leaveGuard.navigate(() => {}))
+          await leave()
+        }
+        if (outcome !== "switch back") expect(path()).toBe("/notes")
+        await act(() => navigate("/notes/new"))
+        expect(document.querySelector<HTMLTextAreaElement>("#note-title")!.value).toBe("")
+        await add("later.pdf")
+        expect(files.groupId.value).toBe(outcome === "switch back" ? HOME : WORK)
+        expect(files.recordId.value).toBe(null)
+        expect(files.rows.value.map((row) => row.name)).toEqual(["later.pdf"])
+      } finally {
+        noteAttachmentsStore.open = stub
+        await realFiles.open(HOME, null)
+      }
+    })
+  }
 
   it("keeps waiting files with their group until discarded", async () => {
     await editor()
