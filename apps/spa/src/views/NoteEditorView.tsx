@@ -288,6 +288,8 @@ export function NoteEditorView(
             groupId && store.groupId.peek() === groupId && store.editing.peek()?.id === noteId
           ) {
             void store.open(groupId, null)
+            // A second prompt can cancel sign-out and leave this page mounted.
+            void store.open(groupId, noteId)
           }
         }}
       />

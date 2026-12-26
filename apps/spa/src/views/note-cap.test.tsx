@@ -235,6 +235,7 @@ describe("leaving an existing note", () => {
     expect(notesStore.editing.value?.body).toBe("Draft")
     await leave()
     await discard()
+    expect(notesStore.editing.value?.title).toBe("Groceries")
     await notesStore.open(HOME, NOTE.id)
     expect(notesStore.editing.value?.title).toBe("Groceries")
     expect(notesStore.editing.value?.body).toBe("")
