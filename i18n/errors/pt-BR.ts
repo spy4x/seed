@@ -188,6 +188,8 @@ export default {
   "Reason.PASSWORD_LOCKED": "Muitas senhas erradas. Espere um pouco e tente de novo.",
   "Reason.PERIOD_NOT_OFFERED":
     "Este plano não é vendido nesse período de cobrança. Escolha o outro.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Você já tem um plano pessoal.",
+  "Reason.PERSONAL_PLAN_MISSING": "Você não tem um plano pessoal.",
   "Reason.PHOTO_CONTENT": "O conteúdo deste arquivo não corresponde ao tipo de imagem dele.",
   "Reason.PHOTO_NOT_FOUND": "Esta foto não existe mais.",
   "Reason.PHOTO_TOO_LARGE": "Esta foto é grande demais.",
@@ -247,7 +249,7 @@ export default {
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
   "Reason.VIDEO_ALREADY_SENT": "Um canal já enviou este vídeo, então ele não pode ser retirado.",
   "Reason.VIDEO_CHANGES_REQUESTED":
-    "Há alterações solicitadas para o vídeo desta publicação. Envie uma nova versão ou cancele a solicitação e depois aprove.",
+    "Há alterações pedidas para o vídeo deste post. Envie um novo corte ou cancele o pedido e depois aprove.",
   "Reason.VIDEO_CUT_CHANGED":
     "Chegou uma nova versão depois que você viu esta. Veja a nova e depois aprove.",
   "Reason.VIDEO_NOT_APPROVED": "Este vídeo é um rascunho, então não há aprovação para retirar.",

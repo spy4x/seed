@@ -199,6 +199,8 @@ export default {
     "Zu oft ein falsches Passwort. Warte eine Weile und versuche es dann noch einmal.",
   "Reason.PERIOD_NOT_OFFERED":
     "Diesen Tarif gibt es für diesen Abrechnungszeitraum nicht. Wähle den anderen.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Du hast schon einen persönlichen Tarif.",
+  "Reason.PERSONAL_PLAN_MISSING": "Du hast keinen persönlichen Tarif.",
   "Reason.PHOTO_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Bildformat.",
   "Reason.PHOTO_NOT_FOUND": "Dieses Foto gibt es nicht mehr.",
   "Reason.PHOTO_TOO_LARGE": "Dieses Foto ist zu groß.",
@@ -265,7 +267,7 @@ export default {
   "Reason.VIDEO_ALREADY_SENT":
     "Ein Kanal hat dieses Video schon gesendet, deshalb lässt es sich nicht zurückziehen.",
   "Reason.VIDEO_CHANGES_REQUESTED":
-    "Für das Video dieses Beitrags sind Änderungen angefordert. Lade eine neue Fassung hoch oder brich die Anforderung ab und gib es dann frei.",
+    "Für das Video dieses Beitrags sind Änderungen angefordert. Sende einen neuen Schnitt oder brich die Anfrage ab und gib das Video dann frei.",
   "Reason.VIDEO_CUT_CHANGED":
     "Seit du diese Fassung angesehen hast, ist eine neue gekommen. Sieh dir die neue an und gib sie dann frei.",
   "Reason.VIDEO_NOT_APPROVED":

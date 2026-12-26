@@ -18,3 +18,5 @@ e33c4e94a332771b51fbfcb01e154e6d20d438be:infra/envs/.env.example:generic-api-key
 # Test fixture: made-up Stripe keys the scrubber test redacts.
 f732422c5fa9205d11d7899a0c68e1df783a228b:libs/server/signals/scrub.test.ts:stripe-access-token:70
 f732422c5fa9205d11d7899a0c68e1df783a228b:libs/server/signals/scrub.test.ts:stripe-access-token:71
+# Test fixture: a made-up idempotency key, sent by two people in the personal checkout test.
+b1aea87a0ed84b36daa6920d6ebeffe894f10f9e:apps/api/features/billing/personal.test.ts:generic-api-key:264

@@ -27,13 +27,18 @@ export function toCutTime(t: number, keeps: TimeRange[]): number {
   return ms(out)
 }
 
-/** One row of the transcript: a kept sentence, or a removed passage and why it went. */
+/**
+ * One row of the transcript: a kept sentence, or a removed passage and why it went. `source` is its
+ * range in the recording, in seconds: a kept one's holds the pauses up to the next row, a removed
+ * one's is its cut's.
+ */
 export type ReviewRow =
   | {
     kept: true
     text: string
     /** Where the sentence starts in the cut, in seconds. */
     start: number
+    source: TimeRange
   }
   | {
     kept: false
@@ -42,6 +47,9 @@ export type ReviewRow =
     start: number
     reason: PostVideoCutReason | null
     note: string | null
+    source: TimeRange
+    /** The cut that took it, or `null` when the review names none. */
+    cut: Cut | null
   }
 
 type Review = NonNullable<PostVideoReviewRequest[`review`]>
@@ -59,12 +67,14 @@ const MAX_ROW_WORDS = 40
 export function reviewRows(review: Pick<Review, `words` | `keeps` | `cuts`>): ReviewRow[] {
   const words = [...review.words].sort((a, b) => wordMiddle(a) - wordMiddle(b))
   const keeps = [...review.keeps].sort((a, b) => a.start - b.start)
-  const cutAt = cutFinder(review.cuts)
+  const cutAt = cutFinder([...editCuts(review.cuts), ...review.cuts.filter(isSilence)])
   const rows: ReviewRow[] = []
   let k = 0
   /** How long the keeps before `keeps[k]` are: where it starts in the cut. */
   let before = 0
   let open: { cut: Cut | null | undefined; words: number } | null = null
+  /** The kept row read last, and the keep its last word is in. */
+  let kept: { row: ReviewRow; k: number } | null = null
   for (const word of words) {
     const middle = wordMiddle(word)
     for (; k < keeps.length && keeps[k].end <= middle; k++) before += keeps[k].end - keeps[k].start
@@ -77,23 +87,53 @@ export function reviewRows(review: Pick<Review, `words` | `keeps` | `cuts`>): Re
     ) {
       row.text += ` ${word.text}`
       open.words++
+      if (row.kept) {
+        row.source.end = ms(keeps[k].end)
+        kept = { row, k }
+      } else if (!cut) row.source.end = ms(word.end)
       continue
     }
     open = { cut, words: 1 }
-    rows.push(
-      cut === undefined
-        // The keeps before this one are summed already, so a long review is not walked per row.
-        ? { kept: true, text: word.text, start: ms(before + toCutTime(word.start, [keeps[k]])) }
-        : {
-          kept: false,
-          text: word.text,
-          start: ms(before),
-          reason: cut?.reason ?? null,
-          note: cut?.note ?? null,
-        },
-    )
+    if (cut === undefined) {
+      const source = { start: ms(keeps[k].start), end: ms(keeps[k].end) }
+      // The keep's rows share it: one ends where the next one's first word starts.
+      if (kept?.k === k) source.start = kept.row.source.end = ms(word.start)
+      // The keeps before this one are summed already, so a long review is not walked per row.
+      const start = ms(before + toCutTime(word.start, [keeps[k]]))
+      kept = { row: { kept: true, text: word.text, start, source }, k }
+      rows.push(kept.row)
+    } else {
+      const { start, end } = cut ?? word
+      rows.push({
+        kept: false,
+        text: word.text,
+        start: ms(before),
+        reason: cut?.reason ?? null,
+        note: cut?.note ?? null,
+        source: { start: ms(start), end: ms(end) },
+        cut,
+      })
+    }
   }
   return rows
+}
+
+const isSilence = (cut: Cut) => cut.reason === `silence`
+
+/**
+ * The cuts of the edit list among `cuts`, in order. A review's may overlap, and an edit list's may
+ * not: the one that ends later takes what two share.
+ */
+export function editCuts(cuts: Cut[]): Cut[] {
+  const list: Cut[] = []
+  for (const cut of cuts.filter((one) => !isSilence(one)).sort((a, b) => a.start - b.start)) {
+    const last = list.at(-1)
+    if (last && cut.end <= last.end) continue
+    if (last && cut.start <= last.start) list.pop()
+    else if (last && cut.start < last.end) last.end = cut.start
+    list.push({ ...cut })
+  }
+  return list
 }
 
 /**
@@ -101,7 +141,7 @@ export function reviewRows(review: Pick<Review, `words` | `keeps` | `cuts`>): Re
  * nearest one. `at` must never go back between calls.
  */
 function cutFinder(cuts: Cut[]): (at: number) => Cut | null {
-  const silence = (cut: Cut) => Number(cut.reason === `silence`)
+  const silence = (cut: Cut) => Number(isSilence(cut))
   const sorted = [...cuts].sort((a, b) => a.start - b.start || silence(a) - silence(b))
   /** Of the cuts begun so far, the edit-list one and the one of any reason that end last. */
   let edit: Cut | null = null

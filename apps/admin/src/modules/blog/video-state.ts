@@ -5,6 +5,7 @@ import {
   POST_VIDEO_KIND_NAMES,
   type PostVideoAsset,
   type PostVideoDetail,
+  type PostVideoEdits,
   PostVideoKind,
   PostVideoStatus,
   type PostVideoThumbnailCandidate,
@@ -37,6 +38,8 @@ export interface VideoPageState {
   assetErrors: Partial<Record<PostVideoAsset, string>>
   /** Why the withdraw dialog's last confirm was refused. */
   withdrawError: string | null
+  /** Why the last request for changes, or its cancel, was refused. */
+  changesError: string | null
 }
 
 /** A draft's form: the cut it was opened on, the values it opened with and what it holds now. */
@@ -55,10 +58,16 @@ const EMPTY: VideoPageState = {
   pending: null,
   assetErrors: {},
   withdrawError: null,
+  changesError: null,
 }
 
 /** The reasons that mean the cut on screen is not the one stored any more. */
-const STALE = new Set([`VIDEO_CUT_CHANGED`, `VIDEO_NOT_DRAFT`, `VIDEO_NOT_APPROVED`])
+const STALE = new Set([
+  `VIDEO_CUT_CHANGED`,
+  `VIDEO_NOT_DRAFT`,
+  `VIDEO_NOT_APPROVED`,
+  `VIDEO_CHANGES_REQUESTED`,
+])
 
 /** The same, for a cut's files: it was sent, is gone, or is another cut than the one chosen on. */
 const STALE_ASSET = new Set([`VIDEO_ALREADY_SENT`, `VIDEO_NOT_FOUND`, `VIDEO_CUT_CHANGED`])
@@ -93,14 +102,16 @@ function changedFields(a: AdminBlogVideoForm, b: AdminBlogVideoForm): string[] {
 }
 
 /**
- * The video page of one post: its cuts, each draft's form, and saving, approving and withdrawing
- * a cut. Every call goes through the app's `request`. A refusal that means the cut changed under
- * the page (a new cut, or someone else approved it) reads the cuts again, so the page never acts
- * on a cut it no longer shows.
+ * The video page of one post: its cuts, each draft's form, the long video's transcript edits,
+ * and saving, approving and withdrawing a cut and requesting changes to it. Every call goes through
+ * the app's `request`. A refusal that means the cut changed under the page (a new cut, or someone
+ * else approved it) reads the cuts again, so the page never acts on a cut it no longer shows.
  */
 export function createVideoState(request: AdminFetch, toasts: ToastStore) {
   const page = signal<VideoPageState>(EMPTY)
   const forms = signal<Partial<Record<PostVideoKind, OpenForm>>>({})
+  /** The long video's transcript edits not requested yet, and the draft cut they were made on. */
+  const edits = signal<{ cut: string; value: PostVideoEdits } | null>(null)
   let postFacts: PostFacts | null = null
 
   const api = () => `/api/admin/blog/posts/${page.value.postId}`
@@ -120,7 +131,8 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
 
   /**
    * Shows `videos`, keeping each form still open on the same cut and opening one on every other
-   * draft; `fresh` opens its kind's form again from the stored text.
+   * draft; `fresh` opens its kind's form again from the stored text. The transcript's edits stay on
+   * the same cut too.
    */
   const show = (videos: PostVideoDetail[], fresh?: PostVideoKind) => {
     const next: Partial<Record<PostVideoKind, OpenForm>> = {}
@@ -132,6 +144,7 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
       next[video.kind] = keep ? open : { cut: cutOf(video), initial, value: initial }
     }
     forms.value = next
+    if (edits.value && next[PostVideoKind.VIDEO]?.cut !== edits.value.cut) edits.value = null
     page.value = { ...page.value, videos }
   }
 
@@ -141,9 +154,12 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
     return result
   }
 
+  /** The page's cuts with `video` in place of its kind's. */
+  const withVideo = (video: PostVideoDetail) =>
+    (page.value.videos ?? []).map((one) => one.kind === video.kind ? video : one)
+
   /** Puts `video` in place of its kind's cut. */
-  const replace = (video: PostVideoDetail) =>
-    show((page.value.videos ?? []).map((one) => one.kind === video.kind ? video : one), video.kind)
+  const replace = (video: PostVideoDetail) => show(withVideo(video), video.kind)
 
   /** Shows a refusal: each field's message under its field, any other under the form. */
   const refuse = async (result: AdminApiResult<unknown>) => {
@@ -203,6 +219,30 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
     return open
   }
 
+  /**
+   * Sends the long video's requested changes, or cancels them, and shows the answer. What is typed
+   * in the form stays, right or not. A refusal goes to the transcript and leaves the edits.
+   */
+  const sendChanges = async (
+    action: `request` | `cancelRequest`,
+    init: RequestInit,
+  ): Promise<boolean> => {
+    page.value = { ...page.value, errors: {}, changesError: null, pending: action }
+    const result = await attempt(() =>
+      request<{ video: PostVideoDetail }>(`${api()}/videos/video/changes`, init)
+    )
+    if (!result.ok) {
+      if (STALE.has(result.error.reason ?? ``)) await readVideos()
+      page.value = { ...page.value, changesError: result.error.message, pending: null }
+      return false
+    }
+    edits.value = null
+    show(withVideo(result.data.video))
+    return done(
+      action === `request` ? `AdminBlogVideo.doneRequested` : `AdminBlogVideo.doneRequestCancelled`,
+    )
+  }
+
   const done = (key: string) => {
     page.value = { ...page.value, pending: null }
     toasts.success({ body: adminText().t(key), dataE2E: `blog-video-toast` })
@@ -253,6 +293,7 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
       if (page.value.postId !== postId) {
         page.value = { ...EMPTY, postId }
         forms.value = {}
+        edits.value = null
         postFacts = null
       }
       const path = `/api/admin/blog/posts/${postId}`
@@ -286,9 +327,35 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
       page.value = { ...page.value, errors }
     },
 
-    /** Whether a form holds something not saved, for the guard that asks before leaving. */
+    /** The transcript's edits not requested yet, or `null` for none. */
+    edits: (): PostVideoEdits | null => edits.value?.value ?? null,
+
+    /** Takes the transcript's edits; `null` when it is back at what was last saved. */
+    editTranscript(value: PostVideoEdits | null): void {
+      const cut = forms.value[PostVideoKind.VIDEO]?.cut
+      if (!cut || page.value.pending !== null) return
+      edits.value = value && { cut, value }
+      page.value = { ...page.value, changesError: null }
+    },
+
+    /** Asks for the transcript's edits in place of the cut's. Answers whether it went through. */
+    async requestChanges(): Promise<boolean> {
+      const cutVersion = videoOf(PostVideoKind.VIDEO)?.cutVersion
+      if (!edits.value || page.value.pending !== null) return false
+      const body = JSON.stringify({ cutVersion, ...edits.value.value })
+      return await sendChanges(`request`, { method: `PUT`, body })
+    },
+
+    /** Cancels the open request, edits not requested included. Answers whether it went through. */
+    async cancelRequest(): Promise<boolean> {
+      if (page.value.pending !== null) return false
+      return await sendChanges(`cancelRequest`, { method: `DELETE` })
+    },
+
+    /** Whether something is not saved, for the guard that asks before leaving. */
     unsaved(): boolean {
-      return Object.values(forms.value).some((open) => !sameForm(open.value, open.initial))
+      return edits.value !== null ||
+        Object.values(forms.value).some((open) => !sameForm(open.value, open.initial))
     },
 
     /** Saves `kind`'s draft text. Answers whether it went through. */

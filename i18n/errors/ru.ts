@@ -201,6 +201,8 @@ export default {
   "Reason.PASSWORD_INVALID": "Неверный пароль. Попробуйте ещё раз.",
   "Reason.PASSWORD_LOCKED": "Слишком много неверных паролей. Подождите и попробуйте позже.",
   "Reason.PERIOD_NOT_OFFERED": "Этот тариф нельзя оплатить за такой период. Выберите другой.",
+  "Reason.PERSONAL_PLAN_EXISTS": "У вас уже есть личный тариф.",
+  "Reason.PERSONAL_PLAN_MISSING": "У вас нет личного тарифа.",
   "Reason.PHOTO_CONTENT": "Содержимое файла не совпадает с форматом изображения.",
   "Reason.PHOTO_NOT_FOUND": "Этой фотографии больше нет.",
   "Reason.PHOTO_TOO_LARGE": "Фотография слишком большая.",
