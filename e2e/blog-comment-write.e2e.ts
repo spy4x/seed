@@ -11,7 +11,8 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
  * comment" link, they sign in, land on that same page, write, and read that it waits. An operator
  * approves it in the admin app, and only then does a reader see it. The tests that open the website
  * need `E2E_SITE=1`. CI runs them with `deno task e2e:switched`: nightly (`e2e-switched.yml`), and
- * in `e2e-smoke` of a pull request that changes this file.
+ * in `e2e-smoke` of a pull request that changes this file. This file also checks that the titles
+ * under a post's "Read next" take at most two lines on a wide screen.
  */
 
 const appBase = "http://app.localhost"
@@ -24,6 +25,39 @@ const COMMENT = `Thank you, <b>this</b> helped.`
 
 /** Opens the comment page of `slug` the reader's way; the app then asks them to sign in. */
 type Arrive = (reader: Page, slug: string) => Promise<void>
+
+/**
+ * Signs up an operator and signs them in to the admin app, in pages from `open`. `signUp` makes
+ * another account through `accounts`, and leaves it signed out.
+ */
+async function signedInOperator(open: (baseURL: string) => Promise<Page>) {
+  const accounts = await open(appBase)
+  const signUp = async (who: string) => {
+    const email = `e2e-write-comment-${who}-${uuidV7().slice(-8)}@example.com`
+    const response = await signUpWithCode(
+      accounts.request,
+      `${appBase}/api/auth/password/sign-up`,
+      { headers, data: { email, password } },
+    )
+    expect(response.ok(), await response.text()).toBe(true)
+    expect((await accounts.request.post(`${appBase}/api/auth/sign-out`, { headers })).ok())
+      .toBe(true)
+    return email
+  }
+  const operator = await signUp(`operator`)
+  const promoted = await accounts.request.post(`${appBase}/api/test/set-role`, {
+    data: { login: operator, role: OPERATOR },
+  })
+  expect(promoted.ok(), await promoted.text()).toBe(true)
+
+  const ops = await open(adminBase)
+  await ops.goto(`${adminBase}/sign-in`)
+  await ops.locator("[data-e2e=auth-form-login]").fill(operator)
+  await ops.locator("[data-e2e=auth-form-password]").fill(password)
+  await ops.locator("[data-e2e=auth-form-submit]").click()
+  await expect(ops).toHaveURL(`${adminBase}/`)
+  return { accounts, ops, signUp }
+}
 
 /** The journey up to the approval. `published` then looks for the comment as a reader. */
 async function commentIsApproved(
@@ -38,32 +72,8 @@ async function commentIsApproved(
     return await context.newPage()
   }
   try {
-    const accounts = await open(appBase)
-    const signUp = async (who: string) => {
-      const email = `e2e-write-comment-${who}-${uuidV7().slice(-8)}@example.com`
-      const response = await signUpWithCode(
-        accounts.request,
-        `${appBase}/api/auth/password/sign-up`,
-        { headers, data: { email, password } },
-      )
-      expect(response.ok(), await response.text()).toBe(true)
-      expect((await accounts.request.post(`${appBase}/api/auth/sign-out`, { headers })).ok())
-        .toBe(true)
-      return email
-    }
+    const { accounts, ops, signUp } = await signedInOperator(open)
     const author = await signUp(`reader`)
-    const operator = await signUp(`operator`)
-    const promoted = await accounts.request.post(`${appBase}/api/test/set-role`, {
-      data: { login: operator, role: OPERATOR },
-    })
-    expect(promoted.ok(), await promoted.text()).toBe(true)
-
-    const ops = await open(adminBase)
-    await ops.goto(`${adminBase}/sign-in`)
-    await ops.locator("[data-e2e=auth-form-login]").fill(operator)
-    await ops.locator("[data-e2e=auth-form-password]").fill(password)
-    await ops.locator("[data-e2e=auth-form-submit]").click()
-    await expect(ops).toHaveURL(`${adminBase}/`)
     const title = `A post to answer ${uuidV7().slice(-6)}`
     const slug = await liveWithWaitingComments(ops, accounts.request, appBase, { title }, [])
 
@@ -137,5 +147,49 @@ test.describe("from the website", () => {
         await expect(reader.locator("[data-e2e=blog-comment]")).toContainText(COMMENT)
       },
     )
+  })
+
+  test(`a long title under a post's "Read next" takes at most two lines on a wide screen`, async ({ browser }) => {
+    const longTitle = `Backups for a self-hosted SaaS, and how to prove the restore works`
+    const contexts: BrowserContext[] = []
+    const open = async (baseURL: string) => {
+      const context = await browser.newContext({
+        baseURL,
+        locale: `en-US`,
+        viewport: { width: 1440, height: 900 },
+      })
+      contexts.push(context)
+      return await context.newPage()
+    }
+    try {
+      const { accounts, ops } = await signedInOperator(open)
+      const publish = (post: Parameters<typeof liveWithWaitingComments>[3]) =>
+        liveWithWaitingComments(ops, accounts.request, appBase, post, [])
+      const slug = await publish({ title: `A post to read on from ${uuidV7().slice(-6)}` })
+      // Published last, as "Read next" lists the newest posts first, and with a cover: a picture
+      // beside the text is what narrows a title. `.invalid` never resolves, so nothing is fetched.
+      await publish({
+        title: longTitle,
+        coverUrl: `https://images.invalid/cover.png`,
+        coverAlt: `A backup drive`,
+      })
+
+      const reader = await open(siteBase)
+      await reader.goto(`${siteBase}/blog/${slug}`)
+      const headings = reader.locator("[data-e2e=blog-read-next] h3")
+      await expect(headings.filter({ hasText: longTitle }).first()).toBeVisible()
+      await reader.evaluate(() => document.fonts.ready)
+      const titles = await headings.evaluateAll((elements) =>
+        elements.map((element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+          return { title: element.textContent, lines: tops.size }
+        })
+      )
+      expect(titles.filter(({ lines }) => lines > 2)).toEqual([])
+    } finally {
+      await Promise.all(contexts.map((context) => context.close()))
+    }
   })
 })
