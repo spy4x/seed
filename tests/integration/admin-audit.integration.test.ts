@@ -431,6 +431,7 @@ Deno.test("audit log: lists the operators for the filter, and records an export"
 })
 
 const FILE_ACCESS_ONCE = "2026_12_16_0004_audit_file_access_once.sql"
+const FILE_ACCESS_BY_ID = "2027_02_06_0003_audit_file_access_by_id.sql"
 
 Deno.test("the file-read index builds over older repeated rows, twice, and refuses a repeat", async () => {
   await withMigrations(async (sql) => {
@@ -453,22 +454,32 @@ Deno.test("the file-read index builds over older repeated rows, twice, and refus
     await applyMigrations(sql, [FILE_ACCESS_ONCE])
     await applyMigrations(sql, [FILE_ACCESS_ONCE])
 
-    const insert = (kind: string, requestId: string) =>
+    const insert = (kind: string, requestId: string, fileId?: string) =>
       sql`
         INSERT INTO audit_events (
           event_kind, actor_user_id, group_id, request_id, entity_type, entity_id, details
         ) VALUES (
-          ${kind}, ${op}, ${group}, ${requestId}, 'note', ${note}, ${sql.json({ name: "a.png" })}
+          ${kind}, ${op}, ${group}, ${requestId}, 'note', ${note}, ${
+        sql.json({ name: "a.png", fileId })
+      }
         )
       `
     await insert("operator.file_downloaded", "req-1")
     await expect(insert("operator.file_downloaded", "req-1")).rejects.toThrow(/unique/)
-    await insert("note.attachment.removed", "req-1")
-    await insert("note.attachment.removed", "req-1")
+    await applyMigrations(sql, [FILE_ACCESS_BY_ID])
+    const file = uuidV7()
+    await insert("operator.file_downloaded", "req-1", file)
+    await insert("operator.file_downloaded", "req-1", uuidV7())
+    await applyMigrations(sql, [FILE_ACCESS_BY_ID])
+    await expect(insert("operator.file_downloaded", "req-1", file)).rejects.toThrow(/unique/)
+    await insert("note.attachment.removed", "req-1", file)
+    await insert("note.attachment.removed", "req-1", file)
     const kinds = await sql<
       { eventKind: string }[]
     >`SELECT event_kind FROM audit_events ORDER BY id`
     expect(kinds.map((k) => k.eventKind)).toEqual([
+      "operator.file_downloaded",
+      "operator.file_downloaded",
       "operator.file_downloaded",
       "operator.file_downloaded",
       "operator.file_downloaded",
