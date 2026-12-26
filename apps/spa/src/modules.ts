@@ -459,7 +459,7 @@ export function currentLayer(): OfflineLayer | null {
 /** Brings the device copy of a group up to date; does nothing when no layer runs. */
 export async function pullCopy(groupId: string): Promise<void> {
   const layer = offlineLayer()
-  if (layer) await pullOrKeep(layer, groupId)
+  if (layer) await pullOrKeep(layer, groupId, false)
 }
 
 /**

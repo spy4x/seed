@@ -17,6 +17,7 @@ import {
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import { apiAsUser } from "./realtime-call.ts"
 import { READ_KEYS } from "./read-keys.ts"
+import { sessionState } from "./session.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import {
   advanceGroupCursor,
@@ -240,42 +241,54 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   let inFlight: Promise<void> | null = null
   let queued: Promise<void> | null = null
 
-  async function readAll(via: ReadChannel): Promise<void> {
+  let generation = 0
+
+  async function readAll(via: ReadChannel, session: number): Promise<void> {
+    const userId = sessionState.peek().user?.id
     const all: GroupItem[] = []
     let cursor: string | null = null
     for (let page = 0; page < MAX_PAGES; page++) {
       const result = await dependencies.fetchPage(cursor, via)
+      if (session !== generation || sessionState.peek().user?.id !== userId) return
       all.push(...result.groups)
       cursor = result.nextCursor
       if (cursor === null) break
     }
+    // Reconnect needs a cursor even for a group just joined. Zero consumes no hints.
+    for (const { id } of all) dependencies.advance(id, 0)
     groups.value = all
     // The restore list is a second read of the same moment. Without a network it keeps what it
     // had: the groups above are what the page cannot do without.
-    deleted.value = await dependencies.fetchDeleted(via).then(
+    const restored = await dependencies.fetchDeleted(via).then(
       (result) => result.groups,
       () => deleted.value,
     )
+    if (session === generation) deleted.value = restored
   }
 
   /** Shows what the device holds while the first read runs, unless the read answered first. */
-  async function showLocal(): Promise<void> {
+  async function showLocal(session: number): Promise<void> {
     const local = await dependencies.readLocal?.().catch(() => undefined)
-    if (local && inFlight && groups.value.length === 0) groups.value = local
+    if (session === generation && local && inFlight && groups.value.length === 0) {
+      groups.value = local
+    }
   }
 
   function start(via: ReadChannel): Promise<void> {
     loading.value = true
-    if (groups.value.length === 0) void showLocal()
-    inFlight = readAll(via).then(
+    const session = generation
+    if (groups.value.length === 0) void showLocal(session)
+    inFlight = readAll(via, session).then(
       () => {
-        loadError.value = null
+        if (session === generation) loadError.value = null
       },
       (cause) => {
+        if (session !== generation) return
         loadError.value = describeMessage(cause, { key: `Groups.loadFailed` })
         throw cause
       },
     ).finally(() => {
+      if (session !== generation) return
       inFlight = null
       loading.value = false
     })
@@ -289,7 +302,9 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
    */
   function refresh(via: ReadChannel = "rest"): Promise<void> {
     if (!inFlight) return start(via)
+    const session = generation
     queued ??= inFlight.catch(() => {}).then(() => {
+      if (session !== generation) return
       queued = null
       return start(via)
     })
@@ -559,6 +574,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   }
 
   function reset(): void {
+    generation++
     moved.value = null
     groups.value = []
     deleted.value = []

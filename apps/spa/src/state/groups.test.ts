@@ -1,4 +1,6 @@
 import { effect } from "@preact/signals"
+import type { User } from "@domain/identity"
+import { sessionState } from "./session.ts"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
@@ -128,6 +130,39 @@ describe("groups store", () => {
 
     expect(store.groups.value.map((group) => group.id)).toEqual(["a", "b"])
     expect(reads).toEqual([{ cursor: null, via: "rest" }, { cursor: "c1", via: "rest" }])
+    expect(advanced).toEqual([["a", 0], ["b", 0]])
+  })
+
+  it("registers a group joined from an invitation for reconnect without consuming its hint", async () => {
+    const { store, advanced } = harness({ pages: [{ groups: [item("b", "7")], nextCursor: null }] })
+    await store.refreshFromUser()
+    expect(advanced).toEqual([["b", 0]])
+  })
+
+  it("does not register the previous account's groups on a new socket", async () => {
+    const before = sessionState.value
+    try {
+      sessionState.value = { ...before, user: { id: 7 } as User }
+      const page = deferred<GroupPage>()
+      const { store, advanced } = harness({ read: () => page.promise })
+      const pending = store.refresh()
+      sessionState.value = { ...before, user: { id: 8 } as User }
+      page.resolve({ groups: [item("b", "7")], nextCursor: null })
+      await pending
+      expect(advanced).toEqual([])
+    } finally {
+      sessionState.value = before
+    }
+  })
+
+  it("ignores a list that arrives after sign-out", async () => {
+    const page = deferred<GroupPage>()
+    const { store, advanced } = harness({ read: () => page.promise })
+    const pending = store.refresh()
+    store.reset()
+    page.resolve({ groups: [item("b", "7")], nextCursor: null })
+    await pending
+    expect(store.groups.value).toEqual([])
     expect(advanced).toEqual([])
   })
 

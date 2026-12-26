@@ -143,11 +143,7 @@ export function createPull(
     const listed = groups.groups.value
     const ids = new Set(listed.map((g) => g.id))
     const due = gap ? listed.filter(({ id }) => gap.groupId === id) : listed
-    // Register cold groups for reconnect even if the first read fails. Zero never moves a
-    // known cursor or suppresses a change.
-    if (!gap) {
-      for (const { id } of due) dependencies.advance(id, 0)
-    }
+
     const views = [notes, tags, members, imports].map((store) => ({
       store,
       id: store?.groupId.value,

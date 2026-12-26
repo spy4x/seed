@@ -174,7 +174,7 @@ describe("the device copies of the groups that are not open", () => {
       })
 
       await pull()
-      expect(advanced).toEqual([["home", 0], ["team", 0], ["work", 0], ["home", 7]])
+      expect(advanced).toEqual([["home", 7]])
       await finish()
       await finish()
 

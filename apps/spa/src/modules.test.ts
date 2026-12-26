@@ -641,6 +641,8 @@ describe("the start-up reads of a page whose socket module is on", () => {
     socket.accept()
     return {
       ready: acknowledge(socket),
+      groups,
+      requests,
       pull,
       async send(ids: string[], hint = 7, reject = false) {
         requests.length = 0
@@ -654,6 +656,25 @@ describe("the start-up reads of a page whose socket module is on", () => {
       },
     }
   }
+
+  it("pulls B on reconnect after joining it between full reads", async () => {
+    ;(globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__ = {
+      baseMs: 1,
+      maxMs: 1,
+    }
+    try {
+      const hints = groupHints()
+      await hints.ready
+      await hints.groups.refreshFromUser()
+      FakeWebSocket.opened[0].drop()
+      await until(() => FakeWebSocket.opened.length === 2)
+      FakeWebSocket.opened[1].accept()
+      await until(() => hints.requests.includes("notes"))
+      expect(hints.requests).toEqual(["groups", "groups", "groups", "notes"])
+    } finally {
+      delete (globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__
+    }
+  })
 
   it("reads open B after A and B change together (#2647)", async () => {
     const hints = groupHints()
