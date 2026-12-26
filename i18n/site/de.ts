@@ -283,6 +283,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "Das ist der Einstiegspreis für ein typisches MVP: Registrierung, Zahlungen, eine API, ein Adminbereich und der Livegang. Dein Angebot hängt von deinen Funktionen ab und steht fest, bevor die Arbeit beginnt.",
   "PricingFaq.mvpLink": "So läuft ein MVP-Projekt ab",
+  "PricingFaq.referralQuestion": "Bekomme ich etwas, wenn ich Freunde einlade?",
+  "PricingFaq.referralAnswer":
+    "Ja, mit einem bezahlten Tarif in der App: Teile deinen Empfehlungslink, und beide Gruppen bekommen einen Monat gratis, sobald die Gruppe der eingeladenen Person bezahlt. Seed selbst bleibt kostenlos.",
   "PricingHero.eyebrow": "Preise",
   "PricingHero.title": "Seed ist kostenlos. Das kostet der Betrieb.",
   "PricingHero.lead":
@@ -520,6 +523,8 @@ export default {
   "FeatureBilling.fact3":
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
+  "FeatureBilling.referral":
+    "Eine Empfehlungsprämie: Teile deinen Link, und beide Gruppen bekommen einen Monat gratis, sobald die eingeladene Person bezahlt",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
   "FeatureBilling.code": "Abrechnungsanleitung lesen",
   "FeaturePrivacy.nav": "Datenschutz",
