@@ -47,7 +47,10 @@ const ITEM: CatalogItem = {
 
 /** A state over a fake API that answers each `METHOD path` from `answers`, recording every call. */
 function build(
-  answers: Record<string, () => AdminApiResult<unknown> | Promise<AdminApiResult<unknown>>> = {},
+  answers: Record<
+    string,
+    (body: string) => AdminApiResult<unknown> | Promise<AdminApiResult<unknown>>
+  > = {},
   copied: string[] | null = [],
   newId = () => NEW,
 ) {
@@ -66,7 +69,7 @@ function build(
           : key === `GET /api/admin/catalog/items/${ID}`
           ? ok({ item: ITEM })
           : ok({ item: { ...ITEM, version: 3 } }))
-    return Promise.resolve(answer())
+    return Promise.resolve(answer(body ?? ``))
   }) as AdminFetch
   const toasts = createToastStore()
   // `null` stands for a clipboard that refuses.
@@ -74,6 +77,103 @@ function build(
   const state = createCatalogState(request, toasts, newId, copy)
   return { state, calls, toasts }
 }
+
+// https://github.com/spy4x/seed/issues/2732
+it(`retries a lost item create with the same id and gives the next draft a fresh id`, async () => {
+  const ids = [NEW, ID]
+  const sent: string[] = []
+  const { state } = build(
+    {
+      [`POST /api/admin/catalog/items`]: (body) => {
+        sent.push(body)
+        return sent.length === 1
+          ? fail(0, `Network error`)
+          : ok({ item: { ...ITEM, id: JSON.parse(body).id, version: 1 } })
+      },
+    },
+    [],
+    () => ids.shift()!,
+  )
+  await state.openItem(null)
+  const draft = { ...state.itemEditor.value.value, slug: `ao`, price: 1, name: { vi: `Áo` } }
+  state.editItem(draft)
+  expect(await state.saveItem()).toBeNull()
+  expect(await state.saveItem()).toBe(NEW)
+  expect(sent[1]).toBe(sent[0])
+
+  await state.openItem(null)
+  state.editItem({ ...draft, slug: `quan` })
+  await state.saveItem()
+  expect(JSON.parse(sent[2]).id).toBe(ID)
+})
+
+it(`retries a lost category create with the same id and gives the next draft a fresh id`, async () => {
+  const ids = [NEW, ID]
+  const sent: string[] = []
+  const { state } = build(
+    {
+      [`POST /api/admin/catalog/categories`]: (body) => {
+        sent.push(body)
+        return sent.length === 1 ? fail(0, `Network error`) : ok({})
+      },
+    },
+    [],
+    () => ids.shift()!,
+  )
+  await state.load()
+  state.openCategory(null)
+  const draft = { name: { vi: `Áo` }, slug: `ao`, slugEdited: true }
+  state.editCategory(draft)
+  expect(await state.saveCategory()).toBe(false)
+  expect(await state.saveCategory()).toBe(true)
+  expect(JSON.parse(sent[0]).id).toBe(NEW)
+  expect(sent[1]).toBe(sent[0])
+
+  state.openCategory(null)
+  state.editCategory({ ...draft, slug: `quan` })
+  await state.saveCategory()
+  expect(JSON.parse(sent[2]).id).toBe(ID)
+})
+
+for (const result of [ok({}), fail(422, `Address taken`)]) {
+  it(`leaves a new category draft alone when the previous save answers ${result.status}`, async () => {
+    const late = Promise.withResolvers<AdminApiResult<unknown>>()
+    const { state } = build({ [`POST /api/admin/catalog/categories`]: () => late.promise })
+    await state.load()
+    state.openCategory(null)
+    state.editCategory({ name: { vi: `Áo` }, slug: `ao`, slugEdited: true })
+    const saving = state.saveCategory()
+    state.openCategory(null)
+    state.editCategory({ name: { vi: `Quần` }, slug: `quan`, slugEdited: true })
+    late.resolve(result)
+    expect(await saving).toBe(false)
+    expect(state.categoryEditor.value.value.slug).toBe(`quan`)
+    expect(state.categoryEditor.value.errors).toEqual({})
+  })
+}
+
+it(`updates an existing category at its own address with its saved version`, async () => {
+  const category = {
+    id: ID,
+    name: { vi: `Áo` },
+    slug: `ao`,
+    position: 0,
+    itemCount: 0,
+    createdAt: NOW,
+    updatedAt: NOW,
+    version: 2,
+  }
+  const { state, calls } = build({
+    [`GET /api/admin/catalog`]: () => ok({ ...CATALOG, categories: [category] }),
+  })
+  await state.load()
+  state.openCategory(ID)
+  state.editCategory({ ...state.categoryEditor.value.value, slug: `ao-moi` })
+  expect(await state.saveCategory()).toBe(true)
+  expect(calls).toContain(
+    `POST /api/admin/catalog/categories/${ID} {"name":{"vi":"Áo"},"slug":"ao-moi","version":2}`,
+  )
+})
 
 it(`refuses an item without a name in the default language before it asks the API`, async () => {
   const { state, calls } = build()
@@ -180,6 +280,141 @@ it(`shows the API's refusal on the field it names`, async () => {
   expect(await state.saveItem()).toBeNull()
   expect(state.itemEditor.value.errors).toEqual({ slug: `This address is taken.` })
 })
+
+const ITEM_PATH = `/api/admin/catalog/items/${ID}`
+const PUBLISHED: CatalogItem = { ...ITEM, status: `published`, publishedAt: NOW, categoryId: NEW }
+const HIDDEN = { ...PUBLISHED, status: `hidden`, version: 3 }
+
+it(`keeps the draft's version through a photo refresh so a conflicting save is refused`, async () => {
+  const photos: CatalogItem[`photos`] = [{ id: NEW, colourId: null, alt: {}, state: `ready` }]
+  let item = ITEM
+  const { state, calls } = build({
+    [`GET ${ITEM_PATH}`]: () => ok({ item }),
+    [`POST ${ITEM_PATH}`]: (body) =>
+      JSON.parse(body).version === item.version ? ok({ item }) : fail(409, `Changed elsewhere`),
+  })
+  await state.openItem(ID)
+  item = { ...ITEM, price: 500_000, version: 3, photos }
+  const reading = state.readItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 300_000 })
+  await reading
+  expect(state.itemEditor.value.item?.photos).toEqual(photos)
+  expect(await state.saveItem()).toBeNull()
+  expect(calls.at(-1)).toContain(`"price":300000`)
+  expect(calls.at(-1)).toContain(`"version":2`)
+  expect(state.itemEditor.value.item?.price).toBe(250_000)
+  expect(state.itemEditor.value.value.price).toBe(300_000)
+  expect(state.itemEditor.value.errors.form).toBe(`Changed elsewhere`)
+  expect(state.itemUnsaved()).toBe(true)
+})
+
+it(`keeps edits through a refresh while a save is awaiting refusal`, async () => {
+  const save = Promise.withResolvers<AdminApiResult<unknown>>()
+  let item = ITEM
+  const { state } = build({
+    [`GET ${ITEM_PATH}`]: () => ok({ item }),
+    [`POST ${ITEM_PATH}`]: () => save.promise,
+  })
+  await state.openItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 300_000 })
+  const saving = state.saveItem()
+  item = { ...ITEM, price: 500_000, version: 3 }
+  await state.readItem(ID)
+  save.resolve(fail(409, `Changed elsewhere`))
+  expect(await saving).toBeNull()
+  expect(state.itemEditor.value.value.price).toBe(300_000)
+  expect(state.itemEditor.value.item?.version).toBe(2)
+})
+
+it(`refreshes clean fields and hides at the refreshed version`, async () => {
+  let item = PUBLISHED
+  const { state, calls } = build({
+    [`GET ${ITEM_PATH}`]: () => ok({ item }),
+    [`POST ${ITEM_PATH}/status`]: () => ok({ item: { ...item, status: `hidden`, version: 4 } }),
+  })
+  await state.openItem(ID)
+  item = { ...PUBLISHED, version: 3, price: 500_000 }
+  await state.readItem(ID)
+  expect(state.itemEditor.value.value.price).toBe(500_000)
+  expect(await state.hide()).toBe(true)
+  expect(calls).toContain(`POST ${ITEM_PATH}/status {"version":3,"status":"hidden"}`)
+  expect(state.itemEditor.value.item?.version).toBe(4)
+  expect(state.itemUnsaved()).toBe(false)
+})
+
+it(`keeps a draft on a failed refresh and ignores a late read for another item`, async () => {
+  let result: AdminApiResult<unknown> = ok({ item: ITEM })
+  const { state } = build({ [`GET ${ITEM_PATH}`]: () => result })
+  await state.openItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 300_000 })
+  result = fail(503, `Unavailable`)
+  await state.readItem(ID)
+  expect(state.itemEditor.value.errors.form).toBe(`Unavailable`)
+  expect(state.itemEditor.value.value.price).toBe(300_000)
+  expect(state.itemEditor.value.item?.version).toBe(2)
+  result = ok({ item: ITEM })
+  const reading = state.readItem(ID)
+  await state.openItem(null)
+  await reading
+  expect(state.itemEditor.value.item).toBeNull()
+})
+
+it(`hides without sending the draft and saves it later at the hidden version`, async () => {
+  const { state, calls } = build({
+    [`GET ${ITEM_PATH}`]: () => ok({ item: PUBLISHED }),
+    [`POST ${ITEM_PATH}/status`]: () => ok({ item: HIDDEN }),
+  })
+  await state.openItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 400_000 })
+  expect(await state.hide()).toBe(true)
+  expect(calls.filter((call) => call.startsWith(`POST`))).toEqual([
+    `POST ${ITEM_PATH}/status {"version":2,"status":"hidden"}`,
+  ])
+  expect(state.itemEditor.value.item?.status).toBe(`hidden`)
+  expect(state.itemEditor.value.value.price).toBe(400_000)
+  expect(state.itemUnsaved()).toBe(true)
+  expect(await state.saveItem()).toBe(ID)
+  const write = calls.find((call) => call.startsWith(`POST ${ITEM_PATH} `))
+  expect(write).toContain(`"version":3`)
+  expect(write).toContain(`"price":400000`)
+})
+
+it(`refuses a second hide and keeps the draft when the first is refused`, async () => {
+  const { state, calls } = build({
+    [`GET ${ITEM_PATH}`]: () => ok({ item: PUBLISHED }),
+    [`POST ${ITEM_PATH}/status`]: () => fail(409, `Changed`),
+  })
+  await state.openItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 400_000 })
+  calls.length = 0
+  expect(await Promise.all([state.hide(), state.hide()])).toEqual([false, false])
+  expect(calls).toHaveLength(1)
+  expect(state.itemEditor.value.errors.form).toBe(`Changed`)
+  expect(state.itemEditor.value.item?.version).toBe(2)
+  expect(state.itemEditor.value.value.price).toBe(400_000)
+  expect(state.itemUnsaved()).toBe(true)
+})
+
+for (const result of [ok({ item: HIDDEN }), fail(409, `Changed`)]) {
+  it(`leaves a reopened draft alone when hide returns ${result.status}`, async () => {
+    const hide = Promise.withResolvers<AdminApiResult<unknown>>()
+    const { state, calls } = build({
+      [`GET ${ITEM_PATH}`]: () => ok({ item: PUBLISHED }),
+      [`POST ${ITEM_PATH}/status`]: () => hide.promise,
+    })
+    await state.openItem(ID)
+    const hiding = state.hide()
+    await state.openItem(ID)
+    state.editItem({ ...state.itemEditor.value.value, price: 400_000 })
+    calls.length = 0
+    hide.resolve(result)
+    await hiding
+    expect(state.itemEditor.value.item?.version).toBe(2)
+    expect(state.itemEditor.value.value.price).toBe(400_000)
+    expect(state.itemEditor.value.errors).toEqual({})
+    expect(calls).toEqual(result.ok ? [`GET /api/admin/catalog`] : [])
+  })
+}
 
 it(`saves unsaved changes before it publishes`, async () => {
   const { state, calls } = build()

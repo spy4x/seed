@@ -194,6 +194,14 @@ export default {
     "Die Liste hat sich seit dem Laden der Seite geändert. Lade sie neu und versuche es noch einmal.",
   "Reason.PARTS_MISSING":
     "Einige Teile dieses Uploads fehlen. Sende sie und versuche es noch einmal.",
+  "Reason.INVALID_CREDENTIALS": "E-Mail-Adresse, Benutzername oder Passwort ist falsch.",
+  "Reason.CODE_INCORRECT": "Der Code ist falsch. Versuche es noch einmal.",
+  "Reason.EMAIL_TAKEN":
+    "Ein anderes Konto verwendet diese E-Mail-Adresse. Versuche es mit einer anderen.",
+  "Reason.METHOD_IS_LAST": "Füge eine weitere Anmeldemethode hinzu, bevor du diese entfernst.",
+  "Reason.PASSWORD_ALREADY_SET": "Du hast bereits ein Passwort. Ändere es stattdessen.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "Die E-Mail-Adresse dieses Kontos wurde nie bestätigt. Setze das Passwort zurück, um dich anzumelden.",
   "Reason.PASSWORD_INVALID": "Falsches Passwort. Versuche es noch einmal.",
   "Reason.PASSWORD_LOCKED":
     "Zu oft ein falsches Passwort. Warte eine Weile und versuche es dann noch einmal.",

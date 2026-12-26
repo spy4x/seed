@@ -33,8 +33,9 @@ describe("auth routes count wrong one-time codes per user", () => {
 
     it(`records a wrong ${route.path}`, async () => {
       const { app, calls, failureCalls } = buildApp(undefined, { succeed: false })
-      await send(app, route, sameOriginHeaders)
+      const response = await send(app, route, sameOriginHeaders)
 
+      expect((await apiError(response)).reason).toBe(`CODE_INCORRECT`)
       expect(failureCalls).toEqual(["begin", "fail"])
       expect(calls).toEqual([route.operation])
     })
@@ -64,7 +65,10 @@ describe("auth routes ask for proof before turning two-factor off", () => {
     const response = await send(app, disconnect({ password: "wrong-horse" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual(["checkPassword"])
   })
 
@@ -92,7 +96,10 @@ describe("auth routes ask for proof before turning two-factor off", () => {
     const response = await send(app, disconnect({ otp: "123456" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Code is incorrect")
+    expect(await apiError(response)).toMatchObject({
+      message: "Code is incorrect",
+      reason: `CODE_INCORRECT`,
+    })
     expect(calls).toEqual(["verifyTotpCode"])
     expect(failureCalls).toEqual(["begin", "fail"])
   })
@@ -127,7 +134,10 @@ describe("auth routes ask for proof before turning two-factor on (#406)", () => 
     const response = await send(app, start({}), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual([])
   })
 
@@ -136,7 +146,10 @@ describe("auth routes ask for proof before turning two-factor on (#406)", () => 
     const response = await send(app, start({ password: "wrong-horse" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual(["checkPassword"])
   })
 

@@ -105,8 +105,10 @@ and the worker drops subscriber jobs.
   too**: `honeypotSchema` (`@domain/identity`) in its route's schema, and `honeypotField()`
   (`@spy4x/preact-ui/honeypot`) in its form, read with `libs/ui/shell/honeypot.tsx` in the SPA.
 - **Form tickets.** The newsletter forms also post a `ticket`: the MPA asks
-  `GET /api/subscribers/ticket` for one on each page view, and the SPA when its form opens. The
-  ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
+  `GET /api/subscribers/ticket` for one on each HTML page view while subscriptions are on.
+  The SPA asks when its form opens. If the MPA gets no ticket within 300 ms, it hides signup
+  and pauses ticket requests for five seconds. The MPA never caches or reuses a ticket response.
+  The ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
   only for a ticket at least two seconds old, so a script that posts without opening the form
   gets a 202 and no mail.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
@@ -115,7 +117,10 @@ and the worker drops subscriber jobs.
 blocks }`. Each block is a `heading`, a `paragraph`, a `list`, a `button` or an `image`
 (`{ src, alt, href }`: a picture linked to `href`; `src` is an `https:` or `http:` address in plain
 ASCII, or the send stops with an error). Rerunning the same
-`id` mails only who has not got it. In development the mail lands in `dev_mail`, without the
+`id` mails only who has not got it. Apply the `subscriber_send_recipients` migration before
+starting the upgraded worker or API. The send log reads marks from that table and from
+`subscriber_sends.recipients` for issues already in progress.
+In development the mail lands in `dev_mail`, without the
 `List-Unsubscribe` header.
 
 ## Operation budget

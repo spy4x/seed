@@ -114,6 +114,8 @@ export default {
     "Todo e-mail tem um link que cancela a inscrição com um clique.",
   "NewsletterPage.promisePrivate": "Seu e-mail serve só para esta newsletter e mais nada.",
   "NewsletterOff.title": "A newsletter de {site}",
+  "NewsletterOff.signupUnavailable":
+    "A inscrição está temporariamente indisponível. Tente novamente em um minuto.",
   "NewsletterOff.noticeTitle": "A newsletter está pausada",
   "NewsletterOff.notice":
     "No momento, este site não está aceitando inscrições nem enviando a newsletter. Os links de confirmação e de cancelamento voltam a funcionar quando ela for reativada.",

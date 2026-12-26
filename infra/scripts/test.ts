@@ -37,10 +37,7 @@ export interface TestGroup {
   serial?: boolean
 }
 
-/**
- * Tests that count timer turns or measure wall time, and fail when other test workers take the CPU.
- * They run in the serial group below.
- */
+/** Run timer and wall-clock tests alone because other workers can delay them. */
 const TIMING_SENSITIVE = [
   `apps/api/routes/group-files.test.ts`,
   `apps/spa/src/offline/OfflineStatus.test.tsx`,
@@ -134,6 +131,7 @@ export const GROUPS: TestGroup[] = [
       `tests/gitignore.test.ts`,
       `tests/layer-boundary.test.ts`,
       `tests/native-apps.test.ts`,
+      `tests/nginx-cache.test.ts`,
       `tests/no-direct-date-format.test.ts`,
       `tests/no-issue-numbers-in-comments.test.ts`,
       `tests/offline-removal.test.ts`,

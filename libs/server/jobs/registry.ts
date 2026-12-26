@@ -623,13 +623,12 @@ export const JOBS: readonly JobDefinition[] = [
 export const SLOW_JOB_KINDS: readonly string[] = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
 
 /**
- * The bulk job kinds, which the worker runs in the bulk lane (docs/jobs.md, "Lanes"): long work
- * (a whole mailing list, a person's whole data, an import file, a video upload, the referral
- * credits, a nightly sweep) that would hold a sign-in code mail back for minutes. A new job that
- * runs for seconds and is not an image belongs here.
+ * The bulk lane (docs/jobs.md, "Lanes") keeps long jobs and batches of mail such as weekly
+ * digests from delaying sign-in codes. Image jobs have their own lane.
  */
 export const BULK_JOB_KINDS: readonly string[] = [
   SUBSCRIBER_SEND_ISSUE_JOB,
+  WEEKLY_DIGEST_MAIL_JOB,
   DATA_EXPORT_BUILD_JOB,
   IMPORT_READ_JOB,
   IMPORT_COMMIT_JOB,

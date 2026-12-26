@@ -6,7 +6,6 @@ import {
   PASSWORD_FORGOT_PATH,
   PASSWORD_RESET_CODES,
   PASSWORD_RESET_TTL_MINUTES,
-  passwordResetExpiry,
   passwordResetRequests,
   resettableAccount,
 } from "../auth/password-reset.ts"
@@ -35,7 +34,8 @@ export async function enqueuePasswordResetCodeMail(
 
 /**
  * Queues an operator's reset mail for `email`, already normalised: a request no browser
- * waits on, whose mail tells the person to ask for a code. The request row is written before its
+ * waits on, whose mail tells the person to ask for a code. With no code to expire, the notice
+ * can be retried until cleanup. The request row is written before its
  * job. Given a transaction, as the operator area's reset does, both writes commit or roll back
  * together.
  */
@@ -48,7 +48,7 @@ export async function enqueuePasswordResetMail(
   await passwordResetRequests(sql).create({
     id,
     email,
-    expiresAt: passwordResetExpiry(new Date()),
+    expiresAt: new Date(Date.now() + PASSWORD_RESET_REQUEST_RETENTION_HOURS * 3_600_000),
     byOperator: true,
   })
   await enqueuePasswordResetCodeMail(sql, id, trace)

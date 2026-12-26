@@ -92,7 +92,9 @@ leaves out `files`:
 | `GARAGE_RPC_SECRET`    | 64 hex characters                            | any value but the example's |
 
 The API reaches the store at `S3_ENDPOINT`. It signs browser URLs for `S3_PUBLIC_ENDPOINT`, since a
-signature covers the host. Both use path-style addresses: `<endpoint>/<bucket>/<key>`.
+signature covers the host. Set each endpoint to an origin only, without a path, query or fragment.
+Seed appends the bucket and key as `<endpoint>/<bucket>/<key>`. Deleting an object or cancelling
+a multipart upload fails if the bucket is missing.
 
 ## Upload budget
 
