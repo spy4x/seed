@@ -156,7 +156,8 @@ signing in again over its own session) moves its subscription to it.
    groups past that for good, with their notes and members, so a group may live up to a day longer
    than 30 days but can no longer be restored. The settings page of a deleted group is a 404.
 10. **There is no group kind.** Every group is an ordinary one; sign-up makes one named
-    "Personal" in the person's language (`createFirst`, `ensureFirst`), and the create body is
+    "Personal" in the person's language (`createFirst`, `ensureFirst`), except for an invited person
+    under [a free plan that allows nothing](billing-plans.md), and the create body is
     `{ id, name }`. Migration `2026_10_07_0001_group_kind_removed.sql` dropped `groups.kind` and
     rewrote no row.
 

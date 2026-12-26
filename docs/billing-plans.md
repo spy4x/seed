@@ -156,6 +156,12 @@ cap; until it is read, or when the read fails, every action shows and the server
 overview decides on its own: it leaves New note out of an empty group only for an owner who has yet
 to choose a first plan (`needsFirstPlan`).
 
+**A free plan that allows nothing.** With `maxNotes` 0 and `maxMembers` 1 (`freePlanAllowsNothing`),
+a person's own group is of no use until they pay. So while billing is on, someone who signs up from
+an invitation link joins its group and gets no "Personal" group; no referral is recorded either,
+since a referral belongs to that group. Anyone else still gets one, and so does a person whose
+invitation is refused ([who may sign up](deploy.md#who-may-sign-up)).
+
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
 
