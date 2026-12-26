@@ -147,7 +147,10 @@ deno task test:files
 
 It starts a Garage container of its own and uploads, confirms, downloads and deletes a file through
 signed URLs. It also checks that the store refuses a larger body, another type, and an HTML page
-sent as a PNG. CI does not run it, since CI's steps have no container tool.
+sent as a PNG. In Seed's own repository, GitHub runs it for a pull request that changes the file
+code, the Garage image or configuration, or a library version
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product that keeps its CI on
+Woodpecker only runs it by hand.
 `libs/server/files/files.test.ts` checks the rules against a fake store, in the usual tests.
 
 ## Next
