@@ -261,6 +261,9 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
     const response = await send(app, redeem, sameOriginWithoutCookieHeaders)
 
     expect(response.status).toBe(409)
-    expect((await apiError(response)).message).toBe(SIGN_IN_CODE_UNCONFIRMED)
+    expect(await apiError(response)).toMatchObject({
+      message: SIGN_IN_CODE_UNCONFIRMED,
+      reason: `SIGN_IN_CODE_UNCONFIRMED`,
+    })
   })
 })

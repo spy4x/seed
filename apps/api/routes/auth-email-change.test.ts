@@ -68,7 +68,7 @@ describe("auth routes prove an e-mail address with a code", () => {
     const response = await send(app, verify, sameOriginHeaders)
 
     expect(response.status).toBe(409)
-    expect((await apiError(response)).message).toBe(EMAIL_TAKEN)
+    expect(await apiError(response)).toMatchObject({ message: EMAIL_TAKEN, reason: `EMAIL_TAKEN` })
     expect(codeFailureCalls).toEqual(["begin", "refund"])
   })
 
@@ -247,6 +247,7 @@ describe("auth routes prove an e-mail address with a code", () => {
     const response = await send(app, change, sameOriginHeaders)
 
     expect(response.status).toBe(400)
+    expect((await apiError(response)).reason).toBe(`PASSWORD_INVALID`)
     expect(mailed).toEqual([])
   })
 

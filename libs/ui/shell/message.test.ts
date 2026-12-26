@@ -103,6 +103,12 @@ const REASONS: Record<ErrorReason, true> = {
   NOT_SCHEDULED: true,
   ORDER_STALE: true,
   PARTS_MISSING: true,
+  INVALID_CREDENTIALS: true,
+  CODE_INCORRECT: true,
+  EMAIL_TAKEN: true,
+  METHOD_IS_LAST: true,
+  PASSWORD_ALREADY_SET: true,
+  SIGN_IN_CODE_UNCONFIRMED: true,
   PASSWORD_INVALID: true,
   PASSWORD_LOCKED: true,
   PERIOD_NOT_OFFERED: true,
@@ -172,6 +178,16 @@ describe(`errors`, () => {
   it(`every reason the API can send has a sentence in the errors catalog`, () => {
     const missing = Object.keys(REASONS).filter((reason) => !known(`Reason.${reason}`))
     expect(missing).toEqual([])
+  })
+
+  it(`a failed sign-in names the credentials in German`, () => {
+    expect(
+      errorText(APP_GERMAN, {
+        code: `unauthorized`,
+        reason: `INVALID_CREDENTIALS`,
+        message: `Invalid e-mail, username or password`,
+      }),
+    ).toBe(`E-Mail-Adresse, Benutzername oder Passwort ist falsch.`)
   })
 
   it(`a refusal says its reason in the person's language`, () => {

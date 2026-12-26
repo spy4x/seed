@@ -58,7 +58,10 @@ export function createAccountDeletionRoutes(
         if (
           password === undefined || !(await signIn.checkPassword(authData.user.id, password))
         ) {
-          return errorResponse(c, `bad_request`, { message: "Invalid password" })
+          return errorResponse(c, `bad_request`, {
+            message: "Invalid password",
+            reason: `PASSWORD_INVALID`,
+          })
         }
       } else if (!(await signIn.confirmedByProvider(authData))) {
         return errorResponse(c, `bad_request`, { message: PROVIDER_PROOF_REQUIRED })
@@ -72,7 +75,11 @@ export function createAccountDeletionRoutes(
           totpFailures,
           authData.user.id,
           () => signIn.verifyTotpCode(authData, otp),
-          () => errorResponse(c, `bad_request`, { message: "Code is incorrect" }),
+          () =>
+            errorResponse(c, `bad_request`, {
+              message: "Code is incorrect",
+              reason: `CODE_INCORRECT`,
+            }),
         )
         if (outcome !== true) return outcome
       }

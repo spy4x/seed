@@ -12,7 +12,15 @@ import {
   PASSWORD_SET_REFUSED,
 } from "./auth-password.ts"
 import { apiError } from "../_testing/api-error.ts"
-import { buildApp, send } from "../_testing/auth-routes.ts"
+import { buildApp, send, sessionRoutes } from "../_testing/auth-routes.ts"
+
+it(`names the wrong current password on a password change`, async () => {
+  const { app } = buildApp(undefined, { succeed: false })
+  const route = sessionRoutes.find((route) => route.path === `/auth/password/change`)!
+  const response = await send(app, route, sameOriginHeaders)
+  expect(response.status).toBe(400)
+  expect((await apiError(response)).reason).toBe(`PASSWORD_INVALID`)
+})
 
 describe("a first password", () => {
   const setRoute = {
@@ -56,6 +64,37 @@ describe("a first password", () => {
     expect(calls).toEqual([])
   })
 
+  for (
+    const [hasPassword, reason] of [
+      [true, `PASSWORD_ALREADY_SET`],
+      [false, `CODE_INCORRECT`],
+    ] as const
+  ) {
+    it(`answers a first password request with ${reason} before writing`, async () => {
+      const { app, calls } = buildApp(
+        buildAuthData({
+          user: { mfa: UserMFAStatus.CONFIGURED },
+          session: { secondFactor: SecondFactorStatus.Completed },
+        }),
+        {
+          succeed: false,
+          signIn: {
+            hasPassword: () => Promise.resolve(hasPassword),
+            confirmedByProvider: () => Promise.resolve(true),
+          },
+        },
+      )
+      const response = await send(
+        app,
+        { ...setRoute, body: { ...setRoute.body, otp: `123456` } },
+        sameOriginHeaders,
+      )
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).reason).toBe(reason)
+      expect(calls).not.toContain(`setPassword`)
+    })
+  }
+
   it("refuses an account with no address before it spends the authenticator code", async () => {
     const { app, calls, failureCalls } = buildApp(
       buildAuthData({
@@ -97,7 +136,11 @@ describe("a first password", () => {
       const response = await send(app, setRoute, sameOriginHeaders)
 
       expect(response.status).toBe(400)
-      expect((await apiError(response)).message).toBe(message)
+      const error = await apiError(response)
+      expect(error.message).toBe(message)
+      if (outcome === PasswordSetOutcome.AlreadySet) {
+        expect(error.reason).toBe(`PASSWORD_ALREADY_SET`)
+      }
     })
   }
 })

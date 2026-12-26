@@ -177,6 +177,15 @@ export default {
   "Reason.ORDER_STALE":
     "ページを読み込んだ後にリストが変更されました。再読み込みしてから、もう一度お試しください。",
   "Reason.PARTS_MISSING": "このアップロードの一部が足りません。送ってからもう一度お試しください。",
+  "Reason.INVALID_CREDENTIALS": "メールアドレス、ユーザー名、パスワードのいずれかが違います。",
+  "Reason.CODE_INCORRECT": "コードが違います。もう一度お試しください。",
+  "Reason.EMAIL_TAKEN":
+    "このメールアドレスは別のアカウントで使われています。別のアドレスをお試しください。",
+  "Reason.METHOD_IS_LAST": "このログイン方法を削除する前に、別のログイン方法を追加してください。",
+  "Reason.PASSWORD_ALREADY_SET":
+    "パスワードはすでに設定されています。既存のパスワードを変更してください。",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "このアカウントのメールアドレスは未確認です。パスワードをリセットしてログインしてください。",
   "Reason.PASSWORD_INVALID": "パスワードが違います。もう一度お試しください。",
   "Reason.PASSWORD_LOCKED":
     "パスワードを何度も間違えました。しばらく待ってから、もう一度お試しください。",
