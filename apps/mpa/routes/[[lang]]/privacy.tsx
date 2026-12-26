@@ -160,8 +160,9 @@ export default define.page(function Privacy({ state }) {
         <li>
           Feedback you send from the app: the message, the rating if you give one, and the page you
           sent it from, stored with your account. Ticking "You may quote me on the website" is
-          optional; even then, nothing you send is shown publicly unless the demo's operator
-          approves it first.
+          optional. If you do, we also store the name you want shown, if any, and whether your
+          profile picture may appear. Even then, nothing you send is shown publicly unless the
+          demo's operator approves it first.
         </li>
         <li>
           If billing is on and you choose a paid plan, Stripe takes the payment. The demo keeps only

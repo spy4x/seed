@@ -1256,6 +1256,10 @@ export default {
   "Feedback.rating": "Avaliação (opcional)",
   "Feedback.noRating": "Sem avaliação",
   "Feedback.mayQuote": "Você pode me citar no site",
+  "Feedback.quoteName": "Nome a exibir (opcional)",
+  "Feedback.quoteNameHint":
+    "Exibido junto com a sua citação. Deixe em branco para ser citado sem nome.",
+  "Feedback.showPicture": "Mostrar minha foto de perfil",
   "Feedback.cancel": "Cancelar",
   "Feedback.send": "Enviar",
   "Feedback.sending": "Enviando…",
