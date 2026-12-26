@@ -348,6 +348,8 @@ function Runs(props: AdminJobsScreenProps): JSX.Element {
                     rows={list.jobs}
                     sort={[]}
                     onSortChange={() => {}}
+                    // The count line above says it already.
+                    announce={false}
                     caption={t.t(`AdminJobs.runsCaption`)}
                     captionHidden
                     rowKey={(job) => job.id}

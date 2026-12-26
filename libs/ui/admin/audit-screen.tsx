@@ -720,6 +720,8 @@ function AuditTable(
         onSortChange={() => {}}
         caption={t.t(`AdminAudit.caption`)}
         captionHidden
+        // The heading above says the count already.
+        announce={false}
         rowKey={(entry) => entry.key}
       />
     </div>
