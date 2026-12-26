@@ -1,7 +1,12 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { ApiTokenAccess, ApiTokenError } from "@domain/api-tokens"
-import { BillingCheckoutCommand, BillingPortalCommand } from "@domain/billing"
+import {
+  BillingCheckoutCommand,
+  BillingPortalCommand,
+  PersonalBillingCheckoutCommand,
+  PersonalBillingPortalCommand,
+} from "@domain/billing"
 import {
   GroupCreateCommand,
   GroupDeleteCommand,
@@ -76,6 +81,8 @@ const KEEP_REFUSED: readonly MessageConstructor[] = [
   MyInvitationsQuery,
   BillingCheckoutCommand,
   BillingPortalCommand,
+  PersonalBillingCheckoutCommand,
+  PersonalBillingPortalCommand,
   NoteMoveCommand,
   NotificationListQuery,
   NotificationMarkAllReadCommand,

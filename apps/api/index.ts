@@ -57,7 +57,11 @@ import {
   type InvitationsRouteDependencies,
 } from "./routes/invitations.ts"
 import { invitationRateLimits } from "./cqrs/invitation-dependencies.ts"
-import { createBillingRoute, createBillingTrialRoute } from "./routes/billing.ts"
+import {
+  createBillingRoute,
+  createBillingTrialRoute,
+  createPersonalBillingRoute,
+} from "./routes/billing.ts"
 import { createBillingWebhookRoute } from "./routes/billing-webhook.ts"
 import { billingSetup } from "./services/billing.ts"
 import { freePlanAllowsNothing } from "@domain/billing"
@@ -499,6 +503,14 @@ app.route(
   }),
 )
 app.route("/billing/trial", createBillingTrialRoute({ trial: (query) => queryBus.execute(query) }))
+app.route(
+  "/billing/personal",
+  createPersonalBillingRoute({
+    checkout: (command) => commandBus.execute(command),
+    portal: (command) => commandBus.execute(command),
+    expectedOrigin,
+  }),
+)
 // No session and no origin check: the provider calls it, and its signature is the only proof.
 app.route(
   "/webhooks/billing",
