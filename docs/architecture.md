@@ -107,7 +107,7 @@ and the worker drops subscriber jobs.
 - **Form tickets.** The newsletter forms also post a `ticket`: the MPA asks
   `GET /api/subscribers/ticket` for one on each HTML page view while subscriptions are on.
   The SPA asks when its form opens. If the MPA gets no ticket within 300 ms, it hides signup
-  and pauses ticket requests for five seconds. It never shares a ticket across page views.
+  and pauses ticket requests for five seconds. The MPA never caches or reuses a ticket response.
   The ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
   only for a ticket at least two seconds old, so a script that posts without opening the form
   gets a 202 and no mail.
