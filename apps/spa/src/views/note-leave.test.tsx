@@ -221,6 +221,8 @@ const question = () =>
   [...document.querySelectorAll("dialog[open]")].find((dialog) =>
     dialog.textContent?.includes("Leave without saving?")
   )
+/** Whether it is open. Assert this, not the node: a failed diff of a DOM node takes minutes. */
+const asked = () => question() !== undefined
 const answer = (choice: "confirm" | "cancel") =>
   act(async () => {
     question()!.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-${choice}]`)!.click()
@@ -233,10 +235,10 @@ describe("the palette's Duplicate on the note page", () => {
   it("copies at once when nothing is unsaved", async () => {
     const { path } = await draw()
     await duplicate()
-    expect(question()).toBeUndefined()
+    expect(asked()).toBe(false)
     expect(creates).toHaveLength(1)
     await creates[0].made()
-    expect(question()).toBeUndefined()
+    expect(asked()).toBe(false)
     expect(path()).toBe(COPY)
   })
 
@@ -244,7 +246,7 @@ describe("the palette's Duplicate on the note page", () => {
     const { path } = await draw()
     await type("Socks and a hat")
     await duplicate()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await stay()
     expect([creates.length, typed(), path()]).toEqual([0, "Socks and a hat", EDITOR])
   })
@@ -257,7 +259,7 @@ describe("the palette's Duplicate on the note page", () => {
     await leave()
     expect(creates.map((create) => create.input.body)).toEqual(["Socks"])
     await creates[0].made()
-    expect(question()).toBeUndefined()
+    expect(asked()).toBe(false)
     expect(path()).toBe(COPY)
   })
 
@@ -266,7 +268,7 @@ describe("the palette's Duplicate on the note page", () => {
     await duplicate()
     await type("Socks and a hat")
     await creates[0].made()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await stay()
     expect([typed(), path()]).toEqual(["Socks and a hat", EDITOR])
 
@@ -274,7 +276,7 @@ describe("the palette's Duplicate on the note page", () => {
     await leave()
     await type("Socks, a hat and gloves")
     await creates[1].made()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await leave()
     expect(path()).toBe(COPY)
   })
@@ -284,7 +286,7 @@ describe("the palette's Duplicate on the note page", () => {
     await duplicate()
     await attach("waiting")
     await creates[0].made()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await stay()
     expect(path()).toBe(EDITOR)
   })
@@ -293,7 +295,7 @@ describe("the palette's Duplicate on the note page", () => {
     const { path } = await draw()
     await attach("waiting")
     await duplicate()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await leave()
     await act(() => {
       noteAttachmentsStore.rows.value = [
@@ -302,7 +304,7 @@ describe("the palette's Duplicate on the note page", () => {
       ]
     })
     await creates[0].made()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await leave()
     expect(path()).toBe(COPY)
   })
@@ -312,11 +314,11 @@ describe("the palette's Duplicate on the note page", () => {
       const { path } = await draw()
       await attach("uploading")
       await duplicate()
-      expect(question()).toBeDefined()
+      expect(asked()).toBe(true)
       await leave()
       await attach(later)
       await creates.at(-1)!.made()
-      expect(question()).toBeUndefined()
+      expect(asked()).toBe(false)
       expect(path()).toBe(COPY)
       await act(() => render(null, root!))
     }
@@ -326,7 +328,7 @@ describe("the palette's Duplicate on the note page", () => {
     const { path } = await draw()
     await type("Socks and a hat")
     await duplicate()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await leave()
     await creates[0].refused()
     expect([errors, typed(), path()]).toEqual([1, "Socks and a hat", EDITOR])
@@ -374,7 +376,7 @@ describe("opening a note added in the New note dialog", () => {
     const { path } = await draw()
     await compose()
     await submit(true)
-    expect(question()).toBeUndefined()
+    expect(asked()).toBe(false)
     expect([newNoteStore.open.value, path()]).toEqual([false, COPY])
   })
 
@@ -383,7 +385,7 @@ describe("opening a note added in the New note dialog", () => {
     await type("Socks and a hat")
     await compose(WORK)
     await submit(true)
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await stay()
     expect([newNoteStore.open.value, addedLine(), selected, typed(), path()])
       .toEqual([true, true, [], "Socks and a hat", EDITOR])
@@ -394,7 +396,7 @@ describe("opening a note added in the New note dialog", () => {
     await type("Socks and a hat")
     await compose(WORK)
     await submit(true)
-    expect([question() !== undefined, selected]).toEqual([true, []])
+    expect([asked(), selected]).toEqual([true, []])
     await leave()
     expect([newNoteStore.open.value, selected, path()]).toEqual([false, [WORK], COPY])
   })
@@ -407,7 +409,7 @@ describe("opening a note added in the New note dialog", () => {
     const open = () =>
       act(() => document.querySelector<HTMLElement>("[data-e2e=new-note-open]")!.click())
     await open()
-    expect(question()).toBeDefined()
+    expect(asked()).toBe(true)
     await stay()
     expect([newNoteStore.open.value, selected, path()]).toEqual([true, [], EDITOR])
     await open()
