@@ -11,7 +11,7 @@ tldr:
   - Seed бесплатный (MIT), с командами, ролями, оплатой и админкой, но на TypeScript.
   - Pegasus и Seed принимают оплату только через Stripe, а Stripe не работает с компаниями из России.
 topic: Вопросы
-intro: "SaaS Pegasus хороший стартер на Django, и стоит он от 449 $. Если не хочется платить, вот бесплатные пути на Python и на TypeScript и то, чего не хватает каждому."
+intro: "SaaS Pegasus сделан на Django добротно, но стоит он от $449. Если не хочется платить, вот бесплатные пути на Python и на TypeScript и то, чего не хватает каждому."
 coverAlt: "Весы: на одной чаше запертый сундук с пустым ценником, на другой два открытых пакетика семян."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -31,7 +31,7 @@ newsletter: false
 
 ## Что входит в SaaS Pegasus?
 
-[SaaS Pegasus](https://www.saaspegasus.com/) это шаблон на Django: вы отмечаете нужные функции на
+Шаблон [SaaS Pegasus](https://www.saaspegasus.com/) построен на Django: вы отмечаете нужные функции на
 сайте и скачиваете готовый проект. Судя по
 [списку изменений](https://docs.saaspegasus.com/release-notes/), он на Django 6.0 и Python 3.14.
 Обновляется часто: версия 2026.10.2 вышла в октябре 2026 года.

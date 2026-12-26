@@ -142,7 +142,7 @@ Unlimited. Seed a les issues GitHub et moi.
 
 ## Comment essayer Seed avant de choisir ?
 
-Ouvrez la [démo](https://app.seedsaas.com) : un clic, et vous voilà invité avec des données
+Ouvrez la [démo](https://app.seedsaas.com) : un clic vous connecte à un compte invité avec des données
 d'exemple. En deux minutes, vous créez une équipe, invitez quelqu'un et ouvrez la facturation.
 
 Si ça vous va, clonez [le dépôt](https://github.com/spy4x/seed). Sinon, achetez Pegasus : il est

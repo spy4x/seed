@@ -9,7 +9,7 @@ tldr:
   - Open SaaS est gratuit et sous MIT, avec paiements, tableau d'administration et envoi de fichiers, sur Wasp.
   - "Il n'a ni équipes ni organisations : chaque abonnement appartient à une seule personne."
   - Pour vendre à des équipes, regardez Seed (gratuit, MIT) ou les payants Makerkit et Supastarter.
-  - Gardez Open SaaS si l'on achète seul, si vous voulez déployer en une commande ou utiliser Polar et Paddle.
+  - Gardez Open SaaS si chaque client achète pour lui seul, si vous voulez déployer en une commande ou utiliser Polar et Paddle.
 topic: Questions
 intro: "Open SaaS est l'un des meilleurs starters SaaS gratuits. Mais il fait deux choix pour vous : un abonnement par personne et le framework Wasp. Voici quoi prendre si l'un des deux ne vous va pas."
 relatedFeature: groups
