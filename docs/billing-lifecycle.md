@@ -36,13 +36,17 @@ The webhook keeps these rules:
   is recorded in `billing_duplicate_subscriptions`, and the worker's job
   `billing.duplicate-subscription` cancels it at once and refunds its newest payment in full (a
   trial with no payment is only cancelled). The row shows when each step was done and the refund's
-  id. A job the worker gave up on leaves its step's column empty: cancel or refund that
+  id. Both steps retry with backoff while Stripe fails, each call with a new idempotency key, since
+  Stripe answers a repeated key with its first answer, an error included. A refund Stripe could not
+  pay out is not recorded: the job logs an error and tries again. A job the worker gave up on is
+  failed on the admin's Jobs page and leaves its step's column empty: cancel or refund that
   subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no
   longer held for good, so the new owner's takes over as usual.
 - A transfer of ownership of a group whose subscription still renews queues the worker's job
   `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
-  It retries with backoff while Stripe fails, and leaves alone a subscription that has ended, is
-  already cancelled, or belongs to the new owner's customer. The cancel's own event updates the row.
+  It retries with backoff and a new key while Stripe fails, and leaves alone a subscription that has
+  ended, is already cancelled, or belongs to the new owner's customer. The cancel's own event
+  updates the row.
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 
