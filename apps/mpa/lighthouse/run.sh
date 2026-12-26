@@ -78,8 +78,8 @@ echo "api on 127.0.0.1:$API_PORT, mpa on 127.0.0.1:$MPA_PORT, nginx on 127.0.0.1
 
 # The blog's pages read the API: blog-api.ts answers its public routes with the run's own fixture
 # posts ($HERE/posts/), so /blog and a post are measured with content, and a product that deletes
-# Seed's posts changes nothing here. Every other API address answers 404, and the pages render
-# without it.
+# Seed's posts changes nothing here. It serves dummy tickets for signup forms. Every other API
+# address answers 404, and the pages render without it.
 # The servers outlive both measurements: 54 runs took over 20 minutes on a loaded CI host, and a
 # second wait and measurement (measure.ts) can follow them.
 timeout -k 5 4800 deno run --allow-net=127.0.0.1 --allow-read="$HERE/posts" "$HERE/blog-api.ts" "$API_PORT" >"$SCRATCH/api.log" 2>&1 &

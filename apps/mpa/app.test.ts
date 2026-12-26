@@ -392,17 +392,24 @@ describe("the subscription pages", () => {
   })
 
   it("names the page's language in the subscribe form and forwards it to the API, so the mails use it (#527)", async () => {
-    const { apiCalls, fetch } = subscribersApi(() => Response.json({}, { status: 202 }))
+    const { apiCalls, fetch } = subscribersApi((url) =>
+      url.pathname === "/api/subscribers/ticket"
+        ? Response.json({ ticket: "page-ticket" })
+        : Response.json({}, { status: 202 })
+    )
     const app = appWith(fetch)
 
-    const page = await (await app(new Request(`${config.webAppOrigin}/de/subscribe`), info)).text()
+    const request = new Request(`${config.webAppOrigin}/de/subscribe`, {
+      headers: { accept: "text/html" },
+    })
+    const page = await (await app(request, info)).text()
     expect(page).toMatch(/<input[^>]*name="language"[^>]*value="de"/)
     await app(
       formPost("/de/subscribe", { email: "ada@example.com", list: "news", language: "de" }),
       info,
     )
 
-    expect(apiCalls()).toEqual([{
+    expect(apiCalls()).toEqual([{ method: "GET", url: "/api/subscribers/ticket", body: null }, {
       method: "POST",
       url: "/api/subscribers",
       body: { email: "ada@example.com", list: "news", language: "de" },

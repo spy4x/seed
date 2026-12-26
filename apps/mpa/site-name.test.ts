@@ -52,12 +52,12 @@ const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
 } as Deno.ServeHandlerInfo<Deno.NetAddr>
-const neverCalled = () => Promise.reject(new Error("the website called the API"))
+const ticketApi = () => Promise.resolve(Response.json({ ticket: "page-ticket" }))
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
 function siteWith(newsletter: () => boolean) {
   return new App<State>()
-    .use(pageMiddleware(config, neverCalled, newsletter))
+    .use(pageMiddleware(config, ticketApi, newsletter))
     .appWrapper(view(AppWrapper))
     .route("/", { component: view(Home) })
     .get("{/:lang}?/subscribe", subscribe.GET!)
@@ -66,7 +66,7 @@ function siteWith(newsletter: () => boolean) {
 
 async function html(path: string, newsletter = true): Promise<string> {
   const response = await siteWith(() => newsletter)(
-    new Request(`${config.webAppOrigin}${path}`),
+    new Request(`${config.webAppOrigin}${path}`, { headers: { accept: "text/html" } }),
     info,
   )
   return await response.text()
