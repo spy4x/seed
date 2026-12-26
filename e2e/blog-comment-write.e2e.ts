@@ -177,7 +177,7 @@ test.describe("from the website", () => {
       const reader = await open(siteBase)
       await reader.goto(`${siteBase}/blog/${slug}`)
       const headings = reader.locator("[data-e2e=blog-read-next] h3")
-      await expect(headings.filter({ hasText: longTitle })).toBeVisible()
+      await expect(headings.filter({ hasText: longTitle }).first()).toBeVisible()
       await reader.evaluate(() => document.fonts.ready)
       const titles = await headings.evaluateAll((elements) =>
         elements.map((element) => {
