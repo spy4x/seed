@@ -88,7 +88,7 @@ old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news
 
 With the `files` profile, a run counts as complete only when Garage's `data` directory exists and
 the newest folder under `meta/snapshots` holds a nonempty `db.sqlite`. Allow an hour for Garage's
-first snapshot. If it is still missing, check Garage's logs and the permissions on `.volumes/garage`.
+first snapshot. If it is missing, check Garage's logs and permissions on `.volumes/garage`.
 
 The service retries after an hour if the store is incomplete, snapshots rotate during the copy
 or the repository was locked. Other failures are retried after 24 hours. A lock
