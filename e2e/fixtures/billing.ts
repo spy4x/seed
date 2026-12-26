@@ -36,6 +36,8 @@ export interface SubscriptionEventInput {
   createdAt?: number
   currentPeriodEnd?: number
   cancelAtPeriodEnd?: boolean
+  /** The date Stripe ends the subscription on, in seconds. */
+  cancelAt?: number
 }
 
 /** A recorded subscription event with the given ids, as the JSON Stripe sends. */
@@ -52,6 +54,7 @@ export function subscriptionEvent(input: SubscriptionEventInput): string {
       object: {
         id: subscriptionId,
         object: "subscription",
+        cancel_at: input.cancelAt ?? null,
         cancel_at_period_end: input.cancelAtPeriodEnd ?? false,
         created: 1679609767,
         currency: "eur",

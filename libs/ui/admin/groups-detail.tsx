@@ -14,7 +14,13 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { RadioGroup } from "@spy4x/preact-ui/radio"
 import { Tabs } from "@spy4x/preact-ui/tabs"
-import { type AdminBillingGift, BillingStatus, type Plan, PLANS } from "@domain/billing"
+import {
+  type AdminBillingGift,
+  BillingStatus,
+  cancellationEndsAt,
+  type Plan,
+  PLANS,
+} from "@domain/billing"
 import {
   ADMIN_GROUP_TRANSFER_ROLE,
   type AdminGroupDetail,
@@ -236,6 +242,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
   }
 
   const { group, counts } = detail
+  const endsAt = detail.billing && cancellationEndsAt(detail.billing)
+  const nextDate = endsAt ?? detail.billing?.currentPeriodEnd
   const deleted = group.deletedAt !== null
   const owner = detail.members.find((member) => member.role === GroupRole.OWNER)
   const candidates = transferCandidates(operator, detail.members)
@@ -448,12 +456,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
                   : t.t(`AdminGroup.none`),
               },
               {
-                label: detail.billing?.currentPeriodEnd && detail.billing.cancelAtPeriodEnd
-                  ? t.t(`AdminGroup.ends`)
-                  : t.t(`AdminGroup.renews`),
-                value: detail.billing?.currentPeriodEnd
-                  ? format.date(detail.billing.currentPeriodEnd)
-                  : t.t(`AdminGroup.noSubscription`),
+                label: endsAt ? t.t(`AdminGroup.ends`) : t.t(`AdminGroup.renews`),
+                value: nextDate ? format.date(nextDate) : t.t(`AdminGroup.noSubscription`),
               },
               ...(detail.billing
                 ? [{

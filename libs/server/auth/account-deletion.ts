@@ -76,8 +76,8 @@ export enum HardDeleteOutcome {
  * while another person is a member who is active or waiting to be deleted, since a sign-in may
  * still restore that one; any group they own, deleted ones included, counts while
  * its subscription is not cancelled, since the delete for good would remove that group too, even one
- * cancelled at the end of its period: that one names the day it ends. A group with both reasons is
- * listed once, for its members: handing it over takes its billing along.
+ * cancelled at the end of its period or on a date: that one names the day it ends. A group with both
+ * reasons is listed once, for its members: handing it over takes its billing along.
  */
 export async function accountDeletionBlockers(
   sql: postgres.Sql | postgres.TransactionSql,
@@ -105,11 +105,17 @@ export async function accountDeletionBlockers(
           SELECT 1 FROM subscriptions
           WHERE subscriptions.group_id = groups.id
             AND subscriptions.status <> ${BillingStatus.Canceled}
+            AND subscriptions.cancel_at IS NULL
             AND NOT (subscriptions.cancel_at_period_end
               AND subscriptions.current_period_end IS NOT NULL)
         ) AS renewing,
         (
-          SELECT max(subscriptions.current_period_end) FROM subscriptions
+          -- As in cancellationEndsAt: the earlier of the two ends.
+          SELECT max(LEAST(
+            CASE WHEN subscriptions.cancel_at_period_end
+              THEN subscriptions.current_period_end END,
+            subscriptions.cancel_at
+          )) FROM subscriptions
           WHERE subscriptions.group_id = groups.id
             AND subscriptions.status <> ${BillingStatus.Canceled}
         ) AS ends_at

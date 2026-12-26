@@ -710,6 +710,7 @@ describe(`one group in the admin app`, () => {
         status: 2,
         currentPeriodEnd: `2026-11-04T00:00:00.000Z`,
         cancelAtPeriodEnd: false,
+        cancelAt: null,
       },
     }
     await mount(<AdminGroupScreen {...groupProps([], { detail: paying })} />)
@@ -720,10 +721,11 @@ describe(`one group in the admin app`, () => {
 
   it(`labels the period end by whether the subscription ends or renews`, async () => {
     const end = `2026-11-04T00:00:00.000Z`
-    const row = async (cancelAtPeriodEnd: boolean | null) => {
+    const later = `2026-12-24T00:00:00.000Z`
+    const row = async (cancelAtPeriodEnd: boolean | null, cancelAt: string | null = null) => {
       const billing = cancelAtPeriodEnd === null
         ? null
-        : { planId: `pro`, status: 2, currentPeriodEnd: end, cancelAtPeriodEnd }
+        : { planId: `pro`, status: 2, currentPeriodEnd: end, cancelAtPeriodEnd, cancelAt }
       await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, billing } })} />)
       const term = [...find(`[data-e2e=admin-group-counts]`).querySelectorAll(`dt`)]
         .find((each) => /^(Renews|Ends)$/.test(each.textContent ?? ``))
@@ -731,6 +733,7 @@ describe(`one group in the admin app`, () => {
     }
 
     expect(await row(true)).toEqual([`Ends`, FORMAT.date(end)])
+    expect(await row(false, later)).toEqual([`Ends`, FORMAT.date(later)])
     expect(await row(false)).toEqual([`Renews`, FORMAT.date(end)])
     expect(await row(null)).toEqual([`Renews`, `No subscription`])
   })

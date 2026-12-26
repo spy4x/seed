@@ -35,8 +35,8 @@ export async function queueHandoverCancel(
 /**
  * Sets the group's subscription to cancel at its period's end, through the provider, while it
  * still renews and its customer was handed over by a transfer: the previous owner is never charged
- * again for a group they no longer own. A subscription that has ended or already ends, or one the
- * new owner pays with, is left alone. The subscription row is not written here: the provider's
+ * again for a group they no longer own. A subscription that has ended, ends by its period's end, or
+ * is paid by the new owner is left alone. The subscription row is not written here: the provider's
  * webhook records the cancel. A failed call throws, so the outbox tries again with backoff, with the
  * same idempotency key. With billing off, or a provider without the call, the job logs an error and
  * ends, since a retry would fail the same way.
@@ -55,7 +55,8 @@ export function handoverCancelJob(
         SELECT provider_subscription_id FROM subscriptions
         WHERE group_id = ${groupId}
           AND status <> ${BillingStatus.Canceled}
-          AND NOT cancel_at_period_end
+          -- As in endsWithinPeriod: a later date still renews before it ends.
+          AND NOT (cancel_at_period_end OR COALESCE(cancel_at <= current_period_end, FALSE))
           AND NOT ${notHandedOver(sql)}
       `
     )[0]

@@ -141,7 +141,7 @@ function groupColumns(sql: postgres.Sql, graceDays: number) {
       ),
       -- As in effectivePlanId: a subscription to a group plan in the catalog, trialing or active,
       -- or past due within its grace (none when it never was active), and only until its access
-      -- end (the trial's end, or the period's end when cancelled at it).
+      -- end (the trial's end, the period's end when cancelled at it, or the date it ends on).
       (
         SELECT s.plan_id FROM subscriptions s
         WHERE s.group_id = g.id
@@ -155,7 +155,8 @@ function groupColumns(sql: postgres.Sql, graceDays: number) {
           )
           AND now() < COALESCE(LEAST(
             CASE WHEN s.status = ${BillingStatus.Trialing} THEN s.trial_end END,
-            CASE WHEN s.cancel_at_period_end THEN s.current_period_end END
+            CASE WHEN s.cancel_at_period_end THEN s.current_period_end END,
+            s.cancel_at
           ), 'infinity')
       ),
       ${FREE_PLAN_ID}
@@ -408,10 +409,11 @@ export async function readAdminGroup(
       planId: string | null
       status: number
       cancelAtPeriodEnd: boolean
+      cancelAt: Date | null
       currentPeriodEnd: Date | null
     }[]
   >`
-    SELECT plan_id, status, cancel_at_period_end, current_period_end
+    SELECT plan_id, status, cancel_at_period_end, cancel_at, current_period_end
     FROM subscriptions WHERE group_id = ${groupId}
   `
   const members = await sql<MemberRowRaw[]>`
@@ -496,6 +498,7 @@ export async function readAdminGroup(
         planId: billing.planId,
         status: billing.status,
         cancelAtPeriodEnd: billing.cancelAtPeriodEnd,
+        cancelAt: billing.cancelAt?.toISOString() ?? null,
         currentPeriodEnd: billing.currentPeriodEnd?.toISOString() ?? null,
       }
       : null,

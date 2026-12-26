@@ -12,6 +12,7 @@ import {
   BillingNoticeKind,
   type BillingRepository,
   findPlan,
+  isEnding,
   type Plan,
   PLANS,
   type StoredGift,
@@ -65,6 +66,7 @@ export class PostgresBillingRepository implements BillingRepository {
           status,
           current_period_end,
           cancel_at_period_end,
+          cancel_at,
           past_due_since,
           trial_end,
           quantity,
@@ -82,6 +84,7 @@ export class PostgresBillingRepository implements BillingRepository {
         status: row.status,
         currentPeriodEnd: row.currentPeriodEnd,
         cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+        cancelAt: row.cancelAt,
         pastDueSince: row.pastDueSince,
         trialEnd: row.trialEnd,
         quantity: row.quantity,
@@ -341,7 +344,8 @@ async function scheduleNotices(
   ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  const ending = isEnding({ ...after, cancelAt: after.cancelAt ?? null })
+  if (live && ending && !(before && isEnding(before))) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (

@@ -400,6 +400,7 @@ describe("the billing screen with the notes off", () => {
       status: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       trialEnd: null,
       notice: null,
       canManage: true,

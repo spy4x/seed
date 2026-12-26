@@ -1,10 +1,9 @@
 import type postgres from "postgres"
-import { BillingStatus } from "@domain/billing"
+import { BillingStatus, type CancellationDates, endsWithinPeriod } from "@domain/billing"
 import { queueHandoverCancel } from "./handover-cancel.ts"
 
-interface HeldRow extends postgres.Row {
+interface HeldRow extends postgres.Row, CancellationDates {
   status: BillingStatus
-  cancelAtPeriodEnd: boolean
 }
 
 /**
@@ -13,7 +12,7 @@ interface HeldRow extends postgres.Row {
  *
  * - A subscription that still renews gets its cancel at its period's end queued
  *   (`HANDOVER_CANCEL_JOB`), so the old owner's card is never charged again for a group they no
- *   longer own. A subscription cancelled at its period's end, or one that has ended, queues none.
+ *   longer own. A subscription that ends by its period's end, or one that has ended, queues none.
  * - The group's provider customer, and the held subscription's, are recorded as handed over, for
  *   good: the app opens no portal for them any more, so the new owner never sees the old owner's
  *   card, address or invoices, and the new owner's checkout makes a customer of their own. None of
@@ -29,10 +28,11 @@ export async function handOverBilling(
 ): Promise<void> {
   const held = (
     await sql<HeldRow[]>`
-      SELECT status, cancel_at_period_end FROM subscriptions WHERE group_id = ${groupId}
+      SELECT status, cancel_at_period_end, cancel_at, current_period_end
+      FROM subscriptions WHERE group_id = ${groupId}
     `
   )[0]
-  if (held && held.status !== BillingStatus.Canceled && !held.cancelAtPeriodEnd) {
+  if (held && held.status !== BillingStatus.Canceled && !endsWithinPeriod(held)) {
     await queueHandoverCancel(sql, groupId)
   }
   // Read before the transfer moves the owner: the owner who paid with these customers.

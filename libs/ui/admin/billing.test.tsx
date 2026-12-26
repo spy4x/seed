@@ -163,6 +163,7 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     quantity: 4,
     currentPeriodEnd: `2026-11-12T12:00:00.000Z`,
     cancelAtPeriodEnd: false,
+    cancelAt: null,
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
@@ -653,6 +654,16 @@ describe(`one customer in the admin app`, () => {
     )
     for (const dialog of [`refund`, `time`, `cancel`]) expect(item(dialog).disabled).toBe(true)
     expect(has(`[data-e2e=admin-billing-member]`)).toBe(true)
+  })
+
+  // https://github.com/spy4x/seed/issues/2641
+  it(`shows the date set in Stripe as the end, and offers no undo for it`, async () => {
+    const cancelAt = `2026-11-12T12:00:00.000Z`
+    const dated = detail({ customer: customer({ currentPeriodEnd: cancelAt, cancelAt }) })
+    await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: dated })} />)
+    expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`Ends ${day(cancelAt)}`)
+    expect(has(`[data-e2e=admin-billing-open-undo]`)).toBe(false)
+    expect(item(`cancel`).disabled).toBe(true)
   })
 
   // https://github.com/spy4x/seed/issues/1791

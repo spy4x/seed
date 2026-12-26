@@ -21,10 +21,12 @@ import {
   BillingNoticeKind,
   BillingPeriod,
   BillingStatus,
+  cancellationEndsAt,
   findPlan,
   FREE_PLAN_ID,
   freePlanAllowsNothing,
   type GroupBilling,
+  isEnding,
   isGroupPlan,
   needsFirstPlan,
   periodsOf,
@@ -104,7 +106,7 @@ export enum BillingState {
   FREE = "free",
   TRIAL = "trial",
   PRO = "pro",
-  /** Cancelled, and paid until the end of its period. */
+  /** Cancelled at the end of its period, or on a date. */
   ENDING = "ending",
   PAST_DUE = "past-due",
   /** An operator gave the group its plan: nothing to buy while the gift lasts. */
@@ -126,7 +128,7 @@ function subscriptionState(billing: GroupBilling): BillingState {
   if (!billing.enabled) return BillingState.OFF
   if (billing.status === BillingStatus.PastDue) return BillingState.PAST_DUE
   if (!billing.subscribed || billing.planId === FREE_PLAN_ID) return BillingState.FREE
-  if (billing.cancelAtPeriodEnd) return BillingState.ENDING
+  if (isEnding(billing)) return BillingState.ENDING
   if (billing.status === BillingStatus.Trialing) return BillingState.TRIAL
   return BillingState.PRO
 }
@@ -274,7 +276,9 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const total = seats
     ? price(seats.amount * seats.seats, seats.currency, format.locale)
     : flatAmount !== null && money(flatAmount)
-  const periodEnd = billing.currentPeriodEnd && day(format, billing.currentPeriodEnd)
+  /** When the plan renews, or ends when it is cancelled. */
+  const nextDate = cancellationEndsAt(billing) ?? billing.currentPeriodEnd
+  const periodEnd = nextDate && day(format, nextDate)
   /** The group's name inside a sentence: the person's data, isolated and never translated. */
   const group = (key: string, values: Record<string, string | number>) => (
     <Rich
