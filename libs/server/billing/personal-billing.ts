@@ -86,8 +86,8 @@ export async function lockPersonPaying(
 
 /**
  * Applies a webhook event to the locked person's own subscription and keeps the customer it bills.
- * A customer another person already holds stays with them, so an event naming it is still applied
- * instead of failing on the unique index forever.
+ * A customer another person or a group already holds stays with them, so nobody opens the portal of
+ * another payer, and an event naming it is still applied instead of failing forever.
  */
 export async function applyPersonalEvent(
   sql: postgres.TransactionSql,
@@ -110,6 +110,7 @@ export async function applyPersonalEvent(
       SELECT 1 FROM user_billing_customers
       WHERE provider_customer_id = ${customerId} AND user_id <> ${userId}
     )
+    AND NOT EXISTS (SELECT 1 FROM billing_customers WHERE provider_customer_id = ${customerId})
     ON CONFLICT (user_id) DO UPDATE SET provider_customer_id = EXCLUDED.provider_customer_id
   `
   return "applied"

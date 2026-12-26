@@ -53,7 +53,8 @@ export function createPersonalBillingCheckoutHandler(
       planId: plan.id,
       period: data.period,
       successUrl: appUrl(dependencies, `${PROFILE_BILLING}?checkout=done`),
-      // Coming back without paying keeps the period the person chose selected.
+      // Coming back without paying names the period the person chose, for the profile's section to
+      // keep selected.
       cancelUrl: appUrl(
         dependencies,
         `${PROFILE_BILLING}${data.period === BillingPeriod.Yearly ? "?period=year" : ""}`,

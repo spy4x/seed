@@ -278,10 +278,13 @@ Deno.test("a price in no plan keeps the personal plan held, and its event can be
     const { reference, billing, row } = await person(sql)
     await billing.applyEvent(event(reference, T0, Trialing))
     const unknown = event(reference, after(1), Active, { planId: null })
+    const mapped = { ...unknown.subscription, planId: "personal-plus" }
 
     expect(await billing.applyEvent(unknown)).toBe("unknown_price")
     expect(await row()).toMatchObject({ status: Active, planId: TEST_USER_PLAN.id })
-    expect(await billing.applyEvent(unknown)).toBe("unknown_price")
+    // The provider resends the same event once the price is in the settings.
+    expect(await billing.applyEvent({ ...unknown, subscription: mapped })).toBe("applied")
+    expect(await row()).toMatchObject({ status: Active, planId: "personal-plus" })
   })
 })
 
@@ -299,6 +302,25 @@ Deno.test("a customer another person pays with stays theirs", async () => {
     expect((await second.personal.get(second.userId))?.providerSubscriptionId).toBe("sub_2")
     expect(await first.personal.customerOf(first.userId)).toBe("cus_1")
     expect(await second.personal.customerOf(second.userId)).toBeNull()
+  })
+})
+
+Deno.test("a group's customer never becomes a person's, nor a person's a group's", async () => {
+  await withSchema(async (sql) => {
+    const { userId, reference, billing, personal } = await person(sql)
+    const [paying, other] = [await groupOf(sql, userId), await groupOf(sql, userId)]
+    const group = (id: string, customerId: string) =>
+      event(id, T0, Active, { id: `sub_${id}`, customerId, planId: PRO_PLAN_ID })
+    await billing.applyEvent(group(paying, "cus_group"))
+
+    await billing.applyEvent(event(reference, T0, Active, { customerId: "cus_group" }))
+    expect(await personal.customerOf(userId)).toBeNull()
+
+    await billing.applyEvent(event(reference, after(1), Active, { customerId: "cus_own" }))
+    await billing.applyEvent(group(other, "cus_own"))
+    expect(await billing.customerOf(other)).toBeNull()
+    expect(await billing.customerOf(paying)).toBe("cus_group")
+    expect(await personal.customerOf(userId)).toBe("cus_own")
   })
 })
 

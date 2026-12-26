@@ -107,7 +107,10 @@ export type BillingApplyOutcome =
   | "applied"
   /** This event id was stored before, or its purchase was recorded before: nothing changed. */
   | "duplicate"
-  /** Stored, but older than what the held subscription already says: nothing changed. */
+  /**
+   * Stored, but the held subscription keeps its plan and status: the event is older than what is
+   * held, or is about another subscription. A late payment or a duplicate to refund is still noted.
+   */
   | "stale"
   /** Stored, but it names no group or person of this app, or is about a payment. */
   | "ignored"

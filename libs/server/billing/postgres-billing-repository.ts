@@ -274,16 +274,20 @@ export class PostgresBillingRepository implements BillingRepository {
       if (!stored) return "stale"
       const { before, planId, period } = stored
 
-      // One customer pays for one group. A customer another group already holds stays with it, so
-      // an event naming it is still applied instead of failing on the unique index forever. A
-      // handed-over customer written back here stays handed over: `customerOf` reads through
-      // `billing_handed_over_customers`.
+      // One customer pays for one group. A customer another group or a person already holds stays
+      // with them, so an event naming it is still applied instead of failing on the unique index
+      // forever. A handed-over customer written back here stays handed over: `customerOf` reads
+      // through `billing_handed_over_customers`.
       await transaction`
         INSERT INTO billing_customers (group_id, provider_customer_id)
         SELECT ${group.id}, ${subscription.customerId}
         WHERE NOT EXISTS (
           SELECT 1 FROM billing_customers
           WHERE provider_customer_id = ${subscription.customerId} AND group_id <> ${group.id}
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM user_billing_customers
+          WHERE provider_customer_id = ${subscription.customerId}
         )
         ON CONFLICT (group_id) DO UPDATE SET provider_customer_id = EXCLUDED.provider_customer_id
       `
