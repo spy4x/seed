@@ -113,8 +113,6 @@ export default {
   "AdminAudit.from": "De (data em UTC)",
   "AdminAudit.to": "Até (data em UTC, inclusive)",
   "AdminAudit.ip": "Endereço IP começa com",
-  "AdminAudit.filtering": "Filtrando…",
-  "AdminAudit.apply": "Aplicar filtros",
   "AdminAudit.clear": "Limpar filtros",
   "AdminAudit.deletedAccount": "Conta excluída",
   "AdminAudit.detailGroup": "Grupo {name}",

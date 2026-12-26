@@ -119,8 +119,6 @@ export default {
   "AdminAudit.from": "С (дата по UTC)",
   "AdminAudit.to": "По (дата по UTC, включительно)",
   "AdminAudit.ip": "IP-адрес начинается с",
-  "AdminAudit.filtering": "Ищем…",
-  "AdminAudit.apply": "Применить",
   "AdminAudit.clear": "Сбросить фильтры",
   "AdminAudit.deletedAccount": "Аккаунт удалён",
   "AdminAudit.detailGroup": "Группа {name}",
