@@ -282,7 +282,14 @@ export function NoteEditorView(
         labels={{
           message: t.t(`NoteEditorView.unsaved`),
         }}
-        onDiscard={() => creating && store.discardDraft()}
+        onDiscard={() => {
+          if (creating) store.discardDraft()
+          else if (
+            groupId && store.groupId.peek() === groupId && store.editing.peek()?.id === noteId
+          ) {
+            void store.open(groupId, null)
+          }
+        }}
       />
     </>
   )

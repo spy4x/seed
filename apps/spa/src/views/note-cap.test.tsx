@@ -6,7 +6,7 @@
  */
 import "@preact/signals"
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { type ComponentChild, render } from "preact"
 import { act } from "preact/test-utils"
@@ -22,6 +22,7 @@ import {
   testLimits,
 } from "../../../../libs/domain/billing/test-plans.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { membersStore } from "../state/members.ts"
 import { newNoteStore } from "../state/new-note.ts"
 import { type NoteItem, notesStore } from "../state/notes.ts"
@@ -145,8 +146,7 @@ afterEach(async () => {
   root?.remove()
   root = null
   newNoteStore.reset()
-  notesStore.createErrors.value = { title: null, form: null }
-  notesStore.creating.value = false
+  notesStore.reset()
   groupsStore.groups.value = []
   groupsStore.loading.value = true
   selectionStore.groupId.value = null
@@ -203,6 +203,54 @@ const dialog = (sources: Parameters<typeof NewNoteLayer>[0]["planSources"]) => (
 const notices = () =>
   [...document.querySelectorAll("[data-e2e=plan-refusal]")].map((box) => box.textContent ?? "")
 const open = () => act(() => newNoteStore.show())
+
+describe("leaving an existing note", () => {
+  let stub: typeof notesStore.open
+  const other = { ...NOTE, id: "0190a000-0000-7000-8000-0000000000b2" }
+  const leave = () => act(() => leaveGuard.navigate(() => render(null, root!)))
+  const discard = () =>
+    act(() => document.querySelector<HTMLElement>("[data-e2e=confirm-dialog-confirm]")!.click())
+
+  beforeEach(async () => {
+    stub = notesStore.open
+    notesStore.open = realNotes.open
+    notesStore.groupId.value = HOME
+    notesStore.notes.value = [NOTE, other]
+    await draw(editor(NOTE.id))
+    await act(() => {
+      notesStore.editing.value = { ...notesStore.editing.value!, title: "Changed", body: "Draft" }
+      notesStore.editErrors.value = { title: "Invalid", form: null }
+    })
+    await leave()
+  })
+
+  afterEach(() => {
+    notesStore.open = stub
+  })
+
+  it("keeps edits on Stay and reopens the saved note after Discard", async () => {
+    await act(() =>
+      document.querySelector<HTMLElement>("[data-e2e=confirm-dialog-cancel]")!.click()
+    )
+    expect(notesStore.editing.value?.body).toBe("Draft")
+    await leave()
+    await discard()
+    await notesStore.open(HOME, NOTE.id)
+    expect(notesStore.editing.value?.title).toBe("Groceries")
+    expect(notesStore.editing.value?.body).toBe("")
+    expect(notesStore.editErrors.value.title).toBeNull()
+    expect(notesStore.unsaved.value).toBe(false)
+  })
+
+  it("does not discard another note opened while confirmation was pending", async () => {
+    await act(() => {
+      void notesStore.open(HOME, other.id)
+      notesStore.editing.value = { ...notesStore.editing.value!, title: "Keep this" }
+    })
+    await discard()
+    expect(notesStore.editing.value?.title).toBe("Keep this")
+  })
+})
 
 describe("the New note page of a group at its note cap", () => {
   it("says so in a status region before anything is typed, and leaves the form usable", async () => {
