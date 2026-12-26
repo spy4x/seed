@@ -82,6 +82,9 @@ deno task screens /groups/:group --state member        # a group the account is 
 - `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
+- `referral`: a new group with a pending referral, whose link another new account signed up with, to
+  look at an operator's actions with `deno task screens /groups/:group --admin --state referral`;
+  `:group` is the group that owns the link.
 
 A product adds its own state as one more entry of `WALK_STATES` in
 [`e2e/fixtures/walk-states.ts`](../e2e/fixtures/walk-states.ts): a description and a setup that

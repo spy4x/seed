@@ -211,17 +211,47 @@ export const WALK_STATES: Record<string, WalkState> = {
       }
     },
   },
+  referral: {
+    description:
+      `another new account's group has a pending referral of a third one, for an admin route; :group is its id`,
+    async setup(ctx) {
+      const owner = await ctx.browser.newContext()
+      const friend = await ctx.browser.newContext()
+      try {
+        const referrer = await signUp({ ...ctx, request: owner.request }, `referrer`)
+        const group = await newGroup(owner.request, ctx.appBase, `Club`)
+        const response = await owner.request.get(`${ctx.appBase}/api/groups/${group}/billing`)
+        const answer = await response.text()
+        const code = response.ok() ? JSON.parse(answer).billing.referralCode : null
+        if (!code) throw new Error(`referral code of ${group}: ${response.status()} ${answer}`)
+        const referred = await signUp({ ...ctx, request: friend.request }, `referred`, code)
+        return { params: { group }, cleanup: [referrer, referred] }
+      } finally {
+        await owner.close()
+        await friend.close()
+      }
+    },
+  },
 }
 
-/** Signs a new account up on `ctx.request`, which it leaves signed in, and answers its login. */
-async function signUp(ctx: WalkStateContext, who: string): Promise<string> {
+/**
+ * Signs a new account up on `ctx.request`, which it leaves signed in, and answers its login; with
+ * `referral`, through the link of that code.
+ */
+async function signUp(ctx: WalkStateContext, who: string, referral?: string): Promise<string> {
   const { signUpWithCode } = await import(`./sign-up.ts`)
   const email = `e2e-walk-${who}-${uuidV7().slice(-8)}@example.com`
   await ok(
-    signUpWithCode(ctx.request, `${ctx.appBase}/api/auth/password/sign-up`, {
-      headers: sameOrigin(ctx.appBase),
-      data: { email, password: ctx.password },
-    }),
+    signUpWithCode(
+      ctx.request,
+      `${ctx.appBase}/api/auth/password/sign-up`,
+      {
+        headers: sameOrigin(ctx.appBase),
+        data: { email, password: ctx.password },
+      },
+      {},
+      referral,
+    ),
     `sign up ${email}`,
   )
   return email

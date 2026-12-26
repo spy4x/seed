@@ -200,15 +200,20 @@ in part) or disputed, or when both groups' first payments came from the same car
 kept in `referrals.status_reason`: `payment_refunded`, `payment_disputed` or `same_card`. A credit
 already given stays.
 
+An operator can refuse a pending referral in the admin panel, and revoke a rewarded one, with a
+reason that is kept in the same column. The job then gives neither group a new credit; one it
+already sent to Stripe is still confirmed or marked failed. Nothing is taken back from a balance.
+
 **A failed credit.** When Stripe does not confirm a credit, the job sends the same one again every
 hour, which never credits twice. After 23 hours it stops: Stripe may forget a request after 24, and
 sending it again could then credit twice. The worker logs the error `referral credit unconfirmed for
 23 hours` once, with `referralId` and `side` (`friend` or `referrer`), and `referral_credits` holds
-the customer, amount and currency with `failed_at` set. To settle it, find that customer in Stripe
-and look at its balance transactions for `Referral reward <referral id>`. If it is not there, add
-the credit by hand with that text. A referrer's failed credit leaves the referral pending.
+the customer, amount and currency with `failed_at` set. The admin panel shows the same under the
+referral. To settle it, find that customer in Stripe and look at its balance transactions for
+`Referral reward <referral id>`. If it is not there, add the credit by hand with that text. A
+referrer's failed credit leaves the referral pending.
 
-The admin panel lists a group's referrals on its
+The admin panel lists a group's referrals, with the reason and the credits of each, on its
 [billing page](billing-operator.md#the-admin-panels-billing-pages) or, if it has no subscription,
 on its page in Groups.
 
