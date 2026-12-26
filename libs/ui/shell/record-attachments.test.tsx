@@ -140,7 +140,6 @@ const base: RecordAttachmentsProps = {
   },
   refusals: [],
   plan: null,
-  announcement: ``,
 }
 
 describe(`note attachments section`, () => {
@@ -349,17 +348,44 @@ describe(`note attachments section`, () => {
     expect(find(`[data-e2e=note-attachments]`).textContent).toContain(`1 МБ`)
   })
 
-  it(`names each refused file and announces a finished upload`, async () => {
+  it(`names each refused file`, async () => {
     await mount(
-      <RecordAttachments
-        {...base}
-        items={[pdf]}
-        refusals={[`photo.heic cannot be attached.`]}
-        announcement={`scan.pdf uploaded`}
-      />,
+      <RecordAttachments {...base} items={[pdf]} refusals={[`photo.heic cannot be attached.`]} />,
     )
     expect(find(`[data-e2e=note-attachments-refusals]`).textContent).toContain(`photo.heic`)
-    expect(find(`[role=status]`).textContent).toBe(`scan.pdf uploaded`)
+  })
+
+  /** What each status region of the section holds: one entry per region a screen reader hears. */
+  const statuses = () =>
+    [...root!.querySelectorAll(`[role=status]`)].map((region) => region.textContent)
+  /** Draws the section with each list of files in turn, as the store's changes would. */
+  async function uploads(...steps: AttachmentItem[][]): Promise<void> {
+    await mount(<RecordAttachments {...base} items={steps[0]} />)
+    for (const items of steps.slice(1)) {
+      await act(() => render(<RecordAttachments {...base} items={items} />, root!))
+      await settle()
+    }
+  }
+  const uploading: AttachmentItem = { ...pdf, status: `uploading`, progress: 40 }
+
+  it(`announces a finished upload once, in one status region`, async () => {
+    await uploads([uploading], [pdf])
+    expect(statuses()).toEqual([`scan.pdf uploaded.`])
+  })
+
+  it(`announces the first file attached to an empty note`, async () => {
+    await uploads([], [uploading], [pdf])
+    expect(statuses()).toEqual([`scan.pdf uploaded.`])
+  })
+
+  it(`announces a failed upload, then its retry's success`, async () => {
+    await uploads([uploading], [{ ...pdf, status: `failed` }])
+    expect(statuses()).toEqual([`scan.pdf: Upload failed.`])
+    for (const items of [[uploading], [pdf]]) {
+      await act(() => render(<RecordAttachments {...base} items={items} />, root!))
+      await settle()
+    }
+    expect(statuses()).toEqual([`scan.pdf uploaded.`])
   })
 })
 
@@ -404,7 +430,6 @@ describe(`record attachments for another kind`, () => {
       `data-e2e=note-attachments-count`,
       `data-e2e=note-attachments-empty`,
       `data-e2e=note-attachments-quota`,
-      `data-e2e=note-attachments-status`,
       `id=note-attachments-0199c3a0-0000-7000-8000-000000000101-meta`,
       `id=note-attachments-attach`,
       `id=note-attachments-attach-input`,
