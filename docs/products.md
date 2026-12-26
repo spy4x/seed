@@ -135,7 +135,7 @@ Each sync is one pull request in the product, on its own branch.
 ### Migrations
 
 Seed and the product share a counter. Never rename a migration already on the product's `main`.
-After applying the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
+After the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
 Apply the suggested moves to the incoming files as one batch, in the order printed. Moving only
 the first file can put a table change before the file that creates the table. Update any tests
 that name the moved files and rerun the check.
