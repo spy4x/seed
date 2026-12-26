@@ -31,7 +31,6 @@ export default {
     "many": "Una nota admite como máximo {max} archivos. No se adjuntaron {count}: {names}.",
     "other": "Una nota admite como máximo {max} archivos. No se adjuntaron {count}: {names}.",
   },
-  "AttachmentMessages.uploaded": "{name} subido",
   "AttachmentMessages.notReallyPdf": "{name} no es un PDF de verdad, así que no se adjuntó.",
   "AttachmentMessages.notReallyJpeg":
     "{name} no es una imagen JPEG de verdad, así que no se adjuntó.",

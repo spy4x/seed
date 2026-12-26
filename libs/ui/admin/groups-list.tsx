@@ -237,6 +237,8 @@ export function AdminGroupsListScreen(
           >
             <DataTable
               mode="server"
+              // The filter bar announces the count already.
+              announce={false}
               class={`${TABLE_CLASS} ${NARROW_HIDDEN[notes === false ? `noNotes` : `notes`]}`}
               columns={groupColumns(t, format, notes !== false, navigate)}
               rows={rows}
