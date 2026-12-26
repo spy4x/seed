@@ -36,7 +36,7 @@ Seed pins `@spy4x/server` 1.160.0, and the fix
 | Part                | Where                                | What it does                                                                                        |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Upload ledger       | `libs/server/files/upload-ledger.ts` | The `file_uploads` rows every feature's signed uploads share: the waiting count and the budget.     |
-| Attachment clean-up | `libs/server/attachments/cleanup.ts` | In the nightly clean-up: deletes queued objects, forgets uploads over a day old, drops old staging. |
+| Attachment clean-up | `libs/server/attachments/cleanup.ts` | In the nightly clean-up: forgets old uploads, deletes queued and unused objects, drops old staging. |
 
 ## Next
 
