@@ -7,6 +7,7 @@ import {
   findPlan,
   type Plan,
   PLANS,
+  type ReferralRefusalCode,
   ReferralSide,
   ReferralStatus,
 } from "@domain/billing"
@@ -78,7 +79,10 @@ interface DueSide {
 }
 
 /** Why the friend's first payment earns no reward, or `null` when it does. */
-function refusalOf(friend: PaidPayment, referrer: PaidPayment | null): string | null {
+function refusalOf(
+  friend: PaidPayment,
+  referrer: PaidPayment | null,
+): ReferralRefusalCode | null {
   if (friend.amountRefunded > 0) return `payment_refunded`
   if (friend.disputed) return `payment_disputed`
   return friend.cardFingerprint && friend.cardFingerprint === referrer?.cardFingerprint
