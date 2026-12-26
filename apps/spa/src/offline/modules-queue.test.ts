@@ -282,6 +282,44 @@ describe("the sign-out question", () => {
     })
   }
 
+  it("never resends a discard after session cleanup with local data off", async () => {
+    visiblePage()
+    configureModules({ realtime: false, offline: false })
+    const storage = await deviceWithQueue(20)
+    const sent: string[] = []
+    globalThis.fetch = (url) => {
+      sent.push(String(url))
+      return Promise.resolve(Response.error())
+    }
+    sessionState.value = { ...signedOut, user: user(20) }
+    rememberUser(user(20))
+    startModules(20, reads, {
+      storage,
+      databases: { ...storage.databases, list: () => Promise.resolve(undefined) },
+    })
+    sessionState.value = signedOut
+    stopChanges()
+    const databases = {
+      list: storage.databases.list,
+      delete: () => Promise.reject(new Error("blocked")),
+    }
+    await wipeDevice(storage, databases)
+    expect(localStorage.getItem("offline:owed-queues")).toContain("offline:user:20:outbox")
+
+    sessionState.value = { ...signedOut, user: user(20) }
+    rememberUser(user(20))
+    startModules(20, reads, { storage, databases })
+    await pause(0)
+    expect(sent).toEqual([])
+    expect(await storage.of(20).queue.readOutbox()).toHaveLength(1)
+    stopChanges()
+    startModules(20, reads, { storage, databases: storage.databases })
+    await pause(0)
+    expect(localStorage.getItem("offline:owed-queues")).toBeNull()
+    expect(await storage.of(20).queue.readOutbox()).toEqual([])
+    expect(sent).toEqual([])
+  })
+
   it("retries only the unfinished queue after a restart cannot list databases", async () => {
     visiblePage()
     configureModules({ realtime: false, offline: true })

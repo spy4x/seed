@@ -140,6 +140,8 @@ interface Session {
 }
 
 let session: Session | null = null
+// App stops the session before wiping. With local data off there is no stored sign-in hint.
+let queueOwner: number | undefined
 
 /** The signed-in session. Before sign-in every call fails as a dropped connection. */
 function sessionOrThrow(): Session {
@@ -276,6 +278,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     options,
   }
   session = opened
+  queueOwner = userId
   let stopQueue = () => {}
   if (switches.offline) {
     const start = () => {
@@ -574,7 +577,9 @@ export function forgetUser(storage?: OfflineStorage): Promise<void> {
  * person on a shared device finds nothing of the last one.
  */
 export function wipeDevice(storage?: OfflineStorage, databases?: QueueDatabases): Promise<void> {
-  return deviceMemory.wipeDevice(storage, databases, session?.userId)
+  const owner = queueOwner
+  queueOwner = undefined
+  return deviceMemory.wipeDevice(storage, databases, owner)
 }
 
 /**
@@ -585,6 +590,7 @@ export function wipeDeviceKeepingQueue(
   storage?: OfflineStorage,
   databases?: QueueDatabases,
 ): Promise<void> {
+  queueOwner = undefined
   return deviceMemory.wipeDeviceKeepingQueue(storage, databases)
 }
 
