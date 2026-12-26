@@ -47,6 +47,9 @@ export const PLAN_GRANTING_STATUSES: readonly SubscriptionStatus[] = [
   SubscriptionStatus.PastDue,
 ]
 
+/** Why an event left the held subscription as it was; see `BillingApplyOutcome`. */
+export type Refusal = "stale" | "canceling" | "refused"
+
 /** What {@link storeSubscription} replaced, and the plan and period it stored. */
 interface StoredChange {
   /** The subscription held before the event; `undefined` when this is the first. */
@@ -56,10 +59,25 @@ interface StoredChange {
 }
 
 /**
+ * What refusing a subscription that is not the held one means: `canceling` when the worker cancels
+ * and refunds it, `refused` when it grants a plan and renews but nothing cancels it, else `stale`.
+ */
+export async function refusalOf(
+  sql: postgres.TransactionSql,
+  { id, status, cancelAtPeriodEnd }: SubscriptionEvent["subscription"],
+): Promise<Refusal> {
+  if (!PLAN_GRANTING_STATUSES.includes(status) || cancelAtPeriodEnd) return "stale"
+  const recorded = await sql`
+    SELECT 1 FROM billing_duplicate_subscriptions WHERE provider_subscription_id = ${id}
+  `
+  return recorded.length > 0 ? "canceling" : "refused"
+}
+
+/**
  * Stores one webhook event's subscription for the group or person in `holder`, whose own row the
  * caller has locked, by the rules `PostgresBillingRepository.applyEvent` describes: an older event
  * changes nothing, and a second subscription that pays beside the held one is recorded as a
- * duplicate instead. `null` when the held subscription stays as it was.
+ * duplicate instead. A {@link Refusal} when the held subscription stays as it was.
  *
  * `handedOver` says the event's customer paid for a group before a transfer of ownership; never so
  * for a person.
@@ -69,7 +87,7 @@ export async function storeSubscription(
   holder: SubscriptionHolder,
   event: SubscriptionEvent,
   { unknownPrice, handedOver }: { unknownPrice: boolean; handedOver: boolean },
-): Promise<StoredChange | null> {
+): Promise<StoredChange | Refusal> {
   const table = sql(holder.table)
   const key = sql(holder.key)
   const { subscription } = event
@@ -108,7 +126,7 @@ export async function storeSubscription(
     PAYING_STATUSES.includes(before.status) && !before.handedOver
   ) {
     await recordDuplicateSubscription(sql, holder, subscription)
-    return null
+    return "canceling"
   }
   // On a price no plan maps to, the held subscription keeps the plan it has. Any other one, or one
   // that has ended, gets no plan: a first subscription is still stored, so nobody can pay twice
@@ -207,7 +225,10 @@ export async function storeSubscription(
           AND NOT ever_active
       `
     }
-    return null
+    if (before?.providerSubscriptionId === subscription.id) return "stale"
+    // On a price no plan maps to, a resend may still apply it once the price is in the settings.
+    if (unknownPrice && !handedOver) return "stale"
+    return await refusalOf(sql, subscription)
   }
   return { before, planId, period }
 }

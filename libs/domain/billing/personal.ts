@@ -12,11 +12,12 @@ import type { StoredSubscription } from "./subscription.ts"
  */
 
 /** The largest `users.id` the database's `INT4` holds. */
-const MAX_USER_ID = 2_147_483_647
+export const MAX_USER_ID = 2_147_483_647
 
 /**
  * The checkout's `reference` for a person, which the provider sends back on every event of the
- * subscription. A group's is its bare UUID, so the two never read as each other.
+ * subscription. A group's starts with its UUID (`groupReference`), so the two never read as each
+ * other.
  */
 export function personalReference(userId: number): string {
   return `user:${userId}`

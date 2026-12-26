@@ -502,7 +502,10 @@ CREATE TABLE billing_handed_over_customers (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     -- The owner who paid with this customer; `NULL` once their account is deleted.
     previous_owner_user_id INT4 REFERENCES users(id) ON DELETE SET NULL,
-    handed_over_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+    handed_over_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    -- #2639: this customer's subscription that the group held at the transfer: it runs out and is
+    -- never refunded. `NULL` when the group held none of this customer's.
+    provider_subscription_id VARCHAR(255)
 );
 
 -- A group's subscription as the newest applied event left it. `provider_event_at` and

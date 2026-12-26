@@ -282,8 +282,8 @@ should sell one. To try one, add it to `PLANS` and give it a price variable, as
 - Stripe returns the browser to `/profile/billing`. That section does not exist yet, so the app
   shows the profile page.
 
-The checkout sends Stripe the reference `user:<user id>`; a group's is its bare id. The webhook
-reads it on every event and stores the subscription in `user_subscriptions` and the customer in
+The checkout sends Stripe the reference `user:<user id>`; a group's starts with the
+group's id. The webhook reads it on every event and stores the subscription in `user_subscriptions` and the customer in
 `user_billing_customers`, never in a group's tables. An event without a usable reference goes to the
 group or person whose Stripe customer it names. The
 [webhook's rules](billing-lifecycle.md#checkout-and-webhooks) hold for a person as for a group: a
