@@ -11,7 +11,7 @@ export async function liveWithWaitingComments(
   ops: Page,
   reader: APIRequestContext,
   appBase: string,
-  post: { title: string },
+  post: { title: string; coverUrl?: string; coverAlt?: string },
   bodies: readonly string[],
 ): Promise<string> {
   const postId = uuidV7()
@@ -27,7 +27,7 @@ export async function liveWithWaitingComments(
     }, [route, data] as const)
   const created = await callAdmin(`/api/admin/blog/posts`, {
     id: postId,
-    title: post.title,
+    ...post,
     slug,
     description: `A post that readers comment on.`,
     bodyMd: `Say what you think below.`,
