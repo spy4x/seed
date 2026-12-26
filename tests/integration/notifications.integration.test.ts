@@ -122,7 +122,10 @@ Deno.test("notifications: each writer's notification is written in its change's 
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION force_commit_failure();
     `)
     const heard: number[] = []
-    const stop = await listenForInboxNews(sql, { notifyUserChange: (id) => heard.push(id) })
+    const stop = await listenForInboxNews(sql, {
+      notifyUserChange: (id) => heard.push(id),
+      refreshInboxes: () => {},
+    })
     try {
       const invitations = new PostgresInvitationRepository(sql)
       const changes: Record<string, () => Promise<unknown>> = {
@@ -162,7 +165,10 @@ Deno.test("notifications: a change that rolls back leaves no notification and no
   await withSchema(async (sql) => {
     const { owner } = await team(sql)
     const heard: number[] = []
-    const stop = await listenForInboxNews(sql, { notifyUserChange: (id) => heard.push(id) })
+    const stop = await listenForInboxNews(sql, {
+      notifyUserChange: (id) => heard.push(id),
+      refreshInboxes: () => {},
+    })
     try {
       await sql.begin(async (transaction) => {
         await createNotification(transaction, {
@@ -208,7 +214,10 @@ Deno.test("notifications: reading and marking read tells the person's sockets, a
       })
     }
     const heard: number[] = []
-    const stop = await listenForInboxNews(sql, { notifyUserChange: (id) => heard.push(id) })
+    const stop = await listenForInboxNews(sql, {
+      notifyUserChange: (id) => heard.push(id),
+      refreshInboxes: () => {},
+    })
     try {
       const [first] = (await inbox.list(owner, { limit: 10 })).notifications
       expect(await inbox.markRead(owner, first.id)).toBe(true)

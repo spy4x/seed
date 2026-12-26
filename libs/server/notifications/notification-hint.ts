@@ -27,15 +27,21 @@ export async function announceNotificationChange(
 export const notificationChangeSchema = type({ userId: "number.integer & number.safe >= 1" })
 
 /**
- * Calls `onChange` for every inbox change announced on {@link USER_NOTIFICATION_CHANNEL}. Returns a
- * function that stops listening.
+ * Calls `onChange` for each inbox change and `onReconnect` after a gap in which Postgres could
+ * have dropped changes. Returns a function that stops listening.
  */
 export async function listenForNotificationChanges(
   sql: postgres.Sql,
   onChange: (change: UserNotificationChange) => void,
+  onReconnect: () => void,
 ): Promise<() => Promise<void>> {
+  let subscribed = false
   return await listenJson(sql, USER_NOTIFICATION_CHANNEL, {
     schema: notificationChangeSchema,
     onMessage: ({ userId }) => onChange({ userId }),
+    onListen() {
+      if (subscribed) onReconnect()
+      subscribed = true
+    },
   })
 }
