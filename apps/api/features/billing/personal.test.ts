@@ -261,14 +261,14 @@ describe("a person's own checkout", () => {
 
   it("keeps two people's checkouts apart when they send the same idempotency key", async () => {
     const { checkouts, post } = stack()
-    const key = { "idempotency-key": "0199f0c4-6a1e-7c2d-9b3a-4d5e6f708192" }
+    const key = { "idempotency-key": "checkout-0123456789" }
 
     await post(ANNA, "/checkout", PERSONAL, key)
     await post(BEN, "/checkout", PERSONAL, key)
 
     expect(checkouts.map(({ reference, idempotencyKey }) => [reference, idempotencyKey])).toEqual([
-      ["user:1", "personal:1:0199f0c4-6a1e-7c2d-9b3a-4d5e6f708192"],
-      ["user:2", "personal:2:0199f0c4-6a1e-7c2d-9b3a-4d5e6f708192"],
+      ["user:1", "personal:1:checkout-0123456789"],
+      ["user:2", "personal:2:checkout-0123456789"],
     ])
   })
 
