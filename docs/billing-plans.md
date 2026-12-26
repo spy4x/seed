@@ -53,8 +53,10 @@ parts are missing:
 - The plan has no effect: it does not lift the person's groups
   ([#2246](https://github.com/spy4x/seed/issues/2246)).
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
-- Deleting an account does not stop for a live personal plan, so Stripe goes on charging.
-- The person gets no mail about their trial, a failed payment or a cancellation.
+- Deleting an account does not stop for a live personal plan, so Stripe goes on charging
+  ([#2790](https://github.com/spy4x/seed/issues/2790)).
+- The person gets no mail about their trial, a failed payment or a cancellation
+  ([#2791](https://github.com/spy4x/seed/issues/2791)).
 
 A household plan, one price for the whole family, stays a group plan: set `perSeat: false` and cap
 the family with `maxMembers`, such as 6. It needs no `subject`.
