@@ -281,6 +281,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "C’est le prix de départ d’un MVP typique : inscription, paiements, une API, un espace d’administration et le déploiement. Votre devis dépend de vos fonctionnalités et il est fixé avant le début du travail.",
   "PricingFaq.mvpLink": "Comment se déroule la création d’un MVP",
+  "PricingFaq.referralQuestion": "Est-ce que je gagne quelque chose en invitant un ami ?",
+  "PricingFaq.referralAnswer":
+    "Oui, avec un forfait payant dans l’application : partagez votre lien de parrainage, et les deux groupes obtiennent un mois offert dès que le groupe de votre ami paie. Seed lui-même reste gratuit.",
   "PricingHero.eyebrow": "Tarifs",
   "PricingHero.title": "Seed est gratuit. Voici ce que coûte son hébergement.",
   "PricingHero.lead":
@@ -525,6 +528,8 @@ export default {
   "FeatureBilling.fact3": "Un délai de grâce après un paiement échoué, 7 jours par défaut",
   "FeatureBilling.fact4":
     "Les limites des forfaits vérifiées sur le serveur, pas seulement dans l’application",
+  "FeatureBilling.referral":
+    "Une récompense de parrainage : partagez votre lien, et les deux groupes obtiennent un mois offert dès que votre ami paie",
   "FeatureBilling.notYet1": "D’autres prestataires de paiement que Stripe",
   "FeatureBilling.code": "Lire le guide de facturation",
   "FeaturePrivacy.nav": "Confidentialité",
@@ -729,7 +734,7 @@ export default {
     "Un catalogue facultatif pour une boutique, géré dans le panneau d’administration : des articles avec photos, couleurs, tailles, guide des tailles et tailles épuisées, dans chaque langue où vous vendez, avec un lien de suivi court par article et par endroit où vous le partagez",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, liens canoniques et images Open Graph",
   "FeatureWebsite.fact8":
-    "Des statistiques facultatives sans cookies dans votre propre Umami, avec un événement à chaque appel à l’action et une page Statistiques dans le panneau d’administration : visites et clics de commande par source et par article",
+    "Des statistiques facultatives sans cookies dans votre propre Umami, avec un événement à chaque appel à l’action et une page Statistiques dans le panneau d’administration : visites et clics de commande par source et par article, ainsi que les étapes dans l’application, de l’inscription au forfait payant",
   "FeatureWebsite.code": "Lire le code du site web",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Testé là où ça compte",

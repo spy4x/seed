@@ -47,6 +47,7 @@ import { firstGroupName } from "@server/groups/group-store.ts"
 import type { AppDbBase } from "./db-base.ts"
 import { signUpLanguage } from "./sign-up-language.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
+import type { StartInGroup } from "./sign-up-gate.ts"
 import {
   type AuditRowBuilder,
   reportingTakenClaims,
@@ -117,12 +118,7 @@ export interface PendingSignUpDeps {
   secondFactorAtSignUp(tx: AppDbBase, user: AuthUser): Promise<SecondFactorStatus>
   deviceOf(c: Context): SessionDevice
   auditRow: AuditRowBuilder
-  recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
-  joinInvitedGroup(
-    tx: AppDbBase,
-    invitation: string | null | undefined,
-    userId: number,
-  ): Promise<void>
+  startInGroup: StartInGroup
   endReplaced(tx: AppDbBase, previous: AppAuthState, next: AuthSessionRecord): Promise<void>
   signInWith(
     id: OAuthProviderId,
@@ -213,7 +209,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
     invitation: string | null = null,
     referral: string | null = null,
     firstGroupId: string = uuidV7(),
-  ): Promise<SignedIn | null> {
+  ): Promise<SignedIn & { invitationAccepted: boolean } | null> {
     const waiting = await readSignUp(c)
     deleteCookie(c, SIGN_UP_COOKIE, cookieOptions)
     if (!waiting) return null
@@ -228,6 +224,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
           secondFactorFor: (user) => deps.secondFactorAtSignUp(tx, user),
         }).confirmSignUp(waiting.token, deps.deviceOf(c))
         let user: User | undefined
+        let invitationAccepted = false
         if (result.outcome === OAuthOutcome.SignedUp) {
           user = await tx.user.createForAuthUser(result.user.id, {
             firstName: "",
@@ -237,12 +234,15 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
             lastLoginAt: new Date(),
           })
           const language = signUpLanguage(null, c.req.header("accept-language"))
-          await tx.group.createFirst({ id: firstGroupId, name: firstGroupName(language) }, user.id)
-          await deps.recordReferral(tx, referral, firstGroupId)
           // Here, not before, so a confirm that signs an existing user in is never refused;
           // throwing undoes the auth user and key the package just wrote. The key keeps only an
           // address the provider verified, so no other can match an address-bound invitation.
-          await deps.joinInvitedGroup(tx, invitation, user.id)
+          invitationAccepted = await deps.startInGroup(
+            tx,
+            user.id,
+            { id: firstGroupId, name: firstGroupName(language) },
+            { invitation, referral },
+          )
           await tx.starterData.queue(user.id)
           await tx.authAudit.insert(
             deps.auditRow(
@@ -268,7 +268,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
         // The package took an unproven claim to this address away: say so where the owner of
         // the product will look when that account's person asks what happened.
         await writeTakenClaims(c, tx, taken, result.key.method, deps.auditRow)
-        return { user, ...result.session }
+        return { user, invitationAccepted, ...result.session }
       })
     } catch (error) {
       if (error instanceof OAuthSignInError) return null
@@ -276,7 +276,11 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
     }
     await cookie.set(c, created.session, created.cookieValue)
     if (current) await db.begin((tx) => deps.endReplaced(tx, current, created.session))
-    return { user: created.user, session: created.session }
+    return {
+      user: created.user,
+      session: created.session,
+      invitationAccepted: created.invitationAccepted,
+    }
   }
 
   async function cancelSignUp(c: Context): Promise<void> {

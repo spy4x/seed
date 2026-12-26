@@ -49,7 +49,8 @@ export enum SignUpOutcome {
 
 /** The answer of {@link SignUpOperations.completeSignUp}. */
 export type SignUpCompletion =
-  | { outcome: SignUpOutcome.Created; signedIn: SignedIn }
+  /** `invitationAccepted`: the new account already joined its invitation's group. */
+  | { outcome: SignUpOutcome.Created; signedIn: SignedIn; invitationAccepted: boolean }
   | { outcome: SignUpOutcome.AccountExists; email: string; account: ExistingAccount }
   | { outcome: SignUpOutcome.GuestKept; signedIn: SignedIn }
   | { outcome: SignUpOutcome.WrongCode | SignUpOutcome.Expired | SignUpOutcome.GuestTaken }
@@ -121,7 +122,9 @@ export interface SignUpOperations {
    * Where sign-up is by invitation, the new account accepts `invitation` in the transaction that
    * makes it, which uses it up and joins its group; when it no longer admits the address (used up
    * or revoked meanwhile), nothing is made, the sign-up ends and this throws `SignUpClosedError`.
-   * A `referral` code records the new first group as referred, as `createProfile` says.
+   * On an open server whose free plan allows nothing, the new account accepts it too, in place of
+   * a first group of its own; one refused there still gets the account and that first group. A
+   * `referral` code records the new first group as referred, as `createProfile` says.
    *
    * @param firstGroupId The id of the person's first group. Defaults to a random UUID.
    */
@@ -146,7 +149,6 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
     guests,
     createProfile,
     assertSignUpAllowed,
-    joinInvitedGroup,
     deviceOf,
   } = own
   /**
@@ -283,12 +285,13 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
             // package's own minimum counts code points and would refuse some passwords it accepts.
             minPasswordLength: 1,
           }).signUp({ email: rawEmail, password, device: deviceOf(c) })
-          const user = await createProfile(
+          const { user } = await createProfile(
             c,
             tx,
             signedUp.user.id,
             normalizeEmail(rawEmail),
             firstGroupId,
+            null,
             null,
           )
           return { user, ...signedUp.session }
@@ -393,18 +396,17 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
             keyId: signedUp.key.id,
             secondFactor: SecondFactorStatus.NotRequired,
           }, deviceOf(c))
-          const user = await createProfile(
+          const profile = await createProfile(
             c,
             tx,
             signedUp.user.id,
             request.email,
             firstGroupId,
             request.language,
-            referral,
+            { invitation, referral },
           )
-          await joinInvitedGroup(tx, invitation, user.id)
           await tx.signUpRequest.remove(request.id)
-          return { user, ...started }
+          return { ...profile, ...started }
         })
       } catch (error) {
         if (error instanceof AuthConflictError) return await existing()
@@ -417,6 +419,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
       return {
         outcome: SignUpOutcome.Created,
         signedIn: { user: created.user, session: created.session },
+        invitationAccepted: created.invitationAccepted,
       }
     },
   }

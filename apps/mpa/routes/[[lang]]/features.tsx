@@ -43,7 +43,7 @@ import { define } from "../../utils.ts"
  * The day this page's feature list or wording last changed: the hero's "Updated" line and the
  * sitemap's `lastmod`. Change it with them.
  */
-export const FEATURES_UPDATED = `2026-12-25`
+export const FEATURES_UPDATED = `2026-12-26`
 
 /** The page's title and description in the language of `t`. */
 export function featuresHead(t: Translator<string>): { title: string; description: string } {
@@ -87,11 +87,13 @@ function faqItems(t: Translator<string>) {
 }
 
 /** The page's structured data: the page, the software, its author, the questions and the trail. */
-function featuresJsonLd(site: Site, origin: string): unknown[] {
+function featuresJsonLd(site: Site, origin: string, referrals: boolean): unknown[] {
   return [
     webPageJsonLd(origin, site.language, `/features`, featuresHead(site.t), FEATURES_UPDATED),
     softwareJsonLd(origin, {
-      featureList: tiers(site).flatMap((tier) => tier.features.map((feature) => feature.nav)),
+      featureList: tiers(site, referrals).flatMap((tier) =>
+        tier.features.map((feature) => feature.nav)
+      ),
     }),
     PERSON_JSON_LD,
     faqPageJsonLd(faqItems(site.t)),
@@ -204,9 +206,9 @@ export default define.page(function Features({ state }) {
   const head: SitePageHead = {
     ...featuresHead(t),
     og: `features`,
-    jsonLd: featuresJsonLd(site, state.webAppOrigin),
+    jsonLd: featuresJsonLd(site, state.webAppOrigin, state.referrals),
   }
-  const sections = tiers(site)
+  const sections = tiers(site, state.referrals)
   const nav = [
     ...sections.flatMap((tier) =>
       tier.features.map((feature) => ({ label: feature.nav, href: `#${feature.id}` }))

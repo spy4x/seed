@@ -1949,6 +1949,27 @@ export default {
     "other":
       "Produits avec au moins {count} vues et aucun clic de commande, les plus vus en premier.",
   },
+  "AdminStats.activationTitle": "De l’inscription au forfait payant",
+  "AdminStats.activationIntro":
+    "Combien de fois chaque étape a été franchie dans l’application, par rapport aux inscriptions.",
+  "AdminStats.activationStep": "Étape",
+  "AdminStats.activationCount": "Nombre",
+  "AdminStats.activationShare": "Part des inscriptions",
+  "AdminStats.activationSignedUp": "Compte créé",
+  "AdminStats.activationFirstNote": "Première note écrite",
+  "AdminStats.activationInvited": "Membre invité",
+  "AdminStats.activationUpgraded": "Groupe passé à un forfait payant",
+  "AdminStats.activationHint":
+    "Ce sont des totaux sur la période : les mêmes personnes ne sont pas suivies d’une étape à l’autre. Une personne inscrite avant la période peut compter dans une étape ultérieure : une part peut donc dépasser 100 %. Chaque passage d’un groupe à un forfait payant compte une fois. Les personnes qui bloquent les traceurs ne sont pas comptées.",
+  "AdminStats.activationNone": "Rien n’a encore été compté sur cette période.",
+  "AdminStats.activationOff":
+    "Pour compter ces étapes, ajoutez l’application dans Umami comme un site à part. Paramètres encore manquants dans le fichier env du serveur : {missing}.",
+  "AdminStats.activationSetup": "Lire le guide des événements de l’application",
+  "AdminStats.activationUnknownWebsite":
+    "Umami n’a aucun site avec l’ID de SPA_UMAMI_WEBSITE_ID. Copiez l’ID depuis les paramètres du site de l’application dans Umami, mettez-le dans le fichier env du serveur et déployez.",
+  "AdminStats.activationSameProblem":
+    "Pas de chiffres ici non plus, pour la même raison que ci-dessus.",
+  "AdminStats.activationSample": "Chiffres d’exemple. La démo ne compte pas ce que font les gens.",
   "AdminDataExports.loading": "Chargement des exports de données",
   "AdminDataExports.empty": "Aucun export de données.",
   "AdminDataExports.requested": "Demandé <when></when>",

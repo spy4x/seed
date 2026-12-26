@@ -24,7 +24,13 @@ import {
   type WaitingPasswordSignUpResponse,
 } from "@domain/identity"
 import { referralCodeFrom } from "@domain/billing"
-import { EMAIL_CODE_REFUSED, signInAnswer, signOutEmitter, tooMany } from "./auth-answers.ts"
+import {
+  EMAIL_CODE_REFUSED,
+  signedUpProfile,
+  signInAnswer,
+  signOutEmitter,
+  tooMany,
+} from "./auth-answers.ts"
 
 /**
  * The answer to a sign-up that was accepted: a code is on its way to the address. The same for
@@ -112,8 +118,10 @@ export function createSignUpRoutes(
             // Every guest session ended with the keep: their sockets close.
             emitSignOut(c, result.signedIn.user.id)
             return signInAnswer(c, result.signedIn)
-          case SignUpOutcome.Created:
-            return signInAnswer(c, result.signedIn)
+          case SignUpOutcome.Created: {
+            const { signedIn: { user, session }, invitationAccepted } = result
+            return signInAnswer(c, { user: signedUpProfile({ user, invitationAccepted }), session })
+          }
           case SignUpOutcome.GuestTaken: {
             const answer: SignUpGuestTakenResponse = { guestTaken: true }
             return c.json(answer)

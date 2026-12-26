@@ -78,7 +78,11 @@ export const handler = define.handlers({
           jsonLd: pageJsonLd(t, ctx.state.webAppOrigin, page, language),
         }}
       >
-        <FeaturePageBody page={page} demo={demoAddress(ctx.state, page)} />
+        <FeaturePageBody
+          page={page}
+          demo={demoAddress(ctx.state, page)}
+          referrals={ctx.state.referrals}
+        />
       </SiteFrame>,
     )
   },
@@ -123,8 +127,9 @@ function pageJsonLd(
 }
 
 /** The feature `slug` as `/features` draws it, in the page's language. */
-function useFeature(slug: string): Feature {
-  const feature = tiers(useSite()).flatMap((tier) => tier.features).find((f) => f.id === slug)
+function useFeature(slug: string, referrals: boolean): Feature {
+  const feature = tiers(useSite(), referrals).flatMap((tier) => tier.features)
+    .find((f) => f.id === slug)
   if (!feature) throw new Error(`The feature page "${slug}" has no feature in tiers()`)
   return feature
 }
@@ -191,9 +196,11 @@ function Section(
  * Limits and Questions, each only when it has something to say, then the demo and the other
  * features. From 1280 px "On this page" stands beside the body, in the blog post's grid.
  */
-function FeaturePageBody({ page, demo }: { page: FeaturePage; demo: string }): JSX.Element {
+function FeaturePageBody(
+  { page, demo, referrals }: { page: FeaturePage; demo: string; referrals: boolean },
+): JSX.Element {
   const { t, href, rich } = useSite()
-  const feature = useFeature(page.feature ?? page.slug)
+  const feature = useFeature(page.feature ?? page.slug, referrals)
   const format = useFormat().utc()
   const sections = featurePageSections(t, page, feature)
   const code = page.code ?? feature.code.href
