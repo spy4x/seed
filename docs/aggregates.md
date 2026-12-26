@@ -85,6 +85,13 @@ The runner then skips the file: it matches a row by name and checksum, and check
 also changed the body, the runner raises no rename error and runs the file as a new migration, so
 recreate the database.
 
+Two pull requests can still merge out of order, when the second one's CI ran before the first one
+merged. The push check on `main` then fails and prints a rename: do not run it, because the file is
+on `main` now. The check compares only the last commit, so the next commit on `main` passes. First
+read both files. When neither uses what the other creates or changes, the order does no harm. When
+the earlier name needs the later one, an empty database cannot be built, and that needs a repair
+before anything else merges.
+
 ### 3. Repository: `libs/server/notes/`
 
 | File                          | What it holds                                                         |
