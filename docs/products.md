@@ -95,6 +95,10 @@ Choose what happens to `.github/workflows/browser.yml`:
   `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
   protection.
 
+`.woodpecker/nightly-notice.yml` names `spy4x/seed` too, so in a product a red nightly run tells
+nobody until the product adds three secrets and puts its own name there:
+[The notice of a red night](woodpecker-ci-setup.md#the-notice-of-a-red-night).
+
 ## Take Seed's changes
 
 Each sync is one pull request in the product, on its own branch.

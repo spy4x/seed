@@ -1,0 +1,52 @@
+# The nightly browser specs that need a stack started with a switch (`SWITCHED_SPECS` in
+# infra/scripts/e2e-local-plan.ts), which `e2e-full` in ci-browser.yml skips. A workflow of its own:
+# the two stacks would not fit into ci-browser's 90 minutes, and one of them builds the website into
+# apps/mpa/dist, which `browser` builds too. A pull request that changes one of these specs runs it
+# in `e2e-smoke` instead (docs/browser-tests.md, "What CI runs").
+
+when:
+  - event: cron
+    cron: nightly
+
+# No secret reaches this step, so any agent may take it (the labels in ci-browser.yml say more).
+labels:
+  size: small
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
+steps:
+  e2e-switched:
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: tester
+      DB_PASS: ci-throwaway
+      DB_NAME: template_test
+      KV_HOSTNAME: valkey
+      KV_PORT: "6379"
+      KV_PASSWORD: ci-throwaway
+      E2E_SERVICES: environment
+      E2E_BUILT: nginx
+    commands:
+      - deno --version
+      - echo "127.0.0.1 app.localhost" >> /etc/hosts
+      - deno task e2e:switched
+
+services:
+  # Copies of ci.yml's services; the reasons for their settings are there.
+  postgres:
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    environment:
+      POSTGRES_USER: tester
+      POSTGRES_PASSWORD: ci-throwaway
+      POSTGRES_DB: template_test
+    entrypoint:
+      - sh
+      - -c
+      - |
+          if [ "$(stat -f -c %a /dev/shm)" -ge 262144 ]; then export PGDATA=/dev/shm/postgres; fi
+          exec docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off \
+            -c full_page_writes=off -c max_wal_size=256MB
+  valkey:
+    image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
+    entrypoint: [valkey-server, --requirepass, ci-throwaway, --save, ""]

@@ -99,6 +99,7 @@ export const GROUPS: TestGroup[] = [
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
+      `.woodpecker/e2e-switched.yml,` +
       `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
     ],
     paths: [
@@ -203,6 +204,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
       `infra/scripts/check.test.ts`,
+      `infra/scripts/e2e-switched.test.ts`,
     ],
   },
   // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
@@ -220,6 +222,16 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,deno,git`],
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
+  },
+  // Runs the task's script with a fake `deno` first on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno`],
+    paths: [`infra/scripts/e2e-switched.test.ts`],
+  },
+  // Runs the notice's script from its workflow file against a server of its own.
+  {
+    flags: [`--allow-read=.woodpecker`, `--allow-net=127.0.0.1`, `--allow-run=sh`],
+    paths: [`tests/nightly-workflows.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
   {

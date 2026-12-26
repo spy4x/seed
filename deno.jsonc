@@ -441,6 +441,10 @@
       "command": "bash infra/scripts/heavy.sh bash infra/scripts/e2e-local.sh",
       "description": "Browser tests against a stack of their own on spare ports, in a heavy.sh slot when the machine has one"
     },
+    "e2e:switched": {
+      "command": "deno run --allow-env=CI_PIPELINE_FILES --allow-run=deno infra/scripts/e2e-switched.ts",
+      "description": "The browser specs that need a stack started with a switch, each on its own stack (e2e:local)"
+    },
     "e2e:mpa": {
       "command": "bash infra/scripts/heavy.sh bash tests/integration/run-throwaway.sh bash e2e/mpa/run-spare-ports.sh",
       "description": "The website's browser tests against a Postgres and Valkey of their own on spare ports, in a heavy.sh slot when the machine has one"
