@@ -59,7 +59,7 @@ export const BILLING_AUDIT_EVENTS = {
   giftExpired: 43,
   /**
    * An operator refused a pending referral, or revoked a rewarded one. The numbers follow the app
-   * credentials (54); migration `2027_02_02_0002_referral_actions.sql` lets the table take them.
+   * credentials (54); migration `2027_02_03_0002_referral_actions.sql` lets the table take them.
    */
   referralRefused: 55,
   referralRevoked: 56,
