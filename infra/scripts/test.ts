@@ -298,9 +298,8 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=.`, `--allow-run=deno,git`],
     paths: [`tests/ci-lighthouse-paths.test.ts`],
   },
-  // Reads every file git tracks (docs/ids.md), which `git ls-files` lists. The migration names are
-  // compared with main's, which moves without a pull request changing, and its tests make
-  // repositories under tests/.
+  // Reads every file git tracks (docs/ids.md). The migration names are compared with main's, which
+  // moves without a pull request changing, and its tests make repositories under tests/.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
     paths: [`tests/no-uuid-v4.test.ts`, `tests/migration-names.test.ts`],
