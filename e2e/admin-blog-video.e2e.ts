@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer"
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
+import { gotoApp } from "./fixtures/app.ts"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 import { sendCut, sendReview, TITLES, WEBM } from "./fixtures/blog-video.ts"
 
@@ -51,6 +52,12 @@ async function expectNoAxeViolations(page: Page) {
 /** Every language of the admin app. */
 const LANGUAGES = ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "ru", "zh-CN"]
 
+/** Reloads the video's tab until its transcript shows, also when a network change breaks a load. */
+async function reload(ops: Page) {
+  const transcript = ops.locator("[data-e2e=admin-blog-video-transcript]")
+  await gotoApp(ops, ops.url(), transcript, () => ops.reload())
+}
+
 /**
  * On the video's tab of an open draft: the operator restores the removed passage and moves the
  * Short's start with the keyboard, requests both, takes a suggested title and cancels the request.
@@ -97,7 +104,7 @@ async function requestAndCancelChanges(ops: Page, language: (code: string) => Pr
   await expect(part("status")).toContainText("Changes requested")
   await expect(part("status")).toBeFocused()
 
-  await ops.reload()
+  await reload(ops)
   await expect(part("status")).toContainText("Changes requested")
   await expect(part("approve")).toBeDisabled()
   await expect(row(/Drop that\./)).toContainText("Will be restored")
@@ -118,14 +125,14 @@ async function requestAndCancelChanges(ops: Page, language: (code: string) => Pr
   await expect(part("title-field")).toHaveValue(TITLES[1])
   await part("save").click()
   await expect(ops.locator("[data-e2e=toasts]")).toContainText("Draft saved.")
-  await ops.reload()
+  await reload(ops)
   await expect(part("title-field")).toHaveValue(TITLES[1])
 
   await part("cancel-request").click()
   await part("changes-confirm").click()
   await expect(part("status")).toContainText("Draft")
   await expect(part("status")).toBeFocused()
-  await ops.reload()
+  await reload(ops)
   await expect(part("approve")).toBeEnabled()
   await expect(row(/Drop that\./)).not.toContainText("Will be restored")
 }
@@ -269,7 +276,7 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     // On an Arabic page the English note has a line of its own, which reads left to right.
     const language = async (code: string) => {
       await ops.evaluate((code) => localStorage.setItem("language", code), code)
-      await ops.reload()
+      await reload(ops)
     }
     await language("ar")
     const editorNote = removed.getByText("Said again below.")
