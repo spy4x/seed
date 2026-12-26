@@ -16,6 +16,8 @@ import aggregates from "../../docs/aggregates.md" with { type: "text" }
 import aiAgents from "../../docs/ai-agents.md" with { type: "text" }
 import apiErrors from "../../docs/api-errors.md" with { type: "text" }
 import apps from "../../docs/apps.md" with { type: "text" }
+import architecture from "../../docs/architecture.md" with { type: "text" }
+import architectureSvg from "../../docs/architecture.svg" with { type: "text" }
 import attachmentsAndPictures from "../../docs/attachments-and-pictures.md" with { type: "text" }
 import backups from "../../docs/backups.md" with { type: "text" }
 import billing from "../../docs/billing.md" with { type: "text" }
@@ -78,7 +80,8 @@ export const DOCS_INDEX = {
  * under `docs/` stays in the repository only: the handoff, the design and product documents, the
  * decisions, the once-per-server upgrade, the CI setup and the runtime policy. A file listed here
  * needs its import above and its line in `.dockerignore` and `infra/deploy/include.txt`
- * (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all three).
+ * (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all three). A picture a guide draws
+ * goes in its `pictures` and has the same two lines.
  */
 export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
   {
@@ -293,6 +296,13 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
   {
     title: `Concepts`,
     docs: [
+      {
+        file: `docs/architecture.md`,
+        slug: `architecture`,
+        text: architecture,
+        pictures: { "architecture.svg": architectureSvg },
+        summary: `How the apps, services and libraries fit together, and what each owns.`,
+      },
       {
         file: `docs/apps.md`,
         slug: `apps`,

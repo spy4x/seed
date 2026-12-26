@@ -21,6 +21,8 @@ export interface PublishedDoc {
   summary: string
   /** Its Markdown, imported `with { type: "text" }`. */
   text: string
+  /** The SVG pictures it draws, by file name in `docs/`, each imported `with { type: "text" }`. */
+  pictures?: Readonly<Record<string, string>>
 }
 
 /** One group of the docs' index and side list, such as `Get started`. */
@@ -53,6 +55,14 @@ export interface SiteDoc {
 /** Every published guide, in reading order. */
 export const PUBLISHED_GUIDES: readonly PublishedDoc[] = PUBLISHED_DOCS.flatMap(({ docs }) => docs)
 
+/**
+ * The pictures the published guides draw, by file name: the website serves each at
+ * `/docs/<name>` (`routes/[[lang]]/docs/[slug].tsx`), and its file is `docs/<name>`.
+ */
+export const PUBLISHED_IMAGES: ReadonlyMap<string, string> = new Map(
+  PUBLISHED_GUIDES.flatMap(({ pictures }) => Object.entries(pictures ?? {})),
+)
+
 /** Every published slug, in reading order. */
 export const DOC_SLUGS: readonly string[] = PUBLISHED_GUIDES.map(({ slug }) => slug)
 
@@ -76,7 +86,8 @@ const EXTERNAL_MARK =
  * a file of `groups` goes to `localize("/docs/<slug>")`, the API reference to its page while
  * `apiDocs` is on (`apiDocsOn`), an anchor in the page stays, and any other file
  * of the repository goes to that file on GitHub at `main`, marked as leaving the site. Links to
- * other sites are left alone.
+ * other sites are left alone. A relative picture, or a link to one, goes to `/docs/<file>`, at that
+ * address in every language, where the website serves it (a guide's `pictures`).
  */
 export function rewriteDocLinks(
   html: string,
@@ -86,9 +97,13 @@ export function rewriteDocLinks(
   apiDocs = true,
 ): string {
   const guides = groups.flatMap(({ docs }) => docs)
+  const pictures = new Set(guides.flatMap(({ pictures }) => Object.keys(pictures ?? {})))
   const own = guides.find(({ slug }) => slug === self)
   const base = new URL(own?.file ?? `docs/`, `https://repo.invalid/`)
-  return html.replace(
+  return html.replace(/<img src="([^"]*)"/g, (img, src: string) => {
+    if (ELSEWHERE.test(src)) return img
+    return `<img src="${new URL(src.replaceAll(`&amp;`, `&`), base).pathname}"`
+  }).replace(
     /<a href="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/g,
     (link, href: string, rest, text) => {
       if (href.startsWith(`#`)) {
@@ -101,6 +116,10 @@ export function rewriteDocLinks(
       if (doc !== undefined) {
         const hash = siteAnchor(doc, target.hash)
         return `<a href="${localize(`${DOCS_PATH}/${doc.slug}`)}${hash}"${rest}>${text}</a>`
+      }
+      const picture = path.slice(`docs/`.length)
+      if (path.startsWith(`docs/`) && pictures.has(picture)) {
+        return `<a href="${DOCS_PATH}/${picture}"${rest}>${text}</a>`
       }
       if (apiDocs && path === `docs/token-api.md`) {
         return `<a href="${localize(API_DOCS_PATH)}${target.hash}"${rest}>${text}</a>`

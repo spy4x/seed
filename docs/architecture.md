@@ -10,6 +10,8 @@ You need:
 
 ![Seed's apps, services and libraries](architecture.svg)
 
+[Open the diagram at full size](architecture.svg).
+
 ## The apps
 
 | App           | What it is                                                                         |

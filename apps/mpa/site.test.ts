@@ -25,6 +25,7 @@ import ApiDocs, { handler as apiDocs } from "./routes/[[lang]]/docs/api.tsx"
 import { API_DOCS_HEAD } from "./api-docs.ts"
 import DocsIndex from "./routes/[[lang]]/docs/index.tsx"
 import { handler as doc } from "./routes/[[lang]]/docs/[slug].tsx"
+import { SVG_POLICY } from "./seed-post-files.ts"
 import { handler as changelog } from "./routes/[[lang]]/changelog.tsx"
 import { handler as changelogFeed } from "./routes/changelog.xml.ts"
 import { handler as robots } from "./routes/robots.txt.ts"
@@ -1781,6 +1782,36 @@ describe("the public website", () => {
     expect(html).toMatch(/<div lang="en" dir="ltr"/)
     expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
     expect(element(html, "article")).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
+  })
+
+  it("serves every picture a published guide draws, as an SVG, at an address with no language", async () => {
+    const sources = new Set<string>()
+    for (const slug of DOC_SLUGS) {
+      const html = readDoc(slug, (path) => `/de${path}`)!.html
+      for (const [, src] of html.matchAll(/<img src="([^"]*)"/g)) sources.add(src)
+    }
+    expect([...sources]).toContain("/docs/architecture.svg")
+    for (const src of sources) {
+      expect(src, src).toMatch(/^\/docs\/[^/]+\.svg$/)
+      const response = await handler(new Request(`${site}${src}`), info)
+      expect(response.status, src).toBe(200)
+      expect(response.headers.get("content-type"), src).toBe("image/svg+xml")
+      expect(response.headers.get("content-security-policy"), src).toBe(SVG_POLICY)
+      expect(await response.text(), src).toMatch(/^<svg\b/)
+    }
+  })
+
+  it("links the Architecture diagram to its full-size file", () => {
+    expect(readDoc("architecture", (path) => `/de${path}`)!.html).toMatch(
+      /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
+    )
+  })
+
+  it("answers 404 for a picture no published guide draws", async () => {
+    const response = await handler(new Request(`${site}/docs/no-such-picture.svg`), info)
+    expect(response.status).toBe(404)
+    expect(response.headers.get("content-type")).not.toBe("image/svg+xml")
+    await response.body?.cancel()
   })
 
   it("answers 404 for an internal doc, as for an unknown one, with the way to the docs", async () => {

@@ -18,7 +18,7 @@ const FILE_NAME = (extensions: string[]) =>
  * An SVG opened at its own address on this origin could run script: this policy lets it draw its
  * inline styles and nothing else. `<img>` never runs an SVG's script; the direct address would.
  */
-const SVG_POLICY = `default-src 'none'; style-src 'unsafe-inline'`
+export const SVG_POLICY = `default-src 'none'; style-src 'unsafe-inline'`
 
 /**
  * A month in caches, then a check against the file's ETag: these pictures rarely change, and a

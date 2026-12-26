@@ -82,15 +82,16 @@ variables:
     - package.json
     - .woodpecker/ci-browser.yml
   # The same for `browser`, of `e2e-local*` only the reclaim library its two scripts source, plus
-  # the guides in docs/*.md: the website renders them and e2e/mpa/docs.mpa.ts tests them (a
-  # phone-width table, headings, links, code blocks), and the home page's demo video in
-  # media/demo/, which e2e/mpa/features.mpa.ts requests.
+  # the guides in docs/*.md and their pictures in docs/*.svg: the website renders them and
+  # e2e/mpa/docs.mpa.ts tests them (a phone-width table, headings, links, code blocks), and the
+  # home page's demo video in media/demo/, which e2e/mpa/features.mpa.ts requests.
   - &browser_paths
     - apps/**
     - libs/**
     - i18n/**
     - e2e/**
     - docs/*.md
+    - docs/*.svg
     - media/demo/**
     - infra/scripts/e2e-local-reclaim.sh
     - infra/scripts/close-fds.sh
@@ -237,6 +238,7 @@ steps:
           - apps/api/services/error-response.ts
           - i18n/**
           - docs/*.md
+          - docs/*.svg
           - deno.jsonc
           - deno.lock
           - package.json
