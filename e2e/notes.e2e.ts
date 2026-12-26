@@ -401,7 +401,7 @@ test.describe("notes in a shared group", () => {
     }
   })
 
-  test("the group rail, the palette and a g shortcut ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
+  test("the group rail, the palette, a g shortcut and Sign out ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
     const owner = "e2e_notes_unsaved_code_nav@example.com"
     await cleanup(request, owner)
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
@@ -456,6 +456,11 @@ test.describe("notes in a shared group", () => {
       await title.blur()
       await page.keyboard.press("g")
       await page.keyboard.press("n")
+      await stay()
+
+      // Sign out in the account menu; `stay` then reads the selected group, so the session holds.
+      await page.locator("[data-e2e=account-menu-button]").click()
+      await page.getByRole("menuitem", { name: "Sign out" }).click()
       await stay()
     } finally {
       await context.close()

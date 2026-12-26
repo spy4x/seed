@@ -158,12 +158,25 @@ function planRefusal(role: GroupRole, limit: "maxAttachments" | "storageBytes", 
 }
 
 /**
+ * Whether `repository.add` refused the file inside its transaction, before the commit, so no row
+ * points at it. Any other error, a lost connection included, can follow a commit that landed or is
+ * still landing: looking for the row then could miss it, so the nightly clean-up decides later.
+ */
+function isRefusal(error: unknown, kind: AttachmentKindRules): boolean {
+  const own = kind.recordNotFound().constructor
+  return error instanceof AttachmentError || error instanceof PlanError ||
+    // A kind whose error class is plain `Error` would make every error a refusal.
+    (own !== Error && error instanceof own)
+}
+
+/**
  * `<prefix>.confirm`: the uploader says the PUT is done. The waiting upload is taken first, so it
  * confirms once however many confirms arrive, only for the person who signed it, only through
  * the kind it was signed for, and only in the group of its record. The store then moves the bytes to a key no browser can write and
  * checks them (`FileStore.confirmUpload`), and the row is added under the group's lock, which
  * checks the record is still live and counts the caps again. A file refused at any step is
- * deleted.
+ * deleted. When the save fails for any other reason the file is left, and the nightly clean-up
+ * deletes it if no row uses it.
  */
 export function createAttachmentConfirmHandler(
   dependencies: AttachmentHandlerDependencies,
@@ -196,8 +209,8 @@ export function createAttachmentConfirmHandler(
       }, data.actor.userId)
       return { attachment }
     } catch (error) {
-      // Nothing points at the moved file now, so it goes, or is queued for the worker.
-      await deleteOrQueue(files, key, queue)
+      // A refusal saved no row, so the file goes, or is queued for the worker.
+      if (isRefusal(error, kind)) await deleteOrQueue(files, key, queue)
       throw error
     }
   }

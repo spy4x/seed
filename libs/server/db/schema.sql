@@ -1298,10 +1298,12 @@ CREATE INDEX idx_note_attachments_created_by ON note_attachments (created_by_use
 -- tables of their own: the confirm checks the record is still live under the group's lock. The
 -- browser PUTs to `staging_key`; the confirm settles this row first (`settled_at`), so one upload
 -- is confirmed at most once, only by `user_id` and only through its own kind. The id is the
--- file's id once confirmed. The worker deletes rows older than a day.
+-- file's id once confirmed. The worker deletes rows a day after they were signed or settled, and
+-- queues the file of a settled one that no row uses. A deleted account's rows stay until then, with
+-- `user_id` emptied: they are the only record of a file that never got its own row.
 CREATE TABLE file_uploads (
     id UUID PRIMARY KEY,
-    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id INT4 REFERENCES users(id) ON DELETE SET NULL,
     staging_key VARCHAR(200) NOT NULL,
     name VARCHAR(255) NOT NULL,
     content_type VARCHAR(100) NOT NULL,
