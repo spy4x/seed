@@ -259,8 +259,9 @@ updates the demo in the same PR:
   mails no fake address.
 - **Referrals** (#741, [billing.md](billing.md#referrals)) are demo data: the wipe empties
   `referral_links`, `referrals` and `referral_credits`, and the seed gives the first paying
-  group a link and two pending referrals, the youngest of the other fake groups
-  (`apps/worker/demo/referrals.ts`), so the admin app's billing page has some to list.
+  group a link and a referral in every status (`apps/worker/demo/referrals.ts`): a rewarded one, a
+  revoked one with a failed credit, one the worker refused and two pending ones. The admin app's
+  billing page lists them.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from

@@ -138,7 +138,7 @@ function groupName(text: string): JSX.Element {
 
 /** The dialog of one action: what it does, its choice when it has one, the note and its button. */
 export function ActionDialog(
-  props: AdminBillingCustomerScreenProps & {
+  props: Omit<AdminBillingCustomerScreenProps, "dialog"> & {
     dialog: AdminBillingDialogKind
     detail: AdminBillingDetail
   },
