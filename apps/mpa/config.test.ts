@@ -27,7 +27,8 @@ describe("readMpaConfig", () => {
   it("names the referral reward only when referrals and billing are on, as the API reads them", () => {
     const rows: [env: string, provider: string | undefined, flag: string | undefined, boolean][] = [
       ["prod", "stripe", "true", true],
-      ["prod", " stripe ", " true ", true],
+      ["prod", " stripe ", "true", false],
+      ["prod", "stripe", " true ", false],
       ["dev", "stripe", "true", true],
       ["dev", "fake", "true", true],
       ["dev", undefined, "true", true],

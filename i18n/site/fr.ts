@@ -283,7 +283,7 @@ export default {
   "PricingFaq.mvpLink": "Comment se déroule la création d’un MVP",
   "PricingFaq.referralQuestion": "Est-ce que je gagne quelque chose en invitant un ami ?",
   "PricingFaq.referralAnswer":
-    "Oui, avec un forfait payant dans l’application : partagez votre lien de parrainage, et les deux groupes obtiennent un mois offert dès que le groupe de votre ami paie. Seed reste gratuit.",
+    "Oui, avec un forfait payant dans l’application : partagez votre lien de parrainage, et les deux groupes obtiennent un mois offert dès que le groupe de votre ami paie. Seed lui-même reste gratuit.",
   "PricingHero.eyebrow": "Tarifs",
   "PricingHero.title": "Seed est gratuit. Voici ce que coûte son hébergement.",
   "PricingHero.lead":

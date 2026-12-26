@@ -123,11 +123,14 @@ export function readMpaConfig(env: { get(name: string): string | undefined }): M
   }
 }
 
-/** The referral switch as the API and the SPA read it, `false` for anything they would refuse. */
+/**
+ * Whether `BILLING_REFERRALS` and `BILLING_PROVIDER` turn referrals on: `false` for a value of either
+ * that the API refuses. Missing Stripe keys stop the API only; the website never receives them.
+ */
 function readReferrals(env: { get(name: string): string | undefined }): boolean {
   const dev = env.get("ENV") === `dev`
-  const provider = env.get("BILLING_PROVIDER")?.trim() || (dev ? `fake` : `off`)
-  return env.get("BILLING_REFERRALS")?.trim() === `true` &&
+  const provider = env.get("BILLING_PROVIDER") || (dev ? `fake` : `off`)
+  return env.get("BILLING_REFERRALS") === `true` &&
     (provider === `stripe` || (provider === `fake` && dev))
 }
 
