@@ -6,6 +6,7 @@ import {
   BillingStatus,
   findPlan,
   type Plan,
+  PLANS,
   priceOf,
 } from "@domain/billing"
 
@@ -21,6 +22,11 @@ export interface FakePayment {
 /** The last payment of the subscription with this provider id, or `null` when it paid nothing. */
 export type FakePayments = (subscriptionId: string) => Promise<FakePayment | null>
 
+/** The first payment of the customer with this provider id, or `null` when it paid nothing. */
+export type FakeFirstPayments = (
+  customerId: string,
+) => Promise<FakePayment & { subscriptionId: string } | null>
+
 /**
  * What one `period` of `plan` costs a subscription of `seats` members, in the plan's currency's
  * smallest unit: the price once per member on a per-member plan, once otherwise. `null` when the
@@ -35,6 +41,15 @@ export function periodCharge(plan: Plan, period: BillingPeriod, seats: number): 
 const PERIOD_MS: Record<BillingPeriod, number> = {
   [BillingPeriod.Monthly]: 30 * ONE_DAY_IN_MILLISECONDS,
   [BillingPeriod.Yearly]: 365 * ONE_DAY_IN_MILLISECONDS,
+}
+
+/** Whether an operator's refund of subscription `s`'s payment is on record. */
+function refundOnRecord(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
+  return sql`EXISTS (
+    SELECT 1 FROM auth_audits a
+    WHERE a.event_type = ${BILLING_AUDIT_EVENTS.paymentRefunded}
+      AND strpos(a.identifier, ' obj:pi_fake_' || s.provider_subscription_id || ' ') > 0
+  )`
 }
 
 /**
@@ -60,11 +75,7 @@ export function postgresFakePayments(sql: postgres.Sql): FakePayments {
     }[]>`
       SELECT s.status, s.plan_id, s.quantity, s.billing_period, s.ever_active, s.current_period_end,
         s.past_due_since, s.provider_event_at,
-        EXISTS (
-          SELECT 1 FROM auth_audits a
-          WHERE a.event_type = ${BILLING_AUDIT_EVENTS.paymentRefunded}
-            AND strpos(a.identifier, ${` obj:pi_fake_${subscriptionId} `}) > 0
-        ) AS refunded
+        ${refundOnRecord(sql)} AS refunded
       FROM subscriptions s WHERE s.provider_subscription_id = ${subscriptionId}
       LIMIT 1
     `
@@ -79,5 +90,39 @@ export function postgresFakePayments(sql: postgres.Sql): FakePayments {
       paidAt: due ? new Date(due.getTime() - PERIOD_MS[period]) : row.providerEventAt,
       refunded: row.refunded,
     }
+  }
+}
+
+/**
+ * The development provider's first payment of a customer, read as {@link postgresFakePayments}
+ * does: the charge for one period of the customer's plan, paid when its subscription first became
+ * active. A customer whose subscription was never active has paid nothing.
+ */
+export function postgresFakeFirstPayments(
+  sql: postgres.Sql,
+  plans: readonly Plan[] = PLANS,
+): FakeFirstPayments {
+  return async (customerId) => {
+    const [row] = await sql<{
+      subscriptionId: string
+      planId: string | null
+      quantity: number | null
+      billingPeriod: BillingPeriod | null
+      paidAt: Date
+      refunded: boolean
+    }[]>`
+      SELECT s.provider_subscription_id AS subscription_id, s.plan_id, s.quantity, s.billing_period,
+        COALESCE(s.active_since, s.provider_event_at) AS paid_at,
+        ${refundOnRecord(sql)} AS refunded
+      FROM subscriptions s WHERE s.provider_customer_id = ${customerId} AND s.ever_active
+      ORDER BY paid_at
+      LIMIT 1
+    `
+    const plan = row?.planId ? findPlan(row.planId, plans) : null
+    const amount = plan &&
+      periodCharge(plan, row.billingPeriod ?? BillingPeriod.Monthly, row.quantity ?? 1)
+    if (!amount) return null
+    const { subscriptionId, paidAt, refunded } = row
+    return { subscriptionId, amount, paidAt, refunded }
   }
 }

@@ -1132,6 +1132,11 @@ export default {
     "チャンネルがこのカットを送信したため、ファイルは変更できません。",
   "AdminBlogVideo.doneCaptions": "字幕を保存しました。",
   "AdminBlogVideo.doneThumbnail": "サムネイルを保存しました。",
+  "AdminBlogVideo.candidates": "または動画の画像から選ぶ",
+  "AdminBlogVideo.candidatesLocked": "動画の画像",
+  "AdminBlogVideo.candidate": "画像{number}",
+  "AdminBlogVideo.candidateText": "画像{number}（文字入り）",
+  "AdminBlogVideo.chosen": "選択中",
   "AdminBlogVideo.transcript": "文字起こし",
   "AdminBlogVideo.transcriptHint":
     "文を選択すると、プレーヤーがその位置に移動します。矢印キーで文の間を移動できます。取り消し線の部分は削除されています。",

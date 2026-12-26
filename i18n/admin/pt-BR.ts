@@ -1206,6 +1206,11 @@ export default {
     "Um canal enviou este corte, então os arquivos dele estão bloqueados.",
   "AdminBlogVideo.doneCaptions": "Legendas salvas.",
   "AdminBlogVideo.doneThumbnail": "Miniatura salva.",
+  "AdminBlogVideo.candidates": "Ou escolha uma imagem do vídeo",
+  "AdminBlogVideo.candidatesLocked": "Imagens do vídeo",
+  "AdminBlogVideo.candidate": "Imagem {number}",
+  "AdminBlogVideo.candidateText": "Imagem {number} com texto",
+  "AdminBlogVideo.chosen": "Escolhida",
   "AdminBlogVideo.transcript": "Transcrição",
   "AdminBlogVideo.transcriptHint":
     "Selecione uma frase para levar o player até ela, ou passe de uma frase a outra com as teclas de seta. Os trechos riscados foram removidos.",

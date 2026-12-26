@@ -69,7 +69,10 @@ function fakeFiles() {
     deleted,
     put: (key: string, bytes: Uint8Array) => (stored.set(key, bytes), Promise.resolve()),
     delete: (key: string) => (stored.delete(key), deleted.push(key), Promise.resolve()),
-    readRange: () => Promise.resolve(null),
+    readRange: (key: string) => {
+      const bytes = stored.get(key)
+      return Promise.resolve(bytes ? { size: bytes.length, range: null, bytes } : null)
+    },
   }
 }
 
@@ -478,5 +481,105 @@ Deno.test(`assets: the send job hands the sender exactly the captions and thumbn
     expect(calls.map((c) => [c.video.captionsKey, c.video.thumbnailKey])).toEqual([
       [captionsKey, thumbnailKey],
     ])
+  })
+})
+
+/** Sends the long cut's `thumb-1` and `thumb-2` as `video:send` does. */
+async function sendCandidates(sql: postgres.Sql, { postId, files }: Context) {
+  const keys = [`thumb-1`, `thumb-2`].map((name) => `blog/videos/${postId}/${name}.png`)
+  for (const [index, key] of keys.entries()) {
+    files.stored.set(key, PNG.bytes)
+    await postVideoRows(sql).writeThumbnailCandidate(
+      postId,
+      VIDEO,
+      1,
+      `thumb-${index + 1}`,
+      key,
+    )
+  }
+  return keys
+}
+
+Deno.test(`thumbnail choice: an approved cut becomes a draft, the send job gets the chosen image, and choosing it again changes nothing`, async () => {
+  await withSchema(async (sql) => {
+    const context = await setup(sql)
+    const { approval, postId, videoId, actor } = context
+    const [, second] = await sendCandidates(sql, context)
+    await approve(context)
+
+    const { video } = await approval.chooseThumbnail(
+      postId,
+      VIDEO,
+      `thumb-2`,
+      { cutVersion: 1 },
+      actor,
+    )
+
+    expect(video.status).toBe(PostVideoStatus.DRAFT)
+    expect(video.thumbnail).toBe(true)
+    expect(video.thumbnailCandidates).toEqual([
+      { name: `thumb-1`, chosen: false },
+      { name: `thumb-2`, chosen: true },
+    ])
+    expect((await videoRow(sql, videoId)).thumbnailKey).toBe(second)
+    expect(await sendStatuses(sql)).toEqual([PostVideoSendStatus.WITHDRAWN])
+    const audits = await sql`
+      SELECT event_kind, details->>'name' AS name FROM audit_events
+      WHERE event_kind = ${BLOG_VIDEO_AUDIT_KINDS.thumbnailReplaced}
+    `
+    expect(audits.map((a) => a.name)).toEqual([`thumb-2`])
+
+    await approve(context)
+    const before = await videoRow(sql, videoId)
+    const again = await approval.chooseThumbnail(
+      postId,
+      VIDEO,
+      `thumb-2`,
+      { cutVersion: 1 },
+      actor,
+    )
+
+    expect(again.video.status).toBe(PostVideoStatus.APPROVED)
+    expect(await videoRow(sql, videoId)).toEqual(before)
+    expect((await auditKinds(sql)).filter((k) => k.endsWith(`thumbnail_replaced`))).toHaveLength(1)
+
+    const [send] = await sql<{ id: string }[]>`
+      SELECT id FROM post_video_sends WHERE status = ${PostVideoSendStatus.QUEUED}
+    `
+    const calls: VideoSendInput[] = []
+    const job = blogVideoSendJob({
+      sql,
+      senders: {
+        telegram: (input) => (calls.push(input), Promise.resolve({ url: `https://t.me/x/1` })),
+      },
+    })
+    await job({ aggregateId: send.id } as Parameters<typeof job>[0])
+
+    expect(calls.map((c) => c.video.thumbnailKey)).toEqual([second])
+  })
+})
+
+Deno.test(`thumbnail choice: another cut, a lost file, an unsent candidate, a sent and a published cut are refused and change nothing`, async () => {
+  await withSchema(async (sql) => {
+    const context = await setup(sql)
+    const { approval, postId, videoId, actor, files } = context
+    const [first] = await sendCandidates(sql, context)
+    await approve(context)
+    const before = await videoRow(sql, videoId)
+    const choose = (name: string, cutVersion = 1) =>
+      refusal(approval.chooseThumbnail(postId, VIDEO, name, { cutVersion }, actor))
+
+    expect(await choose(`thumb-1`, 2)).toBe(`VIDEO_CUT_CHANGED`)
+    expect(await choose(`thumb-3`)).toBe(`VIDEO_NOT_FOUND`)
+    files.stored.delete(first)
+    expect(await choose(`thumb-1`)).toBe(`VIDEO_NOT_FOUND`)
+    expect(await videoRow(sql, videoId)).toEqual(before)
+
+    await sql`UPDATE post_video_sends SET status = ${PostVideoSendStatus.SENT}`
+    expect(await choose(`thumb-2`)).toBe(`VIDEO_ALREADY_SENT`)
+    await sql`DELETE FROM post_video_sends`
+    await sql`UPDATE post_videos SET status = ${PostVideoStatus.PUBLISHED} WHERE id = ${videoId}`
+    expect(await choose(`thumb-2`)).toBe(`VIDEO_ALREADY_SENT`)
+    expect((await videoRow(sql, videoId)).thumbnailKey).toBe(null)
   })
 })

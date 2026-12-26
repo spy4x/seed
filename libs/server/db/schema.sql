@@ -1728,31 +1728,33 @@ CREATE TABLE post_videos (
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );
 
--- A deleted row's objects, and an object a new cut replaced, are queued for the worker's clean-up
--- in the same transaction (`file_deletions`), so no stored video outlives its row.
+-- A deleted row's objects, and an object no column of its row holds any more, are queued for the
+-- worker's clean-up in the same transaction (`file_deletions`), so no stored file outlives its row.
+-- A chosen thumbnail candidate is held by two columns; see migration
+-- 2027_02_01_0002_post_video_chosen_thumbnail.sql.
 CREATE FUNCTION queue_post_video_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $$
+DECLARE
+    kept TEXT[] := '{}';
 BEGIN
-    IF TG_OP = 'DELETE' THEN
-        INSERT INTO file_deletions (object_key)
-        SELECT key FROM unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
-        WHERE key IS NOT NULL
-        UNION
-        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
-        ON CONFLICT DO NOTHING;
-        RETURN OLD;
+    IF TG_OP = 'UPDATE' THEN
+        kept := ARRAY(
+            SELECT key FROM unnest(ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]) AS key
+            WHERE key IS NOT NULL
+            UNION ALL
+            SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates)
+        );
     END IF;
     INSERT INTO file_deletions (object_key)
-    SELECT old_key FROM unnest(
-        ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key],
-        ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]
-    ) AS keys (old_key, new_key)
-    WHERE old_key IS NOT NULL AND old_key IS DISTINCT FROM new_key
-    UNION
-    SELECT before.value FROM jsonb_each_text(OLD.thumbnail_candidates) AS before
-    WHERE before.value NOT IN (SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates))
+    SELECT held.key FROM (
+        SELECT unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
+        UNION
+        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
+    ) AS held
+    WHERE held.key IS NOT NULL AND held.key <> ALL (kept)
     ON CONFLICT DO NOTHING;
-    RETURN NEW;
+    -- An AFTER trigger's return value is ignored.
+    RETURN NULL;
 END;
 $$;
 
@@ -1919,8 +1921,9 @@ CREATE TABLE referral_links (
 
 -- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
 -- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
--- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
--- 2027_01_26_0007_referrals.sql.
+-- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. `first_paid_at` and `paid_customer_id` are
+-- the referred group's first payment and the provider's customer that made it, written once. See
+-- migrations 2027_01_26_0007_referrals.sql and 2027_02_01_0003_referral_credits.sql.
 CREATE TABLE referrals (
     id UUID PRIMARY KEY,
     referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -1928,12 +1931,34 @@ CREATE TABLE referrals (
     status SMALLINT NOT NULL,
     status_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL,
+    first_paid_at TIMESTAMPTZ,
+    paid_customer_id VARCHAR(255),
     CONSTRAINT referrals_not_self_check CHECK (referrer_group_id <> referred_group_id),
     CONSTRAINT referrals_status_check CHECK (status IN (1, 2, 3, 4))
 );
 
 -- The admin app lists a group's referrals by date.
 CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at);
+
+-- A referral's reward for one side: a credit on that customer's balance at the payment provider.
+-- `side` is `ReferralSide` in libs/domain/billing: 1 = friend, 2 = referrer. Written before the
+-- provider is called, with exactly what is sent. `credited_at` says the provider confirmed it,
+-- `failed_at` that it never did in time, so an operator settles it. See migration
+-- 2027_02_01_0003_referral_credits.sql.
+CREATE TABLE referral_credits (
+    referral_id UUID NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
+    side SMALLINT NOT NULL,
+    customer_id VARCHAR(255) NOT NULL,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    credited_at TIMESTAMPTZ,
+    failed_at TIMESTAMPTZ,
+    provider_credit_id VARCHAR(255),
+    PRIMARY KEY (referral_id, side),
+    CONSTRAINT referral_credits_side_check CHECK (side IN (1, 2)),
+    CONSTRAINT referral_credits_amount_check CHECK (amount > 0)
+);
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
 -- migration 2027_01_09_0001_blog_comments.sql.

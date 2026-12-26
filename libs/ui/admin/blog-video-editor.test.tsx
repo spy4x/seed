@@ -90,6 +90,7 @@ const video: PostVideoDetail = {
   publishAt: null,
   captions: false,
   thumbnail: false,
+  thumbnailCandidates: [],
   sends: [],
 }
 const short: PostVideoDetail = {
@@ -127,6 +128,8 @@ function Page({ initial }: { initial: Partial<AdminBlogVideoScreenProps> }) {
       pending={null}
       assetErrors={{}}
       onUpload={() => {}}
+      onChoose={() => {}}
+      candidateUrl={() => "/files/candidate"}
       withdrawError={null}
       onSave={() => void calls.push(["save"])}
       onApprove={() => void calls.push(["approve"])}

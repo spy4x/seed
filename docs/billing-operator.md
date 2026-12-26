@@ -40,9 +40,9 @@ active or past-due subscription can get it.
 
 Below its history, a group's page lists its [referrals](billing.md#referrals): the group whose link
 brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
-it signed up and its status. Pending is the only status until the rewards land
-([#1418](https://github.com/spy4x/seed/issues/1418)). For a group without a subscription, open its
-page in Groups to see the same referral details.
+it signed up and its status. A referral is pending until the group whose link it was is credited,
+then rewarded; it is refused when the friend's payment was refunded, disputed or made with the same
+card. For a group without a subscription, open its page in Groups to see the same referral details.
 
 ## Give a paid plan free
 

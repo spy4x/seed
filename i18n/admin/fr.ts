@@ -1226,6 +1226,11 @@ export default {
     "Un canal a envoyé cette version : ses fichiers sont verrouillés.",
   "AdminBlogVideo.doneCaptions": "Sous-titres enregistrés.",
   "AdminBlogVideo.doneThumbnail": "Miniature enregistrée.",
+  "AdminBlogVideo.candidates": "Ou choisissez une image de la vidéo",
+  "AdminBlogVideo.candidatesLocked": "Images de la vidéo",
+  "AdminBlogVideo.candidate": "Image {number}",
+  "AdminBlogVideo.candidateText": "Image {number} avec texte",
+  "AdminBlogVideo.chosen": "Choisie",
   "AdminBlogVideo.transcript": "Transcription",
   "AdminBlogVideo.transcriptHint":
     "Sélectionnez une phrase pour placer le lecteur à ce moment, ou passez d’une phrase à l’autre avec les touches fléchées. Les passages barrés ont été retirés.",

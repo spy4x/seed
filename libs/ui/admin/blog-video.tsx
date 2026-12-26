@@ -29,6 +29,7 @@ import {
   type PostVideoSend,
   PostVideoSendStatus,
   PostVideoStatus,
+  type PostVideoThumbnailCandidate,
   type PostVideoTranscript,
   videoTranscript,
 } from "@domain/blog"
@@ -77,6 +78,7 @@ export type AdminBlogVideoAction =
   | `request`
   | `cancelRequest`
   | PostVideoAsset
+  | PostVideoThumbnailCandidate
 
 /** The video page of post `postId`, on `kind`'s tab: the Short's tab is kept in the address. */
 export const ADMIN_BLOG_VIDEO_PATH = (postId: string, kind = PostVideoKind.VIDEO): string =>
@@ -102,6 +104,7 @@ export interface AdminBlogVideoScreenProps {
   /** The server's reason for each asset's last refused upload. */
   assetErrors: Partial<Record<PostVideoAsset, string>>
   onUpload: (asset: PostVideoAsset, file: File) => void
+  onChoose: (name: PostVideoThumbnailCandidate) => void
   /** Why the last confirmed withdraw was refused, shown in its dialog. */
   withdrawError: string | null
   onChange: (form: AdminBlogVideoForm) => void
@@ -119,6 +122,8 @@ export interface AdminBlogVideoScreenProps {
   onCancelRequest: () => void
   /** The address of the cut's file of `kind`, which the player loads. */
   fileUrl: (kind: PostVideoKind) => string
+  /** The address of the image of a thumbnail candidate of the post's cut of `kind`. */
+  candidateUrl: (kind: PostVideoKind, name: PostVideoThumbnailCandidate) => string
   /** Whether any channel kind takes `kind`'s cut. Defaults to {@link BLOG_VIDEO_CHANNEL_KINDS}. */
   takesVideo?: boolean
   navigate?: Navigate
@@ -197,13 +202,13 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
   }, [kind, dialog])
 
   // A finished action moves focus to what changed; a refused one leaves it to the messages. An
-  // upload leaves it on its button.
+  // upload or a thumbnail choice leaves it on its button.
   const was = useRef(pending)
   useEffect(() => {
     const before = was.current
     was.current = pending
     if (before === null || pending !== null || Object.keys(props.errors).length) return
-    if (before === `captions` || before === `thumbnail`) return
+    if (before === `captions` || before === `thumbnail` || before.startsWith(`thumb-`)) return
     // The transcript's message takes focus itself.
     if ((before === `request` || before === `cancelRequest`) && props.changesError) return
     const target = before === `withdraw` ? `#blog-video-title` : STATUS
@@ -413,6 +418,8 @@ function KindPanel(
         errors={props.assetErrors}
         pending={props.pending}
         onUpload={props.onUpload}
+        candidateUrl={(name) => props.candidateUrl(kind, name)}
+        onChoose={props.onChoose}
       />
       {props.form
         ? <DraftForm {...props} form={props.form} titles={video.review?.titles ?? []} />

@@ -141,6 +141,7 @@ const draft: PostVideoDetail = {
   publishAt: null,
   captions: false,
   thumbnail: false,
+  thumbnailCandidates: [],
   sends: [],
 }
 const approved: PostVideoDetail = {
@@ -191,6 +192,9 @@ function props(
     pending: null,
     assetErrors: {},
     onUpload: (asset, file) => void calls.push(["upload", asset, file]),
+    onChoose: (name) => void calls.push(["choose", name]),
+    candidateUrl: (kind, name) =>
+      `/files/${kind === PostVideoKind.VIDEO ? "video" : "short"}/candidates/${name}`,
     withdrawError: null,
     onChange: (form) => void calls.push(["change", form]),
     onSave: () => void calls.push(["save"]),
@@ -594,13 +598,74 @@ describe("AdminBlogVideoScreen", () => {
     expect(document.activeElement?.id).toBe("blog-video-thumbnail")
   })
 
+  const candidates: PostVideoDetail["thumbnailCandidates"] = [
+    { name: "thumb-1", chosen: true },
+    { name: "thumb-2", chosen: false },
+    { name: "thumb-2-text", chosen: false },
+  ]
+  const tile = (name: string) => `[data-e2e=admin-blog-video-candidate-${name}]`
+
+  it("shows each thumbnail candidate of the cut, the chosen one pressed", async () => {
+    await mount(
+      <AdminBlogVideoScreen
+        {...props([], { videos: [{ ...draft, thumbnailCandidates: candidates }] })}
+      />,
+    )
+    const buttons = [...document.querySelectorAll("[data-e2e=admin-blog-video-candidates] button")]
+    expect(buttons.map((button) => [button.textContent, button.getAttribute("aria-pressed")]))
+      .toEqual([["Image 1", "true"], ["Image 2", "false"], ["Image 2 with text", "false"]])
+    expect(find(`${tile("thumb-2-text")} img`).getAttribute("src")).toBe(
+      "/files/video/candidates/thumb-2-text?v=2",
+    )
+  })
+
+  it("shows no image picker for a cut without candidates", async () => {
+    await mount(<AdminBlogVideoScreen {...props([])} />)
+    expect(has("[data-e2e=admin-blog-video-candidates]")).toBe(false)
+  })
+
+  it("passes a picked candidate on, and nothing when the chosen one is pressed", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <AdminBlogVideoScreen
+        {...props(calls, { videos: [{ ...draft, thumbnailCandidates: candidates }] })}
+      />,
+    )
+    await click(`${tile("thumb-1")} button`)
+    await click(`${tile("thumb-2")} button`)
+    expect(calls).toEqual([["choose", "thumb-2"]])
+  })
+
+  it("busies the picked candidate, keeps its focus and disables the others", async () => {
+    const videos = [{ ...draft, thumbnailCandidates: candidates }]
+    await mount(<AdminBlogVideoScreen {...props([], { videos })} />)
+    const picked = find<HTMLButtonElement>(`${tile("thumb-2")} button`)
+    picked.focus()
+    await mount(<AdminBlogVideoScreen {...props([], { videos, pending: "thumb-2" })} />)
+    expect(picked.getAttribute("aria-busy")).toBe("true")
+    expect(find<HTMLButtonElement>(`${tile("thumb-1")} button`).disabled).toBe(true)
+    await mount(<AdminBlogVideoScreen {...props([], { videos })} />)
+    expect(document.activeElement).toBe(picked)
+  })
+
+  it("shows the candidates of a locked cut without buttons, the chosen one named so", async () => {
+    await mount(
+      <AdminBlogVideoScreen {...read({ ...published, thumbnailCandidates: candidates })} />,
+    )
+    expect(has("[data-e2e=admin-blog-video-candidates] button")).toBe(false)
+    expect(find(tile("thumb-1")).textContent).toBe("Image 1Chosen")
+    expect(find(tile("thumb-2")).textContent).toBe("Image 2")
+  })
+
   it("shows no English outside the catalog", async () => {
     const sends = [send(PostVideoSendStatus.FAILED, { error: "Refused." })]
     const format = createFormatters({ locale: "en-GB", timeZone: "UTC", hourCycle: "h23" })
     await mount(
       <I18nContext.Provider value={ADMIN_PSEUDO}>
         <FormatContext.Provider value={format}>
-          <AdminBlogVideoScreen {...props([], { videos: [{ ...draft, sends }] })} />
+          <AdminBlogVideoScreen
+            {...props([], { videos: [{ ...draft, sends, thumbnailCandidates: candidates }] })}
+          />
         </FormatContext.Provider>
       </I18nContext.Provider>,
     )

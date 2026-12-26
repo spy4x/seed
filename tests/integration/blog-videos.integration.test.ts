@@ -584,6 +584,45 @@ Deno.test("post video rows", async (t) => {
       },
     )
 
+    await t.step("a key the cut still references is never queued for deletion", async () => {
+      const postId = await newPost(sql, operator)
+      const kind = PostVideoKind.VIDEO
+      const key = (n: string) => `blog/videos/${postId}/${n}.jpg`
+      const images = async () => (await queued(postId)).filter((k) => k.endsWith(`.jpg`))
+      const choose = async (object: string) => {
+        await sql`UPDATE post_videos SET thumbnail_key = ${object} WHERE post_id = ${postId}`
+      }
+      const video = await cutOf(postId)
+      await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-1`, key(`a`))
+      await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-2`, key(`b`))
+      await choose(key(`uploaded`))
+
+      await choose(key(`a`))
+      expect(await images()).toEqual([key(`uploaded`)])
+      await choose(key(`b`))
+      expect(await images()).toEqual([key(`uploaded`)])
+      // An upload over a chosen candidate that is still a candidate.
+      await choose(key(`x`))
+      expect(await images()).toEqual([key(`uploaded`)])
+      await choose(key(`b`))
+      expect(await images()).toEqual([key(`uploaded`), key(`x`)])
+      // The chosen name is sent again: the old object is still the thumbnail.
+      await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-2`, key(`c`))
+      expect(await images()).toEqual([key(`uploaded`), key(`x`)])
+
+      // A new cut drops the candidates but keeps the chosen thumbnail.
+      await videos.writeThumbnailCandidate(postId, kind, 1, `thumb-3`, key(`b`))
+      await cutOf(postId)
+      expect(await images()).toEqual([key(`a`), key(`c`), key(`uploaded`), key(`x`)])
+
+      await videos.writeThumbnailCandidate(postId, kind, 2, `thumb-1`, key(`b`))
+      await videos.writeThumbnailCandidate(postId, kind, 2, `thumb-2`, key(`d`))
+      await sql`DELETE FROM post_videos WHERE id = ${video.id}`
+      expect(await images()).toEqual(
+        [`a`, `b`, `c`, `d`, `uploaded`, `x`].map(key),
+      )
+    })
+
     await t.step("the table refuses candidates on the Short", async () => {
       const postId = await newPost(sql, operator)
       await cutOf(postId, PostVideoKind.SHORT)

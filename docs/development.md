@@ -42,6 +42,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:runtimes`              | The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey ([policy](runtime-policy.md)) |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
+| `e2e:switched`               | The browser specs that need a stack started with a switch, one stack each ([guide](browser-tests.md#what-ci-runs)) |
 | `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman |
 | `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
 | `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes      |
@@ -262,7 +263,8 @@ with `--changed`):
 example off, as a product that turns it off does ([start a product](start-a-product.md)). The API
 and the worker read `NOTES`, the warm-up writes no note, and the SPA's `/config.json` carries
 `SPA_NOTES` from the dev server, the image and nginx alike. `notes-off.e2e.ts` skips, saying why,
-on a stack with the notes on, and the other specs expect them on.
+on a stack with the notes on, and the other specs expect them on. CI runs it with
+`deno task e2e:switched` ([what CI runs](browser-tests.md#what-ci-runs)).
 
 ## Env files
 

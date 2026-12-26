@@ -901,6 +901,10 @@ AdminBlogVideo.cancelRequest	56196683592dab4d
 AdminBlogVideo.cancelRequestMessage	60a12b359327d856
 AdminBlogVideo.cancelRequestTitle	d1fb68a3189a3fd8
 AdminBlogVideo.cancellingRequest	91b104db05da1b2d
+AdminBlogVideo.candidate	af867f7134cf42d5
+AdminBlogVideo.candidateText	5d045195bfeaccb2
+AdminBlogVideo.candidates	6d6d1b704f1db1c8
+AdminBlogVideo.candidatesLocked	2144bc986ae0048e
 AdminBlogVideo.captions	43bf6af8e2d9b895
 AdminBlogVideo.changesOpen	553e8497541b083d
 AdminBlogVideo.changesPending	ac24e0c5c4c57be7
@@ -908,6 +912,7 @@ AdminBlogVideo.changesRequested	10a92a8ad3ee5891
 AdminBlogVideo.chapterStart	5ae9c6ffb5ff07d4
 AdminBlogVideo.chapterTitle	a4738fb08d4c224c
 AdminBlogVideo.chapters	9831375bc65196d8
+AdminBlogVideo.chosen	c6da331eadbee0e2
 AdminBlogVideo.cut	191f3744e5a1f629
 AdminBlogVideo.cutFor	d406dc314b174a4d
 AdminBlogVideo.discardChanges	f9bfa3dc7c8fcdea
