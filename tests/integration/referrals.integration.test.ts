@@ -439,14 +439,20 @@ Deno.test("operators see both ends of a referral before either group subscribes"
     const from = await fixture.referrer()
     const signup = await passwordSignUp(fixture, "eve@example.com", { referral: from.code })
     expect(signup.status).toBe(200)
-    const [row] = await fixture.sql<{ referredGroupId: string; createdAt: Date }[]>`
-      SELECT referred_group_id, created_at FROM referrals`
+    const [row] = await fixture.sql<{ id: string; referredGroupId: string; createdAt: Date }[]>`
+      SELECT id, referred_group_id, created_at FROM referrals`
 
     const source = await readAdminGroup(fixture.sql, from.groupId, 0)
     const target = await readAdminGroup(fixture.sql, row.referredGroupId, 0)
     expect(source?.billing).toBeNull()
     expect(target?.billing).toBeNull()
-    const pending = { status: ReferralStatus.Pending, createdAt: row.createdAt.toISOString() }
+    const pending = {
+      id: row.id,
+      status: ReferralStatus.Pending,
+      reason: null,
+      createdAt: row.createdAt.toISOString(),
+      credits: [],
+    }
     expect(source?.referrals).toEqual({
       referredBy: null,
       referrals: [{ ...pending, groupId: row.referredGroupId, name: target!.group.name }],

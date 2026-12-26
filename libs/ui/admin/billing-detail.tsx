@@ -28,7 +28,11 @@ import {
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import { ADMIN_GROUP_PATHS, adminGroupPersonName } from "./groups-list.tsx"
-import { AdminReferralsSection } from "./referrals.tsx"
+import {
+  type AdminReferralDecision,
+  type AdminReferralDialog,
+  AdminReferralsSection,
+} from "./referrals.tsx"
 import {
   ADMIN_BILLING_PATHS,
   billingDate,
@@ -102,14 +106,16 @@ export interface AdminBillingCustomerScreenProps {
   /** Asks Stripe for the last payment again after a failure. */
   onRetryPayment: () => void
   /** The open dialog, or `null`. */
-  dialog: AdminBillingDialogKind | null
-  onOpenDialog: (dialog: AdminBillingDialogKind) => void
+  dialog: AdminBillingDialogKind | AdminReferralDialog | null
+  onOpenDialog: (dialog: AdminBillingDialogKind | AdminReferralDialog) => void
   /** The operator closed the dialog: the app drops its error and its idempotency key. */
   onCloseDialog: () => void
   actionError: AdminBillingActionError | null
   pending: boolean
-  onAction: (action: AdminBillingAction) => void
+  onAction: (action: AdminBillingAction | AdminReferralDecision) => void
   waiting: AdminBillingWaiting | null
+  /** The public demo and unidentified accounts see the referrals but cannot act on them. */
+  demoAdmin?: boolean
   navigate?: Navigate
   /** The plan catalog the prices are read from: `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
@@ -232,6 +238,11 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
   const yearly = perMonth(t, customer, format, props.plans)?.yearly ?? null
   const entries = billingMenu(detail, props.payment, props.operator)
   const owner = adminGroupPersonName(t, customer.owner)
+  const mayActOnReferrals = props.demoAdmin === false && !detail.operatorIsMember &&
+    props.operator.role >= UserRole.OPERATOR
+  const [actionDialog, referralDialog] = typeof props.dialog === `string`
+    ? [props.dialog, null]
+    : [null, props.dialog]
   const stripe = detail.providerUrl && (
     <a
       href={detail.providerUrl}
@@ -402,9 +413,22 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
           )}
         </p>
       </section>
-      <AdminReferralsSection referrals={detail.referrals} navigate={navigate} />
+      <AdminReferralsSection
+        referrals={detail.referrals}
+        navigate={navigate}
+        actions={mayActOnReferrals
+          ? {
+            dialog: referralDialog,
+            error: props.actionError?.message ?? null,
+            pending: props.pending,
+            onOpen: props.onOpenDialog,
+            onAction: props.onAction,
+            onClose: props.onCloseDialog,
+          }
+          : undefined}
+      />
 
-      {props.dialog && <ActionDialog {...props} dialog={props.dialog} detail={detail} />}
+      {actionDialog && <ActionDialog {...props} dialog={actionDialog} detail={detail} />}
     </Stack>
   )
 }
@@ -510,6 +534,10 @@ export function historyTitle(
       return t.t(`AdminBillingCustomer.giftEnded`)
     case BILLING_AUDIT_EVENTS.giftExpired:
       return t.t(`AdminBillingCustomer.giftExpired`)
+    case BILLING_AUDIT_EVENTS.referralRefused:
+      return t.t(`AdminBillingCustomer.referralRefused`)
+    case BILLING_AUDIT_EVENTS.referralRevoked:
+      return t.t(`AdminBillingCustomer.referralRevoked`)
   }
 }
 
