@@ -4,6 +4,7 @@ import {
   adminFeedbackQuerySchema,
   FEEDBACK_MESSAGE_MAX_LENGTH,
   FEEDBACK_PAGE_MAX_LENGTH,
+  FEEDBACK_QUOTE_NAME_MAX_LENGTH,
   FeedbackError,
   feedbackReplySchema,
   feedbackSendSchema,
@@ -33,7 +34,14 @@ describe(`feedback send`, () => {
 
   it(`stores the trimmed message with no rating and no consent when they are left out`, () => {
     expect(send({ message: `  Love it \n`, page: `/notes` })).toEqual({
-      stored: { message: `Love it`, rating: null, mayQuote: false, page: `/notes` },
+      stored: {
+        message: `Love it`,
+        rating: null,
+        mayQuote: false,
+        quoteName: null,
+        quotePictureId: null,
+        page: `/notes`,
+      },
     })
   })
 
@@ -42,6 +50,8 @@ describe(`feedback send`, () => {
       message: `Hi`,
       rating: 4,
       mayQuote: true,
+      quoteName: null,
+      quotePictureId: null,
       page: `/`,
     })
   })
@@ -90,6 +100,50 @@ describe(`feedback send`, () => {
       refused: [`message`],
       code: `unstorableCharacters`,
     })
+  })
+
+  /** What a consenting send with `more` stores, or the refusal. */
+  const quoted = (more: Record<string, unknown>) =>
+    send({ message: `Hi`, page: `/`, mayQuote: true, ...more })
+
+  it(`stores the trimmed name to show and the picture id in lower case`, () => {
+    const id = `019A2F6C-0C00-7000-8000-00000000F0A1`
+    const { stored } = quoted({ quoteName: `  Maria Lopez \n`, quotePictureId: id })
+    expect([stored?.quoteName, stored?.quotePictureId]).toEqual([`Maria Lopez`, id.toLowerCase()])
+  })
+
+  it(`stores a blank name as no name`, () => {
+    expect(quoted({ quoteName: `   ` }).stored?.quoteName).toBeNull()
+  })
+
+  it(`stores neither a name nor a picture without the consent, and checks neither`, () => {
+    const { stored } = send({
+      message: `Hi`,
+      page: `/`,
+      mayQuote: false,
+      quoteName: `\u202E${`a`.repeat(102)}`,
+      quotePictureId: `nonsense`,
+    })
+    expect([stored?.quoteName, stored?.quotePictureId]).toEqual([null, null])
+  })
+
+  it(`accepts a name of 101 characters and refuses 102 as too long on the name`, () => {
+    const max = `😀`.repeat(FEEDBACK_QUOTE_NAME_MAX_LENGTH)
+    expect(FEEDBACK_QUOTE_NAME_MAX_LENGTH).toBe(101)
+    expect(quoted({ quoteName: max }).stored?.quoteName).toBe(max)
+    expect(quoted({ quoteName: `${max}a` })).toEqual({ refused: [`quoteName`], code: `maxLength` })
+  })
+
+  it(`refuses a name with a hidden or unstorable character on the name`, () => {
+    expect(quoted({ quoteName: `Ann\u202Elee` })).toEqual({
+      refused: [`quoteName`],
+      code: `unsafeCharacters`,
+    })
+    expect(quoted({ quoteName: `Ann\uD800` }).refused).toEqual([`quoteName`])
+  })
+
+  it(`stores no picture for an id that is no UUID, and never refuses the feedback for it`, () => {
+    expect(quoted({ quotePictureId: `nonsense` }).stored?.quotePictureId).toBeNull()
   })
 
   it(`drops a user id from the payload, so the sender is always the session's person`, () => {

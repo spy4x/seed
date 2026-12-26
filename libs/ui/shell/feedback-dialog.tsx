@@ -1,13 +1,14 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import type { FieldErrors } from "@spy4x/validation"
-import { FEEDBACK_MESSAGE_MAX_LENGTH } from "@domain/feedback"
+import { FEEDBACK_MESSAGE_MAX_LENGTH, FEEDBACK_QUOTE_NAME_MAX_LENGTH } from "@domain/feedback"
+import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Button } from "@spy4x/preact-ui/button"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
 import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Field } from "@spy4x/preact-ui/field"
-import { Textarea } from "@spy4x/preact-ui/input"
+import { Input, Textarea } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
@@ -35,6 +36,14 @@ export interface FeedbackDialogProps {
   onRatingChange: (rating: number | null) => void
   mayQuote: boolean
   onMayQuoteChange: (mayQuote: boolean) => void
+  /** The name to show with the quote; asked only while {@link mayQuote}. */
+  quoteName: string
+  onQuoteNameChange: (name: string) => void
+  /** The person's ready profile picture, or `null` for none: then it is not offered. */
+  pictureUrl: string | null
+  /** The person agreed to show the picture with the quote. */
+  quotePicture: boolean
+  onQuotePictureChange: (shown: boolean) => void
   /** A send is on its way: the form is disabled and a second Enter is ignored. */
   pending: boolean
   errors: FeedbackErrors
@@ -45,8 +54,8 @@ const RATINGS = [1, 2, 3, 4, 5]
 
 /**
  * The Send feedback dialog, opened with `f` or the palette from any signed-in page: a message, an
- * optional rating from 1 to 5, and the consent to be quoted on the website. A refused field says
- * why under itself and takes focus; a refusal of the page the message came from, or of nothing in
+ * optional rating from 1 to 5, and the consent to be quoted on the website, which opens the name and
+ * picture to show with the quote. A refused field says why under itself and takes focus; a refusal of the page the message came from, or of nothing in
  * particular, shows under the form.
  */
 export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
@@ -54,9 +63,14 @@ export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
   const t = useAppText()
   const message = useRef<HTMLTextAreaElement>(null)
   const ratings = useRef<HTMLDivElement>(null)
+  const quoteName = useRef<HTMLInputElement>(null)
+  const quote = useRef<HTMLDivElement>(null)
+  // Set by ticking, so the block is scrolled to then and not each time the dialog is opened.
+  const ticked = useRef(false)
   const fields = errors.fields ?? {}
   const messageError = fields.message ? fieldText(t, fields.message) : null
   const ratingError = fields.rating ? fieldText(t, fields.rating) : null
+  const nameError = fields.quoteName ? fieldText(t, fields.quoteName) : null
   // The page and the consent are no field a person can fix here, so their refusal is the form's.
   const other = fields.page ?? fields.mayQuote
   const formError = other ? fieldText(t, other) : messageText(t, errors.form)
@@ -70,12 +84,25 @@ export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
     queueMicrotask(() => {
       if (!live) return
       const radio = ratings.current?.querySelector<HTMLInputElement>(`input:checked`)
-      ;(ratingError && !messageError ? radio : message.current)?.focus()
+      // The name is read from `errors`, not a dependency of its own: unticking takes its field and
+      // its error away, and that must not move focus from the consent.
+      const invalid = messageError
+        ? null
+        : ratingError
+        ? radio
+        : errors.fields?.quoteName && quoteName.current
+      ;(invalid || message.current)?.focus()
     })
     return () => {
       live = false
     }
   }, [open, pending, errors, messageError, ratingError])
+
+  useEffect(() => {
+    if (!props.mayQuote || !ticked.current) return
+    ticked.current = false
+    quote.current?.scrollIntoView({ block: `nearest`, behavior: `instant` })
+  }, [props.mayQuote])
 
   return (
     <Modal
@@ -118,14 +145,55 @@ export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
               ]}
             />
           </div>
-          <Checkbox
-            name="mayQuote"
-            data-e2e="feedback-may-quote"
-            checked={props.mayQuote}
-            onChange={(event) => props.onMayQuoteChange(event.currentTarget.checked)}
-          >
-            {t.t(`Feedback.mayQuote`)}
-          </Checkbox>
+          <div class="flex flex-col gap-2">
+            <Checkbox
+              name="mayQuote"
+              data-e2e="feedback-may-quote"
+              checked={props.mayQuote}
+              aria-expanded={props.mayQuote}
+              aria-controls={props.mayQuote ? `feedback-quote` : undefined}
+              onChange={(event) => {
+                ticked.current = event.currentTarget.checked
+                props.onMayQuoteChange(event.currentTarget.checked)
+              }}
+            >
+              {t.t(`Feedback.mayQuote`)}
+            </Checkbox>
+            {props.mayQuote && (
+              <div id="feedback-quote" ref={quote} class="flex flex-col gap-2 ps-6">
+                <Field
+                  id="feedback-quote-name"
+                  label={t.t(`Feedback.quoteName`)}
+                  hint={t.t(`Feedback.quoteNameHint`)}
+                  error={nameError}
+                  count={{ value: props.quoteName.length, max: FEEDBACK_QUOTE_NAME_MAX_LENGTH }}
+                >
+                  <Input
+                    ref={quoteName}
+                    name="quoteName"
+                    data-e2e="feedback-quote-name"
+                    autocomplete="name"
+                    dir="auto"
+                    maxLength={FEEDBACK_QUOTE_NAME_MAX_LENGTH}
+                    value={props.quoteName}
+                    onInput={(event) =>
+                      props.onQuoteNameChange(event.currentTarget.value)}
+                  />
+                </Field>
+                {props.pictureUrl !== null && (
+                  <Checkbox
+                    name="quotePicture"
+                    data-e2e="feedback-quote-picture"
+                    checked={props.quotePicture}
+                    onChange={(event) => props.onQuotePictureChange(event.currentTarget.checked)}
+                  >
+                    <Avatar src={props.pictureUrl} alt="" size="xs" />
+                    {t.t(`Feedback.showPicture`)}
+                  </Checkbox>
+                )}
+              </div>
+            )}
+          </div>
         </Stack>
         <Stack class="pt-4">
           <ErrorState message={formError} />

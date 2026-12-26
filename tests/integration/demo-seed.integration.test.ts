@@ -433,6 +433,12 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+    // The quotable one is shown under its sender's own name.
+    const names = await sql`
+      SELECT f.quote_name AS "quoteName", u.first_name || ' ' || u.last_name AS name
+      FROM feedback f JOIN users u ON u.id = f.user_id WHERE f.may_quote
+    `
+    expect(names[0].quoteName).toBe(names[0].name)
 
     // One done item shows a reply, already sent, and no mail waits for it.
     const replies = await sql`

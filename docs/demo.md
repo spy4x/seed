@@ -206,7 +206,8 @@ updates the demo in the same PR:
 - **Feedback is wiped and seeded again.** The wipe empties `feedback` and `feedback_replies` like
   every other table, and the seed writes four messages from the fake people
   (`apps/worker/demo/feedback.ts`): two new and two done, one of them with the consent to be
-  quoted and one with a reply shown as sent, so the admin Feedback list shows both of its filters.
+  quoted under its sender's name and one with a reply shown as sent, so the admin Feedback list
+  shows both of its filters.
   Nobody can reply in a demo: the form opens, and the send is refused to every administrator. The
   public administrator sees only these seeded messages, even when a real sender uses an example
   address. In development a done item names the administrator.

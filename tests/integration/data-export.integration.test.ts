@@ -254,10 +254,11 @@ Deno.test("data export: holds the feedback the person sent and the replies, neve
     const { editor, owner } = await team(sql)
     const [mine, theirs] = [uuidV7(), uuidV7()]
     await sql`
-      INSERT INTO feedback (id, user_id, message, rating, may_quote, page, done_at, done_by)
+      INSERT INTO feedback (id, user_id, message, rating, may_quote, quote_name, quote_picture_id,
+        page, done_at, done_by)
       VALUES
-        (${mine}, ${editor}, 'Mine', 4, true, '/notes', now(), ${owner}),
-        (${theirs}, ${owner}, 'Owners feedback', NULL, false, '/', NULL, NULL)
+        (${mine}, ${editor}, 'Mine', 4, true, 'Edit Or', ${mine}, '/notes', now(), ${owner}),
+        (${theirs}, ${owner}, 'Owners feedback', NULL, false, NULL, NULL, '/', NULL, NULL)
     `
     await sql`
       INSERT INTO feedback_replies (id, feedback_id, message, sent_by)
@@ -273,6 +274,8 @@ Deno.test("data export: holds the feedback the person sent and the replies, neve
       message: `Mine`,
       rating: 4,
       mayQuote: true,
+      quoteName: `Edit Or`,
+      quotePictureId: mine,
       page: `/notes`,
     })])
     expect(feedback[0]).not.toHaveProperty(`doneBy`)
