@@ -111,7 +111,12 @@ not start `infra/compose/compose.proxy.yml`:
 
 - **It defines a certificate resolver:** set `TRAEFIK_CERT_RESOLVER` to that resolver's name.
 - **It defines none:** copy the three `--certificatesresolvers.*` flags from `compose.proxy.yml`
-  into its command.
+  into its command. Set `TRAEFIK_ACME_EMAIL` and `TRAEFIK_CERT_RESOLVER` for Compose in
+  the proxy project. Use the same resolver name in each app. Mount a persistent folder at
+  `/letsencrypt` so recreating the proxy keeps its certificates.
+
+Configure the `web` (HTTP, port 80) and `websecure` (HTTPS, port 443) entry points.
+The copied flags use `web` for the HTTP challenge.
 
 Leave `forwardedHeaders.trustedIPs` empty on its entry points, and `forwardedHeaders.insecure` off,
 behind Cloudflare too. The API reads visitors' addresses on that condition.
