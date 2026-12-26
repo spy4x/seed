@@ -37,11 +37,13 @@ deno task compose logs --no-log-prefix api worker | grep "$id"
 ```
 
 This also works on a server. It reads only the containers that run now, so a deploy that replaced
-a container took its lines with it.
+a container took its lines with it. Docker also drops the oldest lines of a container that logs a
+lot.
 
 ## On a server
 
-The query is the same for both stores. Change `app` to your project name, in lower case.
+The query is the same for both stores. Change `app` to your project name: as `PROJECT` has it for
+the bundled store, in lower case for a shared one.
 
 The bundled store (`monitoring` profile, [Monitoring](stack.md#monitoring)):
 
@@ -72,10 +74,10 @@ store (`VLOGS_URL`), run the query there.
 
 | Line                             | What it tells you                                              |
 | -------------------------------- | -------------------------------------------------------------- |
-| `level` is `error`               | The cause. An unhandled error has its stack in `error`.        |
+| `level` is `error`               | The cause. The stack is in `data` for an unhandled error, else in `error` or `data`. |
 | `msg` starts `<--`               | The request arrived. With no `-->` line, it was not answered.  |
 | `msg` starts `-->`               | The answer: method, path, status and time.                     |
-| `route`, on the `-->` line       | The handler's pattern. `/api/*` means no route was reached.    |
+| `route`, on the `-->` line       | The handler's pattern. `/api/*` means no handler ran: the address is unknown, or a check refused the request first. |
 | `jobId`, `kind` (the worker)     | A job this request queued ([Background jobs](jobs.md)).        |
 
 Terminal colour codes may surround the status. A refusal such as a 404 has no `error` line: its
@@ -83,7 +85,9 @@ reason is in the answer's body.
 
 ## Go on from there
 
-1. Find the handler of the `route` under `apps/api/routes`.
+1. Find the handler of the `route`: search `apps/api` for the last part of its pattern. A route is
+   often mounted under a prefix, so the full pattern may not appear in the code. For `/api/call/*`,
+   search `apps/api/features/*/operations.ts` for the operation named in the path of the `-->` line.
 2. Search the code for the `msg` of the error line.
 3. For a job line, search again for its `jobId` to see each attempt.
 
