@@ -559,7 +559,7 @@
     "@spy4x/email": "jsr:@spy4x/email@1.160.0",
     "@spy4x/net": "jsr:@spy4x/net@1.160.0",
     "@spy4x/billing": "jsr:@spy4x/billing@1.160.0",
-    // preact-components 19.5.0 imports these as caret ranges (such as ^1.140.0), which resolve to this
+    // preact-components 20.0.0 imports these as caret ranges (such as ^1.140.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
     "@spy4x/time": "jsr:@spy4x/time@1.160.0",
@@ -570,18 +570,18 @@
     "@hectorm/otpauth": "jsr:@hectorm/otpauth@9.5.2",
 
     // client
-    // spy4x/preact-components 19.5.0. Every package is published at one version together, so all
+    // spy4x/preact-components 20.0.0. Every package is published at one version together, so all
     // seven move in one change, and so does the npm copy of `@spy4x/preact-system` further down
     // (the Playwright config imports it under that name). They take preact and the signals
     // packages as caret ranges, so the versions below are the one copy that loads. wouter-preact
     // must stay on the version they pin, or two copies load.
-    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@19.5.0",
-    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@19.5.0",
-    "@spy4x/preact-server": "jsr:@spy4x/preact-server@19.5.0",
-    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@19.5.0",
-    "@spy4x/preact-system": "jsr:@spy4x/preact-system@19.5.0",
-    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@19.5.0",
-    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@19.5.0",
+    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@20.0.0",
+    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@20.0.0",
+    "@spy4x/preact-server": "jsr:@spy4x/preact-server@20.0.0",
+    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@20.0.0",
+    "@spy4x/preact-system": "jsr:@spy4x/preact-system@20.0.0",
+    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@20.0.0",
+    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@20.0.0",
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
@@ -608,7 +608,7 @@
     // The MCP project's own client, which e2e/connect-app.e2e.ts connects as an app does.
     "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@1.32.3",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
-    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@19.5.0",
+    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@20.0.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
     "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.160.0",
