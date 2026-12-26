@@ -74,14 +74,17 @@ export async function checkGuestWrites(
     }
     if (!await within(layer.loaded.then(() => true), deadlineMs, false)) return `blocked`
     const current = () => isCurrent() && offlineLayer() === layer
-    if (!current()) return `blocked`
+    // Startup tolerates read failures, and another tab may have written without notifying us.
+    const refresh = async () =>
+      current() && await within(layer.collections.reload().then(() => true), deadlineMs, false)
+    if (!await refresh() || !current()) return `blocked`
     const { unsent, conflicts } = countUnsent(layer)
     if (conflicts) return `conflict`
     if (!unsent) return `empty`
     if (action === `inspect`) return `pending`
     if (!online.value || !canSend()) return `blocked`
     await layer.runner.kick()
-    if (!current() || !online.value || !canSend()) return `blocked`
+    if (!await refresh() || !current() || !online.value || !canSend()) return `blocked`
     const left = countUnsent(layer)
     if (left.conflicts) return `conflict`
     return left.unsent || layer.runner.getState().failures ? `blocked` : `empty`

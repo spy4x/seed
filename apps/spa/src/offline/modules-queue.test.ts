@@ -381,6 +381,39 @@ describe("checking unsent changes", () => {
       })
     }
 
+    for (const action of [`inspect`, `send`] as const) {
+      it(`blocks ${action} when the live note queue cannot be read`, async () => {
+        const storage = await deviceWithQueue(31)
+        const { queue } = storage.of(31)
+        const read = queue.readOutbox
+        queue.readOutbox = () => Promise.reject(new Error(`unreadable`))
+        await startGuest(31, true, storage)
+        expect(await checkGuestQueue(31, action)).toBe(`blocked`)
+        expect(await read()).toHaveLength(1)
+      })
+    }
+
+    it(`finds an edit another tab queued after startup without a notification`, async () => {
+      const storage = createMemoryStorage()
+      await startGuest(32, true, storage)
+      const source = await deviceWithQueue(32)
+      const [entry] = await source.of(32).queue.readOutbox()
+      await storage.of(32).queue.putEntry(entry)
+      expect(await checkGuestQueue(32, `inspect`)).toBe(`pending`)
+    })
+
+    it(`blocks a move when the tag queue becomes unreadable during a note send`, async () => {
+      const storage = await deviceWithQueue(33)
+      await startGuest(33, true, storage)
+      globalThis.fetch = () => {
+        storage.of(33).tagsQueue.readOutbox = () => Promise.reject(new Error(`unreadable`))
+        const note = { id: `n-1`, groupId: `g-1`, title: `Plan`, body: ``, tagIds: [], version: 2 }
+        return Promise.resolve(Response.json({ result: { note } }))
+      }
+      expect(await checkGuestQueue(33, `send`)).toBe(`blocked`)
+      expect(await storage.of(33).queue.readOutbox()).toEqual([])
+    })
+
     it(`blocks a stalled live queue read`, async () => {
       const { storage, release } = stallingFirstRead(await deviceWithQueue(29))
       visiblePage()
