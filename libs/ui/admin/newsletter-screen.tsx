@@ -376,6 +376,8 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
           >
             <DataTable
               mode="server"
+              // The filter bar announces the count already.
+              announce={false}
               class="[&>div:first-child]:min-h-0"
               columns={subscriberColumns(t, onOpenDialog)}
               rows={list.subscribers}

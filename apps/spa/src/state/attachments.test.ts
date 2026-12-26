@@ -160,7 +160,6 @@ describe(`note attachments store`, () => {
       `confirm 0199c3a0-0000-7000-8000-000000000101`,
     ])
     expect(store.usage.value).toMatchObject({ files: 4, bytes: 5 * MB + 1000 })
-    expect(english(store.announcement.value)).toBe(`scan.pdf uploaded`)
   })
 
   it(`keeps an uploaded file's row id after its confirm, and links and removes it by the stored id`, async () => {
@@ -440,7 +439,6 @@ describe(`note attachments store`, () => {
 
     expect(store.rows.value).toEqual([])
     expect(store.usage.value).toEqual(usage)
-    expect(store.announcement.value).toBe(``)
     expect(calls.at(-1)).toBe(`remove ${id}`)
   })
 
@@ -467,7 +465,6 @@ describe(`note attachments store`, () => {
 
     expect(store.rows.value).toEqual([])
     expect(store.usage.value).toEqual(usage)
-    expect(store.announcement.value).toBe(``)
     expect(calls).toContain(`cancel ${id}`)
     expect(calls.some((call) => call.startsWith(`remove `))).toBe(false)
   })
