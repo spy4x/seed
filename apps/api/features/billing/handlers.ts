@@ -15,6 +15,7 @@ import {
   findPlan,
   FREE_PLAN_ID,
   giftIsActive,
+  groupReference,
   type GroupRoleLookup,
   handoverTrialDays,
   hasLiveSubscription,
@@ -155,7 +156,7 @@ export function createBillingCheckoutHandler(
           data.period === BillingPeriod.Yearly ? "?period=year" : ""
         }`,
       ),
-      reference: data.groupId,
+      reference: groupReference(data.groupId, data.actor.userId),
       // A per-member plan starts with a seat for every member; the worker keeps it in step after.
       ...(plan.perSeat ? { quantity: await dependencies.billing.membersOf(data.groupId) } : {}),
       // Only a group's first checkout starts with a trial: a group that ever paid, or tried, has a

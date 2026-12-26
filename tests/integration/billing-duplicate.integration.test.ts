@@ -275,7 +275,7 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
           event(groupId, { subscriptionId: "sub_tab_2", customerId: "cus_tab_2" }),
         )
 
-        expect(outcome).toBe("stale")
+        expect(outcome).toBe("canceling")
         expect(await billing.get(groupId)).toMatchObject({
           providerSubscriptionId: "sub_tab_1",
           status: SubscriptionStatus.Trialing,
@@ -304,7 +304,7 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
           event(groupId, { subscriptionId: "resent_second", customerId: "cus_resent" }),
         )
 
-        expect([again, later]).toEqual(["duplicate", "stale"])
+        expect([again, later]).toEqual(["duplicate", "canceling"])
         expect(await duplicates(sql, "resent_second")).toHaveLength(1)
         expect(await jobsFor(sql, row.id)).toBe(1)
         expect((await billing.get(groupId))?.providerSubscriptionId).toBe("resent_held")
@@ -338,7 +338,7 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
           event(groupId, { subscriptionId: "sub_old_owner", customerId: "cus_old_owner" }),
         )
 
-        expect(renewal).toBe("stale")
+        expect(renewal).toBe("refused")
         expect(await duplicates(sql, "sub_old_owner")).toEqual([])
       },
     )

@@ -92,8 +92,10 @@ Nothing changes until the person picks one of three choices on `/keep/taken`:
 
 Nothing is ever merged without that choice. By e-mail address, the move asks for that account's
 password first, and for its two-factor code when it has one.
-The move is refused, and nothing changes, when that account is already a member of one of the
-groups to be moved.
+The preview and the move include groups the guest owns that are active or still within the
+30-day restore window. Deleted groups stay deleted. The new owner can restore them until the
+original deadline. The move is refused, and nothing changes, when that account is already a
+member of one of the groups to be moved.
 
 ## Reminders
 

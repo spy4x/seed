@@ -222,11 +222,17 @@ Deno.test("jobs: runs a waiting job now by moving its time, writing no second ro
     const runNow = (id: string) => db.begin((tx) => tx.adminJobs.runNow(id, op, null))
     const waiting = await outbox(sql, { kind: "outbox.cleanup", available: "1 day" })
     const busy = await outbox(sql, running)
+    const processed = await outbox(sql, { processed: "-1 hour" })
+    const exhausted = await outbox(sql, { attempts: 20 })
 
     expect(await runNow(waiting)).toBe(AdminJobActionOutcome.Done)
     expect(await state(sql, waiting)).toBe(AdminJobState.Due)
-    expect(await runNow(busy)).toBe(AdminJobActionOutcome.NotFound)
-    expect(await sql`SELECT 1 FROM outbox_events`).toHaveLength(2)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE id = ${waiting} AND aggregate_version = 1`)
+      .toHaveLength(0)
+    for (const id of [busy, processed, exhausted, uuidV7()]) {
+      expect(await runNow(id)).toBe(AdminJobActionOutcome.NotFound)
+    }
+    expect(await sql`SELECT 1 FROM outbox_events`).toHaveLength(4)
     expect((await audits(sql)).map((row) => row.eventKind)).toEqual([ADMIN_JOB_RUN_NOW_KIND])
   })
 })

@@ -44,20 +44,13 @@ const CREATE_KEYS = type({
 const RENAME_BODY_KEYS = type({ name: "unknown", "+": "reject" })
 const RENAME_KEYS = type({ groupId: "unknown", name: "unknown", "+": "reject" })
 const DETAILS_BODY_KEYS = type({
-  color: "unknown",
-  description: "unknown",
-  emoji: "unknown",
+  "color?": "unknown",
+  "description?": "unknown",
+  "emoji?": "unknown",
   "timeZone?": "unknown",
   "+": "reject",
 })
-const DETAILS_KEYS = type({
-  groupId: "unknown",
-  color: "unknown",
-  description: "unknown",
-  emoji: "unknown",
-  "timeZone?": "unknown",
-  "+": "reject",
-})
+const DETAILS_KEYS = DETAILS_BODY_KEYS.merge({ groupId: "unknown", "+": "reject" })
 
 /** A string, trimmed. */
 const TRIMMED_TEXT = type("string").pipe((text) => text.trim())
@@ -243,36 +236,33 @@ export function parseGroupEmoji(value: unknown): string | null {
   return emoji
 }
 
-function parseGroupDetails(value: Record<string, unknown>): GroupDetails {
-  return {
-    description: parseGroupDescription(value.description),
-    color: parseGroupColor(value.color),
-    emoji: parseGroupEmoji(value.emoji),
-    ...("timeZone" in value ? { timeZone: parseGroupTimeZone(value.timeZone) } : {}),
+/** Validate only supplied fields so an edit cannot reset the others. */
+function parseGroupDetails(value: Record<string, unknown>): Partial<GroupDetails> {
+  const details: Partial<GroupDetails> = {}
+  if ("description" in value) details.description = parseGroupDescription(value.description)
+  if ("color" in value) details.color = parseGroupColor(value.color)
+  if ("emoji" in value) details.emoji = parseGroupEmoji(value.emoji)
+  if ("timeZone" in value) details.timeZone = parseGroupTimeZone(value.timeZone)
+  if (Object.keys(details).length === 0) {
+    throw new GroupError("INVALID_REQUEST", "Expected at least one group detail")
   }
+  return details
 }
 
-/**
- * The body of a details update over REST, where the path names the group: the three fields, and
- * `timeZone` when the zone changes too.
- */
-export function parseGroupDetailsBody(value: unknown): GroupDetails {
+/** REST names the group in the path. */
+export function parseGroupDetailsBody(value: unknown): Partial<GroupDetails> {
   if (!hasExactKeys(DETAILS_BODY_KEYS, value)) {
-    throw new GroupError(
-      "INVALID_REQUEST",
-      "Expected exactly description, color and emoji, and at most timeZone",
-    )
+    throw new GroupError("INVALID_REQUEST", "Expected only description, color, emoji or timeZone")
   }
   return parseGroupDetails(value)
 }
 
-/** The payload of a details update over the socket: `{ groupId }`, the three fields, any zone. */
-export function parseGroupDetailsRequest(value: unknown): GroupDetails & { groupId: string } {
+/** The socket also requires the group id. */
+export function parseGroupDetailsRequest(
+  value: unknown,
+): Partial<GroupDetails> & { groupId: string } {
   if (!hasExactKeys(DETAILS_KEYS, value)) {
-    throw new GroupError(
-      "INVALID_REQUEST",
-      "Expected exactly groupId, description, color and emoji, and at most timeZone",
-    )
+    throw new GroupError("INVALID_REQUEST", "Expected groupId and only group details")
   }
   return { groupId: parseGroupId(value.groupId), ...parseGroupDetails(value) }
 }

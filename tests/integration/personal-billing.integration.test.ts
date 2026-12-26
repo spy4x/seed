@@ -254,7 +254,7 @@ Deno.test("two personal checkouts paid side by side keep one and queue the other
       billing.applyEvent(paid("sub_b")),
     ])
 
-    expect(outcomes.toSorted()).toEqual(["applied", "stale"])
+    expect(outcomes.toSorted()).toEqual(["applied", "canceling"])
     const [kept, second] = outcomes[0] === "applied" ? ["sub_a", "sub_b"] : ["sub_b", "sub_a"]
     expect((await personal.get(userId))?.providerSubscriptionId).toBe(kept)
     expect(await personal.customerOf(userId)).toBe(`cus_${kept}`)

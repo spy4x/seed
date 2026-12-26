@@ -1270,6 +1270,27 @@ describe("transferring ownership over REST", () => {
 
 const DETAILS = { description: "Our trips", color: "#1d4ed8", emoji: "🏕️" }
 
+it("returns all details when REST and socket edits change different fields", async () => {
+  const { groups, buses } = stack()
+  groups.color = "#1d4ed8"
+  groups.emoji = DETAILS.emoji
+  const response = await rest(buses, OWNER)("PUT", `/${groupId}/details`, {
+    description: DETAILS.description,
+  })
+  expect((await response.json()).group).toMatchObject(DETAILS)
+
+  const ws = socket(buses, OWNER)
+  try {
+    const frame = await ws.command("group.updateDetails", { groupId, emoji: null })
+    expect(frame).toMatchObject({
+      kind: "server.result",
+      payload: { group: { ...DETAILS, emoji: null } },
+    })
+  } finally {
+    ws.shutdown()
+  }
+})
+
 describe("editing a group's details over REST", () => {
   for (const person of PEOPLE) {
     it(`${person.rename ? "lets" : "refuses"} ${person.name} edit the details`, async () => {
@@ -1317,7 +1338,7 @@ describe("editing a group's details over REST", () => {
         { ...DETAILS, emoji: `🙂${"\u0301".repeat(40)}` },
         { ...DETAILS, description: "x".repeat(501) },
         { ...DETAILS, name: "Trip" },
-        { description: "", color: null },
+        {},
       ]
     ) {
       const response = await send("PUT", `/${groupId}/details`, body)

@@ -9,6 +9,7 @@ import { siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { apiTokensHttp, type ApiTokensStore, createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { isSpaPath } from "./spa-paths.ts"
 import { notesOn } from "../modules.ts"
 import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
@@ -92,6 +93,7 @@ export function ApiTokenNewView(
         when={created !== null || filledIn}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={created
           ? {
             title: t.t(`ApiTokenNewView.leaveTitle`),

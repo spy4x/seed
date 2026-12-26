@@ -260,7 +260,7 @@ describe("billing over REST", () => {
       period: BillingPeriod.Monthly,
       successUrl: `https://app.example.com/groups/${groupId}/billing?checkout=done`,
       cancelUrl: `https://app.example.com/groups/${groupId}/billing`,
-      reference: groupId,
+      reference: `${groupId}:${OWNER}`,
       quantity: 3,
       customerId: "cus_1",
     }])
@@ -628,7 +628,7 @@ describe("billing over REST", () => {
         period: BillingPeriod.Monthly,
         successUrl: `https://app.example.com/groups/${groupId}/billing?checkout=done`,
         cancelUrl: `https://app.example.com/groups/${groupId}/billing`,
-        reference: groupId,
+        reference: `${groupId}:${OWNER}`,
         quantity: 2,
         trialDays: 31,
       }])

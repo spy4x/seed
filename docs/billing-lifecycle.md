@@ -11,7 +11,8 @@ owner gets on the way.
    **Upgrade to Pro** once their trial is used. In a product whose free plan allows nothing, the
    second button is **Continue to payment**, and the tab never names the free plan: a new owner
    reads "Start with Pro", a group whose plan has ended "No plan".
-2. The API opens a Stripe checkout with the group's id as its reference.
+2. The API opens a Stripe checkout with the reference `<group id>:<user id>`: the group, and the
+   owner who pays.
 3. Stripe takes the card and returns the browser to `/groups/:groupId/billing?checkout=done`. The
    tab says Stripe is confirming the plan.
 4. Stripe posts `customer.subscription.created` to `POST /api/webhooks/billing`.
@@ -42,11 +43,16 @@ The webhook keeps these rules:
   failed on the admin's Jobs page and leaves its step's column empty: cancel or refund that
   subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no
   longer held for good, so the new owner's takes over as usual.
-- A transfer of ownership of a group whose subscription still renews queues the worker's job
+- A subscription the old owner pays for after a transfer of ownership, from a checkout they left
+  open, never becomes the group's. It is recorded, cancelled and refunded like a duplicate
+  ([Transfer of ownership](billing-operator.md#transfer-of-ownership)).
+- A paying subscription the webhook refuses is logged as an error. The message says whether the
+  worker cancels and refunds it, or an operator has to
+  [cancel it in Stripe](billing-operator.md#fix-it-in-the-stripe-dashboard).
+- A transfer of ownership of a group whose subscription has not ended queues the worker's job
   `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
   It retries with backoff and a new key while Stripe fails, and leaves alone a subscription that has
-  ended, is already cancelled, or belongs to the new owner's customer. The cancel's own event
-  updates the row.
+  ended or belongs to the new owner's customer. The cancel's own event updates the row.
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 

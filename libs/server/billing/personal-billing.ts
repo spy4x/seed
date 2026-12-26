@@ -5,7 +5,7 @@ import {
   personalReferenceUserId,
   type StoredPersonalSubscription,
 } from "@domain/billing"
-import { storeSubscription } from "./subscription-store.ts"
+import { type Refusal, storeSubscription } from "./subscription-store.ts"
 
 /**
  * A person's own subscription in Postgres. It checks nothing about who asks: the handlers pass the
@@ -95,14 +95,14 @@ export async function applyPersonalEvent(
   userId: number,
   event: SubscriptionEvent,
   unknownPrice: boolean,
-): Promise<"applied" | "stale"> {
+): Promise<"applied" | Refusal> {
   const stored = await storeSubscription(
     sql,
     { table: "user_subscriptions", key: "user_id", id: userId },
     event,
     { unknownPrice, handedOver: false },
   )
-  if (!stored) return "stale"
+  if (typeof stored === "string") return stored
   const { customerId } = event.subscription
   await sql`
     INSERT INTO user_billing_customers (user_id, provider_customer_id)

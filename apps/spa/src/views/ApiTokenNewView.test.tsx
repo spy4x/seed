@@ -16,6 +16,7 @@ import type { User } from "@domain/identity"
 import { API_TOKEN_OFFLINE } from "@ui/tokens/api-token-new-screen.tsx"
 import { createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { sessionState } from "../state/session.ts"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { ApiTokenNewView } from "./ApiTokenNewView.tsx"
@@ -133,6 +134,22 @@ async function submit(selector: string): Promise<void> {
 }
 
 describe("ApiTokenNewView", () => {
+  it(`asks before a shortcut or the palette leaves an unsaved API token`, async () => {
+    const { location } = await page()
+    await type(`[data-e2e=api-token-name]`, `Zapier`)
+    const leave = () => act(() => leaveGuard.navigate(() => location.navigate(`/profile`)))
+    await leave()
+    expect(location.history).toEqual([`/tokens/new`])
+
+    await act(() => find(`[data-e2e=confirm-dialog-cancel]`).click())
+    expect(location.history).toEqual([`/tokens/new`])
+    expect((find(`[data-e2e=api-token-name]`) as HTMLInputElement).value).toBe(`Zapier`)
+
+    await leave()
+    await act(() => find(`[data-e2e=confirm-dialog-confirm]`).click())
+    expect(location.history).toEqual([`/tokens/new`, `/profile`])
+  })
+
   it("creates the token for the first group, forgets the secret on Done and opens API tokens", async () => {
     const { store, sent, location } = await page()
 

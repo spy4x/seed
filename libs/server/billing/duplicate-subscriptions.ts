@@ -3,12 +3,15 @@ import { type BillingProvider, RefundStatus, type Subscription } from "@spy4x/bi
 import { currentRequestId, JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
-/** The worker's job that cancels a group's or person's second paying subscription and refunds it. */
+/**
+ * The worker's job that cancels and refunds a subscription the webhook refused: a group's or
+ * person's second paying one, or one paid for a group after its payer gave the group away.
+ */
 export const DUPLICATE_SUBSCRIPTION_JOB = "billing.duplicate-subscription"
 
 /**
- * Records `subscription` as a duplicate of the one the group or person pays with, and queues the
- * job that cancels and refunds it, in the caller's transaction. A subscription already recorded
+ * Records `subscription` as a duplicate of the one the group or person pays with, or as paid by a
+ * group's former owner after a transfer of ownership, and queues the job that cancels and refunds it, in the caller's transaction. A subscription already recorded
  * writes nothing, so a resent or later event queues no second job.
  */
 export async function recordDuplicateSubscription(

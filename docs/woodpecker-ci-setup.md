@@ -462,12 +462,18 @@ there is no worker image. How to cut a release: [Publish a release](releases.md)
 
 ## The CI image
 
-`infra/ci/playwright.dockerfile` is the image of the four browser steps of `ci-browser.yml`
-(`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`) and of `e2e-switched.yml`: the
-Playwright image, plus `unzip`, `nginx`, `vips` with HEIC and AVIF support (the worker's image
-processing), Deno and a Deno cache (`DENO_DIR=/opt/deno`) that already holds Lighthouse CI. A step
-that runs in it downloads none of them. For those steps, the Dockerfile is the one place that holds
-the versions of Playwright, Deno and Lighthouse CI.
+The browser image (`infra/ci/playwright.dockerfile`) adds `unzip`, `nginx`, `vips` with HEIC and
+AVIF support for the worker, Deno and a Deno cache (`DENO_DIR=/opt/deno`) with Lighthouse CI to
+the Playwright image. The Dockerfile sets the versions of Playwright, Deno and Lighthouse CI.
+Update the browser image tag and digest in all six workflows together:
+
+- `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`)
+- `.woodpecker/e2e-switched.yml`
+- `.woodpecker/ci.yml` (`check`, `integration`)
+- `.woodpecker/release.yml` (`changelog`)
+- `.woodpecker/wip.yml` (`check`)
+- `.github/workflows/browser.yml` (`check`, `lighthouse`, `browser-pages`, `e2e-smoke`,
+  `integration`)
 
 `infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
 `unzip`, Deno and Bun. The step and its copy, the `runtimes` job of `.github/workflows/browser.yml`,
@@ -475,24 +481,22 @@ run in it, pinned by digest, and download none of them. For both, the Dockerfile
 that holds the versions of Node, Deno and Bun: a version change edits the Dockerfile, publishes a
 new `ci-image-<n>` tag and pins its digest in the step and the job.
 
-To publish a new one, push a tag `ci-image-<n>` on a commit that is on `main`:
+To publish both images, choose an unused number and tag a commit on `main`. For example,
 
 ```bash
-git tag ci-image-2 origin/main && git push origin ci-image-2
+git tag ci-image-4 origin/main && git push origin ci-image-4
 ```
 
 `.woodpecker/ci-image.yml` builds both images with kaniko and pushes them with crane, with the same
-secrets and guard as releases, into one repository: the browser image as `<IMAGE_PREFIX>-ci:<n>`
-(here `antonshubin/template-ci:2`) and the `runtimes` image as `<IMAGE_PREFIX>-ci:runtimes-<n>`
-(`antonshubin/template-ci:runtimes-2`). It never moves `latest`. A product changes `IMAGE_PREFIX` at
-the top of `ci-image.yml`. Then pin each new tag by its digest: `<n>` in the four browser steps of
-`ci-browser.yml` and in `e2e-switched.yml`, `runtimes-<n>` in the `runtimes` step of `ci.yml`,
-and both in their copies in
-`.github/workflows/browser.yml` (`image: <IMAGE_PREFIX>-ci:<n>@sha256:<digest>`; a product that
-changed `IMAGE_PREFIX` changes the name there too). The digests are on Docker Hub:
+secrets and guard as releases, into one repository. The tags are `<IMAGE_PREFIX>-ci:<n>` and
+`<IMAGE_PREFIX>-ci:runtimes-<n>`. It never moves `latest`. A product changes `IMAGE_PREFIX` at
+the top of `ci-image.yml` and in the workflow image names. Pin each image you update by tag and
+digest (`image: <IMAGE_PREFIX>-ci:<n>@sha256:<digest>`). The two pins can advance independently.
+For example, look up the digests for `antonshubin/template-ci:3` and
+`antonshubin/template-ci:runtimes-2` on Docker Hub.
 
 ```bash
-curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/2 | jq -r .digest
+curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/3 | jq -r .digest
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/runtimes-2 | jq -r .digest
 ```
 
@@ -508,9 +512,7 @@ follows them, so also:
   (`tests/ci-images.test.ts` fails on an image without one) and the SHA-256 beside each
   `releases/download` URL (the `android` step of `ci.yml`, `infra/ci/playwright.dockerfile`,
   `infra/ci/runtimes.dockerfile`).
-- Publish a new CI image and pin it in the four browser steps of `ci-browser.yml`, in
-  `e2e-switched.yml`, in the `runtimes` step of `ci.yml` and in the jobs of
-  `.github/workflows/browser.yml` (above).
+- Publish both images and update their pins as described in [The CI image](#the-ci-image).
 
 ## Running the steps locally
 

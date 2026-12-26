@@ -19,7 +19,10 @@ import {
 } from "@server/billing/billing-gifts.ts"
 import { giftEndingMailJob, giftEndingsJob } from "@server/jobs/billing-notice-mail.ts"
 import type { JobHandler } from "@server/jobs/jobs.ts"
-import { UserRole } from "@domain/identity"
+import { AdminJobActionOutcome, UserRole } from "@domain/identity"
+import { runJobNow } from "@server/jobs/admin-jobs.ts"
+import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import { insertUser, operatorUser, planStamps, team, withSchema } from "./group-team.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
@@ -173,18 +176,34 @@ Deno.test(`gift endings: the mail names the end date and the plan, once, to the 
     await prove(sql, owner, `owner@example.com`)
     await gift(sql, groupId, 3 * DAY)
     await daily(sql)
-    const [row] = await queued(sql)
+    // #2635: Run now on a waiting retry must keep the date of the gift.
+    const op = await operatorUser(sql, UserRole.OPERATOR)
+    const [{ id }] = await sql<{ id: string }[]>`
+      UPDATE outbox_events SET available_at = now() + interval '1 day', attempt_count = 1
+      WHERE event_kind = ${GIFT_ENDING_MAIL_JOB} RETURNING id
+    `
+    const runNow = () => sql.begin((tx) => runJobNow(tx, id, op, null))
+    expect(await Promise.all([runNow(), runNow()])).toEqual([
+      AdminJobActionOutcome.Done,
+      AdminJobActionOutcome.Done,
+    ])
+    expect(await queued(sql)).toEqual([
+      { aggregateId: groupId, aggregateVersion: String(NOW.getTime() + 3 * DAY) },
+    ])
     const { sent, sender } = recorder()
-    const mail = giftEndingMailJob({
+    const processor = loggingProcessor(
       sql,
-      sender,
-      brand: BRAND,
-      log: () => {},
-      now: () => NOW,
-      plans: TEST_PLANS,
-    })
+      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      capturingLogger().log,
+      [{
+        kind: GIFT_ENDING_MAIL_JOB,
+        label: `Gift ending email`,
+        handler: ({ mail }) =>
+          giftEndingMailJob({ sql, ...mail, now: () => NOW, plans: TEST_PLANS }),
+      }],
+    )
 
-    await mail(mailEvent(groupId, row.aggregateVersion))
+    expect((await processor.drainOnce()).failed).toBe(0)
     expect(sent.map((message) => [message.to, message.subject])).toEqual([
       [`owner@example.com`, `Your free Pro plan ends on October 20, 2026`],
     ])
