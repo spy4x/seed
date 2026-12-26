@@ -1,7 +1,8 @@
 import { effect } from "@preact/signals"
 import { useEffect } from "preact/hooks"
 import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
-import { keyFaces } from "@spy4x/preact-ui/kbd"
+import { labelsFrom } from "@spy4x/preact-ui/i18n"
+import { KBD_LABELS, keyFaces } from "@spy4x/preact-ui/kbd"
 import { isApplePlatform } from "@spy4x/platform/browser/hotkeys"
 import type { notesStore } from "../state/notes.ts"
 import { toasts } from "../state/toasts.ts"
@@ -13,14 +14,15 @@ import { isolate } from "@spy4x/preact-ui/bdi"
 export const UNDO_KEYS = "mod+z"
 
 /**
- * The toast's hint for {@link UNDO_KEYS}, as the platform writes the key ("Ctrl+Z", "⌘Z"), or
- * nothing on a device without a fine pointer, where a keyboard is unlikely. Read when the toast is
- * pushed, in the browser, never during render.
+ * The toast's hint for {@link UNDO_KEYS}, as the platform and the language write the key ("Ctrl+Z",
+ * "Strg+Z", "⌘Z"), or nothing on a device without a fine pointer, where a keyboard is unlikely. Read
+ * when the toast is pushed, in the browser, never during render.
  */
 function undoKeyHint(t: Translator<string>): string {
   if (globalThis.matchMedia?.("(pointer: fine)").matches === false) return ""
   const apple = isApplePlatform()
-  const key = keyFaces(UNDO_KEYS, apple).map((face) => face.text).join(apple ? "" : "+")
+  const words = labelsFrom(t, "Kbd", KBD_LABELS)
+  const key = keyFaces(UNDO_KEYS, apple, words).map((face) => face.text).join(apple ? "" : "+")
   return ` ${t.t(`UndoToast.keyHint`, { key })}`
 }
 
