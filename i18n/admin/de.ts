@@ -1195,9 +1195,10 @@ export default {
   "AdminBlogVideo.doneThumbnail": "Vorschaubild gespeichert.",
   "AdminBlogVideo.transcript": "Transkript",
   "AdminBlogVideo.transcriptHint":
-    "Wähle einen Satz, um im Player dorthin zu springen. Durchgestrichene Stellen wurden entfernt.",
+    "Wähle einen Satz, um im Player dorthin zu springen, oder wechsle mit den Pfeiltasten zwischen den Sätzen. Durchgestrichene Stellen wurden entfernt.",
   "AdminBlogVideo.noTranscript":
     "Dieser Schnitt hat kein Transkript. Sende den Schnitt noch einmal mit deno task video:send, um eines hinzuzufügen.",
+  "AdminBlogVideo.noSpeech": "Diese Aufnahme enthält keine Sprache, daher gibt es kein Transkript.",
   "AdminBlogVideo.cutFor": "Entfernt: {reason}",
   "AdminBlogVideo.reasonSilence": "Sprechpause",
   "AdminBlogVideo.reasonFiller": "Füllwörter",

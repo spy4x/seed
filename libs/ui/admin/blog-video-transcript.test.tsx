@@ -120,18 +120,139 @@ function page(one: Partial<PostVideoDetail> = {}) {
 
 const TRANSCRIPT = "[data-e2e=admin-blog-video-transcript]"
 const KEPT = "[data-e2e=admin-blog-video-kept]"
+const REMOVED = "[data-e2e=admin-blog-video-removed]"
 const NOTE = "[data-e2e=admin-blog-video-no-transcript]"
+
+/** Three kept sentences with a removed passage between the first two. */
+const three: typeof review = {
+  ...review,
+  words: [
+    { text: "One.", start: 0, end: 0.4 },
+    { text: "Drop.", start: 1.2, end: 1.6 },
+    { text: "Two.", start: 2, end: 2.4 },
+    { text: "Three.", start: 3, end: 3.4 },
+  ],
+  keeps: [{ start: 0, end: 1 }, { start: 2, end: 5 }],
+}
+
+const buttons = () => all<HTMLButtonElement>(`${KEPT} button`)
+/** Which sentences Tab stops on. */
+const stops = () => buttons().flatMap((button, at) => button.tabIndex === 0 ? [at] : [])
+const focused = () => buttons().indexOf(document.activeElement as unknown as HTMLButtonElement)
+
+/** Presses `key` on the focused sentence and says whether the press was prevented. */
+async function press(key: string, modifier: Record<string, boolean> = {}): Promise<boolean> {
+  const event = new window.KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...modifier,
+  }) as unknown as Event
+  await act(() => {
+    document.activeElement!.dispatchEvent(event)
+  })
+  return event.defaultPrevented
+}
 
 describe("the video page's transcript", () => {
   it("shows kept sentences at their cut time and removed ones struck through with why", async () => {
     await mount(page())
     expect(texts(`${KEPT} button`)).toEqual(["0:00Keep this.", "1:11Seek here."])
     expect(texts(`${TRANSCRIPT} del`)).toEqual(["Drop that."])
-    expect(texts("[data-e2e=admin-blog-video-removed] span")).toEqual([
-      "Cut: retake · Said again below.",
-    ])
-    expect(all(`${TRANSCRIPT} del button, ${TRANSCRIPT} button del`)).toEqual([])
+    expect(texts(`${REMOVED} span`)).toEqual(["0:01", "Cut: retake"])
+    expect(all(`${TRANSCRIPT} del button, ${TRANSCRIPT} button del, ${REMOVED} button`))
+      .toEqual([])
     expect(all(`${TRANSCRIPT} ul`)[0].hasAttribute("tabindex")).toBe(false)
+  })
+
+  it("puts the editor's note on a line of its own that takes its direction from its text", async () => {
+    await mount(page())
+    const notes = all(`${REMOVED} p`)
+    expect(notes.map((one) => [one.textContent, one.getAttribute("dir")])).toEqual([
+      ["Said again below.", "auto"],
+    ])
+    for (const note of [undefined, ""]) {
+      const cuts = [{ ...review.cuts[0], note }]
+      await act(() => render(page({ review: { ...review, cuts } }), root!))
+      expect(texts(`${REMOVED} p`)).toEqual([])
+    }
+  })
+
+  it("makes the transcript one Tab stop, at first on the first kept sentence", async () => {
+    await mount(page({ review: three }))
+    expect(buttons().map((button) => button.tabIndex)).toEqual([0, -1, -1])
+  })
+
+  it("moves between kept sentences with the arrows, Home and End", async () => {
+    await mount(page({ review: three }))
+    await act(() => buttons()[0].focus())
+    for (
+      const [key, at] of [["ArrowDown", 1], ["ArrowDown", 2], ["ArrowUp", 1], ["Home", 0], [
+        "End",
+        2,
+      ]] as const
+    ) {
+      expect(await press(key)).toBe(true)
+      expect([key, focused(), stops()]).toEqual([key, at, [at]])
+    }
+  })
+
+  it("stays on the last or first sentence and scrolls the box to that edge", async () => {
+    await mount(page({ review: three }))
+    const box = all(`${TRANSCRIPT} ul`)[0]
+    Object.defineProperty(box, "scrollHeight", { value: 900 })
+    for (
+      const [sentence, key, top] of [[2, "ArrowDown", 900], [2, "End", 900], [0, "ArrowUp", 0], [
+        0,
+        "Home",
+        0,
+      ]] as const
+    ) {
+      await act(() => buttons()[sentence].focus())
+      box.scrollTop = 300
+      expect(await press(key)).toBe(true)
+      expect([key, focused(), box.scrollTop]).toEqual([key, sentence, top])
+    }
+  })
+
+  it("leaves a key with Ctrl, Meta, Alt or Shift, and any other key, to the browser", async () => {
+    await mount(page({ review: three }))
+    await act(() => buttons()[1].focus())
+    for (const modifier of ["ctrlKey", "metaKey", "altKey", "shiftKey"]) {
+      expect(await press("ArrowDown", { [modifier]: true })).toBe(false)
+      expect(focused()).toBe(1)
+    }
+    for (const key of ["Enter", " ", "Tab", "PageDown"]) {
+      expect(await press(key)).toBe(false)
+    }
+  })
+
+  it("makes a clicked sentence the Tab stop", async () => {
+    await mount(page({ review: three }))
+    await act(() => buttons()[2].click())
+    expect(stops()).toEqual([2])
+  })
+
+  it("keeps exactly one Tab stop when a shorter review replaces the one shown", async () => {
+    await mount(page({ review: three }))
+    await act(() => buttons()[2].focus())
+    await act(() => render(page({ review: { ...three, words: three.words.slice(0, 3) } }), root!))
+    expect(buttons().length).toBe(2)
+    expect(stops()).toEqual([0])
+  })
+
+  it("lets the box take focus when nothing was kept", async () => {
+    await mount(page({ review: { ...review, keeps: [] } }))
+    expect(all(`${TRANSCRIPT} button`)).toEqual([])
+    expect(all(`${TRANSCRIPT} ul`)[0].getAttribute("tabindex")).toBe("0")
+  })
+
+  it("lets only the portrait Short's player take the full width past 48 rem", async () => {
+    await mount(page())
+    expect(all("video")[0].classList.contains("max-w-full")).toBe(false)
+    expect(all("video")[0].classList.contains("max-w-3xl")).toBe(true)
+    await act(() => render(page({ kind: PostVideoKind.SHORT, review: null }), root!))
+    expect(all("video")[0].classList.contains("max-w-full")).toBe(true)
   })
 
   it("names each reason, and says so when a passage was cut without one", async () => {
@@ -148,13 +269,16 @@ describe("the video page's transcript", () => {
     }))
     const removed = { ...review, words, cuts, keeps: [{ start: 20, end: 30 }] }
     await mount(page({ review: removed }))
-    expect(texts("[data-e2e=admin-blog-video-removed] span")).toEqual([
+    expect(texts(`${REMOVED} span`)).toEqual([
+      "0:00",
       "Cut: silence",
+      "0:00",
       "Cut: filler words",
+      "0:00",
       "Cut: off topic",
     ])
     await mount(page({ review: { ...removed, cuts: [] } }))
-    expect(texts("[data-e2e=admin-blog-video-removed] span").at(-1)).toBe("Cut: no reason given")
+    expect(texts(`${REMOVED} span`).at(-1)).toBe("Cut: no reason given")
   })
 
   it("moves the player to the sentence, leaving it paused and the focus on the sentence", async () => {
@@ -169,12 +293,17 @@ describe("the video page's transcript", () => {
     expect(document.activeElement).toBe(sentence)
   })
 
-  it("says a long cut without review material has no transcript", async () => {
-    for (const none of [null, { ...review, words: [] }]) {
-      await mount(page({ review: none }))
-      expect(texts(NOTE)).toEqual([
+  it("tells a cut without review material from a recording with no speech", async () => {
+    const states: [typeof review | null, string][] = [
+      [
+        null,
         "This cut has no transcript. Send the cut again with deno task video:send to add one.",
-      ])
+      ],
+      [{ ...review, words: [] }, "This recording has no speech, so there is no transcript."],
+    ]
+    for (const [none, message] of states) {
+      await mount(page({ review: none }))
+      expect(texts(NOTE)).toEqual([message])
       expect(all(`${TRANSCRIPT} ul`)).toEqual([])
       await act(() => render(null, root!))
       document.body.innerHTML = ""
@@ -200,7 +329,7 @@ describe("the video page's transcript", () => {
   it("leaves no English of its own in another language", async () => {
     // Data: the sentences and the cut's note.
     const data = ["Keep this.", "Drop that.", "Seek here.", review.cuts[0].note!]
-    for (const one of [review, null]) {
+    for (const one of [review, null, { ...review, words: [] }]) {
       await mount(
         <I18nContext.Provider value={ADMIN_PSEUDO}>{page({ review: one })}</I18nContext.Provider>,
       )
