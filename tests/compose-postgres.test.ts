@@ -116,7 +116,7 @@ Deno.test("Compose, CI, the local browser run and the docs name the same Postgre
   for (const place of IMAGE_PLACES) {
     expect(
       { place, minors: minors[place] },
-      `Every place names the Postgres 18 minor of ${COMPOSE} (tests/compose-postgres.test.ts); change the postgres: tag in the place below to ${expected}.`,
+      `Every place names the Postgres ${CURRENT_MAJOR} minor of ${COMPOSE} (tests/compose-postgres.test.ts); change the postgres: tag in the place below to ${expected}.`,
     ).toEqual({
       place,
       minors: minors[place].map(() => expected),
