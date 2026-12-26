@@ -21,6 +21,7 @@ import { moveTargetsOf } from "@ui/notes/notes-screen.tsx"
 import { GROUP_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { membersStore } from "../state/members.ts"
 import { selectionStore } from "../state/selection.ts"
 import { billingStore } from "../state/billing.ts"
@@ -202,6 +203,7 @@ export function GroupEditorView(
         when={store.unsaved(groupId)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           title: t.t(`GroupEditor.discardTitle`),
           message: discardMessage(t, groupId),

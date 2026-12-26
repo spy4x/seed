@@ -16,6 +16,7 @@ import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { createInvitationsStore, invitationsStore } from "../state/invitations.ts"
 import { membersStore } from "../state/members.ts"
 import {
@@ -370,6 +371,37 @@ describe("GroupEditorView move-all fallback", () => {
     billingStore.reset()
     invitationsStore.reset()
     document.body.innerHTML = ""
+  })
+
+  it(`asks before a shortcut or the palette leaves an unsaved group`, async () => {
+    const location = memoryLocation({ path: `/groups/new`, record: true })
+    const root = document.createElement(`div`)
+    document.body.append(root)
+    await act(() =>
+      mountDom(
+        <Router hook={location.hook}>
+          <GroupEditorView />
+        </Router>,
+        root,
+      )
+    )
+    await act(() => groupsStore.edit(null, { ...groupsStore.draft(null), name: `Trip` }))
+    const leave = () => act(() => leaveGuard.navigate(() => location.navigate(`/profile`)))
+    await leave()
+    expect(location.history).toEqual([`/groups/new`])
+
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()
+    )
+    expect(location.history).toEqual([`/groups/new`])
+    expect(groupsStore.draft(null).name).toBe(`Trip`)
+
+    await leave()
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-confirm]`)!.click()
+    )
+    expect(location.history).toEqual([`/groups/new`, `/profile`])
+    await act(() => mountDom(null, root))
   })
 
   it("uses the unnamed move-all sentence in English, German and Russian when the target group is no longer in the list", async () => {

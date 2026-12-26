@@ -11,6 +11,7 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { GroupRole } from "@domain/groups"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { selectionStore } from "../state/selection.ts"
 import { type TagItem, tagsStore } from "../state/tags.ts"
 import { TagEditorView } from "./TagEditorView.tsx"
@@ -101,6 +102,27 @@ async function typeName(value: string): Promise<void> {
 }
 
 describe("TagEditorView", () => {
+  it(`asks before a shortcut or the palette leaves an unsaved tag`, async () => {
+    await mount(null)
+    await typeName(`Home`)
+    const visits: string[] = []
+    const leave = () => act(() => leaveGuard.navigate(() => visits.push(`/profile`)))
+    await leave()
+    expect(visits).toEqual([])
+
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()
+    )
+    expect(visits).toEqual([])
+    expect(nameField().value).toBe(`Home`)
+
+    await leave()
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-confirm]`)!.click()
+    )
+    expect(visits).toEqual([`/profile`])
+  })
+
   it("builds the create form again after the store dropped it, so typing still reaches it", async () => {
     await mount(null)
     expect(tagsStore.form.value?.id).toBe(null)

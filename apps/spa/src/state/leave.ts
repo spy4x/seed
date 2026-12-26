@@ -1,8 +1,8 @@
 import { createLeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
 
 /**
- * The one leave guard of the SPA, shared by the shell, whose shortcuts, palette and group switch
- * navigate from code and whose sign-out leaves the page, and by the `UnsavedGuard` of the note
- * editor, of the blog comment page and of the page that connects an app, which ask through it.
+ * The shell asks the active page's `UnsavedGuard` before a shortcut, palette choice, group switch
+ * or sign-out leaves the page. The note, tag and group editors, blog comment form, app connection,
+ * API token and invitation pages all use this guard.
  */
 export const leaveGuard = createLeaveGuard()
