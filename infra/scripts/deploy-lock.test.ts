@@ -43,6 +43,7 @@ async function taskPermissions(home: string): Promise<string[]> {
 /** A clean git checkout to deploy, fake `ssh` and `rsync` that log their runs, and a home. */
 interface Sandbox {
   server: string
+  retarget: (variable: string) => Promise<void>
   log: () => Promise<string[]>
   /** Lets the deploys started with `hold` finish their first step. */
   release: () => Promise<void>
@@ -78,6 +79,7 @@ async function inSandbox(body: (sandbox: Sandbox) => Promise<void>): Promise<voi
     await Deno.mkdir(server)
     await Deno.mkdir(join(dir, "other"))
     await Deno.writeTextFile(logFile, "")
+    await Deno.writeTextFile(join(repo, ".gitignore"), "infra/envs/.env.prod\n")
     await Deno.writeTextFile(join(repo, "infra/envs/.env.example"), "ENV=dev\n")
     for (const [name, path] of [["prod", "~/app"], ["other", "Joe's app; touch unexpected"]]) {
       await Deno.writeTextFile(
@@ -91,7 +93,11 @@ async function inSandbox(body: (sandbox: Sandbox) => Promise<void>): Promise<voi
       join(bin, "step"),
       `#!/bin/sh
 echo "start $RUN $TOOL" >>"${logFile}"
-if [ -n "$LOSE" ]; then kill -KILL "$(cat holder)"; fi
+if [ -n "$LOSE" ]; then
+  kill -KILL "$(cat holder)"
+  # A sent signal is not proof of exit. Wait for the kernel to release the session lock.
+  flock -w 5 app.deploy.lock true || exit 98
+fi
 i=0
 while [ -n "$HOLD" ] && [ ! -e "${releaseFile}" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
 echo "end $RUN $TOOL" >>"${logFile}"
@@ -142,6 +148,13 @@ exec step
     try {
       await body({
         server,
+        retarget: async (variable) => {
+          const file = join(repo, "infra/envs/.env.prod")
+          const original = await Deno.readTextFile(file)
+          const value = variable === "SSH_TO_SERVER" ? "other.example.net" : "other"
+          const changed = original.replace(new RegExp(variable + "=.*"), variable + "=" + value)
+          await Deno.writeTextFile(file, changed)
+        },
         log,
         release,
         dirty: () => Deno.writeTextFile(join(repo, "untracked"), ""),
@@ -269,6 +282,7 @@ Deno.test("the server lock times out without starting a copy", async () => {
     const next = sandbox.deploy("next", { remote: true, env: { TIMEOUT: "1" } })
     expect(await next.done).toBe(1)
     expect(next.output()).toContain("Waiting for the server")
+    expect(next.output()).toContain("flock")
     expect(await sandbox.log()).toEqual(["start first rsync"])
     await sandbox.release()
     expect(await first.done).toBe(0)
@@ -286,6 +300,20 @@ Deno.test("a checkout dirtied during the server wait is refused before staging",
     expect((await sandbox.log()).some((line) => line.includes("next"))).toBe(false)
   })
 })
+
+for (const variable of ["SSH_TO_SERVER", "PATH_ON_SERVER"]) {
+  Deno.test(`a change to ${variable} during the server wait stops the deploy`, async () => {
+    await inSandbox(async (sandbox) => {
+      const first = await startHolding(sandbox)
+      const next = await startRemote(sandbox)
+      await sandbox.retarget(variable)
+      await sandbox.release()
+      expect([await first.done, await next.done]).toEqual([0, 1])
+      expect(next.output()).toContain("The deploy target changed")
+      expect((await sandbox.log()).some((line) => line.includes("next"))).toBe(false)
+    })
+  })
+}
 
 Deno.test("another app runs independently with a literal shell path", async () => {
   await inSandbox(async (sandbox) => {
