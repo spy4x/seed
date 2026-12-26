@@ -208,14 +208,22 @@ export function BenchmarkView() {
         let dropped = 0
         const start = performance.now()
         let last = start
-        while (performance.now() - start < SCROLL_MS && !signal.aborted) {
-          await new Promise((resolve) => requestAnimationFrame(resolve))
-          const at = performance.now()
-          dropped += Math.max(0, Math.round((at - last) / FRAME_MS) - 1)
-          frames++
-          last = at
-          area.scrollTop = distance * Math.min(1, (at - start) / SCROLL_MS)
-          assertShown()
+        // The notes list draws the rows in view, which it learns from the window's scroll. This
+        // area scrolls on its own, so its scrolls are passed on while the measure runs.
+        const passOn = () => dispatchEvent(new Event(`scroll`))
+        area.addEventListener(`scroll`, passOn)
+        try {
+          while (performance.now() - start < SCROLL_MS && !signal.aborted) {
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            const at = performance.now()
+            dropped += Math.max(0, Math.round((at - last) / FRAME_MS) - 1)
+            frames++
+            last = at
+            area.scrollTop = distance * Math.min(1, (at - start) / SCROLL_MS)
+            assertShown()
+          }
+        } finally {
+          area.removeEventListener(`scroll`, passOn)
         }
         return { value: frames + dropped === 0 ? 0 : (dropped / (frames + dropped)) * 100 }
       },

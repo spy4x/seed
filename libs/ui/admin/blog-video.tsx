@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { IconPlus, IconTrashBin, IconVideo } from "@spy4x/preact-icons"
 import { Badge, type BadgeTone } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
@@ -24,13 +24,25 @@ import {
   POST_VIDEO_MAX_CHAPTERS,
   type PostVideoAsset,
   type PostVideoDetail,
+  type PostVideoEdits,
   PostVideoKind,
   type PostVideoSend,
   PostVideoSendStatus,
   PostVideoStatus,
   type PostVideoThumbnailCandidate,
+  type PostVideoTranscript,
+  videoTranscript,
 } from "@domain/blog"
 import { AdminBlogVideoAssets } from "./blog-video-assets.tsx"
+import {
+  type ApproveBlock,
+  ApproveReason,
+  type VideoDialog,
+  VideoDialogs,
+  VideoStatus,
+  VideoTitleOptions,
+} from "./blog-video-changes.tsx"
+import { VideoTranscriptEditor } from "./blog-video-editor.tsx"
 import { clock, VideoTranscript } from "./blog-video-transcript.tsx"
 import { ADMIN_BLOG_PATHS } from "./blog-list.tsx"
 import { useAdminText } from "../shell/i18n.ts"
@@ -63,6 +75,8 @@ export type AdminBlogVideoAction =
   | `save`
   | `approve`
   | `withdraw`
+  | `request`
+  | `cancelRequest`
   | PostVideoAsset
   | PostVideoThumbnailCandidate
 
@@ -98,6 +112,14 @@ export interface AdminBlogVideoScreenProps {
   onApprove: () => void
   onWithdraw: () => void
   onWithdrawClose: () => void
+  /** The long video's transcript edits not requested yet, or `null` for none. */
+  edits: PostVideoEdits | null
+  /** Why the last request for changes, or its cancel, was refused. */
+  changesError: string | null
+  /** Takes the edits; `null` when the transcript is back at what was last saved. */
+  onEdits: (edits: PostVideoEdits | null) => void
+  onRequestChanges: () => void
+  onCancelRequest: () => void
   /** The address of the cut's file of `kind`, which the player loads. */
   fileUrl: (kind: PostVideoKind) => string
   /** The address of the image of a thumbnail candidate of the post's cut of `kind`. */
@@ -109,11 +131,9 @@ export interface AdminBlogVideoScreenProps {
 
 const KINDS = [PostVideoKind.VIDEO, PostVideoKind.SHORT] as const
 
-const STATUS: Record<PostVideoStatus, { key: string; tone: BadgeTone }> = {
-  [PostVideoStatus.DRAFT]: { key: `AdminBlogVideo.draft`, tone: `neutral` },
-  [PostVideoStatus.APPROVED]: { key: `AdminBlogVideo.approved`, tone: `info` },
-  [PostVideoStatus.PUBLISHED]: { key: `AdminBlogVideo.published`, tone: `success` },
-}
+/** The status block, and the transcript's selected row: where a finished step or a link lands. */
+const STATUS = `#blog-video-status`
+const SELECTED_ROW = `[data-e2e=admin-blog-video-transcript] [aria-current]`
 
 const SEND_STATUS: Record<PostVideoSendStatus, { key: string; tone: BadgeTone }> = {
   [PostVideoSendStatus.QUEUED]: { key: `AdminBlogVideo.queued`, tone: `neutral` },
@@ -142,6 +162,8 @@ function fieldIds(form: AdminBlogVideoForm): [string, string][] {
  * action, approves the cut on screen. An approved cut is read-only; Withdraw, in "More actions"
  * and confirmed, makes it a draft again until a channel sent it. Each channel's send is listed
  * with its status. After an approve focus lands on the new status, after a withdraw on the title.
+ * A draft video's transcript takes changes to the cut; while some are requested, or not requested
+ * yet, neither the video nor its Short can be approved.
  */
 export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Element {
   const { postId, kind, videos, pending, navigate } = props
@@ -150,12 +172,34 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
   const [asking, setAsking] = useState(false)
   const video = videos?.find((one) => one.kind === kind) ?? null
   const approved = video?.status === PostVideoStatus.APPROVED
+  const [dialog, setDialog] = useState<VideoDialog | null>(null)
+  /** What gets focus once it is on the page: on the other tab, or after a dialog's opener went. */
+  const next = useRef<string | null>(null)
+  const long = videos?.find((one) => one.kind === PostVideoKind.VIDEO) ?? null
+  const transcript = useMemo(() => {
+    if (long?.status !== PostVideoStatus.DRAFT) return null
+    const made = videoTranscript(long.review, long.changesRequested)
+    return made?.rows.length ? made : null
+  }, [long])
+  const requested = long?.status === PostVideoStatus.DRAFT && long.changesRequested !== null
   const sent = video?.sends.some((send) => send.status === PostVideoSendStatus.SENT) ?? false
 
   // The dialog goes once the cut is no longer approved: the withdraw went through.
   useEffect(() => {
     if (!approved) setAsking(false)
   }, [approved])
+
+  const focus = (target: string) => page.current?.querySelector<HTMLElement>(target)?.focus()
+  /** Focuses `target` of the Video tab, opening the tab first. */
+  const goTo = (target: string) => {
+    if (kind === PostVideoKind.VIDEO) return focus(target)
+    next.current = target
+    props.onKindChange(PostVideoKind.VIDEO)
+  }
+  useEffect(() => {
+    if (next.current) focus(next.current)
+    next.current = null
+  }, [kind, dialog])
 
   // A finished action moves focus to what changed; a refused one leaves it to the messages. An
   // upload or a thumbnail choice leaves it on its button.
@@ -165,10 +209,10 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
     was.current = pending
     if (before === null || pending !== null || Object.keys(props.errors).length) return
     if (before === `captions` || before === `thumbnail` || before.startsWith(`thumb-`)) return
-    const target = before === `withdraw` ? `#blog-video-title` : `#blog-video-status`
-    if (before !== `withdraw` || !props.withdrawError) {
-      page.current?.querySelector<HTMLElement>(target)?.focus()
-    }
+    // The transcript's message takes focus itself.
+    if ((before === `request` || before === `cancelRequest`) && props.changesError) return
+    const target = before === `withdraw` ? `#blog-video-title` : STATUS
+    if (before !== `withdraw` || !props.withdrawError) focus(target)
   }, [pending])
 
   const menu = approved
@@ -240,10 +284,32 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
                 one === PostVideoKind.VIDEO ? `AdminBlogVideo.video` : `AdminBlogVideo.short`,
               ),
               hotkey: String(index + 1),
-              content: one === kind && <KindPanel {...props} video={video} />,
+              content: one === kind && (
+                <KindPanel
+                  {...props}
+                  video={video}
+                  transcript={transcript}
+                  requested={requested}
+                  block={requested
+                    ? { reason: `waits`, go: () => goTo(STATUS) }
+                    : props.edits
+                    ? { reason: `unrequested`, go: () => goTo(SELECTED_ROW) }
+                    : null}
+                  onDialog={setDialog}
+                />
+              ),
             }))}
           />
         )}
+      <VideoDialogs
+        dialog={dialog}
+        onClose={() => setDialog(null)}
+        onDiscard={() => {
+          next.current = STATUS
+          props.onEdits(null)
+        }}
+        onCancelRequest={props.onCancelRequest}
+      />
       {asking && approved && (
         <ConfirmDialog
           title={t.t(`AdminBlogVideo.withdrawTitle`)}
@@ -273,13 +339,21 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
   )
 }
 
+/** What a tab's parts need to know of the long video's changes. */
+interface Changes {
+  /** The draft video's transcript, or `null` when no change can be made on it. */
+  transcript: PostVideoTranscript | null
+  requested: boolean
+  block: ApproveBlock | null
+  onDialog: (dialog: VideoDialog) => void
+}
+
 /** One kind's tab: its empty state, or its cut's status, text and sends. */
 function KindPanel(
-  props: AdminBlogVideoScreenProps & { video: PostVideoDetail | null },
+  props: AdminBlogVideoScreenProps & Changes & { video: PostVideoDetail | null },
 ): JSX.Element {
-  const { video, kind } = props
+  const { video, kind, transcript } = props
   const t = useAdminText()
-  const format = useFormat()
   if (!video) {
     return (
       <div data-e2e="admin-blog-video-empty">
@@ -294,10 +368,17 @@ function KindPanel(
       </div>
     )
   }
-  const status = STATUS[video.status]
   const src = `${props.fileUrl(kind)}?v=${video.cutVersion}`
   return (
     <Stack class="gap-8">
+      <VideoStatus
+        video={video}
+        editable={transcript !== null}
+        requested={props.requested}
+        pending={props.pending}
+        onCancel={() => props.onDialog(`cancel`)}
+        onGoToRequest={props.block?.go}
+      />
       <CutPlayer
         key={src}
         src={src}
@@ -305,34 +386,33 @@ function KindPanel(
           t.t(kind === PostVideoKind.VIDEO ? `AdminBlogVideo.video` : `AdminBlogVideo.short`)
         }, ${t.t(`AdminBlogVideo.cut`, { number: video.cutVersion })}`}
         portrait={kind === PostVideoKind.SHORT}
-        review={video.review}
+        transcript={(seek) =>
+          transcript
+            ? (
+              <VideoTranscriptEditor
+                transcript={transcript}
+                edits={props.edits}
+                requested={props.requested}
+                pending={props.pending}
+                error={props.changesError}
+                onEdits={props.onEdits}
+                onRequest={props.onRequestChanges}
+                onDiscard={() => props.onDialog(`discard`)}
+                onCancel={() => props.onDialog(`cancel`)}
+                onSeek={seek}
+              />
+            )
+            : (
+              <>
+                <VideoTranscript review={video.review} onSeek={seek} />
+                <ErrorState
+                  focusOnAppear
+                  message={props.changesError}
+                  dataE2E="admin-blog-video-changes-error"
+                />
+              </>
+            )}
       />
-      <div
-        id="blog-video-status"
-        tabIndex={-1}
-        data-e2e="admin-blog-video-status"
-        class="flex flex-col gap-1 rounded-sm"
-      >
-        <p class="flex flex-wrap items-center gap-2">
-          <Badge text={t.t(status.key)} tone={status.tone} />
-          <span class="text-sm text-muted">
-            {t.t(`AdminBlogVideo.cut`, { number: video.cutVersion })}
-          </span>
-        </p>
-        <p class="text-sm text-muted">
-          {video.status === PostVideoStatus.DRAFT
-            ? t.t(`AdminBlogVideo.draftHint`)
-            : video.approvedByName && video.approvedAt
-            ? `${
-              t.t(`AdminBlogVideo.approvedBy`, {
-                name: video.approvedByName,
-                date: format.dateTime(video.approvedAt),
-              })
-            } ${video.status === PostVideoStatus.APPROVED ? t.t(`AdminBlogVideo.lockedHint`) : ``}`
-              .trim()
-            : null}
-        </p>
-      </div>
       <AdminBlogVideoAssets
         video={video}
         errors={props.assetErrors}
@@ -341,7 +421,9 @@ function KindPanel(
         candidateUrl={(name) => props.candidateUrl(kind, name)}
         onChoose={props.onChoose}
       />
-      {props.form ? <DraftForm {...props} form={props.form} /> : <ReadOnly video={video} />}
+      {props.form
+        ? <DraftForm {...props} form={props.form} titles={video.review?.titles ?? []} />
+        : <ReadOnly video={video} />}
       <Sends
         sends={video.sends}
         takesVideo={props.takesVideo ?? BLOG_VIDEO_CHANNEL_KINDS[kind].size > 0}
@@ -356,11 +438,12 @@ function KindPanel(
  * replaced by a message. A new cut has a new `key`, so it starts with a player again.
  */
 function CutPlayer(
-  { src, label, portrait, review }: {
+  { src, label, portrait, transcript }: {
     src: string
     label: string
     portrait: boolean
-    review: PostVideoDetail[`review`]
+    /** Draws the transcript, given what moves the player, `null` once it failed. */
+    transcript: (seek: ((seconds: number) => void) | null) => JSX.Element
   },
 ): JSX.Element {
   const t = useAdminText()
@@ -392,16 +475,20 @@ function CutPlayer(
             onError={() => setFailed(true)}
           />
         )}
-      {!portrait && <VideoTranscript review={review} onSeek={failed ? null : seek} />}
+      {!portrait && transcript(failed ? null : seek)}
     </>
   )
 }
 
 /** A draft's text, chapters and publish time, with Save draft and Approve and schedule. */
 function DraftForm(
-  props: AdminBlogVideoScreenProps & { form: AdminBlogVideoForm },
+  props: AdminBlogVideoScreenProps & {
+    form: AdminBlogVideoForm
+    block: ApproveBlock | null
+    titles: string[]
+  },
 ): JSX.Element {
-  const { form, errors, pending, onChange } = props
+  const { form, errors, pending, onChange, block } = props
   const t = useAdminText()
   const format = useFormat()
   const box = useRef<HTMLDivElement>(null)
@@ -446,6 +533,11 @@ function DraftForm(
               required
             />
           </Field>
+          <VideoTitleOptions
+            titles={props.titles}
+            value={form.title}
+            onPick={(title) => onChange({ ...form, title })}
+          />
           <Field
             id="blog-video-description"
             label={t.t(`AdminBlogVideo.fieldDescription`)}
@@ -536,6 +628,7 @@ function DraftForm(
             error={errors.publishAt}
           />
           <ErrorState focusOnAppear message={other || null} dataE2E="admin-blog-video-error" />
+          {block && <ApproveReason {...block} />}
           {
             // On a phone the primary button is on top at full width, Save draft under it; from
             // `sm` up they are a row at the right, the primary button last.
@@ -554,6 +647,9 @@ function DraftForm(
             </Button>
             <Button
               type="button"
+              variant={block ? `secondary` : `primary`}
+              disabled={block !== null}
+              aria-describedby={block ? `blog-video-approve-reason` : undefined}
               class="min-h-11 w-full sm:min-h-9 sm:w-auto"
               data-e2e="admin-blog-video-approve"
               busy={pending === `approve`}

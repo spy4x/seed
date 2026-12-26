@@ -1235,7 +1235,8 @@ export default {
     "Le montage redevient un brouillon, et ses envois en attente s’arrêtent. Vous pourrez l’approuver à nouveau plus tard.",
   "AdminBlogVideo.withdrawConfirm": "Retirer",
   "AdminBlogVideo.withdrawing": "Retrait…",
-  "AdminBlogVideo.leaveMessage": "Vos modifications du texte du montage seront perdues.",
+  "AdminBlogVideo.leaveMessage":
+    "Vos modifications du texte ou de la transcription seront perdues.",
   "AdminBlogVideo.startInvalid": "Indiquez un nombre entier de secondes.",
   "AdminBlogVideo.doneSaved": "Brouillon enregistré.",
   "AdminBlogVideo.doneApproved": "Approuvé et programmé.",
@@ -1262,17 +1263,75 @@ export default {
   "AdminBlogVideo.chosen": "Choisie",
   "AdminBlogVideo.transcript": "Transcription",
   "AdminBlogVideo.transcriptHint":
-    "Sélectionnez une phrase pour placer le lecteur à ce moment, ou passez d’une phrase à l’autre avec les touches fléchées. Les passages barrés ont été supprimés.",
+    "Sélectionnez une phrase pour placer le lecteur à ce moment, ou passez d’une phrase à l’autre avec les touches fléchées. Les passages barrés ont été retirés.",
   "AdminBlogVideo.noTranscript":
     "Ce montage n’a pas de transcription. Renvoyez-le avec deno task video:send pour en ajouter une.",
   "AdminBlogVideo.noSpeech":
     "Cet enregistrement ne contient aucune parole, il n’y a donc pas de transcription.",
-  "AdminBlogVideo.cutFor": "Supprimé : {reason}",
+  "AdminBlogVideo.cutFor": "Retiré : {reason}",
   "AdminBlogVideo.reasonSilence": "silence",
   "AdminBlogVideo.reasonFiller": "mots parasites",
   "AdminBlogVideo.reasonRetake": "prise refaite",
   "AdminBlogVideo.reasonOffTopic": "hors sujet",
   "AdminBlogVideo.reasonUnknown": "aucun motif indiqué",
+  "AdminBlogVideo.draftHintEdit":
+    "Vérifiez le montage, son texte et son heure. Ensuite, approuvez-le ou demandez des modifications dans la transcription.",
+  "AdminBlogVideo.transcriptEditHint":
+    "Sélectionnez une ligne pour la retirer ou la restaurer, ou pour définir où le Short commence et finit. Le lecteur se place aussi à ce moment. Les passages barrés sont retirés.",
+  "AdminBlogVideo.transcriptKeys":
+    "Les touches fléchées permettent de passer d’une ligne à l’autre. R retire ou restaure, S fait commencer le Short, E le termine.",
+  "AdminBlogVideo.remove": "Retirer",
+  "AdminBlogVideo.restore": "Restaurer",
+  "AdminBlogVideo.shortStart": "Démarrer le Short ici",
+  "AdminBlogVideo.shortEnd": "Finir le Short ici",
+  "AdminBlogVideo.shortStarts": "Début du Short",
+  "AdminBlogVideo.shortEnds": "Fin du Short",
+  "AdminBlogVideo.inShort": "Dans le Short",
+  "AdminBlogVideo.willRestore": "Sera restauré",
+  "AdminBlogVideo.willRemove": "Sera retiré",
+  "AdminBlogVideo.silenceFixed": "Les silences sont toujours retirés.",
+  "AdminBlogVideo.shortLength": "Short : {seconds} s ({min} à {max} s)",
+  "AdminBlogVideo.shortTooShort": "Short : {seconds} s. Trop court, il faut au moins {min} s.",
+  "AdminBlogVideo.shortTooLong": "Short : {seconds} s. Trop long, le maximum est de {max} s.",
+  "AdminBlogVideo.changesPending": {
+    "one": "{count} modification pas encore demandée",
+    "many": "{count} modifications pas encore demandées",
+    "other": "{count} modifications pas encore demandées",
+  },
+  "AdminBlogVideo.changesOpen": {
+    "one": "{count} modification demandée",
+    "many": "{count} modifications demandées",
+    "other": "{count} modifications demandées",
+  },
+  "AdminBlogVideo.requestChanges": "Demander des modifications",
+  "AdminBlogVideo.updateRequest": "Mettre à jour la demande",
+  "AdminBlogVideo.requesting": "Envoi de la demande…",
+  "AdminBlogVideo.discardChanges": "Abandonner les modifications",
+  "AdminBlogVideo.discardTitle": "Abandonner les modifications ?",
+  "AdminBlogVideo.discardMessage": "La transcription revient à son dernier état enregistré.",
+  "AdminBlogVideo.changesRequested": "Modifications demandées",
+  "AdminBlogVideo.requestedHint":
+    "Il faut maintenant faire un nouveau montage avec ces modifications sur l’ordinateur qui contient l’enregistrement, puis l’envoyer. Le nouveau montage remplace le titre, la description et les chapitres.",
+  "AdminBlogVideo.requestedHintShort":
+    "La vidéo et ce Short attendent un nouveau montage. Les modifications demandées se trouvent dans la transcription, sous l’onglet Vidéo.",
+  "AdminBlogVideo.cancelRequest": "Annuler la demande",
+  "AdminBlogVideo.cancellingRequest": "Annulation…",
+  "AdminBlogVideo.cancelRequestTitle": "Annuler la demande ?",
+  "AdminBlogVideo.cancelRequestMessage":
+    "Les modifications demandées seront perdues. La vidéo et son Short pourront alors être approuvés tels quels.",
+  "AdminBlogVideo.keepRequest": "Conserver la demande",
+  "AdminBlogVideo.approveWaits":
+    "Pour approuver, attendez le nouveau montage ou annulez la demande.",
+  "AdminBlogVideo.goToRequest": "Voir la demande",
+  "AdminBlogVideo.approveUnrequested":
+    "Pour approuver, demandez ou abandonnez d’abord vos modifications de la transcription.",
+  "AdminBlogVideo.goToTranscript": "Voir la transcription",
+  "AdminBlogVideo.titleOptions": "Titres suggérés",
+  "AdminBlogVideo.nothingLeft":
+    "Il ne resterait rien dans la vidéo. Conservez ou restaurez au moins une phrase.",
+  "AdminBlogVideo.doneRequested":
+    "Modifications demandées. L’approbation attend un nouveau montage.",
+  "AdminBlogVideo.doneRequestCancelled": "Demande annulée.",
   "AdminCatalog.doneItemSaved": "Produit enregistré.",
   "AdminCatalog.doneDraftSaved": "Brouillon enregistré. Ajoutez ses photos, puis publiez-le.",
   "AdminCatalog.doneItemDeleted": "Produit supprimé.",

@@ -17,6 +17,7 @@ import { createFormatters } from "@spy4x/time/format"
 import { GroupRole, overviewPeriods } from "@domain/groups"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
 import { NOTE_WIDGET_VIEWS } from "./note-widgets.tsx"
+import { LIST_GLOBALS } from "../shell/list-testing.ts"
 import { NO_NOTE_FILTERS } from "./notes-filter.ts"
 import { NotesScreen } from "./notes-screen.tsx"
 import { NoteEditorScreen } from "./note-editor-screen.tsx"
@@ -38,6 +39,7 @@ const own = {
 
 beforeAll(() => {
   Object.assign(globalThis, {
+    ...LIST_GLOBALS,
     document: window.document,
     location: window.location,
     getComputedStyle: window.getComputedStyle.bind(window),

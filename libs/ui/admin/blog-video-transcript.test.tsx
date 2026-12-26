@@ -114,6 +114,11 @@ function page(one: Partial<PostVideoDetail> = {}) {
       onApprove={nothing}
       onWithdraw={nothing}
       onWithdrawClose={nothing}
+      edits={null}
+      changesError={null}
+      onEdits={nothing}
+      onRequestChanges={nothing}
+      onCancelRequest={nothing}
       fileUrl={() => "/files/video"}
       onChoose={nothing}
       candidateUrl={() => "/files/candidate"}
@@ -162,7 +167,7 @@ describe("the video page's transcript", () => {
     await mount(page())
     expect(texts(`${KEPT} button`)).toEqual(["0:00Keep this.", "1:11Seek here."])
     expect(texts(`${TRANSCRIPT} del`)).toEqual(["Drop that."])
-    expect(texts(`${REMOVED} span`)).toEqual(["0:01", "Cut: retake"])
+    expect(texts(`${REMOVED} span`)).toEqual(["0:01", "Removed: retake"])
     expect(all(`${TRANSCRIPT} del button, ${TRANSCRIPT} button del, ${REMOVED} button`))
       .toEqual([])
     expect(all(`${TRANSCRIPT} ul`)[0].hasAttribute("tabindex")).toBe(false)
@@ -274,14 +279,14 @@ describe("the video page's transcript", () => {
     await mount(page({ review: removed }))
     expect(texts(`${REMOVED} span`)).toEqual([
       "0:00",
-      "Cut: silence",
+      "Removed: silence",
       "0:00",
-      "Cut: filler words",
+      "Removed: filler words",
       "0:00",
-      "Cut: off topic",
+      "Removed: off topic",
     ])
     await mount(page({ review: { ...removed, cuts: [] } }))
-    expect(texts(`${REMOVED} span`).at(-1)).toBe("Cut: no reason given")
+    expect(texts(`${REMOVED} span`).at(-1)).toBe("Removed: no reason given")
   })
 
   it("moves the player to the sentence, leaving it paused and the focus on the sentence", async () => {

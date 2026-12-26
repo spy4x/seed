@@ -518,3 +518,108 @@ it(`a new post starts without the last post's upload errors`, async () => {
   await state.load(`0195f0b4-3c1e-7a00-8000-0000000000ee`)
   expect(state.page.value.assetErrors).toEqual({})
 })
+
+const EDITS = {
+  cuts: [{ start: 5, end: 9, reason: `off-topic` as const }],
+  short: { start: 10, end: 50 },
+}
+const CHANGES = `${API}/videos/video/changes`
+const asked: PostVideoDetail = {
+  ...draft,
+  changesRequested: { cuts: EDITS.cuts, chapters: [], shorts: [{ ...EDITS.short, title: `S` }] },
+}
+
+it(`requests the transcript's edits on the cut on screen, and keeps the text being typed`, async () => {
+  const { request, calls, bodies } = fakeRequest(
+    () => [draft],
+    (call) => call === `PUT ${CHANGES}` ? ok({ video: asked }) : undefined,
+  )
+  const toasts = createToastStore()
+  const state = createVideoState(request, toasts)
+  await state.load(POST_ID)
+  // A start the form would not send does not stop the request.
+  const typed = { ...state.form(PostVideoKind.VIDEO)!, chapters: [{ start: `x`, title: `Intro` }] }
+  state.edit(PostVideoKind.VIDEO, typed)
+  state.editTranscript(EDITS)
+  const before = calls.length
+  const [first, second] = await Promise.all([state.requestChanges(), state.requestChanges()])
+  expect([first, second]).toEqual([true, false])
+  expect(calls.slice(before)).toEqual([`PUT ${CHANGES}`])
+  expect(bodies).toEqual([{ cutVersion: 2, ...EDITS }])
+  expect(state.page.value.videos).toEqual([asked])
+  expect(state.edits()).toBe(null)
+  expect(state.form(PostVideoKind.VIDEO)).toEqual(typed)
+  expect(toasts.list.value.at(-1)?.body).toBe(`Changes requested. Approval waits for a new cut.`)
+})
+
+it(`cancels the request, with the edits made on top of it`, async () => {
+  const { request, calls } = fakeRequest(
+    () => [asked],
+    (call) => call === `DELETE ${CHANGES}` ? ok({ video: draft }) : undefined,
+  )
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  state.editTranscript({ ...EDITS, cuts: [] })
+  expect(await state.cancelRequest()).toBe(true)
+  expect(calls.at(-1)).toBe(`DELETE ${CHANGES}`)
+  expect(state.page.value.videos).toEqual([draft])
+  expect(state.edits()).toBe(null)
+})
+
+it(`a request that is refused or never arrives keeps the edits and says why by the transcript`, async () => {
+  for (
+    const [answer, message] of [
+      [() => fail(400, { message: `Too short.`, reason: `INVALID_REQUEST` }), `Too short.`],
+      [() => {
+        throw new TypeError(`offline`)
+      }, `Something went wrong. Try again.`],
+    ] as const
+  ) {
+    const { request } = fakeRequest(() => [draft], (call) => {
+      if (call === `PUT ${CHANGES}`) return answer()
+    })
+    const state = createVideoState(request, createToastStore())
+    await state.load(POST_ID)
+    state.editTranscript(EDITS)
+    expect(await state.requestChanges()).toBe(false)
+    expect(state.edits()).toEqual(EDITS)
+    expect(state.page.value).toMatchObject({ changesError: message, errors: {}, pending: null })
+    state.editTranscript(null)
+    expect(state.page.value.changesError).toBe(null)
+  }
+})
+
+it(`the edits survive a save, and go when a newer cut is read`, async () => {
+  let current = draft
+  const { request } = fakeRequest(() => [current], (call) => {
+    if (call === `PUT ${CHANGES}`) {
+      return fail(409, { message: `A newer cut.`, reason: `VIDEO_CUT_CHANGED` })
+    }
+  })
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  state.editTranscript(EDITS)
+  expect(state.unsaved()).toBe(true)
+  state.edit(PostVideoKind.VIDEO, { ...state.form(PostVideoKind.VIDEO)!, title: `New` })
+  await state.save(PostVideoKind.VIDEO)
+  expect(state.edits()).toEqual(EDITS)
+  current = { ...draft, cutVersion: 3 }
+  await state.requestChanges()
+  expect(state.edits()).toBe(null)
+  expect(state.unsaved()).toBe(false)
+  expect(state.page.value.changesError).toBe(`A newer cut.`)
+})
+
+it(`an approval refused for a request someone else made shows that request`, async () => {
+  let current = draft
+  const { request } = fakeRequest(() => [current], (call) => {
+    if (!call.endsWith(`/approve`)) return undefined
+    current = asked
+    return fail(409, { message: `Changes wait.`, reason: `VIDEO_CHANGES_REQUESTED` })
+  })
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  expect(await state.approve(PostVideoKind.VIDEO)).toBe(false)
+  expect(state.page.value.videos).toEqual([asked])
+  expect(state.page.value.errors).toEqual({ form: `Changes wait.` })
+})

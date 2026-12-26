@@ -17,6 +17,9 @@ async function signInOnline(page: Page, email: string): Promise<void> {
   await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 }
 
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
+
 test.describe("tags", () => {
   test.describe.configure({ timeout: 90_000 })
 
