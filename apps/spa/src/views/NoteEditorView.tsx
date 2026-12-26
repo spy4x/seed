@@ -46,13 +46,36 @@ function openDownload(url: string, type: string): void {
 }
 
 /**
+ * The `navigate` of a Duplicate, made as the copy starts: opening the copy asks about what was
+ * typed or attached since then, and not again about what "Leave" has just given up.
+ */
+function copyOpener(navigate: (to: string) => void): (to: string) => void {
+  const text = () => {
+    const edit = notesStore.editing.peek()
+    return JSON.stringify(edit && [edit.id, edit.title, edit.body, edit.tagIds])
+  }
+  const unsentIds = () =>
+    noteAttachmentsStore.rows.peek().filter((row) => row.status !== `ready`).map((row) => row.id)
+  const leftBehind = notesStore.unsaved.peek() ||
+    (filesOn() && noteAttachmentsStore.unsent.peek())
+  const textThen = text()
+  const unsentThen = new Set(unsentIds())
+  return (to) => {
+    if (leftBehind && text() === textThen && unsentIds().every((id) => unsentThen.has(id))) {
+      navigate(to)
+    } else leaveGuard.navigate(() => navigate(to))
+  }
+}
+
+/**
  * Wires the note page to the notes store: `/notes/new` (no `noteId`) creates a note in the
  * person's selected group, `/notes/:noteId` edits one of that group's notes. A note that is not in
  * the selected group is never opened by the link itself: a link must not change the selection. A
  * note in another of the person's groups names that group and offers "Switch to <group>", which
  * selects it through the group store's own command, and the note then opens. Any other note is
  * "not found", whether it does not exist or sits in a group the person is not in. Leaving with
- * unsaved text, or with a file not uploaded yet, asks first.
+ * unsaved text, or with a file not uploaded yet, asks first; so does the palette's Duplicate, before
+ * it copies the saved note.
  *
  * A plan whose file or storage cap is 0 gets no "Attach files" and no palette command to attach;
  * files already on the note stay listed. One whose note cap is 0 gets no Duplicate. The create page
@@ -143,12 +166,14 @@ export function NoteEditorView(
           toasts,
         }),
       duplicate: () =>
-        saved && void duplicateNote(t, saved, {
-          create: store.quickCreate,
-          newId: uuidV7,
-          navigate,
-          toasts,
-        }),
+        saved && leaveGuard.navigate(() =>
+          void duplicateNote(t, saved, {
+            create: store.quickCreate,
+            newId: uuidV7,
+            navigate: copyOpener(navigate),
+            toasts,
+          })
+        ),
       delete: () => openDialog(`delete`),
       move: () => openDialog(`move`),
     })
