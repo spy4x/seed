@@ -85,7 +85,7 @@ const info = {
 const DEMO_PLANS = demoPlans(siteTranslator(`en`))
 const DEMO_SAVINGS = demoSavings(siteTranslator(`en`))
 
-const neverCalled = () => Promise.reject(new Error("the website called the API"))
+const ticketApi = () => Promise.resolve(Response.json({ ticket: "page-ticket" }))
 
 /** A page component, typed for `App.route`: `define.page` types its props for one handler. */
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
@@ -93,7 +93,7 @@ const view = (component: unknown) => component as Parameters<App<State>["appWrap
 /** The website's pages behind its middleware and its `_app` document, as in production. */
 function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
   return new App<State>()
-    .use(pageMiddleware(siteConfig, neverCalled, newsletter))
+    .use(pageMiddleware(siteConfig, ticketApi, newsletter))
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
     .route("/", { component: view(Home) })
@@ -141,7 +141,10 @@ const UMAMI = {
 const withAnalytics = siteWith(() => true, { ...config, analytics: UMAMI })
 
 async function page(path: string, app = handler): Promise<{ status: number; html: string }> {
-  const response = await app(new Request(`${site}${path}`), info)
+  const response = await app(
+    new Request(`${site}${path}`, { headers: { accept: "text/html" } }),
+    info,
+  )
   return { status: response.status, html: await response.text() }
 }
 

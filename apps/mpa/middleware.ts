@@ -112,7 +112,7 @@ export async function securityHeadersMiddleware(config: MpaConfig) {
  *    caller cannot leave the status out by accident: the website starts through
  *    {@link newsletterPageMiddleware}, whether the notes are on (`config.notes`, missing counts as
  *    on), and where analytics go, if anywhere. A browser's `GET` of a page while the newsletter is
- *    on also gets a fresh form ticket from the API (`State.formTicket`), none when the call fails;
+ *    on asks for a fresh form ticket, unless a recent failure has paused ticket requests;
  * 4. answers a form it cannot read with the status `readFormBody` names (413, 408 or 400);
  * 5. answers any other error, the 404 of an unknown address included, with the error page inside
  *    the site's frame (`error-page.tsx`);
@@ -130,6 +130,7 @@ export function pageMiddleware(
   fetch: typeof globalThis.fetch,
   newsletter: () => boolean,
 ) {
+  let retryTicketsAt = 0
   const crossSiteRefusal = createSameOriginCheck({
     expectedOrigin: config.webAppOrigin,
     requireSessionCookie: false,
@@ -164,8 +165,9 @@ export function pageMiddleware(
       fetch,
     })
     ctx.state.newsletter = newsletter()
-    if (ctx.state.newsletter && isPageView(ctx.req)) {
+    if (ctx.state.newsletter && isPageView(ctx.req) && Date.now() >= retryTicketsAt) {
       ctx.state.formTicket = await formTicket(ctx.state.api)
+      if (!ctx.state.formTicket) retryTicketsAt = Date.now() + 5_000
     }
     ctx.state.notes = config.notes !== false
     ctx.state.referrals = config.referrals === true
@@ -213,11 +215,11 @@ function isPageView(request: Request): boolean {
   return request.method === `GET` && (request.headers.get(`accept`) ?? ``).includes(`text/html`)
 }
 
-/** A fresh form ticket from the API, or `undefined` when it gives none: the form then posts none. */
+/** A fresh form ticket from the API, or `undefined` when it gives none: the page then omits signup. */
 async function formTicket(api: Api): Promise<string | undefined> {
   const answer = await api.call(`GET`, `/api/subscribers/ticket`)
   const ticket = answer.status === 200 && (answer.body as { ticket?: unknown } | null)?.ticket
-  return typeof ticket === `string` ? ticket : undefined
+  return typeof ticket === `string` && ticket.trim() ? ticket : undefined
 }
 
 function withPageHeaders(response: Response, pathname: string): Response {

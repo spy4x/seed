@@ -90,9 +90,11 @@ function speech(ctx: Context<State>) {
  */
 export const subscribeHandlers = define.handlers({
   GET(ctx) {
-    if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const sent = ctx.url.searchParams.get("state") === "sent"
     const ticket = ctx.state.formTicket
+    if (!ctx.state.newsletter || (!sent && !ticket)) {
+      return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
+    }
     return renderSubscribe(ctx, { email: "", sent, error: null, status: 200, ticket })
   },
   async POST(ctx) {

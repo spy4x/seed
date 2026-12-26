@@ -47,6 +47,7 @@ The check starts three servers on the machine and points Lighthouse at the last 
 2. the built website, in production mode, with example hosts;
 3. nginx with gzip in front of the website, as a CDN serves it.
 
+The stand-in also gives each page a dummy ticket so the newsletter forms appear.
 Every other API address answers 404, which the website reads as "no answer", so pages that would
 show live data render their empty state instead. No database, no worker and no sign-in are
 involved, which keeps the run the same on a laptop and in CI.

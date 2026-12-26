@@ -9,7 +9,7 @@ export type NewsletterStatus = ApiFlag
  * a form the API would refuse. The API is asked at most once per `ttlMs`.
  *
  * When the API cannot be reached, or answers something else, the last answer stands. Before any
- * answer the newsletter counts as on: the form then shows the API's own refusal.
+ * answer the newsletter counts as on: a signup still needs a fresh ticket.
  */
 export function createNewsletterStatus(
   options: Omit<ApiFlagOptions, "path" | "initial" | "read">,

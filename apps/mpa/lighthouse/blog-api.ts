@@ -11,6 +11,7 @@ import { createPublicBlogRoute } from "../../api/routes/blog.ts"
  * the run's own fixture posts, read from their files in `posts/` next to this script, through the
  * API's own public routes, so `/blog` and a post page are measured with real content, without a
  * database. They are never Seed's posts, so a product that deletes those keeps this check working.
+ * A fresh dummy ticket lets the run measure signup forms, including `/subscribe`.
  * Every other API address answers 404, which the website reads as "no answer".
  */
 const FIXTURE_POSTS_DIR = fromFileUrl(new URL(`./posts/`, import.meta.url))
@@ -97,7 +98,11 @@ const blog = createPublicBlogRoute({
   comments: (slug) => Promise.resolve(posts.some((p) => p.slug === slug) ? [] : null),
 })
 
+let ticket = 0
 Deno.serve(
   { port: Number(Deno.args[0]), hostname: `127.0.0.1` },
-  new Hono().route(`/api/blog`, blog).fetch,
+  new Hono()
+    .route(`/api/blog`, blog)
+    .get(`/api/subscribers/ticket`, (ctx) => ctx.json({ ticket: `fixture-${++ticket}` }))
+    .fetch,
 )
