@@ -1363,11 +1363,14 @@ AdminFeedback.markedNew	9c35797565469203
 AdminFeedback.mayQuote	5baa1bd7bcc5b87d
 AdminFeedback.new	18fdd549b2ed367a
 AdminFeedback.noName	f5284e57ec6cc0bd
+AdminFeedback.noPicture	6e9a17ba4d70d3b4
+AdminFeedback.noQuoteName	c445d91d7430bf52
 AdminFeedback.noneDone	bb0abf7375054276
 AdminFeedback.noneNew	a5aed102862ba3f8
 AdminFeedback.notSent	ccf614d663552de7
 AdminFeedback.original	8e046f32488a8ace
 AdminFeedback.pages	ce2dcfa5638538f6
+AdminFeedback.quoteName	a0ccdaca5bcbeb26
 AdminFeedback.rating	6fe32dc2273ca5a2
 AdminFeedback.reply	c253f451bdd56431
 AdminFeedback.replyAddress	83e4e5b5fd205abe
@@ -1384,6 +1387,7 @@ AdminFeedback.retry	d8b8392e2c542950
 AdminFeedback.show	0df6f1cad36c49da
 AdminFeedback.subtitle	a41518ce00909be0
 AdminFeedback.title	aac77df347205252
+AdminFeedback.withPicture	c7e758fee41a5a51
 AdminFrame.codeHint	c8880d111c448d83
 AdminFrame.codeText	ea90c87d6651fe98
 AdminFrame.codeTitle	62fd9988e2dff052

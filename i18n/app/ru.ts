@@ -1336,6 +1336,10 @@ export default {
   "Feedback.rating": "Оценка (необязательно)",
   "Feedback.noRating": "Без оценки",
   "Feedback.mayQuote": "Можно цитировать меня на сайте",
+  "Feedback.quoteName": "Имя для показа (необязательно)",
+  "Feedback.quoteNameHint":
+    "Показывается рядом с цитатой. Оставьте пустым, чтобы вас процитировали без имени.",
+  "Feedback.showPicture": "Показывать моё фото профиля",
   "Feedback.cancel": "Отмена",
   "Feedback.send": "Отправить",
   "Feedback.sending": "Отправляем…",
