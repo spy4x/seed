@@ -420,9 +420,21 @@ test.describe("the palette's commands", () => {
       await expect(page).toHaveURL("/tags/new")
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Errands")
 
-      await ask("Chores")
-      await page.keyboard.press("ArrowDown")
-      await page.keyboard.press("Control+Enter")
+      const discard = page.getByRole("alertdialog", { name: "Discard your changes?" })
+      const createChores = async () => {
+        await ask("Chores")
+        await page.keyboard.press("ArrowDown")
+        await page.keyboard.press("Control+Enter")
+        await expect(discard).toBeVisible()
+      }
+      await createChores()
+      await discard.getByRole("button", { name: "Keep editing" }).click()
+      await expect(discard).toHaveCount(0)
+      await expect(page).toHaveURL("/tags/new")
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Errands")
+
+      await createChores()
+      await discard.getByRole("button", { name: "Discard changes" }).click()
       await expect(page).toHaveURL(/\/tags\/[0-9a-f-]{36}$/)
       await expect(page.locator("[data-e2e=tag-created]")).toBeVisible()
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Chores")
