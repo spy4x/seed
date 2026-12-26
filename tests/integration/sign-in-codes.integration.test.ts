@@ -414,6 +414,7 @@ Deno.test("the right code in the asking browser signs in to the owner of the add
         next: "/notes?tag=work",
         created: false,
         secondFactorPending: false,
+        invitationAccepted: false,
       },
     })
     expect(await person.call("GET", "/auth/me")).toMatchObject({ status: 200, body: { id: owner } })
@@ -587,7 +588,13 @@ Deno.test("a code to a new address makes the account with the address proven, an
 
     expect(verified).toEqual({
       status: 200,
-      body: { email: "new@example.com", next: null, created: true, secondFactorPending: false },
+      body: {
+        email: "new@example.com",
+        next: null,
+        created: true,
+        secondFactorPending: false,
+        invitationAccepted: false,
+      },
     })
     const me = await person.call("GET", "/auth/me")
     expect(me.status).toBe(200)

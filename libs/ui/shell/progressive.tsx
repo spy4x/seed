@@ -233,13 +233,13 @@ export function afterSignIn(next: string | null): string {
 }
 
 /**
- * Where a finished sign-up goes: as {@link afterSignIn}, except on an invite-only server after an
- * invitation link. There the new account already joined the invitation's group, which the server
- * selected, and the invitation's page would only say it is used up: the app's home opens instead.
- * An open server ignores the invitation at sign-up, so its page is where the person accepts it.
+ * Where a finished sign-up goes: as {@link afterSignIn}, except after an invitation link whose
+ * group the new account already `joined`: always on an invite-only server, and on an open one when
+ * the sign-up's answer says so. The server selected that group, and the invitation's page would
+ * only say it is used up: the app's home opens instead. Anyone else accepts it on its page.
  */
-export function afterSignUp(next: string | null, inviteOnly: boolean): string {
-  return inviteOnly && isInvitationPath(next) ? SCREEN_PATHS.home : afterSignIn(next)
+export function afterSignUp(next: string | null, joined: boolean): string {
+  return joined && isInvitationPath(next) ? SCREEN_PATHS.home : afterSignIn(next)
 }
 
 /** Where the group overview lives: `/overview` opens the selected group's. */

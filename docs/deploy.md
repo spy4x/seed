@@ -168,6 +168,13 @@ Signing up uses the invitation up, as accepting it does: the new person joins it
 one-use invitation admits one account only. An invitation that is used up, revoked or expired, or
 whose group is full, makes no account and answers `SIGN_UP_CLOSED`.
 
+An open server normally ignores the invitation at sign-up: the new person accepts it on its page
+afterwards. While billing is on and [the free plan allows nothing](billing-plans.md), signing up
+from an invitation link accepts it, with no second press, and the person lands in its group with no
+"Personal" group of their own. An invitation that is refused there never stops the sign-up: the
+person gets their own group instead. With `SIGN_UP=invite` under such a plan, the new person gets
+no "Personal" group either.
+
 Compose passes the same value to the SPA as `SPA_SIGN_UP`, so you set it once. With `invite` the
 sign-in page drops "Create an account" and says sign-up is by invitation, and the sign-up page
 shows that line and the way to sign in instead of a form. A signed-out person who opens an
