@@ -125,7 +125,7 @@ Deno.test(`earlier deletions lose private details but live groups and unrelated 
       (NULL, 'product.created', '{"name":"Product"}'),
       (${group}, 'note.created', '{"title":"Live"}')`
 
-    const migration = "2027_02_07_0001_group_audit_erasure.sql"
+    const migration = "2027_02_08_0002_group_audit_erasure.sql"
     await applyMigrations(sql, [migration, migration])
     const rows = await sql`SELECT details FROM audit_events ORDER BY id`
     expect(rows.map((row) => row.details)).toEqual([
