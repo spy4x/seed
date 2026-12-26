@@ -66,7 +66,11 @@ migrations on every start.
 3. Name the file `YYYY_MM_DD_NNNN_words_in_snake_case.sql`. A statement that cannot run in a
    transaction ends in `.no_transaction.sql`.
 
-The runner applies files in name order, so a file that sorts too early breaks an empty database.
+The runner sorts by full file name. If two migrations on `main` share a date and number but
+have different descriptive suffixes, those suffixes determine their order. Each migration
+has its own history row. Check that an empty database can apply both in that order and that
+a database with either one already applied can run the other and reach the same result.
+
 `tests/migration-names.test.ts` compares your files with `origin/main`, so run
 `git fetch origin main` first. When another pull request merges a migration first, rename yours
 past it with the command the test prints. Never rename one on `main`: databases know it by its
