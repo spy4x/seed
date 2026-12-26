@@ -66,3 +66,89 @@ tests:
           container_name: ${PROJECT}-api
           message: '{"level":"error","msg":"socket request note.create failed"'
     no_outputs_from: [api_requests]
+  - name: Billing failures count both as API responses and by exact status
+    inputs:
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"info","msg":"--> POST /api/webhooks/billing \u001b[31m500\u001b[0m 2ms"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 400 1s'
+    outputs:
+      - extract_from: api_request_metrics
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.name, "api_requests_total"); assert_eq!(.tags, {"status": "5xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "api_requests_total"); assert_eq!(.tags, {"status": "4xx"})'
+      - extract_from: billing_metrics
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.name, "billing_webhook_failures_total"); assert_eq!(.tags, {"status": "500"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "billing_webhook_failures_total"); assert_eq!(.tags, {"status": "400"})'
+  - name: Only complete API billing POST responses with status 400 or 500 count
+    inputs:
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 200 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 401 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 503 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> GET /api/webhooks/billing 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing/ 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billingx 400 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/other 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 5000 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 500'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: 'error: --> POST /api/webhooks/billing 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed","error":"--> POST /api/webhooks/billing 500 1ms"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"other","error":"--> POST /api/webhooks/billing 500 1ms"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"msg":"--> POST /api/webhooks/billing 500 1ms"'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-worker
+          message: '--> POST /api/webhooks/billing 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"--> POST /api/webhooks/billing 500 1ms"}'
+    no_outputs_from: [billing_metrics]

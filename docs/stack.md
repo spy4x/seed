@@ -148,6 +148,7 @@ Two parts ship them, in the bundled and the external mode:
   `api_requests_total`, one series per HTTP status class (`status="2xx"` to `"5xx"`) and one
   for unexpected WebSocket request failures (`status="socket_error"`). Successful socket calls
   and expected errors such as edit conflicts do not increment the counter.
+  `billing_webhook_failures_total` also counts billing webhook failures by status (400 or 500).
   `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger writes.
 
 **Deno's metrics.** The API (`service_name="${PROJECT}-api"`) and the worker
@@ -243,7 +244,7 @@ VLOGS_SHIP=false
   joins the network.
 - **Logs.** The host's own shipper (promtail in rostok's stack) already stores every container's
   log, labelled with `project`, the Compose project name. `VLOGS_SHIP=false` stops Vector from
-  sending them a second time; it still reads them and makes `api_requests_total` and the backup's
+  sending them a second time; it still reads them and makes the API counters and the backup's
   gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the lower-case
   `PROJECT`, because Compose lower-cases its project name. Any value of
   `VLOGS_SHIP` but empty, `true` or `false` stops Vector at its start.
@@ -272,6 +273,8 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 
 - **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
   responses and unexpected WebSocket request failures together.
+- **BillingWebhookFailures** - in 5 minutes, a project's `POST /api/webhooks/billing` returned
+  HTTP 500 at least once or HTTP 400 at least twice. Check payment deliveries and the API log.
 - **DataDiskSpaceLow** - the disk holding `.volumes` (Postgres' data too) has under 2 GiB free
   for 10 minutes. VictoriaMetrics reports this about its own storage and vmagent scrapes it, so no
   host exporter is needed.
