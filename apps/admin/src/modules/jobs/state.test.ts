@@ -140,9 +140,9 @@ it("sends one action at a time", async () => {
   expect(calls.filter((call) => call.startsWith(`POST`))).toHaveLength(1)
 })
 
-it("runs every failed job again after the confirmation and counts them in the toast", async () => {
+it("retries the confirmed search and limit after navigation and reports the actual count", async () => {
   const { request, calls } = fakeRequest((call) =>
-    call.endsWith(`/retry-failed`)
+    call.includes(`/retry-failed`)
       ? ok({ retried: 3 })
       : call.includes(`/api/admin/jobs?`)
       ? ok({ jobs: [] })
@@ -150,15 +150,16 @@ it("runs every failed job again after the confirmation and counts them in the to
   )
   const toasts = createToastStore()
   const state = createJobsState(request, toasts)
-  await state.loadList({ ...ADMIN_JOB_NO_FILTER, state: `failed` })
-  state.openConfirm({ kind: `retryAll`, count: 3 })
+  await state.loadList({ ...ADMIN_JOB_NO_FILTER, query: `mail & reset`, state: `failed` })
+  state.openConfirm({ kind: `retryAll`, count: 4, query: `mail & reset` })
+  await state.loadList({ ...ADMIN_JOB_NO_FILTER, query: `cleanup` })
   await state.confirmOpen()
 
   expect(state.confirm.value.confirm).toBeNull()
   expect(bodies(toasts)).toEqual([`Restarted 3 failed jobs.`])
   expect(calls.slice(-2)).toEqual([
-    `POST /api/admin/jobs/retry-failed`,
-    `GET /api/admin/jobs?state=failed`,
+    `POST /api/admin/jobs/retry-failed?limit=4&q=mail+%26+reset`,
+    `GET /api/admin/jobs?q=cleanup`,
   ])
 })
 

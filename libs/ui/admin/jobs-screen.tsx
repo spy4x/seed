@@ -19,6 +19,7 @@ import { Tabs } from "@spy4x/preact-ui/tabs"
 import {
   ADMIN_JOB_SEARCH_MAX,
   ADMIN_JOB_STATE_FILTERS,
+  ADMIN_JOBS_RETRY_ALL_MAX,
   type AdminJobFilter,
   type AdminJobListResponse,
   type AdminJobRow,
@@ -170,7 +171,7 @@ export type AdminJobsTab = `runs` | `repeating`
 
 /** A confirmation the list page may hold open. */
 export type AdminJobsConfirm =
-  | { kind: `retryAll`; count: number }
+  | { kind: `retryAll`; count: number; query: string }
   | { kind: `runRepeating`; job: AdminRepeatingJob }
 
 export interface AdminJobsScreenProps {
@@ -204,7 +205,9 @@ export interface AdminJobsScreenProps {
 }
 
 export function AdminJobsScreen(props: AdminJobsScreenProps): JSX.Element {
-  const failed = props.list?.counts.failed ?? 0
+  const failed = props.pending || props.error
+    ? 0
+    : Math.min(props.list?.counts.failed ?? 0, ADMIN_JOBS_RETRY_ALL_MAX)
   const t = useAdminText()
   return (
     <Stack>
@@ -218,7 +221,8 @@ export function AdminJobsScreen(props: AdminJobsScreenProps): JSX.Element {
           ? (
             <DropdownItem
               dataE2E="admin-jobs-retry-all"
-              onClick={() => props.onOpenConfirm({ kind: `retryAll`, count: failed })}
+              onClick={() =>
+                props.onOpenConfirm({ kind: `retryAll`, count: failed, query: props.filter.query })}
             >
               {t.t(`AdminJobs.retryAll`, { count: failed })}
             </DropdownItem>

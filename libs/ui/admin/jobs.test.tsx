@@ -257,20 +257,41 @@ describe("admin jobs list", () => {
     expect(events).toEqual([["reload"]])
   })
 
-  it("asks before running every failed job again, naming how many", async () => {
-    const confirm = { kind: "retryAll", count: 3 } as const
+  it("caps the confirmation for the applied search but keeps the full failed total", async () => {
+    const { node, events } = jobsPage({
+      list: { ...list, counts: { ...list.counts, failed: 501 } },
+      filter: { ...ADMIN_JOB_NO_FILTER, query: "cleanup" },
+    })
+    await mount(node)
+    expect(find('[data-e2e="admin-jobs-chip-failed"]').closest("label")?.textContent).toContain(
+      "501",
+    )
+    await click(find('[data-e2e="admin-jobs-menu"]'))
+    await click(find('[data-e2e="admin-jobs-retry-all"]'))
+    expect(events).toEqual([["ask", { kind: "retryAll", count: 500, query: "cleanup" }]])
+  })
+
+  it("hides bulk retry while counts are pending or failed to load", async () => {
+    for (const props of [{ pending: true }, { error: "Failed" }]) {
+      await mount(jobsPage(props).node)
+      expect(has('[data-e2e="admin-jobs-menu"]')).toBe(false)
+    }
+  })
+
+  it("names the maximum number of retries in the confirmation", async () => {
+    const confirm = { kind: "retryAll", count: 3, query: "" } as const
     const { node, events } = jobsPage({ confirm })
     await mount(node)
 
     const dialog = text(`[data-e2e="admin-jobs-confirm"]`)
-    expect(dialog).toContain("Run 3 failed jobs again?")
+    expect(dialog).toContain("Run up to 3 failed jobs again?")
     expect(dialog).toContain("Each runs once more with a fresh set of attempts.")
     await click(find(`[data-e2e="admin-jobs-confirm-ok"]`))
     expect(events).toEqual([["confirm", "retryAll"]])
   })
 
   it("asks about one failed job in the singular", async () => {
-    await mount(jobsPage({ confirm: { kind: "retryAll", count: 1 } }).node)
+    await mount(jobsPage({ confirm: { kind: "retryAll", count: 1, query: "" } }).node)
 
     const dialog = text(`[data-e2e="admin-jobs-confirm"]`)
     expect(dialog).toContain("Run this failed job again?")
@@ -286,14 +307,14 @@ describe("admin jobs list", () => {
   })
 
   it("moves focus to the run count once the failed jobs started again", async () => {
-    const confirm = { kind: "retryAll", count: 1 } as const
+    const confirm = { kind: "retryAll", count: 1, query: "" } as const
     await mount(jobsPage({ confirm, confirmPending: true }).node)
     await mount(jobsPage({ confirm: null }).node)
     expect(document.activeElement === find(`[data-e2e="admin-jobs-count"]`)).toBe(true)
   })
 
   it("leaves focus alone when the confirmation was cancelled or refused", async () => {
-    const confirm = { kind: "retryAll", count: 1 } as const
+    const confirm = { kind: "retryAll", count: 1, query: "" } as const
     await mount(jobsPage({ confirm }).node)
     await mount(jobsPage({ confirm: null }).node)
     expect(document.activeElement === find(`[data-e2e="admin-jobs-count"]`)).toBe(false)

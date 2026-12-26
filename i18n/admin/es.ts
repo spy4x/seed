@@ -2242,7 +2242,7 @@ export default {
   "AdminJobs.title": "Tareas",
   "AdminJobs.subtitle":
     "El trabajo que el servidor hace en segundo plano y cómo fue cada ejecución.",
-  "AdminJobs.retryAll": "Reintentar todas las fallidas ({count})",
+  "AdminJobs.retryAll": "Reintentar tareas fallidas (hasta {count})",
   "AdminJobs.runs": "Ejecuciones",
   "AdminJobs.repeating": "Periódicas",
   "AdminJobs.searchPlaceholder": "Buscar por nombre de tarea",
@@ -2291,8 +2291,8 @@ export default {
   "AdminJobs.noRepeatsHint": "Una tarea se repite cuando su definición tiene una frecuencia.",
   "AdminJobs.retryAllTitle": {
     "one": "¿Reintentar esta tarea fallida?",
-    "many": "¿Reintentar {count} tareas fallidas?",
-    "other": "¿Reintentar {count} tareas fallidas?",
+    "many": "¿Reintentar hasta {count} tareas fallidas?",
+    "other": "¿Reintentar hasta {count} tareas fallidas?",
   },
   "AdminJobs.runNowTitle": "¿Ejecutar esta tarea ahora?",
   "AdminJobs.runAgain": "Reintentar",
