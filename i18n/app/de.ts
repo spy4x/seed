@@ -31,7 +31,6 @@ export default {
     "other":
       "Eine Notiz kann höchstens {max} Dateien haben. {count} Dateien wurden nicht angehängt: {names}.",
   },
-  "AttachmentMessages.uploaded": "{name} hochgeladen",
   "AttachmentMessages.notReallyPdf":
     "{name} ist in Wahrheit keine PDF-Datei und wurde deshalb nicht angehängt.",
   "AttachmentMessages.notReallyJpeg":

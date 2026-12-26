@@ -29,7 +29,6 @@ export default {
     "one": "A note can hold up to {max} files. {count} wasn't attached: {names}.",
     "other": "A note can hold up to {max} files. {count} weren't attached: {names}.",
   },
-  "AttachmentMessages.uploaded": "{name} uploaded",
   "AttachmentMessages.notReallyPdf": "{name} isn't really a PDF, so it wasn't attached.",
   "AttachmentMessages.notReallyJpeg": "{name} isn't really a JPEG image, so it wasn't attached.",
   "AttachmentMessages.notReallyPng": "{name} isn't really a PNG image, so it wasn't attached.",

@@ -24,7 +24,6 @@ export default {
   "AttachmentMessages.overflow": {
     "other": "一条笔记最多只能有 {max} 个文件，有 {count} 个未添加：{names}。",
   },
-  "AttachmentMessages.uploaded": "{name}已上传",
   "AttachmentMessages.notReallyPdf": "{name}并不是真正的 PDF 文件，因此未添加。",
   "AttachmentMessages.notReallyJpeg": "{name}并不是真正的 JPEG 图片，因此未添加。",
   "AttachmentMessages.notReallyPng": "{name}并不是真正的 PNG 图片，因此未添加。",

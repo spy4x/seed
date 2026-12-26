@@ -33,7 +33,6 @@ export default {
     "many": "В заметке может быть не больше {max} файлов. Не прикреплено {count} файлов: {names}.",
     "other": "В заметке может быть не больше {max} файлов. Не прикреплено {count} файла: {names}.",
   },
-  "AttachmentMessages.uploaded": "Файл {name} загружен",
   "AttachmentMessages.notReallyPdf": "{name} — на самом деле не PDF, поэтому файл не прикреплён.",
   "AttachmentMessages.notReallyJpeg": "{name} — на самом деле не JPEG, поэтому файл не прикреплён.",
   "AttachmentMessages.notReallyPng": "{name} — на самом деле не PNG, поэтому файл не прикреплён.",
