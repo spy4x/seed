@@ -278,6 +278,13 @@ describe("admin jobs list", () => {
     expect(dialog).not.toContain("Each")
   })
 
+  it("leaves announcing the run count to its own line, not to the table as well", async () => {
+    await mount(jobsPage({}).node)
+    const runs = document.querySelector("[data-e2e=admin-jobs-list]")!
+    expect(runs.querySelector("table") !== null).toBe(true)
+    expect(runs.querySelector("[data-e2e=data-table-status]") === null).toBe(true)
+  })
+
   it("moves focus to the run count once the failed jobs started again", async () => {
     const confirm = { kind: "retryAll", count: 1 } as const
     await mount(jobsPage({ confirm, confirmPending: true }).node)

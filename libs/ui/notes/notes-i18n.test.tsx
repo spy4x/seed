@@ -206,7 +206,6 @@ describe(`the notes, tags, search and shortcuts screens in en-XA`, () => {
           },
           refusals: [{ key: `AttachmentMessages.type`, values: { name: `scan.pdf` } }],
           plan: null,
-          announcement: { key: `AttachmentMessages.uploaded`, values: { name: `scan.pdf` } },
           onAdd: () => {},
           onRemove: () => Promise.resolve(null),
           onDownload: () => Promise.resolve(null),

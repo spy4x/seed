@@ -271,6 +271,8 @@ export function AdminUsersScreen(
           >
             <DataTable
               mode="server"
+              // The filter bar announces the count already.
+              announce={false}
               // On a phone only the person column shows, with the role and status under the name,
               // so nothing scrolls sideways or is cut at the edge (ui-layout rule 8).
               class="[&>div:first-child]:min-h-0 max-sm:[&_:is(th,td):not(:first-child)]:hidden"
