@@ -396,6 +396,8 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                 >
                   <DataTable
                     mode="server"
+                    // The filter bar announces the count already.
+                    announce={false}
                     class={TABLE_CLASS}
                     columns={customerColumns(
                       t,

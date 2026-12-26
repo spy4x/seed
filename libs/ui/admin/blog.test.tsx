@@ -198,6 +198,12 @@ async function chooseFrom(id: string, label: string): Promise<void> {
 }
 
 describe("the blog list", () => {
+  it("leaves announcing the count to the filter bar, not to the table as well", async () => {
+    await mount(<AdminBlogListScreen {...listProps([])} />)
+    expect(document.querySelector("table") !== null).toBe(true)
+    expect(document.querySelector("[data-e2e=data-table-status]") === null).toBe(true)
+  })
+
   it("takes no longer a search than the server reads", async () => {
     await mount(<AdminBlogListScreen {...listProps([])} />)
     expect(find(BLOG_SEARCH).getAttribute("maxlength")).toBe(String(BLOG_SEARCH_MAX_LENGTH))
