@@ -422,9 +422,12 @@ and check out the whole history, so that they pick the pull request's test files
 planner runs them all. The planner also names the changed specs, which `e2e-smoke` gets as
 `CI_PIPELINE_FILES`.
 
-One job has no Woodpecker step: `shell-tests` runs `bash infra/scripts/shell-tests.sh`, every
-`infra/scripts/*.test.sh`, on every pull request. These test Seed's own merge scripts and need
-`jq`, which GitHub's machine has and the CI image does not.
+Two jobs have no Woodpecker step, and neither the nightly run nor a tag runs them. `shell-tests`
+runs `bash infra/scripts/shell-tests.sh`, every `infra/scripts/*.test.sh`, on every pull request.
+These test Seed's own merge scripts and need `jq`, which GitHub's machine has and the CI image
+does not. `file-store` runs `deno task test:files`, the [file store suite](files.md#check-it-works),
+which needs Docker. The planner runs it for a pull request that changes a path in its
+`FILE_STORE_PATHS`, the workflow or the planner.
 
 The job `browser` stands for every job and fails unless each one passed or was not needed: require
 it in branch protection beside the two Woodpecker statuses. The workflow runs on a `[WIP]` pull
