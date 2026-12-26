@@ -96,7 +96,7 @@ import {
   createMyInvitationsHandler,
 } from "../features/groups/invitations.ts"
 import { invitationDependencies } from "./invitation-dependencies.ts"
-import { userProfileGetHandler } from "@api/cqrs/query-handlers/user-profile-get.ts"
+import { createUserProfileGetHandler } from "@api/cqrs/query-handlers/user-profile-get.ts"
 import { createUserProfileUpdateHandler } from "../features/profile/handlers.ts"
 import {
   createPushListHandler,
@@ -398,7 +398,7 @@ commandBus.register(
   PersonalBillingPortalCommand,
   createPersonalBillingPortalHandler(personalBillingDependencies),
 )
-queryBus.register(UserProfileGetQuery, userProfileGetHandler)
+queryBus.register(UserProfileGetQuery, createUserProfileGetHandler(db))
 queryBus.register(PushListQuery, createPushListHandler({ webPush: getWebPush }))
 queryBus.register(OnboardingGetQuery, createOnboardingGetHandler({ onboarding: db.onboarding }))
 queryBus.register(PreferencesGetQuery, createPreferencesGetHandler({ preferences: db.preferences }))
