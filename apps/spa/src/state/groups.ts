@@ -243,13 +243,12 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
 
   let generation = 0
 
-  async function readAll(via: ReadChannel, session: number): Promise<void> {
-    const userId = sessionState.peek().user?.id
+  async function readAll(via: ReadChannel, current: () => boolean): Promise<void> {
     const all: GroupItem[] = []
     let cursor: string | null = null
     for (let page = 0; page < MAX_PAGES; page++) {
       const result = await dependencies.fetchPage(cursor, via)
-      if (session !== generation || sessionState.peek().user?.id !== userId) return
+      if (!current()) return
       all.push(...result.groups)
       cursor = result.nextCursor
       if (cursor === null) break
@@ -263,13 +262,13 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       (result) => result.groups,
       () => deleted.value,
     )
-    if (session === generation) deleted.value = restored
+    if (current()) deleted.value = restored
   }
 
   /** Shows what the device holds while the first read runs, unless the read answered first. */
-  async function showLocal(session: number): Promise<void> {
+  async function showLocal(current: () => boolean): Promise<void> {
     const local = await dependencies.readLocal?.().catch(() => undefined)
-    if (session === generation && local && inFlight && groups.value.length === 0) {
+    if (current() && local && inFlight && groups.value.length === 0) {
       groups.value = local
     }
   }
@@ -277,17 +276,20 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   function start(via: ReadChannel): Promise<void> {
     loading.value = true
     const session = generation
-    if (groups.value.length === 0) void showLocal(session)
-    inFlight = readAll(via, session).then(
+    const userId = sessionState.peek().user?.id
+    const current = () => session === generation && sessionState.peek().user?.id === userId
+    if (groups.value.length === 0) void showLocal(current)
+    inFlight = readAll(via, current).then(
       () => {
-        if (session === generation) loadError.value = null
+        if (current()) loadError.value = null
       },
       (cause) => {
-        if (session !== generation) return
+        if (!current()) return
         loadError.value = describeMessage(cause, { key: `Groups.loadFailed` })
         throw cause
       },
     ).finally(() => {
+      // Only reset detaches this read. A direct account switch still needs the queue released.
       if (session !== generation) return
       inFlight = null
       loading.value = false

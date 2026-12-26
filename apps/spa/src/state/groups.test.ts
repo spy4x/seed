@@ -2,7 +2,7 @@ import { effect } from "@preact/signals"
 import type { User } from "@domain/identity"
 import { sessionState } from "./session.ts"
 import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { messageText } from "@ui/shell/message.ts"
@@ -60,6 +60,7 @@ function harness(
     pages?: GroupPage[]
     create?: () => Promise<{ group: GroupItem }>
     read?: () => Promise<GroupPage>
+    readLocal?: GroupsDependencies["readLocal"]
     fetchDeleted?: () => Promise<{ groups: DeletedGroupItem[] }>
     rename?: (input: { groupId: string; name: string }) => Promise<{ group: GroupItem }>
     updateDetails?: GroupsDependencies["updateDetails"]
@@ -77,6 +78,7 @@ function harness(
   const created: ({ id: string; name: string } & GroupDetails)[] = []
   const store = createGroupsStore({
     ...UNUSED,
+    readLocal: overrides.readLocal,
     ...(overrides.fetchDeleted && { fetchDeleted: overrides.fetchDeleted }),
     ...(overrides.rename && { rename: overrides.rename }),
     ...(overrides.updateDetails && { updateDetails: overrides.updateDetails }),
@@ -139,20 +141,76 @@ describe("groups store", () => {
     expect(advanced).toEqual([["b", 0]])
   })
 
-  it("does not register the previous account's groups on a new socket", async () => {
-    const before = sessionState.value
-    try {
-      sessionState.value = { ...before, user: { id: 7 } as User }
+  describe("switching accounts during a read", () => {
+    let before: typeof sessionState.value
+    function signIn(id: number) {
+      sessionState.value = { ...before, user: { id } as User }
+    }
+    beforeEach(() => {
+      before = sessionState.value
+      signIn(7)
+    })
+    afterEach(() => {
+      sessionState.value = before
+    })
+
+    it("does not register the previous account's groups on a new socket", async () => {
       const page = deferred<GroupPage>()
       const { store, advanced } = harness({ read: () => page.promise })
       const pending = store.refresh()
-      sessionState.value = { ...before, user: { id: 8 } as User }
+      signIn(8)
       page.resolve({ groups: [item("b", "7")], nextCursor: null })
       await pending
       expect(advanced).toEqual([])
-    } finally {
-      sessionState.value = before
-    }
+    })
+
+    it("ignores deleted groups from the previous account", async () => {
+      const started = deferred<void>()
+      const restore = deferred<{ groups: DeletedGroupItem[] }>()
+      const { store } = harness({
+        fetchDeleted() {
+          started.resolve()
+          return restore.promise
+        },
+      })
+      const pending = store.refresh()
+      await started.promise
+      signIn(8)
+      restore.resolve({ groups: [deleted("private7")] })
+      await pending
+      expect(store.deleted.value).toEqual([])
+    })
+
+    it("ignores local groups from the previous account while the page is pending", async () => {
+      const page = deferred<GroupPage>()
+      const local = deferred<GroupItem[]>()
+      const { store } = harness({ read: () => page.promise, readLocal: () => local.promise })
+      const pending = store.refresh()
+      signIn(8)
+      local.resolve([item("local7", "1")])
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      const shown = store.groups.value
+      page.resolve({ groups: [], nextCursor: null })
+      await pending
+      expect(shown).toEqual([])
+    })
+
+    it("ignores the previous account's failure and runs the queued refresh", async () => {
+      const page = Promise.withResolvers<GroupPage>()
+      const fresh = { groups: [item("new8", "1")], nextCursor: null }
+      const pages = [page.promise, Promise.resolve(fresh)]
+      const { store } = harness({ read: () => pages.shift()! })
+      const pending = store.refreshFromUser()
+      signIn(8)
+      const next = store.refresh()
+      page.reject(new Error("private7"))
+      await pending
+      expect(store.loadError.value).toBeNull()
+      expect(store.error.value).toBeNull()
+      await next
+      expect(store.groups.value).toEqual(fresh.groups)
+      expect(store.loading.value).toBe(false)
+    })
   })
 
   it("ignores a list that arrives after sign-out", async () => {
