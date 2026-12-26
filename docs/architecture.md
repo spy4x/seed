@@ -43,10 +43,16 @@ write is versioned and idempotent ([ADR 002](decisions/002-realtime-transport-an
 | Valkey   | Rate limits, passkey and sign-in-provider flows, the operation budget, the API cache |
 | Garage   | Uploaded files, an S3 store, with the `files` profile                                |
 
-A migration that drops a table or a column ships only once no deployed code reads it, so the code
-that stopped reading it deployed first: the migration runs while the previous API still serves, and
-a rollback past it does not bring the data back. One that rewrites rows is idempotent and safe to
-rerun during a rollout.
+A migration that drops a table or column ships only after the code that stopped reading it.
+Deploy checks staged files against migration history while the old API serves. It names missing
+files and stops before switching. A first install skips this check. After the switch the old API
+and worker stop, then the migration service checks again under lock before applying pending SQL.
+Rewriting rows must be idempotent. Rolling back code never restores dropped data.
+
+To target older code, restore the application and its migration files on a branch that retains
+the current deploy and migration tools. Review compatibility with the live schema before using
+`--allow-missing-migrations` for one deploy. Edited and renamed migrations still fail.
+See `docs/deploy-updates.md`, “Roll back”.
 
 ## The libraries
 

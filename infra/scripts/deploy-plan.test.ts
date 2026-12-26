@@ -1,11 +1,11 @@
 /// <reference lib="deno.ns" />
 /**
  * The deploy's staging: files go to `<PATH_ON_SERVER>.next`, the images are built there, and only a
- * successful build switches the live directory over.
+ * successful build and migration check switch the live directory over.
  */
 import { expect } from "@std/expect"
 import { shellQuote } from "@spy4x/platform/universal/shell"
-import { type DeployStep, planDeploy, runSteps } from "./deploy.ts"
+import { type DeployStep, parseDeployArgs, planDeploy, runSteps } from "./deploy.ts"
 
 const ENV_FILE = "infra/envs/.env.home"
 const COMMIT = "0123456789abcdef0123456789abcdef01234567"
@@ -27,7 +27,7 @@ Deno.test("planDeploy stages beside the path, with its trailing slashes and lead
     ["~/app/", "app"],
   ]
   for (const [given, live] of cases) {
-    const [files, envFile, , , , start] = planDeploy(
+    const [files, envFile, , , , , start] = planDeploy(
       { SSH_TO_SERVER: "h", PATH_ON_SERVER: given },
       ENV_FILE,
     )
@@ -89,6 +89,37 @@ Deno.test("planDeploy keeps a single quote in PATH_ON_SERVER inside one word to 
     ` '/srv/it'\\''s.next/' '/srv/it'\\''s/' && cp -p '/srv/it'\\''s.next/infra/envs/.env' ` +
       `'/srv/it'\\''s/infra/envs/.env'`,
   )
+})
+
+Deno.test("a refused rollback stops after the staged migration check, before switching or starting", async () => {
+  const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "~/it's here" }, ENV_FILE)
+  const ran: string[] = []
+  const code = await runSteps(steps, ({ label }) => {
+    ran.push(label)
+    return Promise.resolve(label === "Checking migrations" ? 3 : 0)
+  })
+  expect(code).toBe(3)
+  expect(ran.slice(2)).toEqual(["Building the app", "Checking migrations"])
+  const check = step(steps, "Checking migrations").args[1]
+  expect(check).toContain(shellQuote("it's here/.volumes/postgres19"))
+  expect(check).toContain(shellQuote("it's here/.volumes/postgres18"))
+  expect(check).toContain("--existing-data")
+  expect(check).toContain(
+    `cd ${shellQuote("it's here.next")} && ${DENO} task compose check-migrations`,
+  )
+})
+
+Deno.test("only an explicit reviewed rollback approves both the check and the start", () => {
+  const flag = "--allow-missing-migrations"
+  expect(() => parseDeployArgs([flag + "=true"])).toThrow("Unknown option")
+  expect(parseDeployArgs([flag, ENV_FILE])).toMatchObject({ allowMissing: true })
+  const values = { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app", MIGRATION_ROLLBACK: "reviewed" }
+  const approved = planDeploy(values, ENV_FILE, COMMIT, true)
+  const normal = planDeploy(values, ENV_FILE)
+  for (const label of ["Checking migrations", "Starting the app"]) {
+    expect(step(approved, label).args[1]).toContain(flag)
+    expect(step(normal, label).args[1]).not.toContain(flag)
+  }
 })
 
 Deno.test("a failed build stops the deploy before the switch", async () => {
