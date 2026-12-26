@@ -86,7 +86,7 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
     await expect(item.locator("[data-e2e=admin-feedback-sender]")).toContainText(senderEmail)
     await expect(item.locator("[data-e2e=admin-feedback-rating]")).toHaveText("5 / 5")
     await expect(item).toContainText("May quote")
-    await expect(item).toContainText("Name to show: \u2068Maria Lopez")
+    await expect(item).toContainText("Name to show: Maria Lopez")
     await expect(item).toContainText("No picture")
 
     // Escape closes the reply dialog, hands focus back to the button and keeps the text.
