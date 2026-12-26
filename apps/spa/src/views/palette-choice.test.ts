@@ -83,8 +83,6 @@ describe(`runChoice`, () => {
     const note: SearchChoice = { kind: `note`, noteId: `n1`, groupId: STUDIO }
     expect(await run(note, false, true)).toEqual([`stay`])
     expect(await run({ kind: `page`, href: `/tags` }, false, true)).toEqual([`stay`])
-    expect(await run({ kind: `quick-create`, entity: `group`, title: `x`, now: true }, false, true))
-      .toEqual([`fillForm group x`, `createFromForm group`, `stay`])
   })
 
   describe(`a quick-create pick`, () => {
@@ -94,6 +92,12 @@ describe(`runChoice`, () => {
       title: `groceries`,
       ...(now ? { now } : {}),
     })
+
+    for (const entity of [`tag`, `group`] as const) {
+      it(`does not fill or create a ${entity} on Ctrl Enter when the person stays`, async () => {
+        expect(await run(quick(entity, true), false, true)).toEqual([`stay`])
+      })
+    }
 
     it(`opens the New note dialog with the text as its title on Enter`, async () => {
       expect(await run(quick(`note`))).toEqual([`newNote groceries`])

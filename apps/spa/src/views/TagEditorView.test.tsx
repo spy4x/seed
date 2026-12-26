@@ -11,9 +11,11 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { GroupRole } from "@domain/groups"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { selectionStore } from "../state/selection.ts"
 import { type TagItem, tagsStore } from "../state/tags.ts"
 import { TagEditorView } from "./TagEditorView.tsx"
+import { type ChoicePorts, runChoice } from "./palette-choice.ts"
 
 const window = new Window({ url: "http://app.localhost/tags/new" })
 const NAMES = ["document", "location", "history", "getComputedStyle"] as const
@@ -73,6 +75,8 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   root?.remove()
   root = null
+  // A group reset deliberately keeps the new tag draft.
+  tagsStore.closeForm()
   tagsStore.reset()
   groupsStore.reset()
   selectionStore.groupId.value = null
@@ -101,6 +105,78 @@ async function typeName(value: string): Promise<void> {
 }
 
 describe("TagEditorView", () => {
+  function pickTag(visits: string[], reply?: Promise<void>) {
+    const ports: Partial<ChoicePorts> = {
+      leave: leaveGuard.navigate,
+      navigate: (to) => visits.push(to),
+      fillForm: (_, name) => tagsStore.startCreate(name),
+      createFromForm: async () => {
+        await reply
+        tagsStore.formErrors.value = { name: null, form: { text: `Create refused` } }
+        return null
+      },
+    }
+    return runChoice(
+      { kind: `quick-create`, entity: `tag`, title: `Groceries`, now: !!reply },
+      ports as ChoicePorts,
+    )
+  }
+
+  for (const stay of [true, false]) {
+    it(`Create tag ${stay ? "keeps the draft on Stay" : "opens the filled form once on Leave"}`, async () => {
+      await mount(null)
+      await typeName(`Draft`)
+      const visits: string[] = []
+      await act(() => pickTag(visits))
+      expect(visits).toEqual([])
+      const button = stay ? `cancel` : `confirm`
+      await act(() =>
+        document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-${button}]`)!.click()
+      )
+      expect(nameField().value).toBe(stay ? `Draft` : `Groceries`)
+      expect(visits).toEqual(stay ? [] : [`/tags/new`])
+    })
+  }
+
+  it(`keeps a refused Ctrl Enter tag and its error without asking to discard`, async () => {
+    await mount(null)
+    expect(nameField().value).toBe(``)
+    const visits: string[] = []
+    const reply = Promise.withResolvers<void>()
+    await act(() => {
+      void pickTag(visits, reply.promise)
+    })
+    await act(() => {
+      reply.resolve()
+      return reply.promise
+    })
+    expect(document.querySelectorAll(`dialog[open]`).length).toBe(0)
+    expect(visits).toEqual([`/tags/new`])
+    expect(nameField().value).toBe(`Groceries`)
+    expect(root!.textContent).toContain(`Create refused`)
+  })
+
+  it(`asks before a shortcut or the palette leaves an unsaved tag`, async () => {
+    await mount(null)
+    await typeName(`Home`)
+    const visits: string[] = []
+    const leave = () => act(() => leaveGuard.navigate(() => visits.push(`/profile`)))
+    await leave()
+    expect(visits).toEqual([])
+
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()
+    )
+    expect(visits).toEqual([])
+    expect(nameField().value).toBe(`Home`)
+
+    await leave()
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-confirm]`)!.click()
+    )
+    expect(visits).toEqual([`/profile`])
+  })
+
   it("builds the create form again after the store dropped it, so typing still reaches it", async () => {
     await mount(null)
     expect(tagsStore.form.value?.id).toBe(null)

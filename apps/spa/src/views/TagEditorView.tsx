@@ -8,6 +8,7 @@ import { DEFAULT_TAG_COLOR } from "@domain/tags"
 import { TagEditorScreen, tagMenuActions } from "@ui/notes/tag-editor-screen.tsx"
 import { TAG_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -146,6 +147,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         when={writable && store.unsaved.value}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           title: t.t(`TagEditorView.discardTitle`),
           message: tag

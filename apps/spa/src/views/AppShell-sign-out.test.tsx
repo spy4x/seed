@@ -24,6 +24,7 @@ import { sessionState, type SessionUser, signOutChosen } from "../state/session.
 import { tagsStore } from "../state/tags.ts"
 import { AppShell } from "./AppShell.tsx"
 import { NoteEditorView } from "./NoteEditorView.tsx"
+import { TagEditorView } from "./TagEditorView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const NAMES = [
@@ -128,9 +129,10 @@ afterEach(async () => {
   stopChanges()
   configureModules({})
   notesStore.reset()
+  tagsStore.closeForm()
   groupsStore.groups.value = []
   groupsStore.loading.value = true
-  selectionStore.groupId.value = null
+  selectionStore.reset()
   sessionState.value = signedOut
   signOutChosen.value = false
 })
@@ -149,8 +151,14 @@ const settle = () =>
     for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-/** Draws the shell around the page of `noteId`, or of a new note. */
-async function draw({ noteId = null, user = ADA }: { noteId?: string | null; user?: SessionUser }) {
+/** Draws the shell around the requested editor. */
+async function draw(
+  { noteId = null, user = ADA, newTag = false }: {
+    noteId?: string | null
+    user?: SessionUser
+    newTag?: boolean
+  },
+) {
   sessionState.value = { ...signedOut, isReady: true, user }
   if (noteId) {
     const { id, title, body, tagIds, version } = NOTE
@@ -165,14 +173,15 @@ async function draw({ noteId = null, user = ADA }: { noteId?: string | null; use
       base: { title, body, tagIds },
     }
   }
-  const { hook } = memoryLocation({ path: noteId ? `/notes/${noteId}` : "/notes/new" })
+  const path = newTag ? "/tags/new" : noteId ? `/notes/${noteId}` : "/notes/new"
+  const { hook } = memoryLocation({ path })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
   await act(() =>
     render(
       <Router hook={hook}>
         <AppShell user={user} wsStatus="open">
-          <NoteEditorView noteId={noteId} />
+          {newTag ? <TagEditorView /> : <NoteEditorView noteId={noteId} />}
         </AppShell>
       </Router>,
       root!,
@@ -184,10 +193,10 @@ async function draw({ noteId = null, user = ADA }: { noteId?: string | null; use
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)
 const title = () => find<HTMLInputElement>("[data-e2e=note-title]")
 
-async function type(text: string) {
+async function type(text: string, input = title()!) {
   await act(() => {
-    title()!.value = text
-    title()!.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    input.value = text
+    input.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
   })
 }
 
@@ -221,6 +230,24 @@ const seen = () => ({
   signOuts,
 })
 const NOTHING = { leave: 0, guest: 0, queue: 0, signOuts: 0 }
+
+it("switching groups keeps a new tag without asking, then sign-out still asks", async () => {
+  const work = "0190a000-0000-7000-8000-0000000000a2"
+  const [home] = groupsStore.groups.value
+  groupsStore.groups.value = [home, { ...home, id: work, name: "Work" }]
+  await draw({ newTag: true })
+  const name = () => find<HTMLInputElement>("[data-e2e=tag-name]")
+  await type("Errands", name()!)
+
+  await press(find("[data-e2e=group-picker]"), "group picker")
+  await press(find(`[data-e2e=group-picker-${work}]`), "Work")
+  expect(leaveQuestions().length).toBe(0)
+  expect(find("[data-e2e=tags-group]")?.textContent).toBe("Work")
+  expect(name()?.value).toBe("Errands")
+
+  await signOut()
+  expect(seen()).toEqual({ ...NOTHING, leave: 1 })
+})
 
 describe("Sign out in the account menu", () => {
   for (const noteId of [NOTE.id, null]) {
