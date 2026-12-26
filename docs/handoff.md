@@ -300,8 +300,9 @@ and migration files on a branch with the current deployment tools. Review traps 
 and each schema change before using `--allow-missing-migrations` for that deploy
 ([Roll back](deploy-updates.md#roll-back)). Edits and renames still fail.
 
-Compose checks again under the migration lock and applies migrations itself. The one-shot `migrate` service runs
-`deno task db:migrate` on every `up`, and the new API and worker start only after it exits with 0.
+Compose checks again under the migration lock and applies migrations itself. The one-shot
+`migrate` service runs `deno task db:migrate` on every `up`. The new API and worker start only
+after it exits with 0.
 There is no manual migration step in production. A failed migration fails `compose up` and leaves
 the new API and worker created but not started; fix the migration and deploy again. A deploy
 (`compose up -d` after `compose build`, in `infra/scripts/deploy.ts`) stops and removes the old API
