@@ -73,6 +73,7 @@ function memoryAttachments(
   const added: string[] = []
   const budgets: Parameters<AttachmentRepository[`createUpload`]>[1][] = []
   let failAdd: Error | null = null
+  let loseAnswer: Error | null = null
   const own = () => [...stored.values()].filter((a) => a.kind === kind)
   const repository: AttachmentRepository = {
     hasLiveRecord: (groupId, recordId) => Promise.resolve(groupId === GROUP && recordId === record),
@@ -124,7 +125,7 @@ function memoryAttachments(
       }
       stored.set(upload.id, { ...attachment, objectKey, groupId, kind })
       added.push(objectKey)
-      return Promise.resolve(attachment)
+      return loseAnswer ? Promise.reject(loseAnswer) : Promise.resolve(attachment)
     },
     remove: (groupId, id) => {
       const row = stored.get(id)
@@ -152,6 +153,8 @@ function memoryAttachments(
     added,
     budgets,
     failNextAdd: (error: Error) => (failAdd = error),
+    /** The next add stores the row, then throws: the commit landed and its answer was lost. */
+    loseNextAnswer: (error: Error) => (loseAnswer = error),
   }
 }
 
@@ -371,6 +374,57 @@ Deno.test("a confirmed file the group has no room for is deleted from the store"
 
   await expect(confirmAs(EDITOR, id)).rejects.toBeInstanceOf(PlanError)
   expect(calls.at(-1)).toEqual({ method: `delete`, args: [`attachments/${id}`] })
+})
+
+Deno.test("a save that commits and then loses its connection keeps the file", async () => {
+  const { signAs, confirmAs, calls, queued, stored, loseNextAnswer } = setUp()
+  const { id } = await signAs(EDITOR)
+  loseNextAnswer(new Error(`write CONNECTION_CLOSED`))
+
+  await expect(confirmAs(EDITOR, id)).rejects.toThrow(`CONNECTION_CLOSED`)
+
+  expect(stored.has(id)).toBe(true)
+  expect(calls.filter((call) => call.method === `delete`)).toEqual([])
+  expect(queued).toEqual([])
+})
+
+Deno.test("a save that fails with no known refusal leaves the file for the clean-up", async () => {
+  const { signAs, confirmAs, calls, queued, failNextAdd } = setUp({ failDelete: true })
+  const { id } = await signAs(EDITOR)
+  failNextAdd(new Error(`terminating connection due to administrator command`))
+
+  await expect(confirmAs(EDITOR, id)).rejects.toThrow(`terminating connection`)
+
+  expect(calls.filter((call) => call.method === `delete`)).toEqual([])
+  expect(queued).toEqual([])
+})
+
+Deno.test("a save refused by the attachment rules or the kind's own error deletes the file at once", async () => {
+  for (
+    const refusal of [
+      new AttachmentError(`RECORD_FULL`, `full`, 1),
+      new NoteError(`NOTE_NOT_FOUND`, `Note not found`),
+    ]
+  ) {
+    const { signAs, confirmAs, calls, failNextAdd } = setUp()
+    const { id } = await signAs(EDITOR)
+    failNextAdd(refusal)
+
+    await expect(confirmAs(EDITOR, id)).rejects.toBe(refusal)
+
+    expect(calls.at(-1)).toEqual({ method: `delete`, args: [`attachments/${id}`] })
+  }
+})
+
+Deno.test("a kind whose missing record is a plain Error does not make every Error a refusal", async () => {
+  const { signAs, confirmAs, calls, tasks } = setUp()
+  const { id } = await signAs(EDITOR, {}, TASK_KIND.name)
+  tasks.failNextAdd(new Error(`connection reset`))
+
+  await expect(confirmAs(EDITOR, id, GROUP, TASK_KIND.name)).rejects.toThrow(`connection reset`)
+
+  expect(calls.filter((call) => call.method === `delete`)).toEqual([])
+  expect(tasks.queued).toEqual([])
 })
 
 Deno.test("a store failure after the copy during attachment confirm deletes the copy or queues its deletion (#1602)", async () => {

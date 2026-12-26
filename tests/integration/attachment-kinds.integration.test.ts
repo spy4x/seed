@@ -23,6 +23,7 @@ import { assertCanReadNotes, assertCanWriteNotes } from "@domain/notes"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { cleanUpAttachments } from "@server/attachments/cleanup.ts"
 import { attachmentKind, attachmentKindList } from "@server/attachments/kind.ts"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { reserveUpload } from "@server/files/upload-ledger.ts"
@@ -54,6 +55,8 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
  */
 
 const TASK_NOT_FOUND = `TASK_NOT_FOUND`
+/** The kind's own error class, which is how a save tells its refusals from any other failure. */
+class TaskError extends Error {}
 const TASK_KIND = attachmentKind({
   name: `task`,
   prefix: `taskFile`,
@@ -62,7 +65,7 @@ const TASK_KIND = attachmentKind({
   records: { table: `tasks`, key: `task_id`, title: `label` },
   assertCanRead: assertCanReadNotes,
   assertCanWrite: assertCanWriteNotes,
-  recordNotFound: () => new Error(TASK_NOT_FOUND),
+  recordNotFound: () => new TaskError(TASK_NOT_FOUND),
 })
 const KINDS = attachmentKindList([noteAttachmentKind, TASK_KIND])
 const MB = 1024 * 1024
@@ -485,6 +488,28 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       expect(rows.map((row) => [row.id, row.kind]).sort()).toEqual(
         [[onTask.id, `task`], [onNote.id, `note`]].sort(),
       )
+    })
+
+    await t.step("the clean-up keeps a second kind's saved file", async () => {
+      const { attach, sign, editor, files, deleted } = await setUp(sql)
+      await sql`DELETE FROM file_uploads`
+      await sql`DELETE FROM file_deletions`
+      await attach(editor)
+      const stranded = (await sign(editor)).id
+      await sql`UPDATE file_uploads SET settled_at = coalesce(settled_at, now())`
+      await sql`
+        UPDATE file_uploads SET created_at = created_at - interval '25 hours',
+          settled_at = settled_at - interval '25 hours'
+      `
+
+      await cleanUpAttachments(
+        sql,
+        { delete: (key) => files.delete(key), deleteOlderThan: () => Promise.resolve(0) },
+        new Date(),
+        KINDS,
+      )
+
+      expect(deleted).toEqual([`attachments/${stranded}`])
     })
 
     await t.step("the demo's wipe queues the objects of both kinds' tables", async () => {
