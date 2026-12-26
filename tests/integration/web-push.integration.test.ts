@@ -135,11 +135,17 @@ Deno.test({
       }
 
       await t.step(
-        "the migration keeps the most recently refreshed live row of a duplicated device",
+        "migration erases the deleted duplicate and keeps the refreshed subscription intact",
         async () => {
-          const rows = await sql<{ endpoint: string }[]>`
-          SELECT endpoint FROM user_push_tokens WHERE deleted_at IS NULL`
-          expect(rows.map((row) => row.endpoint)).toEqual(["https://push.example/new"])
+          const rows = await sql`
+            SELECT endpoint, deleted_at IS NOT NULL AS deleted,
+              auth = ${KEYS.auth} AND p256dh = ${KEYS.p256dh} AS intact,
+              auth = '' AND p256dh = '' AS erased
+            FROM user_push_tokens ORDER BY deleted`
+          expect([...rows]).toEqual([
+            { endpoint: "https://push.example/new", deleted: false, intact: true, erased: false },
+            { endpoint: "", deleted: true, intact: false, erased: true },
+          ])
         },
       )
 
@@ -301,6 +307,22 @@ Deno.test({
         { name: "schema.sql", client: snapshotSql, user: snapshotUser },
       ]
       for (const { name, client, user } of databases) {
+        await t.step(`${name} erases the endpoint and keys on unsubscribe`, async () => {
+          const { service } = await serviceOver(client)
+          await service.subscribe(
+            { endpoint: "https://push.example/remove", keys: KEYS, expirationTime: null },
+            "remove",
+            user,
+            SESSION,
+          )
+          await service.unsubscribe("remove", user)
+          await service.unsubscribe("remove", user)
+          const rows = await client`
+            SELECT endpoint = '' AND auth = '' AND p256dh = '' AS erased
+            FROM user_push_tokens
+            WHERE user_id = ${user} AND device_id = 'remove' AND deleted_at IS NOT NULL`
+          expect([...rows]).toEqual([{ erased: true }])
+        })
         for (const field of LIMITED_FIELDS) {
           const limit = PUSH_SUBSCRIPTION_LIMITS[field]
           await t.step(
