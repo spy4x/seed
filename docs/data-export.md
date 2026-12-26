@@ -73,8 +73,8 @@ It holds only what is about the person or made by them, never another person's d
 - the imports they started in groups they still belong to: the file's name and size and what
   the import saved, never the file or its rows;
 - the feedback they sent from the app: the message, rating, consent to quote with the name and
-  picture id agreed to be shown, page and when an operator marked it done, and every reply written to them, sent yet or not, with its times,
-  never which operator;
+  picture id agreed to be shown, page and when an operator marked it done, and every reply written
+  to them, sent yet or not, with its times, never which operator;
 - their blog posts and their earlier exports.
 
 Notes in a group they left stay out, because they can no longer read them in the app either.

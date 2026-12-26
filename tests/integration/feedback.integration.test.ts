@@ -10,6 +10,7 @@ import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/se
 import { UserMFAStatus } from "@domain/identity"
 import { FEEDBACK_AUDIT_KINDS, FeedbackError, type FeedbackFields } from "@domain/feedback"
 import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
+import { DATA_EXPORT_SECTIONS } from "@server/jobs/data-export-sections.ts"
 import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "@server/jobs/feedback-reply-mail.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
@@ -262,14 +263,22 @@ Deno.test(`keeps the agreed picture only while it is the sender's own ready pict
   })
 })
 
-Deno.test(`lists the name to show, and none for feedback sent without one`, async () => {
+Deno.test(`lists and exports the name and picture agreed to, and none when none was`, async () => {
   await withSchema(async (sql) => {
     const feedback = new PostgresFeedback(sql)
     const maya = await person(sql, `Maya`, `maya@example.com`)
+    const own = await picture(sql, maya)
     await feedback.add(uuidV7(), maya, fields(`Old`, { mayQuote: true }))
-    await feedback.add(uuidV7(), maya, fields(`New`, { mayQuote: true, quoteName: `Maya C.` }))
+    await feedback.add(
+      uuidV7(),
+      maya,
+      fields(`New`, { mayQuote: true, quoteName: `Maya C.`, quotePictureId: own }),
+    )
     expect((await feedback.list(`new`, 1)).items.map((item) => [item.message, item.quoteName]))
       .toEqual([[`New`, `Maya C.`], [`Old`, null]])
+    const exported = DATA_EXPORT_SECTIONS.find((section) => section.name === `feedback`)!
+    expect((await exported.rows(sql, maya)).map((row) => [row.quoteName, row.quotePictureId]))
+      .toEqual([[null, null], [`Maya C.`, own]])
   })
 })
 
