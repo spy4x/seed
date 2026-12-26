@@ -24,7 +24,7 @@ import {
   type AdminGroupMember,
   GroupRole,
 } from "@domain/groups"
-import { type UserRole } from "@domain/identity"
+import { UserRole } from "@domain/identity"
 import { ADMIN_BILLING_PATHS } from "./billing-list.tsx"
 import {
   type AdminGroupGiftAction,
@@ -34,7 +34,11 @@ import {
   GiftFacts,
   paidPlans,
 } from "./group-gift.tsx"
-import { AdminReferralsSection } from "./referrals.tsx"
+import {
+  type AdminReferralDecision,
+  type AdminReferralDialog,
+  AdminReferralsSection,
+} from "./referrals.tsx"
 import { ADMIN_PATHS } from "./frame.tsx"
 import {
   ADMIN_GROUP_PATHS,
@@ -71,7 +75,7 @@ type GroupDialog =
   | { kind: "removeFile"; fileId: string }
 
 /** The dialog open on the group's page: which action, and on whom. */
-export type AdminGroupDialog = GroupDialog | AdminGroupGiftDialog
+export type AdminGroupDialog = GroupDialog | AdminGroupGiftDialog | AdminReferralDialog
 
 /** An action the operator confirmed, with everything the API needs for it. */
 export type AdminGroupAction =
@@ -80,6 +84,7 @@ export type AdminGroupAction =
   | { kind: "transfer"; userId: number }
   | { kind: "removeFile"; fileId: string }
   | AdminGroupGiftAction
+  | AdminReferralDecision
 
 /** The group page's tabs, in order. */
 export const ADMIN_GROUP_TABS = [`members`, `invitations`, `files`, `activity`] as const
@@ -192,7 +197,9 @@ export interface AdminGroupScreenProps {
    * billing off, still loading, or not read. Unknown, the page shows no gift and no gift action.
    */
   gift?: AdminBillingGift | null
-  /** The public demo and unidentified accounts can read gifts but cannot act on them. */
+  /** Whether billing is on, which its referral actions need. Left out: off. */
+  billingOn?: boolean
+  /** The public demo and unidentified accounts read gifts and referrals but cannot act on them. */
   demoAdmin?: boolean
   /** The plan catalog a gift is chosen from: `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
@@ -237,6 +244,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
     candidates.length > 0
   const plans = props.plans ?? PLANS
   const writable = props.demoAdmin === false
+  const mayActOnReferrals = writable && props.billingOn && operator.role >= UserRole.OPERATOR &&
+    group.owner.id !== operator.id && !detail.members.some((member) => member.id === operator.id)
   const gifts = giftActions(detail, operator, writable ? props.gift : undefined, plans)
   const menu = (canTransfer || gifts.give || gifts.end) && (
     <>
@@ -479,7 +488,20 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       {props.overview}
 
       {detail.referrals && (
-        <AdminReferralsSection referrals={detail.referrals} navigate={navigate} />
+        <AdminReferralsSection
+          referrals={detail.referrals}
+          navigate={navigate}
+          actions={mayActOnReferrals
+            ? {
+              dialog: props.dialog?.kind === `referral` ? props.dialog : null,
+              error: props.actionError,
+              pending: props.pending,
+              onOpen: props.onOpenDialog,
+              onAction: props.onAction,
+              onClose: props.onCloseDialog,
+            }
+            : undefined}
+        />
       )}
 
       {/* One row that scrolls sideways on a phone; the arrow keys still move between tabs. */}
@@ -506,7 +528,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
           onClose={props.onCloseDialog}
         />
       )}
-      {props.dialog && props.dialog.kind !== `gift` && props.dialog.kind !== `endGift` && (
+      {props.dialog && props.dialog.kind !== `gift` && props.dialog.kind !== `endGift` &&
+        props.dialog.kind !== `referral` && (
         <ActionDialog
           {...props}
           dialog={props.dialog}
