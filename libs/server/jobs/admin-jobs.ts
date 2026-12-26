@@ -34,6 +34,9 @@ import {
 } from "@domain/identity"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type CatalogText, catalogText } from "@domain/catalog"
+import { BillingNoticeKind } from "@domain/billing"
+import { GIFT_ENDING_MAIL_JOB } from "@server/billing/billing-gifts.ts"
+import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
 import { type JobDefinition, jobDefinition, JOBS } from "./registry.ts"
@@ -368,6 +371,8 @@ export async function cancelJob(
  * operator's audit row. It moves the row's own due time and writes no row, so a repeating job's
  * chain stays one row and keeps its schedule after this run. Only a row that waits, has attempts
  * left and no worker holds; anything else is {@link AdminJobActionOutcome.NotFound}.
+ * Trial and gift mail check the version against the original notice time or gift end date.
+ * Keep those dates. Repeating jobs and scheduled posts need their original time free to requeue.
  *
  * Inside a transaction only.
  */
@@ -379,7 +384,13 @@ export async function runJobNow(
 ): Promise<AdminJobActionOutcome> {
   const [row] = await sql<{ kind: string }[]>`
     UPDATE outbox_events
-    SET available_at = now(), aggregate_version = ${versionNow(sql)}
+    SET available_at = now(), aggregate_version = CASE
+      WHEN event_kind IN (
+        ${BILLING_NOTICE_JOBS[BillingNoticeKind.TrialEnding]},
+        ${GIFT_ENDING_MAIL_JOB}
+      ) THEN aggregate_version
+      ELSE ${versionNow(sql)}
+    END
     WHERE id = ${id} AND aggregate_type = ${JOB_AGGREGATE}
       AND processed_at IS NULL AND attempt_count < ${JOB_RETRY.maxAttempts}
       AND NOT ${running(sql)}
