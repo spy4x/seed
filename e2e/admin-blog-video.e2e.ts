@@ -1,4 +1,4 @@
-import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
+import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test"
 import { Buffer } from "node:buffer"
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
@@ -132,7 +132,7 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
         word("here.", 2),
       ],
       keeps: [{ start: 0, end: 0.5 }, { start: 1.5, end: 3 }],
-      cuts: [{ start: 0.5, end: 1.5, reason: "retake" }],
+      cuts: [{ start: 0.5, end: 1.5, reason: "retake", note: "Said again below." }],
     })
     await ops.reload()
     const transcript = ops.locator("[data-e2e=admin-blog-video-transcript]")
@@ -148,6 +148,47 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     await expect.poll(time).toBeCloseTo(0.6, 3)
     await expect(sentence).toBeFocused()
     await expectNoAxeViolations(ops)
+
+    // The transcript is one Tab stop: the arrows move inside it, Tab leaves it.
+    const first = transcript.getByRole("button", { name: /Keep this\./ })
+    const inside = () => transcript.evaluate((box) => box.contains(document.activeElement))
+    await player.evaluate((video: HTMLVideoElement) => video.currentTime = 0)
+    await first.focus()
+    await ops.keyboard.press("ArrowDown")
+    await expect(sentence).toBeFocused()
+    await ops.keyboard.press("Enter")
+    await expect.poll(time).toBeCloseTo(0.6, 3)
+    await ops.keyboard.press("Tab")
+    await expect.poll(inside).toBe(false)
+    await ops.keyboard.press("Shift+Tab")
+    await expect(sentence).toBeFocused()
+    await first.focus()
+    await ops.keyboard.press("Tab")
+    await expect.poll(inside).toBe(false)
+
+    // A removed passage shows the cut time of its join, in the kept sentences' time column.
+    const removed = transcript.locator("[data-e2e=admin-blog-video-removed]")
+    await expect(removed).toContainText("0:00")
+    const left = async (text: Locator) => (await text.boundingBox())!.x
+    const offset = await left(removed.locator("del")) -
+      await left(first.locator("span[dir=auto]"))
+    expect(Math.abs(offset)).toBeLessThanOrEqual(1)
+
+    await ops.setViewportSize({ width: 1440, height: 900 })
+    expect((await player.boundingBox())!.width).toBeLessThanOrEqual(768)
+
+    // On an Arabic page the English note has a line of its own, which reads left to right.
+    const language = async (code: string) => {
+      await ops.evaluate((code) => localStorage.setItem("language", code), code)
+      await ops.reload()
+    }
+    await language("ar")
+    const editorNote = removed.getByText("Said again below.")
+    const reason = (await removed.getByText("محذوف").boundingBox())!
+    expect((await editorNote.boundingBox())!.y).toBeGreaterThanOrEqual(reason.y + reason.height - 1)
+    expect(await editorNote.evaluate((el) => getComputedStyle(el).direction)).toBe("ltr")
+    await language("en")
+    await expect(transcript).toContainText("Cut: retake")
 
     // Captions and a thumbnail are stored and shown as added; a file of the wrong kind shows the
     // server's refusal next to its row, and the other row keeps its state.

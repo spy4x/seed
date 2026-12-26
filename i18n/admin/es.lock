@@ -924,6 +924,7 @@ AdminBlogVideo.noDescription	06a694820920c9ff
 AdminBlogVideo.noSendsHint	a2416948cbef1cd2
 AdminBlogVideo.noSendsTitle	be2706000569954f
 AdminBlogVideo.noShort	9336cb6cb34009c2
+AdminBlogVideo.noSpeech	22072149456c6535
 AdminBlogVideo.noTranscript	1de61cbd3cbcc5d6
 AdminBlogVideo.noVideo	a882fc884e733b6e
 AdminBlogVideo.notScheduled	b3e24789bf8dc89b
@@ -951,7 +952,7 @@ AdminBlogVideo.startInvalid	713c0f48d269739e
 AdminBlogVideo.thumbnail	f3fe2c93b34f41e6
 AdminBlogVideo.title	5b240c714408e971
 AdminBlogVideo.transcript	721164f0dc7096a8
-AdminBlogVideo.transcriptHint	7cdfa3c747eeece2
+AdminBlogVideo.transcriptHint	729d0a1886663d09
 AdminBlogVideo.uploadCaptions	52968af34630b916
 AdminBlogVideo.uploadThumbnail	6c661d09e83af1eb
 AdminBlogVideo.video	d534be829e32196b

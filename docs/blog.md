@@ -622,8 +622,10 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 
 - **No cut yet:** how to send one, with `deno task video:send`.
 - **The long video's transcript,** under its player: kept sentences with their time in the cut,
-  which move the player there, and removed passages struck through with the editor's reason and
-  note. A cut without review material says so.
+  which move the player there, and removed passages struck through with the time in the cut where
+  they were taken out, the editor's reason and, on a line of its own, the note. The list is one Tab
+  stop: the arrow keys, Home and End move between kept sentences, Enter or Space moves the player.
+  A cut without review material says so, and so does a recording with no speech.
 - **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
   one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
