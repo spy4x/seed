@@ -274,7 +274,7 @@ describe("the name and picture shown with a quote", () => {
     consent().focus()
     await draw({ mayQuote: false, errors: refused })
     expect(document.querySelector(`[data-e2e=feedback-quote-name]`)).toBeNull()
-    expect(document.activeElement).toBe(consent())
+    expect(document.activeElement === consent()).toBe(true)
   })
 
   it("scrolls the block into view on ticking, without a smooth scroll", async () => {

@@ -122,7 +122,7 @@ describe(`feedback send`, () => {
       page: `/`,
       mayQuote: false,
       quoteName: `\u202E${`a`.repeat(102)}`,
-      quotePictureId: `nonsense`,
+      quotePictureId: `01A2B0EE-EB5D-738A-8852-6F50EC202ABD`,
     })
     expect([stored?.quoteName, stored?.quotePictureId]).toEqual([null, null])
   })
@@ -142,7 +142,7 @@ describe(`feedback send`, () => {
     expect(quoted({ quoteName: `Ann\uD800` }).refused).toEqual([`quoteName`])
   })
 
-  it(`stores no picture for an id that is no UUID, and never refuses the feedback for it`, () => {
+  it(`stores no picture for an id that is no UUID, without refusing the feedback`, () => {
     expect(quoted({ quotePictureId: `nonsense` }).stored?.quotePictureId).toBeNull()
   })
 

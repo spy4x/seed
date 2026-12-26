@@ -111,7 +111,7 @@ export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
       title={t.t(`Feedback.title`)}
       cancelLabel={t.t(`Feedback.close`)}
       dataE2E="feedback-dialog"
-      class="mt-16 sm:mt-auto sm:max-w-120"
+      class="mt-16 max-sm:max-h-[calc(100dvh-5rem)] sm:mt-auto sm:max-w-120"
     >
       <ScreenForm pending={pending} onSubmit={props.onSend}>
         <Stack>

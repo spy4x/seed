@@ -74,6 +74,12 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
     await expect(consent).toBeFocused()
     await page.keyboard.press("Space")
     await quoteName.fill("Maria Lopez")
+    // On a short phone the dialog scrolls inside itself, so its lower edge stays on the screen.
+    const wide = page.viewportSize()!
+    await page.setViewportSize({ width: 360, height: 640 })
+    const box = (await dialog.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(640)
+    await page.setViewportSize(wide)
     await dialog.locator("[data-e2e=feedback-send]").click()
     await expect(page.locator("[data-e2e=feedback-sent]")).toBeVisible()
 
