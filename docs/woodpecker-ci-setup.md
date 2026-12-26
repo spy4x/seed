@@ -464,9 +464,10 @@ there is no worker image. How to cut a release: [Publish a release](releases.md)
 
 `infra/ci/playwright.dockerfile` is the image of the four browser steps of `ci-browser.yml`
 (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`) and of `e2e-switched.yml`: the
-Playwright image, plus `unzip`, `nginx`, Deno and a Deno cache (`DENO_DIR=/opt/deno`) that already
-holds Lighthouse CI. A step that runs in it downloads none of them. For those steps, the
-Dockerfile is the one place that holds the versions of Playwright, Deno and Lighthouse CI.
+Playwright image, plus `unzip`, `nginx`, `vips` with HEIC and AVIF support (the worker's image
+processing), Deno and a Deno cache (`DENO_DIR=/opt/deno`) that already holds Lighthouse CI. A step
+that runs in it downloads none of them. For those steps, the Dockerfile is the one place that holds
+the versions of Playwright, Deno and Lighthouse CI.
 
 `infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
 `unzip`, Deno and Bun. The step and its copy, the `runtimes` job of `.github/workflows/browser.yml`,

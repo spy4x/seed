@@ -9,9 +9,12 @@
 FROM mcr.microsoft.com/playwright:v1.57.0-noble@sha256:3bed4b1a12f2338642f3d8cba28e291deef3c66bd4a964bbeb3e57bbff511dbd
 
 # unzip unpacks the Deno release below. nginx serves the built SPA in `browser` and `e2e-full`, and
-# the built website behind gzip in `lighthouse` (apps/mpa/lighthouse/run.sh).
+# the built website behind gzip in `lighthouse` (apps/mpa/lighthouse/run.sh). The worker processes
+# uploaded images with libvips-tools (docs/file-uploads.md): libheif-plugin-libde265 reads HEIC and
+# libheif-plugin-aomenc writes AVIF.
 RUN apt-get update -qq \
   && apt-get install -y -qq --no-install-recommends unzip nginx \
+    libvips-tools libheif-plugin-libde265 libheif-plugin-aomenc \
   && find /var/lib/apt/lists -mindepth 1 -delete
 
 # npm's newest `deno` package lags the binary, so take the pinned release itself, checked against
