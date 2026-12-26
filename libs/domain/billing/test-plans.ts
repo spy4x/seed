@@ -92,8 +92,8 @@ export const TEST_PRO_PLAN: Plan = {
 }
 
 /**
- * A plan a person pays for ({@link PlanSubject.User}), for the tests that check a group never gets
- * one. Neither {@link TEST_PLANS} nor `PLANS` holds it: a test adds it to its own catalog.
+ * A plan a person pays for ({@link PlanSubject.User}), for the tests of the personal checkout and
+ * those that check a group never gets one. Neither {@link TEST_PLANS} nor `PLANS` holds it: a test adds it to its own catalog.
  */
 export const TEST_USER_PLAN: Plan = {
   ...TEST_PRO_PLAN,

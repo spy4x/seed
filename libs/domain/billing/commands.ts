@@ -103,13 +103,13 @@ export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: Pe
 // #region Ports
 /** What applying one webhook event did. */
 export type BillingApplyOutcome =
-  /** The event was stored and the group's subscription changed, or its purchase was recorded. */
+  /** Stored, and the group's or person's subscription changed, or the purchase was recorded. */
   | "applied"
   /** This event id was stored before, or its purchase was recorded before: nothing changed. */
   | "duplicate"
-  /** Stored, but older than what the group's subscription already says: nothing changed. */
+  /** Stored, but older than what the held subscription already says: nothing changed. */
   | "stale"
-  /** Stored, but it names no group of this app, or is about a payment. */
+  /** Stored, but it names no group or person of this app, or is about a payment. */
   | "ignored"
   /**
    * A trialing, active or past-due subscription on a price no plan maps to. Its status applies like

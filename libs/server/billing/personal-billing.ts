@@ -1,0 +1,116 @@
+import type postgres from "postgres"
+import type { SubscriptionEvent } from "@spy4x/billing"
+import {
+  type PersonalBillingRepository,
+  personalReferenceUserId,
+  type StoredPersonalSubscription,
+} from "@domain/billing"
+import { storeSubscription } from "./subscription-store.ts"
+
+/**
+ * A person's own subscription in Postgres. It checks nothing about who asks: the handlers pass the
+ * signed-in person's id and no other.
+ */
+export class PostgresPersonalBillingRepository implements PersonalBillingRepository {
+  constructor(private readonly sql: postgres.Sql) {}
+
+  async get(userId: number): Promise<StoredPersonalSubscription | null> {
+    const [row] = await this.sql<StoredPersonalSubscription[]>`
+      SELECT
+        provider_subscription_id,
+        plan_id,
+        status,
+        current_period_end,
+        cancel_at_period_end,
+        past_due_since,
+        trial_end,
+        quantity,
+        billing_period AS period,
+        ever_active
+      FROM user_subscriptions
+      WHERE user_id = ${userId}
+    `
+    return row ?? null
+  }
+
+  async customerOf(userId: number): Promise<string | null> {
+    const [row] = await this.sql<{ providerCustomerId: string }[]>`
+      SELECT provider_customer_id FROM user_billing_customers WHERE user_id = ${userId}
+    `
+    return row?.providerCustomerId ?? null
+  }
+
+  /**
+   * One conditional `UPDATE` of the row `PostgresBillingRepository.claimTrial` updates, so Postgres
+   * lets one of the two through. A trial used with no group is this person's own earlier claim,
+   * such as a checkout they left without paying, and may be claimed again; the checkout offers no
+   * trial once they have a customer.
+   */
+  async claimTrial(userId: number): Promise<boolean> {
+    const rows = await this.sql`
+      UPDATE users SET trial_used_at = COALESCE(trial_used_at, now())
+      WHERE id = ${userId} AND trial_group_id IS NULL
+      RETURNING id
+    `
+    return rows.length > 0
+  }
+}
+
+/**
+ * The person a checkout's `reference` names, or `null`. Their row is locked before the
+ * subscription's, so two first events of one person run one after the other.
+ */
+export async function lockPersonNamed(
+  sql: postgres.TransactionSql,
+  reference: string | null,
+): Promise<number | null> {
+  const [row] = await sql<{ id: number }[]>`
+    SELECT id FROM users WHERE id = ${personalReferenceUserId(reference)} FOR NO KEY UPDATE
+  `
+  return row?.id ?? null
+}
+
+/** The person whose own provider customer this is, locked as {@link lockPersonNamed} does. */
+export async function lockPersonPaying(
+  sql: postgres.TransactionSql,
+  customerId: string,
+): Promise<number | null> {
+  const [row] = await sql<{ id: number }[]>`
+    SELECT users.id FROM user_billing_customers
+    JOIN users ON users.id = user_billing_customers.user_id
+    WHERE user_billing_customers.provider_customer_id = ${customerId}
+    FOR NO KEY UPDATE OF users
+  `
+  return row?.id ?? null
+}
+
+/**
+ * Applies a webhook event to the locked person's own subscription and keeps the customer it bills.
+ * A customer another person already holds stays with them, so an event naming it is still applied
+ * instead of failing on the unique index forever.
+ */
+export async function applyPersonalEvent(
+  sql: postgres.TransactionSql,
+  userId: number,
+  event: SubscriptionEvent,
+  unknownPrice: boolean,
+): Promise<"applied" | "stale"> {
+  const stored = await storeSubscription(
+    sql,
+    { table: "user_subscriptions", key: "user_id", id: userId },
+    event,
+    { unknownPrice, handedOver: false },
+  )
+  if (!stored) return "stale"
+  const { customerId } = event.subscription
+  await sql`
+    INSERT INTO user_billing_customers (user_id, provider_customer_id)
+    SELECT ${userId}, ${customerId}
+    WHERE NOT EXISTS (
+      SELECT 1 FROM user_billing_customers
+      WHERE provider_customer_id = ${customerId} AND user_id <> ${userId}
+    )
+    ON CONFLICT (user_id) DO UPDATE SET provider_customer_id = EXCLUDED.provider_customer_id
+  `
+  return "applied"
+}

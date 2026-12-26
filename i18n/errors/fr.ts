@@ -202,6 +202,8 @@ export default {
   "Reason.PASSWORD_LOCKED": "Trop de mots de passe incorrects. Patientez un moment et réessayez.",
   "Reason.PERIOD_NOT_OFFERED":
     "Ce forfait n’est pas proposé pour cette période de facturation. Choisissez l’autre.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Vous avez déjà un forfait personnel.",
+  "Reason.PERSONAL_PLAN_MISSING": "Vous n’avez pas de forfait personnel.",
   "Reason.PHOTO_CONTENT": "Le contenu de ce fichier ne correspond pas à son type d’image.",
   "Reason.PHOTO_NOT_FOUND": "Cette photo n’existe plus.",
   "Reason.PHOTO_TOO_LARGE": "Cette photo est trop volumineuse.",
