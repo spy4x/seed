@@ -44,6 +44,12 @@ Deno.test("the migrate service applies migrations once, after the database is he
   expect(migrate?.depends_on?.db?.condition).toBe("service_healthy")
 })
 
+Deno.test("the reviewed rollback override sets approval on migrate alone", async () => {
+  const override = await composeFile("compose.rollback.yml")
+  expect(override).toEqual({ migrate: { environment: ["MIGRATION_ROLLBACK=reviewed"] } })
+  expect(JSON.stringify((await services()).migrate.environment)).not.toContain("MIGRATION_ROLLBACK")
+})
+
 Deno.test("every app service starts only after the migrations succeed", async () => {
   const apps = Object.entries(await services()).filter(([name, service]) =>
     name !== "migrate" && service.build?.dockerfile === APP_DOCKERFILE

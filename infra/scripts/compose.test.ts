@@ -153,6 +153,59 @@ function host(
   }
 }
 
+Deno.test("a fresh deploy has no database or data to check", async () => {
+  const h = host({}, { ps: "other-app-db\n" })
+  expect(await runCompose(["check-migrations"], h)).toBe(0)
+  expect(h.asked).toEqual(["ps -a --format {{.Names}}"])
+  expect(h.ran).toEqual([])
+})
+
+Deno.test("a deploy checks the running database without starting or replacing dependencies", async () => {
+  for (const provider of ["docker", "podman"]) {
+    const h = host({}, { ps: "other-db\napp-db\n" })
+    h.readEnv = () => Promise.resolve({ ...ENV, CONTAINER_PROVIDER: provider })
+    const run = h.run
+    h.run = (engine, args) => {
+      expect(engine).toBe(provider)
+      return run(engine, args)
+    }
+    expect(await runCompose(["check-migrations"], h)).toBe(0)
+    expect(h.ran).toEqual(["run --no-deps --rm -e MIGRATION_CHECK_ONLY=1 migrate"])
+  }
+})
+
+Deno.test("a stopped or unreachable database with live data prevents the switch", async () => {
+  const h = host({}, { exit: (line) => line.startsWith("run ") ? 2 : 0 })
+  expect(await runCompose(["check-migrations", "--existing-data"], h)).toBe(2)
+  expect(h.ran).toEqual(["run --no-deps --rm -e MIGRATION_CHECK_ONLY=1 migrate"])
+})
+
+Deno.test("only a reviewed check or start includes the rollback override", async () => {
+  for (const action of [["check-migrations"], ["up", "-d"]]) {
+    for (const approved of [true, false]) {
+      const h = host({}, { ps: "app-db" })
+      const commands: string[][] = []
+      h.run = (_engine, args) => {
+        commands.push(args)
+        return Promise.resolve(0)
+      }
+      const flag = "--allow-missing-migrations"
+      expect(await runCompose(approved ? [flag, ...action] : action, h)).toBe(0)
+      expect(commands.length).toBeGreaterThan(0)
+      for (const args of commands) {
+        expect(args.includes("./infra/compose/compose.rollback.yml")).toBe(approved)
+        expect(args).not.toContain(flag)
+      }
+    }
+  }
+})
+
+Deno.test("a failed database lookup never counts as a fresh install", async () => {
+  const h = host({}, { psFails: true })
+  expect(await runCompose(["check-migrations"], h)).toBe(1)
+  expect(h.ran).toEqual([])
+})
+
 Deno.test("deno task compose up beside unmoved Postgres 18 data exits 1 and runs nothing", async () => {
   const h = host({ source: 18 })
   expect(await runCompose(["up", "-d", "--build"], h)).toBe(1)

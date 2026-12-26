@@ -55,6 +55,7 @@ export function planCompose(
   envVars: Record<string, string>,
   args: string[],
   envFilePath: string,
+  allowMissing = false,
 ): ComposePlan {
   const runtime = appRuntime(envVars)
   // Production's `sourcemaps` service uploads the SPA's maps, so it stays off with the SPA.
@@ -72,6 +73,7 @@ export function planCompose(
       : []),
     ...(off.includes("spa") ? ["-f", "./infra/compose/compose.spa-off.yml"] : []),
     ...(off.includes("sourcemaps") ? ["-f", "./infra/compose/compose.spa-off-prod.yml"] : []),
+    ...(allowMissing ? ["-f", "./infra/compose/compose.rollback.yml"] : []),
     "--env-file",
     envFilePath,
   ]

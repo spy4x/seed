@@ -105,8 +105,28 @@ export interface ComposeHost {
 export async function runCompose(args: string[], host: ComposeHost): Promise<number> {
   // What to run, and on which engine, is decided in compose-plan.ts, where it is tested.
   const env = await host.readEnv(envFilePath)
-  const plan = planCompose(env, args, envFilePath)
-  const compose = (...rest: string[]) => planCompose(env, rest, envFilePath).command
+  const allowMissing = args[0] === "--allow-missing-migrations"
+  if (allowMissing) args = args.slice(1)
+  const plan = planCompose(env, args, envFilePath, allowMissing)
+  const compose = (...rest: string[]) => planCompose(env, rest, envFilePath, allowMissing).command
+
+  // Deploy runs this in staging, where the images are new but .volumes is not the live one.
+  // Only a first install has neither a data directory nor a database container.
+  if (args[0] === "check-migrations") {
+    if (!args.includes("--existing-data")) {
+      // Ask the engine directly. The Compose providers differ on filtering ps by service.
+      const db = await host.ask(plan.engine, ["ps", "-a", "--format", "{{.Names}}"], ASK_TIMEOUT_MS)
+      if (db.code !== 0) {
+        host.error("Could not check for the existing database. Deployment stopped.")
+        return db.code
+      }
+      if (!db.stdout.split("\n").includes(`${env.PROJECT}-db`)) return 0
+    }
+    return await host.run(
+      plan.engine,
+      compose("run", "--no-deps", "--rm", "-e", "MIGRATION_CHECK_ONLY=1", "migrate"),
+    )
+  }
   /**
    * What a read-only command printed, or `undefined` when it failed, timed out or could not run;
    * that is logged once, and the start goes on without it.
