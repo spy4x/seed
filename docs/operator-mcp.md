@@ -79,7 +79,8 @@ Only `retry_job` changes anything. Every other action is done in the admin app. 
    means a send failed. With the mail settings missing, it is `done` at once. The worker's log says
    which of these happened.
 7. After fixing the mail, have the person ask for a new code. Retrying a sign-in code, sign-up code
-   or password reset email sends nothing once the code has expired. A failed "Email address code"
+   or password reset code sends nothing once the code has expired. An operator's reset notice
+   contains no code and can be retried for 24 hours. A failed "Email address code"
    differs: a retry can still mail a new code, for about a day.
 8. Call `recent_audit` with `{ "userId": 42 }` and read each `event`. A wrong password writes
    nothing. A password sign-in is written before the second step, so it does not prove the person
