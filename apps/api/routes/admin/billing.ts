@@ -2,7 +2,12 @@ import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
 import { type } from "arktype"
 import type postgres from "postgres"
-import type { BillingError, BillingProvider, PaidPayment } from "@spy4x/billing"
+import {
+  type BillingError,
+  type BillingProvider,
+  type PaidPayment,
+  RefundStatus,
+} from "@spy4x/billing"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   ADMIN_BILLING_PAGE_SIZE,
@@ -90,6 +95,8 @@ export const ADMIN_BILLING_NO_PAYMENT = `This subscription has no payment to ref
 export const ADMIN_BILLING_ALREADY_REFUNDED = `This payment is already refunded in full.`
 export const ADMIN_BILLING_PAYMENT_CHANGED =
   `The last payment changed since the dialog opened. Close it and check the payment again.`
+export const ADMIN_BILLING_REFUND_FAILED =
+  `Stripe could not pay this refund out, so no money went back. Check the payment in Stripe and return the money another way.`
 export const ADMIN_BILLING_GIFT_SUPERVISOR =
   `Only a supervisor or an administrator can give a paid plan free.`
 export const ADMIN_BILLING_GIFT_SUBSCRIBED =
@@ -644,6 +651,13 @@ export function createAdminBillingRoutes(
             idempotencyKey: key,
           })
           if (!refund.ok) return providerFailure(c, refund.error)
+          if (refund.value.status === RefundStatus.Failed) {
+            return errorResponse(c, `internal`, {
+              message: ADMIN_BILLING_REFUND_FAILED,
+              reason: `provider_refused`,
+              status: 502,
+            })
+          }
           const amount = {
             amount: refund.value.amount,
             currency: refund.value.currency,
