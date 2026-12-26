@@ -18,6 +18,7 @@ import { ResetPasswordScreen } from "@ui/auth/password-reset-screen.tsx"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { forgetSentCode } from "../state/sign-in-code.ts"
 import { rememberKeep } from "../state/guest.ts"
+import { takeHandedOffAddress } from "../state/address-handoff.ts"
 import { forgetApprovalSignIn } from "../state/approval-return.ts"
 import { AuthView } from "./AuthView.tsx"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
@@ -515,6 +516,48 @@ describe(`opening a sign-in page for an approval while signed in`, () => {
     await submit(`input[name=login]`)
     expect(loads).toEqual([`/`])
   })
+})
+
+describe(`returning to the address form from a sign-up code`, () => {
+  for (
+    const [name, guest, next, back] of [
+      [
+        `a guest keeping an account for approval`,
+        true,
+        withKept(APPROVAL),
+        withNext(`/keep`, APPROVAL),
+      ],
+      [`a guest with no return page`, true, withKept(null), `/keep`],
+      [`a guest with a direct return page`, true, `/notes/abc`, withNext(`/keep`, `/notes/abc`)],
+      [
+        `a guest with an unsafe nested page`,
+        true,
+        withKept(`//evil.example`),
+        withNext(`/keep`, `/notes`),
+      ],
+      [`a new account`, false, APPROVAL, withNext(`/sign-up`, APPROVAL)],
+    ] as const
+  ) {
+    it(`changes the address for ${name}`, async () => {
+      if (guest) signedInAs(GUEST)
+      const history = await open(<SignUpCodeView />, withNext(`/sign-up/code`, next), {
+        "GET /api/auth/password/sign-up": pendingSignUp,
+      })
+      await press(`[data-e2e=mailed-code-step-change-email]`)
+      const handed = takeHandedOffAddress()
+      expect(history.at(-1)).toBe(back)
+      expect(posted).toHaveProperty(`/api/auth/password/sign-up/cancel`)
+      expect(handed).toBe(guest ? null : `ada@example.com`)
+    })
+
+    it(`starts again after expiry for ${name}`, async () => {
+      if (guest) signedInAs(GUEST)
+      await open(<SignUpCodeView />, withNext(`/sign-up/code`, next), {
+        "GET /api/auth/password/sign-up": () => Response.json({ pending: null }),
+      })
+      expect(find(`[data-e2e=sign-up-expired] a`).getAttribute(`href`)).toBe(back)
+    })
+  }
 })
 
 describe(`a guest on the way to an app's approval`, () => {
