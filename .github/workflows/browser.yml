@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       # Woodpecker sets these two: `test:runtime` then runs only the test files whose imports reach
       # a change, where it can tell.
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       CI_PIPELINE_EVENT: pull_request
     steps:
@@ -100,7 +100,7 @@ jobs:
     timeout-minutes: 30
     # The CI image, which holds Deno, Chromium and nginx.
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -149,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -195,7 +195,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
