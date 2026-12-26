@@ -129,7 +129,8 @@ export function AdminReferralsSection(
   const wasOpen = useRef(false)
   // An answered referral loses the button that opened its dialog, and focus with it.
   useEffect(() => {
-    if (!dialog && wasOpen.current && !section.current?.contains(document.activeElement)) {
+    const page = section.current
+    if (!dialog && wasOpen.current && !page?.contains(page.ownerDocument.activeElement)) {
       heading.current?.focus()
     }
     wasOpen.current = dialog !== null
