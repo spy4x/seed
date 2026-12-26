@@ -43,6 +43,7 @@ export function createNotificationsStore(
   const loadingMore = signal(false)
   const error = signal<Message | null>(null)
   let watching = false
+  let loadedMore = false
   let reads = 0
 
   async function readFirstPage(): Promise<void> {
@@ -51,8 +52,16 @@ export function createNotificationsStore(
     loadingMore.value = false
     try {
       const show = (page: NotificationPageResult) => {
-        notifications.value = page.notifications
-        nextCursor.value = page.nextCursor
+        let rows = page.notifications
+        if (loadedMore) {
+          // Without overlap there may be a gap. Start again at the server's first page.
+          const fresh = new Set(rows.map((n) => n.id))
+          const older = notifications.value.filter((n) => !fresh.has(n.id))
+          loadedMore = older.length < notifications.value.length
+          if (loadedMore) rows = [...rows, ...older]
+        }
+        notifications.value = rows
+        if (!loadedMore) nextCursor.value = page.nextCursor
         unreadCount.value = page.unreadCount
       }
       // The device keeps only the first page; it shows while the server is asked.
@@ -80,6 +89,7 @@ export function createNotificationsStore(
   /** The inbox page opened: reads the first page, and keeps it fresh until {@link close}. */
   async function open(): Promise<void> {
     watching = true
+    loadedMore = false
     await readFirstPage()
   }
 
@@ -104,9 +114,7 @@ export function createNotificationsStore(
   }
 
   /**
-   * The timer's look at the inbox, on a page with no socket to hint. An open page starts over only
-   * when the server's first page or unread count is not what is shown, so the pages a person loaded
-   * stay.
+   * Without socket hints, refresh the open inbox when its first page or unread count changes.
    */
   async function check(): Promise<void> {
     if (!watching) return await refresh()
@@ -115,6 +123,7 @@ export function createNotificationsStore(
       const page = await dependencies.list({ cursor: null })
       if (!watching || read !== reads) return
       const isCurrent = page.unreadCount === unreadCount.value &&
+        (!loadedMore || page.notifications.length > 0) &&
         page.notifications.every((row, i) => {
           const shown = notifications.value[i]
           return row.id === shown?.id && (row.readAt === null) === (shown.readAt === null)
@@ -137,6 +146,7 @@ export function createNotificationsStore(
       const page = await dependencies.list({ cursor })
       if (read !== reads) return
       const known = new Set(notifications.value.map((n) => n.id))
+      loadedMore = true
       notifications.value = [
         ...notifications.value,
         ...page.notifications.filter((n) => !known.has(n.id)),
@@ -199,6 +209,7 @@ export function createNotificationsStore(
   function reset(): void {
     reads++
     watching = false
+    loadedMore = false
     notifications.value = []
     nextCursor.value = null
     unreadCount.value = 0
