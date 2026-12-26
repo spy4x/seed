@@ -636,8 +636,20 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The long video's transcript,** under its player: kept sentences with their time in the cut,
   which move the player there, and removed passages struck through with the time in the cut where
   they were taken out, the editor's reason and, on a line of its own, the note. The list is one Tab
-  stop: the arrow keys, Home and End move between kept sentences, Enter or Space moves the player.
-  A cut without review material says so, and so does a recording with no speech.
+  stop: the arrow keys, Home and End move between the rows, Enter or Space moves the player. A cut
+  without review material says so, and so does a recording with no speech.
+- **Changing a draft's cut,** on that transcript: the footer removes a kept sentence, restores a
+  removed passage, or starts or ends the Short at the chosen row (keys R, S and E). A silence
+  cannot be restored. The footer counts the changes and shows the Short's new length; Request
+  changes sends them all in one request. When nothing is left, or the Short is not 30–55 seconds
+  long, it sends nothing and moves focus to the reason. Changes not requested yet stay
+  when the tab changes and go when the browser reloads the page or a newer cut is read. Until they
+  are requested or discarded, Approve is disabled.
+- **An open request:** the status on both tabs says Changes requested, Approve is disabled with a
+  link to the request, and Cancel request, behind a confirmation, turns Approve on again. The page
+  only records the request: `deno task video:cut` makes the new cut.
+- **Suggested titles,** under a draft's title field when the review has them: choosing one fills
+  the field, and Save draft stores it.
 - **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
   one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
