@@ -67,7 +67,9 @@
 # `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it
 # (docs/files.md).
 #
-# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away
+# `deno task e2e:switched` runs each spec that needs `NOTES`, `SPA_NOTES` or `E2E_SITE` with them.
+#
+# CI runs this script too (.woodpecker/ci-browser.yml and e2e-switched.yml), in a container that is thrown away
 # afterwards and has no container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
