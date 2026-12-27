@@ -98,6 +98,10 @@
       "command": "deno run -R=. -W=infra/envs/.env,infra/envs/.env.tmp,infra/configs/vapid.json,infra/configs/vapid.json.tmp,.seed --allow-run=docker,podman,git ./infra/scripts/init.ts",
       "description": "Once after cloning: checks Docker, writes the env file with generated secrets and the web push keys"
     },
+    "seed:sync": {
+      "command": "python3 -I infra/scripts/seed-sync.py",
+      "description": "Take Seed changes in a product pull request or list conflicts in one issue"
+    },
     "dev": {
       "command": "deno run -W=infra/configs/vapid.json ./infra/scripts/vapid-keys-create.ts --if-missing && deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --start && deno run compose up -d --build",
       "description": "Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack"
