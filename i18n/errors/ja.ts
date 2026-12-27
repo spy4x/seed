@@ -158,6 +158,11 @@ export default {
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.PLAN_OWNED":
+    "このグループはすでにプランを所有しているため、これ以上の支払いはありません。",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "この価格は現在販売されていません。ページを再読み込みして、現在の価格を確認してください。",
+  "Reason.SINGLE_PURCHASE": "プランの購入は一度きりで、1件ずつです。",
   "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",

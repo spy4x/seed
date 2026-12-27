@@ -491,6 +491,7 @@ describe(`operator billing routes`, () => {
       amount: 1500,
       currency: `eur`,
       purchasedAt: `2026-12-01T10:00:00.000Z`,
+      refundedAt: null,
     }]
     const { app } = buildApp({ purchases })
     const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {

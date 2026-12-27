@@ -5,7 +5,9 @@ import {
   entitlementsOf,
   groupPlanId,
   isSeatBilled,
+  ownedPlanId,
   type Plan,
+  type Product,
   UNLIMITED,
 } from "@domain/billing"
 import type { InvitationPlan } from "@server/groups/postgres-invitation-repository.ts"
@@ -55,11 +57,11 @@ export function referralsOn(setup: Pick<BillingSetup, "provider" | "referrals">)
 }
 
 /**
- * The plan a group is on at this moment, its gift included, for the command bus's plan check.
- * `plans` is the catalog, `PLANS` unless a test passes its own.
+ * The plan a group is on at this moment, its gift and what it bought included, for the command bus's
+ * plan check. `plans` is the catalog, `PLANS` unless a test passes its own.
  */
 export function createPlanOf(
-  billing: Pick<BillingRepository, "get" | "giftOf">,
+  billing: Pick<BillingRepository, "get" | "giftOf" | "purchasedProductsOf">,
   setup: Pick<BillingSetup, "graceDays">,
   plans?: readonly Plan[],
 ): (groupId: string) => Promise<string> {
@@ -73,7 +75,7 @@ export function createPlanOf(
  * route and a sign-up by invitation both read it here.
  */
 export function createInvitationPlanOf(
-  billing: Pick<BillingRepository, "get" | "giftOf">,
+  billing: Pick<BillingRepository, "get" | "giftOf" | "purchasedProductsOf">,
   setup: Pick<BillingSetup, "graceDays" | "provider">,
 ): (groupId: string) => Promise<InvitationPlan> {
   const planOf = createPlanOf(billing, setup)
@@ -92,15 +94,20 @@ export function createInvitationPlanOf(
  * passes its own.
  */
 export function createSeatPriced(
-  billing: Pick<BillingRepository, "get">,
+  billing: Pick<BillingRepository, "get" | "purchasedProductsOf">,
   roleOf: (groupId: string, userId: number) => Promise<GroupRole | null>,
   enabled: boolean,
   plans?: readonly Plan[],
+  products?: readonly Product[],
 ): (groupId: string, userId: number) => Promise<boolean> {
   return async (groupId, userId) => {
     if (!enabled) return false
     const role = await roleOf(groupId, userId)
     if (role === null || !canManageInvitations(role)) return false
+    // A group that owns its plan pays nothing more per member.
+    if (ownedPlanId(await billing.purchasedProductsOf(groupId), plans, products) !== null) {
+      return false
+    }
     return isSeatBilled(await billing.get(groupId), plans)
   }
 }
