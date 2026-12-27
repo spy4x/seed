@@ -498,6 +498,52 @@ describe("notes store", () => {
     expect(store.editErrors.value.form).toBe(NOTE_MESSAGES.conflict)
   })
 
+  it("keeps edits made during a failed conflict reload and clears the error on retry", async () => {
+    const read = Promise.withResolvers<{ note: NoteItem }>()
+    const reads = [read.promise]
+    const { store } = harness({
+      pages: [{ notes: [item("a")], nextCursor: null }],
+      update: () => Promise.reject(conflict(2)),
+      get: () => reads.shift() ?? Promise.resolve({ note: item("a", 2, "Theirs") }),
+    })
+    await store.open(groupId, "a")
+    store.editing.value = { ...store.editing.value!, title: "Mine" }
+    await store.save()
+
+    const reload = store.reloadLatest()
+    store.editing.value = { ...store.editing.value!, body: "Still typing" }
+    read.reject(new Error("offline"))
+    await reload
+
+    expect(store.editing.value).toMatchObject({
+      id: "a",
+      title: "Mine",
+      body: "Still typing",
+      version: 1,
+      conflict: true,
+    })
+    expect(store.unsaved.value).toBe(true)
+    expect(store.editErrors.value.form).toBe(NOTE_MESSAGES.load)
+    expect(store.listError.value).toBeNull()
+
+    await store.reloadLatest()
+    expect(store.editing.value?.title).toBe("Theirs")
+    expect(store.unsaved.value).toBe(false)
+    expect(store.editErrors.value.form).toBeNull()
+  })
+
+  it("clears the previous edit when opening another note fails", async () => {
+    const { store } = harness({
+      pages: [{ notes: [item("a")], nextCursor: null }],
+      get: () => Promise.reject(new Error("offline")),
+    })
+    await store.open(groupId, "a")
+    await store.open(groupId, "b")
+
+    expect(store.editing.value).toBeNull()
+    expect(store.listError.value).toBe(NOTE_MESSAGES.load)
+  })
+
   it("starts the edit again from the latest version when asked", async () => {
     const { store } = harness({
       pages: [{ notes: [item("a", 1)], nextCursor: null }],
