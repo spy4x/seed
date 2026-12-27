@@ -162,6 +162,7 @@ export function fakeSignIn(
     verifyPassword: () => (calls.push("verifyPassword"), Promise.resolve(succeed)),
     hasPassword: () => Promise.resolve(true),
     confirmedByProvider: () => Promise.resolve(false),
+    confirmedByPasskey: () => Promise.resolve(false),
     setPassword: () => (
       calls.push("setPassword"),
         Promise.resolve(succeed ? PasswordSetOutcome.Set : PasswordSetOutcome.ProofRequired)

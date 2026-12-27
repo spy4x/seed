@@ -402,7 +402,6 @@ Deno.test("a group transfer counts its wrong passwords on the account's one lock
     const handle = wireGroupTransferHandler({
       db: new AppDbBase({ sql }),
       signIn,
-      eventBus: { emit: () => {} },
     })
     const transfer = (password: string) =>
       handle(
