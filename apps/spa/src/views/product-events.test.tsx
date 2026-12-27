@@ -11,6 +11,7 @@ import { BillingStatus, type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
 import { FREE_PLAN_ID } from "@domain/billing"
 import { configureAnalytics } from "../analytics.ts"
 import { billingStore } from "../state/billing.ts"
+import { sessionState, type SessionUser } from "../state/session.ts"
 import { GroupBillingView } from "./BillingViews.tsx"
 import { KeepView } from "./GuestViews.tsx"
 
@@ -151,4 +152,92 @@ describe("the keep page, back from a provider", () => {
 
     expect(sentEvents).toEqual([])
   })
+})
+
+describe("keeping a guest account with a passkey", () => {
+  const guest = { id: 7, guestSince: new Date(0) } as SessionUser
+  const kept = { id: 7, guestSince: null }
+  const other = { id: 8 } as SessionUser
+  const initial = sessionState.value
+  const credentials = Object.getOwnPropertyDescriptor(navigator, "credentials")
+  const scope = globalThis as { PublicKeyCredential?: unknown }
+  const original = scope.PublicKeyCredential
+  let create: () => Promise<unknown>
+
+  beforeAll(() => {
+    scope.PublicKeyCredential = {
+      parseCreationOptionsFromJSON: (options: unknown) => options,
+      parseRequestOptionsFromJSON: (options: unknown) => options,
+    }
+    Object.defineProperty(navigator, "credentials", {
+      configurable: true,
+      value: { create: () => create() },
+    })
+  })
+
+  afterAll(() => {
+    if (original) scope.PublicKeyCredential = original
+    else delete scope.PublicKeyCredential
+    if (credentials) Object.defineProperty(navigator, "credentials", credentials)
+    else delete (navigator as { credentials?: unknown }).credentials
+  })
+
+  const cases = [
+    ["keeps the guest offline", 0, guest],
+    ["keeps the guest on a server error", 503, guest],
+    ["accepts the refreshed profile", 200, kept],
+    ["signs out on refusal", 401, null],
+    ["requires the second factor", 202, null],
+    ["respects sign-out during a failed refresh", 503, null, null],
+    ["respects an account change during a failed refresh", 503, other, other],
+    ["does not refresh after cancellation", "cancel", guest],
+    ["does not refresh after enrollment fails", "error", guest],
+  ] as const
+  for (const [name, status, expected, switchTo] of cases) {
+    it(name, async () => {
+      const previous = globalThis.fetch
+      sessionState.value = { ...initial, isReady: true, user: guest }
+      const seen: (SessionUser | null)[] = []
+      const unsubscribe = sessionState.subscribe(({ user }) => seen.push(user))
+      let reads = 0
+      let attempts = 0
+      create = () => {
+        attempts++
+        return Promise.resolve(status === "cancel" ? null : { toJSON: () => ({ id: "key" }) })
+      }
+      globalThis.fetch = (input) => {
+        const path = String(input)
+        if (path.endsWith("/passkeys/add/options")) return Promise.resolve(Response.json({}))
+        if (path.endsWith("/passkeys")) {
+          return Promise.resolve(Response.json({ keyId: 1, name: "Key" }, {
+            status: status === "error" ? 400 : 200,
+          }))
+        }
+        if (path.endsWith("/auth/methods")) {
+          return Promise.resolve(Response.json({ methods: [], available: [] }))
+        }
+        if (!path.endsWith("/auth/me")) return previous(input)
+        reads++
+        if (switchTo !== undefined) sessionState.value = { ...sessionState.value, user: switchTo }
+        if (!status || typeof status === "string") return Promise.reject(new TypeError("offline"))
+        return Promise.resolve(Response.json(status === 200 ? kept : {}, { status }))
+      }
+      try {
+        await mount("/keep", <KeepView />)
+        await act(() => root!.querySelector<HTMLButtonElement>("[data-e2e=keep-passkey]")!.click())
+        await settle()
+        await settle()
+        expect(attempts).toBe(1)
+        expect(reads).toBe(typeof status === "string" ? 0 : 1)
+        expect(sessionState.value.user).toEqual(expected)
+        expect(sessionState.value.isMfaRequired).toBe(status === 202)
+        if (expected === guest) expect(seen.every((user) => user === guest)).toBe(true)
+        if (switchTo !== undefined) expect(seen.slice(1)).not.toContain(guest)
+      } finally {
+        unsubscribe()
+        globalThis.fetch = previous
+        sessionState.value = initial
+      }
+    })
+  }
 })
