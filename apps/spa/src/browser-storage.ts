@@ -12,6 +12,7 @@ import { clearWorkerCache } from "./sw-cache.ts"
 export const KEPT_KEYS: ReadonlySet<string> = new Set([
   `auth:sign-out-owed`, // `state/auth-owed-sign-out.ts`
   `offline:owed-deletion`, // `offline/device-memory.ts`
+  `offline:owed-queues`, // `offline/device-memory.ts`: discarded queues still awaiting deletion
   `offline:kept-queue`, // `offline/device-memory.ts`: an id, whose queue only that person's next sign-in opens
   `offline:signed-out`, // `offline/device-memory.ts`: a chosen sign-out, which a session end in another tab respects
   `theme`, // `state/theme.ts`, the library's default key

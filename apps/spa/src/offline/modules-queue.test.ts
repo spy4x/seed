@@ -6,15 +6,18 @@ import {
   configureModules,
   currentLayer,
   offlineTags,
+  rememberUser,
   startModules,
   stopChanges,
   watchUnsentChanges,
+  wipeDevice,
 } from "../modules.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import type { TagsDependencies } from "../state/tags.ts"
+import { createDeviceMemory } from "./device-memory.ts"
 import { stopOffline } from "./index.ts"
 import { createMemoryStorage, type MemoryDevice } from "./memory-storage.ts"
-import type { NoteEntry } from "./notes-cache.ts"
+import { answersWithin, deviceWithQueue, pause, until } from "./modules-queue-fixture.ts"
 
 /**
  * What the composition root (`modules.ts`) does with the queue of writes on behalf of the signed-in
@@ -36,32 +39,6 @@ function visiblePage() {
   }
 }
 
-/** Waits for `done`, one macrotask at a time; fails rather than wait for ever. */
-async function until(done: () => boolean): Promise<void> {
-  for (let turns = 0; !done(); turns++) {
-    if (turns > 200) throw new Error("the condition never held")
-    await pause(0)
-  }
-}
-
-/** What `work` resolves to; fails when it takes longer than `ms`, so a hang fails the test. */
-async function answersWithin<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, reject) =>
-    timer = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms)
-  )
-  try {
-    return await Promise.race([work, late])
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-/** Lets `ms` pass, timers included. */
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
 let restoreLocalStorage = () => {}
 beforeEach(() => {
   restoreLocalStorage = installLocalStorage().restore
@@ -77,27 +54,10 @@ afterEach(() => {
 })
 
 describe("the queue of writes", () => {
-  /** A device holding one queued edit of user 7's note `n-1`. */
-  async function deviceWithQueue() {
-    const storage = createMemoryStorage()
-    const entry: NoteEntry = {
-      key: "key-n-1",
-      entityId: "n-1",
-      kind: "update",
-      payload: { groupId: "g-1", title: "Plan", body: "" },
-      baseVersion: 1,
-      attempted: false,
-      status: "pending",
-      queuedAt: "2026-10-01T08:00:00.000Z",
-    }
-    await storage.of(7).queue.putEntry(entry)
-    return storage
-  }
-
   it("left on a device with the local data off, is sent only once its user is signed in", async () => {
     visiblePage()
     configureModules({ realtime: false, offline: false })
-    const storage = await deviceWithQueue()
+    const storage = await deviceWithQueue(7)
     const held = new Set(["offline:user:7:outbox"])
     const deleted: string[] = []
     let listed = 0
@@ -141,7 +101,7 @@ describe("the queue of writes", () => {
   it("makes the sign-out dialog say it cannot send while the page is not signed in as its user", async () => {
     visiblePage()
     configureModules({ realtime: false, offline: true })
-    const storage = await deviceWithQueue()
+    const storage = await deviceWithQueue(7)
     // Nothing reaches the server; the queue stays as it is.
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
     sessionState.value = { ...signedOut, user: user(8) }
@@ -223,24 +183,178 @@ describe("tags with the notes off", () => {
 describe("checking unsent changes", () => {
   const reads = { pull: () => {}, check: () => Promise.resolve() }
 
-  /**
-   * A device holding one queued edit of `userId`'s note `n-1`. Each test has its own user: a send
-   * that never ends holds that user's queue lock for the rest of the file.
-   */
-  async function deviceWithQueue(userId: number) {
-    const storage = createMemoryStorage()
-    await storage.of(userId).queue.putEntry({
-      key: "key-n-1",
-      entityId: "n-1",
-      kind: "update",
-      payload: { groupId: "g-1", title: "Plan", body: "" },
-      baseVersion: 1,
-      attempted: false,
-      status: "pending",
-      queuedAt: "2026-10-01T08:00:00.000Z",
+  for (const offline of [true, false]) {
+    it(`never sends a discarded write after only queue deletion failed (offline=${offline})`, async () => {
+      visiblePage()
+      const storage = await deviceWithQueue(15)
+      const first = createDeviceMemory(() => true)
+      first.rememberUser(user(15))
+      const databases = {
+        list: storage.databases.list,
+        delete: (name: string) =>
+          name.endsWith(":outbox")
+            ? Promise.reject(new Error("blocked"))
+            : storage.databases.delete(name),
+      }
+      const sent: string[] = []
+      globalThis.fetch = ((url: string) => {
+        sent.push(url)
+        return Promise.resolve(Response.error())
+      }) as unknown as typeof fetch
+      try {
+        await first.wipeDevice(storage, databases)
+        expect(localStorage.getItem("offline:owed-deletion")).toBeNull()
+        expect(await storage.of(15).queue.readOutbox()).toHaveLength(1)
+        configureModules({ realtime: false, offline })
+        sessionState.value = { ...signedOut, user: user(15) }
+        rememberUser(user(15), storage, databases)
+        startModules(15, reads, { storage, databases })
+        await pause(0)
+        dispatchEvent(new Event("online"))
+        await pause(0)
+        expect(sent).toEqual([])
+        expect(currentLayer()).toBeNull()
+        expect(await watchUnsentChanges()).toBeNull()
+      } finally {
+        await stopOffline()
+      }
     })
-    return storage
   }
+
+  it("never resends a discard after session cleanup with local data off", async () => {
+    visiblePage()
+    configureModules({ realtime: false, offline: false })
+    const storage = await deviceWithQueue(20)
+    const sent: string[] = []
+    globalThis.fetch = (url) => {
+      sent.push(String(url))
+      return Promise.resolve(Response.error())
+    }
+    sessionState.value = { ...signedOut, user: user(20) }
+    rememberUser(user(20))
+    startModules(20, reads, {
+      storage,
+      databases: { ...storage.databases, list: () => Promise.resolve(undefined) },
+    })
+    sessionState.value = signedOut
+    stopChanges()
+    const databases = {
+      list: storage.databases.list,
+      delete: () => Promise.reject(new Error("blocked")),
+    }
+    await wipeDevice(storage, databases)
+    expect(localStorage.getItem("offline:owed-queues")).toContain("offline:user:20:outbox")
+
+    sessionState.value = { ...signedOut, user: user(20) }
+    rememberUser(user(20))
+    startModules(20, reads, { storage, databases })
+    await pause(0)
+    expect(sent).toEqual([])
+    expect(await storage.of(20).queue.readOutbox()).toHaveLength(1)
+    stopChanges()
+    startModules(20, reads, { storage, databases: storage.databases })
+    await pause(0)
+    expect(localStorage.getItem("offline:owed-queues")).toBeNull()
+    expect(await storage.of(20).queue.readOutbox()).toEqual([])
+    expect(sent).toEqual([])
+  })
+
+  it("retries only the unfinished queue after a restart cannot list databases", async () => {
+    visiblePage()
+    configureModules({ realtime: false, offline: true })
+    const storage = await deviceWithQueue(16)
+    const first = createDeviceMemory(() => true)
+    first.rememberUser(user(16))
+    await first.wipeDeviceKeepingQueue(storage, storage.databases)
+    const deleted: string[] = []
+    const name = "offline:user:16:tags-outbox"
+    const wipe = first.wipeDevice(storage, {
+      list: storage.databases.list,
+      delete: (db) =>
+        db === name ? Promise.reject(new Error("blocked")) : storage.databases.delete(db),
+    })
+    expect(localStorage.getItem("offline:owed-queues")).toContain(name)
+    await wipe
+    startModules(16, reads, {
+      storage,
+      databases: { ...storage.databases, list: () => Promise.resolve(undefined) },
+    })
+    await pause(0)
+    expect(currentLayer()).toBeNull()
+    stopChanges()
+    try {
+      startModules(16, reads, {
+        storage,
+        databases: {
+          list: storage.databases.list,
+          delete: (db) => (deleted.push(db), storage.databases.delete(db)),
+        },
+      })
+      await pause(0)
+      expect(deleted).toEqual([name])
+      expect(localStorage.getItem("offline:owed-queues")).toBeNull()
+      expect(currentLayer()?.userId).toBe(16)
+    } finally {
+      await stopOffline()
+    }
+  })
+
+  it("leaves the next owner free to work when the previous queue cannot be discarded", async () => {
+    visiblePage()
+    configureModules({ realtime: false, offline: true })
+    const storage = await deviceWithQueue(17)
+    const deleted: string[] = []
+    const databases = {
+      list: storage.databases.list,
+      delete: (db: string) => {
+        deleted.push(db)
+        return db.endsWith(":outbox")
+          ? Promise.reject(new Error("blocked"))
+          : storage.databases.delete(db)
+      },
+    }
+    rememberUser(user(17))
+    rememberUser(user(18), storage, databases)
+    try {
+      startModules(18, reads, { storage, databases })
+      await pause(0)
+      expect(currentLayer()?.userId).toBe(18)
+      expect(deleted.filter((db) => db.endsWith(":outbox"))).toEqual(["offline:user:17:outbox"])
+      expect(localStorage.getItem("offline:owed-queues")).toContain("offline:user:17:outbox")
+    } finally {
+      await stopOffline()
+    }
+  })
+
+  it("retries refused reads without deleting a successful queue twice", async () => {
+    visiblePage()
+    configureModules({ realtime: false, offline: true })
+    const storage = await deviceWithQueue(19)
+    rememberUser(user(19))
+    await wipeDevice({
+      ...storage,
+      openReads: (id) => ({
+        ...storage.openReads(id),
+        clear: () => Promise.reject(new Error("blocked")),
+      }),
+    }, storage.databases)
+    expect(localStorage.getItem("offline:owed-deletion")).toBe("[19]")
+    const deleted: string[] = []
+    try {
+      startModules(19, reads, {
+        storage,
+        databases: {
+          list: storage.databases.list,
+          delete: (db) => (deleted.push(db), storage.databases.delete(db)),
+        },
+      })
+      await pause(0)
+      expect(deleted.filter((db) => db.endsWith("outbox"))).toEqual([])
+      expect(localStorage.getItem("offline:owed-deletion")).toBeNull()
+    } finally {
+      await stopOffline()
+    }
+  })
 
   const guest = (id: number): SessionUser => ({ ...user(id), guestSince: new Date(0) })
 
@@ -460,6 +574,7 @@ describe("checking unsent changes", () => {
     }
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
     localStorage.setItem("offline:owed-deletion", "[10]")
+    localStorage.setItem("offline:kept-queue", "10")
     sessionState.value = { ...signedOut, user: user(10) }
     const realWarn = console.warn
     console.warn = () => {}
