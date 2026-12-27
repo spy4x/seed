@@ -439,6 +439,11 @@ services:
     restart: unless-stopped
     environment:
       DATA_SOURCE_NAME: 'postgresql://${DB_USER}:${DB_PASS}@db:5432/${DB_NAME}?sslmode=disable'
+      PG_EXPORTER_EXTEND_QUERY_PATH: /etc/postgres-queries.yml
+    volumes:
+      - ../../infra/configs/postgres-queries.yml:/etc/postgres-queries.yml:ro,Z
+    labels:
+      - 'settings./etc/postgres-queries.yml=${SETTINGS_POSTGRES_QUERIES_YML:-}'
     deploy:
       resources:
         limits:
