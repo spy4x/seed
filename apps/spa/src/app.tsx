@@ -401,6 +401,7 @@ export function App() {
 
   useEffect(() => {
     const userId = sessionState.value.user?.id
+    signInReviewStore.reset()
     if (userId === undefined || sessionState.value.isMfaRequired) {
       // Signed out, or the second factor is still owed: drop the socket, the cursors and the data.
       forgetModules()
@@ -411,7 +412,6 @@ export function App() {
       profileStore.reset()
       selectionStore.reset()
       emailStore.reset()
-      signInReviewStore.reset()
       billingStore.reset()
       refusalsBillingStore.reset()
       invitationsStore.reset()

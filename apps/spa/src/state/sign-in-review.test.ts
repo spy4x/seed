@@ -27,7 +27,7 @@ const refused = (status: number, message: string): ApiResult<unknown> => ({
 function harness() {
   const api: {
     calls: unknown[]
-    review: ApiResult<unknown> | null
+    review: ApiResult<unknown> | Promise<ApiResult<unknown>> | null
     reply: ApiResult<unknown> | null
   } = {
     calls: [],
@@ -45,6 +45,37 @@ function harness() {
 }
 
 describe(`sign-in review store`, () => {
+  it(`ignores a read that finishes after sign-out`, async () => {
+    const { store } = harness()
+    const read = store.show()
+    store.reset()
+    expect(store.loading.value).toBe(false)
+    await read
+    expect(store.review.value).toBeNull()
+  })
+
+  it(`keeps the latest list when an older read finishes last`, async () => {
+    const { api, store } = harness()
+    const older = Promise.withResolvers<ApiResult<unknown>>()
+    api.review = older.promise
+    const read = store.refresh()
+    api.review = ok({ review: REVIEW })
+    await store.show()
+    older.resolve(ok({ review: null }))
+    await read
+    expect(store.review.value).toEqual(REVIEW)
+    expect(store.open.value).toBe(true)
+  })
+
+  it(`ignores an answer that finishes after sign-out`, async () => {
+    const { api, store } = harness()
+    api.reply = ok({ signedOut: true })
+    const sent = store.answer(`remove`, `New-passw0rd`)
+    store.reset()
+    expect(store.pending.value).toBeNull()
+    expect(await sent).toBe(`ignored`)
+  })
+
   it(`reads the list again each time the dialog opens, and closes it once nothing is left`, async () => {
     const { api, store } = harness()
     await store.refresh()

@@ -18,7 +18,7 @@ export function SignInReviewLayer() {
 
   const onAnswer = async (answer: SignInReviewAnswer["answer"], password: string) => {
     const outcome = await store.answer(answer, password)
-    if (outcome === `failed`) return
+    if (outcome === `failed` || outcome === `ignored`) return
     if (outcome === `signed-out`) {
       // The page moves to sign-in first: signed out here, the app would keep this page as `next`.
       navigate(SCREEN_PATHS.signIn, { replace: true })

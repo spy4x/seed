@@ -63,6 +63,7 @@ const USER: SessionUser = {
 
 /** Whether the answer signs this device out too, as the API reports it. */
 let signsOut = false
+let switchUser = false
 
 function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input)
@@ -72,6 +73,10 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
     )
   }
   const method = input instanceof Request ? input.method : init?.method
+  if (method === `POST` && switchUser) {
+    signInReviewStore.reset()
+    sessionState.value = { ...sessionState.value, user: { ...USER, id: 2 } }
+  }
   return Promise.resolve(
     Response.json(method === `POST` ? { signedOut: signsOut } : { review: REVIEW }),
   )
@@ -96,6 +101,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   signsOut = false
+  switchUser = false
   emailStore.status.value = UNPROVEN
   signInReviewStore.review.value = REVIEW
 })
@@ -188,6 +194,16 @@ describe(`the sign-in review on the shell`, () => {
     ]])
     expect(sessionState.value.user).toEqual(USER)
     expect(page.history).toEqual([`/profile/account`])
+  })
+
+  it(`leaves the next session alone when the previous answer arrives`, async () => {
+    signsOut = true
+    switchUser = true
+    await openShell()
+    await removeAll()
+    expect(sessionState.value.user?.id).toBe(2)
+    expect(page.history).toEqual([`/profile/account`])
+    expect(toasts.list.value).toEqual([])
   })
 
   it(`goes to plain sign-in, signed out, when this device was signed out too`, async () => {

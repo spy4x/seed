@@ -6,7 +6,7 @@ import { apiFetch } from "./api.ts"
 import type { EmailFetch } from "./email.ts"
 
 /** What {@link createSignInReviewStore} did with an answer; "signed-out" means this device too. */
-export type SignInReviewOutcome = "kept" | "removed" | "signed-out" | "failed"
+export type SignInReviewOutcome = "kept" | "removed" | "signed-out" | "failed" | "ignored"
 
 /**
  * The other ways in a person has yet to review after a password reset, and the one answer about
@@ -21,12 +21,16 @@ export function createSignInReviewStore(request: EmailFetch = apiFetch) {
   const loadFailed = signal(false)
   const pending = signal<SignInReviewAnswer["answer"] | null>(null)
   const error = signal<Message | null>(null)
+  let generation = 0
+  let latestRead = 0
 
   /** Reads the list again. Keeps the last one when the API cannot answer. */
   async function refresh(): Promise<void> {
+    const read = ++latestRead
     loading.value = true
     const result = await request<SignInReviewResponse>(`/api/auth/methods/review`)
       .catch(() => null)
+    if (read !== latestRead) return
     batch(() => {
       loading.value = false
       loadFailed.value = !result?.ok
@@ -52,12 +56,14 @@ export function createSignInReviewStore(request: EmailFetch = apiFetch) {
     choice: SignInReviewAnswer["answer"],
     password: string,
   ): Promise<SignInReviewOutcome> {
+    const started = generation
     pending.value = choice
     error.value = null
     const result: ApiResult<{ signedOut: boolean }> | null = await request<{ signedOut: boolean }>(
       `/api/auth/methods/review`,
       { method: `POST`, body: JSON.stringify({ answer: choice, password }) },
     ).catch(() => null)
+    if (started !== generation) return `ignored`
     return batch(() => {
       pending.value = null
       if (!result?.ok) {
@@ -66,15 +72,18 @@ export function createSignInReviewStore(request: EmailFetch = apiFetch) {
           : `SignInReview.failed`
         return `failed`
       }
-      review.value = null
-      open.value = false
+      reset()
       if (result.data.signedOut) return `signed-out`
       return choice === `keep` ? `kept` : `removed`
     })
   }
 
   function reset(): void {
+    generation++
+    latestRead++
     batch(() => {
+      loading.value = false
+      pending.value = null
       review.value = null
       open.value = false
       loadFailed.value = false
