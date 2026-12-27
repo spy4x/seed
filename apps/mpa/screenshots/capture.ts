@@ -704,9 +704,10 @@ async function renderOgImages(browser: Browser, contexts: BrowserContext[]): Pro
         const target = `${OG}/${card.file}.png`
         await run("magick", [master, "-strip", "-define", "png:compression-level=9", target])
         if ((await Deno.stat(target)).size > 150 * 1024) {
-          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit.
+          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit. Picked in
+          // YCbCr, they leave no visible colour bands in the dark background.
           await run("magick", [
-            ...[master, "-strip", "-dither", "FloydSteinberg", "-colors", "256"],
+            ...[master, "-strip", "-quantize", "YCbCr", "-dither", "Riemersma", "-colors", "256"],
             ...["-define", "png:compression-level=9", `PNG8:${target}`],
           ])
         }
