@@ -220,6 +220,78 @@ Deno.test(`refuses to mark an unknown id as not found, writing nothing`, async (
   })
 })
 
+Deno.test(`testimonial approval and withdrawal reject missing feedback`, async () => {
+  await withSchema(async (sql) => {
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const repository = new PostgresFeedback(sql)
+    for (const approved of [true, false]) {
+      await expect(repository.setTestimonialApproval(uuidV7(), approved, actor))
+        .rejects.toMatchObject({ code: `FEEDBACK_NOT_FOUND` })
+    }
+    expect(await auditRows(sql)).toEqual([])
+  })
+})
+
+Deno.test(`testimonial approval requires consent even for a direct write`, async () => {
+  await withSchema(async (sql) => {
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const repository = new PostgresFeedback(sql)
+    const id = await add(sql, actor.userId, `Private`, 1)
+    await expect(repository.setTestimonialApproval(id, true, actor))
+      .rejects.toMatchObject({ code: `INVALID_REQUEST`, field: `mayQuote` })
+    expect(await repository.setTestimonialApproval(id, false, actor)).toEqual({ changed: false })
+    expect(await auditRows(sql)).toEqual([])
+    await expect(sql`UPDATE feedback SET testimonial_approved = true WHERE id = ${id}`)
+      .rejects.toThrow(`feedback_testimonial_consent_check`)
+  })
+})
+
+Deno.test(`testimonial changes preserve done status and audit once even on concurrent retries`, async () => {
+  await withSchema(async (sql) => {
+    const repository = new PostgresFeedback(sql)
+    const id = uuidV7()
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const userId = await person(sql, `Olga`, `olga@example.com`)
+    await repository.add(id, maya, fields(`Hi`, { mayQuote: true }))
+    await repository.mark(id, true, { userId, requestId: null })
+    const [before] = await sql`SELECT done_at, done_by, testimonial_approved FROM feedback`
+    expect(before.testimonialApproved).toBe(false)
+    for (const approved of [true, false]) {
+      const actor = { userId, requestId: approved ? `approve` : `withdraw` }
+      const change = () => repository.setTestimonialApproval(id, approved, actor)
+      const results = await Promise.all([change(), change()])
+      expect(results.map((result) => result.changed).sort()).toEqual([false, true])
+      expect(await change()).toEqual({ changed: false })
+      expect(await sql`SELECT done_at, done_by, testimonial_approved FROM feedback`)
+        .toEqual([{ ...before, testimonialApproved: approved }])
+    }
+    const target = { actorUserId: userId, entityType: `feedback`, entityId: id }
+    expect(
+      await sql`
+        SELECT event_kind, actor_user_id, request_id, entity_type, entity_id FROM audit_events
+        WHERE event_kind <> 'feedback.marked_done' ORDER BY id
+      `,
+    ).toEqual([
+      { ...target, eventKind: `feedback.testimonial_approved`, requestId: `approve` },
+      { ...target, eventKind: `feedback.testimonial_withdrawn`, requestId: `withdraw` },
+    ])
+  })
+})
+
+Deno.test(`testimonial approval rolls back when its audit fails`, async () => {
+  await withSchema(async (sql) => {
+    const repository = new PostgresFeedback(sql)
+    const id = uuidV7()
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    await repository.add(id, actor.userId, fields(`Hi`, { mayQuote: true }))
+    await sql`ALTER TABLE audit_events ADD CONSTRAINT refuse_audit CHECK (false)`
+    await expect(repository.setTestimonialApproval(id, true, actor)).rejects.toThrow(`refuse_audit`)
+    expect(await sql`SELECT testimonial_approved FROM feedback`).toEqual([{
+      testimonialApproved: false,
+    }])
+  })
+})
+
 /** Gives `userId` a picture in `state` and answers its id. */
 async function picture(sql: postgres.Sql, userId: number, state = 2): Promise<string> {
   const id = uuidV7()

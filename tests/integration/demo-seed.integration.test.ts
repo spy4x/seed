@@ -433,6 +433,8 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+    expect(await sql`SELECT may_quote AS consent FROM feedback WHERE testimonial_approved`)
+      .toEqual([{ consent: true }])
     // The quotable one is shown under its sender's own name.
     const names = await sql`
       SELECT f.quote_name AS "quoteName", u.first_name || ' ' || u.last_name AS name
