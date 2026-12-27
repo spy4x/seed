@@ -335,11 +335,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
     missing.value = false
     elsewhere.value = null
     const known = notes.value.find((note) => note.id === noteId)
-    if (known) {
-      editing.value = toEdit(known)
-      return
-    }
-    await reloadLatest(noteId)
+    if (known) editing.value = toEdit(known)
+    else await reloadLatest(noteId)
   }
 
   /** The person's other group that holds the note, or `null` when there is none or it cannot be told. */
@@ -352,7 +349,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     }
   }
 
-  /** Rereads the edited note and starts the edit again from it, dropping what was typed. */
+  /** Starts over from the latest note, keeping the current draft if the read fails temporarily. */
   async function reloadLatest(noteId = editing.value?.id): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup || !noteId) return
@@ -364,15 +361,19 @@ export function createNotesStore(dependencies: NotesDependencies) {
       editErrors.value = NO_ERRORS
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
     } catch (cause) {
-      // The person moved on while the read ran: the answer belongs to the earlier page.
       if (stale()) return
-      editing.value = null
       if (noteCode(cause) === "NOTE_NOT_FOUND") {
+        editing.value = null
         const other = await locateElsewhere(noteId)
         if (stale()) return
         elsewhere.value = other
         missing.value = true
-      } else listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+      } else if (editing.value?.id === noteId) {
+        editErrors.value = { title: null, form: describeMessage(cause, NOTE_MESSAGES.load) }
+      } else {
+        editing.value = null
+        listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+      }
     }
   }
 
