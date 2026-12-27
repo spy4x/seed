@@ -350,6 +350,13 @@ describe("GuestBanner", () => {
     expect(target === null).toBe(true)
   })
 
+  it("gives the sign-up link a full tap area on a phone", async () => {
+    await banner(new Date("2026-01-16T08:00:00Z"), signUpUrl)
+    const link = find("[data-e2e=guest-banner]").querySelector("a")!
+    const classes = ["max-sm:inline-block", "max-sm:py-3", "max-sm:-my-3"]
+    expect(classes.filter((name) => !link.classList.contains(name))).toEqual([])
+  })
+
   it("draws no link in the demo without the real product's address", async () => {
     expect((await banner(new Date("2026-01-16T08:00:00Z"), null)).links).toEqual([])
   })
