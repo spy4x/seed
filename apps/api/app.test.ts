@@ -310,7 +310,7 @@ describe("the API's app", () => {
         audit: unused,
         isPublicDemoAdmin: undefined,
         jobs: { list: unused, retry: unused },
-        users: { list: unused },
+        users: { list: unused, act: unused },
         system: unused,
         groups: unused,
         recentAudit: unused,
