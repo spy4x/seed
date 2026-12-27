@@ -36,6 +36,7 @@ const PRO: GroupBilling = {
   gift: null,
   referralCode: null,
   notesUsed: null,
+  membersUsed: null,
 }
 
 describe("checkoutDoneToast", () => {

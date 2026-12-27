@@ -200,6 +200,7 @@ describe("billing domain", () => {
         gift: null,
         referralCode: null,
         notesUsed: null,
+        membersUsed: null,
       })
   })
 

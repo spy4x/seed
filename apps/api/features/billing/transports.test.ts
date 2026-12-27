@@ -753,6 +753,7 @@ describe("billing over REST", () => {
       gift: null,
       referralCode: null,
       notesUsed: null,
+      membersUsed: null,
     })
     expect([checkout.status, await code(checkout)]).toEqual([404, "BILLING_DISABLED"])
   })
