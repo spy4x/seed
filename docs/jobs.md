@@ -117,12 +117,11 @@ attempt and the last one as `abandoned`, each with the row's `jobId`, `kind` and
 whose worker died is taken again after its lease of 60 seconds.
 
 A long newsletter send is split so it never outlives that lease. Each run of
-`subscribers.send-issue` mails until 40 seconds after it started, stops, and queues the next run at
-once; the next run mails only the people the send log does not list as reached. A run that stops at
-its deadline is not a failed attempt: it ends normally and the queued run carries on. A run that
-sent no mail by its deadline (a slow relay) is a failed attempt, so the worker backs off instead of
-retrying at once. A run that mailed everyone but failed for some people still fails, and its retry
-mails those people again.
+`subscribers.send-issue` mails for up to 40 seconds. At the deadline it queues the next run
+immediately if it recorded any new deliveries or permanent refusals. Otherwise the worker backs
+off. Later runs skip both delivered and permanently refused addresses for this issue and try new
+recipients before temporary refusals. After a full pass the worker retries any unresolved failures.
+Each run reports deliveries, permanent refusals and failures separately.
 
 The nightly cleanup removes finished rows after 7 days.
 
