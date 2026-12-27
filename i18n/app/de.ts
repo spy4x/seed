@@ -865,11 +865,12 @@ export default {
   "PlanOffer.heading": "{name}, einmal bezahlt",
   "PlanOffer.covers": {
     "one":
-      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglied. Einmal zahlen und behalten.",
+      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglied. Einmal zahlen, ohne Verlängerung.",
     "other":
-      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglieder. Einmal zahlen und behalten.",
+      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglieder. Einmal zahlen, ohne Verlängerung.",
   },
-  "PlanOffer.coversNoCap": "Alles aus dem Abo, für die ganze Gruppe. Einmal zahlen und behalten.",
+  "PlanOffer.coversNoCap":
+    "Alles aus dem Abo, für die ganze Gruppe. Einmal zahlen, ohne Verlängerung.",
   "PlanOffer.until": "{now} bis {date} (UTC), danach {price}.",
   "PlanOffer.onSaleUntil": "{now} bis {date} (UTC).",
   "PlanOffer.subscribed":
@@ -885,9 +886,9 @@ export default {
   "PlanOffer.done": "Zahlung bestätigt",
   "PlanOffer.doneText": "„{group}“ hat jetzt den Tarif {plan}.",
   "PlanOffer.buy": "{product} kaufen",
-  "OwnedPlan.text": "Einmal bezahlt und dauerhaft deins.",
+  "OwnedPlan.text": "Einmal bezahlt, ohne Verlängerung.",
   "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
-  "OwnedPlan.cancel": "{plan} gehört dir, durch eine Kündigung verlierst du nichts.",
+  "OwnedPlan.cancel": "Du hast {plan} bereits gekauft, durch eine Kündigung verlierst du nichts.",
   "PurchaseList.quantity": "Anzahl: {count}",
   "PurchaseList.limit": {
     "one": "Nur der neueste Kauf wird angezeigt.",
