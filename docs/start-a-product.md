@@ -11,6 +11,9 @@ You need:
 Seed's repository is also the home of seedsaas.com. A product that goes live with that content
 would carry someone else's offer and prices, and claims about competitors it never checked.
 
+Keep `.github/workflows/seed-sync.yml` and the browser workflow. Add the product's
+[`SEED_SYNC_TOKEN` secret](products.md#take-seeds-changes) for nightly updates.
+
 ## Find what is left
 
 Every file that can hold a comment marks such a place with `Seed's own site: see

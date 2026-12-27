@@ -11,6 +11,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
+| `seed:sync`                  | [Sync a product with Seed](products.md#take-seeds-changes), or just list conflicts with `--preview` |
 | `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
