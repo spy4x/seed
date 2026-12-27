@@ -35,8 +35,9 @@ class Product(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(temp.name)
         git("init", "-qb", "main")
-        git("config", "user.email", "test@example.com")
-        git("config", "user.name", "Test")
+        for role in ("AUTHOR", "COMMITTER"):
+            os.environ[f"GIT_{role}_NAME"] = "Test"
+            os.environ[f"GIT_{role}_EMAIL"] = "test@example.com"
 
     def histories(self, original, seed, product, skip=""):
         self.base = commit(original)
