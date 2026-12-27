@@ -111,8 +111,8 @@ Use a fine-grained personal access token for this product alone. Give it read an
 Contents, Workflows, Issues and Pull requests and read access to Actions. Use an account that
 can squash merge after the required checks pass. Renew the secret before the token expires.
 
-The built-in token cannot [write new workflow files](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)
-and its [pull request runs need approval](https://docs.github.com/en/actions/concepts/security/github_token).
+The built-in token cannot push new workflow files. Its pull request runs need approval.
+See [GitHub's token guide](https://docs.github.com/en/actions/concepts/security/github_token).
 Only enable this for a product that trusts Seed's main branch, including its workflows.
 
 At 19:27 UTC, `.github/workflows/seed-sync.yml` runs `deno task seed:sync` in the product.
