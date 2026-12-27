@@ -276,10 +276,10 @@ export function GuestBanner(
         {wipeAt && signUpUrl && (
           <>
             {" "}
-            {/* On a phone: 44 px tall to tap, without a taller banner. */}
+            {/* On a phone: 44 px tall to tap, while the focus ring hugs the text. */}
             <a
               href={signUpUrl}
-              class="rounded-sm max-sm:-my-3 max-sm:inline-block max-sm:py-3 font-medium text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+              class="rounded-sm max-sm:relative max-sm:inline-block max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-3 max-sm:after:content-[''] font-medium text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
             >
               {t.t(`GuestScreens.createRealAccount`)}
             </a>
