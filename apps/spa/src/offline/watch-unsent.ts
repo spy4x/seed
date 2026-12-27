@@ -14,7 +14,7 @@ import {
   watchUnsent as watchLayerUnsent,
 } from "./unsent.ts"
 
-/** Context of the signed-in session whose queued writes are watched before sign-out. */
+/** Context of the signed-in session whose queued writes are checked before leaving it. */
 export interface WatchUnsentContext {
   userId: number
   transport: OfflineTransport
@@ -52,6 +52,47 @@ export async function watchUnsentSession(context: WatchUnsentContext): Promise<U
   })
 }
 
+/**
+ * A guest move needs positive evidence of an empty queue. In particular, never start the
+ * detached sender here: it deletes refused writes and reports completion.
+ */
+export async function checkGuestWrites(
+  context: Omit<WatchUnsentContext, `transport`>,
+  action: `inspect` | `send`,
+): Promise<`empty` | `pending` | `conflict` | `blocked`> {
+  const { userId, deadlineMs, isCurrent, online, canSend } = context
+  try {
+    if (offlineLayer()?.userId !== userId) {
+      if (!await within(context.forgetting.then(() => true), deadlineMs, false)) return `blocked`
+    }
+    const layer = offlineLayer()
+    if (layer?.userId !== userId) {
+      const count = await within(countQueueOnce(context), deadlineMs, undefined)
+      if (!isCurrent() || offlineLayer() !== layer || count === undefined) return `blocked`
+      if (count === 0) return `empty`
+      return action === `inspect` ? `pending` : `blocked`
+    }
+    if (!await within(layer.loaded.then(() => true), deadlineMs, false)) return `blocked`
+    const current = () => isCurrent() && offlineLayer() === layer
+    // Startup tolerates read failures, and another tab may have written without notifying us.
+    const refresh = async () =>
+      current() && await within(layer.collections.reload().then(() => true), deadlineMs, false)
+    if (!await refresh() || !current()) return `blocked`
+    const { unsent, conflicts } = countUnsent(layer)
+    if (conflicts) return `conflict`
+    if (!unsent) return `empty`
+    if (action === `inspect`) return `pending`
+    if (!online.value || !canSend()) return `blocked`
+    await layer.runner.kick()
+    if (!await refresh() || !current() || !online.value || !canSend()) return `blocked`
+    const left = countUnsent(layer)
+    if (left.conflicts) return `conflict`
+    return left.unsent || layer.runner.getState().failures ? `blocked` : `empty`
+  } catch {
+    return `blocked`
+  }
+}
+
 /** What `work` resolves to, or `late` when `ms` pass first. Rejects as `work` does. */
 function within<T, L>(work: Promise<T>, ms: number, late: L): Promise<T | L> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -67,7 +108,7 @@ async function countDeviceQueue(context: WatchUnsentContext): Promise<number> {
   const { userId, storage, databases, deadlineMs } = context
   try {
     const count = await within(countQueueOnce({ userId, storage, databases }), deadlineMs, null)
-    if (count !== null) return count
+    if (count !== null) return count ?? 0
     console.warn(`The offline queue could not be read in time.`)
   } catch (error) {
     console.warn(`The offline queue could not be read.`, error)

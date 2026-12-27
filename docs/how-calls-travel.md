@@ -38,8 +38,16 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    `notifyGroupChange` (`apps/api/services/realtime.ts`) sends a `change.hint` with the sequence to
    every member's open socket.
 9. **Pull.** The other tab's socket module (`apps/spa/src/realtime/index.ts`) takes the hint and
-   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again. A lost hint
-   costs nothing: the next reconnect or check reads the same way.
+   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again. If the API
+   loses its Postgres connection, a group change can stay invisible until the next hint, page
+   reconnect or refresh. The page's socket can stay open through the database outage.
+
+## How the inbox catches up
+
+An inbox change sends a hint to the user's open tabs. Each tab reads the unread count again.
+Postgres does not replay changes missed while the API was disconnected. When the inbox listener
+subscribes again, the API sends each connected user their own hint in batches over up to three
+seconds. The first subscription sends no hints.
 
 ## How a profile or push call travels
 

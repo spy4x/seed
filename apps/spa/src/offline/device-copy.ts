@@ -176,11 +176,12 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
  * Pulls the group's changes into the device's copy. A refusal (the person left the group, or it is
  * gone) deletes the group's copy, so its notes and tags never come back offline, and rejects. An
  * unreachable server, or a proxy answering for it such as a 502 during a deploy, leaves the copy as
- * it is for the caller to read. The notes and the tags reads call it.
+ * it is for the caller to read. A sync must still reject so the same hint can retry.
  */
 export async function pullOrKeep(
   layer: { copy: Pick<DeviceCopy, "pull" | "drop"> },
   groupId: string,
+  allowCached: boolean,
 ): Promise<void> {
   try {
     await layer.copy.pull(groupId)
@@ -190,6 +191,6 @@ export async function pullOrKeep(
         console.warn(`The saved copy of group ${groupId} could not be deleted.`, failure)
       )
     }
-    if (!isUnreachable(error) && !isProxyAnswer(error)) throw error
+    if (!allowCached || (!isUnreachable(error) && !isProxyAnswer(error))) throw error
   }
 }

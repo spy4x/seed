@@ -141,11 +141,11 @@ export function offlineNotes(
 
   return {
     ...online,
-    async fetchPage(groupId, _cursor, deleted): Promise<NotePage> {
+    async fetchPage(groupId, _cursor, deleted, allowCached = true): Promise<NotePage> {
       const layer = current()
       // The deleted notes are read from the server only: the device keeps no copy of them.
       if (!layer || deleted) return await online.fetchPage(groupId, _cursor, deleted)
-      await pullOrKeep(layer, groupId)
+      await pullOrKeep(layer, groupId, allowCached)
       return { notes: await ops.list(layer, groupId), nextCursor: null }
     },
     async get(groupId, id) {

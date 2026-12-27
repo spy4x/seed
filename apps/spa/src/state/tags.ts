@@ -31,7 +31,7 @@ export interface TagItem {
 /** What the tags store needs from the outside. Injected so tests need no network. */
 export interface TagsDependencies {
   /** Reads a group's tags, over REST: the same read at start-up and after a push. */
-  fetchList(groupId: string): Promise<TagItem[]>
+  fetchList(groupId: string, allowCached?: boolean): Promise<TagItem[]>
   create(input: { groupId: string; id: string; name: string; color: TagColor }): Promise<
     { tag: TagItem }
   >
@@ -124,11 +124,11 @@ export function createTagsStore(dependencies: TagsDependencies) {
   let inFlight: Promise<void> | null = null
   let queued: Promise<void> | null = null
 
-  function start(): Promise<void> {
+  function start(allowCached = false): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    const read = dependencies.fetchList(forGroup).then((all) => {
+    const read = dependencies.fetchList(forGroup, allowCached).then((all) => {
       // The person may have opened another group while this read ran.
       if (groupId.value === forGroup) tags.value = all
     }).finally(() => {
@@ -172,7 +172,8 @@ export function createTagsStore(dependencies: TagsDependencies) {
     void showLocal(nextGroupId)
     listError.value = null
     try {
-      await refresh()
+      // Opening a group may show cached data. A sync refresh must reach the server.
+      await start(true)
     } catch (cause) {
       // A failed read of a group closed meanwhile is not the open group's failure.
       if (groupId.value === nextGroupId) listError.value = describeMessage(cause, TAG_MESSAGES.load)
