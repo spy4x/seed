@@ -893,13 +893,14 @@ export default {
   "PlanOffer.heading": "{name}, con un solo pago",
   "PlanOffer.covers": {
     "one":
-      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembro. Paga una vez y es tuyo.",
+      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembro. Paga una vez, sin renovaciones.",
     "many":
-      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembros. Paga una vez y es tuyo.",
+      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembros. Paga una vez, sin renovaciones.",
     "other":
-      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembros. Paga una vez y es tuyo.",
+      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembros. Paga una vez, sin renovaciones.",
   },
-  "PlanOffer.coversNoCap": "Todo lo de la suscripción, para todo el grupo. Paga una vez y es tuyo.",
+  "PlanOffer.coversNoCap":
+    "Todo lo de la suscripción, para todo el grupo. Paga una vez, sin renovaciones.",
   "PlanOffer.until": "{now} hasta el {date} (UTC); después, {price}.",
   "PlanOffer.onSaleUntil": "{now} hasta el {date} (UTC).",
   "PlanOffer.subscribed":
@@ -915,7 +916,7 @@ export default {
   "PlanOffer.done": "Pago confirmado",
   "PlanOffer.doneText": "“{group}” ya tiene el plan {plan}.",
   "PlanOffer.buy": "Comprar {product}",
-  "OwnedPlan.text": "Pagado una sola vez, y para siempre tuyo.",
+  "OwnedPlan.text": "Pagado una sola vez, sin renovaciones.",
   "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
   "OwnedPlan.cancel": "{plan} es tuyo, así que no pierdes nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",

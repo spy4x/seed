@@ -816,12 +816,12 @@ export default {
   "PlanOffer.heading": "{name}, paid once",
   "PlanOffer.covers": {
     "one":
-      "Everything in the subscription, for the whole group, up to {count} member. Pay once and keep it.",
+      "Everything in the subscription, for the whole group, up to {count} member. Pay once, with no renewal.",
     "other":
-      "Everything in the subscription, for the whole group, up to {count} members. Pay once and keep it.",
+      "Everything in the subscription, for the whole group, up to {count} members. Pay once, with no renewal.",
   },
   "PlanOffer.coversNoCap":
-    "Everything in the subscription, for the whole group. Pay once and keep it.",
+    "Everything in the subscription, for the whole group. Pay once, with no renewal.",
   "PlanOffer.until": "{now} until {date} (UTC), then {price}.",
   "PlanOffer.onSaleUntil": "{now} until {date} (UTC).",
   "PlanOffer.subscribed":
@@ -837,7 +837,7 @@ export default {
   "PlanOffer.done": "Payment confirmed",
   "PlanOffer.doneText": "“{group}” now has the {plan} plan.",
   "PlanOffer.buy": "Buy {product}",
-  "OwnedPlan.text": "Paid once, and yours to keep.",
+  "OwnedPlan.text": "Paid once, with no renewal.",
   "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
   "OwnedPlan.cancel": "You own {plan}, so cancelling loses nothing.",
   "PurchaseList.quantity": "Quantity: {count}",

@@ -93,7 +93,7 @@ describe("a plan sold for one payment on the billing tab", () => {
     const offer = find("plan-offer")!.textContent
     expect(find("plan-offer")!.querySelector("h3")!.textContent).toBe("\u2068Pro\u2069, paid once")
     expect(offer).toContain(
-      "Everything in the subscription, for the whole group, up to 50 members. Pay once and keep it.",
+      "Everything in the subscription, for the whole group, up to 50 members. Pay once, with no renewal.",
     )
     expect(offer).toContain("€99 until 10 January 2027 (UTC), then €149.")
     expect(find("plan-offer-subscription")).toBeNull()
@@ -248,7 +248,7 @@ describe("a plan sold for one payment on the billing tab", () => {
     await panel({ billing: { ...OWNED, products: [] } })
 
     expect(find("billing-plan")!.dataset.state).toBe("owned")
-    expect(find("billing-owned")!.textContent).toBe("Paid once, and yours to keep.")
+    expect(find("billing-owned")!.textContent).toBe("Paid once, with no renewal.")
     expect(find("billing-checkout")).toBeNull()
     expect(find("plan-offer")).toBeNull()
   })

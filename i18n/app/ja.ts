@@ -771,13 +771,13 @@ export default {
   "PurchaseList.credits": "クレジットパック",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "{date}に返金済み",
-  "PlanOffer.heading": "{name}（買い切り）",
+  "PlanOffer.heading": "{name}（1回払い）",
   "PlanOffer.covers": {
     "other":
-      "サブスクリプションのすべての内容を、グループ全体で使えます（メンバー{count}人まで）。一度のお支払いで、ずっと使えます。",
+      "サブスクリプションのすべての内容を、グループ全体で使えます（メンバー{count}人まで）。お支払いは一度だけで、更新はありません。",
   },
   "PlanOffer.coversNoCap":
-    "サブスクリプションのすべての内容を、グループ全体で使えます。一度のお支払いで、ずっと使えます。",
+    "サブスクリプションのすべての内容を、グループ全体で使えます。お支払いは一度だけで、更新はありません。",
   "PlanOffer.until": "{date}（UTC）まで{now}。以降は{price}です。",
   "PlanOffer.onSaleUntil": "{date}（UTC）まで{now}。",
   "PlanOffer.subscribed":
@@ -793,7 +793,7 @@ export default {
   "PlanOffer.done": "お支払いを確認しました",
   "PlanOffer.doneText": "「{group}」は{plan}プランになりました。",
   "PlanOffer.buy": "{product}を購入",
-  "OwnedPlan.text": "1回のお支払いで購入済みです。ずっと使えます。",
+  "OwnedPlan.text": "1回のお支払いで購入済みです。更新はありません。",
   "OwnedPlan.ending": "サブスクリプションは{date}に終了し、以降の請求はありません。",
   "OwnedPlan.cancel": "{plan}は購入済みのため、解約しても失うものはありません。",
   "PurchaseList.quantity": "数量：{count}",
