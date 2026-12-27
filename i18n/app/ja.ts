@@ -1213,6 +1213,10 @@ export default {
   "NoteEditorView.duplicateFailed": "メモを複製できませんでした",
   "NoteEditorView.savedTitle": "メモを保存しました",
   "NoteEditorView.saved": "「{title}」を保存しました。",
+  "NoteEditor.lostAccess":
+    "このグループにはアクセスできなくなりました。ページを離れる前に下書きをコピーしてください。",
+  "NoteEditorView.groupChanged":
+    "別の場所でグループが変更されました。切り替えるには、この下書きを保存するか破棄してください。",
   "NoteEditorView.unsaved": "保存していない変更があります。今移動すると、変更は失われます。",
   "NoteMessages.titleRequired": "タイトルを入力してください。",
   "NoteMessages.conflict": "このメモは、開いた後に他の人によって変更されました。",

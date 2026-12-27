@@ -1527,6 +1527,9 @@ export default {
   "NoteEditorView.duplicateFailed": "تعذّر تكرار الملاحظة",
   "NoteEditorView.savedTitle": "تم حفظ الملاحظة",
   "NoteEditorView.saved": "حُفظت «{title}».",
+  "NoteEditor.lostAccess": "لم يعد بإمكانك الوصول إلى هذه المجموعة. انسخ مسودتك قبل المغادرة.",
+  "NoteEditorView.groupChanged":
+    "تغيّرت مجموعتك في مكان آخر. احفظ هذه المسودة أو تجاهلها للانتقال إلى المجموعة الأخرى.",
   "NoteEditorView.unsaved": "لديك تغييرات غير محفوظة. إن غادرت الآن فستفقدها.",
   "NoteMessages.titleRequired": "أدخل عنوانًا.",
   "NoteMessages.conflict": "عدّل أحدهم هذه الملاحظة منذ أن فتحتها.",

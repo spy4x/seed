@@ -1374,6 +1374,9 @@ export default {
   "NoteEditorView.duplicateFailed": "No se pudo duplicar la nota",
   "NoteEditorView.savedTitle": "Nota guardada",
   "NoteEditorView.saved": "Se guardó «{title}».",
+  "NoteEditor.lostAccess": "Ya no tienes acceso a este grupo. Copia tu borrador antes de salir.",
+  "NoteEditorView.groupChanged":
+    "Cambiaste de grupo en otro lugar. Guarda o descarta este borrador para cambiar de grupo aquí.",
   "NoteEditorView.unsaved": "Tienes cambios sin guardar. Si sales ahora, los perderás.",
   "NoteMessages.titleRequired": "Escribe un título.",
   "NoteMessages.conflict": "Alguien cambió esta nota desde que la abriste.",

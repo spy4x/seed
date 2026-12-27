@@ -46,7 +46,7 @@ Below its history, a group's page lists its newest 20
 day. Refund one in Stripe: the list does not show a refund made there. For a group without a
 subscription, its page in Groups lists them.
 
-Below the purchases, a group's page lists its [referrals](billing.md#referrals): the group whose link
+Below purchases, the page lists [referrals](billing.md#referrals): the group whose link
 brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
 it signed up, its status and its credits. A referral is pending until the group whose link it was is
 credited, then rewarded; it is refused when the friend's payment was refunded, disputed or made with
