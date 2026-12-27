@@ -712,10 +712,10 @@ website does not serve is left out of every public read, so cutting a language f
 language's pages only while that language has one, and the sitemap lists each language's index
 and each post once, at its own address.
 
-The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
-its own in `apps/mpa/lighthouse/posts/`, in the same format. The two English posts link to each other
-under “Read next”. One also links to its German translation and loads an interactive cost calculator,
-so the run measures island hydration. It needs no
+The Lighthouse run (`deno task lighthouse`) measures `/blog` and two English posts from
+`apps/mpa/lighthouse/posts/`. They link to each other under "Read next". One also links to its
+German translation and loads an interactive cost calculator, so the run measures the time it
+takes to make the calculator interactive. The run needs no
 database: `apps/mpa/lighthouse/blog-api.ts` answers the public routes with that folder's posts only,
 so deleting Seed's posts changes nothing there. The fixtures never appear on the website.
 
