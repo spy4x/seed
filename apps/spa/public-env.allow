@@ -16,6 +16,9 @@ SPA_OFFLINE_WINDOW offlineWindow
 SPA_FILES files
 # The public demo (docs/demo.md): `true` shows the demo line on the sign-in and sign-up pages.
 SPA_DEMO demo
+# The real product's sign-up page, linked from the demo's guest banner: compose sets it from the
+# API's `DEMO_SIGN_UP_URL`. Unset: no link.
+SPA_DEMO_SIGN_UP_URL demoSignUpUrl
 # Guest accounts (docs/guests.md): `false` hides "Try it now"; unset or anything else shows it.
 SPA_GUEST guest
 # Who may sign up (docs/deploy.md, "Who may sign up"): compose sets it from the API's `SIGN_UP`;
