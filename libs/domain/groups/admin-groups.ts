@@ -50,7 +50,10 @@ export interface AdminGroupRow {
   noteCount: number
   /** The plan the subscription names while it is trialing, active or past due; else `free`. */
   planId: string
-  /** The plan was bought with one payment. */
+  /**
+   * The group bought a plan with one payment. {@link planId} is that plan, or a higher one a gift
+   * or a subscription gives.
+   */
   planOwned: boolean
   createdAt: string
   /** The newest entry in the group's activity log, or `null` when it has none. */

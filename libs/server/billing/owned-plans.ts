@@ -12,9 +12,9 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   BILLING_EVENTS,
   BillingStatus,
+  ownedCovers,
   ownedPlanId,
   type Plan,
-  planRank,
   PLANS,
   type Product,
   PRODUCTS,
@@ -109,19 +109,6 @@ export async function queueOwnedPlanCancel(
     )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `
-}
-
-/**
- * Whether the group's owned plan makes the subscription's plan unneeded: the group owns that plan
- * or a later one of the catalog.
- */
-export function ownedCovers(
-  owned: string | null,
-  subscriptionPlanId: string | null,
-  plans: readonly Plan[],
-): boolean {
-  const rank = planRank(subscriptionPlanId, plans)
-  return rank >= 0 && planRank(owned, plans) >= rank
 }
 
 /**

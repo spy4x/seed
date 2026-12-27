@@ -5,6 +5,7 @@ import {
   entitlementsOf,
   groupPlanId,
   isSeatBilled,
+  ownedCovers,
   ownedPlanId,
   type Plan,
   type Product,
@@ -104,10 +105,10 @@ export function createSeatPriced(
     if (!enabled) return false
     const role = await roleOf(groupId, userId)
     if (role === null || !canManageInvitations(role)) return false
-    // A group that owns its plan pays nothing more per member.
-    if (ownedPlanId(await billing.purchasedProductsOf(groupId), plans, products) !== null) {
-      return false
-    }
-    return isSeatBilled(await billing.get(groupId), plans)
+    const subscription = await billing.get(groupId)
+    // A subscription to a plan the group bought costs nothing more per member.
+    const owned = ownedPlanId(await billing.purchasedProductsOf(groupId), plans, products)
+    if (ownedCovers(owned, subscription?.planId ?? null, plans)) return false
+    return isSeatBilled(subscription, plans)
   }
 }

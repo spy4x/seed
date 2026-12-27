@@ -22,6 +22,7 @@ import {
   isGroupPlan,
   isOnSale,
   longestTrialDays,
+  ownedCovers,
   ownedPlanId,
   type Plan,
   planRank,
@@ -142,7 +143,7 @@ export function createBillingGetHandler(
         notesUsed,
         products: provider && canManageBilling(role)
           ? productOffers(products, now(), {
-            ownedPlan: view.owned ? view.planId : null,
+            ownedPlan: ownedPlanId(bought, plans, catalog),
             giftPlan: view.gift?.planId ?? null,
             subscribedPlan: view.subscribed ? subscription!.planId : null,
             plans,
@@ -180,7 +181,10 @@ export function createBillingCheckoutHandler(
       dependencies.billing.giftOf(data.groupId),
       ownedBy(dependencies, data.groupId),
     ])
-    if (owned !== null) throw new BillingError("PLAN_OWNED", "The group owns its plan")
+    // A plan above the bought one is still for sale by subscription.
+    if (ownedCovers(owned, data.planId, dependencies.plans)) {
+      throw new BillingError("PLAN_OWNED", "The group owns its plan")
+    }
     // A gifted group would pay for a plan it has free. As in `effectivePlanId`, a gift of a plan
     // no longer in the catalog, or of a plan a person pays for, gives nothing, so it does not block
     // checkout.
@@ -311,15 +315,21 @@ export function createBillingPurchaseHandler(
     const result = await provider.createPurchaseCheckout({
       productId: data.productId,
       quantity: data.quantity,
-      // The app waits for a purchase newer than `after`, so one that lands first is recognised too.
+      // The app waits for a purchase newer than `after`, so one that lands first is recognised too,
+      // and `for=plan` has it wait on the plan card.
       successUrl: appUrl(
         dependencies,
-        `/groups/${data.groupId}/billing?purchase=done${newest ? `&after=${newest.id}` : ``}`,
+        `/groups/${data.groupId}/billing?purchase=done` +
+          (product.grantsPlan === undefined ? `` : `&for=plan`) +
+          (newest ? `&after=${newest.id}` : ``),
       ),
       cancelUrl: appUrl(dependencies, `/groups/${data.groupId}/billing`),
       reference: data.groupId,
       ...(customerId ? { customerId } : {}),
-      ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
+      // A code for the whole price would give a plan away for good, with no payment to refund.
+      ...(dependencies.promotionCodes && product.grantsPlan === undefined
+        ? { allowPromotionCodes: true }
+        : {}),
       ...(dependencies.tax ? { automaticTax: true } : {}),
       // Scoped as checkout's is: one person's key never replays another group's or person's.
       ...(data.idempotencyKey

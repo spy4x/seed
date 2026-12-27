@@ -7,6 +7,8 @@ import {
   productOffers,
   unknownProductIds,
 } from "./plan-purchases.ts"
+import { GroupRole } from "@domain/groups"
+import { toGroupBilling } from "./group-billing.ts"
 import type { Product } from "./products.ts"
 import { effectivePlanId, groupPlanId } from "./subscription.ts"
 import { BillingStatus, type StoredGift, type StoredSubscription } from "./subscription.ts"
@@ -80,9 +82,37 @@ describe("the plan a purchase owns", () => {
     expect(ownedPlanId(["premium-once", "pro-once"], TIERS, PRODUCTS)).toBe("premium")
   })
 
-  it("outranks a gift and a subscription of another plan", () => {
+  it("outranks a lower gift and a lower subscription", () => {
     const given = gift({ planId: PRO_PLAN_ID })
     expect(effectivePlanId(subscription, NOW, 7, TIERS, given, "premium")).toBe("premium")
+    expect(effectivePlanId(subscription, NOW, 7, TIERS, null, "premium")).toBe("premium")
+  })
+
+  it("gives way to a higher subscription or gift, which the view then reads as not owned", () => {
+    const higher = { ...subscription, planId: "premium" }
+    expect(effectivePlanId(higher, NOW, 7, TIERS, null, PRO_PLAN_ID)).toBe("premium")
+    expect(effectivePlanId(higher, NOW, 7, TIERS, gift(), PRO_PLAN_ID)).toBe("premium")
+    expect(effectivePlanId(null, NOW, 7, TIERS, gift({ planId: "premium" }), PRO_PLAN_ID))
+      .toBe("premium")
+
+    const view = (stored: StoredSubscription) =>
+      toGroupBilling(
+        stored,
+        GroupRole.OWNER,
+        true,
+        true,
+        NOW,
+        7,
+        2,
+        false,
+        TIERS,
+        null,
+        PRO_PLAN_ID,
+      )
+    expect([view(higher).planId, view(higher).owned, view(higher).seatPrice?.seats])
+      .toEqual(["premium", false, 2])
+    // On a tie the purchase is the reason, and nothing is priced per member.
+    expect([view(subscription).owned, view(subscription).seatPrice]).toEqual([true, null])
   })
 
   it("stays when a gift of the group has ended and there is no subscription", () => {

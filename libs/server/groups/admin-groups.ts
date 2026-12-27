@@ -24,6 +24,7 @@ import {
   BillingStatus,
   FREE_PLAN_ID,
   isGroupPlan,
+  type Plan,
   planRank,
   PLANS,
   type Product,
@@ -130,9 +131,9 @@ function lastActivityAt(sql: postgres.Sql) {
 }
 
 /** The products that grant a plan of the catalog, the highest plan first. */
-function grantingProducts(products: readonly Product[]): Product[] {
-  return products.filter((product) => planRank(product.grantsPlan ?? null) >= 0)
-    .sort((a, b) => planRank(b.grantsPlan!) - planRank(a.grantsPlan!))
+function grantingProducts(products: readonly Product[], plans: readonly Plan[]): Product[] {
+  return products.filter((product) => planRank(product.grantsPlan ?? null, plans) >= 0)
+    .sort((a, b) => planRank(b.grantsPlan!, plans) - planRank(a.grantsPlan!, plans))
 }
 
 /** Whether the group `g` has a purchase of one of `productIds` that was not refunded in full. */
@@ -148,8 +149,14 @@ function boughtOf(sql: postgres.Sql, productIds: string[]) {
  * The columns of {@link AdminGroupRow} over `groups g` joined to its owner `o`. A past-due
  * subscription keeps its plan for `graceDays`.
  */
-function groupColumns(sql: postgres.Sql, graceDays: number, products: readonly Product[]) {
-  const granting = grantingProducts(products)
+function groupColumns(
+  sql: postgres.Sql,
+  graceDays: number,
+  products: readonly Product[],
+  plans: readonly Plan[],
+) {
+  const ids = plans.filter(isGroupPlan).map((plan) => plan.id)
+  const granting = grantingProducts(products, plans)
   const owned = granting.length === 0
     ? sql`NULL::text`
     : sql`CASE ${
@@ -164,34 +171,45 @@ function groupColumns(sql: postgres.Sql, graceDays: number, products: readonly P
     (
       SELECT COUNT(*)::int FROM notes n WHERE n.group_id = g.id AND n.deleted_at IS NULL
     ) AS note_count,
+    -- As in effectivePlanId: with a bought plan the highest of the three wins, the purchase on a
+    -- tie; without one an active gift comes before the subscription.
     COALESCE(
-      -- As in effectivePlanId: a plan bought once wins.
-      ${owned},
-      -- As in effectivePlanId: an active gift of a group plan still in the catalog wins.
       (
-        SELECT b.plan_id FROM billing_gifts b
-        WHERE b.group_id = g.id AND b.ended_at IS NULL
-          AND (b.ends_at IS NULL OR b.ends_at > now())
-          AND b.plan_id IN ${sql(PLANS.filter(isGroupPlan).map((plan) => plan.id))}
-      ),
-      -- As in effectivePlanId: a subscription to a group plan in the catalog, trialing or active,
-      -- or past due within its grace (none when it never was active), and only until its access
-      -- end (the trial's end, or the period's end when cancelled at it).
-      (
-        SELECT s.plan_id FROM subscriptions s
-        WHERE s.group_id = g.id
-          AND s.plan_id IN ${sql(PLANS.filter(isGroupPlan).map((plan) => plan.id))}
-          AND (
-            s.status IN ${sql([BillingStatus.Trialing, BillingStatus.Active])}
-            OR (s.status = ${BillingStatus.PastDue} AND now() < CASE
-              WHEN s.ever_active THEN s.past_due_since + ${graceDays} * interval '24 hours'
-              ELSE s.past_due_since
-            END)
-          )
-          AND now() < COALESCE(LEAST(
-            CASE WHEN s.status = ${BillingStatus.Trialing} THEN s.trial_end END,
-            CASE WHEN s.cancel_at_period_end THEN s.current_period_end END
-          ), 'infinity')
+        SELECT c.plan_id FROM (VALUES
+          (1, ${owned}),
+          -- An active gift of a group plan still in the catalog.
+          (2, (
+            SELECT b.plan_id FROM billing_gifts b
+            WHERE b.group_id = g.id AND b.ended_at IS NULL
+              AND (b.ends_at IS NULL OR b.ends_at > now())
+              AND b.plan_id IN ${sql(ids)}
+          )),
+          -- A subscription to a group plan in the catalog, trialing or active, or past due within
+          -- its grace (none when it never was active), and only until its access end (the trial's
+          -- end, or the period's end when cancelled at it).
+          (3, (
+            SELECT s.plan_id FROM subscriptions s
+            WHERE s.group_id = g.id
+              AND s.plan_id IN ${sql(ids)}
+              AND (
+                s.status IN ${sql([BillingStatus.Trialing, BillingStatus.Active])}
+                OR (s.status = ${BillingStatus.PastDue} AND now() < CASE
+                  WHEN s.ever_active THEN s.past_due_since + ${graceDays} * interval '24 hours'
+                  ELSE s.past_due_since
+                END)
+              )
+              AND now() < COALESCE(LEAST(
+                CASE WHEN s.status = ${BillingStatus.Trialing} THEN s.trial_end END,
+                CASE WHEN s.cancel_at_period_end THEN s.current_period_end END
+              ), 'infinity')
+          ))
+        ) AS c (source, plan_id)
+        WHERE c.plan_id IS NOT NULL
+        ORDER BY
+          CASE WHEN ${owned} IS NULL THEN c.source END,
+          array_position(${ids}::text[], c.plan_id) DESC,
+          c.source
+        LIMIT 1
       ),
       ${FREE_PLAN_ID}
     ) AS plan_id,
@@ -262,6 +280,7 @@ export async function listAdminGroups(
   pageSize: number,
   graceDays: number,
   products: readonly Product[] = PRODUCTS,
+  plans: readonly Plan[] = PLANS,
 ): Promise<{ groups: AdminGroupRow[]; total: number }> {
   const words = filter.query.split(/\s+/).filter(Boolean)
   let where = sql`TRUE`
@@ -306,7 +325,7 @@ export async function listAdminGroups(
       LIMIT ${pageSize} OFFSET ${(filter.page - 1) * pageSize}
     )
     SELECT * FROM (
-      SELECT ${groupColumns(sql, graceDays, products)}
+      SELECT ${groupColumns(sql, graceDays, products, plans)}
       FROM page p JOIN groups g ON g.id = p.id JOIN users o ON o.id = g.owner_user_id
     ) r
     ORDER BY ${orderBy(sql, filter.sort)}
@@ -411,9 +430,10 @@ export async function readAdminGroup(
   graceDays: number,
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
   products: readonly Product[] = PRODUCTS,
+  plans: readonly Plan[] = PLANS,
 ): Promise<AdminGroupDetail | null> {
   const [group] = await sql<GroupRowRaw[]>`
-    SELECT ${groupColumns(sql, graceDays, products)}
+    SELECT ${groupColumns(sql, graceDays, products, plans)}
     FROM groups g JOIN users o ON o.id = g.owner_user_id
     WHERE g.id = ${groupId}
   `

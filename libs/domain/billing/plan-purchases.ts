@@ -37,6 +37,19 @@ export function ownedPlanId(
   return owned
 }
 
+/**
+ * Whether the bought plan `owned` makes a subscription to `planId` unneeded: it is that plan or a
+ * later one of the catalog.
+ */
+export function ownedCovers(
+  owned: string | null,
+  planId: string | null,
+  plans: readonly Plan[] = PLANS,
+): boolean {
+  const rank = planRank(planId, plans)
+  return rank >= 0 && planRank(owned, plans) >= rank
+}
+
 /** The bought ids the catalog no longer names: they grant nothing, and the caller logs them. */
 export function unknownProductIds(
   boughtProductIds: readonly string[],

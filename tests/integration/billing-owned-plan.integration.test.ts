@@ -333,6 +333,33 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
     })
   })
 
+  await t.step("shows the operator area a higher plan paid for over the bought one", async () => {
+    const tiers = [...PLANS, { ...PLANS.find((plan) => plan.id === PRO_PLAN_ID)!, id: "team" }]
+    await withGroup(async ({ sql, groupId }) => {
+      const billing = new PostgresBillingRepository(sql, tiers, CATALOG)
+      const seen = async () => {
+        const detail = await readAdminGroup(sql, groupId, 7, undefined, CATALOG, tiers)
+        const { groups } = await listAdminGroups(
+          sql,
+          { ...ADMIN_GROUP_NO_FILTER, query: groupId },
+          25,
+          7,
+          CATALOG,
+          tiers,
+        )
+        expect(groups[0]).toEqual(detail!.group)
+        return { planId: detail!.group.planId, planOwned: detail!.group.planOwned }
+      }
+      await billing.applyEvent(bought(groupId))
+      await billing.applyEvent(
+        subscribed(groupId, { planId: "team", currentPeriodEnd: new Date("2099-01-01T00:00:00Z") }),
+      )
+
+      expect(await seen()).toEqual({ planId: "team", planOwned: true })
+      expect(await groupPlanId(billing, groupId, NOW, 7, tiers, CATALOG)).toBe("team")
+    })
+  })
+
   await t.step("refuses an operator's gift to a group that owns its plan", async () => {
     await withGroup(async ({ sql, billing, groupId }) => {
       await billing.applyEvent(bought(groupId))

@@ -121,11 +121,13 @@ export function giftIsActive(gift: StoredGift | null, now: Date): gift is Stored
 }
 
 /**
- * The plan a group is on at `now`. A plan it bought for one payment (`owned`, from
- * {@link ownedPlanId}) comes first. Then an active gift ({@link giftIsActive}) whose plan is still a
- * group plan of the catalog ({@link isGroupPlan}). Otherwise it is the subscription's plan, when that too is a group plan of the catalog, while it is trialing or
- * active, or past due for less than `graceDays`, and only until {@link accessEndsAt}; else the free
- * plan.
+ * The plan a group is on at `now`: the highest of the plan it bought for one payment (`owned`, from
+ * {@link ownedPlanId}) and the plan a gift or its subscription gives, the later plan of the catalog
+ * being the higher one and the purchase winning a tie. Without a purchase an active gift
+ * ({@link giftIsActive}) of a group plan of the catalog ({@link isGroupPlan}) comes before the
+ * subscription. A subscription gives its plan, when that is a group plan of the catalog, while it is
+ * trialing or active, or past due for less than `graceDays`, and only until {@link accessEndsAt}.
+ * With none of the three the group is on the free plan.
  * Nothing is deleted when the grace or the gift ends; the group only gets the free plan's
  * entitlements, and a payment that makes it active brings the plan back. `plans` is the catalog,
  * {@link PLANS} unless a test passes its own.
@@ -138,16 +140,32 @@ export function effectivePlanId(
   gift: StoredGift | null = null,
   owned: string | null = null,
 ): string {
-  if (owned !== null && planRank(owned, plans) >= 0) return owned
-  if (giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))) return gift.planId
-  if (subscription === null || subscription.planId === null) return FREE_PLAN_ID
+  const given = giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
+    ? gift.planId
+    : null
+  const subscribed = subscribedPlanId(subscription, now, graceDays, plans)
+  if (planRank(owned, plans) < 0) return given ?? subscribed ?? FREE_PLAN_ID
+  return [given, subscribed].reduce<string>(
+    (best, planId) => planRank(planId, plans) > planRank(best, plans) ? planId! : best,
+    owned!,
+  )
+}
+
+/** The plan the subscription alone gives at `now`, or `null` for none. */
+function subscribedPlanId(
+  subscription: StoredSubscription | null,
+  now: Date,
+  graceDays: number,
+  plans: readonly Plan[],
+): string | null {
+  if (subscription === null || subscription.planId === null) return null
   const graceEnd = graceEndsAt(subscription, graceDays)
   const paid = PAID_STATUSES.has(subscription.status) ||
     (graceEnd !== null && now.getTime() < graceEnd.getTime())
-  if (!paid) return FREE_PLAN_ID
+  if (!paid) return null
   const accessEnd = accessEndsAt(subscription)
-  if (accessEnd !== null && now.getTime() >= accessEnd.getTime()) return FREE_PLAN_ID
-  return isGroupPlan(findPlan(subscription.planId, plans)) ? subscription.planId : FREE_PLAN_ID
+  if (accessEnd !== null && now.getTime() >= accessEnd.getTime()) return null
+  return isGroupPlan(findPlan(subscription.planId, plans)) ? subscription.planId : null
 }
 
 /**

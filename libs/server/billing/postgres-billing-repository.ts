@@ -13,6 +13,7 @@ import {
   type BillingRepository,
   findPlan,
   type GroupPurchase,
+  ownedCovers,
   ownedPlanId,
   parseGroupReference,
   type Plan,
@@ -31,12 +32,7 @@ import {
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
-import {
-  ownedCovers,
-  purchasedProductsOf,
-  queueOwnedPlanCancel,
-  recordPurchaseRefund,
-} from "./owned-plans.ts"
+import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
 import { readPurchasesOf } from "./purchases.ts"
 import { applyPersonalEvent, lockPersonNamed, lockPersonPaying } from "./personal-billing.ts"
 import { queueSeatSync } from "./seat-sync.ts"

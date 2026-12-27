@@ -73,12 +73,13 @@ const TIERS: readonly Plan[] = [
 ]
 
 function stack(
-  { bought = [], gift = null, current = null, now = NOW, plans }: {
+  { bought = [], gift = null, current = null, now = NOW, plans, promotionCodes = false }: {
     bought?: string[]
     gift?: StoredGift | null
     current?: StoredSubscription | null
     now?: Date
     plans?: readonly Plan[]
+    promotionCodes?: boolean
   } = {},
 ) {
   const purchases: PurchaseCheckoutRequest[] = []
@@ -115,7 +116,7 @@ function stack(
     log: (message: string) => logged.push(message),
     graceDays: 7,
     trialRequiresCard: true,
-    promotionCodes: false,
+    promotionCodes,
     tax: false,
     referrals: false,
     countNotes: () => Promise.resolve(0),
@@ -145,12 +146,12 @@ function stack(
           new BillingPurchaseCommand({ groupId, productId, quantity, actor }),
         ),
       ),
-    subscribe: () =>
+    subscribe: (planId = "pro") =>
       refusal(
         createBillingCheckoutHandler(dependencies)(
           new BillingCheckoutCommand({
             groupId,
-            planId: "pro",
+            planId,
             period: BillingPeriod.Monthly,
             actor,
           }),
@@ -169,6 +170,14 @@ describe("a plan sold for one payment", () => {
     expect(await buy("plan_launch", 2)).toBe("SINGLE_PURCHASE")
     expect(await buy("plan_launch")).toBeNull()
     expect(purchases.map(({ quantity }) => quantity)).toEqual([1])
+  })
+
+  it("marks the return address of a plan's checkout, so the app waits for the plan", async () => {
+    const { buy, purchases } = stack()
+
+    await buy("plan_launch")
+
+    expect(purchases[0].successUrl).toContain("?purchase=done&for=plan")
   })
 
   it("charges a price only inside its window, by the server's clock", async () => {
@@ -230,6 +239,30 @@ describe("a plan sold for one payment", () => {
 
     expect((await stale.read()).planId).toBe("free")
     expect(stale.logged.join()).toContain("no longer names")
+  })
+
+  it("sells a subscription to a higher plan than the one owned, and bills its members", async () => {
+    const owner = stack({ bought: ["plan_launch"], plans: TIERS })
+    expect(await owner.subscribe("business")).toBeNull()
+
+    const perMember = TIERS.map((plan) => plan.id === "free" ? plan : { ...plan, perSeat: true })
+    const paying = stack({ bought: ["plan_launch"], current: subscription("business") })
+    const priced = createSeatPriced(
+      paying.billing,
+      () => Promise.resolve(GroupRole.OWNER),
+      true,
+      perMember,
+      CATALOG,
+    )
+    expect(await priced(groupId, OWNER)).toBe(true)
+  })
+
+  it("takes no promotion code on a checkout that sells a plan", async () => {
+    const shop = stack({ promotionCodes: true })
+    await shop.buy("plan_launch")
+    await shop.buy("credits")
+
+    expect(shop.purchases.map((request) => request.allowPromotionCodes)).toEqual([undefined, true])
   })
 
   it("asks an owner for no price per member when inviting", async () => {

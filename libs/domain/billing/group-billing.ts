@@ -13,7 +13,7 @@ import {
   priceOf,
 } from "./plans.ts"
 import type { ProductOffer } from "./products.ts"
-import { planRank } from "./plan-purchases.ts"
+import { ownedCovers, planRank } from "./plan-purchases.ts"
 import { type GroupPurchase, readProducts, readPurchases } from "./purchases.ts"
 import {
   type BillingNotice,
@@ -77,8 +77,8 @@ export interface GroupBilling {
   /** Only for billing managers with referrals enabled. */
   referralCode: string | null
   /**
-   * The group owns its plan: bought for one payment, with no end and no renewal. Every member reads
-   * it, like the plan.
+   * The group is on {@link planId} because it bought it for one payment, with no end and no renewal.
+   * `false` while a higher gift or subscription gives its plan. Every member reads it, like the plan.
    */
   owned: boolean
   /** What may be bought now (`productOffers`); empty for anyone who may not manage the billing. */
@@ -106,7 +106,8 @@ export interface GroupGift {
  * offers a checkout instead and gives no notice about it. `plans` is the catalog, {@link PLANS}
  * unless a test passes its own. `gift` is the group's gift ({@link StoredGift}): while it is active,
  * `planId` is its plan. `ownedPlan` is the plan the group bought for one payment
- * ({@link ownedPlanId}): it outranks both, and nothing about a renewal is said.
+ * ({@link ownedPlanId}): a higher gift or subscription outranks it ({@link effectivePlanId}), and
+ * nothing is said about the bill of a subscription to a plan it covers.
  */
 export function toGroupBilling(
   subscription: StoredSubscription | null,
@@ -123,8 +124,15 @@ export function toGroupBilling(
 ): GroupBilling {
   const canManage = enabled && canManageBilling(role)
   const live = enabled && hasLiveSubscription(subscription) ? subscription : null
-  const owned = enabled && planRank(ownedPlan, plans) >= 0
-  const seatPlan = enabled && !owned && isSeatBilled(subscription, plans)
+  const planId = enabled
+    ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
+    : FREE_PLAN_ID
+  const ownedRank = enabled ? planRank(ownedPlan, plans) : -1
+  // The purchase is why the group is on its plan: nothing higher outranks it.
+  const owned = ownedRank >= 0 && planId === ownedPlan
+  // The subscription's plan is one the group has bought, so nothing about its bill is said.
+  const covered = enabled && ownedCovers(ownedPlan, subscription?.planId ?? null, plans)
+  const seatPlan = enabled && !covered && isSeatBilled(subscription, plans)
     ? findPlan(subscription!.planId!, plans)
     : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
@@ -135,21 +143,19 @@ export function toGroupBilling(
       : null
   return {
     enabled,
-    planId: enabled
-      ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
-      : FREE_PLAN_ID,
+    planId,
     status: enabled ? subscription?.status ?? null : null,
     currentPeriodEnd: enabled ? subscription?.currentPeriodEnd ?? null : null,
     cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
     trialEnd: enabled ? subscription?.trialEnd ?? null : null,
     period: live?.period ?? null,
-    notice: canManage && !handedOver && !owned
+    notice: canManage && !handedOver && !covered
       ? billingNoticeOf(subscription, now, graceDays)
       : null,
     canManage,
     subscribed: enabled && hasLiveSubscription(subscription) && !handedOver,
     hasCustomer: enabled && hasCustomer,
-    ...(canManage && handedOver && !owned && {
+    ...(canManage && handedOver && ownedRank < 0 && {
       handoverTrialDays: hasCustomer
         ? 0
         : handoverTrialDays(subscription, now, graceDays, plans) ?? 0,
