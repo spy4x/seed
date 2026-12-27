@@ -333,13 +333,15 @@ Benchmark.stepFirstNotes	7b12659117d6e19d
 Benchmark.stepMemory	f8ebe3824dcbfb37
 Benchmark.stepOf	e190a1209f1867e1
 Benchmark.stepSave	12c71c3b125b6e4b
-Benchmark.stepScroll	c9e45914451ed948
+Benchmark.stepScroll	3c7cbdf05f4bcfc1
 Benchmark.stepSearch	1ed8b66dcd8137d6
 Benchmark.stepStartOffline	52376c5eb20aff4f
+Benchmark.stepSteadyScroll	237b8f63eb7cd85f
 Benchmark.stepStorage	0fff50cccea8692b
 Benchmark.stop	cae7d57bc067a514
 Benchmark.stoppedAt	bba00dff2e9c5029
 Benchmark.storageOf	e9b064e6ea079579
+Benchmark.stressTest	b4f6efcc2f4802fe
 Benchmark.subtitle	e225b762e76d49a6
 Benchmark.title	1fa330e271ba9b77
 Benchmark.unavailableDetail	dfc75b8f9f53b31b
