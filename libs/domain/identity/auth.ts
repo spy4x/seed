@@ -218,14 +218,14 @@ export type SignInMethodProof = typeof signInMethodProofSchema.infer
 export const ACCOUNT_DELETION_GRACE_DAYS = 7
 
 /**
- * The body of "turn two-factor off": the account's password, or a current authenticator code. A
- * session alone is not enough, since one left open on a shared machine could remove the second
- * factor. An account with no password sends the code.
+ * Turning two-factor off takes a password or a current authenticator code. An account without
+ * a password can also send an empty object after a recent passkey sign-in.
  */
 export const authTotpDisconnectSchema = type({
+  "+": "reject",
   "password?": authPasswordSchema.get("password"),
   "otp?": authOTPSchema.get("otp"),
-})
+}).narrow((body) => !Array.isArray(body))
 export type AuthTotpDisconnect = typeof authTotpDisconnectSchema.infer
 
 /**
