@@ -583,13 +583,15 @@ describe(`one customer in the admin app`, () => {
   })
 
   for (
-    const [quantity, price, total, monthly] of [
-      [1, 9000, `€90.00`, `€7.50`],
-      [4, 9001, `€360.04`, `4 × €7.50 = €30.00`],
+    const [status, quantity, price, total, monthly] of [
+      [BillingStatus.Active, 1, 9000, `€90.00`, `€7.50`],
+      [BillingStatus.PastDue, 4, 9001, `€360.04`, `4 × €7.50 = €30.00`],
     ] as const
   ) {
     it(`leads with the yearly charge of ${total} and mutes the monthly equivalent`, async () => {
-      const yearly = detail({ customer: customer({ period: BillingPeriod.Yearly, quantity }) })
+      const yearly = detail({
+        customer: customer({ period: BillingPeriod.Yearly, quantity, status }),
+      })
       const plans = YEARLY_PLANS.map((plan) =>
         plan.id === PRO_PLAN_ID ? { ...plan, yearlyAmount: price } : plan
       )
