@@ -25,7 +25,7 @@ contact links, a few settings flags and the newsletter's sign-ups.
 
 Every page of the MPA has a search in its header: Ctrl/⌘+K or `/` opens it, and it finds pages and
 the sections of Features, Pricing, Compare and the admin panel page. Without JavaScript or if the
-palette fails to load, search opens in the page's language, for example at `/de/search?q=` in German.
+palette fails to load, search opens in the page's language, such as `/de/search?q=` in German.
 A product changes what it finds in
 `apps/mpa/search.ts`: its list of pages with sections, and the extra words people search by.
 
