@@ -5,6 +5,9 @@
 
 ARG DENO_VERSION=2.9.7
 FROM docker.io/denoland/deno:alpine-${DENO_VERSION}
+RUN timeout 300 apk upgrade --no-cache \
+  || { sleep 10; timeout 300 apk upgrade --no-cache; } \
+  || { sleep 30; timeout 300 apk upgrade --no-cache; }
 
 WORKDIR /app
 
@@ -19,6 +22,7 @@ RUN timeout 300 apk add --no-cache git curl bash libstdc++ libgcc vips-tools vip
 # Copy dependency manifests for better layer caching. Every workspace member of deno.jsonc needs a
 # line here, or older Deno versions fail `deno install` (tests/dockerfile-base.test.ts checks it).
 COPY deno.jsonc deno.lock package.json ./
+COPY vendor ./vendor
 COPY apps/admin/deno.json ./apps/admin/deno.json
 COPY apps/api/deno.json ./apps/api/deno.json
 COPY apps/mpa/deno.json ./apps/mpa/deno.json

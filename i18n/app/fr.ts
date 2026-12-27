@@ -828,7 +828,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "La carte que Stripe débite pour ce forfait.",
   "GroupBillingPanel.changeCard": "Changer de carte",
   "GroupBillingPanel.invoices": "Factures",
-  "GroupBillingPanel.invoicesText": "Toutes vos factures et reçus, à consulter ou télécharger.",
+  "GroupBillingPanel.invoicesText": "Factures et reçus du forfait, à consulter ou télécharger.",
   "GroupBillingPanel.viewInvoices": "Voir les factures",
   "GroupBillingPanel.cancelTitle": "Résilier {plan}",
   "GroupBillingPanel.cancelFree":
@@ -906,6 +906,56 @@ export default {
   "ReferralLink.label": "Votre lien de parrainage",
   "ReferralLink.copy": "Copier le lien",
   "ReferralLink.copied": "Lien copié",
+  "GroupPurchases.title": "Achats ponctuels",
+  "GroupPurchases.description": "Chaque achat est un paiement unique, sans autre débit ensuite.",
+  "GroupPurchases.bought": "Les achats de <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "Les achats de <group>{group}</group>. Seul le propriétaire du groupe peut acheter.",
+  "GroupPurchases.buy": "Acheter",
+  "GroupPurchases.buyLabel": "Acheter {product} (ouvre Stripe)",
+  "GroupPurchases.total": "Stripe affiche le total avant le paiement.",
+  "GroupPurchases.history": "Historique des achats",
+  "GroupPurchases.confirming":
+    "Si vous avez payé, votre achat apparaîtra ici dès que Stripe aura confirmé le paiement. Cela peut prendre quelques jours. Consultez votre historique d’achats avant de payer à nouveau.",
+  "GroupPurchases.checkHistory": "Consultez les derniers achats de « {group} ».",
+  "PurchaseList.credits": "Pack de crédits",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Remboursé le {date}",
+  "PlanOffer.heading": "{name}, payé une fois",
+  "PlanOffer.covers": {
+    "one":
+      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membre. Payez une fois et gardez-le.",
+    "many":
+      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membres. Payez une fois et gardez-le.",
+    "other":
+      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membres. Payez une fois et gardez-le.",
+  },
+  "PlanOffer.coversNoCap":
+    "Tout ce que contient l’abonnement, pour tout le groupe. Payez une fois et gardez-le.",
+  "PlanOffer.until": "{now} jusqu’au {date} (UTC), puis {price}.",
+  "PlanOffer.onSaleUntil": "{now} jusqu’au {date} (UTC).",
+  "PlanOffer.subscribed":
+    "Si vous faites cet achat, votre abonnement prend fin à la fin de la période en cours et ne sera plus débité.",
+  "PlanOffer.subscribedUntil":
+    "Si vous faites cet achat, votre abonnement prend fin le {date} et ne sera plus débité.",
+  "PlanOffer.alreadyCancelled":
+    "Votre abonnement est déjà résilié et prend fin le {date}. Il ne sera plus débité.",
+  "PlanOffer.pastDue":
+    "Si vous faites cet achat, votre abonnement prend fin le {date} et n’est pas renouvelé. D’ici là, Stripe peut encore tenter d’encaisser le paiement qui a échoué.",
+  "PlanOffer.confirming":
+    "Si vous avez payé, cette page se mettra à jour toute seule dès que Stripe aura confirmé le paiement. Cela peut prendre quelques jours, ne payez donc pas une seconde fois.",
+  "PlanOffer.done": "Paiement confirmé",
+  "PlanOffer.doneText": "« {group} » a désormais le forfait {plan}.",
+  "PlanOffer.buy": "Acheter {product}",
+  "OwnedPlan.text": "Payé une seule fois, et à vous pour de bon.",
+  "OwnedPlan.ending": "Votre abonnement prend fin le {date} et ne sera plus débité.",
+  "OwnedPlan.cancel": "{plan} vous appartient, vous ne perdez donc rien en résiliant.",
+  "PurchaseList.quantity": "Quantité\u00a0: {count}",
+  "PurchaseList.limit": {
+    "one": "Seul {count} achat est affiché, le plus récent.",
+    "many": "Les {count} d’achats les plus récents sont affichés.",
+    "other": "Les {count} achats les plus récents sont affichés.",
+  },
   "HomeView.opening": "Ouverture de l’app…",
   "GroupBillingView.trialStarted": {
     "one": "Votre essai {plan} de {count} jour a commencé",
@@ -1128,9 +1178,9 @@ export default {
     "Un jeton ouvre ce compte depuis l’extérieur du navigateur. Ajoutez d’abord une méthode de connexion.",
   "GuestProfile.uploadTitle": "L’importation nécessite une méthode de connexion",
   "GuestProfile.uploadText": "Ajoutez-en d’abord une à votre compte, puis importez le fichier.",
-  "GuestProfile.billingTitle": "Les forfaits payants nécessitent une méthode de connexion",
+  "GuestProfile.billingTitle": "Pour payer, il faut une méthode de connexion",
   "GuestProfile.billingText":
-    "Les forfaits sont facturés à un compte auquel vous pouvez toujours vous reconnecter. Ajoutez d’abord une méthode de connexion.",
+    "Les paiements sont liés à un compte auquel vous pouvez toujours vous reconnecter. Ajoutez d’abord une méthode de connexion.",
   "GuestProfile.telegramTitle": "Telegram nécessite une méthode de connexion",
   "GuestProfile.telegramText":
     "Une conversation associée agit en votre nom depuis l’extérieur du navigateur. Ajoutez d’abord une méthode de connexion.",

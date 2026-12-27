@@ -171,6 +171,10 @@ export default {
   "Reason.LINK_NOT_FOUND": "Diesen Link gibt es nicht mehr.",
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
+  "Reason.PLAN_OWNED": "Dieser Gruppe gehört ihr Tarif schon, es gibt nichts mehr zu bezahlen.",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "Dieser Preis gilt gerade nicht. Lade die Seite neu, um den aktuellen zu sehen.",
+  "Reason.SINGLE_PURCHASE": "Ein Tarif wird nur einmal gekauft, immer nur einer.",
   "Reason.VIEW_ONLY": "Du siehst dieses Konto wie sein Inhaber und kannst es daher nicht ändern.",
   "Reason.HAS_SHARES":
     "Über diesen Kanal wurde schon geteilt, daher kannst du ihn nur archivieren.",
@@ -263,7 +267,8 @@ export default {
   "Reason.AI_FAILED":
     "Das Modell hat den Beitrag nicht geschrieben. Versuch es später noch einmal.",
   "Reason.UNKNOWN_PLAN": "Diesen Tarif gibt es nicht.",
-  "Reason.UNKNOWN_PRODUCT": "Dieses Produkt gibt es nicht.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Dieses Produkt wird nicht mehr verkauft. Lade die Seite neu, um zu sehen, was du kaufen kannst.",
   "Reason.UPLOADS_PENDING": "Warte, bis die laufenden Uploads fertig sind.",
   "Reason.UPLOAD_BUDGET":
     "Du hast das stündliche Upload-Limit erreicht. Versuche es später noch einmal.",

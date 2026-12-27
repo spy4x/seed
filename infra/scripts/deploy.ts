@@ -16,8 +16,8 @@
  * rsync as a destination, the second runs unquoted in the remote shell (so `~/bin/deno` works).
  * `PATH_ON_SERVER` is quoted.
  *
- * One deploy of an app (the same server and directory) runs at a time from this machine and user
- * (deploy-lock.ts): a second one waits up to 30 minutes, then makes the checks below.
+ * Deploys to one server directory wait on local and server locks (deploy-lock.ts). The checks
+ * below run again after waiting, before the first copy.
  *
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
@@ -61,7 +61,7 @@
 import { error, log, success } from "./+lib.ts"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
-import { deployLockPath, type DeployTarget, withDeployLock } from "./deploy-lock.ts"
+import { deployLockPath, type DeployTarget, withDeployLock, withServerLock } from "./deploy-lock.ts"
 import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, readEnvFile } from "./env-file.ts"
 import { DATA_DIR, dataDir, OLDER_MAJORS } from "./postgres-data.ts"
@@ -620,8 +620,8 @@ export async function runSteps(
   return 0
 }
 
-/** The lock file of the app the named env file deploys to. */
-async function lockPathFor(argv: readonly string[]): Promise<string> {
+/** The local lock file and server directory the named env file deploys to. */
+async function lockPathFor(argv: readonly string[]) {
   const { envFilePath } = parseDeployArgs(argv)
   let target: DeployTarget
   try {
@@ -633,17 +633,36 @@ async function lockPathFor(argv: readonly string[]): Promise<string> {
   if (!home) {
     throw new Error(`HOME is not set, so the deploy has no place for its lock file. Set HOME.`)
   }
-  return deployLockPath(home, target)
+  return { local: deployLockPath(home, target), target, envFilePath }
 }
 
 async function main(): Promise<void> {
   let code: number
   try {
-    // Prepared under the lock: while this deploy waits, the checkout can move or become dirty.
-    code = await withDeployLock(
-      await lockPathFor(Deno.args),
-      async () => await runSteps(await prepareDeploy(Deno.args)),
-    )
+    const { local, target, envFilePath } = await lockPathFor(Deno.args)
+    const read = async (file: string) => {
+      const values = await readEnvFile(file)
+      if (file === envFilePath) {
+        const current = readDeployTarget(values)
+        if (current.path !== target.path || current.server !== target.server) {
+          throw new Error("The deploy target changed while waiting. Run the deploy again.")
+        }
+      }
+      return values
+    }
+    code = await withDeployLock(local, async () => {
+      // Refuse invalid input before SSH, and recheck after waiting on the server.
+      await prepareDeploy(Deno.args, read)
+      return await withServerLock(target, async (guard) => {
+        const steps = await prepareDeploy(Deno.args, read)
+        return await runSteps(steps, (step) => {
+          const args = step.command === "ssh"
+            ? [target.server, `${guard()} && sh -c ${shellQuote(step.args[1])}`]
+            : [`--rsync-path=${guard()} && rsync`, ...step.args]
+          return run({ ...step, args })
+        })
+      })
+    })
   } catch (err) {
     error(err instanceof Error ? err.message : String(err))
     Deno.exit(1)

@@ -21,7 +21,7 @@ import { stepsJob } from "@spy4x/server/outbox"
 import { describeCron, parseCron } from "@spy4x/time/cron"
 import type { BillingProvider } from "@spy4x/billing"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { BillingNoticeKind, type Plan } from "@domain/billing"
+import { BillingNoticeKind, type Plan, type Product } from "@domain/billing"
 import {
   BLOG_CROSSPOST_JOB,
   BLOG_INDEXNOW_JOB,
@@ -42,6 +42,7 @@ import {
   DUPLICATE_SUBSCRIPTION_JOB,
   duplicateSubscriptionJob,
 } from "../billing/duplicate-subscriptions.ts"
+import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "../billing/owned-plans.ts"
 import { blogPublishJob } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
@@ -172,6 +173,8 @@ export interface JobDeps {
   fetch: typeof fetch
   /** The plan catalog the billing jobs read, `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
+  /** The products that say what a group bought, `PRODUCTS` unless a test passes its own. */
+  products?: readonly Product[]
   /**
    * The notes example's switch (`readNotesSetup`), left out on. Off, a data export holds no notes,
    * the imports offer no notes kind, and a new account gets no welcome note.
@@ -299,8 +302,8 @@ export const JOBS: readonly JobDefinition[] = [
     kind: SEAT_SYNC_JOB,
     label: `Seat count sync`,
     about: { group: true },
-    handler: ({ sql, provider, plans }) =>
-      provider ? seatSyncJob({ sql, provider, plans }) : async () => {},
+    handler: ({ sql, provider, plans, products }) =>
+      provider ? seatSyncJob({ sql, provider, plans, products }) : async () => {},
   }),
   defineJob({
     kind: HANDOVER_CANCEL_JOB,
@@ -317,6 +320,17 @@ export const JOBS: readonly JobDefinition[] = [
       `Cancel and refund it in Stripe first.`,
     handler: ({ sql, provider, mail }) =>
       provider ? duplicateSubscriptionJob({ sql, provider, log: mail.log }) : async () => {},
+  }),
+  defineJob({
+    kind: OWNED_PLAN_CANCEL_JOB,
+    label: `Owned plan subscription cancel`,
+    about: { group: true },
+    cannotCancel: `Cancelling it would leave the owner paying for a plan they bought. ` +
+      `Cancel their subscription at its period's end in Stripe first.`,
+    handler: ({ sql, provider, mail, plans, products }) =>
+      provider
+        ? ownedPlanCancelJob({ sql, provider, plans, products, log: mail.log })
+        : async () => {},
   }),
   defineJob({
     kind: PASSWORD_RESET_MAIL_JOB,
@@ -466,8 +480,15 @@ export const JOBS: readonly JobDefinition[] = [
         label: BILLING_NOTICE_LABELS[notice],
         sendsMail: true,
         about: { group: true },
-        handler: ({ sql, mail, graceDays, trialRequiresCard, plans }) =>
-          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard, plans }),
+        handler: ({ sql, mail, graceDays, trialRequiresCard, plans, products }) =>
+          billingNoticeMailJob(notice, {
+            sql,
+            ...mail,
+            graceDays,
+            trialRequiresCard,
+            plans,
+            products,
+          }),
       })
     ),
   // Marks each gift it warns or closes in the same transaction: a rerun does nothing twice.
@@ -490,7 +511,8 @@ export const JOBS: readonly JobDefinition[] = [
     label: `Gift ending email`,
     sendsMail: true,
     about: { group: true },
-    handler: ({ sql, mail, plans }) => giftEndingMailJob({ sql, ...mail, plans }),
+    handler: ({ sql, mail, plans, products }) =>
+      giftEndingMailJob({ sql, ...mail, plans, products }),
   }),
   defineJob({
     kind: FEEDBACK_REPLY_MAIL_JOB,

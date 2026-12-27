@@ -18,6 +18,7 @@ import { REFERRAL_REWARDS_JOB } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
 import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
+import { OWNED_PLAN_CANCEL_JOB } from "../billing/owned-plans.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -81,6 +82,7 @@ const QUEUED_KINDS = [
   GIFT_ENDINGS_JOB,
   GIFT_ENDING_MAIL_JOB,
   REFERRAL_REWARDS_JOB,
+  OWNED_PLAN_CANCEL_JOB,
   FEEDBACK_REPLY_MAIL_JOB,
   SUBSCRIBER_CONFIRM_MAIL_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,

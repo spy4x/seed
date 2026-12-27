@@ -732,7 +732,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "The card Stripe charges for this plan.",
   "GroupBillingPanel.changeCard": "Change card",
   "GroupBillingPanel.invoices": "Invoices",
-  "GroupBillingPanel.invoicesText": "Every invoice and receipt, to read or download.",
+  "GroupBillingPanel.invoicesText": "Invoices and receipts for the plan, to read or download.",
   "GroupBillingPanel.viewInvoices": "View invoices",
   "GroupBillingPanel.cancelTitle": "Cancel {plan}",
   "GroupBillingPanel.cancelFree": "You won't be charged if you cancel before {date}.",
@@ -798,6 +798,53 @@ export default {
   "ReferralLink.label": "Your referral link",
   "ReferralLink.copy": "Copy link",
   "ReferralLink.copied": "Link copied",
+  "GroupPurchases.title": "One-time purchases",
+  "GroupPurchases.description": "Each is a single payment, with nothing charged again.",
+  "GroupPurchases.bought": "What <group>{group}</group> has bought.",
+  "GroupPurchases.boughtMember":
+    "What <group>{group}</group> has bought. Only the group's owner can buy.",
+  "GroupPurchases.buy": "Buy",
+  "GroupPurchases.buyLabel": "Buy {product} (opens Stripe)",
+  "GroupPurchases.total": "Stripe shows the total before you pay.",
+  "GroupPurchases.history": "Purchase history",
+  "GroupPurchases.confirming":
+    "If you paid, your purchase will appear here once Stripe confirms it. This can take a few days. Check your purchase history before paying again.",
+  "GroupPurchases.checkHistory": "Check the latest purchases for “{group}”.",
+  "PurchaseList.credits": "Credit pack",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Refunded {date}",
+  "PlanOffer.heading": "{name}, paid once",
+  "PlanOffer.covers": {
+    "one":
+      "Everything in the subscription, for the whole group, up to {count} member. Pay once and keep it.",
+    "other":
+      "Everything in the subscription, for the whole group, up to {count} members. Pay once and keep it.",
+  },
+  "PlanOffer.coversNoCap":
+    "Everything in the subscription, for the whole group. Pay once and keep it.",
+  "PlanOffer.until": "{now} until {date} (UTC), then {price}.",
+  "PlanOffer.onSaleUntil": "{now} until {date} (UTC).",
+  "PlanOffer.subscribed":
+    "If you buy this, your subscription ends at the end of the current period and is not charged again.",
+  "PlanOffer.subscribedUntil":
+    "If you buy this, your subscription ends on {date} and is not charged again.",
+  "PlanOffer.alreadyCancelled":
+    "Your subscription is already cancelled and ends on {date}. It is not charged again.",
+  "PlanOffer.pastDue":
+    "If you buy this, your subscription ends on {date} and does not renew. Until then, Stripe may still try to collect the payment that failed.",
+  "PlanOffer.confirming":
+    "If you paid, this page updates on its own once Stripe confirms it. This can take a few days, so don't pay again.",
+  "PlanOffer.done": "Payment confirmed",
+  "PlanOffer.doneText": "“{group}” now has the {plan} plan.",
+  "PlanOffer.buy": "Buy {product}",
+  "OwnedPlan.text": "Paid once, and yours to keep.",
+  "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
+  "OwnedPlan.cancel": "You own {plan}, so cancelling loses nothing.",
+  "PurchaseList.quantity": "Quantity: {count}",
+  "PurchaseList.limit": {
+    "one": "The newest {count} purchase is shown.",
+    "other": "The newest {count} purchases are shown.",
+  },
   "HomeView.opening": "Opening the app…",
   "GroupBillingView.trialStarted": {
     "one": "Your {count}-day {plan} trial has started",
@@ -998,9 +1045,9 @@ export default {
     "A token opens this account from outside the browser. Add a sign-in method first.",
   "GuestProfile.uploadTitle": "Importing needs a sign-in method",
   "GuestProfile.uploadText": "Add one to your account first, then import the file.",
-  "GuestProfile.billingTitle": "Paid plans need a sign-in method",
+  "GuestProfile.billingTitle": "Paying needs a sign-in method",
   "GuestProfile.billingText":
-    "Plans are billed to an account you can always sign back in to. Add a sign-in method first.",
+    "Payments belong to an account you can always sign back in to. Add a sign-in method first.",
   "GuestProfile.telegramTitle": "Telegram needs a sign-in method",
   "GuestProfile.telegramText":
     "A linked chat acts as you from outside the browser. Add a sign-in method first.",

@@ -236,11 +236,8 @@ export function withEngine(text: string, engine: ContainerProvider): string {
 }
 
 /**
- * The Seed commit a fresh copy came from: the newest commit on Seed's `main` whose files (its
- * tree) equal those of one of the product's root commits. When none matches, as when the product
- * changed files in its first commit, it is Seed's current `main`. `note` says why there is none:
- * in Seed itself, without git, or offline. The one network command is bounded by `timeoutMs`, so a
- * stalled connection cannot hold `deno task init` open.
+ * Match any product root by tree before guessing from the earliest root's author date.
+ * The network deadline keeps a stalled connection from holding init open.
  */
 export async function seedCommit(
   run: Run,
@@ -254,22 +251,44 @@ export async function seedCommit(
     return { note: `This is a clone of Seed itself, so ${SEED_COMMIT_PATH} is not written.` }
   }
   const fetched = await run(
-    [`git`, `fetch`, `--quiet`, `--no-tags`, SEED_REPOSITORY, `main`],
+    [`git`, `fetch`, `--quiet`, `--no-tags`, SEED_REPOSITORY, `+main:refs/seed/main`],
     { signal: AbortSignal.timeout(timeoutMs) },
   )
-  const seed = fetched.success ? await run([`git`, `log`, `--format=%H %T`, `FETCH_HEAD`]) : fetched
-  const commits = seed.success ? seed.stdout.trim().split(`\n`).map((line) => line.split(` `)) : []
-  const main = /^[0-9a-f]{40}$/.test(commits[0]?.[0] ?? ``) ? commits[0][0] : undefined
-  if (main === undefined) {
+  const seed = fetched.success
+    ? await run([`git`, `log`, `--format=%H %T`, `refs/seed/main`])
+    : fetched
+  if (!seed.success || !/^[0-9a-f]{40} /.test(seed.stdout)) {
     return {
       note: `Could not reach ${SEED_REPOSITORY}, so ${SEED_COMMIT_PATH} is not written. ` +
         `Run deno task init again when online.`,
     }
   }
-  // The trees of the product's root commits; none in a repository without commits.
-  const roots = await run([`git`, `log`, `--max-parents=0`, `--format=%T`, `HEAD`])
-  const trees = new Set(roots.success ? roots.stdout.trim().split(`\n`) : [])
-  return { commit: commits.find(([, tree]) => trees.has(tree))?.[0] ?? main }
+  const missing = {
+    note:
+      `Could not identify an earlier Seed commit. Follow docs/products.md to set ${SEED_COMMIT_PATH}.`,
+  }
+  const roots = await run([`git`, `log`, `--max-parents=0`, `--format=%T %at`, `HEAD`])
+  if (!roots.success || !roots.stdout.trim()) return missing
+  const copies = roots.stdout.trim().split(`\n`).map((line) => line.split(` `))
+  const trees = new Set(copies.map(([tree]) => tree))
+  for (const line of seed.stdout.trim().split(`\n`)) {
+    const [commit, tree] = line.split(` `)
+    if (trees.has(tree)) return { commit }
+  }
+
+  const copied = Math.min(...copies.map(([, date]) => Number(date)))
+  const history = await run([`git`, `log`, `--first-parent`, `--format=%H %ct`, `refs/seed/main`])
+  if (!history.success) return missing
+  for (const line of history.stdout.trim().split(`\n`)) {
+    const [commit, date] = line.split(` `)
+    if (Number(date) < copied) {
+      return {
+        commit,
+        note: `This is a guess based on the copy date. Check it against docs/products.md.`,
+      }
+    }
+  }
+  return missing
 }
 
 /**
@@ -282,7 +301,7 @@ export async function recordSeedCommit(path: string, run: Run): Promise<string |
   if (commit === undefined) return note
   await Deno.mkdir(dirname(path), { recursive: true })
   await writeSafely(path, `${commit}\n`)
-  return `Recorded Seed's commit ${commit.slice(0, 7)} in ${path}`
+  return `Recorded Seed's commit ${commit.slice(0, 7)} in ${path}` + (note ? `. ${note}` : ``)
 }
 
 /** The last lines: the next command, and where each app the env file turns on opens. */

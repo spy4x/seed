@@ -31,6 +31,7 @@ import {
   type BillingAuditFacts,
   billingAuditIdentifier,
   billingGiftRefusal,
+  type GroupPurchase,
   type Money,
   noChargeUntil,
   parseAdminBillingFilter,
@@ -62,6 +63,7 @@ import {
   type OperatorWrite,
   readBillingGift,
 } from "@server/billing/billing-gifts.ts"
+import { readPurchasesOf } from "@server/billing/purchases.ts"
 import {
   type ActOnReferral,
   actOnReferral,
@@ -103,6 +105,8 @@ export const ADMIN_BILLING_GIFT_SUBSCRIBED =
   `This group has a subscription Stripe may still charge. Cancel the group's subscription first.`
 export const ADMIN_BILLING_GIFT_EXISTS =
   `This group already has the plan as a gift. End that gift first.`
+export const ADMIN_BILLING_GIFT_OWNED =
+  `This group bought its plan, so a gift would change nothing.`
 export const ADMIN_BILLING_NO_GIFT = `This group has no active gift.`
 export const ADMIN_BILLING_NO_GROUP = `This group does not exist or is in the trash.`
 export const ADMIN_BILLING_NO_REFERRAL = `This referral does not exist or is not this group's.`
@@ -136,6 +140,7 @@ export interface AdminBillingStore {
   end(idempotencyKey: string, token: string): Promise<void>
   audit(idempotencyKey: string, row: AdminBillingAuditRow): Promise<boolean>
   gift(groupId: string, now: Date): Promise<AdminBillingGift | null>
+  purchases(groupId: string): Promise<GroupPurchase[]>
   referrals(groupId: string): Promise<AdminReferrals>
   give(gift: GiveBillingGift): Promise<BillingGiftOutcome>
   endGift(end: EndBillingGift): Promise<BillingGiftOutcome>
@@ -162,6 +167,7 @@ export function createAdminBillingStore(sql: postgres.Sql): AdminBillingStore {
     end: (idempotencyKey, token) => endAdminBillingClaim(sql, idempotencyKey, token),
     audit: (idempotencyKey, row) => auditAdminBillingAction(sql, idempotencyKey, row),
     gift: (groupId, now) => readBillingGift(sql, groupId, now),
+    purchases: (groupId) => readPurchasesOf(sql, groupId),
     referrals: (groupId) => readAdminReferrals(sql, groupId),
     give: (gift) => giveBillingGift(sql, gift),
     endGift: (end) => endBillingGift(sql, end),
@@ -281,6 +287,7 @@ export function createAdminBillingRoutes(
       operatorIsMember: await store.isOwnerOrMember(record.customer.groupId, userId),
       graceDays: settings.graceDays,
       gift: await store.gift(record.customer.groupId, now()),
+      purchases: await store.purchases(record.customer.groupId),
       referrals: await store.referrals(record.customer.groupId),
     }
   }
@@ -417,6 +424,7 @@ export function createAdminBillingRoutes(
     [BillingGiftOutcome.GroupGone]: [`not_found`, ADMIN_BILLING_NO_GROUP],
     [BillingGiftOutcome.NotAllowed]: [`forbidden`, ADMIN_BILLING_ACCESS_CHANGED],
     [BillingGiftOutcome.Member]: [`forbidden`, ADMIN_BILLING_MEMBER],
+    [BillingGiftOutcome.Owned]: [`conflict`, ADMIN_BILLING_GIFT_OWNED],
   } as const
 
   /** The same for a write on a referral. */

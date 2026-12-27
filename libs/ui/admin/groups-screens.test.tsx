@@ -173,6 +173,7 @@ const family: AdminGroupRow = {
   memberCount: 3,
   noteCount: 12,
   planId: `free`,
+  planOwned: false,
   createdAt: `2026-10-01T10:00:00.000Z`,
   lastActivityAt: `2026-10-14T10:00:00.000Z`,
   deletedAt: null,
@@ -508,6 +509,7 @@ const detail: AdminGroupDetail = {
     fileBytes: 2_500_000,
   },
   billing: null,
+  purchases: [],
   referrals: { referredBy: null, referrals: [] },
   members: [owner, colleague, editor],
   invitations: [
@@ -702,6 +704,26 @@ describe(`one group in the admin app`, () => {
       expect(entry.textContent).toContain(`Pending`)
       expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
     }
+  })
+
+  it(`shows a group's purchases here only while it has no billing page to show them`, async () => {
+    const purchases = [{
+      id: INVITATION_ID,
+      productId: `credits`,
+      quantity: 1,
+      amount: 500,
+      currency: `eur`,
+      purchasedAt: `2026-12-24T10:00:00.000Z`,
+      refundedAt: null,
+    }]
+    await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases } })} />)
+    expect(find(`[data-e2e=purchase]`).textContent).toContain(`€5.00`)
+    await act(() => render(null, root!))
+
+    await mount(
+      <AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases: null } })} />,
+    )
+    expect(has(`[data-e2e=admin-purchases]`)).toBe(false)
   })
 
   it(`links only a group with a subscription to its customer in Billing`, async () => {

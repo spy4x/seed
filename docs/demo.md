@@ -153,6 +153,8 @@ updates the demo in the same PR:
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
   authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
   none: a secret is shown once, so seeded ones could connect nothing.
+- **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
+  The seed gives nobody a previous subscription.
 - **Personal plans** (`user_subscriptions`, `user_billing_customers`) are wiped like the rest, and
   the seed writes none, because Seed ships no plan a person pays for.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
@@ -216,8 +218,9 @@ updates the demo in the same PR:
   The public demo creates its public and optional private administrators separately and passes
   `adminPassword: null` to the seed, so `done_by` stays null.
 - **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes`,
-  `subscriber_sends`, `subscriber_send_recipients` and `subscriber_issue_content` are in
-  `KEPT_TABLES`, so a partial send can resume with the same issue. A person who
+  `subscriber_sends`, `subscriber_send_recipients`, `subscriber_issue_content` and
+  `subscriber_send_failures` are in `KEPT_TABLES`, so a partial send can resume with the same
+  issue. A person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
   be added again by replaying its old confirm link, and the admin panel keeps the record of real
   sends, including the marks that prevent a retry from mailing anyone twice.
@@ -267,6 +270,10 @@ updates the demo in the same PR:
   group a link and a referral in every status (`apps/worker/demo/referrals.ts`): a rewarded one, a
   revoked one with a failed credit, one the worker refused and two pending ones. The admin app's
   billing page lists them.
+- **One-time purchases** ([billing.md](billing.md#one-time-purchases)) are demo data: the wipe
+  empties `billing_purchases` and `billing_refunds`, and the seed gives the first paying group
+  three purchases and a group without a subscription one (`apps/worker/demo/purchases.ts`), so the
+  admin app's billing page and the group's own page both have some to list.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from
@@ -280,9 +287,10 @@ language, named `<slug>.md`, with YAML front matter; the folder's `README.md` sh
 They are reviewed in pull requests like code, and a product built on Seed deletes them
 ([start-a-product.md](start-a-product.md)).
 
-- **Loaded only in demo mode.** The worker loads them at every start when `DEMO_MODE=true`
-  (`loadDemoBlogPosts` in `libs/server/blog/seed-posts.ts`), so a deploy brings their latest
-  version; with demo mode off it reads no file. `deno task db:seed` loads them too, in
+- **Loaded in demo mode.** The worker loads them at every start when `DEMO_MODE=true`
+  (`loadBlogPostFiles` in `libs/server/blog/seed-posts.ts`), so a deploy brings their latest
+  version. With demo mode off it reads no file, unless a product
+  [keeps its own posts there](blog.md#posts-kept-as-files). `deno task db:seed` loads them too, in
   development and in the demo. A broken file is logged and loads nothing; `deno task check`
   refuses one first (`seed-posts.test.ts`).
 - **Matched by slug.** A file matches only a post that a file created: the one at its slug, or

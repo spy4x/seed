@@ -17,8 +17,10 @@ it, record it first, as "Start a product" in [docs/products.md](../../../docs/pr
 
 ## Order of work
 
-1. Make one pull request for one sync, on its own branch.
-2. Follow the steps of "Take Seed's changes".
+1. Check the nightly Seed sync issue and pull request first. `deno task seed:sync --preview`
+   lists conflicts on the product's main branch without publishing. `deno task seed:sync` runs
+   the nightly sync now.
+2. For a manual sync, follow "Take Seed's changes" on a branch of its own.
 3. If the patch does not apply, follow "When the patch does not apply" in the same guide.
 4. Before the next deploy, check "A server deployed with an older Seed" in
    [docs/deploy-updates.md](../../../docs/deploy-updates.md) for one-time server steps.

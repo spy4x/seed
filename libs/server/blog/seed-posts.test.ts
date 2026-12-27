@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { BLOG_INTRO_MAX_LENGTH } from "@domain/blog"
 import {
+  loadsBlogPostFiles,
   parseSeedPost,
   readSeedPosts,
   SEED_COVERS_DIR,
@@ -89,6 +90,14 @@ function postWith(body: string, intro?: string): SeedPost {
 }
 
 describe(`Seed's post files`, () => {
+  it(`load with BLOG_POST_FILES or DEMO_MODE set to exactly "true", and otherwise not`, () => {
+    expect(loadsBlogPostFiles({ BLOG_POST_FILES: `true`, DEMO_MODE: `` })).toBe(true)
+    expect(loadsBlogPostFiles({ BLOG_POST_FILES: ``, DEMO_MODE: `true` })).toBe(true)
+    for (const off of [undefined, ``, `false`, `1`, `TRUE`, `yes`]) {
+      expect(loadsBlogPostFiles({ BLOG_POST_FILES: off, DEMO_MODE: off }), String(off)).toBe(false)
+    }
+  })
+
   it(`every post file in seed-posts/ is valid`, async () => {
     // Throws, naming the file, on the first one that is not; a product that deleted them has none.
     await expect(readSeedPosts(denoFileSystem)).resolves.toBeInstanceOf(Array)

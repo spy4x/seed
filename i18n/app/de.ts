@@ -777,7 +777,8 @@ export default {
   "GroupBillingPanel.paymentMethodText": "Die Karte, die Stripe für diesen Tarif belastet.",
   "GroupBillingPanel.changeCard": "Karte ändern",
   "GroupBillingPanel.invoices": "Rechnungen",
-  "GroupBillingPanel.invoicesText": "Alle Rechnungen und Belege zum Ansehen oder Herunterladen.",
+  "GroupBillingPanel.invoicesText":
+    "Rechnungen und Belege für den Tarif zum Ansehen oder Herunterladen.",
   "GroupBillingPanel.viewInvoices": "Rechnungen ansehen",
   "GroupBillingPanel.cancelTitle": "{plan} kündigen",
   "GroupBillingPanel.cancelFree": "Wenn du vor dem {date} kündigst, zahlst du nichts.",
@@ -846,6 +847,52 @@ export default {
   "ReferralLink.label": "Dein Empfehlungslink",
   "ReferralLink.copy": "Link kopieren",
   "ReferralLink.copied": "Link kopiert",
+  "GroupPurchases.title": "Einmalkäufe",
+  "GroupPurchases.description": "Du zahlst jeweils nur einmal. Danach wird nichts mehr abgebucht.",
+  "GroupPurchases.bought": "Das hat <group>{group}</group> gekauft.",
+  "GroupPurchases.boughtMember":
+    "Das hat <group>{group}</group> gekauft. Nur der Inhaber der Gruppe kann etwas kaufen.",
+  "GroupPurchases.buy": "Kaufen",
+  "GroupPurchases.buyLabel": "{product} kaufen (öffnet Stripe)",
+  "GroupPurchases.total": "Stripe zeigt dir den Gesamtbetrag, bevor du bezahlst.",
+  "GroupPurchases.history": "Bisherige Käufe",
+  "GroupPurchases.confirming":
+    "Wenn du bezahlt hast, erscheint dein Kauf hier, sobald Stripe die Zahlung bestätigt. Das kann einige Tage dauern. Prüfe vor einer erneuten Zahlung deine Kaufhistorie.",
+  "GroupPurchases.checkHistory": "Sieh dir die letzten Käufe von „{group}“ an.",
+  "PurchaseList.credits": "Guthabenpaket",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Erstattet am {date}",
+  "PlanOffer.heading": "{name}, einmal bezahlt",
+  "PlanOffer.covers": {
+    "one":
+      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglied. Einmal zahlen und behalten.",
+    "other":
+      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglieder. Einmal zahlen und behalten.",
+  },
+  "PlanOffer.coversNoCap": "Alles aus dem Abo, für die ganze Gruppe. Einmal zahlen und behalten.",
+  "PlanOffer.until": "{now} bis {date} (UTC), danach {price}.",
+  "PlanOffer.onSaleUntil": "{now} bis {date} (UTC).",
+  "PlanOffer.subscribed":
+    "Wenn du das kaufst, endet dein Abo zum Ende des laufenden Zeitraums und wird nicht erneut abgebucht.",
+  "PlanOffer.subscribedUntil":
+    "Wenn du das kaufst, endet dein Abo am {date} und wird nicht erneut abgebucht.",
+  "PlanOffer.alreadyCancelled":
+    "Dein Abo ist bereits gekündigt und endet am {date}. Es wird nicht erneut abgebucht.",
+  "PlanOffer.pastDue":
+    "Wenn du das kaufst, endet dein Abo am {date} und verlängert sich nicht. Bis dahin kann Stripe noch versuchen, die fehlgeschlagene Zahlung einzuziehen.",
+  "PlanOffer.confirming":
+    "Wenn du bezahlt hast, aktualisiert sich diese Seite von selbst, sobald Stripe die Zahlung bestätigt. Das kann einige Tage dauern, also bezahle nicht noch einmal.",
+  "PlanOffer.done": "Zahlung bestätigt",
+  "PlanOffer.doneText": "„{group}“ hat jetzt den Tarif {plan}.",
+  "PlanOffer.buy": "{product} kaufen",
+  "OwnedPlan.text": "Einmal bezahlt und dauerhaft deins.",
+  "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
+  "OwnedPlan.cancel": "{plan} gehört dir, durch eine Kündigung verlierst du nichts.",
+  "PurchaseList.quantity": "Anzahl: {count}",
+  "PurchaseList.limit": {
+    "one": "Nur der neueste Kauf wird angezeigt.",
+    "other": "Nur die neuesten {count} Käufe werden angezeigt.",
+  },
   "HomeView.opening": "App wird geöffnet …",
   "GroupBillingView.trialStarted": {
     "one": "Deine {count}-tägige Testphase für {plan} hat begonnen",
@@ -1057,9 +1104,9 @@ export default {
     "Ein Token öffnet dieses Konto von außerhalb des Browsers. Füge zuerst eine Anmeldemethode hinzu.",
   "GuestProfile.uploadTitle": "Zum Importieren brauchst du eine Anmeldemethode",
   "GuestProfile.uploadText": "Füge deinem Konto zuerst eine hinzu und importiere dann die Datei.",
-  "GuestProfile.billingTitle": "Für bezahlte Tarife brauchst du eine Anmeldemethode",
+  "GuestProfile.billingTitle": "Zum Bezahlen brauchst du eine Anmeldemethode",
   "GuestProfile.billingText":
-    "Tarife werden einem Konto berechnet, bei dem du dich jederzeit wieder anmelden kannst. Füge zuerst eine Anmeldemethode hinzu.",
+    "Zahlungen gehören zu einem Konto, bei dem du dich jederzeit wieder anmelden kannst. Füge zuerst eine Anmeldemethode hinzu.",
   "GuestProfile.telegramTitle": "Für Telegram brauchst du eine Anmeldemethode",
   "GuestProfile.telegramText":
     "Ein verknüpfter Chat handelt von außerhalb des Browsers in deinem Namen. Füge zuerst eine Anmeldemethode hinzu.",

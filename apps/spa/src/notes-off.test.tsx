@@ -402,6 +402,7 @@ describe("the billing screen with the notes off", () => {
       cancelAtPeriodEnd: false,
       trialEnd: null,
       notice: null,
+      owned: false,
       canManage: true,
       subscribed: false,
       hasCustomer: false,
@@ -409,6 +410,8 @@ describe("the billing screen with the notes off", () => {
       period: null,
       gift: null,
       referralCode: null,
+      products: [],
+      purchases: [],
       notesUsed: null,
     }
     const pro: GroupBilling = {

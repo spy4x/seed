@@ -46,7 +46,12 @@ export interface NotePage {
 /** What the notes store needs from the outside. Injected so tests need no network. */
 export interface NotesDependencies {
   /** Reads one page of a group's notes, over REST: the same read at start-up and after a push. */
-  fetchPage(groupId: string, cursor: string | null, deleted?: boolean): Promise<NotePage>
+  fetchPage(
+    groupId: string,
+    cursor: string | null,
+    deleted?: boolean,
+    allowCached?: boolean,
+  ): Promise<NotePage>
   /** Reads one note over the socket. */
   get(groupId: string, id: string): Promise<{ note: NoteItem }>
   /**
@@ -211,21 +216,21 @@ export function createNotesStore(dependencies: NotesDependencies) {
   let inFlight: Promise<void> | null = null
   let queued: Promise<void> | null = null
 
-  async function readPages(forGroup: string, deleted: boolean): Promise<NoteItem[]> {
+  async function readPages(id: string, deleted: boolean, allowCached = false): Promise<NoteItem[]> {
     const all: NoteItem[] = []
     let cursor: string | null = null
     // Every page, however many notes the group has. A cursor the server sends twice would loop for
     // ever, so it ends the read.
     for (;;) {
-      const result: NotePage = await dependencies.fetchPage(forGroup, cursor, deleted)
+      const result: NotePage = await dependencies.fetchPage(id, cursor, deleted, allowCached)
       all.push(...result.notes)
       if (result.nextCursor === null || result.nextCursor === cursor) return all
       cursor = result.nextCursor
     }
   }
 
-  async function readAll(forGroup: string): Promise<void> {
-    const all = await readPages(forGroup, false)
+  async function readAll(forGroup: string, allowCached: boolean): Promise<void> {
+    const all = await readPages(forGroup, false, allowCached)
     // The person may have opened another group while this read ran.
     if (groupId.value === forGroup) notes.value = all
     if (showDeleted.value) await readDeleted(forGroup)
@@ -236,11 +241,11 @@ export function createNotesStore(dependencies: NotesDependencies) {
     if (groupId.value === forGroup) deletedNotes.value = all
   }
 
-  function start(): Promise<void> {
+  function start(allowCached = false): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    const read = readAll(forGroup).finally(() => {
+    const read = readAll(forGroup, allowCached).finally(() => {
       // A read of a group closed meanwhile leaves the open group's read alone.
       if (inFlight !== read) return
       inFlight = null
@@ -267,18 +272,6 @@ export function createNotesStore(dependencies: NotesDependencies) {
     })
     queued = own
     return own
-  }
-
-  /** Reads and shows a failure under the list instead of rejecting. */
-  async function load(): Promise<void> {
-    const forGroup = groupId.value
-    listError.value = null
-    try {
-      await refresh()
-    } catch (cause) {
-      // A failed read of a group closed meanwhile is not the open group's failure.
-      if (groupId.value === forGroup) listError.value = describeMessage(cause, NOTE_MESSAGES.load)
-    }
   }
 
   /**
@@ -318,7 +311,14 @@ export function createNotesStore(dependencies: NotesDependencies) {
       groupId.value = nextGroupId
       openId = noteId
       void showLocal(nextGroupId)
-      await load()
+      // Opening a group may show cached data. A sync refresh must reach the server.
+      try {
+        await start(true)
+      } catch (cause) {
+        if (groupId.value === nextGroupId) {
+          listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+        }
+      }
       // A later open (a note's page after its list) took over while the read ran.
       if (openId !== noteId) return
     } else openId = noteId
@@ -335,11 +335,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
     missing.value = false
     elsewhere.value = null
     const known = notes.value.find((note) => note.id === noteId)
-    if (known) {
-      editing.value = toEdit(known)
-      return
-    }
-    await reloadLatest(noteId)
+    if (known) editing.value = toEdit(known)
+    else await reloadLatest(noteId)
   }
 
   /** The person's other group that holds the note, or `null` when there is none or it cannot be told. */
@@ -352,7 +349,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     }
   }
 
-  /** Rereads the edited note and starts the edit again from it, dropping what was typed. */
+  /** Starts over from the latest note, keeping the current draft if the read fails temporarily. */
   async function reloadLatest(noteId = editing.value?.id): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup || !noteId) return
@@ -364,15 +361,19 @@ export function createNotesStore(dependencies: NotesDependencies) {
       editErrors.value = NO_ERRORS
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
     } catch (cause) {
-      // The person moved on while the read ran: the answer belongs to the earlier page.
       if (stale()) return
-      editing.value = null
       if (noteCode(cause) === "NOTE_NOT_FOUND") {
+        editing.value = null
         const other = await locateElsewhere(noteId)
         if (stale()) return
         elsewhere.value = other
         missing.value = true
-      } else listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+      } else if (editing.value?.id === noteId) {
+        editErrors.value = { title: null, form: describeMessage(cause, NOTE_MESSAGES.load) }
+      } else {
+        editing.value = null
+        listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+      }
     }
   }
 

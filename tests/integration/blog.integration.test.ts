@@ -34,7 +34,7 @@ import {
   readPublicPost,
 } from "@server/blog/public-blog.ts"
 import {
-  loadDemoBlogPosts,
+  loadBlogPostFiles,
   readSeedPosts,
   type SeedPost,
   upsertSeedPosts,
@@ -1215,14 +1215,14 @@ Deno.test(`blog: lost jobs come back once`, async () => {
   })
 })
 
-Deno.test(`blog: Seed's post files load only in demo mode, and loading twice writes nothing (#621)`, async (t) => {
+Deno.test(`blog: the post files load only when turned on, and loading twice writes nothing (#621)`, async (t) => {
   await withSchema(async (sql) => {
-    await t.step(`demo off reads no file and loads nothing`, async () => {
+    await t.step(`off reads no file and loads nothing`, async () => {
       const untouchable = {
-        readDir: () => Promise.reject(new Error(`read a file with demo mode off`)),
-        readText: () => Promise.reject(new Error(`read a file with demo mode off`)),
+        readDir: () => Promise.reject(new Error(`read a file with the post files off`)),
+        readText: () => Promise.reject(new Error(`read a file with the post files off`)),
       }
-      expect(await loadDemoBlogPosts(sql, { demo: false, fs: untouchable })).toBe(0)
+      expect(await loadBlogPostFiles(sql, { enabled: false, fs: untouchable })).toBe(0)
       const [{ posts }] = await sql<
         { posts: number }[]
       >`SELECT COUNT(*)::int AS posts FROM blog_posts`
@@ -1230,8 +1230,8 @@ Deno.test(`blog: Seed's post files load only in demo mode, and loading twice wri
     })
 
     const files = await readSeedPosts(denoFileSystem)
-    await t.step(`demo on loads every file, with its author and no account`, async () => {
-      expect(await loadDemoBlogPosts(sql, { demo: true, fs: denoFileSystem })).toBe(files.length)
+    await t.step(`on loads every file, with its author and no account`, async () => {
+      expect(await loadBlogPostFiles(sql, { enabled: true, fs: denoFileSystem })).toBe(files.length)
       const welcome = await bySlug(sql, `welcome-to-the-seed-blog`)
       expect(welcome).toMatchObject({
         status: `published`,
@@ -1245,7 +1245,7 @@ Deno.test(`blog: Seed's post files load only in demo mode, and loading twice wri
 
     await t.step(`a second load writes nothing`, async () => {
       const before = await sql`SELECT * FROM blog_posts ORDER BY id`
-      expect(await loadDemoBlogPosts(sql, { demo: true, fs: denoFileSystem })).toBe(0)
+      expect(await loadBlogPostFiles(sql, { enabled: true, fs: denoFileSystem })).toBe(0)
       expect(await sql`SELECT * FROM blog_posts ORDER BY id`).toEqual(before)
     })
   })

@@ -105,11 +105,60 @@ Deno.test(`redacts Stripe's restricted keys and webhook secrets by their prefix`
 })
 
 Deno.test(`scrubs the longest log message in well under a second, whatever it repeats`, () => {
-  for (const part of [`key.`, `token-`, `a.`, `a@`, `eyJa.`, `a://b:c`]) {
+  for (
+    const part of [`key.`, `token-`, `a.`, `a@`, `eyJa.`, `a://b:c`, `tpl_`, `Authorization":`]
+  ) {
     const start = performance.now()
     scrubText(part.repeat(4_096).slice(0, 4_096))
     expect(performance.now() - start, part).toBeLessThan(1_000)
   }
+})
+
+Deno.test(`redacts standalone API, operator and upload tokens through their last character`, () => {
+  for (const prefix of [`tpl_`, `tpo_`, `tpu_`]) {
+    const short = prefix + `a`.repeat(21)
+    expect(scrubText(`${prefix} ${short}`)).toBe(`${prefix} ${short}`)
+    for (const end of [`Q`, `-`, `_`]) {
+      const token = short + end
+      expect(scrubText(`(${token}), ${token}!`)).toBe(`(<REDACTED:SECRET>), <REDACTED:SECRET>!`)
+      expect(scrubText(`Bearer ${token}`)).toBe(`Bearer <REDACTED:BEARER>`)
+      expect(scrubText(`secret=${token}/tail`)).toBe(`secret=<REDACTED:SECRET>`)
+    }
+  }
+  const overlap = `tpl_a-sk_live_${`b`.repeat(12)}`
+  expect(scrubText(overlap)).toBe(`<REDACTED:SECRET>`)
+  expect(scrubText(`Authorization: Basic ${overlap}/tail`)).toBe(
+    `Authorization: Basic <REDACTED:BASIC>`,
+  )
+  expect(scrubText(``)).toBe(``)
+})
+
+Deno.test(`redacts Basic credentials in quoted and plain authorization fields`, () => {
+  for (
+    const field of [`Authorization: `, `authorization=`, `"AUTHORIZATION": "`, `'Authorization'='`]
+  ) {
+    expect(scrubText(`${field}bAsIc ab+/cd==`)).toBe(`${field}Basic <REDACTED:BASIC>`)
+  }
+})
+
+Deno.test(`serialized nested signals retain no native or Basic credentials after one scrub`, () => {
+  const [api, operator, upload] = [`tpl_`, `tpo_`, `tpu_`].map((p) => p + `aB9-_`.repeat(4) + `_Q`)
+  const bundle = {
+    rows: [{ [api]: [operator, upload, `{"Authorization":"Basic YWJjZA=="}`] }],
+  }
+  const clean = scrub(bundle)
+  expect(JSON.stringify(clean)).toBe(
+    JSON.stringify({
+      rows: [{
+        "<REDACTED:SECRET>": [
+          `<REDACTED:SECRET>`,
+          `<REDACTED:SECRET>`,
+          `{"Authorization":"Basic <REDACTED:BASIC>"}`,
+        ],
+      }],
+    }),
+  )
+  expect(scrub(clean)).toEqual(clean)
 })
 
 Deno.test(`leaves a token prefix with too short a body alone`, () => {

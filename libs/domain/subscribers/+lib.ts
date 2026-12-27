@@ -35,8 +35,7 @@ export const SUBSCRIBER_TOKEN_MAX_LENGTH = 2048
 const pageLanguage = { "language?": type.enumerated(...LANGUAGES) } as const
 
 /**
- * Longest form ticket a subscribe request may carry. A real one is under 200 characters; the cap
- * only bounds what an HMAC check reads.
+ * Longest form ticket a subscribe request may carry. The cap bounds what an HMAC check reads.
  */
 export const SUBSCRIBE_TICKET_MAX_LENGTH = 512
 

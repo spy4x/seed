@@ -298,6 +298,8 @@ export interface OAuthOperations {
    * password started, and for one that is older.
    */
   proofUntil(state: AppAuthState): Promise<Date | null>
+  /** Only a recent passkey sign-in verifies the person without the authenticator or password. */
+  confirmedByPasskey(state: AppAuthState): Promise<boolean>
   /** Removes provider method `keyId` of the user, with its sessions, unless it is the last way in. */
   unlink(c: Context, state: AppAuthState, keyId: number): Promise<UnlinkOutcome>
 }
@@ -551,6 +553,7 @@ export function createOAuthOperations(
     cancelSignUp: pending.cancelSignUp,
     methods: accountMethods.methods,
     proofUntil: accountMethods.proofUntil,
+    confirmedByPasskey: accountMethods.confirmedByPasskey,
     unlink: accountMethods.unlink,
   }
 }

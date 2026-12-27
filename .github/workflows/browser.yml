@@ -44,6 +44,7 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.7
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - id: plan
         run: >-
           deno run --node-modules-dir=none --allow-read=.woodpecker --allow-run=git
@@ -68,7 +69,12 @@ jobs:
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: &install |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       - run: timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
       - run: deno task check
 
@@ -86,7 +92,7 @@ jobs:
         with:
           persist-credentials: false
       - run: deno --version
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: test -f apps/mpa/dist/server.js || deno task mpa:build
       # One step, so the variable reaches the task.
       - run: |
@@ -135,7 +141,7 @@ jobs:
         with:
           persist-credentials: false
       - run: deno --version
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: |
           case "${CI_PIPELINE_EVENT}" in
             pull_request | pull_request_metadata) e2e/mpa/run.sh --workers=2 ;;
@@ -186,6 +192,7 @@ jobs:
           persist-credentials: false
       - run: deno --version
       - run: echo "127.0.0.1 app.localhost" >> /etc/hosts
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - run: deno task e2e:local --smoke --changed --workers=2 --max-failures=3
       - run: deno task e2e:switched --changed
 
@@ -234,7 +241,7 @@ jobs:
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       - run: DENO_JOBS=4 deno task test:integration --parallel
 
@@ -305,7 +312,7 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.7
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: deno task test:files
 
   # The check branch protection requires. It runs whatever happened before it: a skipped job would

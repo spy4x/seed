@@ -857,7 +857,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "Карта, с которой Stripe списывает оплату за тариф.",
   "GroupBillingPanel.changeCard": "Сменить карту",
   "GroupBillingPanel.invoices": "Счета",
-  "GroupBillingPanel.invoicesText": "Все счета и чеки — посмотреть или скачать.",
+  "GroupBillingPanel.invoicesText": "Счета и чеки за тариф — посмотреть или скачать.",
   "GroupBillingPanel.viewInvoices": "Открыть счета",
   "GroupBillingPanel.cancelTitle": "Отменить {plan}",
   "GroupBillingPanel.cancelFree": "Если отмените до {date}, деньги не спишутся.",
@@ -936,6 +936,59 @@ export default {
   "ReferralLink.label": "Ваша реферальная ссылка",
   "ReferralLink.copy": "Скопировать ссылку",
   "ReferralLink.copied": "Ссылка скопирована",
+  "GroupPurchases.title": "Разовые покупки",
+  "GroupPurchases.description": "Вы платите один раз, и больше деньги не списываются.",
+  "GroupPurchases.bought": "Покупки группы <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "Покупки группы <group>{group}</group>. Покупать может только владелец группы.",
+  "GroupPurchases.buy": "Купить",
+  "GroupPurchases.buyLabel": "Купить: {product} (откроется Stripe)",
+  "GroupPurchases.total": "Stripe покажет итоговую сумму до оплаты.",
+  "GroupPurchases.history": "История покупок",
+  "GroupPurchases.confirming":
+    "Если вы заплатили, покупка появится здесь, когда Stripe подтвердит платёж. Это может занять несколько дней. Прежде чем платить снова, проверьте историю покупок.",
+  "GroupPurchases.checkHistory": "Проверьте последние покупки группы «{group}».",
+  "PurchaseList.credits": "Пакет кредитов",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Возвращено {date}",
+  "PlanOffer.heading": "{name}: один платёж",
+  "PlanOffer.covers": {
+    "one":
+      "Всё, что есть в подписке, для всей группы, до {count} участника. Заплатите один раз, и тариф останется у вас.",
+    "few":
+      "Всё, что есть в подписке, для всей группы, до {count} участников. Заплатите один раз, и тариф останется у вас.",
+    "many":
+      "Всё, что есть в подписке, для всей группы, до {count} участников. Заплатите один раз, и тариф останется у вас.",
+    "other":
+      "Всё, что есть в подписке, для всей группы, до {count} участника. Заплатите один раз, и тариф останется у вас.",
+  },
+  "PlanOffer.coversNoCap":
+    "Всё, что есть в подписке, для всей группы. Заплатите один раз, и тариф останется у вас.",
+  "PlanOffer.until": "{now} до {date} (UTC) включительно, затем {price}.",
+  "PlanOffer.onSaleUntil": "{now} до {date} (UTC) включительно.",
+  "PlanOffer.subscribed":
+    "После покупки подписка закончится в конце текущего периода, и деньги по ней больше не спишутся.",
+  "PlanOffer.subscribedUntil":
+    "После покупки подписка закончится {date}, и деньги по ней больше не спишутся.",
+  "PlanOffer.alreadyCancelled":
+    "Подписка уже отменена: она закончится {date}, и деньги по ней больше не спишутся.",
+  "PlanOffer.pastDue":
+    "После покупки подписка закончится {date} и не продлится. До этого Stripe может ещё пытаться списать платёж, который не прошёл.",
+  "PlanOffer.confirming":
+    "Если вы заплатили, страница обновится сама, когда Stripe подтвердит платёж. Это может занять несколько дней, поэтому не платите повторно.",
+  "PlanOffer.done": "Платёж подтверждён",
+  "PlanOffer.doneText": "У группы «{group}» теперь тариф {plan}.",
+  "PlanOffer.buy": "Купить: {product}",
+  "OwnedPlan.text": "Тариф оплачен один раз и остаётся у вас.",
+  "OwnedPlan.ending": "Подписка закончится {date}, и деньги больше не спишутся.",
+  "OwnedPlan.cancel": "Тариф {plan} куплен, поэтому отмена подписки ничего у вас не отнимет.",
+  "PurchaseList.quantity": "Количество: {count}",
+  "PurchaseList.limit": {
+    "one": "Показана {count} последняя покупка.",
+    "few": "Показаны {count} последние покупки.",
+    "many": "Показаны {count} последних покупок.",
+    "other": "Показаны {count} последней покупки.",
+  },
   "HomeView.opening": "Открываем приложение…",
   "GroupBillingView.trialStarted": {
     "one": "Начался пробный период {plan} на {count} день",
@@ -1161,9 +1214,9 @@ export default {
     "Токен открывает доступ к аккаунту не из браузера. Сначала добавьте способ входа.",
   "GuestProfile.uploadTitle": "Для импорта нужен способ входа",
   "GuestProfile.uploadText": "Сначала добавьте способ входа, а потом импортируйте файл.",
-  "GuestProfile.billingTitle": "Для платных тарифов нужен способ входа",
+  "GuestProfile.billingTitle": "Для оплаты нужен способ входа",
   "GuestProfile.billingText":
-    "Тариф привязан к аккаунту, в который всегда можно снова войти. Сначала добавьте способ входа.",
+    "Платежи привязаны к аккаунту, в который всегда можно снова войти. Сначала добавьте способ входа.",
   "GuestProfile.telegramTitle": "Для Telegram нужен способ входа",
   "GuestProfile.telegramText":
     "Привязанный чат действует от вашего имени не из браузера. Сначала добавьте способ входа.",

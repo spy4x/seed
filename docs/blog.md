@@ -3,6 +3,13 @@
 Operators write posts in the admin app; the public website shows the published ones. A post is a
 **draft**, **scheduled** for a time, or **published**. Posts live in Postgres (`blog_posts`).
 
+## Posts kept as files
+
+A product can also keep its posts as Markdown files in `libs/server/blog/seed-posts/`
+([format](../libs/server/blog/seed-posts/README.md)): delete Seed's own posts first, or they are
+published as yours, then set `BLOG_POST_FILES=true` in your own production env file. It is off by
+default, so people who self-host your product do not get your marketing posts.
+
 ## Where it lives
 
 | Where                                      | What                                                                                  |
@@ -24,7 +31,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `apps/mpa/islands/post/`                   | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
 | `apps/mpa/post-figures.tsx`                | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
 | `apps/mpa/body-pictures.ts`                | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump. |
-| `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
+| `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)), or a product's ([above](#posts-kept-as-files)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
 | `libs/domain/blog/video-edit-list.ts`      | The edit list of a requested change to a cut, with the limits `video:cut` shares ([below](#approval)). |
@@ -642,8 +649,9 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The long video's transcript,** under its player: kept sentences with their time in the cut,
   which move the player there, and removed passages struck through with the time in the cut where
   they were taken out, the editor's reason and, on a line of its own, the note. The list is one Tab
-  stop: the arrow keys, Home and End move between the rows, Enter or Space moves the player. A cut
-  without review material says so, and so does a recording with no speech.
+  stop: the arrow keys, Home and End move between kept sentences, and between all rows where the
+  cut can be changed (below). Enter or Space moves the player. A cut without review material says
+  so, and so does a recording with no speech.
 - **Changing a draft's cut,** on that transcript: the footer removes a kept sentence, restores a
   removed passage, or starts or ends the Short at the chosen row (keys R, S and E). A silence
   cannot be restored. The footer counts the changes and shows the Short's new length; Request

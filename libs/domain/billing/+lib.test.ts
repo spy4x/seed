@@ -192,6 +192,7 @@ describe("billing domain", () => {
         cancelAtPeriodEnd: false,
         trialEnd: null,
         notice: null,
+        owned: false,
         canManage: false,
         subscribed: false,
         hasCustomer: false,
@@ -199,6 +200,8 @@ describe("billing domain", () => {
         period: null,
         gift: null,
         referralCode: null,
+        products: [],
+        purchases: [],
         notesUsed: null,
       })
   })

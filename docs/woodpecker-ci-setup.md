@@ -65,12 +65,17 @@ e2e-switched.yml (nightly, its own Postgres and Valkey)    e2e-switched
 nightly-notice.yml (nightly, after the three others)       nightly-notice
 ```
 
-The drawing shows every step of these workflows. On a pull request of `spy4x/seed`,
+A [linked library](development.md#trying-a-library-change-before-its-release) adds
+`fetch-linked` before the install, audit and app images, and `released-libraries` after the
+browser checks. The latter keeps the pull request open until the library is released and unlinked.
+
+On a pull request of `spy4x/seed`,
 `check`, `integration`, `runtimes`, `browser`, `lighthouse` and `e2e-smoke` are
 [on GitHub](#pull-request-steps-on-github) instead.
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
-request that changes no file of the website skips `lighthouse`. `ready` only echoes a line: a pull
+request that changes no file of the website skips `lighthouse`. `ready` checks for a leftover Deno
+link when there is no `linked.txt`. It always runs because a pull
 request that changes no file the browser steps read skips every other step of `ci-browser.yml`, and
 a workflow with no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would
 never arrive.
@@ -400,7 +405,11 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
    `pull_request` and `pull_request_metadata`. Removing `[WIP]` from a title starts a
    `pull_request_metadata` run; a push or another title edit right after it supersedes that run,
    and without this event it would keep an agent busy until it ends.
-   For `spy4x/seed` only, omit `push`. Automated merges can bypass the workstation merge lock,
+   Products deploying from `.woodpecker/deploy.yml` must omit `push` so a later push cannot
+   interrupt a deploy between staging and startup. The server lock serializes deploys but
+   cannot undo a cancelled one.
+
+   For `spy4x/seed`, also omit `push`. Automated merges can bypass the workstation merge lock,
    and each main commit needs its own result. On the operator workstation, run
    `bash infra/scripts/seed-push-checks.sh` to remove only `push` and verify the saved events.
    This applies to pushes on every branch. To roll back, reselect `push` in the same setting.

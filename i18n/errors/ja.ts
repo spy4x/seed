@@ -158,6 +158,11 @@ export default {
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.PLAN_OWNED":
+    "このグループはすでにプランを所有しているため、これ以上の支払いはありません。",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "この価格は現在販売されていません。ページを再読み込みして、現在の価格を確認してください。",
+  "Reason.SINGLE_PURCHASE": "プランの購入は一度きりで、1件ずつです。",
   "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
@@ -245,7 +250,8 @@ export default {
     "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
-  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
+  "Reason.UNKNOWN_PRODUCT":
+    "この商品の販売は終了しました。ページを再読み込みして、購入できる商品を確認してください。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",

@@ -284,8 +284,7 @@ export function weeklyDigestAccess(sql: Sql) {
 /**
  * Profile pictures (`@server/auth/profile-pictures.ts`) and their signed uploads in the ledger
  * every feature shares (`@server/files/upload-ledger.ts`). Built per access, so inside `begin()`
- * every write joins the transaction. A change of picture also drops the cached `users` row, which
- * the session and the profile show.
+ * every write joins the transaction. A change of picture also drops the cached `users` row.
  */
 export function picturesAccess(sql: Sql, cache: RowCache<User>) {
   return {

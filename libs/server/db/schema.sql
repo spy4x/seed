@@ -649,7 +649,7 @@ CREATE TABLE billing_events (
     id VARCHAR(255) PRIMARY KEY,
     event_type INT2 NOT NULL,
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 6)
+    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 7)
 );
 
 -- Invitations to a group. See the migration for the why.
@@ -736,6 +736,16 @@ CREATE TABLE subscriber_send_recipients (
   list_id text NOT NULL,
   issue text NOT NULL,
   mark text NOT NULL,
+  PRIMARY KEY (list_id, issue, mark),
+  FOREIGN KEY (list_id, issue) REFERENCES subscriber_sends (list_id, issue) ON DELETE CASCADE
+);
+
+CREATE TABLE subscriber_send_failures (
+  list_id text NOT NULL,
+  issue text NOT NULL,
+  mark text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('permanent', 'temporary')),
+  attempt bigint GENERATED ALWAYS AS IDENTITY,
   PRIMARY KEY (list_id, issue, mark),
   FOREIGN KEY (list_id, issue) REFERENCES subscriber_sends (list_id, issue) ON DELETE CASCADE
 );
@@ -2101,6 +2111,16 @@ CREATE TABLE billing_duplicate_subscriptions (
     user_id INT4 REFERENCES users(id) ON DELETE SET NULL
 );
 
+-- Canceled subscriptions replaced by another. A late payment for one must never queue a refund.
+CREATE TABLE billing_replaced_subscriptions (
+    group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
+    user_id INT4 REFERENCES users(id) ON DELETE CASCADE,
+    provider_subscription_id VARCHAR(255) NOT NULL,
+    CHECK (num_nonnulls(group_id, user_id) = 1),
+    UNIQUE (group_id, provider_subscription_id),
+    UNIQUE (user_id, provider_subscription_id)
+);
+
 -- #343: daily counts of what people search for in the palette, with no person in them. Rows older
 -- than 90 days are deleted by the nightly cleanup. See migration 2027_01_16_0001_search_counts.sql.
 CREATE TABLE search_counts (
@@ -2186,6 +2206,14 @@ CREATE TABLE billing_purchases (
 );
 
 CREATE INDEX idx_billing_purchases_group_id ON billing_purchases (group_id);
+
+-- One-time payments the provider refunded in full. A purchase whose payment is here gives nothing
+-- and stays listed as refunded. No foreign key: the refund can be delivered before the checkout it
+-- refunds. See migration 2027_02_09_0001_billing_refunds.sql.
+CREATE TABLE billing_refunds (
+    payment_id TEXT PRIMARY KEY,
+    refunded_at TIMESTAMPTZ NOT NULL
+);
 
 -- Feedback a signed-in person sends from the app ("Send feedback", the `f` key). `message`
 -- is stored trimmed; `rating` (1 to 5) and the consent to quote it on the website are optional.

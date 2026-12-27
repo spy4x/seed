@@ -21,6 +21,9 @@ RUN CI_COMMIT_SHA="$(find apps libs docs deno.jsonc deno.lock -name node_modules
     deno bundle --platform deno -o apps/mpa/dist/healthcheck.js apps/healthcheck.ts
 
 FROM docker.io/library/node:26.13.0-alpine@sha256:c6ad9e9c1d80f6eb607c26b4b0a132ff7a2344fad1c78ea3baa2a7d4c8de6d94
+RUN timeout 300 apk upgrade --no-cache \
+  || { sleep 10; timeout 300 apk upgrade --no-cache; } \
+  || { sleep 30; timeout 300 apk upgrade --no-cache; }
 WORKDIR /app
 COPY --from=build --chown=1000:1000 /app/apps/mpa/dist ./apps/mpa/dist
 # Read at run time (video-files.ts, seed-post-files.ts), from the same places as in the

@@ -122,6 +122,7 @@ command -v deno >/dev/null || { echo "e2e:local needs deno"; exit 1; }
 PASS_SERVER=()
 PASS_SPECS=()
 PASS_ARGS=() # the arguments of a pass, one per line
+if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
 PLAN=$(deno run --allow-read --allow-env=CI_PIPELINE_FILES infra/scripts/e2e-local-plan.ts "${E2E_SPA:-}" "$@")
 while IFS= read -r line; do
   case "$line" in
@@ -255,8 +256,12 @@ spare_ports() {
 # Deno's node_modules lock on their first run. Three attempts, as in CI, each killed after five
 # minutes, so a dropped or stalled download is retried instead of failing the run.
 log "installing dependencies"
-timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } ||
-  { sleep 30; timeout 300 deno install --frozen; }
+if [ -f linked.txt ]; then
+  sh infra/scripts/linked.sh install
+else
+  timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } ||
+    { sleep 30; timeout 300 deno install --frozen; }
+fi
 
 # Throw-away secrets, never printed.
 AUTH_COOKIE_SECRET=$(openssl rand -hex 32)
@@ -391,7 +396,8 @@ wait_for worker "${PIDS[-1]}" 60 grep -q "Worker started" "$SCRATCH/worker.log"
 # ends, because a build that is killed leaves its working containers behind, which carry no name
 # of the run to find them by.
 build_image() { # <name> <arguments for `build`…>
-  local name=$1 options=("${LABELS[@]}")
+  # On the host network Podman needs no pasta helper, which SELinux can keep alive after a build.
+  local name=$1 options=(--network=host "${LABELS[@]}")
   shift
   # Podman keeps every step of a build as an untagged image and starts the next build from those.
   # Switched off: nothing untagged stays behind, and no build depends on a step image that
