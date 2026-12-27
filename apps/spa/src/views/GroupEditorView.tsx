@@ -113,7 +113,7 @@ export async function saveAndAnnounce(
   return true
 }
 
-/** The open group's plan, once the billing tab has read it; `null` until then. */
+/** The open group's plan, or `null` while billing is missing or belongs to another group. */
 function billingOf(groupId: string) {
   const current = billingStore.current.value
   return current?.groupId === groupId ? current.billing : null
@@ -131,6 +131,7 @@ export function GroupTransfer(
   const ours = team.groupId.value === groupId
   const [methods] = useState(() => createSignInMethodsStore())
   useEffect(() => void methods.load(), [])
+  useEffect(() => void billingStore.load(groupId), [groupId])
   const providerProof = withPasskeyProof(
     providerProofOf(
       methods.methods.value,

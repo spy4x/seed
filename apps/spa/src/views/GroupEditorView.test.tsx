@@ -37,6 +37,28 @@ const known = {
   updatedAt: "2026-10-02T00:00:00.000Z",
 }
 const strangerId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111999"
+const subscribed: GroupBilling = {
+  enabled: true,
+  planId: PRO_PLAN_ID,
+  status: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  canManage: true,
+  subscribed: true,
+  hasCustomer: true,
+  trialEnd: null,
+  notice: null,
+  owned: false,
+  seatPrice: null,
+  period: null,
+  gift: null,
+  referralCode: null,
+  products: [],
+  purchases: [],
+  notesUsed: null,
+}
+const notice =
+  "Your subscription ends at the end of the current billing period, and the new owner chooses a plan."
 
 /** The transfer dialog's body on the server, for the group `known` held by its owner. */
 const renderTransfer = () =>
@@ -208,28 +230,6 @@ describe("GroupEditorView", () => {
         isYou: false,
       },
     ]
-    const subscribed: GroupBilling = {
-      enabled: true,
-      planId: PRO_PLAN_ID,
-      status: null,
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
-      canManage: true,
-      subscribed: true,
-      hasCustomer: true,
-      trialEnd: null,
-      notice: null,
-      owned: false,
-      seatPrice: null,
-      period: null,
-      gift: null,
-      referralCode: null,
-      products: [],
-      purchases: [],
-      notesUsed: null,
-    }
-    const notice =
-      "Your subscription ends at the end of the current billing period, and the new owner chooses a plan."
 
     expect(render(known.id)).toContain("group-transfer-open")
     expect(renderTransfer()).not.toContain(notice)
@@ -569,6 +569,42 @@ describe("GroupEditorView move-all fallback", () => {
     expect(sent).toEqual(["i-1", "i-2"])
   })
 
+  it("loads the group's subscription when transfer opens before Billing", async () => {
+    const reads: string[] = []
+    globalThis.fetch = ((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith("/api/auth/methods")) {
+        return Promise.resolve(Response.json({ methods: [], available: [] }))
+      }
+      reads.push(new URL(url, window.location.href).pathname)
+      return Promise.resolve(Response.json({ billing: subscribed }))
+    }) as typeof fetch
+    membersStore.groupId.value = known.id
+    membersStore.members.value = [
+      { userId: 1, name: "Olga", role: GroupRole.OWNER, joinedAt: known.updatedAt, isYou: true },
+      { userId: 2, name: "Eddie", role: GroupRole.EDITOR, joinedAt: known.updatedAt, isYou: false },
+    ]
+    const root = document.createElement("div")
+    expect(billingStore.current.value).toBeNull()
+    try {
+      await act(() =>
+        mountDom(
+          <GroupTransfer
+            groupId={known.id}
+            group={{ ...known, role: GroupRole.OWNER }}
+            onClose={() => {}}
+          />,
+          root,
+        )
+      )
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      expect(reads).toEqual([`/api/groups/${known.id}/billing`])
+      expect(root.textContent).toContain(notice)
+    } finally {
+      await act(() => mountDom(null, root))
+    }
+  })
+
   // https://github.com/spy4x/seed/issues/1723
   it("transfers for an owner with no password without asking for one, and turns to sign in again when the server says the sign-in is old", async () => {
     const methodReads: string[] = []
@@ -584,6 +620,9 @@ describe("GroupEditorView move-all fallback", () => {
           providerProofUntil: fresh ? "2999-01-01T00:00:00.000Z" : null,
           emailLink: false,
         }))
+      }
+      if (url.endsWith(`/api/groups/${known.id}/billing`)) {
+        return Promise.resolve(Response.json({ billing: { ...subscribed, subscribed: false } }))
       }
       if (url.endsWith(`/api/groups/${known.id}/transfer`)) {
         transfers.push(JSON.parse(String(init?.body)))
