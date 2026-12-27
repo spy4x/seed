@@ -136,6 +136,7 @@ variables:
         - .dockerignore
         - deno.jsonc
         - deno.lock
+        - linked.txt
         - .woodpecker/ci.yml
     - event: pull_request_metadata
       path: *image_paths
@@ -143,6 +144,16 @@ variables:
       branch: main
 
 steps:
+  # The audit and Kaniko read the checkout alongside install. Only a linked PR needs this stage.
+  fetch-linked:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    when:
+      - event: [pull_request, pull_request_metadata]
+        path: [linked.txt]
+    depends_on: []
+    commands:
+      - if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
+
   install:
     # Writes the npm packages into the checkout's node_modules (`"nodeModulesDir": "auto"` in
     # deno.jsonc), once, before the steps that use them start: `check` and the stack's steps run at
@@ -151,9 +162,9 @@ steps:
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
     # the run; every attempt keeps `--frozen` and stops after five minutes.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: []
+    depends_on: &after_links [{ name: fetch-linked, optional: true }]
     commands:
-      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - if [ -f linked.txt ]; then sh infra/scripts/linked.sh install; else timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }; fi
 
   audit:
     # Fails when a package locked in deno.lock has a known advisory (#495), beside `install`: it
@@ -163,7 +174,7 @@ steps:
     # advisory and on a registry error, so a failure is retried twice, as `install` does: a dropped
     # request passes on a retry, and an advisory fails all three about 40 s later.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: []
+    depends_on: *after_links
     commands:
       - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }
 
@@ -348,6 +359,7 @@ steps:
             - media/** # the website serves media/demo/demo.mp4 by byte range
             - deno.jsonc
             - deno.lock
+            - linked.txt
             - package.json
             - tests/runtimes/**
             - .woodpecker/ci.yml
@@ -416,7 +428,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/api/dockerfile.node --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-bun:
     # See image-node.
@@ -425,7 +437,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/api/dockerfile.bun --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-mpa-node:
     # See image-node.
@@ -434,7 +446,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.node --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-mpa-bun:
     # See image-node.
@@ -443,7 +455,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.bun --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-base:
     # Builds Dockerfile.base, which `deno task deploy` builds on the server (#2138), and pushes it
@@ -458,7 +470,7 @@ steps:
       - executor --context "$$PWD" --dockerfile Dockerfile.base
         --destination registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-api:
     # Builds apps/api/dockerfile from the base that `image-base` pushed, without pushing.

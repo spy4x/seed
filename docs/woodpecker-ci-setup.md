@@ -65,12 +65,15 @@ e2e-switched.yml (nightly, its own Postgres and Valkey)    e2e-switched
 nightly-notice.yml (nightly, after the three others)       nightly-notice
 ```
 
-The drawing shows every step of these workflows. On a pull request of `spy4x/seed`,
+A [linked library](development.md#trying-a-library-change-before-its-release) adds
+`fetch-linked` before the install, audit and app images, and `released-libraries` after the
+browser checks. The latter keeps the pull request open until the library is released and unlinked.
+ On a pull request of `spy4x/seed`,
 `check`, `integration`, `runtimes`, `browser`, `lighthouse` and `e2e-smoke` are
 [on GitHub](#pull-request-steps-on-github) instead.
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
-request that changes no file of the website skips `lighthouse`. `ready` only echoes a line: a pull
+request that changes no file of the website skips `lighthouse`. `ready` checks for a leftover Deno link when there is no `linked.txt`. It always runs because a pull
 request that changes no file the browser steps read skips every other step of `ci-browser.yml`, and
 a workflow with no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would
 never arrive.

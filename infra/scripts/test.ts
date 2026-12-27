@@ -203,6 +203,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
       `infra/scripts/check.test.ts`,
+      `infra/scripts/linked.test.ts`,
       `infra/scripts/e2e-switched.test.ts`,
     ],
   },
@@ -269,6 +270,7 @@ export const GROUPS: TestGroup[] = [
     paths: [
       `tests/check-types.test.ts`,
       `infra/scripts/check.test.ts`,
+      `infra/scripts/linked.test.ts`,
       `tests/test-locks.test.ts`,
       `tests/db-reset-main.test.ts`,
       `tests/root-tasks.test.ts`,

@@ -4,6 +4,8 @@
 # 2. Add files and directories that should be included
 !apps/**
 !libs/**
+!vendor/**
+vendor/.released.lock
 # The catalogs of every language the apps ship (i18n/TRANSLATING.md).
 !i18n/**
 !infra/**

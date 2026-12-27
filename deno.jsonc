@@ -94,6 +94,8 @@
     ]
   },
   "tasks": {
+    "link": "deno run -R=. -W=vendor,linked.txt,deno.jsonc,deno.lock --allow-net=codeload.github.com --allow-run=deno infra/scripts/linked.ts link",
+    "unlink": "deno run -R=. -W=vendor,linked.txt,deno.jsonc,deno.lock,apps,libs --allow-run=deno infra/scripts/linked.ts unlink",
     "init": {
       "command": "deno run -R=. -W=infra/envs/.env,infra/envs/.env.tmp,infra/configs/vapid.json,infra/configs/vapid.json.tmp,.seed --allow-run=docker,podman,git ./infra/scripts/init.ts",
       "description": "Once after cloning: checks Docker, writes the env file with generated secrets and the web push keys"
@@ -648,6 +650,7 @@
     // #endregion Dependencies
   },
   "exclude": [
+    "vendor",
     "**/.cache/*",
     "**/dist/*",
     ".volumes",
