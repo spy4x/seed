@@ -217,7 +217,8 @@ updates the demo in the same PR:
   The public demo creates its public and optional private administrators separately and passes
   `adminPassword: null` to the seed, so `done_by` stays null.
 - **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes`,
-  `subscriber_sends` and `subscriber_send_recipients` are in `KEPT_TABLES`. A person who
+  `subscriber_sends`, `subscriber_send_recipients` and `subscriber_send_failures` are in
+  `KEPT_TABLES`. A person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
   be added again by replaying its old confirm link, and the admin panel keeps the record of real
   sends, including the marks that prevent a retry from mailing anyone twice.
@@ -268,9 +269,9 @@ updates the demo in the same PR:
   revoked one with a failed credit, one the worker refused and two pending ones. The admin app's
   billing page lists them.
 - **One-time purchases** ([billing.md](billing.md#one-time-purchases)) are demo data: the wipe
-  empties `billing_purchases`, and the seed gives the first paying group three purchases and a
-  group without a subscription one (`apps/worker/demo/purchases.ts`), so the admin app's billing
-  page and the group's own page both have some to list.
+  empties `billing_purchases` and `billing_refunds`, and the seed gives the first paying group
+  three purchases and a group without a subscription one (`apps/worker/demo/purchases.ts`), so the
+  admin app's billing page and the group's own page both have some to list.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from

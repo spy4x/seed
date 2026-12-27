@@ -28,6 +28,7 @@ const purchase = (n: number): GroupPurchase => ({
   amount: 500,
   currency: "eur",
   purchasedAt: "2026-12-24T10:00:00.000Z",
+  refundedAt: null,
 })
 const OLD = purchase(1)
 const NEW = purchase(2)
@@ -39,6 +40,7 @@ const OWNER: GroupBilling = {
   cancelAtPeriodEnd: false,
   trialEnd: null,
   notice: null,
+  owned: false,
   canManage: true,
   subscribed: false,
   hasCustomer: false,
@@ -192,6 +194,26 @@ describe("the Billing tab after a one-time purchase", () => {
     await visit(PAGE)
 
     expect([waits(), historyToasts()]).toEqual([false, 0])
+  })
+
+  it("waits for a plan bought once on the plan card, not among the other purchases", async () => {
+    served = { ...OWNER, products: [] }
+
+    await visit(`${PAGE}?purchase=done&for=plan`)
+
+    expect(root!.querySelector("[data-e2e=billing-purchase-confirming]")).not.toBeNull()
+    expect(root!.querySelector("[data-e2e=group-purchases]")).toBeNull()
+  })
+
+  it("says the group has the plan once the plan's purchase arrives", async () => {
+    await visit(`${PAGE}?purchase=done&for=plan`)
+
+    served = { ...served, planId: "pro", owned: true }
+    await arrives({ ...NEW, productId: "plan_launch" })
+
+    expect(toasts.list.value.map(({ type, title, body }) => [type, title, body])).toEqual([
+      ["success", "Payment confirmed", "“\u2068Home\u2069” now has the Pro plan."],
+    ])
   })
 
   it("marks only the pressed Buy button as busy, not the plan's", async () => {

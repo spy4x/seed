@@ -83,6 +83,7 @@ describe("billing configuration", () => {
     /** A Pro subscription whose first payment failed `days` days before the system clock's now. */
     const pastDue = (days: number, gift: StoredGift | null = null) => ({
       giftOf: () => Promise.resolve(gift),
+      purchasedProductsOf: () => Promise.resolve([]),
       get: () =>
         Promise.resolve<StoredSubscription>({
           groupId,
@@ -121,6 +122,7 @@ describe("billing configuration", () => {
           referralCodeOf: () => Promise.reject(new Error("referrals are off")),
           trialOf: () => Promise.resolve(null),
           purchasesOf: () => Promise.resolve([]),
+          purchasedProductsOf: () => Promise.resolve([]),
         },
         groups: { roleOf: () => Promise.resolve(GroupRole.OWNER) },
         provider: configured.provider,
@@ -193,7 +195,7 @@ describe("billing configuration", () => {
       enabled = true,
     ) =>
       createSeatPriced(
-        { get: () => Promise.resolve(stored) },
+        { get: () => Promise.resolve(stored), purchasedProductsOf: () => Promise.resolve([]) },
         () => Promise.resolve(role),
         enabled,
         TEST_PLANS,

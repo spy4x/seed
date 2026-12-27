@@ -18,6 +18,9 @@ import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
 import { type AdminGroupDetail, GroupRole } from "@domain/groups"
 import { type User, UserRole } from "@domain/identity"
+import { BillingStatus, PLANS } from "@domain/billing"
+import { planLabel } from "@ui/admin/groups-list.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import type { AdminContext } from "../types.ts"
 import { groupsModule } from "./module.tsx"
@@ -71,6 +74,7 @@ const detail: AdminGroupDetail = {
     memberCount: 1,
     noteCount: 0,
     planId: `free`,
+    planOwned: false,
     createdAt: `2026-10-01T10:00:00.000Z`,
     lastActivityAt: `2026-10-14T10:00:00.000Z`,
     deletedAt: null,
@@ -107,7 +111,9 @@ const settle = () =>
  */
 async function openGroup(
   moduleIds: ReadonlySet<string> | null,
-  { opened, groupFails = false, gift, demoAdmin }: {
+  { opened, groupFails = false, gift, demoAdmin, answer = detail }: {
+    /** The group's answer, {@link detail} unless a test needs other figures. */
+    answer?: AdminGroupDetail
     demoAdmin?: AdminContext["demoAdmin"]
     opened?: AdminContext["opened"]
     groupFails?: boolean
@@ -121,7 +127,7 @@ async function openGroup(
     if (gift && path === `/api/admin/billing/${GROUP_ID}/gift`) return Promise.resolve(gift)
     return Promise.resolve(
       path === `/api/admin/groups/${GROUP_ID}` && !groupFails
-        ? { ok: true, status: 200, data: detail }
+        ? { ok: true, status: 200, data: answer }
         : { ok: false, status: 500, error: { message: `not in this test` } },
     ) as Promise<AdminApiResult<unknown>>
   }) as AdminFetch
@@ -270,10 +276,34 @@ describe(`one group's page in the admin app`, () => {
     expect(opened).toEqual([])
   })
 
+  it(`calls the date a subscription's end when it is cancelled beside an owned plan`, async () => {
+    const billing = {
+      planId: `pro`,
+      status: BillingStatus.Active,
+      currentPeriodEnd: `2026-11-20T10:00:00.000Z`,
+      cancelAtPeriodEnd: true,
+    }
+    await openGroup(new Set([`groups`, `billing`]), {
+      answer: { ...detail, group: { ...detail.group, planId: `pro`, planOwned: true }, billing },
+    })
+
+    const terms = [...document.querySelectorAll(`[data-e2e=admin-group-counts] dt`)]
+      .map((term) => term.textContent)
+    expect(terms).toContain(`Subscription ends`)
+    expect(terms).not.toContain(`Ends`)
+  })
+
+  it(`names a plan as the catalog does, not by its id`, () => {
+    const team = { ...PLANS.find((plan) => plan.id === `pro`)!, id: `team_plus`, name: `Team Plus` }
+
+    expect(planLabel(ENGLISH, `team_plus`, [...PLANS, team])).toBe(`Team Plus`)
+  })
+
   it(`reads the gift with billing listed, shows it, and offers an operator its end`, async () => {
     const gift = {
       id: `0199c3a0-0000-7000-8000-000000000009`,
       planId: `pro`,
+      planOwned: false,
       reason: `Family and friends`,
       givenBy: null,
       givenAt: `2026-10-20T10:00:00.000Z`,

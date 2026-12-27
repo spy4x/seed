@@ -123,8 +123,9 @@ and the worker drops subscriber jobs.
 blocks }`. Each block is a `heading`, a `paragraph`, a `list`, a `button` or an `image`
 (`{ src, alt, href }`: a picture linked to `href`; `src` is an `https:` or `http:` address in plain
 ASCII, or the send stops with an error). Rerunning the same
-`id` mails only who has not got it. Apply the `subscriber_send_recipients` migration before
-starting the upgraded worker or API. The send log reads marks from that table and from
+`id` mails only who has not got it, and skips an address the mail server refused for good. Apply
+the `subscriber_send_recipients` and `subscriber_send_failures` migrations before
+starting the upgraded worker or API. The send log reads marks from those tables and from
 `subscriber_sends.recipients` for issues already in progress.
 In development the mail lands in `dev_mail`, without the
 `List-Unsubscribe` header.

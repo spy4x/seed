@@ -276,8 +276,10 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       )}
     </>
   )
-  // A retired plan can still have a gift record but no longer grants access.
-  const planId = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id ?? group.planId
+  // A bought plan wins over a gift. A retired plan can still have a gift record but no longer
+  // grants access.
+  const gifted = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id
+  const planId = (group.planOwned ? undefined : gifted) ?? group.planId
   const pending = detail.invitations.filter((invitation) => invitation.state === `pending`)
 
   const tabs = [
@@ -334,10 +336,15 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               : <Badge text={t.t(`AdminGroup.active`)} tone="success" />}
           </span>
           <Badge
-            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId) })}
+            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId, plans) })}
             tone={planId === `free` ? `neutral` : `primary`}
             variant="outline"
           />
+          {group.planOwned && (
+            <span data-e2e="admin-group-owned">
+              <Badge text={t.t(`AdminGroup.owned`)} tone="neutral" variant="outline" />
+            </span>
+          )}
           {detail.billing && (
             <Badge
               text={t.t(`AdminGroup.subscription`, {
@@ -450,7 +457,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               },
               {
                 label: detail.billing?.currentPeriodEnd && detail.billing.cancelAtPeriodEnd
-                  ? t.t(`AdminGroup.ends`)
+                  // Beside a bought plan the group's plan goes on; only the subscription ends.
+                  ? t.t(group.planOwned ? `AdminGroup.subscriptionEnds` : `AdminGroup.ends`)
                   : t.t(`AdminGroup.renews`),
                 value: detail.billing?.currentPeriodEnd
                   ? format.date(detail.billing.currentPeriodEnd)
