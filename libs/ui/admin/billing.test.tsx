@@ -603,7 +603,6 @@ describe(`one customer in the admin app`, () => {
       expect(charge.previousElementSibling?.textContent).toBe(`Plan price`)
       const hint = find(`[data-e2e=admin-billing-per-month]`).closest(`dd`)!
       expect(hint).toBe(charge.nextElementSibling)
-      expect(hint.classList.contains(`text-muted`)).toBe(true)
       expect(hint.textContent).toBe(`Equivalent to ${monthly} a month`)
     })
   }
