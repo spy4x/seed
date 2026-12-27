@@ -16,7 +16,8 @@ With `backup` in `COMPOSE_PROFILES`, a `backup` container saves into a
 
 - the database, as a full `pg_dump`;
 - the web push keys, `infra/configs/vapid.json`, which exist on the server only;
-- the bundled file store ([Files](files.md)): Garage's data blocks and its two newest hourly copies
+- with `files` in `COMPOSE_PROFILES`, the bundled file store ([Files](files.md)), including
+  Garage's data blocks and its two newest hourly copies
   of its metadata.
 
 restic encrypts each snapshot and stores only what changed since the last one. It keeps every
@@ -85,7 +86,12 @@ old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news
 | "No repository answers at the address yet; creating one." | Expected on the first run only. Later, check `BACKUP_RESTIC_REPOSITORY`.                                                         |
 | "The repository could not be read"                        | A wrong password, a wrong key or a network failure. restic's own message is above it.                                            |
 
-A failed run is tried again 24 hours later, or after an hour when the repository was locked. A lock
+With the `files` profile, a run counts as complete only when Garage's `data` directory exists and
+the newest folder under `meta/snapshots` holds a nonempty `db.sqlite`. Allow an hour for Garage's
+first snapshot. If it is missing, check Garage's logs and permissions on `.volumes/garage`.
+
+The service retries after an hour if the store is incomplete, snapshots rotate during the copy
+or the repository was locked. Other failures are retried after 24 hours. A lock
 is stale at once when its process is gone from the same container, and 30 minutes after its last
 refresh when it comes from another container, such as the one before a deploy.
 
