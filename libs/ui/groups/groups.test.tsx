@@ -589,10 +589,12 @@ describe("GroupEditorScreen header", () => {
     expect(find("[data-e2e=group-leave-why]").textContent).toBe("It's your only group")
   })
 
-  it("disables Transfer ownership with the reason while the group has a subscription", async () => {
+  it("opens Transfer ownership without a cancellation hint even with a subscription", async () => {
     await mount(<GroupEditorScreen {...defaults} hasSubscription />)
-    expect(find<HTMLButtonElement>("[data-e2e=group-transfer-open]").disabled).toBe(true)
-    expect(find("[data-e2e=group-transfer-why]").textContent).toBe("Cancel its subscription first")
+    expect(find<HTMLButtonElement>("[data-e2e=group-transfer-open]").disabled).toBe(false)
+    expect(has("[data-e2e=group-transfer-why]")).toBe(false)
+    await click("[data-e2e=group-transfer-open]")
+    expect(has("[data-e2e=group-transfer-dialog] [data-e2e=transfer-body]")).toBe(true)
     await rerender(<GroupEditorScreen {...defaults} />)
     expect(find<HTMLButtonElement>("[data-e2e=group-transfer-open]").disabled).toBe(false)
     expect(has("[data-e2e=group-transfer-why]")).toBe(false)
@@ -975,7 +977,7 @@ describe("GroupEditorScreen header", () => {
     await clickText("[data-e2e=group-delete-dialog]", "Cancel")
     expect(focused()).toBe("group-menu")
 
-    await ask(owned, `transfer`)
+    await ask({ ...owned, hasSubscription: true }, `transfer`)
     expect(has("[data-e2e=group-transfer-dialog] [data-e2e=transfer-body]")).toBe(true)
     await click("[data-e2e=group-transfer-dialog] button[aria-label=Close]")
     expect(focused()).toBe("group-menu")
@@ -1001,7 +1003,6 @@ describe("GroupEditorScreen header", () => {
         `leave`,
       ],
       ["Delete with a plan", { hasSubscription: true }, `delete`],
-      ["Transfer with a plan", { hasSubscription: true }, `transfer`],
       ["Transfer with nobody to take it", { members: [owner] }, `transfer`],
     ]
     for (const [name, props, dialog] of asks) {
@@ -1226,13 +1227,14 @@ describe("groupMenuActions", () => {
     const noTransfer = { export: null, exportSpreadsheets: null, delete: null }
     expect(groupMenuActions({ ...facts, members: [owner] })).toEqual(noTransfer)
     expect(groupMenuActions({ ...facts, members: null })).toEqual(noTransfer)
+    expect(groupMenuActions({ ...facts, members: [] })).toEqual(noTransfer)
     expect(groupMenuActions({ ...facts, hasTransfer: false, hasExport: false }))
       .toEqual({ delete: null })
   })
 
   it("says why a shown item is disabled: the last group, a live plan, no network, an export running", () => {
     expect(groupMenuActions({ ...facts, hasSubscription: true })).toEqual({
-      transfer: "subscription",
+      transfer: null,
       export: null,
       exportSpreadsheets: null,
       delete: "subscription",

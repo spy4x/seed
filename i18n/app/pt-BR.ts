@@ -648,6 +648,8 @@ export default {
   "GroupPicker.sheetHeading": "Grupo",
   "GroupTransfer.explanation":
     "A pessoa passa a ser a dona do grupo, e você vira administrador. Só o dono pode excluir o grupo, gerenciar o plano ou transferi-lo de novo. Antes de excluir sua conta, transfira todos os grupos que você divide com outras pessoas.",
+  "GroupTransfer.subscription":
+    "Sua assinatura termina no fim do período de cobrança atual, e o novo dono escolhe um plano.",
   "GroupTransfer.newOwner": "Novo dono",
   "GroupTransfer.typeName": "Digite “{name}” para confirmar",
   "GroupTransfer.password": "Sua senha",

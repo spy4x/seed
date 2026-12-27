@@ -675,6 +675,8 @@ export default {
   "GroupPicker.sheetHeading": "Groupe",
   "GroupTransfer.explanation":
     "Cette personne devient propriétaire et vous devenez administrateur. Seul le propriétaire peut supprimer le groupe, gérer son forfait ou le transférer à nouveau. Avant de pouvoir supprimer votre compte, transférez chaque groupe que vous partagez avec d’autres personnes.",
+  "GroupTransfer.subscription":
+    "Votre abonnement prend fin à la fin de la période de facturation en cours et le nouveau propriétaire choisit une offre.",
   "GroupTransfer.newOwner": "Nouveau propriétaire",
   "GroupTransfer.typeName": "Saisissez « {name} » pour confirmer",
   "GroupTransfer.password": "Votre mot de passe",

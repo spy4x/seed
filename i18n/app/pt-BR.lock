@@ -823,6 +823,7 @@ GroupTransfer.failed	952fc777dd1c025d
 GroupTransfer.newOwner	1cf8bc7ff36fdae7
 GroupTransfer.password	bbda702b4b0324a1
 GroupTransfer.somethingWrong	2478e266cf71adfb
+GroupTransfer.subscription	6a922308e6e2cf5f
 GroupTransfer.tooManyAttempts	1edc4a731dec8429
 GroupTransfer.transfer	3667f939d52f5974
 GroupTransfer.transferring	930c3f4bfd666134

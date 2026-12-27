@@ -120,7 +120,7 @@ function billingOf(groupId: string) {
 }
 
 /**
- * The "Transfer ownership" dialog's body, wired to the members store. An account with no password
+ * The transfer dialog reads members and billing for this group. An account with no password
  * confirms with a sign-in a moment ago, read from its sign-in methods; until they are read the
  * password field shows, and the API decides.
  */
@@ -146,6 +146,7 @@ export function GroupTransfer(
   return (
     <GroupTransferForm
       groupName={group.name}
+      hasSubscription={billingOf(groupId)?.subscribed}
       role={group.role}
       members={ours ? team.members.value : null}
       draft={team.transferDraft.value}

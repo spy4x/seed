@@ -631,6 +631,8 @@ export default {
   "GroupPicker.sheetHeading": "Gruppe",
   "GroupTransfer.explanation":
     "Die Person wird Inhaber, und du wirst Admin. Nur der Inhaber kann die Gruppe löschen, ihren Tarif verwalten oder sie weiter übertragen. Bevor du dein Konto löschen kannst, musst du jede Gruppe übertragen, die du mit anderen teilst.",
+  "GroupTransfer.subscription":
+    "Dein Abo endet am Ende des aktuellen Abrechnungszeitraums, und der neue Inhaber wählt einen Tarif.",
   "GroupTransfer.newOwner": "Neuer Inhaber",
   "GroupTransfer.typeName": "Gib „{name}“ zur Bestätigung ein",
   "GroupTransfer.password": "Dein Passwort",

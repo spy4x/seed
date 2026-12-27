@@ -187,7 +187,7 @@ describe("GroupEditorView", () => {
     expect(html).not.toMatch(/<option[^>]*>Olga Owner<\/option>/)
   })
 
-  it("disables Transfer ownership while the open group's subscription renews, and for no other group's", () => {
+  it("explains the end of the subscription only when transferring the subscribed group", () => {
     groupsStore.groups.value = [{ ...known, role: GroupRole.OWNER }]
     membersStore.groupId.value = known.id
     membersStore.members.value = [
@@ -228,14 +228,24 @@ describe("GroupEditorView", () => {
       purchases: [],
       notesUsed: null,
     }
-    const blocked = "group-transfer-why"
+    const notice =
+      "Your subscription ends at the end of the current billing period, and the new owner chooses a plan."
 
     expect(render(known.id)).toContain("group-transfer-open")
-    expect(render(known.id)).not.toContain(blocked)
+    expect(renderTransfer()).not.toContain(notice)
     billingStore.current.value = { groupId: strangerId, billing: subscribed }
-    expect(render(known.id)).not.toContain(blocked)
+    expect(renderTransfer()).not.toContain(notice)
     billingStore.current.value = { groupId: known.id, billing: subscribed }
-    expect(render(known.id)).toContain(blocked)
+    const html = renderTransfer()
+    expect(html).toContain(notice)
+    expect(html.indexOf(notice)).toBeGreaterThan(html.indexOf("group-transfer-explanation"))
+    expect(html.indexOf(notice)).toBeLessThan(html.indexOf("New owner"))
+    expect(render(known.id)).not.toContain("group-transfer-why")
+    billingStore.current.value = {
+      groupId: known.id,
+      billing: { ...subscribed, subscribed: false },
+    }
+    expect(renderTransfer()).not.toContain(notice)
   })
 })
 
