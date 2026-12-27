@@ -115,6 +115,11 @@ describe("readMpaConfig", () => {
       origin: "https://stats.example.com",
       websiteId: "0199f1a2-0000-7000-8000-000000000001",
     })
+    const address = "http://Stats.example.com:8080/path;with,delimiters"
+    expect(
+      readMpaConfig(env({ ...prod, MPA_UMAMI_ORIGIN: address, MPA_UMAMI_WEBSITE_ID: "id" }))
+        .analytics?.origin,
+    ).toBe("http://stats.example.com:8080")
   })
 
   it("refuses to start with only one Umami value instead of quietly counting nothing", () => {
@@ -123,6 +128,15 @@ describe("readMpaConfig", () => {
     expect(() => readMpaConfig(env({ ...prod, MPA_UMAMI_WEBSITE_ID: "0199f1a2" })))
       .toThrow("set together or not at all")
   })
+
+  for (const separator of [";", ",", "%3B", "%2C"]) {
+    it(`rejects the CSP separator ${separator} in the Umami origin`, () => {
+      const origin = `https://stats${separator}test.example.com`
+      expect(() =>
+        readMpaConfig(env({ ...prod, MPA_UMAMI_ORIGIN: origin, MPA_UMAMI_WEBSITE_ID: "id" }))
+      ).toThrow("MPA_UMAMI_ORIGIN")
+    })
+  }
 
   it("refuses a Umami origin that is not a web address", () => {
     for (const origin of ["stats.example.com", "javascript:alert(1)"]) {

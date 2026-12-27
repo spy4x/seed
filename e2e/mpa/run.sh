@@ -177,13 +177,13 @@ deno task mpa:build
 PIDS+=($!)
 wait_for mpa "${PIDS[-1]}" "$MPA_BASE_URL/health"
 
-# The same build with the bot check on, under Cloudflare's always-passing test site key. It has its
-# own host, so its posts carry its own origin.
+# The same build with analytics off and the bot check on under Cloudflare's always-passing test key.
+# It has its own host, so its posts carry its own origin.
 export BOT_CHECK_MPA_BASE_URL="http://127.0.0.1:$BOT_CHECK_MPA_PORT"
 (
   close_inherited_fds
   exec env "$E2E_RUN_MARK=$RUN_ID" MPA_DOMAIN="127.0.0.1:$BOT_CHECK_MPA_PORT" \
-    TURNSTILE_SITE_KEY=1x00000000000000000000AA \
+    MPA_UMAMI_ORIGIN= MPA_UMAMI_WEBSITE_ID= TURNSTILE_SITE_KEY=1x00000000000000000000AA \
     deno serve --allow-all --port "$BOT_CHECK_MPA_PORT" --host 127.0.0.1 apps/mpa/dist/server.js
 ) >"$SCRATCH/mpa-bot-check.log" 2>&1 &
 PIDS+=($!)

@@ -5,7 +5,7 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
 /** The app's origin, another host than the website's (`e2e/mpa/run.sh`). */
 const SPA = new URL(Deno.env.get("SPA_BASE_URL")!).origin
-/** The stand-in Umami's origin (`e2e/mpa/run.sh`): analytics is on in these tests. */
+/** The stand-in Umami's origin on the main test site (`e2e/mpa/run.sh`). */
 const UMAMI = Deno.env.get("MPA_UMAMI_ORIGIN")!
 
 /**
@@ -55,6 +55,16 @@ test("the website sends the security headers with a page, its stylesheet and an 
   // The list draws each post's cover, so it allows https: images too.
   expectSecurityHeaders(await request.get("/blog"), true)
   expectSecurityHeaders(await request.get("/blogs/a-post"))
+})
+
+test("without analytics the website allows only the bot check beyond its own scripts", async ({ request }) => {
+  const page = await request.get(`${Deno.env.get("BOT_CHECK_MPA_BASE_URL")!}/`)
+  expect(page.status()).toBe(200)
+  expect(page.headers()["content-security-policy"]).toBe(
+    "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; " +
+      "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; " +
+      `form-action 'self' ${SPA}; frame-ancestors 'none'; frame-src 'self' https://challenges.cloudflare.com`,
+  )
 })
 
 test("the website lets other origins embed its images and no other answer (#1724)", async ({ request }) => {
