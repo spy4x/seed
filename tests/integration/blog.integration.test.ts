@@ -1209,7 +1209,6 @@ Deno.test(`blog: lost jobs come back once`, async () => {
   await withSchema(async (sql) => {
     await upsertSeedPosts(sql, [seedPost(`live`), seedPost(`later`, { publishAt: LATER() })])
 
-    // The demo's wipe empties the job table but keeps the posts.
     await sql`DELETE FROM outbox_events`
     expect(await queueDueBlogJobs(sql)).toBe(1)
     expect(await queueDueBlogJobs(sql)).toBe(0)
