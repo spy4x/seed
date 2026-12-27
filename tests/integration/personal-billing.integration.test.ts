@@ -243,6 +243,32 @@ Deno.test("a new personal subscription takes over once the old one ended", async
   })
 })
 
+Deno.test("a late payment for a replaced personal subscription queues no refund", async () => {
+  await withSchema(async (sql) => {
+    const { reference, billing, row } = await person(sql)
+    await billing.applyEvent(event(reference, T0, Active))
+    await billing.applyEvent(event(reference, after(2), Canceled))
+    await billing.applyEvent(event(reference, after(3), Active, { id: "sub_2" }))
+    await billing.applyEvent(event(reference, after(4), Canceled, { id: "sub_2" }))
+    await billing.applyEvent(event(reference, after(6), Active, { id: "sub_3" }))
+
+    expect(await billing.applyEvent(event(reference, after(1), Active))).toBe("stale")
+    expect(await rowCount(sql, "billing_duplicate_subscriptions")).toBe(0)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${DUPLICATE_SUBSCRIPTION_JOB}`)
+      .toHaveLength(0)
+
+    const concurrent = event(reference, after(5), Active, { id: "sub_4" })
+    expect(await billing.applyEvent(concurrent)).toBe("canceling")
+    expect(await billing.applyEvent(concurrent)).toBe("duplicate")
+    expect(await billing.applyEvent(event(reference, after(6), Active, { id: "sub_4" })))
+      .toBe("canceling")
+    expect(await rowCount(sql, "billing_duplicate_subscriptions")).toBe(1)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${DUPLICATE_SUBSCRIPTION_JOB}`)
+      .toHaveLength(1)
+    expect((await row()).providerSubscriptionId).toBe("sub_3")
+  })
+})
+
 Deno.test("two personal checkouts paid side by side keep one and queue the other for its refund", async () => {
   await withSchema(async (sql) => {
     const { userId, reference, billing, personal } = await person(sql)
