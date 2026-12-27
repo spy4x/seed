@@ -30,7 +30,11 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
   # connection failed two nightly runs in a row, so it gets three tries.
   for try in 1 2 3; do
-    deno install --frozen && break
+    if [ -f linked.txt ]; then
+      sh infra/scripts/linked.sh install && break
+    else
+      deno install --frozen && break
+    fi
     [ "$try" = 3 ] && exit 1
     echo "deno install failed (try $try of 3); retrying in 10 s"
     sleep 10

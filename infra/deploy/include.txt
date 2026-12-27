@@ -1,5 +1,6 @@
 apps/***
 libs/***
+vendor/***
 # The language catalogs both apps build from (i18n/TRANSLATING.md).
 i18n/***
 infra/***

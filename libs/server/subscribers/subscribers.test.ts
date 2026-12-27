@@ -2,7 +2,9 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { encodeBase64Url } from "@std/encoding"
 import { createSubscriptionCrypto } from "@spy4x/server/subscribers"
+import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { deriveSecret, sha256Hex } from "@spy4x/platform/tokens"
+import { type } from "arktype"
 import {
   createFormTickets,
   createListCrypto,
@@ -191,6 +193,23 @@ describe("subscriber setup", () => {
     expect(await key(`Ada@Example.com`)).toBe(await key(`ada@example.com`))
     expect(await key(`ada@example.com`)).not.toBe(await sha256Hex(`ada@example.com`))
     expect(await key(`ada@example.com`)).not.toBe(await other(`ada@example.com`))
+  })
+
+  it(`accepts a timestamp-only v1 form ticket issued before tickets had ids`, async () => {
+    const issuedAt = Date.UTC(2026, 11, 7)
+    const legacy = await createSignedPayloadCodec({
+      secret: await deriveSecret(SECRET, `subscribers:form-ticket`),
+      purpose: `subscribers.ticket`,
+      version: 1,
+      schema: type({ issuedAt: `number.integer` }),
+      now: () => issuedAt,
+    })
+    const ticket = await legacy.sign({ issuedAt }, { ttlMs: 86_400_000 })
+    const current = await createFormTickets(
+      { secret: SECRET, previousSecrets: [] },
+      () => issuedAt + 2_000,
+    )
+    expect(await current.accepts(ticket)).toBe(true)
   })
 
   it("a form ticket issued before a rotation still works after it", async () => {

@@ -32,6 +32,7 @@ const FILE_STORE_PATHS = [
   `infra/scripts/e2e-local-reclaim.sh`,
   // The signing is in `@spy4x/server`, and any change of its version changes the lockfile.
   `deno.lock`,
+  `linked.txt`,
 ]
 
 type Steps = Record<string, { when: { event: string; path?: PathCondition }[] }>

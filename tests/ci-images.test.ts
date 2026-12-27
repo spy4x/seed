@@ -2,7 +2,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
-import { runsFor, type Step } from "./woodpecker-when.ts"
+import { runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const DIR = fromFileUrl(new URL("../.woodpecker/", import.meta.url))
 
@@ -97,4 +97,28 @@ Deno.test("the weekly image scan starts only on its own cron, never on a pull re
     when,
     `.woodpecker/image-scan.yml must run only on the image-scan cron, or every pull request builds all the images: set when: [{ event: cron, cron: image-scan }].`,
   ).toEqual([{ event: `cron`, cron: `image-scan` }])
+})
+
+Deno.test(`fetch linked commits before installs and images, and keep the release gate last`, async () => {
+  const read = async (file: string) =>
+    parse(await Deno.readTextFile(DIR + file)) as { steps: Record<string, Step> }
+  const ci = await read(`ci.yml`)
+  const browser = await read(`ci-browser.yml`)
+  const images = Object.keys(ci.steps).filter((name) =>
+    /^image-(base|api|spa|mpa|admin|node|bun)/.test(name)
+  )
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    const order = stages(ci, event, `main`, [`linked.txt`])
+    expect(order[0]).toContain(`fetch-linked`)
+    for (const step of [`install`, `audit`, ...images]) {
+      expect(order.slice(1).flat(), `Run ${step} after fetch-linked in .woodpecker/ci.yml.`)
+        .toContain(step)
+    }
+    expect(stages(ci, event, `main`, [`deno.lock`])[0]).toContain(`image-base`)
+    expect(stages(browser, event, `main`, [`deno.jsonc`]).flat()).not.toContain(
+      `released-libraries`,
+    )
+    expect(stages(browser, event, `main`, [`linked.txt`]).at(-1)).toEqual([`released-libraries`])
+    expect(browser.steps[`released-libraries`].failure).not.toBe(`ignore`)
+  }
 })

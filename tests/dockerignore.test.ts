@@ -267,3 +267,12 @@ Deno.test("lets the changelog the build reads into the build context", async () 
     `The MPA's build reads apps/mpa/changelog.json from its context (tests/dockerignore.test.ts); let it in with a ! exception in .dockerignore.`,
   ).toBe(false)
 })
+
+Deno.test("the image context includes a linked library and the empty vendor placeholder", async () => {
+  const rules = await Deno.readTextFile(`${ROOT}.dockerignore`)
+  for (const file of [`vendor/.gitkeep`, `vendor/ts-libs/platform/mod.ts`]) {
+    expect(isIgnored(rules, file), `Include ${file} in .dockerignore for the base image.`).toBe(
+      false,
+    )
+  }
+})
