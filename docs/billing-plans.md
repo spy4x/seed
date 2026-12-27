@@ -50,8 +50,10 @@ A plan's `subject` says who pays for it, and so whom it lifts:
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
-- Groups still use only their own plans. The [owner lookup](https://github.com/spy4x/seed/issues/3084),
-  [API checks](https://github.com/spy4x/seed/issues/3085), [jobs](https://github.com/spy4x/seed/issues/3086)
+- Groups still use only their own plans. The
+  [owner lookup](https://github.com/spy4x/seed/issues/3084),
+  [API checks](https://github.com/spy4x/seed/issues/3085),
+  [jobs](https://github.com/spy4x/seed/issues/3086)
   and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
 - Deleting an account does not stop for a live personal plan, so Stripe goes on charging
