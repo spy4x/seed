@@ -3,6 +3,7 @@ ARG DENO_VERSION=2.9.7
 # The release pipeline starts from the published base image instead (BASE_IMAGE).
 ARG BASE_IMAGE=localhost/app/deno-base:${DENO_VERSION}
 FROM ${BASE_IMAGE} AS build
+RUN deno eval --cached-only 'import { installPreloadRecovery } from "@spy4x/platform/browser/preload-recovery"; if (typeof installPreloadRecovery !== "function" || !Deno.readTextFileSync("vendor/ts-libs/.linked").startsWith("4a0e3ff7e5648ad6ee5df7fae6e697127316d911\n")) throw Error("missing link"); console.log("Verified ts-libs 4a0e3ff7e5648ad6ee5df7fae6e697127316d911", import.meta.resolve("@spy4x/platform/browser/preload-recovery"))'
 
 # The base supplies the workspace manifests and lock. The editor also previews the site's figures.
 USER root

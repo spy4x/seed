@@ -17,6 +17,7 @@ RUN timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --
 RUN timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; }
 RUN deno task server:build
 
+RUN deno eval --cached-only 'import { installPreloadRecovery } from "@spy4x/platform/browser/preload-recovery"; if (typeof installPreloadRecovery !== "function" || !Deno.readTextFileSync("vendor/ts-libs/.linked").startsWith("4a0e3ff7e5648ad6ee5df7fae6e697127316d911\n")) throw Error("missing link"); console.log("Verified ts-libs 4a0e3ff7e5648ad6ee5df7fae6e697127316d911", import.meta.resolve("@spy4x/platform/browser/preload-recovery"))'
 FROM docker.io/library/node:26.13.0-alpine@sha256:c6ad9e9c1d80f6eb607c26b4b0a132ff7a2344fad1c78ea3baa2a7d4c8de6d94
 RUN timeout 300 apk upgrade --no-cache \
   || { sleep 10; timeout 300 apk upgrade --no-cache; } \

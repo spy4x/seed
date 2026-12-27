@@ -20,6 +20,7 @@ RUN CI_COMMIT_SHA="$(find apps libs docs deno.jsonc deno.lock -name node_modules
       -exec sha1sum {} + | sort | sha1sum | cut -d' ' -f1)" deno task mpa:build && \
     deno bundle --platform deno -o apps/mpa/dist/healthcheck.js apps/healthcheck.ts
 
+RUN deno eval --cached-only 'import { installPreloadRecovery } from "@spy4x/platform/browser/preload-recovery"; if (typeof installPreloadRecovery !== "function" || !Deno.readTextFileSync("vendor/ts-libs/.linked").startsWith("4a0e3ff7e5648ad6ee5df7fae6e697127316d911\n")) throw Error("missing link"); console.log("Verified ts-libs 4a0e3ff7e5648ad6ee5df7fae6e697127316d911", import.meta.resolve("@spy4x/platform/browser/preload-recovery"))'
 FROM docker.io/oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a
 RUN timeout 300 apk upgrade --no-cache \
   || { sleep 10; timeout 300 apk upgrade --no-cache; } \

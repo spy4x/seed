@@ -1,4 +1,5 @@
 {
+  "links": ["./vendor/ts-libs"],
   "workspace": [
     "./apps/api",
     "./apps/spa",

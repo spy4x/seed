@@ -75,6 +75,7 @@ COPY libs/ui/deno.json ./libs/ui/deno.json
 # until a manifest above changes). A failed install is retried twice, so one dropped download does
 # not fail the build; a stale deno.lock fails all three attempts. Each stops after five minutes.
 RUN timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+RUN deno eval --cached-only 'import { installPreloadRecovery } from "@spy4x/platform/browser/preload-recovery"; if (typeof installPreloadRecovery !== "function" || !Deno.readTextFileSync("vendor/ts-libs/.linked").startsWith("4a0e3ff7e5648ad6ee5df7fae6e697127316d911\n")) throw Error("missing link"); console.log("Verified ts-libs 4a0e3ff7e5648ad6ee5df7fae6e697127316d911", import.meta.resolve("@spy4x/platform/browser/preload-recovery"))'
 
 # Set ownership for non-root user and ensure deno cache is writable
 RUN chown -R 1000:1000 /app /deno-dir
