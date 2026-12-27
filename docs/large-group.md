@@ -235,10 +235,30 @@ slowed 6 times.
 | Storage used on this device   | 17.9 MB    | 26.3 MB                |
 
 Bold is over budget. These numbers predate the windowed list: the notes list then drew every note
-at once, so the first notes, scrolling and search broke first on every device. It now draws only the
-rows in view, and the measures are to be taken again
-([#596](https://github.com/spy4x/seed/issues/596)). Real phones, tablets and laptops are not
-measured yet.
+at once, so the first notes, scrolling and search broke first on every device.
+
+### Windowed list, 2026-12-27
+
+The production build now draws only the rows in view. We ran the benchmark three times on the
+same tier M group (9,984 notes) in headless Chromium 143. The two desktop runs used 1440 × 900.
+The third run emulated a phone at 390 × 844 with touch and a 6× CPU slowdown.
+
+| Measure (budget)            | Desktop 1 | Desktop 2 | Emulated phone |
+| --------------------------- | --------- | --------- | -------------- |
+| First notes (1 s)           | 81 ms     | 74 ms     | 595 ms         |
+| Steady scroll (under 5%)    | **10.4%** | **19.3%** | **93.9%**      |
+| Full sweep (stress test)    | 54.1%     | 65.8%     | 95.4%          |
+| Search (100 ms)             | 5.2 ms    | 23.2 ms   | 42 ms          |
+| Filter (100 ms)             | 1.7 ms    | 6.9 ms    | 29.9 ms        |
+| Host load (one-minute mean) | 44.3      | 58.5      | 58.5           |
+
+Both scroll rows show the percentage of frames dropped over two seconds. Steady scrolling moves
+at 3,000 px/s. The full sweep crosses the entire list in the same time, so it gets faster as the
+list grows. Only the steady run counts toward the scroll budget.
+
+All three steady runs missed the budget. The host was busy throughout (16 logical CPUs), so repeat
+on an idle host before drawing conclusions about the windowed list
+([#596](https://github.com/spy4x/seed/issues/596)). Real phones, tablets and laptops remain untested.
 
 ## Next
 
