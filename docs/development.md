@@ -11,6 +11,8 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
+| `link`                       | Tests a ts-libs or preact-components commit in this workspace and in CI                        |
+| `unlink`                     | Removes the links and installs the released library versions                                   |
 | `seed:sync`                  | [Sync a product with Seed](products.md#take-seeds-changes), or just list conflicts with `--preview` |
 | `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
@@ -224,21 +226,39 @@ exclude work outside tests. The four workers overlap, so use Deno's summary for 
 
 ## Trying a library change before its release
 
-A change to `spy4x/preact-components` can run in Seed before it is published, from a checkout of
-that repository linked into Seed's workspace:
+To test an unreleased ts-libs or preact-components change, use its full commit ID. The
+package versions at that commit must match Seed’s JSR pins. Deno can otherwise warn and use
+the published version. The link task rejects that mismatch.
 
-1. In Seed's root `deno.jsonc`, add `"links": ["/path/to/preact-components"]`. Link the checkout's
-   root, not its package folders: with a package folder, the Vite plugin's resolver
-   (`@deno/loader` 0.5.0) looks for the package's files one folder too high and the build fails
-   with `Could not load … client.ts`.
-2. Set every `@spy4x/preact-*` version in Seed to the checkout's version (the `version` in its
-   `ui/deno.json`): the `jsr:` imports in `deno.jsonc` and the lint plugin in `apps/mpa/deno.json`
-   and `libs/ui/deno.json`. Deno ignores a link whose version does not match.
-3. Run `deno install --frozen=false`, since these edits make `deno.lock` out of date, then the task
-   you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The build then reads the
-   checkout's files.
-4. Undo all three edits before you commit, and restore `deno.lock` with
-   `git checkout -- deno.lock`.
+```sh
+deno task link ts-libs <commit>
+deno task link preact-components <commit>
+```
+
+Use either command or both. Commit `linked.txt`, `deno.jsonc` and the generated `deno.lock`.
+The lock diff can span hundreds of lines. Each line in `linked.txt` names a library and a
+40-digit hexadecimal commit. Check who wrote it before you run it. GitHub can serve a fork’s
+commit under the original repository’s address.
+
+In a fresh checkout of the pull request, run `sh infra/scripts/linked.sh install` **before any
+Deno command**. Deno needs `vendor/<library>` even to read the task list. CI does this for you.
+The script keeps the workspace packages, aligns their dependencies with Seed’s pins and leaves
+type checking inside the library to its own checks. Browser tests still use released npm copies
+under `@jsr/spy4x__*`, so this cannot test a change to preact-playwright itself.
+
+The required release check fails while `linked.txt` or a root `links` or `patch` key remains.
+After publication, pass the released versions to `unlink`. This example updates ts-libs.
+
+```sh
+deno task unlink ts-libs=1.163.0
+```
+
+For two releases, add `preact-components=<version>` to the command. Plain `deno task unlink`
+returns to the existing pins. It removes both links and runs Deno’s installer. For a clean
+lock diff, unlink uses Git to replay the link from the common ancestor with `origin/main`.
+It keeps a lock that has independent updates. Commit the resulting pins and lockfile along
+with the removal of `linked.txt`. The preact-components version also appears in the lint settings
+of `apps/mpa/deno.json` and `libs/ui/deno.json`.
 
 The website's `npmFileIds` plugin (`apps/mpa/npm-file-ids.ts`) keeps one copy of preact and the
 signals on the server while a checkout is linked. Without it the server bundle holds two copies of

@@ -380,7 +380,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Seedで作ったプロダクト",
   "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
   "BuiltOnSeed.pursekin":
-    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモはアカウントなしで開け、登録はどなたでもできます。",
   "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
   "BuiltOnSeed.issuemill":
     "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
@@ -404,7 +404,7 @@ export default {
   "BuiltWith.pursekin":
     "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。",
   "BuiltWith.pursekinStatus":
-    "デモはアカウントなしで開けます。有料のクラウド版が公開されるまで、登録は招待制です。",
+    "デモはアカウントなしで開けます。有料のクラウド版には、どなたでも登録できます。",
   "BuiltWith.pursekinGave":
     "ログイン、ロール付きのグループとしての世帯、すべての端末でのリアルタイム同期、オフラインアプリ、9言語対応、管理画面、1台のサーバーへのデプロイ。",
   "BuiltWith.pursekinAdded":
