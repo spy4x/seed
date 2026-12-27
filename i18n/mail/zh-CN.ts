@@ -93,6 +93,19 @@ export default {
     "名为“{name}”的凭据已于{date}创建。应用可以用它请求访问你的账号。在你批准之前，任何应用都无法读取你的数据。",
   "AppCredentialsMail.sendsBackTo": "应用会将你带回 {host}。",
   "AppCredentialsMail.notYou": "如果这不是你本人，请修改密码，并在个人资料中删除这组凭据。",
+  "PersonalBillingMail.trialWhat": "你的 {plan} 试用期将于<strong>{date}</strong>结束。",
+  "PersonalBillingMail.trialWithCard":
+    "届时订阅将开始，并从你的银行卡扣款。如果不想继续，请在此之前到个人资料页取消。",
+  "PersonalBillingMail.trialWithoutCard":
+    "如果想保留这个套餐，请在此之前到个人资料页添加银行卡。届时订阅将开始，并从你的银行卡扣款。如果没有添加银行卡，你会转为免费版。",
+  "PersonalBillingMail.paymentWhat": "你的 {plan} 套餐有一笔付款失败了。",
+  "PersonalBillingMail.paymentKept":
+    "我们会重新尝试扣款，在<strong>{date}</strong>之前你仍可继续使用这个套餐。如果之后还想继续使用，请到个人资料页更新银行卡。",
+  "PersonalBillingMail.paymentFree": "你现已转为免费版。如果想恢复套餐，请到个人资料页更新银行卡。",
+  "PersonalBillingMail.planWhat":
+    "你的 {plan} 套餐已取消，将于<strong>{date}</strong>结束，之后你会转为免费版。",
+  "PersonalBillingMail.planNext": "改变主意了？在此之前到个人资料页续订即可。",
+
   "BillingNoticeMail.paidPlan": "付费",
   "BillingNoticeMail.trialSubject": "你的 {plan} 试用期将于{date}结束",
   "BillingNoticeMail.trialWhat": "“{group}”的 {plan} 试用期将于<strong>{date}</strong>结束。",

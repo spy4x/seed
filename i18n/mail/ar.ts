@@ -127,6 +127,20 @@ export default {
   "AppCredentialsMail.sendsBackTo": "سيعيدك التطبيق إلى {host}.",
   "AppCredentialsMail.notYou":
     "إذا لم تكن أنت، فغيّر كلمة المرور واحذف بيانات الاعتماد من ملفك الشخصي.",
+  "PersonalBillingMail.trialWhat": "تنتهي الفترة التجريبية لخطة {plan} في <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "بعدها يبدأ الاشتراك وتُخصم الرسوم من بطاقتك. لإيقافه، ألغِه من ملفك الشخصي قبل ذلك التاريخ.",
+  "PersonalBillingMail.trialWithoutCard":
+    "للاحتفاظ بالخطة، أضف بطاقة من ملفك الشخصي قبل ذلك التاريخ، فيبدأ الاشتراك وتُخصم الرسوم من بطاقتك. ومن دون بطاقة، تنتقل إلى الخطة المجانية.",
+  "PersonalBillingMail.paymentWhat": "تعذّر الدفع لخطة {plan}.",
+  "PersonalBillingMail.paymentKept":
+    "تبقى الخطة متاحة لك حتى <strong>{date}</strong> بينما نعيد محاولة الدفع. وللاحتفاظ بها بعد ذلك، حدّث البطاقة من ملفك الشخصي.",
+  "PersonalBillingMail.paymentFree":
+    "أنت الآن على الخطة المجانية. لاستعادة خطتك، حدّث البطاقة من ملفك الشخصي.",
+  "PersonalBillingMail.planWhat":
+    "أُلغيت خطة {plan}، وتنتهي في <strong>{date}</strong>، ثم تنتقل إلى الخطة المجانية.",
+  "PersonalBillingMail.planNext": "غيّرت رأيك؟ جدّد الخطة من ملفك الشخصي قبل ذلك التاريخ.",
+
   "BillingNoticeMail.paidPlan": "مدفوعة",
   "BillingNoticeMail.trialSubject": "تنتهي الفترة التجريبية لخطة {plan} في {date}",
   "BillingNoticeMail.trialWhat":

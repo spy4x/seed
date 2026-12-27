@@ -118,6 +118,20 @@ export default {
   "AppCredentialsMail.sendsBackTo": "Die App leitet dich zurück zu {host}.",
   "AppCredentialsMail.notYou":
     "Warst du das nicht? Dann ändere dein Passwort und lösche die Zugangsdaten in deinem Profil.",
+  "PersonalBillingMail.trialWhat": "Deine Testphase für {plan} endet am <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "Danach beginnt das Abo, und deine Karte wird belastet. Wenn du das nicht möchtest, kündige vorher in deinem Profil.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Wenn du den Tarif behalten möchtest, hinterlege vorher eine Karte in deinem Profil. Dann beginnt das Abo, und deine Karte wird belastet. Ohne Karte wechselst du in den kostenlosen Tarif.",
+  "PersonalBillingMail.paymentWhat": "Deine Zahlung für {plan} ist fehlgeschlagen.",
+  "PersonalBillingMail.paymentKept":
+    "Bis zum <strong>{date}</strong> behältst du den Tarif, während wir die Zahlung erneut versuchen. Um ihn danach zu behalten, aktualisiere deine Karte in deinem Profil.",
+  "PersonalBillingMail.paymentFree":
+    "Du bist jetzt im kostenlosen Tarif. Um den alten Tarif zurückzubekommen, aktualisiere die Karte in deinem Profil.",
+  "PersonalBillingMail.planWhat":
+    "Dein Abo für {plan} wurde gekündigt und endet am <strong>{date}</strong>. Danach wechselst du in den kostenlosen Tarif.",
+  "PersonalBillingMail.planNext": "Doch anders überlegt? Verlängere es bis dahin in deinem Profil.",
+
   "BillingNoticeMail.paidPlan": "den bezahlten Tarif",
   "BillingNoticeMail.trialSubject": "Deine Testphase für {plan} endet am {date}",
   "BillingNoticeMail.trialWhat":
