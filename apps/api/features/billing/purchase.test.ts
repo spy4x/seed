@@ -47,6 +47,7 @@ const BOUGHT: GroupPurchase[] = [
     amount: 1500,
     currency: "eur",
     purchasedAt: "2026-09-02T10:00:00.000Z",
+    refundedAt: null,
   },
   {
     id: "019b0000-0000-7000-8000-000000000001",
@@ -55,6 +56,7 @@ const BOUGHT: GroupPurchase[] = [
     amount: 500,
     currency: "eur",
     purchasedAt: "2026-09-01T10:00:00.000Z",
+    refundedAt: null,
   },
 ]
 
@@ -125,6 +127,7 @@ function stack(
       handedOver: () => Promise.resolve(false),
       giftOf: () => Promise.resolve(gift),
       referralCodeOf: () => Promise.reject(new Error("a purchase reads no referral code")),
+      purchasedProductsOf: () => Promise.resolve([]),
       purchasesOf: (id: string) => {
         reads.push(id)
         return Promise.resolve(bought)

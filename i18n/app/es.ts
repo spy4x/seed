@@ -876,7 +876,7 @@ export default {
   "ReferralLink.copy": "Copiar enlace",
   "ReferralLink.copied": "Enlace copiado",
   "GroupPurchases.title": "Compras únicas",
-  "GroupPurchases.description": "Cada una es un solo pago. No se renueva ni cambia el plan.",
+  "GroupPurchases.description": "Cada una es un solo pago, sin más cobros después.",
   "GroupPurchases.bought": "Lo que ha comprado <group>{group}</group>.",
   "GroupPurchases.boughtMember":
     "Lo que ha comprado <group>{group}</group>. Solo el propietario del grupo puede comprar.",
@@ -889,6 +889,35 @@ export default {
   "GroupPurchases.checkHistory": "Revisa las últimas compras de «{group}».",
   "PurchaseList.credits": "Paquete de créditos",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Reembolsado el {date}",
+  "PlanOffer.heading": "{name}, con un solo pago",
+  "PlanOffer.covers": {
+    "one":
+      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembro. Paga una vez y es tuyo.",
+    "many":
+      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembros. Paga una vez y es tuyo.",
+    "other":
+      "Todo lo de la suscripción, para todo el grupo, hasta {count} miembros. Paga una vez y es tuyo.",
+  },
+  "PlanOffer.coversNoCap": "Todo lo de la suscripción, para todo el grupo. Paga una vez y es tuyo.",
+  "PlanOffer.until": "{now} hasta el {date} (UTC); después, {price}.",
+  "PlanOffer.onSaleUntil": "{now} hasta el {date} (UTC).",
+  "PlanOffer.subscribed":
+    "Si compras esto, tu suscripción termina al final del periodo actual y no se te vuelve a cobrar.",
+  "PlanOffer.subscribedUntil":
+    "Si compras esto, tu suscripción termina el {date} y no se te vuelve a cobrar.",
+  "PlanOffer.alreadyCancelled":
+    "Tu suscripción ya está cancelada y termina el {date}. No se te vuelve a cobrar por ella.",
+  "PlanOffer.pastDue":
+    "Si compras esto, tu suscripción termina el {date} y no se renueva. Hasta entonces, Stripe todavía puede intentar cobrar el pago que falló.",
+  "PlanOffer.confirming":
+    "Si has pagado, esta página se actualizará sola cuando Stripe confirme el pago. Puede tardar unos días, así que no vuelvas a pagar.",
+  "PlanOffer.done": "Pago confirmado",
+  "PlanOffer.doneText": "“{group}” ya tiene el plan {plan}.",
+  "PlanOffer.buy": "Comprar {product}",
+  "OwnedPlan.text": "Pagado una sola vez, y para siempre tuyo.",
+  "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
+  "OwnedPlan.cancel": "{plan} es tuyo, así que no pierdes nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",
   "PurchaseList.limit": {
     "one": "Solo se muestra la compra más reciente.",

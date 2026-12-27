@@ -61,7 +61,14 @@ async function seedGroup(sql: postgres.Sql, customerId?: string): Promise<string
 }
 
 function purchase(
-  input: { id: string; checkoutId?: string; reference?: string | null; customerId?: string | null },
+  input: {
+    id: string
+    checkoutId?: string
+    reference?: string | null
+    customerId?: string | null
+    productId?: string
+    paymentId?: string
+  },
 ): PurchaseEvent {
   return {
     id: input.id,
@@ -69,10 +76,10 @@ function purchase(
     occurredAt: new Date("2026-12-01T10:00:00Z"),
     purchase: {
       checkoutId: input.checkoutId ?? "cs_1",
-      productId: CREDITS_PRODUCT_ID,
+      productId: input.productId ?? CREDITS_PRODUCT_ID,
       quantity: 3,
       customerId: input.customerId ?? null,
-      paymentId: "pi_1",
+      paymentId: input.paymentId ?? "pi_1",
       reference: input.reference ?? null,
       amount: 1500,
       currency: "eur",
@@ -281,6 +288,7 @@ Deno.test("one-time purchases against Postgres", async (t) => {
           amount: 1500,
           currency: "eur",
           purchasedAt: "2026-12-01T10:00:00.000Z",
+          refundedAt: null,
         })
         expect(await billing.purchasesOf(uuidV7())).toEqual([])
       })

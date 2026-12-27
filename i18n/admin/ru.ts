@@ -413,9 +413,10 @@ export default {
   "AdminPurchases.title": "Разовые покупки",
   "AdminPurchases.empty": "Покупок пока нет.",
   "AdminPurchases.refund":
-    "Вернуть деньги за покупку можно в Stripe. Сделанный там возврат здесь не отображается.",
+    "Вернуть деньги за покупку можно в Stripe. Полный возврат отображается здесь.",
   "PurchaseList.credits": "Пакет кредитов",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Возвращено {date}",
   "PurchaseList.quantity": "Количество: {count}",
   "PurchaseList.limit": {
     "one": "Показана {count} последняя покупка. Более ранние — в Stripe.",
@@ -2061,6 +2062,7 @@ export default {
   "AdminGroup.inTrash": "В корзине",
   "AdminGroup.active": "Активна",
   "AdminGroup.planBadge": "Тариф {plan}",
+  "AdminGroup.owned": "Куплено одним платежом",
   "AdminGroup.subscription": "Подписка: {status}",
   "AdminGroup.statusTrialing": "Пробный период",
   "AdminGroup.statusActive": "Активна",
@@ -2082,6 +2084,7 @@ export default {
   "AdminGroup.none": "Нет",
   "AdminGroup.renews": "Продление",
   "AdminGroup.ends": "Окончание",
+  "AdminGroup.subscriptionEnds": "Подписка закончится",
   "AdminGroup.noSubscription": "Подписки нет",
   "AdminGroup.billing": "Оплата",
   "AdminGroup.openCustomer": "Открыть клиента",

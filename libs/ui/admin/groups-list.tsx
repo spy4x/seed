@@ -11,7 +11,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
-import { FREE_PLAN_ID } from "@domain/billing"
+import { findPlan, FREE_PLAN_ID, type Plan, PLANS } from "@domain/billing"
 import {
   ADMIN_GROUP_DEFAULT_SORT,
   ADMIN_GROUP_SEARCH_MAX_LENGTH,
@@ -103,11 +103,16 @@ export function adminGroupPersonName(
   return person.name || person.email || t.t(`AdminGroups.noName`)
 }
 
-/** A plan's name as a person reads it: `Free` in the operator's language, `Pro` as named. */
-export function planLabel(t: Translator<string>, planId: string): string {
-  return planId === FREE_PLAN_ID
-    ? t.t(`AdminGroups.free`)
-    : planId[0].toUpperCase() + planId.slice(1)
+/**
+ * A plan's name as a person reads it: `Free` in the operator's language, a paid plan's as `plans`
+ * names it, its id when the catalog no longer has it.
+ */
+export function planLabel(
+  t: Translator<string>,
+  planId: string,
+  plans: readonly Plan[] = PLANS,
+): string {
+  return planId === FREE_PLAN_ID ? t.t(`AdminGroups.free`) : findPlan(planId, plans)?.name ?? planId
 }
 
 /** One row of the table: the group, under the keys the server sorts by. */

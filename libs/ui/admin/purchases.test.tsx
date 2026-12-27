@@ -36,6 +36,7 @@ const bought = (count: number): GroupPurchase[] =>
     amount: 1500,
     currency: `eur`,
     purchasedAt: `2026-12-24T10:00:00.000Z`,
+    refundedAt: null,
   }))
 
 describe(`AdminPurchasesSection`, () => {
@@ -61,7 +62,7 @@ describe(`AdminPurchasesSection`, () => {
     expect(page.querySelector(`[data-e2e=purchase]`)?.textContent).toContain(`Credit pack`)
     expect(page.querySelector(`[data-e2e=purchase]`)?.textContent).toContain(`€15.00`)
     expect(page.textContent).toContain(
-      `Refund a purchase in Stripe. A refund made there isn't shown here.`,
+      `Refund a purchase in Stripe. A full refund shows here.`,
     )
     expect(page.querySelector(`button, a`)).toBeNull()
   })

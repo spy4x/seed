@@ -37,6 +37,7 @@ import {
 } from "@domain/billing"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
+import { OwnedPlanText, PlanConfirming, type PlanOfferActions, PlanOffers } from "./plan-offer.tsx"
 
 /**
  * The paid plan the tab offers: `plan` when a test passes one, else the first paid group plan of
@@ -63,7 +64,7 @@ export function planName(
 }
 
 /** A price as the tab writes it: a whole amount without its zero cents ("€4"), any other with them. */
-function price(amount: number, currency: string, locale: string): string {
+export function price(amount: number, currency: string, locale: string): string {
   return formatMoney(amount, currency, locale, { trailingZeroDisplay: `stripIfInteger` })
 }
 
@@ -109,14 +110,18 @@ export enum BillingState {
   PAST_DUE = "past-due",
   /** An operator gave the group its plan: nothing to buy while the gift lasts. */
   GIFT = "gift",
+  /** The group bought its plan with one payment: nothing to subscribe to. */
+  OWNED = "owned",
 }
 
 /**
- * The state {@link GroupBillingPanel} draws for `billing`. A gift wins over any subscription, so no
+ * The state {@link GroupBillingPanel} draws for `billing`. An owned plan wins over a gift, and a
+ * gift over any subscription, so no
  * checkout or renewal is offered for a plan the group already has.
  */
 export function billingState(billing: GroupBilling): BillingState {
   if (!billing.enabled) return BillingState.OFF
+  if (billing.owned) return BillingState.OWNED
   if (billing.gift) return BillingState.GIFT
   return subscriptionState(billing)
 }
@@ -131,7 +136,7 @@ function subscriptionState(billing: GroupBilling): BillingState {
   return BillingState.PRO
 }
 
-export interface GroupBillingPanelProps {
+export interface GroupBillingPanelProps extends PlanOfferActions {
   /** The group's id: the person's trial counts as unused for the group that holds it. */
   groupId: string
   /** The group's name, for the sentences that say what it pays. */
@@ -206,6 +211,9 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
   useEffect(() => {
     if (error && billing) message.current?.focus()
   }, [error, errorId])
+  /** A new owner under a free plan that allows nothing: the likeliest to have meant to join. */
+  const start = billing !== null && billingState(billing) === BillingState.FREE &&
+    needsFirstPlan(billing, props.plans)
   return (
     <SettingGroup
       title={t.t(`GroupBillingPanel.title`)}
@@ -232,7 +240,18 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
             data-plan={billing.planId}
             data-state={billingState(billing)}
           >
-            <PlanSummary {...props} error={error} billing={billing} />
+            {props.planConfirming
+              ? <PlanConfirming />
+              : <PlanSummary {...props} error={error} billing={billing} />}
+            {!props.confirming && !props.purchaseConfirming && !props.planConfirming && (
+              <PlanOffers {...props} billing={billing} />
+            )}
+            {/* The likeliest wrong turn in a household: signing up instead of opening the link. */}
+            {start && !props.planConfirming && (
+              <p class="text-sm text-muted" data-e2e="billing-join-instead">
+                {t.t(`GroupBillingPanel.joinInstead`)}
+              </p>
+            )}
             {billing.canManage && <PortalRows {...props} billing={billing} />}
             <div ref={message} tabIndex={-1} data-e2e="billing-error">
               <ErrorState message={billing ? error : null} />
@@ -247,6 +266,7 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
 function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }): JSX.Element {
   const { billing, groupId, groupName, memberCount, ownerName, trial, confirming = false } = props
   const { pending = false, now = new Date(), onCheckout, onPortal, onPeriod } = props
+  const { purchaseConfirming = false } = props
   const paid = offeredPlan(props)
   const sellsYearly = periodsOf(paid).includes(BillingPeriod.Yearly)
   const chosen = sellsYearly && props.period === BillingPeriod.Yearly
@@ -302,6 +322,8 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   let fine: ComponentChildren = null
   if (state === BillingState.OFF) {
     body = <p data-e2e="billing-off">{t.t(`GroupBillingPanel.off`)}</p>
+  } else if (state === BillingState.OWNED) {
+    body = <OwnedPlanText billing={billing} />
   } else if (state === BillingState.GIFT) {
     const endsAt = billing.gift?.endsAt
     body = (
@@ -421,7 +443,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
       )
       : prices
     // Back from the checkout, the payment is on its way: a second checkout could be paid twice.
-    action = !billing.subscribed && !confirming && (
+    action = !billing.subscribed && !confirming && !purchaseConfirming && (
       <Button
         class="min-h-11 w-full sm:min-h-9 sm:w-auto"
         busy={pending}
@@ -599,16 +621,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
       </div>
     </Card>
   )
-  if (!start) return card
-  // The likeliest wrong turn in a household: a partner who signed up instead of opening the link.
-  return (
-    <>
-      {card}
-      <p class="text-sm text-muted" data-e2e="billing-join-instead">
-        {t.t(`GroupBillingPanel.joinInstead`)}
-      </p>
-    </>
-  )
+  return card
 }
 
 /**
@@ -628,7 +641,7 @@ function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): 
   const trialEnd = billing.trialEnd ?? billing.currentPeriodEnd
   const renews = state === BillingState.TRIAL || state === BillingState.PRO
   // The period row: the other period is one portal visit away, for a plan sold for both.
-  const other = renews && billing.period !== null && paid.yearlyAmount !== null
+  const other = renews && !billing.owned && billing.period !== null && paid.yearlyAmount !== null
     ? (billing.period === BillingPeriod.Yearly ? BillingPeriod.Monthly : BillingPeriod.Yearly)
     : null
   const seatCount = paid.perSeat ? billing.seatPrice?.seats ?? 1 : 1
@@ -650,7 +663,7 @@ function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): 
   )
   return (
     <SettingList>
-      {billing.subscribed && (
+      {billing.subscribed && !(billing.owned && billing.cancelAtPeriodEnd) && (
         <SettingRow
           label={t.t(`GroupBillingPanel.paymentMethod`)}
           value={t.t(`GroupBillingPanel.paymentMethodText`)}
@@ -694,7 +707,9 @@ function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): 
       {renews && (
         <SettingRow
           label={t.t(`GroupBillingPanel.cancelTitle`, { plan: pro })}
-          value={state === BillingState.TRIAL && trialEnd
+          value={billing.owned
+            ? t.t(`OwnedPlan.cancel`, { plan: pro })
+            : state === BillingState.TRIAL && trialEnd
             ? t.t(`GroupBillingPanel.cancelFree`, { date: day(format, trialEnd) })
             : t.t(`GroupBillingPanel.cancelKeep`, { plan: pro })}
           action={portal(t.t(`GroupBillingPanel.cancelPlan`), "billing-portal-cancel")}
