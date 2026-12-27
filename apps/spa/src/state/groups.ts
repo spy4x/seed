@@ -23,6 +23,7 @@ import {
   advanceGroupCursor,
   callCommand,
   callQuery,
+  currentLayer,
   type LocalReads,
   localReads,
 } from "../modules.ts"
@@ -65,6 +66,8 @@ export interface DeletedGroupItem extends GroupItem {
 export interface GroupPage {
   groups: GroupItem[]
   nextCursor: string | null
+  /** A saved or truncated REST list cannot establish that a group is gone. */
+  incomplete?: boolean
 }
 
 /** What the groups store needs from the outside. Injected so tests need no network. */
@@ -244,6 +247,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   let generation = 0
 
   async function readAll(via: ReadChannel, current: () => boolean): Promise<void> {
+    const layer = currentLayer()
     const all: GroupItem[] = []
     let cursor: string | null = null
     for (let page = 0; page < MAX_PAGES; page++) {
@@ -251,7 +255,15 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       if (!current()) return
       all.push(...result.groups)
       cursor = result.nextCursor
-      if (cursor === null) break
+      if (cursor === null) {
+        if (!result.incomplete && layer && layer.userId === sessionState.peek().user?.id) {
+          await layer.pruneCopies(new Set(all.map((group) => group.id)), current).catch(() =>
+            console.warn("Could not delete old group copies.")
+          )
+          if (!current()) return
+        }
+        break
+      }
     }
     // Reconnect needs a cursor even for a group just joined. Zero consumes no hints.
     for (const { id } of all) dependencies.advance(id, 0)
@@ -669,7 +681,8 @@ export function groupsOnDevice(online: GroupsDependencies, reads: LocalReads): G
     ...online,
     async fetchPage(cursor, via) {
       if (via === "socket") return await online.fetchPage(cursor, via)
-      const { value } = await reads.through(READ_KEYS.groups, async () => {
+      let complete = false
+      const { value, fresh } = await reads.through(READ_KEYS.groups, async () => {
         const groups: GroupItem[] = []
         let next: string | null = cursor
         for (let page = 0; page < MAX_PAGES; page++) {
@@ -678,9 +691,10 @@ export function groupsOnDevice(online: GroupsDependencies, reads: LocalReads): G
           next = result.nextCursor
           if (next === null) break
         }
+        complete = next === null
         return groups
       })
-      return { groups: value, nextCursor: null }
+      return { groups: value, nextCursor: null, incomplete: !fresh || !complete }
     },
     readLocal: async () => (await reads.copy<GroupItem[]>(READ_KEYS.groups))?.value ?? [],
   }
