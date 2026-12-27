@@ -6,9 +6,10 @@
 
 /**
  * How long a group may run before it gets `SIGTERM`, and `SIGKILL` five seconds later if it is
- * still running. CI's whole `check` step has taken under 10 minutes.
+ * still running. CI's whole `check` step takes about 10 minutes, and 16 on a machine that runs two
+ * pipelines at once.
  */
-export const DEADLINE_MS = 15 * 60_000
+export const DEADLINE_MS = 25 * 60_000
 
 /** How one `deno` run ended. */
 export interface Run {

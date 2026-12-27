@@ -8,7 +8,7 @@
  * - A failed full run lists each failure under `Failed tests:`, above its summary line. A run of
  *   given paths that spans several groups ends with a line for each failed group.
  * - `CI=true` or `--verbose`: every group's whole output, as `deno test` prints it.
- * - A group is killed after 15 minutes (`DEADLINE_MS`). One that was killed, or ended without
+ * - A group is killed after 25 minutes (`DEADLINE_MS`). One that was killed, or ended without
  *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. With
  *   `--parallel` Deno may not name the test that was running; run the printed command without it
  *   to see which one it was. A group that exits by itself while a process it started holds its

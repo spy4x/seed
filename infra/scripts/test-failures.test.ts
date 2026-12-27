@@ -112,7 +112,7 @@ plain serial test ... FAILED (2ms)
 for (
   const [how, more, cause] of [
     [`a signal`, { signal: `SIGKILL`, code: 137 }, `killed by SIGKILL`],
-    [`the deadline`, { timedOut: true, signal: `SIGTERM` }, `hit the 15 min deadline`],
+    [`the deadline`, { timedOut: true, signal: `SIGTERM` }, `hit the 25 min deadline`],
   ] as const
 ) {
   Deno.test(`a group stopped by ${how} lists its cause and the tests that had failed`, () => {

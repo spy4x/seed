@@ -126,7 +126,7 @@ a CI pull request, `deno task test` and `deno task test:integration` run only th
 change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
 those CI variables, runs them all by default.
 
-A group of a full run is killed after 15 minutes. A group that was killed, or ended without `deno
+A group of a full run is killed after 25 minutes. A group that was killed, or ended without `deno
 test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno
 named. With `--parallel` Deno may not name the test that was running; run the printed command
 without it to see which one it was. A group that exits by itself while a process it started holds
