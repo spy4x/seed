@@ -25,6 +25,7 @@ describe("refusedAction", () => {
   it("names the limited action from the refused request's path", () => {
     expect(refusedAction("/api/groups/0190/invitations")).toBe("invite")
     expect(refusedAction("/api/groups/0190/billing/checkout")).toBe("billing")
+    expect(refusedAction("/api/groups/0190/billing/purchase")).toBe("billing")
     expect(refusedAction("/api/groups/import/check")).toBe("upload")
     expect(refusedAction("/api/groups/0190/imports?kind=notes&name=a.csv")).toBe("upload")
     expect(refusedAction("/api/tokens")).toBe("api-token")

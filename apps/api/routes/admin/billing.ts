@@ -31,6 +31,7 @@ import {
   type BillingAuditFacts,
   billingAuditIdentifier,
   billingGiftRefusal,
+  type GroupPurchase,
   type Money,
   noChargeUntil,
   parseAdminBillingFilter,
@@ -62,6 +63,7 @@ import {
   type OperatorWrite,
   readBillingGift,
 } from "@server/billing/billing-gifts.ts"
+import { readPurchasesOf } from "@server/billing/purchases.ts"
 import {
   type ActOnReferral,
   actOnReferral,
@@ -136,6 +138,7 @@ export interface AdminBillingStore {
   end(idempotencyKey: string, token: string): Promise<void>
   audit(idempotencyKey: string, row: AdminBillingAuditRow): Promise<boolean>
   gift(groupId: string, now: Date): Promise<AdminBillingGift | null>
+  purchases(groupId: string): Promise<GroupPurchase[]>
   referrals(groupId: string): Promise<AdminReferrals>
   give(gift: GiveBillingGift): Promise<BillingGiftOutcome>
   endGift(end: EndBillingGift): Promise<BillingGiftOutcome>
@@ -162,6 +165,7 @@ export function createAdminBillingStore(sql: postgres.Sql): AdminBillingStore {
     end: (idempotencyKey, token) => endAdminBillingClaim(sql, idempotencyKey, token),
     audit: (idempotencyKey, row) => auditAdminBillingAction(sql, idempotencyKey, row),
     gift: (groupId, now) => readBillingGift(sql, groupId, now),
+    purchases: (groupId) => readPurchasesOf(sql, groupId),
     referrals: (groupId) => readAdminReferrals(sql, groupId),
     give: (gift) => giveBillingGift(sql, gift),
     endGift: (end) => endBillingGift(sql, end),
@@ -281,6 +285,7 @@ export function createAdminBillingRoutes(
       operatorIsMember: await store.isOwnerOrMember(record.customer.groupId, userId),
       graceDays: settings.graceDays,
       gift: await store.gift(record.customer.groupId, now()),
+      purchases: await store.purchases(record.customer.groupId),
       referrals: await store.referrals(record.customer.groupId),
     }
   }

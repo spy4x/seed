@@ -803,7 +803,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "La tarjeta a la que Stripe cobra este plan.",
   "GroupBillingPanel.changeCard": "Cambiar tarjeta",
   "GroupBillingPanel.invoices": "Facturas",
-  "GroupBillingPanel.invoicesText": "Todas las facturas y recibos, para verlos o descargarlos.",
+  "GroupBillingPanel.invoicesText": "Facturas y recibos del plan, para verlos o descargarlos.",
   "GroupBillingPanel.viewInvoices": "Ver facturas",
   "GroupBillingPanel.cancelTitle": "Cancelar {plan}",
   "GroupBillingPanel.cancelFree": "No se te cobrará nada si cancelas antes del {date}.",
@@ -875,6 +875,26 @@ export default {
   "ReferralLink.label": "Tu enlace de referido",
   "ReferralLink.copy": "Copiar enlace",
   "ReferralLink.copied": "Enlace copiado",
+  "GroupPurchases.title": "Compras únicas",
+  "GroupPurchases.description": "Cada una es un solo pago. No se renueva ni cambia el plan.",
+  "GroupPurchases.bought": "Lo que ha comprado <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "Lo que ha comprado <group>{group}</group>. Solo el propietario del grupo puede comprar.",
+  "GroupPurchases.buy": "Comprar",
+  "GroupPurchases.buyLabel": "Comprar {product} (abre Stripe)",
+  "GroupPurchases.total": "Stripe muestra el total antes de que pagues.",
+  "GroupPurchases.history": "Historial de compras",
+  "GroupPurchases.confirming":
+    "Si pagaste, tu compra aparecerá aquí cuando Stripe confirme el pago. Esto puede tardar unos días. Revisa tu historial de compras antes de volver a pagar.",
+  "GroupPurchases.checkHistory": "Revisa las últimas compras de «{group}».",
+  "PurchaseList.credits": "Paquete de créditos",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Cantidad: {count}",
+  "PurchaseList.limit": {
+    "one": "Solo se muestra la compra más reciente.",
+    "many": "Se muestran los {count} de compras más recientes.",
+    "other": "Se muestran las {count} compras más recientes.",
+  },
   "HomeView.opening": "Abriendo la app…",
   "GroupBillingView.trialStarted": {
     "one": "Empezó tu prueba de {plan} de {count} día",
@@ -1091,9 +1111,9 @@ export default {
     "Un token abre esta cuenta desde fuera del navegador. Primero añade un método de inicio de sesión.",
   "GuestProfile.uploadTitle": "Para importar hace falta un método de inicio de sesión",
   "GuestProfile.uploadText": "Primero añade uno a tu cuenta y luego importa el archivo.",
-  "GuestProfile.billingTitle": "Los planes de pago necesitan un método de inicio de sesión",
+  "GuestProfile.billingTitle": "Para pagar necesitas un método de inicio de sesión",
   "GuestProfile.billingText":
-    "Los planes se cobran a una cuenta en la que siempre puedas volver a iniciar sesión. Primero añade un método de inicio de sesión.",
+    "Los pagos se asocian a una cuenta en la que siempre puedas volver a iniciar sesión. Primero añade un método de inicio de sesión.",
   "GuestProfile.telegramTitle": "Telegram necesita un método de inicio de sesión",
   "GuestProfile.telegramText":
     "Un chat vinculado actúa en tu nombre desde fuera del navegador. Primero añade un método de inicio de sesión.",

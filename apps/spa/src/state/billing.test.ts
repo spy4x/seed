@@ -101,10 +101,29 @@ const billingJson = {
   period: 1,
   gift: null,
   referralCode: null,
+  products: [],
+  purchases: [],
   notesUsed: null,
 }
 
 describe("billing store", () => {
+  it("keeps an offline plan saved before purchases without offering anything for sale", async () => {
+    const entries = new Map([
+      [`billing:${groupId}`, { value: { planId: "pro", enabled: true }, savedAt: 0 }],
+    ])
+    const store = createBillingStore(
+      () => Promise.reject(new TypeError("offline")),
+      () => {},
+      memoryReads(() => 0, entries),
+    )
+    await store.load(groupId)
+    expect(store.current.value?.billing).toMatchObject({
+      planId: "pro",
+      products: [],
+      purchases: [],
+    })
+  })
+
   it("reads a group's billing and turns the period's end into a date", async () => {
     const { store, calls } = harness({ ok: true, status: 200, data: { billing: billingJson } })
 
@@ -279,6 +298,73 @@ describe("billing store", () => {
     await store.checkout(groupId, "pro")
     expect(store.error.value?.message).toEqual({ key: BILLING_MESSAGES.checkoutUnreachable })
     expect(store.pending.value).toBe(false)
+  })
+
+  describe("a one-time purchase", () => {
+    const page = { ok: true, status: 200, data: { url: "https://pay.example/p" } } as const
+
+    it("posts the product, names it as opening until the provider's page replaces this one", async () => {
+      const { store, calls, left } = harness(page)
+
+      await store.purchase(groupId, "credits")
+
+      expect(calls).toEqual([{
+        url: `/api/groups/${groupId}/billing/purchase`,
+        method: "POST",
+        body: { productId: "credits" },
+      }])
+      expect(left).toEqual(["https://pay.example/p"])
+      expect([store.buying.value, store.pending.value]).toEqual(["credits", true])
+    })
+
+    it("opens one page at a time, whichever button is pressed meanwhile", async () => {
+      const { store, calls, hold, release } = harness(page)
+      hold()
+
+      const first = store.purchase(groupId, "credits")
+      await store.purchase(groupId, "gold")
+      await store.checkout(groupId, "pro")
+      expect(store.buying.value).toBe("credits")
+      release()
+      await first
+
+      expect(calls).toHaveLength(1)
+    })
+
+    it("names no product while a plan's checkout opens, even when Buy is pressed", async () => {
+      const { store, calls } = harness(page)
+      await store.checkout(groupId, "pro")
+
+      await store.purchase(groupId, "credits")
+
+      expect([store.buying.value, calls.length]).toEqual([null, 1])
+    })
+
+    it("says why it was refused or never reached, and frees the button both times", async () => {
+      const { store } = harness(
+        { ok: false, status: 404, error: { status: 404, message: "No such product" } },
+        new TypeError("Failed to fetch"),
+      )
+
+      await store.purchase(groupId, "credits")
+      expect(english(store.error.value?.message)).toBe("No such product")
+      expect([store.buying.value, store.pending.value]).toEqual([null, false])
+
+      await store.purchase(groupId, "credits")
+      expect(store.error.value?.message).toEqual({ key: BILLING_MESSAGES.checkoutUnreachable })
+      expect([store.buying.value, store.pending.value]).toEqual([null, false])
+    })
+
+    it("frees the button when the browser brings the page back, and on sign-out", async () => {
+      const { store, page: browser } = harness(page, page)
+      await store.purchase(groupId, "credits")
+      browser.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: true }))
+      expect(store.buying.value).toBeNull()
+
+      await store.purchase(groupId, "credits")
+      store.reset()
+      expect(store.buying.value).toBeNull()
+    })
   })
 
   it("reads the person's own trial, and keeps none from an answer it cannot read", async () => {

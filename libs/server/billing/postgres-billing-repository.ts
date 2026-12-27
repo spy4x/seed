@@ -12,6 +12,7 @@ import {
   BillingNoticeKind,
   type BillingRepository,
   findPlan,
+  type GroupPurchase,
   parseGroupReference,
   type Plan,
   PLANS,
@@ -27,6 +28,7 @@ import {
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
+import { readPurchasesOf } from "./purchases.ts"
 import { applyPersonalEvent, lockPersonNamed, lockPersonPaying } from "./personal-billing.ts"
 import { queueSeatSync } from "./seat-sync.ts"
 import { recordReferral, referralCodeOf } from "./referrals.ts"
@@ -204,6 +206,10 @@ export class PostgresBillingRepository implements BillingRepository {
 
   referralCodeOf(groupId: string): Promise<string> {
     return referralCodeOf(this.sql, groupId)
+  }
+
+  purchasesOf(groupId: string): Promise<GroupPurchase[]> {
+    return readPurchasesOf(this.sql, groupId)
   }
 
   /** Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`. */
@@ -427,7 +433,8 @@ function isSubscriptionEvent(event: BillingEvent): event is SubscriptionEvent {
  * Records a paid one-time checkout for the group it names, found as a subscription's is. The
  * checkout id is unique, so a second event about the same checkout (a delayed payment reported as
  * completed, then as paid) writes nothing and is a duplicate. The purchase's customer is never
- * stored as the group's: the group's customer stays the one its subscription made.
+ * stored as the group's: the group's customer stays the one its subscription made. A recorded
+ * purchase is a change of the group, so its open pages load it; a deleted group's is recorded too.
  */
 async function recordPurchase(
   sql: postgres.TransactionSql,
@@ -447,7 +454,15 @@ async function recordPurchase(
     ON CONFLICT (checkout_id) DO NOTHING
     RETURNING id
   `
-  return written.length === 0 ? "duplicate" : "applied"
+  if (written.length === 0) return "duplicate"
+  await recordGroupChange(
+    sql,
+    group.id,
+    group.ownerUserId,
+    BILLING_EVENTS.purchaseRecorded,
+    { allowDeleted: true },
+  )
+  return "applied"
 }
 
 /**

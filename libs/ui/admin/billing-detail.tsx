@@ -33,6 +33,7 @@ import {
   type AdminReferralDialog,
   AdminReferralsSection,
 } from "./referrals.tsx"
+import { AdminPurchasesSection } from "./purchases.tsx"
 import {
   ADMIN_BILLING_PATHS,
   billingDate,
@@ -413,6 +414,7 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
           )}
         </p>
       </section>
+      <AdminPurchasesSection purchases={detail.purchases} />
       <AdminReferralsSection
         referrals={detail.referrals}
         navigate={navigate}

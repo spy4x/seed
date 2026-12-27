@@ -60,7 +60,7 @@ export interface BillingHandlerDependencies {
    * name any group plan of it but the free one.
    */
   plans?: readonly Plan[]
-  /** The products a group buys once: {@link PRODUCTS} unless a test passes its own. */
+  /** The products on sale: those with a provider price (`BillingSetup.products`). */
   products?: readonly Product[]
 }
 
@@ -70,21 +70,22 @@ export interface BillingHandlerDependencies {
  * call, never from a cache.
  */
 export function createBillingGetHandler(
-  { billing, groups, provider, graceDays, referrals, countNotes, now, plans }:
+  { billing, groups, provider, graceDays, referrals, countNotes, now, plans, products = PRODUCTS }:
     BillingHandlerDependencies,
 ): QueryHandler<BillingGetQuery> {
   return async ({ data }) => {
     const role = await groups.roleOf(data.groupId, data.actor.userId)
     assertCanReadBilling(role)
-    const [subscription, customerId, members, handedOver, gift] = provider
+    const [subscription, customerId, members, handedOver, gift, purchases] = provider
       ? await Promise.all([
         billing.get(data.groupId),
         billing.customerOf(data.groupId),
         billing.membersOf(data.groupId),
         billing.handedOver(data.groupId),
         billing.giftOf(data.groupId),
+        billing.purchasesOf(data.groupId),
       ])
-      : [null, null, 0, false, null]
+      : [null, null, 0, false, null, []]
     // Only someone who manages the billing gets the link, and only when a referral can pay off.
     const referralCode = provider && referrals && canManageBilling(role)
       ? await billing.referralCodeOf(data.groupId)
@@ -104,7 +105,15 @@ export function createBillingGetHandler(
     // A group with no note cap may hold any number of notes, so they are not counted.
     const capped = entitlementsOf(view.planId, view.enabled, plans).limits.maxNotes !== null
     const notesUsed = capped ? await countNotes(data.groupId) : null
-    return { billing: { ...view, referralCode, notesUsed } }
+    return {
+      billing: {
+        ...view,
+        referralCode,
+        notesUsed,
+        products: provider && canManageBilling(role) ? products : [],
+        purchases,
+      },
+    }
   }
 }
 
@@ -206,11 +215,18 @@ export function createBillingPurchaseHandler(
       dependencies.log("error: billing provider sells no one-time purchase")
       throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
     }
-    const customerId = await dependencies.billing.customerOf(data.groupId)
+    const [customerId, [newest]] = await Promise.all([
+      dependencies.billing.customerOf(data.groupId),
+      dependencies.billing.purchasesOf(data.groupId),
+    ])
     const result = await provider.createPurchaseCheckout({
       productId: data.productId,
       quantity: data.quantity,
-      successUrl: appUrl(dependencies, `/groups/${data.groupId}/billing?purchase=done`),
+      // The app waits for a purchase newer than `after`, so one that lands first is recognised too.
+      successUrl: appUrl(
+        dependencies,
+        `/groups/${data.groupId}/billing?purchase=done${newest ? `&after=${newest.id}` : ``}`,
+      ),
       cancelUrl: appUrl(dependencies, `/groups/${data.groupId}/billing`),
       reference: data.groupId,
       ...(customerId ? { customerId } : {}),

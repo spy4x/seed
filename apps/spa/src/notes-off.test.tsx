@@ -409,6 +409,8 @@ describe("the billing screen with the notes off", () => {
       period: null,
       gift: null,
       referralCode: null,
+      products: [],
+      purchases: [],
       notesUsed: null,
     }
     const pro: GroupBilling = {

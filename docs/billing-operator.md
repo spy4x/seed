@@ -41,7 +41,12 @@ check the payment in Stripe and return the money another way.
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
 
-Below its history, a group's page lists its [referrals](billing.md#referrals): the group whose link
+Below its history, a group's page lists its newest 20
+[one-time purchases](billing.md#one-time-purchases), each with its product, quantity, amount and
+day. Refund one in Stripe: the list does not show a refund made there. For a group without a
+subscription, its page in Groups lists them.
+
+Below purchases, the page lists [referrals](billing.md#referrals): the group whose link
 brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
 it signed up, its status and its credits. A referral is pending until the group whose link it was is
 credited, then rewarded; it is refused when the friend's payment was refunded, disputed or made with
@@ -122,8 +127,9 @@ keeps both actions hidden until it can rule out that account. The panel calls th
 
 ## Who may do what in the product
 
-- Every member sees the group's plan on the Billing tab.
-- Only the owner may open a checkout or the Stripe customer portal. Another member gets 403
+- Every member sees the group's plan and its one-time purchases on the Billing tab.
+- Only the owner may open a checkout, for the plan or a one-time purchase, or the Stripe customer
+  portal. Another member gets 403
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.
 - A group whose subscription is not cancelled cannot open a second checkout: 409
   `ALREADY_SUBSCRIBED`. That holds even when the subscription shows as Free (paused or incomplete).

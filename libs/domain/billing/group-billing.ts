@@ -12,6 +12,8 @@ import {
   PLANS,
   priceOf,
 } from "./plans.ts"
+import type { Product } from "./products.ts"
+import { type GroupPurchase, readProducts, readPurchases } from "./purchases.ts"
 import {
   type BillingNotice,
   BillingNoticeKind,
@@ -73,6 +75,10 @@ export interface GroupBilling {
   gift: GroupGift | null
   /** Only for billing managers with referrals enabled. */
   referralCode: string | null
+  /** The products on sale; empty for anyone who may not manage the billing. */
+  products: readonly Product[]
+  /** The newest `PURCHASE_LIST_LIMIT` purchases, newest first. Every member reads them. */
+  purchases: readonly GroupPurchase[]
   /**
    * How many live notes the group holds, or `null` when its plan has no note cap or billing is off:
    * they are counted only where there is a cap to compare them with.
@@ -140,6 +146,8 @@ export function toGroupBilling(
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
     referralCode: null,
+    products: [],
+    purchases: [],
     notesUsed: null,
   }
 }
@@ -305,6 +313,8 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     seatPrice,
     gift,
     referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
+    products: readProducts(billing.products),
+    purchases: readPurchases(billing.purchases),
     notesUsed: whole(billing.notesUsed) ? billing.notesUsed : null,
   }
 }
