@@ -277,7 +277,7 @@ describe("a plan sold for one payment on the billing tab", () => {
     await panel({ billing: { ...PRO_OWNER, owned: true, seatPrice: null } })
 
     expect(find("billing-row-cancel")!.textContent).toContain(
-      "You own Pro, so cancelling loses nothing.",
+      "You already bought Pro, so cancelling loses nothing.",
     )
     expect(find("billing-row-period")).toBeNull()
   })

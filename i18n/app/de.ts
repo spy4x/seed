@@ -888,7 +888,7 @@ export default {
   "PlanOffer.buy": "{product} kaufen",
   "OwnedPlan.text": "Einmal bezahlt, ohne Verlängerung.",
   "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
-  "OwnedPlan.cancel": "{plan} gehört dir, durch eine Kündigung verlierst du nichts.",
+  "OwnedPlan.cancel": "Du hast {plan} bereits gekauft, durch eine Kündigung verlierst du nichts.",
   "PurchaseList.quantity": "Anzahl: {count}",
   "PurchaseList.limit": {
     "one": "Nur der neueste Kauf wird angezeigt.",

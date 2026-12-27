@@ -918,7 +918,7 @@ export default {
   "PlanOffer.buy": "Comprar {product}",
   "OwnedPlan.text": "Pagado una sola vez, sin renovaciones.",
   "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
-  "OwnedPlan.cancel": "{plan} es tuyo, así que no pierdes nada al cancelar.",
+  "OwnedPlan.cancel": "Ya has comprado {plan}, así que no pierdes nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",
   "PurchaseList.limit": {
     "one": "Solo se muestra la compra más reciente.",

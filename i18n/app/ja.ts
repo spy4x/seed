@@ -771,7 +771,7 @@ export default {
   "PurchaseList.credits": "クレジットパック",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "{date}に返金済み",
-  "PlanOffer.heading": "{name}（1回払い）",
+  "PlanOffer.heading": "{name}（お支払いは1回のみ）",
   "PlanOffer.covers": {
     "other":
       "サブスクリプションのすべての内容を、グループ全体で使えます（メンバー{count}人まで）。お支払いは一度だけで、更新はありません。",

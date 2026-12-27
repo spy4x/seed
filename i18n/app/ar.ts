@@ -1049,7 +1049,7 @@ export default {
   "PlanOffer.buy": "شراء {product}",
   "OwnedPlan.text": "دُفعت مرة واحدة، دون تجديد.",
   "OwnedPlan.ending": "ينتهي اشتراكك في {date} ولن يُخصم منك مرة أخرى.",
-  "OwnedPlan.cancel": "أنت تملك {plan}، فلن تخسر شيئًا بالإلغاء.",
+  "OwnedPlan.cancel": "لقد اشتريت {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
   "PurchaseList.quantity": "الكمية: {count}",
   "PurchaseList.limit": {
     "zero": "لا تظهر أي عمليات شراء.",

@@ -912,7 +912,7 @@ export default {
   "PlanOffer.buy": "Comprar {product}",
   "OwnedPlan.text": "Pago uma única vez, sem renovação.",
   "OwnedPlan.ending": "Sua assinatura termina em {date} e não é cobrada de novo.",
-  "OwnedPlan.cancel": "O {plan} é seu, então você não perde nada ao cancelar.",
+  "OwnedPlan.cancel": "Você já comprou o {plan}, então não perde nada ao cancelar.",
   "PurchaseList.quantity": "Quantidade: {count}",
   "PurchaseList.limit": {
     "one": "Só {count} compra aparece aqui, a mais recente.",

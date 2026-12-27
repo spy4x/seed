@@ -708,7 +708,7 @@ export default {
   "PurchaseList.credits": "点数包",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "已于{date}退款",
-  "PlanOffer.heading": "{name}（一次付款）",
+  "PlanOffer.heading": "{name}（一次性付款）",
   "PlanOffer.covers": {
     "other": "包含订阅中的全部内容，适用于整个群组，最多 {count} 位成员。付款一次，无需续订。",
   },
@@ -727,7 +727,7 @@ export default {
   "PlanOffer.buy": "购买 {product}",
   "OwnedPlan.text": "一次付款，无需续订。",
   "OwnedPlan.ending": "你的订阅将于{date}终止，之后不再扣款。",
-  "OwnedPlan.cancel": "你已拥有 {plan}，取消订阅不会失去任何权益。",
+  "OwnedPlan.cancel": "你已购买 {plan}，取消订阅不会失去任何权益。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
     "other": "仅显示最近 {count} 笔购买。",

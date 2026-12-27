@@ -839,7 +839,7 @@ export default {
   "PlanOffer.buy": "Buy {product}",
   "OwnedPlan.text": "Paid once, with no renewal.",
   "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
-  "OwnedPlan.cancel": "You own {plan}, so cancelling loses nothing.",
+  "OwnedPlan.cancel": "You already bought {plan}, so cancelling loses nothing.",
   "PurchaseList.quantity": "Quantity: {count}",
   "PurchaseList.limit": {
     "one": "The newest {count} purchase is shown.",
