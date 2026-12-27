@@ -133,7 +133,7 @@ steps:
       # A local links entry without linked.txt must also block a merge. Only start Deno if
       # there could be a key (including a JSON escape). Linked PRs run the gate after Lighthouse.
       - |
-          if [ ! -f linked.txt ] && grep -Eq '"links"|\\u' deno.jsonc; then
+          if [ ! -f linked.txt ] && grep -Eq '(^|[^[:alnum:]_-])(links|patch)([^[:alnum:]_-]|$)|\\u' deno.jsonc; then
             sh infra/scripts/linked.sh gate
           fi
     depends_on: []

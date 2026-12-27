@@ -180,10 +180,36 @@ function release(configs: Map<string, string>, library: string, version: string)
   }
 }
 
-async function install(dir: string, frozen: boolean) {
+/** Only local unlink uses Git. A fresh checkout and a branch that merged main need the same base.
+ * Replay the link against that lock before restoring it, so an independent update is never undone.
+ */
+async function releasedLock(dir: string, current: string) {
+  const git = async (...args: string[]) => {
+    const result = await new Deno.Command(`git`, { cwd: dir, args }).output()
+    if (!result.success) {
+      throw Error(`Cannot read the released lock. Fetch origin/main, then retry unlink.`)
+    }
+    return new TextDecoder().decode(result.stdout)
+  }
+  const base = (await git(`merge-base`, `HEAD`, `origin/main`)).trim()
+  const released = await git(`show`, `${base}:deno.lock`)
+  if (released === current) return current
+  const temp = Deno.makeTempFileSync({ dir: `${dir}/vendor` })
+  try {
+    Deno.writeTextFileSync(temp, released)
+    const lock = Deno.realPathSync(temp)
+    await install(dir, false, [`--lock=${lock}`, `--lockfile-only`])
+    return Deno.readTextFileSync(temp) === current ? released : current
+  } finally {
+    Deno.removeSync(temp)
+  }
+}
+
+/** Catch a linked-package fallback even if Deno exits successfully. */
+async function install(dir: string, frozen: boolean, extra: string[] = []) {
   const result = await new Deno.Command(`deno`, {
     cwd: dir,
-    args: [`install`, `--frozen=${frozen}`],
+    args: [`install`, `--frozen=${frozen}`, ...extra],
     stdout: `inherit`,
     stderr: `piped`,
   }).output()
@@ -203,7 +229,7 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
   const original = Deno.readTextFileSync(`${dir}/deno.jsonc`)
   const app = manifest(original)
   if (action === `gate`) {
-    if (text !== undefined || `links` in app) throw Error(RELEASE)
+    if (text !== undefined || `links` in app || `patch` in app) throw Error(RELEASE)
     return
   }
   const links = new Map<string, string>()
@@ -246,14 +272,10 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
   const adding = action === `link`
   const line = `  "links": [${paths().map((p) => JSON.stringify(p)).join(`, `)}],\n`
   configs.set(`deno.jsonc`, adding ? root.replace(/{\n/, `{\n${line}`) : root)
-  // Deno keeps specifiers from a removed link. Start unlink from the original generated lock.
+  // Deno retains extra specifiers from a removed link when starting from the linked lock.
   const lock = optional(`${dir}/deno.lock`)
-  const backup = `${vendor}/.released.lock`
   if (!Deno.lstatSync(vendor).isDirectory) throw Error(`Expected a real vendor directory`)
-  if (adding && !text && lock !== undefined) {
-    Deno.writeTextFileSync(backup, lock, { createNew: true })
-  }
-  const released = optional(backup)
+  const released = !adding && lock ? await releasedLock(dir, lock) : undefined
   try {
     for (const [file, config] of configs) {
       if (config !== before.get(file)) Deno.writeTextFileSync(`${dir}/${file}`, config)
@@ -271,11 +293,9 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
       if (config !== configs.get(file)) Deno.writeTextFileSync(`${dir}/${file}`, config)
     }
     if (lock !== undefined) Deno.writeTextFileSync(`${dir}/deno.lock`, lock)
-    if (adding && !text && released !== undefined) Deno.removeSync(backup)
     throw error
   }
   if (!adding) {
-    if (released !== undefined) Deno.removeSync(backup)
     for (const library of links.keys()) {
       if (optional(`${vendor}/${library}/.linked`)) {
         Deno.removeSync(`${vendor}/${library}`, { recursive: true })

@@ -14,13 +14,13 @@ const CONFIG = `{
 `
 const ROOT = `ts-libs-${SHA}/`
 
-function archive(version = `1.2.3`, extra = `docs/info.md`) {
+function archive(version = `1.2.3`, extra = `docs/info.md`, name = `@spy4x/platform`) {
   return zipSync({
     [ROOT + `deno.jsonc`]: strToU8(
       `{"workspace":["./platform","./demo"],"imports":{"fflate":"npm:fflate@0.8.2","extra":"jsr:@std/jsonc@1.0.3"}}`,
     ),
     [ROOT + `platform/deno.json`]: strToU8(JSON.stringify({
-      name: `@spy4x/platform`,
+      name,
       version,
       exports: `./mod.ts`,
     })),
@@ -79,6 +79,8 @@ Deno.test(`either linked.txt or a links key blocks the merge`, () =>
     await Deno.writeTextFile(`${dir}/linked.txt`, ``)
     await expect(linked(dir, [`gate`])).rejects.toThrow(/deno task unlink/)
     await Deno.remove(`${dir}/linked.txt`)
+    await Deno.writeTextFile(`${dir}/deno.jsonc`, `{"patch": ["./local"]}`)
+    await expect(linked(dir, [`gate`])).rejects.toThrow(/deno task unlink/)
     await Deno.writeTextFile(`${dir}/deno.jsonc`, `{ // a local checkout\n "links": [] }`)
     await expect(linked(dir, [`gate`])).rejects.toThrow(/deno task unlink/)
   }))
@@ -100,6 +102,7 @@ Deno.test(`unsafe archive entries and incompatible versions leave no partial che
 
 Deno.test(`link twice, use the trimmed package with Deno, restore a clean checkout and unlink`, () =>
   fixture(async (dir) => {
+    await mainLock(dir, BASE)
     // Use a dependency the test itself imports, so its package is already cached.
     const original = CONFIG
     await Deno.writeTextFile(`${dir}/deno.jsonc`, original)
@@ -140,16 +143,76 @@ Deno.test(`link twice, use the trimmed package with Deno, restore a clean checko
 
 Deno.test(`unlink starts from the released lock so dependencies used only in the link disappear`, () =>
   fixture(async (dir) => {
-    const lock = `{\n  "version": "5",\n  "specifiers": {}\n}\n`
-    await Deno.writeTextFile(`${dir}/deno.lock`, lock)
-    await linked(dir, [`link`, `ts-libs`, SHA], () => Promise.resolve(archive()))
+    await mainLock(dir, BASE)
+    // Use a real package in the test cache so the release installs offline.
+    await Deno.writeTextFile(
+      `${dir}/deno.jsonc`,
+      CONFIG.replaceAll(`@spy4x/platform`, `@std/path`).replace(`1.2.3`, `1.1.6`),
+    )
+    await linked(
+      dir,
+      [`link`, `ts-libs`, SHA],
+      () => Promise.resolve(archive(`1.1.6`, undefined, `@std/path`)),
+    )
     expect(await Deno.readTextFile(`${dir}/vendor/ts-libs/deno.jsonc`)).toContain(
       `npm:fflate@0.8.3`,
     )
+    expect(await Deno.readTextFile(`${dir}/deno.lock`)).toContain(`@std/jsonc@`)
+    await linked(dir, [`unlink`])
+    expect(await Deno.readTextFile(`${dir}/deno.lock`)).not.toContain(`@std/jsonc@`)
+  }))
+
+/** Make an actual released commit in the fixture and advance its remote-tracking main. */
+async function mainLock(dir: string, lock: string) {
+  const git = async (...args: string[]) => {
+    const result = await new Deno.Command(`git`, { cwd: dir, args }).output()
+    if (!result.success) throw Error(new TextDecoder().decode(result.stderr))
+  }
+  await git(`init`, `-q`)
+  await Deno.writeTextFile(`${dir}/deno.lock`, lock)
+  await git(`add`, `deno.lock`)
+  await git(
+    `-c`,
+    `user.name=Fixture`,
+    `-c`,
+    `user.email=test@example.com`,
+    `-c`,
+    `commit.gpgSign=false`,
+    `commit`,
+    `-qm`,
+    `release`,
+  )
+  await git(`update-ref`, `refs/remotes/origin/main`, `HEAD`)
+}
+
+const BASE = `{\n  "version": "5",\n  "specifiers": {}\n}\n`
+
+Deno.test(`a branch switch cannot strand the next link`, () =>
+  fixture(async (dir) => {
+    await mainLock(dir, BASE)
+    const link = () => linked(dir, [`link`, `ts-libs`, SHA], () => Promise.resolve(archive()))
+    await link()
+    await Deno.writeTextFile(`${dir}/deno.jsonc`, CONFIG)
+    await Deno.writeTextFile(`${dir}/deno.lock`, BASE)
+    await Deno.remove(`${dir}/linked.txt`)
+    await link()
+    expect(await Deno.readTextFile(`${dir}/linked.txt`)).toBe(`ts-libs ${SHA}\n`)
+  }))
+
+Deno.test(`unlink keeps a newer lock merged from main during the link`, () =>
+  fixture(async (dir) => {
+    await mainLock(dir, BASE)
+    await linked(dir, [`link`, `ts-libs`, SHA], () => Promise.resolve(archive()))
+    // Deno preserves an unrelated resolution from the incoming lock.
+    const updated =
+      `{\n  "version": "5",\n  "specifiers": {},\n  "remote": {\n    "https://example.com/mod.ts": "${
+        "a".repeat(64)
+      }"\n  }\n}\n`
+    await mainLock(dir, updated)
     await Deno.writeTextFile(
       `${dir}/deno.jsonc`,
       `{\n  "links": ["./vendor/ts-libs"],\n  "imports": {}\n}\n`,
     )
     await linked(dir, [`unlink`])
-    expect(await Deno.readTextFile(`${dir}/deno.lock`)).not.toContain(`@std/jsonc@`)
+    expect(await Deno.readTextFile(`${dir}/deno.lock`)).toContain(`https://example.com/mod.ts`)
   }))

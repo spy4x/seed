@@ -254,10 +254,11 @@ deno task unlink ts-libs=1.163.0
 ```
 
 For two releases, add `preact-components=<version>` to the command. Plain `deno task unlink`
-returns to the existing pins. It removes both links, restores the original lock when available
-and runs Deno’s installer. Commit the resulting pins and lockfile along with the removal of
-`linked.txt`. The preact-components version also appears in the lint settings of
-`apps/mpa/deno.json` and `libs/ui/deno.json`.
+returns to the existing pins. It removes both links and runs Deno’s installer. For a clean
+lock diff, unlink uses Git to replay the link from the common ancestor with `origin/main`.
+It keeps a lock that has independent updates. Commit the resulting pins and lockfile along
+with the removal of `linked.txt`. The preact-components version also appears in the lint settings
+of `apps/mpa/deno.json` and `libs/ui/deno.json`.
 
 The website's `npmFileIds` plugin (`apps/mpa/npm-file-ids.ts`) keeps one copy of preact and the
 signals on the server while a checkout is linked. Without it the server bundle holds two copies of
