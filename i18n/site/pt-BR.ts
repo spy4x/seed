@@ -125,6 +125,7 @@ export default {
   "CtaBand.title": "Veja funcionando em um minuto",
   "CtaBand.lead":
     "A demo é o app que você recebe no primeiro dia. Abra sem criar conta: sua conta de visitante já começa com dados de exemplo.",
+  "CtaBand.signUp": "Criar conta",
   "Architecture.webApp": "App web",
   "Architecture.website": "Site",
   "Architecture.api": "API",
