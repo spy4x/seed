@@ -1380,6 +1380,8 @@ export default {
   "NoGroup.title": "Ce groupe n’existe pas.",
   "NoGroup.back": "Retour aux groupes",
   "NoteAttachments.title": "Pièces jointes",
+  "NoteAttachments.retry": "Réessayer",
+  "NoteAttachments.loading": "Chargement…",
   "NoteAttachments.count": "{count} sur {max}",
   "NoteAttachments.attach": "Joindre des fichiers",
   "NoteAttachments.empty": "Déposez des images ou des PDF ici, ou choisissez des fichiers.",

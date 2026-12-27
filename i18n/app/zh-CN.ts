@@ -1073,6 +1073,8 @@ export default {
   "NoGroup.title": "这个群组不存在。",
   "NoGroup.back": "返回群组",
   "NoteAttachments.title": "附件",
+  "NoteAttachments.retry": "重试",
+  "NoteAttachments.loading": "正在加载…",
   "NoteAttachments.count": "{count}/{max}",
   "NoteAttachments.attach": "添加文件",
   "NoteAttachments.empty": "把图片或 PDF 拖到这里，或者选择文件。",

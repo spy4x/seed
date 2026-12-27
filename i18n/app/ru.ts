@@ -1415,6 +1415,8 @@ export default {
   "NoGroup.title": "Такой группы нет.",
   "NoGroup.back": "К группам",
   "NoteAttachments.title": "Файлы",
+  "NoteAttachments.retry": "Повторить",
+  "NoteAttachments.loading": "Загрузка…",
   "NoteAttachments.count": "{count} из {max}",
   "NoteAttachments.attach": "Прикрепить файлы",
   "NoteAttachments.empty": "Перетащите сюда изображения или PDF либо выберите файлы.",

@@ -243,6 +243,59 @@ const answer = (choice: "confirm" | "cancel") =>
 const leave = () => answer("confirm")
 const stay = () => answer("cancel")
 
+it("retries a failed file list without replacing the draft or queued file", async () => {
+  const { flush } = noteAttachmentsStore
+  let retries = 0
+  try {
+    await draw()
+    await type("Socks and gloves")
+    noteAttachmentsStore.flush = () => {
+      retries++
+      noteAttachmentsStore.loading.value = true
+      return Promise.resolve()
+    }
+    await act(() => {
+      noteAttachmentsStore.groupId.value = HOME
+      noteAttachmentsStore.recordId.value = NOTE.id
+      noteAttachmentsStore.error.value = { text: "internal failure" }
+    })
+    await attach("waiting")
+    const section = document.querySelector("[data-e2e=note-attachments]")!
+    expect(section.textContent).toContain("Could not load the files")
+    expect(section.textContent).not.toContain("internal failure")
+    const retry = [...section.querySelectorAll("button")].find((b) =>
+      b.textContent === "Try again"
+    )!
+    expect(retry.type).toBe("button")
+    retry.focus()
+    await act(() => retry.click())
+    await act(() => retry.click())
+    expect(retries).toBe(1)
+    expect(section.textContent).toContain(FILE.name)
+    expect(section.querySelector("[data-e2e=note-attachments-count]") === null).toBe(true)
+    await act(() => {
+      noteAttachmentsStore.loading.value = false
+    })
+    expect(document.activeElement === retry).toBe(true)
+    await act(() => retry.click())
+    expect(retries).toBe(2)
+    await act(() => {
+      noteAttachmentsStore.loading.value = false
+      noteAttachmentsStore.error.value = null
+    })
+    expect(section.textContent).not.toContain("Try again")
+    expect(section.textContent).toContain(FILE.name)
+    expect(document.activeElement?.id).toBe("note-attachments-attach")
+    expect(typed()).toBe("Socks and gloves")
+  } finally {
+    noteAttachmentsStore.flush = flush
+    noteAttachmentsStore.groupId.value = null
+    noteAttachmentsStore.recordId.value = null
+    noteAttachmentsStore.error.value = null
+    noteAttachmentsStore.loading.value = false
+  }
+})
+
 describe("a group change in another tab (spy4x/seed#2695)", () => {
   const changed = "Your group changed elsewhere. Save or discard this draft to switch."
   const switchTo = (id: string) =>

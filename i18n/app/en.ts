@@ -1228,6 +1228,8 @@ export default {
   "NoGroup.title": "This group does not exist.",
   "NoGroup.back": "Back to groups",
   "NoteAttachments.title": "Attachments",
+  "NoteAttachments.retry": "Try again",
+  "NoteAttachments.loading": "Loading…",
   "NoteAttachments.count": "{count} of {max}",
   "NoteAttachments.attach": "Attach files",
   "NoteAttachments.empty": "Drop images or PDFs here, or choose files.",

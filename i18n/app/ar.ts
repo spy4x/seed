@@ -1477,6 +1477,8 @@ export default {
   "NoGroup.title": "هذه المجموعة غير موجودة.",
   "NoGroup.back": "العودة إلى المجموعات",
   "NoteAttachments.title": "المرفقات",
+  "NoteAttachments.retry": "حاول مجددًا",
+  "NoteAttachments.loading": "جارٍ التحميل…",
   "NoteAttachments.count": "{count} من {max}",
   "NoteAttachments.attach": "إرفاق ملفات",
   "NoteAttachments.empty": "أفلت الصور أو ملفات PDF هنا، أو اختر ملفات.",
