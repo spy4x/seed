@@ -3,7 +3,7 @@ import { DbServiceBase, type RowCache, type Sql } from "@spy4x/server/db"
 import type { AuthSessionRecord, AuthStore } from "@spy4x/server/auth"
 import { createPostgresAuthStore, createPostgresSessionStore } from "@spy4x/server/auth/postgres"
 import type { SessionStore } from "@spy4x/server/sign-in"
-import { type User, type UserBase, UserMFAStatus } from "@domain/identity"
+import { type Language, type User, type UserBase, UserMFAStatus } from "@domain/identity"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { PostgresNotificationRepository } from "@server/notifications/postgres-notification-repository.ts"
@@ -432,7 +432,8 @@ export class AppDbBase extends DbServiceBase {
        * Writes the marker row and queues the worker job that writes the starter data, with the
        * notes on or off: the job reads `NOTES` itself and skips only the welcome note.
        */
-      queue: (userId: number): Promise<void> => scheduleStarterData(sql, userId),
+      queue: (userId: number, language?: Language): Promise<void> =>
+        scheduleStarterData(sql, userId, language),
       /** Whether `userId` has a starter-data request the worker has not finished yet. */
       pending: async (userId: number): Promise<boolean> => {
         const rows = await sql`

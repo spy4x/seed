@@ -408,6 +408,9 @@ for (const [header, expected] of [["de", "Persönlich"], [undefined, "Personal"]
 
       const groups = await sql<{ name: string }[]>`SELECT name FROM groups`
       expect(groups.map((group) => group.name)).toEqual([expected])
+      const requests = await sql`
+        SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+      expect(requests.map((r) => r.language)).toEqual([header ?? `en`])
     })
   })
 }
