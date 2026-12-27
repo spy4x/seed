@@ -13,14 +13,22 @@ import {
 } from "@server/files/images.ts"
 import { readablePicture, setUserPicture } from "@server/auth/profile-pictures.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
-import { PictureState } from "@domain/identity"
+import { PictureState, type User, UserMFAStatus } from "@domain/identity"
+import { buildMethods } from "@spy4x/platform/cache"
+import { ONE_MONTH_IN_SECONDS } from "@spy4x/platform/universal/time-constants"
+import { RedisKvStore } from "@spy4x/server/kv"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { UserProfileGetQuery } from "../../apps/api/cqrs/queries.ts"
+import { createUserProfileGetHandler } from "../../apps/api/cqrs/query-handlers/user-profile-get.ts"
+import { createCacheService } from "../../apps/api/services/cache-service.ts"
+import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 
 /**
  * Image processing (#464, docs/files.md) against a real Postgres built from schema.sql, with the
  * store, the folder on disk and `vips` faked: what the job keeps, what it deletes, and how a
  * profile picture is served before and after. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
- * (`test:integration:throwaway`); it fails when they are missing.
+ * and, for profile reads, "KV_HOSTNAME", "KV_PORT" and "KV_PASSWORD" (`test:integration:throwaway`).
  */
 
 /** A store that keeps what it was given and counts every put. */
@@ -473,6 +481,46 @@ Deno.test("replacing a processed picture queues its original and every variant f
     expect(await variantsOf(sql, id)).toEqual([])
   })
 })
+
+for (const state of [PictureState.Ready, PictureState.Refused]) {
+  Deno.test(`profile.get sees the picture become ${PictureState[state]} after reading Preparing`, async () => {
+    await withSchema(async (sql) => {
+      const { files, stored } = memoryFiles()
+      const { scratch, written } = memoryScratch()
+      const { userId, event } = await personWithPicture(sql, stored)
+      const kv = await RedisKvStore.connect(
+        Deno.env.get("KV_HOSTNAME")!,
+        Number(Deno.env.get("KV_PORT")),
+        uuidV7(),
+        { password: Deno.env.get("KV_PASSWORD")! },
+      )
+      const userCache = buildMethods<User>(createCacheService(kv), "user", ONE_MONTH_IN_SECONDS)
+      try {
+        const db = new AppDbBase({ sql, userCache })
+        const get = createUserProfileGetHandler(db)
+        const actor = {
+          userId,
+          userMfa: UserMFAStatus.NOT_CONFIGURED,
+          sessionSecondFactor: SecondFactorStatus.NotRequired,
+        }
+        const query = new UserProfileGetQuery({ actor })
+        expect((await get(query)).user.pictureState).toBe(PictureState.Preparing)
+        await db.user.findOneCached({ id: userId })
+        if (state === PictureState.Ready) {
+          await processBoth({ sql, files, scratch, process: fakeProcess(written) }, event)
+        } else {
+          const process = fakeProcess(written, ImageRefusal.Format)
+          await imageProcessJob({ sql, files, scratch, process })(event)
+        }
+        expect((await userCache.get(userId))?.pictureState).toBe(PictureState.Preparing)
+        expect((await get(query)).user.pictureState).toBe(state)
+      } finally {
+        await userCache.delete(userId)
+        kv.close()
+      }
+    })
+  })
+}
 
 Deno.test("a processed picture becomes ready, and the person's open pages are told", async () => {
   await withSchema(async (sql) => {
