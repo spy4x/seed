@@ -209,6 +209,10 @@ export function fakeFiles() {
   const stored = new Map<string, string>()
   return {
     stored,
+    delete(key: string) {
+      stored.delete(key)
+      return Promise.resolve()
+    },
     put: (key: string, bytes: Uint8Array) => {
       stored.set(key, String(bytes.length))
       return Promise.resolve()
@@ -222,7 +226,6 @@ export async function drainJobs(
   dataSeed = OPTIONS.dataSeed,
   files = fakeFiles(),
 ): Promise<void> {
-  const db = new AppDbBase({ sql })
   const mail = {
     store: createPostgresAuthStore(sql),
     sender: null,
@@ -236,7 +239,7 @@ export async function drainJobs(
     null,
     0,
     true,
-    (userId) => seedWorkspace(db, sql, userId, dataSeed, new Date(), files),
+    (userId) => seedWorkspace(sql, userId, dataSeed, new Date(), files),
   )
   // One batch at a time, until every queued job ran: the population queues theirs too.
   for (;;) {

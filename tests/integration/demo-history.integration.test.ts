@@ -356,7 +356,7 @@ Deno.test("with notes off, a visitor's sample groups have members but no notes, 
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
 
-    await seedWorkspace(db, sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
 
     const { groups } = await workspaceOf(sql, userId)
     // The visitor's own first group and the three sample groups.
