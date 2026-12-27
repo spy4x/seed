@@ -87,7 +87,7 @@ export async function mayWipeForDemo(sql: postgres.Sql): Promise<boolean> {
  * day looks a little different. With `admins`, the visitors' administrator ({@link PUBLIC_DEMO_ADMIN})
  * is created first, and the owner's private one when its password is set, each hashed with the
  * API's pepper so it signs in; the seed adds no operator history or backup for them, so the admin
- * panel shows the demo as it is. The wipe empties the outbox too, so
+ * panel shows the demo as it is. The wipe drops recurring jobs, so
  * the nightly cleanup is scheduled again. A failure part-way is tried again on the next check. The
  * last step writes the `demo_seeds` row of the date's data seed, so a worker that restarts in
  * between finds no row and seeds again at once ({@link isDemoSeeded}). With `notes` off
