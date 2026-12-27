@@ -401,6 +401,24 @@ export default {
     "other":
       "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui autorise jusqu’à {count} membre. Ce fichier en contient plus.",
+    "many":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui autorise jusqu’à {count} membres. Ce fichier en contient plus.",
+    "other":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui autorise jusqu’à {count} membres. Ce fichier en contient plus.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui autorise jusqu’à {count} fichier. Ce fichier en contient plus.",
+    "many":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui autorise jusqu’à {count} fichiers. Ce fichier en contient plus.",
+    "other":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui autorise jusqu’à {count} fichiers. Ce fichier en contient plus.",
+  },
+  "GroupImport.planStorage":
+    "Un nouveau groupe démarre avec le forfait Gratuit, qui autorise jusqu’à {size} Mo de fichiers. Ce fichier en contient plus.",
   "GroupImport.failed": "L’importation s’est arrêtée et rien n’a été enregistré. Réessayez.",
   "GroupImport.name": "Nom",
   "GroupImport.importing": "Importation…",
