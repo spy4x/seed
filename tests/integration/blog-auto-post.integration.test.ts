@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
+import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -37,6 +38,7 @@ import {
 } from "@server/blog/blog-post-bluesky-job.ts"
 import { type HashnodePostClient, hashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
 import { type LinkedinPostClient, linkedinPoster } from "@server/blog/blog-post-linkedin-job.ts"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -310,6 +312,43 @@ Deno.test(`auto-post: a translation is never queued where its original was poste
     expect(await rowOf(sql, german, posted)).toBeUndefined()
     expect(await rowOf(sql, german, suggested)).toBeUndefined()
     expect((await rowOf(sql, german, open)).status).toBe(`todo`)
+  })
+})
+
+Deno.test(`auto-post: the worker delivers a queued post only to the configured channel`, async () => {
+  await withSchema(async (sql) => {
+    const telegram = await channel(sql, `telegram`)
+    const mastodon = await channel(sql, `mastodon`)
+    const postId = await livePost(sql, await operator(sql), `worker`)
+    await queue(sql, postId)
+    const fake = posters()
+    const processor = createOutboxProcessor(
+      sql,
+      {
+        store: createPostgresAuthStore(sql),
+        sender: null,
+        brand: { webAppUrl: SITE },
+        log: () => {},
+      },
+      ...[undefined, undefined, undefined, undefined, undefined] as const,
+      ...[undefined, undefined, undefined, undefined, undefined] as const,
+      undefined,
+      () => Promise.resolve(new Response(`Post worker`)),
+      undefined,
+      { siteUrl: SITE, posters: { telegram: fake.made.telegram } },
+    )
+
+    expect((await processor.drainOnce()).failed).toBe(0)
+
+    expect(fake.posts(`telegram`)).toHaveLength(1)
+    expect(await rowOf(sql, postId, telegram)).toMatchObject({
+      status: `posted`,
+      url: `https://t.me/seednews/42`,
+    })
+    expect(await rowOf(sql, postId, mastodon)).toMatchObject({
+      status: `todo`,
+      error: BLOG_AUTO_POST_KEY_MISSING,
+    })
   })
 })
 
