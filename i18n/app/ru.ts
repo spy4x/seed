@@ -979,7 +979,7 @@ export default {
   "PlanOffer.done": "Платёж подтверждён",
   "PlanOffer.doneText": "У группы «{group}» теперь тариф {plan}.",
   "PlanOffer.buy": "Купить: {product}",
-  "OwnedPlan.text": "Вы заплатили один раз, и тариф остаётся у вас.",
+  "OwnedPlan.text": "Тариф оплачен один раз и остаётся у вас.",
   "OwnedPlan.ending": "Подписка закончится {date}, и деньги больше не спишутся.",
   "OwnedPlan.cancel": "Тариф {plan} куплен, поэтому отмена подписки ничего у вас не отнимет.",
   "PurchaseList.quantity": "Количество: {count}",
