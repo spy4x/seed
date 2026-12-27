@@ -168,7 +168,9 @@ so the demo keeps working and shows the new feature.
 
 ## Blog
 
-A product writes its posts in the admin app. How to write a post: the shared `blog-post` skill.
+A product writes its posts in the admin app, or keeps them as Markdown files in its repository
+([docs/blog.md](docs/blog.md#posts-kept-as-files)). How to write a post: the shared `blog-post`
+skill.
 
 ## Handoff
 

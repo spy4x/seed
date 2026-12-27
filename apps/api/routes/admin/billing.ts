@@ -105,6 +105,8 @@ export const ADMIN_BILLING_GIFT_SUBSCRIBED =
   `This group has a subscription Stripe may still charge. Cancel the group's subscription first.`
 export const ADMIN_BILLING_GIFT_EXISTS =
   `This group already has the plan as a gift. End that gift first.`
+export const ADMIN_BILLING_GIFT_OWNED =
+  `This group bought its plan, so a gift would change nothing.`
 export const ADMIN_BILLING_NO_GIFT = `This group has no active gift.`
 export const ADMIN_BILLING_NO_GROUP = `This group does not exist or is in the trash.`
 export const ADMIN_BILLING_NO_REFERRAL = `This referral does not exist or is not this group's.`
@@ -422,6 +424,7 @@ export function createAdminBillingRoutes(
     [BillingGiftOutcome.GroupGone]: [`not_found`, ADMIN_BILLING_NO_GROUP],
     [BillingGiftOutcome.NotAllowed]: [`forbidden`, ADMIN_BILLING_ACCESS_CHANGED],
     [BillingGiftOutcome.Member]: [`forbidden`, ADMIN_BILLING_MEMBER],
+    [BillingGiftOutcome.Owned]: [`conflict`, ADMIN_BILLING_GIFT_OWNED],
   } as const
 
   /** The same for a write on a referral. */

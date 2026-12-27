@@ -391,10 +391,10 @@ export default {
   "AdminBillingCustomer.group": "グループ",
   "AdminPurchases.title": "買い切りの商品",
   "AdminPurchases.empty": "購入はまだありません。",
-  "AdminPurchases.refund":
-    "購入の返金はStripeで行ってください。Stripeで行った返金は、ここには表示されません。",
+  "AdminPurchases.refund": "購入の返金はStripeで行ってください。全額返金はここに表示されます。",
   "PurchaseList.credits": "クレジットパック",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "{date}に返金済み",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
     "other": "最新の{count}件の購入を表示しています。それより古いものはStripeで確認できます。",
@@ -1843,6 +1843,7 @@ export default {
   "AdminGroup.inTrash": "ゴミ箱内",
   "AdminGroup.active": "有効",
   "AdminGroup.planBadge": "{plan}プラン",
+  "AdminGroup.owned": "1回払いで購入",
   "AdminGroup.subscription": "サブスクリプション：{status}",
   "AdminGroup.statusTrialing": "トライアル中",
   "AdminGroup.statusActive": "有効",
@@ -1864,6 +1865,7 @@ export default {
   "AdminGroup.none": "なし",
   "AdminGroup.renews": "更新日",
   "AdminGroup.ends": "終了日",
+  "AdminGroup.subscriptionEnds": "サブスクリプション終了日",
   "AdminGroup.noSubscription": "サブスクリプションなし",
   "AdminGroup.billing": "請求",
   "AdminGroup.openCustomer": "顧客を開く",

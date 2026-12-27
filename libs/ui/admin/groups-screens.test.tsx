@@ -173,6 +173,7 @@ const family: AdminGroupRow = {
   memberCount: 3,
   noteCount: 12,
   planId: `free`,
+  planOwned: false,
   createdAt: `2026-10-01T10:00:00.000Z`,
   lastActivityAt: `2026-10-14T10:00:00.000Z`,
   deletedAt: null,
@@ -713,6 +714,7 @@ describe(`one group in the admin app`, () => {
       amount: 500,
       currency: `eur`,
       purchasedAt: `2026-12-24T10:00:00.000Z`,
+      refundedAt: null,
     }]
     await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases } })} />)
     expect(find(`[data-e2e=purchase]`).textContent).toContain(`€5.00`)

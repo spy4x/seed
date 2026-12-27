@@ -177,6 +177,10 @@ export default {
   "Reason.LINK_NOT_FOUND": "Ce lien n’existe plus.",
   "Reason.MEMBER_NOT_FOUND": "Cette personne n’est pas membre du groupe.",
   "Reason.MFA_REQUIRED": "Saisissez d’abord votre code à usage unique.",
+  "Reason.PLAN_OWNED": "Ce groupe possède déjà son forfait, il n’y a donc plus rien à payer.",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "Ce tarif n’est pas en vente en ce moment. Rechargez la page pour voir le tarif actuel.",
+  "Reason.SINGLE_PURCHASE": "Un forfait s’achète une seule fois, à l’unité.",
   "Reason.VIEW_ONLY":
     "Vous voyez ce compte comme son titulaire, vous ne pouvez donc pas le modifier.",
   "Reason.HAS_SHARES": "Ce canal a des partages, vous pouvez seulement l’archiver.",

@@ -33,7 +33,9 @@ export interface GroupPurchasesProps {
  */
 export function GroupPurchases(props: GroupPurchasesProps): JSX.Element | null {
   const { billing, groupName, confirming, buying, onBuy } = props
-  const { enabled, canManage, products, purchases } = billing
+  const { enabled, canManage, purchases } = billing
+  // A product that grants a plan is sold by the plan card above.
+  const products = billing.products.filter((product) => !product.grantsPlan)
   const t = useAppText()
   const format = useFormat()
   if (!enabled || (products.length === 0 && purchases.length === 0 && !confirming)) return null

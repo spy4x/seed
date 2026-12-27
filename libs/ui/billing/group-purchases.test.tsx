@@ -25,6 +25,7 @@ function purchase(n: number, over: Partial<GroupPurchase> = {}): GroupPurchase {
     amount: 500,
     currency: "eur",
     purchasedAt: "2026-12-24T10:00:00.000Z",
+    refundedAt: null,
     ...over,
   }
 }
@@ -89,7 +90,7 @@ describe("GroupPurchases", () => {
 
     expect(section()?.querySelector("h2")?.textContent).toBe("One-time purchases")
     expect(section()?.textContent).toContain(
-      "Each is a single payment. It doesn't renew or change the plan.",
+      "Each is a single payment, with nothing charged again.",
     )
     expect(texts("[data-e2e=purchase-product]")).toEqual([
       expect.stringContaining("Credit pack€5.00"),

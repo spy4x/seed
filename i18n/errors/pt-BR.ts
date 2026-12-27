@@ -167,6 +167,10 @@ export default {
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",
   "Reason.MEMBER_NOT_FOUND": "Esta pessoa não é membro do grupo.",
   "Reason.MFA_REQUIRED": "Primeiro, digite seu código de uso único.",
+  "Reason.PLAN_OWNED": "Este grupo já é dono do plano, então não há mais nada a pagar.",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "Esse preço não está à venda agora. Recarregue a página para ver o atual.",
+  "Reason.SINGLE_PURCHASE": "Um plano é comprado uma única vez, um de cada vez.",
   "Reason.VIEW_ONLY": "Você está vendo esta conta como o titular, então não pode alterá-la.",
   "Reason.HAS_SHARES": "Este canal já tem divulgações, então só dá para arquivá-lo.",
   "Reason.NAME_MISMATCH": "Esse não é o nome do grupo. Digite exatamente como aparece.",
