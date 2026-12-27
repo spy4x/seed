@@ -1151,6 +1151,7 @@ export default {
   "OnboardingCard.goTo": "الانتقال إلى {place}",
   "OnboardingCard.goToHighlighted": "الانتقال إلى العنصر المميّز",
   "OnboardingCard.title": "لنبدأ",
+  "OnboardingCard.firstSteps": "الخطوات الأولى",
   "OnboardingCard.tourOffer": "جديد هنا؟ خذ جولة سريعة.",
   "OnboardingCard.tourStart": "ابدأ الجولة",
   "OnboardingCard.tourSkip": "تخطّي الجولة",
@@ -1305,8 +1306,8 @@ export default {
   "GuestScreens.tryWithout": "جرّبه دون حساب",
   "GuestScreens.tryFromSignIn": "ستحصل على حساب جديد فارغ في هذا المتصفح.",
   "GuestScreens.tryFromSignInDemo": "ستحصل على حساب جديد فيه بيانات تجريبية لتستكشفها.",
-  "GuestScreens.demoWipe":
-    "أنت تستخدم حساب ضيف في عرض تجريبي عام. يُعاد ضبط كل شيء هنا كل ليلة عند {time}، حتى لو أضفت طريقة تسجيل دخول. أضفها على أي حال لترى كيف يعمل الاحتفاظ بالحساب.",
+  "GuestScreens.demoWipe": "عرض تجريبي عام، يُمسح كل ليلة عند {time}.",
+  "GuestScreens.createRealAccount": "أنشئ حسابك الحقيقي",
   "GuestScreens.banner":
     "هذا الحساب موجود في هذا المتصفح فقط، وإذا مُسحت بيانات المتصفح فسيضيع. أضف طريقة تسجيل دخول لتحتفظ به.",
   "GuestScreens.hide": "إخفاء هذه الرسالة",

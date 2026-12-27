@@ -38,6 +38,9 @@ of its own, with its own database. The website's try links then go to that demo:
 `DEMO_ORIGIN` must be an `https://` origin with no path; anything else stops the website at
 start. Sign-in and sign-up links stay on the production app.
 
+`DEMO_SIGN_UP_URL`, set on the demo to the full address of the production sign-up page, ends a
+guest's banner there with a link, "Create your real account". Unset means no link.
+
 ## What it does
 
 | Part | Where | What |

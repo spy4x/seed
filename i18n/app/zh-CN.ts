@@ -811,6 +811,7 @@ export default {
   "OnboardingCard.goTo": "前往{place}",
   "OnboardingCard.goToHighlighted": "前往高亮的控件",
   "OnboardingCard.title": "快速上手",
+  "OnboardingCard.firstSteps": "入门步骤",
   "OnboardingCard.tourOffer": "第一次来？快速了解一下吧。",
   "OnboardingCard.tourStart": "开始导览",
   "OnboardingCard.tourSkip": "跳过导览",
@@ -940,8 +941,8 @@ export default {
   "GuestScreens.tryWithout": "免账号试用",
   "GuestScreens.tryFromSignIn": "你会在这个浏览器中得到一个全新的空账号。",
   "GuestScreens.tryFromSignInDemo": "你会得到一个带示例数据的新账号，随便体验。",
-  "GuestScreens.demoWipe":
-    "你正在公开演示中使用访客账号。这里的所有内容每晚{time}都会重置，添加了登录方式也一样。不妨还是添加一种，体验一下保留账号的流程。",
+  "GuestScreens.demoWipe": "公开演示，每晚{time}清空。",
+  "GuestScreens.createRealAccount": "创建正式账号",
   "GuestScreens.banner":
     "这个账号只存在于这个浏览器中。一旦清除浏览器数据，它就没了。添加一种登录方式来保留它。",
   "GuestScreens.hide": "隐藏此消息",
