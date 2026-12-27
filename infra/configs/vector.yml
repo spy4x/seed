@@ -43,6 +43,11 @@ transforms:
         parsed, err = parse_regex(msg, r'--> [A-Z]+ \S+ (?:(?:\x1b|\\u001b)\[\d+m)?(?<class>\d)\d\d')
         if err != null { abort }
         . = { "status": string!(parsed.class) + "xx" }
+        # The logger omits the query string. Only a complete response can add this second count.
+        if entry.level == null || entry.level == "info" {
+          billing, err = parse_regex(msg, r'^--> POST /api/webhooks/billing (?:\x1b\[\d+m)?(?<code>400|500)(?:\x1b\[0m)? \d{1,3}(?:,\d{3})*m?s$')
+          if err == null { .billing = billing.code }
+        }
       }
   api_request_metrics:
     type: log_to_metric
@@ -53,6 +58,20 @@ transforms:
         name: api_requests_total
         tags:
           status: '{{status}}'
+
+  billing_failures:
+    type: filter
+    inputs: [api_requests]
+    condition: 'exists(.billing)'
+  billing_metrics:
+    type: log_to_metric
+    inputs: [billing_failures]
+    metrics:
+      - type: counter
+        field: billing
+        name: billing_webhook_failures_total
+        tags:
+          status: '{{billing}}'
 
   # The backup service writes `Backup done.` at the end of every complete run
   # (infra/backup/backup.sh). backup_last_success_timestamp_seconds is the time of the newest such
@@ -96,7 +115,7 @@ sinks:
   # Scraped by vmagent (infra/configs/vmagent.yml).
   metrics:
     type: prometheus_exporter
-    inputs: [api_request_metrics, backup_metrics, backup_failure_metrics]
+    inputs: [api_request_metrics, billing_metrics, backup_metrics, backup_failure_metrics]
     address: 0.0.0.0:9598
     # Keep a counter that no request has moved for a day, so a quiet API does not lose its series.
     # The backup's gauge, set once a day, may still drop out between two runs or at a restart:
