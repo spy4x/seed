@@ -17,11 +17,11 @@ export interface FeatureSectionProps {
   /** What a person using the product notices. */
   lead: ComponentChildren
   /** What a developer gets, one concrete fact each. */
-  facts: readonly ComponentChildren[]
+  facts?: readonly ComponentChildren[]
   /** What is missing, shown next to the claims it limits. */
   notYet?: readonly NotYet[]
   /** Where to read the code behind the claims, on GitHub. */
-  code: { label: string; href: string }
+  code?: { label: string; href: string }
   /**
    * The feature's own page. With one, the whole text block is a link to it, its name the heading.
    */
@@ -37,6 +37,7 @@ export interface FeatureSectionProps {
 /**
  * One feature of `/features`: the heading, what people notice, what a developer gets, the honest
  * status, a quiet link to the code, and a picture beside the text from `xl` (below it on a phone).
+ * A page for people who read no code leaves `facts` and `code` out.
  * With a page of its own, the whole text block is one link to it: the heading's link stretches over
  * the block, and every other link in it sits above that layer so it stays clickable.
  */
@@ -79,20 +80,26 @@ export function FeatureSection(
             : title}
         </h3>
         <p class="text-muted text-pretty">{lead}</p>
-        <p class="font-mono text-sm font-medium text-muted">
-          {t.t(`FeatureSection.forDevelopers`)}
-        </p>
-        <FactList facts={facts} columns={!visual} />
+        {facts && (
+          <>
+            <p class="font-mono text-sm font-medium text-muted">
+              {t.t(`FeatureSection.forDevelopers`)}
+            </p>
+            <FactList facts={facts} columns={!visual} />
+          </>
+        )}
         {notYet.length > 0 && <NotYetList items={notYet} />}
-        <a
-          href={code.href}
-          class="inline-flex min-h-11 items-center gap-2 self-start text-sm text-muted hover:text-foreground hover:underline"
-          data-e2e="feature-code-link"
-          data-umami-event="read-code"
-          data-umami-event-from={id}
-        >
-          <IconCode class="size-4" aria-hidden="true" /> {code.label}
-        </a>
+        {code && (
+          <a
+            href={code.href}
+            class="inline-flex min-h-11 items-center gap-2 self-start text-sm text-muted hover:text-foreground hover:underline"
+            data-e2e="feature-code-link"
+            data-umami-event="read-code"
+            data-umami-event-from={id}
+          >
+            <IconCode class="size-4" aria-hidden="true" /> {code.label}
+          </a>
+        )}
       </div>
       {visual && (
         <div class={`min-w-0 max-w-2xl ${flip ? "xl:order-1" : ""}`}>
