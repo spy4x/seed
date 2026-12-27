@@ -40,7 +40,12 @@ steps:
       - evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     depends_on: []
     commands:
-      - if [ -f linked.txt ]; then sh infra/scripts/linked.sh install; else timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }; fi
+      - |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
 
   check:
     image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
