@@ -123,13 +123,14 @@ export type CountOnceOptions = Omit<SendOnceOptions, "transport">
  * How many writes the queue of `userId` on the device holds, read without a layer: for a sign-out
  * while none is open (the module is off, or the layer waits for a deletion the device owes).
  * Nothing is opened on a device without a queue, and a browser that cannot list its databases
- * counts none.
+ * returns `undefined` so the caller can distinguish an unreadable queue from an empty one.
  */
 export async function countQueueOnce(
   { userId, storage = {}, databases = browserDatabases }: CountOnceOptions,
-): Promise<number> {
+): Promise<number | undefined> {
   const found = await findQueue(userId, databases)
-  if (!found || (!found.hasNotes && !found.hasTags)) return 0
+  if (!found) return undefined
+  if (!found.hasNotes && !found.hasTags) return 0
   // Read without the queue's lock: counting changes nothing, and a layer whose own read of the
   // queue stalls holds the lock.
   const notes = found.hasNotes
