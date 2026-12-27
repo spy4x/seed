@@ -39,6 +39,7 @@ const PRO: GroupBilling = {
   products: [],
   purchases: [],
   notesUsed: null,
+  membersUsed: null,
 }
 
 describe("checkoutDoneToast", () => {

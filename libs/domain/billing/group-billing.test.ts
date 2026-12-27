@@ -165,6 +165,43 @@ describe("the refusal of one more note", () => {
   })
 })
 
+describe("member usage in group billing", () => {
+  const now = new Date("2026-10-02T10:00Z")
+  const viewer = GroupRole.VIEWER
+  const view = toGroupBilling(null, viewer, true, false, now, 7, 2, false, TEST_PLANS)
+
+  it("reports actual membership below, at and over a cap, including a zero cap", () => {
+    for (const [cap, members] of [[3, 2], [3, 3], [3, 4], [0, 1]]) {
+      const catalog = plansWithFree(testLimits(null, { maxMembers: cap }))
+      const read = toGroupBilling(null, viewer, true, false, now, 7, members, false, catalog)
+      expect(read.membersUsed).toBe(members)
+    }
+  })
+
+  it("uses the gift cap while the underlying plan is unlimited", () => {
+    const plans = plansWithFree(testLimits(null))
+    const gift = { planId: PRO_PLAN_ID, endsAt: null, endedAt: null }
+    const free = toGroupBilling(null, viewer, true, false, now, 7, 2, false, plans)
+    const gifted = toGroupBilling(null, viewer, true, false, now, 7, 2, false, plans, gift)
+    expect(free.membersUsed).toBeNull()
+    expect(gifted.membersUsed).toBe(2)
+  })
+
+  it("reads whole member counts including zero from JSON", () => {
+    for (const membersUsed of [0, 4]) {
+      expect(readGroupBilling({ ...view, membersUsed })?.membersUsed).toBe(membersUsed)
+    }
+  })
+
+  it("treats missing or invalid member counts as unknown without hiding malformed billing", () => {
+    for (const membersUsed of [undefined, null, -1, 1.5, "2"]) {
+      const sent = JSON.parse(JSON.stringify({ ...view, membersUsed }))
+      expect(readGroupBilling(sent)).toEqual({ ...view, membersUsed: null })
+      expect(readGroupBilling({ ...sent, enabled: 1 })).toBeNull()
+    }
+  })
+})
+
 describe("the note count in the billing's JSON", () => {
   const view = toGroupBilling(null, GroupRole.OWNER, true, false, new Date(), 7, 1)
   const read = (notesUsed: unknown) =>
