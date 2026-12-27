@@ -163,6 +163,7 @@ export function AdminUsersScreen(
 
   /** The bar's Clear and the empty state's: the menus go, the search and the sort stay. */
   const clear = () => {
+    filters.current?.querySelector<HTMLInputElement>(`[role=search] input[type=search]`)?.focus()
     const { account: _old, ...rest } = filter
     onSearch({ ...rest, role: null, blocked: "any", page: 1 })
   }
@@ -292,16 +293,7 @@ export function AdminUsersScreen(
                   title={t.t(`AdminUsers.noMatch`)}
                   description={t.t(`AdminUsers.noMatchHint`)}
                   action={filtered && (
-                    <Button
-                      variant="ghost"
-                      data-e2e="admin-users-clear"
-                      onClick={() => {
-                        filters.current?.querySelector<HTMLInputElement>(
-                          `[role=search] input[type=search]`,
-                        )?.focus()
-                        clear()
-                      }}
-                    >
+                    <Button variant="ghost" data-e2e="admin-users-clear" onClick={clear}>
                       {t.t(`AdminUsers.clear`)}
                     </Button>
                   )}

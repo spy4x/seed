@@ -278,6 +278,7 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
   const filters = useRef<HTMLDivElement>(null)
   // The bar's Clear and the empty state's: everything goes but the person's search.
   const clear = () => {
+    filters.current?.querySelector<HTMLInputElement>(`[role=search] input[type=search]`)?.focus()
     ip.reset()
     props.onFilter({ ...ADMIN_AUDIT_NO_FILTER, person: filter.person })
   }
@@ -345,16 +346,7 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
                       filtered ? `AdminAudit.nothingMatchesHint` : `AdminAudit.nothingYetHint`,
                     )}
                     action={clearable && (
-                      <Button
-                        variant="ghost"
-                        data-e2e="admin-audit-clear"
-                        onClick={() => {
-                          filters.current?.querySelector<HTMLInputElement>(
-                            `[role=search] input[type=search]`,
-                          )?.focus()
-                          clear()
-                        }}
-                      >
+                      <Button variant="ghost" data-e2e="admin-audit-clear" onClick={clear}>
                         {t.t(`AdminAudit.clear`)}
                       </Button>
                     )}
