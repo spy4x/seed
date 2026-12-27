@@ -2,12 +2,39 @@
 
 From a fresh Ubuntu server to a healthy deployment with HTTPS and a tested backup, in order.
 
-**You need:**
+If your product publishes Docker images, see
+[Run from the published images](#run-from-the-published-images).
+
+**To deploy from source you need:**
 
 - An Ubuntu server you can reach over SSH as root, and a domain whose DNS you control.
 - A checkout of your product on your machine, with Deno installed.
 
 The examples use `deploy@192.0.2.10` for the server and `app.example.com` for the product's host.
+
+## Run from the published images
+
+Use this route on a server with Docker Compose and Traefik. The stack publishes no host ports.
+Traefik must be on the external Docker network `proxy`, with the `web` and `websecure` entry
+points and a certificate resolver called `myresolver`. If the names differ, set `PROXY_NETWORK`
+and `TRAEFIK_CERT_RESOLVER` in `.env`. Point the app's DNS at that server.
+
+1. From the release tag, download [compose.images.yml](../infra/compose/compose.images.yml)
+   as `compose.yml` and [images.env.example](../infra/envs/images.env.example) as `.env` into
+   an empty directory. Run `chmod 600 .env`.
+2. Set a unique lowercase `PROJECT`, the publisher's Docker Hub `IMAGE_PREFIX` (without
+   `docker.io/`), the exact release `TAG`, your `DOMAIN` and `DEV_EMAIL`. Generate a separate
+   value with `openssl rand -hex 32` for each of `DB_PASS`, `KV_PASSWORD`, `AUTH_COOKIE_SECRET`
+   and `AUTH_PEPPER`. Fill in all five `SMTP_*` settings so new users receive their sign-up codes.
+3. Optionally set `COMPOSE_PROFILES=mpa,admin` for the website and operator area, or name just
+   one. Give each enabled app a separate host (`MPA_DOMAIN` or `ADMIN_DOMAIN`) and DNS record.
+4. Run `docker compose up -d`. The `migrate` service creates the Web Push keys once and applies
+   pending database migrations. The API and worker start only after it exits successfully. If it
+   fails, check `docker compose logs migrate`. Visit your app over HTTPS and sign up.
+
+Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named volumes. Changing
+`TAG` and running `docker compose up -d` again reuses those volumes. File storage is off in this
+stack. The remaining instructions cover a deployment from source.
 
 ## The server
 
