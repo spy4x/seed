@@ -213,6 +213,25 @@ Deno.test("SIGN_UP takes open and invite, and unset or empty leaves it unset", (
   expect(readApiEnv(createEnvReader(env)).SIGN_UP).toBe(undefined)
 })
 
+Deno.test("DEMO_SIGN_UP_URL that is no http(s) address stops the API at start", () => {
+  const env = { ...REQUIRED_ENV, KV_PASSWORD: `a-test-password` }
+  for (const DEMO_SIGN_UP_URL of [`app.example.com`, `javascript:alert(1)`, `https://[`, ` `]) {
+    expect(() => readApiEnv(createEnvReader({ ...env, DEMO_SIGN_UP_URL })), DEMO_SIGN_UP_URL)
+      .toThrow(`DEMO_SIGN_UP_URL`)
+  }
+})
+
+Deno.test("DEMO_SIGN_UP_URL takes an http(s) address, and empty is absent", () => {
+  const env = { ...REQUIRED_ENV, KV_PASSWORD: `a-test-password` }
+  for (const url of [`https://app.example.com/sign-up`, `http://app.localhost/sign-up`]) {
+    expect(readApiEnv(createEnvReader({ ...env, DEMO_SIGN_UP_URL: url })).DEMO_SIGN_UP_URL).toBe(
+      url,
+    )
+  }
+  expect(readApiEnv(createEnvReader({ ...env, DEMO_SIGN_UP_URL: `` })).DEMO_SIGN_UP_URL)
+    .toBeFalsy()
+})
+
 Deno.test("the API reads web push keys from ./vapid.json unless VAPID_KEYS_PATH names a file", () => {
   const env = (extra: Record<string, string>) =>
     readApiEnv(createEnvReader({ ...REQUIRED_ENV, KV_PASSWORD: `test-only`, ...extra }))
