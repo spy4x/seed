@@ -142,11 +142,11 @@ export class PostgresCatalog {
     return addPhoto(this.sql, itemId, photoId, objectKey, actor)
   }
 
-  /** Saves what the photo shows and which colour, which must be one of the item's. */
+  /** Keeps omitted fields. An empty alt map or a null colour clears that field. */
   updatePhoto(
     itemId: string,
     photoId: string,
-    change: { alt: CatalogText; colourId: string | null },
+    change: { alt?: CatalogText; colourId?: string | null },
     actor: CatalogActor,
   ): Promise<CatalogPhoto> {
     return updatePhoto(this.sql, itemId, photoId, change, actor)
