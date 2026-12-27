@@ -6,7 +6,13 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/shell/progressive.tsx"
+import {
+  GROUP_PATHS,
+  NOTE_PATHS,
+  profilePath,
+  SCREEN_PATHS,
+  TAG_PATHS,
+} from "@ui/shell/progressive.tsx"
 import {
   AppFrame,
   type ConnectionStatus,
@@ -315,8 +321,11 @@ export function AppShell(
   })
   useShortcuts(rows, singleKeys.on.value)
   const switchGroup = (groupId: string) => {
-    // A new tag stays on the page and will be created in the selected group.
-    if (matchRoute(parser, TAG_PATHS.new, location)[0]) return void selectionStore.select(groupId)
+    // Both creation forms keep their draft on the page when the selection changes.
+    if (
+      matchRoute(parser, TAG_PATHS.new, location)[0] ||
+      matchRoute(parser, GROUP_PATHS.new, location)[0]
+    ) return void selectionStore.select(groupId)
     leaveGuard.navigate(() => {
       void selectionStore.select(groupId)
       // An open note belongs to the group just left.
