@@ -40,15 +40,17 @@ export function PlanConfirming(): JSX.Element {
   const line = useRef<HTMLParagraphElement>(null)
   useEffect(() => line.current?.focus(), [])
   return (
-    <p
-      ref={line}
-      role="status"
-      tabIndex={-1}
-      class="text-sm"
-      data-e2e="billing-purchase-confirming"
-    >
-      {t.t(`PlanOffer.confirming`)}
-    </p>
+    <Card>
+      <p
+        ref={line}
+        role="status"
+        tabIndex={-1}
+        class="px-4 py-4 text-sm sm:px-6"
+        data-e2e="billing-purchase-confirming"
+      >
+        {t.t(`PlanOffer.confirming`)}
+      </p>
+    </Card>
   )
 }
 
