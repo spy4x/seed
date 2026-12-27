@@ -258,7 +258,8 @@ list grows. Only the steady run counts toward the scroll budget.
 
 All three steady runs missed the budget. The host was busy throughout (16 logical CPUs), so repeat
 on an idle host before drawing conclusions about the windowed list
-([#596](https://github.com/spy4x/seed/issues/596)). Real phones, tablets and laptops remain untested.
+([#596](https://github.com/spy4x/seed/issues/596)). We have yet to test real phones, tablets
+and laptops.
 
 ## Next
 
