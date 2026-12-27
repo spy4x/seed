@@ -1400,6 +1400,10 @@ export default {
   "NoteEditorView.duplicateFailed": "Impossible de dupliquer la note",
   "NoteEditorView.savedTitle": "Note enregistrée",
   "NoteEditorView.saved": "« {title} » a été enregistrée.",
+  "NoteEditor.lostAccess":
+    "Vous n’avez plus accès à ce groupe. Copiez votre brouillon avant de quitter la page.",
+  "NoteEditorView.groupChanged":
+    "Votre groupe a changé ailleurs. Enregistrez ou abandonnez ce brouillon pour changer de groupe ici.",
   "NoteEditorView.unsaved":
     "Vous avez des modifications non enregistrées. Si vous partez maintenant, vous les perdrez.",
   "NoteMessages.titleRequired": "Saisissez un titre.",

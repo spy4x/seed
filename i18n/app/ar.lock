@@ -1103,6 +1103,7 @@ NoteEditor.deleteTitle	f8069d7e032f9f29
 NoteEditor.elsewhere	4b00d9ffd15f4881
 NoteEditor.elsewhereTitle	52dfc4d701a78fed
 NoteEditor.loading	db4c0ba9374bad53
+NoteEditor.lostAccess	12e6be1ed74f4c74
 NoteEditor.new	76ea482f843e76e4
 NoteEditor.notFound	e26e0673aec9f61d
 NoteEditor.notFoundTitle	99eceed35f651472
@@ -1122,6 +1123,7 @@ NoteEditorView.copyTitle	edae16dbfb17a147
 NoteEditorView.created	078d333283f423c4
 NoteEditorView.createdTitle	a7886ebc4ffd61a5
 NoteEditorView.duplicateFailed	13cce7293b900ede
+NoteEditorView.groupChanged	5e4b88bc26cbcd74
 NoteEditorView.saved	2fe43e7999c83942
 NoteEditorView.savedTitle	123e3c0af8009d67
 NoteEditorView.unsaved	f758e11fe9502cb8

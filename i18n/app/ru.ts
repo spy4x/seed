@@ -1436,6 +1436,10 @@ export default {
   "NoteEditorView.duplicateFailed": "Не удалось дублировать заметку",
   "NoteEditorView.savedTitle": "Заметка сохранена",
   "NoteEditorView.saved": "Изменения в «{title}» сохранены.",
+  "NoteEditor.lostAccess":
+    "У вас больше нет доступа к этой группе. Скопируйте черновик перед выходом.",
+  "NoteEditorView.groupChanged":
+    "Группа изменилась в другом месте. Чтобы переключиться, сохраните или удалите этот черновик.",
   "NoteEditorView.unsaved": "Есть несохранённые изменения. Если уйти сейчас, они пропадут.",
   "NoteMessages.titleRequired": "Введите заголовок.",
   "NoteMessages.conflict": "Пока вы редактировали, кто-то изменил эту заметку.",
