@@ -133,9 +133,9 @@ export async function resetDemo(
   })
   if (options.files && options.fs) await seedDemoVideos(sql, options.files, options.fs)
   await startRepeatingJobs(sql, now)
-  // The wipe keeps the blog but empties the job table: scheduled posts get their jobs back.
+  // Fill gaps without duplicating the publishing jobs the wipe preserved.
   await queueDueBlogJobs(sql)
-  // ...and a blog image the worker had not finished gets its processing job back.
+  // Image processing jobs are shared with demo data and need to be queued again.
   await queueUnfinishedBlogImages(sql)
   await sql`INSERT INTO demo_seeds (data_seed) VALUES (${demoDataSeed(now)}) ON CONFLICT DO NOTHING`
 }

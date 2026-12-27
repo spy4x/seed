@@ -164,9 +164,10 @@ updates the demo in the same PR:
   post's earlier versions (#418), which references only `blog_posts` and names who saved each one
   without a foreign key to `users`; the seed writes none, as every save in the admin writes
   one. A post keeps its author's name in `author_name`, and the page it links to in `author_url`,
-  with no foreign key to `users`, so the wipe never takes them along. The wipe empties the job
-  table and the audit log, so the worker queues a scheduled post's `blog.publish` job again
-  after it (`queueDueBlogJobs`), and the operators' audit rows about posts last a day. A
+  with no foreign key to `users`, so the wipe never takes them along. The wipe restores pending
+  global `blog.*` and `subscribers.send-issue` jobs with their schedules, claims and retry counts.
+  The worker fills gaps with `queueDueBlogJobs`. The wipe clears the audit log, so the operators'
+  audit rows about posts last a day. A
   post's `language` and `translation_of` stay with it; a subscriber keeps their `language`
   too, and the seeded subscribers have none, so they count as the main language's. A post's
   `reading_minutes` is a column Postgres computes from its body, so the wipe, the seed and
@@ -199,7 +200,7 @@ updates the demo in the same PR:
   `blog_images` names its uploader without a foreign key to `users`. Since `images` is kept, the
   wipe deletes every other image row itself, row by row, after it empties the other tables, so
   the images' deletion triggers queue a profile picture's or catalog photo's original and widths
-  for the clean-up. The wipe empties the job table, so the worker gives an image it had not
+  for the clean-up. The wipe clears image jobs, so the worker gives an image it had not
   finished its processing job back after it (`queueUnfinishedBlogImages`). The demo seeds no image.
 - **The contact links survive the wipe** for the same reason: `contact_links` holds the
   website's real contact channels, and the demo seeds none. `deno task db:seed` in development
@@ -215,7 +216,8 @@ updates the demo in the same PR:
   The public demo creates its public and optional private administrators separately and passes
   `adminPassword: null` to the seed, so `done_by` stays null.
 - **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes`,
-  `subscriber_sends` and `subscriber_send_recipients` are in `KEPT_TABLES`. A person who
+  `subscriber_sends`, `subscriber_send_recipients` and `subscriber_issue_content` are in
+  `KEPT_TABLES`, so a partial send can resume with the same issue. A person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
   be added again by replaying its old confirm link, and the admin panel keeps the record of real
   sends, including the marks that prevent a retry from mailing anyone twice.
@@ -226,7 +228,7 @@ updates the demo in the same PR:
   which hold only keyed marks a later seed could not tell from a real person's. The newsletter's
   send skips every address on those domains (`isExampleAddress` from `@spy4x/email/address`),
   so a blog post's mail never goes to a fake subscriber. The pending confirm requests
-  (`subscription_requests`) are wiped with the job table that would mail them.
+  (`subscription_requests`) are wiped with the jobs that would mail them.
 - **Blog comments are demo data.** `blog_comments` references the kept `blog_posts` and the
   wiped `users`, so the wipe empties it, and the seed writes four again on the website's first
   two live posts (`apps/worker/demo/blog-comments.ts`), all waiting for approval. It approves

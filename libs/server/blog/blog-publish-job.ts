@@ -270,8 +270,8 @@ async function settleCrosspost(
 /**
  * Queues a `blog.publish` job for every post that needs one and has none waiting: a scheduled
  * post, at its time, and a live post whose newsletter or cross-post was never settled, at once. The worker calls
- * it at start and after the public demo's nightly wipe, which empties the job table but keeps the
- * blog (docs/demo.md). Running it again queues nothing more. Answers how many it queued.
+ * it at start and after the public demo's nightly wipe (docs/demo.md). Running it again queues
+ * nothing more. Answers how many it queued.
  */
 export async function queueDueBlogJobs(sql: postgres.Sql): Promise<number> {
   const posts = await sql<{ id: string; publishAt: Date | null; status: string }[]>`
