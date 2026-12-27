@@ -41,8 +41,8 @@ The one `CASES` entry tests five promises of a level 2 list:
 
 **A list that can mislead when old**, such as one that lists access, also says it is a saved copy.
 The store exposes `savedAt` (`fresh ? null : savedAt`). The screen renders `SavedCopyNotice` from
-`@spy4x/preact-system` always, with a title that names the list. `libs/ui/api-tokens.tsx` is the
-example.
+`@spy4x/preact-system` always, with a title that names the list. `libs/ui/tokens/api-tokens.tsx` is
+the example.
 
 ## Level 3: offline-writable
 

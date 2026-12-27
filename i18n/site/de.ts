@@ -72,7 +72,7 @@ export default {
   "SubscribeForm.sending": "Wird gesendet …",
   "SubscribeForm.submit": "Abonnieren",
   "SubscribeForm.botCheckHandoff":
-    "Noch ein Schritt: Sobald die Prüfung unten bestanden ist, klicke noch einmal auf „Abonnieren“.",
+    "Noch ein Schritt: Sobald die Prüfung unten bestanden ist, schickt diese Seite deine Anmeldung von selbst ab. Wenn nichts passiert, klicke auf „Abonnieren“.",
   "SubscribeForm.botCheckRefused":
     "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
   "SubscribeForm.botCheckNoScript":
@@ -118,6 +118,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "Deine E-Mail-Adresse wird nur für diesen Newsletter verwendet, für nichts anderes.",
   "NewsletterOff.title": "Der {site}-Newsletter",
+  "NewsletterOff.signupUnavailable":
+    "Die Anmeldung ist vorübergehend nicht möglich. Bitte versuche es in einer Minute erneut.",
   "NewsletterOff.noticeTitle": "Der Newsletter ist pausiert",
   "NewsletterOff.notice":
     "Diese Website nimmt gerade keine Anmeldungen an und verschickt keinen Newsletter. Links zum Bestätigen und Abbestellen funktionieren wieder, sobald er zurück ist.",
@@ -163,7 +165,8 @@ export default {
   "HomeStatus.billing": "Abrechnung pro Mitglied mit Testphasen, über Stripe",
   "HomeStatus.account":
     "Profilbild, Liste der angemeldeten Geräte, Download der eigenen Daten und Kontolöschung, die sich 7 Tage lang rückgängig machen lässt",
-  "HomeStatus.tokens": "Persönliche API-Tokens",
+  "HomeStatus.tokens":
+    "Persönliche API-Tokens und Anbindung von KI-Assistenten wie Claude oder Gemini",
   "HomeStatus.realtime": "Echtzeit, die Offline-App und Web-Push",
   "HomeStatus.digest":
     "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet",
@@ -237,7 +240,7 @@ export default {
   "HomeFeatures.websiteTitle": "Öffentliche Website",
   "HomeFeatures.websiteLink": "Was zur Website gehört",
   "HomeFeatures.websiteText":
-    "Diese Website ist das Beispiel: Startseite, Preise, Rechtsseiten und ein Newsletter, in neun Sprachen.",
+    "Diese Website ist das Beispiel: Startseite, Preise, Rechtsseiten, ein Blog mit Kommentaren, die du zuerst freigibst, und ein Newsletter, in neun Sprachen.",
   "HomeFeatures.all": "Alle Funktionen, mit Screenshots und Status",
   "HomeServer.text":
     "Docker Compose startet die API, den Worker, die Web-App, Postgres, Valkey und Traefik mit automatischen Zertifikaten. Metriken und Logs landen in VictoriaMetrics und VictoriaLogs, mit Grafana obendrauf, und ein Backup-Container sichert die Datenbank jeden Tag verschlüsselt. Nichts wird pro Anfrage abgerechnet, ein Ansturm auf deine Seite kostet dich also keinen Cent extra.",
@@ -282,6 +285,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "Das ist der Einstiegspreis für ein typisches MVP: Registrierung, Zahlungen, eine API, ein Adminbereich und der Livegang. Dein Angebot hängt von deinen Funktionen ab und steht fest, bevor die Arbeit beginnt.",
   "PricingFaq.mvpLink": "So läuft ein MVP-Projekt ab",
+  "PricingFaq.referralQuestion": "Bekomme ich etwas, wenn ich Freunde einlade?",
+  "PricingFaq.referralAnswer":
+    "Ja, mit einem bezahlten Tarif in der App: Teile deinen Empfehlungslink, und beide Gruppen bekommen einen Monat gratis, sobald die Gruppe der eingeladenen Person bezahlt. Seed selbst bleibt kostenlos.",
   "PricingHero.eyebrow": "Preise",
   "PricingHero.title": "Seed ist kostenlos. Das kostet der Betrieb.",
   "PricingHero.lead":
@@ -478,6 +484,8 @@ export default {
     "Passwörter mit PBKDF2-SHA-256 über Web Crypto gehasht, standardmäßig mit 600.000 Runden",
   "FeatureSignIn.fact2": "Signierte Sitzungscookies und ein Audit-Trail für jedes Anmeldeereignis",
   "FeatureSignIn.fact3": "Persönliche API-Tokens, nur als Hashes mit Schlüssel gespeichert",
+  "FeatureSignIn.mcp":
+    "Ein MCP-Endpunkt, <code>/api/v1/mcp</code>: Man gibt Claude oder Gemini für eine Gruppe frei und kann den Zugriff jederzeit widerrufen. <guide>So richtest du es ein</guide>",
   "FeatureSignIn.fact4":
     "Passkeys: Gespeichert wird nur der öffentliche Schlüssel, und jede Anmelde-Challenge gilt nur einmal",
   "FeatureSignIn.fact5":
@@ -517,6 +525,8 @@ export default {
   "FeatureBilling.fact3":
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
+  "FeatureBilling.referral":
+    "Eine Empfehlungsprämie: Teile deinen Link, und beide Gruppen bekommen einen Monat gratis, sobald die eingeladene Person bezahlt",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
   "FeatureBilling.code": "Abrechnungsanleitung lesen",
   "FeaturePrivacy.nav": "Datenschutz",
@@ -681,7 +691,7 @@ export default {
   },
   "FeatureAdmin.fact3": "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll",
   "FeatureAdmin.fact4":
-    "Feedback aus der App: Leute drücken F, und ihre Nachricht wartet in der Admin-App",
+    "Feedback aus der App: Leute drücken F, und du antwortest per E-Mail aus der Admin-App",
   "FeatureAdmin.notYet1": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
   "FeatureAdmin.code": "Code der Admin-App lesen",
   "FeatureDeploy.nav": "Deployment und Monitoring",
@@ -709,14 +719,14 @@ export default {
   "FeatureWebsite.fact3":
     "Ein Newsletter mit Double-Opt-in, Abbestellen mit einem Klick und E-Mails in der Sprache des Empfängers",
   "FeatureWebsite.fact4":
-    "Ein Blog, geschrieben im Adminbereich, mit Beiträgen in jeder Sprache samt Übersetzungen, Themen, interaktiven Grafiken zum Ausprobieren, einem RSS-Feed, strukturierten Daten für Artikel, alten Links, die nach einer URL-Änderung auf die neue Adresse umleiten, Titelbildern in den Listen, einer optionalen Kopie auf Dev.to, die den Beitrag als Original nennt, automatischen Posts auf Telegram, Mastodon, Bluesky, Hashnode und LinkedIn und einem IndexNow-Ping, der aus bleibt, bis du seinen Schlüssel setzt, und Bing und andere Suchmaschinen sofort von neuen oder geänderten Beiträgen erfahren lässt",
+    "Ein Blog, geschrieben im Adminbereich, mit Beiträgen in jeder Sprache samt Übersetzungen, Themen, interaktiven Grafiken zum Ausprobieren, Kommentaren, die erst nach der Freigabe durch einen Operator unter dem Beitrag erscheinen, einem RSS-Feed, strukturierten Daten für Artikel, alten Links, die nach einer URL-Änderung auf die neue Adresse umleiten, Titelbildern in den Listen, Bildern, die man im Editor hochlädt, einer optionalen Kopie auf Dev.to, die den Beitrag als Original nennt, automatischen Posts auf Telegram, Mastodon, Bluesky, Hashnode und LinkedIn und einem IndexNow-Ping, der aus bleibt, bis du seinen Schlüssel setzt, und Bing und andere Suchmaschinen sofort von neuen oder geänderten Beiträgen erfahren lässt",
   "FeatureWebsite.fact5":
     "Kontaktlinks, im Adminbereich festgelegt und im Footer und in den strukturierten Daten angezeigt",
   "FeatureWebsite.fact6":
     "Ein optionaler Katalog für einen Shop, bearbeitet im Adminbereich: Artikel mit Fotos, Farben, Größen, Größentabelle und ausverkauften Größen, in jeder Sprache, in der du verkaufst, mit einem kurzen Tracking-Link pro Artikel und Ort, an dem du ihn teilst",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, Canonical-Links und Open-Graph-Bilder",
   "FeatureWebsite.fact8":
-    "Optionale Statistik ohne Cookies in deinem eigenen Umami, mit einem Event bei jedem Call-to-Action, dazu eine Statistikseite im Adminbereich: Besuche und Bestellklicks pro Quelle und pro Artikel",
+    "Optionale Statistik ohne Cookies in deinem eigenen Umami, mit einem Event bei jedem Call-to-Action, dazu eine Statistikseite im Adminbereich: Besuche und Bestellklicks pro Quelle und pro Artikel sowie die Schritte in der App von der Registrierung zum bezahlten Tarif",
   "FeatureWebsite.code": "Code der Website lesen",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Getestet, wo es darauf ankommt",
@@ -830,11 +840,12 @@ export default {
     "Wer abonniert hat und was verschickt wurde. Liste als CSV exportieren.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Beiträge für die Website in jeder Sprache, vom Entwurf bis online, automatisch auf deinen Kanälen gepostet.",
+    "Beiträge für die Website in jeder Sprache, vom Entwurf bis online, automatisch auf deinen Kanälen gepostet. Kommentare von Lesern warten auf deine Freigabe.",
   "AdminTour.contactLinks": "Kontaktlinks",
   "AdminTour.contactLinksText": "Wo man dich erreicht, im Footer der Website, ohne Deploy.",
   "AdminTour.feedback": "Feedback",
-  "AdminTour.feedbackText": "Was Leute aus der App schicken, mit Seite und Bewertung.",
+  "AdminTour.feedbackText":
+    "Was Leute aus der App schicken, mit Seite und Bewertung. Du antwortest per E-Mail.",
   "AdminTour.catalog": "Katalog",
   "AdminTour.catalogText":
     "Ein optionaler Shop: Artikel, Preise, Größen, Fotos und Links zum Teilen.",
@@ -849,7 +860,8 @@ export default {
   "AdminTour.system": "System",
   "AdminTour.systemText": "Der Zustand von Datenbank, Cache, Job-Warteschlange und Backup.",
   "AdminTour.tokens": "API-Tokens",
-  "AdminTour.tokensText": "Jedes API-Token, wem es gehört und wann es zuletzt benutzt wurde.",
+  "AdminTour.tokensText":
+    "Jedes API-Token und jede freigegebene App, wem sie gehören und wann sie zuletzt benutzt wurden.",
   "AdminTour.operator": "Operator",
   "AdminTour.operatorText":
     "Der tägliche Support: Leute finden, Sitzungen beenden, E-Mails zum Zurücksetzen des Passworts schicken, Gruppen verwalten.",
@@ -1102,6 +1114,7 @@ export default {
   "Blog.morePosts": "Weitere Beiträge",
   "Blog.comments": "Kommentare",
   "Blog.commentByNobody": "Ein Leser",
+  "Blog.writeComment": "Kommentar schreiben",
   "Blog.breadcrumb": "Brotkrümelnavigation",
   "PostFigure.noScript":
     "Gezeigt mit den Zahlen des Beitrags. Schalte JavaScript ein, um deine eigenen auszuprobieren.",

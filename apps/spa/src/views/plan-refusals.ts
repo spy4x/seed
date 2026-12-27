@@ -1,19 +1,25 @@
-import { useEffect } from "preact/hooks"
+import { useEffect, useLayoutEffect, useState } from "preact/hooks"
 import {
   NO_REFUSALS,
+  noteCapRefusalOf,
   type Plan,
+  type PlanRefusal,
   type PlanRefusals,
   planRefusalsOf,
   PLANS,
   plansMayRefuse,
 } from "@domain/billing"
-import { refusalsBillingStore } from "../state/billing.ts"
+import { readBillingNow, refusalsBillingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 
-/** Where {@link usePlanRefusals} reads; tests pass their own catalog and billing store. */
+/**
+ * Where {@link usePlanRefusals} and {@link useNoteCapRefusal} read; tests pass their own catalog,
+ * billing store and read.
+ */
 export interface PlanRefusalSources {
   plans?: readonly Plan[]
   billing?: typeof refusalsBillingStore
+  read?: typeof readBillingNow
 }
 
 /**
@@ -55,4 +61,33 @@ export function usePlanRefusals(
   }, [asks, groupId, changeSequence])
   const read = billing.current.value
   return asks && read?.groupId === groupId ? planRefusalsOf(read.billing, plans) : NO_REFUSALS
+}
+
+/**
+ * Why the plan of the group `groupId` would refuse one more note, for a form that creates one to
+ * say before anything is typed; `null` while there is room, until it is read and when the read
+ * fails, as the server still refuses. Pass `null` while no such form is open: every opening reads
+ * again, and so does a new `version`, so a note deleted or added since counts. Nothing is read when
+ * no plan of the catalog has a note cap.
+ */
+export function useNoteCapRefusal(
+  groupId: string | null,
+  version?: string,
+  { plans = PLANS, read = readBillingNow }: PlanRefusalSources = {},
+): PlanRefusal | null {
+  const [refusal, setRefusal] = useState<PlanRefusal | null>(null)
+  // Before the page is painted, so one group's refusal never shows under another group's name.
+  useLayoutEffect(() => {
+    setRefusal(null)
+    if (groupId === null) return
+    if (plans.every((plan) => plan.entitlements.limits.maxNotes === null)) return
+    let live = true
+    void read(groupId).then((billing) => {
+      if (live && billing) setRefusal(noteCapRefusalOf(billing, plans))
+    })
+    return () => {
+      live = false
+    }
+  }, [groupId, version])
+  return refusal
 }

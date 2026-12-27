@@ -105,8 +105,25 @@ export interface ComposeHost {
 export async function runCompose(args: string[], host: ComposeHost): Promise<number> {
   // What to run, and on which engine, is decided in compose-plan.ts, where it is tested.
   const env = await host.readEnv(envFilePath)
-  const plan = planCompose(env, args, envFilePath)
-  const compose = (...rest: string[]) => planCompose(env, rest, envFilePath).command
+  const allowMissing = args[0] === "--allow-missing-migrations"
+  if (allowMissing) args = args.slice(1)
+  const plan = planCompose(env, args, envFilePath, allowMissing)
+  const compose = (...rest: string[]) => planCompose(env, rest, envFilePath, allowMissing).command
+
+  // Deploy runs this in staging, where the images are new but .volumes is not the live one.
+  // Only a first install has neither a data directory nor a database container.
+  if (args[0] === "check-migrations") {
+    if (!args.includes("--existing-data")) {
+      // Ask the engine directly. The Compose providers differ on filtering ps by service.
+      const db = await host.ask(plan.engine, ["ps", "-a", "--format", "{{.Names}}"], ASK_TIMEOUT_MS)
+      if (db.code !== 0) {
+        host.error("Could not check for the existing database. Deployment stopped.")
+        return db.code
+      }
+      if (!db.stdout.split("\n").includes(`${env.PROJECT}-db`)) return 0
+    }
+    return await host.run(plan.engine, plan.command)
+  }
   /**
    * What a read-only command printed, or `undefined` when it failed, timed out or could not run;
    * that is logged once, and the start goes on without it.
@@ -288,10 +305,9 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       FRONT_SERVICES.includes(service) && servicesNotUp([service], read).length > 0
     )
     if (front.length > 0) {
-      // Without their dependencies, so no database or API is started. A service kept off is named
-      // for `--scale`, as in the product start.
+      // Without their dependencies, so no database or API is started.
       const flags = ["up", "-d", "--no-deps", "--no-build", "--no-recreate"]
-      if (await run(compose(...flags, ...front, ...plan.off)) !== 0) {
+      if (await run(compose(...flags, ...front)) !== 0) {
         host.error(`Could not start ${front.join(", ")} without the services they wait for.`)
       }
     }
@@ -328,10 +344,10 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
 
   if (staged) {
     host.log(`Starting the product first: ${product.join(", ")}`)
-    // A service kept off is named too: Compose refuses `--scale <service>=0` for a service the
-    // command leaves out ("no such service"), and naming it at no container stops one that runs.
+    // A service kept off is not named: podman-compose crashes on a named service at no container.
+    // Docker Compose removes one that still runs at the start of everything below.
     const productCode = await startProduct(
-      [...plan.command, ...product, ...plan.off],
+      [...plan.command, ...product],
       () => host.error("Error starting the product. The other services were not started."),
     )
     if (productCode !== 0) return productCode

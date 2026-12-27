@@ -35,7 +35,7 @@ Deno.test("reject a changed or missing deploy setup before starting the shell", 
 
 Deno.test("only deploy merges SSH keys, once, and setup stops on a wrong uid or read error", async () => {
   assertReviewedSetup(await Deno.readTextFile("docs/deploy.md"))
-  const dir = await Deno.makeTempDir({ dir: "tests" })
+  const dir = await Deno.makeTempDir({ dir: "tests", prefix: ".scratch-deploy-keys-" })
   try {
     // Only the simulated deploy shell sees the destination as its home.
     const run = (uid = 1000) =>

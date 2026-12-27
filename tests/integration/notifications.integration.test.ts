@@ -8,6 +8,7 @@ import {
   newInvitationToken,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
+import { listAdminNotifications } from "@server/notifications/admin-notifications.ts"
 import { createNotification } from "@server/notifications/create-notification.ts"
 import { PostgresNotificationRepository } from "@server/notifications/postgres-notification-repository.ts"
 import { OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
@@ -256,9 +257,9 @@ Deno.test("notifications: a person can neither read nor mark another person's no
 
 Deno.test("notifications: pages follow each other without skipping or repeating a row", async () => {
   await withSchema(async (sql) => {
-    const { owner } = await team(sql)
+    const owner = await insertUser(sql)
     const inbox = new PostgresNotificationRepository(sql)
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 11; i++) {
       await createNotification(sql, {
         userId: owner,
         kind: NotificationKind.RemovedFromGroup,
@@ -271,12 +272,29 @@ Deno.test("notifications: pages follow each other without skipping or repeating 
     let after: { id: string } | undefined
     do {
       const page = await inbox.list(owner, { limit: 2, after })
-      seen.push(...page.notifications.map((n) => String(n.payload.groupName)))
-      expect(page.unreadCount).toBe(5)
+      const ids = page.notifications.map((n) => n.id)
+      if (!after) expect(ids).toEqual(["11", "10"])
+      seen.push(...ids)
+      expect(page.unreadCount).toBe(11)
       after = page.nextPageKey ?? undefined
     } while (after)
 
-    expect(seen).toEqual(["G5", "G4", "G3", "G2", "G1"])
+    expect(seen).toEqual(["11", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1"])
+  })
+})
+
+Deno.test("notifications: the operator sees the newest ids first across 9 and 10", async () => {
+  await withSchema(async (sql) => {
+    const owner = await insertUser(sql)
+    await sql`
+      INSERT INTO notifications (id, user_id, kind, link)
+      SELECT id, ${owner}, ${NotificationKind.RemovedFromGroup}, '/groups'
+      FROM generate_series(8, 11) AS id
+    `
+    const page = await listAdminNotifications(sql, owner, 2)
+    expect(page.notifications.map((n) => n.id)).toEqual(["11", "10"])
+    expect(page.total).toBe(4)
+    expect(page.unread).toBe(4)
   })
 })
 

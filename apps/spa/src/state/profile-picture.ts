@@ -9,7 +9,7 @@ import {
   type User,
 } from "@domain/identity"
 import { callCommand } from "../modules.ts"
-import type { KeyedMessage } from "@ui/message.ts"
+import type { KeyedMessage } from "@ui/shell/message.ts"
 import { putWithProgress } from "./attachments.ts"
 import { preferencesState } from "./preferences.ts"
 import { sessionState } from "./session.ts"

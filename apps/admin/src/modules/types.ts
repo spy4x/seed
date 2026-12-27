@@ -49,6 +49,8 @@ export interface AdminContext {
 /** One page of a module: a wouter path pattern and the view that fills the frame there. */
 export interface AdminRoute {
   path: string
+  /** The page's name in the browser tab, as a catalog key; left out, the rail entry's name. */
+  title?: string
   View: ComponentType<{ context: AdminContext; params: Record<string, string> }>
 }
 

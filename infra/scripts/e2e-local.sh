@@ -8,6 +8,8 @@
 #   deno task e2e:local -g "signing another"     tests whose title matches
 #   deno task e2e:local --smoke                  the smoke set: the specs CI runs on a pull request
 #                                                (`SMOKE_SPECS` of `e2e-local-plan.ts`)
+#   deno task e2e:local --smoke --changed        CI's command: also each `e2e/*.e2e.ts` named in
+#                                                `CI_PIPELINE_FILES`, a JSON array of changed files
 #
 # What it starts, each on a spare loopback port, and removes again when it ends or is stopped:
 #   - Postgres and Valkey containers named `template-e2e-…`, with `CONTAINER_PROVIDER` (`podman`
@@ -65,7 +67,9 @@
 # `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it
 # (docs/files.md).
 #
-# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away
+# `deno task e2e:switched` runs each spec that needs `NOTES`, `SPA_NOTES` or `E2E_SITE` with them.
+#
+# CI runs this script too (.woodpecker/ci-browser.yml and e2e-switched.yml), in a container that is thrown away
 # afterwards and has no container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
@@ -118,7 +122,7 @@ command -v deno >/dev/null || { echo "e2e:local needs deno"; exit 1; }
 PASS_SERVER=()
 PASS_SPECS=()
 PASS_ARGS=() # the arguments of a pass, one per line
-PLAN=$(deno run --allow-read infra/scripts/e2e-local-plan.ts "${E2E_SPA:-}" "$@")
+PLAN=$(deno run --allow-read --allow-env=CI_PIPELINE_FILES infra/scripts/e2e-local-plan.ts "${E2E_SPA:-}" "$@")
 while IFS= read -r line; do
   case "$line" in
     "pass "*)
@@ -350,7 +354,7 @@ export RATE_LIMITER_OTP_LIMIT=1000
 # Every guest spec comes from one loopback address, so they would share one guest budget.
 export GUEST_OPERATION_COMMANDS_PER_MINUTE=6000
 export GUEST_OPERATION_QUERIES_PER_MINUTE=30000
-# Referral links are off by default until their rewards land (#1418); e2e/referrals.e2e.ts needs them.
+# Referral links are off by default; e2e/referrals.e2e.ts needs them.
 export BILLING_REFERRALS=true
 export SPA_REFERRALS="$BILLING_REFERRALS"
 export SPA_BILLING_PROVIDER="${BILLING_PROVIDER:-}"

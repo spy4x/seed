@@ -27,6 +27,7 @@ import { PostgresAttachmentRepository } from "@server/attachments/postgres-attac
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { PostgresNoteOverview } from "@server/notes/note-overview.ts"
+import { PostgresPersonalBillingRepository } from "@server/billing/personal-billing.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
@@ -266,6 +267,11 @@ export class AppDbBase extends DbServiceBase {
   /** Each group's subscription and customer. Built per access, like `group`. */
   get billing(): PostgresBillingRepository {
     return new PostgresBillingRepository(this.sql)
+  }
+
+  /** Each person's own subscription and customer. Built per access, like `group`. */
+  get personalBilling(): PostgresPersonalBillingRepository {
+    return new PostgresPersonalBillingRepository(this.sql)
   }
 
   /**

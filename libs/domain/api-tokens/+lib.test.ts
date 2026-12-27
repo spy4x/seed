@@ -1,12 +1,14 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
+  adminApiTokenFilterQuery,
   API_TOKEN_NAME_MAX_LENGTH,
   ApiTokenAccess,
   ApiTokenError,
   apiTokenExpiresAt,
   APP_REDIRECT_URI_MAX_LENGTH,
   isApiTokenFormat,
+  parseAdminApiTokenFilter,
   parseApiTokenCreateRequest,
   parseAppCredentialsCreateRequest,
 } from "./+lib.ts"
@@ -170,5 +172,16 @@ describe("parseAppCredentialsCreateRequest", () => {
     expect(refused(credentials({ name: "a\nb" }))).toBe("INVALID_REQUEST")
     expect(refused(credentials({ name: " " }))).toBe("INVALID_REQUEST")
     expect(refused(credentials({ secret: "chosen" }))).toBe("INVALID_REQUEST")
+  })
+})
+
+describe("the operator's token list filter", () => {
+  it("round-trips the kind, state and page through the address, and drops an unknown kind", () => {
+    const filter = { kind: "app", state: "live", page: 2 } as const
+    expect(adminApiTokenFilterQuery(filter)).toBe("kind=app&state=live&page=2")
+    expect(parseAdminApiTokenFilter(new URLSearchParams("kind=app&state=live&page=2")))
+      .toEqual(filter)
+    expect(parseAdminApiTokenFilter(new URLSearchParams("kind=stolen")))
+      .toEqual({ kind: null, state: null, page: 1 })
   })
 })

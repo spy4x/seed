@@ -368,14 +368,15 @@ export function userTotpAccess(sql: Sql) {
         RETURNING user_id
       `).length === 1,
     /**
-     * Finishes enrolment with the step of the code that proved it. Conditional, so a step that
-     * is not later than the last accepted one changes nothing.
+     * Finishes enrolment with the step of the code that proved `secret`. Conditional, so a step
+     * that is not later than the last accepted one changes nothing, and neither does a code for a
+     * secret that a new start replaced meanwhile.
      */
-    confirm: async (userId: number, step: number): Promise<boolean> =>
+    confirm: async (userId: number, secret: string, step: number): Promise<boolean> =>
       (await sql`
         UPDATE user_totp
         SET confirmed_at = NOW(), last_accepted_step = ${step}, updated_at = NOW()
-        WHERE user_id = ${userId} AND confirmed_at IS NULL
+        WHERE user_id = ${userId} AND secret = ${secret} AND confirmed_at IS NULL
           AND (last_accepted_step IS NULL OR last_accepted_step < ${step})
         RETURNING user_id
       `).length === 1,
@@ -394,6 +395,12 @@ export function userTotpAccess(sql: Sql) {
     remove: async (userId: number): Promise<void> => {
       await sql`DELETE FROM user_totp WHERE user_id = ${userId}`
     },
+    /** Removes an unfinished enrolment; `true` when there was one. Never touches a confirmed one. */
+    removePending: async (userId: number): Promise<boolean> =>
+      (await sql`
+        DELETE FROM user_totp WHERE user_id = ${userId} AND confirmed_at IS NULL
+        RETURNING user_id
+      `).length === 1,
     deleteConfirmed: async (userId: number): Promise<boolean> =>
       (await sql`
         DELETE FROM user_totp WHERE user_id = ${userId} AND confirmed_at IS NOT NULL

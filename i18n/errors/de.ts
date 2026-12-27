@@ -125,6 +125,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Das ist das Admin-Konto der Demo. Melde dich damit stattdessen im Adminbereich an.",
   "Reason.DEMO_REFUSED": "Das Admin-Konto der öffentlichen Demo kann das nicht.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Diese Person hat keine bestätigte E-Mail-Adresse, an die du antworten kannst.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Die Antwort konnte nicht gesendet werden. Kopier den Text, lade die Seite neu und versuch es noch einmal.",
   "Reason.FEEDBACK_NOT_FOUND": "Dieses Feedback gibt es nicht mehr.",
   "Reason.FEEDBACK_RATE_LIMITED":
     "Du hast heute schon viel Feedback gesendet. Versuche es morgen wieder.",
@@ -182,6 +186,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Dieser Beitrag ist schon veröffentlicht.",
   "Reason.NOT_AUTOMATIC":
     "Dieser Kanal postet nicht von selbst. Schalte zuerst „Automatisch posten“ ein.",
+  "Reason.NOT_READABLE": "Von diesem Kanal lassen sich keine Zahlen lesen.",
   "Reason.NOT_PUBLISHED": "Das ist nicht veröffentlicht.",
   "Reason.NOT_SCHEDULED": "Dieser Beitrag ist nicht geplant.",
   "Reason.NO_SUBSCRIPTION": "Diese Gruppe hat kein Abo.",
@@ -189,11 +194,21 @@ export default {
     "Die Liste hat sich seit dem Laden der Seite geändert. Lade sie neu und versuche es noch einmal.",
   "Reason.PARTS_MISSING":
     "Einige Teile dieses Uploads fehlen. Sende sie und versuche es noch einmal.",
+  "Reason.INVALID_CREDENTIALS": "E-Mail-Adresse, Benutzername oder Passwort ist falsch.",
+  "Reason.CODE_INCORRECT": "Der Code ist falsch. Versuche es noch einmal.",
+  "Reason.EMAIL_TAKEN":
+    "Ein anderes Konto verwendet diese E-Mail-Adresse. Versuche es mit einer anderen.",
+  "Reason.METHOD_IS_LAST": "Füge eine weitere Anmeldemethode hinzu, bevor du diese entfernst.",
+  "Reason.PASSWORD_ALREADY_SET": "Du hast bereits ein Passwort. Ändere es stattdessen.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "Die E-Mail-Adresse dieses Kontos wurde nie bestätigt. Setze das Passwort zurück, um dich anzumelden.",
   "Reason.PASSWORD_INVALID": "Falsches Passwort. Versuche es noch einmal.",
   "Reason.PASSWORD_LOCKED":
     "Zu oft ein falsches Passwort. Warte eine Weile und versuche es dann noch einmal.",
   "Reason.PERIOD_NOT_OFFERED":
     "Diesen Tarif gibt es für diesen Abrechnungszeitraum nicht. Wähle den anderen.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Du hast schon einen persönlichen Tarif.",
+  "Reason.PERSONAL_PLAN_MISSING": "Du hast keinen persönlichen Tarif.",
   "Reason.PHOTO_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Bildformat.",
   "Reason.PHOTO_NOT_FOUND": "Dieses Foto gibt es nicht mehr.",
   "Reason.PHOTO_TOO_LARGE": "Dieses Foto ist zu groß.",
@@ -260,12 +275,16 @@ export default {
     "Jemand anderes hat das geändert. Lade die Seite neu, um die Änderungen zu sehen.",
   "Reason.VIDEO_ALREADY_SENT":
     "Ein Kanal hat dieses Video schon gesendet, deshalb lässt es sich nicht zurückziehen.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Für das Video dieses Beitrags sind Änderungen angefordert. Sende einen neuen Schnitt oder brich die Anfrage ab und gib das Video dann frei.",
   "Reason.VIDEO_CUT_CHANGED":
     "Seit du diese Fassung angesehen hast, ist eine neue gekommen. Sieh dir die neue an und gib sie dann frei.",
   "Reason.VIDEO_NOT_APPROVED":
     "Dieses Video ist ein Entwurf, es gibt also keine Freigabe zum Zurückziehen.",
   "Reason.VIDEO_NOT_DRAFT":
     "Dieses Video ist freigegeben oder veröffentlicht. Lade eine neue Fassung hoch, um den Text zu ändern.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Zu dieser Fassung gibt es keine Schnittübersicht, deshalb lassen sich ihre Schnitte hier nicht ändern. Sende das Video noch einmal mit der Übersicht.",
   "Reason.VIDEO_NOT_FOUND": "Dieser Beitrag hat noch kein Video dieser Art. Lade zuerst eins hoch.",
   "Reason.expired": "Dieser Link ist abgelaufen.",
   "Reason.invalid": "Dieser Link ist ungültig.",

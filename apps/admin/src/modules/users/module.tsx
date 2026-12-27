@@ -8,13 +8,13 @@ import {
   adminUsersExportPath,
   parseAdminUserFilter,
 } from "@domain/identity"
-import { ADMIN_PATHS } from "@ui/admin-frame.tsx"
-import { adminUserName, AdminUsersScreen } from "@ui/admin-users-screen.tsx"
-import { type AdminAction, adminUserPageCommands, AdminUserScreen } from "@ui/admin-user-screen.tsx"
-import { AdminPersonDataExportsPanel } from "@ui/admin-person-data-exports.tsx"
+import { ADMIN_PATHS } from "@ui/admin/frame.tsx"
+import { adminUserName, AdminUsersScreen } from "@ui/admin/users-screen.tsx"
+import { type AdminAction, adminUserPageCommands, AdminUserScreen } from "@ui/admin/user-screen.tsx"
+import { AdminPersonDataExportsPanel } from "@ui/admin/person-data-exports.tsx"
 import { operatorOf } from "../../state.ts"
 import { usePageCommands } from "../../page-commands.ts"
-import { useAdminText } from "@ui/i18n.ts"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createUsersState, type UsersState } from "./state.ts"
 

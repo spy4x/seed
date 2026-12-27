@@ -10,7 +10,7 @@ import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
  * the phone dark, and a time zone picked on the laptop, saved as it is picked, shows on the phone
  * without a reload. The laptop, now in another zone than the one picked, offers to switch back. A
  * region format and a clock saved on the profile write the dates on other screens and in the admin
- * app. A save refused because another device saved first is covered by `libs/ui/preferences.test.tsx`.
+ * app. A save refused because another device saved first is covered by `libs/ui/profile/preferences.test.tsx`.
  */
 
 /**

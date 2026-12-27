@@ -150,6 +150,9 @@ export default {
     "Тариф {plan} для группы «{group}» достался вам в подарок, бесплатно, и подарок закончится <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "После этого группа вернётся на свой тариф — бесплатный, если вы не оформите подписку на странице группы.",
+  "FeedbackReplyMail.subject": "Ответ на ваш отзыв о {host}",
+  "FeedbackReplyMail.intro": "Вот наш ответ на отзыв, который вы отправили с {host}:",
+  "FeedbackReplyMail.yours": "Вы писали:",
   "SubscriberConfirmMail.subject": "Подтвердите подписку на {host}",
   "SubscriberConfirmMail.asked": "Кто-то подписал эту почту на новости {host}.",
   "SubscriberConfirmMail.within": "Подтвердите подписку в течение трёх дней, чтобы получать их.",

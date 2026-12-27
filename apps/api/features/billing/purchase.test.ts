@@ -139,6 +139,7 @@ function stack(
     promotionCodes,
     tax,
     referrals: false,
+    countNotes: () => Promise.resolve(0),
     now: () => NOW,
     products,
   }

@@ -156,7 +156,8 @@ signing in again over its own session) moves its subscription to it.
    groups past that for good, with their notes and members, so a group may live up to a day longer
    than 30 days but can no longer be restored. The settings page of a deleted group is a 404.
 10. **There is no group kind.** Every group is an ordinary one; sign-up makes one named
-    "Personal" in the person's language (`createFirst`, `ensureFirst`), and the create body is
+    "Personal" in the person's language (`createFirst`, `ensureFirst`), except for an invited person
+    under [a free plan that allows nothing](billing-plans.md), and the create body is
     `{ id, name }`. Migration `2026_10_07_0001_group_kind_removed.sql` dropped `groups.kind` and
     rewrote no row.
 
@@ -250,8 +251,8 @@ typed name, then the password, so a refused request spends no password check. On
 demotes the old owner to admin before it promotes the new one: the partial unique index
 `group_members_one_owner_key` allows one owner row per group and cannot be deferred. The old owner's
 admin links are revoked, and their viewer and editor links stay; the new owner's links stay. The new
-owner gets a web push. The old owner's billing customer is handed over, a subscription that still
-renews gets its cancel at the end of its paid period queued for the worker, and the new owner checks
+owner gets a web push. The old owner's billing customer is handed over, a subscription that has not
+ended gets its cancel at the end of its paid period queued for the worker, and the new owner checks
 out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
 
 Moving all of a group's data: `POST /api/groups/:id/move-all` takes `{

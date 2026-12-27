@@ -16,12 +16,14 @@ import {
 } from "@domain/groups"
 import { readApiError } from "@domain/errors"
 import type { AdminBillingGift } from "@domain/billing"
-import type { AdminGroupAction, AdminGroupDialog } from "@ui/admin-groups-detail.tsx"
-import type { AdminGroupGiftAction } from "@ui/admin-group-gift.tsx"
-import { billingPlanName } from "@ui/admin-billing-list.tsx"
-import { adminGroupPersonName } from "@ui/admin-groups-list.tsx"
+import type { AdminGroupAction, AdminGroupDialog } from "@ui/admin/groups-detail.tsx"
+import type { AdminGroupGiftAction } from "@ui/admin/group-gift.tsx"
+import type { AdminReferralDecision } from "@ui/admin/referrals.tsx"
+import { billingPlanName } from "@ui/admin/billing-list.tsx"
+import { adminGroupPersonName } from "@ui/admin/groups-list.tsx"
 import { adminFailure, type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
+import { referralActionDone, sendReferralAction } from "../referral-action.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 export interface GroupsListState {
@@ -93,8 +95,8 @@ export interface GroupsGiftState {
   gift: AdminBillingGift | null | undefined
 }
 
-/** An action on the group's own routes, as opposed to a gift, which billing's routes take. */
-type GroupAction = Exclude<AdminGroupAction, AdminGroupGiftAction>
+/** An action on the group's own routes, as opposed to those billing's routes take. */
+type GroupAction = Exclude<AdminGroupAction, AdminGroupGiftAction | AdminReferralDecision>
 
 function isGift(action: AdminGroupAction): action is AdminGroupGiftAction {
   return action.kind === `gift` || action.kind === `endGift`
@@ -206,6 +208,33 @@ export function createGroupsState(
     })
     // A group read during the gift includes its plan. Read the underlying plan again.
     if (action.kind === `endGift`) await loadGroup(groupId)
+  }
+
+  /**
+   * Refuses or revokes a referral with the dialog's key, then shows the referrals the API answered.
+   * An answer that comes after the page moved on changes neither that page nor its dialog.
+   */
+  async function actReferral(groupId: string, decision: AdminReferralDecision): Promise<void> {
+    const sent = { ...dialog.value, error: null, pending: true }
+    dialog.value = sent
+    const result = await sendReferralAction(request, groupId, decision, dialogKey)
+    if (!result.ok) {
+      if (dialog.value === sent) {
+        dialog.value = { ...sent, error: result.error.message, pending: false }
+      }
+      return
+    }
+    batch(() => {
+      if (dialog.value === sent) dialog.value = NO_DIALOG
+      const { detail } = group.value
+      if (group.value.groupId === groupId && detail) {
+        group.value = {
+          ...group.value,
+          detail: { ...detail, referrals: result.data.referrals },
+        }
+      }
+    })
+    toasts.success({ body: referralActionDone(decision), dataE2E: `admin-group-toast` })
   }
 
   /** The group's files path with the search and page: `…/files?q=receipt&page=2`. */
@@ -339,6 +368,7 @@ export function createGroupsState(
       const { groupId, detail } = group.value
       if (!open || pending || groupId === null) return
       if (isGift(action)) return actGift(groupId, action)
+      if (action.kind === `referral`) return actReferral(groupId, action)
       const sent = { dialog: open, error: null, pending: true }
       dialog.value = sent
       const { path, body } = actionRequest(action)

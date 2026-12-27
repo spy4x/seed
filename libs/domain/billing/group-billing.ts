@@ -1,6 +1,7 @@
 import { type } from "arktype"
 import { BillingPeriod } from "@spy4x/billing"
 import { canManageBilling, type GroupRole } from "@domain/groups"
+import type { PlanRefusal } from "./errors.ts"
 import {
   entitlementsOf,
   findPlan,
@@ -20,6 +21,7 @@ import {
   BillingStatus,
   effectivePlanId,
   giftIsActive,
+  handoverTrialDays,
   hasLiveSubscription,
   isSeatBilled,
   type SeatPrice,
@@ -62,6 +64,8 @@ export interface GroupBilling {
   subscribed: boolean
   /** The group has a provider customer, so its portal (invoices, card, plan) can be opened. */
   hasCustomer: boolean
+  /** After a handover, the manager's checkout trial length. Zero means no trial. */
+  handoverTrialDays?: number
   /** What the group pays per member, while it is billed per member (see {@link isSeatBilled}). */
   seatPrice: SeatPrice | null
   /**
@@ -75,6 +79,11 @@ export interface GroupBilling {
   products: readonly Product[]
   /** The newest `PURCHASE_LIST_LIMIT` purchases, newest first. Every member reads them. */
   purchases: readonly GroupPurchase[]
+  /**
+   * How many live notes the group holds, or `null` when its plan has no note cap or billing is off:
+   * they are counted only where there is a cap to compare them with.
+   */
+  notesUsed: number | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -104,6 +113,7 @@ export function toGroupBilling(
   plans: readonly Plan[] = PLANS,
   gift: StoredGift | null = null,
 ): GroupBilling {
+  const canManage = enabled && canManageBilling(role)
   const live = enabled && hasLiveSubscription(subscription) ? subscription : null
   const seatPlan = enabled && isSeatBilled(subscription, plans)
     ? findPlan(subscription!.planId!, plans)
@@ -121,12 +131,15 @@ export function toGroupBilling(
     cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
     trialEnd: enabled ? subscription?.trialEnd ?? null : null,
     period: live?.period ?? null,
-    notice: enabled && canManageBilling(role) && !handedOver
-      ? billingNoticeOf(subscription, now, graceDays)
-      : null,
-    canManage: enabled && canManageBilling(role),
+    notice: canManage && !handedOver ? billingNoticeOf(subscription, now, graceDays) : null,
+    canManage,
     subscribed: enabled && hasLiveSubscription(subscription) && !handedOver,
     hasCustomer: enabled && hasCustomer,
+    ...(canManage && handedOver && {
+      handoverTrialDays: hasCustomer
+        ? 0
+        : handoverTrialDays(subscription, now, graceDays, plans) ?? 0,
+    }),
     // A period the plan no longer sells has no price to show.
     seatPrice: seatPlan && seatAmount !== null
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
@@ -135,6 +148,7 @@ export function toGroupBilling(
     referralCode: null,
     products: [],
     purchases: [],
+    notesUsed: null,
   }
 }
 
@@ -191,6 +205,26 @@ export function plansMayRefuse(plans: readonly Plan[] = PLANS): boolean {
   })
 }
 
+/**
+ * What the server would answer a new note in this group now: the refusal once the group holds as
+ * many notes as its plan allows, as `assertRoomFor` decides it, or `null` while one more fits. An
+ * unknown count (`notesUsed` is `null`) refuses nothing. `plans` is the catalog, {@link PLANS}
+ * unless a test passes its own.
+ */
+export function noteCapRefusalOf(
+  billing: Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed">,
+  plans: readonly Plan[] = PLANS,
+): PlanRefusal | null {
+  const limit = entitlementsOf(billing.planId, billing.enabled, plans).limits.maxNotes
+  if (limit === null || billing.notesUsed === null || billing.notesUsed < limit) return null
+  return {
+    code: "PLAN_LIMIT_REACHED",
+    entitlement: "maxNotes",
+    limit,
+    canUpgrade: billing.canManage,
+  }
+}
+
 /** A date as JSON carries it, an ISO string, back to a date; `undefined` for anything else. */
 function jsonDate(value: unknown): Date | null | undefined {
   if (value === null) return null
@@ -199,11 +233,15 @@ function jsonDate(value: unknown): Date | null | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 
+/** Whether `n` is a count or an amount: a whole number, 0 or more. */
+function whole(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && n >= 0
+}
+
 function readSeatPrice(value: unknown): SeatPrice | null | undefined {
   if (value === null) return null
   if (typeof value !== "object" || value === undefined) return undefined
   const { seats, amount, currency, period } = value as Record<string, unknown>
-  const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0
   if (!whole(seats) || !whole(amount) || typeof currency !== "string") return undefined
   if (!isBillingPeriod(period)) return undefined
   return { seats, amount, currency, period }
@@ -247,6 +285,8 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
   const seatPrice = readSeatPrice(billing.seatPrice)
   const gift = readGift(billing.gift)
   const period = billing.period
+  const days = billing.handoverTrialDays
+  if ("handoverTrialDays" in billing && (!whole(days) || !Number.isSafeInteger(days))) return null
   if (
     typeof enabled !== "boolean" || typeof planId !== "string" ||
     typeof cancelAtPeriodEnd !== "boolean" || typeof canManage !== "boolean" ||
@@ -269,11 +309,13 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     canManage,
     subscribed,
     hasCustomer,
+    ...(typeof days === "number" && { handoverTrialDays: days }),
     seatPrice,
     gift,
     referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
     products: readProducts(billing.products),
     purchases: readPurchases(billing.purchases),
+    notesUsed: whole(billing.notesUsed) ? billing.notesUsed : null,
   }
 }
 

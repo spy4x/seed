@@ -27,8 +27,8 @@ import {
   signInCodeMail,
   signInMethodChangedMail,
   SMTP_KEYS,
-  weeklyDigestMail,
 } from "./mail.ts"
+import { weeklyDigestMail } from "./weekly-digest-mail.ts"
 import { appApprovedMail } from "./app-approved-mail.ts"
 import { appCredentialsMail } from "./app-credentials-mail.ts"
 

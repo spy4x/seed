@@ -8,8 +8,8 @@ import {
   AdminJobScreen,
   AdminJobsScreen,
   type AdminJobsTab,
-} from "@ui/admin-jobs-screen.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/jobs-screen.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createJobsState, type JobsState } from "./state.ts"
 
@@ -56,7 +56,7 @@ function JobsView({ context }: { context: AdminContext }): JSX.Element {
       onTab={(next) => context.navigate(listHref(next, filter), { replace: true })}
       filter={filter}
       list={list.list}
-      pending={list.pending}
+      pending={list.pending || list.filter !== filter}
       error={list.error}
       onSearch={go}
       onPage={(page) => go({ ...filter, page })}

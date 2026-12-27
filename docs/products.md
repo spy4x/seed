@@ -75,19 +75,30 @@ the proxies send those to the API, for apps that connect over OAuth
 
 ## The GitHub browser workflow
 
-Seed runs a pull request's `browser` and `e2e-smoke` on GitHub
-([how](woodpecker-ci-setup.md#the-browser-steps-on-github)). A product runs them on Woodpecker
-with nothing to change. Choose what happens to `.github/workflows/browser.yml`:
+Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and
+`runtimes` on GitHub
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product runs them on Woodpecker
+with nothing to change. Two more jobs of the workflow have no Woodpecker step: `shell-tests` runs
+`infra/scripts/*.test.sh`, the tests of Seed's own merge scripts, and fails when there is none,
+and `file-store` runs the [file store suite](files.md#check-it-works) when a change needs it.
+Choose what happens to `.github/workflows/browser.yml`:
 
 - **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
-  `infra/scripts/browser-plan.test.ts` and `tests/github-browser-workflow.test.ts`, and list the
-  four in `.seed/skip`. In `infra/scripts/test.ts`, delete the group that holds the last two and the
-  `browser-plan.test.ts` line in the `ignore` list above it. Left in place with GitHub Actions
-  enabled, the workflow runs the two steps a second time, and a private repository pays for the
-  minutes.
+  `infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts` and
+  `infra/scripts/shell-tests.sh`, and list the five in `.seed/skip`. In `infra/scripts/test.ts`,
+  delete the group that holds `browser-plan.test.ts` and the workflow's test, and the
+  `browser-plan.test.ts` line in the `ignore` list above it. Nothing then runs a
+  `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
+  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
+  steps a second time, and a private repository pays for the minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
-  condition of `.woodpecker/ci-browser.yml` and in `GITHUB_BROWSER_REPO`
-  (`tests/woodpecker-when.ts`), and require the `browser` check in branch protection.
+  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml` and in
+  `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
+  protection.
+
+`.woodpecker/nightly-notice.yml` names `spy4x/seed` too, so in a product a red nightly run tells
+nobody until the product adds three secrets and puts its own name there:
+[The notice of a red night](woodpecker-ci-setup.md#the-notice-of-a-red-night).
 
 ## Take Seed's changes
 
@@ -112,7 +123,7 @@ Each sync is one pull request in the product, on its own branch.
    they differ, the patch did not apply and `.seed/commit` still names the old Seed commit: see
    [When the patch does not apply](#when-the-patch-does-not-apply).
 
-3. Run every check before opening the pull request:
+3. Check [migrations](#migrations), then run every check before opening the pull request:
 
    ```sh
    deno task check
@@ -120,6 +131,14 @@ Each sync is one pull request in the product, on its own branch.
 
    If a task fails with "The lockfile is out of date", because the product's dependencies differ
    from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
+
+### Migrations
+
+Seed and the product share a counter. Never rename a migration already on the product's `main`.
+After the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
+Apply the suggested moves to the incoming files as one batch, in the order printed. Moving only
+the first file can put a table change before the file that creates the table. Update any tests
+that name the moved files and rerun the check.
 
 ## When the patch does not apply
 
@@ -153,10 +172,28 @@ content security policy must allow `https://challenges.cloudflare.com` in `scrip
 sign-in screen adds the library's `Turnstile` widget (`@spy4x/preact-ui/turnstile`; on the
 website, its `turnstileField`) to it, or that form is refused once the keys are set.
 
+The sync that brings the feature folders moves every file of `libs/ui`. Before it, a product
+adds the new path beside each `libs/ui` entry in `.seed/skip`: with only one of the two, the patch
+deletes the old file or adds the new one. After it, it removes the old entries, fixes the imports in
+its own files and moves its own screens into feature folders.
+
+The sync that brings the visitor's address behind Cloudflare changes how the API must read it. A
+product's own API code that calls `requestInfoFromContext` or `userThenIp` switches to
+`visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `apps/api/services/client-ip.ts`;
+`git grep -nE "requestInfoFromContext|userThenIp" apps/api` lists them. A product that changed
+Traefik's labels removes its `strip-cf-ip` middleware from every router too.
+
 A product's own personal-token API routes go into one list,
 `apps/api/features/token-api-resources.ts` ([Adding routes for a
 product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip
 the file.
+
+## Seed's agent skills
+
+A product keeps Seed's skills in `.claude/skills/` for features, admin pages, syncs and deploys.
+Syncs bring Seed's later changes to them. Put your own skills in folders of their own there. A
+skill you rewrite or delete goes into `.seed/skip`. `recapture-shots` is for Seed's own pictures:
+edit it if you keep their recorders, else delete it, and list it in `.seed/skip` either way.
 
 ## Give back to Seed
 

@@ -42,7 +42,11 @@ export function createTotpRoutes(
           totpFailures,
           authData.user.id,
           () => signIn.checkTotp(c, authData, validationResult.data.otp),
-          () => errorResponse(c, `unauthorized`, { message: "Invalid token" }),
+          () =>
+            errorResponse(c, `unauthorized`, {
+              message: "Invalid token",
+              reason: `CODE_INCORRECT`,
+            }),
         )
         return outcome === true ? c.json(authData.user) : outcome
       } catch (_error) {
@@ -64,7 +68,10 @@ export function createTotpRoutes(
         if (
           password === undefined || !(await signIn.checkPassword(authData.user.id, password))
         ) {
-          return errorResponse(c, `bad_request`, { message: "Invalid password" })
+          return errorResponse(c, `bad_request`, {
+            message: "Invalid password",
+            reason: `PASSWORD_INVALID`,
+          })
         }
       } else if (!(await signIn.confirmedByProvider(authData))) {
         return errorResponse(c, `bad_request`, { message: PROVIDER_PROOF_REQUIRED })
@@ -87,7 +94,11 @@ export function createTotpRoutes(
         totpFailures,
         authData.user.id,
         () => signIn.connectTotpFinish(authData, validationResult.data.otp),
-        () => errorResponse(c, `bad_request`, { message: "Code is incorrect" }),
+        () =>
+          errorResponse(c, `bad_request`, {
+            message: "Code is incorrect",
+            reason: `CODE_INCORRECT`,
+          }),
       )
       return outcome === true ? c.json({ success: true }) : outcome
     })
@@ -118,13 +129,20 @@ export function createTotpDisconnectRoutes(
           totpFailures,
           authData.user.id,
           () => signIn.verifyTotpCode(authData, otp),
-          () => errorResponse(c, `bad_request`, { message: "Code is incorrect" }),
+          () =>
+            errorResponse(c, `bad_request`, {
+              message: "Code is incorrect",
+              reason: `CODE_INCORRECT`,
+            }),
         )
         if (outcome !== true) return outcome
       } else if (password === undefined) {
         return errorResponse(c, `bad_request`, { message: TOTP_DISCONNECT_PROOF_REQUIRED })
       } else if (!(await signIn.checkPassword(authData.user.id, password))) {
-        return errorResponse(c, `bad_request`, { message: "Invalid password" })
+        return errorResponse(c, `bad_request`, {
+          message: "Invalid password",
+          reason: `PASSWORD_INVALID`,
+        })
       }
       const isSuccess = await signIn.disconnectTotp(authData)
       if (!isSuccess) {

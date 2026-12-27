@@ -5,6 +5,7 @@ import {
   ensureProxyNetwork,
   type RunContainerCli,
   runContainerCli,
+  runProxyTask,
   startProxy,
 } from "./proxy-network.ts"
 
@@ -81,6 +82,73 @@ function fakeEngine(running: string, startCode = 0) {
 
 const INSPECT = `container inspect -f {{.State.Running}} traefik`
 const COMPOSE = `compose -f ./infra/compose/compose.proxy.yml --env-file ./infra/envs/.env`
+
+const LIST = `container ls -a --filter name=traefik --format {{.Names}}`
+const OWNER =
+  `container inspect -f {{index .Config.Labels "com.docker.compose.project.working_dir"}} traefik`
+
+for (const provider of [`docker`, `podman`] as const) {
+  for (const flag of [`--up`, `--down`]) {
+    const list = `${provider} ${LIST}`
+    const inspect = `${provider} ${OWNER}`
+    const foreign = `/srv/other app/infra/compose`
+    const local = `/srv/this app/infra/compose`
+
+    /** Both stopped and running containers appear in the all-containers listing. */
+    const task = (owner: string | undefined, failed?: string) => {
+      const calls: string[] = []
+      const ask = (command: string[]) => {
+        const line = command.join(` `)
+        calls.push(line)
+        const names = owner === undefined ? `traefik-test\n` : `traefik-test\ntraefik\n`
+        const stdout = line === list ? names : `${owner}\n`
+        return Promise.resolve({ code: line === failed ? 1 : 0, stdout })
+      }
+      const run = (command: string[]) => {
+        calls.push(command.join(` `))
+        return Promise.resolve(0)
+      }
+      const result = runProxyTask(
+        provider,
+        [flag],
+        local,
+        ask,
+        (cli, args) => run([cli, ...args]),
+        run,
+      )
+      return { calls, result }
+    }
+
+    // https://github.com/spy4x/seed/issues/2708
+    Deno.test(`${provider} ${flag} names the foreign owner and leaves even stopped Traefik alone`, async () => {
+      const { calls, result } = task(foreign)
+      await expect(result).rejects.toThrow(foreign)
+      expect(calls).toEqual([list, inspect])
+    })
+
+    Deno.test(`${provider} ${flag} refuses unknown ownership and engine failures`, async () => {
+      for (const failure of [list, inspect, undefined]) {
+        const { calls, result } = task(failure ? local : ``, failure)
+        await expect(result).rejects.toThrow(`Traefik`)
+        expect(calls).toEqual(failure === list ? [list] : [list, inspect])
+      }
+    })
+
+    Deno.test(`${provider} ${flag} runs Compose for a missing or locally owned Traefik`, async () => {
+      for (const owner of [undefined, local]) {
+        const { calls, result } = task(owner)
+        expect(await result).toBe(0)
+        expect(calls).toEqual([
+          list,
+          ...owner ? [inspect] : [],
+          ...flag === `--up`
+            ? [`${provider} network inspect proxy`, `${provider} ${COMPOSE} up -d`]
+            : [`${provider} ${COMPOSE} down`],
+        ])
+      }
+    })
+  }
+}
 
 Deno.test("startProxy leaves a running Traefik alone", async () => {
   const engine = fakeEngine(`true`)

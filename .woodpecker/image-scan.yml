@@ -97,7 +97,7 @@ steps:
     <<: *deno
     depends_on: [scan]
     commands:
-      - deno cache --frozen infra/scripts/osv-gate.ts || { sleep 10; deno cache --frozen infra/scripts/osv-gate.ts; } || { sleep 30; deno cache --frozen infra/scripts/osv-gate.ts; }
+      - timeout 300 deno cache --frozen infra/scripts/osv-gate.ts || { sleep 10; timeout 300 deno cache --frozen infra/scripts/osv-gate.ts; } || { sleep 30; timeout 300 deno cache --frozen infra/scripts/osv-gate.ts; }
       - deno run --frozen --allow-read infra/scripts/osv-gate.ts image-scan/*.json
 
   audit:

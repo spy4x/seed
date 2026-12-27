@@ -201,6 +201,7 @@ describe("billing domain", () => {
         referralCode: null,
         products: [],
         purchases: [],
+        notesUsed: null,
       })
   })
 

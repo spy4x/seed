@@ -292,10 +292,10 @@ Deno.test(`a red format check refuses the push and the branch never reaches the 
     expect(await repo.remoteSha(`feature`)).toBe(``)
   }))
 
-Deno.test(`a blog post runs the scoped check, because tests parse it`, () =>
+Deno.test(`a seed blog post runs the full check, because tests read it`, () =>
   withRepo(async (repo) => {
     await pushFiles(repo, [`libs/server/blog/seed-posts/x.md`])
-    expect(await repo.calls()).toEqual(SCOPED_CHECK)
+    expect(await repo.calls()).toEqual(FULL_CHECK)
   }))
 
 Deno.test(`Markdown deeper inside i18n runs the scoped check`, () =>
@@ -306,7 +306,7 @@ Deno.test(`Markdown deeper inside i18n runs the scoped check`, () =>
 
 Deno.test(`a YAML file runs the scoped check, with no type check or test for it`, () =>
   withRepo(async (repo) => {
-    await pushFiles(repo, [`.woodpecker/ci.yml`])
+    await pushFiles(repo, [`compose.yml`])
     expect(await repo.calls()).toEqual(SCOPED_CHECK)
   }))
 

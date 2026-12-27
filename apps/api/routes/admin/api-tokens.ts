@@ -1,6 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono"
 import { Hono } from "hono"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   ADMIN_API_TOKENS_PAGE_SIZE,
@@ -26,6 +25,7 @@ import { type AppAuthState, auditRow } from "@api/services/sign-in.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { ADMIN_OUTRANKED, ADMIN_SELF, ADMIN_USER_NOT_FOUND } from "./users.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 
 /** How an operator's revoke or remove ended. */
@@ -230,7 +230,7 @@ function intIdOf(raw: string): number | null {
  * `+routes.ts`: only an operator with a full session reaches them. No answer carries a token's
  * secret or hash, a device's endpoint or keys, or a notification's payload.
  *
- * - `GET /api-tokens?state=&page=` lists every live person's tokens, newest first:
+ * - `GET /api-tokens?kind=&state=&page=` lists every live person's tokens, newest first:
  *   `{ tokens, total, page, pageSize, counts }`. `state` is `live`, `expired` or `revoked`.
  * - `POST /api-tokens/:id/revoke` takes no body and answers `{ ok: true }`. Its audit row on the
  *   owner says `reason=operator:<id>`.
@@ -352,7 +352,7 @@ export function createAdminApiTokensRoutes(
         new PushDevicesUpdatedEvent({
           userId,
           devices: devices ?? [],
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ ok: true })

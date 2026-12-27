@@ -11,7 +11,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
-| `dev`                        | Starts Traefik unless one runs, then builds and starts the whole development stack              |
+| `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
 | `proxy:start`                | Starts Traefik on its own, with the engine `CONTAINER_PROVIDER` names                           |
@@ -25,7 +25,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
 | **Checks and tests**         |                                                                                                 |
 | `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |
-| `check:all`                  | Lint, format check, type check and unit tests                                                   |
+| `check:all`                  | Lint, format check, type check and unit tests; ends naming each step that failed                |
 | `fix`                        | Fixes lint findings and formats every file                                                      |
 | `fix-n-check`                | `fix`, then `check`                                                                             |
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
@@ -42,6 +42,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:runtimes`              | The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey ([policy](runtime-policy.md)) |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
+| `e2e:switched`               | The browser specs that need a stack started with a switch, one stack each ([guide](browser-tests.md#what-ci-runs)) |
 | `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman |
 | `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
 | `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes      |
@@ -70,6 +71,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `signals`                    | Writes the day's scrubbed signals to `.signals/<date>/` ([guide](self-improving.md))            |
 | `signals:notify`             | Sends one notice, `--title` and `--body`, through `SIGNALS_NOTIFY` ([guide](self-improving.md#tell-the-owner)) |
 | `linkedin:sign-in` | Signs in to LinkedIn and prints the env lines the worker posts with ([blog](blog.md#linkedin)) |
+| `youtube:sign-in` | Signs in to YouTube and prints the env lines the video upload will need ([blog](blog.md#youtube)) |
 | `subscribers:send`           | Queues an issue for a mailing list, in the worker container ([below](#mailing-list-issues))     |
 | `env:encrypt`, `env:decrypt` | Encrypts or decrypts the env files ([below](#env-files))                                        |
 | `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                            |
@@ -113,10 +115,13 @@ process and the union of their read paths. Scans that need the whole checkout, t
 `--related` and tests without permissions each have a separate group. In the app groups each test
 file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a parallel run shares
 one lock table, and a file that ends while it waits for a lock can leave that lock held. A full
-run fails at once and names each test file in no group, so a new test never skips silently. On
-a Woodpecker pull request, `deno task test` and `deno task test:integration` run only the test
-files a change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
-Woodpecker's variables, runs them all by default.
+run fails at once and names each test file in no group, so a new test never skips silently. It
+names a shell test (`*.test.sh`) that no CI step runs too: CI runs those directly in
+`infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq`; in Seed's own repository
+only, on GitHub) and `infra/backup/restore.test.sh`. On
+a CI pull request, `deno task test` and `deno task test:integration` run only the test files a
+change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
+those CI variables, runs them all by default.
 
 A group of a full run is killed after 15 minutes. A group that was killed, or ended without `deno
 test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno
@@ -143,36 +148,42 @@ downloads the pinned one once into `${XDG_CACHE_HOME:-~/.cache}/deno-pinned/<ver
 every checkout shares. It prints the Deno it uses. When the download fails, it checks on the host's
 Deno; a red format or lint check may then come from the version difference.
 
-The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes
-`deno.lock` or any `deno.json` or `deno.jsonc`, changes a path git quotes, or has no history shared
-with `origin/main`. It runs `deno install --frozen` with CI's three attempts (after 10 and 30
-seconds; each stops after five minutes where the host has `timeout`), and then each task
-`check:all` depends on, one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all
-in one `heavy.sh` slot when the machine has one (above).
-It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
-its output with the red tasks and their failure lines, such as a failed test's name or a test
-group's `Stopped:` lines. When no
-`heavy.sh` slot comes free within `HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task
-red, and asks you to push again later: the check did not run. `deno task check:all` runs those
-tasks in parallel and stops the rest when one fails, so its output may name no failure.
+The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes a path that
+runs every test in CI (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in `infra/scripts/test.ts`:
+`deno.lock`, `package.json`, the migrations and the like), changes a path git quotes, or has no
+history shared with `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts`
+about the paths. It runs `deno install --frozen` with CI's three attempts (after 10 and 30 seconds;
+each stops after five minutes where the host has `timeout`), and then each task `check:all` runs,
+one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all in one `heavy.sh`
+slot when the machine has one (above). It refuses the push when any fails, so a stale `deno.lock`
+stops here instead of in CI, and ends its output with the red tasks and their failure lines, such as
+a failed test's name or a test group's `Stopped:` lines. When no `heavy.sh` slot comes free within
+`HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task red, and asks you to push again
+later: the check did not run. `deno task check:all` runs those tasks at once, lets each finish, and
+ends with `Checks passed!` or a line for each that failed.
 
-The scoped check runs for any other code push, in seconds rather than the full check's minutes. It
-runs the same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of
-the changed `.ts` and `.tsx` files together with the Deno and Vite types
-(`infra/scripts/scoped-types.d.ts`), and `deno task test` of each changed test file and of the
-`<name>.test.ts` or `<name>.test.tsx` next to each changed source file, deleted or not, in the same
-locale and on the working tree, without a `heavy.sh` slot. Test files under `tests/integration`,
-`tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part
-refuses the push the same way. Tests in other files that import a changed one run in CI on the pull
-request.
+The scoped check runs for any other code push, in well under the full check's minutes. It runs the
+same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of the changed
+`.ts` and `.tsx` files together with the Deno and Vite types (`infra/scripts/scoped-types.d.ts`),
+and `deno task test` of each changed test file and of the `<name>.test.ts` or `<name>.test.tsx` next
+to each changed source file, deleted or not. Its last part, `rules`, runs the other
+`tests/*.test.ts` files with `--no-check`: many read the whole repository, so any file can turn one
+red, and they take about 15 seconds on a 16-core machine. It leaves out `pre-push-hook*`,
+`db-reset-main` and `e2e-local-install`, which take about 40 seconds more and test a few scripts and
+CI files: a change to one of those scripts, the hook included, that breaks its test is caught in
+CI, not here. Everything runs in the same locale and on the working tree, without a `heavy.sh`
+slot. Test files under `tests/integration`, `tests/files` and
+`infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part refuses the push the
+same way. Other tests that import a changed file run in CI on the pull request, as do the
+integration tests, which need services.
 
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
-`.woodpecker/ci.yml`. Other Markdown, such as a blog post, runs the scoped check because tests
-parse it. `deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does
-not cover it: a push that changes only `docs/` Markdown passes whatever that Markdown's wrapping.
-Their recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and
-type-checked like any other code. The hook skips a branch deletion, a branch with no change against
+`.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
+`deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does not cover
+it: a push that changes only `docs/` Markdown passes whatever that Markdown's wrapping. Their
+recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and type-checked
+like any other code. The hook skips a branch deletion, a branch with no change against
 `origin/main`, and a commit whose tree already passed the full check. It records such a tree only
 when the working tree matched the commit before and after the check, in `pre-push-passed/` inside
 the git directory, and a later green full check deletes records older than 14 days. A green scoped
@@ -235,7 +246,8 @@ signals on the server while a checkout is linked. Without it the server bundle h
 ## The smoke set
 
 `deno task e2e:local --smoke` runs these specs, the ones the pull-request check runs
-([What CI runs](browser-tests.md#what-ci-runs)):
+([What CI runs](browser-tests.md#what-ci-runs); it also runs each spec the pull request changes,
+with `--changed`):
 
 - `auth-profile-ws-push.e2e.ts`
 - `sign-in-next.e2e.ts`
@@ -251,11 +263,14 @@ signals on the server while a checkout is linked. Without it the server bundle h
 example off, as a product that turns it off does ([start a product](start-a-product.md)). The API
 and the worker read `NOTES`, the warm-up writes no note, and the SPA's `/config.json` carries
 `SPA_NOTES` from the dev server, the image and nginx alike. `notes-off.e2e.ts` skips, saying why,
-on a stack with the notes on, and the other specs expect them on.
+on a stack with the notes on, and the other specs expect them on. CI runs it with
+`deno task e2e:switched` ([what CI runs](browser-tests.md#what-ci-runs)).
 
 ## Env files
 
-Seed's own env files are committed encrypted, one value at a time, as `infra/envs/*.age`.
+Seed's own env files are committed encrypted, one value at a time, as `infra/envs/*.age`. With the
+key in place, a fresh worktree of Seed starts after `deno task env:decrypt` and `deno task dev`,
+without `init`.
 
 | Task          | What it does                                                                     |
 | ------------- | -------------------------------------------------------------------------------- |

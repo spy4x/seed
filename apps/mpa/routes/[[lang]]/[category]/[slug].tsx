@@ -1,6 +1,10 @@
 import type { JSX } from "preact"
 import { type Context, HttpError } from "@spy4x/preact-server"
-import type { PublicCatalogItem, PublicCatalogResponse } from "@domain/catalog"
+import {
+  CATALOG_SLUG_PATTERN,
+  type PublicCatalogItem,
+  type PublicCatalogResponse,
+} from "@domain/catalog"
 import {
   breadcrumbListJsonLd,
   productJsonLd,
@@ -45,19 +49,20 @@ const OPTIONS = `options`
  * answers only what no other page does. An item that is not published, the wrong category, the
  * catalog off, and a language the catalog does not keep are the site's 404 page. A two-segment
  * address whose first segment is a language (`/de/<x>`) is a language page that does not exist.
+ *
+ * An address that cannot be catalog content (a category or item that is not a slug) costs no API
+ * call; a slug-shaped unknown one costs one item read, and the catalog is read only for a match.
  */
 export const handler = define.handlers({
   async GET(ctx) {
     const language = ctx.state.language
     // The router reads `/de/<x>` as the category `de`; that address is German, and no item.
     if (!ctx.params.lang && language !== DEFAULT_LANGUAGE) throw new HttpError(404)
-    const [catalog, item] = await Promise.all([
-      readCatalog(ctx.state.api),
-      readItem(ctx.state.api, ctx.params.slug ?? ``),
-    ])
-    if (catalog === null || item === null || item.categorySlug !== ctx.params.category) {
-      throw new HttpError(404)
-    }
+    if (!CATALOG_SLUG_PATTERN.test(ctx.params.category ?? ``)) throw new HttpError(404)
+    const item = await readItem(ctx.state.api, ctx.params.slug ?? ``)
+    if (item === null || item.categorySlug !== ctx.params.category) throw new HttpError(404)
+    const catalog = await readCatalog(ctx.state.api)
+    if (catalog === null) throw new HttpError(404)
     const languages = catalogLanguages(catalog.settings)
     if (!languages.includes(language)) throw new HttpError(404)
     return renderItem(ctx, catalog, item, languages)

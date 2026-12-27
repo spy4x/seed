@@ -16,6 +16,9 @@ async function cleanup(request: APIRequestContext, email: string, { soft = false
   ;(soft ? expect.soft : expect)(response.status(), await response.text()).toBe(200)
 }
 
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
+
 test.describe("exporting and importing a group", () => {
   test("the owner exports a group to a file and imports it as a new group with the same notes, or is told the free plan holds no note when it allows nothing", async ({ page, request }) => {
     const email = `e2e-group-file-${uuidV7().slice(-8)}@example.com`

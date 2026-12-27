@@ -56,11 +56,12 @@ import {
   PasswordSignInError,
   type PasswordSignInOptions,
 } from "@spy4x/server/auth/password"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { visitorRequestInfo } from "./client-ip.ts"
 import {
   joinInvitedGroup,
   signUpAllowed,
   SignUpClosedError,
+  type SignUpLink,
   type SignUpMode,
 } from "./sign-up-gate.ts"
 import type { InvitationPlan } from "@server/groups/postgres-invitation-repository.ts"
@@ -148,9 +149,17 @@ export interface SignInOptions {
   signUp?: SignUpMode
   /**
    * What the plan of an invitation's group allows (its member cap and roles), read as the accept
-   * route reads it. Required with `signUp: invite`, whose sign-up accepts the invitation.
+   * route reads it, over the sign-up's transaction `tx`. Required with `signUp: invite` and with
+   * `freePlanAllowsNothing`, whose sign-ups accept the invitation.
    */
-  invitationPlan?: (groupId: string) => Promise<InvitationPlan>
+  invitationPlan?: (tx: AppDbBase, groupId: string) => Promise<InvitationPlan>
+  /**
+   * Billing is on and the free plan allows nothing (`freePlanAllowsNothing` of `@domain/billing`),
+   * so a person's own first group is of no use before they pay. A sign-up from an invitation link
+   * then joins the invitation's group on an `open` server too, and one that joined gets no first
+   * group. Left out, off.
+   */
+  freePlanAllowsNothing?: boolean
   /** Records a sign-up through a referral link (`BILLING_REFERRALS` with billing on). Left out, off. */
   referrals?: boolean
 }
@@ -202,17 +211,14 @@ export function normalizeUsername(raw: unknown): string | null {
   return username
 }
 
-/**
- * The `auth_audits` row of an action by `userId` in this request. The address is read as the API
- * always read it, trusting `X-Forwarded-For` and `X-Real-IP` from the proxy in front of it.
- */
+/** The `auth_audits` row of an action by `userId` in this request. */
 export function auditRow(
   c: Context,
   userId: number,
   eventType: AuthAuditEventType,
   identifier: string | null = null,
 ): AuthAuditBase {
-  const request = requestInfoFromContext(c, { trustedProxy: true })
+  const request = visitorRequestInfo(c)
   return {
     userId,
     eventType,
@@ -251,9 +257,7 @@ async function unlinkTelegramOf(
 
 /** The device a request comes from, as a new session records it. */
 function deviceOf(c: Context): SessionDevice {
-  // Only `X-Real-IP`: Traefik rewrites it, but passes a client's `CF-Connecting-IP` through, so
-  // trusting every header would let a client choose the address shown for its session.
-  const request = requestInfoFromContext(c, { trustedProxy: "x-real-ip" })
+  const request = visitorRequestInfo(c)
   return { deviceName: deviceName(request.userAgent), ipHint: ipHint(request.ip) }
 }
 
@@ -271,8 +275,11 @@ export function createSignIn(options: SignInOptions): SignIn {
     }
   }
   const { invitationPlan } = options
-  if (signUpMode === `invite` && !invitationPlan) {
-    throw new Error(`SIGN_UP=invite needs invitationPlan, to accept an invitation at sign-up`)
+  const { freePlanAllowsNothing = false } = options
+  if ((signUpMode === `invite` || freePlanAllowsNothing) && !invitationPlan) {
+    throw new Error(
+      `SIGN_UP=invite and freePlanAllowsNothing need invitationPlan, to accept an invitation at sign-up`,
+    )
   }
   const sessionsOver = (store: SessionStore<AuthSessionRecord>, minutes = options.sessionMinutes) =>
     new SessionManager<AuthSessionRecord>({
@@ -395,11 +402,14 @@ export function createSignIn(options: SignInOptions): SignIn {
     })
   const auth: Auth<AuthSessionRecord, User> = { ...packageAuth, parseAuth }
 
-  /** What `secondFactorFor` answers for the auth user's `users` row, or `null` without one. */
+  /**
+   * What `secondFactorFor` answers for the auth user's `users` row, or `null` without one. Inside a
+   * transaction `over` is that transaction: a read on the pool would wait for a second connection.
+   */
   const secondFactorFrom =
     (decide: (user: User | null) => SecondFactorStatus) =>
-    async (authUser: { id: number }): Promise<SecondFactorStatus> =>
-      decide(await db.user.findOne({ id: authUser.id }) ?? null)
+    async (over: AppDbBase, authUser: { id: number }): Promise<SecondFactorStatus> =>
+      decide(await over.user.findOne({ id: authUser.id }) ?? null)
 
   /**
    * The package's password provider, by address. Each instance makes one dummy hash with its
@@ -411,12 +421,13 @@ export function createSignIn(options: SignInOptions): SignIn {
 
   // Sign-in: a user with an authenticator app owes it. A user without a profile row gets no
   // session at all, as before: the throw comes before the session is created.
-  const signInSecondFactor = secondFactorFrom((user) => {
-    if (!user) throw new MissingProfileError()
-    return user.mfa === UserMFAStatus.CONFIGURED
-      ? SecondFactorStatus.Pending
-      : SecondFactorStatus.NotRequired
-  })
+  const signInSecondFactor = (authUser: { id: number }) =>
+    secondFactorFrom((user) => {
+      if (!user) throw new MissingProfileError()
+      return user.mfa === UserMFAStatus.CONFIGURED
+        ? SecondFactorStatus.Pending
+        : SecondFactorStatus.NotRequired
+    })(db, authUser)
   /**
    * The profile of `userId` while it waits to be deleted with two-factor on, else `null`. A sign-in
    * to it gets a session that owes the code, and only the code restores the account: the password
@@ -514,9 +525,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     ),
     waitingForCode,
     isRefusal: (error) => error instanceof MissingProfileError,
-    joinInvitedGroup: (tx, invitation, userId) =>
-      joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
-    recordReferral,
+    startInGroup,
   })
 
   const passkeys = createPasskeyOperations(options.passkeys, {
@@ -545,8 +554,38 @@ export function createSignIn(options: SignInOptions): SignIn {
   })
 
   /**
+   * Puts the new account `userId` in its first group, in the sign-up's transaction `tx`: joins the
+   * group of the link's invitation (`joinInvitedGroup`), and makes `firstGroup`, the person's own,
+   * with the referral the link names when referrals are on (an unknown code writes nothing). A
+   * person who joined while the free plan allows nothing gets no group of their own: they could do
+   * nothing in it. Answers whether they joined.
+   */
+  async function startInGroup(
+    tx: AppDbBase,
+    userId: number,
+    firstGroup: { id: string; name: string },
+    { invitation, referral }: SignUpLink,
+  ): Promise<boolean> {
+    const joined = await joinInvitedGroup(
+      signUpMode,
+      freePlanAllowsNothing,
+      tx.invitations,
+      (groupId) => invitationPlan!(tx, groupId),
+      invitation,
+      userId,
+    )
+    if (joined && freePlanAllowsNothing) return true
+    await tx.group.createFirst(firstGroup, userId)
+    if (referral !== null && options.referrals) {
+      await tx.billing.recordReferral(referral, firstGroup.id)
+    }
+    return joined
+  }
+
+  /**
    * The profile, first group, starter data and `SIGNED_UP` audit row of a new auth user, written
-   * in the sign-up's transaction `tx`, with the first group's referral when `referral` names one.
+   * in the sign-up's transaction `tx`. `link` is `null` for an account the operator makes, which
+   * meets no gate and gets a group of its own.
    */
   async function createProfile(
     c: Context,
@@ -555,8 +594,8 @@ export function createSignIn(options: SignInOptions): SignIn {
     email: string | null,
     firstGroupId: string,
     language: string | null | undefined,
-    referral: string | null = null,
-  ): Promise<User> {
+    link: SignUpLink | null,
+  ): Promise<{ user: User; invitationAccepted: boolean }> {
     const user = await tx.user.createForAuthUser(authUserId, {
       firstName: "",
       lastName: "",
@@ -565,22 +604,14 @@ export function createSignIn(options: SignInOptions): SignIn {
       lastLoginAt: new Date(),
     })
     const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
-    await tx.group.createFirst({ id: firstGroupId, name }, user.id)
-    await recordReferral(tx, referral, firstGroupId)
+    const firstGroup = { id: firstGroupId, name }
+    let invitationAccepted = false
+    if (link) invitationAccepted = await startInGroup(tx, user.id, firstGroup, link)
+    else await tx.group.createFirst(firstGroup, user.id)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
     await tx.starterData.queue(user.id)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
-    return user
-  }
-
-  /**
-   * Records `firstGroupId` as referred by the link with code `referral`, in `tx`. Nothing when
-   * referrals are off or no code came; an unknown code writes nothing either, without an error.
-   */
-  async function recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string) {
-    if (referral !== null && options.referrals) {
-      await tx.billing.recordReferral(referral, firstGroupId)
-    }
+    return { user, invitationAccepted }
   }
 
   /** Sets the cookie of a new session and ends the one the browser held before, if any. */
@@ -614,10 +645,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     guests,
     oauth,
     createProfile,
-    recordReferral,
     assertSignUpAllowed,
-    joinInvitedGroup: (tx, invitation, userId) =>
-      joinInvitedGroup(signUpMode, tx.invitations, invitationPlan!, invitation, userId),
     replaceSession,
     auditRow,
     deviceOf,

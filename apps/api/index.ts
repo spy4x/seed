@@ -14,13 +14,13 @@ import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
 import { refuseViewWrites } from "./middlewares/view-only.ts"
-import type { GuestLimitedAction } from "@domain/identity"
+import { APP_STATS_SETTINGS, type GuestLimitedAction } from "@domain/identity"
 import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
 import { createUsersRoute } from "./routes/users.ts"
 import { wsRoute } from "./routes/ws.ts"
 import { createNotificationsRoute } from "./routes/notifications.ts"
-import { notificationCursor } from "./services/notification-cursor.ts"
+import { activityCursor, groupListCursor, notificationCursor } from "./services/list-cursors.ts"
 import { createSearchEventsRoute } from "./routes/search-events.ts"
 import { createSearchEventLimit } from "./features/search-insights/rate-limit.ts"
 import { recordSearch } from "@server/search-insights/search-counts.ts"
@@ -57,7 +57,11 @@ import {
   type InvitationsRouteDependencies,
 } from "./routes/invitations.ts"
 import { invitationRateLimits } from "./cqrs/invitation-dependencies.ts"
-import { createBillingRoute, createBillingTrialRoute } from "./routes/billing.ts"
+import {
+  createBillingRoute,
+  createBillingTrialRoute,
+  createPersonalBillingRoute,
+} from "./routes/billing.ts"
 import { createBillingWebhookRoute } from "./routes/billing-webhook.ts"
 import { billingSetup } from "./services/billing.ts"
 import { freePlanAllowsNothing } from "@domain/billing"
@@ -80,8 +84,6 @@ import { queryBus } from "./services/queryBus.ts"
 import { listenForInboxNews } from "./services/inbox-news.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
 import { listenForGroupNews } from "./services/group-news.ts"
-import { groupListCursor } from "./services/group-list-cursor.ts"
-import { activityCursor } from "./services/activity-cursor.ts"
 import { operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
@@ -320,9 +322,11 @@ const catalogSetup = {
   tracking: trackingSetup,
   ai: catalogSwitch.on ? readCatalogAiSetup(processEnv) : null,
 }
-// Stats: the website's numbers from Umami, off until its three settings are set.
+// Stats: the website's numbers from Umami and the app's steps, each off until its three
+// settings are set.
 const websiteStats = {
   ...readWebsiteStatsSetup(processEnv),
+  app: readWebsiteStatsSetup(processEnv, APP_STATS_SETTINGS),
   itemPath: trackingSetup?.itemPath ??
     (processEnv.get("CATALOG_ITEM_PATH")?.trim() || DEFAULT_ITEM_PATH),
 }
@@ -345,6 +349,7 @@ const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 mountAdminArea(app, {
   context: {
     db,
+    demo: config.demo,
     sql,
     billing: billingSetup,
     resetByAddress: rateLimits.resetByAddress,
@@ -500,6 +505,14 @@ app.route(
   }),
 )
 app.route("/billing/trial", createBillingTrialRoute({ trial: (query) => queryBus.execute(query) }))
+app.route(
+  "/billing/personal",
+  createPersonalBillingRoute({
+    checkout: (command) => commandBus.execute(command),
+    portal: (command) => commandBus.execute(command),
+    expectedOrigin,
+  }),
+)
 // No session and no origin check: the provider calls it, and its signature is the only proof.
 app.route(
   "/webhooks/billing",
@@ -588,7 +601,10 @@ const publicReadLimit = createPublicReadRateLimit({
     log("public read rate limit store recovered", { outageMs, letThrough }),
 })
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql, logger), publicReadLimit))
+app.route(
+  "/blog",
+  createPublicBlogRoute(createPublicBlogReads(sql, serverFiles.read, logger), publicReadLimit),
+)
 // A signed-in person writes a comment; it waits for an operator before anyone reads it.
 app.route(
   "/blog/posts/:slug/comments",

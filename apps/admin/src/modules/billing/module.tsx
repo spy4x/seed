@@ -7,11 +7,11 @@ import {
   adminBillingFilterQuery,
   parseAdminBillingFilter,
 } from "@domain/billing"
-import { ADMIN_BILLING_PATHS, AdminBillingListScreen } from "@ui/admin-billing-list.tsx"
-import { AdminBillingCustomerScreen } from "@ui/admin-billing-detail.tsx"
-import { AdminNeverPaidScreen } from "@ui/admin-never-paid.tsx"
+import { ADMIN_BILLING_PATHS, AdminBillingListScreen } from "@ui/admin/billing-list.tsx"
+import { AdminBillingCustomerScreen } from "@ui/admin/billing-detail.tsx"
+import { AdminNeverPaidScreen } from "@ui/admin/never-paid.tsx"
 import { operatorOf } from "../../state.ts"
-import { useAdminText } from "@ui/i18n.ts"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type BillingState, createBillingState } from "./state.ts"
 
@@ -134,6 +134,7 @@ function CustomerView(
       pending={dialog.pending}
       onAction={(action) => state.act(action)}
       waiting={current ? customer.waiting : null}
+      demoAdmin={context.demoAdmin?.value}
       navigate={context.navigate}
     />
   )

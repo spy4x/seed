@@ -132,7 +132,7 @@ function answers(buildId: string, path: string): boolean {
   return answered
 }
 
-Deno.test(`the worker leaves the OAuth paths to the network, and still answers the app's /tokens/new`, () => {
+Deno.test(`the worker leaves the OAuth paths to the network, and still answers the app's own pages`, () => {
   for (
     const path of [
       `/.well-known/oauth-authorization-server`,
@@ -143,6 +143,7 @@ Deno.test(`the worker leaves the OAuth paths to the network, and still answers t
     ]
   ) expect(answers(`abc123`, path), path).toBe(false)
   expect(answers(`abc123`, `/tokens/new`)).toBe(true)
+  expect(answers(`abc123`, `/apps/new`)).toBe(true)
 })
 
 const DEV_MODULES = [

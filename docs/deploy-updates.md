@@ -53,8 +53,11 @@ The deploy stops when one of the first two is empty.
   env file to `infra/envs/.env` in it, readable by the deploy user only. The staging directory
   stays between deploys, so each copy sends only what changed; it costs one more copy of the source
   on the server's disk.
-- It builds the images there. A failed build stops the deploy: the running release and its files
-  stay as they were.
+- It builds the images there and checks the staged migration files against the running database.
+  The check runs no pending SQL and starts no dependencies. A first install with no database
+  container or data directory skips it. If the database is stopped or unreachable, start it from
+  the live release before retrying. A failed build or check leaves the live files and services
+  alone.
 - It switches the app's directory to the new files. Every server file that differs is replaced, one
   edited on the server included, and files your checkout no longer has are deleted. Env files, the
   web push keys and `.volumes` are never touched, and the env file is copied in.
@@ -66,8 +69,9 @@ The deploy stops when one of the first two is empty.
   and the SPA (unless `SPA=false`), and the file store (Garage), the website and the admin app when
   their profiles are on. Everything else, such as monitoring, starts after. When a deploy recreates
   the database container, Compose stops PgBouncer first and starts it again once Postgres is
-  healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
-  the deploy.
+  healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. The migration service
+  checks history again under the migration lock before applying pending files. A failure here
+  stops the deploy after the switch and can leave the API down.
 - When the product does not start (say the API stops once while it boots), the deploy starts it
   again every 10 seconds for up to 2 minutes. It does not retry after a failed migration or build.
   After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
@@ -89,20 +93,35 @@ When a monitoring container cannot start, the product already runs the new versi
 still fails, and its last lines name the services that are not up. With `podman-compose`, see the
 [Deploy reference](deploy-reference.md).
 
-A deploy never restarts the proxy. Restart it on the server with
-`deno task proxy:stop && deno task proxy:start`.
+A deploy never restarts the proxy. To restart the existing container on the server, run
+`docker restart traefik` or `podman restart traefik`.
 
 ## Roll back
 
-Deploy an older commit: the copy replaces the code, but it never reverses migrations.
+Rolling back code never reverses migrations or Valkey changes. Read traps 10, 11 and 14 in
+[the handoff](handoff.md#traps-in-this-codebase) first. Check that the older code can use today's
+schema and data, including revoked tokens and queued jobs.
+
+Keep the current deploy and migration tools. An old checkout can predate the guard entirely.
+From a clean, guarded revision, make a rollback branch and restore the older application and its
+migration files. For example, replace `<commit>` with the target revision:
 
 ```sh
-git switch --detach <commit>
+git switch -c rollback
+git restore --source=<commit> --staged --worktree -- apps libs i18n
+git restore --source=HEAD --staged --worktree -- 'apps/**/dockerfile*' libs/server/db/postgres-env.ts
+git diff --cached --stat
+deno task check
+git commit -m "fix: restore the previous application"
 deno task deploy
 ```
 
-A rollback does not undo the database or Valkey. Before you roll back past a migration or a
-worker job split, read traps 10, 11 and 14 in [the handoff](handoff.md#traps-in-this-codebase).
+Resolve compatibility problems before deploying. Keep the guarded `infra/`, manifest, lockfile
+and image builds. If the check lists recorded migrations missing from the target, restore any
+accidentally omitted files. Review each intentional omission against the live schema. Only when
+the old code is safe with every change, run `deno task deploy --allow-missing-migrations` for
+that deploy. The flag allows missing files only. Edited or renamed migrations still fail, and
+pending files still run at startup. Prefer a forward fix if compatibility is uncertain.
 
 ## A server deployed with an older Seed
 
@@ -110,8 +129,9 @@ Do these once, before or right after its next deploy.
 
 1. A server that runs Podman: set `CONTAINER_PROVIDER=podman` in its env file. Without it the
    deploy runs Docker, fails at "Starting the app", and the old containers stay up.
-2. Restart the proxy on the server, so the old one stops serving its dashboard at
-   `proxy.<DOMAIN>`:
+2. To stop serving the dashboard at `proxy.<DOMAIN>`, recreate the proxy on the server.
+   A restart keeps the old configuration. Run this only from the project root that started
+   Traefik, after updating its proxy file. Another project uses a different certificate folder.
 
    ```sh
    deno task proxy:stop && deno task proxy:start

@@ -37,6 +37,8 @@ function setUp(
     confirm?: FileRefusal
     confirmError?: Error
     failSet?: Error
+    /** `set` stores the picture, then throws: the commit landed and its answer was lost. */
+    loseAnswer?: Error
     refuse?: UploadRefusal
     storeDown?: boolean
     picture?: string | null
@@ -119,6 +121,7 @@ function setUp(
         if (options.gone) return Promise.resolve(null)
         const previous = picture
         picture = next?.id ?? null
+        if (options.loseAnswer) return Promise.reject(options.loseAnswer)
         const user = { id: userId, pictureId: picture } as unknown as User
         return Promise.resolve({ user, previous })
       },
@@ -246,6 +249,19 @@ Deno.test("a picture confirmed after its account went away is deleted from the s
   expect(calls).toContain(`delete pictures/${id}`)
 })
 
+Deno.test("a picture saved by a commit whose answer was lost keeps its file", async () => {
+  const { sign, confirm, calls, queued, picture } = setUp({
+    loseAnswer: new Error(`write CONNECTION_CLOSED`),
+  })
+  const { id } = await sign()
+
+  await expect(confirm(id)).rejects.toThrow(`CONNECTION_CLOSED`)
+
+  expect(picture()).toBe(id)
+  expect(calls).not.toContain(`delete pictures/${id}`)
+  expect(queued).toEqual([])
+})
+
 Deno.test("a store failure after the copy during picture confirm deletes the copy or queues its deletion (#1602)", async () => {
   const transient = setUp({ confirmError: new Error(`getRange failed`), picture: OLD_PICTURE })
   const first = await transient.sign()
@@ -271,7 +287,8 @@ Deno.test("a store failure after the copy during picture confirm deletes the cop
   })
   const third = await setFailedDown.sign()
   await expect(setFailedDown.confirm(third.id)).rejects.toThrow(`db unavailable`)
-  expect(setFailedDown.queued).toEqual([`pictures/${third.id}`])
+  expect(setFailedDown.queued).toEqual([])
+  expect(setFailedDown.calls).not.toContain(`delete pictures/${third.id}`)
 
   const goneDown = setUp({ gone: true, storeDown: true })
   const fourth = await goneDown.sign()

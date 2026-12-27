@@ -381,6 +381,83 @@ Deno.test("approving an app again replaces the earlier approval once the new one
   })
 })
 
+Deno.test("a person's list names an approved app's host, and shows an app approved again once", async () => {
+  await withSchema(async (sql) => {
+    const app = oauthApp(sql)
+    const ada = await person(sql, 1)
+    const listed = async () => (await apiTokenRows(sql).listLive(1)).map(({ id, app }) => [id, app])
+    const host = { host: "client.example.org", selfName: null, clientId: OAUTH_CLIENT_ID }
+    const earlier = await connect(sql, app, ada)
+    expect(await listed()).toEqual([[earlier.id, host]])
+
+    // The earlier approval works until the new one is used, so it is the one to show and revoke.
+    await approve(sql, ada)
+    const next = await approve(sql, ada)
+    expect(await listed()).toEqual([[earlier.id, host]])
+    expect((await redeem(app, next)).status).toBe(200)
+    expect(await listed()).toEqual([[next.id, host]])
+
+    // The app runs on two computers of the person: each has access of its own.
+    const devices = [
+      await connect(sql, app, ada, { loopback: true }),
+      await connect(sql, app, ada, { loopback: true }),
+    ]
+    expect((await listed()).map(([id]) => id).toSorted())
+      .toEqual([next, ...devices].map(({ id }) => id).toSorted())
+  })
+})
+
+Deno.test("two people of one group each see and revoke their own access of the same app", async () => {
+  await withSchema(async (sql) => {
+    const app = oauthApp(sql)
+    const ada = await person(sql, 1)
+    const bob = { ...await person(sql, 2), groupId: ada.groupId }
+    await sql`
+      INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+      VALUES (${ada.groupId}, 2, ${GroupRole.VIEWER}, 1)
+    `
+    const adas = await connect(sql, app, ada)
+    const bobs = await connect(sql, app, bob)
+    const rows = apiTokenRows(sql)
+    const listed = async (userId: number) => (await rows.listLive(userId)).map(({ id }) => id)
+    // Bob's newer approval must not end Ada's, nor wait behind it unseen.
+    expect(await listed(1)).toEqual([adas.id])
+    expect(await listed(2)).toEqual([bobs.id])
+
+    expect(await rows.revoke({ userId: 2, tokenId: adas.id }, "owner")).toBe(0)
+    expect(await rows.revoke({ userId: 1, tokenId: adas.id }, "owner")).toBe(1)
+    expect(await live(sql, adas.id, bobs.id)).toEqual([bobs.id])
+  })
+})
+
+Deno.test("revoking an app ends its access, its refresh and the code of a newer approval, and no other access", async () => {
+  await withSchema(async (sql) => {
+    const app = oauthApp(sql)
+    const ada = await person(sql, 1)
+    const others = [
+      await connect(sql, app, { ...ada, groupId: await group(sql, 1) }),
+      await connect(sql, app, ada, { clientId: HAND_MADE_CLIENT_ID }),
+      await connect(sql, app, ada, { loopback: true }),
+    ].map(({ id }) => id)
+    const used = await connect(sql, app, ada)
+    const waiting = await approve(sql, ada)
+    const rows = apiTokenRows(sql)
+
+    expect(await rows.revoke({ userId: 1, tokenId: used.id }, "owner")).toBe(2)
+    expect((await ended(sql)).toSorted())
+      .toEqual([`${used.id} owner`, `${waiting.id} owner`].toSorted())
+    expect(await rows.findApproval(used.id)).toMatchObject({ refused: "revoked" })
+    expect((await refresh(app, used.refresh)).status).toBe(400)
+    expect((await redeem(app, waiting)).status).toBe(400)
+    expect(await live(sql, ...others)).toEqual(others)
+
+    // A page left open names the ended approval: its button must not end the one made since.
+    const since = await connect(sql, app, ada)
+    expect(await rows.revoke({ userId: 1, tokenId: used.id }, "owner")).toBe(0)
+    expect(await live(sql, since.id)).toEqual([since.id])
+  })
+})
+
 Deno.test("another app that names an approval cannot end it, or use it to replace an earlier one", async () => {
   await withSchema(async (sql) => {
     const ada = await person(sql, 1)
@@ -444,6 +521,8 @@ Deno.test("at the token limit an app can be approved again, and nothing else can
           expiresAt: null,
         })
       )
+    // An approval that waits to replace the first is not listed, so it takes no place either.
+    await approve(sql, ada)
     for (let index = 1; index < API_TOKENS_MAX; index++) {
       expect(await create(index)).toHaveProperty("created")
     }

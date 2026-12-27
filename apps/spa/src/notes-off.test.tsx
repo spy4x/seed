@@ -11,7 +11,7 @@ import { Router } from "wouter-preact"
 import type { User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
-import { OVERVIEW_WIDGETS, overviewWidgets } from "@ui/overview-widgets.ts"
+import { OVERVIEW_WIDGETS, overviewWidgets } from "@ui/overview/overview-widgets.ts"
 import {
   homePath,
   isProfileSection,
@@ -19,7 +19,7 @@ import {
   OVERVIEW_PATHS,
   readNext,
   TAG_PATHS,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import { configureModules, notesOn, offlineNotes, offlineTags } from "./modules.ts"
 import { loadRuntimeConfig } from "./runtime-config.ts"
 import { AppShell } from "./views/AppShell.tsx"
@@ -32,10 +32,10 @@ import { newNoteStore } from "./state/new-note.ts"
 import type { NotesDependencies } from "./state/notes.ts"
 import type { TagsDependencies } from "./state/tags.ts"
 import { createOnboardingStore } from "./state/onboarding.ts"
-import { onboardingSteps, tourSteps } from "@ui/onboarding-card.tsx"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { paletteCommands, quickCreateRows } from "@ui/palette-commands.ts"
-import { GroupBillingPanel } from "@ui/billing-screen.tsx"
+import { onboardingSteps, tourSteps } from "@ui/overview/onboarding-card.tsx"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { paletteCommands, quickCreateRows } from "@ui/shell/palette-commands.ts"
+import { GroupBillingPanel } from "@ui/billing/billing-screen.tsx"
 import {
   BillingPeriod,
   BillingStatus,
@@ -162,7 +162,7 @@ describe("the SPA with the notes off", () => {
     expect(quick(false)).toEqual([`quick-create-tag`, `quick-create-group`])
   })
 
-  it("offers the API token page, profile section and palette command, as with the notes on", () => {
+  it("offers the token and app pages, profile section and commands, as with the notes on", () => {
     const settings = (notes?: boolean) =>
       paletteCommands({
         t: ENGLISH,
@@ -177,16 +177,16 @@ describe("the SPA with the notes off", () => {
         benchmark: false,
         canInstall: false,
         notes,
-      }, () => {}).map((option) => option.id).filter((id) => id.includes(`api-tokens`))
+      }, () => {}).map((option) => option.id).filter((id) => /api-tokens|connect-app/.test(id))
     const offers = (notes: boolean) => ({
-      route: spaRoutePaths(notes).includes(`/tokens/new`),
-      signIn: isMembersOnlyPath(`/tokens/new`, notes),
+      routes: spaRoutePaths(notes).filter((path) => /^\/(tokens|apps)\/new$/.test(path)).length,
+      signIn: isMembersOnlyPath(`/tokens/new`, notes) && isMembersOnlyPath(`/apps/new`, notes),
       section: isProfileSection(`api-tokens`),
-      palette: settings(notes ? undefined : false).length > 0,
+      palette: settings(notes ? undefined : false).length,
     })
 
     // The token API stays on with the notes off: a product serves its own routes there.
-    expect(offers(true)).toEqual({ route: true, signIn: true, section: true, palette: true })
+    expect(offers(true)).toEqual({ routes: 2, signIn: true, section: true, palette: 2 })
     expect(offers(false)).toEqual(offers(true))
   })
 
@@ -411,6 +411,7 @@ describe("the billing screen with the notes off", () => {
       referralCode: null,
       products: [],
       purchases: [],
+      notesUsed: null,
     }
     const pro: GroupBilling = {
       ...free,

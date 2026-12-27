@@ -64,7 +64,8 @@ export default {
   "SubscribeForm.email": "邮箱",
   "SubscribeForm.sending": "正在发送…",
   "SubscribeForm.submit": "订阅",
-  "SubscribeForm.botCheckHandoff": "还差一步：下方的验证通过后，请再次点击“订阅”。",
+  "SubscribeForm.botCheckHandoff":
+    "还差一步：下方的验证通过后，本页会自动提交订阅。如果没有反应，请点击“订阅”。",
   "SubscribeForm.botCheckRefused": "请先完成人机验证，然后重试。",
   "SubscribeForm.botCheckNoScript": "人机验证需要 JavaScript。请在浏览器中启用它后再订阅。",
   "SubscriptionConfirm.askAgain": "重新获取链接",
@@ -101,6 +102,7 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "每封邮件都附有链接，一键即可退订。",
   "NewsletterPage.promisePrivate": "你的邮箱只用于这份邮件简报，不做他用。",
   "NewsletterOff.title": "{site} 邮件简报",
+  "NewsletterOff.signupUnavailable": "暂时无法订阅。请一分钟后重试。",
   "NewsletterOff.noticeTitle": "邮件简报已关闭",
   "NewsletterOff.notice":
     "本站目前不接受订阅，也不发送邮件简报。重新开启后，确认链接和退订链接会恢复可用。",
@@ -140,7 +142,7 @@ export default {
   "HomeStatus.attachments": "在笔记中添加图片和 PDF 附件，上限为各套餐的存储空间",
   "HomeStatus.billing": "通过 Stripe 按成员计费，支持试用期",
   "HomeStatus.account": "头像、已登录设备列表、下载个人数据，以及可在 7 天内撤销的账号删除",
-  "HomeStatus.tokens": "个人 API 令牌",
+  "HomeStatus.tokens": "个人 API 令牌，以及连接 Claude、Gemini 等 AI 助手",
   "HomeStatus.realtime": "实时同步、离线应用和 Web 推送",
   "HomeStatus.digest": "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭",
   "HomeStatus.telegram": "Telegram 机器人：在聊天中接收通知，在一个文件里编写你自己的命令",
@@ -208,7 +210,8 @@ export default {
     "查找任何人，查看其账号上发生过什么，为一笔付款退款，或者封禁对方。有风险的操作会先确认，每个操作都会记录下来。",
   "HomeFeatures.websiteTitle": "公开网站",
   "HomeFeatures.websiteLink": "网站包含哪些内容",
-  "HomeFeatures.websiteText": "本站就是示例：首页、价格页、法律页面和邮件简报，支持九种语言。",
+  "HomeFeatures.websiteText":
+    "本站就是示例：首页、价格页、法律页面、评论经你审核后才显示的博客，以及邮件简报，支持九种语言。",
   "HomeFeatures.all": "全部功能，附截图和状态",
   "HomeServer.text":
     "Docker Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
@@ -251,6 +254,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "这是一个典型 MVP 的起步价：注册、支付、API、管理后台和部署。具体报价取决于你需要的功能，并在开工前固定下来。",
   "PricingFaq.mvpLink": "MVP 开发的流程",
+  "PricingFaq.referralQuestion": "邀请好友有什么奖励吗？",
+  "PricingFaq.referralAnswer":
+    "有，适用于应用内的付费套餐：分享你的推荐链接，好友的群组付款后，双方群组都能免费获得一个月。Seed 本身仍然免费。",
   "PricingHero.eyebrow": "价格",
   "PricingHero.title": "Seed 免费。运行成本如下。",
   "PricingHero.lead":
@@ -432,6 +438,8 @@ export default {
   "FeatureSignIn.fact1": "密码通过 Web Crypto 用 PBKDF2-SHA-256 哈希，默认 600,000 轮",
   "FeatureSignIn.fact2": "签名的会话 Cookie，每次登录事件都有审计记录",
   "FeatureSignIn.fact3": "个人 API 令牌，只以带密钥的哈希形式存储",
+  "FeatureSignIn.mcp":
+    "MCP 端点 <code>/api/v1/mcp</code>：用户可以批准 Claude 或 Gemini 访问一个群组，并随时撤销。<guide>查看设置方法</guide>",
   "FeatureSignIn.fact4": "通行密钥：只存储公钥，每次登录的挑战只能使用一次",
   "FeatureSignIn.fact5":
     "邮箱登录验证码：一个 8 位验证码即可登录或注册，只能使用一次，10 分钟内有效，仅限发起请求的浏览器使用，且只以哈希形式存储",
@@ -465,6 +473,7 @@ export default {
   "FeatureBilling.fact2": "订阅数量随成员人数自动调整",
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
+  "FeatureBilling.referral": "推荐奖励：分享你的链接，好友付款后，双方群组都能免费获得一个月",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
   "FeatureBilling.code": "阅读计费指南",
   "FeaturePrivacy.nav": "隐私",
@@ -599,7 +608,7 @@ export default {
     "other": "{count} 个模块，从仪表盘到 API 令牌",
   },
   "FeatureAdmin.fact3": "有风险的操作会先确认，每个操作都会写入审计日志",
-  "FeatureAdmin.fact4": "应用内反馈：用户按 F 发送，消息在管理后台等你处理",
+  "FeatureAdmin.fact4": "应用内反馈：用户按 F 发送，你在管理后台用邮件回复",
   "FeatureAdmin.notYet1": "以用户身份登录，看到对方所看到的内容",
   "FeatureAdmin.code": "阅读管理后台代码",
   "FeatureDeploy.nav": "部署与监控",
@@ -622,13 +631,13 @@ export default {
   "FeatureWebsite.fact2": "从应用套餐目录读取的套餐表，可直接用在你的价格页上",
   "FeatureWebsite.fact3": "双重确认订阅的邮件简报，一键退订，邮件以收件人的语言发送",
   "FeatureWebsite.fact4":
-    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
+    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、经运营人员审核后才显示的文章评论、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、从编辑器上传的图片、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
   "FeatureWebsite.fact5": "在管理后台设置的联系方式，显示在页脚和结构化数据中",
   "FeatureWebsite.fact6":
     "可选的商品目录，适合网店，在管理后台编辑：商品照片、颜色、尺码、尺码表和售罄尺码，覆盖你销售的每种语言，并为每个商品和每个分享渠道生成一个短追踪链接",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、规范链接和 Open Graph 图片",
   "FeatureWebsite.fact8":
-    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击",
+    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击，以及应用中从注册到升级的各个步骤",
   "FeatureWebsite.code": "阅读网站代码",
   "FeatureQuality.nav": "测试",
   "FeatureQuality.title": "该测的地方都测了",
@@ -733,11 +742,12 @@ export default {
   "AdminTour.newsletter": "邮件简报",
   "AdminTour.newsletterText": "谁订阅了，发送过什么。可将列表导出为 CSV。",
   "AdminTour.blog": "博客",
-  "AdminTour.blogText": "网站上每种语言的文章，从草稿到发布，并自动发到你的各个渠道。",
+  "AdminTour.blogText":
+    "网站上每种语言的文章，从草稿到发布，并自动发到你的各个渠道。读者的评论会等待你审核。",
   "AdminTour.contactLinks": "联系方式",
   "AdminTour.contactLinksText": "在网站页脚展示用户联系你的方式，无需重新部署。",
   "AdminTour.feedback": "反馈",
-  "AdminTour.feedbackText": "用户从应用发来的反馈，附带页面和评分。",
+  "AdminTour.feedbackText": "用户从应用发来的反馈，附带页面和评分，可用邮件回复。",
   "AdminTour.catalog": "商品目录",
   "AdminTour.catalogText": "可选的网店：商品、价格、尺码、照片和分享链接。",
   "AdminTour.audit": "审计日志",
@@ -749,7 +759,7 @@ export default {
   "AdminTour.system": "系统",
   "AdminTour.systemText": "数据库、缓存、任务队列和备份的健康状况。",
   "AdminTour.tokens": "API 令牌",
-  "AdminTour.tokensText": "所有 API 令牌、所属用户以及最后使用时间。",
+  "AdminTour.tokensText": "所有 API 令牌和已批准的应用、所属用户以及最后使用时间。",
   "AdminTour.operator": "运营人员",
   "AdminTour.operatorText": "日常支持：查找用户、结束会话、发送重置密码邮件、管理群组。",
   "AdminTour.supervisor": "主管",
@@ -983,6 +993,7 @@ export default {
   "Blog.morePosts": "更多文章",
   "Blog.comments": "评论",
   "Blog.commentByNobody": "一位读者",
+  "Blog.writeComment": "写评论",
   "Blog.breadcrumb": "面包屑导航",
   "PostFigure.noScript": "显示的是文章中的数字。开启 JavaScript 即可试试你自己的数字。",
   "PostFigure.rssLink": "在网站上试一试：{link}",

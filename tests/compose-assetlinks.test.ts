@@ -42,9 +42,7 @@ Deno.test("the app's assetlinks.json on the SPA's host reaches the API under /ap
   )
   expect(label(api, `${ROUTER}.service`)).toBe("api-${PROJECT}")
   expect(label(api, `${PREFIX}.addprefix.prefix`)).toBe("/api")
-  expect(label(api, `${ROUTER}.middlewares`)).toBe(
-    "strip-cf-ip-${PROJECT},api-prefix-${PROJECT}",
-  )
+  expect(label(api, `${ROUTER}.middlewares`)).toBe("api-prefix-${PROJECT}")
 })
 
 // The api service passes its environment by name, so a variable missing here never reaches it.
@@ -75,6 +73,6 @@ Deno.test("in production the assetlinks router is HTTPS only, keeping its middle
   expect(label(api, `${ROUTER}.entrypoints`)).toBe("websecure")
   expect(label(api, `${ROUTER}.tls`)).toBe("true")
   expect(label(api, `${ROUTER}.tls.certresolver`)).toContain("TRAEFIK_CERT_RESOLVER")
-  expect(label(api, `${ROUTER}.middlewares`) ?? "strip-cf-ip-${PROJECT},api-prefix-${PROJECT}")
-    .toBe("strip-cf-ip-${PROJECT},api-prefix-${PROJECT}")
+  expect(label(api, `${ROUTER}.middlewares`) ?? "api-prefix-${PROJECT}")
+    .toBe("api-prefix-${PROJECT}")
 })

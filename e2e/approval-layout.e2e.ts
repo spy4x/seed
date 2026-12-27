@@ -166,3 +166,33 @@ test("no language pushes the page past a 360 px screen", async ({ browser }) => 
     expect(outside).toEqual([])
   })
 })
+
+test("a 60-character app name without spaces stays inside the card", async ({ browser }) => {
+  await asPerson(browser, false, async (page, api) => {
+    const redirectUri = `https://unknown.example/callback`
+    const response = await api.post(`${appBase}/api/app-credentials`, {
+      headers: {
+        origin: appBase,
+        "sec-fetch-site": "same-origin",
+        "idempotency-key": uuidV7(),
+      },
+      data: { name: "w".repeat(60), redirectUri, password },
+    })
+    expect(response.ok(), await response.text()).toBe(true)
+    const { credentials } = await response.json()
+    const target = {
+      kind: "long-name",
+      url: approval(credentials.id),
+      hook: "approval-approve",
+    }
+    for (const width of [390, 1440]) {
+      await open(page, target, width, `${target.kind}-${width}`)
+      for (const part of ["html", "[data-e2e=approval]"]) {
+        const past = await page.locator(part).evaluate((element) =>
+          element.scrollWidth - element.clientWidth
+        )
+        expect(past, `${part} at ${width} px`).toBe(0)
+      }
+    }
+  })
+})

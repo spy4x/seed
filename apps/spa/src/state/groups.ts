@@ -30,8 +30,8 @@ import {
   EMPTY_GROUP_DRAFT,
   type GroupDraft,
   type GroupEditorErrors,
-} from "@ui/group-editor-screen.tsx"
-import type { Message } from "@ui/message.ts"
+} from "@ui/groups/group-editor-screen.tsx"
+import type { Message } from "@ui/shell/message.ts"
 import { describeMessage } from "../i18n.ts"
 import { preferencesState } from "./preferences.ts"
 
@@ -75,8 +75,8 @@ export interface GroupsDependencies {
   /** Creates a group with its details, in one request, and returns it. */
   create(input: { id: string; name: string } & GroupDetails): Promise<{ group: GroupItem }>
   rename(input: { groupId: string; name: string }): Promise<{ group: GroupItem }>
-  /** Sets a group's description, colour and emoji. */
-  updateDetails(input: GroupDetails & { groupId: string }): Promise<{ group: GroupItem }>
+  /** Changes only the supplied details. */
+  updateDetails(input: Partial<GroupDetails> & { groupId: string }): Promise<{ group: GroupItem }>
   /** Deletes a group, softly: its owner can restore it for 30 days. */
   remove(input: { groupId: string }): Promise<{ group: DeletedGroupItem }>
   restore(input: { groupId: string }): Promise<{ group: GroupItem }>
@@ -119,10 +119,11 @@ export function draftOf(group: GroupItem): GroupDraft {
   }
 }
 
-/** Whether two drafts would save the same group: spaces around the text do not count. */
-function sameDraft(a: GroupDraft, b: GroupDraft): boolean {
-  return a.name.trim() === b.name.trim() && a.description.trim() === b.description.trim() &&
-    a.color === b.color && a.emoji.trim() === b.emoji.trim() && a.timeZone === b.timeZone
+const fields = Object.keys(EMPTY_GROUP_DRAFT) as (keyof GroupDraft)[]
+
+/** Spaces around text do not count as edits, just as when saving. */
+function sameField(key: keyof GroupDraft, a: GroupDraft, b: GroupDraft): boolean {
+  return key === "color" || key === "timeZone" ? a[key] === b[key] : a[key].trim() === b[key].trim()
 }
 
 /** Reads `parse`'s answer, or `null` when it refused the value. */
@@ -199,8 +200,8 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   /**
    * What the person typed in the group editor, with the group it is for (`null`: a new group).
    * `null` while nothing was typed: the editor then shows the group as saved, also when the group
-   * is read after the page opened. `base` is the saved group (or the empty form) as it was when
-   * the person started typing: a zone still equal to it is untouched, and follows the saved one.
+   * is read after the page opened. Each field keeps its own starting value in `base` until the
+   * person puts it back to the saved value.
    */
   const editor = signal<
     { groupId: string | null; value: GroupDraft; base: GroupDraft } | null
@@ -319,22 +320,27 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
     return { ...EMPTY_GROUP_DRAFT, timeZone: groupTimeZone({ timeZone: zone }) }
   }
 
-  /**
-   * What the editor of a group (`null`: a new one) shows: what was typed, else the saved group. A
-   * zone the person did not touch follows the saved one, so someone else's change shows at once.
-   */
+  /** Untouched fields follow the saved group even while the person edits another field. */
   function draft(groupId: string | null): GroupDraft {
     const typed = editor.value
-    if (!typed || typed.groupId !== groupId) return savedDraft(groupId)
-    if (typed.value.timeZone !== typed.base.timeZone) return typed.value
-    return { ...typed.value, timeZone: savedDraft(groupId).timeZone }
+    const saved = savedDraft(groupId)
+    if (!typed || typed.groupId !== groupId) return saved
+    fields.forEach(<K extends keyof GroupDraft>(key: K) => {
+      // Keep spaces while typing unless a refresh replaced the untouched field.
+      if (saved[key] === typed.base[key] || !sameField(key, typed.value, typed.base)) {
+        saved[key] = typed.value[key]
+      }
+    })
+    return saved
   }
 
   /** Whether the editor of a group (`null`: a new one) holds something that is not saved. */
   function unsaved(groupId: string | null): boolean {
     const typed = editor.value
     if (!typed || typed.groupId !== groupId) return false
-    return !sameDraft(draft(groupId), savedDraft(groupId))
+    const value = draft(groupId)
+    const saved = savedDraft(groupId)
+    return fields.some((key) => !sameField(key, value, saved))
   }
 
   /**
@@ -354,12 +360,16 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
 
   /** Keeps what the person typed in the editor of a group (`null`: a new one). */
   function edit(groupId: string | null, value: GroupDraft): void {
-    const saved = savedDraft(groupId)
-    const before = editor.value?.groupId === groupId ? editor.value.base : saved
-    // A zone equal to the saved one is untouched from here on, whoever saved it.
-    const base = value.timeZone === saved.timeZone
-      ? { ...before, timeZone: saved.timeZone }
-      : before
+    const base = savedDraft(groupId)
+    const prior = editor.value
+    // Only a continuing edit keeps its old starting point across refreshes.
+    if (prior?.groupId === groupId) {
+      fields.forEach(<K extends keyof GroupDraft>(key: K) => {
+        if (!sameField(key, prior.value, prior.base) && !sameField(key, value, base)) {
+          base[key] = prior.base[key]
+        }
+      })
+    }
     editor.value = { groupId, value, base }
   }
 
@@ -483,16 +493,13 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
         )
       }
       if (name !== before.name) merge((await dependencies.rename({ groupId, name })).group)
-      // The zone goes only when the person changed it, so a save of the name or the description
-      // never puts back a zone someone else saved meanwhile.
-      const { timeZone, ...rest } = details
-      const zoneChanged = timeZone !== before.timeZone
-      if (
-        rest.description !== before.description || rest.color !== before.color ||
-        (rest.emoji ?? "") !== before.emoji || zoneChanged
-      ) {
-        const update = zoneChanged ? { groupId, ...rest, timeZone } : { groupId, ...rest }
-        merge((await dependencies.updateDetails(update)).group)
+      const update: Partial<GroupDetails> = {}
+      if (details.description !== before.description) update.description = details.description
+      if (details.color !== before.color) update.color = details.color
+      if ((details.emoji ?? "") !== before.emoji) update.emoji = details.emoji
+      if (details.timeZone !== before.timeZone) update.timeZone = details.timeZone
+      if (Object.keys(update).length) {
+        merge((await dependencies.updateDetails({ groupId, ...update })).group)
       }
       // A failure that is not the server's answer means the server was not reached.
     }, { key: GROUP_MESSAGES.saveOffline })

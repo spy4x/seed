@@ -110,15 +110,15 @@ export class MemoryGroupRepository implements GroupRepository {
 
   updateDetails(
     _groupId: string,
-    details: GroupDetails,
+    details: Partial<GroupDetails>,
     actorId: number,
     requestId?: string,
   ): Promise<GroupSummary | null> {
     const access = this.#access(actorId, false)
     if (!access) return Promise.resolve(null)
-    this.description = details.description
-    this.color = details.color
-    this.emoji = details.emoji
+    if (details.description !== undefined) this.description = details.description
+    if (details.color !== undefined) this.color = details.color
+    if (details.emoji !== undefined) this.emoji = details.emoji
     this.timeZone = details.timeZone ?? this.timeZone
     this.writes++
     this.requestIds.push(requestId)

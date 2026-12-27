@@ -1,0 +1,68 @@
+# Run with vector test vector.yml vector.test.yml.
+tests:
+  - name: A failed socket request counts once even if its error quotes an HTTP response
+    inputs:
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed","error":"--> GET / 500"}'
+    outputs:
+      - extract_from: api_request_metrics
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.name, "api_requests_total")
+              assert_eq!(.kind, "incremental")
+              assert_eq!(.tags, {"status": "socket_error"})
+  - name: HTTP response classes survive JSON decoding and plain text logs
+    inputs:
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"msg":"--> GET /ok \u001b[32m200\u001b[0m 2ms"}'
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"msg":"--> GET /missing 404 2ms"}'
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: "--> GET /broken \u001b[31m500\u001b[0m 2ms"
+    outputs:
+      - extract_from: api_requests
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.status, "2xx")'
+          - type: vrl
+            source: 'assert_eq!(.status, "4xx")'
+          - type: vrl
+            source: 'assert_eq!(.status, "5xx")'
+  - name: Only complete API socket failure messages at error level count
+    inputs:
+      - &log
+        insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-worker
+          message: '{"level":"error","msg":"socket request note.create failed"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"info","msg":"socket request note.create failed"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"other","data":{"msg":"socket request note.create failed"}}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed again"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed"'
+    no_outputs_from: [api_requests]

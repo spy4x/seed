@@ -143,7 +143,7 @@ New noteとNew tag（新しいタグ）は、このリストに入っていま�
 
 ## なぜすべてのコマンドを一つの純粋なリストにする？
 
-レジストリ全体が [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts) です。純粋関数で、アプリの状態（あなたが誰か、どのグループか、オンラインかどうか）を受け取り、選択肢のリストを返します。ストアも `fetch` もルーターもありません。コマンドは1エントリです。
+レジストリ全体が [`libs/ui/shell/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.ts) です。純粋関数で、アプリの状態（あなたが誰か、どのグループか、オンラインかどうか）を受け取り、選択肢のリストを返します。ストアも `fetch` もルーターもありません。コマンドは1エントリです。
 
 ```ts
 {
@@ -168,7 +168,7 @@ function kbdOf(shortcuts: readonly ShortcutRow[], key: string): string | undefin
 
 各選択肢は、`{ kind: "quick-create", entity, title }` のような小さなオブジェクト、choiceを持っています。アプリはそれを、ボタンが呼ぶのと同じ関数で実行します。そのため、本物からずれていく「メモを作成」の2つ目の実装が、パレットの中にできてしまうことはありません。
 
-純粋なので、テストは安く済みます。ブラウザは要らず、状態を入れて行を受け取るだけです。テストは機能一覧のように読めます。たとえば「put Go to Notes first for notse and заметки」や「keep each command the server must run listed offline, dimmed with why, and dim none online」です。テストは [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts) にあります。
+純粋なので、テストは安く済みます。ブラウザは要らず、状態を入れて行を受け取るだけです。テストは機能一覧のように読めます。たとえば「put Go to Notes first for notse and заметки」や「keep each command the server must run listed offline, dimmed with why, and dim none online」です。テストは [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.test.ts) にあります。
 
 管理パネルにも同じパレットがあります。そのコマンドは268行の2つ目のリストで、それ以外はすべて共有です。
 
@@ -191,7 +191,7 @@ export interface PaletteRecord {
 }
 ```
 
-ソースは、見出しと、デバイスが今持っているレコードを返す関数の組です（[`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/search-palette.tsx)）。レコードはコマンドと同じマッチャーでデバイス上で照合されるので、請求書もタイプミスや配列違いへの寛容さを、オンラインでもオフラインでも、ただで手に入れます。注意が一つあります。この関数はキー入力のたびに呼ばれるので、メモリから答えなければならず、何も変わっていない間は同じオブジェクトを返すべきです。マッチャーは各オブジェクトを一度だけ前処理し、その結果を使い回します。
+ソースは、見出しと、デバイスが今持っているレコードを返す関数の組です（[`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/search-palette.tsx)）。レコードはコマンドと同じマッチャーでデバイス上で照合されるので、請求書もタイプミスや配列違いへの寛容さを、オンラインでもオフラインでも、ただで手に入れます。注意が一つあります。この関数はキー入力のたびに呼ばれるので、メモリから答えなければならず、何も変わっていない間は同じオブジェクトを返すべきです。マッチャーは各オブジェクトを一度だけ前処理し、その結果を使い回します。
 
 ## 壊してみてください
 

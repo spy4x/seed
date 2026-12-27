@@ -110,7 +110,12 @@ function buildApp(
     emit: (event: PushDevicesUpdatedEvent | UserSignedOutEvent) => emitted.push(event),
     now: () => new Date("2026-10-16T09:00:00.000Z"),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
-    websiteStats: { setup: null, missing: [], itemPath: `/{slug}` },
+    websiteStats: {
+      setup: null,
+      missing: [],
+      itemPath: `/{slug}`,
+      app: { setup: null, missing: [] },
+    },
   }
   // The real registry, with this module's service faked; the other modules never reach a database
   // in these requests.
@@ -130,7 +135,7 @@ function buildApp(
 /** Every path of the module. */
 const ROUTES = [
   { method: "GET", path: "/admin/api-tokens" },
-  { method: "GET", path: "/admin/api-tokens?state=revoked&page=2" },
+  { method: "GET", path: "/admin/api-tokens?kind=app&state=revoked&page=2" },
   { method: "POST", path: `/admin/api-tokens/${TOKEN_ID}/revoke` },
   { method: "GET", path: "/admin/users/42/api-tokens" },
   { method: "GET", path: "/admin/users/42/devices" },
@@ -171,20 +176,20 @@ describe("the api-tokens module's routes", () => {
     })
   }
 
-  it("lists every token with the state and page read from the query", async () => {
+  it("lists every token with the kind, state and page read from the query", async () => {
     const { app, calls } = buildApp()
     const response = await send(app, ROUTES[1])
 
     expect(response.status).toBe(200)
     expect((await response.json()).tokens).toEqual([token])
-    expect(calls).toEqual([["list", { state: "revoked", page: 2 }]])
+    expect(calls).toEqual([["list", { kind: "app", state: "revoked", page: 2 }]])
   })
 
   it("reads a state it does not know as every token, on page 1", async () => {
     const { app, calls } = buildApp()
     await send(app, { method: "GET", path: "/admin/api-tokens?state=stolen&page=-3" })
 
-    expect(calls).toEqual([["list", { state: null, page: 1 }]])
+    expect(calls).toEqual([["list", { kind: null, state: null, page: 1 }]])
   })
 
   it("answers one person's tokens, devices and notifications", async () => {

@@ -107,6 +107,10 @@ connections to Postgres among them, lending one for each transaction.
 | postgres-exporter, backup        | Postgres    | 1 each                                    | Monitoring and `pg_dump`, outside the apps                     |
 | PgBouncer to Postgres            | Postgres    | `PGBOUNCER_POOL_SIZE` (20)                | Shared by every API process and worker                         |
 
+An API query or transaction that finds all 10 connections busy waits up to 10 seconds for one
+(`queue_timeout` in `apps/api/services/db-pool.ts`). After that the driver rejects it with
+`QUEUE_TIMEOUT` without sending it: the request answers 500 and the log holds the error.
+
 PgBouncer accepts up to `PGBOUNCER_MAX_CLIENT_CONN` (200) connections from the apps. 20 to
 PgBouncer plus the direct ones leave a few of Postgres' 30 free for a `psql` session; raise
 `max_connections` before raising `PGBOUNCER_POOL_SIZE`. PgBouncer restarts with `db`
@@ -141,8 +145,10 @@ Two parts ship them, in the bundled and the external mode:
   `VLOGS_SHIP=false` leaves out). It picks them by the label Compose sets
   (`com.docker.compose.project`), which is exact: a project named `app` does not get the logs of
   a project named `app-staging`. It also counts the API's answers from its request log as
-  `api_requests_total`, one series per status class (`status="2xx"` to `"5xx"`); the alerts use
-  it. `tests/monitoring-alerts.test.ts` holds the pattern to the lines the API's logger writes.
+  `api_requests_total`, one series per HTTP status class (`status="2xx"` to `"5xx"`) and one
+  for unexpected WebSocket request failures (`status="socket_error"`). Successful socket calls
+  and expected errors such as edit conflicts do not increment the counter.
+  `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger writes.
 
 **Deno's metrics.** The API (`service_name="${PROJECT}-api"`) and the worker
 (`service_name="${PROJECT}-worker"`) send Deno's runtime metrics to vmagent's OTLP address,
@@ -264,7 +270,8 @@ docker run --rm --network victoria-metrics_logs alpine:3 wget -qO- \
 In the bundled mode this project's vmalert evaluates `infra/configs/alerts.yml` every minute; on a
 shared host the host's vmalert does ("Shared stack on the same host" above):
 
-- **ApiErrors** - the API answered 5 or more requests with a 5xx status within 5 minutes.
+- **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
+  responses and unexpected WebSocket request failures together.
 - **DataDiskSpaceLow** - the disk holding `.volumes` (Postgres' data too) has under 2 GiB free
   for 10 minutes. VictoriaMetrics reports this about its own storage and vmagent scrapes it, so no
   host exporter is needed.
@@ -346,7 +353,8 @@ It has no Linux capability and cannot gain one (`cap_drop: [ALL]`, `no-new-privi
 its file system is read-only. It runs as root, because the socket belongs to root and the number
 of its group differs from host to host; without capabilities, root opens the socket as its owner
 and can do little else. SELinux labelling is off for it (`label=disable`), as the socket has no
-label a container may use. Vector keeps the same limits, and still runs as root.
+label a container may use. Vector keeps the same limits, and runs as root in production and as the
+checkout's user (`DEV_USER`) in development, so it can read its config files.
 
 Not behind the proxy: Traefik (`infra/compose/compose.proxy.yml`) mounts the socket itself to
 read the containers' labels, and with the `host-monitoring` profile the two host exporters mount

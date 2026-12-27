@@ -1,8 +1,9 @@
 import { computed, signal } from "@preact/signals"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { DEFAULT_TAG_COLOR, TAG_NAME_MAX_LENGTH, type TagColor } from "@domain/tags"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
+import { sentVersion } from "./sent-version.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { callCommand, currentLayer, offlineTags } from "../modules.ts"
@@ -41,11 +42,16 @@ export interface TagsDependencies {
   newId(): string
   /** What the device already holds of a group's tags, shown before the read answers. */
   readLocal?(groupId: string): Promise<readonly TagItem[]>
+  /**
+   * The row as the server last answered it, or undefined while a write of it still waits on this
+   * device.
+   */
+  readSent?(groupId: string, id: string): Promise<TagItem | undefined>
 }
 
 /**
  * What the store says went wrong, as keys of the `app` catalog: the screen shows each in the
- * person's language (`libs/ui/message.ts`).
+ * person's language (`libs/ui/shell/message.ts`).
  */
 export const TAG_MESSAGES = {
   nameRequired: `TagMessages.nameRequired`,
@@ -253,7 +259,11 @@ export function createTagsStore(dependencies: TagsDependencies) {
           id: current.id,
           name: name.slice(0, TAG_NAME_MAX_LENGTH),
           color: current.color,
-          version: current.version,
+          version: await sentVersion(
+            current.version,
+            dependencies.readSent?.(forGroup, current.id),
+            (row) => row.name === current.base.name && row.color === current.base.color,
+          ),
         })
       if (mine !== session) return null
       const known = byId.value.get(tag.id)?.noteCount ?? (current.id === null ? 0 : undefined)
@@ -305,7 +315,12 @@ export function createTagsStore(dependencies: TagsDependencies) {
     listError.value = null
     const mine = session
     try {
-      await dependencies.delete({ groupId: forGroup, id, version: tag.version })
+      const version = await sentVersion(
+        tag.version,
+        dependencies.readSent?.(forGroup, id),
+        (row) => row.name === tag.name && row.color === tag.color,
+      )
+      await dependencies.delete({ groupId: forGroup, id, version })
       if (mine !== session) return false
       tags.value = tags.value.filter((existing) => existing.id !== id)
       if (form.value?.id === id) closeForm()

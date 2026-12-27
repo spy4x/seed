@@ -59,7 +59,7 @@ test("deleting my account signs me out on every device, and signing in during th
     await page.locator("[data-e2e=account-delete-password]").fill("not-my-password")
     await page.locator("[data-e2e=account-delete-submit]").click()
     await expect(page.locator("[data-e2e=account-delete-dialog]")).toContainText(
-      "Invalid password",
+      "Wrong password. Try again.",
     )
     await page.locator("[data-e2e=account-delete-password]").fill(password)
     await page.locator("[data-e2e=account-delete-submit]").click()

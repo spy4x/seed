@@ -5,6 +5,7 @@ import { publicAPICache } from "./cache.ts"
 import { AppDbBase } from "./db-base.ts"
 import { config } from "./config.ts"
 import { listenPostgresEnv } from "./db-direct.ts"
+import { apiPoolOptions } from "./db-pool.ts"
 import { postgresEnv } from "../../../libs/server/db/postgres-env.ts"
 // import { getLatestMetrics } from "../routes/metric.ts"
 
@@ -14,20 +15,7 @@ import { postgresEnv } from "../../../libs/server/db/postgres-env.ts"
  * `DB_PORT` is optional so existing environments that omit it keep the 5432 default,
  * but it is honoured when set - `.env.example` and CI both define it.
  */
-export const sql: Sql = (() => {
-  const client = createSqlFromEnv(postgresEnv(), {
-    transform: postgres.camel,
-    applicationName: "app-backend",
-    // In Compose these are connections to PgBouncer, which holds the connections to Postgres
-    // (docs/stack.md, "Database connections"). 10 is the driver's own default
-    // (postgres@4.2.0 src/index.js:516), kept explicitly over the package's 15.
-    max: 10,
-  })
-  if (!client) {
-    throw new Error("Missing environment variable: DB_HOST")
-  }
-  return client
-})()
+export const sql: Sql = postgres(apiPoolOptions(postgresEnv()))
 
 /**
  * The client `LISTEN` runs on, and nothing else: it connects to Postgres directly, past

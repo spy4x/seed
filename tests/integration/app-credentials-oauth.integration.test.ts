@@ -125,7 +125,7 @@ Deno.test("the page names the credentials as the person did and says when they w
   })
 })
 
-Deno.test("another account can neither open nor approve nor cancel, and learns no name or address", async () => {
+Deno.test("another account can neither open nor approve nor cancel with the owner's Client ID in the address, and learns no name or address", async () => {
   await withSchema(async (sql) => {
     const app = await buildApp(sql)
     const ada = await person(sql, "ada@example.com")

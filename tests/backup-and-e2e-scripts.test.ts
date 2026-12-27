@@ -89,7 +89,12 @@ async function runBackupScript(dir: string, engineBody: string) {
   const repo = `${dir}/a checkout`
   const tmp = `${dir}/a tmp`
   await Deno.mkdir(tmp)
-  const real = [`infra/backup/test-local.sh`, `infra/compose/compose.shared.yml`]
+  const real = [
+    `infra/backup/test-local.sh`,
+    `infra/compose/compose.shared.yml`,
+    `infra/scripts/close-fds.sh`,
+    `infra/scripts/e2e-local-reclaim.sh`,
+  ]
   for (const path of [...real, ...HANDED]) {
     const copy = `${repo}/${path}`
     await Deno.mkdir(copy.slice(0, copy.lastIndexOf(`/`)), { recursive: true })

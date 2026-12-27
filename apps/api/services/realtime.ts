@@ -214,11 +214,13 @@ const ATTACHMENT_ERROR_CODES: Record<
 
 const FEEDBACK_ERROR_CODES: Record<
   FeedbackError["code"],
-  "bad_request" | "not_found" | "rate_limited"
+  "bad_request" | "not_found" | "conflict" | "rate_limited"
 > = {
   INVALID_REQUEST: "bad_request",
   FEEDBACK_NOT_FOUND: "not_found",
   FEEDBACK_RATE_LIMITED: "rate_limited",
+  FEEDBACK_NO_ADDRESS: "conflict",
+  FEEDBACK_REPLY_ID_TAKEN: "conflict",
 }
 
 const PICTURE_ERROR_CODES: Record<

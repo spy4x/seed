@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer"
 import type { BrowserContext, Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
@@ -281,6 +282,38 @@ for (
   })
 }
 
+test("a key point of the longest allowed length shows in full, at 1440 and 390 px (#1593)", async ({ browser, request }) => {
+  let admin: BrowserContext | null = null
+  try {
+    const signedIn = await operatorPage(browser, request, {
+      viewport: { width: 1440, height: 900 },
+    })
+    admin = signedIn.admin
+    const ops = signedIn.ops
+    const text = "Jobs run in the background and retry on their own. ".repeat(4).slice(0, 199) + "."
+    const point = ops.getByRole("textbox", { name: "Key point 1" })
+    const hidden = () =>
+      point.evaluate((field) => ({
+        across: Math.max(0, field.scrollWidth - field.clientWidth),
+        down: Math.max(0, field.scrollHeight - field.clientHeight),
+      }))
+
+    await ops.goto(`${adminBase}/blog/new`)
+    await ops.getByRole("button", { name: "Add point" }).click()
+    await point.fill(text)
+    await expect(point).toHaveValue(text)
+    expect(await hidden()).toEqual({ across: 0, down: 0 })
+
+    await ops.setViewportSize({ width: 390, height: 800 })
+    await ops.locator("[data-e2e=admin-blog-settings-toggle]").click()
+    await expect(point).toBeVisible()
+    expect(await hidden()).toEqual({ across: 0, down: 0 })
+    expect(await ops.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  } finally {
+    await admin?.close()
+  }
+})
+
 test("the list's table stays inside its card and shows a scheduled post's whole go-live date, at 1440 and 390 px (#859)", async ({ browser, request }) => {
   let admin: BrowserContext | null = null
   try {
@@ -465,6 +498,53 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
         `${before - 1} to do`,
       )
     }
+  } finally {
+    await admin?.close()
+  }
+})
+
+test("an operator inserts an image at the cursor from the editor, and the preview shows it from the admin host (#418)", async ({ browser, request }) => {
+  let admin: BrowserContext | null = null
+  try {
+    const signedIn = await operatorPage(browser, request)
+    admin = signedIn.admin
+    const ops = signedIn.ops
+    await ops.goto(`${adminBase}/blog/new`)
+    const body = ops.locator("[data-e2e=admin-blog-body]")
+    await body.fill("Before.\n\nAfter.")
+    await body.press("ControlOrMeta+Home")
+
+    await ops.locator("[data-e2e=admin-blog-insert-image]").click()
+    const dialog = ops.locator("[data-e2e=admin-blog-image]")
+    await expect(dialog).toBeVisible()
+    await dialog.locator("input[type=file]").setInputFiles({
+      name: "chart.png",
+      mimeType: "image/png",
+      // A 1x1 PNG a browser draws.
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4o6EBAAMQAS0ujiXaAAAAAElFTkSuQmCC",
+        "base64",
+      ),
+    })
+    await ops.locator("[data-e2e=admin-blog-image-alt]").fill("A chart")
+    await ops.locator("[data-e2e=admin-blog-image-submit]").click()
+
+    // The image lands at the cursor in a paragraph of its own; focus is back just after it.
+    await expect(dialog).toBeHidden()
+    const value = await body.inputValue()
+    const markdown = value.match(/^!\[A chart\]\(\/blog\/images\/([0-9a-f-]{36})\/widest\.webp\)/)
+    expect(markdown, value).not.toBeNull()
+    expect(value).toBe(`${markdown![0]}\n\nBefore.\n\nAfter.`)
+    await expect(body).toBeFocused()
+    expect(await body.evaluate((area: HTMLTextAreaElement) => area.selectionStart))
+      .toBe(markdown![0].length)
+
+    // The preview points the image at the admin's own copy of it.
+    await ops.getByRole("tab", { name: "Preview" }).click()
+    await expect(ops.locator("[data-e2e=admin-blog-preview] img")).toHaveAttribute(
+      "src",
+      `/api/admin/blog/images/${markdown![1]}`,
+    )
   } finally {
     await admin?.close()
   }

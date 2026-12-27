@@ -44,7 +44,7 @@ import { SITE_LANGUAGES } from "../languages.ts"
 import { plainText, useSite } from "../use-site.tsx"
 import { define } from "../utils.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 export { AI_PROMPT, QUICK_START } from "../components/two-paths.tsx"
 

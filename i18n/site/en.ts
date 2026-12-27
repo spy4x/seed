@@ -68,7 +68,7 @@ export default {
   "SubscribeForm.sending": "Sending…",
   "SubscribeForm.submit": "Subscribe",
   "SubscribeForm.botCheckHandoff":
-    "One more step: once the bot check below passes, press Subscribe again.",
+    "One more step: once the bot check below passes, this page sends your sign-up by itself. If nothing happens, press Subscribe.",
   "SubscribeForm.botCheckRefused": "Confirm you are a person, then try again.",
   "SubscribeForm.botCheckNoScript":
     "The bot check needs JavaScript. Turn it on in your browser to subscribe.",
@@ -108,6 +108,8 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "Every email has a link that unsubscribes you in one click.",
   "NewsletterPage.promisePrivate": "Your email is used for this newsletter and nothing else.",
   "NewsletterOff.title": "The {site} newsletter",
+  "NewsletterOff.signupUnavailable":
+    "Signup is temporarily unavailable. Please try again in a minute.",
   "NewsletterOff.noticeTitle": "The newsletter is off",
   "NewsletterOff.notice":
     "This site isn't taking subscriptions right now and isn't sending the newsletter. Confirm and unsubscribe links will work again once it's back on.",
@@ -151,7 +153,8 @@ export default {
   "HomeStatus.billing": "Per-member billing with trials, through Stripe",
   "HomeStatus.account":
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
-  "HomeStatus.tokens": "Personal API tokens",
+  "HomeStatus.tokens":
+    "Personal API tokens, and a way to connect AI assistants such as Claude or Gemini",
   "HomeStatus.realtime": "Realtime, the offline app and web push",
   "HomeStatus.digest":
     "A weekly e-mail digest of what changed in your groups, off until a person turns it on",
@@ -225,7 +228,7 @@ export default {
   "HomeFeatures.websiteTitle": "Public website",
   "HomeFeatures.websiteLink": "What the website includes",
   "HomeFeatures.websiteText":
-    "This site is the example: a home page, pricing, legal pages and a newsletter, in nine languages.",
+    "This site is the example: a home page, pricing, legal pages, a blog with comments you approve first, and a newsletter, in nine languages.",
   "HomeFeatures.all": "All features, with screenshots and status",
   "HomeServer.text":
     "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Nothing bills you per request, so a traffic spike costs you nothing extra.",
@@ -270,6 +273,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "It is the starting price of a typical MVP: sign-up, payments, an API, an admin panel and deployment. Your quote depends on your features and is fixed before work starts.",
   "PricingFaq.mvpLink": "How an MVP build works",
+  "PricingFaq.referralQuestion": "Do I get anything for inviting a friend?",
+  "PricingFaq.referralAnswer":
+    "Yes, on a paid plan in the app: share your referral link, and both groups get a free month once your friend's group pays. Seed itself stays free.",
   "PricingHero.eyebrow": "Pricing",
   "PricingHero.title": "Seed is free. Here is what it costs to run.",
   "PricingHero.lead":
@@ -461,6 +467,8 @@ export default {
     "Passwords hashed with PBKDF2-SHA-256 through Web Crypto, 600,000 rounds by default",
   "FeatureSignIn.fact2": "Signed session cookies, and an audit trail of every sign-in event",
   "FeatureSignIn.fact3": "Personal API tokens, stored only as keyed hashes",
+  "FeatureSignIn.mcp":
+    "An MCP endpoint, <code>/api/v1/mcp</code>: a person approves Claude or Gemini for one group and can revoke it at any time. <guide>Set it up</guide>",
   "FeatureSignIn.fact4":
     "Passkeys: only the public key is stored, and each sign-in challenge works once",
   "FeatureSignIn.fact5":
@@ -500,6 +508,8 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.referral":
+    "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
@@ -656,7 +666,7 @@ export default {
   },
   "FeatureAdmin.fact3": "Risky actions ask first, and every action is written to the audit log",
   "FeatureAdmin.fact4":
-    "In-app feedback: people press F in the app, and their messages wait in the admin app",
+    "In-app feedback: people press F in the app, and you answer by email from the admin app",
   "FeatureAdmin.notYet1": "Signing in as a person to see what they see",
   "FeatureAdmin.code": "Read the admin app",
   "FeatureDeploy.nav": "Deploy and monitoring",
@@ -683,14 +693,14 @@ export default {
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
-    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
+    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments that an operator approves before they show under a post, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, images uploaded from the editor, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
   "FeatureWebsite.fact5":
     "Contact links set in the admin panel, shown in the footer and the structured data",
   "FeatureWebsite.fact6":
     "An optional catalog for a shop, edited in the admin panel: items with photos, colours, sizes, a size chart and sold-out sizes, in every language you sell in, with a short tracking link per item and place you share it",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, canonical links and Open Graph images",
   "FeatureWebsite.fact8":
-    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item",
+    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item, and the app's steps from sign-up to upgrade",
   "FeatureWebsite.code": "Read the website's code",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Tested where it matters",
@@ -802,12 +812,12 @@ export default {
   "AdminTour.newsletterText": "Who subscribed and what was sent. Export the list as CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Posts for the site in each language, from draft to published, posted to your channels automatically.",
+    "Posts for the site in each language, from draft to published, posted to your channels automatically. Readers' comments wait for your approval.",
   "AdminTour.contactLinks": "Contact links",
   "AdminTour.contactLinksText": "Where people reach you, in the site's footer, with no deploy.",
   "AdminTour.feedback": "Feedback",
   "AdminTour.feedbackText":
-    "What people send from the app, with its page and rating, to mark done.",
+    "What people send from the app, with its page and rating, to answer by email and mark done.",
   "AdminTour.catalog": "Catalog",
   "AdminTour.catalogText": "An optional shop: items, prices, sizes, photos and share links.",
   "AdminTour.audit": "Audit log",
@@ -820,7 +830,8 @@ export default {
   "AdminTour.system": "System",
   "AdminTour.systemText": "The health of the database, the cache, the job queue and the backup.",
   "AdminTour.tokens": "API tokens",
-  "AdminTour.tokensText": "Every API token, whose it is and when it was last used.",
+  "AdminTour.tokensText":
+    "Every API token and approved app, whose it is and when it was last used.",
   "AdminTour.operator": "Operator",
   "AdminTour.operatorText":
     "Day-to-day support: find people, end sessions, send password-reset emails, manage groups.",
@@ -1068,6 +1079,7 @@ export default {
   "Blog.morePosts": "More posts",
   "Blog.comments": "Comments",
   "Blog.commentByNobody": "A reader",
+  "Blog.writeComment": "Write a comment",
   "Blog.breadcrumb": "Breadcrumb",
   "PostFigure.noScript": "Shown with the post's numbers. Turn on JavaScript to try your own.",
   "PostFigure.rssLink": "Try it on the website: {link}",

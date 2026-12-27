@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { pageHeading } from "@spy4x/preact-system/route-announcer"
-import { ONBOARDING_FAILURE, OnboardingCard } from "@ui/onboarding-card.tsx"
+import { ONBOARDING_FAILURE, OnboardingCard } from "@ui/overview/onboarding-card.tsx"
 import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
 import { isGuestSession } from "../state/guest.ts"
@@ -34,7 +34,8 @@ export function OnboardingView(
   useEffect(() => {
     // Without an answer there is no card; the next visit to the page asks again.
     void store.open().catch(() => {})
-    // A tour left by following one of its links is closed, and still offered on the next visit.
+    // A tour left open when the page closes is closed, and still offered on the next visit. Go to
+    // is not that: it ends the tour.
     return store.close
   }, [])
   const status = store.status.value

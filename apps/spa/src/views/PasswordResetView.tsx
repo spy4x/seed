@@ -8,9 +8,9 @@ import {
   PASSWORD_RESET_FAILURES,
   RememberedIt,
   ResetPasswordScreen,
-} from "@ui/password-reset-screen.tsx"
-import { homePath, readNext } from "@ui/progressive.tsx"
-import { CodeStep, DeadCode, SIGN_IN_CODE_MESSAGES } from "@ui/sign-in-code-screen.tsx"
+} from "@ui/auth/password-reset-screen.tsx"
+import { homePath, readNext } from "@ui/shell/progressive.tsx"
+import { CodeStep, DeadCode, SIGN_IN_CODE_MESSAGES } from "@ui/auth/sign-in-code-screen.tsx"
 import {
   bootstrapSession,
   cancelReset,
@@ -23,7 +23,7 @@ import {
 import { takeHandedOffAddress } from "../state/address-handoff.ts"
 import { codeFailure, readyAtOf } from "./SignInCodeView.tsx"
 import { notesOn } from "../modules.ts"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 
 /** Where the reset stands: the address, its code, a dead code, the new password, or done. */
 type ResetStep = "address" | "code" | "dead" | "choose" | "done"

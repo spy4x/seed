@@ -31,7 +31,7 @@ You need:
 | `reason`    | no     | The feature's finer name for the refusal, such as `GROUP_NOT_FOUND`           |
 | `fields`    | no     | Each failed field's code and rule, by path                                    |
 | `details`   | no     | JSON a client acts on, such as the plan a refusal names                       |
-| `requestId` | no     | The request log's id, to find this request in the logs                        |
+| `requestId` | no     | The request log's id: [find a failing request](find-a-failing-request.md)     |
 
 An OAuth refusal on `/token` and `/revoke` (`apps/api/routes/mcp-oauth.ts`) has OAuth's shape
 instead, `{ "error", "error_description" }`, because an OAuth client reads no other. A 429 or a 500
@@ -40,9 +40,9 @@ there keeps the body above.
 Nothing else rides in the body. `apiErrorBodySchema` in `libs/domain/errors` is closed, and the
 API tests read every error through it (`apps/api/_testing/api-error.ts`).
 
-The apps word an error in the person's language with `errorText` (`libs/ui/message.ts`). It uses
-the first failed field, else the reason, else the code. In English, a refusal with no field and no
-known reason shows `message`, which often says more.
+The apps word an error in the person's language with `errorText` (`libs/ui/shell/message.ts`). It
+uses the first failed field, else the reason, else the code. In English, a refusal with no field and
+no known reason shows `message`, which often says more.
 
 ## Codes
 

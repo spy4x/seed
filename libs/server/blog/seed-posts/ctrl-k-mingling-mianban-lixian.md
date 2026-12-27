@@ -143,7 +143,7 @@ New note 和 New tag 不在这份名单里。它们离线也能用：写入在�
 
 ## 为什么把所有命令放进一份纯列表？
 
-整个注册表就是 [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts)。它是一个纯函数：输入应用状态（你是谁、在哪个群组、是否在线），输出一份选项列表。没有 store，没有 `fetch`，没有路由。一条命令就是一个条目：
+整个注册表就是 [`libs/ui/shell/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.ts)。它是一个纯函数：输入应用状态（你是谁、在哪个群组、是否在线），输出一份选项列表。没有 store，没有 `fetch`，没有路由。一条命令就是一个条目：
 
 ```ts
 {
@@ -168,7 +168,7 @@ function kbdOf(shortcuts: readonly ShortcutRow[], key: string): string | undefin
 
 每个选项都带一个 choice，一个小对象，比如 `{ kind: "quick-create", entity, title }`。应用用它的按钮调用的同一个函数来执行它。面板永远不会长出第二套“创建笔记”的实现，然后和真正的那套渐行渐远。
 
-因为是纯函数，测试起来很便宜：不需要浏览器，输入状态，输出行就行。测试读起来就像功能列表，比如 “put Go to Notes first for notse and заметки” 和 “keep each command the server must run listed offline, dimmed with why, and dim none online”。它们在 [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts) 里。
+因为是纯函数，测试起来很便宜：不需要浏览器，输入状态，输出行就行。测试读起来就像功能列表，比如 “put Go to Notes first for notse and заметки” 和 “keep each command the server must run listed offline, dimmed with why, and dim none online”。它们在 [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.test.ts) 里。
 
 管理后台也有同样的命令面板。它的命令是第二份列表，268 行，其余部分全部共享。
 
@@ -191,7 +191,7 @@ export interface PaletteRecord {
 }
 ```
 
-一个来源就是一个标题加一个函数，函数返回设备当前持有的记录（[`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/search-palette.tsx)）。它们在设备上由和命令相同的匹配器来匹配，所以发票也免费获得了对拼写错误和键盘布局的容忍，在线离线都一样。有一个坑：这个函数在每次按键时都会被调用，所以它必须从内存里作答，而且在没有变化时应该返回同样的对象。匹配器对每个对象只预处理一次，之后复用这份结果。
+一个来源就是一个标题加一个函数，函数返回设备当前持有的记录（[`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/search-palette.tsx)）。它们在设备上由和命令相同的匹配器来匹配，所以发票也免费获得了对拼写错误和键盘布局的容忍，在线离线都一样。有一个坑：这个函数在每次按键时都会被调用，所以它必须从内存里作答，而且在没有变化时应该返回同样的对象。匹配器对每个对象只预处理一次，之后复用这份结果。
 
 ## 试着把它弄坏
 

@@ -4,6 +4,12 @@ import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import { signal } from "@preact/signals"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import ui from "@spy4x/preact-ui/i18n/en"
+import uiDe from "@spy4x/preact-ui/i18n/de"
+import app from "@i18n/app/en.ts"
+import appDe from "@i18n/app/de.ts"
 import type { notesStore, UndoOffer } from "../state/notes.ts"
 import { toasts } from "../state/toasts.ts"
 import { useUndoToast } from "./use-undo-toast.ts"
@@ -98,6 +104,29 @@ describe("useUndoToast", () => {
     expect(toast.action?.dataE2E).toBe("note-undo")
     toast.action?.onAction()
     expect(undone).toEqual(["n1"])
+  })
+
+  it("names the key in the page's language", async () => {
+    const { store, undo } = fakeStore()
+    const german = createTranslator({
+      language: `de`,
+      catalogs: [{ source: ui, translation: uiDe }, { source: app, translation: appDe }],
+    })
+    root = window.document.createElement("div") as unknown as HTMLElement
+    await act(() =>
+      render(
+        <I18nContext.Provider value={german}>
+          <Host store={store} />
+        </I18nContext.Provider>,
+        root!,
+      )
+    )
+
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+
+    expect(toasts.list.value[0].body).toContain("Strg+Z")
   })
 
   it("takes the note back with Ctrl Z while the offer lasts, and not in a text field or after", async () => {

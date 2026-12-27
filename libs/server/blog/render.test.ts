@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { adminBlogImageAddresses } from "@domain/blog"
 import { blogBodyLength, renderBlogBody, renderBlogPreview } from "./render.ts"
 
 /** The HTML chunks of a body, joined. */
@@ -30,6 +31,14 @@ describe(`renderBlogBody`, () => {
     expect(htmlOf(segments)).toContain(`<h2 id="why-it-matters">`)
     expect(htmlOf(segments)).toContain(`<strong>bold</strong>`)
     expect(headings).toEqual([{ depth: 2, id: `why-it-matters`, text: `Why it matters` }])
+  })
+
+  it(`joins a Chinese or Japanese paragraph's source lines and keeps English words apart`, () => {
+    const html = (body: string) => htmlOf(renderBlogBody(body).segments)
+
+    expect(html(`这是一段中\n文内容。`)).toBe(`<p>这是一段中文内容。</p>\n`)
+    expect(html(`日本語の\n文章です。`)).toBe(`<p>日本語の文章です。</p>\n`)
+    expect(html(`This is one\nparagraph.`)).toBe(`<p>This is one\nparagraph.</p>\n`)
   })
 
   it(`splits the body around a component tag and keeps its props and line`, () => {
@@ -122,6 +131,20 @@ describe(`renderBlogPreview`, () => {
 
     expect(problems).toHaveLength(1)
     expect(htmlOf(segments)).toMatch(/<a href="\/shots\/a\.webp"[^>]*><img [^>]*><\/a>/)
+  })
+
+  it(`leaves an uploaded picture no link to the website, and keeps the link an author wrote`, () => {
+    const id = `019a2f6c-0c00-7000-8000-00000000b001`
+    const picture = `![A > B](/blog/images/${id}/widest.webp)`
+    const { segments } = renderBlogPreview(`${picture}\n\n[${picture}](https://example.com/)`)
+
+    const html = adminBlogImageAddresses(htmlOf(segments))
+    const image = `<img src="/api/admin/blog/images/${id}" alt="A &gt; B" [^>]*>`
+    expect(html).toMatch(
+      new RegExp(
+        `^<p>${image}</p>\\s*<p><a href="https://example.com/"[^>]*>${image}</a></p>\\s*$`,
+      ),
+    )
   })
 
   it(`puts a marker where each unusable tag sits and keeps every other tag's true line`, () => {

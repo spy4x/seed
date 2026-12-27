@@ -1,5 +1,5 @@
 import { useRef, useState } from "preact/hooks"
-import type { PreferencesFailure, PreferencesProps } from "@ui/preferences.tsx"
+import type { PreferencesFailure, PreferencesProps } from "@ui/profile/preferences.tsx"
 import { preferencesState } from "../state/preferences.ts"
 import { themeStore } from "../state/theme.ts"
 import { languageChoice } from "./language-choice.ts"

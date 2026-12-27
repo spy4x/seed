@@ -9,6 +9,7 @@ import {
   effectivePlanId,
   FREE_PLAN_ID,
   isGroupPlan,
+  isUserPlan,
   PLANS,
   PlanSubject,
   PRO_PLAN_ID,
@@ -51,6 +52,13 @@ describe("who pays for a plan", () => {
   it("counts a plan with no subject as a group plan, and neither a user plan nor a missing one", () => {
     expect([isGroupPlan(TEST_PRO_PLAN), isGroupPlan(TEST_USER_PLAN), isGroupPlan(null)])
       .toEqual([true, false, false])
+  })
+
+  it("sells a person only a user plan, never a group's, one with no subject or a missing one", () => {
+    const group = { ...TEST_PRO_PLAN, subject: PlanSubject.Group }
+
+    expect([TEST_USER_PLAN, group, TEST_PRO_PLAN, null].map(isUserPlan))
+      .toEqual([true, false, false, false])
   })
 
   it("gives a group whose subscription names a user plan the free plan", () => {

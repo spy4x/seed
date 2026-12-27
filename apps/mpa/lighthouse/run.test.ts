@@ -21,7 +21,11 @@ it(`measures the quick page set on a pull request, so it never falls back to the
   const quick = script.match(/if \[ "\$PAGES" = quick \]; then\n([\s\S]*?)\nfi\n/)?.[1] ?? ``
   expect(quick).toMatch(/"\$HERE\/quick\.ts" \\\n\s+"\$CONFIG" "\$SCRATCH\/lighthouserc\.json"/)
   expect(quick).toContain(`CONFIG="$SCRATCH/lighthouserc.json"`)
-  expect(script).toContain(`autorun --config="$CONFIG"`)
+  // measure.ts gets that config, and the pinned command it appends `--config` to.
+  expect(script).toContain(
+    `"$HERE/measure.ts" "$CONFIG" "$SCRATCH/lhci" "$ROOT/.lighthouseci" -- \\\n` +
+      `  deno run -A --no-config --no-lock --node-modules-dir=auto npm:@lhci/cli@0.15.1 autorun\n`,
+  )
   const ci = await read(`../../../.woodpecker/ci-browser.yml`)
   expect(ci).toContain(`pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;;`)
 })

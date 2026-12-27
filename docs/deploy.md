@@ -168,6 +168,13 @@ Signing up uses the invitation up, as accepting it does: the new person joins it
 one-use invitation admits one account only. An invitation that is used up, revoked or expired, or
 whose group is full, makes no account and answers `SIGN_UP_CLOSED`.
 
+An open server normally ignores the invitation at sign-up: the new person accepts it on its page
+afterwards. While billing is on and [the free plan allows nothing](billing-plans.md), signing up
+from an invitation link accepts it, with no second press, and the person lands in its group with no
+"Personal" group of their own. An invitation that is refused there never stops the sign-up: the
+person gets their own group instead. With `SIGN_UP=invite` under such a plan, the new person gets
+no "Personal" group either.
+
 Compose passes the same value to the SPA as `SPA_SIGN_UP`, so you set it once. With `invite` the
 sign-in page drops "Create an account" and says sign-up is by invitation, and the sign-up page
 shows that line and the way to sign in instead of a form. A signed-out person who opens an
@@ -203,7 +210,9 @@ card shows "Sign-up" as "Open to anyone" or "By invitation only".
 
 Every deploy applies pending migrations before the API and the worker start, and a failed migration
 fails the deploy. `deno task compose logs migrate` on the server shows what it did. The deploy also
-creates the web push keys when they are missing.
+creates the web push keys when they are missing. Deploys of one app from one machine and user run
+one at a time: a second waits up to 30 minutes, then runs. A killed deploy's lock frees itself. A
+deploy from another machine is not covered.
 
 The proxy asks Let's Encrypt for each host's certificate as soon as it starts. When a host still
 shows a self-signed certificate after a few minutes, see [HTTPS certificates](certificates.md).

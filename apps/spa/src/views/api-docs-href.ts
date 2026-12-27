@@ -1,4 +1,4 @@
-import { API_DOCS_PATH, apiDocsOn } from "@ui/progressive.tsx"
+import { API_DOCS_PATH, apiDocsOn } from "@ui/shell/progressive.tsx"
 
 /**
  * The API reference on the website at `site`, or `null` when the product has no website or the

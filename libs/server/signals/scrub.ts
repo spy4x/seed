@@ -70,7 +70,9 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   ],
   [
     new RegExp(
-      `\\b([\\w.-]*(?:${SECRET_NAMES})[\\w.-]*)("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
+      // Finds the name by looking ahead, once per run of name characters: cheap on a long line.
+      `(?<![\\w.-])(?=[\\w.-]*(?:${SECRET_NAMES}))([\\w.-]+)` +
+        `("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
       `gi`,
     ),
     (match, name, separator, value) =>
@@ -89,6 +91,11 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
       `gi`,
     ),
     () => mark(RedactedKind.Ip),
+  ],
+  // Last, so these only ever remove more: `secret=` in front has already removed its whole value.
+  [
+    /\b(?:rk_(?:live|test)_[\w-]{8,}|whsec_[\w+/=-]{8,})/g,
+    () => mark(RedactedKind.Secret),
   ],
 ]
 

@@ -6,17 +6,21 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { AppFrame, type ConnectionStatus, PublicFrame as PublicFrameScreen } from "@ui/frame.tsx"
-import { EmailBanner, showsEmailBanner } from "@ui/email-screen.tsx"
+import { NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/shell/progressive.tsx"
+import {
+  AppFrame,
+  type ConnectionStatus,
+  PublicFrame as PublicFrameScreen,
+} from "@ui/shell/frame.tsx"
+import { EmailBanner, showsEmailBanner } from "@ui/profile/email-screen.tsx"
 import {
   paletteContext,
   type SearchChoice,
   SearchPalette,
   type SearchPaletteProps,
-} from "@ui/search-palette.tsx"
-import { paletteCommands } from "@ui/palette-commands.ts"
-import { NewNoteDialog } from "@ui/new-note-dialog.tsx"
+} from "@ui/shell/search-palette.tsx"
+import { paletteCommands } from "@ui/shell/palette-commands.ts"
+import { NewNoteDialog } from "@ui/notes/new-note-dialog.tsx"
 import { emailStore } from "../state/email.ts"
 import { signOut } from "../state/auth.ts"
 import { groupsStore } from "../state/groups.ts"
@@ -36,7 +40,7 @@ import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { type ActionPages, pageCommands, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 import { spaRoutePaths } from "./spa-paths.ts"
-import { usePlanRefusals } from "./plan-refusals.ts"
+import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
 import { paletteRecent } from "@platform/palette-recent.ts"
@@ -55,7 +59,7 @@ import { shellUser } from "./shell-user.ts"
 import { UnsentSignOut } from "./UnsentSignOut.tsx"
 import { reviewChanges } from "./review-changes.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"
-import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/guest-screens.tsx"
+import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/auth/guest-screens.tsx"
 import {
   hideGuestBanner,
   isGuestBannerHidden,
@@ -64,14 +68,14 @@ import {
 } from "../state/guest.ts"
 import { benchmarkOpen, benchmarkPageActions, demoMode } from "../state/demo.ts"
 import { guestRefusal } from "../state/guest-refusal.ts"
-import { GuestRefusalDialog } from "@ui/guest-profile.tsx"
+import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
 import { overviewPageActions } from "./OverviewView.tsx"
 import { themeStore } from "../state/theme.ts"
 import { install } from "../install.ts"
 import { noteEditorPageActions } from "./NoteEditorView.tsx"
 import { tagEditorPageActions } from "./TagEditorView.tsx"
 import { groupEditorPageActions } from "./GroupEditorView.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 
 /**
  * The open note, tag or group page's palette actions. With the notes off (`notes`), no note page
@@ -126,8 +130,10 @@ const searchNotes = createNoteSearch({
 })
 
 /**
- * The person's own sign-out: at once when nothing waits in the offline queue, as before; otherwise
- * it first asks, in `dialog`, whether to send the queued writes before signing out.
+ * The person's own sign-out: at once when there is nothing to ask. The page's `UnsavedGuard` asks
+ * first, about text or files not saved yet; then `dialog` asks a guest about losing the account,
+ * and anyone about the writes in the offline queue. The guard comes first because both dialogs
+ * offer a way to another page, which would drop the text without asking.
  */
 function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentChildren } {
   const signOutNow = useSignOutNow()
@@ -155,10 +161,11 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
       mounted: () => mounted.current,
     }), [])
   return {
-    onSignOut: () => {
-      if (guest) askingGuest.value = true
-      else void signOutChecked()
-    },
+    onSignOut: () =>
+      leaveGuard.navigate(() => {
+        if (guest) askingGuest.value = true
+        else void signOutChecked()
+      }),
     dialog: askingGuest.value
       ? (
         <GuestSignOutDialog
@@ -196,9 +203,15 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
  * The New note dialog over every signed-in page, wired to the notes store: the note goes to the
  * group chosen in it, else the selected one when the person may write there, else their only group
  * they may write to. Adding leaves the person on the page; Ctrl Enter, or "Open note", opens the
- * note, switching to its group first when it is another one.
+ * note, switching to its group first when it is another one, and over a page with unsaved text
+ * asks before any of that. `planSources` is where the group's plan is read, which tests replace.
  */
-function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
+export function NewNoteLayer(
+  { navigate, planSources }: {
+    navigate: (href: string) => void
+    planSources?: PlanRefusalSources
+  },
+) {
   const store = newNoteStore
   const writable = groupsStore.groups.value.filter((group) => canWrite(group.role))
   const selected = selectionStore.groupId.value
@@ -209,11 +222,19 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
       ? writable[0].id
       : null)
   const target = writable.find((group) => group.id === targetId) ?? null
-  const openNote = async (noteId: string, groupId: string) => {
-    store.close()
-    if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
-    navigate(NOTE_PATHS.note(noteId))
-  }
+  // Read again after each add, which may have taken the last place.
+  const full = useNoteCapRefusal(
+    store.open.value ? target?.id ?? null : null,
+    store.added.value?.noteId,
+    planSources,
+  )
+  // Asks before the dialog closes, so "Stay" leaves it and the page as they were.
+  const openNote = (noteId: string, groupId: string) =>
+    leaveGuard.navigate(async () => {
+      store.close()
+      if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
+      navigate(NOTE_PATHS.note(noteId))
+    })
   return (
     <NewNoteDialog
       open={store.open.value}
@@ -225,14 +246,15 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
       onTitleChange={(title) => store.title.value = title}
       pending={store.pending.value}
       errors={store.errors.value}
+      full={full}
       added={store.added.value}
       onAdd={async (openAfter) => {
         const note = await store.add(target && { id: target.id, name: target.name })
-        if (note && openAfter) await openNote(note.id, note.groupId)
+        if (note && openAfter) openNote(note.id, note.groupId)
       }}
       onOpenNote={(noteId) => {
         const added = store.added.value
-        if (added) void openNote(noteId, added.groupId)
+        if (added) openNote(noteId, added.groupId)
       }}
       navigate={navigate}
     />
@@ -292,13 +314,15 @@ export function AppShell(
     newNote,
   })
   useShortcuts(rows, singleKeys.on.value)
-  // Asks before `select`, which empties the note editor's draft.
-  const switchGroup = (groupId: string) =>
+  const switchGroup = (groupId: string) => {
+    // A new tag stays on the page and will be created in the selected group.
+    if (matchRoute(parser, TAG_PATHS.new, location)[0]) return void selectionStore.select(groupId)
     leaveGuard.navigate(() => {
       void selectionStore.select(groupId)
       // An open note belongs to the group just left.
       if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
     })
+  }
   const open = (choice: SearchChoice) =>
     runChoice(choice, {
       navigate,

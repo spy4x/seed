@@ -188,6 +188,25 @@ for (const [loop, path, name] of LOOPS) {
   })
 }
 
+// A clip shows the whole app edge to edge, so a button over any corner hides part of it.
+for (const [width, clipWidth] of [[375, 343], [632, 600]] as const) {
+  test(`no loop's pause button covers its clip at ${clipWidth} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [loop, path, name] of LOOPS) {
+      await page.goto(path)
+      const figure = page.locator(`[data-e2e=loop-${loop}]`)
+      const button = figure.getByRole(`button`, { name: new RegExp(`: ${name}$`) })
+      await expect(button, loop).toBeVisible()
+      const clip = (await figure.locator(`video`).boundingBox())!
+      const box = (await button.boundingBox())!
+      expect(Math.abs(clip.width - clipWidth), `${loop}: clip is ${clip.width} px`).toBeLessThan(10)
+      expect(box.y, `${loop}: button's top against the clip's bottom`)
+        .toBeGreaterThanOrEqual(clip.y + clip.height)
+      expect([box.width, box.height], loop).toEqual([44, 44])
+    }
+  })
+}
+
 test(`the video route answers a byte range of every loop and of the hero's demo`, async ({ request }) => {
   const files = [
     ...LOOPS.flatMap(([loop]) => [`webm`, `mp4`].map((ext) => `${loop}-loop-dark.${ext}`)),

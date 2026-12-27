@@ -218,6 +218,65 @@ test.describe("first steps", () => {
     }
   })
 
+  for (
+    const [step, place, path, heading] of [
+      [2, "Groups", "/groups", "Groups"],
+      [3, "Notifications", "/notifications", "Notifications"],
+      [4, "Account", null, null],
+    ] as const
+  ) {
+    test(`the tour's Go to ${place} opens it and ends the tour`, async ({ page, request }) => {
+      const email = `e2e_onboarding_goto_${place.toLowerCase()}@example.com`
+      await cleanup(request, email)
+      try {
+        await signUpInBrowser(page, email)
+        const tour = page.getByRole("dialog").filter({ hasText: "Step" })
+        await card(page).getByRole("button", { name: "Take the tour" }).click()
+        for (let next = 2; next <= step; next++) {
+          await tour.getByRole("button", { name: "Next" }).click()
+          await expect(tour).toContainText(`Step ${next} of 4`)
+        }
+
+        await tour.getByRole("button", { name: `Go to ${place}` }).click()
+
+        await expect(tour).toBeHidden()
+        if (path) {
+          await expect(page).toHaveURL(new RegExp(`${path}$`))
+          await expect(page.getByRole("heading", { level: 1, name: heading, exact: true }))
+            .toBeFocused()
+        } else {
+          await expect(page.locator("[data-e2e=onboarding-tour-offer]")).toHaveCount(0)
+          // The menu's first item: open, with focus in it.
+          const first = page.locator("[data-e2e=account-menu-header]")
+          await expect(first).toBeVisible()
+          await expect(first).toBeFocused()
+        }
+      } finally {
+        await cleanup(request, email)
+      }
+    })
+  }
+
+  test("on a phone, no tour step offers Go to, since its target is hidden", async ({ page, request }) => {
+    const email = "e2e_onboarding_phone_goto@example.com"
+    await cleanup(request, email)
+    try {
+      await signUpInBrowser(page, email)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await expect(page.locator("[data-e2e=rail-shell-rail]")).toBeHidden()
+      const tour = page.getByRole("dialog").filter({ hasText: "Step" })
+      await card(page).getByRole("button", { name: "Take the tour" }).click()
+
+      for (const place of [1, 2, 3, 4]) {
+        if (place > 1) await tour.getByRole("button", { name: "Next" }).click()
+        await expect(tour).toContainText(`Step ${place} of 4`)
+        await expect(tour.getByRole("button", { name: /^Go to/ })).toHaveCount(0)
+      }
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
   for (const way of ["Escape", "Done"] as const) {
     test(`on a phone, focus is on the card's heading after the tour ends by ${way}`, async ({ page, request }) => {
       const email = `e2e_onboarding_phone_${way.toLowerCase()}@example.com`

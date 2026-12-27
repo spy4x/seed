@@ -39,7 +39,7 @@ const operator = () => buildAuthData({ user: { id: OPERATOR, role: UserRole.OPER
 /** The operator area with this module over a fake service that records every call. */
 function buildApp(
   auth: APIContext["Variables"]["auth"] = operator(),
-  { fail = null as Error | null, publicDemoAdmin = false } = {},
+  { fail = null as Error | null, publicDemoAdmin = false, demo = false } = {},
 ) {
   const calls: unknown[][] = []
   const record = <T>(name: string, answer: T) => (...args: unknown[]) => {
@@ -49,11 +49,12 @@ function buildApp(
   const feedback: AdminFeedbackService = {
     list: record(`list`, page),
     mark: record(`mark`, { changed: true }),
+    reply: record(`reply`, undefined),
   }
   const route = createAdminRoute({
     auth: testSessionGuards(),
     mutationGuards: testMutationGuards,
-    modules: [createAdminFeedbackRoutes({ limit: passThrough, feedback })],
+    modules: [createAdminFeedbackRoutes({ limit: passThrough, feedback, demo })],
     isPublicDemoAdmin: (userId) => Promise.resolve(publicDemoAdmin && userId === OPERATOR),
   })
   return { app: mountRoute(`/admin`, route, auth), calls }
@@ -64,14 +65,28 @@ function request(
   method: string,
   path: string,
   headers: Record<string, string> = sameOriginHeaders,
+  body?: string,
 ) {
-  return app.request(`${API_URL}/admin/feedback${path}`, { method, headers })
+  return app.request(`${API_URL}/admin/feedback${path}`, { method, headers, body })
+}
+
+const REPLY_ID = `019a2f6c-0c00-7000-8000-00000000f0a1`
+
+/** Sends a reply to the item with `body` as its JSON. */
+function sendReply(
+  app: ReturnType<typeof buildApp>[`app`],
+  body: unknown = { id: REPLY_ID, message: `Fixed.` },
+  id = ID,
+) {
+  const headers = { ...sameOriginHeaders, "content-type": `application/json` }
+  return request(app, `POST`, `/${id}/reply`, headers, JSON.stringify(body))
 }
 
 const ROUTES = [
   { method: `GET`, path: `` },
   { method: `POST`, path: `/${ID}/done` },
   { method: `POST`, path: `/${ID}/new` },
+  { method: `POST`, path: `/${ID}/reply` },
 ]
 
 describe(`operator area: feedback routes`, () => {
@@ -142,5 +157,59 @@ describe(`operator area: feedback routes`, () => {
     }
     expect((await request(app, `GET`, ``)).status).toBe(200)
     expect(calls).toEqual([[`list`, `new`, 1, true]])
+  })
+
+  it(`replies as the operator, with the message trimmed and its id in lower case`, async () => {
+    const { app, calls } = buildApp()
+    const body = { id: REPLY_ID.toUpperCase(), message: ` Fixed.\n\nThanks! ` }
+    const response = await sendReply(app, body)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ id: REPLY_ID })
+    expect(calls).toEqual([[`reply`, ID, { id: REPLY_ID, message: `Fixed.\n\nThanks!` }, ACTOR]])
+  })
+
+  it(`answers 400 naming the field to fix, and sends nothing`, async () => {
+    const { app, calls } = buildApp()
+    const refused = async (body: unknown) => {
+      const response = await sendReply(app, body)
+      expect(response.status).toBe(400)
+      return (await apiError(response)).fields
+    }
+    expect(await refused({ id: REPLY_ID, message: ` \n` })).toEqual({
+      message: { code: `required` },
+    })
+    expect(await refused({ id: REPLY_ID, message: `a`.repeat(2001) })).toEqual({
+      message: { code: `maxLength`, values: { rule: 2000 } },
+    })
+    expect(Object.keys(await refused({ id: `reply-1`, message: `Hi` }) ?? {})).toEqual([`id`])
+    expect(calls).toEqual([])
+  })
+
+  it(`says why a reply was refused: item gone, no proven address, id of another item`, async () => {
+    for (
+      const [code, status] of [
+        [`FEEDBACK_NOT_FOUND`, 404],
+        [`FEEDBACK_NO_ADDRESS`, 409],
+        [`FEEDBACK_REPLY_ID_TAKEN`, 409],
+      ] as const
+    ) {
+      const { app } = buildApp(operator(), { fail: new FeedbackError(code, `No.`) })
+      const response = await sendReply(app)
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(code)
+    }
+    const { app, calls } = buildApp()
+    expect((await sendReply(app, undefined, `not-an-id`)).status).toBe(404)
+    expect(calls).toEqual([])
+  })
+
+  it(`refuses a reply to every operator of a demo, the private admin too`, async () => {
+    for (const options of [{ demo: true }, { publicDemoAdmin: true }]) {
+      const { app, calls } = buildApp(operator(), options)
+      const response = await sendReply(app)
+      expect(response.status).toBe(403)
+      expect((await apiError(response)).message).toBe(DEMO_REFUSED)
+      expect(calls).toEqual([])
+    }
   })
 })

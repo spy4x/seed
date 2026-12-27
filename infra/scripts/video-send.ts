@@ -9,10 +9,13 @@
  *
  * A rerun resumes: it asks the server for the upload this token left open and sends only the
  * missing parts, and skips a file the server already holds as the current cut (same size and
- * type). The network and the files run through injected ports, so `video-send.test.ts` drives the
- * whole command against a fake server; `Deno` is touched only at the bottom.
+ * type). `video:cut` reads the change requested in the admin panel through
+ * {@link requestedEditList} here. The network and the files run through injected ports, so
+ * `video-send.test.ts` drives the whole command against a fake server; `Deno` is touched only at
+ * the bottom.
  */
 import { join, resolve } from "@std/path"
+import type { PostVideoRequestedEditList } from "@domain/blog"
 
 /** The variable holding the admin host's address, such as `https://admin.example.com`. */
 export const ADMIN_URL_VARIABLE = `SEED_ADMIN_URL`
@@ -140,9 +143,10 @@ export function sendSettings(env: (name: string) => string | undefined): SendSet
       `${TOKEN_VARIABLE} is not set: export an upload token (tpu_…) made in the admin panel (docs/blog.md, "The upload token").`,
     )
   }
-  if (!token.startsWith(TOKEN_PREFIX)) {
+  // Anything else would make fetch refuse the header, in a message that quotes the token.
+  if (!token.startsWith(TOKEN_PREFIX) || !/^[\x21-\x7e]+$/.test(token)) {
     throw new SendError(
-      `${TOKEN_VARIABLE} is not an upload token: it must start with ${TOKEN_PREFIX}. A personal API token does not work here.`,
+      `${TOKEN_VARIABLE} is not an upload token: it must be one word starting with ${TOKEN_PREFIX}. A personal API token does not work here.`,
     )
   }
   return { adminUrl: adminUrl.replace(/\/+$/, ``), token }
@@ -368,6 +372,30 @@ async function sendFile(
     .video
 }
 
+/**
+ * The change the admin panel asks for to the long video of the post at `slug`, for `video:cut`, or
+ * `null` when there is no such post or nothing is requested. Throws a {@link SendError} on any
+ * other refusal, or the network's error.
+ */
+export async function requestedEditList(
+  slug: string,
+  settings: SendSettings,
+  fetch: typeof globalThis.fetch,
+): Promise<PostVideoRequestedEditList | null> {
+  const api = apiOf(settings, { fetch })
+  try {
+    const { postId } = await api<SendState>(
+      `GET`,
+      `/posts/by-slug/${encodeURIComponent(slug)}/videos`,
+    )
+    return await api<PostVideoRequestedEditList>(`GET`, `/posts/${postId}/videos/video/edit-list`)
+  } catch (error) {
+    const reason = error instanceof SendError ? error.reason : undefined
+    if (reason === `POST_NOT_FOUND` || reason === `VIDEO_NOT_FOUND`) return null
+    throw error
+  }
+}
+
 /** A file sent as the raw body of a call, with its type. */
 class RawBody {
   constructor(readonly bytes: Uint8Array<ArrayBuffer>, readonly contentType: string) {}
@@ -379,7 +407,7 @@ type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>
  * A call to the upload routes with the token, its body JSON or a {@link RawBody}; a refusal throws
  * a {@link SendError}.
  */
-function apiOf({ adminUrl, token }: SendSettings, ports: SendPorts): Api {
+function apiOf({ adminUrl, token }: SendSettings, ports: Pick<SendPorts, `fetch`>): Api {
   return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const raw = body instanceof RawBody
     const response = await ports.fetch(`${adminUrl}/api/admin/blog${path}`, {

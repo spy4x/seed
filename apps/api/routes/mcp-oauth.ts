@@ -32,7 +32,7 @@ import {
   type ApprovalDeadEndKind,
   type ApprovalError,
   type ApprovalScreenProps,
-} from "@ui/approval-screen.tsx"
+} from "@ui/auth/approval-screen.tsx"
 import { AUTHORIZE_PATH } from "@platform/oauth-paths.ts"
 import type { APIContext } from "../_types.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
@@ -278,6 +278,7 @@ export function createMcpOAuth(
         name: app,
         clientId: details.clientId,
         loopback: details.loopbackRedirect,
+        selfName: details.clientName === app ? null : details.clientName,
       })
     } catch (error) {
       if (error instanceof PasswordLockedError) return await lockedFor(error.retryAfterMs)

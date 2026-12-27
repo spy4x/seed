@@ -33,7 +33,6 @@ export default {
     "many": "В заметке может быть не больше {max} файлов. Не прикреплено {count} файлов: {names}.",
     "other": "В заметке может быть не больше {max} файлов. Не прикреплено {count} файла: {names}.",
   },
-  "AttachmentMessages.uploaded": "Файл {name} загружен",
   "AttachmentMessages.notReallyPdf": "{name} — на самом деле не PDF, поэтому файл не прикреплён.",
   "AttachmentMessages.notReallyJpeg": "{name} — на самом деле не JPEG, поэтому файл не прикреплён.",
   "AttachmentMessages.notReallyPng": "{name} — на самом деле не PNG, поэтому файл не прикреплён.",
@@ -42,6 +41,36 @@ export default {
   "AttachmentMessages.remove":
     "Не удалось убрать {name}. Проверьте подключение к интернету и попробуйте ещё раз.",
   "AttachmentMessages.linkExpired": "Ссылка устарела. Попробуйте ещё раз.",
+  "BlogComment.title": "Написать комментарий",
+  "BlogComment.loading": "Загружаем пост…",
+  "BlogComment.loadFailed":
+    "Не удалось загрузить пост. Проверьте подключение и попробуйте ещё раз.",
+  "BlogComment.retry": "Повторить",
+  "BlogComment.gone": "Этого поста больше нет.",
+  "BlogComment.field": "Ваш комментарий",
+  "BlogComment.hint": "Каждый комментарий перед публикацией читает человек.",
+  "BlogComment.send": "Отправить",
+  "BlogComment.sending": "Отправляем…",
+  "BlogComment.back": "Вернуться к посту",
+  "BlogComment.sentTitle": "Ваш комментарий ждёт одобрения",
+  "BlogComment.sentText": "Он появится под постом, когда его одобрят.",
+  "BlogComment.tooMany": {
+    "one":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минуту.",
+    "few":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минуты.",
+    "many":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минут.",
+    "other":
+      "Вы отправили несколько комментариев за короткое время. Попробуйте ещё раз через {count} минуты.",
+  },
+  "BlogComment.offlineTitle": "Нет сети",
+  "BlogComment.offline":
+    "Чтобы отправить комментарий, нужен интернет. Текст останется здесь, пока вы снова не будете в сети.",
+  "BlogComment.discardTitle": "Удалить комментарий?",
+  "BlogComment.discardMessage": "Вы его ещё не отправили.",
+  "BlogComment.discardLeave": "Удалить комментарий",
+  "BlogComment.discardStay": "Продолжить писать",
   "Frame.overview": "Обзор",
   "Frame.notes": "Заметки",
   "Frame.activity": "История",
@@ -741,6 +770,7 @@ export default {
   "InvitationNew.discardLeave": "Не сохранять",
   "InvitationNew.discardStay": "Продолжить редактирование",
   "GroupBillingPanel.planFree": "Бесплатный",
+  "GroupBillingPanel.noPlan": "<plan>Нет тарифа</plan>",
   "GroupBillingPanel.paymentFailed": {
     "one":
       "Платёж не прошёл. Чтобы сохранить тариф {plan}, обновите карту кнопкой «Сменить карту» до {date} (остался {count} день).",
@@ -753,6 +783,8 @@ export default {
   },
   "GroupBillingPanel.paymentFailedFree":
     "Платёж не прошёл, и группа перешла на бесплатный тариф. Чтобы вернуть {plan}, обновите карту кнопкой «Сменить карту».",
+  "GroupBillingPanel.paymentFailedNoPlan":
+    "Платёж не прошёл, и группа осталась без тарифа. Чтобы вернуть {plan}, обновите карту кнопкой «Сменить карту».",
   "GroupBillingPanel.offline": "Сервер недоступен. Попробуйте ещё раз.",
   "GroupBillingPanel.unreadable": "Не удалось загрузить тариф",
   "GroupBillingPanel.unsafePage":
@@ -812,6 +844,10 @@ export default {
   "GroupBillingPanel.ending": "Тариф {plan} закончится {date}, и группа перейдёт на бесплатный.",
   "GroupBillingPanel.endingNoDate":
     "Тариф {plan} закончится вместе с текущим периодом, и группа перейдёт на бесплатный.",
+  "GroupBillingPanel.endingNoPlan":
+    "Тариф {plan} закончится {date}, и группа останется без тарифа.",
+  "GroupBillingPanel.endingNoDateNoPlan":
+    "Тариф {plan} закончится вместе с текущим периодом, и группа останется без тарифа.",
   "GroupBillingPanel.renew": "Продлить {plan}",
   "GroupBillingPanel.gift": "До {date} этот тариф у вас в подарок.",
   "GroupBillingPanel.giftNoEnd": "Этот тариф подарен вам бессрочно.",
@@ -1050,7 +1086,7 @@ export default {
   "OverviewScreen.emptyGroupText":
     "Обзор наполнится, когда участники группы начнут добавлять заметки.",
   "OverviewScreen.newNote": "Новая заметка",
-  "OverviewScreen.choosePlanText": "Чтобы что-то добавить, выберите тариф.",
+  "OverviewScreen.choosePlanText": "Чтобы добавлять заметки, выберите тариф.",
   "OverviewScreen.choosePlan": "Выбрать тариф",
   "OverviewScreen.allHidden": "Все виджеты скрыты",
   "OverviewScreen.allHiddenText": "Выберите, какие показывать.",
@@ -1113,9 +1149,17 @@ export default {
     "На тарифе этой группы можно понизить роль участника или исключить его, но не повысить.",
   "PlanRefusalNotice.openBilling": "Открыть вкладку «Оплата»",
   "PlanRefusalNotice.askOwner": "Попросите владельца группы перейти на платный тариф.",
-  "PlanRefusalNotice.noPlanTitle": "У группы {group} нет платного тарифа",
-  "PlanRefusalNotice.noPlanTitleUnnamed": "У этой группы нет платного тарифа",
-  "PlanRefusalNotice.noPlanText": "Чтобы что-то добавить, выберите тариф.",
+  "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
+  "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
+  "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
+  "PlanRefusalNotice.noMembersTitle":
+    "Тариф группы {group} не позволяет добавлять других участников",
+  "PlanRefusalNotice.noMembersTitleUnnamed":
+    "Тариф этой группы не позволяет добавлять других участников",
+  "PlanRefusalNotice.noMembersText": "Чтобы добавлять участников, выберите тариф.",
+  "PlanRefusalNotice.noFilesTitle": "Файлы не входят в тариф группы {group}",
+  "PlanRefusalNotice.noFilesTitleUnnamed": "Файлы не входят в тариф этой группы",
+  "PlanRefusalNotice.noFilesText": "Чтобы добавлять файлы, выберите тариф.",
   "GuestProfile.accountType": "Тип аккаунта",
   "GuestProfile.guestAccount": "Гостевой аккаунт. Открывается только в этом браузере.",
   "GuestProfile.methods": "Способы входа",
@@ -1144,6 +1188,8 @@ export default {
   "GuestProfile.telegramTitle": "Для Telegram нужен способ входа",
   "GuestProfile.telegramText":
     "Привязанный чат действует от вашего имени не из браузера. Сначала добавьте способ входа.",
+  "GuestProfile.commentTitle": "Для комментариев нужен способ входа",
+  "GuestProfile.commentText": "Сначала добавьте способ входа, а потом напишите комментарий.",
   "GuestProfile.otherTitle": "Для этого нужен способ входа",
   "GuestProfile.otherText": "Сначала добавьте способ входа, а потом попробуйте ещё раз.",
   "GuestProfile.notNow": "Не сейчас",
@@ -1310,6 +1356,10 @@ export default {
   "Feedback.rating": "Оценка (необязательно)",
   "Feedback.noRating": "Без оценки",
   "Feedback.mayQuote": "Можно цитировать меня на сайте",
+  "Feedback.quoteName": "Имя для показа (необязательно)",
+  "Feedback.quoteNameHint":
+    "Показывается рядом с цитатой. Оставьте пустым, чтобы вас процитировали без имени.",
+  "Feedback.showPicture": "Показывать моё фото профиля",
   "Feedback.cancel": "Отмена",
   "Feedback.send": "Отправить",
   "Feedback.sending": "Отправляем…",
@@ -1776,9 +1826,9 @@ export default {
   "ProfileScreen.appearanceText": "Как приложение выглядит на этом устройстве.",
   "ProfileScreen.notifications": "Уведомления",
   "ProfileScreen.notificationsText": "Куда сообщать об изменениях в ваших группах.",
-  "ProfileScreen.apiTokens": "API-токены",
+  "ProfileScreen.apiTokens": "API-токены и приложения",
   "ProfileScreen.apiTokensText":
-    "Дайте скрипту или другому сервису доступ к одной из ваших групп без пароля.",
+    "Дайте скрипту, ИИ-помощнику или другому сервису доступ к одной из ваших групп без пароля.",
   "ProfileScreen.dangerZone": "Удаление аккаунта",
   "ProfileScreen.dangerZoneText": "Удалите аккаунт и всё, что видите только вы.",
   "ProfileScreen.codeTitle": "Введите одноразовый код",
@@ -1900,10 +1950,10 @@ export default {
   "ProfileView.profileSavedBody": "Изменения в профиле сохранены.",
   "ProfileView.passwordChanged": "Пароль изменён",
   "ProfileView.tokensRevoked": {
-    "one": "Отозван {count} API-токен.",
-    "few": "Отозваны {count} API-токена.",
-    "many": "Отозвано {count} API-токенов.",
-    "other": "Отозвано {count} API-токена.",
+    "one": "Отозван {count} API-токен или приложение.",
+    "few": "Отозваны API-токены и приложения: {count}.",
+    "many": "Отозваны API-токены и приложения: {count}.",
+    "other": "Отозваны API-токены и приложения: {count}.",
   },
   "ProfileView.usePassword": "При следующем входе используйте новый пароль.",
   "ProfileView.passwordSet": "Пароль задан",
@@ -1916,7 +1966,11 @@ export default {
   "ProfileView.emailVerified": "Почта подтверждена",
   "ProfileView.emailVerifiedBody": "Ваш адрес подтверждён.",
   "ProfileView.tokenRevoked": "Токен отозван",
-  "ProfileView.tokenRevokedBody": "Этот токен больше не работает.",
+  "ProfileView.tokenRevokedBody": "«{name}» больше не работает.",
+  "ProfileView.appRevoked": "Доступ отозван",
+  "ProfileView.appRevokedBody": "{app} больше не может работать с вашей группой.",
+  "ProfileView.credentialsDeleted": "Учётные данные удалены",
+  "ProfileView.credentialsDeletedBody": "«{name}» больше не сможет подключиться.",
   "ProviderProof.passkey": "ключ доступа",
   "ProviderProof.link": "код из письма",
   "ProviderProof.fresh": "Вы только что вошли через {methods}, поэтому пароль не нужен.",
@@ -2263,7 +2317,7 @@ export default {
   "ApiDocsLink.newTab": ", откроется в новой вкладке",
   "ApiTokenNewScreen.title": "Новый API-токен",
   "ApiTokenNewScreen.copyTitle": "Скопируйте токен",
-  "ApiTokenNewScreen.back": "К API-токенам",
+  "ApiTokenNewScreen.back": "К API-токенам и приложениям",
   "ApiTokenNewScreen.intro": "Токен даёт скрипту доступ к одной группе через API.",
   "ApiTokenNewScreen.docs": "Документация API",
   "ApiTokenNewScreen.loadingGroups": "Загружаем ваши группы…",
@@ -2310,22 +2364,34 @@ export default {
   "ApiTokenNewView.discardMessage": "Токен ещё не создан.",
   "ApiTokenNewView.discard": "Не сохранять",
   "ApiTokenNewView.keepEditing": "Продолжить редактирование",
-  "ApiTokens.failed": "Не удалось загрузить или отозвать API-токены. Попробуйте ещё раз.",
-  "ApiTokens.savedCopyTitle": "Сохранённый список API-токенов",
+  "ApiTokens.failed": "Не удалось загрузить или изменить токены и приложения. Попробуйте ещё раз.",
+  "ApiTokens.savedCopyTitle": "Сохранённый список токенов и приложений",
   "ApiTokens.savedCopyBody":
-    "Сервер недоступен. Показываем список, сохранённый на этом устройстве: {time}. Токенов, созданных или отозванных после этого, в нём нет.",
+    "Сервер недоступен. Показываем список, сохранённый на этом устройстве: {time}. Того, что добавлено или отозвано после этого, в нём нет.",
+  "ApiTokens.connectApp": "Подключить приложение",
   "ApiTokens.new": "Новый токен",
   "ApiTokens.howToUse": "Как пользоваться токеном",
-  "ApiTokens.loading": "Загружаем токены…",
-  "ApiTokens.emptyTitle": "API-токенов нет",
+  "ApiTokens.loading": "Загружаем токены и приложения…",
+  "ApiTokens.emptyTitle": "Доступ пока никому не выдан",
   "ApiTokens.emptyText":
-    "Токен действует от вашего имени в одной группе — только чтение или чтение и запись.",
+    "Создайте токен для скрипта или подключите приложение, например Claude или Gemini. И токен, и приложение работают только в одной группе.",
+  "ApiTokens.revokeFailed": "Не удалось отозвать «{name}». {reason}",
+  "ApiTokens.stillApproved":
+    "Приложение разрешали несколько раз, и у него ещё есть доступ. Отзовите его в списке.",
+  "ApiTokens.alreadyEnded": "У «{name}» уже нет доступа. Отзывать больше нечего.",
   "ApiTokens.revokeNamed": "Отозвать <name>{name}</name>",
-  "ApiTokens.passwordRevokes": "Если сменить или сбросить пароль, все токены будут отозваны.",
+  "ApiTokens.appBadge": "Приложение",
+  "ApiTokens.selfNamed": "Называет себя «<name>{selfName}</name>»",
+  "ApiTokens.passwordRevokes":
+    "Если сменить или сбросить пароль, все токены и приложения будут отозваны.",
   "ApiTokens.revokeTitle": "Отозвать «<name>{name}</name>»?",
   "ApiTokens.revokeMessage":
     "Всё, что использует этот токен, сразу перестанет работать. Отменить это нельзя.",
   "ApiTokens.revoke": "Отозвать",
+  "ApiTokens.revokeAppTitle": "Отозвать доступ у «<name>{name}</name>»?",
+  "ApiTokens.revokeAppMessage":
+    "С этого момента оно больше не сможет работать с вашей группой. То, что оно уже прочитало, останется у компании, которой оно принадлежит. Чтобы снова им пользоваться, подключите его ещё раз.",
+  "ApiTokens.revokeApp": "Отозвать доступ",
   "ApiTokens.cancel": "Отмена",
   "ApiTokens.readWrite": "Чтение и запись",
   "ApiTokens.readOnly": "Только чтение",
@@ -2333,6 +2399,75 @@ export default {
   "ApiTokens.neverExpires": "Бессрочный",
   "ApiTokens.lastUsed": "Последнее использование: <when>{when}</when>",
   "ApiTokens.neverUsed": "Ещё не использовался",
+  "AppCredentials.title": "Учётные данные приложений",
+  "AppCredentials.text": "Все Client ID и Client secret, которые вы создали для приложений.",
+  "AppCredentials.redirect": "Возвращает вас на <host>{redirectHost}</host>",
+  "AppCredentials.created": "Созданы <date>{date}</date>",
+  "AppCredentials.deleteFailed": "Не удалось удалить «{name}». {reason}",
+  "AppCredentials.alreadyDeleted": "Учётные данные «{name}» уже удалены.",
+  "AppCredentials.deleteNamed": "Удалить <name>{name}</name>",
+  "AppCredentials.deleteTitle": "Удалить учётные данные «<name>{name}</name>»?",
+  "AppCredentials.deleteMessage":
+    "Приложение, которое их использует, сразу потеряет доступ. Отменить это нельзя, но можно создать новые.",
+  "AppCredentials.delete": "Удалить учётные данные",
+  "AppCredentials.cancel": "Отмена",
+  "AppCredentials.failed":
+    "Не удалось загрузить или удалить учётные данные приложений. Попробуйте ещё раз.",
+  "AppNewScreen.title": "Подключить приложение",
+  "AppNewScreen.back": "К API-токенам и приложениям",
+  "AppNewScreen.intro":
+    "Дайте ИИ-помощнику, например Claude или Gemini, доступ к одной из ваших групп. Пока вы его не разрешите, он ничего не прочитает.",
+  "AppNewScreen.docs": "Как подключить приложение",
+  "AppNewScreen.noGroupText":
+    "Приложение работает в одной группе, а вы пока ни в одной не состоите.",
+  "AppNewScreen.addressTitle": "1. Скопируйте адрес сервера",
+  "AppNewScreen.addressText":
+    "Вставьте его в приложении там, где оно просит адрес сервера или URL.",
+  "AppNewScreen.address": "Адрес сервера",
+  "AppNewScreen.copyAddress": "Скопировать адрес",
+  "AppNewScreen.addressEnough":
+    "Если приложение больше ничего не просит, здесь всё готово. Оно откроет страницу, где вы его разрешите.",
+  "AppNewScreen.credentialsTitle": "2. Создайте учётные данные, если приложение их просит",
+  "AppNewScreen.credentialsText":
+    "Некоторые приложения, например Gemini, просят ещё Client ID и Client secret.",
+  "AppNewScreen.name": "Название",
+  "AppNewScreen.nameHint": "Приложение, которое вы подключаете, например «Gemini».",
+  "AppNewScreen.nameMissing": "Введите название.",
+  "AppNewScreen.redirect": "Адрес перенаправления",
+  "AppNewScreen.redirectHint":
+    "Приложение показывает его, часто под названием «Redirect URI». Скопируйте его точно.",
+  "AppNewScreen.redirectMissing": "Введите адрес перенаправления, который показывает приложение.",
+  "AppNewScreen.redirectInvalid": "Введите полный адрес, который начинается с https://.",
+  "AppNewScreen.password": "Ваш пароль",
+  "AppNewScreen.passwordHint":
+    "Нужен, чтобы убедиться, что это вы, прежде чем создать учётные данные.",
+  "AppNewScreen.passwordMissing": "Введите пароль, чтобы создать учётные данные.",
+  "AppNewScreen.noPassword": "У этого аккаунта нет пароля. Сначала задайте его в профиле.",
+  "AppNewScreen.cancel": "Отмена",
+  "AppNewScreen.create": "Создать учётные данные",
+  "AppNewScreen.creating": "Создаём…",
+  "AppNewScreen.limit":
+    "Одновременно можно иметь не больше {max} пар учётных данных. Удалите ненужную и попробуйте ещё раз.",
+  "AppNewScreen.createFailed": "Не удалось создать учётные данные. Попробуйте ещё раз.",
+  "AppNewScreen.answerLost":
+    "Сервер не ответил. Возможно, учётные данные уже созданы: проверьте профиль, прежде чем пробовать снова.",
+  "AppNewScreen.offline":
+    "Чтобы создать учётные данные, нужен интернет. Попробуйте, когда снова будете в сети.",
+  "AppNewScreen.copyTitle": "Скопируйте учётные данные",
+  "AppNewScreen.copyNow": "Скопируйте Client secret сейчас. Посмотреть его снова не получится.",
+  "AppNewScreen.clientId": "Client ID",
+  "AppNewScreen.copyId": "Скопировать Client ID",
+  "AppNewScreen.clientSecret": "Client secret",
+  "AppNewScreen.copySecret": "Скопировать Client secret",
+  "AppNewScreen.copied": "Скопировано",
+  "AppNewScreen.copyFailed": "Не удалось скопировать. Выделите текст и скопируйте его вручную.",
+  "AppNewScreen.next":
+    "Вставьте все три значения в приложение и подключите его. Оно откроет страницу, где вы его разрешите.",
+  "AppNewScreen.lostSecret": "Потеряете secret? Удалите эти учётные данные и создайте новые.",
+  "AppNewScreen.done": "Готово",
+  "AppNewView.leaveMessage":
+    "Посмотреть Client secret снова не получится. Без него придётся удалить эти учётные данные и создать новые.",
+  "AppNewView.discardMessage": "Вы ещё не создали эти учётные данные.",
   "AccountDelete.members": "Ею пользуются другие люди. Передайте её или исключите их.",
   "AccountDelete.subscription": "У неё ещё действует платный тариф. Сначала отмените его.",
   "AccountDelete.planEnding": "Тариф отменён, но действует до {day} — дождитесь его окончания.",
@@ -2443,7 +2578,8 @@ export default {
   "ApprovalPage.brokenText":
     "Вернитесь в приложение и подключите его снова. Не используйте скопированную ссылку.",
   "ApprovalPage.createGroup": "Создать группу",
-  "ApprovalPage.openTokens": "Открыть API-токены",
+  "ApprovalPage.openTokens": "Открыть API-токены и приложения",
+  "ApprovalPage.openCredentials": "Открыть учётные данные приложений",
   "ApprovalPage.openProduct": "Открыть {product}",
   "AuthScreen.demoNote":
     "Это публичное демо, оно сбрасывается каждую ночь. В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
