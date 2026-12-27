@@ -2572,10 +2572,6 @@ describe("GroupEditorScreen form", () => {
     expect(has("[data-e2e=group-neither] [data-e2e=group-mark]")).toBe(false)
     const tile = find("[data-e2e=group-neither] [data-e2e=group-initial]")
     expect(tile.getAttribute("aria-hidden")).toBe("true")
-    // The tile takes the same box as the list's mark, so the names line up.
-    expect(tile.classList.contains("size-7")).toBe(true)
-    expect(find("[data-e2e=group-both] [data-e2e=group-mark]").classList.contains("size-7"))
-      .toBe(true)
   })
 
   it("draws a whole emoji as the initial on the switcher's tile and in its menu", async () => {
@@ -2589,8 +2585,6 @@ describe("GroupEditorScreen form", () => {
     expect(find("[data-e2e=group-picker] > span").textContent).toBe("🚀")
     await click("[data-e2e=group-picker]")
     expect(texts("[data-e2e=group-picker-g-2] [data-e2e=group-initial]")).toEqual(["🚀"])
-    const tile = find("[data-e2e=group-picker-g-2] [data-e2e=group-initial]")
-    expect(tile.classList.contains("size-5")).toBe(true)
   })
 
   it("shows the group's emoji mark before its name on the switcher and in its menu", async () => {

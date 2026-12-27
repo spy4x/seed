@@ -40,7 +40,7 @@ export function GroupMark(
   )
 }
 
-/** The first letter of a group's name, upper-cased; a whole code point, so an emoji stays whole. */
+/** Uppercase the first code point of the trimmed name, preserving single-code-point emoji. */
 export function groupInitial(name: string): string {
   return (Array.from(name.trim())[0] ?? ``).toUpperCase()
 }

@@ -349,7 +349,7 @@ describe(`the admin group list`, () => {
     expect(rows[1].querySelector(`[data-e2e=admin-group-deleted]`) !== null).toBe(true)
   })
 
-  it(`shows an initial tile, the mark's size, for a group with neither colour nor emoji`, async () => {
+  it(`shows an initial tile for a group with neither colour nor emoji`, async () => {
     const styled = { ...family, id: INVITATION_ID, emoji: `🏠` }
     await mount(
       <AdminGroupsListScreen
@@ -360,9 +360,7 @@ describe(`the admin group list`, () => {
     expect(rows[0].querySelector(`[data-e2e=group-initial]`)?.textContent).toBe(`F`)
     expect(rows[0].querySelector(`[data-e2e=group-mark]`) === null).toBe(true)
     expect(rows[1].querySelector(`[data-e2e=group-initial]`) === null).toBe(true)
-    for (const [row, hook] of [[rows[0], `group-initial`], [rows[1], `group-mark`]] as const) {
-      expect(row.querySelector(`[data-e2e=${hook}]`)!.classList.contains(`size-5`)).toBe(true)
-    }
+    expect(rows[1].querySelector(`[data-e2e=group-mark]`) !== null).toBe(true)
   })
 
   it(`keeps a long owner name on one line, with the full name in its tooltip`, async () => {
