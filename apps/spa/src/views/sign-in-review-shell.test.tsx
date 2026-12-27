@@ -155,12 +155,7 @@ async function removeAll(): Promise<void> {
     input.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
     await Promise.resolve()
   })
-  await act(async () => {
-    input.form!.dispatchEvent(
-      new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }) as unknown as Event,
-    )
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  await press(`sign-in-review-remove`)
 }
 
 describe(`the sign-in review on the shell`, () => {

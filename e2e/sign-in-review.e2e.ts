@@ -95,7 +95,9 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await expect(field).toHaveValue("not the password")
 
     await field.fill(newPassword)
-    await dialog.locator("[data-e2e=sign-in-review-remove]").click()
+    await field.press("Enter")
+    await expect(dialog.locator("[data-e2e=sign-in-review-keep]")).toBeFocused()
+    await dialog.locator("[data-e2e=sign-in-review-remove]").press("Enter")
     await expect(page.locator("[data-e2e=sign-in-review-removed]")).toBeVisible()
     await expect(dialog).toBeHidden()
     await expect(notice).toHaveCount(0)

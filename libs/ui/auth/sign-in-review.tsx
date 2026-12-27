@@ -148,6 +148,10 @@ function ReviewForm(
   const [password, setPassword] = useState(``)
   const intro = useRef<HTMLParagraphElement>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
+  const keep = useRef<HTMLButtonElement>(null)
+  function choose(answer: SignInReviewAnswer["answer"]) {
+    if (passwordInput.current?.form?.reportValidity()) onAnswer(answer, password)
+  }
   // `autofocus` places focus as the dialog opens; this does once the list has been read.
   useEffect(() => intro.current?.focus(), [])
   useEffect(() => {
@@ -155,7 +159,7 @@ function ReviewForm(
   }, [error])
   const { methods } = review
   return (
-    <ScreenForm pending={pending !== null} onSubmit={() => onAnswer(`remove`, password)}>
+    <ScreenForm pending={pending !== null} onSubmit={() => keep.current?.focus()}>
       <Stack>
         <p
           ref={intro}
@@ -224,20 +228,20 @@ function ReviewForm(
         <ErrorState message={messageText(t, error)} />
         <DialogActions>
           <Button
+            ref={keep}
             type="button"
             variant="outline"
             busy={pending === `keep`}
             busyLabel={t.t(`SignInReview.keepBusy`)}
-            onClick={() => {
-              if (passwordInput.current?.form?.reportValidity()) onAnswer(`keep`, password)
-            }}
+            onClick={() => choose(`keep`)}
             data-e2e="sign-in-review-keep"
           >
             {t.t(`SignInReview.keepAll`)}
           </Button>
           <Button
-            type="submit"
+            type="button"
             variant="danger"
+            onClick={() => choose(`remove`)}
             busy={pending === `remove`}
             busyLabel={t.t(`SignInReview.removeBusy`)}
             data-e2e="sign-in-review-remove"

@@ -253,11 +253,12 @@ describe(`SignInReviewDialog`, () => {
     expect(focused()).toBe(`sign-in-review-intro`)
   })
 
-  it(`answers with the typed password, and asks for it before either answer`, async () => {
+  it(`requires the password and an explicit choice, leaving Enter in the field neutral`, async () => {
     await open()
 
     // The browser's own check stops an answer with no password.
     await click(KEEP)
+    await click(REMOVE)
     expect(asked).toEqual([])
     expect(find<HTMLInputElement>(PASSWORD).required).toBe(true)
 
@@ -266,11 +267,15 @@ describe(`SignInReviewDialog`, () => {
     expect(asked).toEqual([[`keep`, `New-passw0rd`]])
 
     asked = []
-    expect(find(REMOVE).getAttribute(`type`)).toBe(`submit`)
     await dispatch(
       `dialog form`,
       new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }),
     )
+    expect(asked).toEqual([])
+    expect(focused()).toBe(`sign-in-review-keep`)
+    expect(find(KEEP).getAttribute(`type`)).toBe(`button`)
+    expect(find(REMOVE).getAttribute(`type`)).toBe(`button`)
+    await click(REMOVE)
     expect(asked).toEqual([[`remove`, `New-passw0rd`]])
   })
 
