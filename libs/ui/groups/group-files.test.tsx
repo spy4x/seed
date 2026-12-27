@@ -386,6 +386,13 @@ describe("group file wording", () => {
       .toBe("124 notes, 1 tag, and 2 xs")
   })
 
+  it("leaves out a kind the file has none of, unless it has nothing at all", () => {
+    const empty = { kind: "x", count: 0, one: "x", other: "xs" }
+    expect(fileContents(EN, [empty, ...parts], "unit", true)).toBe("124 notes, 1 tag, settings")
+    expect(fileContents(EN, [empty], "unit", true)).toBe("settings")
+    expect(fileContents(EN, [empty], "list")).toBe("0 xs")
+  })
+
   it("says each refusal in words", () => {
     expect(problemText(EN, { kind: "not_export" })).toBe("This isn't a group export file.")
     expect(problemText(EN, { kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES })).toBe(
