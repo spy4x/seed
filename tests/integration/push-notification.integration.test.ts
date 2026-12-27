@@ -194,6 +194,18 @@ Deno.test(`push notification: the worker pushes the sentence in the saved langua
   })
 })
 
+Deno.test(`push notification: Automatic follows the first device's language`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    await sql`INSERT INTO user_preferences (user_id, first_locale) VALUES (${ada}, 'de-DE')`
+    await addDevice(sql, ada)
+    await notify(sql, ada, { push: true })
+    const { push, messages } = await pushVia(sql)
+    await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
+    expect(messages[0].title).toBe(`Du bist jetzt Betrachter in „Team“.`)
+  })
+})
+
 Deno.test(`push notification: a person whose devices are gone by the time the job runs gets no push, and the row goes`, async () => {
   await withSchema(async (sql) => {
     const ada = await insertUser(sql)
