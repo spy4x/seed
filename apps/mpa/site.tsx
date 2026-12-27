@@ -29,7 +29,7 @@ import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
 import { contactFooterLinks } from "./contact-links.ts"
 import SiteSearchIsland, { SITE_SEARCH_KEY_PREFIXES } from "./islands/site-search.tsx"
-import { SEARCH_INDEX_PATH, searchGroups } from "./search-paths.ts"
+import { SEARCH_INDEX_PATH, SEARCH_PAGE_PATH, searchGroups } from "./search-paths.ts"
 import {
   componentCatalogSubset,
   DEFAULT_LANGUAGE,
@@ -404,6 +404,7 @@ export function SiteFrame(
                 language={language}
                 messages={componentCatalogSubset(language, SITE_SEARCH_KEY_PREFIXES)}
                 src={href(SEARCH_INDEX_PATH)}
+                searchPage={`${href(SEARCH_PAGE_PATH)}?q=`}
                 groupOrder={Object.values(searchGroups(t))}
                 links={[
                   { id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try },
