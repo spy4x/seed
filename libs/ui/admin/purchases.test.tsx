@@ -36,6 +36,7 @@ const bought = (count: number): GroupPurchase[] =>
     amount: 1500,
     currency: `eur`,
     purchasedAt: `2026-12-24T10:00:00.000Z`,
+    refundedAt: null,
   }))
 
 describe(`AdminPurchasesSection`, () => {

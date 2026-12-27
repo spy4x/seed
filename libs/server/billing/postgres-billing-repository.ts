@@ -13,9 +13,12 @@ import {
   type BillingRepository,
   findPlan,
   type GroupPurchase,
+  ownedPlanId,
   parseGroupReference,
   type Plan,
   PLANS,
+  type Product,
+  PRODUCTS,
   type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
@@ -28,6 +31,12 @@ import {
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
+import {
+  ownedCovers,
+  purchasedProductsOf,
+  queueOwnedPlanCancel,
+  recordPurchaseRefund,
+} from "./owned-plans.ts"
 import { readPurchasesOf } from "./purchases.ts"
 import { applyPersonalEvent, lockPersonNamed, lockPersonPaying } from "./personal-billing.ts"
 import { queueSeatSync } from "./seat-sync.ts"
@@ -57,11 +66,20 @@ interface GroupOwnerRow extends postgres.Row {
  * webhook is trusted only after its signature passes.
  */
 export class PostgresBillingRepository implements BillingRepository {
-  /** `plans` is the catalog, `PLANS` unless a test passes its own. */
+  /** `plans` and `products` are the catalog, `PLANS` and `PRODUCTS` unless a test passes its own. */
   constructor(
     private readonly sql: postgres.Sql,
     private readonly plans: readonly Plan[] = PLANS,
+    private readonly products: readonly Product[] = PRODUCTS,
   ) {}
+
+  purchasedProductsOf(groupId: string): Promise<string[]> {
+    return purchasedProductsOf(this.sql, groupId)
+  }
+
+  recordPurchaseRefund(paymentId: string, at: Date): Promise<"applied" | "duplicate" | "ignored"> {
+    return recordPurchaseRefund(this.sql, paymentId, at)
+  }
 
   async get(groupId: string): Promise<StoredSubscription | null> {
     const row = (
@@ -271,7 +289,9 @@ export class PostgresBillingRepository implements BillingRepository {
         `
         if (stored.length === 0) return "duplicate"
       }
-      if ("purchase" in event) return await recordPurchase(transaction, event)
+      if ("purchase" in event) {
+        return await recordPurchase(transaction, event, this.plans, this.products)
+      }
       if (!isSubscriptionEvent(event)) return "ignored"
 
       const subscription = event.subscription
@@ -331,6 +351,24 @@ export class PostgresBillingRepository implements BillingRepository {
         }
         return await refusalOf(transaction, subscription)
       }
+      const owned = ownedPlanId(
+        await purchasedProductsOf(transaction, group.id),
+        this.plans,
+        this.products,
+      )
+      // A subscription paid for after the group bought its plan outright is refunded, like a
+      // second subscription.
+      if (
+        !held && PLAN_GRANTING_STATUSES.includes(subscription.status) &&
+        ownedCovers(owned, subscription.planId, this.plans)
+      ) {
+        await recordDuplicateSubscription(
+          transaction,
+          { key: "group_id", id: group.id },
+          subscription,
+        )
+        return "canceling"
+      }
       const stored = await storeSubscription(
         transaction,
         { table: "subscriptions", key: "group_id", id: group.id },
@@ -339,6 +377,14 @@ export class PostgresBillingRepository implements BillingRepository {
       )
       if (typeof stored === "string") return stored
       const { before, planId, period } = stored
+      const covered = ownedCovers(owned, planId, this.plans)
+      // A subscription still renewing for a plan the group owns, such as one resumed in the portal.
+      if (
+        covered && subscription.status !== SubscriptionStatus.Canceled &&
+        !subscription.cancelAtPeriodEnd
+      ) {
+        await queueOwnedPlanCancel(transaction, group.id)
+      }
 
       // One customer pays for one group. A customer another group or a person already holds stays
       // with them, so an event naming it is still applied instead of failing on the unique index
@@ -360,8 +406,9 @@ export class PostgresBillingRepository implements BillingRepository {
       await scheduleNotices(transaction, group.id, event.occurredAt, before, subscription)
       // A per-member subscription that bills another count than the group has, such as a checkout
       // started before someone joined, is corrected by the worker.
+      // A group that owns the plan is not billed for more seats.
       if (
-        subscription.status !== SubscriptionStatus.Canceled &&
+        !covered && subscription.status !== SubscriptionStatus.Canceled &&
         planId !== null && findPlan(planId, this.plans)?.perSeat &&
         subscription.quantity !==
           await new PostgresInvitationRepository(transaction).countMembers(group.id)
@@ -435,13 +482,20 @@ function isSubscriptionEvent(event: BillingEvent): event is SubscriptionEvent {
  * completed, then as paid) writes nothing and is a duplicate. The purchase's customer is never
  * stored as the group's: the group's customer stays the one its subscription made. A recorded
  * purchase is a change of the group, so its open pages load it; a deleted group's is recorded too.
+ *
+ * A purchase of a plan also queues the job that stops the group's subscription from renewing. One
+ * of a plan the group already owns (two managers paid at once) is recorded all the same and is
+ * `bought_twice`: the money has to be refunded by hand.
  */
 async function recordPurchase(
   sql: postgres.TransactionSql,
   { occurredAt, purchase }: PurchaseEvent,
+  plans: readonly Plan[],
+  products: readonly Product[],
 ): Promise<BillingApplyOutcome> {
   const group = await findGroup(sql, purchase)
   if (!group) return "ignored"
+  const owned = ownedPlanId(await purchasedProductsOf(sql, group.id), plans, products)
   const written = await sql`
     INSERT INTO billing_purchases (
       id, group_id, checkout_id, product_id, quantity, customer_id, payment_id, amount, currency,
@@ -462,7 +516,15 @@ async function recordPurchase(
     BILLING_EVENTS.purchaseRecorded,
     { allowDeleted: true },
   )
-  return "applied"
+  const granted = products.find((product) => product.id === purchase.productId)?.grantsPlan
+  if (granted === undefined) return "applied"
+  await queueOwnedPlanCancel(sql, group.id)
+  const [{ refunded }] = await sql<{ refunded: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM billing_refunds WHERE payment_id = ${purchase.paymentId}
+    ) AS refunded
+  `
+  return !refunded && ownedCovers(owned, granted, plans) ? "bought_twice" : "applied"
 }
 
 /**

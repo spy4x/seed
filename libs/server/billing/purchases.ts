@@ -17,10 +17,15 @@ export async function readPurchasesOf(
   groupId: string,
 ): Promise<GroupPurchase[]> {
   const rows = await sql<
-    (Omit<GroupPurchase, "amount" | "purchasedAt"> & { amount: string; purchasedAt: Date })[]
+    (Omit<GroupPurchase, "amount" | "purchasedAt" | "refundedAt"> & {
+      amount: string
+      purchasedAt: Date
+      refundedAt: Date | null
+    })[]
   >`
-    SELECT id, product_id, quantity, amount::text AS amount, currency, purchased_at
-    FROM billing_purchases WHERE group_id = ${groupId}
+    SELECT id, product_id, quantity, amount::text AS amount, currency, purchased_at, refunded_at
+    FROM billing_purchases LEFT JOIN billing_refunds USING (payment_id)
+    WHERE group_id = ${groupId}
     ORDER BY id DESC LIMIT ${PURCHASE_LIST_LIMIT}
   `
   return rows.map((row) => ({
@@ -30,5 +35,6 @@ export async function readPurchasesOf(
     amount: Number(row.amount),
     currency: row.currency,
     purchasedAt: row.purchasedAt.toISOString(),
+    refundedAt: row.refundedAt?.toISOString() ?? null,
   }))
 }

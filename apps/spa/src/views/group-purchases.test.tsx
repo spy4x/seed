@@ -28,6 +28,7 @@ const purchase = (n: number): GroupPurchase => ({
   amount: 500,
   currency: "eur",
   purchasedAt: "2026-12-24T10:00:00.000Z",
+  refundedAt: null,
 })
 const OLD = purchase(1)
 const NEW = purchase(2)
@@ -39,6 +40,7 @@ const OWNER: GroupBilling = {
   cancelAtPeriodEnd: false,
   trialEnd: null,
   notice: null,
+  owned: false,
   canManage: true,
   subscribed: false,
   hasCustomer: false,

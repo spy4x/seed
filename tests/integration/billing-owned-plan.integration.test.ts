@@ -1,0 +1,305 @@
+/// <reference lib="deno.ns" />
+import { expect } from "@std/expect"
+import postgres from "postgres"
+import {
+  BillingEventType,
+  type BillingProvider,
+  type PurchaseEvent,
+  type SubscriptionEvent,
+  SubscriptionStatus,
+} from "@spy4x/billing"
+import {
+  BillingNoticeKind,
+  FREE_PLAN_ID,
+  groupPlanId,
+  PLANS,
+  PRO_PLAN_ID,
+  type Product,
+  PRODUCTS,
+} from "@domain/billing"
+import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
+import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "@server/billing/owned-plans.ts"
+import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
+import { queueSeatDrift, seatSyncJob } from "@server/billing/seat-sync.ts"
+import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
+import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
+import { buildPostgresOptions } from "@spy4x/server/db/postgres"
+import { requireDbConnection } from "@spy4x/server/db/testing"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+
+/**
+ * Plans sold for one payment, applied to a real Postgres built from the migrations: ownership,
+ * full refunds and the subscription the group no longer needs. Needs `DB_HOST`, `DB_USER`,
+ * `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing.
+ */
+
+const PRO_ONCE: Product = { id: "pro-once", amount: 4900, currency: "EUR", grantsPlan: PRO_PLAN_ID }
+const CATALOG = [...PRODUCTS, PRO_ONCE]
+const NOW = new Date("2026-12-01T10:00:00Z")
+
+interface Setup {
+  sql: postgres.Sql
+  billing: PostgresBillingRepository
+  groupId: string
+  planId: () => Promise<string>
+}
+
+async function withGroup(body: (setup: Setup) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
+  const schema = `owned_plan_test_${uuidV7().replaceAll("-", "")}`
+  const sql = postgres({
+    ...settings,
+    max: 10,
+    transform: postgres.camel,
+    database: schema,
+    onnotice: () => {},
+  })
+  try {
+    await createTestDatabase(admin, schema)
+    const owner = (await sql<{ id: number }[]>`
+      WITH auth_user AS (INSERT INTO auth_users DEFAULT VALUES RETURNING id)
+      INSERT INTO users (id) SELECT id FROM auth_user RETURNING id
+    `)[0].id
+    const groupId = uuidV7()
+    await new PostgresGroupRepository(sql).create({ id: groupId, name: "Team" }, owner)
+    const billing = new PostgresBillingRepository(sql, PLANS, CATALOG)
+    const planId = () => groupPlanId(billing, groupId, NOW, 7, PLANS, CATALOG)
+    await body({ sql, billing, groupId, planId })
+  } finally {
+    await sql.end({ timeout: 5 })
+    await dropTestDatabase(admin, schema)
+    await admin.end({ timeout: 5 })
+  }
+}
+
+/** A paid checkout of the plan, its ids made from `n`. */
+function bought(groupId: string, n = 1): PurchaseEvent {
+  return {
+    id: `evt_buy_${n}`,
+    type: BillingEventType.PurchaseCompleted,
+    occurredAt: NOW,
+    purchase: {
+      checkoutId: `cs_${n}`,
+      productId: PRO_ONCE.id,
+      quantity: 1,
+      customerId: null,
+      paymentId: `pi_${n}`,
+      reference: groupId,
+      amount: 4900,
+      currency: "eur",
+      decimals: 2,
+    },
+  }
+}
+
+let eventCount = 0
+
+/** What the provider reports of the group's subscription `id`. */
+function subscribed(
+  groupId: string,
+  patch: Partial<SubscriptionEvent["subscription"]> = {},
+): SubscriptionEvent {
+  eventCount++
+  return {
+    id: `evt_sub_${eventCount}`,
+    type: BillingEventType.SubscriptionUpdated,
+    occurredAt: new Date(NOW.getTime() + eventCount * 1000),
+    subscription: {
+      id: "sub_1",
+      customerId: "cus_1",
+      status: SubscriptionStatus.Active,
+      planId: PRO_PLAN_ID,
+      priceId: "price_pro",
+      currentPeriodEnd: new Date("2027-01-01T10:00:00Z"),
+      cancelAtPeriodEnd: false,
+      trialEnd: null,
+      quantity: 1,
+      reference: groupId,
+      ...patch,
+    },
+  }
+}
+
+async function queued(sql: postgres.Sql, kind: string): Promise<number> {
+  const [{ total }] = await sql<{ total: number }[]>`
+    SELECT COUNT(*)::int AS total FROM outbox_events WHERE event_kind = ${kind}
+  `
+  return total
+}
+
+/** Runs the cancel job for the group and returns what it asked the provider to cancel. */
+async function runCancelJob(sql: postgres.Sql, groupId: string): Promise<string[]> {
+  const cancelled: string[] = []
+  const provider = {
+    setCancelAtPeriodEnd: (input: { subscriptionId: string; cancelAtPeriodEnd: boolean }) => {
+      if (input.cancelAtPeriodEnd) cancelled.push(input.subscriptionId)
+      return Promise.resolve({ ok: true })
+    },
+  } as unknown as BillingProvider
+  const job = ownedPlanCancelJob({ sql, provider, plans: PLANS, products: CATALOG, log: () => {} })
+  await job({ id: uuidV7(), aggregateId: groupId } as Parameters<typeof job>[0])
+  return cancelled
+}
+
+Deno.test("plans bought for one payment, against Postgres", async (t) => {
+  await t.step("gives the group the plan it bought", async () => {
+    await withGroup(async ({ billing, groupId, planId }) => {
+      expect(await billing.applyEvent(bought(groupId))).toBe("applied")
+      expect(await planId()).toBe(PRO_PLAN_ID)
+    })
+  })
+
+  await t.step("ends the plan on a full refund, once, and keeps the row", async () => {
+    await withGroup(async ({ sql, billing, groupId, planId }) => {
+      await billing.applyEvent(bought(groupId))
+      const at = new Date("2026-12-02T10:00:00Z")
+
+      const first = await billing.recordPurchaseRefund("pi_1", at)
+      const again = await billing.recordPurchaseRefund("pi_1", new Date("2026-12-03T10:00:00Z"))
+
+      expect([first, again]).toEqual(["applied", "duplicate"])
+      expect(await planId()).toBe(FREE_PLAN_ID)
+      expect((await billing.purchasesOf(groupId)).map((row) => row.refundedAt))
+        .toEqual([at.toISOString()])
+      expect(await queued(sql, "group.purchase.refunded")).toBe(1)
+    })
+  })
+
+  await t.step("lands a purchase already refunded when the refund came first", async () => {
+    await withGroup(async ({ billing, groupId, planId }) => {
+      expect(await billing.recordPurchaseRefund("pi_1", NOW)).toBe("ignored")
+
+      expect(await billing.applyEvent(bought(groupId))).toBe("applied")
+
+      expect(await planId()).toBe(FREE_PLAN_ID)
+      expect((await billing.purchasesOf(groupId))[0].refundedAt).toBe(NOW.toISOString())
+    })
+  })
+
+  await t.step("records a second purchase of an owned plan as one to refund", async () => {
+    await withGroup(async ({ billing, groupId, planId }) => {
+      await billing.applyEvent(bought(groupId, 1))
+
+      expect(await billing.applyEvent(bought(groupId, 2))).toBe("bought_twice")
+      expect(await billing.purchasesOf(groupId)).toHaveLength(2)
+      await billing.recordPurchaseRefund("pi_2", NOW)
+      expect(await planId()).toBe(PRO_PLAN_ID)
+    })
+  })
+
+  await t.step("cancels a renewing subscription at the end of its period, once", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      await billing.applyEvent(subscribed(groupId))
+      await billing.applyEvent(bought(groupId))
+      expect(await queued(sql, OWNED_PLAN_CANCEL_JOB)).toBe(1)
+
+      expect(await runCancelJob(sql, groupId)).toEqual(["sub_1"])
+      await billing.applyEvent(subscribed(groupId, { cancelAtPeriodEnd: true }))
+      expect(await runCancelJob(sql, groupId)).toEqual([])
+    })
+  })
+
+  await t.step("cancels nothing when the purchase was refunded before the job ran", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      await billing.applyEvent(subscribed(groupId))
+      await billing.applyEvent(bought(groupId))
+      await billing.recordPurchaseRefund("pi_1", NOW)
+
+      expect(await runCancelJob(sql, groupId)).toEqual([])
+    })
+  })
+
+  await t.step("queues the cancel again when the subscription is resumed", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      await billing.applyEvent(subscribed(groupId))
+      await billing.applyEvent(bought(groupId))
+      await sql`DELETE FROM outbox_events WHERE event_kind = ${OWNED_PLAN_CANCEL_JOB}`
+
+      await billing.applyEvent(subscribed(groupId, { quantity: 5 }))
+
+      expect(await queued(sql, OWNED_PLAN_CANCEL_JOB)).toBe(1)
+      // The seats of a plan the group owns are no longer synced, which would charge for them.
+      expect(await queued(sql, "billing.seat-sync")).toBe(0)
+    })
+  })
+
+  await t.step("refunds a subscription paid for after the plan was bought", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      await billing.applyEvent(bought(groupId))
+
+      expect(await billing.applyEvent(subscribed(groupId))).toBe("canceling")
+
+      expect(await billing.get(groupId)).toBeNull()
+      expect(await sql`SELECT 1 FROM billing_duplicate_subscriptions`).toHaveLength(1)
+    })
+  })
+
+  await t.step("takes a new subscription again after a full refund", async () => {
+    await withGroup(async ({ billing, groupId }) => {
+      await billing.applyEvent(bought(groupId))
+      await billing.recordPurchaseRefund("pi_1", NOW)
+
+      expect(await billing.applyEvent(subscribed(groupId))).toBe("applied")
+    })
+  })
+
+  await t.step("mails an owner no payment notice for the subscription it replaced", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      await billing.applyEvent(subscribed(groupId, { status: SubscriptionStatus.PastDue }))
+      const [notice] = await sql<{ aggregateId: string; aggregateVersion: string }[]>`
+        SELECT aggregate_id, aggregate_version FROM outbox_events
+        WHERE event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.PaymentFailed]}
+      `
+      // The owner has no proven address, so a notice the job means to send is logged instead.
+      const run = async () => {
+        const logged: string[] = []
+        const job = billingNoticeMailJob(BillingNoticeKind.PaymentFailed, {
+          sql,
+          sender: { send: () => Promise.reject(new Error("no address to send to")) },
+          brand: { webAppUrl: "https://app.example.com" },
+          log: (line) => logged.push(line),
+          now: () => NOW,
+          graceDays: 7,
+          plans: PLANS,
+          products: CATALOG,
+        })
+        await job(notice as unknown as Parameters<typeof job>[0])
+        return logged.length
+      }
+      expect(await run()).toBe(1)
+
+      await billing.applyEvent(bought(groupId))
+
+      expect(await run()).toBe(0)
+    })
+  })
+
+  await t.step("bills no seats to a group that owns its plan", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      const perSeat = PLANS.map((plan) =>
+        plan.id === PRO_PLAN_ID ? { ...plan, perSeat: true } : plan
+      )
+      await billing.applyEvent(subscribed(groupId, { quantity: 5 }))
+      const asked: number[] = []
+      const provider = {
+        updateQuantity: (input: { quantity: number }) => {
+          asked.push(input.quantity)
+          return Promise.resolve({ ok: true, value: { quantity: 5 } })
+        },
+      } as unknown as BillingProvider
+      const job = seatSyncJob({ sql, provider, plans: perSeat, products: CATALOG })
+      const run = () => job({ id: uuidV7(), aggregateId: groupId } as Parameters<typeof job>[0])
+      await run()
+      expect(asked).toEqual([1])
+      expect(await queueSeatDrift(sql, NOW, perSeat, CATALOG)).toBe(1)
+
+      await billing.applyEvent(bought(groupId))
+      await run()
+
+      expect(asked).toEqual([1])
+      expect(await queueSeatDrift(sql, NOW, perSeat, CATALOG)).toBe(0)
+    })
+  })
+})

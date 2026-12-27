@@ -25,6 +25,7 @@ function purchase(n: number, over: Partial<GroupPurchase> = {}): GroupPurchase {
     amount: 500,
     currency: "eur",
     purchasedAt: "2026-12-24T10:00:00.000Z",
+    refundedAt: null,
     ...over,
   }
 }

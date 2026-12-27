@@ -713,6 +713,7 @@ describe(`one group in the admin app`, () => {
       amount: 500,
       currency: `eur`,
       purchasedAt: `2026-12-24T10:00:00.000Z`,
+      refundedAt: null,
     }]
     await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases } })} />)
     expect(find(`[data-e2e=purchase]`).textContent).toContain(`€5.00`)
