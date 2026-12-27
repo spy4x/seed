@@ -179,7 +179,8 @@ owner's customer, and never charges the old owner's card again without their say
    checkout paid with a customer already handed over, even if the group came back to its payer
    since. A trial the refunded checkout used is not given back.
 
-The settings page tells the owner the first four before they transfer.
+For a subscribed group, the transfer dialog tells the owner when their subscription ends and
+that the new owner chooses a plan.
 
 ## Fix it in the Stripe dashboard
 
