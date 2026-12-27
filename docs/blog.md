@@ -3,6 +3,13 @@
 Operators write posts in the admin app; the public website shows the published ones. A post is a
 **draft**, **scheduled** for a time, or **published**. Posts live in Postgres (`blog_posts`).
 
+## Posts kept as files
+
+A product can also keep its posts as Markdown files in `libs/server/blog/seed-posts/`
+([format](../libs/server/blog/seed-posts/README.md)): delete Seed's own posts first, or they are
+published as yours, then set `BLOG_POST_FILES=true` in your own production env file. It is off by
+default, so people who self-host your product do not get your marketing posts.
+
 ## Where it lives
 
 | Where                                      | What                                                                                  |
@@ -24,7 +31,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `apps/mpa/islands/post/`                   | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
 | `apps/mpa/post-figures.tsx`                | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
 | `apps/mpa/body-pictures.ts`                | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump. |
-| `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
+| `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)), or a product's ([above](#posts-kept-as-files)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
 | `libs/domain/blog/video-edit-list.ts`      | The edit list of a requested change to a cut, with the limits `video:cut` shares ([below](#approval)). |
@@ -470,10 +477,11 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the five `video:send` uses besides them (a post's
+- It opens only the four upload routes below, the five `video:send` uses besides them (a post's
   cuts by slug, a draft cut's title, description and chapters, the long video's review, a draft
-  cut's captions and the long video's six thumbnail candidates), only on the admin host. A
-  session cookie opens none of them, and the token opens no other admin route.
+  cut's captions and the long video's six thumbnail candidates) and the requested edit list, which
+  `video:cut` reads after the same slug lookup, only on the admin host. A session cookie opens none
+  of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
 - Creating, using (a finished upload), revoking and refusing a token each write an audit row on its
@@ -529,6 +537,10 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   `libs/domain/blog/videos.ts`.
   Only operator video details include `review`. It is `null` for a Short or a cut without a review.
   Upload-token summaries omit the field.
+- **The requested edit list.** `GET /posts/<post-id>/videos/video/edit-list` answers the change an
+  operator asked for ([below](#approval)) as `{ "cutVersion", "recordingSeconds", "editList" }`,
+  for `video:cut` ([video.md](video.md#changing-the-cut)). Nothing requested, and the Short, answer
+  404 `VIDEO_NOT_FOUND`.
 - **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
   `PUT /posts/<post-id>/videos/video/cut-captions` stores the cut's captions (`text/vtt`, at most
   1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`. The
@@ -537,7 +549,8 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
   most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
   `{ video }`, 404 `VIDEO_NOT_FOUND` with no cut and 409 `VIDEO_CUT_CHANGED` for a stale
-  `cutVersion`. A new cut clears the candidates.
+  `cutVersion`. A new cut clears the candidates. The operator picks one ([Approval](#approval)); the
+  token can neither pick a candidate nor read one.
 
 ### Approval
 
@@ -557,17 +570,28 @@ them. `:kind` is `video` or `short`.
 | `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
 | `PUT /blog/posts/:id/videos/:kind/captions`  | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                             |
 | `PUT /blog/posts/:id/videos/:kind/thumbnail` | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.   |
+| `GET /blog/posts/:id/videos/:kind/thumbnail-candidates/:name` | The whole image of one of the long cut's thumbnail candidates. |
+| `POST /blog/posts/:id/videos/:kind/thumbnail-candidates/:name/choose` | `{ cutVersion }`: makes the candidate the thumbnail.  |
 
 - **Captions and thumbnail.** Both routes answer `{ video }`, whose `captions` and `thumbnail` say
   whether the cut has one. Another type answers 415 `FILE_TYPE`, a body over the cap 413
   `FILE_TOO_LARGE` (refused from `Content-Length` before reading it when the header says so), and an
   empty body or bytes that are not the declared type, such as SRT sent as `text/vtt`, 422
   `FILE_CONTENT`. The server stores the file under a key it makes,
-  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion. Replacing
+  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion, unless the
+  cut still holds it as a thumbnail candidate. Replacing
   either on an approved cut makes it a draft again and withdraws its queued sends, since the
   approval covered the old file; once a channel sent the cut, or it is published, the route answers
   409 `VIDEO_ALREADY_SENT` and the new file is deleted. Files off answer 409 `FILES_OFF`. Each
   replace writes one audit row (`blog.video_captions_replaced`, `blog.video_thumbnail_replaced`).
+- **Picking a candidate** copies nothing: the thumbnail becomes the candidate's own file, so the
+  jobs send it like any other. Only the long video has candidates, and video details list them as
+  `thumbnailCandidates: [{ name, chosen }]`, never with a file's address. It answers `{ video }`
+  and, like an upload, makes an approved cut a draft and writes `blog.video_thumbnail_replaced`,
+  with the candidate's name. Picking the chosen one changes nothing. An unknown name or a Short
+  answers 400 `INVALID_REQUEST`, no post 404 `POST_NOT_FOUND`, no cut or a candidate that is not
+  stored 404 `VIDEO_NOT_FOUND`, another cut 409 `VIDEO_CUT_CHANGED`, a sent or published cut 409
+  `VIDEO_ALREADY_SENT`, and files off 409 `FILES_OFF`.
 
 - **A requested change.** `cuts` are the ranges to remove (`{ start, end, reason, note? }`, at most
   2,000) and `short` is the Short's passage (`{ start, end }`), all in recording seconds. They
@@ -575,7 +599,8 @@ them. `:kind` is `video` or `short`.
   `video:cut` finds those itself. The server adds the chapters, the Short's title and, when there
   are three, the title options from the cut's review, and stores the whole list as the video's
   `changesRequested`, in the shape of `edit-list.json` ([video.md](video.md#changing-the-cut)). It
-  answers `{ video }`; asking again replaces the request.
+  answers `{ video }`; asking again replaces the request. `video:cut` fetches it with an upload
+  token on the machine that has the recording.
   - A list `video:cut` would refuse answers 400 `INVALID_REQUEST` with the field: a range outside
     the recording, cuts out of order or overlapping, nothing left, or a Short that is not 30–55
     seconds after the cuts and the silences. The body is at most 4 MiB.
@@ -622,8 +647,24 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 
 - **No cut yet:** how to send one, with `deno task video:send`.
 - **The long video's transcript,** under its player: kept sentences with their time in the cut,
-  which move the player there, and removed passages struck through with the editor's reason and
-  note. A cut without review material says so.
+  which move the player there, and removed passages struck through with the time in the cut where
+  they were taken out, the editor's reason and, on a line of its own, the note. The list is one Tab
+  stop: the arrow keys, Home and End move between kept sentences, and between all rows where the
+  cut can be changed (below). Enter or Space moves the player. A cut without review material says
+  so, and so does a recording with no speech.
+- **Changing a draft's cut,** on that transcript: the footer removes a kept sentence, restores a
+  removed passage, or starts or ends the Short at the chosen row (keys R, S and E). A silence
+  cannot be restored. The footer counts the changes and shows the Short's new length; Request
+  changes sends them all in one request. When nothing is left, or the Short is not 30–55 seconds
+  long, it sends nothing and moves focus to the reason. Changes not requested yet stay
+  when the tab changes and go when the browser reloads the page or a newer cut is read. Until they
+  are requested or discarded, Approve is disabled.
+- **An open request:** the status on both tabs says Changes requested, Approve is disabled with a
+  link to the request, and Cancel request, behind a confirmation, turns Approve on again. The page
+  only records the request: `deno task video:cut` makes the new cut, fetching the request when
+  `SEED_UPLOAD_TOKEN` is set ([video.md](video.md#changing-the-cut)).
+- **Suggested titles,** under a draft's title field when the review has them: choosing one fills
+  the field, and Save draft stores it.
 - **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
   one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
@@ -633,7 +674,9 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
   as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
   replacement makes it a draft again; once a channel sent the cut, or it is published, the
-  buttons go and the files are locked.
+  buttons go and the files are locked. A long cut with thumbnail candidates shows them under the
+  thumbnail, the chosen one marked: pressing another makes it the thumbnail, and locked files show
+  them without buttons.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 

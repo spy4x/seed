@@ -12,6 +12,7 @@ import { act } from "preact/test-utils"
 import { DEFAULT_TAG_COLOR } from "@domain/tags"
 import { NoteEditorScreen, type NoteEditorScreenProps } from "./note-editor-screen.tsx"
 import { type NoteDraft, NotesScreen, type NotesScreenProps } from "./notes-screen.tsx"
+import { LIST_GLOBALS } from "../shell/list-testing.ts"
 import { NO_NOTE_FILTERS, type NoteFilters } from "./notes-filter.ts"
 import { NOTE_PATHS, TAG_PATHS } from "../shell/progressive.tsx"
 import { colorName, colorStyle, tagDeleteMessage } from "./tag-parts.tsx"
@@ -36,6 +37,7 @@ beforeAll(() => {
   // the DOM's own FormData can do. A link is routed only when it points at the page's own origin
   // (`location`), and a dialog locks the page's scroll after reading its style (`getComputedStyle`).
   Object.assign(globalThis, {
+    ...LIST_GLOBALS,
     document: window.document,
     FormData: window.FormData,
     location: window.location,

@@ -193,6 +193,12 @@ function readable(): string[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     // A picker's options are data (region and zone names from `Intl`), not the screen's words.
     if (node.parentElement?.closest(`script, style, [role="listbox"]`)) continue
+    // An account's e-mail is drawn in parts with `<wbr>` break points between them: read it whole.
+    const whole = node.parentElement?.parentElement
+    if (whole?.querySelector(`:scope > wbr`)) {
+      if (node.parentElement === whole.firstElementChild) texts.push(whole.textContent ?? ``)
+      continue
+    }
     texts.push(node.textContent ?? ``)
   }
   for (const element of document.body.querySelectorAll(`*`)) {

@@ -113,8 +113,9 @@ see. The app's own events are separate ([below](#the-apps-events)).
 
 The admin app's Stats page (`/stats`, `g t`) reads the website's numbers back from the same Umami,
 so the operator never has to open Umami for the everyday questions: where visits come from, which
-items people order or only look at, and which order button they press. It is on once the server
-has three settings, and says which are missing while it is not:
+items people order or only look at, and which order button they press. It also counts the app's
+steps from sign-up to upgrade. The website's numbers are on once the server has these settings,
+and the page says which are missing while they are not:
 
 ```
 UMAMI_API_URL=https://stats.example.com
@@ -126,6 +127,14 @@ MPA_UMAMI_WEBSITE_ID=<the website id, the same as above>
 `UMAMI_PUBLIC_URL` for the address visitors are sent to ([catalog.md](catalog.md)); the token is a
 secret, read by the API only and never sent to the browser. The page also names a refused token and
 an unknown website id.
+
+The app's steps need `SPA_UMAMI_WEBSITE_ID` ([The app's events](#the-apps-events)) in place of
+`MPA_UMAMI_WEBSITE_ID`, and each half works without the other.
+
+- **From sign-up to upgrade**: a card with how often `signed-up`, `first-note`, `invited-member`
+  and `upgraded` fired in the period, and each as a share of `signed-up`. These are event counts,
+  not the same people followed from step to step, so a share can pass 100%. With no sign-ups there
+  is no share. In the demo, while a setting is missing, the card shows sample numbers and says so.
 
 - **What it shows**: visits, order clicks and the order rate over 7, 30 or 90 days, each against
   the period before; visits per day for every source or one; visits and order clicks per source,
@@ -163,6 +172,9 @@ Do Not Track (`navigator.doNotTrack` is `1`), as the website's tracker does.
    its origin is used, as on the website.
 3. Update the privacy page (`apps/mpa/routes/[[lang]]/privacy.tsx`): it says the demo counts
    nothing, which is no longer true once the app sends these events.
+4. To see them in the admin app, set `UMAMI_API_URL` and `UMAMI_API_TOKEN` too
+   ([Stats in the admin app](#stats-in-the-admin-app)). The token's user must be able to view the
+   app's website.
 
 | Event            | Fires                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------- |
@@ -187,8 +199,8 @@ that both saw the step open each send the event once, so `first-note` and `invit
 a person twice. A step that was already done when the tab first read it sends nothing, and so does
 a person who dismissed the checklist, because the app stops reading it.
 
-The admin Stats page will show each event as a share of `signed-up`
-([#1474](https://github.com/spy4x/seed/issues/1474)).
+The admin Stats page shows each event's count and its share of `signed-up`
+([Stats in the admin app](#stats-in-the-admin-app)).
 
 ## Where the code is
 
@@ -203,5 +215,5 @@ The admin Stats page will show each event as a share of `signed-up`
 | The app's events: where they fire             | `apps/spa/src/state/auth.ts`, `apps/spa/src/state/auth-codes.ts`, `apps/spa/src/state/onboarding.ts`, `apps/spa/src/views/BillingViews.tsx`, `apps/spa/src/views/GuestViews.tsx` |
 | The app's policy origin                       | `apps/spa/csp-connect.sh`                |
 | The admin Stats page: reads and cache         | `apps/api/services/website-stats.ts`, `apps/api/routes/admin/stats.ts` |
-| The admin Stats page: the screen              | `libs/ui/admin/stats-screen.tsx`, `apps/admin/src/modules/stats/` |
+| The admin Stats page: the screen              | `libs/ui/admin/stats-screen.tsx`, `libs/ui/admin/stats-activation.tsx`, `apps/admin/src/modules/stats/` |
 | Tests                                         | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `apps/mpa/islands/site-search.test.ts`, `e2e/mpa/analytics.mpa.ts` |

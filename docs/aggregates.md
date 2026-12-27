@@ -49,28 +49,43 @@ tests and type checks run from the root (`deno task check`). Add it to the `COPY
 
 ### 2. Database: `libs/server/db/`
 
-| File                                   | What it holds                                                    |
-| -------------------------------------- | ---------------------------------------------------------------- |
-| `migrations/2026_10_02_0001_notes.sql` | The `notes` table                                                |
-| `schema.sql`                           | The same table appended, so the snapshot matches the migrations |
+Copy `CREATE TABLE notes` and its indexes from `schema.sql` into a new file in `migrations/`.
+Adapt them for the new aggregate and append the same table and indexes to `schema.sql`.
 
 The table has `group_id`, the fields and `version`. It also has `change_sequence` (the group's
 sequence at the row's last write), the author, the last editor and `deleted_at`. Compose applies
 migrations on every start.
 
+Keep `created_by_user_id` and `updated_by_user_id` nullable with `ON DELETE SET NULL`. When a
+person deletes their account, rows in surviving groups keep their content and lose only the
+references to that person. Extend the notes queries in two files:
+
+- In `libs/server/auth/account-deletion.ts`, include the table in `lockOwnedAndAuthoredGroups`
+  and both the group lookup and row update in `stampAuthoredRows`. Clear the matching author
+  fields and set `change_sequence` to the group's new sequence so devices pull the changes.
+- In `libs/server/auth/guests.ts`, extend `moveGuestGroups` to reassign both author fields where
+  they match the guest and stamp those rows with the move's sequence. Check for rows in
+  `dueToCleanUp` so early cleanup skips guests whose only data is in this table.
+
 **Naming a migration.**
 
-1. Take the newest file name in `libs/server/db/migrations/` on `main`.
+1. Take the newest file name in `libs/server/db/migrations/` on `main`. In a product, use the
+   product's `main` and count both Seed and product migrations together.
 2. Go one step past it: the same date with the next number, or the next date with `0001`. The date
    is a counter, not the calendar, so never use today's date.
 3. Name the file `YYYY_MM_DD_NNNN_words_in_snake_case.sql`. A statement that cannot run in a
    transaction ends in `.no_transaction.sql`.
 
-The runner applies files in name order, so a file that sorts too early breaks an empty database.
+The runner sorts by full file name. If two migrations on `main` share a date and number but
+have different descriptive suffixes, those suffixes determine their order. Each migration
+has its own history row. Check that an empty database can apply both in that order and that
+a database with either one already applied can run the other and reach the same result.
+
 `tests/migration-names.test.ts` compares your files with `origin/main`, so run
 `git fetch origin main` first. When another pull request merges a migration first, rename yours
-past it with the command the test prints. Never rename one on `main`: databases know it by its
-name.
+past it with all the commands the test prints, in order. The same rule applies when
+[taking Seed's changes](products.md#migrations). Never rename one on `main`: databases know it
+by its name.
 
 A development database that already ran the old name stops the next migration run with
 `MigrationRenamedError`, as long as the file's body is unchanged. Either recreate the database
@@ -84,6 +99,13 @@ UPDATE migrations SET name = '<new>' WHERE name = '<old>';
 The runner then skips the file: it matches a row by name and checksum, and checks no order. If you
 also changed the body, the runner raises no rename error and runs the file as a new migration, so
 recreate the database.
+
+Two pull requests can still merge out of order, when the second one's CI ran before the first one
+merged. The push check on `main` then fails and prints a rename: do not run it, because the file is
+on `main` now. The check compares only the last commit, so the next commit on `main` passes. First
+read both files. When neither uses what the other creates or changes, the order does no harm. When
+the earlier name needs the later one, an empty database cannot be built, and that needs a repair
+before anything else merges.
 
 ### 3. Repository: `libs/server/notes/`
 
@@ -162,6 +184,7 @@ The worker needs no change: a note's outbox row names its group.
 | ------------------------ | --------------------------------------------------------------------- |
 | `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
 | `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
+| `notes/notes-list.tsx`         | `NotesList`: the list's rows, only those in view in the page          |
 | `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
 | `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
 | `shell/frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |

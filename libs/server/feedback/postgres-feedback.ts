@@ -14,6 +14,7 @@ import {
   type FeedbackReplyRequest,
   type FeedbackStatus,
 } from "@domain/feedback"
+import { PictureState } from "@domain/identity"
 
 /** The operator behind a write, for its audit row. */
 export interface FeedbackActor {
@@ -72,6 +73,8 @@ function toItem(row: ListRow, replies: readonly ReplyRow[]): AdminFeedbackItem {
     message: row.message,
     rating: row.rating,
     mayQuote: row.mayQuote,
+    quoteName: row.quoteName,
+    quotePictureId: row.quotePictureId,
     page: row.page,
     createdAt: row.createdAt.toISOString(),
     doneAt: row.doneAt?.toISOString() ?? null,
@@ -90,12 +93,21 @@ function toItem(row: ListRow, replies: readonly ReplyRow[]): AdminFeedbackItem {
 export class PostgresFeedback {
   constructor(private readonly sql: postgres.Sql) {}
 
-  /** Stores `fields` from `userId` under `id`. */
+  /**
+   * Stores `fields` from `userId` under `id`. The picture id is kept only while it is the sender's
+   * own ready picture, else stored as `NULL`; the feedback is stored either way.
+   */
   async add(id: string, userId: number, fields: FeedbackFields): Promise<void> {
     await this.sql`
-      INSERT INTO feedback (id, user_id, message, rating, may_quote, page)
+      INSERT INTO feedback (id, user_id, message, rating, may_quote, quote_name, quote_picture_id,
+        page)
       VALUES (
-        ${id}, ${userId}, ${fields.message}, ${fields.rating}, ${fields.mayQuote}, ${fields.page}
+        ${id}, ${userId}, ${fields.message}, ${fields.rating}, ${fields.mayQuote},
+        ${fields.quoteName},
+        (SELECT picture_id FROM users
+          WHERE id = ${userId} AND picture_id = ${fields.quotePictureId}
+            AND picture_state = ${PictureState.Ready}),
+        ${fields.page}
       )
     `
   }
@@ -111,7 +123,10 @@ export class PostgresFeedback {
     seededOnly = false,
   ): Promise<AdminFeedbackListResponse> {
     const rows = await this.sql<ListRow[]>`
-      SELECT f.id, f.message, f.rating, f.may_quote, f.page, f.created_at, f.done_at, f.user_id,
+      SELECT f.id, f.message, f.rating, f.may_quote, f.quote_name,
+        CASE WHEN u.picture_id = f.quote_picture_id AND u.picture_state = ${PictureState.Ready}
+          THEN f.quote_picture_id END AS quote_picture_id,
+        f.page, f.created_at, f.done_at, f.user_id,
         u.first_name, u.last_name, e.email, ${replyAddress(this.sql)} AS reply_to,
         COUNT(*) OVER ()::int AS total
       ${this.shown(status, seededOnly)}

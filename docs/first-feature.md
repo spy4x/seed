@@ -31,10 +31,11 @@ deno test --no-prompt --allow-read=. libs/domain/projects tests/dockerfile-base.
 
 ## 2. The table
 
-1. Copy the notes migration, `libs/server/db/migrations/2026_10_02_0001_notes.sql`. Name the copy
-   one step past the newest file in that folder
-   ([Naming a migration](aggregates.md#2-database-libsserverdb)).
-2. Append the same table to `libs/server/db/schema.sql`.
+1. Copy `CREATE TABLE notes` and its indexes from `libs/server/db/schema.sql` into a
+   [new migration](aggregates.md#2-database-libsserverdb) in `libs/server/db/migrations/`.
+   Rename them for projects. Keep both author columns nullable with `ON DELETE SET NULL` so a
+   project stays in a surviving group when its creator or last editor deletes their account.
+2. Append the same table and indexes to `libs/server/db/schema.sql`.
 3. Restart the stack, which applies the migration:
 
    ```sh
@@ -88,8 +89,9 @@ deno task test apps/api/features/projects
 
 ## 6. The screens
 
-1. Copy `libs/ui/notes/notes-screen.tsx` (the list page) and `note-editor-screen.tsx` (the editor
-   page) into a folder of their own in `libs/ui`.
+1. Copy `libs/ui/notes/notes-screen.tsx` (the list page), `notes-list.tsx` (its rows, only those in
+   view in the page) and `note-editor-screen.tsx` (the editor page) into a folder of their own in
+   `libs/ui`.
 2. Add the pages' paths to `libs/ui/shell/progressive.tsx`, as `NOTE_PATHS` does.
 3. Copy the notes' interaction tests from `libs/ui/notes/notes.test.tsx`.
 
@@ -118,7 +120,11 @@ without a reload.
    ([Show it in the public demo](aggregate-extras.md#show-it-in-the-public-demo)).
 4. If it stores something new about a person, update the privacy page,
    `apps/mpa/routes/[[lang]]/privacy.tsx`.
-5. Run every check:
+5. [Handle account deletion and guest accounts](aggregates.md#2-database-libsserverdb). Check
+   that devices pick up author changes and a guest with projects counts as having data.
+6. Follow [Delete, move and export](aggregate-lifecycle.md) to include projects in the nightly
+   purge, personal data export, "move all data" and group file export and import.
+7. Run every check:
 
    ```sh
    deno task check

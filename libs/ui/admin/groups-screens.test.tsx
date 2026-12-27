@@ -15,6 +15,7 @@ import { seedAutomaticLocale } from "@platform/i18n.ts"
 import { ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,
+  ADMIN_GROUP_SEARCH_MAX_LENGTH,
   type AdminGroupDetail,
   type AdminGroupExport,
   type AdminGroupFiles,
@@ -191,6 +192,17 @@ function listProps(calls: unknown[][], props: Partial<AdminGroupsListScreenProps
 }
 
 describe(`the admin group list`, () => {
+  it(`leaves announcing the count to the filter bar, not to the table as well`, async () => {
+    await mount(<AdminGroupsListScreen {...listProps([])} />)
+    expect(document.querySelector(`table`) !== null).toBe(true)
+    expect(document.querySelector(`[data-e2e=data-table-status]`) === null).toBe(true)
+  })
+
+  it(`takes no longer a search than the server reads`, async () => {
+    await mount(<AdminGroupsListScreen {...listProps([])} />)
+    expect(find(SEARCH).getAttribute(`maxlength`)).toBe(String(ADMIN_GROUP_SEARCH_MAX_LENGTH))
+  })
+
   it(`sends the typed words once the typing pauses, on page 1, keeping the status and sort`, async () => {
     using time = new FakeTime()
     const calls: unknown[][] = []
@@ -496,6 +508,7 @@ const detail: AdminGroupDetail = {
     fileBytes: 2_500_000,
   },
   billing: null,
+  purchases: [],
   referrals: { referredBy: null, referrals: [] },
   members: [owner, colleague, editor],
   invitations: [
@@ -665,7 +678,13 @@ describe(`one group in the admin app`, () => {
 
   it(`shows both ends of a free referral without a billing link`, async () => {
     const createdAt = `2026-10-20T10:00:00.000Z`
-    const pending = { createdAt, status: ReferralStatus.Pending }
+    const pending = {
+      id: INVITATION_ID,
+      createdAt,
+      reason: null,
+      credits: [],
+      status: ReferralStatus.Pending,
+    }
     const other = { ...family, id: INVITATION_ID, name: `Acme` }
     const referredBy = { ...pending, groupId: family.id, name: family.name }
     const referrals = [{ ...pending, groupId: other.id, name: other.name }]
@@ -684,6 +703,25 @@ describe(`one group in the admin app`, () => {
       expect(entry.textContent).toContain(`Pending`)
       expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
     }
+  })
+
+  it(`shows a group's purchases here only while it has no billing page to show them`, async () => {
+    const purchases = [{
+      id: INVITATION_ID,
+      productId: `credits`,
+      quantity: 1,
+      amount: 500,
+      currency: `eur`,
+      purchasedAt: `2026-12-24T10:00:00.000Z`,
+    }]
+    await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases } })} />)
+    expect(find(`[data-e2e=purchase]`).textContent).toContain(`€5.00`)
+    await act(() => render(null, root!))
+
+    await mount(
+      <AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases: null } })} />,
+    )
+    expect(has(`[data-e2e=admin-purchases]`)).toBe(false)
   })
 
   it(`links only a group with a subscription to its customer in Billing`, async () => {

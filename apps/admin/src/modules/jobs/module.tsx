@@ -56,7 +56,7 @@ function JobsView({ context }: { context: AdminContext }): JSX.Element {
       onTab={(next) => context.navigate(listHref(next, filter), { replace: true })}
       filter={filter}
       list={list.list}
-      pending={list.pending}
+      pending={list.pending || list.filter !== filter}
       error={list.error}
       onSearch={go}
       onPage={(page) => go({ ...filter, page })}

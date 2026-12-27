@@ -6,10 +6,10 @@
  */
 import { Hono } from "hono"
 import { validate } from "@spy4x/validation"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import { accountDeleteSchema, UserMFAStatus } from "@domain/identity"
@@ -58,7 +58,10 @@ export function createAccountDeletionRoutes(
         if (
           password === undefined || !(await signIn.checkPassword(authData.user.id, password))
         ) {
-          return errorResponse(c, `bad_request`, { message: "Invalid password" })
+          return errorResponse(c, `bad_request`, {
+            message: "Invalid password",
+            reason: `PASSWORD_INVALID`,
+          })
         }
       } else if (!(await signIn.confirmedByProvider(authData))) {
         return errorResponse(c, `bad_request`, { message: PROVIDER_PROOF_REQUIRED })
@@ -72,7 +75,11 @@ export function createAccountDeletionRoutes(
           totpFailures,
           authData.user.id,
           () => signIn.verifyTotpCode(authData, otp),
-          () => errorResponse(c, `bad_request`, { message: "Code is incorrect" }),
+          () =>
+            errorResponse(c, `bad_request`, {
+              message: "Code is incorrect",
+              reason: `CODE_INCORRECT`,
+            }),
         )
         if (outcome !== true) return outcome
       }
@@ -89,7 +96,7 @@ export function createAccountDeletionRoutes(
       emit(
         new UserSignedOutEvent({
           userId: authData.user.id,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ success: true, deleteAfter: result.deleteAfter.toISOString() })

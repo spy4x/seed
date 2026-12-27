@@ -177,11 +177,22 @@ export default {
   "Reason.ORDER_STALE":
     "ページを読み込んだ後にリストが変更されました。再読み込みしてから、もう一度お試しください。",
   "Reason.PARTS_MISSING": "このアップロードの一部が足りません。送ってからもう一度お試しください。",
+  "Reason.INVALID_CREDENTIALS": "メールアドレス、ユーザー名、パスワードのいずれかが違います。",
+  "Reason.CODE_INCORRECT": "コードが違います。もう一度お試しください。",
+  "Reason.EMAIL_TAKEN":
+    "このメールアドレスは別のアカウントで使われています。別のアドレスをお試しください。",
+  "Reason.METHOD_IS_LAST": "このログイン方法を削除する前に、別のログイン方法を追加してください。",
+  "Reason.PASSWORD_ALREADY_SET":
+    "パスワードはすでに設定されています。既存のパスワードを変更してください。",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "このアカウントのメールアドレスは未確認です。パスワードをリセットしてログインしてください。",
   "Reason.PASSWORD_INVALID": "パスワードが違います。もう一度お試しください。",
   "Reason.PASSWORD_LOCKED":
     "パスワードを何度も間違えました。しばらく待ってから、もう一度お試しください。",
   "Reason.PERIOD_NOT_OFFERED":
     "このプランはその請求期間では購入できません。もう一方を選んでください。",
+  "Reason.PERSONAL_PLAN_EXISTS": "すでに個人プランに加入しています。",
+  "Reason.PERSONAL_PLAN_MISSING": "個人プランには加入していません。",
   "Reason.PHOTO_CONTENT": "ファイルの中身が画像の種類と一致しません。",
   "Reason.PHOTO_NOT_FOUND": "この写真はもう存在しません。",
   "Reason.PHOTO_TOO_LARGE": "写真が大きすぎます。",
@@ -234,7 +245,8 @@ export default {
     "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
-  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
+  "Reason.UNKNOWN_PRODUCT":
+    "この商品の販売は終了しました。ページを再読み込みして、購入できる商品を確認してください。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",

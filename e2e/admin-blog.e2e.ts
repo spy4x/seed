@@ -282,6 +282,38 @@ for (
   })
 }
 
+test("a key point of the longest allowed length shows in full, at 1440 and 390 px (#1593)", async ({ browser, request }) => {
+  let admin: BrowserContext | null = null
+  try {
+    const signedIn = await operatorPage(browser, request, {
+      viewport: { width: 1440, height: 900 },
+    })
+    admin = signedIn.admin
+    const ops = signedIn.ops
+    const text = "Jobs run in the background and retry on their own. ".repeat(4).slice(0, 199) + "."
+    const point = ops.getByRole("textbox", { name: "Key point 1" })
+    const hidden = () =>
+      point.evaluate((field) => ({
+        across: Math.max(0, field.scrollWidth - field.clientWidth),
+        down: Math.max(0, field.scrollHeight - field.clientHeight),
+      }))
+
+    await ops.goto(`${adminBase}/blog/new`)
+    await ops.getByRole("button", { name: "Add point" }).click()
+    await point.fill(text)
+    await expect(point).toHaveValue(text)
+    expect(await hidden()).toEqual({ across: 0, down: 0 })
+
+    await ops.setViewportSize({ width: 390, height: 800 })
+    await ops.locator("[data-e2e=admin-blog-settings-toggle]").click()
+    await expect(point).toBeVisible()
+    expect(await hidden()).toEqual({ across: 0, down: 0 })
+    expect(await ops.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  } finally {
+    await admin?.close()
+  }
+})
+
 test("the list's table stays inside its card and shows a scheduled post's whole go-live date, at 1440 and 390 px (#859)", async ({ browser, request }) => {
   let admin: BrowserContext | null = null
   try {

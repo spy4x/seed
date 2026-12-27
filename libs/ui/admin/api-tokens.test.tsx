@@ -182,6 +182,12 @@ function tokensPage(overrides: Partial<AdminApiTokensScreenProps> = {}) {
 }
 
 describe("the API tokens page", () => {
+  it("leaves announcing the count to the filter bar, not to the table as well", async () => {
+    await mount(tokensPage().node)
+    expect(document.querySelector("table") !== null).toBe(true)
+    expect(document.querySelector("[data-e2e=data-table-status]") === null).toBe(true)
+  })
+
   it("shows each token's owner, name, group and access, state and dates", async () => {
     await mount(tokensPage().node)
     const list = text(`[data-e2e="admin-api-tokens-list"]`)

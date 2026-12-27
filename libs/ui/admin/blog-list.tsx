@@ -18,6 +18,7 @@ import {
   type AdminBlogListResponse,
   type AdminBlogPostRow,
   type AdminBlogSharingSummary,
+  BLOG_SEARCH_MAX_LENGTH,
   blogPostPath,
   type BlogPostStatus,
 } from "@domain/blog"
@@ -176,6 +177,7 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                 search={{
                   value: filter.query,
                   label: t.t(`AdminBlog.search`),
+                  maxLength: BLOG_SEARCH_MAX_LENGTH,
                   delay: ADMIN_SEARCH_DELAY,
                   onChange: (query) => onFilter({ ...filter, query: query.trim() }, true),
                 }}
@@ -246,6 +248,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                 >
                   <DataTable
                     mode="server"
+                    // The filter bar announces the count already.
+                    announce={false}
                     class={TABLE_CLASS}
                     columns={postColumns(t, sharing, navigate)}
                     rows={list.posts.map((post) => ({ post }))}

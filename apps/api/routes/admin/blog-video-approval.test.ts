@@ -57,6 +57,7 @@ const VIDEO: PostVideoDetail = {
   publishAt: null,
   captions: false,
   thumbnail: false,
+  thumbnailCandidates: [],
   sends: [],
 }
 
@@ -83,6 +84,11 @@ function buildApp(
     requestChanges: answer(`requestChanges`),
     cancelChanges: answer(`cancelChanges`),
     replaceAsset: answer(`replaceAsset`),
+    chooseThumbnail: answer(`chooseThumbnail`),
+    readThumbnailCandidate(postId, kind, name) {
+      calls.push([`readThumbnailCandidate`, postId, kind, name])
+      return fail ? Promise.reject(fail) : Promise.resolve({ contentType: `image/png`, bytes: PNG })
+    },
     readFile(postId, kind, pick) {
       calls.push([`readFile`, postId, kind])
       if (fail) return Promise.reject(fail)
@@ -143,6 +149,12 @@ const ROUTES: { method: string; path: string; body?: unknown; type?: string; ok?
   { method: `DELETE`, path: `${BASE}/video/changes` },
   { method: `PUT`, path: `${BASE}/video/captions`, body: VTT, type: `text/vtt` },
   { method: `PUT`, path: `${BASE}/video/thumbnail`, body: PNG, type: `image/png` },
+  { method: `GET`, path: `${BASE}/video/thumbnail-candidates/thumb-1` },
+  {
+    method: `POST`,
+    path: `${BASE}/video/thumbnail-candidates/thumb-1/choose`,
+    body: { cutVersion: 1 },
+  },
 ]
 
 /**
@@ -208,6 +220,44 @@ describe(`operator area: video approval routes`, () => {
       })
     }
   }
+
+  it(`answers a candidate's whole image, sandboxed and never cached`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `GET`, `${BASE}/video/thumbnail-candidates/thumb-2-text`)
+
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    expect([
+      `content-type`,
+      `x-content-type-options`,
+      `content-security-policy`,
+      `cache-control`,
+    ].map((name) => response.headers.get(name))).toEqual([
+      `image/png`,
+      `nosniff`,
+      `sandbox; default-src 'none'`,
+      `no-store`,
+    ])
+    expect(calls).toEqual([
+      [`readThumbnailCandidate`, POST_ID, PostVideoKind.VIDEO, `thumb-2-text`],
+    ])
+  })
+
+  it(`passes a choice's post, kind, name, body and operator to the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(
+      app,
+      `POST`,
+      `${BASE}/video/thumbnail-candidates/thumb-3/choose`,
+      { cutVersion: 4 },
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ video: VIDEO })
+    expect(calls).toEqual([
+      [`chooseThumbnail`, POST_ID, PostVideoKind.VIDEO, `thumb-3`, { cutVersion: 4 }, ACTOR],
+    ])
+  })
 
   it(`passes the captions' bytes and bare type, and a thumbnail's, to the service`, async () => {
     const { app, calls } = buildApp()

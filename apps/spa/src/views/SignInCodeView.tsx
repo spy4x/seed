@@ -221,7 +221,7 @@ export function SignInCodeView() {
         : guest && answer.created
         ? to ?? GUEST_PATHS.keep
         : answer.created
-        ? afterSignUp(to, signUpMode.value === `invite`)
+        ? afterSignUp(to, signUpMode.value === `invite` || answer.invitationAccepted)
         : afterSignIn(to)
       return
     }

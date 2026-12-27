@@ -218,14 +218,30 @@ function FeedbackRow(
             {t.t(`AdminFeedback.rating`, { rating: item.rating })}
           </span>
         )}
-        {item.mayQuote && (
-          <Badge text={t.t(`AdminFeedback.mayQuote`)} tone="neutral" variant="outline" />
-        )}
         <code dir="ltr" class="wrap-anywhere" translate={false} data-e2e="admin-feedback-page">
           {item.page}
         </code>
         <When at={item.createdAt} now={now} class="whitespace-nowrap" />
       </div>
+      {item.mayQuote && (
+        <div
+          class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"
+          data-e2e="admin-feedback-quote"
+        >
+          <Badge text={t.t(`AdminFeedback.mayQuote`)} tone="neutral" variant="outline" />
+          <span class="min-w-0 wrap-anywhere">
+            {item.quoteName === null ? t.t(`AdminFeedback.noQuoteName`) : (
+              <Isolated
+                message={(name) => t.t(`AdminFeedback.quoteName`, { name })}
+                value={item.quoteName}
+              />
+            )}
+          </span>
+          <span>
+            {t.t(item.quotePictureId ? `AdminFeedback.withPicture` : `AdminFeedback.noPicture`)}
+          </span>
+        </div>
+      )}
       {item.replies.map((reply) => <ReplyRow key={reply.id} reply={reply} now={now} />)}
       <div class="flex flex-wrap gap-2">
         {item.replyTo !== null && (

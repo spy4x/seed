@@ -2,13 +2,16 @@
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { ADMIN_COHORT_COUNT, ADMIN_FILE_AUDIT_KINDS } from "@domain/identity"
-import { OPERATOR_DETAIL } from "@domain/groups"
+import { GroupRole, OPERATOR_DETAIL } from "@domain/groups"
 import { BillingStatus } from "@domain/billing"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { groupStats } from "@server/auth/admin-group-stats.ts"
 import { readAdminStats } from "@server/auth/admin-stats.ts"
+import { hardDeleteAccount, HardDeleteOutcome } from "@server/auth/account-deletion.ts"
+import { createGroup } from "@server/groups/group-lifecycle.ts"
+import { purgeDeletedGroups } from "@server/groups/purge-deleted-groups.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -353,5 +356,213 @@ Deno.test(`the dashboard's group numbers`, async (t) => {
       expect(stats.cancelled).toEqual({ current: 1, previous: 1 })
       expect(stats.paying).toBe(0)
     })
+  })
+})
+
+/** The cohort most tests below use; every one of its weeks 1, 2, 4 and 8 has ended by `NOW`. */
+const JOINED = cohortStart(2)
+
+/** A group of `owner` past its restore window, active in the week after its sign-up week. */
+async function binned(sql: postgres.Sql, owner: number, createdAt: Date): Promise<string> {
+  const id = await group(sql, owner, createdAt, { deletedAt: ago(DAY) })
+  await act(sql, id, owner, at(createdAt, WEEK))
+  return id
+}
+
+/** Deletes the account of `userId` for good, as the job does once its wait is over. */
+async function deleteAccount(sql: postgres.Sql, userId: number): Promise<HardDeleteOutcome> {
+  const id = uuidV7()
+  await sql`UPDATE users SET deleted_at = now() WHERE id = ${userId}`
+  await sql`INSERT INTO account_deletions (id, user_id, delete_after)
+    VALUES (${id}, ${userId}, now() - interval '1 second')`
+  return await hardDeleteAccount(sql, id)
+}
+
+/** The groups and the active counts of the cohort that starts at `start`. */
+async function counts(sql: postgres.Sql, start: Date) {
+  const { groups, active } = await cohort(sql, start)
+  return { groups, active }
+}
+
+Deno.test(`a purged group stays in its sign-up week, with the weeks it was active in`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    const id = await binned(sql, ada, at(JOINED, HOUR))
+    await act(sql, id, ada, at(JOINED, WEEK + DAY))
+    await act(sql, id, ada, at(JOINED, 8 * WEEK + HOUR))
+    const before = await counts(sql, JOINED)
+    expect(before).toEqual({ groups: 1, active: [1, 0, 0, 1] })
+
+    expect(await purgeDeletedGroups(sql)).toEqual({ removed: 1, kept: 0 })
+    expect(await counts(sql, JOINED)).toEqual(before)
+
+    expect(await purgeDeletedGroups(sql)).toEqual({ removed: 0, kept: 0 })
+    expect(await counts(sql, JOINED)).toEqual(before)
+  })
+})
+
+Deno.test(`a group removed with its owner's account stays in its sign-up week`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    const id = await group(sql, ada, at(JOINED, HOUR))
+    await act(sql, id, ada, at(JOINED, 2 * WEEK + HOUR))
+
+    expect(await deleteAccount(sql, ada)).toBe(HardDeleteOutcome.Deleted)
+    expect(await sql`SELECT 1 FROM groups`).toHaveLength(0)
+    expect(await counts(sql, JOINED)).toEqual({ groups: 1, active: [0, 1, 0, 0] })
+  })
+})
+
+Deno.test(`a blocked account deletion counts nothing twice`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    const id = await group(sql, ada, at(JOINED, HOUR))
+    await subscribe(sql, id, BillingStatus.Active)
+
+    expect(await deleteAccount(sql, ada)).toBe(HardDeleteOutcome.Blocked)
+    expect((await counts(sql, JOINED)).groups).toBe(1)
+
+    await sql`UPDATE subscriptions SET status = ${BillingStatus.Canceled}`
+    const [{ id: request }] = await sql<{ id: string }[]>`SELECT id FROM account_deletions`
+    expect(await hardDeleteAccount(sql, request)).toBe(HardDeleteOutcome.Deleted)
+    expect((await counts(sql, JOINED)).groups).toBe(1)
+  })
+})
+
+Deno.test(`a group whose creation is sent twice counts once, before and after its purge`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    const input = { id: uuidV7(), name: `Team` }
+    expect((await createGroup(sql, input, ada)).created).toBe(true)
+    expect((await createGroup(sql, input, ada)).created).toBe(false)
+    await sql`UPDATE groups SET created_at = ${at(JOINED, HOUR)}`
+    expect((await counts(sql, JOINED)).groups).toBe(1)
+
+    await sql`UPDATE groups SET deleted_at = ${ago(DAY)}`
+    expect((await purgeDeletedGroups(sql)).removed).toBe(1)
+    expect((await counts(sql, JOINED)).groups).toBe(1)
+  })
+})
+
+Deno.test(`a group the purge keeps for its subscription counts once, then once when removed`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    const id = await binned(sql, ada, at(JOINED, HOUR))
+    await subscribe(sql, id, BillingStatus.Active)
+    // Removed in the same run, so the run has something to count.
+    await binned(sql, ada, at(cohortStart(3), HOUR))
+    const once = { groups: 1, active: [1, 0, 0, 0] }
+
+    expect(await purgeDeletedGroups(sql)).toEqual({ removed: 1, kept: 1 })
+    expect(await counts(sql, JOINED)).toEqual(once)
+
+    await sql`UPDATE subscriptions SET status = ${BillingStatus.Canceled}`
+    expect(await purgeDeletedGroups(sql)).toEqual({ removed: 1, kept: 0 })
+    expect(await counts(sql, JOINED)).toEqual(once)
+  })
+})
+
+Deno.test(`a purged guest's group counts nowhere`, async () => {
+  await withSchema(async (sql) => {
+    await binned(sql, await person(sql, true), at(JOINED, HOUR))
+    expect((await purgeDeletedGroups(sql)).removed).toBe(1)
+    expect(await counts(sql, JOINED)).toEqual({ groups: 0, active: [0, 0, 0, 0] })
+  })
+})
+
+Deno.test(`purged and live groups of one week add up, and weeks stay apart`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    await binned(sql, ada, at(JOINED, HOUR))
+    await purgeDeletedGroups(sql)
+    await binned(sql, ada, at(JOINED, 2 * HOUR))
+    // The first instant of the next week.
+    await binned(sql, ada, cohortStart(3))
+    await purgeDeletedGroups(sql)
+    await act(sql, await group(sql, ada, at(JOINED, DAY)), ada, at(JOINED, WEEK + HOUR))
+
+    expect(await counts(sql, cohortStart(1))).toEqual({ groups: 0, active: [0, 0, 0, 0] })
+    expect(await counts(sql, JOINED)).toEqual({ groups: 3, active: [3, 0, 0, 0] })
+    expect(await counts(sql, cohortStart(3))).toEqual({ groups: 1, active: [1, 0, 0, null] })
+  })
+})
+
+Deno.test(`a group handed over at its owner's account deletion counts once, then once when purged`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    const grace = await person(sql)
+    const id = await group(sql, ada, at(JOINED, HOUR), { deletedAt: ago(DAY) })
+    await sql`INSERT INTO group_members (group_id, user_id, role) VALUES
+      (${id}, ${ada}, ${GroupRole.OWNER}), (${id}, ${grace}, ${GroupRole.ADMIN})`
+
+    expect(await deleteAccount(sql, ada)).toBe(HardDeleteOutcome.Deleted)
+    expect(await sql`SELECT 1 FROM groups WHERE owner_user_id = ${grace}`).toHaveLength(1)
+    expect((await counts(sql, JOINED)).groups).toBe(1)
+
+    expect((await purgeDeletedGroups(sql)).removed).toBe(1)
+    expect((await counts(sql, JOINED)).groups).toBe(1)
+  })
+})
+
+/**
+ * Runs `remove` while another connection holds the settings row of `userId`, waits until it waits
+ * there, and answers whether the count of `JOINED`'s week could still be written meanwhile.
+ */
+async function countFreeWhileWaiting(
+  sql: postgres.Sql,
+  userId: number,
+  remove: () => Promise<unknown>,
+): Promise<boolean> {
+  const holder = await sql.reserve()
+  let removing: Promise<unknown> | undefined
+  try {
+    await holder`BEGIN`
+    await holder`SELECT 1 FROM user_settings WHERE user_id = ${userId} FOR UPDATE`
+    removing = remove()
+    const deadline = Date.now() + 10_000
+    while (true) {
+      const [{ waiting }] = await sql<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`
+      if (waiting > 0) break
+      if (Date.now() > deadline) throw new Error(`the removal never waited on the settings row`)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    return await sql.begin(async (tx) => {
+      await tx`SET LOCAL lock_timeout = '500ms'`
+      await tx`INSERT INTO departed_group_cohorts (week_of, week, groups)
+        VALUES (${JOINED.toISOString().slice(0, 10)}, 0, 1)
+        ON CONFLICT (week_of, week) DO UPDATE SET groups = departed_group_cohorts.groups + 1`
+      return true
+    }).catch((error) => {
+      if (error.code === `55P03`) return false
+      throw error
+    })
+  } finally {
+    await holder`COMMIT`
+    holder.release()
+    await removing
+  }
+}
+
+Deno.test(`a removal that waits for a person's row holds no lock on the week counts`, async (t) => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql)
+    const grace = await person(sql)
+    const id = await binned(sql, ada, at(JOINED, HOUR))
+
+    await t.step(`the purge, waiting to empty another person's selection`, async () => {
+      await sql`INSERT INTO user_settings (user_id, selected_group_id) VALUES (${grace}, ${id})`
+      expect(await countFreeWhileWaiting(sql, grace, () => purgeDeletedGroups(sql))).toBe(true)
+    })
+
+    await t.step(`an account deletion, waiting to remove the person's settings`, async () => {
+      await group(sql, ada, at(JOINED, HOUR))
+      await sql`INSERT INTO user_settings (user_id) VALUES (${ada})`
+      expect(await countFreeWhileWaiting(sql, ada, () => deleteAccount(sql, ada))).toBe(true)
+    })
+
+    // Two removed groups and the two written while the removals waited.
+    expect((await counts(sql, JOINED)).groups).toBe(4)
   })
 })

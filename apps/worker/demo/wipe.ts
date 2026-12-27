@@ -36,6 +36,7 @@ export const KEPT_TABLES: readonly string[] = [
   `subscribers`,
   `subscriber_unsubscribes`,
   `subscriber_sends`,
+  `subscriber_send_recipients`,
   `file_deletions`,
 ]
 
@@ -82,6 +83,13 @@ export async function wipeDatabase(sql: postgres.Sql): Promise<string[]> {
     await tx`
       INSERT INTO file_deletions (object_key)
       SELECT 'pictures/' || picture_id FROM users WHERE picture_id IS NOT NULL
+      ON CONFLICT DO NOTHING
+    `
+    // A confirmed upload may have left its file with no row, and the ledger is emptied too.
+    await tx`
+      INSERT INTO file_deletions (object_key)
+      SELECT CASE WHEN record_kind IS NULL THEN 'pictures/' ELSE 'attachments/' END || id
+      FROM file_uploads WHERE settled_at IS NOT NULL
       ON CONFLICT DO NOTHING
     `
     if (names.length > 0) {

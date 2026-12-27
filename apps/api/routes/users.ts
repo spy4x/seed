@@ -7,7 +7,7 @@ import { validate } from "@spy4x/validation"
 import { AccessError, userProfileBaseSchema } from "@domain/identity"
 import { UserProfileGetQuery, UserProfileGetResult } from "@api/cqrs/queries.ts"
 import { UserProfileUpdateCommand, UserProfileUpdateResult } from "@api/cqrs/commands.ts"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { NOT_AUTHENTICATED, SECOND_FACTOR_REQUIRED } from "@spy4x/server/sign-in"
 import type { ErrorHandler } from "hono"
 import { readApiJson } from "@api/services/json-body.ts"
@@ -45,8 +45,7 @@ export function createUsersRoute(dependencies: UsersRouteDependencies): Hono<API
           actor: actorFromAuth(authData),
           firstName: validationResult.data.firstName,
           lastName: validationResult.data.lastName,
-          // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ user: result.user })

@@ -105,7 +105,10 @@ export function SignUpCodeView() {
       // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in, as
       // everyone does onto an app's approval, which is no page of this app's.
       if (guest && !isApprovalPath(next)) navigate(next ?? GUEST_PATHS.keep, { replace: true })
-      else location.href = afterSignUp(next, signUpMode.value === `invite`)
+      else {
+        const joined = signUpMode.value === `invite` || answer.invitationAccepted === true
+        location.href = afterSignUp(next, joined)
+      }
       return
     }
     if ("guestTaken" in answer) {
@@ -143,11 +146,17 @@ export function SignUpCodeView() {
     else setResendError(failure(t, answer, `SignUpCodeScreen.resendFailed`))
   }
 
+  // A retry must not tell /keep that verification succeeded.
+  const back = guest && next?.startsWith(`${GUEST_PATHS.keep}?`)
+    ? readNext(new URLSearchParams(next.slice(GUEST_PATHS.keep.length)), homePath(notesOn()))
+    : next
+  const startAgain = withNext(guest ? GUEST_PATHS.keep : SCREEN_PATHS.signUp, back)
+
   const differentAddress = async () => {
-    if (pending) handOffAddress(pending.email)
+    if (pending && !guest) handOffAddress(pending.email)
     forgetSentCode(`sign-up`)
     await cancelPasswordSignUp()
-    navigate(withNext(SCREEN_PATHS.signUp, next))
+    navigate(startAgain)
   }
 
   const handTo = (path: string) => () => {
@@ -169,6 +178,7 @@ export function SignUpCodeView() {
       onSubmit={(code) => void submit(code)}
       onResend={() => void resend()}
       onDifferentAddress={() => void differentAddress()}
+      startAgain={startAgain}
       onSignInInstead={handTo(SCREEN_PATHS.signIn)}
       onForgotPassword={handTo(SCREEN_PATHS.forgotPassword)}
       next={next}

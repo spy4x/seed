@@ -80,6 +80,9 @@ export const POST_VIDEO_THUMBNAIL_CANDIDATES = [
   `thumb-3-text`,
 ] as const
 
+/** One of {@link POST_VIDEO_THUMBNAIL_CANDIDATES}. */
+export type PostVideoThumbnailCandidate = (typeof POST_VIDEO_THUMBNAIL_CANDIDATES)[number]
+
 /**
  * The smallest part the server hands out: 8 MiB. S3 needs at least 5 MiB for every part but the
  * last, and a lost connection costs at most one part.
@@ -244,6 +247,17 @@ export interface PostVideoApproval {
 export function parsePostVideoApprove(body: unknown): PostVideoApproval {
   const { cutVersion, publishAt } = checked(postVideoApproveSchema(body))
   return { cutVersion, publishAt: publishAt === undefined ? null : new Date(publishAt) }
+}
+
+/** `POST …/:kind/thumbnail-candidates/:name/choose`: the cut whose images the operator saw. */
+export const postVideoThumbnailChoiceSchema = type({
+  cutVersion: `1 <= number.integer <= 2147483647`,
+  "+": `reject`,
+})
+
+/** Reads a thumbnail choice, or throws `INVALID_REQUEST`. */
+export function parsePostVideoThumbnailChoice(body: unknown): { cutVersion: number } {
+  return checked(postVideoThumbnailChoiceSchema(body))
 }
 
 /** The body arktype read, or `INVALID_REQUEST` with its field errors. */
@@ -438,6 +452,11 @@ export interface PostVideoDetail extends PostVideo {
   captions: boolean
   /** Whether the cut has a thumbnail; never the key. */
   thumbnail: boolean
+  /**
+   * The candidates the cut has, in {@link POST_VIDEO_THUMBNAIL_CANDIDATES}' order, and whether
+   * each is the thumbnail; empty on a Short. Never a key.
+   */
+  thumbnailCandidates: { name: PostVideoThumbnailCandidate; chosen: boolean }[]
   /** Every send of every cut, newest first. */
   sends: PostVideoSend[]
 }

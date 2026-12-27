@@ -33,8 +33,9 @@ describe("auth routes count wrong one-time codes per user", () => {
 
     it(`records a wrong ${route.path}`, async () => {
       const { app, calls, failureCalls } = buildApp(undefined, { succeed: false })
-      await send(app, route, sameOriginHeaders)
+      const response = await send(app, route, sameOriginHeaders)
 
+      expect((await apiError(response)).reason).toBe(`CODE_INCORRECT`)
       expect(failureCalls).toEqual(["begin", "fail"])
       expect(calls).toEqual([route.operation])
     })
@@ -48,23 +49,63 @@ describe("auth routes ask for proof before turning two-factor off", () => {
     body,
   })
 
-  for (const [name, body] of [["an empty body", {}], ["no body", undefined]] as const) {
-    it(`refuses ${name}, with neither a password nor a code, and leaves two-factor on`, async () => {
-      const { app, calls } = buildApp()
+  const freshPasskey = {
+    hasPassword: () => Promise.resolve(false),
+    confirmedByPasskey: () => Promise.resolve(true),
+  }
+
+  it("turns two-factor off after a fresh passkey sign-in without a password", async () => {
+    const { app, calls } = buildApp(undefined, { signIn: freshPasskey })
+    const response = await send(app, disconnect({}), sameOriginHeaders)
+
+    expect(response.status).toBe(200)
+    expect(calls).toEqual(["disconnectTotp"])
+  })
+
+  for (
+    const [name, signIn] of [
+      ["the account has a password", { confirmedByPasskey: freshPasskey.confirmedByPasskey }],
+      ["only provider proof is fresh", {
+        hasPassword: freshPasskey.hasPassword,
+        confirmedByProvider: () => Promise.resolve(true),
+      }],
+    ] as const
+  ) {
+    it(`refuses an empty object when ${name}`, async () => {
+      const { app, calls } = buildApp(undefined, { signIn })
+      const response = await send(app, disconnect({}), sameOriginHeaders)
+
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).message).toBe(TOTP_DISCONNECT_PROOF_REQUIRED)
+      expect(calls).toEqual([])
+    })
+  }
+
+  for (
+    const [name, body] of [
+      ["no body", undefined],
+      ["an array", []],
+      ["an unknown field", { code: "123456" }],
+    ] as const
+  ) {
+    it(`refuses ${name} even after a fresh passkey sign-in`, async () => {
+      const { app, calls } = buildApp(undefined, { signIn: freshPasskey })
       const response = await send(app, disconnect(body), sameOriginHeaders)
 
       expect(response.status).toBe(400)
-      if (body) expect((await apiError(response)).message).toBe(TOTP_DISCONNECT_PROOF_REQUIRED)
       expect(calls).toEqual([])
     })
   }
 
   it("refuses a wrong password and leaves two-factor on", async () => {
-    const { app, calls } = buildApp(undefined, { succeed: false })
+    const { app, calls } = buildApp(undefined, { succeed: false, signIn: freshPasskey })
     const response = await send(app, disconnect({ password: "wrong-horse" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual(["checkPassword"])
   })
 
@@ -88,11 +129,17 @@ describe("auth routes ask for proof before turning two-factor off", () => {
   })
 
   it("refuses a wrong code, counts it and leaves two-factor on", async () => {
-    const { app, calls, failureCalls } = buildApp(undefined, { succeed: false })
+    const { app, calls, failureCalls } = buildApp(undefined, {
+      succeed: false,
+      signIn: freshPasskey,
+    })
     const response = await send(app, disconnect({ otp: "123456" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Code is incorrect")
+    expect(await apiError(response)).toMatchObject({
+      message: "Code is incorrect",
+      reason: `CODE_INCORRECT`,
+    })
     expect(calls).toEqual(["verifyTotpCode"])
     expect(failureCalls).toEqual(["begin", "fail"])
   })
@@ -127,7 +174,10 @@ describe("auth routes ask for proof before turning two-factor on (#406)", () => 
     const response = await send(app, start({}), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual([])
   })
 
@@ -136,7 +186,10 @@ describe("auth routes ask for proof before turning two-factor on (#406)", () => 
     const response = await send(app, start({ password: "wrong-horse" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual(["checkPassword"])
   })
 

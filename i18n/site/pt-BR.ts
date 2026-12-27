@@ -114,6 +114,8 @@ export default {
     "Todo e-mail tem um link que cancela a inscrição com um clique.",
   "NewsletterPage.promisePrivate": "Seu e-mail serve só para esta newsletter e mais nada.",
   "NewsletterOff.title": "A newsletter de {site}",
+  "NewsletterOff.signupUnavailable":
+    "A inscrição está temporariamente indisponível. Tente novamente em um minuto.",
   "NewsletterOff.noticeTitle": "A newsletter está pausada",
   "NewsletterOff.notice":
     "No momento, este site não está aceitando inscrições nem enviando a newsletter. Os links de confirmação e de cancelamento voltam a funcionar quando ela for reativada.",
@@ -278,6 +280,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "É o preço inicial de um MVP típico: cadastro, pagamentos, uma API, um painel de administração e o deploy. Seu orçamento depende dos recursos que você quer e é fechado antes de o trabalho começar.",
   "PricingFaq.mvpLink": "Como funciona a criação de um MVP",
+  "PricingFaq.referralQuestion": "Ganho algo por convidar um amigo?",
+  "PricingFaq.referralAnswer":
+    "Sim, em um plano pago no app: compartilhe seu link de indicação e os dois grupos ganham um mês grátis quando o grupo do seu amigo pagar. O Seed em si continua gratuito.",
   "PricingHero.eyebrow": "Preços",
   "PricingHero.title": "O Seed é gratuito. Veja quanto custa rodá-lo.",
   "PricingHero.lead":
@@ -381,7 +386,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Feito com o Seed",
   "BuiltOnSeed.title": "Dois produtos meus são feitos com ele",
   "BuiltOnSeed.pursekin":
-    "Um app de controle financeiro para uma pessoa ou uma família, com qualquer mistura de moedas. A demo é aberta, e por enquanto o cadastro é só por convite.",
+    "Um app de controle financeiro para uma pessoa ou uma família, com qualquer mistura de moedas. A demo abre sem conta, e qualquer pessoa pode se cadastrar.",
   "BuiltOnSeed.pursekinDemo": "Abrir a demo do Pursekin",
   "BuiltOnSeed.issuemill":
     "Ele coloca meus agentes de IA para programar em issues do GitHub, com uma revisão antes de cada mudança entrar. Uso todo dia, e ele ainda não aceita novos usuários.",
@@ -405,7 +410,7 @@ export default {
   "BuiltWith.pursekin":
     "Um app de controle financeiro para uma pessoa ou uma família, com qualquer mistura de moedas.",
   "BuiltWith.pursekinStatus":
-    "A demo abre sem conta. O cadastro é só por convite até a versão paga na nuvem abrir.",
+    "A demo abre sem conta. Qualquer pessoa pode se cadastrar na versão paga na nuvem.",
   "BuiltWith.pursekinGave":
     "Login, famílias como grupos com papéis, sincronização ao vivo em todos os aparelhos, o app offline, nove idiomas, o painel de administração e o deploy em um só servidor.",
   "BuiltWith.pursekinAdded":
@@ -521,6 +526,8 @@ export default {
   "FeatureBilling.fact2": "Quantidades que acompanham o número de membros",
   "FeatureBilling.fact3": "Um prazo de tolerância após um pagamento recusado, 7 dias por padrão",
   "FeatureBilling.fact4": "Limites do plano verificados no servidor, não só no app",
+  "FeatureBilling.referral":
+    "Uma recompensa por indicação: compartilhe seu link e os dois grupos ganham um mês grátis quando o amigo pagar",
   "FeatureBilling.notYet1": "Outros provedores de pagamento além do Stripe",
   "FeatureBilling.code": "Ler o guia de cobrança",
   "FeaturePrivacy.nav": "Privacidade",
@@ -718,7 +725,7 @@ export default {
     "Um catálogo opcional para uma loja, editado no painel de administração: itens com fotos, cores, tamanhos, tabela de medidas e tamanhos esgotados, em todos os idiomas em que você vende, com um link curto de rastreamento por item e por lugar onde você o compartilha",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, links canônicos e imagens Open Graph",
   "FeatureWebsite.fact8":
-    "Análise de acessos opcional e sem cookies no seu próprio Umami, com um evento em cada chamada para ação, e uma página de estatísticas no painel de administração: visitas e cliques em pedidos por origem e por item",
+    "Análise de acessos opcional e sem cookies no seu próprio Umami, com um evento em cada chamada para ação, e uma página de estatísticas no painel de administração: visitas e cliques em pedidos por origem e por item, além das etapas no app, do cadastro ao plano pago",
   "FeatureWebsite.code": "Ler o código do site",
   "FeatureQuality.nav": "Testes",
   "FeatureQuality.title": "Testado onde importa",

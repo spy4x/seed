@@ -1,6 +1,6 @@
 import { type } from "arktype"
 import { parseSort, serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
-import type { AdminReferrals } from "@domain/billing"
+import type { AdminReferrals, GroupPurchase } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import type { GroupColor, GroupRole } from "./group.ts"
 import type { GroupExportFormat } from "./export-import.ts"
@@ -254,6 +254,8 @@ export interface AdminGroupDetail {
   billing: AdminGroupBilling | null
   /** Groups with a subscription show their referrals on the billing page instead. */
   referrals: AdminReferrals | null
+  /** The newest one-time purchases, newest first; `null` whenever `referrals` is. */
+  purchases: GroupPurchase[] | null
   members: AdminGroupMember[]
   /** The newest {@link ADMIN_GROUP_INVITATION_LIMIT} invitations, newest first. */
   invitations: AdminGroupInvitation[]

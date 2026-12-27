@@ -1,6 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono"
 import { Hono } from "hono"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   ADMIN_API_TOKENS_PAGE_SIZE,
@@ -26,6 +25,7 @@ import { type AppAuthState, auditRow } from "@api/services/sign-in.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { ADMIN_OUTRANKED, ADMIN_SELF, ADMIN_USER_NOT_FOUND } from "./users.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 
 /** How an operator's revoke or remove ended. */
@@ -352,7 +352,7 @@ export function createAdminApiTokensRoutes(
         new PushDevicesUpdatedEvent({
           userId,
           devices: devices ?? [],
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ ok: true })

@@ -6,6 +6,7 @@ import {
   NOTE_MESSAGES,
   type NoteItem,
   type NotePage,
+  type NotesDependencies,
   restoreWhileReachable,
 } from "./notes.ts"
 import { languages } from "../i18n.ts"
@@ -43,7 +44,7 @@ function notFound() {
 function harness(overrides: {
   pages?: NotePage[]
   update?: () => Promise<{ note: NoteItem }>
-  delete?: () => Promise<unknown>
+  delete?: () => ReturnType<NotesDependencies["delete"]>
   get?: () => Promise<{ note: NoteItem }>
   locate?: (id: string) => Promise<{ groupId: string }>
   create?: () => Promise<{ note: NoteItem }>
@@ -495,6 +496,52 @@ describe("notes store", () => {
 
     expect(store.editing.value).toMatchObject({ title: "Mine", version: 1, conflict: true })
     expect(store.editErrors.value.form).toBe(NOTE_MESSAGES.conflict)
+  })
+
+  it("keeps edits made during a failed conflict reload and clears the error on retry", async () => {
+    const read = Promise.withResolvers<{ note: NoteItem }>()
+    const reads = [read.promise]
+    const { store } = harness({
+      pages: [{ notes: [item("a")], nextCursor: null }],
+      update: () => Promise.reject(conflict(2)),
+      get: () => reads.shift() ?? Promise.resolve({ note: item("a", 2, "Theirs") }),
+    })
+    await store.open(groupId, "a")
+    store.editing.value = { ...store.editing.value!, title: "Mine" }
+    await store.save()
+
+    const reload = store.reloadLatest()
+    store.editing.value = { ...store.editing.value!, body: "Still typing" }
+    read.reject(new Error("offline"))
+    await reload
+
+    expect(store.editing.value).toMatchObject({
+      id: "a",
+      title: "Mine",
+      body: "Still typing",
+      version: 1,
+      conflict: true,
+    })
+    expect(store.unsaved.value).toBe(true)
+    expect(store.editErrors.value.form).toBe(NOTE_MESSAGES.load)
+    expect(store.listError.value).toBeNull()
+
+    await store.reloadLatest()
+    expect(store.editing.value?.title).toBe("Theirs")
+    expect(store.unsaved.value).toBe(false)
+    expect(store.editErrors.value.form).toBeNull()
+  })
+
+  it("clears the previous edit when opening another note fails", async () => {
+    const { store } = harness({
+      pages: [{ notes: [item("a")], nextCursor: null }],
+      get: () => Promise.reject(new Error("offline")),
+    })
+    await store.open(groupId, "a")
+    await store.open(groupId, "b")
+
+    expect(store.editing.value).toBeNull()
+    expect(store.listError.value).toBe(NOTE_MESSAGES.load)
   })
 
   it("starts the edit again from the latest version when asked", async () => {
@@ -1223,7 +1270,7 @@ describe("notes store", () => {
     })
 
     it("drops a delete answered after another group opened, and offers no undo", async () => {
-      const answer = deferred<unknown>()
+      const answer = deferred<Awaited<ReturnType<NotesDependencies["delete"]>>>()
       const { store } = harness({
         pages: [{ notes: [item("a")], nextCursor: null }, { notes: [item("a")], nextCursor: null }],
         delete: () => answer.promise,
@@ -1241,7 +1288,7 @@ describe("notes store", () => {
     })
 
     it("neither shows an error nor rereads for a delete refused after another group opened", async () => {
-      const answer = deferred<unknown>()
+      const answer = deferred<Awaited<ReturnType<NotesDependencies["delete"]>>>()
       const { store, reads } = harness({
         pages: [{ notes: [item("a")], nextCursor: null }, empty],
         delete: () => answer.promise,

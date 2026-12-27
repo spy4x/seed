@@ -28,7 +28,7 @@ profile again.
 The admin bytes route sends `Content-Type`, `X-Content-Type-Options: nosniff`,
 `Content-Security-Policy: sandbox; default-src 'none'` and `Cache-Control: private, max-age=86400`
 (`pictureBody` in `apps/api/routes/pictures.ts`). The app-wide security headers keep that policy:
-Seed pins `@spy4x/server` 1.157.0, and the fix
+Seed pins `@spy4x/server` 1.162.2, and the fix
 ([spy4x/ts-libs#772](https://github.com/spy4x/ts-libs/issues/772)) shipped in 1.132.1.
 
 ## Upload ledger and clean-up
@@ -36,7 +36,7 @@ Seed pins `@spy4x/server` 1.157.0, and the fix
 | Part                | Where                                | What it does                                                                                        |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Upload ledger       | `libs/server/files/upload-ledger.ts` | The `file_uploads` rows every feature's signed uploads share: the waiting count and the budget.     |
-| Attachment clean-up | `libs/server/attachments/cleanup.ts` | In the nightly clean-up: deletes queued objects, forgets uploads over a day old, drops old staging. |
+| Attachment clean-up | `libs/server/attachments/cleanup.ts` | In the nightly clean-up: forgets old uploads, deletes queued and unused objects, drops old staging. |
 
 ## Next
 

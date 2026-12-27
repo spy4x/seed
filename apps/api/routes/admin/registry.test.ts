@@ -38,7 +38,12 @@ function app(
     notes,
     attachmentKinds,
     fileStoreReachable: filesOff ? null : () => Promise.resolve(true),
-    websiteStats: { setup: null, missing: [], itemPath: `/{slug}` },
+    websiteStats: {
+      setup: null,
+      missing: [],
+      itemPath: `/{slug}`,
+      app: { setup: null, missing: [] },
+    },
   } as unknown as AdminModuleContext
   const app = new Hono<APIContext>()
   for (const routes of adminModuleRoutes(context)) app.route(`/`, routes)

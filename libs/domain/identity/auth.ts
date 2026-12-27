@@ -69,7 +69,8 @@ export const SIGN_UP_CLOSED_MESSAGE = "Sign-up is by invitation on this server."
 
 /**
  * The invitation a step that may make an account carries: the token of its link. Optional; it
- * matters only where sign-up is by invitation. Any short string, since it is looked up by its hash.
+ * matters only where sign-up is by invitation, or while billing is on and the free plan allows
+ * nothing. Any short string, since it is looked up by its hash.
  */
 export const signUpInvitationSchema = type({
   "invitation?": "string <= 64",
@@ -77,6 +78,14 @@ export const signUpInvitationSchema = type({
   "referral?": "unknown",
 })
 export type SignUpInvitation = typeof signUpInvitationSchema.infer
+
+/**
+ * Beside the profile in a sign-up's answer when the new account already joined its invitation's
+ * group, so there is nothing left to accept.
+ */
+export interface InvitationMark {
+  invitationAccepted?: true
+}
 
 /**
  * The honeypot field every public form that mails an address nobody has confirmed yet sends:
@@ -219,14 +228,14 @@ export type SignInReviewAnswer = typeof signInReviewAnswerSchema.infer
 export const ACCOUNT_DELETION_GRACE_DAYS = 7
 
 /**
- * The body of "turn two-factor off": the account's password, or a current authenticator code. A
- * session alone is not enough, since one left open on a shared machine could remove the second
- * factor. An account with no password sends the code.
+ * Turning two-factor off takes a password or a current authenticator code. An account without
+ * a password can also send an empty object after a recent passkey sign-in.
  */
 export const authTotpDisconnectSchema = type({
+  "+": "reject",
   "password?": authPasswordSchema.get("password"),
   "otp?": authOTPSchema.get("otp"),
-})
+}).narrow((body) => !Array.isArray(body))
 export type AuthTotpDisconnect = typeof authTotpDisconnectSchema.infer
 
 /**
@@ -387,6 +396,8 @@ export interface SignInCodeAnswer {
   created: boolean
   /** The account has an authenticator app: its code comes next. */
   secondFactorPending: boolean
+  /** The code made a new account that already joined its invitation's group. */
+  invitationAccepted: boolean
 }
 
 /**

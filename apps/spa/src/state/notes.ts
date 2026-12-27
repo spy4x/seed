@@ -3,6 +3,7 @@ import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
+import { sentVersion } from "./sent-version.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { callCommand, callQuery, canCall, currentLayer, offlineNotes } from "../modules.ts"
@@ -28,6 +29,7 @@ export interface NoteItem {
 export interface UndoOffer {
   id: string
   title: string
+  unsent?: Draft
   /** When the offer ends, in milliseconds since the epoch. */
   until: number
 }
@@ -44,7 +46,12 @@ export interface NotePage {
 /** What the notes store needs from the outside. Injected so tests need no network. */
 export interface NotesDependencies {
   /** Reads one page of a group's notes, over REST: the same read at start-up and after a push. */
-  fetchPage(groupId: string, cursor: string | null, deleted?: boolean): Promise<NotePage>
+  fetchPage(
+    groupId: string,
+    cursor: string | null,
+    deleted?: boolean,
+    allowCached?: boolean,
+  ): Promise<NotePage>
   /** Reads one note over the socket. */
   get(groupId: string, id: string): Promise<{ note: NoteItem }>
   /**
@@ -68,7 +75,7 @@ export interface NotesDependencies {
       version: number
     },
   ): Promise<{ note: NoteItem }>
-  delete(input: { groupId: string; id: string; version: number }): Promise<unknown>
+  delete(input: { groupId: string; id: string; version: number }): Promise<{ unsent?: Draft }>
   /** Brings a deleted note back. Needs the server: it is never queued. */
   restore(input: { groupId: string; id: string }): Promise<{ note: NoteItem }>
   /** Moves the notes to another group, all or none. Needs the server: it is never queued. */
@@ -78,6 +85,11 @@ export interface NotesDependencies {
   newId(): string
   /** What the device already holds of a group's notes, shown before the read answers. */
   readLocal?(groupId: string): Promise<readonly NoteItem[]>
+  /**
+   * The row as the server last answered it, or undefined while a write of it still waits on this
+   * device.
+   */
+  readSent?(groupId: string, id: string): Promise<NoteItem | undefined>
 }
 
 interface Draft {
@@ -204,21 +216,21 @@ export function createNotesStore(dependencies: NotesDependencies) {
   let inFlight: Promise<void> | null = null
   let queued: Promise<void> | null = null
 
-  async function readPages(forGroup: string, deleted: boolean): Promise<NoteItem[]> {
+  async function readPages(id: string, deleted: boolean, allowCached = false): Promise<NoteItem[]> {
     const all: NoteItem[] = []
     let cursor: string | null = null
     // Every page, however many notes the group has. A cursor the server sends twice would loop for
     // ever, so it ends the read.
     for (;;) {
-      const result: NotePage = await dependencies.fetchPage(forGroup, cursor, deleted)
+      const result: NotePage = await dependencies.fetchPage(id, cursor, deleted, allowCached)
       all.push(...result.notes)
       if (result.nextCursor === null || result.nextCursor === cursor) return all
       cursor = result.nextCursor
     }
   }
 
-  async function readAll(forGroup: string): Promise<void> {
-    const all = await readPages(forGroup, false)
+  async function readAll(forGroup: string, allowCached: boolean): Promise<void> {
+    const all = await readPages(forGroup, false, allowCached)
     // The person may have opened another group while this read ran.
     if (groupId.value === forGroup) notes.value = all
     if (showDeleted.value) await readDeleted(forGroup)
@@ -229,11 +241,11 @@ export function createNotesStore(dependencies: NotesDependencies) {
     if (groupId.value === forGroup) deletedNotes.value = all
   }
 
-  function start(): Promise<void> {
+  function start(allowCached = false): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    const read = readAll(forGroup).finally(() => {
+    const read = readAll(forGroup, allowCached).finally(() => {
       // A read of a group closed meanwhile leaves the open group's read alone.
       if (inFlight !== read) return
       inFlight = null
@@ -260,18 +272,6 @@ export function createNotesStore(dependencies: NotesDependencies) {
     })
     queued = own
     return own
-  }
-
-  /** Reads and shows a failure under the list instead of rejecting. */
-  async function load(): Promise<void> {
-    const forGroup = groupId.value
-    listError.value = null
-    try {
-      await refresh()
-    } catch (cause) {
-      // A failed read of a group closed meanwhile is not the open group's failure.
-      if (groupId.value === forGroup) listError.value = describeMessage(cause, NOTE_MESSAGES.load)
-    }
   }
 
   /**
@@ -311,7 +311,14 @@ export function createNotesStore(dependencies: NotesDependencies) {
       groupId.value = nextGroupId
       openId = noteId
       void showLocal(nextGroupId)
-      await load()
+      // Opening a group may show cached data. A sync refresh must reach the server.
+      try {
+        await start(true)
+      } catch (cause) {
+        if (groupId.value === nextGroupId) {
+          listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+        }
+      }
       // A later open (a note's page after its list) took over while the read ran.
       if (openId !== noteId) return
     } else openId = noteId
@@ -328,11 +335,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
     missing.value = false
     elsewhere.value = null
     const known = notes.value.find((note) => note.id === noteId)
-    if (known) {
-      editing.value = toEdit(known)
-      return
-    }
-    await reloadLatest(noteId)
+    if (known) editing.value = toEdit(known)
+    else await reloadLatest(noteId)
   }
 
   /** The person's other group that holds the note, or `null` when there is none or it cannot be told. */
@@ -345,7 +349,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     }
   }
 
-  /** Rereads the edited note and starts the edit again from it, dropping what was typed. */
+  /** Starts over from the latest note, keeping the current draft if the read fails temporarily. */
   async function reloadLatest(noteId = editing.value?.id): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup || !noteId) return
@@ -357,15 +361,19 @@ export function createNotesStore(dependencies: NotesDependencies) {
       editErrors.value = NO_ERRORS
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
     } catch (cause) {
-      // The person moved on while the read ran: the answer belongs to the earlier page.
       if (stale()) return
-      editing.value = null
       if (noteCode(cause) === "NOTE_NOT_FOUND") {
+        editing.value = null
         const other = await locateElsewhere(noteId)
         if (stale()) return
         elsewhere.value = other
         missing.value = true
-      } else listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+      } else if (editing.value?.id === noteId) {
+        editErrors.value = { title: null, form: describeMessage(cause, NOTE_MESSAGES.load) }
+      } else {
+        editing.value = null
+        listError.value = describeMessage(cause, NOTE_MESSAGES.load)
+      }
     }
   }
 
@@ -459,7 +467,11 @@ export function createNotesStore(dependencies: NotesDependencies) {
         title,
         body: edit.body,
         tagIds: edit.tagIds,
-        version: edit.version,
+        version: await sentVersion(
+          edit.version,
+          dependencies.readSent?.(forGroup, edit.id),
+          (row) => sameContent(row, edit.base),
+        ),
       })
       if (mine !== session) return false
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
@@ -502,15 +514,22 @@ export function createNotesStore(dependencies: NotesDependencies) {
     if (!forGroup || deleting.value) return false
     deleting.value = note.id
     listError.value = null
-    const title = (notes.value.find((existing) => existing.id === note.id)?.title ??
+    const listed = notes.value.find((existing) => existing.id === note.id)
+    const title = (listed?.title ??
       (editing.value?.id === note.id ? editing.value.base.title : null)) ?? ""
+    const base = editing.value?.id === note.id ? editing.value.base : listed
     const mine = session
     try {
-      await dependencies.delete({ groupId: forGroup, id: note.id, version: note.version })
+      const version = await sentVersion(
+        note.version,
+        dependencies.readSent?.(forGroup, note.id),
+        (row) => base !== undefined && sameContent(row, base),
+      )
+      const { unsent } = await dependencies.delete({ groupId: forGroup, id: note.id, version })
       if (mine !== session) return false
       notes.value = notes.value.filter((existing) => existing.id !== note.id)
       if (editing.value?.id === note.id) editing.value = null
-      undo.value = { id: note.id, title, until: Date.now() + UNDO_MS }
+      undo.value = { id: note.id, title, unsent, until: Date.now() + UNDO_MS }
       restoreError.value = NO_ERRORS
       return true
     } catch (cause) {
@@ -533,16 +552,17 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   /**
    * Brings a deleted note back. Resolves `true` once restored, `false` when it was refused or
-   * failed (the reason is in `restoreError`). It needs the server and is never queued: a restore
-   * made offline would be a write the person cannot see settle.
+   * failed (the reason is in `restoreError`). Only Undo can put back a dropped create.
    */
-  async function restore(id: string): Promise<boolean> {
+  async function restore(id: string, unsent?: Draft): Promise<boolean> {
     const forGroup = groupId.value
     if (!forGroup || restoring.value) return false
     restoring.value = id
     restoreError.value = NO_ERRORS
     try {
-      const { note } = await dependencies.restore({ groupId: forGroup, id })
+      const { note } = unsent
+        ? await dependencies.create({ groupId: forGroup, id, ...unsent })
+        : await dependencies.restore({ groupId: forGroup, id })
       deletedNotes.value = deletedNotes.value.filter((existing) => existing.id !== id)
       if (undo.value?.id === id) undo.value = null
       if (groupId.value === forGroup) {
@@ -577,7 +597,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     if (!offer) return false
     undo.value = null
     const forGroup = groupId.value
-    const restored = await restore(offer.id)
+    const restored = await restore(offer.id, offer.unsent)
     // A person who switched group, or left the list, is somewhere else: focus must not follow.
     if (listShown.value && groupId.value === forGroup) {
       undoOutcome.value = { id: offer.id, restored }
@@ -717,6 +737,11 @@ function toEdit(note: NoteItem): Edit {
     conflict: false,
     base: { title: note.title, body: note.body, tagIds: note.tagIds },
   }
+}
+
+/** Whether a note still says what an edit of it started from. */
+function sameContent(note: Draft, base: Draft): boolean {
+  return note.title === base.title && note.body === base.body && sameIds(note.tagIds, base.tagIds)
 }
 
 /** Whether two tag lists hold the same ids, whatever their order. */

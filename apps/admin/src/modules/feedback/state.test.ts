@@ -17,6 +17,8 @@ const ITEM: AdminFeedbackItem = {
   message: `Love it`,
   rating: 5,
   mayQuote: true,
+  quoteName: `Maya Chen`,
+  quotePictureId: null,
   page: `/notes`,
   createdAt: `2026-12-01T10:00:00.000Z`,
   doneAt: null,

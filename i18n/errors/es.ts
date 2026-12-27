@@ -189,11 +189,21 @@ export default {
   "Reason.ORDER_STALE":
     "La lista cambió después de cargar esta página. Recarga y vuelve a intentarlo.",
   "Reason.PARTS_MISSING": "Faltan algunas partes de esta subida. Envíalas y vuelve a intentarlo.",
+  "Reason.INVALID_CREDENTIALS":
+    "El correo electrónico, el nombre de usuario o la contraseña son incorrectos.",
+  "Reason.CODE_INCORRECT": "El código es incorrecto. Vuelve a intentarlo.",
+  "Reason.EMAIL_TAKEN": "Otra cuenta usa esta dirección de correo. Prueba con otra.",
+  "Reason.METHOD_IS_LAST": "Añade otra forma de iniciar sesión antes de eliminar esta.",
+  "Reason.PASSWORD_ALREADY_SET": "Ya tienes una contraseña. Cámbiala en su lugar.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "No se ha confirmado el correo de esta cuenta. Restablece la contraseña para iniciar sesión.",
   "Reason.PASSWORD_INVALID": "La contraseña no es correcta. Vuelve a intentarlo.",
   "Reason.PASSWORD_LOCKED":
     "Demasiadas contraseñas incorrectas. Espera un rato y vuelve a intentarlo.",
   "Reason.PERIOD_NOT_OFFERED":
     "Este plan no se vende con ese periodo de facturación. Elige el otro.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Ya tienes un plan personal.",
+  "Reason.PERSONAL_PLAN_MISSING": "No tienes un plan personal.",
   "Reason.PHOTO_CONTENT": "El contenido de este archivo no coincide con su tipo de imagen.",
   "Reason.PHOTO_NOT_FOUND": "Esta foto ya no existe.",
   "Reason.PHOTO_TOO_LARGE": "Esta foto es demasiado grande.",
@@ -244,7 +254,8 @@ export default {
     "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
   "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
-  "Reason.UNKNOWN_PRODUCT": "Este producto no existe.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Este producto ya no está a la venta. Recarga la página para ver qué puedes comprar.",
   "Reason.UPLOADS_PENDING": "Espera a que terminen de subirse los archivos.",
   "Reason.UPLOAD_BUDGET": "Llegaste al límite de subidas por hora. Vuelve a intentarlo más tarde.",
   "Reason.UPLOAD_NOT_FOUND": "Esta subida ya no existe.",

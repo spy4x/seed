@@ -84,8 +84,8 @@ export enum PlanSubject {
   /** A group pays, through its owner, and the plan lifts that group. */
   Group = 1,
   /**
-   * A person pays, and the plan is theirs, not a group's. No checkout sells one yet: every group
-   * path ignores such a plan, so a group never gets it.
+   * A person pays, and the plan is theirs, not a group's: only the personal checkout sells it
+   * (`personal.ts`), and every group path ignores it, so a group never gets it.
    */
   User = 2,
 }
@@ -115,8 +115,8 @@ export interface Plan {
   /** The plan's {@link AttachmentRules}. */
   attachments: AttachmentRules
   /**
-   * Days of free trial this plan offers; `0` for none. Each person gets one trial, whichever group
-   * they first open a checkout for (docs/billing-lifecycle.md, "Trials").
+   * Days of free trial this plan offers; `0` for none. Each person gets one trial, for whichever
+   * group, or plan of their own, they first open a checkout for (docs/billing-lifecycle.md, "Trials").
    */
   trialDays: number
   /**
@@ -203,6 +203,11 @@ export function findPlan(id: string, plans: readonly Plan[] = PLANS): Plan | nul
  */
 export function isGroupPlan(plan: Plan | null): plan is Plan {
   return plan !== null && (plan.subject ?? PlanSubject.Group) === PlanSubject.Group
+}
+
+/** Whether a person can buy `plan` for their own account ({@link PlanSubject.User}). */
+export function isUserPlan(plan: Plan | null): plan is Plan {
+  return plan !== null && plan.subject === PlanSubject.User
 }
 
 /** The periods a plan is sold for: monthly always, yearly too when it has a yearly price. */

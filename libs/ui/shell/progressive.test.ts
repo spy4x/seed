@@ -49,11 +49,11 @@ describe("the next page of a sign-in", () => {
 })
 
 describe("the page a finished sign-up opens", () => {
-  it("is the app's home after an invitation link on an invite-only server, which joined its group", () => {
+  it("is the app's home after an invitation link whose group the sign-up joined", () => {
     expect(afterSignUp("/invite/abc", true)).toBe(SCREEN_PATHS.home)
   })
 
-  it("is next otherwise, so an open server's invitation page asks to accept", () => {
+  it("is next otherwise, so the page of an invitation the sign-up left unused asks to accept", () => {
     expect(afterSignUp("/invite/abc", false)).toBe("/invite/abc")
     expect(afterSignUp("/notes/abc", true)).toBe("/notes/abc")
     expect(afterSignUp(null, true)).toBe(SCREEN_PATHS.home)

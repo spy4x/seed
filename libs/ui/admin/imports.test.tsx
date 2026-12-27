@@ -146,6 +146,12 @@ function page(overrides: Partial<AdminImportsScreenProps> = {}) {
 }
 
 describe("the admin imports list", () => {
+  it("leaves announcing the count to its own line, not to the table as well", async () => {
+    await mount(page({}).node)
+    expect(document.querySelector("table") !== null).toBe(true)
+    expect(document.querySelector("[data-e2e=data-table-status]") === null).toBe(true)
+  })
+
   it("counts each status on its chip, and a chip asks for its status from the first page", async () => {
     const { node, filters } = page({ filter: { status: `all`, page: 3 } })
     await mount(node)

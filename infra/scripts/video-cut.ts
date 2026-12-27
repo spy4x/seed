@@ -5,7 +5,8 @@
  * transcript (whisper.cpp), the silences, the edit list (Claude, or one an agent wrote), the render
  * (ffmpeg, with every cut point moved to a quiet moment; the Short stacked by `--layout` or cut
  * from the centre), the audio (two-pass loudnorm), and the thumbnail candidates and packaging
- * drafts.
+ * drafts. With `SEED_UPLOAD_TOKEN` set, a change requested in the admin panel for the post at
+ * `<slug>` becomes the edit list first.
  *
  * The steps run through injected ports, so `video-cut.test.ts` drives them with fakes; the real
  * processes and files are wired in at the bottom, the only place that touches `Deno`.
@@ -14,6 +15,7 @@ import { dirname, join, resolve } from "@std/path"
 import type { FileSystemPort } from "@spy4x/platform/server"
 import { runCommand, type RunCommandResult } from "@spy4x/platform/server/run-command"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
+import type { PostVideoRequestedEditList } from "@domain/blog"
 import {
   applyArgs,
   blurArgs,
@@ -67,6 +69,7 @@ import {
   trimConcatGraph,
   validateEditList,
 } from "./video-cut-lib.ts"
+import { requestedEditList, sendSettings, TOKEN_VARIABLE } from "./video-send.ts"
 
 /** The file operations the cut uses; `denoFileSystem` in the CLI, a map in the tests. */
 export type Files = Pick<
@@ -84,6 +87,8 @@ export interface Ports {
   files: Files
   run: Run
   log: (line: string) => void
+  /** The change requested in the admin panel, or `null`; left out without an upload token. */
+  requested?: () => Promise<PostVideoRequestedEditList | null>
 }
 
 export interface CutOptions extends Omit<CutArgs, `out` | `recording`> {
@@ -203,9 +208,76 @@ async function transcribe(o: CutOptions, ports: Ports): Promise<string> {
 }
 
 /**
- * Step 3: the edit list. An existing `edit-list.json` wins; else `--no-claude` stops here; else
- * `claude -p` answers the brief, its raw reply is kept in `claude-reply.txt`, and the list is saved
- * only when it is valid.
+ * Writes the change requested in the admin panel as the folder's `edit-list.json`, keeping the
+ * folder's description and backing up the list it replaces. `edit-list.requested.json` holds the
+ * last answer applied, written last: the same answer again leaves the list to hand edits, and a
+ * run that stopped half-way applies it again. A list `video:cut` would refuse changes nothing.
+ */
+async function applyRequested(
+  o: CutOptions,
+  ports: Ports,
+  media: MediaInfo,
+  silences: Cut[],
+): Promise<void> {
+  if (!ports.requested) return
+  let answer: PostVideoRequestedEditList | null
+  try {
+    answer = await ports.requested()
+  } catch (error) {
+    throw new Error(
+      `${(error as Error).message}\nUnset ${TOKEN_VARIABLE} to cut without asking the server.`,
+    )
+  }
+  if (answer === null) {
+    ports.log(`edit list: no changes are requested for ${o.slug}`)
+    return
+  }
+  if (answer.recordingSeconds !== ms(media.seconds)) {
+    ports.log(
+      `edit list: the changes requested for ${o.slug} are for another recording (${answer.recordingSeconds} s, this one is ${
+        ms(media.seconds)
+      } s); not used`,
+    )
+    return
+  }
+  const marker = join(o.outDir, `edit-list.requested.json`)
+  const seen = `${JSON.stringify(answer, null, 2)}\n`
+  if (await ports.files.readText(marker) === seen) {
+    ports.log(`edit list: the requested changes are already applied`)
+    return
+  }
+  const path = join(o.outDir, `edit-list.json`)
+  const existing = await ports.files.readText(path)
+  let description: unknown
+  try {
+    description = (JSON.parse(existing ?? `null`) as { description?: unknown } | null)?.description
+  } catch (_notJson) {
+    // The backup keeps the file as it is; there is no description to take from it.
+  }
+  const asked = typeof description === `string` && description.trim()
+    ? { ...answer.editList, description }
+    : answer.editList
+  let list: EditList
+  try {
+    list = validateEditList(asked, media.seconds, silences)
+  } catch (error) {
+    throw new Error(
+      `The edit list requested in the admin panel cannot be used: ${(error as Error).message}`,
+    )
+  }
+  const text = `${JSON.stringify(list, null, 2)}\n`
+  if (existing !== null && existing !== text) {
+    await ports.files.writeText(join(o.outDir, `edit-list.previous.json`), existing)
+  }
+  await ports.files.writeText(path, text)
+  await ports.files.writeText(marker, seen)
+  ports.log(`edit list: applied the changes requested in the admin panel`)
+}
+
+/**
+ * Step 3: the edit list, after {@link applyRequested}. An existing `edit-list.json` wins; else
+ * `--no-claude` stops here; else `claude -p` answers the brief, its raw reply is kept in
+ * `claude-reply.txt`, and the list is saved only when it is valid.
  */
 async function editList(
   o: CutOptions,
@@ -214,6 +286,7 @@ async function editList(
   media: MediaInfo,
   silences: Cut[],
 ): Promise<EditList | undefined> {
+  await applyRequested(o, ports, media, silences)
   const path = join(o.outDir, `edit-list.json`)
   const existing = await ports.files.readText(path)
   if (existing !== null) {
@@ -532,19 +605,22 @@ if (import.meta.main) {
     const args = parseArgs(Deno.args)
     const recording = resolve(args.recording)
     const outDir = resolve(args.out ?? join(dirname(recording), `cut`))
+    const env = (name: string) => Deno.env.get(name)
+    const settings = env(TOKEN_VARIABLE)?.trim() ? sendSettings(env) : undefined
     const result = await videoCut(
       {
         ...args,
         recording,
         outDir,
         layout: args.layout && resolve(args.layout),
-        model: defaultModel((name) => Deno.env.get(name)),
+        model: defaultModel(env),
       },
       {
         files: denoFileSystem,
         run: (command, { cwd, timeoutMs }) =>
           runCommand(command, { cwd, signal: AbortSignal.timeout(timeoutMs) }),
         log: (line) => console.log(line),
+        requested: settings && (() => requestedEditList(args.slug, settings, fetch)),
       },
     )
     if (result.status === `done`) {

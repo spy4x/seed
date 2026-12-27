@@ -197,15 +197,15 @@ export function createAttachmentsStore(
   const refusals = signal<readonly Message[]>([])
   /** The group's plan refused a file: the notice to show, or `null`. */
   const plan = signal<PlanRefusal | null>(null)
-  /** The last finished upload, for one `role="status"` region: "scan.pdf uploaded". */
-  const announcement = signal<Message>(``)
   /** Some file is not on the server yet: leaving the page now would lose it. */
   const unsent = computed(() => rows.value.some((row) => row.status !== `ready`))
   const files = new Map<string, File>()
   const aborts = new Map<string, AbortController>()
   /** The signed upload of each row that has one and is not confirmed yet. */
   const signedUploads = new Map<string, string>()
+  const removed = new Set<string>()
   let opened = 0
+  let opening: Promise<void> | null = null
   /** The record {@link created} just named: the page that opens it next keeps its uploads. */
   let adopted: string | null = null
 
@@ -253,6 +253,7 @@ export function createAttachmentsStore(
     if (keep) return
     const read = ++opened
     for (const row of rows.value) drop(row.id)
+    removed.clear()
     groupId.value = group
     recordId.value = record
     rows.value = []
@@ -260,13 +261,51 @@ export function createAttachmentsStore(
     error.value = null
     refusals.value = []
     plan.value = null
+    loading.value = false
+    opening = null
     if (record === null) return
+    opening = load(read, group, record)
+    await opening
+    if (!isCurrent(read)) return
+    opening = null
+    await sendWaiting()
+  }
+
+  /** Merge the list with files chosen or confirmed while the request was outstanding. */
+  async function load(read: number, group: string, record: string): Promise<void> {
     loading.value = true
     try {
       const result = await dependencies.list({ groupId: group, recordId: record })
       if (!isCurrent(read)) return
-      rows.value = [...result.attachments.map(readyRow), ...rows.value]
-      usage.value = result.usage
+      const listed = new Map(result.attachments.map((file) => [file.id, readyRow(file)]))
+      const room = { ...result.usage }
+      // A pending list can include a file cancelled or removed after its snapshot.
+      for (const id of removed) {
+        const file = listed.get(id)
+        if (!file) continue
+        listed.delete(id)
+        room.files--
+        room.bytes -= file.size
+      }
+      removed.clear()
+      const local = rows.value.map((row) => {
+        // The list can see a confirmed upload before its reply reaches this page.
+        const signed = signedUploads.get(row.id)
+        const confirmed = signed && listed.get(signed)
+        if (confirmed) {
+          listed.delete(signed)
+          finish(row.id)
+          return { ...confirmed, id: row.id }
+        }
+        if (row.fileId && !listed.delete(row.fileId)) {
+          room.files++
+          room.bytes += row.size
+        }
+        return row
+      })
+      rows.value = [...listed.values(), ...local]
+      usage.value = room
+      error.value = null
       void linkImages(read, group)
     } catch (cause) {
       if (!isCurrent(read)) return
@@ -279,7 +318,6 @@ export function createAttachmentsStore(
     } finally {
       if (isCurrent(read)) loading.value = false
     }
-    await flush()
   }
 
   /**
@@ -292,7 +330,7 @@ export function createAttachmentsStore(
     const read = opened
     recordId.value = record
     adopted = record
-    const flushed = flush()
+    const flushed = sendWaiting()
     try {
       const result = await dependencies.list({ groupId: group, recordId: record })
       if (isCurrent(read)) usage.value = result.usage
@@ -337,17 +375,38 @@ export function createAttachmentsStore(
       })
     }
     refusals.value = problems
-    void flush()
+    void sendWaiting()
+  }
+
+  /** A reconnect can arrive before the offline read has rejected. Retry only a failed list. */
+  async function flush(): Promise<void> {
+    const read = opened
+    const group = groupId.value
+    const record = recordId.value
+    if (group === null || record === null || !dependencies.canCall()) return
+    const sending = sendWaiting()
+    if (opening) await opening
+    if (isCurrent(read) && error.value && !loading.value && dependencies.canCall()) {
+      await load(read, group, record)
+    }
+    await sending
   }
 
   /**
    * Uploads every waiting file, once the record exists, its create is no longer queued and the
    * page can reach the server.
    */
-  async function flush(): Promise<void> {
+  async function sendWaiting(): Promise<void> {
     if (recordId.value === null || !dependencies.canCall()) return
     const waiting = rows.value.filter((row) => row.status === `waiting`)
     await Promise.all(waiting.map((row) => upload(row.id)))
+  }
+
+  /** The list or the confirm reply has accounted for this upload. */
+  function finish(id: string): void {
+    files.delete(id)
+    aborts.delete(id)
+    signedUploads.delete(id)
   }
 
   /** Sends one waiting or failed row: sign, PUT with progress, confirm. */
@@ -392,10 +451,8 @@ export function createAttachmentsStore(
         void dependencies.remove({ groupId: group, id: attachment.id }).catch(() => undefined)
         return
       }
-      if (!isCurrent(read)) return
-      files.delete(id)
-      aborts.delete(id)
-      signedUploads.delete(id)
+      if (!isCurrent(read) || !files.has(id)) return
+      finish(id)
       rows.value = rows.value.map((row) => row.id === id ? { ...readyRow(attachment), id } : row)
       if (usage.value) {
         usage.value = {
@@ -404,10 +461,9 @@ export function createAttachmentsStore(
           bytes: usage.value.bytes + attachment.size,
         }
       }
-      announcement.value = { key: `AttachmentMessages.uploaded`, values: { name: attachment.name } }
       void linkImages(read, group)
     } catch (cause) {
-      if (!isCurrent(read) || abort.signal.aborted) return
+      if (!isCurrent(read) || abort.signal.aborted || !files.has(id)) return
       const refusal = cause instanceof RealtimeRequestError ? readPlanRefusal(cause.details) : null
       if (refusal) {
         plan.value = refusal
@@ -440,6 +496,8 @@ export function createAttachmentsStore(
   /** Stops an upload in flight, or forgets a waiting or failed file. Nothing is kept of it. */
   function cancel(id: string): void {
     const row = rows.value.find((item) => item.id === id)
+    const signed = signedUploads.get(id)
+    if (signed && row?.status === `checking` && (loading.value || error.value)) removed.add(signed)
     if (row && row.status !== `ready`) drop(id)
   }
 
@@ -468,6 +526,7 @@ export function createAttachmentsStore(
         return { key: `AttachmentMessages.remove`, values: { name: row.name } }
       }
     }
+    if (loading.value) removed.add(row.fileId ?? id)
     drop(id)
     if (usage.value) {
       usage.value = {
@@ -502,7 +561,6 @@ export function createAttachmentsStore(
     error,
     refusals,
     plan,
-    announcement,
     unsent,
     open,
     created,

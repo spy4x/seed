@@ -12,6 +12,7 @@ import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
 import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { isSpaPath } from "./spa-paths.ts"
@@ -132,6 +133,7 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
         when={created !== null || (allowed && changed)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={created
           ? {
             title: t.t(`InvitationNew.leaveTitle`),

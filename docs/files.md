@@ -92,7 +92,9 @@ leaves out `files`:
 | `GARAGE_RPC_SECRET`    | 64 hex characters                            | any value but the example's |
 
 The API reaches the store at `S3_ENDPOINT`. It signs browser URLs for `S3_PUBLIC_ENDPOINT`, since a
-signature covers the host. Both use path-style addresses: `<endpoint>/<bucket>/<key>`.
+signature covers the host. Set each endpoint to an origin only, without a path, query or fragment.
+Seed appends the bucket and key as `<endpoint>/<bucket>/<key>`. Deleting an object or cancelling
+a multipart upload fails if the bucket is missing.
 
 ## Upload budget
 
@@ -147,7 +149,10 @@ deno task test:files
 
 It starts a Garage container of its own and uploads, confirms, downloads and deletes a file through
 signed URLs. It also checks that the store refuses a larger body, another type, and an HTML page
-sent as a PNG. CI does not run it, since CI's steps have no container tool.
+sent as a PNG. In Seed's own repository, GitHub runs it for a pull request that changes the file
+code, the Garage image or configuration, or a library version
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product that keeps its CI on
+Woodpecker only runs it by hand.
 `libs/server/files/files.test.ts` checks the rules against a fake store, in the usual tests.
 
 ## Next

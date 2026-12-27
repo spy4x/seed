@@ -81,9 +81,11 @@ export async function writeFeedback(
     const id = uuidV7()
     const done = item.doneAgo === null ? null : at(item.doneAgo)
     await sql`
-      INSERT INTO feedback (id, user_id, message, rating, may_quote, page, created_at, done_at,
-        done_by, seeded)
+      INSERT INTO feedback (id, user_id, message, rating, may_quote, quote_name, page, created_at,
+        done_at, done_by, seeded)
       VALUES (${id}, ${userId}, ${item.message}, ${item.rating}, ${item.mayQuote},
+        (SELECT NULLIF(btrim(concat_ws(' ', first_name, last_name)), '') FROM users
+          WHERE id = ${userId} AND ${item.mayQuote}),
         ${item.page}, ${at(item.ago)}, ${done}, ${done && operatorId}, true)
     `
     if (!item.reply) continue

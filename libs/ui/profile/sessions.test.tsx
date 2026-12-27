@@ -184,13 +184,29 @@ describe("SignedInDevices", () => {
     expect(isOpen("sessions-end-others-confirm")).toBe(false)
   })
 
-  it("says the list is loading before it is known, and shows a failure", async () => {
+  it("shows loading while waiting for the first device list", async () => {
+    await mount(<SignedInDevices {...devicesProps([], { sessions: null })} />)
+
+    expect(find("[data-e2e=sessions]").textContent).toContain("Loading your devices")
+  })
+
+  it("replaces loading with the error when the first read fails", async () => {
     await mount(
       <SignedInDevices {...devicesProps([], { sessions: null, error: "Could not read" })} />,
     )
 
-    expect(find("[data-e2e=sessions]").textContent).toContain("Loading your devices")
     expect(find("[data-e2e=sessions]").textContent).toContain("Could not read")
+    expect(find("[data-e2e=sessions]").textContent).not.toContain("Loading your devices")
+  })
+
+  it("keeps the saved devices and notice when a refresh fails", async () => {
+    await mount(
+      <SignedInDevices {...devicesProps([], { savedAt: 1000, error: "Could not refresh" })} />,
+    )
+
+    expect(find("[data-e2e=sessions]").textContent).toContain("Could not refresh")
+    expect(find("[data-e2e=sessions-saved-copy]").textContent).toContain("Saved copy")
+    expect(find("[data-e2e=session-current]").textContent).toContain("Firefox on Linux")
   })
 
   it("says when the list is a copy saved on this device, with the time it was saved", async () => {

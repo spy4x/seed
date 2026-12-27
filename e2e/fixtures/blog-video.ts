@@ -40,14 +40,15 @@ export async function callAdmin(
 }
 
 /**
- * Sends a one-part WebM cut to `postId` with a new upload token, as `video:send` would, and
- * answers the token. `password` is the signed-in operator's, which making a token asks for.
+ * Sends a one-part WebM cut of `kind` to `postId` with a new upload token, as `video:send` would,
+ * and answers the token. `password` is the signed-in operator's, which making a token asks for.
  */
 export async function sendCut(
   page: Page,
   request: APIRequestContext,
   postId: string,
   password: string,
+  kind: `video` | `short` = `video`,
 ): Promise<string> {
   const token = await callAdmin(page, `POST`, `/api/admin/blog/upload-tokens`, {
     name: `Studio ${uuidV7().slice(-6)}`,
@@ -56,7 +57,7 @@ export async function sendCut(
   })
   expect(token.status, JSON.stringify(token.json)).toBe(201)
   const secret = token.json.secret as string
-  const uploads = `/api/admin/blog/posts/${postId}/videos/video/uploads`
+  const uploads = `/api/admin/blog/posts/${postId}/videos/${kind}/uploads`
   const started = await callAdmin(
     page,
     `POST`,
@@ -78,13 +79,61 @@ export async function sendCut(
   return secret
 }
 
+/** The titles a review suggests, the last as long as a title may be. */
+export const TITLES = [
+  `Forms that never lose what you typed`,
+  `Save a draft as you go`,
+  `Build a form that saves every draft, shows every error at once and works before any script has run`,
+]
+
+/**
+ * Sends `names` as thumbnail candidates of the first cut of `postId`'s video with the upload token,
+ * as `video:send` would: each a PNG frame of its own colour with its name on it.
+ */
+export async function sendCandidates(
+  page: Page,
+  postId: string,
+  secret: string,
+  names: string[],
+): Promise<void> {
+  const statuses = await page.evaluate(async ({ postId, secret, names }) => {
+    const statuses: number[] = []
+    for (const [index, name] of names.entries()) {
+      const canvas = new OffscreenCanvas(640, 360)
+      const draw = canvas.getContext(`2d`)!
+      draw.fillStyle = `hsl(${(index * 75 + 200) % 360} 55% 35%)`
+      draw.fillRect(0, 0, 640, 360)
+      draw.fillStyle = `white`
+      draw.font = `bold 72px sans-serif`
+      draw.textAlign = `center`
+      draw.fillText(name, 320, 200)
+      const response = await fetch(
+        `/api/admin/blog/posts/${postId}/videos/video/thumbnail-candidates/${name}?cutVersion=1`,
+        {
+          method: `PUT`,
+          credentials: `omit`,
+          headers: { authorization: `Bearer ${secret}`, "content-type": `image/png` },
+          body: await canvas.convertToBlob({ type: `image/png` }),
+        },
+      )
+      statuses.push(response.status)
+    }
+    return statuses
+  }, { postId, secret, names })
+  expect(statuses).toEqual(names.map(() => 200))
+}
+
 /** One passage of a review: its words, and why the editor removed it. */
 export interface Passage {
   text: string
   cut?: { reason: `silence` | `filler` | `retake` | `off-topic`; note?: string }
 }
 
-/** Sends the review of the first cut of `postId`'s video: `words`, `keeps` and `cuts`. */
+/**
+ * Sends the review of the first cut of `postId`'s video: `words`, `keeps` and `cuts`, with the first
+ * chapter, the three titles and the one Short that a request for changes needs. The Short is the
+ * first 50 seconds, so 30 to 55 of them must be left after the cuts.
+ */
 export async function sendReview(
   page: Page,
   postId: string,
@@ -95,7 +144,19 @@ export async function sendReview(
     page,
     `PUT`,
     `/api/admin/blog/posts/${postId}/videos/video/review`,
-    { cutVersion: 1, review: { ...review, chapters: [], shorts: [], titles: [] } },
+    {
+      cutVersion: 1,
+      review: {
+        ...review,
+        chapters: [{ start: 0, title: `Welcome` }],
+        shorts: [{
+          start: 0,
+          end: Math.min(review.recordingSeconds, 50),
+          title: `A form that never loses a word`,
+        }],
+        titles: TITLES,
+      },
+    },
     secret,
   )
   expect(sent.status, JSON.stringify(sent.json)).toBe(200)

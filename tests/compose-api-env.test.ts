@@ -96,6 +96,15 @@ for (const service of ["worker", "mpa"]) {
   })
 }
 
+// Without it a product that keeps its posts as files would publish none (docs/blog.md).
+Deno.test("the worker container receives the post files switch, and the worker reads it", async () => {
+  expect(await environmentOf("worker")).toContain("BLOG_POST_FILES")
+  const worker = await Deno.readTextFile(new URL("../apps/worker/+main.ts", import.meta.url))
+  expect(worker).toMatch(
+    /loadsBlogPostFiles\(readEnvRecord\(\[`DEMO_MODE`, `BLOG_POST_FILES`\]\)\)/,
+  )
+})
+
 // Without them the worker would tell IndexNow about other addresses than the ones the website and
 // the tracking links use (docs/catalog.md#indexnow).
 Deno.test("the worker container receives the catalog's switch, item address and languages", async () => {
@@ -297,6 +306,15 @@ Deno.test("in development, docker stop sends SIGINT to the api and the worker, w
   expect(worker.stop_signal).toBe("SIGINT")
 })
 
+// Without the two switches the website would never name the referral reward (docs/billing.md). It
+// takes no Stripe setting: it charges nothing.
+Deno.test("the mpa container receives the billing switches and no Stripe setting", async () => {
+  const names = await environmentOf("mpa")
+
+  expect(names).toEqual(expect.arrayContaining(["BILLING_PROVIDER", "BILLING_REFERRALS"]))
+  expect(names.filter((name) => name.startsWith("STRIPE_"))).toEqual([])
+})
+
 // Without it the API would keep sign-up open while Compose keeps the SPA off.
 Deno.test("the api container receives the SPA switch", async () => {
   expect(await environmentOf("api")).toContain("SPA")
@@ -314,6 +332,11 @@ Deno.test("only the api container receives the bot check's secret key", async ()
     expect(names, service).toContain(siteKey)
     expect(names, service).not.toContain("TURNSTILE_SECRET_KEY")
   }
+})
+
+// The admin Stats page reads the app's events under that website id (docs/analytics.md).
+Deno.test("the api container receives the app's Umami website id", async () => {
+  expect(await environmentOf("api")).toContain("SPA_UMAMI_WEBSITE_ID")
 })
 
 // The app's events (docs/analytics.md) go to the website's Umami under a website id of their own.

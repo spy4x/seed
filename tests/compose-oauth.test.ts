@@ -33,7 +33,7 @@ const PATHS = [
   ...OAUTH_DISCOVERY_PATHS.map((path) => `PathPrefix(\`${path}\`)`),
   ...OAUTH_ENDPOINT_PATHS.map((path) => `Path(\`${path}\`)`),
 ].join(" || ")
-const MIDDLEWARES = "strip-cf-ip-${PROJECT},api-prefix-${PROJECT}"
+const MIDDLEWARES = "api-prefix-${PROJECT}"
 
 /** Each host's OAuth router, the service that carries it, and the page router it must outrank. */
 const ROUTERS = [

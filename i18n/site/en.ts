@@ -108,6 +108,8 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "Every email has a link that unsubscribes you in one click.",
   "NewsletterPage.promisePrivate": "Your email is used for this newsletter and nothing else.",
   "NewsletterOff.title": "The {site} newsletter",
+  "NewsletterOff.signupUnavailable":
+    "Signup is temporarily unavailable. Please try again in a minute.",
   "NewsletterOff.noticeTitle": "The newsletter is off",
   "NewsletterOff.notice":
     "This site isn't taking subscriptions right now and isn't sending the newsletter. Confirm and unsubscribe links will work again once it's back on.",
@@ -271,6 +273,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "It is the starting price of a typical MVP: sign-up, payments, an API, an admin panel and deployment. Your quote depends on your features and is fixed before work starts.",
   "PricingFaq.mvpLink": "How an MVP build works",
+  "PricingFaq.referralQuestion": "Do I get anything for inviting a friend?",
+  "PricingFaq.referralAnswer":
+    "Yes, on a paid plan in the app: share your referral link, and both groups get a free month once your friend's group pays. Seed itself stays free.",
   "PricingHero.eyebrow": "Pricing",
   "PricingHero.title": "Seed is free. Here is what it costs to run.",
   "PricingHero.lead":
@@ -370,7 +375,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Built with Seed",
   "BuiltOnSeed.title": "Two of my own products are built on it",
   "BuiltOnSeed.pursekin":
-    "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
+    "A finance tracker for a person or a family, in any mix of currencies. The demo opens without an account, and anyone can sign up.",
   "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
   "BuiltOnSeed.status": "What works today and what is not built yet",
   "BuiltOnSeed.issuemill":
@@ -393,7 +398,7 @@ export default {
   "BuiltWith.end": "Want to build yours? <link>Start a product from Seed</link>",
   "BuiltWith.pursekin": "A finance tracker for a person or a family, in any mix of currencies.",
   "BuiltWith.pursekinStatus":
-    "The demo opens without an account. Sign-up is by invitation until its paid cloud opens.",
+    "The demo opens without an account. Anyone can sign up for the paid cloud.",
   "BuiltWith.pursekinGave":
     "Sign-in, households as groups with roles, live sync on every device, the offline app, nine languages, the admin panel and deploy to one server.",
   "BuiltWith.pursekinAdded":
@@ -503,6 +508,8 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.referral":
+    "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
@@ -693,7 +700,7 @@ export default {
     "An optional catalog for a shop, edited in the admin panel: items with photos, colours, sizes, a size chart and sold-out sizes, in every language you sell in, with a short tracking link per item and place you share it",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, canonical links and Open Graph images",
   "FeatureWebsite.fact8":
-    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item",
+    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item, and the app's steps from sign-up to upgrade",
   "FeatureWebsite.code": "Read the website's code",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Tested where it matters",

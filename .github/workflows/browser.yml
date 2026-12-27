@@ -3,11 +3,11 @@
 # .woodpecker/ci-browser.yml (`lighthouse`, `browser`, `e2e-smoke`) and .woodpecker/ci.yml, which
 # skip them there and run them for tags and for every product. The nightly run there has each of
 # them, and for `e2e-smoke` the whole browser suite (docs/woodpecker-ci-setup.md, "Pull request
-# steps on GitHub"). tests/github-browser-workflow.test.ts keeps the two in step. `check` and
-# `shell-tests` (which has no Woodpecker step) always run; infra/scripts/browser-plan.ts picks the
-# other jobs from the changed files, and names the changed specs `e2e-smoke` runs beside the smoke
-# set. `browser` is the one check that stands for them all, and keeps that name because branch
-# protection requires it.
+# steps on GitHub"). tests/github-browser-workflow.test.ts keeps the two in step. Two jobs have no
+# Woodpecker step: `shell-tests` and `file-store`. `check` and `shell-tests` always run;
+# infra/scripts/browser-plan.ts picks the other jobs from the changed files, and names the changed
+# specs `e2e-smoke` runs beside the smoke set. `browser` is the one check that stands for them all,
+# and keeps that name because branch protection requires it.
 #
 # A newer run of this workflow on the same commit replaces the older one in the merge tools, so only
 # a push may start one: add no `types`, or a title or body edit would start a run too.
@@ -34,6 +34,7 @@ jobs:
       smoke: ${{ steps.plan.outputs.smoke }}
       integration: ${{ steps.plan.outputs.integration }}
       runtimes: ${{ steps.plan.outputs.runtimes }}
+      files: ${{ steps.plan.outputs.files }}
       specs: ${{ steps.plan.outputs.specs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +44,7 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.7
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - id: plan
         run: >-
           deno run --node-modules-dir=none --allow-read=.woodpecker --allow-run=git
@@ -52,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       # Woodpecker sets these two: `test:runtime` then runs only the test files whose imports reach
       # a change, where it can tell.
@@ -67,7 +69,12 @@ jobs:
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: &install |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       - run: timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
       - run: deno task check
 
@@ -77,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       CI_PIPELINE_EVENT: pull_request
     steps:
@@ -85,7 +92,7 @@ jobs:
         with:
           persist-credentials: false
       - run: deno --version
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: test -f apps/mpa/dist/server.js || deno task mpa:build
       # One step, so the variable reaches the task.
       - run: |
@@ -99,7 +106,7 @@ jobs:
     timeout-minutes: 30
     # The CI image, which holds Deno, Chromium and nginx.
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -134,7 +141,7 @@ jobs:
         with:
           persist-credentials: false
       - run: deno --version
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: |
           case "${CI_PIPELINE_EVENT}" in
             pull_request | pull_request_metadata) e2e/mpa/run.sh --workers=2 ;;
@@ -148,7 +155,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -185,7 +192,9 @@ jobs:
           persist-credentials: false
       - run: deno --version
       - run: echo "127.0.0.1 app.localhost" >> /etc/hosts
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - run: deno task e2e:local --smoke --changed --workers=2 --max-failures=3
+      - run: deno task e2e:switched --changed
 
   integration:
     needs: changes
@@ -193,7 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -232,7 +241,7 @@ jobs:
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       - run: DENO_JOBS=4 deno task test:integration --parallel
 
@@ -289,6 +298,23 @@ jobs:
           persist-credentials: false
       - run: bash infra/scripts/shell-tests.sh
 
+  # The file store against a real Garage, which tests/files/run.sh starts in a container: GitHub's
+  # machine has Docker, and a job in a container of its own would not.
+  file-store:
+    needs: changes
+    if: needs.changes.outputs.files == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      - run: *install
+      - run: deno task test:files
+
   # The check branch protection requires. It runs whatever happened before it: a skipped job would
   # count as passed there.
   browser:
@@ -301,6 +327,7 @@ jobs:
       integration,
       runtimes,
       shell-tests,
+      file-store,
     ]
     if: always()
     runs-on: ubuntu-latest
@@ -320,8 +347,10 @@ jobs:
           SHELL_TESTS: ${{ needs.shell-tests.result }}
           NEED_INTEGRATION: ${{ needs.changes.outputs.integration }}
           NEED_RUNTIMES: ${{ needs.changes.outputs.runtimes }}
+          FILE_STORE: ${{ needs.file-store.result }}
+          NEED_FILES: ${{ needs.changes.outputs.files }}
         run: |
-          echo "changes: $CHANGES, check: $CHECK, lighthouse: $LIGHTHOUSE, browser-pages: $PAGES, e2e-smoke: $SMOKE, integration: $INTEGRATION, runtimes: $RUNTIMES, shell-tests: $SHELL_TESTS"
+          echo "changes: $CHANGES, check: $CHECK, lighthouse: $LIGHTHOUSE, browser-pages: $PAGES, e2e-smoke: $SMOKE, integration: $INTEGRATION, runtimes: $RUNTIMES, shell-tests: $SHELL_TESTS, file-store: $FILE_STORE"
           [ "$CHANGES" = success ] || exit 1
           [ "$CHECK" = success ] || exit 1
           [ "$SHELL_TESTS" = success ] || exit 1
@@ -329,4 +358,5 @@ jobs:
           [ "$PAGES" = success ] || { [ "$PAGES" = skipped ] && [ "$NEED_PAGES" = false ]; } || exit 1
           [ "$SMOKE" = success ] || { [ "$SMOKE" = skipped ] && [ "$NEED_SMOKE" = false ]; } || exit 1
           [ "$INTEGRATION" = success ] || { [ "$INTEGRATION" = skipped ] && [ "$NEED_INTEGRATION" = false ]; } || exit 1
-          [ "$RUNTIMES" = success ] || { [ "$RUNTIMES" = skipped ] && [ "$NEED_RUNTIMES" = false ]; }
+          [ "$RUNTIMES" = success ] || { [ "$RUNTIMES" = skipped ] && [ "$NEED_RUNTIMES" = false ]; } || exit 1
+          [ "$FILE_STORE" = success ] || { [ "$FILE_STORE" = skipped ] && [ "$NEED_FILES" = false ]; }

@@ -134,6 +134,7 @@ function CustomerView(
       pending={dialog.pending}
       onAction={(action) => state.act(action)}
       waiting={current ? customer.waiting : null}
+      demoAdmin={context.demoAdmin?.value}
       navigate={context.navigate}
     />
   )

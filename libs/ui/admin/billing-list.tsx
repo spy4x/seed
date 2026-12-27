@@ -15,6 +15,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import {
+  ADMIN_BILLING_SEARCH_MAX_LENGTH,
   type AdminBillingCustomer,
   type AdminBillingFigures,
   type AdminBillingFilter,
@@ -33,6 +34,7 @@ import {
   type Money,
   monthlyRevenueOf,
   type Plan,
+  PLANS,
   seatsOf,
 } from "@domain/billing"
 import { adminGroupPersonName } from "./groups-list.tsx"
@@ -69,13 +71,14 @@ export const BILLING_AUDIT_LABELS: Record<BillingAuditEvent, string> = {
   [BILLING_AUDIT_EVENTS.planGiven]: `AdminAuditEvent.planGiven`,
   [BILLING_AUDIT_EVENTS.giftEnded]: `AdminAuditEvent.giftEnded`,
   [BILLING_AUDIT_EVENTS.giftExpired]: `AdminAuditEvent.giftExpired`,
+  [BILLING_AUDIT_EVENTS.referralRefused]: `AdminAuditEvent.referralRefused`,
+  [BILLING_AUDIT_EVENTS.referralRevoked]: `AdminAuditEvent.referralRevoked`,
 }
 
-// "All" comes first, where the other lists' "Any …" item sits. It is a choice of its own, not
-// FilterBar's `anyLabel`: that item clears the filter, and a cleared filter here means Paying.
+// Paying is not listed: it is FilterBar's `anyLabel` item, first in the menu, which clears the
+// filter, and a cleared filter here means Paying. "All" is a choice of its own.
 const STATUS_OPTIONS: { value: AdminBillingStatusFilter; label: string }[] = [
   { value: `all`, label: `AdminBilling.all` },
-  { value: `paying`, label: `AdminBilling.paying` },
   { value: `trial`, label: `AdminBilling.trial` },
   { value: `past_due`, label: `AdminBilling.pastDue` },
   { value: `ending`, label: `AdminBilling.ending` },
@@ -199,11 +202,14 @@ export function perMonth(
   }
 }
 
-/** Monthly recurring revenue per currency, never added across currencies: `€54.00 · $12.00`. */
-function revenueText(revenue: readonly Money[]): string {
-  return revenue.length === 0
-    ? money({ amount: 0, currency: `EUR` })
-    : revenue.map(money).join(` · `)
+/**
+ * Monthly recurring revenue per currency, never added across currencies: `€54.00 · $12.00`. With
+ * no revenue, a zero in the currency the catalog sells in: its first paid plan's.
+ */
+function revenueText(revenue: readonly Money[], plans: readonly Plan[] = PLANS): string {
+  if (revenue.length > 0) return revenue.map(money).join(` · `)
+  const currency = (plans.find((plan) => plan.amount > 0) ?? plans[0]).currency
+  return money({ amount: 0, currency })
 }
 
 export interface AdminBillingListScreenProps {
@@ -330,6 +336,7 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                 search={{
                   value: filter.query,
                   label: t.t(`AdminBilling.search`),
+                  maxLength: ADMIN_BILLING_SEARCH_MAX_LENGTH,
                   delay: ADMIN_SEARCH_DELAY,
                   onChange: (query) => onSearch({ ...filter, query: query.trim(), page: 1 }, true),
                 }}
@@ -337,13 +344,14 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                   {
                     id: `status`,
                     label: t.t(`AdminBilling.status`),
+                    anyLabel: t.t(`AdminBilling.paying`),
                     options: STATUS_OPTIONS.map((option) => ({
                       value: option.value,
                       label: t.t(option.label),
                       ...(list?.enabled ? { count: list.counts[option.value] } : {}),
                     })),
-                    // Paying is the default, drawn as no filter: no chip, and "Clear filters" and a
-                    // chip's remove button come back to it.
+                    // Paying is the default, the menu's checked first item: no chip, and "Clear
+                    // filters" and a chip's remove button come back to it.
                     value: filter.status === `paying` ? null : filter.status,
                     onChange: (value) =>
                       onSearch({
@@ -392,6 +400,8 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                 >
                   <DataTable
                     mode="server"
+                    // The filter bar announces the count already.
+                    announce={false}
                     class={TABLE_CLASS}
                     columns={customerColumns(
                       t,
@@ -444,7 +454,7 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
  * failed list still shows them, and a failure here leaves the list.
  */
 function Figures(
-  { figures, figuresError, onRetry }: AdminBillingListScreenProps,
+  { figures, figuresError, onRetry, plans }: AdminBillingListScreenProps,
 ): JSX.Element {
   const t = useAdminText()
   const format = useFormat()
@@ -474,7 +484,7 @@ function Figures(
         <Kpi
           class="min-w-0 wrap-anywhere"
           label={t.t(`AdminBilling.mrr`)}
-          value={revenueText(figures.monthlyRevenue)}
+          value={revenueText(figures.monthlyRevenue, plans)}
           sub={t.t(`AdminBilling.mrrHint`)}
           tone="neutral"
         />

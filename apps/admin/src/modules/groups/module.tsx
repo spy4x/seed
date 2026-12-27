@@ -236,6 +236,7 @@ function GroupView(
       attachments={attachments !== false}
       filesOn={filesOn !== false}
       gift={billingOn && gift.groupId === groupId ? gift.gift : undefined}
+      billingOn={billingOn}
       demoAdmin={context.demoAdmin?.value}
       navigate={context.navigate}
     />

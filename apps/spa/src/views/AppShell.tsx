@@ -6,7 +6,7 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/shell/progressive.tsx"
 import {
   AppFrame,
   type ConnectionStatus,
@@ -133,8 +133,10 @@ const searchNotes = createNoteSearch({
 })
 
 /**
- * The person's own sign-out: at once when nothing waits in the offline queue, as before; otherwise
- * it first asks, in `dialog`, whether to send the queued writes before signing out.
+ * The person's own sign-out: at once when there is nothing to ask. The page's `UnsavedGuard` asks
+ * first, about text or files not saved yet; then `dialog` asks a guest about losing the account,
+ * and anyone about the writes in the offline queue. The guard comes first because both dialogs
+ * offer a way to another page, which would drop the text without asking.
  */
 function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentChildren } {
   const signOutNow = useSignOutNow()
@@ -162,10 +164,11 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
       mounted: () => mounted.current,
     }), [])
   return {
-    onSignOut: () => {
-      if (guest) askingGuest.value = true
-      else void signOutChecked()
-    },
+    onSignOut: () =>
+      leaveGuard.navigate(() => {
+        if (guest) askingGuest.value = true
+        else void signOutChecked()
+      }),
     dialog: askingGuest.value
       ? (
         <GuestSignOutDialog
@@ -203,8 +206,8 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
  * The New note dialog over every signed-in page, wired to the notes store: the note goes to the
  * group chosen in it, else the selected one when the person may write there, else their only group
  * they may write to. Adding leaves the person on the page; Ctrl Enter, or "Open note", opens the
- * note, switching to its group first when it is another one. `planSources` is where the group's
- * plan is read, which tests replace.
+ * note, switching to its group first when it is another one, and over a page with unsaved text
+ * asks before any of that. `planSources` is where the group's plan is read, which tests replace.
  */
 export function NewNoteLayer(
   { navigate, planSources }: {
@@ -228,11 +231,13 @@ export function NewNoteLayer(
     store.added.value?.noteId,
     planSources,
   )
-  const openNote = async (noteId: string, groupId: string) => {
-    store.close()
-    if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
-    navigate(NOTE_PATHS.note(noteId))
-  }
+  // Asks before the dialog closes, so "Stay" leaves it and the page as they were.
+  const openNote = (noteId: string, groupId: string) =>
+    leaveGuard.navigate(async () => {
+      store.close()
+      if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
+      navigate(NOTE_PATHS.note(noteId))
+    })
   return (
     <NewNoteDialog
       open={store.open.value}
@@ -248,11 +253,11 @@ export function NewNoteLayer(
       added={store.added.value}
       onAdd={async (openAfter) => {
         const note = await store.add(target && { id: target.id, name: target.name })
-        if (note && openAfter) await openNote(note.id, note.groupId)
+        if (note && openAfter) openNote(note.id, note.groupId)
       }}
       onOpenNote={(noteId) => {
         const added = store.added.value
-        if (added) void openNote(noteId, added.groupId)
+        if (added) openNote(noteId, added.groupId)
       }}
       navigate={navigate}
     />
@@ -312,13 +317,15 @@ export function AppShell(
     newNote,
   })
   useShortcuts(rows, singleKeys.on.value)
-  // Asks before `select`, which empties the note editor's draft.
-  const switchGroup = (groupId: string) =>
+  const switchGroup = (groupId: string) => {
+    // A new tag stays on the page and will be created in the selected group.
+    if (matchRoute(parser, TAG_PATHS.new, location)[0]) return void selectionStore.select(groupId)
     leaveGuard.navigate(() => {
       void selectionStore.select(groupId)
       // An open note belongs to the group just left.
       if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
     })
+  }
   const open = (choice: SearchChoice) =>
     runChoice(choice, {
       navigate,

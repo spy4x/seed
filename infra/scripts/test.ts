@@ -37,10 +37,7 @@ export interface TestGroup {
   serial?: boolean
 }
 
-/**
- * Tests that count timer turns or measure wall time, and fail when other test workers take the CPU.
- * They run in the serial group below.
- */
+/** Run timer and wall-clock tests alone because other workers can delay them. */
 const TIMING_SENSITIVE = [
   `apps/api/routes/group-files.test.ts`,
   `apps/spa/src/offline/OfflineStatus.test.tsx`,
@@ -99,6 +96,7 @@ export const GROUPS: TestGroup[] = [
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
+      `.woodpecker/e2e-switched.yml,` +
       `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
     ],
     paths: [
@@ -124,6 +122,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-postgres.test.ts`,
       `tests/compose-profiles.test.ts`,
       `tests/compose-runtime.test.ts`,
+      `tests/console-calls.test.ts`,
       `tests/dockerfile-base.test.ts`,
       `tests/dockerignore.test.ts`,
       `tests/docs-map.test.ts`,
@@ -132,6 +131,7 @@ export const GROUPS: TestGroup[] = [
       `tests/gitignore.test.ts`,
       `tests/layer-boundary.test.ts`,
       `tests/native-apps.test.ts`,
+      `tests/nginx-cache.test.ts`,
       `tests/no-direct-date-format.test.ts`,
       `tests/no-issue-numbers-in-comments.test.ts`,
       `tests/offline-removal.test.ts`,
@@ -203,6 +203,8 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
       `infra/scripts/check.test.ts`,
+      `infra/scripts/linked.test.ts`,
+      `infra/scripts/e2e-switched.test.ts`,
     ],
   },
   // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
@@ -220,6 +222,16 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,deno,git`],
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
+  },
+  // Runs the task's script with a fake `deno` first on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno`],
+    paths: [`infra/scripts/e2e-switched.test.ts`],
+  },
+  // Runs the notice's script from its workflow file against a server of its own.
+  {
+    flags: [`--allow-read=.woodpecker`, `--allow-net=127.0.0.1`, `--allow-run=sh`],
+    paths: [`tests/nightly-workflows.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
   {
@@ -285,9 +297,8 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=.`, `--allow-run=deno,git`],
     paths: [`tests/ci-lighthouse-paths.test.ts`],
   },
-  // Reads every file git tracks (docs/ids.md), which `git ls-files` lists. The migration names are
-  // compared with main's, which moves without a pull request changing, and its tests make
-  // repositories under tests/.
+  // Reads every file git tracks (docs/ids.md). The migration names are compared with main's, which
+  // moves without a pull request changing, and its tests make repositories under tests/.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
     paths: [`tests/no-uuid-v4.test.ts`, `tests/migration-names.test.ts`],
@@ -337,7 +348,7 @@ export const GROUPS: TestGroup[] = [
       `--allow-run=git,deno`,
       `--allow-env=PATH,HOME,DENO_DIR,XDG_CACHE_HOME`,
     ],
-    paths: [`tests/pre-push-hook-types.test.ts`],
+    paths: [`tests/pre-push-hook-types.test.ts`, `infra/scripts/linked.test.ts`],
   },
   // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
   {

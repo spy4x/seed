@@ -17,6 +17,7 @@ import {
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import { apiAsUser } from "./realtime-call.ts"
 import { READ_KEYS } from "./read-keys.ts"
+import { sessionState } from "./session.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import {
   advanceGroupCursor,
@@ -75,8 +76,8 @@ export interface GroupsDependencies {
   /** Creates a group with its details, in one request, and returns it. */
   create(input: { id: string; name: string } & GroupDetails): Promise<{ group: GroupItem }>
   rename(input: { groupId: string; name: string }): Promise<{ group: GroupItem }>
-  /** Sets a group's description, colour and emoji. */
-  updateDetails(input: GroupDetails & { groupId: string }): Promise<{ group: GroupItem }>
+  /** Changes only the supplied details. */
+  updateDetails(input: Partial<GroupDetails> & { groupId: string }): Promise<{ group: GroupItem }>
   /** Deletes a group, softly: its owner can restore it for 30 days. */
   remove(input: { groupId: string }): Promise<{ group: DeletedGroupItem }>
   restore(input: { groupId: string }): Promise<{ group: GroupItem }>
@@ -119,10 +120,11 @@ export function draftOf(group: GroupItem): GroupDraft {
   }
 }
 
-/** Whether two drafts would save the same group: spaces around the text do not count. */
-function sameDraft(a: GroupDraft, b: GroupDraft): boolean {
-  return a.name.trim() === b.name.trim() && a.description.trim() === b.description.trim() &&
-    a.color === b.color && a.emoji.trim() === b.emoji.trim() && a.timeZone === b.timeZone
+const fields = Object.keys(EMPTY_GROUP_DRAFT) as (keyof GroupDraft)[]
+
+/** Spaces around text do not count as edits, just as when saving. */
+function sameField(key: keyof GroupDraft, a: GroupDraft, b: GroupDraft): boolean {
+  return key === "color" || key === "timeZone" ? a[key] === b[key] : a[key].trim() === b[key].trim()
 }
 
 /** Reads `parse`'s answer, or `null` when it refused the value. */
@@ -199,8 +201,8 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   /**
    * What the person typed in the group editor, with the group it is for (`null`: a new group).
    * `null` while nothing was typed: the editor then shows the group as saved, also when the group
-   * is read after the page opened. `base` is the saved group (or the empty form) as it was when
-   * the person started typing: a zone still equal to it is untouched, and follows the saved one.
+   * is read after the page opened. Each field keeps its own starting value in `base` until the
+   * person puts it back to the saved value.
    */
   const editor = signal<
     { groupId: string | null; value: GroupDraft; base: GroupDraft } | null
@@ -239,43 +241,56 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   let inFlight: Promise<void> | null = null
   let queued: Promise<void> | null = null
 
-  async function readAll(via: ReadChannel): Promise<void> {
+  let generation = 0
+
+  async function readAll(via: ReadChannel, current: () => boolean): Promise<void> {
     const all: GroupItem[] = []
     let cursor: string | null = null
     for (let page = 0; page < MAX_PAGES; page++) {
       const result = await dependencies.fetchPage(cursor, via)
+      if (!current()) return
       all.push(...result.groups)
       cursor = result.nextCursor
       if (cursor === null) break
     }
+    // Reconnect needs a cursor even for a group just joined. Zero consumes no hints.
+    for (const { id } of all) dependencies.advance(id, 0)
     groups.value = all
-    for (const group of all) dependencies.advance(group.id, Number(group.changeSequence))
     // The restore list is a second read of the same moment. Without a network it keeps what it
     // had: the groups above are what the page cannot do without.
-    deleted.value = await dependencies.fetchDeleted(via).then(
+    const restored = await dependencies.fetchDeleted(via).then(
       (result) => result.groups,
       () => deleted.value,
     )
+    if (current()) deleted.value = restored
   }
 
   /** Shows what the device holds while the first read runs, unless the read answered first. */
-  async function showLocal(): Promise<void> {
+  async function showLocal(current: () => boolean): Promise<void> {
     const local = await dependencies.readLocal?.().catch(() => undefined)
-    if (local && inFlight && groups.value.length === 0) groups.value = local
+    if (current() && local && inFlight && groups.value.length === 0) {
+      groups.value = local
+    }
   }
 
   function start(via: ReadChannel): Promise<void> {
     loading.value = true
-    if (groups.value.length === 0) void showLocal()
-    inFlight = readAll(via).then(
+    const session = generation
+    const userId = sessionState.peek().user?.id
+    const current = () => session === generation && sessionState.peek().user?.id === userId
+    if (groups.value.length === 0) void showLocal(current)
+    inFlight = readAll(via, current).then(
       () => {
-        loadError.value = null
+        if (current()) loadError.value = null
       },
       (cause) => {
+        if (!current()) return
         loadError.value = describeMessage(cause, { key: `Groups.loadFailed` })
         throw cause
       },
     ).finally(() => {
+      // Only reset detaches this read. A direct account switch still needs the queue released.
+      if (session !== generation) return
       inFlight = null
       loading.value = false
     })
@@ -289,7 +304,9 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
    */
   function refresh(via: ReadChannel = "rest"): Promise<void> {
     if (!inFlight) return start(via)
+    const session = generation
     queued ??= inFlight.catch(() => {}).then(() => {
+      if (session !== generation) return
       queued = null
       return start(via)
     })
@@ -319,22 +336,27 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
     return { ...EMPTY_GROUP_DRAFT, timeZone: groupTimeZone({ timeZone: zone }) }
   }
 
-  /**
-   * What the editor of a group (`null`: a new one) shows: what was typed, else the saved group. A
-   * zone the person did not touch follows the saved one, so someone else's change shows at once.
-   */
+  /** Untouched fields follow the saved group even while the person edits another field. */
   function draft(groupId: string | null): GroupDraft {
     const typed = editor.value
-    if (!typed || typed.groupId !== groupId) return savedDraft(groupId)
-    if (typed.value.timeZone !== typed.base.timeZone) return typed.value
-    return { ...typed.value, timeZone: savedDraft(groupId).timeZone }
+    const saved = savedDraft(groupId)
+    if (!typed || typed.groupId !== groupId) return saved
+    fields.forEach(<K extends keyof GroupDraft>(key: K) => {
+      // Keep spaces while typing unless a refresh replaced the untouched field.
+      if (saved[key] === typed.base[key] || !sameField(key, typed.value, typed.base)) {
+        saved[key] = typed.value[key]
+      }
+    })
+    return saved
   }
 
   /** Whether the editor of a group (`null`: a new one) holds something that is not saved. */
   function unsaved(groupId: string | null): boolean {
     const typed = editor.value
     if (!typed || typed.groupId !== groupId) return false
-    return !sameDraft(draft(groupId), savedDraft(groupId))
+    const value = draft(groupId)
+    const saved = savedDraft(groupId)
+    return fields.some((key) => !sameField(key, value, saved))
   }
 
   /**
@@ -354,12 +376,16 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
 
   /** Keeps what the person typed in the editor of a group (`null`: a new one). */
   function edit(groupId: string | null, value: GroupDraft): void {
-    const saved = savedDraft(groupId)
-    const before = editor.value?.groupId === groupId ? editor.value.base : saved
-    // A zone equal to the saved one is untouched from here on, whoever saved it.
-    const base = value.timeZone === saved.timeZone
-      ? { ...before, timeZone: saved.timeZone }
-      : before
+    const base = savedDraft(groupId)
+    const prior = editor.value
+    // Only a continuing edit keeps its old starting point across refreshes.
+    if (prior?.groupId === groupId) {
+      fields.forEach(<K extends keyof GroupDraft>(key: K) => {
+        if (!sameField(key, prior.value, prior.base) && !sameField(key, value, base)) {
+          base[key] = prior.base[key]
+        }
+      })
+    }
     editor.value = { groupId, value, base }
   }
 
@@ -483,16 +509,13 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
         )
       }
       if (name !== before.name) merge((await dependencies.rename({ groupId, name })).group)
-      // The zone goes only when the person changed it, so a save of the name or the description
-      // never puts back a zone someone else saved meanwhile.
-      const { timeZone, ...rest } = details
-      const zoneChanged = timeZone !== before.timeZone
-      if (
-        rest.description !== before.description || rest.color !== before.color ||
-        (rest.emoji ?? "") !== before.emoji || zoneChanged
-      ) {
-        const update = zoneChanged ? { groupId, ...rest, timeZone } : { groupId, ...rest }
-        merge((await dependencies.updateDetails(update)).group)
+      const update: Partial<GroupDetails> = {}
+      if (details.description !== before.description) update.description = details.description
+      if (details.color !== before.color) update.color = details.color
+      if ((details.emoji ?? "") !== before.emoji) update.emoji = details.emoji
+      if (details.timeZone !== before.timeZone) update.timeZone = details.timeZone
+      if (Object.keys(update).length) {
+        merge((await dependencies.updateDetails({ groupId, ...update })).group)
       }
       // A failure that is not the server's answer means the server was not reached.
     }, { key: GROUP_MESSAGES.saveOffline })
@@ -553,6 +576,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   }
 
   function reset(): void {
+    generation++
     moved.value = null
     groups.value = []
     deleted.value = []

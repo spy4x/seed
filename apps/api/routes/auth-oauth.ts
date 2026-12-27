@@ -1,7 +1,6 @@
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import {
   APP_SIGN_IN_PAGE,
   appSignInChallengeSchema,
@@ -26,11 +25,12 @@ import { pageOrNull, ReviewOutcome, UnlinkOutcome } from "@api/services/oauth-si
 import type { AppHandOffStore } from "@api/services/oauth-app-hand-off.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
-import { PROVIDER_PROOF_REQUIRED, signUpClosed } from "./auth-answers.ts"
+import { PROVIDER_PROOF_REQUIRED, signedUpProfile, signUpClosed } from "./auth-answers.ts"
 import { SignUpClosedError } from "@api/services/sign-up-gate.ts"
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 
 /** What the provider sign-in routes call. `index.ts` passes the app's singletons; tests pass fakes. */
@@ -119,11 +119,17 @@ async function refusalWithoutPassword(
   password: string | undefined,
 ): Promise<Response | null> {
   if (password === undefined) {
-    return errorResponse(c, `bad_request`, { message: "Invalid password" })
+    return errorResponse(c, `bad_request`, {
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
   }
   try {
     if (!(await signIn.checkPassword(state.user.id, password))) {
-      return errorResponse(c, `bad_request`, { message: "Invalid password" })
+      return errorResponse(c, `bad_request`, {
+        message: "Invalid password",
+        reason: `PASSWORD_INVALID`,
+      })
     }
   } catch (error) {
     // Too many wrong passwords at the signed-in steps: the lock they all share runs.
@@ -161,7 +167,7 @@ export function createOAuthRoute(
     emit(
       new UserSignedOutEvent({
         userId: user.id,
-        request: requestInfoFromContext(c, { trustedProxy: true }),
+        request: visitorRequestInfo(c),
       }),
     )
 
@@ -299,8 +305,7 @@ export function createOAuthRoute(
       mutationGuards.anonymous,
       rateLimits.strictByIp,
       async (c) => {
-        // The body is optional: `{ invitation, referral }`; the invitation matters where sign-up
-        // is by invitation.
+        // The body is optional: `{ invitation, referral }` (`signUpInvitationSchema`).
         // A browser's POST without a body still sends `Content-Length: 0`.
         const empty = c.req.raw.body === null || c.req.header(`content-length`) === `0`
         const body = empty ? {} : await readApiJson(c)
@@ -325,7 +330,7 @@ export function createOAuthRoute(
         if (signedIn.session.secondFactor === SecondFactorStatus.Pending) {
           return c.json({ secondFactor: "Pending" }, 202)
         }
-        return c.json(signedIn.user, 201)
+        return c.json(signedUpProfile(signedIn), 201)
       },
     )
     // "I already have an account": nothing was created, and the token stops working.
@@ -400,7 +405,7 @@ export function createOAuthRoute(
           return errorResponse(c, `not_found`, { message: METHOD_NOT_FOUND })
         }
         if (outcome === UnlinkOutcome.LastMethod) {
-          return errorResponse(c, `conflict`, { message: METHOD_IS_LAST })
+          return errorResponse(c, `conflict`, { message: METHOD_IS_LAST, reason: `METHOD_IS_LAST` })
         }
         // The method's sessions ended with it: their sockets close. The sockets of the person's
         // other sessions reconnect by themselves.

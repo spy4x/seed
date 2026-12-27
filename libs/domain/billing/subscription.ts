@@ -9,9 +9,10 @@ import type { BillingRepository } from "./commands.ts"
  * @module
  */
 
-/** The outbox event kind a plan change is recorded under, on the group's change log. */
+/** The outbox event kinds of a plan change and a recorded purchase, on the group's change log. */
 export const BILLING_EVENTS = {
   planChanged: "group.plan.changed",
+  purchaseRecorded: "group.purchase.recorded",
 } as const
 
 /**
@@ -220,11 +221,13 @@ export function billingNoticeOf(
 }
 
 /**
- * Whether the group has a subscription the provider may still charge: any stored one that is not
+ * Whether the group or person has a subscription the provider may still charge: any stored one that is not
  * cancelled, whatever plan or price it bills. A second checkout while one exists would start a
  * second subscription.
  */
-export function hasLiveSubscription(subscription: StoredSubscription | null): boolean {
+export function hasLiveSubscription(
+  subscription: Pick<StoredSubscription, "status"> | null,
+): boolean {
   return subscription !== null && subscription.status !== BillingStatus.Canceled
 }
 

@@ -7,7 +7,14 @@ import { expect } from "@std/expect"
 import { parse } from "@std/jsonc"
 import { GROUPS } from "./test.ts"
 
-const { imports } = parse(await Deno.readTextFile(`deno.jsonc`)) as { imports: object }
+const { imports: all } = parse(await Deno.readTextFile(`deno.jsonc`)) as {
+  imports: Record<string, string>
+}
+// Only what the copied scripts import, so a run never asks the npm registry about a package. The
+// runs get a registry that refuses, so a needed npm package fails the test every time.
+const imports = Object.fromEntries(
+  [`@std/path`, `@spy4x/platform`].map((name) => [name, all[name]]),
+)
 
 /** A temporary folder holding `files` and a `deno.json` with `tasks`, removed after `use`. */
 async function inCopy(
@@ -35,7 +42,12 @@ async function deno(cwd: string, args: string[]) {
   const { code, stdout, stderr } = await new Deno.Command(`deno`, {
     cwd,
     args,
-    env: { NO_COLOR: `1`, CI: `false`, CI_PIPELINE_EVENT: `` },
+    env: {
+      NO_COLOR: `1`,
+      CI: `false`,
+      CI_PIPELINE_EVENT: ``,
+      NPM_CONFIG_REGISTRY: `http://127.0.0.1:1`,
+    },
   }).output()
   const decoder = new TextDecoder()
   const out = decoder.decode(stdout)
@@ -132,7 +144,7 @@ for (const signal of [`SIGINT`, `SIGTERM`, `SIGHUP`] as const) {
       const child = new Deno.Command(`deno`, {
         cwd,
         args: [...CHECK, `a`, `b`],
-        env: { NO_COLOR: `1` },
+        env: { NO_COLOR: `1`, NPM_CONFIG_REGISTRY: `http://127.0.0.1:1` },
         stdout: `piped`,
         stderr: `null`,
       }).spawn()

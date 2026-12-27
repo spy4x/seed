@@ -14,6 +14,14 @@ export interface FeedbackDependencies {
 
 const NO_ERRORS: FeedbackErrors = {}
 
+/** What the signed-in person's profile offers to show with a quote. */
+export interface QuoteProfile {
+  /** Their first and last name, empty for none or a guest. */
+  name: string
+  /** Their ready picture's id, or `null` for none. */
+  pictureId: string | null
+}
+
 /** The refusal of a send the server never answered, a key of the `app` catalog. */
 export const FEEDBACK_FAILED = `Feedback.failed`
 
@@ -27,6 +35,9 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
   const message = signal(``)
   const rating = signal<number | null>(null)
   const mayQuote = signal(false)
+  /** The name to show as edited, or `null` while never edited: the profile's is shown then. */
+  const quoteName = signal<string | null>(null)
+  const quotePicture = signal(false)
   const pending = signal(false)
   const errors = signal<FeedbackErrors>(NO_ERRORS)
   let attempt: { body: string; key: string } | null = null
@@ -43,12 +54,13 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
   }
 
   /**
-   * Sends the message from `page`, the router's pathname. Resolves `true` once stored: the dialog
+   * Sends the message from `page`, the router's pathname, with what `profile` shows right now. The
+   * name and picture go only with the consent. Resolves `true` once stored: the dialog
    * closes and the form is emptied. A refusal keeps the text and says why under its field, or under
    * the form. An empty message is refused here, with no call. A second call while one runs does
    * nothing.
    */
-  async function send(page: string): Promise<boolean> {
+  async function send(page: string, profile: QuoteProfile): Promise<boolean> {
     if (pending.value) return false
     if (message.value.trim() === ``) {
       errors.value = { fields: { message: { code: `required` } } }
@@ -61,6 +73,8 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
         message: message.value,
         rating: rating.value,
         mayQuote: mayQuote.value,
+        quoteName: mayQuote.value ? quoteName.value ?? profile.name : null,
+        quotePictureId: mayQuote.value && quotePicture.value ? profile.pictureId : null,
         page: feedbackPage(page),
       }
       const body = JSON.stringify(payload)
@@ -82,6 +96,8 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
     message.value = ``
     rating.value = null
     mayQuote.value = false
+    quoteName.value = null
+    quotePicture.value = false
     errors.value = NO_ERRORS
     attempt = null
   }
@@ -93,7 +109,20 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
     pending.value = false
   }
 
-  return { open, message, rating, mayQuote, pending, errors, show, close, send, reset }
+  return {
+    open,
+    message,
+    rating,
+    mayQuote,
+    quoteName,
+    quotePicture,
+    pending,
+    errors,
+    show,
+    close,
+    send,
+    reset,
+  }
 }
 
 /** Why a send failed, by where the dialog shows it. */

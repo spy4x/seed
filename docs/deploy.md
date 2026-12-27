@@ -19,7 +19,7 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 
    ```sh
    curl -fsSL https://get.docker.com | sh
-   apt-get install -y rsync unzip
+   apt-get install -y rsync unzip util-linux
    ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
    ```
 
@@ -168,6 +168,13 @@ Signing up uses the invitation up, as accepting it does: the new person joins it
 one-use invitation admits one account only. An invitation that is used up, revoked or expired, or
 whose group is full, makes no account and answers `SIGN_UP_CLOSED`.
 
+An open server normally ignores the invitation at sign-up: the new person accepts it on its page
+afterwards. While billing is on and [the free plan allows nothing](billing-plans.md), signing up
+from an invitation link accepts it, with no second press, and the person lands in its group with no
+"Personal" group of their own. An invitation that is refused there never stops the sign-up: the
+person gets their own group instead. With `SIGN_UP=invite` under such a plan, the new person gets
+no "Personal" group either.
+
 Compose passes the same value to the SPA as `SPA_SIGN_UP`, so you set it once. With `invite` the
 sign-in page drops "Create an account" and says sign-up is by invitation, and the sign-up page
 shows that line and the way to sign in instead of a form. A signed-out person who opens an
@@ -203,9 +210,18 @@ card shows "Sign-up" as "Open to anyone" or "By invitation only".
 
 Every deploy applies pending migrations before the API and the worker start, and a failed migration
 fails the deploy. `deno task compose logs migrate` on the server shows what it did. The deploy also
-creates the web push keys when they are missing. Deploys of one app from one machine and user run
-one at a time: a second waits up to 30 minutes, then runs. A killed deploy's lock frees itself. A
-deploy from another machine is not covered.
+creates the web push keys when they are missing.
+
+Deploys to the same app directory run one at a time across machines, including CI. Use the same
+deploy account, directory and current deploy script everywhere. The Linux server needs `flock`
+from `util-linux`, access to `/proc` and a writable parent directory. Leave the sibling files
+`<PATH_ON_SERVER>.deploy.lock` and `<PATH_ON_SERVER>.step.lock` in place.
+
+Each lock waits up to 30 minutes. After the local lock, an SSH session holds the server lock
+from before staging through image cleanup. If the client dies, the session releases its lock
+when it detects the disconnect. A surviving remote command holds the step lock until it exits.
+Check server state before retrying an interrupted deploy. The locks do not undo changes, enforce
+commit order or cover old deploy scripts and manual commands.
 
 The proxy asks Let's Encrypt for each host's certificate as soon as it starts. When a host still
 shows a self-signed certificate after a few minutes, see [HTTPS certificates](certificates.md).

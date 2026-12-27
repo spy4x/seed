@@ -295,8 +295,16 @@ It needs Docker, or Podman with `CONTAINER_PROVIDER=podman` (`tests/integration/
 Against a Postgres and Valkey of your own, set `DB_*` and `KV_*`, then run
 `deno task test:integration`.
 
-Compose, and so `deno task deploy`, applies migrations itself: the one-shot `migrate` service runs
-`deno task db:migrate` on every `up`, and the new API and worker start only after it exits with 0.
+Before switching files or stopping the old release, `deno task deploy` checks staged migrations
+against the live database without applying pending SQL. Only a first install skips this check.
+Missing recorded files stop the deploy by name. To target an older revision, restore its app
+and migration files on a branch with the current deployment tools. Review traps 10, 11 and 14
+and each schema change before using `--allow-missing-migrations` for that deploy
+([Roll back](deploy-updates.md#roll-back)). Edits and renames still fail.
+
+Compose checks again under the migration lock and applies migrations itself. The one-shot
+`migrate` service runs `deno task db:migrate` on every `up`. The new API and worker start only
+after it exits with 0.
 There is no manual migration step in production. A failed migration fails `compose up` and leaves
 the new API and worker created but not started; fix the migration and deploy again. A deploy
 (`compose up -d` after `compose build`, in `infra/scripts/deploy.ts`) stops and removes the old API

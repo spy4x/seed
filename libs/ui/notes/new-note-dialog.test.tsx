@@ -8,6 +8,12 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import ui from "@spy4x/preact-ui/i18n/en"
+import uiDe from "@spy4x/preact-ui/i18n/de"
+import app from "@i18n/app/en.ts"
+import appDe from "@i18n/app/de.ts"
 import type { PlanRefusal } from "@domain/billing"
 import {
   CHOOSE_GROUP_ERROR,
@@ -190,6 +196,40 @@ describe("the New note dialog", () => {
     await submit()
     await pressInTitle("Enter", true)
     expect(calls.adds).toEqual([false, true])
+  })
+
+  it("names the Ctrl key Strg in the German hint", async () => {
+    const german = createTranslator({
+      language: `de`,
+      catalogs: [{ source: ui, translation: uiDe }, { source: app, translation: appDe }],
+    })
+    root = document.createElement("div")
+    document.body.append(root)
+    await act(() =>
+      render(
+        <I18nContext.Provider value={german}>
+          <NewNoteDialog
+            open
+            onClose={() => {}}
+            groups={[ACME]}
+            groupId={ACME.id}
+            onGroupChange={() => {}}
+            title=""
+            onTitleChange={() => {}}
+            pending={false}
+            errors={{}}
+            added={null}
+            onAdd={() => {}}
+            onOpenNote={() => {}}
+          />
+        </I18nContext.Provider>,
+        root!,
+      )
+    )
+    const text = find("dialog").textContent
+    expect(text).toContain("fügt hinzu und öffnet")
+    expect(text).toContain("Strg")
+    expect(text).not.toContain("Ctrl")
   })
 
   it("ignores a second submit while an add is on its way", async () => {

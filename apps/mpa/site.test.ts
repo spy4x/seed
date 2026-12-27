@@ -25,6 +25,7 @@ import ApiDocs, { handler as apiDocs } from "./routes/[[lang]]/docs/api.tsx"
 import { API_DOCS_HEAD } from "./api-docs.ts"
 import DocsIndex from "./routes/[[lang]]/docs/index.tsx"
 import { handler as doc } from "./routes/[[lang]]/docs/[slug].tsx"
+import { SVG_POLICY } from "./seed-post-files.ts"
 import { handler as changelog } from "./routes/[[lang]]/changelog.tsx"
 import { handler as changelogFeed } from "./routes/changelog.xml.ts"
 import { handler as robots } from "./routes/robots.txt.ts"
@@ -84,7 +85,7 @@ const info = {
 const DEMO_PLANS = demoPlans(siteTranslator(`en`))
 const DEMO_SAVINGS = demoSavings(siteTranslator(`en`))
 
-const neverCalled = () => Promise.reject(new Error("the website called the API"))
+const ticketApi = () => Promise.resolve(Response.json({ ticket: "page-ticket" }))
 
 /** A page component, typed for `App.route`: `define.page` types its props for one handler. */
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
@@ -92,7 +93,7 @@ const view = (component: unknown) => component as Parameters<App<State>["appWrap
 /** The website's pages behind its middleware and its `_app` document, as in production. */
 function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
   return new App<State>()
-    .use(pageMiddleware(siteConfig, neverCalled, newsletter))
+    .use(pageMiddleware(siteConfig, ticketApi, newsletter))
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
     .route("/", { component: view(Home) })
@@ -140,7 +141,10 @@ const UMAMI = {
 const withAnalytics = siteWith(() => true, { ...config, analytics: UMAMI })
 
 async function page(path: string, app = handler): Promise<{ status: number; html: string }> {
-  const response = await app(new Request(`${site}${path}`), info)
+  const response = await app(
+    new Request(`${site}${path}`, { headers: { accept: "text/html" } }),
+    info,
+  )
   return { status: response.status, html: await response.text() }
 }
 
@@ -1783,6 +1787,36 @@ describe("the public website", () => {
     expect(element(html, "article")).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
   })
 
+  it("serves every picture a published guide draws, as an SVG, at an address with no language", async () => {
+    const sources = new Set<string>()
+    for (const slug of DOC_SLUGS) {
+      const html = readDoc(slug, (path) => `/de${path}`)!.html
+      for (const [, src] of html.matchAll(/<img src="([^"]*)"/g)) sources.add(src)
+    }
+    expect([...sources]).toContain("/docs/architecture.svg")
+    for (const src of sources) {
+      expect(src, src).toMatch(/^\/docs\/[^/]+\.svg$/)
+      const response = await handler(new Request(`${site}${src}`), info)
+      expect(response.status, src).toBe(200)
+      expect(response.headers.get("content-type"), src).toBe("image/svg+xml")
+      expect(response.headers.get("content-security-policy"), src).toBe(SVG_POLICY)
+      expect(await response.text(), src).toMatch(/^<svg\b/)
+    }
+  })
+
+  it("links the Architecture diagram to its full-size file", () => {
+    expect(readDoc("architecture", (path) => `/de${path}`)!.html).toMatch(
+      /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
+    )
+  })
+
+  it("answers 404 for a picture no published guide draws", async () => {
+    const response = await handler(new Request(`${site}/docs/no-such-picture.svg`), info)
+    expect(response.status).toBe(404)
+    expect(response.headers.get("content-type")).not.toBe("image/svg+xml")
+    await response.body?.cancel()
+  })
+
   it("answers 404 for an internal doc, as for an unknown one, with the way to the docs", async () => {
     for (const path of ["/docs/handoff", "/docs/no-such-doc"]) {
       const { status, html } = await page(path)
@@ -2305,7 +2339,7 @@ describe("the public website", () => {
     )
 
     // Every language of a page carries the English page's date: the translation says the same.
-    expect(lastmods["/de/pricing"]).toBe("2026-12-03T00:00:00.000Z")
+    expect(lastmods["/de/pricing"]).toBe("2026-12-26T00:00:00.000Z")
     expect(lastmods["/ar"]).toBe("2026-12-03T00:00:00.000Z")
     expect(Object.values(lastmods)).not.toContain(undefined)
     const english = Object.fromEntries(
@@ -2313,10 +2347,10 @@ describe("the public website", () => {
     )
     expect(english).toEqual({
       "/": "2026-12-03T00:00:00.000Z",
-      "/features": "2026-12-25T00:00:00.000Z",
+      "/features": "2026-12-26T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
-      "/features/billing": "2026-11-01T00:00:00.000Z",
+      "/features/billing": "2026-12-26T00:00:00.000Z",
       "/features/realtime": "2026-11-02T00:00:00.000Z",
       "/features/offline": "2026-11-01T00:00:00.000Z",
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
@@ -2337,7 +2371,7 @@ describe("the public website", () => {
       ...Object.fromEntries(DOC_SLUGS.map((slug) => [`/docs/${slug}`, "2026-11-01T00:00:00.000Z"])),
       "/changelog": "2026-11-01T00:00:00.000Z",
       "/compare": "2026-10-16T00:00:00.000Z",
-      "/pricing": "2026-12-03T00:00:00.000Z",
+      "/pricing": "2026-12-26T00:00:00.000Z",
       "/for-founders": "2026-12-02T00:00:00.000Z",
       "/app": "2026-12-07T00:00:00.000Z",
       "/built-with": "2026-12-07T00:00:00.000Z",

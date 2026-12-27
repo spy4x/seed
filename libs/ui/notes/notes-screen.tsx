@@ -17,6 +17,8 @@ import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
 import type { TagRow } from "./tag-parts.tsx"
+import { NotesList } from "./notes-list.tsx"
+import type { VirtualListHandle } from "@spy4x/preact-ui/virtual-list"
 import {
   IMPORT_PATHS,
   type Navigate,
@@ -71,6 +73,9 @@ interface FocusAfter {
   id: string | null
   index: number
 }
+
+/** One empty list for every render, so the rows built from it stay the same. */
+const NO_NOTES: readonly NoteRow[] = []
 
 export interface NotesScreenProps {
   /** `null` while the group is not known yet (loading), or when the person is not a member. */
@@ -191,23 +196,41 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const tags = props.tags ?? []
   const filters = withOneAuthor(props.filters ?? NO_NOTE_FILTERS, props.youId ?? null)
   const search = useMemo(() => noteSearch(allNotes), [allNotes])
-  const notes = filterNotes(allNotes, filters, {
-    youId: props.youId ?? null,
-    knownTagIds: tags.map((tag) => tag.id),
-    search,
-  })
+  const known = { youId: props.youId ?? null, knownTagIds: tags.map((tag) => tag.id) }
+  // By value: the app passes new objects each render, and a tick must not sort the list again.
+  const notes = useMemo(
+    () => filterNotes(allNotes, filters, { ...known, search }),
+    [search, JSON.stringify([filters, known])],
+  )
   const moveTargets = group?.canWrite && props.onMove ? props.moveTargets ?? [] : []
   const onDelete = group?.canWrite ? props.onDelete : undefined
   const deletedMode = Boolean(props.showDeleted && props.onShowDeletedChange)
-  const deletedNotes = props.deletedNotes ?? []
+  const deletedNotes = props.deletedNotes ?? NO_NOTES
   const canCreate = Boolean(group?.canWrite) && props.canCreate !== false
   const onRestore = canCreate ? props.onRestore : undefined
   const rows = deletedMode ? deletedNotes : notes
   const [selecting, setSelecting] = useState(false)
-  const [ticked, setTicked] = useState<readonly string[]>([])
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const [moving, setMoving] = useState<NoteRow | null>(null)
   const page = useRef<HTMLDivElement>(null)
   const [focusAfter, setFocusAfter] = useState<FocusAfter | null>(null)
+  const positions = useMemo(() => new Map(rows.map((note, index) => [note.id, index])), [rows])
+  const virtual = useRef<VirtualListHandle>(null)
+
+  /**
+   * Focuses `target` in the row of note `id`, scrolling to the row first when the list has not
+   * drawn it; without one, the header's "More actions".
+   */
+  function focusRow(id: string | null, target: string) {
+    const find = () =>
+      id ? page.current?.querySelector<HTMLElement>(`[data-e2e="note-${id}"] ${target}`) : null
+    const focus = () =>
+      (find() ?? page.current?.querySelector<HTMLElement>("[data-e2e=notes-menu]"))?.focus()
+    if (!id || find()) return focus()
+    virtual.current?.scrollToKey(id)
+    // The list draws the row in a microtask, so this runs after it, once.
+    setTimeout(focus)
+  }
 
   // A finished move with no refusal ends the selection: the ticked notes have left the list.
   const wasMoving = useRef(props.moving)
@@ -215,7 +238,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
     if (wasMoving.current && !props.moving && !props.moveError) {
       if (selecting) setFocusAfter({ id: null, index: 0 })
       setSelecting(false)
-      setTicked([])
+      setTicked(new Set())
     }
     wasMoving.current = props.moving
   }, [props.moving, props.moveError])
@@ -226,15 +249,9 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
     if (!focusAfter) return
     // A refused delete or move keeps the note; a later live change must not pull focus to it.
     if (props.moveError || props.listError || props.restoreError?.form) return setFocusAfter(null)
-    if (focusAfter.id && rows.some((note) => note.id === focusAfter.id)) return
-    const root = page.current
-    const menus = root?.querySelectorAll<HTMLElement>(
-      deletedMode ? "[data-e2e=note-restore]" : "[data-e2e=note-menu]",
-    )
-    const row = focusAfter.id && menus
-      ? menus[focusAfter.index] ?? menus[focusAfter.index - 1]
-      : undefined
-    ;(row ?? root?.querySelector<HTMLElement>("[data-e2e=notes-menu]"))?.focus()
+    if (focusAfter.id && positions.has(focusAfter.id)) return
+    const next = focusAfter.id ? rows[focusAfter.index] ?? rows[focusAfter.index - 1] : undefined
+    focusRow(next?.id ?? null, deletedMode ? "[data-e2e=note-restore]" : "[data-e2e=note-menu]")
     setFocusAfter(null)
   }, [focusAfter, rows, props.moveError, props.listError, props.restoreError])
 
@@ -242,11 +259,8 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const { undoOutcome, onUndoFocused } = props
   useEffect(() => {
     if (!undoOutcome) return
-    const root = page.current
-    const row = undoOutcome.restored
-      ? root?.querySelector<HTMLElement>(`[data-e2e=note-${undoOutcome.id}] a`)
-      : null
-    ;(row ?? root?.querySelector<HTMLElement>("[data-e2e=notes-menu]"))?.focus()
+    const shown = undoOutcome.restored && positions.has(undoOutcome.id)
+    focusRow(shown ? undoOutcome.id : null, "a")
     onUndoFocused?.()
   }, [undoOutcome])
 
@@ -261,31 +275,42 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   }
 
   const canSelect = moveTargets.length > 0 && notes.length > 0
-  const listed = new Set(notes.map((note) => note.id))
-  const shown = new Set(ticked.filter((id) => listed.has(id)))
+  // A ticked note the filters have since hidden is not moved.
+  const shown = [...ticked].filter((id) => positions.has(id))
+    .sort((a, b) => positions.get(a)! - positions.get(b)!)
   const stopSelecting = () => {
     setSelecting(false)
-    setTicked([])
+    setTicked(new Set())
     setFocusAfter({ id: null, index: 0 })
   }
+  const tick = (id: string, on: boolean) =>
+    setTicked((ids) => {
+      const next = new Set(ids)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
   const leaving = (note: NoteRow) =>
-    setFocusAfter({ id: note.id, index: rows.findIndex((row) => row.id === note.id) })
+    setFocusAfter({ id: note.id, index: positions.get(note.id) ?? -1 })
   const change = (next: Partial<NoteFilters>) => props.onFiltersChange?.({ ...filters, ...next })
   const showBar = !deletedMode && !selecting && props.onFiltersChange !== undefined &&
     allNotes.length > 0
 
   const list = (
-    <ListCard dataE2E="note-list">
-      {notes.map((note) => (
+    <NotesList
+      notes={notes}
+      dataE2E="note-list"
+      listRef={virtual}
+      renderNote={(note, place) => (
         <NoteItem
           key={note.id}
+          place={place}
           note={note}
           tags={tags}
           navigate={navigate}
           selecting={selecting}
-          ticked={shown.has(note.id)}
-          onTick={(on) =>
-            setTicked((ids) => on ? [...ids, note.id] : ids.filter((id) => id !== note.id))}
+          ticked={ticked.has(note.id)}
+          onTick={(on) => tick(note.id, on)}
           menu={!selecting && (
             <NoteRowMenu
               note={note}
@@ -301,17 +326,20 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
             />
           )}
         />
-      ))}
-    </ListCard>
+      )}
+    />
   )
 
   const deletedList = (
-    <ListCard dataE2E="deleted-note-list">
-      {deletedNotes.map((note) => (
-        <li
+    <NotesList
+      notes={deletedNotes}
+      dataE2E="deleted-note-list"
+      listRef={virtual}
+      renderNote={(note, place) => (
+        <div
+          {...place}
           key={note.id}
-          class="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6"
-          data-e2e={`note-${note.id}`}
+          class={`flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6 ${place.class}`}
         >
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <h2 class={ROW_TITLE} data-e2e="note-item-title" translate={false}>{note.title}</h2>
@@ -342,9 +370,9 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
               {t.t(`Notes.restore`)}
             </Button>
           )}
-        </li>
-      ))}
-    </ListCard>
+        </div>
+      )}
+    />
   )
 
   const query = filters.q.trim()
@@ -531,13 +559,13 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
               onSubmit={(data) =>
                 props.onMove?.({
                   toGroupId: String(data.get("toGroupId") ?? ""),
-                  noteIds: data.getAll("noteIds").map(String),
+                  noteIds: shown,
                 })}
             >
               <Stack>
                 {list}
                 <SelectionBar
-                  count={shown.size}
+                  count={shown.length}
                   moveTargets={moveTargets}
                   moving={props.moving}
                   moveError={messageText(t, props.moveError)}

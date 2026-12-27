@@ -2,8 +2,9 @@
 /**
  * Holds `.github/workflows/browser.yml`, which runs Seed's pull-request `check`, `lighthouse`,
  * `browser`, `e2e-smoke`, `integration` and `runtimes`, to the steps of those names in
- * `.woodpecker/`, those steps to skipping Seed's own pull requests only, and the `browser` job, the
- * check branch protection requires, to failing whenever a job that had to run did not pass.
+ * `.woodpecker/`, those steps to skipping Seed's own pull requests only, its `file-store` job to
+ * running the file store suite, and the `browser` job, the check branch protection requires, to
+ * failing whenever a job that had to run did not pass.
  */
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
@@ -58,8 +59,11 @@ const PULL_REQUEST = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANC
 /** A pull request that changes many specs runs them all here, so this job gets longer. */
 const E2E_SMOKE_MINUTES = 45
 
-/** The job with no Woodpecker step: it runs the shell tests of Seed's own scripts. */
+/** A job with no Woodpecker step: it runs the shell tests of Seed's own scripts. */
 const SHELL_TESTS = `shell-tests`
+
+/** The other one: it runs the file store suite, and the planner skips it. */
+const FILE_STORE = `file-store`
 
 interface Mirror {
   job: string
@@ -141,7 +145,10 @@ const JOBS: Mirror[] = [
   },
 ]
 
-const PLANNED = JOBS.flatMap(({ job, output }) => output ? [{ job, output }] : [])
+const PLANNED = [
+  ...JOBS.flatMap(({ job, output }) => output ? [{ job, output }] : []),
+  { job: FILE_STORE, output: `files` },
+]
 
 Deno.test(`only a push to a pull request starts the workflow, which can only read and holds no secret`, () => {
   // No `types`: an `edited` run would replace the finished one in the merge tools.
@@ -166,21 +173,31 @@ Deno.test(`only a push to a pull request starts the workflow, which can only rea
 
 Deno.test(`browser needs every other job, runs always, and only the planned jobs can be skipped`, () => {
   const names = Object.keys(github.jobs)
-  expect(names).toEqual([`changes`, ...JOBS.map(({ job }) => job), SHELL_TESTS, `browser`])
+  const jobs = [...JOBS.map(({ job }) => job), SHELL_TESTS, FILE_STORE]
+  expect(names).toEqual([`changes`, ...jobs, `browser`])
   expect(github.jobs.browser.needs).toEqual(names.slice(0, -1))
+  const output = (job: string) => PLANNED.find((entry) => entry.job === job)?.output
   expect(names.map((name) => [name, github.jobs[name].if, github.jobs[name].name])).toEqual([
     [`changes`, undefined, undefined],
-    ...JOBS.map((
-      { job, output },
-    ) => [job, output ? `needs.changes.outputs.${output} == 'true'` : undefined, undefined]),
-    [SHELL_TESTS, undefined, undefined],
+    ...jobs.map((
+      job,
+    ) => [
+      job,
+      output(job) ? `needs.changes.outputs.${output(job)} == 'true'` : undefined,
+      undefined,
+    ]),
     [`browser`, `always()`, undefined],
   ])
-  expect(github.jobs[SHELL_TESTS].needs).toBeUndefined()
-  for (const { job, output } of JOBS) {
+  for (const job of jobs) {
     expect({ job, needs: github.jobs[job].needs })
-      .toEqual({ job, needs: output ? `changes` : undefined })
+      .toEqual({ job, needs: output(job) ? `changes` : undefined })
   }
+})
+
+Deno.test(`the file-store job runs deno task test:files outside a container`, () => {
+  const { steps, container } = github.jobs[FILE_STORE]
+  expect(container).toBeUndefined()
+  expect(steps.flatMap(({ run }) => run ? [run] : []).at(-1)).toBe(`deno task test:files`)
 })
 
 Deno.test(`the changes job plans from the merge commit and passes every answer on`, () => {
@@ -307,7 +324,7 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
   const [step] = github.jobs.browser.steps
   const results = [`success`, `failure`, `cancelled`, `skipped`]
   const needed = [`true`, `false`, ``]
-  const jobs = [...JOBS.map(({ job }) => job), SHELL_TESTS]
+  const jobs = [...JOBS.map(({ job }) => job), SHELL_TESTS, FILE_STORE]
   const all = <T>(value: T) => Object.fromEntries(jobs.map((job) => [job, value]))
   /** `check` and `shell-tests` have no plan output, so no answer lets them be skipped. */
   const planned = (job: string) => PLANNED.some((entry) => entry.job === job)
@@ -328,8 +345,8 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
   await Promise.all(cases.map(async (given) => {
     const values: Record<string, string> = { "needs.changes.result": given.changes }
     for (const job of jobs) values[`needs.${job}.result`] = given.result[job]
-    for (const { job, output } of JOBS) {
-      if (output) values[`needs.changes.outputs.${output}`] = given.need[job]
+    for (const { job, output } of PLANNED) {
+      values[`needs.changes.outputs.${output}`] = given.need[job]
     }
     const env = Object.fromEntries(
       Object.entries(step.env!).map(([name, expression]) => {

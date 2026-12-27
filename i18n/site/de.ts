@@ -118,6 +118,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "Deine E-Mail-Adresse wird nur für diesen Newsletter verwendet, für nichts anderes.",
   "NewsletterOff.title": "Der {site}-Newsletter",
+  "NewsletterOff.signupUnavailable":
+    "Die Anmeldung ist vorübergehend nicht möglich. Bitte versuche es in einer Minute erneut.",
   "NewsletterOff.noticeTitle": "Der Newsletter ist pausiert",
   "NewsletterOff.notice":
     "Diese Website nimmt gerade keine Anmeldungen an und verschickt keinen Newsletter. Links zum Bestätigen und Abbestellen funktionieren wieder, sobald er zurück ist.",
@@ -283,6 +285,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "Das ist der Einstiegspreis für ein typisches MVP: Registrierung, Zahlungen, eine API, ein Adminbereich und der Livegang. Dein Angebot hängt von deinen Funktionen ab und steht fest, bevor die Arbeit beginnt.",
   "PricingFaq.mvpLink": "So läuft ein MVP-Projekt ab",
+  "PricingFaq.referralQuestion": "Bekomme ich etwas, wenn ich Freunde einlade?",
+  "PricingFaq.referralAnswer":
+    "Ja, mit einem bezahlten Tarif in der App: Teile deinen Empfehlungslink, und beide Gruppen bekommen einen Monat gratis, sobald die Gruppe der eingeladenen Person bezahlt. Seed selbst bleibt kostenlos.",
   "PricingHero.eyebrow": "Preise",
   "PricingHero.title": "Seed ist kostenlos. Das kostet der Betrieb.",
   "PricingHero.lead":
@@ -386,7 +391,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Gebaut mit Seed",
   "BuiltOnSeed.title": "Zwei meiner eigenen Produkte bauen darauf auf",
   "BuiltOnSeed.pursekin":
-    "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen. Die Demo ist offen, registrieren kann man sich vorerst nur mit Einladung.",
+    "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen. Die Demo öffnet sich ohne Konto, und registrieren kann sich jeder.",
   "BuiltOnSeed.pursekinDemo": "Demo von Pursekin öffnen",
   "BuiltOnSeed.issuemill":
     "Es lässt meine KI-Coding-Agenten an GitHub-Issues arbeiten, mit einer Prüfung, bevor eine Änderung übernommen wird. Ich nutze es jeden Tag, neue Nutzer nimmt es noch nicht auf.",
@@ -410,7 +415,7 @@ export default {
   "BuiltWith.pursekin":
     "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen.",
   "BuiltWith.pursekinStatus":
-    "Die Demo öffnet sich ohne Konto. Registrieren kann man sich nur mit Einladung, bis die bezahlte Cloud-Version startet.",
+    "Die Demo öffnet sich ohne Konto. Für die bezahlte Cloud-Version kann sich jeder registrieren.",
   "BuiltWith.pursekinGave":
     "Anmeldung, Haushalte als Gruppen mit Rollen, Live-Synchronisierung auf jedem Gerät, die Offline-App, neun Sprachen, der Adminbereich und das Deployment auf einen Server.",
   "BuiltWith.pursekinAdded":
@@ -520,6 +525,8 @@ export default {
   "FeatureBilling.fact3":
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
+  "FeatureBilling.referral":
+    "Eine Empfehlungsprämie: Teile deinen Link, und beide Gruppen bekommen einen Monat gratis, sobald die eingeladene Person bezahlt",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
   "FeatureBilling.code": "Abrechnungsanleitung lesen",
   "FeaturePrivacy.nav": "Datenschutz",
@@ -719,7 +726,7 @@ export default {
     "Ein optionaler Katalog für einen Shop, bearbeitet im Adminbereich: Artikel mit Fotos, Farben, Größen, Größentabelle und ausverkauften Größen, in jeder Sprache, in der du verkaufst, mit einem kurzen Tracking-Link pro Artikel und Ort, an dem du ihn teilst",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, Canonical-Links und Open-Graph-Bilder",
   "FeatureWebsite.fact8":
-    "Optionale Statistik ohne Cookies in deinem eigenen Umami, mit einem Event bei jedem Call-to-Action, dazu eine Statistikseite im Adminbereich: Besuche und Bestellklicks pro Quelle und pro Artikel",
+    "Optionale Statistik ohne Cookies in deinem eigenen Umami, mit einem Event bei jedem Call-to-Action, dazu eine Statistikseite im Adminbereich: Besuche und Bestellklicks pro Quelle und pro Artikel sowie die Schritte in der App von der Registrierung zum bezahlten Tarif",
   "FeatureWebsite.code": "Code der Website lesen",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Getestet, wo es darauf ankommt",

@@ -257,6 +257,8 @@ export function AdminImportsScreen(props: AdminImportsScreenProps): JSX.Element 
                 rows={list.imports}
                 sort={[]}
                 onSortChange={() => {}}
+                // The count line above says it already.
+                announce={false}
                 caption={t.t(`AdminImports.title`)}
                 captionHidden
                 rowKey={(row) => row.id}

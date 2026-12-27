@@ -53,15 +53,19 @@ export function ConfirmSignUpView() {
       ok: false,
       mfaRequired: false,
       error: undefined,
+      invitationAccepted: undefined,
     }))
     setBusy(false)
     if (!result.ok) {
       setError(result.error || t.t(CONFIRM_SIGN_UP_FAILURE))
       return
     }
-    // On an invite-only server the invitation is used up once the account exists: the second
-    // factor's page then opens the home, not the invitation's.
-    const after = afterSignUp(next, signUpMode.value === `invite`)
+    // Once the account joined, the invitation is used up: the second factor's page then opens the
+    // home, not the invitation's.
+    const after = afterSignUp(
+      next,
+      signUpMode.value === `invite` || result.invitationAccepted === true,
+    )
     location.href = result.mfaRequired ? withNext(AUTH_PATHS["one-time-code"], after) : after
   }
 

@@ -42,7 +42,7 @@ start. Sign-in and sign-up links stay on the production app.
 
 | Part | Where | What |
 | --- | --- | --- |
-| Population | `apps/worker/demo/fake-content.ts` (names, themes, notes), `fake-data.ts` (`fakeDemoData`), `seed.ts` (`seedDemo`), `history.ts` | 140 fake people with Western names, all on `example.com`, and their history counted back from the moment of the seed: sign-ups mostly in the last two months, on a curve that grows towards now, and about a third earlier, up to eight months back, sign-ins on weekday rhythm from their own browsers (IP addresses from the ranges reserved for documentation), open sessions, a few on Google or GitHub, with a second factor, unverified or blocked. 14 groups of different sizes whose members, tags, notes and invitations arrive over weeks, written by several members, and 16 small groups that recent sign-ups started together. About half the people keep a few notes in their own first group, and some renamed it. Ten of them pay: active, past due, cancelled, ending and in trial, with a payment a month, under provider ids marked `_fake`; no provider is called. 90 newsletter subscribers on `example.com` joining over four months, five who left (in the sent issues' audiences only), and three sent issues; the newsletter never mails them. Picked by the day, so each day looks a little different. The people sign up through the API's own sign-up with one random password nobody knows. Claire Hartley, whom the admin video follows, is always there, with two namesakes so its search for "hartley" finds three people, with two sessions: Firefox on Windows and Safari on iPhone, a push device on each, named after its browser, and edits in one small shared group. The push devices' addresses are under `push.example.invalid`, which no push service holds: a push to her, such as a visitor making her a group's owner, fails to send and is logged, and her devices stay listed. |
+| Population | `apps/worker/demo/fake-content.ts` (names, themes, notes), `fake-data.ts` (`fakeDemoData`), `seed.ts` (`seedDemo`), `history.ts` | 140 fake people with Western names, all on `example.com`, and their history counted back from the moment of the seed: sign-ups mostly in the last two months, on a curve that grows towards now, and about a third earlier, up to eight months back, sign-ins on weekday rhythm from their own browsers (IP addresses from the ranges reserved for documentation), open sessions, a few on Google or GitHub, with a second factor, unverified or blocked. 14 groups of different sizes whose members, tags, notes and invitations arrive over weeks, written by several members, and 16 small groups that recent sign-ups started together. More small groups, named after a city, start in the past weeks, and fewer of them write in each later week, so every row of the dashboard's Retention table falls (`fake-cohorts.ts`); with `NOTES=false` they exist but show no activity after their first week. About half the people keep a few notes in their own first group, and some renamed it. Ten of them pay: active, past due, cancelled, ending and in trial, with a payment a month, under provider ids marked `_fake`; no provider is called. 90 newsletter subscribers on `example.com` joining over four months, five who left (in the sent issues' audiences only), and three sent issues; the newsletter never mails them. Picked by the day, so each day looks a little different. The people sign up through the API's own sign-up with one random password nobody knows. Claire Hartley, whom the admin video follows, is always there, with two namesakes so its search for "hartley" finds three people, with two sessions: Firefox on Windows and Safari on iPhone, a push device on each, named after its browser, and edits in one small shared group. The push devices' addresses are under `push.example.invalid`, which no push service holds: a push to her, such as a visitor making her a group's owner, fails to send and is logged, and her devices stay listed. |
 | Sample groups | `fake-data.ts` (`fakeWorkspace`), `seed.ts` (`seedWorkspace`), started by the starter-data job (`libs/server/jobs/starter-data.ts`) | Every new account gets three themed groups, with the population's people as members, tags, notes, invitations and a few attached images and PDFs (`sample-files.ts`, put in the file store by the worker), and opens the one it owns. |
 | Get-started checklist | `apps/spa/src/views/OnboardingView.tsx` | The Notes page's "Get started" checklist starts with "Invite someone to your group" already done, because every sample group already has members. |
 | Sign-in and sign-up pages | `libs/ui/auth/auth-screen.tsx` (`DEMO_NOTE`, `DEMO_GUEST_NOTE`), `apps/spa/src/state/demo.ts` | One note above the form: the demo is public, wiped every night, and every new account, guest or not, starts with sample data; its admin panel is public too, so other visitors can see your email address and IP address until the nightly reset. A guest's banner gives the wipe's time in the visitor's own time zone. The SPA reads `demo` from its `/config.json` (`SPA_DEMO` in `apps/spa/public-env.allow`, which compose sets from `DEMO_MODE`). |
@@ -125,9 +125,10 @@ the admin panel shows the demo as it is.
 
 The admin panel's Stats page says "Stats are off" and names `UMAMI_API_URL` and `UMAMI_API_TOKEN`:
 the demo's server sets only the website's tracker (`MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID`),
-and the demo has no fake Umami to read ([analytics.md](analytics.md#stats-in-the-admin-app)). For
-the same reason, an item's "Share links" card says "Turn on stats to see visits per link." Stats
-adds no table, so the wipe and the seed are unchanged.
+and the demo has no fake Umami to read ([analytics.md](analytics.md#stats-in-the-admin-app)). Above
+that, the page's "From sign-up to upgrade" section shows sample numbers and says so. With stats off,
+an item's "Share links" card says "Turn on stats to see visits per link." Stats adds no table, so
+the wipe and the seed are unchanged.
 
 In development, `deno task db:seed` adds `admin@example.com`, an administrator, so the admin app
 can be tried locally, with what an operator did over the weeks (blocks, a reset mail, a refund,
@@ -155,6 +156,10 @@ updates the demo in the same PR:
 - **The sign-in review** (`users.sign_in_review_since`, set by a password reset until the person
   reviews their other ways in) goes with the users. The seed writes none, because no seeded person
   reset a password.
+- **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
+  The seed gives nobody a previous subscription.
+- **Personal plans** (`user_subscriptions`, `user_billing_customers`) are wiped like the rest, and
+  the seed writes none, because Seed ships no plan a person pays for.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
   rest and seeded with sample queries over the last days (`apps/worker/demo/search-counts.ts`).
 - **The blog survives the wipe.** `blog_posts` is in `KEPT_TABLES`, because the posts on the
@@ -207,17 +212,19 @@ updates the demo in the same PR:
 - **Feedback is wiped and seeded again.** The wipe empties `feedback` and `feedback_replies` like
   every other table, and the seed writes four messages from the fake people
   (`apps/worker/demo/feedback.ts`): two new and two done, one of them with the consent to be
-  quoted and one with a reply shown as sent, so the admin Feedback list shows both of its filters.
+  quoted under its sender's name and one with a reply shown as sent, so the admin Feedback list
+  shows both of its filters.
   Nobody can reply in a demo: the form opens, and the send is refused to every administrator. The
   public administrator sees only these seeded messages, even when a real sender uses an example
   address. In development a done item names the administrator.
   The public demo creates its public and optional private administrators separately and passes
   `adminPassword: null` to the seed, so `done_by` stays null.
-- **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes` and
-  `subscriber_sends` are in `KEPT_TABLES`, because the website's sign-up is real: a person who
+- **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes`,
+  `subscriber_sends` and `subscriber_send_recipients` are in `KEPT_TABLES`. A person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
   be added again by replaying its old confirm link, and the admin panel keeps the record of real
-  sends, such as a blog post's. The seed replaces only its own rows (`writeNewsletter` in
+  sends, including the marks that prevent a retry from mailing anyone twice.
+  The seed replaces only its own rows (`writeNewsletter` in
   `apps/worker/demo/history.ts`): it deletes every subscriber on a domain reserved for examples
   (RFC 2606), which no real person can confirm, and the sends of its fake issues, then writes
   the day's 90 again, so a second wipe and seed leaves 90, not 180. It writes no unsubscribes,
@@ -259,9 +266,14 @@ updates the demo in the same PR:
   empties `weekly_digests` with every account, and the seed turns nobody's digest on, so the demo
   mails no fake address.
 - **Referrals** (#741, [billing.md](billing.md#referrals)) are demo data: the wipe empties
-  `referral_links` and `referrals`, and the seed gives the first paying group a link and two
-  pending referrals, the youngest of the other fake groups (`apps/worker/demo/referrals.ts`), so
-  the admin app's billing page has some to list.
+  `referral_links`, `referrals` and `referral_credits`, and the seed gives the first paying
+  group a link and a referral in every status (`apps/worker/demo/referrals.ts`): a rewarded one, a
+  revoked one with a failed credit, one the worker refused and two pending ones. The admin app's
+  billing page lists them.
+- **One-time purchases** ([billing.md](billing.md#one-time-purchases)) are demo data: the wipe
+  empties `billing_purchases`, and the seed gives the first paying group three purchases and a
+  group without a subscription one (`apps/worker/demo/purchases.ts`), so the admin app's billing
+  page and the group's own page both have some to list.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from
@@ -275,9 +287,10 @@ language, named `<slug>.md`, with YAML front matter; the folder's `README.md` sh
 They are reviewed in pull requests like code, and a product built on Seed deletes them
 ([start-a-product.md](start-a-product.md)).
 
-- **Loaded only in demo mode.** The worker loads them at every start when `DEMO_MODE=true`
-  (`loadDemoBlogPosts` in `libs/server/blog/seed-posts.ts`), so a deploy brings their latest
-  version; with demo mode off it reads no file. `deno task db:seed` loads them too, in
+- **Loaded in demo mode.** The worker loads them at every start when `DEMO_MODE=true`
+  (`loadBlogPostFiles` in `libs/server/blog/seed-posts.ts`), so a deploy brings their latest
+  version. With demo mode off it reads no file, unless a product
+  [keeps its own posts there](blog.md#posts-kept-as-files). `deno task db:seed` loads them too, in
   development and in the demo. A broken file is logged and loads nothing; `deno task check`
   refuses one first (`seed-posts.test.ts`).
 - **Matched by slug.** A file matches only a post that a file created: the one at its slug, or

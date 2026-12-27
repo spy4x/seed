@@ -23,6 +23,8 @@ import { assertCanReadNotes, assertCanWriteNotes } from "@domain/notes"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { cleanUpAttachments } from "@server/attachments/cleanup.ts"
+import { deleteGuest, moveGuestGroups } from "@server/auth/guests.ts"
 import { attachmentKind, attachmentKindList } from "@server/attachments/kind.ts"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { reserveUpload } from "@server/files/upload-ledger.ts"
@@ -54,6 +56,8 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
  */
 
 const TASK_NOT_FOUND = `TASK_NOT_FOUND`
+/** The kind's own error class, which is how a save tells its refusals from any other failure. */
+class TaskError extends Error {}
 const TASK_KIND = attachmentKind({
   name: `task`,
   prefix: `taskFile`,
@@ -62,7 +66,7 @@ const TASK_KIND = attachmentKind({
   records: { table: `tasks`, key: `task_id`, title: `label` },
   assertCanRead: assertCanReadNotes,
   assertCanWrite: assertCanWriteNotes,
-  recordNotFound: () => new Error(TASK_NOT_FOUND),
+  recordNotFound: () => new TaskError(TASK_NOT_FOUND),
 })
 const KINDS = attachmentKindList([noteAttachmentKind, TASK_KIND])
 const MB = 1024 * 1024
@@ -214,6 +218,73 @@ async function waiting(sql: postgres.Sql, id: string): Promise<boolean> {
 async function queued(sql: postgres.Sql): Promise<string[]> {
   return (await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`)
     .map((row) => row.objectKey).sort()
+}
+
+// https://github.com/spy4x/seed/issues/2854
+Deno.test(`moving a guest's group with the default registry keeps note files in the export`, async () => {
+  await withSchema(async (sql) => {
+    await addTaskTables(sql)
+    const { owner, stranger, attach } = await setUp(sql)
+    const file = await attach(owner, `note`)
+    await sql.begin((tx) => moveGuestGroups(tx, owner, stranger))
+    const rows = await attachmentsSection(KINDS).rows(sql, stranger)
+    expect(rows.map((row) => row.id)).toEqual([file.id])
+  })
+})
+
+for (const state of [`live`, `restorable`]) {
+  Deno.test(`moving a guest's ${state} group keeps files in the export and names the account in activity`, async () => {
+    await withSchema(async (sql) => {
+      await addTaskTables(sql)
+      const { owner: guest, stranger: target, onlyHere: editor, groupId, attach, task } =
+        await setUp(sql)
+      await sql`UPDATE users SET guest_since = now() WHERE id = ${guest}`
+      const onNote = await attach(guest, `note`)
+      const onTask = await attach(guest)
+      const other = await attach(editor)
+      const outside = await setUp(sql)
+      await sql`
+        INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+        VALUES (${outside.groupId}, ${guest}, ${GroupRole.EDITOR}, ${outside.owner})
+      `
+      const unmoved = await outside.attach(guest)
+      const actors = async (id: string) =>
+        (await sql`SELECT actor_user_id FROM audit_events WHERE entity_id = ${id} ORDER BY id`)
+          .map((row) => row.actorUserId)
+      const files = async (user: number) =>
+        (await attachmentsSection(KINDS).rows(sql, user)).map((row) => row.id).sort()
+      await sql.begin(async (tx) => {
+        expect(await moveGuestGroups(tx, editor, target, KINDS)).toBe(0)
+      })
+      expect(await files(editor)).toEqual([other.id])
+      if (state === `restorable`) {
+        await sql`UPDATE groups SET deleted_at = now() WHERE id = ${groupId}`
+      }
+      await sql.begin(async (tx) => {
+        expect(await moveGuestGroups(tx, guest, editor, KINDS)).toBeNull()
+      })
+      expect(await actors(task)).toEqual([guest, editor])
+      const [before] =
+        await sql`SELECT created_by_user_id FROM task_attachments WHERE id = ${onTask.id}`
+      expect(before.createdByUserId).toBe(guest)
+      await sql.begin(async (tx) => {
+        expect(await moveGuestGroups(tx, guest, target, KINDS)).toBe(2)
+        expect(await deleteGuest(tx, guest)).toBe(true)
+      })
+      if (state === `restorable`) {
+        await sql`UPDATE groups SET deleted_at = NULL WHERE id = ${groupId}`
+      }
+      expect({ files: await files(target), actors: await actors(task) }).toEqual({
+        files: [onNote.id, onTask.id].sort(),
+        actors: [target, editor],
+      })
+      expect(await files(editor)).toEqual([other.id])
+      expect(await actors(outside.task)).toEqual([null])
+      const [file] =
+        await sql`SELECT created_by_user_id FROM task_attachments WHERE id = ${unmoved.id}`
+      expect(file.createdByUserId).toBeNull()
+    })
+  })
 }
 
 Deno.test("attachments on two record kinds against Postgres", async (t) => {
@@ -485,6 +556,28 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       expect(rows.map((row) => [row.id, row.kind]).sort()).toEqual(
         [[onTask.id, `task`], [onNote.id, `note`]].sort(),
       )
+    })
+
+    await t.step("the clean-up keeps a second kind's saved file", async () => {
+      const { attach, sign, editor, files, deleted } = await setUp(sql)
+      await sql`DELETE FROM file_uploads`
+      await sql`DELETE FROM file_deletions`
+      await attach(editor)
+      const stranded = (await sign(editor)).id
+      await sql`UPDATE file_uploads SET settled_at = coalesce(settled_at, now())`
+      await sql`
+        UPDATE file_uploads SET created_at = created_at - interval '25 hours',
+          settled_at = settled_at - interval '25 hours'
+      `
+
+      await cleanUpAttachments(
+        sql,
+        { delete: (key) => files.delete(key), deleteOlderThan: () => Promise.resolve(0) },
+        new Date(),
+        KINDS,
+      )
+
+      expect(deleted).toEqual([`attachments/${stranded}`])
     })
 
     await t.step("the demo's wipe queues the objects of both kinds' tables", async () => {

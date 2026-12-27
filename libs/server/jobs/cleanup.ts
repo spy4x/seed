@@ -105,8 +105,8 @@ export function cleanupSteps(
       const done = await cleanUpAttachments(sql, files)
       if (done.uploads + done.staging + done.deleted > 0) {
         log(
-          `Forgot ${done.uploads} unconfirmed upload(s), deleted ${done.staging} staging ` +
-            `object(s) and ${done.deleted} removed file(s)`,
+          `Forgot ${done.uploads} upload(s), deleted ${done.staging} staging ` +
+            `object(s) and ${done.deleted} queued file(s)`,
         )
       }
     }],

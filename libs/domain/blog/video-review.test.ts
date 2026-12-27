@@ -1,6 +1,6 @@
 import { describe, it } from "@std/testing/bdd"
 import { expect } from "@std/expect"
-import { reviewRows } from "./video-review.ts"
+import { editCuts, reviewRows } from "./video-review.ts"
 
 /** One word of `0.2` s each, from `from`, a `0.5` s step apart. */
 const spoken = (text: string, from = 0) =>
@@ -14,7 +14,13 @@ const rows = (
   words: ReturnType<typeof spoken>,
   keeps = all,
   cuts: Parameters<typeof reviewRows>[0][`cuts`] = [],
-) => reviewRows({ words, keeps, cuts })
+) =>
+  // Each row's range in the recording has tests of its own below.
+  reviewRows({ words, keeps, cuts }).map(({ source: _, ...row }) => {
+    if (row.kept) return row
+    const { cut: _cut, ...rest } = row
+    return rest
+  })
 const texts = (list: ReturnType<typeof rows>) => list.map((row) => row.text)
 
 describe("reviewRows", () => {
@@ -43,7 +49,7 @@ describe("reviewRows", () => {
     ], [{ start: 0.4, end: 1, reason: `filler` }])
     expect(list).toEqual([
       { kept: true, text: `we`, start: 0 },
-      { kept: false, text: `really`, reason: `filler`, note: null },
+      { kept: false, text: `really`, start: 0.4, reason: `filler`, note: null },
       { kept: true, text: `went home.`, start: 0.4 },
     ])
   })
@@ -55,6 +61,7 @@ describe("reviewRows", () => {
     expect(list[0]).toEqual({
       kept: false,
       text: `No. Not this.`,
+      start: 0,
       reason: `retake`,
       note: `Second try`,
     })
@@ -66,8 +73,8 @@ describe("reviewRows", () => {
       { start: 0.4, end: 1, reason: `off-topic`, note: `b` },
     ])
     expect(list).toEqual([
-      { kept: false, text: `um`, reason: `filler`, note: `a` },
-      { kept: false, text: `anyway`, reason: `off-topic`, note: `b` },
+      { kept: false, text: `um`, start: 0, reason: `filler`, note: `a` },
+      { kept: false, text: `anyway`, start: 0, reason: `off-topic`, note: `b` },
     ])
   })
 
@@ -92,9 +99,44 @@ describe("reviewRows", () => {
     expect(rows(spoken(`after`, 9), [], [cuts[0]])[0]).toMatchObject({ reason: `filler` })
   })
 
+  it("names the longer cut for a word that a shorter one begun inside it holds too", () => {
+    const cuts = [
+      { start: 0, end: 4, reason: `retake` as const },
+      { start: 1, end: 2, reason: `filler` as const },
+    ]
+    expect(rows(spoken(`again`, 1.4), [], cuts)[0]).toMatchObject({ reason: `retake` })
+  })
+
+  it("names the cut that ended last for a word nearer to it than to the next one", () => {
+    const cuts = [
+      { start: 0, end: 4, reason: `retake` as const },
+      { start: 1, end: 2, reason: `filler` as const },
+      { start: 8, end: 9, reason: `off-topic` as const },
+    ]
+    expect(rows(spoken(`near`, 5.4), [], cuts)[0]).toMatchObject({ reason: `retake` })
+  })
+
+  it("times a removed row at the join, where its passage was taken out of the cut", () => {
+    const words = spoken(`Um. One. Er. No. Two. Bye.`)
+    const list = rows(words, [{ start: 0.5, end: 1 }, { start: 2, end: 2.5 }], [
+      { start: 0, end: 0.5, reason: `filler` },
+      { start: 1, end: 1.5, reason: `filler` },
+      { start: 1.5, end: 2, reason: `retake` },
+      { start: 2.5, end: 3, reason: `off-topic` },
+    ])
+    expect(list.map((row) => [row.text, row.kept, row.start])).toEqual([
+      [`Um.`, false, 0],
+      [`One.`, true, 0],
+      [`Er.`, false, 0.5],
+      [`No.`, false, 0.5],
+      [`Two.`, true, 0.5],
+      [`Bye.`, false, 1],
+    ])
+  })
+
   it("gives no reason when the review names no cut", () => {
     expect(rows(spoken(`lost words`), [])).toEqual([
-      { kept: false, text: `lost words`, reason: null, note: null },
+      { kept: false, text: `lost words`, start: 0, reason: null, note: null },
     ])
   })
 
@@ -108,7 +150,7 @@ describe("reviewRows", () => {
     const words = [{ text: `in`, start: 1, end: 1 }, { text: `out`, start: 2, end: 2 }]
     expect(rows(words, [{ start: 1, end: 2 }])).toEqual([
       { kept: true, text: `in`, start: 0 },
-      { kept: false, text: `out`, reason: null, note: null },
+      { kept: false, text: `out`, start: 1, reason: null, note: null },
     ])
   })
 
@@ -119,7 +161,7 @@ describe("reviewRows", () => {
       { start: 0, end: 0.5, reason: `filler` },
     ])
     expect(list).toEqual([
-      { kept: false, text: `Drop.`, reason: `filler`, note: null },
+      { kept: false, text: `Drop.`, start: 0, reason: `filler`, note: null },
       { kept: true, text: `Keep.`, start: 0 },
       { kept: true, text: `Later.`, start: 0.5 },
     ])
@@ -129,5 +171,40 @@ describe("reviewRows", () => {
     const silence = [{ start: 1, end: 2, reason: `silence` as const }]
     expect(rows([], all, silence)).toEqual([])
     expect(texts(rows(spoken(`Hi.`), all, silence))).toEqual([`Hi.`])
+  })
+
+  it("gives a kept row the pauses up to the next one, across the silences inside it", () => {
+    const words = spoken(`One goes on. Two. Three.`, 1)
+    const keeps = [{ start: 0.5, end: 1.3 }, { start: 1.4, end: 2.8 }, { start: 3, end: 5 }]
+    expect(reviewRows({ words, keeps, cuts: [] }).map((row) => row.source)).toEqual([
+      { start: 0.5, end: 2.5 },
+      { start: 2.5, end: 2.8 },
+      { start: 3, end: 5 },
+    ])
+  })
+
+  it("gives a removed row its cut's range, and without a cut its words'", () => {
+    const cuts = [{ start: 0.1, end: 0.9, reason: `retake` as const }]
+    const [row] = reviewRows({ words: spoken(`Um. No.`), keeps: [], cuts })
+    expect(row).toMatchObject({ source: { start: 0.1, end: 0.9 }, cut: cuts[0] })
+    expect(reviewRows({ words: spoken(`Um. No.`), keeps: [], cuts: [] })[0])
+      .toMatchObject({ source: { start: 0, end: 0.7 }, cut: null })
+  })
+})
+
+describe("editCuts", () => {
+  const cut = (start: number, end: number, reason: `retake` | `silence` = `retake`) => ({
+    start,
+    end,
+    reason,
+  })
+
+  it("sorts the edit list's cuts and leaves the silences out", () => {
+    expect(editCuts([cut(5, 6), cut(1, 2, `silence`), cut(0, 3)])).toEqual([cut(0, 3), cut(5, 6)])
+  })
+
+  it("gives what two cuts share to the one that ends later", () => {
+    expect(editCuts([cut(0, 4), cut(3, 6), cut(4, 5)])).toEqual([cut(0, 3), cut(3, 6)])
+    expect(editCuts([cut(0, 4), cut(0, 6)])).toEqual([cut(0, 6)])
   })
 })

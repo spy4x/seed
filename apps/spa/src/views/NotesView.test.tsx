@@ -15,6 +15,7 @@ import { memoryLocation } from "wouter-preact/memory-location"
 import { act } from "preact/test-utils"
 import { type OnboardingStatus, UserMFAStatus, UserRole } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
+import { LIST_GLOBALS } from "@ui/shell/list-testing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { notesStore } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
@@ -64,6 +65,7 @@ beforeAll(() => {
     Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))
   Object.assign(
     globalThis,
+    LIST_GLOBALS,
     Object.fromEntries(NAMES.map((name) => {
       if (name === "fetch") return [name, refuse]
       // Deno has no media queries: each test that needs a wide screen sets its own answer.

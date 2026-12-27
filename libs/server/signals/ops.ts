@@ -1,7 +1,7 @@
 /** Optional operations reads for the daily review. Only grouped log messages leave this module. */
 import { type GatusResult, readGatusStatuses } from "@spy4x/integrations/gatus"
 import { type OpsReadResult, readGlitchTipIssues } from "@spy4x/integrations/glitchtip"
-import { countVictoriaLogsHits } from "@spy4x/integrations/victorialogs"
+import { queryVictoriaLogs, VICTORIALOGS_MAX_LIMIT } from "@spy4x/integrations/victorialogs"
 import { queryVictoriaMetrics, readFiringVmalertAlerts } from "@spy4x/integrations/victoriametrics"
 import { readWoodpeckerPipelines } from "@spy4x/integrations/woodpecker"
 import type { EnvReader } from "@spy4x/platform/server/process"
@@ -22,6 +22,27 @@ export interface OpsSignals {
   firingAlertsNow?: number
   unresolvedNow?: number
   failingChecksNow?: number
+}
+
+/** A terminal colour code. The escape character is built, so none sits in the source. */
+const COLOUR = new RegExp(`${String.fromCodePoint(27)}\\[[\\d;]*m`, `g`)
+/** The time, and then the process number, that a plain-text line may start with. */
+const LINE_START =
+  /^(?:time=)?\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z| UTC)\s+(?:\[\d+\]\s+)?/
+const BELOW_ERROR =
+  /^(?:level=)?(?:TRACE|DEBUG[1-5]?|INFO|NOTICE|LOG|WARN|WARNING|trace|debug|info|warn)(?![^\s:])/
+
+/**
+ * A plain-text line without its colours, time and process number, so repeats group together. `null`
+ * when it says its level is below error, which is only trusted right after a time: an unsure line
+ * counts.
+ */
+function plainError(line: string): string | null {
+  const text = line.replace(COLOUR, ``)
+  const start = LINE_START.exec(text)
+  if (!start) return text
+  const message = text.slice(start[0].length)
+  return BELOW_ERROR.test(message) ? null : message
 }
 
 function output<T>(result: OpsReadResult<T>): T {
@@ -66,32 +87,42 @@ export function opsCollector(env: EnvReader): Collector | null {
     if (!project) throw new Error()
     /** Group after redaction so different addresses in the same message count together. */
     async function errors(window: SignalsPeriod) {
-      const groups = output(
-        await countVictoriaLogsHits({
+      const rows = output(
+        await queryVictoriaLogs({
           ...options,
-          field: `msg`,
-          // VictoriaLogs rounds `start` and `end` out to whole days, so `_time` holds the window. The
-          // app's JSON lines each hold their own time, so they group by their `msg`.
+          // The log store can hold copies of one line, equal to the nanosecond, so `uniq` counts it
+          // once. A JSON line arrives packed in `_msg` or as fields, hence both filters on `level`.
           query: [
-            `_time:[${window.from}, ${window.to}) project:=${
-              JSON.stringify(project)
-            } AND (i(error) OR i(fatal))`,
-            `unpack_json from _msg fields (msg, level)`,
+            `_time:[${window.from}, ${window.to}) project:=${JSON.stringify(project)} AND ` +
+            `(i(error) OR i(fatal) OR level:i(error) OR level:i(fatal))`,
+            `uniq by (_time, _stream, _msg, level, msg, requestId)`,
+            `unpack_json from _msg fields (msg, level) keep_original_fields`,
             `filter level:"" OR level:i(error) OR level:i(fatal)`,
             `format if (msg:"") "<_msg>" as msg`,
+            // `_time` stays because the client refuses a row without one.
+            `stats by (msg, level) count() as hits, max(_time) as _time`,
+            `sort by (hits desc)`,
           ].join(` | `),
           start: Date.parse(window.from),
           end: Date.parse(window.to),
+          limit: VICTORIALOGS_MAX_LIMIT,
         }),
       )
       const counts = new Map<string, number>()
       let total = 0
-      for (const { value, hits } of groups) {
+      for (const { fields } of rows) {
+        if (!/^\d+$/.test(fields.hits ?? ``)) throw new Error()
+        const value = fields.msg ?? ``
+        // Without a `level` the line is plain text, and only its own first words can rule it out.
+        const text = fields.level ? value : plainError(value)
+        if (text === null) continue
+        // Removing colours can join a setting's value back together, so both forms are checked.
         const message = value.length > 4096 || privateValues.some((setting) =>
-            value.includes(setting)
+            value.includes(setting) || text.includes(setting)
           )
           ? `[omitted]`
-          : scrubText(value)
+          : scrubText(text)
+        const hits = Number(fields.hits)
         total += hits
         counts.set(message, (counts.get(message) ?? 0) + hits)
       }

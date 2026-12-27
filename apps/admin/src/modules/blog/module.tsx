@@ -360,8 +360,8 @@ function BlogVideoView(
         postId={postId}
         postTitle={current ? page.postTitle : null}
         kind={kind}
-        onKindChange={(next) =>
-          context.navigate(ADMIN_BLOG_VIDEO_PATH(postId, next), { replace: true })}
+        // The router's own `navigate`: a tab change loses nothing, so the guard must not ask.
+        onKindChange={(next) => go(ADMIN_BLOG_VIDEO_PATH(postId, next), { replace: true })}
         videos={current ? page.videos : null}
         loadError={current ? page.loadError : null}
         onRetry={() => void state.load(postId)}
@@ -374,9 +374,16 @@ function BlogVideoView(
         onSave={() => void state.save(kind)}
         onApprove={() => void state.approve(kind)}
         onUpload={(asset, file) => void state.upload(kind, asset, file)}
+        onChoose={(name) => void state.choose(kind, name)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}
+        edits={current ? state.edits() : null}
+        changesError={page.changesError}
+        onEdits={state.editTranscript}
+        onRequestChanges={() => void state.requestChanges()}
+        onCancelRequest={() => void state.cancelRequest()}
         fileUrl={state.fileUrl}
+        candidateUrl={state.candidateUrl}
         navigate={context.navigate}
       />
       <UnsavedGuard

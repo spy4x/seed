@@ -65,10 +65,11 @@ export function asksForFirstPlan(
  * a free plan that allows something, opens the app's first page ({@link homePath}): the notes, or
  * the overview when the product turns the notes off.
  *
- * A person in any group they do not own came for that group, so they never meet the plan, even
- * though sign-up gave them an empty first group of their own. A guest cannot pay, and the native apps
- * sell nothing (`selling: false`). A billing that
- * could not be read opens the first page rather than leave the person on a spinner.
+ * A person in any group they do not own came for that group, so they never meet the plan. A sign-up
+ * from its invitation gives them no group of their own; one who joined later still has the empty
+ * first group sign-up made. A guest cannot pay, and the native apps sell nothing
+ * (`selling: false`). A billing that could not be read opens the first page rather than leave the
+ * person on a spinner.
  */
 export function landingPath(landing: Landing): string | null {
   const plans = landing.plans ?? PLANS

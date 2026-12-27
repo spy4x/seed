@@ -64,7 +64,22 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
     await dialog.locator("[data-e2e=feedback-message]").fill(text)
     // The radio itself is visually hidden; its label takes the click.
     await dialog.locator("label", { has: page.getByRole("radio", { name: "5" }) }).click()
-    await dialog.locator("[data-e2e=feedback-may-quote]").check()
+    const consent = dialog.locator("[data-e2e=feedback-may-quote]")
+    const quoteName = dialog.locator("[data-e2e=feedback-quote-name]")
+    await consent.check()
+    await expect(quoteName).toBeInViewport()
+    await consent.focus()
+    await page.keyboard.press("Space")
+    await expect(quoteName).toHaveCount(0)
+    await expect(consent).toBeFocused()
+    await page.keyboard.press("Space")
+    await quoteName.fill("Maria Lopez")
+    // On a short phone the dialog scrolls inside itself, so its lower edge stays on the screen.
+    const wide = page.viewportSize()!
+    await page.setViewportSize({ width: 360, height: 640 })
+    const box = (await dialog.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(640)
+    await page.setViewportSize(wide)
     await dialog.locator("[data-e2e=feedback-send]").click()
     await expect(page.locator("[data-e2e=feedback-sent]")).toBeVisible()
 
@@ -77,6 +92,8 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
     await expect(item.locator("[data-e2e=admin-feedback-sender]")).toContainText(senderEmail)
     await expect(item.locator("[data-e2e=admin-feedback-rating]")).toHaveText("5 / 5")
     await expect(item).toContainText("May quote")
+    await expect(item).toContainText("Name to show: Maria Lopez")
+    await expect(item).toContainText("No picture")
 
     // Escape closes the reply dialog, hands focus back to the button and keeps the text.
     const reply = `Glad it helps ${uuidV7().slice(-8)}`

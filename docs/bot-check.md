@@ -77,8 +77,9 @@ checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`
 ## Find the sender in the logs
 
 Every API request log line ends with `ip=<address>`, the visitor's address as the rate limits
-read it: the proxy's `X-Real-IP` behind Traefik, else the connection's own address. Log
-retention does not change. Search the logs for a route and an address to see who sent a burst.
+read it: the proxy's `X-Real-IP` behind Traefik, else the connection's own address, and the
+visitor's own address when Cloudflare's proxy stands in front. Log retention does not change.
+Search the logs for a route and an address to see who sent a burst.
 
 ## The content security policy
 

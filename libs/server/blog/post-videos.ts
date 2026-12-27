@@ -12,6 +12,7 @@ import {
   type PostVideo,
   type PostVideoDraftText,
   PostVideoKind,
+  type PostVideoRequestedEditList,
   type PostVideoReviewRequest,
   PostVideoStatus,
   type PostVideoType,
@@ -131,6 +132,17 @@ export interface PostVideoRows {
     name: string,
     key: string,
   ): Promise<PostVideo | { cutChanged: true } | null>
+  /** The object key of candidate `name` of the post's cut of `kind`, or `null`. */
+  findThumbnailCandidate(
+    postId: string,
+    kind: PostVideoKind,
+    name: string,
+  ): Promise<string | null>
+  /** The change requested to the post's cut of `kind` (only the video takes one), or `null`. */
+  findRequestedEditList(
+    postId: string,
+    kind: PostVideoKind,
+  ): Promise<PostVideoRequestedEditList | null>
 }
 
 interface PostVideoRow {
@@ -228,6 +240,26 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
     async findFile(postId, kind) {
       const [row] = await sql<{ fileKey: string; contentType: string }[]>`
         SELECT file_key, content_type FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return row ?? null
+    },
+
+    async findThumbnailCandidate(postId, kind, name) {
+      const [row] = await sql<{ key: string | null }[]>`
+        SELECT thumbnail_candidates->>${name}::text AS key FROM post_videos
+        WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return row?.key ?? null
+    },
+
+    async findRequestedEditList(postId, kind) {
+      // A requested change always has a review: a request is refused without one, and a new cut
+      // clears both.
+      const [row] = await sql<PostVideoRequestedEditList[]>`
+        SELECT cut_version, (review->>'recordingSeconds')::float8 AS recording_seconds,
+          changes_requested AS edit_list
+        FROM post_videos
+        WHERE post_id = ${postId} AND kind = ${kind} AND changes_requested IS NOT NULL
       `
       return row ?? null
     },

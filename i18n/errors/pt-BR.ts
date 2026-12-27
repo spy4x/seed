@@ -184,10 +184,19 @@ export default {
   "Reason.NO_SUBSCRIPTION": "Este grupo não tem assinatura.",
   "Reason.ORDER_STALE": "A lista mudou depois que a página carregou. Recarregue e tente de novo.",
   "Reason.PARTS_MISSING": "Faltam algumas partes deste envio. Envie-as e tente de novo.",
+  "Reason.INVALID_CREDENTIALS": "O e-mail, o nome de usuário ou a senha está incorreto.",
+  "Reason.CODE_INCORRECT": "O código está incorreto. Tente de novo.",
+  "Reason.EMAIL_TAKEN": "Outra conta usa este e-mail. Tente outro.",
+  "Reason.METHOD_IS_LAST": "Adicione outra forma de entrar antes de remover esta.",
+  "Reason.PASSWORD_ALREADY_SET": "Você já tem uma senha. Altere a senha atual.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "O e-mail desta conta não foi confirmado. Redefina a senha para entrar.",
   "Reason.PASSWORD_INVALID": "Senha errada. Tente de novo.",
   "Reason.PASSWORD_LOCKED": "Muitas senhas erradas. Espere um pouco e tente de novo.",
   "Reason.PERIOD_NOT_OFFERED":
     "Este plano não é vendido nesse período de cobrança. Escolha o outro.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Você já tem um plano pessoal.",
+  "Reason.PERSONAL_PLAN_MISSING": "Você não tem um plano pessoal.",
   "Reason.PHOTO_CONTENT": "O conteúdo deste arquivo não corresponde ao tipo de imagem dele.",
   "Reason.PHOTO_NOT_FOUND": "Esta foto não existe mais.",
   "Reason.PHOTO_TOO_LARGE": "Esta foto é grande demais.",
@@ -238,7 +247,8 @@ export default {
     "Os tokens deste mês para escrever publicações acabaram. Tente novamente mais tarde.",
   "Reason.AI_FAILED": "O modelo não escreveu a publicação. Tente novamente mais tarde.",
   "Reason.UNKNOWN_PLAN": "Este plano não existe.",
-  "Reason.UNKNOWN_PRODUCT": "Este produto não existe.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Este produto não está mais à venda. Recarregue a página para ver o que você pode comprar.",
   "Reason.UPLOADS_PENDING": "Espere os envios em andamento terminarem.",
   "Reason.UPLOAD_BUDGET": "Você chegou ao limite de envios por hora. Tente de novo mais tarde.",
   "Reason.UPLOAD_NOT_FOUND": "Este envio não existe mais.",
@@ -247,7 +257,7 @@ export default {
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
   "Reason.VIDEO_ALREADY_SENT": "Um canal já enviou este vídeo, então ele não pode ser retirado.",
   "Reason.VIDEO_CHANGES_REQUESTED":
-    "Há alterações solicitadas para o vídeo desta publicação. Envie uma nova versão ou cancele a solicitação e depois aprove.",
+    "Há alterações pedidas para o vídeo deste post. Envie um novo corte ou cancele o pedido e depois aprove.",
   "Reason.VIDEO_CUT_CHANGED":
     "Chegou uma nova versão depois que você viu esta. Veja a nova e depois aprove.",
   "Reason.VIDEO_NOT_APPROVED": "Este vídeo é um rascunho, então não há aprovação para retirar.",

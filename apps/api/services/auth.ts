@@ -6,6 +6,7 @@
  */
 import { logger } from "./log.ts"
 import { createKvOAuthFlowStore } from "@spy4x/server/auth/oauth"
+import { freePlanAllowsNothing } from "@domain/billing"
 import { createInvitationPlanOf, referralsOn } from "../features/billing/config.ts"
 import { billingSetup } from "./billing.ts"
 import { kv } from "./cache.ts"
@@ -30,6 +31,8 @@ export const signIn = createSignIn({
   guestStarterDataWaitMs: config.demo ? DEMO_GUEST_STARTER_DATA_WAIT_MS : 0,
   signUp: config.signUp,
   invitationPlan: (tx, groupId) => createInvitationPlanOf(tx.billing, billingSetup)(groupId),
+  // With billing off nobody is limited by a plan, whatever the free one allows.
+  freePlanAllowsNothing: billingSetup.provider !== null && freePlanAllowsNothing(),
   referrals: referralsOn(billingSetup),
   oauth: {
     providers: enabledOAuthProviders(config.oauth),

@@ -253,6 +253,7 @@ export function BlogEditorSettings(
             onChange={(tldr) => edit({ tldr })}
             max={BLOG_TLDR_MAX}
             maxLength={BLOG_TLDR_ITEM_MAX_LENGTH}
+            multiline
             error={message(`tldr`)}
             labels={{
               item: (n) => t.t(`AdminBlogEditor.keyPoint`, { n }),

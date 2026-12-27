@@ -1,0 +1,97 @@
+# Sends one ntfy notice after a red nightly run, naming the failed steps and the commit
+# (docs/woodpecker-ci-setup.md, "The notice of a red night"). It holds a secret, so it runs no
+# repository code: there is no checkout, and the script is in this file.
+
+depends_on: [ci, ci-browser, e2e-switched]
+skip_clone: true
+
+when:
+  - event: cron
+    cron: nightly
+    # Both values, and the step looks for the failure itself: with `failure` alone Woodpecker skips
+    # this workflow as soon as one of the workflows it depends on succeeded.
+    status: [success, failure]
+    # A missing secret fails the whole pipeline, and Woodpecker reads this condition before the
+    # secrets. A product adds the three secrets, then puts its own repository here.
+    evaluate: 'CI_REPO == "spy4x/seed"'
+
+# No `size: small`: agents on machines shared with other people take only workflows with that label.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
+steps:
+  nightly-notice:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    environment:
+      NTFY_URL:
+        from_secret: ntfy_url
+      NTFY_TOPIC:
+        from_secret: ntfy_topic
+      NTFY_TOKEN:
+        from_secret: ntfy_token
+    commands:
+      - |
+          deno run --no-prompt --allow-net --allow-env - <<'SCRIPT'
+          const env = Deno.env.toObject()
+
+          // Three attempts at a request. Its error is never printed: the message of a failed
+          // `fetch` holds the address, which is a secret for ntfy.
+          async function attempt(name, request) {
+            for (let i = 1; i <= 3; i++) {
+              if (i > 1) await new Promise((resolve) => setTimeout(resolve, 2_000))
+              try {
+                return await request(AbortSignal.timeout(15_000))
+              } catch {
+                console.error(`$${name}: attempt $${i} of 3 failed`)
+              }
+            }
+          }
+
+          // The failed steps, or the workflow's name when it failed outside its steps: in the clone
+          // or before it. This workflow is still running, and is left out.
+          const failed = await attempt("Woodpecker", async (signal) => {
+            const response = await fetch(
+              `$${env.CI_SYSTEM_URL}/api/repos/$${env.CI_REPO_ID}/pipelines/$${env.CI_PIPELINE_NUMBER}`,
+              { signal },
+            )
+            if (!response.ok) throw new Error()
+            const { workflows } = await response.json()
+            return workflows
+              .filter(({ name, state }) => name !== env.CI_WORKFLOW_NAME && state !== "success")
+              .flatMap(({ name, children }) => {
+                const steps = (children ?? []).filter(({ type, state }) =>
+                  type !== "service" && type !== "clone" &&
+                  ["failure", "error", "killed"].includes(state)
+                )
+                return steps.length > 0 ? steps.map((step) => step.name) : [name]
+              })
+          })
+          if (failed?.length === 0) {
+            console.log("Nothing failed, so no notice is sent.")
+            Deno.exit()
+          }
+
+          const repo = env.CI_REPO.split("/")[1]
+          const product = repo[0].toUpperCase() + repo.slice(1)
+          const title = failed
+            ? `$${product} nightly failed: $${failed.join(", ")}`
+            : `$${product} nightly: the result could not be read`
+          console.log(title)
+          const sent = await attempt("ntfy", async (signal) => {
+            const response = await fetch(`$${env.NTFY_URL}/$${env.NTFY_TOPIC}`, {
+              method: "POST",
+              // A followed redirect can turn the POST into a GET that answers 200.
+              redirect: "manual",
+              // A header takes no other characters.
+              headers: {
+                Authorization: `Bearer $${env.NTFY_TOKEN}`,
+                Title: title.replace(/[^ -~]/g, "?"),
+              },
+              body: `Commit $${env.CI_COMMIT_SHA.slice(0, 7)}\n$${env.CI_PIPELINE_URL}`,
+              signal,
+            })
+            if (!response.ok) throw new Error()
+            return true
+          })
+          Deno.exit(sent ? 0 : 1)
+          SCRIPT

@@ -11,6 +11,9 @@ You need:
 Seed's repository is also the home of seedsaas.com. A product that goes live with that content
 would carry someone else's offer and prices, and claims about competitors it never checked.
 
+Keep `.github/workflows/seed-sync.yml` and the browser workflow. Add the product's
+[`SEED_SYNC_TOKEN` secret](products.md#take-seeds-changes) for nightly updates.
+
 ## Find what is left
 
 Every file that can hold a comment marks such a place with `Seed's own site: see
@@ -99,8 +102,10 @@ plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `fe
 back at `/pricing`. In every language, change that message to name the pricing page instead of
 "the plans table below".
 
-**The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
-in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
+**The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
+and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
+[keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
+the script that draw their cards.
 The Lighthouse run measures fixture posts of its own (`lighthouse/posts/`), so the posts it reads
 needs no change.
 
@@ -136,7 +141,8 @@ Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
 nothing else:
 
-- each guide's import, file, address and line on the index, in groups;
+- each guide's import, file, address and line on the index, in groups, and, optionally, the
+  `pictures` it draws;
 - `DOCS_INDEX`, the index's title, description and intro.
 
 The index puts the list's first guide above the groups. `docs-site.ts`, the index page and the
@@ -151,11 +157,13 @@ tests read everything from that list and stay Seed's, so the product keeps takin
    `docs/…` lines in `/infra/deploy/include.txt`. Keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
    since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
-   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes
-   these two lists may conflict; keep the product's lines.
+   fails when a file `.dockerignore` lets in is missing from `include.txt`. A picture needs the
+   same two lines as its guide. A sync that changes these two lists may conflict; keep the
+   product's lines.
 4. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the
    Lighthouse step's `path` list. Put it next to `docs/*.md`, so a pull request that changes a guide
-   measures the site.
+   measures the site. A picture must sit directly in `docs/`, not in a subfolder, since the site
+   serves it at `/docs/<name>`; `docs/*.svg` is already in that list.
 
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import
 and its lines in both deploy lists.
@@ -253,6 +261,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
 | Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin/billing-list.tsx` |
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
+| Set    | The app events guide link                | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx` |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
 merge cleanly. The API then answers 404 to every note and note attachment route, including the

@@ -156,6 +156,9 @@ Deno.test("a person holds at most the cap of credentials, even when creates race
         VALUES (${uuidV7()}, ${ada.userId}, 'Filler', ${REDIRECT}, ${"0".repeat(64)})
       `
     }
+    // Each request records "last seen" without waiting for it. For a new person that write would
+    // wait for the row the first create locked, and be counted, so record it here first.
+    await app.db.userSeen.touch(ada.userId)
     // No insert gets through until every create waits: without the person's lock, each of them has
     // counted the same nine by then.
     const answers = await sql.begin(async (tx) => {
@@ -165,6 +168,7 @@ Deno.test("a person holds at most the cap of credentials, even when creates race
         const [{ waiting }] = await sql<{ waiting: number }[]>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND application_name = current_setting('application_name')
         `
         if (waiting === creates.length) return { creates }
         if (tries > 1000) throw new Error("the creates never all waited for a lock")

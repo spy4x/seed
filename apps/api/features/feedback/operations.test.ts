@@ -90,7 +90,19 @@ describe(`feedback.send`, () => {
   it(`stores no rating and no consent when they are left out`, async () => {
     const { rows, send } = harness()
     await send({ message: `  Hi  `, page: `/notes` })
-    expect(rows[0].fields).toEqual({ message: `Hi`, rating: null, mayQuote: false, page: `/notes` })
+    expect(rows[0].fields).toEqual({
+      message: `Hi`,
+      rating: null,
+      mayQuote: false,
+      quoteName: null,
+      quotePictureId: null,
+      page: `/notes`,
+    })
+  })
+
+  it(`refuses a 102-character name to show as a field error on it`, async () => {
+    const payload = { message: `Hi`, mayQuote: true, quoteName: `a`.repeat(102), page: `/` }
+    expect(await refusedFields(payload)).toEqual([`quoteName`])
   })
 
   it(`stores the consent to quote and the rating the sender gave`, async () => {

@@ -17,8 +17,8 @@
  * run on `main`, where a red run is seen but blocks nobody and no push cancels it.
  * `docs/browser-tests.md` and `docs/woodpecker-ci-setup.md` name the specs of the set. Lighthouse
  * measures in a stage of its own, with no other step of its workflow beside it. A pull request
- * runs it only when it changes a file the website is built from; the nightly run and a tag
- * always run it, and the e2e steps run whether it ran or not. A pull request runs the smoke set
+ * runs it only when it changes a file the website is built from; the nightly run and a tag run it
+ * unless `browser` failed. `nightly-workflows.test.ts` holds the other nightly workflows. A pull request runs the smoke set
  * beside `browser`, on a Valkey service of its own, and Lighthouse after both. A pull request measures only the
  * quick pages. A pull request builds the nine images only when it changes what decides
  * whether an image builds: their Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and the
@@ -713,7 +713,8 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   // repository with `check`, its one reader here.
   const [, body = ``] = /then\n(.*)\nfi/s.exec(ci.check.commands?.[0] ?? ``) ?? []
   const commands = body.split(`\n`).map((line) => line.trim())
-  const install = { ...ci.install, when: [{ evaluate: `CI_REPO != "${GITHUB_BROWSER_REPO}"` }] }
+  const when = [{ evaluate: `CI_REPO != "${GITHUB_BROWSER_REPO}"` }]
+  const install = { ...ci.install, when, depends_on: [] }
   const expected: typeof ci = { ...ci, install, check: { ...ci.check, commands } }
   for (const name of [`install`, `check`, `secrets`]) {
     expect({ name, step: wip[name] }).toEqual({ name, step: expected[name] })

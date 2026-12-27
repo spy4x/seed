@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
+import { pictureUrl, shownPictureId } from "@domain/identity"
 import { FeedbackDialog } from "@ui/shell/feedback-dialog.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { feedbackStore } from "../state/feedback.ts"
+import { isGuestSession } from "../state/guest.ts"
+import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 
 /**
@@ -17,6 +20,14 @@ export function FeedbackLayer() {
   const t = useAppText()
   const open = store.open.value
   const wasOpen = useRef(open)
+
+  const user = sessionState.value.user
+  const profile = {
+    name: !user || isGuestSession(user)
+      ? ``
+      : [user.firstName, user.lastName].filter(Boolean).join(` `),
+    pictureId: shownPictureId(user),
+  }
 
   useEffect(() => {
     const closed = wasOpen.current && !open
@@ -44,10 +55,15 @@ export function FeedbackLayer() {
       onRatingChange={(rating) => store.rating.value = rating}
       mayQuote={store.mayQuote.value}
       onMayQuoteChange={(mayQuote) => store.mayQuote.value = mayQuote}
+      quoteName={store.quoteName.value ?? profile.name}
+      onQuoteNameChange={(name) => store.quoteName.value = name}
+      pictureUrl={pictureUrl(profile.pictureId) ?? null}
+      quotePicture={store.quotePicture.value}
+      onQuotePictureChange={(shown) => store.quotePicture.value = shown}
       pending={store.pending.value}
       errors={store.errors.value}
       onSend={async () => {
-        if (!await store.send(location)) return
+        if (!await store.send(location, profile)) return
         toasts.success({ body: t.t(`Feedback.sent`), dataE2E: `feedback-sent` })
       }}
     />

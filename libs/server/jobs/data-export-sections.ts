@@ -277,6 +277,19 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY subscriptions.group_id`,
   },
   {
+    // The plan the person pays for themselves.
+    name: `personal_subscription`,
+    columns: [`planId`, `status`, `trialEnd`, `currentPeriodEnd`, `cancelAtPeriodEnd`],
+    rows: (sql, userId) =>
+      sql`SELECT plan_id,
+        CASE status
+          WHEN 1 THEN 'trialing' WHEN 2 THEN 'active' WHEN 3 THEN 'past due'
+          WHEN 4 THEN 'canceled' WHEN 5 THEN 'incomplete' ELSE 'paused'
+        END AS status,
+        trial_end, current_period_end, cancel_at_period_end
+      FROM user_subscriptions WHERE user_id = ${userId}`,
+  },
+  {
     // The operator's reason, notes and identity are left out.
     name: `gifted_plans`,
     columns: [`groupId`, `planId`, `givenAt`, `endsAt`, `endedAt`],
@@ -334,9 +347,20 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
   {
     // The operator who marked it done is another person: left out, only when it was.
     name: `feedback`,
-    columns: [`id`, `message`, `rating`, `mayQuote`, `page`, `createdAt`, `doneAt`],
+    columns: [
+      `id`,
+      `message`,
+      `rating`,
+      `mayQuote`,
+      `quoteName`,
+      `quotePictureId`,
+      `page`,
+      `createdAt`,
+      `doneAt`,
+    ],
     rows: (sql, userId) =>
-      sql`SELECT id, message, rating, may_quote, page, created_at, done_at
+      sql`SELECT id, message, rating, may_quote, quote_name, quote_picture_id, page, created_at,
+        done_at
       FROM feedback WHERE user_id = ${userId}
       ORDER BY created_at, id`,
   },

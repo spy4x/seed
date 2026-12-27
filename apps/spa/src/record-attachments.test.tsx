@@ -101,9 +101,11 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 describe(`attachments on a second record kind`, () => {
   it(`uploads, lists and removes a receipt through the kind's own operations`, async () => {
     const { sent, port } = taskFileServer()
+    // The PUT waits, as over a network, so the list is drawn with the file still uploading.
+    const put = Promise.withResolvers<void>()
     const store = createAttachmentsStore({
       ...attachmentCalls({ prefix: `taskFile`, recordField: `taskId` }, port),
-      put: (_upload, _file, onProgress) => (onProgress(100), Promise.resolve()),
+      put: (_upload, _file, onProgress) => (onProgress(100), put.promise),
       canCall: () => true,
       locale: () => `en`,
     })
@@ -118,7 +120,6 @@ describe(`attachments on a second record kind`, () => {
         usage={store.usage.value}
         refusals={store.refusals.value}
         plan={store.plan.value}
-        announcement={store.announcement.value}
         onAdd={store.add}
         onCancel={store.cancel}
         onRemove={store.remove}
@@ -136,11 +137,11 @@ describe(`attachments on a second record kind`, () => {
       input.dispatchEvent(new window.Event(`change`, { bubbles: true }) as unknown as Event)
     })
     await settle()
+    put.resolve()
     await settle()
 
-    expect(root.querySelector(`[data-e2e=receipts-status]`)?.textContent).toBe(
-      `receipt.pdf uploaded`,
-    )
+    expect([...root.querySelectorAll(`[role=status]`)].map((region) => region.textContent))
+      .toEqual([`receipt.pdf uploaded.`])
     expect(root.querySelector(`[data-e2e=receipts-count]`)?.textContent).toBe(`1 of 10`)
     expect(root.querySelector(`[aria-label="Actions for receipt.pdf"]`)).not.toBeNull()
 

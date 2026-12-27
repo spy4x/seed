@@ -1,5 +1,6 @@
 import { billingSettingsOf } from "../features/billing/config.ts"
 import type { BillingHandlerDependencies } from "../features/billing/handlers.ts"
+import type { PersonalBillingHandlerDependencies } from "../features/billing/personal-handlers.ts"
 import { billingSetup } from "../services/billing.ts"
 import { config } from "../services/config.ts"
 import { memberRole } from "@server/groups/member-role.ts"
@@ -20,4 +21,10 @@ export const billingDependencies: BillingHandlerDependencies = {
   webAppUrl: config.webAppUrl,
   log,
   ...billingSettingsOf(billingSetup),
+}
+
+/** The same for a person's own plan, over their own billing tables. */
+export const personalBillingDependencies: PersonalBillingHandlerDependencies = {
+  ...billingDependencies,
+  billing: db.personalBilling,
 }

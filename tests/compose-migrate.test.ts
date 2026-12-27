@@ -44,6 +44,19 @@ Deno.test("the migrate service applies migrations once, after the database is he
   expect(migrate?.depends_on?.db?.condition).toBe("service_healthy")
 })
 
+Deno.test("the staged check treats the existing project network as external", async () => {
+  const path = new URL("../infra/compose/compose.check-migrations.yml", import.meta.url)
+  expect(parse(await Deno.readTextFile(path))).toEqual({
+    networks: { default: { external: true, name: "${PROJECT}_default" } },
+  })
+})
+
+Deno.test("the reviewed rollback override sets approval on migrate alone", async () => {
+  const override = await composeFile("compose.rollback.yml")
+  expect(override).toEqual({ migrate: { environment: ["MIGRATION_ROLLBACK=reviewed"] } })
+  expect(JSON.stringify((await services()).migrate.environment)).not.toContain("MIGRATION_ROLLBACK")
+})
+
 Deno.test("every app service starts only after the migrations succeed", async () => {
   const apps = Object.entries(await services()).filter(([name, service]) =>
     name !== "migrate" && service.build?.dockerfile === APP_DOCKERFILE
@@ -122,6 +135,12 @@ Deno.test(`the database gets longer than the default 10 seconds to shut down`, a
   // Compose kills a container 10 s after asking it to stop. A deploy that recreates the database
   // with a large shared_buffers can need longer for its shutdown checkpoint.
   const grace = (await services()).db?.stop_grace_period
+  expect(grace).toMatch(/^\d+s$/)
+  expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
+})
+
+Deno.test(`the worker gets at least 60 seconds to finish current jobs on shutdown`, async () => {
+  const grace = (await services()).worker?.stop_grace_period
   expect(grace).toMatch(/^\d+s$/)
   expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
 })

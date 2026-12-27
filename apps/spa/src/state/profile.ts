@@ -34,6 +34,8 @@ export function createProfileStore(
   const pushDevices = signal<UserPushTokenPublic[]>([])
 
   let reads = 0
+  // Another read can supersede an early copy, but only a reset invalidates commands.
+  let generation = 0
 
   /**
    * Reads the profile and the push devices again. When the server is unreachable the device's copy
@@ -42,6 +44,7 @@ export function createProfileStore(
    */
   async function refresh(): Promise<void> {
     const read = ++reads
+    const started = generation
     const answer = await device.through(
       READ_KEYS.profile,
       async () => {
@@ -57,6 +60,7 @@ export function createProfileStore(
         pushDevices.value = copy ? copy.value.devices : []
       },
     )
+    if (started !== generation) return
     if (answer.fresh) {
       // Only the session's own read says that an operator is viewing as the person.
       const viewAs = sessionState.value.user?.viewAs
@@ -66,12 +70,13 @@ export function createProfileStore(
   }
 
   async function saveProfile(firstName: string, lastName: string): Promise<ProfileOutcome> {
+    const started = generation
     try {
       const { user } = await dependencies.command<{ user: User }>("profile.update", {
         firstName,
         lastName,
       })
-      sessionState.value = { ...sessionState.value, user }
+      if (started === generation) sessionState.value = { ...sessionState.value, user }
       return { ok: true }
     } catch (cause) {
       return failure(cause)
@@ -83,9 +88,10 @@ export function createProfileStore(
     deviceId: string,
     subscription: PushSubscribeRequest["subscription"],
   ): Promise<ProfileOutcome> {
+    const started = generation
     try {
       await dependencies.command("push.register", { deviceId, subscription })
-      await refresh()
+      if (started === generation) await refresh()
       return { ok: true }
     } catch (cause) {
       return failure(cause)
@@ -93,9 +99,10 @@ export function createProfileStore(
   }
 
   async function removePush(deviceId: string): Promise<ProfileOutcome> {
+    const started = generation
     try {
       await dependencies.command("push.remove", { deviceId })
-      await refresh()
+      if (started === generation) await refresh()
       return { ok: true }
     } catch (cause) {
       return failure(cause)
@@ -121,6 +128,7 @@ export function createProfileStore(
   }
 
   function reset(): void {
+    generation++
     reads++
     pushDevices.value = []
     wasOpen = false

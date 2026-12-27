@@ -135,7 +135,7 @@ describe("the feature pages", () => {
       renderToString(h(SiteLanguage, { language: `en`, children }))
     let site!: Site
     inEnglish(h(() => ((site = useSite()), null), null))
-    for (const feature of tiers(site).flatMap((tier) => tier.features)) {
+    for (const feature of tiers(site, false).flatMap((tier) => tier.features)) {
       const html = feature.visual ? inEnglish(feature.visual) : ``
       expect(Boolean(feature.shots), feature.id).toBe(/<picture[\s>][\s\S]*?<img[\s>]/.test(html))
     }

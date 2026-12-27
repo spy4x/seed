@@ -37,6 +37,7 @@ import { createChangeCheck, createPull } from "./state/pull.ts"
 import { emailStore } from "./state/email.ts"
 import { signInReviewStore } from "./state/sign-in-review.ts"
 import {
+  advanceGroupCursor,
   connectionDisplay,
   flushOutbox,
   forgetModules,
@@ -429,6 +430,9 @@ export function App() {
     // device copy of every other group follows in the background.
     const reads = {
       userId,
+      advance(groupId: string, sequence: number) {
+        if (sessionState.value.user?.id === userId) advanceGroupCursor(groupId, sequence)
+      },
       flushOutbox,
       profile: profileStore,
       selection: selectionStore,

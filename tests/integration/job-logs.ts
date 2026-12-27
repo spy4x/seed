@@ -1,4 +1,5 @@
 import type postgres from "postgres"
+import type { BillingProvider } from "@spy4x/billing"
 import { createLogger } from "@spy4x/platform/universal/logger"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { type JobDefinition, JOBS } from "@server/jobs/registry.ts"
@@ -20,12 +21,12 @@ export function loggingProcessor(
   mail: Parameters<typeof createOutboxProcessor>[1],
   log: ReturnType<typeof capturingLogger>["log"],
   jobs: readonly JobDefinition[] = JOBS,
-  setup: { subscribers?: SubscribersSetup; graceDays?: number } = {},
+  setup: { subscribers?: SubscribersSetup; graceDays?: number; provider?: BillingProvider } = {},
 ) {
   return createOutboxProcessor(
     sql,
     mail,
-    null,
+    setup.provider ?? null,
     setup.subscribers ?? null,
     setup.graceDays ?? 0,
     true,

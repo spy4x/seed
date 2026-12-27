@@ -24,6 +24,13 @@ import {
 /** The most bytes one answer of the file route holds, so no request puts a whole video in memory. */
 export const BLOG_VIDEO_CHUNK_MAX_BYTES = 4 * 1024 * 1024
 
+/** What every answer carrying a stored file's bytes says: no sniffing, no script, no cache. */
+const STORED_FILE_HEADERS = {
+  "x-content-type-options": `nosniff`,
+  "content-security-policy": `sandbox; default-src 'none'`,
+  "cache-control": `no-store`,
+}
+
 /** What the approval routes need. */
 export interface BlogVideoApprovalRouteDependencies {
   /** The normal per-user budget every operator route spends. */
@@ -43,6 +50,13 @@ export interface BlogVideoApprovalRouteDependencies {
  *   and at most {@link BLOG_VIDEO_CHUNK_MAX_BYTES} bytes per answer, 416 for a range past the end.
  *   No `Range`, a malformed one and several ranges all count as `bytes=0-`. 404 `POST_NOT_FOUND`,
  *   404 `VIDEO_NOT_FOUND` (also for a file the store lost), 409 `FILES_OFF`.
+ * - `GET …/:kind/thumbnail-candidates/:name` → the whole image of one of the long cut's
+ *   candidates, with the file route's headers. 400 `INVALID_REQUEST` (an unknown name, or the
+ *   Short), 404 `POST_NOT_FOUND`, 404 `VIDEO_NOT_FOUND` (no cut, no such candidate, or a file the
+ *   store lost), 409 `FILES_OFF`.
+ * - `POST …/:kind/thumbnail-candidates/:name/choose` with `{ cutVersion }` makes it the thumbnail
+ *   → `{ video }`; an approved cut becomes a draft again, and choosing the chosen one changes
+ *   nothing. The same refusals, and 409 `VIDEO_CUT_CHANGED` or `VIDEO_ALREADY_SENT`.
  * - `POST …/:kind/approve` approves `{ cutVersion, publishAt? }` and queues its sends; another
  *   cut answers 409 `VIDEO_CUT_CHANGED`; while changes to the post's video are requested, either
  *   kind answers 409 `VIDEO_CHANGES_REQUESTED`.
@@ -85,9 +99,7 @@ export function createBlogVideoApprovalRoutes(
       const headers = {
         "accept-ranges": `bytes`,
         "content-type": slice.contentType,
-        "x-content-type-options": `nosniff`,
-        "content-security-policy": `sandbox; default-src 'none'`,
-        "cache-control": `no-store`,
+        ...STORED_FILE_HEADERS,
       }
       if (slice.range === null) {
         return new Response(null, {
@@ -103,6 +115,26 @@ export function createBlogVideoApprovalRoutes(
           "content-range": `bytes ${slice.range.start}-${slice.range.end}/${slice.size}`,
         },
       })
+    })
+    .get(`${one}/thumbnail-candidates/:name`, limit, async (c) => {
+      const image = await approval.readThumbnailCandidate(
+        postIdOf(c),
+        kindOf(c),
+        c.req.param(`name`),
+      )
+      return new Response(image.bytes as Uint8Array<ArrayBuffer>, {
+        headers: {
+          ...STORED_FILE_HEADERS,
+          "content-type": image.contentType,
+        },
+      })
+    })
+    .post(`${one}/thumbnail-candidates/:name/choose`, limit, async (c) => {
+      const body = await readVideoBody(c, BLOG_VIDEO_BODY_MAX_BYTES)
+      const name = c.req.param(`name`)
+      return c.json(
+        await approval.chooseThumbnail(postIdOf(c), kindOf(c), name, body, actorOf(c)),
+      )
     })
     .put(one, limit, async (c) => {
       const body = await readVideoBody(c, BLOG_VIDEO_DRAFT_BODY_MAX_BYTES)

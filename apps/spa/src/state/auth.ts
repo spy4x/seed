@@ -1,6 +1,7 @@
 import type {
   ApiSuccessResponse,
   ExistingAccountAnswer,
+  InvitationMark,
   SignUpAccountExistsResponse,
   SignUpGuestTakenResponse,
   User,
@@ -121,7 +122,9 @@ export async function bootstrapSession(
 
 async function handleAuthResponse(
   result: Awaited<ReturnType<typeof apiFetch<SessionUser | PendingSecondFactor>>>,
-): Promise<{ ok: boolean; mfaRequired: boolean; error?: string; refusal?: ErrorAnswer }> {
+): Promise<
+  { ok: boolean; mfaRequired: boolean; error?: string; refusal?: ErrorAnswer } & InvitationMark
+> {
   if (!result.ok) {
     return {
       ok: false,
@@ -131,14 +134,16 @@ async function handleAuthResponse(
     }
   }
   const mfaRequired = result.status === 202
+  // The mark is about this sign-up, not the person, so the kept profile leaves it out.
+  const { invitationAccepted, ...user } = (result.data ?? {}) as User & InvitationMark
   forgetOwedSignOut()
   sessionState.value = {
     ...sessionState.value,
-    user: mfaRequired ? null : result.data as User,
+    user: mfaRequired || !result.data ? null : user,
     isMfaRequired: mfaRequired,
     isReady: true,
   }
-  return { ok: true, mfaRequired }
+  return { ok: true, mfaRequired, invitationAccepted }
 }
 
 /** Signs in with an e-mail address, or the username of an account made before addresses. */
@@ -254,13 +259,12 @@ export async function signInWithPasskey(
 /**
  * Answers "Create a new account" after a provider sign-in nobody here was known by: the server
  * creates the account the provider vouched for and signs it in. `invitation` is the token of the
- * invitation link the person came from (`invitationTokenOf`): the account joins its group.
+ * invitation link the person came from (`invitationTokenOf`); `invitationAccepted` says that the
+ * account joined its group.
  */
-export async function confirmProviderSignUp(invitation: string | null = null): Promise<{
-  ok: boolean
-  mfaRequired: boolean
-  error?: string
-}> {
+export async function confirmProviderSignUp(
+  invitation: string | null = null,
+): Promise<{ ok: boolean; mfaRequired: boolean; error?: string } & InvitationMark> {
   const fields = invitationField(invitation)
   const result = await apiFetch<SessionUser | PendingSecondFactor>(`/api/auth/sign-up/confirm`, {
     method: `POST`,
@@ -282,14 +286,15 @@ export type SignUpStepAnswer =
 
 /**
  * The `invitation` field of a sign-up's body, or none without a token: an `invite` server needs it
- * to make the account, an `open` one ignores it. With it goes the kept `referral` code, if any.
+ * to make the account, and an `open` one accepts it while its free plan allows nothing, else
+ * ignores it. With it goes the kept `referral` code, if any.
  */
 function invitationField(invitation: string | null): { invitation?: string; referral?: string } {
   return { ...(invitation === null ? {} : { invitation }), ...referralField() }
 }
 
 /** The answer of a call that never reached the API, such as with the network off. */
-const UNREACHED: SignUpStepAnswer = { ok: false, offline: true }
+const UNREACHED: Extract<SignUpStepAnswer, { ok: false }> = { ok: false, offline: true }
 
 /**
  * Starts a sign-up with an address and a password. The API answers the same for every address and
@@ -338,7 +343,9 @@ export async function readWaitingSignUp(): Promise<WaitingPasswordSignUp | null 
 
 /** What the right code, or a wrong one, did to the waiting sign-up. */
 export type SignUpVerifyAnswer =
-  | SignUpStepAnswer
+  | Extract<SignUpStepAnswer, { ok: false }>
+  /** Signed in; `invitationAccepted` when the new account joined its invitation's group. */
+  | ({ ok: true } & InvitationMark)
   /** An account already uses the address. Nothing was created; the sign-up is gone. */
   | { ok: false; accountExists: ExistingAccountAnswer }
   /** A guest's address belongs to another account: the choice waits on `/keep/taken`. */
@@ -371,7 +378,9 @@ export async function verifySignUp(
     result as Awaited<ReturnType<typeof apiFetch<SessionUser | PendingSecondFactor>>>,
   )
   if (signedIn.ok) track(`signed-up`)
-  return signedIn.ok ? { ok: true } : { ok: false, error: signedIn.error }
+  return signedIn.ok
+    ? { ok: true, invitationAccepted: signedIn.invitationAccepted }
+    : { ok: false, error: signedIn.error }
 }
 
 /** Asks for a new code for the waiting sign-up. */

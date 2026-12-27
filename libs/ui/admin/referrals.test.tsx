@@ -34,22 +34,31 @@ function texts(selector: string): string[] {
 
 const referred: AdminReferrals = {
   referredBy: {
+    id: `0190a6f2-7c3e-7d1a-9b2c-000000000011`,
     groupId: REFERRER,
     name: `Acme`,
     status: ReferralStatus.Pending,
+    reason: null,
+    credits: [],
     createdAt: `2026-10-20T10:00:00.000Z`,
   },
   referrals: [
     {
+      id: `0190a6f2-7c3e-7d1a-9b2c-000000000012`,
       groupId: FIRST,
       name: `Globex`,
       status: ReferralStatus.Pending,
+      reason: null,
+      credits: [],
       createdAt: `2026-11-01T10:00:00.000Z`,
     },
     {
+      id: `0190a6f2-7c3e-7d1a-9b2c-000000000013`,
       groupId: SECOND,
       name: `Initech`,
       status: ReferralStatus.Rewarded,
+      reason: null,
+      credits: [],
       createdAt: `2026-11-20T10:00:00.000Z`,
     },
   ],

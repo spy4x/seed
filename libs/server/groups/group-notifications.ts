@@ -106,5 +106,5 @@ async function notifyAboutGroup(
     kind,
     link,
     payload: { groupName: group?.name ?? "", ...facts },
-  })
+  }, { push: kind !== NotificationKind.RemovedFromGroup })
 }

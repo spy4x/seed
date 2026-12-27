@@ -234,9 +234,10 @@ slowed 6 times.
 | Memory used by the page       | 679 MB     | 822 MB                 |
 | Storage used on this device   | 17.9 MB    | 26.3 MB                |
 
-Bold is over budget. Downloading and storing a 10,000-note group is cheap; drawing it is not. The
-notes list draws every note at once, so the first notes, scrolling and search break first on every
-device ([#596](https://github.com/spy4x/seed/issues/596)). Real phones, tablets and laptops are not
+Bold is over budget. These numbers predate the windowed list: the notes list then drew every note
+at once, so the first notes, scrolling and search broke first on every device. It now draws only the
+rows in view, and the measures are to be taken again
+([#596](https://github.com/spy4x/seed/issues/596)). Real phones, tablets and laptops are not
 measured yet.
 
 ## Next

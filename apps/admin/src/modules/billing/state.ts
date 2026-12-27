@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { batch, signal } from "@preact/signals"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -20,10 +20,12 @@ import type {
   AdminBillingPaymentView,
   AdminBillingWaiting,
 } from "@ui/admin/billing-detail.tsx"
+import type { AdminReferralDecision, AdminReferralDialog } from "@ui/admin/referrals.tsx"
 import { billingDate } from "@ui/admin/billing-list.tsx"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
+import { referralActionDone, sendReferralAction } from "../referral-action.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /**
@@ -82,7 +84,7 @@ export interface BillingCustomerState {
 }
 
 export interface BillingDialogState {
-  dialog: AdminBillingDialogKind | null
+  dialog: AdminBillingDialogKind | AdminReferralDialog | null
   /** The group the dialog was opened for, the only one its action is sent to. */
   groupId: string | null
   /** Made when the dialog opens and sent with every try, so a retry acts once. */
@@ -231,6 +233,52 @@ export function createBillingState(
     }
   }
 
+  async function loadCustomer(groupId: string): Promise<void> {
+    if (customer.value.groupId !== groupId) {
+      waitRun++
+      customer.value = { ...NO_CUSTOMER, groupId }
+    } else {
+      customer.value = { ...customer.value, error: null }
+    }
+    const result = await readCustomer(groupId)
+    if (customer.value.groupId !== groupId) return
+    customer.value = result.ok
+      ? { ...customer.value, detail: result.data, error: null }
+      : { ...customer.value, detail: null, error: result.error.message }
+  }
+
+  /**
+   * Refuses or revokes a referral, shows the referrals the API answered, then reads the customer
+   * again for its history. Stripe is not asked, so there is no webhook to wait for. A late answer
+   * changes neither another customer's page nor another dialog.
+   */
+  async function actReferral(
+    groupId: string,
+    decision: AdminReferralDecision,
+    sent: BillingDialogState,
+  ): Promise<void> {
+    dialog.value = sent
+    const result = await sendReferralAction(request, groupId, decision, sent.idempotencyKey!)
+    if (!result.ok) {
+      if (dialog.value !== sent) return
+      const error = { message: result.error.message, unknown: false }
+      dialog.value = { ...sent, pending: false, error }
+      return
+    }
+    batch(() => {
+      if (dialog.value === sent) dialog.value = NO_DIALOG
+      const { detail } = customer.value
+      if (customer.value.groupId === groupId && detail) {
+        customer.value = {
+          ...customer.value,
+          detail: { ...detail, referrals: result.data.referrals },
+        }
+      }
+    })
+    toasts.success({ body: referralActionDone(decision), dataE2E: `admin-billing-toast` })
+    if (customer.value.groupId === groupId) await loadCustomer(groupId)
+  }
+
   /** Asks Stripe, through the API, for the customer's last payment. Never for the list. */
   async function loadPayment(groupId: string): Promise<void> {
     if (customer.value.groupId !== groupId) return
@@ -287,24 +335,11 @@ export function createBillingState(
         : { ...neverPaid.value, list: null, pending: false, error: result.error.message }
     },
 
-    async loadCustomer(groupId: string): Promise<void> {
-      if (customer.value.groupId !== groupId) {
-        waitRun++
-        customer.value = { ...NO_CUSTOMER, groupId }
-      } else {
-        customer.value = { ...customer.value, error: null }
-      }
-      const result = await readCustomer(groupId)
-      if (customer.value.groupId !== groupId) return
-      customer.value = result.ok
-        ? { ...customer.value, detail: result.data, error: null }
-        : { ...customer.value, detail: null, error: result.error.message }
-    },
-
+    loadCustomer,
     loadPayment,
 
     /** Opens a dialog with a fresh idempotency key, which every try from it sends. */
-    openDialog(next: AdminBillingDialogKind): void {
+    openDialog(next: AdminBillingDialogKind | AdminReferralDialog): void {
       dialog.value = {
         dialog: next,
         groupId: customer.value.groupId,
@@ -334,12 +369,15 @@ export function createBillingState(
      * webhook to change the stored subscription. On failure the dialog stays open with the reason;
      * when no clear answer came back it says the result is unknown, never that nothing changed.
      */
-    async act(action: AdminBillingAction): Promise<void> {
+    async act(action: AdminBillingAction | AdminReferralDecision): Promise<void> {
       const open = dialog.value
       const { groupId } = open
       const { detail } = customer.value
       if (!open.dialog || !open.idempotencyKey || open.pending || !groupId || !detail) return
       if (customer.value.groupId !== groupId) return
+      if (action.kind === `referral`) {
+        return actReferral(groupId, action, { ...open, error: null, pending: true })
+      }
       const time = action.kind === `time` ? `${groupId}:${action.length}` : null
       const key = (time && leftTime.get(time)) ?? open.idempotencyKey
       if (time) leftTime.set(time, key)

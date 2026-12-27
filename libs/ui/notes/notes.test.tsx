@@ -12,6 +12,7 @@ import { renderToString } from "preact-render-to-string"
 import type { PlanRefusal } from "@domain/billing"
 import { NoteEditorScreen, type NoteEditorScreenProps } from "./note-editor-screen.tsx"
 import { type NoteRow, NotesScreen, type NotesScreenProps } from "./notes-screen.tsx"
+import { LIST_GLOBALS } from "../shell/list-testing.ts"
 import { NO_NOTE_FILTERS, type NoteFilters } from "./notes-filter.ts"
 import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
@@ -30,6 +31,7 @@ beforeAll(() => {
   // the DOM's own FormData can do. A link is routed only when it points at the page's own origin
   // (`location`), and a dialog locks the page's scroll after reading its style (`getComputedStyle`).
   Object.assign(globalThis, {
+    ...LIST_GLOBALS,
     document: window.document,
     FormData: window.FormData,
     location: window.location,
@@ -150,7 +152,7 @@ function focused(): string | undefined {
 
 /** The row of the list that holds what has focus: its `data-e2e`. */
 function focusedRow(): string | null | undefined {
-  return document.activeElement?.closest("li")?.getAttribute("data-e2e")
+  return document.activeElement?.closest("[role=listitem]")?.getAttribute("data-e2e")
 }
 
 /** The opening tag of the element marked `data-e2e="<hook>"` in `html`, or a failure naming it. */

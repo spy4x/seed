@@ -142,7 +142,8 @@ CREATE TABLE users (
     onboarding_tour_seen_at TIMESTAMPTZ,
     -- #146: when an operator blocked the person. `NULL` while they are not blocked.
     blocked_at TIMESTAMPTZ,
-    -- #205: the group the person's one billing trial went to, and when. `NULL` while unused.
+    -- #205: when the person's one billing trial was used, and the group it went to. Both `NULL`
+    -- while unused; a trial of a personal plan leaves the group `NULL`.
     trial_group_id UUID,
     trial_used_at TIMESTAMPTZ,
     -- #224: when the guest account was made; NULL for an account with a sign-in method, and again
@@ -270,6 +271,22 @@ CREATE UNIQUE INDEX idx_user_push_tokens_live_by_user_device
     ON user_push_tokens (user_id, device_id)
     WHERE deleted_at IS NULL;
 
+-- Every removal sets deleted_at. Keep the history row without its push address or keys.
+CREATE OR REPLACE FUNCTION erase_deleted_push_credentials() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.endpoint := '';
+    NEW.auth := '';
+    NEW.p256dh := '';
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER erase_deleted_push_credentials
+    BEFORE UPDATE OF deleted_at ON user_push_tokens
+    FOR EACH ROW WHEN (NEW.deleted_at IS NOT NULL)
+    EXECUTE FUNCTION erase_deleted_push_credentials();
+
 CREATE TABLE audit_events (
     id BIGSERIAL PRIMARY KEY,
     event_kind VARCHAR(64) NOT NULL,
@@ -294,9 +311,34 @@ CREATE INDEX idx_audit_events_group_id_desc ON audit_events (group_id, id DESC);
 CREATE INDEX idx_audit_events_created ON audit_events (created_at);
 -- An operator's read of one file under one request id is one row, however often it arrives.
 CREATE UNIQUE INDEX idx_audit_events_file_access_once
-    ON audit_events (event_kind, actor_user_id, group_id, entity_id, (details->>'name'), request_id)
+    ON audit_events (event_kind, actor_user_id, group_id, entity_id, (details->>'fileId'), request_id)
     WHERE event_kind IN ('operator.file_opened', 'operator.file_downloaded')
         AND request_id IS NOT NULL;
+
+-- Group file reads and removals can quote content even when an operator acted.
+-- Keep the operator marker and administrative facts such as the role changed.
+CREATE OR REPLACE FUNCTION erased_group_details(kind TEXT, facts JSONB) RETURNS JSONB
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE
+        WHEN facts ? 'operator' OR kind IN ('operator.file_opened', 'operator.file_downloaded')
+            THEN facts - 'name' - 'title'
+        ELSE '{}'::jsonb
+    END
+$$;
+
+-- The foreign key clears group_id in the deleting transaction. Scrub that same row version.
+CREATE OR REPLACE FUNCTION erase_group_audit_details() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.details := erased_group_details(NEW.event_kind, NEW.details);
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER erase_group_audit_details
+    BEFORE UPDATE OF group_id ON audit_events
+    FOR EACH ROW WHEN (OLD.group_id IS NOT NULL AND NEW.group_id IS NULL)
+    EXECUTE FUNCTION erase_group_audit_details();
 
 CREATE TABLE outbox_events (
     id UUID PRIMARY KEY,
@@ -504,7 +546,10 @@ CREATE TABLE billing_handed_over_customers (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     -- The owner who paid with this customer; `NULL` once their account is deleted.
     previous_owner_user_id INT4 REFERENCES users(id) ON DELETE SET NULL,
-    handed_over_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+    handed_over_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    -- #2639: this customer's subscription that the group held at the transfer: it runs out and is
+    -- never refunded. `NULL` when the group held none of this customer's.
+    provider_subscription_id VARCHAR(255)
 );
 
 -- A group's subscription as the newest applied event left it. `provider_event_at` and
@@ -556,6 +601,50 @@ COMMENT ON COLUMN subscriptions.billing_period IS '1=month, 2=year';
 
 CREATE INDEX idx_subscriptions_provider_subscription_id
     ON subscriptions (provider_subscription_id);
+
+-- #2244: a plan a person pays for, apart from any group's. See migration
+-- 2027_02_03_0001_user_subscriptions.sql.
+CREATE TABLE user_billing_customers (
+    user_id INT4 PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    provider_customer_id VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE UNIQUE INDEX idx_user_billing_customers_provider_customer_id
+    ON user_billing_customers (provider_customer_id);
+
+-- A person's subscription as the newest applied event left it. The columns mean what they mean in
+-- `subscriptions`, and the same code writes both.
+CREATE TABLE user_subscriptions (
+    user_id INT4 PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    provider_subscription_id VARCHAR(255) NOT NULL,
+    plan_id VARCHAR(64),
+    status INT2 NOT NULL,
+    current_period_end TIMESTAMPTZ,
+    cancel_at_period_end BOOLEAN DEFAULT FALSE NOT NULL,
+    provider_event_at TIMESTAMPTZ NOT NULL,
+    provider_event_rank INT2 NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    past_due_since TIMESTAMPTZ,
+    trial_end TIMESTAMPTZ,
+    quantity INTEGER,
+    ever_active BOOLEAN DEFAULT FALSE NOT NULL,
+    provider_customer_id VARCHAR(255),
+    billing_period INT2,
+    active_since TIMESTAMPTZ,
+    canceled_at TIMESTAMPTZ,
+    CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
+    CONSTRAINT user_subscriptions_provider_event_rank_check
+        CHECK (provider_event_rank BETWEEN 1 AND 3),
+    CONSTRAINT user_subscriptions_past_due_since_check
+        CHECK ((status = 3) = (past_due_since IS NOT NULL)),
+    CONSTRAINT user_subscriptions_billing_period_check CHECK (billing_period IN (1, 2))
+);
+
+COMMENT ON COLUMN user_subscriptions.status IS
+    '1=trialing, 2=active, 3=past_due, 4=canceled, 5=incomplete, 6=paused';
+
+COMMENT ON COLUMN user_subscriptions.billing_period IS '1=month, 2=year';
 
 -- Every webhook event already handled, by the provider's event id. It is written in the transaction
 -- that applies the event, so a second delivery finds it and changes nothing.
@@ -644,6 +733,14 @@ CREATE TABLE subscriber_sends (
   failed integer,
   completed_at timestamptz,
   PRIMARY KEY (list_id, issue)
+);
+
+CREATE TABLE subscriber_send_recipients (
+  list_id text NOT NULL,
+  issue text NOT NULL,
+  mark text NOT NULL,
+  PRIMARY KEY (list_id, issue, mark),
+  FOREIGN KEY (list_id, issue) REFERENCES subscriber_sends (list_id, issue) ON DELETE CASCADE
 );
 
 CREATE TABLE subscriber_send_locks (
@@ -833,7 +930,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1256,10 +1353,12 @@ CREATE INDEX idx_note_attachments_created_by ON note_attachments (created_by_use
 -- tables of their own: the confirm checks the record is still live under the group's lock. The
 -- browser PUTs to `staging_key`; the confirm settles this row first (`settled_at`), so one upload
 -- is confirmed at most once, only by `user_id` and only through its own kind. The id is the
--- file's id once confirmed. The worker deletes rows older than a day.
+-- file's id once confirmed. The worker deletes rows a day after they were signed or settled, and
+-- queues the file of a settled one that no row uses. A deleted account's rows stay until then, with
+-- `user_id` emptied: they are the only record of a file that never got its own row.
 CREATE TABLE file_uploads (
     id UUID PRIMARY KEY,
-    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id INT4 REFERENCES users(id) ON DELETE SET NULL,
     staging_key VARCHAR(200) NOT NULL,
     name VARCHAR(255) NOT NULL,
     content_type VARCHAR(100) NOT NULL,
@@ -1731,31 +1830,33 @@ CREATE TABLE post_videos (
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );
 
--- A deleted row's objects, and an object a new cut replaced, are queued for the worker's clean-up
--- in the same transaction (`file_deletions`), so no stored video outlives its row.
+-- A deleted row's objects, and an object no column of its row holds any more, are queued for the
+-- worker's clean-up in the same transaction (`file_deletions`), so no stored file outlives its row.
+-- A chosen thumbnail candidate is held by two columns; see migration
+-- 2027_02_01_0002_post_video_chosen_thumbnail.sql.
 CREATE FUNCTION queue_post_video_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $$
+DECLARE
+    kept TEXT[] := '{}';
 BEGIN
-    IF TG_OP = 'DELETE' THEN
-        INSERT INTO file_deletions (object_key)
-        SELECT key FROM unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
-        WHERE key IS NOT NULL
-        UNION
-        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
-        ON CONFLICT DO NOTHING;
-        RETURN OLD;
+    IF TG_OP = 'UPDATE' THEN
+        kept := ARRAY(
+            SELECT key FROM unnest(ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]) AS key
+            WHERE key IS NOT NULL
+            UNION ALL
+            SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates)
+        );
     END IF;
     INSERT INTO file_deletions (object_key)
-    SELECT old_key FROM unnest(
-        ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key],
-        ARRAY[NEW.file_key, NEW.captions_key, NEW.thumbnail_key]
-    ) AS keys (old_key, new_key)
-    WHERE old_key IS NOT NULL AND old_key IS DISTINCT FROM new_key
-    UNION
-    SELECT before.value FROM jsonb_each_text(OLD.thumbnail_candidates) AS before
-    WHERE before.value NOT IN (SELECT value FROM jsonb_each_text(NEW.thumbnail_candidates))
+    SELECT held.key FROM (
+        SELECT unnest(ARRAY[OLD.file_key, OLD.captions_key, OLD.thumbnail_key]) AS key
+        UNION
+        SELECT value FROM jsonb_each_text(OLD.thumbnail_candidates)
+    ) AS held
+    WHERE held.key IS NOT NULL AND held.key <> ALL (kept)
     ON CONFLICT DO NOTHING;
-    RETURN NEW;
+    -- An AFTER trigger's return value is ignored.
+    RETURN NULL;
 END;
 $$;
 
@@ -1922,8 +2023,9 @@ CREATE TABLE referral_links (
 
 -- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
 -- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
--- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
--- 2027_01_26_0007_referrals.sql.
+-- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. `first_paid_at` and `paid_customer_id` are
+-- the referred group's first payment and the provider's customer that made it, written once. See
+-- migrations 2027_01_26_0007_referrals.sql and 2027_02_01_0003_referral_credits.sql.
 CREATE TABLE referrals (
     id UUID PRIMARY KEY,
     referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -1931,12 +2033,34 @@ CREATE TABLE referrals (
     status SMALLINT NOT NULL,
     status_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL,
+    first_paid_at TIMESTAMPTZ,
+    paid_customer_id VARCHAR(255),
     CONSTRAINT referrals_not_self_check CHECK (referrer_group_id <> referred_group_id),
     CONSTRAINT referrals_status_check CHECK (status IN (1, 2, 3, 4))
 );
 
 -- The admin app lists a group's referrals by date.
 CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at);
+
+-- A referral's reward for one side: a credit on that customer's balance at the payment provider.
+-- `side` is `ReferralSide` in libs/domain/billing: 1 = friend, 2 = referrer. Written before the
+-- provider is called, with exactly what is sent. `credited_at` says the provider confirmed it,
+-- `failed_at` that it never did in time, so an operator settles it. See migration
+-- 2027_02_01_0003_referral_credits.sql.
+CREATE TABLE referral_credits (
+    referral_id UUID NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
+    side SMALLINT NOT NULL,
+    customer_id VARCHAR(255) NOT NULL,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    credited_at TIMESTAMPTZ,
+    failed_at TIMESTAMPTZ,
+    provider_credit_id VARCHAR(255),
+    PRIMARY KEY (referral_id, side),
+    CONSTRAINT referral_credits_side_check CHECK (side IN (1, 2)),
+    CONSTRAINT referral_credits_amount_check CHECK (amount > 0)
+);
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
 -- migration 2027_01_09_0001_blog_comments.sql.
@@ -1965,7 +2089,7 @@ CREATE TABLE catalog_ai_quota (
     PRIMARY KEY (principal, period)
 );
 
--- #1793: a second paying subscription of one group, which the worker cancels and refunds. See
+-- #1793: a second paying subscription of one group or person, which the worker cancels and refunds. See
 -- migration 2027_01_14_0001_billing_duplicate_subscriptions.sql.
 CREATE TABLE billing_duplicate_subscriptions (
     id UUID PRIMARY KEY,
@@ -1975,7 +2099,19 @@ CREATE TABLE billing_duplicate_subscriptions (
     detected_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     canceled_at TIMESTAMPTZ,
     refund_id VARCHAR(255),
-    refunded_at TIMESTAMPTZ
+    refunded_at TIMESTAMPTZ,
+    -- #2244: the person whose personal subscription it duplicates; `NULL` for a group's.
+    user_id INT4 REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Canceled subscriptions replaced by another. A late payment for one must never queue a refund.
+CREATE TABLE billing_replaced_subscriptions (
+    group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
+    user_id INT4 REFERENCES users(id) ON DELETE CASCADE,
+    provider_subscription_id VARCHAR(255) NOT NULL,
+    CHECK (num_nonnulls(group_id, user_id) = 1),
+    UNIQUE (group_id, provider_subscription_id),
+    UNIQUE (user_id, provider_subscription_id)
 );
 
 -- #343: daily counts of what people search for in the palette, with no person in them. Rows older
@@ -2069,7 +2205,8 @@ CREATE INDEX idx_billing_purchases_group_id ON billing_purchases (group_id);
 -- `page` is the app's path it was sent from, with no query or hash. An operator marks it done
 -- (`done_at`, `done_by`) or new again in the admin app. Nothing here is shown publicly. The row
 -- goes with the account; the operator column outlives the operator. See migration
--- 2027_01_26_0002_feedback.sql.
+-- 2027_01_26_0002_feedback.sql. `quote_name` and `quote_picture_id` are what a person who may be
+-- quoted agreed to have shown, NULL for nothing; see 2027_02_05_0001_feedback_quote_consent.sql.
 CREATE TABLE feedback (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2081,11 +2218,20 @@ CREATE TABLE feedback (
     done_at TIMESTAMPTZ(3),
     done_by INT4 REFERENCES users(id) ON DELETE SET NULL,
     seeded BOOLEAN NOT NULL DEFAULT false,
+    quote_name TEXT,
+    quote_picture_id UUID,
     CONSTRAINT feedback_message_check CHECK (
         message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
     ),
     CONSTRAINT feedback_rating_check CHECK (rating IS NULL OR rating BETWEEN 1 AND 5),
-    CONSTRAINT feedback_page_check CHECK (page ~ '^/[^?#]*$' AND char_length(page) <= 300)
+    CONSTRAINT feedback_page_check CHECK (page ~ '^/[^?#]*$' AND char_length(page) <= 300),
+    CONSTRAINT feedback_quote_name_check CHECK (
+        quote_name IS NULL
+        OR (quote_name = btrim(quote_name) AND char_length(quote_name) BETWEEN 1 AND 101)
+    ),
+    CONSTRAINT feedback_quote_consent_check CHECK (
+        may_quote OR (quote_name IS NULL AND quote_picture_id IS NULL)
+    )
 );
 
 -- The admin list: new or done, newest first.
@@ -2140,4 +2286,18 @@ CREATE TABLE blog_images (
     id UUID PRIMARY KEY REFERENCES images (id) ON DELETE CASCADE,
     created_by INT4 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+-- Groups removed for good, counted by the UTC week they signed up in (`week_of`, its Monday), so the
+-- dashboard's sign-up weeks keep them. `week` 0 counts all of them; week n those active in the seven
+-- days that start 7 * n days after `week_of`. Counts only, no group or user id: the rows outlive an
+-- account's deletion. See migration
+-- 2027_02_04_0001_departed_group_cohorts.sql.
+CREATE TABLE departed_group_cohorts (
+    week_of DATE NOT NULL,
+    week SMALLINT NOT NULL,
+    groups INTEGER NOT NULL,
+    PRIMARY KEY (week_of, week),
+    CONSTRAINT departed_group_cohorts_week_check CHECK (week >= 0),
+    CONSTRAINT departed_group_cohorts_groups_check CHECK (groups > 0)
 );

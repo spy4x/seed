@@ -31,7 +31,7 @@ You need:
 | `reason`    | no     | The feature's finer name for the refusal, such as `GROUP_NOT_FOUND`           |
 | `fields`    | no     | Each failed field's code and rule, by path                                    |
 | `details`   | no     | JSON a client acts on, such as the plan a refusal names                       |
-| `requestId` | no     | The request log's id, to find this request in the logs                        |
+| `requestId` | no     | The request log's id: [find a failing request](find-a-failing-request.md)     |
 
 An OAuth refusal on `/token` and `/revoke` (`apps/api/routes/mcp-oauth.ts`) has OAuth's shape
 instead, `{ "error", "error_description" }`, because an OAuth client reads no other. A 429 or a 500

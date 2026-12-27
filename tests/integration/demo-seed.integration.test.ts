@@ -16,6 +16,7 @@ import {
 } from "../../apps/worker/demo/fake-data.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
+import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
 import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
 import { BILLING_AUDIT_EVENTS, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
@@ -76,6 +77,26 @@ Deno.test("the development seed adds an administrator", async () => {
     expect(account.provenAt).not.toBeNull()
     expect(account.mfa).toBe(1)
     expect(account.role).toBe(UserRole.ADMIN)
+  })
+})
+
+Deno.test("the seeded administrator revoked the demo's revoked referral, on the audit trail", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+
+    const [revoked] = await sql<{ id: string; groupId: string; reason: string }[]>`
+      SELECT id, referrer_group_id AS group_id, status_reason AS reason FROM referrals
+      WHERE status = ${ReferralStatus.Revoked}
+    `
+    const trail = await sql<{ email: string; identifier: string }[]>`
+      SELECT k.email, a.identifier
+      FROM auth_audits a JOIN auth_keys k ON k.user_id = a.user_id
+      WHERE a.event_type = ${BILLING_AUDIT_EVENTS.referralRevoked}
+    `
+    expect([...trail]).toEqual([{
+      email: DEV_ADMIN_EMAIL,
+      identifier: `group:${revoked.groupId} obj:${revoked.id} note:${revoked.reason}`,
+    }])
   })
 })
 
@@ -189,22 +210,74 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
-    // A paying group's link, and the pending referrals the admin app lists on its billing page.
-    const referrals = await sql<{ referrer: string; referred: string; status: number }[]>`
-      SELECT referrer.name AS referrer, referred.name AS referred, r.status
+    // A paying group's link, and its referrals in every status, which the admin app lists on its
+    // billing page. The customer that paid is the referred group's own.
+    const referrals = await sql<
+      {
+        referrer: string
+        referred: string
+        status: number
+        reason: string | null
+        paid: boolean
+        ownCustomer: boolean
+      }[]
+    >`
+      SELECT referrer.name AS referrer, referred.name AS referred, r.status,
+        r.status_reason AS reason, r.first_paid_at IS NOT NULL AS paid,
+        r.paid_customer_id IS NOT DISTINCT FROM c.provider_customer_id AS own_customer
       FROM referrals r
       JOIN groups referrer ON referrer.id = r.referrer_group_id
       JOIN groups referred ON referred.id = r.referred_group_id
-      JOIN referral_links l ON l.group_id = r.referrer_group_id
+      JOIN referral_links l ON l.group_id = r.referrer_group_id AND l.created_at < r.created_at
+      LEFT JOIN billing_customers c
+        ON c.group_id = r.referred_group_id AND r.first_paid_at IS NOT NULL
       ORDER BY r.created_at
     `
     expect([...referrals]).toEqual(
       fakeReferrals(data).map((referral) => ({
         referrer: data.groups[referral.referrer].name,
         referred: data.groups[referral.referred].name,
-        status: ReferralStatus.Pending,
+        status: referral.status,
+        reason: referral.reason,
+        paid: referral.paid !== null,
+        ownCustomer: true,
       })),
     )
+    // One-time purchases, for the billing page and for the page of a group without one. The lists
+    // sort by id, so the ids follow the dates.
+    const purchases = await sql<{ name: string; quantity: number; amount: number; at: Date }[]>`
+      SELECT g.name, p.quantity, p.amount::int AS amount, p.purchased_at AS at
+      FROM billing_purchases p JOIN groups g ON g.id = p.group_id ORDER BY p.id
+    `
+    expect(purchases.map(({ name, quantity, amount }) => ({ name, quantity, amount }))).toEqual(
+      fakePurchases(data).map(({ group, product, quantity }) => ({
+        name: data.groups[group].name,
+        quantity,
+        amount: product.amount * quantity,
+      })),
+    )
+    const times = purchases.map(({ at }) => at.getTime())
+    expect(times).toEqual(times.toSorted((a, b) => a - b))
+    // Both sides of the rewarded one have their credit; the friend's of the revoked one failed.
+    const credits = await sql<
+      { status: number; side: number; granted: boolean; failed: boolean; waited: boolean }[]
+    >`
+      SELECT r.status, c.side, c.credited_at IS NOT NULL AS granted,
+        c.failed_at IS NOT NULL AS failed,
+        c.started_at > r.first_paid_at + interval '31 days' AS waited
+      FROM referral_credits c
+      JOIN referrals r ON r.id = c.referral_id
+      JOIN billing_customers b ON b.provider_customer_id = c.customer_id
+        AND b.group_id = CASE c.side WHEN 1 THEN r.referred_group_id ELSE r.referrer_group_id END
+      ORDER BY r.status, c.side
+    `
+    const { Rewarded, Revoked } = ReferralStatus
+    expect([...credits]).toEqual([
+      { status: Rewarded, side: 1, granted: true, failed: false, waited: false },
+      { status: Rewarded, side: 2, granted: true, failed: false, waited: true },
+      { status: Revoked, side: 1, granted: false, failed: true, waited: false },
+      { status: Revoked, side: 2, granted: true, failed: false, waited: true },
+    ])
 
     // The sample search counts: queries that found nothing, and picks in every position bucket.
     const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
@@ -376,6 +449,12 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+    // The quotable one is shown under its sender's own name.
+    const names = await sql`
+      SELECT f.quote_name AS "quoteName", u.first_name || ' ' || u.last_name AS name
+      FROM feedback f JOIN users u ON u.id = f.user_id WHERE f.may_quote
+    `
+    expect(names[0].quoteName).toBe(names[0].name)
 
     // One done item shows a reply, already sent, and no mail waits for it.
     const replies = await sql`

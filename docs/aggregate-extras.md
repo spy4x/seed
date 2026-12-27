@@ -20,7 +20,8 @@ command, `group.updateDetails`.
    Add a `CHECK` for a limit the database can hold. Mirror it in `libs/server/db/schema.sql`.
 2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/group.ts`. Write
    one parser per field that throws `GroupError` with `INVALID_REQUEST`. Settings that change
-   together share one command, so one request is one audit row.
+   together share one command. Send at least one field and leave out any you want to preserve.
+   A time zone change gets a separate audit row, even when other details change too.
 3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write is
    `updateGroupDetails` in `libs/server/groups/group-lifecycle.ts`. It locks the member's row and
    checks the role. In the same transaction it calls `auditGroupEvent()` and
@@ -36,8 +37,8 @@ command, `group.updateDetails`.
 
 A setting that existing groups must have from the start, such as the time zone, has no default
 state to show: the migration fills every row (the time zone takes the owner's), then sets
-`NOT NULL`. A setting the client may leave out of the details request (the time zone again) keeps
-older clients working: absent means unchanged.
+`NOT NULL`. The server keeps the current value of each omitted detail, so older clients can
+still save edits without knowing about a new field.
 
 A colour is a lower-case `#rrggbb`, checked with `isHexColor` from
 `@spy4x/platform/universal/color`. Draw text on it with `readableTextColor`. New fields on
@@ -171,8 +172,11 @@ same sentence, in the person's saved language, to every device that has notifica
 the notification's link. A sentence longer than a push title's 120 characters is cut there with `…`
 and carried whole in the body. Nothing is sent when the person has no device, has been deleted or
 blocked, or the notification is gone by then. A device the push service refuses is logged and not
-retried, since a retry would push again to the devices that already got it. Without `push`, nothing
-is pushed: the kinds Seed itself writes leave it out.
+retried, since a retry would push again to the devices that already got it.
+
+Seed requests a push for invitations to accounts that verified the address and are not members
+yet, role changes and ownership transfers (by the owner, a supervisor or account deletion).
+Removing a member does not send a web push.
 
 ## Give a new account starter data
 

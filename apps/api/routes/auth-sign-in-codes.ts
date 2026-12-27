@@ -128,6 +128,7 @@ export function createSignInCodeRoutes(
             created: result.outcome !== SignInCodeOutcome.SignedIn,
             secondFactorPending:
               result.signedIn.session.secondFactor === SecondFactorStatus.Pending,
+            invitationAccepted: result.invitationAccepted,
           }
           return c.json(answer)
         }
@@ -138,7 +139,10 @@ export function createSignInCodeRoutes(
         case SignInCodeOutcome.WrongCode:
           return errorResponse(c, `bad_request`, { message: MAILED_CODE_WRONG })
         case SignInCodeOutcome.Unconfirmed:
-          return errorResponse(c, `conflict`, { message: SIGN_IN_CODE_UNCONFIRMED })
+          return errorResponse(c, `conflict`, {
+            message: SIGN_IN_CODE_UNCONFIRMED,
+            reason: `SIGN_IN_CODE_UNCONFIRMED`,
+          })
         case SignInCodeOutcome.Refused:
           return errorResponse(c, `not_found`, { message: MAILED_CODE_DEAD, status: 410 })
       }

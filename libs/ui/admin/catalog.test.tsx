@@ -20,6 +20,7 @@ import type {
 import type { WebsiteItemStatsResponse } from "@domain/identity"
 import {
   ADMIN_CATALOG_NO_FILTER,
+  ADMIN_CATALOG_SEARCH_MAX_LENGTH,
   AdminCatalogCategoriesScreen,
   type AdminCatalogCategoriesScreenProps,
   AdminCatalogCategoryEditorScreen,
@@ -293,6 +294,11 @@ describe("the catalog list", () => {
       .toBe(0)
     expect(filterCatalogItems(all, { ...ADMIN_CATALOG_NO_FILTER, status: "hidden" }).counts.soldOut)
       .toBe(1)
+  })
+
+  it("takes a search no longer than the list's limit", async () => {
+    await mount(<ListScreen catalog={catalog()} />)
+    expect(find(SEARCH).getAttribute("maxlength")).toBe(String(ADMIN_CATALOG_SEARCH_MAX_LENGTH))
   })
 
   it("counts each status in its menu and the sold-out sizes on their toggle", async () => {
