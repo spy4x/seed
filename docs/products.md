@@ -104,12 +104,13 @@ nobody until the product adds three secrets and puts its own name there:
 
 ### Nightly sync
 
-Keep GitHub Actions enabled, the default branch named `main` and the `browser` workflow above.
+Keep GitHub Actions enabled for the schedule and the default branch named `main`.
 After recording `.seed/commit` and `.seed/skip`, add one Actions repository secret under
 **Settings → Secrets and variables → Actions → New repository secret**. Name it `SEED_SYNC_TOKEN`.
 Use a fine-grained personal access token for this product alone. Give it read and write access to
-Contents, Workflows, Issues and Pull requests and read access to Actions. Use an account that
-can squash merge after the required checks pass. Renew the secret before the token expires.
+Contents, Workflows, Issues and Pull requests. Give it read access to Actions and Commit
+statuses. Use an account that can squash merge after the required checks pass. Renew the
+secret before the token expires.
 
 The built-in token cannot push new workflow files. Its pull request runs need approval.
 See [GitHub's token guide](https://docs.github.com/en/actions/concepts/security/github_token).
@@ -122,13 +123,15 @@ GitHub CLI. Run `deno task seed:sync --preview` to see the paths needing review 
 Both commands compare the two remote main branches, leaving local edits alone.
 
 - The sync merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
-  against a Seed edit goes into the skip list. Independent translation stamps merge by key.
+  against a Seed edit goes into the skip list unless Git detects a move, which needs review.
+  Independent translation stamps merge by key.
   Competing exact package pins take the higher version. If only the root lockfile conflicts,
   Deno rebuilds it from the manifests. No project task from the incoming tree runs with the token.
 - A clean change updates `.seed/commit` on `automation/seed-sync`. The product's pull request
-  runs its checks. The sync waits up to 45 minutes for the aggregate `browser` job and a clean
-  merge status, then squash merges that exact head. A red or slow run leaves the pull request
-  open for inspection. The next run reuses the branch and pull request.
+  runs its checks. The sync waits up to 45 minutes for the `browser` workflow or, without
+  that file, both `ci` and `ci-browser` from one Woodpecker pull request pipeline. Once
+  GitHub also reports a clean merge status, it squash merges that exact head. A red or slow
+  run leaves the pull request open. The next run reuses the branch and pull request.
 - Conflicts or migration changes stop the sync before a push. It lists the paths and commit
   range in one issue, updated on later nights. Take those changes manually below. The next
   clean run closes the issue. A run with the same inputs makes no new commit.

@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sync = runpy.run_path(str(Path(__file__).with_name("seed-sync.py")))
 
@@ -104,10 +105,64 @@ class Product(unittest.TestCase):
         self.histories(files(1), files(2), files(3))
         self.assertCountEqual(self.plan()[1], [lock, "deno.json"])
 
+    def test_moved_file_is_not_a_deletion(self):
+        self.histories({"old": "old"}, {"old": "fix"}, {"old": None, "new": "old"})
+        self.assertEqual(self.plan(), (None, ["old"]))
 
+    def test_woodpecker_only_waits_for_one_whole_pipeline_and_current_head(self):
+        self.histories({"a": "old"}, {"a": "new"}, {})
+        self.remote()
+        statuses = []
+        writes = []
+        head = None
+        stale = False
+
+        def api(path, method="GET", **payload):
+            nonlocal head, stale
+            if path == "user":
+                return {"login": "owner"}
+            if "/issues" in path or "/pulls?" in path:
+                return []
+            if path.endswith("/pulls"):
+                head = git("rev-parse", "automation/seed-sync")
+                return {"number": 8}
+            if path.endswith("/pulls/8"):
+                current = self.ours if stale else head
+                stale = False
+                return {"head": {"sha": current}, "state": "open",
+                        "base": {"ref": "main"}, "mergeable_state": "clean"}
+            if path.endswith("/status"):
+                return {"sha": head, "statuses": statuses}
+            if path.endswith("/merge"):
+                writes.append(payload["sha"])
+                return {"merged": True}
+            self.fail(path)
+
+        sync["run"](api, wait=False)
+        for name, pipeline in [("ci", 1), ("ci-browser", 2)]:
+            statuses.append({"context": "ci/woodpecker/pr/" + name, "state": "success",
+                             "target_url": f"https://example.org/pipeline/{pipeline}/1"})
+            sync["run"](api, wait=False)
+        self.assertFalse(writes)
+        statuses[1]["target_url"] = "https://example.org/pipeline/1/2"
+        stale = True
+        with patch("time.sleep", side_effect=[None]) as sleep:
+            sync["run"](api)
+            sleep.assert_called_once()
+        self.assertEqual(writes, [head])
+
+    def test_manual_commit_stops_publication(self):
+        self.histories({"a": "old"}, {"a": "new"}, {})
+        self.remote()
+        git("branch", "automation/seed-sync", self.ours)
+        def api(path, **payload):
+            return {"login": "owner"} if path == "user" else []
+        with self.assertRaisesRegex(SystemExit, "Manual changes"):
+            sync["run"](api, wait=False)
 
     def test_publish_once_wait_for_checks_and_pin_the_merge(self):
         self.histories({"a": "old"}, {"a": "new"}, {})
+        self.ours = commit({".github/workflows/browser.yml": "name: browser"})
         self.remote()
         writes = []
         pulls = []
@@ -144,6 +199,10 @@ class Product(unittest.TestCase):
         self.assertEqual(git("show", head+":a"), "new")
         self.assertEqual(git("show", head+":.seed/commit"), self.tip)
         green = True
+        pulls[0]["mergeable_state"] = "blocked"
+        sync["run"](api, wait=False)
+        self.assertEqual(len(writes), 1)
+        pulls[0]["mergeable_state"] = "clean"
         sync["run"](api, wait=False)
         self.assertEqual(writes[-1][1]["sha"], head)
         self.assertEqual(len(writes), 2)
@@ -181,6 +240,9 @@ class Product(unittest.TestCase):
             git("--git-dir=upstream.git", "commit-tree", self.tip+"^{tree}", "-p", self.tip, "-m", "later"))
         sync["run"](api, wait=False)
         self.assertEqual(writes[-1], ("PATCH", "repos/owner/app/issues/3"))
+        git("--git-dir=upstream.git", "update-ref", "refs/heads/main", self.base)
+        sync["run"](api, wait=False)
+        self.assertEqual(issues[0]["state"], "closed")
 
 
 if __name__ == "__main__":

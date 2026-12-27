@@ -139,8 +139,12 @@ def combine(ours, base, tip, skip, rules, folder):
     pending = set(migrations.decode().split("\0")[:-1]) | set(conflicts)
     deleted = []
     if rules:
+        moves = git("diff", "-M", "--diff-filter=R", "--name-status", "-z", base, ours)
+        moved = set(moves.decode().split("\0")[1::3])
         for path, sides in conflicts.items():
-            if path.startswith(MIGRATIONS) or any(mode != "100644" for mode, _ in sides.values()):
+            if path in moved or path.startswith(MIGRATIONS):
+                continue
+            if any(mode != "100644" for mode, _ in sides.values()):
                 continue
             if sides.keys() == {"1", "3"} and re.fullmatch(r"[\w./ -]+", path):
                 git("update-index", "--force-remove", "--", path)
@@ -159,7 +163,10 @@ def combine(ours, base, tip, skip, rules, folder):
                     pending.remove(path)
         if (pending == {"deno.lock"} and len(conflicts["deno.lock"]) == 3 and
                 all(mode == "100644" for mode, _ in conflicts["deno.lock"].values())):
-            content = lockfile(ours, folder)
+            try:
+                content = lockfile(ours, folder)
+            except subprocess.TimeoutExpired:
+                content = None
             if content is not None:
                 stage("deno.lock", content)
                 pending.clear()
@@ -254,23 +261,45 @@ def publish(api, repo, actor, ours, tree, tip):
     return pr["number"], head
 
 
-def merge(api, repo, number, head, wait):
-    """Wait for the aggregate GitHub job and branch requirements. Pin the reviewed combination."""
+def checks_pass(api, repo, head, browser):
+    """Require the product's aggregate workflow or both jobs from one Woodpecker pipeline."""
+    if browser:
+        checks = api(f"repos/{repo}/actions/workflows/browser.yml/runs"
+                     f"?event=pull_request&head_sha={head}&per_page=1")
+        run = next((r for r in checks["workflow_runs"] if r["head_sha"] == head), None)
+        if run and run["conclusion"] not in (None, "success"):
+            return False
+        return True if run and run["conclusion"] == "success" else None
+    status = api(f"repos/{repo}/commits/{head}/status")
+    required = {"ci/woodpecker/pr/ci", "ci/woodpecker/pr/ci-browser"}
+    jobs = {s["context"]: s for s in status["statuses"] if s["context"] in required}
+    if status["sha"] != head or jobs.keys() != required:
+        return None
+    pipelines = {(s["target_url"] or "").rsplit("/", 1)[0] for s in jobs.values()}
+    if len(pipelines) != 1 or not re.search(r"/pipeline/\d+$", pipelines.pop()):
+        return None
+    states = {s["state"] for s in jobs.values()}
+    if states & {"error", "failure"}:
+        return False
+    return True if states == {"success"} else None
+
+
+def merge(api, repo, number, head, wait, browser):
+    """Pin the head that passed. The product's main may have moved since."""
     url = f"repos/{repo}/pulls/{number}"
     deadline = time.monotonic() + 45 * 60
     while True:
         pr = api(url)
-        if pr["state"] != "open" or pr["head"]["sha"] != head or pr["base"]["ref"] != "main":
+        if pr["state"] != "open" or pr["base"]["ref"] != "main":
             return
-        checks = api(f"repos/{repo}/actions/workflows/browser.yml/runs"
-                     f"?event=pull_request&head_sha={head}&per_page=1")
-        browser = next((r for r in checks["workflow_runs"] if r["head_sha"] == head), None)
-        if browser and browser["conclusion"] == "success" and pr["mergeable_state"] == "clean":
+        # Immediately after a push GitHub can still show the previous head.
+        passed = checks_pass(api, repo, head, browser) if pr["head"]["sha"] == head else None
+        if passed and pr["mergeable_state"] == "clean":
             api(url + "/merge", "PUT", sha=head, merge_method="squash")
             return
         if not wait:
             return
-        if (browser and browser["conclusion"] not in (None, "success")) or time.monotonic() >= deadline:
+        if passed is False or time.monotonic() >= deadline:
             raise SystemExit("Inspect the sync pull request. The required checks have not passed.")
         time.sleep(30)
 
@@ -303,7 +332,8 @@ def run(api, wait=True, preview=False):
     report(api, repo, actor, base, tip, paths)
     if tree and tip != base:
         number, head = publish(api, repo, actor, ours, tree, tip)
-        merge(api, repo, number, head, wait)
+        browser = git("ls-tree", ours, "--", ".github/workflows/browser.yml")
+        merge(api, repo, number, head, wait, browser)
 
 
 if __name__ == "__main__":
