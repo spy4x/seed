@@ -9,6 +9,8 @@ cat > "$scratch/deno" <<'FAKE'
 for action do :; done
 echo "$action" >> "$log"
 attempt=$(grep -cx "$action" "$log")
+[ "$attempt" != "${invalid:-}" ] || exit 65
+[ -z "${timed_out:-}" ] || exit 124
 [ "$attempt" = "$succeed" ] || exit "$((40 + attempt))"
 FAKE
 cat > "$scratch/sleep" <<'FAKE'
@@ -40,8 +42,13 @@ for action in fetch install; do
   check 0 43 "$attempts" sh infra/scripts/linked.sh "$action"
   check 2 0 "$action,10,$action" sh infra/scripts/linked.sh "$action"
   check 1 0 "$action" sh infra/scripts/linked.sh "$action"
+  timed_out=1 check 0 124 "$attempts" sh infra/scripts/linked.sh "$action"
+  invalid=1 check 0 65 "$action" sh infra/scripts/linked.sh "$action"
+  invalid=2 check 0 65 "$action,10,$action" sh infra/scripts/linked.sh "$action"
 done
-check 0 41 gate sh infra/scripts/linked.sh gate
+for action in gate link unlink; do
+  check 0 41 "$action" sh infra/scripts/linked.sh "$action"
+done
 
 # The runtime job copies the checkout and must not retry the three attempts again.
 mkdir -p "$scratch/repo/infra/scripts"
