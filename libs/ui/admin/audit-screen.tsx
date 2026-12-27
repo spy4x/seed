@@ -1,9 +1,11 @@
-import type { ComponentChildren, JSX } from "preact"
+import type { ComponentChildren, JSX, Ref } from "preact"
+import { useRef } from "preact/hooks"
 import { IconDownload } from "@spy4x/preact-icons"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { DataTable, type DataTableColumn } from "@spy4x/preact-ui/data-table"
+import { presetForRange } from "@spy4x/preact-ui/date-range"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { FilterBar, type FilterBarOption } from "@spy4x/preact-ui/filter-bar"
@@ -273,6 +275,7 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
   const filtered = isAdminAuditFiltered(filter)
   const t = useAdminText()
   const ip = useIpFilter(filter, props.onFilter)
+  const filters = useRef<HTMLDivElement>(null)
   // The bar's Clear and the empty state's: everything goes but the person's search.
   const clear = () => {
     ip.reset()
@@ -296,6 +299,7 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
         }
       />
       <AuditFilters
+        filtersRef={filters}
         filter={filter}
         operators={props.operators}
         notes={props.notes !== false}
@@ -341,7 +345,16 @@ export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
                       filtered ? `AdminAudit.nothingMatchesHint` : `AdminAudit.nothingYetHint`,
                     )}
                     action={clearable && (
-                      <Button variant="ghost" data-e2e="admin-audit-clear" onClick={clear}>
+                      <Button
+                        variant="ghost"
+                        data-e2e="admin-audit-clear"
+                        onClick={() => {
+                          filters.current?.querySelector<HTMLInputElement>(
+                            `[role=search] input[type=search]`,
+                          )?.focus()
+                          clear()
+                        }}
+                      >
                         {t.t(`AdminAudit.clear`)}
                       </Button>
                     )}
@@ -386,7 +399,8 @@ function withChosen(
 
 /** The filter bar, and under it the IP address field. Every choice applies as it is made. */
 function AuditFilters(
-  { filter, operators, notes, ip, onFilter, onClear }: {
+  { filtersRef, filter, operators, notes, ip, onFilter, onClear }: {
+    filtersRef: Ref<HTMLDivElement>
     filter: AdminAuditFilter
     operators: readonly AdminAuditOperator[]
     notes: boolean
@@ -397,11 +411,14 @@ function AuditFilters(
 ): JSX.Element {
   const t = useAdminText()
   const appText = useAppText()
-  const dated = filter.from !== null || filter.to !== null
+  // An address may name one end only. The picker leaves the missing field empty.
+  const range = filter.from !== null || filter.to !== null
+    ? { from: filter.from ?? `…`, to: filter.to ?? `…` }
+    : null
   const operator = filter.operator === null ? null : String(filter.operator)
   const operatorOptions = operators.map((operator) => ({
     value: String(operator.id),
-    label: operator.email
+    label: operator.email && operator.email !== operator.name
       ? t.t(`AdminAudit.operatorOption`, {
         name: isolate(operator.name),
         email: isolate(operator.email),
@@ -409,7 +426,7 @@ function AuditFilters(
       : operator.name,
   }))
   return (
-    <div class="flex flex-col gap-3" data-e2e="admin-audit-filters">
+    <div ref={filtersRef} class="flex flex-col gap-3" data-e2e="admin-audit-filters">
       <FilterBar
         search={{
           value: filter.person,
@@ -448,10 +465,14 @@ function AuditFilters(
         dateRange={{
           id: `dates`,
           timeZone: `UTC`,
-          // An address may name one end only. The other is "…", which the chip and the trigger print
-          // and the picker's date field shows as empty.
-          range: dated ? { from: filter.from ?? `…`, to: filter.to ?? `…` } : null,
-          selectedPreset: dated ? `custom` : undefined,
+          range,
+          selectedPreset: range
+            ? presetForRange(range, {
+              now: new Date(),
+              timeZone: `UTC`,
+              presets: DATE_PRESETS.map(({ preset }) => preset),
+            }) ?? `custom`
+            : undefined,
           presets: DATE_PRESETS.map(({ preset, key }) => ({ preset, label: appText.t(key) })),
           labels: { from: t.t(`AdminAudit.from`), to: t.t(`AdminAudit.to`) },
           onChange: ({ from, to }) => onFilter({ ...filter, from, to }),

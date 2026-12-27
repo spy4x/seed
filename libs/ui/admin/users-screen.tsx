@@ -136,6 +136,7 @@ export function AdminUsersScreen(
     AdminUsersScreenProps,
 ): JSX.Element {
   const heading = useRef<HTMLDivElement>(null)
+  const filters = useRef<HTMLDivElement>(null)
   const t = useAdminText()
 
   // When the person turns the page, the reader starts again at the list once that page
@@ -185,7 +186,7 @@ export function AdminUsersScreen(
           </Button>
         )}
       />
-      <div data-e2e="admin-users-filters">
+      <div ref={filters} data-e2e="admin-users-filters">
         <FilterBar
           search={{
             value: filter.query,
@@ -291,7 +292,16 @@ export function AdminUsersScreen(
                   title={t.t(`AdminUsers.noMatch`)}
                   description={t.t(`AdminUsers.noMatchHint`)}
                   action={filtered && (
-                    <Button variant="ghost" data-e2e="admin-users-clear" onClick={clear}>
+                    <Button
+                      variant="ghost"
+                      data-e2e="admin-users-clear"
+                      onClick={() => {
+                        filters.current?.querySelector<HTMLInputElement>(
+                          `[role=search] input[type=search]`,
+                        )?.focus()
+                        clear()
+                      }}
+                    >
                       {t.t(`AdminUsers.clear`)}
                     </Button>
                   )}
