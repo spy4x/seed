@@ -480,6 +480,8 @@ function Figures(
       </div>
     )
   }
+  const revenue = revenueText(figures.monthlyRevenue, plans)
+  const longAmount = /[^\n]{16}/.test(revenue)
   return (
     <section
       aria-label={t.t(`AdminBilling.keyNumbers`)}
@@ -488,9 +490,11 @@ function Figures(
     >
       <KpiGrid minWidth="9rem">
         <Kpi
-          class="col-span-full overflow-x-auto whitespace-pre-line xl:col-span-2"
+          class={`col-span-full whitespace-pre-line xl:col-span-2 ${
+            longAmount ? `@container [&_.tabular-nums]:text-[length:min(1.5rem,6cqi)]` : ``
+          }`}
           label={t.t(`AdminBilling.mrr`)}
-          value={revenueText(figures.monthlyRevenue, plans)}
+          value={revenue}
           sub={t.t(`AdminBilling.mrrHint`)}
           tone="neutral"
         />
