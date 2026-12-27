@@ -45,7 +45,7 @@ export function PlanConfirming(): JSX.Element {
         ref={line}
         role="status"
         tabIndex={-1}
-        class="px-4 py-4 text-sm sm:px-6"
+        class="rounded-xl px-4 py-4 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus sm:px-6"
         data-e2e="billing-purchase-confirming"
       >
         {t.t(`PlanOffer.confirming`)}

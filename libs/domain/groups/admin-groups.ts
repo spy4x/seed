@@ -48,7 +48,10 @@ export interface AdminGroupRow {
   memberCount: number
   /** Notes that are not deleted. A count, never their text. */
   noteCount: number
-  /** The plan the subscription names while it is trialing, active or past due; else `free`. */
+  /**
+   * The plan in force: the highest of a bought plan and what a gift or the subscription gives;
+   * without a bought plan, the gift, then the subscription; else `free`.
+   */
   planId: string
   /**
    * The group bought a plan with one payment. {@link planId} is that plan, or a higher one a gift
