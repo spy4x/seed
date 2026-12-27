@@ -150,13 +150,25 @@ export function GroupBillingView(
   const query = new URLSearchParams(search)
   const purchaseReturn = query.get("purchase") === "done" && billing?.canManage === true
   const newerPurchase = purchaseReturn && purchaseLanded(billing.purchases, query.get("after"))
+  const planPurchase = query.get("for") === "plan"
   useEffect(() => {
     if (!newerPurchase) return
-    toasts.info({
-      title: t.t(`GroupPurchases.history`),
-      body: t.t(`GroupPurchases.checkHistory`, { group: isolate(groupName) }),
-      dataE2E: "purchase-confirmed",
-    })
+    if (planPurchase && billing.planId !== FREE_PLAN_ID) {
+      toasts.success({
+        title: t.t(`PlanOffer.done`),
+        body: t.t(`PlanOffer.doneText`, {
+          group: isolate(groupName),
+          plan: planName(t, billing.planId),
+        }),
+        dataE2E: "purchase-confirmed",
+      })
+    } else {
+      toasts.info({
+        title: t.t(`GroupPurchases.history`),
+        body: t.t(`GroupPurchases.checkHistory`, { group: isolate(groupName) }),
+        dataE2E: "purchase-confirmed",
+      })
+    }
     navigate(billingAddress(groupId, period), { replace: true })
   }, [newerPurchase])
   const landed = checkoutLanded(billing)
@@ -187,12 +199,16 @@ export function GroupBillingView(
         onPeriod={choose}
         onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
         onPortal={() => void billingStore.portal(groupId)}
+        buying={buying}
+        onBuy={(productId) => void billingStore.purchase(groupId, productId)}
+        purchaseConfirming={purchaseReturn && !newerPurchase}
+        planConfirming={purchaseReturn && !newerPurchase && planPurchase}
       />
       {billing && (
         <GroupPurchases
           billing={billing}
           groupName={groupName}
-          confirming={purchaseReturn && !newerPurchase}
+          confirming={purchaseReturn && !newerPurchase && !planPurchase}
           buying={buying}
           onBuy={(productId) => void billingStore.purchase(groupId, productId)}
         />

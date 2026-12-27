@@ -416,10 +416,10 @@ export default {
   "AdminBillingCustomer.group": "المجموعة",
   "AdminPurchases.title": "مشتريات لمرة واحدة",
   "AdminPurchases.empty": "لا توجد مشتريات بعد.",
-  "AdminPurchases.refund":
-    "استرداد قيمة المشتريات يتم في Stripe، ولا يظهر هنا أي استرداد تجريه هناك.",
+  "AdminPurchases.refund": "استرد قيمة المشتريات في Stripe. يظهر الاسترداد الكامل هنا.",
   "PurchaseList.credits": "حزمة أرصدة",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "استُرد المبلغ في {date}",
   "PurchaseList.quantity": "الكمية: {count}",
   "PurchaseList.limit": {
     "zero": "لا تظهر أي عمليات شراء. أي عمليات أقدم تجدها في Stripe.",
@@ -2134,6 +2134,7 @@ export default {
   "AdminGroup.inTrash": "في سلة المهملات",
   "AdminGroup.active": "نشطة",
   "AdminGroup.planBadge": "خطة {plan}",
+  "AdminGroup.owned": "اشتُريت بدفعة واحدة",
   "AdminGroup.subscription": "الاشتراك: {status}",
   "AdminGroup.statusTrialing": "فترة تجريبية",
   "AdminGroup.statusActive": "نشط",
@@ -2155,6 +2156,7 @@ export default {
   "AdminGroup.none": "لا يوجد",
   "AdminGroup.renews": "يتجدد",
   "AdminGroup.ends": "ينتهي",
+  "AdminGroup.subscriptionEnds": "ينتهي الاشتراك",
   "AdminGroup.noSubscription": "لا اشتراك",
   "AdminGroup.billing": "الفوترة",
   "AdminGroup.openCustomer": "فتح صفحة العميل",

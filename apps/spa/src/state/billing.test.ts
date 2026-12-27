@@ -94,6 +94,7 @@ const billingJson = {
   cancelAtPeriodEnd: false,
   trialEnd: null,
   notice: null,
+  owned: false,
   canManage: true,
   subscribed: true,
   hasCustomer: true,

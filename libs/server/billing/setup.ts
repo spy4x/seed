@@ -15,6 +15,7 @@ import {
   SubscriptionStatus,
 } from "@spy4x/billing"
 import {
+  assertOneSalePerPlan,
   CREDITS_PRODUCT_ID,
   DEFAULT_GRACE_DAYS,
   findPlan,
@@ -144,6 +145,8 @@ export function readBillingSetup(
   appEnv: "dev" | "prod",
   options: BillingSetupOptions,
 ): BillingSetup {
+  // Two prices for one plan at one moment would leave the offer without a single answer.
+  assertOneSalePerPlan(PRODUCTS)
   const graceDays = readGraceDays(env.get("BILLING_GRACE_DAYS"))
   const trialRequiresCard = readTrialRequiresCard(env.get("BILLING_TRIAL_REQUIRES_CARD"))
   const promotionCodes = readOffByDefault(

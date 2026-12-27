@@ -158,6 +158,7 @@ const group: AdminGroupDetail = {
     memberCount: 1,
     noteCount: 0,
     planId: `free`,
+    planOwned: false,
     createdAt: CREATED,
     lastActivityAt: null,
     deletedAt: null,

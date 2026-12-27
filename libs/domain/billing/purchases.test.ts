@@ -4,13 +4,13 @@ import { GroupRole } from "@domain/groups"
 import {
   type GroupBilling,
   type GroupPurchase,
-  type Product,
+  type ProductOffer,
   purchaseLanded,
   readGroupBilling,
   toGroupBilling,
 } from "./+lib.ts"
 
-const PRODUCT: Product = { id: "credits", amount: 500, currency: "EUR" }
+const PRODUCT: ProductOffer = { id: "credits", amount: 500, currency: "EUR" }
 const OLDER = "0199c3a0-0000-7000-8000-000000000001"
 const NEWER = "0199c3a1-0000-7000-8000-000000000001"
 
@@ -22,6 +22,7 @@ function purchase(over: Partial<GroupPurchase> = {}): GroupPurchase {
     amount: 1500,
     currency: "eur",
     purchasedAt: "2026-12-24T10:00:00.000Z",
+    refundedAt: null,
     ...over,
   }
 }
@@ -93,5 +94,26 @@ describe("purchaseLanded", () => {
   it("only compares a forged id as text", () => {
     expect(purchaseLanded([purchase()], "zzz")).toBe(false)
     expect(purchaseLanded([purchase()], "")).toBe(true)
+  })
+})
+
+describe("a plan's offer in a group's billing", () => {
+  const offer: ProductOffer = {
+    id: "plan_launch",
+    amount: 9900,
+    currency: "EUR",
+    grantsPlan: "pro",
+    availableUntil: "2027-01-11T00:00:00.000Z",
+    then: { amount: 14900, currency: "EUR" },
+  }
+
+  it("reads an offer's end, its next price and a refunded purchase back from the API's JSON", () => {
+    const sent = billing({
+      owned: true,
+      products: [offer],
+      purchases: [purchase({ refundedAt: "2026-12-25T09:00:00.000Z" })],
+    })
+
+    expect(read(sent)).toEqual(sent)
   })
 })

@@ -97,6 +97,12 @@ export function createBillingWebhookRoute(
           checkoutId: event.purchase.checkoutId,
         })
       }
+      if (outcome === "bought_twice" && "purchase" in event) {
+        dependencies.log("error: billing plan was bought twice; refund this payment in Stripe", {
+          eventId: event.id,
+          checkoutId: event.purchase.checkoutId,
+        })
+      }
       if (outcome === "unknown_price" && "subscription" in event) {
         dependencies.log("warn: billing event bills a price no plan maps to", {
           eventId: event.id,
