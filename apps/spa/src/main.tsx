@@ -15,6 +15,7 @@ import { themeStore } from "./state/theme.ts"
 import { startBotCheck } from "./state/bot-check.ts"
 import {
   demoMode,
+  demoSignUpUrl,
   devBuild,
   guestMode,
   guestsOffered,
@@ -40,6 +41,7 @@ const config = await loadRuntimeConfig()
 // Which optional modules run: the socket and the device copy, both on unless the file says no.
 configureModules(config)
 demoMode.value = config.demo === true
+demoSignUpUrl.value = config.demoSignUpUrl ?? null
 devBuild.value = import.meta.env.DEV === true
 signUpMode.value = config.signUp ?? `open`
 guestMode.value = guestsOffered(config)
