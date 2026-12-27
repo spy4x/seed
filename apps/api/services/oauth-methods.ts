@@ -158,6 +158,8 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
     keyId: number,
   ): Promise<UnlinkOutcome> {
     const outcome = await db.begin(async (tx) => {
+      // A reset may claim the address this method releases. Queue before either lock.
+      await tx.lockAuthUser(user.id)
       // Two unlinks at once each see the other's method as the one that remains; the lock makes
       // the second read after the first has finished.
       await tx.lockUser(user.id)
