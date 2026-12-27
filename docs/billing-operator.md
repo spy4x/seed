@@ -8,8 +8,11 @@ panel.
 
 ## The admin panel's Billing pages
 
-**Billing** in the admin panel lists every group with a subscription. With billing off, it says so
-and links to the setup guide. The list shows:
+**Billing** in the admin panel lists every group with a subscription. With billing off, it shows
+the guide's path in the product repository, `docs/billing.md`. To link to a hosted guide, set
+`ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` to its trusted HTTPS URL.
+
+The list shows:
 
 - Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
   ending within 7 days, and subscriptions set to end.

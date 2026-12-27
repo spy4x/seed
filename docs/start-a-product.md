@@ -259,7 +259,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | A website with no customers              | `SPA=false` ([Without the SPA](apps.md#without-the-spa)) |
 | Set    | A product without the notes example      | `NOTES=false` and `SPA_NOTES=false` (below)             |
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
-| Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin/billing-list.tsx` |
+| Set    | The optional billing guide link          | `ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` |
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
 | Set    | The app events guide link                | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx` |
 

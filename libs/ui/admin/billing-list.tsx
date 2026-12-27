@@ -54,9 +54,7 @@ export const ADMIN_BILLING_PATHS = {
   customer: (groupId: string) => `/billing/${encodeURIComponent(groupId)}`,
 } as const
 
-// Seed's own site: see docs/start-a-product.md
-/** Where the billing setup is described, for the action of the "Billing is off" state. */
-export const ADMIN_BILLING_SETUP_URL = `https://github.com/spy4x/seed/blob/main/docs/billing.md`
+const SETUP_PATH = `docs/billing.md`
 
 /**
  * What each billing action is called in the audit log and on the person page, as a catalog key per
@@ -203,16 +201,18 @@ export function perMonth(
 }
 
 /**
- * Monthly recurring revenue per currency, never added across currencies: `€54.00 · $12.00`. With
+ * Monthly recurring revenue, one whole amount per line and never added across currencies. With
  * no revenue, a zero in the currency the catalog sells in: its first paid plan's.
  */
 function revenueText(revenue: readonly Money[], plans: readonly Plan[] = PLANS): string {
-  if (revenue.length > 0) return revenue.map(money).join(` · `)
+  if (revenue.length > 0) return revenue.map(money).join(`\n`).replaceAll(` `, `\u00a0`)
   const currency = (plans.find((plan) => plan.amount > 0) ?? plans[0]).currency
   return money({ amount: 0, currency })
 }
 
 export interface AdminBillingListScreenProps {
+  /** Trusted product guide. Without one, name the guide in the repository. */
+  setupUrl?: string
   /** What the address asked for; the filter bar starts from it. */
   filter: AdminBillingFilter
   /** The four figures, or `null` while they load or when they failed. */
@@ -293,11 +293,18 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
             // What the module says while billing is off.
             title={t.t(`AdminBilling.off`)}
             description={t.t(`AdminBilling.offText`)}
-            action={
-              <ExternalButton href={ADMIN_BILLING_SETUP_URL} data-e2e="admin-billing-setup">
-                {t.t(`AdminBilling.readSetup`)}
-              </ExternalButton>
-            }
+            action={props.setupUrl
+              ? (
+                <ExternalButton href={props.setupUrl} data-e2e="admin-billing-setup">
+                  {t.t(`AdminBilling.readSetup`)}
+                </ExternalButton>
+              )
+              : (
+                <div data-e2e="admin-billing-setup">
+                  {t.t(`AdminBilling.readSetup`)}
+                  <code class="block select-all" dir="ltr">{SETUP_PATH}</code>
+                </div>
+              )}
           />
         </Card>
       </Stack>
@@ -479,10 +486,9 @@ function Figures(
       class="flex flex-col gap-2"
       data-e2e="admin-billing-figures"
     >
-      {/* Two columns fit a 390px phone; a revenue in several currencies wraps inside its card. */}
       <KpiGrid minWidth="9rem">
         <Kpi
-          class="min-w-0 wrap-anywhere"
+          class="col-span-full overflow-x-auto whitespace-pre-line xl:col-span-2"
           label={t.t(`AdminBilling.mrr`)}
           value={revenueText(figures.monthlyRevenue, plans)}
           sub={t.t(`AdminBilling.mrrHint`)}
