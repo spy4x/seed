@@ -693,7 +693,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "このプランの料金をStripeが請求するカードです。",
   "GroupBillingPanel.changeCard": "カードを変更",
   "GroupBillingPanel.invoices": "請求書",
-  "GroupBillingPanel.invoicesText": "すべての請求書と領収書を閲覧・ダウンロードできます。",
+  "GroupBillingPanel.invoicesText": "プランの請求書と領収書を閲覧・ダウンロードできます。",
   "GroupBillingPanel.viewInvoices": "請求書を見る",
   "GroupBillingPanel.cancelTitle": "{plan}を解約",
   "GroupBillingPanel.cancelFree": "{date}より前に解約すれば、料金はかかりません。",
@@ -756,6 +756,25 @@ export default {
   "ReferralLink.label": "あなたの紹介リンク",
   "ReferralLink.copy": "リンクをコピー",
   "ReferralLink.copied": "リンクをコピーしました",
+  "GroupPurchases.title": "買い切りの商品",
+  "GroupPurchases.description":
+    "お支払いは1回限りです。自動で更新されることも、プランが変わることもありません。",
+  "GroupPurchases.bought": "<group>{group}</group>が購入した商品です。",
+  "GroupPurchases.boughtMember":
+    "<group>{group}</group>が購入した商品です。購入できるのは、グループのオーナーだけです。",
+  "GroupPurchases.buy": "購入",
+  "GroupPurchases.buyLabel": "{product}を購入（Stripeが開きます）",
+  "GroupPurchases.total": "お支払いの前に、Stripeで合計金額を確認できます。",
+  "GroupPurchases.history": "購入履歴",
+  "GroupPurchases.confirming":
+    "お支払い済みの場合、Stripe が支払いを確認すると、購入内容がここに表示されます。確認には数日かかることがあります。再度支払う前に購入履歴をご確認ください。",
+  "GroupPurchases.checkHistory": "「{group}」の最近の購入内容をご確認ください。",
+  "PurchaseList.credits": "クレジットパック",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "数量：{count}",
+  "PurchaseList.limit": {
+    "other": "最新の{count}件の購入を表示しています。",
+  },
   "HomeView.opening": "アプリを開いています…",
   "GroupBillingView.trialStarted": {
     "other": "{plan}の{count}日間トライアルが始まりました",
@@ -950,9 +969,9 @@ export default {
   "GuestProfile.uploadTitle": "インポートするにはログイン方法が必要です",
   "GuestProfile.uploadText":
     "先にアカウントにログイン方法を追加してから、ファイルをインポートしてください。",
-  "GuestProfile.billingTitle": "有料プランにはログイン方法が必要です",
+  "GuestProfile.billingTitle": "お支払いにはログイン方法が必要です",
   "GuestProfile.billingText":
-    "プランは、いつでもログインし直せるアカウントに請求されます。先にログイン方法を追加してください。",
+    "お支払いは、いつでもログインし直せるアカウントに紐づきます。先にログイン方法を追加してください。",
   "GuestProfile.telegramTitle": "Telegramにはログイン方法が必要です",
   "GuestProfile.telegramText":
     "連携したチャットは、ブラウザの外から本人として操作します。先にログイン方法を追加してください。",
@@ -1194,6 +1213,10 @@ export default {
   "NoteEditorView.duplicateFailed": "メモを複製できませんでした",
   "NoteEditorView.savedTitle": "メモを保存しました",
   "NoteEditorView.saved": "「{title}」を保存しました。",
+  "NoteEditor.lostAccess":
+    "このグループにはアクセスできなくなりました。ページを離れる前に下書きをコピーしてください。",
+  "NoteEditorView.groupChanged":
+    "別の場所でグループが変更されました。切り替えるには、この下書きを保存するか破棄してください。",
   "NoteEditorView.unsaved": "保存していない変更があります。今移動すると、変更は失われます。",
   "NoteMessages.titleRequired": "タイトルを入力してください。",
   "NoteMessages.conflict": "このメモは、開いた後に他の人によって変更されました。",

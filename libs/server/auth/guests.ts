@@ -28,6 +28,9 @@ import {
   type GuestStats,
 } from "@domain/identity"
 import { NotificationKind } from "@domain/notifications"
+import type { AttachmentKind } from "../attachments/kind.ts"
+import { attachmentKinds } from "../attachments/registry.ts"
+import { NOTES_ON } from "../notes/setup.ts"
 import { createNotification } from "../notifications/create-notification.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
@@ -290,6 +293,7 @@ export async function moveGuestGroups(
   tx: postgres.TransactionSql,
   guestId: number,
   targetId: number,
+  kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ): Promise<number | null> {
   const groups = await tx<{ id: string }[]>`
     SELECT id FROM groups
@@ -348,6 +352,19 @@ export async function moveGuestGroups(
       UPDATE tags SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
       WHERE group_id = ${id}
         AND updated_by_user_id = ${guestId}
+    `
+    // Keep authors even for kinds currently switched off, before guest deletion clears them.
+    for (const { table, records } of kinds) {
+      await tx`
+        UPDATE ${tx(table)} a SET created_by_user_id = ${targetId}
+        FROM ${tx(records.table)} r
+        WHERE r.id = a.${tx(records.key)} AND r.group_id = ${id}
+          AND a.created_by_user_id = ${guestId}
+      `
+    }
+    await tx`
+      UPDATE audit_events SET actor_user_id = ${targetId}
+      WHERE group_id = ${id} AND actor_user_id = ${guestId}
     `
   }
   // The group change rows the guest's work wrote name them as actor, and that foreign key does not

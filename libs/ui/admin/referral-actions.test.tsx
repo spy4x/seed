@@ -164,6 +164,7 @@ const group: AdminGroupDetail = {
   },
   counts: { notes: 0, deletedNotes: 0, tags: 0, pendingInvitations: 0, files: 0, fileBytes: 0 },
   billing: null,
+  purchases: [],
   referrals: pending,
   members: [owner],
   invitations: [],
@@ -198,6 +199,7 @@ const customer: AdminBillingDetail = {
   operatorIsMember: false,
   graceDays: 7,
   gift: null,
+  purchases: [],
   referrals: pending,
 }
 

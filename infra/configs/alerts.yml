@@ -9,12 +9,23 @@ groups:
     rules:
       # api_requests_total is counted by Vector from the API's request log (infra/configs/vector.yml).
       - alert: ApiErrors
-        expr: sum by (project) (increase(api_requests_total{status="5xx"}[5m])) >= 5
+        expr: sum by (project) (increase(api_requests_total{project!="",status=~"5xx|socket_error"}[5m])) >= 5
         labels:
           severity: critical
         annotations:
-          summary: '{{ $labels.project }}: the API answered {{ $value | printf "%.0f" }} requests with a 5xx error in 5 minutes'
+          summary: '{{ $labels.project }}: {{ $value | printf "%.0f" }} API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
           description: 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
+
+      # Vector first exposes a series on failure. Count that first sample from zero.
+      - alert: BillingWebhookFailures
+        expr: |
+          sum by (project, status) (increase_pure(billing_webhook_failures_total{project!="",status="500"}[5m])) >= 1
+          or sum by (project, status) (increase_pure(billing_webhook_failures_total{project!="",status="400"}[5m])) >= 2
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: billing webhook returned HTTP {{ $labels.status }}'
+          description: 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
 
   - name: disk
     rules:

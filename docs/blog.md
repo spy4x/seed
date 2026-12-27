@@ -642,8 +642,9 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The long video's transcript,** under its player: kept sentences with their time in the cut,
   which move the player there, and removed passages struck through with the time in the cut where
   they were taken out, the editor's reason and, on a line of its own, the note. The list is one Tab
-  stop: the arrow keys, Home and End move between the rows, Enter or Space moves the player. A cut
-  without review material says so, and so does a recording with no speech.
+  stop: the arrow keys, Home and End move between kept sentences, and between all rows where the
+  cut can be changed (below). Enter or Space moves the player. A cut without review material says
+  so, and so does a recording with no speech.
 - **Changing a draft's cut,** on that transcript: the footer removes a kept sentence, restores a
   removed passage, or starts or ends the Short at the chosen row (keys R, S and E). A silence
   cannot be restored. The footer counts the changes and shows the Short's new length; Request

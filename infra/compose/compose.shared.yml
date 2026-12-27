@@ -820,14 +820,14 @@ services:
         bind:
           create_host_path: false
           selinux: z
-      # The bundled file store's blocks and metadata snapshots (docs/backups.md), read only. Empty
-      # without the `files` profile, and then nothing of it is saved.
+      # Save this mount only with the files profile, even if an old store remains on disk.
       - ../../.volumes/garage:/run/files:ro,z
     environment:
       # The host of every snapshot this project saves (infra/backup/backup.sh).
       - PROJECT=${PROJECT}
       - VAPID_FILE=/run/vapid.json
       - FILES_DIR=/run/files
+      - COMPOSE_PROFILES=${COMPOSE_PROFILES:-}
       # The image's home belongs to its postgres user, not to the user above.
       - RESTIC_CACHE_DIR=/tmp/restic-cache
       - PGHOST=db
@@ -1163,6 +1163,7 @@ services:
   # with the API's (docs/stack.md, "Database connections").
   worker:
     container_name: ${PROJECT}-worker
+    stop_grace_period: 60s
     restart: unless-stopped
     build:
       context: ../..

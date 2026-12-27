@@ -153,6 +153,8 @@ updates the demo in the same PR:
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
   authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
   none: a secret is shown once, so seeded ones could connect nothing.
+- **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
+  The seed gives nobody a previous subscription.
 - **Personal plans** (`user_subscriptions`, `user_billing_customers`) are wiped like the rest, and
   the seed writes none, because Seed ships no plan a person pays for.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
@@ -265,6 +267,10 @@ updates the demo in the same PR:
   group a link and a referral in every status (`apps/worker/demo/referrals.ts`): a rewarded one, a
   revoked one with a failed credit, one the worker refused and two pending ones. The admin app's
   billing page lists them.
+- **One-time purchases** ([billing.md](billing.md#one-time-purchases)) are demo data: the wipe
+  empties `billing_purchases`, and the seed gives the first paying group three purchases and a
+  group without a subscription one (`apps/worker/demo/purchases.ts`), so the admin app's billing
+  page and the group's own page both have some to list.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from

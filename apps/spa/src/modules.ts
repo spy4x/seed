@@ -1,4 +1,5 @@
 import { effect, untracked } from "@preact/signals"
+import { isGuest } from "@domain/identity"
 import { ConnectionLostError, type GapReport } from "@spy4x/realtime"
 import { type CallPort, type RetryOptions, sendCommand, sendQuery } from "@spy4x/realtime/calls"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
@@ -32,11 +33,11 @@ import { conflictsToReview, OfflineStatus as OfflineStatusLine } from "./offline
 import { benchmarkLocalData as benchmarkOverLayer } from "./offline/benchmark.ts"
 import { type QueueDatabases, refusedMessage, sendQueueOnce } from "./offline/send-once.ts"
 import type { UnsentView, UnsentWait } from "./offline/unsent.ts"
-import { watchUnsentSession } from "./offline/watch-unsent.ts"
+import { checkGuestWrites, watchUnsentSession } from "./offline/watch-unsent.ts"
 import { clearBrowserStorage } from "./browser-storage.ts"
 import type { RuntimeConfig } from "./runtime-config.ts"
 import { canCallAs, createAppCallPort } from "./state/realtime-call.ts"
-import type { SessionState, SessionUser } from "./state/session.ts"
+import { type SessionState, sessionState, type SessionUser } from "./state/session.ts"
 import type { NoteItem } from "./state/notes.ts"
 import type { TagItem } from "./state/tags.ts"
 import { toasts } from "./state/toasts.ts"
@@ -459,7 +460,7 @@ export function currentLayer(): OfflineLayer | null {
 /** Brings the device copy of a group up to date; does nothing when no layer runs. */
 export async function pullCopy(groupId: string): Promise<void> {
   const layer = offlineLayer()
-  if (layer) await pullOrKeep(layer, groupId)
+  if (layer) await pullOrKeep(layer, groupId, false)
 }
 
 /**
@@ -498,6 +499,28 @@ export function watchUnsentChanges(): Promise<UnsentWait | null> {
     isCurrent: () => session === opened && !deviceMemory.discarding(opened.userId),
     forgetting: deviceMemory.whenForgettingSettled(),
   })
+}
+
+/**
+ * Only `empty` permits moving a guest's groups. Inspecting starts no send and holds no
+ * subscription, so cancelling needs no cleanup. Pass the original guest id again on confirmation.
+ */
+export async function checkGuestQueue(guestId: number, action: `inspect` | `send`) {
+  const opened = session
+  if (opened?.userId !== guestId) return `blocked` as const
+  const { storage, databases, queueReadDeadlineMs } = opened.options
+  return await checkGuestWrites({
+    userId: guestId,
+    storage,
+    databases,
+    deadlineMs: queueReadDeadlineMs ?? QUEUE_READ_DEADLINE_MS,
+    forgetting: deviceMemory.whenForgettingSettled(),
+    online: network.online,
+    canSend: () => canCallAs(guestId),
+    isCurrent: () =>
+      session === opened && sessionState.value.user?.id === guestId &&
+      isGuest(sessionState.value.user) && !sessionState.value.isMfaRequired,
+  }, action)
 }
 
 /**

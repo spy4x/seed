@@ -51,6 +51,8 @@ const PRO: GroupBilling = {
   period: null,
   gift: null,
   referralCode: null,
+  products: [],
+  purchases: [],
   notesUsed: null,
 }
 const FREE: GroupBilling = { ...PRO, planId: FREE_PLAN_ID, status: null, subscribed: false }

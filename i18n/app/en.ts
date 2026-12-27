@@ -732,7 +732,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "The card Stripe charges for this plan.",
   "GroupBillingPanel.changeCard": "Change card",
   "GroupBillingPanel.invoices": "Invoices",
-  "GroupBillingPanel.invoicesText": "Every invoice and receipt, to read or download.",
+  "GroupBillingPanel.invoicesText": "Invoices and receipts for the plan, to read or download.",
   "GroupBillingPanel.viewInvoices": "View invoices",
   "GroupBillingPanel.cancelTitle": "Cancel {plan}",
   "GroupBillingPanel.cancelFree": "You won't be charged if you cancel before {date}.",
@@ -798,6 +798,25 @@ export default {
   "ReferralLink.label": "Your referral link",
   "ReferralLink.copy": "Copy link",
   "ReferralLink.copied": "Link copied",
+  "GroupPurchases.title": "One-time purchases",
+  "GroupPurchases.description": "Each is a single payment. It doesn't renew or change the plan.",
+  "GroupPurchases.bought": "What <group>{group}</group> has bought.",
+  "GroupPurchases.boughtMember":
+    "What <group>{group}</group> has bought. Only the group's owner can buy.",
+  "GroupPurchases.buy": "Buy",
+  "GroupPurchases.buyLabel": "Buy {product} (opens Stripe)",
+  "GroupPurchases.total": "Stripe shows the total before you pay.",
+  "GroupPurchases.history": "Purchase history",
+  "GroupPurchases.confirming":
+    "If you paid, your purchase will appear here once Stripe confirms it. This can take a few days. Check your purchase history before paying again.",
+  "GroupPurchases.checkHistory": "Check the latest purchases for “{group}”.",
+  "PurchaseList.credits": "Credit pack",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Quantity: {count}",
+  "PurchaseList.limit": {
+    "one": "The newest {count} purchase is shown.",
+    "other": "The newest {count} purchases are shown.",
+  },
   "HomeView.opening": "Opening the app…",
   "GroupBillingView.trialStarted": {
     "one": "Your {count}-day {plan} trial has started",
@@ -998,9 +1017,9 @@ export default {
     "A token opens this account from outside the browser. Add a sign-in method first.",
   "GuestProfile.uploadTitle": "Importing needs a sign-in method",
   "GuestProfile.uploadText": "Add one to your account first, then import the file.",
-  "GuestProfile.billingTitle": "Paid plans need a sign-in method",
+  "GuestProfile.billingTitle": "Paying needs a sign-in method",
   "GuestProfile.billingText":
-    "Plans are billed to an account you can always sign back in to. Add a sign-in method first.",
+    "Payments belong to an account you can always sign back in to. Add a sign-in method first.",
   "GuestProfile.telegramTitle": "Telegram needs a sign-in method",
   "GuestProfile.telegramText":
     "A linked chat acts as you from outside the browser. Add a sign-in method first.",
@@ -1244,6 +1263,10 @@ export default {
   "NoteEditorView.duplicateFailed": "Could not duplicate the note",
   "NoteEditorView.savedTitle": "Note saved",
   "NoteEditorView.saved": '"{title}" was saved.',
+  "NoteEditor.lostAccess":
+    "You no longer have access to this group. Copy your draft before leaving.",
+  "NoteEditorView.groupChanged":
+    "Your group changed elsewhere. Save or discard this draft to switch.",
   "NoteEditorView.unsaved": "You have unsaved changes. If you leave now, you'll lose them.",
   "NoteMessages.titleRequired": "Enter a title.",
   "NoteMessages.conflict": "Someone changed this note since you opened it.",

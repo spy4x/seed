@@ -490,7 +490,7 @@ export class AppDbBase extends DbServiceBase {
    * Profile pictures (`@server/auth/profile-pictures.ts`) and their signed uploads in the
    * ledger every feature shares (`@server/files/upload-ledger.ts`). Built per access, like `group`,
    * so inside `begin()` every write joins the transaction. A change of picture also drops the
-   * cached `users` row, which the session and the profile show.
+   * cached `users` row.
    */
   get pictures() {
     return picturesAccess(this.sql, this.userCache)

@@ -15,6 +15,10 @@ import {
 } from "./modules.ts"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import { userChangeGroupId } from "@domain/identity"
+import { GroupRole } from "@domain/groups"
+import { signal } from "@preact/signals"
+import { createGroupsStore, onlineGroups } from "./state/groups.ts"
+import { createPull } from "./state/pull.ts"
 import { sessionState, type SessionUser } from "./state/session.ts"
 
 const realFetch = globalThis.fetch
@@ -589,12 +593,122 @@ describe("the start-up reads of a page whose socket module is on", () => {
     expect(log).toEqual([`full`, `pull g1 5-9`])
   })
 
+  /** Drive serialized hints through the socket, using an account hint as a completion marker. */
+  function groupHints() {
+    const requests: string[] = []
+    let marker = 0
+    let fail = false
+    let sequence = 7
+    const groups = createGroupsStore({
+      ...onlineGroups,
+      fetchPage() {
+        requests.push("groups")
+        return Promise.resolve({
+          groups: ["a", "b"].map((id) => ({
+            id,
+            name: id,
+            role: GroupRole.OWNER,
+            authorizationRevision: "1",
+            changeSequence: String(sequence),
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          })),
+          nextCursor: null,
+        })
+      },
+      fetchDeleted: () => Promise.resolve({ groups: [] }),
+    })
+    const refresh = () => Promise.resolve()
+    const reads = {
+      userId: 7,
+      groups,
+      advance: advanceGroupCursor,
+      flushOutbox: refresh,
+      selection: { refresh },
+      notifications: { refresh },
+      profile: { refresh: () => Promise.resolve(void marker++) },
+      members: { groupId: signal(null), refresh },
+      notes: {
+        groupId: signal("b"),
+        refresh() {
+          requests.push("notes")
+          return fail ? Promise.reject(new Error("read failed")) : refresh()
+        },
+      },
+    }
+    const pull = createPull(reads)
+    startModules(7, { pull, check: refresh })
+    const socket = FakeWebSocket.opened[0]
+    socket.accept()
+    return {
+      ready: acknowledge(socket),
+      groups,
+      requests,
+      pull,
+      async send(ids: string[], hint = 7, reject = false) {
+        requests.length = 0
+        fail = reject
+        sequence = Math.max(sequence, hint)
+        const next = marker + 1
+        for (const groupId of ids) socket.receive({ kind: "change.hint", groupId, sequence: hint })
+        socket.receive({ kind: "change.hint", groupId: userChangeGroupId(7), sequence: next })
+        await until(() => marker === next)
+        return [...requests]
+      },
+    }
+  }
+
+  it("pulls B on reconnect after joining it between full reads", async () => {
+    ;(globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__ = {
+      baseMs: 1,
+      maxMs: 1,
+    }
+    try {
+      const hints = groupHints()
+      await hints.ready
+      await hints.groups.refreshFromUser()
+      FakeWebSocket.opened[0].drop()
+      await until(() => FakeWebSocket.opened.length === 2)
+      FakeWebSocket.opened[1].accept()
+      await until(() => hints.requests.includes("notes"))
+      expect(hints.requests).toEqual(["groups", "groups", "groups", "notes"])
+    } finally {
+      delete (globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__
+    }
+  })
+
+  it("reads open B after A and B change together (#2647)", async () => {
+    const hints = groupHints()
+    await hints.ready
+    expect(await hints.send(["a", "b"])).toEqual(["groups", "groups", "notes"])
+  })
+
+  it("retries B's hint after its notes failed", async () => {
+    const hints = groupHints()
+    await hints.ready
+    expect(await hints.send(["b"], 7, true)).toEqual(["groups", "notes"])
+    expect(await hints.send(["b"])).toEqual(["groups", "notes"])
+  })
+
+  it("skips hints through the successful read and reads a newer one", async () => {
+    const hints = groupHints()
+    await hints.ready
+    expect(await hints.send(["b"], 5)).toEqual(["groups", "notes"])
+    expect(await hints.send(["b"])).toEqual([])
+    expect(await hints.send(["b"], 8)).toEqual(["groups", "notes"])
+  })
+
+  it("skips B's repeat after a full pull", async () => {
+    const hints = groupHints()
+    await hints.ready
+    await hints.pull()
+    expect(await hints.send(["b"])).toEqual([])
+  })
+
   it("a burst of hints costs one pull while it runs, and one more for a hint after it", async () => {
     const log: string[] = []
     let release = () => {}
     const reads = {
-      // A hint's pull stays open until `release`, then reads the groups list, which moves every
-      // group's cursor to the server's sequence (10), as `groups.refresh` does through `advance`.
+      // The hinted group's read finishes at sequence 10 when released.
       pull: (gap?: GapReport) => {
         if (!gap) return
         log.push(`pull ${gap.groupId} ${gap.since}-${gap.received}`)

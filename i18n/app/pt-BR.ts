@@ -797,7 +797,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "O cartão que o Stripe cobra por este plano.",
   "GroupBillingPanel.changeCard": "Trocar cartão",
   "GroupBillingPanel.invoices": "Faturas",
-  "GroupBillingPanel.invoicesText": "Todas as faturas e recibos, para ver ou baixar.",
+  "GroupBillingPanel.invoicesText": "Faturas e recibos do plano, para ver ou baixar.",
   "GroupBillingPanel.viewInvoices": "Ver faturas",
   "GroupBillingPanel.cancelTitle": "Cancelar o {plan}",
   "GroupBillingPanel.cancelFree": "Se você cancelar antes de {date}, não será cobrado.",
@@ -869,6 +869,26 @@ export default {
   "ReferralLink.label": "Seu link de indicação",
   "ReferralLink.copy": "Copiar link",
   "ReferralLink.copied": "Link copiado",
+  "GroupPurchases.title": "Compras avulsas",
+  "GroupPurchases.description": "Cada uma é um pagamento único. Não se renova nem muda o plano.",
+  "GroupPurchases.bought": "O que <group>{group}</group> já comprou.",
+  "GroupPurchases.boughtMember":
+    "O que <group>{group}</group> já comprou. Só o dono do grupo pode comprar.",
+  "GroupPurchases.buy": "Comprar",
+  "GroupPurchases.buyLabel": "Comprar {product} (abre o Stripe)",
+  "GroupPurchases.total": "O Stripe mostra o total antes de você pagar.",
+  "GroupPurchases.history": "Histórico de compras",
+  "GroupPurchases.confirming":
+    "Se você pagou, sua compra aparecerá aqui assim que o Stripe confirmar o pagamento. Isso pode levar alguns dias. Confira seu histórico de compras antes de pagar de novo.",
+  "GroupPurchases.checkHistory": "Confira as compras mais recentes de “{group}”.",
+  "PurchaseList.credits": "Pacote de créditos",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Quantidade: {count}",
+  "PurchaseList.limit": {
+    "one": "Só {count} compra aparece aqui, a mais recente.",
+    "many": "Só os {count} de compras mais recentes aparecem aqui.",
+    "other": "Só as {count} compras mais recentes aparecem aqui.",
+  },
   "HomeView.opening": "Abrindo o app…",
   "GroupBillingView.trialStarted": {
     "one": "Seu teste do {plan} de {count} dia começou",
@@ -1085,9 +1105,9 @@ export default {
     "Um token abre esta conta fora do navegador. Adicione uma forma de entrar primeiro.",
   "GuestProfile.uploadTitle": "Para importar, adicione uma forma de entrar",
   "GuestProfile.uploadText": "Adicione uma à sua conta e depois importe o arquivo.",
-  "GuestProfile.billingTitle": "Para assinar um plano pago, adicione uma forma de entrar",
+  "GuestProfile.billingTitle": "Para pagar, adicione uma forma de entrar",
   "GuestProfile.billingText":
-    "Os planos são cobrados de uma conta em que você sempre consiga entrar de novo. Adicione uma forma de entrar primeiro.",
+    "Os pagamentos ficam ligados a uma conta em que você sempre consiga entrar de novo. Adicione uma forma de entrar primeiro.",
   "GuestProfile.telegramTitle": "Para usar o Telegram, adicione uma forma de entrar",
   "GuestProfile.telegramText":
     "Um chat vinculado age em seu nome fora do navegador. Adicione uma forma de entrar primeiro.",
@@ -1349,6 +1369,9 @@ export default {
   "NoteEditorView.duplicateFailed": "Não foi possível duplicar a nota",
   "NoteEditorView.savedTitle": "Nota salva",
   "NoteEditorView.saved": "“{title}” foi salva.",
+  "NoteEditor.lostAccess": "Você perdeu o acesso a este grupo. Copie seu rascunho antes de sair.",
+  "NoteEditorView.groupChanged":
+    "Você mudou de grupo em outro lugar. Salve ou descarte este rascunho para mudar de grupo aqui.",
   "NoteEditorView.unsaved": "Você tem alterações não salvas. Se sair agora, vai perdê-las.",
   "NoteMessages.titleRequired": "Digite um título.",
   "NoteMessages.conflict": "Alguém alterou esta nota depois que você a abriu.",

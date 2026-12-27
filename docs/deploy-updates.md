@@ -41,6 +41,9 @@ The deploy stops when one of the first two is empty.
 
 ## What a deploy does
 
+- It waits for other deploys to the same directory, including those from CI. Check the
+  [server lock requirements](deploy.md) before updating an older server.
+
 - It refuses an env file whose `.age` file is newer and holds other values, or cannot be read with
   your key, and names what differs. Run `deno task env:decrypt`, which overwrites the plain files.
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
@@ -93,8 +96,8 @@ When a monitoring container cannot start, the product already runs the new versi
 still fails, and its last lines name the services that are not up. With `podman-compose`, see the
 [Deploy reference](deploy-reference.md).
 
-A deploy never restarts the proxy. Restart it on the server with
-`deno task proxy:stop && deno task proxy:start`.
+A deploy never restarts the proxy. To restart the existing container on the server, run
+`docker restart traefik` or `podman restart traefik`.
 
 ## Roll back
 
@@ -103,6 +106,9 @@ Rolling back code never reverses migrations or Valkey changes. Read traps 10, 11
 schema and data, including revoked tokens and queued jobs.
 
 Keep the current deploy and migration tools. An old checkout can predate the guard entirely.
+Keep today's plain `infra/envs/.env.prod` and encrypted `infra/envs/.env.prod.age`. The commands
+below leave both in place. If the plain settings need refreshing, decrypt the current encrypted
+file before deploying. Never decrypt a previous revision's settings for a rollback.
 From a clean, guarded revision, make a rollback branch and restore the older application and its
 migration files. For example, replace `<commit>` with the target revision:
 
@@ -129,8 +135,9 @@ Do these once, before or right after its next deploy.
 
 1. A server that runs Podman: set `CONTAINER_PROVIDER=podman` in its env file. Without it the
    deploy runs Docker, fails at "Starting the app", and the old containers stay up.
-2. Restart the proxy on the server, so the old one stops serving its dashboard at
-   `proxy.<DOMAIN>`:
+2. To stop serving the dashboard at `proxy.<DOMAIN>`, recreate the proxy on the server.
+   A restart keeps the old configuration. Run this only from the project root that started
+   Traefik, after updating its proxy file. Another project uses a different certificate folder.
 
    ```sh
    deno task proxy:stop && deno task proxy:start

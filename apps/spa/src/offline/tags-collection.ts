@@ -113,10 +113,10 @@ export function offlineTags(
 
   return {
     ...online,
-    async fetchList(groupId) {
+    async fetchList(groupId, allowCached = true) {
       const layer = current()
       if (!layer) return await online.fetchList(groupId)
-      await pullOrKeep(layer, groupId)
+      await pullOrKeep(layer, groupId, allowCached)
       return await ops.list(layer, groupId)
     },
     async create(input) {

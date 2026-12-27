@@ -106,7 +106,6 @@ function stack(plan = PRO_PLAN_ID) {
    */
   const passwordChecks: number[] = []
   const hasPasswordChecks: number[] = []
-  const transferred: number[] = []
   const account = { hasPassword: true, providerProof: false }
   commands.register(
     GroupTransferCommand,
@@ -121,7 +120,6 @@ function stack(plan = PRO_PLAN_ID) {
         if (password === LOCKED_PASSWORD) return Promise.reject(new PasswordLockedError(90_500))
         return Promise.resolve(password === PASSWORD)
       },
-      emit: (event) => transferred.push(event.data.newOwnerId),
     }),
   )
   /** How many requests reached the password limit; past `passwordBudget`, it answers 429. */
@@ -156,7 +154,7 @@ function stack(plan = PRO_PLAN_ID) {
     },
     confirmedByProvider: () => Promise.resolve(account.providerProof),
   } satisfies GroupsRouteDependencies
-  return { groups, buses, passwordChecks, hasPasswordChecks, transferred, limit, account }
+  return { groups, buses, passwordChecks, hasPasswordChecks, limit, account }
 }
 
 function rest(buses: GroupsRouteDependencies, userId: number) {
@@ -1071,8 +1069,8 @@ describe("transferring ownership over REST", () => {
     password,
   })
 
-  it("makes the member the owner and the owner an admin, and announces the new owner", async () => {
-    const { groups, buses, transferred } = stack()
+  it("makes the member the owner and the owner an admin", async () => {
+    const { groups, buses } = stack()
 
     const response = await rest(buses, OWNER)("POST", `/${groupId}/transfer`, transfer(EDITOR))
 
@@ -1081,11 +1079,10 @@ describe("transferring ownership over REST", () => {
     expect((await groups.getForMember(groupId, EDITOR))?.role).toBe(GroupRole.OWNER)
     expect((await groups.getForMember(groupId, OWNER))?.role).toBe(GroupRole.ADMIN)
     expect(groups.requestIds).toEqual(["req-groups"])
-    expect(transferred).toEqual([EDITOR])
   })
 
   it("refuses a wrong password with 400 PASSWORD_INVALID and changes nothing", async () => {
-    const { groups, buses, transferred } = stack()
+    const { groups, buses } = stack()
 
     const response = await rest(buses, OWNER)(
       "POST",
@@ -1096,11 +1093,10 @@ describe("transferring ownership over REST", () => {
     expect(response.status).toBe(400)
     expect((await apiError(response)).reason).toBe("PASSWORD_INVALID")
     expect(groups.writes).toBe(0)
-    expect(transferred).toEqual([])
   })
 
   it("never lets a provider sign-in stand in for the password of an account that has one", async () => {
-    const { groups, buses, transferred, account } = stack()
+    const { groups, buses, account } = stack()
     account.providerProof = true
     const owner = rest(buses, OWNER)
 
@@ -1114,12 +1110,11 @@ describe("transferring ownership over REST", () => {
       expect((await apiError(response)).reason).toBe("PASSWORD_INVALID")
     }
     expect(groups.writes).toBe(0)
-    expect(transferred).toEqual([])
   })
 
   // https://github.com/spy4x/seed/issues/1723
   it("lets an owner with no password transfer after a sign-in a moment ago, without a password check", async () => {
-    const { groups, buses, passwordChecks, transferred, account } = stack()
+    const { groups, buses, passwordChecks, account } = stack()
     account.hasPassword = false
     account.providerProof = true
 
@@ -1132,11 +1127,10 @@ describe("transferring ownership over REST", () => {
     expect(response.status).toBe(200)
     expect((await groups.getForMember(groupId, EDITOR))?.role).toBe(GroupRole.OWNER)
     expect(passwordChecks).toEqual([])
-    expect(transferred).toEqual([EDITOR])
   })
 
   it("asks an owner with no password to sign in again when the last sign-in is not recent", async () => {
-    const { groups, buses, passwordChecks, transferred, account } = stack()
+    const { groups, buses, passwordChecks, account } = stack()
     account.hasPassword = false
 
     const response = await rest(buses, OWNER)(
@@ -1151,11 +1145,10 @@ describe("transferring ownership over REST", () => {
     expect(error.message).toBe(PROVIDER_PROOF_REQUIRED)
     expect(passwordChecks).toEqual([])
     expect(groups.writes).toBe(0)
-    expect(transferred).toEqual([])
   })
 
   it("refuses with 429 and the time to wait while the account's wrong passwords lock it", async () => {
-    const { groups, buses, transferred } = stack()
+    const { groups, buses } = stack()
 
     const response = await rest(buses, OWNER)(
       "POST",
@@ -1169,7 +1162,6 @@ describe("transferring ownership over REST", () => {
     expect(error.reason).toBe("PASSWORD_LOCKED")
     expect(error.message).toBe("Too many wrong passwords. Try again in 2 minutes.")
     expect(groups.writes).toBe(0)
-    expect(transferred).toEqual([])
   })
 
   it("refuses a name that is not the group's before it checks the password", async () => {

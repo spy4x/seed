@@ -55,6 +55,8 @@ export interface NoteTarget {
 export interface NoteEditorScreenProps {
   /** `null` while the group is not known yet (loading), or when the person is not a member. */
   group: NotesGroup | null
+  /** Access ended while editing. Only the person's draft may still be shown. */
+  lostAccess?: boolean
   /** The group or the note is still being read; the create page never waits. */
   loading: boolean
   /** The note is not in this group: it is gone, it never existed, or it is in another group. */
@@ -149,8 +151,24 @@ export function NoteEditorScreen(props: NoteEditorScreenProps): JSX.Element {
     return (
       <EditorPage>
         <PageHeader back={back} navigate={navigate} title={t.t(`NoteEditor.title`)} />
-        {props.intro}
-        <NoGroup loading={props.loading} navigate={navigate} />
+        {props.lostAccess
+          ? (
+            <>
+              <p role="alert">{t.t(`NoteEditor.lostAccess`)}</p>
+              <Field id="note-title" label={t.t(`NoteEditor.titleLabel`)}>
+                <Textarea readOnly rows={2} value={props.value.title} />
+              </Field>
+              <Field id="note-body" label={t.t(`NoteEditor.text`)}>
+                <Textarea readOnly rows={8} value={props.value.body} />
+              </Field>
+            </>
+          )
+          : (
+            <>
+              {props.intro}
+              <NoGroup loading={props.loading} navigate={navigate} />
+            </>
+          )}
       </EditorPage>
     )
   }

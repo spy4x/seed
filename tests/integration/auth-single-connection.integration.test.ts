@@ -18,6 +18,7 @@ import { GOOGLE_TOKEN_ENDPOINT, GOOGLE_USERINFO_ENDPOINT } from "@spy4x/server/a
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
+import { createPasswordHasher, type PasswordHasher } from "@spy4x/server/sign-in"
 import { apiError } from "../../apps/api/_testing/api-error.ts"
 import {
   EMPTY_HONEYPOT,
@@ -96,10 +97,11 @@ function fakeGoogle(request: Request): Promise<Response> {
 }
 
 /** The API app with the real auth routes over `sql`, and the errors it logged. */
-async function buildApp(sql: postgres.Sql, signUp: SignUpMode = "open") {
+async function buildApp(sql: postgres.Sql, signUp: SignUpMode = "open", hasher?: PasswordHasher) {
   const db = new AppDbBase({ sql })
   const signIn = createSignIn({
     db,
+    hasher,
     pepper: PEPPER,
     cookieSecret: COOKIE_SECRET,
     secureCookie: false,
@@ -378,7 +380,10 @@ Deno.test("a password sign-up by invitation reads the group's plan on a pool of 
 Deno.test("twenty password changes at once by one account all get an answer", async () => {
   // Longer than the other tests: here a request also waits for the changes before it.
   await withPools(15, async (sql) => {
-    const app = await buildApp(sql)
+    // Each password check holds the only connection. Use the hasher's minimum work factor
+    // so the queue tests connection use even on a busy worker.
+    const hasher = createPasswordHasher({ pepper: PEPPER, iterations: 100_000 })
+    const app = await buildApp(sql, "open", hasher)
     const visitor = browser(app)
     await account(visitor, "grace@example.com")
 

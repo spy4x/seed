@@ -12,6 +12,7 @@ import {
   BillingNoticeKind,
   type BillingRepository,
   findPlan,
+  type GroupPurchase,
   parseGroupReference,
   type Plan,
   PLANS,
@@ -27,6 +28,7 @@ import {
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
+import { readPurchasesOf } from "./purchases.ts"
 import { applyPersonalEvent, lockPersonNamed, lockPersonPaying } from "./personal-billing.ts"
 import { queueSeatSync } from "./seat-sync.ts"
 import { recordReferral, referralCodeOf } from "./referrals.ts"
@@ -46,6 +48,7 @@ interface CustomerRow extends postgres.Row {
 interface GroupOwnerRow extends postgres.Row {
   id: string
   ownerUserId: number
+  deletedAt: Date | null
 }
 
 /**
@@ -205,6 +208,10 @@ export class PostgresBillingRepository implements BillingRepository {
     return referralCodeOf(this.sql, groupId)
   }
 
+  purchasesOf(groupId: string): Promise<GroupPurchase[]> {
+    return readPurchasesOf(this.sql, groupId)
+  }
+
   /** Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`. */
   recordReferral(code: string, referredGroupId: string): Promise<void> {
     return recordReferral(this.sql, code, referredGroupId)
@@ -231,6 +238,10 @@ export class PostgresBillingRepository implements BillingRepository {
    * any other late subscription of a handed-over customer. Two are left alone and only reported
    * (`refused`) while they renew: the one the group held at the transfer, which runs out, and one
    * whose reference names no payer.
+   *
+   * A deleted group keeps receiving updates to its held subscription but takes no new one.
+   * A new one that grants a plan is cancelled and refunded even on a bare reference. The record
+   * of that refusal keeps later events from installing it after a restore.
    *
    * The group or person comes from the checkout's `reference` (`groupReference`, the bare group id,
    * or a person's `personalReference`), or else from the customer an earlier event stored. A
@@ -272,12 +283,21 @@ export class PostgresBillingRepository implements BillingRepository {
         return await applyPersonalEvent(transaction, userId, event, unknownPrice)
       }
 
-      const [held] = await transaction<{ providerSubscriptionId: string }[]>`
-        SELECT provider_subscription_id FROM subscriptions WHERE group_id = ${group.id}
+      const [{ held, refused }] = await transaction<{ held: boolean; refused: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1 FROM subscriptions
+          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+        ) AS held, EXISTS (
+          SELECT 1 FROM billing_duplicate_subscriptions
+          WHERE provider_subscription_id = ${subscription.id}
+        ) AS refused
       `
+      if (!held && refused) {
+        return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
+      }
       // Who opened the checkout of a subscription the group does not hold; `null` when its
       // reference is from before checkouts named the payer.
-      const payerUserId = held?.providerSubscriptionId === subscription.id
+      const payerUserId = held
         ? null
         : parseGroupReference(subscription.reference)?.payerUserId ?? null
       if (payerUserId !== null && payerUserId !== group.ownerUserId) {
@@ -296,11 +316,11 @@ export class PostgresBillingRepository implements BillingRepository {
         SELECT provider_subscription_id FROM billing_handed_over_customers
         WHERE provider_customer_id = ${subscription.customerId}
       `
-      if (payerUserId !== null && handedOver) {
+      if ((!held && group.deletedAt !== null) || (payerUserId !== null && handedOver)) {
         // The subscription held at the transfer was paid for before it, so it is never refunded.
         if (
           PLAN_GRANTING_STATUSES.includes(subscription.status) &&
-          handedOver.providerSubscriptionId !== subscription.id
+          handedOver?.providerSubscriptionId !== subscription.id
         ) {
           await recordDuplicateSubscription(
             transaction,
@@ -413,7 +433,8 @@ function isSubscriptionEvent(event: BillingEvent): event is SubscriptionEvent {
  * Records a paid one-time checkout for the group it names, found as a subscription's is. The
  * checkout id is unique, so a second event about the same checkout (a delayed payment reported as
  * completed, then as paid) writes nothing and is a duplicate. The purchase's customer is never
- * stored as the group's: the group's customer stays the one its subscription made.
+ * stored as the group's: the group's customer stays the one its subscription made. A recorded
+ * purchase is a change of the group, so its open pages load it; a deleted group's is recorded too.
  */
 async function recordPurchase(
   sql: postgres.TransactionSql,
@@ -433,7 +454,15 @@ async function recordPurchase(
     ON CONFLICT (checkout_id) DO NOTHING
     RETURNING id
   `
-  return written.length === 0 ? "duplicate" : "applied"
+  if (written.length === 0) return "duplicate"
+  await recordGroupChange(
+    sql,
+    group.id,
+    group.ownerUserId,
+    BILLING_EVENTS.purchaseRecorded,
+    { allowDeleted: true },
+  )
+  return "applied"
 }
 
 /**
@@ -449,14 +478,14 @@ async function findGroup(
   if (groupId !== undefined) {
     const row = (
       await sql<GroupOwnerRow[]>`
-        SELECT id, owner_user_id FROM groups WHERE id = ${groupId} FOR NO KEY UPDATE
+        SELECT id, owner_user_id, deleted_at FROM groups WHERE id = ${groupId} FOR NO KEY UPDATE
       `
     )[0]
     if (row) return row
   }
   const row = (
     await sql<GroupOwnerRow[]>`
-      SELECT groups.id, groups.owner_user_id
+      SELECT groups.id, groups.owner_user_id, groups.deleted_at
       FROM billing_customers
       JOIN groups ON groups.id = billing_customers.group_id
       WHERE billing_customers.provider_customer_id = ${customerId}

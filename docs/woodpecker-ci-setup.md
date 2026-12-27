@@ -400,7 +400,11 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
    `pull_request` and `pull_request_metadata`. Removing `[WIP]` from a title starts a
    `pull_request_metadata` run; a push or another title edit right after it supersedes that run,
    and without this event it would keep an agent busy until it ends.
-   For `spy4x/seed` only, omit `push`. Automated merges can bypass the workstation merge lock,
+   Products deploying from `.woodpecker/deploy.yml` must omit `push` so a later push cannot
+   interrupt a deploy between staging and startup. The server lock serializes deploys but
+   cannot undo a cancelled one.
+
+   For `spy4x/seed`, also omit `push`. Automated merges can bypass the workstation merge lock,
    and each main commit needs its own result. On the operator workstation, run
    `bash infra/scripts/seed-push-checks.sh` to remove only `push` and verify the saved events.
    This applies to pushes on every branch. To roll back, reselect `push` in the same setting.

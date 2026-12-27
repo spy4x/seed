@@ -346,8 +346,8 @@ try {
     onError: reportSweepFailure,
     intervalMs: SWEEP_INTERVAL_MS,
   })
-  // A lane that fails stops the other one, and the connection closes only once both have finished
-  // their row, so no row is cut off mid-run.
+  // On shutdown or a lane failure, wait for each lane to finish its current job and release
+  // unstarted claims before closing the connection. Compose can still kill longer jobs after 60s.
   const stopLanes = new AbortController()
   const lanesSignal = AbortSignal.any([signal, stopLanes.signal])
   const ends = await Promise.allSettled(
