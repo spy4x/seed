@@ -281,6 +281,23 @@ export function freePlanAllowsNothing(plans: readonly Plan[] = PLANS): boolean {
   )
 }
 
+/**
+ * The caps an imported group's file must fit: the free plan's, which the new group starts on. When
+ * that plan {@link freePlanAllowsNothing allows nothing}, no export could ever be imported, so the
+ * rows are not capped: the group arrives as one that stopped paying, which keeps what it holds and
+ * adds nothing. Uploaded files stay capped, as they cost storage. `plans` is the catalog,
+ * {@link PLANS} unless a test passes its own.
+ */
+export function importLimitsOf(
+  billingEnabled: boolean,
+  plans: readonly Plan[] = PLANS,
+): Entitlements["limits"] {
+  const { limits } = entitlementsOf(FREE_PLAN_ID, billingEnabled, plans)
+  if (!freePlanAllowsNothing(plans)) return limits
+  const { maxAttachments, storageBytes } = limits
+  return { ...UNLIMITED.limits, maxAttachments, storageBytes }
+}
+
 /** Take the higher of each file rule across both plans. With billing off Free's rules still hold. */
 export function attachmentRulesOf(
   planId: string,

@@ -1,7 +1,14 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
-import { DEFAULT_GRACE_DAYS, PlanError } from "@domain/billing"
+import {
+  DEFAULT_GRACE_DAYS,
+  entitlementsOf,
+  FREE_PLAN_ID,
+  importLimitsOf,
+  PlanError,
+} from "@domain/billing"
+import { TEST_PLANS, testLimits } from "../../libs/domain/billing/test-plans.ts"
 import {
   type AuditDetails,
   GROUP_EXPORT_VERSION,
@@ -22,10 +29,13 @@ import { notePortable } from "@server/notes/note-portable.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { UserMFAStatus } from "@domain/identity"
-import { GroupExportCommand, type GroupExportOptions } from "@domain/groups"
+import { GroupExportCommand, type GroupExportOptions, GroupImportCommand } from "@domain/groups"
 import { unzipSync } from "fflate"
 import { parseCsv } from "@spy4x/platform/universal/csv"
-import { createGroupExportHandler } from "../../apps/api/features/groups/files.ts"
+import {
+  createGroupExportHandler,
+  createGroupImportHandler,
+} from "../../apps/api/features/groups/files.ts"
 import { AppDbBase, PORTABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import { insertUser, withSchema } from "./group-team.ts"
@@ -404,6 +414,47 @@ Deno.test("a refused file, a file over the plan and a failure halfway write noth
       Error,
     )
     expect(reached).toBe(true)
+  })
+})
+
+Deno.test("under a free plan that allows nothing an export imports, and adding a note is refused", async () => {
+  await withSchema(async (sql) => {
+    const source = await seed(sql)
+    const file = await exportAs(sql, source.groupId, source.owner)
+    const [free, pro] = TEST_PLANS
+    const limits = testLimits(0, { maxMembers: 1 })
+    const plans = [{ ...free, entitlements: { ...free.entitlements, limits } }, pro]
+    const importer = await insertUser(sql)
+    const handler = createGroupImportHandler({
+      roleOf: () => Promise.resolve(null),
+      porter: new PostgresGroupPorter(sql, PORTABLE_AGGREGATES),
+      newGroupAllowances: () => importLimitsOf(true, plans),
+      freeGroupCap: () => Promise.resolve(),
+    })
+
+    const { group } = await handler(
+      new GroupImportCommand({
+        actor: {
+          userId: importer,
+          userMfa: UserMFAStatus.NOT_CONFIGURED,
+          sessionSecondFactor: SecondFactorStatus.NotRequired,
+        },
+        file,
+        name: null,
+        requestId: "req-import",
+      }),
+    )
+    expect(await contents(sql, group.id)).toEqual(await contents(sql, source.groupId))
+
+    const before = await counts(sql)
+    await expect(
+      new PostgresNoteRepository(sql).create(
+        { groupId: group.id, id: uuidV7(), title: "One more", body: "" },
+        importer,
+        entitlementsOf(FREE_PLAN_ID, true, plans).limits.maxNotes,
+      ),
+    ).rejects.toThrow(PlanError)
+    expect(await counts(sql)).toEqual(before)
   })
 })
 

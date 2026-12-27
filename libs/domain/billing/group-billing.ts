@@ -90,6 +90,8 @@ export interface GroupBilling {
    * they are counted only where there is a cap to compare them with.
    */
   notesUsed: number | null
+  /** Members including the owner, excluding pending invitations. Null with no cap or billing off. */
+  membersUsed: number | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -123,6 +125,7 @@ export function toGroupBilling(
   ownedPlan: string | null = null,
 ): GroupBilling {
   const canManage = enabled && canManageBilling(role)
+  const planId = enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID
   const live = enabled && hasLiveSubscription(subscription) ? subscription : null
   const planId = enabled
     ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
@@ -170,6 +173,7 @@ export function toGroupBilling(
     products: [],
     purchases: [],
     notesUsed: null,
+    membersUsed: entitlementsOf(planId, enabled, plans).limits.maxMembers === null ? null : members,
   }
 }
 
@@ -294,7 +298,8 @@ function readNotice(value: unknown): BillingNotice | null | undefined {
 
 /**
  * Reads a {@link GroupBilling} back from the API's JSON, its dates included; `null` when any field
- * is missing or of the wrong kind. Both web apps read the billing through it.
+ * required by the wire format is missing or of the wrong kind. Missing or invalid usage counts
+ * become `null`. Both web apps read the billing through it.
  */
 export function readGroupBilling(value: unknown): GroupBilling | null {
   if (typeof value !== "object" || value === null) return null
@@ -339,6 +344,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     products: readProducts(billing.products),
     purchases: readPurchases(billing.purchases),
     notesUsed: whole(billing.notesUsed) ? billing.notesUsed : null,
+    membersUsed: whole(billing.membersUsed) ? billing.membersUsed : null,
   }
 }
 
