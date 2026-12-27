@@ -22,6 +22,7 @@ export const FREE_OWNER: GroupBilling = {
   cancelAtPeriodEnd: false,
   trialEnd: null,
   notice: null,
+  owned: false,
   canManage: true,
   subscribed: false,
   hasCustomer: false,

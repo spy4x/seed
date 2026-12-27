@@ -34,6 +34,7 @@ import {
 import {
   ADMIN_BILLING_ACCESS_CHANGED,
   ADMIN_BILLING_GIFT_EXISTS,
+  ADMIN_BILLING_GIFT_OWNED,
   ADMIN_BILLING_GIFT_SUBSCRIBED,
   ADMIN_BILLING_GIFT_SUPERVISOR,
   ADMIN_BILLING_IN_FLIGHT,
@@ -491,6 +492,7 @@ describe(`operator billing routes`, () => {
       amount: 1500,
       currency: `eur`,
       purchasedAt: `2026-12-01T10:00:00.000Z`,
+      refundedAt: null,
     }]
     const { app } = buildApp({ purchases })
     const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {
@@ -640,6 +642,7 @@ describe(`operator billing gift routes`, () => {
     const [outcome, path, status, message] of [
       [BillingGiftOutcome.Subscribed, `gift`, 409, ADMIN_BILLING_GIFT_SUBSCRIBED],
       [BillingGiftOutcome.AlreadyGifted, `gift`, 409, ADMIN_BILLING_GIFT_EXISTS],
+      [BillingGiftOutcome.Owned, `gift`, 409, ADMIN_BILLING_GIFT_OWNED],
       [BillingGiftOutcome.GroupGone, `gift`, 404, ADMIN_BILLING_NO_GROUP],
       [BillingGiftOutcome.NoGift, `end-gift`, 404, ADMIN_BILLING_NO_GIFT],
       [BillingGiftOutcome.NotAllowed, `gift`, 403, ADMIN_BILLING_ACCESS_CHANGED],

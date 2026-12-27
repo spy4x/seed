@@ -8,27 +8,50 @@ import { Card } from "@spy4x/preact-ui/card"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
-import { CREDITS_PRODUCT_ID, type GroupPurchase, PURCHASE_LIST_LIMIT } from "@domain/billing"
+import {
+  CREDITS_PRODUCT_ID,
+  findPlan,
+  type GroupPurchase,
+  type Product,
+  PRODUCTS,
+  PURCHASE_LIST_LIMIT,
+} from "@domain/billing"
 
 /** Each product's name in both catalogs: a new product of `PRODUCTS` gets its key here. */
 const PRODUCT_NAMES = new Map([[CREDITS_PRODUCT_ID, `PurchaseList.credits`]])
 
-/** A product's name, or the id of one that is no longer in the catalog. */
-export function productName(t: Translator<string>, productId: string): string {
+/** A product's name, or `unnamed` (its id) for one that has no name in the catalogs. */
+export function productName(
+  t: Translator<string>,
+  productId: string,
+  unnamed = productId,
+): string {
   const key = PRODUCT_NAMES.get(productId)
-  return key ? t.t(key) : productId
+  return key ? t.t(key) : unnamed
 }
 
-/** The rows, and a line saying so when only the newest are shown. `t` is the app's or the admin's. */
+/**
+ * The rows, and a line saying so when only the newest are shown. `t` is the app's or the admin's.
+ * A product with no name of its own reads as the plan it sells, looked up in `products`
+ * (`PRODUCTS` unless a test passes its own).
+ */
 export function PurchaseList(
-  { purchases, t }: { purchases: readonly GroupPurchase[]; t: Translator<string> },
+  { purchases, t, products = PRODUCTS }: {
+    purchases: readonly GroupPurchase[]
+    t: Translator<string>
+    products?: readonly Product[]
+  },
 ): JSX.Element {
   const format = useFormat()
+  const planOf = (id: string) =>
+    findPlan(products.find((product) => product.id === id)?.grantsPlan ?? ``)?.name
   return (
     <>
       <Card>
         <ul class="divide-y divide-subtle">
-          {purchases.map(({ id, productId, quantity, amount, currency, purchasedAt }) => (
+          {purchases.map((
+            { id, productId, quantity, amount, currency, purchasedAt, refundedAt },
+          ) => (
             <li
               key={id}
               class="flex items-start justify-between gap-4 px-4 py-3 text-sm sm:px-6"
@@ -36,7 +59,7 @@ export function PurchaseList(
             >
               <div class="min-w-0">
                 <p class="font-medium wrap-anywhere">
-                  <bdi>{productName(t, productId)}</bdi>
+                  <bdi>{productName(t, productId, planOf(productId) ?? productId)}</bdi>
                   {quantity > 1 && (
                     <>
                       {" "}
@@ -50,6 +73,11 @@ export function PurchaseList(
                   )}
                 </p>
                 <p class="text-muted">{format.date(purchasedAt)}</p>
+                {refundedAt && (
+                  <p class="text-muted" data-e2e="purchase-refunded">
+                    {t.t(`PurchaseList.refunded`, { date: format.date(refundedAt) })}
+                  </p>
+                )}
               </div>
               <p class="whitespace-nowrap tabular-nums">
                 {formatMoney(amount, currency, format.locale)}

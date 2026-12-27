@@ -100,6 +100,7 @@ const detail: AdminGroupDetail = {
     memberCount: 2,
     noteCount: 3,
     planId: `free`,
+    planOwned: false,
     createdAt: `2026-10-01T10:00:00.000Z`,
     lastActivityAt: null,
     deletedAt: null,

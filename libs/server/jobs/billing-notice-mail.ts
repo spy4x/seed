@@ -9,9 +9,11 @@ import {
   giftIsActive,
   graceEndsAt,
   type Plan,
+  type Product,
   type StoredSubscription,
 } from "@domain/billing"
 import { closeExpiredGifts, queueGiftEndingMails } from "../billing/billing-gifts.ts"
+import { ownsCovering } from "../billing/owned-plans.ts"
 import { trialNoticeAt } from "../billing/billing-notices.ts"
 import { giftEndingMail } from "../mail/gift-ending-mail.ts"
 import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
@@ -35,6 +37,8 @@ export interface BillingNoticeMailDeps {
   trialRequiresCard?: boolean
   /** The plan catalog that names the subscription's plan, `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
+  /** The products that say what a group bought, `PRODUCTS` unless a test passes its own. */
+  products?: readonly Product[]
 }
 
 interface OwnerRow extends postgres.Row {
@@ -79,7 +83,8 @@ async function readMailOwner(
  * Mails one notice of `kind` to the owner who pays for the group the job names (after a transfer of
  * ownership, the previous owner while their subscription runs out), when that notice is still in
  * force as the job runs: a trial that was converted, a payment that went through or a cancellation
- * that was undone sends nothing, and so does any notice while the group has an active gift. A
+ * that was undone sends nothing, and so does any notice while the group has an active gift or owns
+ * its plan. A
  * trial's notice is sent only by the job queued for the trial's current end, so a trial whose end
  * moved is told once. The owner's first proven address gets it.
  * A failed send throws, so the job is retried.
@@ -98,6 +103,7 @@ export function billingNoticeMailJob(
     graceDays = 0,
     trialRequiresCard = true,
     plans,
+    products,
   }: BillingNoticeMailDeps,
 ): JobHandler {
   const billing = new PostgresBillingRepository(sql)
@@ -111,6 +117,8 @@ export function billingNoticeMailJob(
     // A gift keeps the plan whatever the subscription does, so a notice that the plan ends, or is
     // kept until a date, would be untrue while it is active.
     if (giftIsActive(await billing.giftOf(groupId), judgedAt)) return
+    // An owned plan never renews, lapses or needs a card.
+    if (await ownsCovering(sql, groupId, subscription.planId, plans, products)) return
     // The owner who pays: after a transfer of ownership the old owner's subscription stays
     // theirs until it ends, so its notices go to them and never to the new owner.
     const owner = await readMailOwner(sql, groupId, true)
@@ -140,7 +148,7 @@ export function billingNoticeMailJob(
 
 /** What the gift ending mail job needs. */
 export interface GiftEndingMailDeps
-  extends Pick<BillingNoticeMailDeps, "sql" | "sender" | "brand" | "log" | "now"> {
+  extends Pick<BillingNoticeMailDeps, "sql" | "sender" | "brand" | "log" | "now" | "products"> {
   /** The plan catalog that names the gift's plan, `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
 }
@@ -148,11 +156,11 @@ export interface GiftEndingMailDeps
 /**
  * Mails the group's owner now, at their first proven address, that the group's gift ends on the
  * date the job names (its version, set by `queueGiftEndingMails`). Sends nothing when that gift no
- * longer gives its plan or now ends on another date, or when the group is gone or in the trash. A
- * failed send throws, so the job is retried.
+ * longer gives its plan or now ends on another date, when the group owns that plan, or when the
+ * group is gone or in the trash. A failed send throws, so the job is retried.
  */
 export function giftEndingMailJob(
-  { sql, sender, brand, log, now = () => new Date(), plans }: GiftEndingMailDeps,
+  { sql, sender, brand, log, now = () => new Date(), plans, products }: GiftEndingMailDeps,
 ): JobHandler {
   const billing = new PostgresBillingRepository(sql)
   return async (event) => {
@@ -161,6 +169,7 @@ export function giftEndingMailJob(
     const endsAt = Number(event.aggregateVersion)
     const gift = await billing.giftOf(groupId)
     if (!giftIsActive(gift, now()) || gift.endsAt?.getTime() !== endsAt) return
+    if (await ownsCovering(sql, groupId, gift.planId, plans, products)) return
     const owner = await readMailOwner(sql, groupId, false)
     if (!owner) return
     if (!owner.email) {
