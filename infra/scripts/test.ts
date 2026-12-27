@@ -158,6 +158,7 @@ export const GROUPS: TestGroup[] = [
     paths: [
       `tests/dependency-age.test.ts`,
       `tests/ci-images.test.ts`,
+      `tests/ci-lane.test.ts`,
     ],
   },
   {
