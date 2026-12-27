@@ -52,7 +52,7 @@ Deno.test(`a group still running at its deadline is killed and keeps what it pri
   )
   expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGTERM` })
   expect(run.output).toContain(`before`)
-  expect(stoppedOf(run, [`eval`], [`apps/a`])).toContain(`Stopped: apps/a: hit the 15 min deadline`)
+  expect(stoppedOf(run, [`eval`], [`apps/a`])).toContain(`Stopped: apps/a: hit the 25 min deadline`)
 })
 
 Deno.test(`a process holding an ended group's pipe is waited on only to the deadline`, async () => {
