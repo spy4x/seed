@@ -141,6 +141,8 @@ interface Session {
 }
 
 let session: Session | null = null
+// App stops the session before wiping. With local data off there is no stored sign-in hint.
+let queueOwner: number | undefined
 
 /** The signed-in session. Before sign-in every call fails as a dropped connection. */
 function sessionOrThrow(): Session {
@@ -277,6 +279,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     options,
   }
   session = opened
+  queueOwner = userId
   let stopQueue = () => {}
   if (switches.offline) {
     const start = () => {
@@ -293,24 +296,21 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     // them can be shown. Until then, and for this visit when the device could not delete this
     // person's own, the stores talk to the server alone.
     const owed = deviceMemory.owedIds()
-    if (owed.length === 0) start()
+    const settled = deviceMemory.retryDeletions(options.storage, options.databases)
+    if (owed.length === 0 && !deviceMemory.discarding(userId)) start()
     else {
-      void deviceMemory.settleOwed(options.storage)
-      // A sign-out cut short (the page closed) leaves its databases too, the queue among them. The
-      // queue kept for this person when their session ended stays: it is their unsent work.
-      deviceMemory.deleteDatabases(
-        options.databases,
-        owed,
-        deviceMemory.isKeptQueue(userId) ? userId : undefined,
-      )
-      void deviceMemory.whenForgettingSettled().then(() => {
-        if (session === opened && !deviceMemory.owedIds().includes(userId)) start()
+      void settled.then(() => {
+        if (
+          session === opened && !deviceMemory.owedIds().includes(userId) &&
+          !deviceMemory.discarding(userId)
+        ) start()
       })
     }
   } else {
     // What the module kept before it was switched off is deleted; nothing is opened on a device
     // that holds no trace of it. A queue of unsent writes is the person's work: it is sent once,
     // then deleted.
+    void deviceMemory.retryDeletions(options.storage, options.databases)
     void forgetUser(options.storage)
     stopQueue = sendLeftQueue(opened, options)
   }
@@ -355,7 +355,7 @@ function sendLeftQueue(opened: Session, options: StartOptions): () => void {
   let done = false
   let running = false
   const run = async () => {
-    if (done || running || session !== opened) return
+    if (done || running || session !== opened || deviceMemory.discarding(opened.userId)) return
     running = true
     try {
       const result = await sendQueueOnce({
@@ -496,7 +496,7 @@ export function watchUnsentChanges(): Promise<UnsentWait | null> {
     deadlineMs: opened.options.queueReadDeadlineMs ?? QUEUE_READ_DEADLINE_MS,
     online: network.online,
     canSend: () => canCallAs(opened.userId),
-    isCurrent: () => session === opened,
+    isCurrent: () => session === opened && !deviceMemory.discarding(opened.userId),
     forgetting: deviceMemory.whenForgettingSettled(),
   })
 }
@@ -600,7 +600,9 @@ export function forgetUser(storage?: OfflineStorage): Promise<void> {
  * person on a shared device finds nothing of the last one.
  */
 export function wipeDevice(storage?: OfflineStorage, databases?: QueueDatabases): Promise<void> {
-  return deviceMemory.wipeDevice(storage, databases)
+  const owner = queueOwner
+  queueOwner = undefined
+  return deviceMemory.wipeDevice(storage, databases, owner)
 }
 
 /**
@@ -611,6 +613,7 @@ export function wipeDeviceKeepingQueue(
   storage?: OfflineStorage,
   databases?: QueueDatabases,
 ): Promise<void> {
+  queueOwner = undefined
   return deviceMemory.wipeDeviceKeepingQueue(storage, databases)
 }
 

@@ -116,6 +116,7 @@ export default {
   "CtaBand.title": "شاهده يعمل خلال دقيقة",
   "CtaBand.lead":
     "العرض هو التطبيق نفسه الذي تحصل عليه من اليوم الأول. افتحه من دون إنشاء حساب: يبدأ حساب الضيف لديك ببيانات تجريبية.",
+  "CtaBand.signUp": "إنشاء حساب",
   "Architecture.webApp": "تطبيق الويب",
   "Architecture.website": "الموقع",
   "Architecture.api": "API",

@@ -620,7 +620,8 @@ describe("what the device keeps", () => {
     const session = webStorage({ "draft": "Private text" })
     const restore = installWebStorage(local, session)
     try {
-      rememberUser(user(8), createMemoryStorage())
+      const storage = createMemoryStorage()
+      rememberUser(user(8), storage, storage.databases)
       await settle()
     } finally {
       restore()

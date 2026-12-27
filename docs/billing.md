@@ -288,7 +288,7 @@ Every full refund of the account is stored, whether or not a purchase has its pa
 
 ## A plan for one payment
 
-A product with `grantsPlan` sells a group plan for good: one payment, no renewal.
+A product with `grantsPlan` sells a group plan for one payment, with no renewal.
 
 **Who owns the plan.** A group owns it while it has a purchase of such a product that was not
 refunded in full. The product is looked up in the whole catalog, not only among those on sale, so

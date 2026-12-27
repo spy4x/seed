@@ -1394,9 +1394,9 @@ OverviewView.restored	4b40a7e3be7e4656
 OverviewView.saveFailed	433ef9665eef3a37
 OverviewView.undo	a8283ade31856f71
 OverviewView.widget	7dd7a28c2ff9e308
-OwnedPlan.cancel	1e36a48858e634a4
+OwnedPlan.cancel	a80e7489353785e3
 OwnedPlan.ending	44f96d521104a204
-OwnedPlan.text	3beb4483923b7a81
+OwnedPlan.text	78d92e6cfc571fa5
 PasswordResetScreen.choose	842138f57a9461c1
 PasswordResetScreen.chooseTitle	833b8512168fcc88
 PasswordResetScreen.done	fa3a4db0d85f1bbd
@@ -1418,8 +1418,8 @@ PasswordResetScreen.tookTooLong	289c3c83398240fb
 PlanOffer.alreadyCancelled	a37a8fdbb339697e
 PlanOffer.buy	8971a6f75f16c8e4
 PlanOffer.confirming	e284e966713d2008
-PlanOffer.covers	09afc928995629f3
-PlanOffer.coversNoCap	95e769fc10f74b28
+PlanOffer.covers	ef5d742d5724f00d
+PlanOffer.coversNoCap	7ecc77e548082784
 PlanOffer.done	3450b635b99ae5ff
 PlanOffer.doneText	a0d055a110b4d104
 PlanOffer.heading	ec7c5f3a853266ee
