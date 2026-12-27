@@ -1,5 +1,4 @@
 import { batch, signal } from "@preact/signals"
-import type { ApiResult } from "@spy4x/platform/api"
 import type { SignInReview, SignInReviewAnswer, SignInReviewResponse } from "@domain/identity"
 import type { Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
@@ -59,7 +58,7 @@ export function createSignInReviewStore(request: EmailFetch = apiFetch) {
     const started = generation
     pending.value = choice
     error.value = null
-    const result: ApiResult<{ signedOut: boolean }> | null = await request<{ signedOut: boolean }>(
+    const result = await request<{ signedOut: boolean; alreadyEnded?: boolean }>(
       `/api/auth/methods/review`,
       { method: `POST`, body: JSON.stringify({ answer: choice, password }) },
     ).catch(() => null)
@@ -73,6 +72,7 @@ export function createSignInReviewStore(request: EmailFetch = apiFetch) {
         return `failed`
       }
       reset()
+      if (result.data.alreadyEnded) return `ignored`
       if (result.data.signedOut) return `signed-out`
       return choice === `keep` ? `kept` : `removed`
     })

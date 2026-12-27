@@ -362,8 +362,11 @@ export function createOAuthRoute(
         if (outcome === ReviewOutcome.Refused) {
           return errorResponse(c, `conflict`, { message: REVIEW_REFUSED })
         }
+        if (outcome === ReviewOutcome.AlreadyEnded) {
+          return c.json({ signedOut: false, alreadyEnded: true })
+        }
         // As after an unlink: the sockets of the sessions that ended close.
-        if (outcome !== ReviewOutcome.NothingRemoved) announceSignOut(c, state)
+        if (outcome !== ReviewOutcome.Kept) announceSignOut(c, state)
         return c.json({ signedOut: outcome === ReviewOutcome.RemovedAndSignedOut })
       },
     )

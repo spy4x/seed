@@ -61,8 +61,8 @@ const USER: SessionUser = {
   lastLoginAt: new Date(`2026-10-01T00:00:00Z`),
 }
 
-/** Whether the answer signs this device out too, as the API reports it. */
-let signsOut = false
+/** The API's reply to a review answer. */
+let reply: { signedOut: boolean; alreadyEnded?: boolean }
 let switchUser = false
 
 function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -77,9 +77,7 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
     signInReviewStore.reset()
     sessionState.value = { ...sessionState.value, user: { ...USER, id: 2 } }
   }
-  return Promise.resolve(
-    Response.json(method === `POST` ? { signedOut: signsOut } : { review: REVIEW }),
-  )
+  return Promise.resolve(Response.json(method === `POST` ? reply : { review: REVIEW }))
 }
 
 let root: HTMLElement
@@ -100,7 +98,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
-  signsOut = false
+  reply = { signedOut: false }
   switchUser = false
   emailStore.status.value = UNPROVEN
   signInReviewStore.review.value = REVIEW
@@ -191,8 +189,19 @@ describe(`the sign-in review on the shell`, () => {
     expect(page.history).toEqual([`/profile/account`])
   })
 
+  it(`closes without a success message when another tab already answered`, async () => {
+    reply = { signedOut: false, alreadyEnded: true }
+    await openShell()
+    await removeAll()
+    expect(toasts.list.value).toEqual([])
+    expect(shows(`sign-in-review-password`)).toBe(false)
+    expect(shows(`sign-in-review-notice`)).toBe(false)
+    expect(sessionState.value.user).toEqual(USER)
+    expect(page.history).toEqual([`/profile/account`])
+  })
+
   it(`leaves the next session alone when the previous answer arrives`, async () => {
-    signsOut = true
+    reply = { signedOut: true }
     switchUser = true
     await openShell()
     await removeAll()
@@ -202,7 +211,7 @@ describe(`the sign-in review on the shell`, () => {
   })
 
   it(`goes to plain sign-in, signed out, when this device was signed out too`, async () => {
-    signsOut = true
+    reply = { signedOut: true }
     await openShell()
     await removeAll()
 

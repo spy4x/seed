@@ -509,10 +509,14 @@ Deno.test(`keeping all ends the review and leaves every way in`, async () => {
     await reset(app)
     const signedIn = await passkeySignIn(app, passkey)
 
-    for (const _repeat of [1, 2]) {
-      const kept = await answer(signedIn, `keep`)
-      expect(kept.status).toBe(200)
-      expect(await kept.json()).toEqual({ signedOut: false })
+    const kept = await answer(signedIn, `keep`)
+    expect(kept.status).toBe(200)
+    expect(await kept.json()).toEqual({ signedOut: false })
+    expect(await reviewOf(signedIn)).toBeNull()
+    for (const choice of [`remove`, `keep`]) {
+      const again = await answer(signedIn, choice)
+      expect(again.status).toBe(200)
+      expect(await again.json()).toEqual({ signedOut: false, alreadyEnded: true })
       expect(await reviewOf(signedIn)).toBeNull()
     }
 
@@ -558,10 +562,11 @@ Deno.test(`removing all ends their sessions and notifications, and keeps the pas
     // Another person's ways in are theirs.
     expect(await keyMethods(sql, other.id)).toEqual([`password`, `passkey`, `oauth:google`])
 
-    // The same answer again finds nothing left to remove.
-    const again = await answer(laptop, `remove`)
-    expect(again.status).toBe(200)
-    expect(await again.json()).toEqual({ signedOut: false })
+    for (const choice of [`keep`, `remove`]) {
+      const again = await answer(laptop, choice)
+      expect(again.status).toBe(200)
+      expect(await again.json()).toEqual({ signedOut: false, alreadyEnded: true })
+    }
     expect(await unlinkedRows(sql, id)).toHaveLength(2)
     expect(app.signedOut).toEqual([id])
   })

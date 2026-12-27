@@ -48,13 +48,13 @@ export enum UnlinkOutcome {
 
 /** What {@link OAuthOperations.answerReview} did. */
 export enum ReviewOutcome {
-  /** Kept, or nothing was left to remove. */
-  NothingRemoved = 1,
+  Kept = 1,
   Removed = 2,
   /** Removed, and one of them was what this device signed in with: the cookie is cleared. */
   RemovedAndSignedOut = 3,
   /** This session has ended, or no password would be left to sign in with. Nothing changed. */
   Refused = 4,
+  AlreadyEnded = 5,
 }
 
 /** Dependencies needed to inspect and unlink an account's sign-in methods. */
@@ -257,14 +257,15 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
       // A reset that finished since the password was checked ended this session and asks anew.
       const current = await tx.sessionStore.findById(session.id)
       if (current?.status !== SessionStatus.Active) return ReviewOutcome.Refused
+      const keys = await tx.signInReview.list(user.id)
+      if (keys.length === 0) return ReviewOutcome.AlreadyEnded
       if (answer === "keep") {
         await tx.signInReview.end(user.id)
-        return ReviewOutcome.NothingRemoved
+        return ReviewOutcome.Kept
       }
       const password = (await tx.authStore.listKeys(user.id))
         .find((key) => key.method === PASSWORD_METHOD)
       if (!password?.secret) return ReviewOutcome.Refused
-      const keys = await tx.signInReview.list(user.id)
       for (const key of keys) {
         // The order `unlink` keeps. The key goes through the store, not its provider's
         // `disconnect`, which a provider that is off does not have.
@@ -281,7 +282,6 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
         )
       }
       await tx.signInReview.end(user.id)
-      if (keys.length === 0) return ReviewOutcome.NothingRemoved
       return keys.some((key) => key.id === session.keyId)
         ? ReviewOutcome.RemovedAndSignedOut
         : ReviewOutcome.Removed
