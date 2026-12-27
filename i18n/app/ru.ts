@@ -950,6 +950,16 @@ export default {
   "GroupPurchases.checkHistory": "Проверьте последние покупки группы «{group}».",
   "PurchaseList.credits": "Пакет кредитов",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Возвращено {date}",
+  "PlanOffer.once": "Один платёж. Без продления.",
+  "PlanOffer.until": "В продаже до {date} (UTC) включительно, затем {price}.",
+  "PlanOffer.onSaleUntil": "В продаже до {date} (UTC) включительно.",
+  "PlanOffer.subscribed":
+    "Подписка закончится в конце текущего периода, и деньги больше не спишутся.",
+  "PlanOffer.buy": "Купить: {product}",
+  "OwnedPlan.text": "Куплено одним платежом. Не продлевается.",
+  "OwnedPlan.ending": "Подписка закончится {date}, и деньги больше не спишутся.",
+  "OwnedPlan.cancel": "Тариф {plan} куплен, поэтому отмена подписки ничего у вас не отнимет.",
   "PurchaseList.quantity": "Количество: {count}",
   "PurchaseList.limit": {
     "one": "Показана {count} последняя покупка.",

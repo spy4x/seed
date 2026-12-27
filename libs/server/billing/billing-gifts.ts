@@ -23,11 +23,16 @@ import {
   billingAuditIdentifier,
   BillingStatus,
   GIFT_NOTICE_DAYS,
+  ownedPlanId,
+  PLANS,
+  type Product,
+  PRODUCTS,
 } from "@domain/billing"
 import type { UserRole } from "@domain/identity"
 import { AdminBillingClaimOutcome, operatorRefusal } from "./admin-billing.ts"
 import { recordGroupChange } from "@server/groups/group-change-log.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { purchasedProductsOf } from "./owned-plans.ts"
 
 /** The daily job that warns of gifts ending soon and closes the ones past their end date. */
 export const GIFT_ENDINGS_JOB = "billing.gift-endings"
@@ -53,6 +58,8 @@ export enum BillingGiftOutcome {
   NotAllowed = 7,
   /** The operator owns or belongs to the group now. */
   Member = 8,
+  /** The group bought its plan, which wins over any gift. */
+  Owned = 9,
 }
 
 /**
@@ -156,14 +163,15 @@ export async function audit(
 
 /**
  * Gives the group the plan free, under the group's row lock. Refused while the group has a
- * subscription that is not cancelled, so nobody is charged and gifted at once, and while it has an
- * active gift. A gift past its end date that nobody ended is closed at that date first. A gift given
+ * subscription that is not cancelled, so nobody is charged and gifted at once, while it has an
+ * active gift, and once it owns a plan. A gift past its end date that nobody ended is closed at that date first. A gift given
  * stamps one plan change by the owner, after the close's own. An operator demoted, blocked, deleted
  * or now in the group since the claim is refused first, and nothing is written.
  */
 export function giveBillingGift(
   sql: postgres.Sql,
   gift: GiveBillingGift,
+  products: readonly Product[] = PRODUCTS,
 ): Promise<BillingGiftOutcome> {
   return sql.begin(async (tx) => {
     const refusal = await refusalOf(tx, gift)
@@ -175,6 +183,9 @@ export function giveBillingGift(
       FOR UPDATE
     `
     if (!group) return BillingGiftOutcome.GroupGone
+    if (ownedPlanId(await purchasedProductsOf(tx, gift.groupId), PLANS, products) !== null) {
+      return BillingGiftOutcome.Owned
+    }
     const [live] = await tx`
       SELECT 1 FROM subscriptions
       WHERE group_id = ${gift.groupId} AND status <> ${BillingStatus.Canceled}

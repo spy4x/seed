@@ -71,6 +71,7 @@ const detail: AdminGroupDetail = {
     memberCount: 1,
     noteCount: 0,
     planId: `free`,
+    planOwned: false,
     createdAt: `2026-10-01T10:00:00.000Z`,
     lastActivityAt: `2026-10-14T10:00:00.000Z`,
     deletedAt: null,
@@ -274,6 +275,7 @@ describe(`one group's page in the admin app`, () => {
     const gift = {
       id: `0199c3a0-0000-7000-8000-000000000009`,
       planId: `pro`,
+      planOwned: false,
       reason: `Family and friends`,
       givenBy: null,
       givenAt: `2026-10-20T10:00:00.000Z`,

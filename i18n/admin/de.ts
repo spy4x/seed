@@ -400,9 +400,10 @@ export default {
   "AdminPurchases.title": "Einmalkäufe",
   "AdminPurchases.empty": "Noch keine Käufe.",
   "AdminPurchases.refund":
-    "Einen Kauf erstattest du in Stripe. Eine Erstattung dort wird hier nicht angezeigt.",
+    "Einen Kauf erstattest du in Stripe. Eine vollständige Erstattung wird hier angezeigt.",
   "PurchaseList.credits": "Guthabenpaket",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Erstattet am {date}",
   "PurchaseList.quantity": "Anzahl: {count}",
   "PurchaseList.limit": {
     "one": "Nur der neueste Kauf wird angezeigt. Ältere findest du in Stripe.",
@@ -1970,6 +1971,7 @@ export default {
   "AdminGroup.inTrash": "Im Papierkorb",
   "AdminGroup.active": "Aktiv",
   "AdminGroup.planBadge": "Tarif {plan}",
+  "AdminGroup.owned": "Einmalig gekauft",
   "AdminGroup.subscription": "Abo: {status}",
   "AdminGroup.statusTrialing": "Testphase",
   "AdminGroup.statusActive": "Aktiv",

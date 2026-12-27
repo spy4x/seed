@@ -771,6 +771,16 @@ export default {
   "GroupPurchases.checkHistory": "「{group}」の最近の購入内容をご確認ください。",
   "PurchaseList.credits": "クレジットパック",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "{date}に返金済み",
+  "PlanOffer.once": "お支払いは1回限り。更新はありません。",
+  "PlanOffer.until": "{date}（UTC）まで販売。以降は{price}です。",
+  "PlanOffer.onSaleUntil": "{date}（UTC）まで販売。",
+  "PlanOffer.subscribed":
+    "サブスクリプションは現在の期間の終わりに終了し、以降の請求はありません。",
+  "PlanOffer.buy": "{product}を購入",
+  "OwnedPlan.text": "1回のお支払いで購入済みです。更新はありません。",
+  "OwnedPlan.ending": "サブスクリプションは{date}に終了し、以降の請求はありません。",
+  "OwnedPlan.cancel": "{plan}は購入済みのため、解約しても失うものはありません。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
     "other": "最新の{count}件の購入を表示しています。",

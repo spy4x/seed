@@ -22,6 +22,12 @@ import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "@server/billing/owned
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { queueSeatDrift, seatSyncJob } from "@server/billing/seat-sync.ts"
 import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
+import { claimAdminBillingAction } from "@server/billing/admin-billing.ts"
+import { BillingGiftOutcome, giveBillingGift } from "@server/billing/billing-gifts.ts"
+import { listAdminGroups, readAdminGroup } from "@server/groups/admin-groups.ts"
+import { UserRole } from "@domain/identity"
+import { ADMIN_GROUP_NO_FILTER } from "@domain/groups"
+import { operatorUser } from "./group-team.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -300,6 +306,58 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
 
       expect(asked).toEqual([1])
       expect(await queueSeatDrift(sql, NOW, perSeat, CATALOG)).toBe(0)
+    })
+  })
+
+  await t.step("shows the operator area the owned plan, until it is refunded", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      const seen = async () => {
+        const detail = await readAdminGroup(sql, groupId, 7, undefined, CATALOG)
+        const { groups } = await listAdminGroups(
+          sql,
+          { ...ADMIN_GROUP_NO_FILTER, query: groupId },
+          25,
+          7,
+          CATALOG,
+        )
+        expect(groups[0]).toEqual(detail!.group)
+        return { planId: detail!.group.planId, planOwned: detail!.group.planOwned }
+      }
+      expect(await seen()).toEqual({ planId: FREE_PLAN_ID, planOwned: false })
+
+      await billing.applyEvent(bought(groupId))
+      expect(await seen()).toEqual({ planId: PRO_PLAN_ID, planOwned: true })
+
+      await billing.recordPurchaseRefund("pi_1", NOW)
+      expect(await seen()).toEqual({ planId: FREE_PLAN_ID, planOwned: false })
+    })
+  })
+
+  await t.step("refuses an operator's gift to a group that owns its plan", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      await billing.applyEvent(bought(groupId))
+      const request = {
+        idempotencyKey: uuidV7(),
+        groupId,
+        operatorId: await operatorUser(sql, UserRole.SUPERVISOR),
+        minRole: UserRole.SUPERVISOR,
+      }
+      await claimAdminBillingAction(sql, { ...request, action: "gift" })
+      const give = () =>
+        giveBillingGift(sql, {
+          ...request,
+          now: NOW,
+          ip: null,
+          userAgent: null,
+          planId: PRO_PLAN_ID,
+          reason: "goodwill",
+          endsAt: null,
+        }, CATALOG)
+
+      expect(await give()).toBe(BillingGiftOutcome.Owned)
+
+      await billing.recordPurchaseRefund("pi_1", NOW)
+      expect(await give()).toBe(BillingGiftOutcome.Done)
     })
   })
 })

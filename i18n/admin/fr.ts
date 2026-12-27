@@ -408,10 +408,10 @@ export default {
   "AdminBillingCustomer.group": "Groupe",
   "AdminPurchases.title": "Achats ponctuels",
   "AdminPurchases.empty": "Aucun achat pour l’instant.",
-  "AdminPurchases.refund":
-    "Remboursez un achat dans Stripe. Un remboursement effectué là-bas n’apparaît pas ici.",
+  "AdminPurchases.refund": "Remboursez un achat dans Stripe. Un remboursement total apparaît ici.",
   "PurchaseList.credits": "Pack de crédits",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Remboursé le {date}",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",
   "PurchaseList.limit": {
     "one": "Seul {count} achat est affiché, le plus récent.Les plus anciens sont dans Stripe.",
@@ -2039,6 +2039,7 @@ export default {
   "AdminGroup.inTrash": "Dans la corbeille",
   "AdminGroup.active": "Actif",
   "AdminGroup.planBadge": "Forfait {plan}",
+  "AdminGroup.owned": "Acheté en un seul paiement",
   "AdminGroup.subscription": "Abonnement : {status}",
   "AdminGroup.statusTrialing": "Essai",
   "AdminGroup.statusActive": "Actif",

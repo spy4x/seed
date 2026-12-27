@@ -1479,6 +1479,7 @@ AdminGroup.notesInTrash	c16da8dd20aee4a2
 AdminGroup.nothingRecorded	000b3ce1f9af47af
 AdminGroup.openCustomer	fe3890e6e1fb5afa
 AdminGroup.openInvitations	92599ed3a069e54f
+AdminGroup.owned	c03498f1cba43b79
 AdminGroup.ownedBy	9f2f4550d59de6ad
 AdminGroup.owner	4b1b8aa3608a26da
 AdminGroup.pending	331551b0de4157c9
@@ -1885,7 +1886,7 @@ AdminPreferences.title	4f9555cd54eade38
 AdminPreferences.zoneNow	b0286af0cc38bdfa
 AdminPreferences.zoneSignedUp	02823cafa830bcf6
 AdminPurchases.empty	229c89d41fc59544
-AdminPurchases.refund	bd7c8679c721407a
+AdminPurchases.refund	6777743144546b06
 AdminPurchases.title	f890dbfcc356a77c
 AdminReferrals.codeDisputed	5b002aed3b79495e
 AdminReferrals.codeRefunded	0b33f81388b3a78f
@@ -2226,4 +2227,5 @@ AdminUsers.you	08b041935798fbf6
 PurchaseList.credits	83c46e1c3b7760a2
 PurchaseList.limit	f7a34272f6eaa7dd
 PurchaseList.quantity	11dd8c6357027229
+PurchaseList.refunded	4fd6aedf97193a9d
 PurchaseList.times	8f5a16b1b0a76061

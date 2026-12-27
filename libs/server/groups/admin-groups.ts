@@ -20,7 +20,15 @@
 import type postgres from "postgres"
 import type { SortRule } from "@spy4x/platform/universal/sort"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { BillingStatus, FREE_PLAN_ID, isGroupPlan, PLANS } from "@domain/billing"
+import {
+  BillingStatus,
+  FREE_PLAN_ID,
+  isGroupPlan,
+  planRank,
+  PLANS,
+  type Product,
+  PRODUCTS,
+} from "@domain/billing"
 import {
   ADMIN_GROUP_ACTIVITY_LIMIT,
   ADMIN_GROUP_DEFAULT_SORT,
@@ -98,6 +106,7 @@ interface GroupRowRaw {
   memberCount: number
   noteCount: number
   planId: string
+  planOwned: boolean
   createdAt: Date
   lastActivityAt: Date | null
   deletedAt: Date | null
@@ -120,11 +129,34 @@ function lastActivityAt(sql: postgres.Sql) {
   )`
 }
 
+/** The products that grant a plan of the catalog, the highest plan first. */
+function grantingProducts(products: readonly Product[]): Product[] {
+  return products.filter((product) => planRank(product.grantsPlan ?? null) >= 0)
+    .sort((a, b) => planRank(b.grantsPlan!) - planRank(a.grantsPlan!))
+}
+
+/** Whether the group `g` has a purchase of one of `productIds` that was not refunded in full. */
+function boughtOf(sql: postgres.Sql, productIds: string[]) {
+  return sql`EXISTS (
+    SELECT 1 FROM billing_purchases p
+    WHERE p.group_id = g.id AND p.product_id IN ${sql(productIds)}
+      AND NOT EXISTS (SELECT 1 FROM billing_refunds r WHERE r.payment_id = p.payment_id)
+  )`
+}
+
 /**
  * The columns of {@link AdminGroupRow} over `groups g` joined to its owner `o`. A past-due
  * subscription keeps its plan for `graceDays`.
  */
-function groupColumns(sql: postgres.Sql, graceDays: number) {
+function groupColumns(sql: postgres.Sql, graceDays: number, products: readonly Product[]) {
+  const granting = grantingProducts(products)
+  const owned = granting.length === 0
+    ? sql`NULL::text`
+    : sql`CASE ${
+      granting.map((product) =>
+        sql` WHEN ${boughtOf(sql, [product.id])} THEN ${product.grantsPlan!}::text`
+      )
+    } END`
   return sql`
     g.id, g.name, g.emoji, g.color, g.time_zone, g.created_at, g.deleted_at,
     ${personColumns(sql, `o`, `owner`)},
@@ -133,6 +165,8 @@ function groupColumns(sql: postgres.Sql, graceDays: number) {
       SELECT COUNT(*)::int FROM notes n WHERE n.group_id = g.id AND n.deleted_at IS NULL
     ) AS note_count,
     COALESCE(
+      -- As in effectivePlanId: a plan bought once wins.
+      ${owned},
       -- As in effectivePlanId: an active gift of a group plan still in the catalog wins.
       (
         SELECT b.plan_id FROM billing_gifts b
@@ -161,6 +195,9 @@ function groupColumns(sql: postgres.Sql, graceDays: number) {
       ),
       ${FREE_PLAN_ID}
     ) AS plan_id,
+    ${
+    granting.length === 0 ? sql`FALSE` : boughtOf(sql, granting.map((product) => product.id))
+  } AS plan_owned,
     ${lastActivityAt(sql)} AS last_activity_at
   `
 }
@@ -176,6 +213,7 @@ function toGroupRow(row: GroupRowRaw): AdminGroupRow {
     memberCount: row.memberCount,
     noteCount: row.noteCount,
     planId: row.planId,
+    planOwned: row.planOwned,
     createdAt: row.createdAt.toISOString(),
     lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
     deletedAt: row.deletedAt?.toISOString() ?? null,
@@ -223,6 +261,7 @@ export async function listAdminGroups(
   filter: AdminGroupFilter,
   pageSize: number,
   graceDays: number,
+  products: readonly Product[] = PRODUCTS,
 ): Promise<{ groups: AdminGroupRow[]; total: number }> {
   const words = filter.query.split(/\s+/).filter(Boolean)
   let where = sql`TRUE`
@@ -267,7 +306,7 @@ export async function listAdminGroups(
       LIMIT ${pageSize} OFFSET ${(filter.page - 1) * pageSize}
     )
     SELECT * FROM (
-      SELECT ${groupColumns(sql, graceDays)}
+      SELECT ${groupColumns(sql, graceDays, products)}
       FROM page p JOIN groups g ON g.id = p.id JOIN users o ON o.id = g.owner_user_id
     ) r
     ORDER BY ${orderBy(sql, filter.sort)}
@@ -371,9 +410,10 @@ export async function readAdminGroup(
   groupId: string,
   graceDays: number,
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
+  products: readonly Product[] = PRODUCTS,
 ): Promise<AdminGroupDetail | null> {
   const [group] = await sql<GroupRowRaw[]>`
-    SELECT ${groupColumns(sql, graceDays)}
+    SELECT ${groupColumns(sql, graceDays, products)}
     FROM groups g JOIN users o ON o.id = g.owner_user_id
     WHERE g.id = ${groupId}
   `

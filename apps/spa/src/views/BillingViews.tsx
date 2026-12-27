@@ -187,6 +187,9 @@ export function GroupBillingView(
         onPeriod={choose}
         onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
         onPortal={() => void billingStore.portal(groupId)}
+        buying={buying}
+        onBuy={(productId) => void billingStore.purchase(groupId, productId)}
+        purchaseConfirming={purchaseReturn && !newerPurchase}
       />
       {billing && (
         <GroupPurchases

@@ -921,6 +921,16 @@ export default {
   "GroupPurchases.checkHistory": "Consultez les derniers achats de « {group} ».",
   "PurchaseList.credits": "Pack de crédits",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Remboursé le {date}",
+  "PlanOffer.once": "Un seul paiement. Aucun renouvellement.",
+  "PlanOffer.until": "En vente jusqu’au {date} (UTC), puis {price}.",
+  "PlanOffer.onSaleUntil": "En vente jusqu’au {date} (UTC).",
+  "PlanOffer.subscribed":
+    "Votre abonnement prend fin à la fin de la période en cours et ne sera plus débité.",
+  "PlanOffer.buy": "Acheter {product}",
+  "OwnedPlan.text": "Acheté en un seul paiement. Aucun renouvellement.",
+  "OwnedPlan.ending": "Votre abonnement prend fin le {date} et ne sera plus débité.",
+  "OwnedPlan.cancel": "{plan} vous appartient, vous ne perdez donc rien en résiliant.",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",
   "PurchaseList.limit": {
     "one": "Seul {count} achat est affiché, le plus récent.",

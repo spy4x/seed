@@ -862,6 +862,16 @@ export default {
   "GroupPurchases.checkHistory": "Sieh dir die letzten Käufe von „{group}“ an.",
   "PurchaseList.credits": "Guthabenpaket",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Erstattet am {date}",
+  "PlanOffer.once": "Einmalzahlung. Keine Verlängerung.",
+  "PlanOffer.until": "Erhältlich bis {date} (UTC), danach {price}.",
+  "PlanOffer.onSaleUntil": "Erhältlich bis {date} (UTC).",
+  "PlanOffer.subscribed":
+    "Dein Abo endet zum Ende des laufenden Zeitraums und wird nicht erneut abgebucht.",
+  "PlanOffer.buy": "{product} kaufen",
+  "OwnedPlan.text": "Einmalig bezahlt. Der Tarif verlängert sich nicht.",
+  "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
+  "OwnedPlan.cancel": "{plan} gehört dir, durch eine Kündigung verlierst du nichts.",
   "PurchaseList.quantity": "Anzahl: {count}",
   "PurchaseList.limit": {
     "one": "Nur der neueste Kauf wird angezeigt.",

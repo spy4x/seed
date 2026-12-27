@@ -276,8 +276,10 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       )}
     </>
   )
-  // A retired plan can still have a gift record but no longer grants access.
-  const planId = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id ?? group.planId
+  // A bought plan wins over a gift. A retired plan can still have a gift record but no longer
+  // grants access.
+  const gifted = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id
+  const planId = (group.planOwned ? undefined : gifted) ?? group.planId
   const pending = detail.invitations.filter((invitation) => invitation.state === `pending`)
 
   const tabs = [
@@ -338,6 +340,11 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
             tone={planId === `free` ? `neutral` : `primary`}
             variant="outline"
           />
+          {group.planOwned && (
+            <span data-e2e="admin-group-owned">
+              <Badge text={t.t(`AdminGroup.owned`)} tone="neutral" variant="outline" />
+            </span>
+          )}
           {detail.billing && (
             <Badge
               text={t.t(`AdminGroup.subscription`, {

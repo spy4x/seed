@@ -405,10 +405,10 @@ export default {
   "AdminBillingCustomer.group": "Grupo",
   "AdminPurchases.title": "Compras avulsas",
   "AdminPurchases.empty": "Nenhuma compra ainda.",
-  "AdminPurchases.refund":
-    "Reembolse uma compra no Stripe. Um reembolso feito lá não aparece aqui.",
+  "AdminPurchases.refund": "Reembolse uma compra no Stripe. Um reembolso total aparece aqui.",
   "PurchaseList.credits": "Pacote de créditos",
   "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Reembolsado em {date}",
   "PurchaseList.quantity": "Quantidade: {count}",
   "PurchaseList.limit": {
     "one": "Só {count} compra aparece aqui, a mais recente.As mais antigas estão no Stripe.",
@@ -2007,6 +2007,7 @@ export default {
   "AdminGroup.inTrash": "Na lixeira",
   "AdminGroup.active": "Ativo",
   "AdminGroup.planBadge": "Plano {plan}",
+  "AdminGroup.owned": "Comprado com um único pagamento",
   "AdminGroup.subscription": "Assinatura: {status}",
   "AdminGroup.statusTrialing": "Teste",
   "AdminGroup.statusActive": "Ativa",
