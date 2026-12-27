@@ -1012,6 +1012,7 @@ services:
       - AUTH_PEPPER=${AUTH_PEPPER}
       # The public demo (docs/demo.md): its public admin account signs in on the admin host only.
       - DEMO_MODE=${DEMO_MODE:-}
+      - DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}
       - DEV_EMAIL=${DEV_EMAIL}
       - DOMAIN=${DOMAIN}
       - KV_HOSTNAME=${PROJECT}-kv
@@ -1318,6 +1319,7 @@ services:
       - SPA_FILES=${FILES:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
       - SPA_DEMO=${DEMO_MODE:-}
+      - SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}
       - SPA_GUEST=${GUEST_MODE:-}
       # The API's own switch, so `SIGN_UP=invite` also hides the sign-up form without an invitation.
       - SPA_SIGN_UP=${SIGN_UP:-}

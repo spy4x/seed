@@ -33,6 +33,7 @@ export const FREE_OWNER: GroupBilling = {
   products: [],
   purchases: [],
   notesUsed: null,
+  membersUsed: null,
 }
 
 /** A group with no subscription that an operator gave Pro until 30 November. */

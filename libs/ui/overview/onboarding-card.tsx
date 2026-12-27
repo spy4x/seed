@@ -163,6 +163,8 @@ export interface OnboardingCardProps {
   navigate?: Navigate
   /** The person is a guest: the steps lead to keeping the account first. */
   guest?: boolean
+  /** The public demo: a guest's card starts collapsed, with no step that keeps the account. */
+  demo?: boolean
   /** Whether the notes example is on; left out, it is. Off, no step or tour stop names notes. */
   notes?: boolean
   /** What the group's plan refuses outright: those steps are left out. Left out, nothing is. */
@@ -207,6 +209,7 @@ export function OnboardingCard(
     groupId,
     navigate,
     guest = false,
+    demo = false,
     notes = true,
     refused,
     onDismiss,
@@ -235,43 +238,59 @@ export function OnboardingCard(
     card.current?.querySelector<HTMLElement>(`[role="region"] h2`)?.focus()
   }, [tourOffered, tourOpen])
 
+  const list = onboardingSteps(t, steps, groupId, navigate, guest, notes, refused)
+    .filter((step) => !(demo && step.id === "keep"))
+  const checklist = (
+    <OnboardingChecklist
+      title={t.t(`OnboardingCard.title`)}
+      steps={list}
+      onDismiss={onDismiss}
+      // The card never takes the screen's one primary action: on the notes list that is the
+      // page header's "New note".
+      actionVariant="secondary"
+      description={tourOffered
+        ? (
+          <span
+            class="inline-flex flex-wrap items-center gap-2"
+            data-e2e="onboarding-tour-offer"
+          >
+            {t.t(`OnboardingCard.tourOffer`)}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onTourStart}
+              data-e2e="onboarding-tour-start"
+            >
+              {t.t(`OnboardingCard.tourStart`)}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={end}
+              data-e2e="onboarding-tour-skip"
+            >
+              {t.t(`OnboardingCard.tourSkip`)}
+            </Button>
+          </span>
+        )
+        : undefined}
+    />
+  )
+
   return (
     <div ref={card} data-e2e="onboarding">
       <Stack gap="sm">
-        <OnboardingChecklist
-          title={t.t(`OnboardingCard.title`)}
-          steps={onboardingSteps(t, steps, groupId, navigate, guest, notes, refused)}
-          onDismiss={onDismiss}
-          // The card never takes the screen's one primary action: on the notes list that is the
-          // page header's "New note".
-          actionVariant="secondary"
-          description={tourOffered
-            ? (
-              <span
-                class="inline-flex flex-wrap items-center gap-2"
-                data-e2e="onboarding-tour-offer"
-              >
-                {t.t(`OnboardingCard.tourOffer`)}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={onTourStart}
-                  data-e2e="onboarding-tour-start"
-                >
-                  {t.t(`OnboardingCard.tourStart`)}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={end}
-                  data-e2e="onboarding-tour-skip"
-                >
-                  {t.t(`OnboardingCard.tourSkip`)}
-                </Button>
-              </span>
-            )
-            : undefined}
-        />
+        {demo && guest && list.length > 0
+          ? (
+            // A Dismiss that was not saved brings the card back: it opens, so the card is seen.
+            <details class="group" open={error !== null || undefined}>
+              <summary class="cursor-pointer rounded-xl border border-subtle bg-surface px-4 py-3 text-sm font-medium group-open:mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus">
+                {t.t(`OnboardingCard.firstSteps`)}
+              </summary>
+              {checklist}
+            </details>
+          )
+          : checklist}
         <ErrorState
           message={error === ONBOARDING_FAILURE ? t.t(ONBOARDING_FAILURE) : error}
           dataE2E="onboarding-error"

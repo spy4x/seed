@@ -328,6 +328,29 @@ describe("GroupImportScreen", () => {
     expect(has("[data-e2e=group-import-choose-another]")).toBe(true)
   })
 
+  it("names the limit that refused a file when it is not the note limit", async () => {
+    const sentences = {
+      maxMembers: [1, "up to 1 member. This file holds more."],
+      maxAttachments: [2, "up to 2 files. This file holds more."],
+      storageBytes: [5 * 1024 * 1024, "up to 5 MB of files. This file holds more."],
+    } as const
+    await mount(<GroupImportScreen {...defaults} />)
+    for (const [entitlement, [limit, sentence]] of Object.entries(sentences)) {
+      const refusal = {
+        code: "PLAN_LIMIT_REACHED" as const,
+        entitlement: entitlement as keyof typeof sentences,
+        limit,
+        canUpgrade: true,
+      }
+      await rerender(
+        <GroupImportScreen {...defaults} state={{ step: "plan", refusal, notes: 0 }} />,
+      )
+      const text = find("[data-e2e=plan-refusal]").textContent
+      expect(text).toContain(sentence)
+      expect(text).not.toContain("note")
+    }
+  })
+
   it("offers to check again after a check that did not answer, except offline", async () => {
     const retried = spy<[]>()
     await mount(

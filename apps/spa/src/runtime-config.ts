@@ -12,7 +12,8 @@ import { CHANGES_WINDOW_MAX } from "@domain/groups"
  * example off in the same way, with the API's `NOTES=false` (docs/start-a-product.md). `files` is
  * `false` with the API's `FILES=false`, read exactly as the API reads it (docs/files.md, "Without files"): the app draws no control
  * that uploads a file or asks for a data export. `demo` is `true` only while
- * the public demo is on (docs/demo.md); any other value leaves it off. `guest` is `false` only
+ * the public demo is on (docs/demo.md); any other value leaves it off. `demoSignUpUrl` is the
+ * real product's sign-up page (`DEMO_SIGN_UP_URL`, which the API validates). `guest` is `false` only
  * when guest accounts are off (docs/guests.md); "Try it now" shows otherwise. `signUp` is the
  * API's `SIGN_UP` (docs/deploy.md, "Who may sign up"): `invite` exactly, as the API reads it, means
  * only invited people sign up and no guests; any other value, or none, means `open`. `site` is the
@@ -32,6 +33,7 @@ const RuntimeConfigSchema = type({
   // Read as the API's `isFilesOn` reads `FILES`, which compose copies here: off only for `false`.
   "files?": type("unknown").pipe((value): boolean => String(value).trim() !== "false"),
   "demo?": type("unknown").pipe((value): boolean => String(value) === "true"),
+  "demoSignUpUrl?": "string",
   "guest?": type("unknown").pipe((value): boolean => String(value).toLowerCase() !== "false"),
   // The API accepts `invite` only in lower case and refuses to start on anything but it and `open`.
   "signUp?": type("unknown").pipe((value): SignUpMode => value === `invite` ? `invite` : `open`),

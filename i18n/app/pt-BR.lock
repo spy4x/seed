@@ -704,6 +704,9 @@ GroupImport.notes	5919666aa1168829
 GroupImport.offline	fc4ac53b170cc3d8
 GroupImport.offlineTitle	050be7950a638d06
 GroupImport.plan	5a19de113f520955
+GroupImport.planFiles	06452b249eda9944
+GroupImport.planMembers	3f2571bc81c117aa
+GroupImport.planStorage	1cd62d9c168d6d10
 GroupImport.planTitle	3190cf89a969135a
 GroupImport.refused	9a463f9fdafe1faf
 GroupImport.retry	d8b8392e2c542950
@@ -890,10 +893,11 @@ GuestScreens.confirmAccount	deeff8f7cf87e617
 GuestScreens.confirmEmail	32871d69d18c7078
 GuestScreens.createAccount	86033f75a4c0876a
 GuestScreens.createInstead	3e813e794177914d
+GuestScreens.createRealAccount	a3e5827cc558d85c
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
-GuestScreens.demoWipe	e8d4da922f797384
+GuestScreens.demoWipe	bcd80342637ad88f
 GuestScreens.didNotWork	d010a8621f3358d1
 GuestScreens.done	11a6767d5674c7e4
 GuestScreens.email	969ccbd3cf6300ec
@@ -1323,6 +1327,7 @@ OnboardingCard.emailAction	e89a77e7fe58a6d1
 OnboardingCard.emailText	e59f9f4aa797d7d8
 OnboardingCard.emailTitle	bb265946234feb98
 OnboardingCard.failed	e0a91d4247fc0205
+OnboardingCard.firstSteps	ba8770cfc02c053e
 OnboardingCard.goTo	2745d2702385bcbb
 OnboardingCard.goToHighlighted	dd4e9b3b30b69a80
 OnboardingCard.inviteAction	9b7639e8de286c00
