@@ -132,7 +132,7 @@ export default {
   "PersonalBillingMail.trialWithCard":
     "L’abonnement démarrera alors et votre carte sera débitée. Pour l’arrêter, résiliez avant cette date depuis votre profil.",
   "PersonalBillingMail.trialWithoutCard":
-    "Pour garder le forfait, ajoutez une carte dans votre profil avant cette date. L’abonnement démarrera alors et votre carte sera débitée. Sans carte, vous passerez au forfait Gratuit.",
+    "Pour garder le forfait, ajoutez une carte dans votre profil avant cette date. À la fin de l’essai, l’abonnement démarrera et votre carte sera débitée. Sans carte, vous passerez au forfait Gratuit.",
   "PersonalBillingMail.paymentWhat": "Un paiement pour votre forfait {plan} a échoué.",
   "PersonalBillingMail.paymentKept":
     "Vous gardez le forfait jusqu’au <strong>{date}</strong> pendant que nous retentons le paiement. Pour le conserver au-delà, mettez à jour la carte dans votre profil.",

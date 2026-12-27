@@ -122,7 +122,7 @@ export default {
   "PersonalBillingMail.trialWithCard":
     "Danach beginnt das Abo, und deine Karte wird belastet. Wenn du das nicht möchtest, kündige vorher in deinem Profil.",
   "PersonalBillingMail.trialWithoutCard":
-    "Wenn du den Tarif behalten möchtest, hinterlege vorher eine Karte in deinem Profil. Dann beginnt das Abo, und deine Karte wird belastet. Ohne Karte wechselst du in den kostenlosen Tarif.",
+    "Wenn du den Tarif behalten möchtest, hinterlege vorher eine Karte in deinem Profil. Wenn die Testphase endet, beginnt das Abo, und deine Karte wird belastet. Ohne Karte wechselst du in den kostenlosen Tarif.",
   "PersonalBillingMail.paymentWhat": "Deine Zahlung für {plan} ist fehlgeschlagen.",
   "PersonalBillingMail.paymentKept":
     "Bis zum <strong>{date}</strong> behältst du den Tarif, während wir die Zahlung erneut versuchen. Um ihn danach zu behalten, aktualisiere deine Karte in deinem Profil.",

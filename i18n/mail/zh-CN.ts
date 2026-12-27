@@ -97,7 +97,7 @@ export default {
   "PersonalBillingMail.trialWithCard":
     "届时订阅将开始，并从你的银行卡扣款。如果不想继续，请在此之前到个人资料页取消。",
   "PersonalBillingMail.trialWithoutCard":
-    "如果想保留这个套餐，请在此之前到个人资料页添加银行卡。届时订阅将开始，并从你的银行卡扣款。如果没有添加银行卡，你会转为免费版。",
+    "如果想保留这个套餐，请在此之前到个人资料页添加银行卡。试用期结束时，订阅将开始，并从你的银行卡扣款。如果没有添加银行卡，你会转为免费版。",
   "PersonalBillingMail.paymentWhat": "你的 {plan} 套餐有一笔付款失败了。",
   "PersonalBillingMail.paymentKept":
     "我们会重新尝试扣款，在<strong>{date}</strong>之前你仍可继续使用这个套餐。如果之后还想继续使用，请到个人资料页更新银行卡。",

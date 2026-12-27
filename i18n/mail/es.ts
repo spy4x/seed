@@ -125,7 +125,7 @@ export default {
   "PersonalBillingMail.trialWithCard":
     "Después empieza la suscripción y se hará el cargo en tu tarjeta. Si no la quieres, cancélala antes en tu perfil.",
   "PersonalBillingMail.trialWithoutCard":
-    "Para mantener el plan, añade una tarjeta en tu perfil antes de esa fecha. Entonces empezará la suscripción y se hará el cargo en tu tarjeta. Sin tarjeta, pasarás al plan gratuito.",
+    "Para mantener el plan, añade una tarjeta en tu perfil antes de esa fecha. Al terminar la prueba, empezará la suscripción y se hará el cargo en tu tarjeta. Sin tarjeta, pasarás al plan gratuito.",
   "PersonalBillingMail.paymentWhat": "No se pudo cobrar tu plan {plan}.",
   "PersonalBillingMail.paymentKept":
     "Mantienes el plan hasta el <strong>{date}</strong> mientras volvemos a intentar el cobro. Para conservarlo después, actualiza la tarjeta en tu perfil.",
