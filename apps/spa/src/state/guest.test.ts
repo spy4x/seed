@@ -65,10 +65,15 @@ describe("deleting a guest account", () => {
     const realFetch = globalThis.fetch
     const signedIn = sessionState.value
     globalThis.fetch = () => Promise.resolve(Response.json({ success: true }))
-    sessionState.value = { ...signedIn, user: { id: 3 } as typeof signedIn.user }
+    sessionState.value = {
+      ...signedIn,
+      viewAs: { operatorId: 7, operatorName: "Ada" },
+      user: { id: 3 } as typeof signedIn.user,
+    }
     try {
       expect(await deleteGuestAccount("DELETE")).toEqual({ ok: true })
       expect(sessionState.value.user).toBeNull()
+      expect(sessionState.value.viewAs).toBeUndefined()
       expect(signOutChosen.value).toBe(true)
     } finally {
       globalThis.fetch = realFetch

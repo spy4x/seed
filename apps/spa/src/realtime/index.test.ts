@@ -146,10 +146,15 @@ describe("sessionGate", () => {
   })
 
   it("refuses the reconnect and signs the page out when the cookie now belongs to another user", async () => {
-    sessionState.value = { ...sessionState.value, user: { id: 1 } as User }
+    sessionState.value = {
+      ...sessionState.value,
+      viewAs: { operatorId: 7, operatorName: "Ada" },
+      user: { id: 1 } as User,
+    }
     meAnswers(200, { id: 2 })
     expect((await sessionGate(1)()).allowed).toBe(false)
     expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.viewAs).toBeUndefined()
   })
 
   for (const status of [401, 403]) {

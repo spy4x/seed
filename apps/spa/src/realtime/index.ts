@@ -16,7 +16,7 @@ import { watchPageResume } from "@spy4x/realtime/page-lifecycle"
 import { browserStorage } from "@spy4x/platform/browser/storage"
 import { SOCKET_USER_PROTOCOL, userChangeGroupId } from "@domain/identity"
 import { apiFetch } from "../state/api.ts"
-import { type SessionState, sessionState } from "../state/session.ts"
+import { clearSession, type SessionState, sessionState } from "../state/session.ts"
 
 /**
  * The WebSocket module: the socket, its reconnects, the hints it receives and the calls it carries.
@@ -78,7 +78,7 @@ export function sessionGate(userId: number) {
     } catch (_error) {
       return { allowed: true }
     }
-    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+    clearSession()
     return { allowed: false, reason: "The session ended" }
   }
 }
