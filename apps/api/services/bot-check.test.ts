@@ -5,7 +5,7 @@ import { readBotCheckSetup } from "./bot-check.ts"
 const keys = { TURNSTILE_SITE_KEY: `site`, TURNSTILE_SECRET_KEY: `secret` }
 const testing = {
   TURNSTILE_SITE_KEY: `1x${`0`.repeat(20)}AA`,
-  TURNSTILE_SECRET_KEY: `1x${`0`.repeat(32)}AA`,
+  TURNSTILE_SECRET_KEY: `1x${`0`.repeat(31)}AA`,
 }
 
 function start(values: Record<string, string>, production: boolean) {
