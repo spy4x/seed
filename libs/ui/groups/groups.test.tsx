@@ -66,6 +66,7 @@ import {
 import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-screen.tsx"
 import { InvitationNewScreen } from "./invitation-new-screen.tsx"
 import appEn from "@i18n/app/en.ts"
+import appRu from "@i18n/app/ru.ts"
 import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
 import { SellingContext } from "../billing/selling.ts"
 import { GROUP_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
@@ -1461,7 +1462,11 @@ describe("PlanRefusalNotice", () => {
     await mount(<PlanRefusalNotice groupId={groupId} refusal={{ ...refusal, canUpgrade: false }} />)
     expect(has("[data-e2e=plan-refusal] a")).toBe(false)
     expect(find("[data-e2e=plan-refusal-ask-owner]").textContent)
-      .toContain("Ask the group's owner to upgrade the plan.")
+      .toBe("Its plan allows up to 3 members. Ask the group's owner to upgrade the plan.")
+  })
+
+  it("asks the owner to change plans in Russian even for groups that already pay", () => {
+    expect(appRu["PlanRefusalNotice.askOwner"]).toBe("Попросите владельца группы сменить тариф.")
   })
 
   it("gives no link and no ask where the screens may not sell, only what the plan allows", async () => {
@@ -1532,16 +1537,19 @@ describe("PlanRefusalNotice", () => {
     for (const [entitlement, [thing, text]] of Object.entries(expected)) {
       for (const groupName of ["Home", undefined]) {
         const owner = groupName ? "\u2068Home\u2069's" : "This group's"
-        await mount(
+        const title = `${owner} plan does not include ${thing}`
+        const none = { ...refusal, entitlement: entitlement as LimitKey, limit: 0 }
+        await mount(<PlanRefusalNotice groupId={groupId} groupName={groupName} refusal={none} />)
+        expect(root!.textContent).toBe(`${title}${text}Open the Billing tab`)
+        await rerender(
           <PlanRefusalNotice
             groupId={groupId}
             groupName={groupName}
-            refusal={{ ...refusal, entitlement: entitlement as LimitKey, limit: 0 }}
+            refusal={{ ...none, canUpgrade: false }}
           />,
         )
-        expect(root!.textContent).toBe(
-          `${owner} plan does not include ${thing}${text}Open the Billing tab`,
-        )
+        expect(root!.textContent).toBe(`${title}${appEn["PlanRefusalNotice.askOwner"]}`)
+        expect(has("[data-e2e=plan-refusal] a")).toBe(false)
         await act(() => render(null, root!))
       }
     }
