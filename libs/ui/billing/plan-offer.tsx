@@ -15,8 +15,8 @@ import {
   BillingStatus,
   findPlan,
   type GroupBilling,
-  ownedCovers,
   type Plan,
+  planRank,
   PLANS,
 } from "@domain/billing"
 import { useAppText } from "../shell/i18n.ts"
@@ -115,7 +115,8 @@ export function PlanOffers(
                 {plan?.refundDays !== undefined && plan.refundDays > 0 && (
                   <p>{t.t(`GroupBillingPanel.refund`, { count: plan.refundDays })}</p>
                 )}
-                {billing.subscribed && ownedCovers(product.grantsPlan!, billing.planId, plans) && (
+                {billing.subscribed &&
+                  planRank(billing.planId, plans) <= planRank(product.grantsPlan!, plans) && (
                   <p data-e2e="plan-offer-subscription">{subscriptionText}</p>
                 )}
               </div>

@@ -138,6 +138,12 @@ describe("a plan sold for one payment on the billing tab", () => {
     )
   })
 
+  it("still says it after a failed payment moved the group to the free plan", async () => {
+    expect(await said({ planId: "free", status: BillingStatus.PastDue })).toContain(
+      "Stripe may still try to collect the payment that failed.",
+    )
+  })
+
   it("names no date for a subscription whose period end is unknown", async () => {
     expect(await said({ currentPeriodEnd: null })).toBe(
       "If you buy this, your subscription ends at the end of the current period and is not charged again.",
