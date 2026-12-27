@@ -127,6 +127,7 @@ export default {
   "CtaBand.title": "Voyez-le fonctionner en une minute",
   "CtaBand.lead":
     "La démo, c’est l’application que vous obtenez dès le premier jour. Ouvrez-la sans inscription : votre compte invité démarre avec des données d’exemple.",
+  "CtaBand.signUp": "Créer un compte",
   "Architecture.webApp": "Application web",
   "Architecture.website": "Site web",
   "Architecture.api": "API",
