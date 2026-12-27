@@ -86,6 +86,12 @@ export function createBillingStore(
   /** Counts reads: only the latest one writes, so a slow answer for a group left is dropped. */
   let loads = 0
 
+  // An offline copy saved before one-time purchases has neither list.
+  function withPurchases(billing: GroupBilling): GroupBilling {
+    const { products = [], purchases = [] } = billing
+    return { ...billing, products, purchases }
+  }
+
   async function load(groupId: string): Promise<void> {
     const mine = ++loads
     try {
@@ -102,11 +108,11 @@ export function createBillingStore(
         },
         (copy) => {
           if (mine !== loads || (copy && current.value?.groupId === groupId)) return false
-          current.value = copy ? { groupId, billing: copy.value } : null
+          current.value = copy ? { groupId, billing: withPurchases(copy.value) } : null
         },
       )
       if (mine !== loads) return
-      current.value = { groupId, billing }
+      current.value = { groupId, billing: withPurchases(billing) }
       if (error.value?.groupId === groupId) error.value = null
     } catch (cause) {
       if (mine !== loads) return

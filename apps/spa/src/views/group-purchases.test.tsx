@@ -48,6 +48,7 @@ const OWNER: GroupBilling = {
   referralCode: null,
   products: [{ id: "credits", amount: 500, currency: "EUR" }],
   purchases: [],
+  notesUsed: null,
 }
 
 let root: HTMLElement | null = null

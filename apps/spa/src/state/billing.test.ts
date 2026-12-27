@@ -107,6 +107,23 @@ const billingJson = {
 }
 
 describe("billing store", () => {
+  it("keeps an offline plan saved before purchases without offering anything for sale", async () => {
+    const entries = new Map([
+      [`billing:${groupId}`, { value: { planId: "pro", enabled: true }, savedAt: 0 }],
+    ])
+    const store = createBillingStore(
+      () => Promise.reject(new TypeError("offline")),
+      () => {},
+      memoryReads(() => 0, entries),
+    )
+    await store.load(groupId)
+    expect(store.current.value?.billing).toMatchObject({
+      planId: "pro",
+      products: [],
+      purchases: [],
+    })
+  })
+
   it("reads a group's billing and turns the period's end into a date", async () => {
     const { store, calls } = harness({ ok: true, status: 200, data: { billing: billingJson } })
 
