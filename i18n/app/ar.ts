@@ -656,8 +656,8 @@ export default {
     "other": "الاستخدام: {uses} من {count} · تنتهي <value>{date}</value> · من <name>{name}</name>",
   },
   "GroupInvitations.actions": "إجراءات دعوة {who}",
-  "GroupInvitations.revoke": "إلغاء",
-  "GroupInvitations.revokeTitle": "إلغاء هذه الدعوة؟",
+  "GroupInvitations.revoke": "سحب الدعوة",
+  "GroupInvitations.revokeTitle": "سحب هذه الدعوة؟",
   "GroupInvitations.revokeConfirmation":
     "سيتوقف رابط <value>{email}</value> عن العمل فورًا. من انضمّ به يبقى في المجموعة.",
   "GroupInvitations.revokeConfirmationLink":
