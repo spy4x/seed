@@ -63,8 +63,8 @@ worker stopped until the checks below pass. Nobody needs to pay again.
 1. In the app's Stripe account and mode, list events from **before the database dump began**
    through now, including successful deliveries. The snapshot can predate a successful write.
    Include `customer.subscription.created`, `customer.subscription.updated`,
-   `customer.subscription.deleted`, `checkout.session.completed` and
-   `checkout.session.async_payment_succeeded` for this app.
+   `customer.subscription.deleted`, `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded` and `charge.refunded` for this app.
 2. Match each subscription and purchase to its restored group or person and Stripe customer.
    Stop if a group or person is missing, ownership changed, multiple subscriptions compete
    for one plan or the gap exceeds Stripe's replay window. Reconcile those records with Stripe
