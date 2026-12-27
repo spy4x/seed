@@ -140,18 +140,61 @@ afterEach(() => {
 })
 
 describe("sessionGate", () => {
-  it("lets the socket reconnect while the cookie still belongs to the page's user", async () => {
-    meAnswers(200, { id: 1 })
+  const user = { id: 1 } as User
+  const operator = { operatorId: 7, operatorName: "Ada" }
+  const other = { ...operator, operatorId: 8 }
+
+  for (
+    const [change, viewAs, next] of [
+      ["ends a view", operator, undefined],
+      ["starts a view", undefined, operator],
+      ["changes operators", operator, other],
+    ] as const
+  ) {
+    it(`refuses and clears the same user's session when the cookie ${change}`, async () => {
+      sessionState.value = { ...signedOut, user, viewAs }
+      meAnswers(200, { id: 1, viewAs: next })
+      expect((await sessionGate(1)()).allowed).toBe(false)
+      expect(sessionState.value.user).toBeNull()
+      expect(sessionState.value.viewAs).toBeUndefined()
+    })
+  }
+
+  it("reconnects the same operator and refreshes their name", async () => {
+    sessionState.value = { ...signedOut, user, viewAs: operator }
+    const renamed = { ...operator, operatorName: null }
+    meAnswers(200, { id: 1, viewAs: renamed })
     expect((await sessionGate(1)()).allowed).toBe(true)
+    expect(sessionState.value.user).toBe(user)
+    expect(sessionState.value.viewAs).toEqual(renamed)
+  })
+
+  for (const status of [200, 401]) {
+    it(`ignores a late ${status} for a replaced view and stops the old socket`, async () => {
+      sessionState.value = { ...signedOut, user, viewAs: operator }
+      const denied = { error: { code: "unauthorized", message: "Signed out" } }
+      meAnswers(status, status === 200 ? { id: 1, viewAs: operator } : denied)
+      const pending = sessionGate(1)()
+      const replacement = { ...signedOut, user, viewAs: other }
+      sessionState.value = replacement
+      expect((await pending).allowed).toBe(false)
+      expect(sessionState.value).toBe(replacement)
+    })
+  }
+
+  it("lets the socket reconnect while the cookie still belongs to the page's user", async () => {
+    sessionState.value = { ...signedOut, user }
+    meAnswers(200, { id: 1 })
+    const pending = sessionGate(1)()
+    const refreshed = { ...user }
+    sessionState.value = { ...signedOut, user: refreshed }
+    expect((await pending).allowed).toBe(true)
+    expect(sessionState.value.user).toBe(refreshed)
   })
 
   it("refuses the reconnect and signs the page out when the cookie now belongs to another user", async () => {
-    sessionState.value = {
-      ...sessionState.value,
-      viewAs: { operatorId: 7, operatorName: "Ada" },
-      user: { id: 1 } as User,
-    }
-    meAnswers(200, { id: 2 })
+    sessionState.value = { ...signedOut, user, viewAs: operator }
+    meAnswers(200, { id: 2, viewAs: operator })
     expect((await sessionGate(1)()).allowed).toBe(false)
     expect(sessionState.value.user).toBeNull()
     expect(sessionState.value.viewAs).toBeUndefined()
@@ -175,16 +218,20 @@ describe("sessionGate", () => {
 
   for (const status of [500, 503]) {
     it(`lets the socket try again and keeps the user when /me answers ${status}`, async () => {
-      sessionState.value = { ...sessionState.value, user: { id: 1 } as User }
+      sessionState.value = { ...signedOut, user, viewAs: operator }
       meAnswers(status, { error: { code: "internal", message: "Try again" } })
       expect((await sessionGate(1)()).allowed).toBe(true)
       expect(sessionState.value.user?.id).toBe(1)
+      expect(sessionState.value.viewAs).toBe(operator)
     })
   }
 
   it("lets the socket try again when the server cannot be reached", async () => {
+    sessionState.value = { ...signedOut, user, viewAs: operator }
     globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
     expect((await sessionGate(1)()).allowed).toBe(true)
+    expect(sessionState.value.user).toBe(user)
+    expect(sessionState.value.viewAs).toBe(operator)
   })
 })
 

@@ -16,6 +16,7 @@ import { watchPageResume } from "@spy4x/realtime/page-lifecycle"
 import { browserStorage } from "@spy4x/platform/browser/storage"
 import { SOCKET_USER_PROTOCOL, userChangeGroupId } from "@domain/identity"
 import { apiFetch } from "../state/api.ts"
+import { asUser } from "../state/realtime-call.ts"
 import { clearSession, type SessionState, sessionState } from "../state/session.ts"
 
 /**
@@ -69,13 +70,25 @@ export function connectionDisplay(
  */
 export function sessionGate(userId: number) {
   return async (): Promise<{ allowed: boolean; reason?: string }> => {
-    try {
-      const me = await apiFetch<{ id?: number }>("/api/auth/me")
-      // The cookie must still belong to the user this page shows: a page left open across a
-      // sign-out and another person's sign-in would otherwise send its data as them.
-      if (me.ok && me.status !== 202 && me.data?.id === userId) return { allowed: true }
-      if (!me.ok && me.status !== 401 && me.status !== 403) return { allowed: true }
-    } catch (_error) {
+    const connection = current
+    const { viewAs } = sessionState.value
+    // Name the user explicitly so a late 401 cannot sign out a replacement session in apiAsUser.
+    const me = await apiFetch<{ id?: number; viewAs?: SessionState["viewAs"] }>("/api/auth/me", {
+      headers: asUser(userId),
+    }).catch(() => null)
+    const session = sessionState.value
+    if (connection !== current || session.user?.id !== userId || session.viewAs !== viewAs) {
+      return { allowed: false, reason: "The session changed" }
+    }
+    if (!me || (!me.ok && me.status !== 401 && me.status !== 403)) return { allowed: true }
+    // Offline writes belong to the same user and operator, even when the viewed profile matches.
+    if (
+      me.ok && me.status !== 202 && me.data?.id === userId &&
+      me.data.viewAs?.operatorId === viewAs?.operatorId
+    ) {
+      if (me.data.viewAs?.operatorName !== viewAs?.operatorName) {
+        sessionState.value = { ...session, viewAs: me.data.viewAs }
+      }
       return { allowed: true }
     }
     clearSession()
