@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import type { User, UserPushTokenPublic } from "@domain/identity"
+import { PictureState, type User, type UserPushTokenPublic } from "@domain/identity"
 import { memoryReads } from "./memory-reads.ts"
 import { createProfileStore } from "./profile.ts"
 import { sessionState } from "./session.ts"
@@ -54,6 +54,19 @@ describe("profile store", () => {
     expect(sessionState.value.user?.firstName).toBe("Edited elsewhere")
     expect(store.pushDevices.value.map((d) => d.deviceId)).toEqual(["phone"])
   })
+
+  for (const pictureState of [PictureState.Ready, PictureState.Refused]) {
+    it(`refreshes a preparing picture to ${PictureState[pictureState]} without reloading`, async () => {
+      const owner = { ...user("Ada"), pictureId: "p1" }
+      sessionState.value = {
+        ...sessionState.value,
+        user: { ...owner, pictureState: PictureState.Preparing },
+      }
+      const { store } = harness({ user: { ...owner, pictureState } })
+      await store.refresh()
+      expect(sessionState.value.user?.pictureState).toBe(pictureState)
+    })
+  }
 
   it("saves the profile as a profile.update command and shows the saved name", async () => {
     const { store, commands } = harness()

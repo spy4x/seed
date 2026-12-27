@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { listenForInboxNews } from "./inbox-news.ts"
+import { listenForPictureStates } from "@server/auth/picture-state.ts"
 import { describe, it } from "@std/testing/bdd"
 import { drainMicrotasks, FakeClock, FakeSocket } from "@spy4x/realtime/testing"
 import { RealtimeRequestError } from "@spy4x/realtime"
@@ -483,21 +484,27 @@ describe("realtime access loss", () => {
 })
 
 /** Simulates Postgres dropping notifications during an outage and resubscribing without replay. */
-async function inbox(h: Harness) {
+async function listen(h: Harness, expectedChannel = "user_notification") {
   let online = true
   let change!: (payload: string) => void
   let subscribed!: () => void
   const sql = {
     listen(channel: string, message: typeof change, onListen: () => void) {
-      expect(channel).toBe("user_notification")
+      expect(channel).toBe(expectedChannel)
       change = message
-      subscribed = onListen
+      subscribed = () => onListen?.()
       subscribed()
       // Like a reconnected client, retain both callbacks even after unlisten.
       return Promise.resolve({ unlisten: () => Promise.resolve() })
     },
   } as postgres.Sql
-  const stop = await listenForInboxNews(sql, h.realtime)
+  const stop = expectedChannel === "user_picture"
+    ? await listenForPictureStates(
+      sql,
+      (id) => h.realtime.notifyUserChange(id),
+      () => h.realtime.refreshInboxes(),
+    )
+    : await listenForInboxNews(sql, h.realtime)
   return {
     stop,
     notify(userId: number) {
@@ -513,13 +520,13 @@ async function inbox(h: Harness) {
   }
 }
 
-describe("inbox listener", () => {
-  it("recovers a missed inbox change with staggered hints to each user's own tabs", async () => {
+for (const channel of ["user_picture", "user_notification"]) {
+  it(`recovers a missed ${channel} change with staggered hints to each user's own tabs`, async () => {
     const h = harness()
     const first = connect(h, 1)
     const second = connect(h, 1, 11)
     const other = connect(h, 2)
-    const db = await inbox(h)
+    const db = await listen(h, channel)
     await h.clock.advance(3_000)
     expect(first.frames()).toEqual([])
     expect(other.frames()).toEqual([])
@@ -546,11 +553,13 @@ describe("inbox listener", () => {
     expect(newcomer.frames()).toEqual([])
     h.realtime.shutdown()
   })
+}
 
+describe("inbox listener", () => {
   it("refreshes 31 connected users within three seconds", async () => {
     const h = harness()
     const tabs = Array.from({ length: 31 }, (_, i) => connect(h, i + 1))
-    const db = await inbox(h)
+    const db = await listen(h)
     db.reconnect()
     await h.clock.advance(3_000)
     for (const tab of tabs) expect(tab.frames()).toHaveLength(1)
@@ -562,7 +571,7 @@ describe("inbox listener", () => {
     const h = harness()
     const first = connect(h, 1)
     const other = connect(h, 2)
-    const db = await inbox(h)
+    const db = await listen(h)
     const timers = h.clock.pendingTimers
     db.reconnect()
     await h.clock.advance(100)
@@ -581,7 +590,7 @@ describe("inbox listener", () => {
 
   it("skips empty and closed sockets and cancels pending hints on shutdown", async () => {
     const h = harness()
-    const db = await inbox(h)
+    const db = await listen(h)
     const timers = h.clock.pendingTimers
     db.reconnect()
     expect(h.clock.pendingTimers).toBe(timers)

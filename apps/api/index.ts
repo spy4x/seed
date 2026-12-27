@@ -720,7 +720,8 @@ await listenForGroupNews(listenSql, realtime, log)
 // A change to a person's inbox becomes a hint on their sockets; the page reads the count.
 await listenForInboxNews(listenSql, realtime)
 // A picture the worker made ready or refused becomes a hint; the page reads the profile.
-await listenForPictureStates(listenSql, (userId) => realtime.notifyUserChange(userId))
+const notifyUser = (userId: number) => realtime.notifyUserChange(userId)
+await listenForPictureStates(listenSql, notifyUser, () => realtime.refreshInboxes())
 // Sockets whose session was signed out, expired or lost its second factor while open are closed
 // within this interval; the per-request check already refuses their frames.
 realtime.startRevalidation(REALTIME_REVALIDATE_INTERVAL_MS)
