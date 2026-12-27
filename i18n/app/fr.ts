@@ -924,14 +924,14 @@ export default {
   "PlanOffer.heading": "{name}, payé une fois",
   "PlanOffer.covers": {
     "one":
-      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membre. Payez une fois et gardez-le.",
+      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membre. Payez une fois, sans renouvellement.",
     "many":
-      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membres. Payez une fois et gardez-le.",
+      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membres. Payez une fois, sans renouvellement.",
     "other":
-      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membres. Payez une fois et gardez-le.",
+      "Tout ce que contient l’abonnement, pour tout le groupe, jusqu’à {count} membres. Payez une fois, sans renouvellement.",
   },
   "PlanOffer.coversNoCap":
-    "Tout ce que contient l’abonnement, pour tout le groupe. Payez une fois et gardez-le.",
+    "Tout ce que contient l’abonnement, pour tout le groupe. Payez une fois, sans renouvellement.",
   "PlanOffer.until": "{now} jusqu’au {date} (UTC), puis {price}.",
   "PlanOffer.onSaleUntil": "{now} jusqu’au {date} (UTC).",
   "PlanOffer.subscribed":
@@ -947,9 +947,9 @@ export default {
   "PlanOffer.done": "Paiement confirmé",
   "PlanOffer.doneText": "« {group} » a désormais le forfait {plan}.",
   "PlanOffer.buy": "Acheter {product}",
-  "OwnedPlan.text": "Payé une seule fois, et à vous pour de bon.",
+  "OwnedPlan.text": "Payé une seule fois, sans renouvellement.",
   "OwnedPlan.ending": "Votre abonnement prend fin le {date} et ne sera plus débité.",
-  "OwnedPlan.cancel": "{plan} vous appartient, vous ne perdez donc rien en résiliant.",
+  "OwnedPlan.cancel": "Vous avez déjà acheté {plan}, vous ne perdez donc rien en résiliant.",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",
   "PurchaseList.limit": {
     "one": "Seul {count} achat est affiché, le plus récent.",
