@@ -36,38 +36,37 @@ export async function purchasedProductsOf(sql: Sql, groupId: string): Promise<st
 }
 
 /**
- * Records that a payment was refunded in full, once: a second delivery changes nothing. The row is
+ * Records that a payment was refunded in full, once: a second report changes nothing. The row is
  * stored also when no purchase has this payment yet, so a checkout delivered after its refund
- * lands refunded. `ignored` is a payment with no purchase.
+ * lands refunded. `ignored` is a payment with no purchase. It takes the caller's transaction: one
+ * opened inside another would wait for a second connection, and a busy pool would hang.
  */
 export async function recordPurchaseRefund(
-  sql: postgres.Sql,
+  sql: postgres.TransactionSql,
   paymentId: string,
   at: Date,
 ): Promise<"applied" | "duplicate" | "ignored"> {
-  return await sql.begin(async (transaction: postgres.TransactionSql) => {
-    const stored = await transaction`
-      INSERT INTO billing_refunds (payment_id, refunded_at) VALUES (${paymentId}, ${at})
-      ON CONFLICT (payment_id) DO NOTHING
-      RETURNING payment_id
-    `
-    if (stored.length === 0) return "duplicate"
-    const groups = await transaction<{ id: string; ownerUserId: number }[]>`
-      SELECT g.id, g.owner_user_id FROM groups g
-      WHERE g.id IN (SELECT group_id FROM billing_purchases WHERE payment_id = ${paymentId})
-      FOR NO KEY UPDATE
-    `
-    for (const group of groups) {
-      await recordGroupChange(
-        transaction,
-        group.id,
-        group.ownerUserId,
-        BILLING_EVENTS.purchaseRefunded,
-        { allowDeleted: true },
-      )
-    }
-    return groups.length > 0 ? "applied" : "ignored"
-  })
+  const stored = await sql`
+    INSERT INTO billing_refunds (payment_id, refunded_at) VALUES (${paymentId}, ${at})
+    ON CONFLICT (payment_id) DO NOTHING
+    RETURNING payment_id
+  `
+  if (stored.length === 0) return "duplicate"
+  const groups = await sql<{ id: string; ownerUserId: number }[]>`
+    SELECT g.id, g.owner_user_id FROM groups g
+    WHERE g.id IN (SELECT group_id FROM billing_purchases WHERE payment_id = ${paymentId})
+    FOR NO KEY UPDATE
+  `
+  for (const group of groups) {
+    await recordGroupChange(
+      sql,
+      group.id,
+      group.ownerUserId,
+      BILLING_EVENTS.purchaseRefunded,
+      { allowDeleted: true },
+    )
+  }
+  return groups.length > 0 ? "applied" : "ignored"
 }
 
 /**

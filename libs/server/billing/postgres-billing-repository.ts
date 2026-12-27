@@ -73,10 +73,6 @@ export class PostgresBillingRepository implements BillingRepository {
     return purchasedProductsOf(this.sql, groupId)
   }
 
-  recordPurchaseRefund(paymentId: string, at: Date): Promise<"applied" | "duplicate" | "ignored"> {
-    return recordPurchaseRefund(this.sql, paymentId, at)
-  }
-
   async get(groupId: string): Promise<StoredSubscription | null> {
     const row = (
       await this.sql<SubscriptionRow[]>`
@@ -261,8 +257,8 @@ export class PostgresBillingRepository implements BillingRepository {
    * or a person's `personalReference`), or else from the customer an earlier event stored. A
    * person's own subscription follows the same rules on their account and records no group change
    * (`applyPersonalEvent`). An event that names nobody of this app is stored and ignored. A paid
-   * one-time checkout is recorded for its group the same way (`recordPurchase`); a payment event
-   * is stored and ignored.
+   * one-time checkout is recorded for its group the same way (`recordPurchase`), a full refund
+   * against its payment (`recordPurchaseRefund`); a payment event is stored and ignored.
    *
    * The stored period is the one of the price the provider reports (`subscription.period`), never
    * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid plan.
@@ -287,6 +283,11 @@ export class PostgresBillingRepository implements BillingRepository {
       }
       if ("purchase" in event) {
         return await recordPurchase(transaction, event, this.plans, this.products)
+      }
+      if ("refund" in event) {
+        // Only a full refund ends what the payment bought.
+        if (!event.refund.refunded) return "ignored"
+        return await recordPurchaseRefund(transaction, event.refund.paymentId, event.occurredAt)
       }
       if (!isSubscriptionEvent(event)) return "ignored"
 

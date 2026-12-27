@@ -129,6 +129,34 @@ export function purchaseEvent(input: PurchaseEventInput): string {
   })
 }
 
+/** A payment refunded in full, `charge.refunded`, as the JSON Stripe sends. */
+export function chargeRefundedEvent(
+  { paymentId, amount }: { paymentId: string; amount: number },
+): string {
+  return JSON.stringify({
+    id: `evt_${uuidV7().replace(/-/g, "")}`,
+    object: "event",
+    api_version: "2026-09-30.endive",
+    created: Math.floor(Date.now() / 1000),
+    data: {
+      object: {
+        id: `ch_${uuidV7().replace(/-/g, "")}`,
+        object: "charge",
+        amount,
+        amount_refunded: amount,
+        captured: true,
+        currency: "eur",
+        customer: null,
+        payment_intent: paymentId,
+        refunded: true,
+        status: "succeeded",
+      },
+    },
+    livemode: false,
+    type: "charge.refunded",
+  })
+}
+
 let lastEventTime = 0
 
 /**

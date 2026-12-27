@@ -1,10 +1,12 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
+import { Hono } from "hono"
 import postgres from "postgres"
 import {
   BillingEventType,
   type BillingProvider,
   type PurchaseEvent,
+  type RefundEvent,
   type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
@@ -32,6 +34,10 @@ import { PostgresGroupRepository } from "@server/groups/postgres-group-repositor
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { createFakeBilling, FAKE_PRO_PRICE_ID } from "@server/billing/setup.ts"
+import type { APIContext } from "../../apps/api/_types.ts"
+import { createBillingWebhookRoute } from "../../apps/api/routes/billing-webhook.ts"
+import { chargeRefundedEvent, stripeSignature } from "../../e2e/fixtures/billing.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -51,13 +57,16 @@ interface Setup {
   planId: () => Promise<string>
 }
 
-async function withGroup(body: (setup: Setup) => Promise<void>): Promise<void> {
+async function withGroup(
+  body: (setup: Setup) => Promise<void>,
+  connections = 10,
+): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const schema = `owned_plan_test_${uuidV7().replaceAll("-", "")}`
   const sql = postgres({
     ...settings,
-    max: 10,
+    max: connections,
     transform: postgres.camel,
     database: schema,
     onnotice: () => {},
@@ -96,6 +105,30 @@ function bought(groupId: string, n = 1): PurchaseEvent {
       amount: 4900,
       currency: "eur",
       decimals: 2,
+    },
+  }
+}
+
+/** What the provider reports of the refunds of the payment so far; all of it unless patched. */
+function refunded(
+  paymentId: string,
+  { at = NOW, id = `evt_refund_${paymentId}`, ...patch }:
+    & Partial<RefundEvent["refund"]>
+    & { at?: Date; id?: string } = {},
+): RefundEvent {
+  return {
+    id,
+    type: BillingEventType.PaymentRefunded,
+    occurredAt: at,
+    refund: {
+      paymentId,
+      customerId: null,
+      amount: 4900,
+      amountRefunded: 4900,
+      refunded: true,
+      currency: "EUR",
+      decimals: 2,
+      ...patch,
     },
   }
 }
@@ -162,10 +195,13 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
       await billing.applyEvent(bought(groupId))
       const at = new Date("2026-12-02T10:00:00Z")
 
-      const first = await billing.recordPurchaseRefund("pi_1", at)
-      const again = await billing.recordPurchaseRefund("pi_1", new Date("2026-12-03T10:00:00Z"))
+      const first = await billing.applyEvent(refunded("pi_1", { at }))
+      const redelivered = await billing.applyEvent(refunded("pi_1", { at }))
+      const again = await billing.applyEvent(
+        refunded("pi_1", { id: "evt_refund_2", at: new Date("2026-12-03T10:00:00Z") }),
+      )
 
-      expect([first, again]).toEqual(["applied", "duplicate"])
+      expect([first, redelivered, again]).toEqual(["applied", "duplicate", "duplicate"])
       expect(await planId()).toBe(FREE_PLAN_ID)
       expect((await billing.purchasesOf(groupId)).map((row) => row.refundedAt))
         .toEqual([at.toISOString()])
@@ -175,12 +211,81 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
 
   await t.step("lands a purchase already refunded when the refund came first", async () => {
     await withGroup(async ({ billing, groupId, planId }) => {
-      expect(await billing.recordPurchaseRefund("pi_1", NOW)).toBe("ignored")
+      expect(await billing.applyEvent(refunded("pi_1"))).toBe("ignored")
 
       expect(await billing.applyEvent(bought(groupId))).toBe("applied")
 
       expect(await planId()).toBe(FREE_PLAN_ID)
       expect((await billing.purchasesOf(groupId))[0].refundedAt).toBe(NOW.toISOString())
+    })
+  })
+
+  await t.step("changes nothing on a partial refund, and ends the plan on the rest", async () => {
+    await withGroup(async ({ sql, billing, groupId, planId }) => {
+      await billing.applyEvent(bought(groupId))
+
+      const part = refunded("pi_1", { id: "evt_part", amountRefunded: 100, refunded: false })
+      expect(await billing.applyEvent(part)).toBe("ignored")
+      expect(await planId()).toBe(PRO_PLAN_ID)
+      expect((await billing.purchasesOf(groupId))[0].refundedAt).toBeNull()
+      expect(await queued(sql, "group.purchase.refunded")).toBe(0)
+
+      expect(await billing.applyEvent(refunded("pi_1"))).toBe("applied")
+      expect(await planId()).toBe(FREE_PLAN_ID)
+    })
+  })
+
+  // A refund recorded outside the event's transaction waits for a second connection of a busy
+  // pool, which never comes.
+  await t.step("records a refund on the event's own connection", async () => {
+    await withGroup(async ({ billing, groupId }) => {
+      await billing.applyEvent(bought(groupId))
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const deadline = new Promise<string>((resolve) => {
+        timer = setTimeout(() => resolve("still waiting after 5s"), 5000)
+      })
+
+      const outcome = await Promise.race([billing.applyEvent(refunded("pi_1")), deadline])
+      clearTimeout(timer)
+
+      expect(outcome).toBe("applied")
+    }, 1)
+  })
+
+  await t.step("acknowledges a refund of a payment it sold nothing for", async () => {
+    await withGroup(async ({ sql, billing, groupId, planId }) => {
+      await billing.applyEvent(bought(groupId))
+
+      expect(await billing.applyEvent(refunded("pi_elsewhere"))).toBe("ignored")
+
+      expect(await planId()).toBe(PRO_PLAN_ID)
+      expect(await queued(sql, "group.purchase.refunded")).toBe(0)
+    })
+  })
+
+  await t.step("ends the plan on a signed charge.refunded sent to the webhook route", async () => {
+    await withGroup(async ({ billing, groupId, planId }) => {
+      await billing.applyEvent(bought(groupId))
+      const app = new Hono<APIContext>()
+      app.route(
+        "/webhooks/billing",
+        createBillingWebhookRoute({
+          provider: createFakeBilling(FAKE_PRO_PRICE_ID),
+          applyEvent: (event) => billing.applyEvent(event),
+          log: () => {},
+        }),
+      )
+      const body = chargeRefundedEvent({ paymentId: "pi_1", amount: 4900 })
+
+      const response = await app.request("http://local/webhooks/billing", {
+        method: "POST",
+        headers: { "stripe-signature": await stripeSignature(body) },
+        body,
+      })
+
+      expect([response.status, await response.json()])
+        .toEqual([200, { received: true, outcome: "applied" }])
+      expect(await planId()).toBe(FREE_PLAN_ID)
     })
   })
 
@@ -190,7 +295,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
 
       expect(await billing.applyEvent(bought(groupId, 2))).toBe("bought_twice")
       expect(await billing.purchasesOf(groupId)).toHaveLength(2)
-      await billing.recordPurchaseRefund("pi_2", NOW)
+      await billing.applyEvent(refunded("pi_2"))
       expect(await planId()).toBe(PRO_PLAN_ID)
     })
   })
@@ -211,7 +316,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
     await withGroup(async ({ sql, billing, groupId }) => {
       await billing.applyEvent(subscribed(groupId))
       await billing.applyEvent(bought(groupId))
-      await billing.recordPurchaseRefund("pi_1", NOW)
+      await billing.applyEvent(refunded("pi_1"))
 
       expect(await runCancelJob(sql, groupId)).toEqual([])
     })
@@ -245,7 +350,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
   await t.step("takes a new subscription again after a full refund", async () => {
     await withGroup(async ({ billing, groupId }) => {
       await billing.applyEvent(bought(groupId))
-      await billing.recordPurchaseRefund("pi_1", NOW)
+      await billing.applyEvent(refunded("pi_1"))
 
       expect(await billing.applyEvent(subscribed(groupId))).toBe("applied")
     })
@@ -328,7 +433,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
       await billing.applyEvent(bought(groupId))
       expect(await seen()).toEqual({ planId: PRO_PLAN_ID, planOwned: true })
 
-      await billing.recordPurchaseRefund("pi_1", NOW)
+      await billing.applyEvent(refunded("pi_1"))
       expect(await seen()).toEqual({ planId: FREE_PLAN_ID, planOwned: false })
     })
   })
@@ -383,7 +488,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
 
       expect(await give()).toBe(BillingGiftOutcome.Owned)
 
-      await billing.recordPurchaseRefund("pi_1", NOW)
+      await billing.applyEvent(refunded("pi_1"))
       expect(await give()).toBe(BillingGiftOutcome.Done)
     })
   })

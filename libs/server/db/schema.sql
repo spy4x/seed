@@ -649,7 +649,7 @@ CREATE TABLE billing_events (
     id VARCHAR(255) PRIMARY KEY,
     event_type INT2 NOT NULL,
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 6)
+    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 7)
 );
 
 -- Invitations to a group. See the migration for the why.
