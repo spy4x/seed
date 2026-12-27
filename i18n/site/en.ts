@@ -375,7 +375,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Built with Seed",
   "BuiltOnSeed.title": "Two of my own products are built on it",
   "BuiltOnSeed.pursekin":
-    "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
+    "A finance tracker for a person or a family, in any mix of currencies. The demo opens without an account, and anyone can sign up.",
   "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
   "BuiltOnSeed.status": "What works today and what is not built yet",
   "BuiltOnSeed.issuemill":
@@ -398,7 +398,7 @@ export default {
   "BuiltWith.end": "Want to build yours? <link>Start a product from Seed</link>",
   "BuiltWith.pursekin": "A finance tracker for a person or a family, in any mix of currencies.",
   "BuiltWith.pursekinStatus":
-    "The demo opens without an account. Sign-up is by invitation until its paid cloud opens.",
+    "The demo opens without an account. Anyone can sign up for the paid cloud.",
   "BuiltWith.pursekinGave":
     "Sign-in, households as groups with roles, live sync on every device, the offline app, nine languages, the admin panel and deploy to one server.",
   "BuiltWith.pursekinAdded":

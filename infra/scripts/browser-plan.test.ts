@@ -30,6 +30,7 @@ Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file mat
       .toEqual({ file, lighthouse, pages, smoke, integration, runtimes, files })
   }
   expect(plan(...WORKFLOWS, [])).toEqual(ALL)
+  expect(plan(...WORKFLOWS, [`linked.txt`])).toEqual(ALL)
 })
 
 Deno.test(`the file store suite runs for the file code, its Garage setup and a library version`, () => {
