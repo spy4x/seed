@@ -17,7 +17,9 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 Use this route on a server with Docker Compose and Traefik. The stack publishes no host ports.
 Traefik must be on the external Docker network `proxy`, with the `web` and `websecure` entry
 points and a certificate resolver called `myresolver`. If the names differ, set `PROXY_NETWORK`
-and `TRAEFIK_CERT_RESOLVER` in `.env`. Point the app's DNS at that server.
+and `TRAEFIK_CERT_RESOLVER` in `.env`. The API trusts the proxy by name. If the container
+isn't named `traefik`, [give it that network alias](several-projects.md#the-proxy-network).
+Point the app's DNS at that server.
 
 1. From the release tag, download [compose.images.yml](../infra/compose/compose.images.yml)
    as `compose.yml` and [images.env.example](../infra/envs/images.env.example) as `.env` into

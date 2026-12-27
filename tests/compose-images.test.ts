@@ -12,6 +12,8 @@ import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 
 interface Service {
+  container_name?: string
+  environment?: Record<string, string>
   image?: string
   profiles?: string[]
   volumes?: (string | { type: string })[]
@@ -46,6 +48,23 @@ Deno.test("the published stack runs production's default services and offers mpa
       images[name].depends_on?.migrate?.condition,
       `Make ${name} wait for a successful migration in compose.images.yml.`,
     ).toBe(`service_completed_successfully`)
+  }
+})
+
+Deno.test("the published API and MPA reach only their own project on the shared proxy network", async () => {
+  const file = parse(await Deno.readTextFile(`${DIRECTORY}compose.images.yml`)) as ComposeFile
+  const services = file.services!
+  expect(services.api.environment, `Use project container names in compose.images.yml (api).`)
+    .toMatchObject({
+      DB_HOST: `\${PROJECT}-pgbouncer`,
+      DB_DIRECT_HOST: `\${PROJECT}-db`,
+      KV_HOSTNAME: `\${PROJECT}-kv`,
+      PROXY_HOSTS: `traefik,\${PROJECT}-mpa`,
+    })
+  expect(services.mpa.environment?.API_URL).toBe(`http://\${PROJECT}-api:8000`)
+  for (const name of [`api`, `mpa`, `pgbouncer`, `db`, `kv`]) {
+    expect(services[name].container_name, `Set container_name in compose.images.yml (${name}).`)
+      .toBe(`\${PROJECT}-${name}`)
   }
 })
 

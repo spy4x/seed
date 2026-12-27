@@ -52,6 +52,7 @@ x-server: &server
 services:
   db:
     <<: *service
+    container_name: ${PROJECT}-db
     image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-db:${TAG:?Set TAG}
     stop_grace_period: 60s
     cpus: 2
@@ -71,6 +72,7 @@ services:
 
   pgbouncer:
     <<: *service
+    container_name: ${PROJECT}-pgbouncer
     image: docker.io/edoburu/pgbouncer:v1.25.2-p0@sha256:7d7a27d9e90985cab5cf42256f5c13a3120baa4b055b69df37beb272b89b2340
     user: "70:70"
     cap_drop: [ALL]
@@ -100,6 +102,7 @@ services:
 
   kv:
     <<: *service
+    container_name: ${PROJECT}-kv
     image: docker.io/valkey/valkey:8.1
     cpus: 1
     mem_limit: 512m
@@ -156,15 +159,16 @@ services:
           nocopy: true
     environment:
       <<: *server
+      DB_HOST: ${PROJECT}-pgbouncer
       API_HOST: 0.0.0.0
       API_PORT: 8000
       HEALTHCHECK_PORT: 8000
-      DB_DIRECT_HOST: db
+      DB_DIRECT_HOST: ${PROJECT}-db
       DB_DIRECT_PORT: 5432
       AUTH_COOKIE_SECRET: ${AUTH_COOKIE_SECRET?Set AUTH_COOKIE_SECRET}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
       PROXY_HOSTS: traefik,${PROJECT}-mpa
-      KV_HOSTNAME: kv
+      KV_HOSTNAME: ${PROJECT}-kv
       KV_PORT: 6379
       KV_PASSWORD: ${KV_PASSWORD?Set KV_PASSWORD}
       RATE_LIMITER_WINDOW_MS: 60000
