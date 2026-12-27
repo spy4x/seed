@@ -124,7 +124,9 @@ A post's cover and the images in its body are `https:` addresses wherever the op
 ([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page keeps
 `img-src 'self' data:`. The MPA's images, any response whose `Content-Type` is `image/*`, send
 `Cross-Origin-Resource-Policy: cross-origin`, so a feed reader on another origin can show the
-images of the RSS feed.
+images of the RSS feed. An image uploaded from the editor is
+served by the website itself, at `/blog/images/<id>/<file>`, so `'self'` covers it on every page
+([Images in a post](blog.md#images-in-a-post)).
 
 No page has an inline script: the script that wakes a page's islands is a file from the site's own
 origin, so `'self'` covers it. The pricing page's form posts to the MPA, which redirects to the

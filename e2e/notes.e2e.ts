@@ -401,7 +401,7 @@ test.describe("notes in a shared group", () => {
     }
   })
 
-  test("the group rail, the palette and a g shortcut ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
+  test("the group rail, the palette, a g shortcut and Sign out ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
     const owner = "e2e_notes_unsaved_code_nav@example.com"
     await cleanup(request, owner)
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
@@ -456,6 +456,11 @@ test.describe("notes in a shared group", () => {
       await title.blur()
       await page.keyboard.press("g")
       await page.keyboard.press("n")
+      await stay()
+
+      // Sign out in the account menu; `stay` then reads the selected group, so the session holds.
+      await page.locator("[data-e2e=account-menu-button]").click()
+      await page.getByRole("menuitem", { name: "Sign out" }).click()
       await stay()
     } finally {
       await context.close()
@@ -600,7 +605,20 @@ test.describe("notes in a shared group", () => {
       const kept = await page.request.get(`${apiBase}/api/groups/${groupId}/notes/${noteId}`)
       expect(kept.status(), await kept.text()).toBe(200)
 
+      // Unsaved text asks first, with focus in the question (spy4x/seed#2536).
+      const body = page.locator("[data-e2e=note-body]")
+      const question = page.locator("dialog[open]").filter({ hasText: "Leave without saving?" })
+      await body.fill("Socks and a hat")
       await pick("clone", "Duplicate this note")
+      await expect.poll(() =>
+        question.evaluate((dialog) => dialog.contains(document.activeElement))
+      )
+        .toBe(true)
+      await question.getByRole("button", { name: "Stay" }).click()
+      await expect(body).toHaveValue("Socks and a hat")
+      await expect(page).toHaveURL(`/notes/${noteId}`)
+      await pick("clone", "Duplicate this note")
+      await question.getByRole("button", { name: "Leave" }).click()
       await expect(page).not.toHaveURL(`/notes/${noteId}`)
       await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
       await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Packing list (copy)")
@@ -686,7 +704,7 @@ test.describe("the notes list", () => {
       const page = await context.newPage()
       await signInOnline(page, owner)
 
-      const rows = page.locator("[data-e2e=note-list] > li")
+      const rows = page.locator("[data-e2e=note-list] [role=listitem]")
       // Tall enough that no row sits under the phone's fixed tab bar: axe-core's target-size
       // rule counts a control the bar covers as too small, wherever the page happens to scroll.
       for (const width of [390, 1440]) {
@@ -707,7 +725,7 @@ test.describe("the notes list", () => {
         for (const row of await rows.all()) {
           const link = await row.locator("[data-e2e=note-item-title] a").evaluate((element) => {
             const after = getComputedStyle(element, "::after")
-            const area = element.closest("li > div")!.getBoundingClientRect()
+            const area = element.closest("[role=listitem] > div")!.getBoundingClientRect()
             return { position: after.position, right: area.right }
           })
           const menu = (await row.locator("[data-e2e=note-menu]").boundingBox())!

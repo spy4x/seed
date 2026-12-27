@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { GroupRole } from "@domain/groups"
-import { GROUP_PATHS } from "@ui/progressive.tsx"
+import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import { openImported } from "./GroupImportView.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"

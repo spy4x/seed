@@ -112,8 +112,8 @@ a width of their own.
   per-row menu at the right. From `sm` the time may move to the right of the title.
 - **Settings:** `SettingGroup` + `SettingList` + `SettingRow`, one treatment per page.
 - **Filters:** a new list's search, filters and sort go in one `FilterBar` above it, as on notes
-  and most admin lists. The admin jobs, group files and audit lists still search with their own
-  `ScreenForm`.
+  and most admin lists. The admin jobs and group files lists still search with their own
+  `ScreenForm`. The audit log's IP address field, a second text filter, sits in a row under its bar.
 - **Chips** (choosing one or more values in a form or a view switch, such as a note's tags):
   `ToggleChips`, at least 44 px tall on a phone. A row of chips scrolls sideways on a phone
   (`overflow-x-auto`, `flex-nowrap`) rather than wrapping into many lines.

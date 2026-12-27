@@ -112,18 +112,23 @@ from these steps.
    - delete `wipeSignedOut`, and the `flushOutbox` line of `reads`.
 6. In `apps/spa/src/state/notes.ts`, delete the `currentLayer` and `offlineNotes` imports, and
    export `createNotesStore(onlineNotes)`. Delete `offlineDependencies` and `readNotesOnDevice`.
-   The optional `readLocal` dependency and its `showLocal` call can go too. In
+   The optional `readLocal` dependency and its `showLocal` call can go too, and so can the
+   optional `readSent` dependency: pass `undefined` for it in the `sentVersion` calls. In
    `apps/spa/src/state/attachments.ts`, delete the `currentLayer` import, and drop
    `recordQueued` from `noteAttachmentsStore`'s kind.
 7. In `apps/spa/src/state/tags.ts`, delete the `currentLayer` and `offlineTags` imports, and export
-   `createTagsStore(onlineTags)`.
+   `createTagsStore(onlineTags)`. Its optional `readSent` dependency can go as the notes' one
+   does.
 8. In `apps/spa/src/views/AppShell.tsx`:
    - delete the `readNotesOnDevice` import, and make the search's `deviceNotes` answer `[]`;
-   - delete `useSignOut` and the `watchUnsentChanges`, `reviewConflicts` and `UnsentSignOut`
-     imports, and pass `useSignOutNow()` as `onSignOut`.
+   - in `useSignOut`, call `signOutNow()` where it called `signOutChecked()`, and delete the
+     `UnsentSignOut` dialog and what only it and `signOutChecked` used. Keep the guest's question
+     and `leaveGuard.navigate` around the sign-out, which asks about unsaved text first. Delete the
+     `watchUnsentChanges`, `UnsentWait` and `UnsentSignOut` imports.
 9. Delete `apps/spa/src/views/UnsentSignOut.tsx`, `apps/spa/src/views/UnsentSignOut.test.tsx`,
-   `apps/spa/src/views/sign-out-check.ts` and `apps/spa/src/views/sign-out-check.test.ts`, and the
-   `createSignOutCheck` and `reviewChanges` imports of `AppShell.tsx`.
+   `apps/spa/src/views/sign-out-check.ts` and `apps/spa/src/views/sign-out-check.test.ts`, the
+   `createSignOutCheck` and `reviewChanges` imports of `AppShell.tsx`, and the test about unsent
+   changes in `apps/spa/src/views/AppShell-sign-out.test.tsx`.
 10. In `apps/spa/src/views/NotesView.tsx`, `apps/spa/src/views/NoteEditorView.tsx`,
     `apps/spa/src/views/TagsView.tsx` and `apps/spa/src/views/TagEditorView.tsx`, delete the
     `OfflineStatus` import and element and the `reviewChanges` import. In `NoteEditorView.tsx`,

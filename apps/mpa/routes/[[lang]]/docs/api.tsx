@@ -2,7 +2,7 @@
 // This page is English at every language's address: a translated reference could say something the
 // English does not, so it is not translated. The frame around it is.
 import { HttpError } from "@spy4x/preact-server"
-import { apiDocsOn } from "@ui/progressive.tsx"
+import { apiDocsOn } from "@ui/shell/progressive.tsx"
 import { Prose, PROSE_LABELS } from "@spy4x/preact-ui/prose"
 import CodeCopy from "../../../islands/code-copy.tsx"
 import { API_DOCS_HEAD, API_DOCS_PATH, API_DOCS_SOURCE, renderApiDocs } from "../../../api-docs.ts"
@@ -42,7 +42,7 @@ export default define.page(function ApiDocs({ state }) {
       title="API reference"
       headTitle={API_DOCS_HEAD.title}
       description={API_DOCS_HEAD.description}
-      updated="7 December 2026"
+      updated={API_DOCS_HEAD.updated}
       sections={sections}
       lead={
         <p class="text-sm text-muted">

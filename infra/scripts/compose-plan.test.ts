@@ -71,29 +71,36 @@ Deno.test("any other compose command builds nothing and reads the files ENV name
   ])
 })
 
-Deno.test("SPA=false scales the SPA to no container on every up, and leaves other commands alone", () => {
+Deno.test("SPA=false adds the spa-off Compose file instead of --scale, so podman-compose keeps it at no container", () => {
   const off = { ENV: "dev", SPA: "false" }
-  expect(planCompose(off, ["up", "-d"], ENV_FILE).command).toEqual([
-    ...FILES,
-    "up",
-    "--scale",
-    "spa=0",
-    "-d",
-  ])
+  const withSpaOff = [
+    ...FILES.slice(0, 5),
+    "-f",
+    "./infra/compose/compose.spa-off.yml",
+    ...FILES.slice(5),
+  ]
+  expect(planCompose(off, ["up", "-d"], ENV_FILE).command).toEqual([...withSpaOff, "up", "-d"])
+  expect(planCompose(off, ["up", "-d"], ENV_FILE).command).not.toContain("--scale")
   expect(planCompose(off, ["up", "-d"], ENV_FILE).off).toEqual(["spa"])
-  expect(planCompose(off, ["logs", "api"], ENV_FILE).command).toEqual([...FILES, "logs", "api"])
+  expect(planCompose(off, ["logs", "api"], ENV_FILE).command).toEqual([
+    ...withSpaOff,
+    "logs",
+    "api",
+  ])
   expect(planCompose(off, ["exec", "worker", "deno"], ENV_FILE).command).toEqual([
-    ...FILES,
+    ...withSpaOff,
     "exec",
     "worker",
     "deno",
   ])
 })
 
-Deno.test("SPA=false in production also keeps the source map upload at no container", () => {
+Deno.test("SPA=false in production also adds the prod spa-off file to keep sourcemaps at no container", () => {
   const plan = planCompose({ ENV: "prod", SPA: "false" }, ["up", "-d"], ENV_FILE)
   expect(plan.off).toEqual(["spa", "sourcemaps"])
-  expect(plan.command).toContain("sourcemaps=0")
+  expect(plan.command).toContain("./infra/compose/compose.spa-off.yml")
+  expect(plan.command).toContain("./infra/compose/compose.spa-off-prod.yml")
+  expect(plan.command).not.toContain("--scale")
 })
 
 Deno.test("the SPA runs unless SPA is exactly false", () => {

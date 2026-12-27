@@ -10,6 +10,7 @@ import {
   postVideoPartBytes,
   postVideoPartCount,
   postVideoPartSize,
+  type PostVideoRequestedEditList,
   type PostVideoSendState,
   type PostVideoUploadParts,
   type PostVideoUploadStarted,
@@ -87,6 +88,11 @@ export interface BlogVideos {
    * token `tokenId` started (another token's stay hidden). Throws `POST_NOT_FOUND`.
    */
   sendState(slug: string, tokenId: string): Promise<PostVideoSendState>
+  /**
+   * The change requested to the target's cut, for `video:cut`. Throws `VIDEO_NOT_FOUND` when
+   * there is none.
+   */
+  requestedEditList(target: BlogVideoTarget): Promise<PostVideoRequestedEditList>
   /**
    * Writes `body` (`{ title, description, chapters }`) to the target's cut while it is a draft.
    * Throws `INVALID_REQUEST`, `VIDEO_NOT_FOUND` or `VIDEO_NOT_DRAFT`.
@@ -312,6 +318,14 @@ export function createBlogVideos(
           size,
         })),
       }
+    },
+
+    async requestedEditList({ postId, kind }) {
+      const requested = await db.postVideos.findRequestedEditList(postId, kind)
+      if (requested === null) {
+        throw new BlogVideoError(`VIDEO_NOT_FOUND`, `No changes are requested for this cut`)
+      }
+      return requested
     },
 
     async writeDraftText(target, body) {

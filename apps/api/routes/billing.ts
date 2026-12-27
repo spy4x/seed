@@ -12,6 +12,8 @@ import {
   type BillingRedirect,
   BillingTrialQuery,
   type GroupBilling,
+  PersonalBillingCheckoutCommand,
+  PersonalBillingPortalCommand,
   type PersonTrial,
 } from "@domain/billing"
 import { isUuid } from "@spy4x/platform/universal/uuid"
@@ -44,14 +46,7 @@ export interface BillingRouteDependencies {
  * Every post needs the web app's origin and accept an `Idempotency-Key` header.
  */
 export function createBillingRoute(dependencies: BillingRouteDependencies): Hono<APIContext> {
-  const requireSameOrigin = createSameOriginMutationGuard<APIContext>({
-    expectedOrigin: dependencies.expectedOrigin,
-    onReject: (c) =>
-      billingErrorResponse(
-        c,
-        new BillingFeatureError("REQUEST_ORIGIN_INVALID", "Mutation origin check failed"),
-      ),
-  })
+  const requireSameOrigin = sameOriginGuard(dependencies.expectedOrigin)
   return new Hono<APIContext>()
     .onError((error, c) => billingErrorResponse(c, error))
     .use(requireAuthentication)
@@ -121,6 +116,68 @@ export function createBillingTrialRoute(
     .get("/", async (c) => {
       return c.json(await dependencies.trial(new BillingTrialQuery({ actor: actorOf(c) })))
     })
+}
+
+export interface PersonalBillingRouteDependencies {
+  checkout(command: PersonalBillingCheckoutCommand): Promise<BillingRedirect>
+  portal(command: PersonalBillingPortalCommand): Promise<BillingRedirect>
+  /** The origin the browser sends; see `GroupsRouteDependencies.expectedOrigin`. */
+  expectedOrigin?: string
+}
+
+/**
+ * The signed-in person's own plan, mounted at `/api/billing/personal`. The session alone says whose
+ * plan it is: no path, body or header names another person.
+ *
+ * - `POST /checkout` `{ planId, period? }` answers `{ url }`, the provider's checkout page for a
+ *   plan a person pays for. `period` is monthly when left out.
+ * - `POST /portal` answers `{ url }`, the provider's portal for the person's own subscription.
+ *
+ * Every post needs the web app's origin and accepts an `Idempotency-Key` header.
+ */
+export function createPersonalBillingRoute(
+  dependencies: PersonalBillingRouteDependencies,
+): Hono<APIContext> {
+  return new Hono<APIContext>()
+    .onError((error, c) => billingErrorResponse(c, error))
+    .use(requireAuthentication, sameOriginGuard(dependencies.expectedOrigin))
+    .post("/checkout", async (c) => {
+      const input = billingCheckoutRequestSchema(await readJson(c))
+      if (input instanceof type.errors) {
+        throw new BillingFeatureError("INVALID_REQUEST", input.summary)
+      }
+      return c.json(
+        await dependencies.checkout(
+          new PersonalBillingCheckoutCommand({
+            actor: actorOf(c),
+            planId: input.planId,
+            period: input.period ?? BillingPeriod.Monthly,
+            idempotencyKey: c.req.header("idempotency-key"),
+          }),
+        ),
+      )
+    })
+    .post("/portal", async (c) => {
+      return c.json(
+        await dependencies.portal(
+          new PersonalBillingPortalCommand({
+            actor: actorOf(c),
+            idempotencyKey: c.req.header("idempotency-key"),
+          }),
+        ),
+      )
+    })
+}
+
+function sameOriginGuard(expectedOrigin: string | undefined): MiddlewareHandler<APIContext> {
+  return createSameOriginMutationGuard<APIContext>({
+    expectedOrigin,
+    onReject: (c) =>
+      billingErrorResponse(
+        c,
+        new BillingFeatureError("REQUEST_ORIGIN_INVALID", "Mutation origin check failed"),
+      ),
+  })
 }
 
 /** Authentication only; the session gate on the buses decides whether the session is strong enough. */

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { BENCHMARK_STEPS, type BenchmarkStepId } from "@ui/benchmark-screen.tsx"
+import { BENCHMARK_STEPS, type BenchmarkStepId } from "@ui/groups/benchmark-screen.tsx"
 import {
   failReason,
   type Measured,

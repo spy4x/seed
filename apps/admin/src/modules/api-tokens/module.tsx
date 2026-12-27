@@ -16,26 +16,26 @@ import {
   ADMIN_BLOG_UPLOAD_TOKENS_PATH,
   ADMIN_OPERATOR_TOKENS_PATH,
   AdminApiTokensScreen,
-} from "@ui/admin-api-tokens-screen.tsx"
-import { AdminAppCredentialsScreen } from "@ui/admin-app-credentials.tsx"
+} from "@ui/admin/api-tokens-screen.tsx"
+import { AdminAppCredentialsScreen } from "@ui/admin/app-credentials.tsx"
 import {
   ADMIN_OPERATOR_TOKEN_NEW_PATH,
   AdminOperatorTokenNewScreen,
   AdminOperatorTokensScreen,
   operatorTokenRoles,
-} from "@ui/admin-operator-tokens.tsx"
+} from "@ui/admin/operator-tokens.tsx"
 import {
   ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH,
   AdminBlogUploadTokenNewScreen,
   AdminBlogUploadTokensScreen,
-} from "@ui/admin-blog-upload-tokens.tsx"
-import { AdminPersonWeeklyDigest } from "@ui/admin-person-weekly-digest.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/blog-upload-tokens.tsx"
+import { AdminPersonWeeklyDigest } from "@ui/admin/person-weekly-digest.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import {
   AdminPersonDevicesPanel,
   AdminPersonNotificationsPanel,
   AdminPersonTokensPanel,
-} from "@ui/admin-api-tokens-tabs.tsx"
+} from "@ui/admin/api-tokens-tabs.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type ApiTokensState, createApiTokensState } from "./state.ts"
 import { createUploadTokensState, type UploadTokensState } from "./upload-tokens-state.ts"

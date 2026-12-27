@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
+import { runsFor, type Step } from "./woodpecker-when.ts"
 
 const DIR = fromFileUrl(new URL("../.woodpecker/", import.meta.url))
 
@@ -41,6 +42,52 @@ Deno.test("a CI service starts from an entrypoint list, never from commands", as
       expect(service.commands, `${where} has commands: use an entrypoint list`).toBeUndefined()
       expect(Array.isArray(service.entrypoint), `${where} has no entrypoint list`).toBe(true)
     }
+  }
+})
+
+/** The images that hold and back up a product's data, by the ci.yml step that builds each. */
+const DATA_IMAGES = { "image-backup": `infra/backup`, "image-db": `infra/postgres` }
+
+Deno.test("a pull request that changes the backup or database folder or ci.yml builds both images, pushing nothing", async () => {
+  const { steps } = parse(await Deno.readTextFile(`${DIR}ci.yml`)) as {
+    steps: Record<string, Step>
+  }
+  const builds = [
+    `infra/backup/Dockerfile`,
+    `infra/backup/backup.sh`,
+    `infra/postgres/Dockerfile`,
+    `.woodpecker/ci.yml`,
+  ]
+  for (const [name, folder] of Object.entries(DATA_IMAGES)) {
+    const step = steps[name]
+    expect(step, `.woodpecker/ci.yml has no step ${name}: add it to build ${folder}/Dockerfile.`)
+      .toBeDefined()
+    for (const event of [`pull_request`, `pull_request_metadata`]) {
+      for (const file of builds) {
+        expect(
+          runsFor(step, event, `main`, [file]),
+          `${name} skips a ${event} that changes ${file}: list it in data_image_paths in .woodpecker/ci.yml.`,
+        ).toBe(true)
+      }
+      expect(
+        runsFor(step, event, `main`, [`apps/api/+main.ts`]),
+        `${name} runs on a ${event} no data image reads: narrow data_image_paths in .woodpecker/ci.yml.`,
+      ).toBe(false)
+    }
+    for (const event of [`push`, `tag`, `cron`]) {
+      expect(
+        runsFor(step, event, `main`, builds),
+        `${name} runs on ${event}: keep data_image_when to pull request events.`,
+      ).toBe(false)
+    }
+    const command =
+      `executor --context "$$PWD/${folder}" --dockerfile ${folder}/Dockerfile --no-push --registry-mirror mirror.gcr.io`
+    expect(step.commands, `Set the command of ${name} in .woodpecker/ci.yml to: ${command}`)
+      .toEqual([command])
+    expect(
+      JSON.stringify(step),
+      `${name} runs the Dockerfile's RUN lines, so it takes no secret: remove from_secret.`,
+    ).not.toContain(`from_secret`)
   }
 })
 

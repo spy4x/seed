@@ -37,10 +37,7 @@ export interface TestGroup {
   serial?: boolean
 }
 
-/**
- * Tests that count timer turns or measure wall time, and fail when other test workers take the CPU.
- * They run in the serial group below.
- */
+/** Run timer and wall-clock tests alone because other workers can delay them. */
 const TIMING_SENSITIVE = [
   `apps/api/routes/group-files.test.ts`,
   `apps/spa/src/offline/OfflineStatus.test.tsx`,
@@ -99,6 +96,7 @@ export const GROUPS: TestGroup[] = [
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
+      `.woodpecker/e2e-switched.yml,` +
       `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
     ],
     paths: [
@@ -124,13 +122,16 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-postgres.test.ts`,
       `tests/compose-profiles.test.ts`,
       `tests/compose-runtime.test.ts`,
+      `tests/console-calls.test.ts`,
       `tests/dockerfile-base.test.ts`,
       `tests/dockerignore.test.ts`,
       `tests/docs-map.test.ts`,
       `tests/e2e-run-scripts.test.ts`,
       `tests/e2e-spec-location.test.ts`,
       `tests/gitignore.test.ts`,
+      `tests/layer-boundary.test.ts`,
       `tests/native-apps.test.ts`,
+      `tests/nginx-cache.test.ts`,
       `tests/no-direct-date-format.test.ts`,
       `tests/no-issue-numbers-in-comments.test.ts`,
       `tests/offline-removal.test.ts`,
@@ -202,6 +203,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
       `infra/scripts/check.test.ts`,
+      `infra/scripts/e2e-switched.test.ts`,
     ],
   },
   // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
@@ -217,8 +219,18 @@ export const GROUPS: TestGroup[] = [
   // Plans the GitHub jobs in a git repository of its own in a temp folder, and runs the
   // script of the workflow's required check.
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,git`],
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,deno,git`],
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
+  },
+  // Runs the task's script with a fake `deno` first on PATH.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno`],
+    paths: [`infra/scripts/e2e-switched.test.ts`],
+  },
+  // Runs the notice's script from its workflow file against a server of its own.
+  {
+    flags: [`--allow-read=.woodpecker`, `--allow-net=127.0.0.1`, `--allow-run=sh`],
+    paths: [`tests/nightly-workflows.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
   {
@@ -284,9 +296,8 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=.`, `--allow-run=deno,git`],
     paths: [`tests/ci-lighthouse-paths.test.ts`],
   },
-  // Reads every file git tracks (docs/ids.md), which `git ls-files` lists. The migration names are
-  // compared with main's, which moves without a pull request changing, and its tests make
-  // repositories under tests/.
+  // Reads every file git tracks (docs/ids.md). The migration names are compared with main's, which
+  // moves without a pull request changing, and its tests make repositories under tests/.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
     paths: [`tests/no-uuid-v4.test.ts`, `tests/migration-names.test.ts`],
@@ -389,11 +400,19 @@ export function groupOf(path: string): TestGroup | undefined {
  */
 const ELSEWHERE = [`tests/integration`, `tests/files`, `infra/scripts/video-cut-flow.test.ts`]
 
-/** The files among `files` that no group tests and no other task runs. */
+/**
+ * The shell test files CI runs: GitHub's `shell-tests` job (`shell-tests.sh`) runs the ones
+ * directly in `infra/scripts`, ci.yml's `backup-restore` the other one.
+ */
+const SHELL_TESTS_RUN = /^(infra\/scripts\/[^/]+\.test\.sh|infra\/backup\/restore\.test\.sh)$/
+
+/** The files among `files` that no group tests and no other task or CI step runs. */
 export function ungrouped(files: string[]): string[] {
-  return files.filter((file) =>
-    !groupOf(file) && !ELSEWHERE.some((root) => covers(root, file.replace(/^\.\//, ``)))
-  )
+  return files.filter((file) => {
+    const clean = file.replace(/^\.\//, ``)
+    if (clean.endsWith(`.sh`)) return !SHELL_TESTS_RUN.test(clean)
+    return !groupOf(file) && !ELSEWHERE.some((root) => covers(root, clean))
+  })
 }
 
 /**
@@ -545,8 +564,8 @@ export function filesLine(task: string, run: number, total: number): string {
 }
 
 /**
- * Every `*.test.ts` and `*.test.tsx` file git tracks or would track: new files count, and ignored
- * folders (`node_modules`, `.volumes`, build output) do not.
+ * Every `*.test.ts`, `*.test.tsx` and `*.test.sh` file git tracks or would track: new files count,
+ * and ignored folders (`node_modules`, `.volumes`, build output) do not.
  */
 export async function testFiles(): Promise<string[]> {
   const files = await git([
@@ -556,6 +575,7 @@ export async function testFiles(): Promise<string[]> {
     `--exclude-standard`,
     `*.test.ts`,
     `*.test.tsx`,
+    `*.test.sh`,
   ])
   return files.split(`\0`).filter(Boolean)
 }
@@ -718,7 +738,10 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
   const files = await testFiles()
   const missing = ungrouped(files)
   if (missing.length) {
-    console.error(`No test group covers these files; add each to a group in infra/scripts/test.ts:`)
+    console.error(
+      `Nothing runs these test files. Add a TypeScript one to a group in infra/scripts/test.ts; ` +
+        `move a shell one directly into infra/scripts/, where CI's shell-tests job runs it:`,
+    )
     for (const file of missing.sort()) console.error(`  ${file}`)
     return 2
   }

@@ -8,6 +8,7 @@ import {
   type ManagedSocket,
   NotifyStatus,
   RealtimeRequestError,
+  type TimerHandle,
 } from "@spy4x/realtime"
 import { createOperationDispatcher, type Operations } from "@spy4x/realtime/operations"
 import { GROUP_AGGREGATE, GroupError } from "@domain/groups"
@@ -214,11 +215,13 @@ const ATTACHMENT_ERROR_CODES: Record<
 
 const FEEDBACK_ERROR_CODES: Record<
   FeedbackError["code"],
-  "bad_request" | "not_found" | "rate_limited"
+  "bad_request" | "not_found" | "conflict" | "rate_limited"
 > = {
   INVALID_REQUEST: "bad_request",
   FEEDBACK_NOT_FOUND: "not_found",
   FEEDBACK_RATE_LIMITED: "rate_limited",
+  FEEDBACK_NO_ADDRESS: "conflict",
+  FEEDBACK_REPLY_ID_TAKEN: "conflict",
 }
 
 const PICTURE_ERROR_CODES: Record<
@@ -279,6 +282,9 @@ export class Realtime {
   readonly #clock: Clock
   readonly #live = new Map<string, LiveSocket>()
   readonly #notifier: AggregateNotifier
+  readonly #pendingInboxes = new Set<string>()
+  #inboxTimer?: TimerHandle
+  #inboxBatch = 0
 
   constructor(options: RealtimeOptions) {
     this.#options = options
@@ -431,6 +437,33 @@ export class Realtime {
   }
 
   /**
+   * Postgres does not replay missed notifications. Spread the open users' pulls over up to
+   * three seconds. Another gap adds already served users back at the end without delaying
+   * those still waiting. The registry delivers only to sockets still open at send time.
+   */
+  refreshInboxes(): void {
+    const pending = this.#pendingInboxes
+    for (const id of this.registry.userIds()) pending.add(id)
+    this.#inboxBatch = Math.ceil(pending.size / 30)
+    if (!pending.size || this.#inboxTimer) return
+
+    const users = pending.values()
+    const timer = this.#clock.setInterval(() => {
+      for (let i = 0; i < this.#inboxBatch; i++) {
+        const { value: id, done } = users.next()
+        if (done) break
+        pending.delete(id)
+        this.notifyUserChange(Number(id))
+      }
+      if (!pending.size) {
+        this.#clock.clearInterval(timer)
+        this.#inboxTimer = undefined
+      }
+    }, 100)
+    this.#inboxTimer = timer
+  }
+
+  /**
    * A snapshot of one user's live sockets, found through the registry's per-user index instead of
    * a scan of every socket, or of everyone's when `userId` is omitted. A snapshot, because closing
    * a socket removes it from `#live` while the caller still iterates.
@@ -447,6 +480,8 @@ export class Realtime {
 
   /** Closes every socket and stops the registry's timers. */
   shutdown(): void {
+    if (this.#inboxTimer) this.#clock.clearInterval(this.#inboxTimer)
+    this.#pendingInboxes.clear()
     this.registry.shutdown()
   }
 

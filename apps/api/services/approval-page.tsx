@@ -1,5 +1,5 @@
 /**
- * Draws the pages at `/authorize` (`libs/ui/approval-screen.tsx`) as whole HTML documents. They
+ * Draws the pages at `/authorize` (`libs/ui/auth/approval-screen.tsx`) as whole HTML documents. They
  * carry their styles inline and no script, so they work without JavaScript and need nothing from
  * the web app but its fonts and icons.
  *
@@ -17,8 +17,8 @@ import {
   type ApprovalDeadEndKind,
   ApprovalScreen,
   type ApprovalScreenProps,
-} from "@ui/approval-screen.tsx"
-import { pageTitle, PRODUCT_NAME } from "@ui/brand.ts"
+} from "@ui/auth/approval-screen.tsx"
+import { pageTitle, PRODUCT_NAME } from "@ui/shell/brand.ts"
 import { APPROVAL_PAGE_CSS } from "./approval-page-css.ts"
 
 /** The page that asks a person to approve an app, in the reader's language. */

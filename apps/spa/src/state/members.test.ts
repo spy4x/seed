@@ -1,8 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { GroupRole } from "@domain/groups"

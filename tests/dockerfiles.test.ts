@@ -40,6 +40,7 @@
 import { namesRegistry } from "./image-registry.ts"
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
+import { isSkipped } from "../infra/scripts/skipped-paths.ts"
 import { parse } from "@std/yaml"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
@@ -49,21 +50,13 @@ export function isDockerfile(name: string): boolean {
   return /^dockerfile(\..+)?$/i.test(name) || /\.dockerfile$/i.test(name)
 }
 
-/**
- * A directory the search does not enter. `.volumes` holds the data of the development stack, which
- * belongs to the containers' users and often cannot be read.
- */
-export function isSkippedDirectory(name: string): boolean {
-  return name === ".git" || name === "node_modules" || name === ".volumes"
-}
-
 /** Every Dockerfile under `directory`, as its path from the root. */
 async function dockerfiles(directory = ""): Promise<string[]> {
   const found: string[] = []
   for await (const entry of Deno.readDir(`${ROOT}${directory}`)) {
     const path = `${directory}${entry.name}`
     if (entry.isDirectory) {
-      if (isSkippedDirectory(entry.name)) continue
+      if (isSkipped(path)) continue
       found.push(...await dockerfiles(`${path}/`))
     } else if (entry.isFile && isDockerfile(entry.name)) found.push(path)
   }
@@ -745,15 +738,5 @@ Deno.test("a copy from the checkout is unowned without --chown=1000:1000, and on
     `COPY --chown=0:0 libs libs`,
     `ADD archive.tar /app`,
     `copy i18n i18n`,
-  ])
-})
-
-Deno.test("the search for Dockerfiles stays out of git's folder, installed packages and the stack's data", () => {
-  expect([".git", "node_modules", ".volumes"].map(isSkippedDirectory)).toEqual([true, true, true])
-  expect(["apps", ".woodpecker", "volumes", "infra"].map(isSkippedDirectory)).toEqual([
-    false,
-    false,
-    false,
-    false,
   ])
 })

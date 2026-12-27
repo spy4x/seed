@@ -23,7 +23,7 @@ const settings = {
   SIGNALS_WOODPECKER_BRANCH: `stable`,
 }
 const empty: Record<string, unknown> = {
-  logs: { hits: [] },
+  logs: ``,
   vm: { status: `success`, data: { resultType: `vector`, result: [] } },
   alerts: { status: `success`, data: { alerts: [] } },
   errors: [],
@@ -38,6 +38,8 @@ async function run(env: Record<string, string>, answer: (url: URL) => unknown) {
     const url = new URL(String(input))
     urls.push(url)
     const data = answer(url)
+    // VictoriaLogs answers JSON lines, so its fixtures are the body itself.
+    if (typeof data === `string`) return Promise.resolve(new Response(data))
     return Promise.resolve(data instanceof Response ? data : Response.json(data))
   })
   const files = new Map<string, string>()
@@ -59,6 +61,98 @@ async function run(env: Record<string, string>, answer: (url: URL) => unknown) {
   expect([...output, json, markdown].join(` `)).not.toContain(secret)
   return { exit, urls, markdown, bundle: json ? JSON.parse(json) as SignalsBundle : undefined }
 }
+
+/** One grouped row as VictoriaLogs answers it: an empty field is left out. */
+const row = (msg: string, hits: unknown = 1, level?: string) =>
+  JSON.stringify({ _time: start, msg, level, hits: hits === null ? undefined : String(hits) })
+
+/** The bundle of a run whose only source is VictoriaLogs, answering `rows` for the newer window. */
+async function logs(...rows: string[]) {
+  const env = { PROJECT: `demo`, SIGNALS_VLOGS_URL: settings.SIGNALS_VLOGS_URL }
+  const result = await run(
+    { ...env, SIGNALS_VLOGS_TOKEN: secret },
+    (url) => url.searchParams.get(`start`) === start ? rows.join(`\n`) : ``,
+  )
+  return result.bundle
+}
+
+const ESC = String.fromCodePoint(27)
+
+Deno.test(`plain-text lines that start with a time and a level below error do not count`, async () => {
+  const proxy = (level: string) =>
+    `time=2026-12-25T12:02:23.137Z level=${level} msg="http: proxy error: context canceled"`
+  const pgbouncer = (level: string) =>
+    `2026-12-25 12:02:21.274 UTC [1] ${level} C-0x7f: closing because: server login has ` +
+    `been failing, cached error: connect failed`
+  const bundle = await logs(
+    row(
+      `${ESC}[2m2026-12-25T17:00:39.384907Z${ESC}[0m ${ESC}[32m INFO${ESC}[0m ` +
+        `${ESC}[2mgarage::server${ESC}[0m${ESC}[2m:${ESC}[0m S3 API server exited without error.`,
+    ),
+    row(pgbouncer(`LOG`)),
+    row(pgbouncer(`WARNING`)),
+    row(proxy(`INFO`)),
+    row(proxy(`ERROR`)),
+  )
+  expect(bundle?.ops?.errors?.current).toEqual({
+    total: 1,
+    top: [{ message: `level=ERROR msg="http: proxy error: context canceled"`, count: 1 }],
+  })
+})
+
+Deno.test(`lines that differ only by time and process number count as one message`, async () => {
+  const bundle = await logs(
+    row(`2026-12-25 12:02:14.368 UTC [14055] FATAL:  the database system is shutting down`, 2),
+    row(`2026-12-25 12:02:15.001 UTC [14101] FATAL:  the database system is shutting down`, 3),
+    row(
+      `2026-12-25 12:02:14.306 UTC [8264] FATAL:  terminating connection due to administrator command`,
+    ),
+    row(
+      `2026-12-25 12:02:16.900 UTC [51] FATAL:  terminating connection due to administrator command`,
+    ),
+  )
+  expect(bundle?.ops?.errors?.current).toEqual({
+    total: 7,
+    top: [
+      { message: `FATAL: the database system is shutting down`, count: 5 },
+      { message: `FATAL: terminating connection due to administrator command`, count: 2 },
+    ],
+  })
+})
+
+Deno.test(`colour codes are removed, and JSON lines and lines without a time still count`, async () => {
+  const bundle = await logs(
+    row(
+      `${ESC}[0m${ESC}[1m${ESC}[31merror${ESC}[0m: Uncaught (in promise) PostgresError: boom`,
+    ),
+    row(`INFO worker stopped with an error`),
+    row(`2026-12-25T12:00:00Z Log in failed: error`),
+    row(`2026-12-25T12:00:00Z INFORMATION error`),
+    row(`2026-12-25T12:00:00Z INFO reported as fatal`, 1, `error`),
+  )
+  expect(bundle?.ops?.errors?.current).toEqual({
+    total: 5,
+    top: [
+      `error: Uncaught (in promise) PostgresError: boom`,
+      `INFO worker stopped with an error`,
+      `Log in failed: error`,
+      `INFORMATION error`,
+      `2026-12-25T12:00:00Z INFO reported as fatal`,
+    ].map((message) => ({ message, count: 1 })),
+  })
+})
+
+Deno.test(`a source token split by a colour code is still omitted`, async () => {
+  const bundle = await logs(row(`error private-${ESC}[0mtest-value`))
+  expect(bundle?.ops?.errors?.current.top).toEqual([{ message: `[omitted]`, count: 1 }])
+})
+
+Deno.test(`a row without a whole number of hits fails the log source`, async () => {
+  for (const hits of [`-1`, `1.5`, `many`, ``, null]) {
+    const bundle = await logs(row(`error`, hits))
+    expect(bundle?.failed.map((f) => f.reason)).toEqual([`VictoriaLogs read failed`])
+  }
+})
 
 Deno.test(`blank operations settings make no reads or files, partial settings fail without a request`, async () => {
   const absent = await run({ SIGNALS_VM_URL: ` ` }, () => null)
@@ -133,22 +227,19 @@ Deno.test(`operations compare adjacent windows, rank scrubbed messages and count
     commit: secret,
     created: Date.parse(start) / 1000,
   }
-  const group = (message: string, hits: number) => ({ fields: { msg: message }, values: [hits] })
   const result = await run(settings, (url) => {
     const query = url.searchParams.get(`query`)
     switch (url.hostname.split(`.`)[0]) {
       case `logs`:
         return url.searchParams.get(`start`) === start
-          ? {
-            hits: [
-              ...Array.from({ length: 11 }, (_, i) => group(`error ` + i, 1)),
-              group(`failure person@example.com`, 9),
-              group(`failure other@example.com`, 3),
-              group(`credential ` + secret, 6),
-              group(`x`.repeat(5000), 5),
-              group(`timeout`, 10),
-            ],
-          }
+          ? [
+            ...Array.from({ length: 11 }, (_, i) => row(`error ` + i)),
+            row(`failure person@example.com`, 9),
+            row(`failure other@example.com`, 3),
+            row(`credential ` + secret, 6),
+            row(`x`.repeat(5000), 5),
+            row(`timeout`, 10),
+          ].join(`\n`)
           : empty.logs
       case `vm`:
         return {
@@ -206,20 +297,28 @@ Deno.test(`operations compare adjacent windows, rank scrubbed messages and count
   expect(ops?.firingAlertsNow).toBe(1)
   expect(ops?.unresolvedNow).toBe(1)
   expect(ops?.failingChecksNow).toBe(1)
-  // VictoriaLogs v1.51.0 answered this query with one `msg` for 30 `createLogger` errors. It answers
-  // `i:error` with no hits and no error, so only the exact text guards the count.
-  const logs = result.urls.filter((url) => url.hostname === `logs.example.com`)
-  expect(logs.map((url) => [url.searchParams.get(`query`), url.searchParams.get(`field`)])).toEqual(
-    [`[${start}, 2026-12-03T09:30:00.000Z)`, `[2026-12-01T09:30:00.000Z, ${start})`].map((time) => [
-      [
-        `_time:${time} project:="demo" AND (i(error) OR i(fatal))`,
-        `unpack_json from _msg fields (msg, level)`,
-        `filter level:"" OR level:i(error) OR level:i(fatal)`,
-        `format if (msg:"") "<_msg>" as msg`,
-      ].join(` | `),
-      `msg`,
-    ]),
-  )
+  // Only the exact text guards that copies count once and that `level` and `msg` are read whether
+  // they are fields or packed JSON: the query ran on a live server, which a fake cannot replace.
+  // VictoriaLogs v1.51.0 answers `i:error` with no hits and no error.
+  const reads = result.urls.filter((url) => url.hostname === `logs.example.com`)
+  expect(reads.map((url) => [url.searchParams.get(`query`), url.searchParams.get(`limit`)]))
+    .toEqual(
+      [`[${start}, 2026-12-03T09:30:00.000Z)`, `[2026-12-01T09:30:00.000Z, ${start})`].map((
+        time,
+      ) => [
+        [
+          `_time:${time} project:="demo" AND ` +
+          `(i(error) OR i(fatal) OR level:i(error) OR level:i(fatal))`,
+          `uniq by (_time, _stream, _msg, level, msg, requestId)`,
+          `unpack_json from _msg fields (msg, level) keep_original_fields`,
+          `filter level:"" OR level:i(error) OR level:i(fatal)`,
+          `format if (msg:"") "<_msg>" as msg`,
+          `stats by (msg, level) count() as hits, max(_time) as _time`,
+          `sort by (hits desc)`,
+        ].join(` | `),
+        `10000`,
+      ]),
+    )
   expect(result.markdown).toContain(`| Error logs | 44 | 0 |`)
   expect(result.markdown).toContain(`Failing checks now: 1`)
   expect(result.urls.filter((url) => url.searchParams.get(`query`)?.includes(`demo`))).toHaveLength(

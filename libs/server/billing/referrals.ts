@@ -8,7 +8,13 @@
 
 import type postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { type AdminReferrals, ReferralStatus } from "@domain/billing"
+import {
+  type AdminReferral,
+  type AdminReferrals,
+  ReferralCreditState,
+  type ReferralSide,
+  ReferralStatus,
+} from "@domain/billing"
 
 /**
  * The group's referral code, made on the first call. The insert does nothing when the group has
@@ -46,35 +52,58 @@ export async function recordReferral(
   `
 }
 
-/** Which group referred this one, and the groups it referred, oldest first. */
+/**
+ * Which group referred this one, and the groups it referred, oldest first, each with its reason and
+ * the credits it started.
+ */
 export async function readAdminReferrals(
   sql: postgres.Sql,
   groupId: string,
 ): Promise<AdminReferrals> {
-  const [referredBy] = await sql<
-    { groupId: string; name: string; status: ReferralStatus; createdAt: Date }[]
+  const rows = await sql<
+    (Omit<AdminReferral, "createdAt" | "credits"> & { createdAt: Date; referred: boolean })[]
   >`
-    SELECT referrer.id AS group_id, referrer.name, referrals.status, referrals.created_at
-    FROM referrals JOIN groups referrer ON referrer.id = referrals.referrer_group_id
-    WHERE referrals.referred_group_id = ${groupId}
-  `
-  const referrals = await sql<
-    { groupId: string; name: string; status: ReferralStatus; createdAt: Date }[]
-  >`
-    SELECT referred.id AS group_id, referred.name, referrals.status, referrals.created_at
-    FROM referrals JOIN groups referred ON referred.id = referrals.referred_group_id
-    WHERE referrals.referrer_group_id = ${groupId}
+    SELECT referrals.id, other.id AS group_id, other.name, referrals.status,
+      referrals.status_reason AS reason, referrals.created_at,
+      referrals.referred_group_id = other.id AS referred
+    FROM referrals JOIN groups other
+      ON other.id IN (referrals.referrer_group_id, referrals.referred_group_id)
+        AND other.id <> ${groupId}
+    WHERE ${groupId} IN (referrals.referrer_group_id, referrals.referred_group_id)
     ORDER BY referrals.created_at, referrals.id
   `
+  const credits = await sql<
+    {
+      referralId: string
+      side: ReferralSide
+      amount: string
+      currency: string
+      customerId: string
+      creditedAt: Date | null
+      failedAt: Date | null
+    }[]
+  >`
+    SELECT referral_id, side, amount, currency, customer_id, credited_at, failed_at
+    FROM referral_credits WHERE referral_id = ANY(${rows.map((row) => row.id)}::uuid[])
+    ORDER BY side
+  `
+  const views = rows.map(({ referred, createdAt, ...row }) => ({
+    referred,
+    referral: {
+      ...row,
+      createdAt: createdAt.toISOString(),
+      credits: credits.filter((credit) => credit.referralId === row.id).map((credit) => {
+        const { side, currency } = credit
+        const amount = Number(credit.amount)
+        if (credit.creditedAt) return { side, amount, currency, state: ReferralCreditState.Granted }
+        if (!credit.failedAt) return { side, amount, currency, state: ReferralCreditState.Sent }
+        const { customerId } = credit
+        return { side, amount, currency, state: ReferralCreditState.Failed, customerId }
+      }),
+    },
+  }))
   return {
-    referredBy: referredBy
-      ? { ...referredBy, createdAt: referredBy.createdAt.toISOString() }
-      : null,
-    referrals: referrals.map((row) => ({
-      groupId: row.groupId,
-      name: row.name,
-      status: row.status,
-      createdAt: row.createdAt.toISOString(),
-    })),
+    referredBy: views.find((view) => !view.referred)?.referral ?? null,
+    referrals: views.filter((view) => view.referred).map((view) => view.referral),
   }
 }

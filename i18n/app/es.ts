@@ -31,7 +31,6 @@ export default {
     "many": "Una nota admite como máximo {max} archivos. No se adjuntaron {count}: {names}.",
     "other": "Una nota admite como máximo {max} archivos. No se adjuntaron {count}: {names}.",
   },
-  "AttachmentMessages.uploaded": "{name} subido",
   "AttachmentMessages.notReallyPdf": "{name} no es un PDF de verdad, así que no se adjuntó.",
   "AttachmentMessages.notReallyJpeg":
     "{name} no es una imagen JPEG de verdad, así que no se adjuntó.",
@@ -804,7 +803,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "La tarjeta a la que Stripe cobra este plan.",
   "GroupBillingPanel.changeCard": "Cambiar tarjeta",
   "GroupBillingPanel.invoices": "Facturas",
-  "GroupBillingPanel.invoicesText": "Todas las facturas y recibos, para verlos o descargarlos.",
+  "GroupBillingPanel.invoicesText": "Facturas y recibos del plan, para verlos o descargarlos.",
   "GroupBillingPanel.viewInvoices": "Ver facturas",
   "GroupBillingPanel.cancelTitle": "Cancelar {plan}",
   "GroupBillingPanel.cancelFree": "No se te cobrará nada si cancelas antes del {date}.",
@@ -876,6 +875,26 @@ export default {
   "ReferralLink.label": "Tu enlace de referido",
   "ReferralLink.copy": "Copiar enlace",
   "ReferralLink.copied": "Enlace copiado",
+  "GroupPurchases.title": "Compras únicas",
+  "GroupPurchases.description": "Cada una es un solo pago. No se renueva ni cambia el plan.",
+  "GroupPurchases.bought": "Lo que ha comprado <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "Lo que ha comprado <group>{group}</group>. Solo el propietario del grupo puede comprar.",
+  "GroupPurchases.buy": "Comprar",
+  "GroupPurchases.buyLabel": "Comprar {product} (abre Stripe)",
+  "GroupPurchases.total": "Stripe muestra el total antes de que pagues.",
+  "GroupPurchases.history": "Historial de compras",
+  "GroupPurchases.confirming":
+    "Si pagaste, tu compra aparecerá aquí cuando Stripe confirme el pago. Esto puede tardar unos días. Revisa tu historial de compras antes de volver a pagar.",
+  "GroupPurchases.checkHistory": "Revisa las últimas compras de «{group}».",
+  "PurchaseList.credits": "Paquete de créditos",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Cantidad: {count}",
+  "PurchaseList.limit": {
+    "one": "Solo se muestra la compra más reciente.",
+    "many": "Se muestran los {count} de compras más recientes.",
+    "other": "Se muestran las {count} compras más recientes.",
+  },
   "HomeView.opening": "Abriendo la app…",
   "GroupBillingView.trialStarted": {
     "one": "Empezó tu prueba de {plan} de {count} día",
@@ -1092,9 +1111,9 @@ export default {
     "Un token abre esta cuenta desde fuera del navegador. Primero añade un método de inicio de sesión.",
   "GuestProfile.uploadTitle": "Para importar hace falta un método de inicio de sesión",
   "GuestProfile.uploadText": "Primero añade uno a tu cuenta y luego importa el archivo.",
-  "GuestProfile.billingTitle": "Los planes de pago necesitan un método de inicio de sesión",
+  "GuestProfile.billingTitle": "Para pagar necesitas un método de inicio de sesión",
   "GuestProfile.billingText":
-    "Los planes se cobran a una cuenta en la que siempre puedas volver a iniciar sesión. Primero añade un método de inicio de sesión.",
+    "Los pagos se asocian a una cuenta en la que siempre puedas volver a iniciar sesión. Primero añade un método de inicio de sesión.",
   "GuestProfile.telegramTitle": "Telegram necesita un método de inicio de sesión",
   "GuestProfile.telegramText":
     "Un chat vinculado actúa en tu nombre desde fuera del navegador. Primero añade un método de inicio de sesión.",
@@ -1261,6 +1280,9 @@ export default {
   "Feedback.rating": "Valoración (opcional)",
   "Feedback.noRating": "Sin valoración",
   "Feedback.mayQuote": "Puedes citarme en el sitio web",
+  "Feedback.quoteName": "Nombre que se mostrará (opcional)",
+  "Feedback.quoteNameHint": "Se muestra con tu cita. Déjalo vacío para que te citen sin nombre.",
+  "Feedback.showPicture": "Mostrar mi foto de perfil",
   "Feedback.cancel": "Cancelar",
   "Feedback.send": "Enviar",
   "Feedback.sending": "Enviando…",
@@ -1352,6 +1374,9 @@ export default {
   "NoteEditorView.duplicateFailed": "No se pudo duplicar la nota",
   "NoteEditorView.savedTitle": "Nota guardada",
   "NoteEditorView.saved": "Se guardó «{title}».",
+  "NoteEditor.lostAccess": "Ya no tienes acceso a este grupo. Copia tu borrador antes de salir.",
+  "NoteEditorView.groupChanged":
+    "Cambiaste de grupo en otro lugar. Guarda o descarta este borrador para cambiar de grupo aquí.",
   "NoteEditorView.unsaved": "Tienes cambios sin guardar. Si sales ahora, los perderás.",
   "NoteMessages.titleRequired": "Escribe un título.",
   "NoteMessages.conflict": "Alguien cambió esta nota desde que la abriste.",
@@ -2256,6 +2281,9 @@ export default {
   "ApiTokens.emptyText":
     "Crea un token para un script o conecta una app como Claude o Gemini. Cada uno funciona en un grupo.",
   "ApiTokens.revokeFailed": "No se pudo revocar «{name}». {reason}",
+  "ApiTokens.stillApproved":
+    "La app se aprobó más de una vez y todavía tiene acceso. Revócalo en la lista.",
+  "ApiTokens.alreadyEnded": "«{name}» ya no tiene acceso. No queda nada que revocar.",
   "ApiTokens.revokeNamed": "Revocar <name>{name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Se llama a sí misma «<name>{selfName}</name>»",
@@ -2280,6 +2308,8 @@ export default {
   "AppCredentials.text": "Cada Client ID y Client secret que creaste para una app.",
   "AppCredentials.redirect": "Te devuelve a <host>{redirectHost}</host>",
   "AppCredentials.created": "Creadas: <date>{date}</date>",
+  "AppCredentials.deleteFailed": "No se pudo eliminar «{name}». {reason}",
+  "AppCredentials.alreadyDeleted": "Las credenciales «{name}» ya están eliminadas.",
   "AppCredentials.deleteNamed": "Eliminar <name>{name}</name>",
   "AppCredentials.deleteTitle": "¿Eliminar las credenciales «<name>{name}</name>»?",
   "AppCredentials.deleteMessage":
@@ -2296,6 +2326,7 @@ export default {
   "AppNewScreen.noGroupText": "Una app funciona en un grupo, y no estás en ninguno.",
   "AppNewScreen.addressTitle": "1. Copia la dirección del servidor",
   "AppNewScreen.addressText": "Pégala en la app donde pida la dirección del servidor o una URL.",
+  "AppNewScreen.address": "Dirección del servidor",
   "AppNewScreen.copyAddress": "Copiar dirección",
   "AppNewScreen.addressEnough":
     "Si la app no pide nada más, aquí has terminado. Te llevará a una página donde podrás aprobarla.",
@@ -2332,7 +2363,7 @@ export default {
   "AppNewScreen.copied": "Copiado",
   "AppNewScreen.copyFailed": "No se pudo copiar. Selecciona el texto y cópialo tú.",
   "AppNewScreen.next":
-    "Pega ambos en la app y conéctala. Te llevará a una página donde podrás aprobarla.",
+    "Pega los tres en la app y conéctala. Te llevará a una página donde podrás aprobarla.",
   "AppNewScreen.lostSecret":
     "Si pierdes el secret más adelante, elimina estas credenciales y crea otras.",
   "AppNewScreen.done": "Listo",

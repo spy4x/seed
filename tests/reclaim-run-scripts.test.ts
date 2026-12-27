@@ -161,6 +161,8 @@ e2e_local_own '${folder}' ${dead.pid}-1`,
             CONTAINER_PROVIDER: `engine`,
             ...env,
           },
+          // Bash reads ~/.bashrc, which can change PATH, when its input is a socket.
+          stdin: `null`,
           stdout: `piped`,
           stderr: `piped`,
         }),
@@ -191,6 +193,16 @@ const made = (calls: string[][]) =>
     [`run`, `create`].includes(verb) || (verb === `build` && second !== `--help`) ||
     (verb === `network` && second === `create`)
   )
+
+Deno.test(`e2e/spa/run.sh builds both images on the host network to avoid orphaned pasta helpers (#2987)`, async () => {
+  await withCheckout(async ({ command, calls }) => {
+    const result = await finish(command(SPA))
+    expect(result.code, result.stderr).toBe(0)
+    const builds = made(await calls(`engine`)).filter(([, verb]) => verb === `build`)
+    expect(builds).toHaveLength(2)
+    for (const build of builds) expect(build.includes(`--network=host`)).toBe(true)
+  })
+})
 
 const NAMED = [THROWAWAY, FILES, BACKUP, SPA]
 

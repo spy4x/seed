@@ -7,13 +7,13 @@ import {
   type TransferDraft,
   type TransferError,
   transferErrorField,
-} from "@ui/group-transfer.tsx"
+} from "@ui/groups/group-transfer.tsx"
 import { apiAsUser, fetchAsUser } from "./realtime-call.ts"
 import { readApiError } from "@domain/errors"
 import { callCommand, type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { describeMessage } from "../i18n.ts"
 
 /** A member as the API sends them: `joinedAt` is an ISO string. */

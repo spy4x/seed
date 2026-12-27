@@ -355,6 +355,8 @@ describe("auditEventName", () => {
       "plan_given",
       "gift_ended",
       "gift_expired",
+      "referral_refused",
+      "referral_revoked",
     ])
   })
 })

@@ -102,7 +102,8 @@ test("a new account proves its address with the mailed code before it exists, th
     await page.locator("[data-e2e=auth-form-login]").fill(email)
     await page.locator("[data-e2e=auth-form-password]").fill(password)
     await page.locator("[data-e2e=auth-form-submit]").click()
-    await expect(page.getByText("Invalid e-mail, username or password")).toBeVisible()
+    await expect(page.getByText("The email address, username or password is incorrect."))
+      .toBeVisible()
     await signIn(page, next, password)
   } finally {
     await cleanup(request, email, true)

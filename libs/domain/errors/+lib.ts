@@ -16,7 +16,12 @@ import { REALTIME_ERROR_CODES, type RealtimeErrorCode } from "@spy4x/realtime"
 import { fieldErrorsSchema } from "@spy4x/validation"
 import type { ApiTokenErrorCode } from "@domain/api-tokens"
 import type { BillingErrorCode, PlanErrorCode } from "@domain/billing"
-import type { BlogErrorCode, BlogSharingErrorCode, BlogVideoErrorCode } from "@domain/blog"
+import type {
+  BlogErrorCode,
+  BlogImageErrorCode,
+  BlogSharingErrorCode,
+  BlogVideoErrorCode,
+} from "@domain/blog"
 import type { CatalogErrorCode } from "@domain/catalog"
 import type { ContactLinkErrorCode } from "@domain/contact-links"
 import type { FeedbackErrorCode } from "@domain/feedback"
@@ -50,6 +55,13 @@ export const API_ERROR_REASONS = [
   `validation`,
   /** Too many wrong passwords: the account's password check is locked for a while. */
   `PASSWORD_LOCKED`,
+  /** Unknown login and wrong password deliberately share the same refusal. */
+  `INVALID_CREDENTIALS`,
+  `CODE_INCORRECT`,
+  `EMAIL_TAKEN`,
+  `METHOD_IS_LAST`,
+  `PASSWORD_ALREADY_SET`,
+  `SIGN_IN_CODE_UNCONFIRMED`,
   /** The billing provider may have acted although its answer was lost. */
   `result_unknown`,
   /** The billing provider refused the call, so nothing changed. */
@@ -87,6 +99,7 @@ export type ErrorReason =
   | ApiTokenErrorCode
   | BillingErrorCode
   | BlogErrorCode
+  | BlogImageErrorCode
   | BlogSharingErrorCode
   | BlogVideoErrorCode
   | CatalogErrorCode

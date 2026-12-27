@@ -193,7 +193,8 @@ export function createPictureSignHandler(
  * `picture.confirm`: the PUT is done. The upload is taken first, so it confirms once however many
  * confirms arrive, and only for the person who signed it. The store moves the bytes to a key no
  * browser can write and checks them; then the picture replaces the person's old one, whose object
- * is deleted. A file refused at any step is deleted.
+ * is deleted. A file refused at any step is deleted. A save that throws may have committed, so it
+ * leaves the file, and the nightly clean-up deletes it if no person's picture names it.
  */
 export function createPictureConfirmHandler(
   dependencies: PictureHandlerDependencies,
@@ -219,10 +220,7 @@ export function createPictureConfirmHandler(
       data.actor.userId,
       { id: upload.id, contentType: upload.contentType },
       data.request,
-    ).catch(async (error) => {
-      await deleteOrQueue(files, key, queue)
-      throw error
-    })
+    )
     if (!result) {
       // The account went away meanwhile: nothing points at the file.
       await deleteOrQueue(files, key, queue)

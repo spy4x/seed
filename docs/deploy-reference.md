@@ -17,6 +17,9 @@ only a check before the start cannot be made, that check is skipped and the star
 health of the product services cannot be read after the start, the deploy exits 1 (`The health of
 … could not be read`).
 
+`podman-compose` starts no SPA with `SPA=false` ([Without the SPA](apps.md#without-the-spa)), but it
+leaves one that already runs. Run `deno task compose down` before you set `SPA=false`, then deploy.
+
 A server that runs Podman also needs `CONTAINER_PROVIDER=podman` in its env file
 ([Deploy an update](deploy-updates.md#a-server-deployed-with-an-older-seed)).
 

@@ -293,8 +293,16 @@ It needs Docker, or Podman with `CONTAINER_PROVIDER=podman` (`tests/integration/
 Against a Postgres and Valkey of your own, set `DB_*` and `KV_*`, then run
 `deno task test:integration`.
 
-Compose, and so `deno task deploy`, applies migrations itself: the one-shot `migrate` service runs
-`deno task db:migrate` on every `up`, and the new API and worker start only after it exits with 0.
+Before switching files or stopping the old release, `deno task deploy` checks staged migrations
+against the live database without applying pending SQL. Only a first install skips this check.
+Missing recorded files stop the deploy by name. To target an older revision, restore its app
+and migration files on a branch with the current deployment tools. Review traps 10, 11 and 14
+and each schema change before using `--allow-missing-migrations` for that deploy
+([Roll back](deploy-updates.md#roll-back)). Edits and renames still fail.
+
+Compose checks again under the migration lock and applies migrations itself. The one-shot
+`migrate` service runs `deno task db:migrate` on every `up`. The new API and worker start only
+after it exits with 0.
 There is no manual migration step in production. A failed migration fails `compose up` and leaves
 the new API and worker created but not started; fix the migration and deploy again. A deploy
 (`compose up -d` after `compose build`, in `infra/scripts/deploy.ts`) stops and removes the old API
@@ -323,7 +331,7 @@ start it with `deno run --allow-sys -E -N apps/worker/+main.ts` and the API's `D
   [aggregates.md](aggregates.md#add-a-field-to-an-existing-aggregate).
 - **Follow a write from the SPA to Postgres and back:** [how-calls-travel.md](how-calls-travel.md).
 - **Confirm before a delete:** `ConfirmDialog` from `@spy4x/preact-ui/confirm-dialog` with
-  `tone="danger"`; example: the delete in `libs/ui/note-editor-screen.tsx`.
+  `tone="danger"`; example: the delete in `libs/ui/notes/note-editor-screen.tsx`.
 - **Rate-limit an endpoint:** every socket or call operation already spends the caller's budget
   (`apps/api/middlewares/operation-rate-limits.ts`). An operation with a tighter limit of its own:
   `apps/api/features/notes/search-rate-limit.ts`. A REST route: the middlewares in

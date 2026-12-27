@@ -1,10 +1,10 @@
 import { signal } from "@preact/signals"
-import type { WebsiteStatsPeriod, WebsiteStatsResponse } from "@domain/identity"
+import type { AdminStatsResponse, WebsiteStatsPeriod } from "@domain/identity"
 import type { AdminFetch } from "../../state.ts"
 
 /** What the Stats page shows: the last answer, kept while the next one loads. */
 export interface StatsState {
-  response: WebsiteStatsResponse | null
+  response: AdminStatsResponse | null
   pending: boolean
   error: string | null
 }
@@ -50,7 +50,7 @@ export function createStatsState(request: AdminFetch) {
     async load(query: StatsQuery): Promise<void> {
       const id = ++latest
       stats.value = { ...stats.value, pending: true, error: null }
-      const result = await request<WebsiteStatsResponse>(statsPath(query))
+      const result = await request<AdminStatsResponse>(statsPath(query))
       if (id !== latest) return
       stats.value = result.ok
         ? { response: result.data, pending: false, error: null }

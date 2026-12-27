@@ -130,6 +130,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "C’est le compte administrateur de la démo. Connectez-vous plutôt avec lui dans le panneau d’administration.",
   "Reason.DEMO_REFUSED": "Le compte administrateur de la démo publique ne peut pas faire ça.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Cette personne n’a pas d’adresse e-mail confirmée à laquelle répondre.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Impossible d’envoyer la réponse. Copiez le texte, rechargez la page et réessayez.",
   "Reason.FEEDBACK_NOT_FOUND": "Ce retour n’existe plus.",
   "Reason.FEEDBACK_RATE_LIMITED":
     "Vous avez envoyé beaucoup de retours aujourd’hui. Réessayez demain.",
@@ -194,10 +198,20 @@ export default {
   "Reason.ORDER_STALE":
     "La liste a changé depuis le chargement de la page. Rechargez-la et réessayez.",
   "Reason.PARTS_MISSING": "Il manque des parties de cet envoi. Envoyez-les et réessayez.",
+  "Reason.INVALID_CREDENTIALS":
+    "L’adresse e-mail, le nom d’utilisateur ou le mot de passe est incorrect.",
+  "Reason.CODE_INCORRECT": "Le code est incorrect. Réessayez.",
+  "Reason.EMAIL_TAKEN": "Un autre compte utilise cette adresse e-mail. Essayez-en une autre.",
+  "Reason.METHOD_IS_LAST": "Ajoutez un autre moyen de connexion avant de supprimer celui-ci.",
+  "Reason.PASSWORD_ALREADY_SET": "Vous avez déjà un mot de passe. Modifiez-le plutôt.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "L’adresse e-mail de ce compte n’a jamais été confirmée. Réinitialisez le mot de passe pour vous connecter.",
   "Reason.PASSWORD_INVALID": "Mot de passe incorrect. Réessayez.",
   "Reason.PASSWORD_LOCKED": "Trop de mots de passe incorrects. Patientez un moment et réessayez.",
   "Reason.PERIOD_NOT_OFFERED":
     "Ce forfait n’est pas proposé pour cette période de facturation. Choisissez l’autre.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Vous avez déjà un forfait personnel.",
+  "Reason.PERSONAL_PLAN_MISSING": "Vous n’avez pas de forfait personnel.",
   "Reason.PHOTO_CONTENT": "Le contenu de ce fichier ne correspond pas à son type d’image.",
   "Reason.PHOTO_NOT_FOUND": "Cette photo n’existe plus.",
   "Reason.PHOTO_TOO_LARGE": "Cette photo est trop volumineuse.",
@@ -252,7 +266,8 @@ export default {
     "Les jetons de ce mois pour écrire des publications sont épuisés. Réessayez plus tard.",
   "Reason.AI_FAILED": "Le modèle n’a pas écrit la publication. Réessayez plus tard.",
   "Reason.UNKNOWN_PLAN": "Ce forfait n’existe pas.",
-  "Reason.UNKNOWN_PRODUCT": "Ce produit n’existe pas.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Ce produit n’est plus en vente. Rechargez la page pour voir ce que vous pouvez acheter.",
   "Reason.UPLOADS_PENDING": "Attendez d’abord la fin des imports en cours.",
   "Reason.UPLOAD_BUDGET": "Vous avez atteint la limite d’imports par heure. Réessayez plus tard.",
   "Reason.UPLOAD_NOT_FOUND": "Cet import n’existe plus.",
@@ -262,12 +277,16 @@ export default {
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
   "Reason.VIDEO_ALREADY_SENT":
     "Un canal a déjà envoyé cette vidéo, elle ne peut donc plus être retirée.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Des modifications de la vidéo de cet article sont demandées. Envoyez une nouvelle version ou annulez la demande, puis approuvez.",
   "Reason.VIDEO_CUT_CHANGED":
     "Une nouvelle version est arrivée depuis que vous avez regardé celle-ci. Regardez la nouvelle, puis approuvez-la.",
   "Reason.VIDEO_NOT_APPROVED":
     "Cette vidéo est un brouillon, il n’y a donc pas d’approbation à retirer.",
   "Reason.VIDEO_NOT_DRAFT":
     "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Cette version n’a pas de relecture, ses coupes ne peuvent donc pas être modifiées ici. Renvoyez la vidéo avec sa relecture.",
   "Reason.VIDEO_NOT_FOUND":
     "Cet article n’a pas encore de vidéo de ce type. Envoyez-en une d’abord.",
   "Reason.expired": "Ce lien a expiré.",

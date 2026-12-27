@@ -16,6 +16,7 @@ import type postgres from "postgres"
 import { ONE_DAY_IN_MILLISECONDS as DAY_MS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { SessionStatus } from "@spy4x/server/sign-in"
+import { GROUP_RESTORE_DAYS } from "@domain/groups"
 import {
   GUEST_EMPTY_DAYS,
   GUEST_IDLE_DAYS,
@@ -27,6 +28,9 @@ import {
   type GuestStats,
 } from "@domain/identity"
 import { NotificationKind } from "@domain/notifications"
+import type { AttachmentKind } from "../attachments/kind.ts"
+import { attachmentKinds } from "../attachments/registry.ts"
+import { NOTES_ON } from "../notes/setup.ts"
 import { createNotification } from "../notifications/create-notification.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
@@ -200,6 +204,14 @@ export async function remindGuest(
   })
 }
 
+/** Match the owner's restore window without restarting it on transfer. */
+function movableGroups(sql: postgres.Sql | postgres.TransactionSql, guestId: number) {
+  return sql`groups.owner_user_id = ${guestId} AND (
+    groups.deleted_at IS NULL
+    OR groups.deleted_at > now() - make_interval(days => ${GROUP_RESTORE_DAYS})
+  )`
+}
+
 /** The groups a guest owns and the notes in them, for the switch page. */
 export async function guestHoldings(
   sql: postgres.Sql,
@@ -207,13 +219,13 @@ export async function guestHoldings(
 ): Promise<{ groups: { id: string; name: string }[]; notes: number }> {
   const groups = await sql<{ id: string; name: string }[]>`
     SELECT id, name FROM groups
-    WHERE owner_user_id = ${userId} AND deleted_at IS NULL
+    WHERE ${movableGroups(sql, userId)}
     ORDER BY created_at, id
   `
   const [{ notes }] = await sql<{ notes: number }[]>`
     SELECT count(*)::int AS notes FROM notes
     INNER JOIN groups ON groups.id = notes.group_id
-    WHERE groups.owner_user_id = ${userId} AND groups.deleted_at IS NULL
+    WHERE ${movableGroups(sql, userId)}
       AND notes.deleted_at IS NULL
   `
   return { groups, notes }
@@ -268,7 +280,7 @@ export async function dropGuestSwitch(sql: postgres.Sql, userId: number): Promis
 }
 
 /**
- * Moves every live group guest `guestId` owns to account `targetId`, in the caller's transaction:
+ * Moves the guest's live and restorable groups to `targetId` in the caller's transaction:
  * the owner's membership, the owner column, and the guest's name on what they wrote become the
  * other account's, and each group records an ownership change so open pages update; the notes and
  * tags whose author changes take that change's sequence, so devices pull them. A guest
@@ -281,10 +293,11 @@ export async function moveGuestGroups(
   tx: postgres.TransactionSql,
   guestId: number,
   targetId: number,
+  kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ): Promise<number | null> {
   const groups = await tx<{ id: string }[]>`
     SELECT id FROM groups
-    WHERE owner_user_id = ${guestId} AND deleted_at IS NULL
+    WHERE ${movableGroups(tx, guestId)}
     ORDER BY id
     FOR UPDATE
   `
@@ -312,7 +325,14 @@ export async function moveGuestGroups(
       targetUserId: targetId,
     })
     // Devices pull by sequence, so every row whose author changes takes this change's one.
-    const { sequence } = await recordAccessChange(tx, id, targetId, OWNERSHIP_TRANSFERRED_EVENT, [])
+    const { sequence } = await recordAccessChange(
+      tx,
+      id,
+      targetId,
+      OWNERSHIP_TRANSFERRED_EVENT,
+      [],
+      { allowDeleted: true },
+    )
     await tx`
       UPDATE notes SET created_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
       WHERE group_id = ${id}
@@ -332,6 +352,19 @@ export async function moveGuestGroups(
       UPDATE tags SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
       WHERE group_id = ${id}
         AND updated_by_user_id = ${guestId}
+    `
+    // Keep authors even for kinds currently switched off, before guest deletion clears them.
+    for (const { table, records } of kinds) {
+      await tx`
+        UPDATE ${tx(table)} a SET created_by_user_id = ${targetId}
+        FROM ${tx(records.table)} r
+        WHERE r.id = a.${tx(records.key)} AND r.group_id = ${id}
+          AND a.created_by_user_id = ${guestId}
+      `
+    }
+    await tx`
+      UPDATE audit_events SET actor_user_id = ${targetId}
+      WHERE group_id = ${id} AND actor_user_id = ${guestId}
     `
   }
   // The group change rows the guest's work wrote name them as actor, and that foreign key does not

@@ -41,11 +41,22 @@ A plan's `subject` says who pays for it, and so whom it lifts:
 
 - `PlanSubject.Group`, the default when `subject` is left out: the group pays, through its owner,
   and the plan lifts that group. Free and Pro are group plans, and the free plan must stay one.
-- `PlanSubject.User`: a person pays, and the plan is theirs. Such a plan is not sold yet: no
-  checkout opens for it, and every group path ignores it. A group checkout for it is refused with
-  `UNKNOWN_PLAN`, an operator cannot give it to a group, the pricing page does not list it, and a
-  group whose subscription or gift names it is on Free. A plan a person pays for is never per
-  member: a test fails for any plan in `PLANS` that is both.
+- `PlanSubject.User`: a person pays, and the plan is theirs. It has a
+  [checkout of its own](billing.md#personal-plans), and every group path ignores it: a group
+  checkout for it is refused with `UNKNOWN_PLAN`, an operator cannot give it to a group, the pricing
+  page does not list it, and a group whose subscription or gift names it is on Free. A plan a person
+  pays for is never per member: a test fails for any plan in `PLANS` that is both.
+
+Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
+parts are missing:
+
+- The plan has no effect: it does not lift the person's groups
+  ([#2246](https://github.com/spy4x/seed/issues/2246)).
+- No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
+- Deleting an account does not stop for a live personal plan, so Stripe goes on charging
+  ([#2790](https://github.com/spy4x/seed/issues/2790)).
+- The person gets no mail about their trial, a failed payment or a cancellation
+  ([#2791](https://github.com/spy4x/seed/issues/2791)).
 
 A household plan, one price for the whole family, stays a group plan: set `perSeat: false` and cap
 the family with `maxMembers`, such as 6. It needs no `subject`.
@@ -145,6 +156,14 @@ cap; until it is read, or when the read fails, every action shows and the server
 overview decides on its own: it leaves New note out of an empty group only for an owner who has yet
 to choose a first plan (`needsFirstPlan`).
 
+**A free plan that allows nothing.** When every cap of the free plan is 0, a product's own caps
+included, except `maxMembers`, which may be 1 (`freePlanAllowsNothing`), a person's own group is of
+no use until they pay. So while billing is on, someone who signs up from an invitation link joins
+its group and gets no "Personal" group; no referral is recorded either, since a referral belongs to
+that group. Anyone else who signs up still gets one. On an open server so does a person whose
+invitation is refused; with `SIGN_UP=invite` a refused invitation makes no account
+([who may sign up](deploy.md#who-may-sign-up)).
+
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
 
@@ -196,9 +215,9 @@ group. When the read fails, no notice shows and the server still refuses.
 
 1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/plans.ts`. TypeScript then asks
    for it in every plan and in `UNLIMITED`.
-2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/plan-refusal.tsx`), for a
-   limit also the wording at a cap of 0 in `NONE_KEYS`, and those keys in the app's catalogs in
-   `i18n/app/`. TypeScript asks for the entries; without them the app cannot say why the plan
+2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/billing/plan-refusal.tsx`),
+   for a limit also the wording at a cap of 0 in `NONE_KEYS`, and those keys in the app's catalogs
+   in `i18n/app/`. TypeScript asks for the entries; without them the app cannot say why the plan
    refused.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.

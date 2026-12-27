@@ -20,7 +20,8 @@ import siteJa from "@i18n/site/ja.ts"
 import siteZhCn from "@i18n/site/zh-CN.ts"
 
 /**
- * A product built on Seed sets `SITE_NAME` and `SITE_ICON` in `brand.ts` to rename its newsletter.
+ * A product built on Seed sets `PRODUCT_NAME` in `libs/domain/brand.ts`, which `SITE_NAME` equals, to
+ * rename its newsletter.
  * The name is a module constant that equals "Seed" here, so a rendered page cannot tell it
  * from a literal "Seed". The catalog test makes sure no newsletter message spells a name; the
  * render tests make sure the pages fill the name into the neutral wording.
@@ -51,12 +52,12 @@ const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
 } as Deno.ServeHandlerInfo<Deno.NetAddr>
-const neverCalled = () => Promise.reject(new Error("the website called the API"))
+const ticketApi = () => Promise.resolve(Response.json({ ticket: "page-ticket" }))
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
 function siteWith(newsletter: () => boolean) {
   return new App<State>()
-    .use(pageMiddleware(config, neverCalled, newsletter))
+    .use(pageMiddleware(config, ticketApi, newsletter))
     .appWrapper(view(AppWrapper))
     .route("/", { component: view(Home) })
     .get("{/:lang}?/subscribe", subscribe.GET!)
@@ -65,7 +66,7 @@ function siteWith(newsletter: () => boolean) {
 
 async function html(path: string, newsletter = true): Promise<string> {
   const response = await siteWith(() => newsletter)(
-    new Request(`${config.webAppOrigin}${path}`),
+    new Request(`${config.webAppOrigin}${path}`, { headers: { accept: "text/html" } }),
     info,
   )
   return await response.text()

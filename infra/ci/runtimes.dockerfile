@@ -1,8 +1,9 @@
-# The image for the `runtimes` step in .woodpecker/ci.yml, once its tag is pinned there: the Node
-# image the step starts from, with the Deno and Bun releases and unzip that the step would otherwise
-# download and install on every run. .woodpecker/ci-image.yml builds and publishes it on a
-# `ci-image-<n>` tag, as the tag `runtimes-<n>` of the CI image's repository
-# (docs/woodpecker-ci-setup.md, "The CI image").
+# The image the `runtimes` step in .woodpecker/ci.yml runs in: the Node image with the Deno and Bun
+# releases and unzip, so the step downloads none of them. .woodpecker/ci-image.yml builds
+# and publishes it on a `ci-image-<n>` tag, as the tag `runtimes-<n>` of the CI image's repository
+# (docs/woodpecker-ci-setup.md, "The CI image"). A change here takes effect only when you publish a
+# new tag and pin its digest in the step and in its copy, the `runtimes` job of
+# .github/workflows/browser.yml.
 #
 # Node 26.13.0, Deno 2.9.7 and Bun 1.4.4 must equal the versions of the API and website images
 # (apps/api/dockerfile.node, apps/api/dockerfile.bun) and `DENO_VERSION` in

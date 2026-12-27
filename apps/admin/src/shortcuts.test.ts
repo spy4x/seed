@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { adminPaletteCommands, type AdminPaletteOption } from "@ui/admin-palette-commands.ts"
+import { adminPaletteCommands, type AdminPaletteOption } from "@ui/admin/palette-commands.ts"
 import { ADMIN_MODULES, shownModules } from "./modules/registry.ts"
 import type { AdminModule } from "./modules/types.ts"
 import {

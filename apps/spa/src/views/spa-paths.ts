@@ -1,6 +1,6 @@
 import { matchRoute } from "wouter-preact"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { pageTitle } from "@ui/brand.ts"
+import { pageTitle } from "@ui/shell/brand.ts"
 
 /**
  * Every route of the SPA, in the order the router tries them, and who may open it. `app.tsx` draws

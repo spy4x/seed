@@ -8,7 +8,7 @@ import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GroupTab } from "@ui/group-editor-screen.tsx"
+import { GroupTab } from "@ui/groups/group-editor-screen.tsx"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appDe from "@i18n/app/de.ts"
@@ -16,7 +16,8 @@ import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
-import { invitationsStore } from "../state/invitations.ts"
+import { leaveGuard } from "../state/leave.ts"
+import { createInvitationsStore, invitationsStore } from "../state/invitations.ts"
 import { membersStore } from "../state/members.ts"
 import {
   createAndOpen,
@@ -25,6 +26,7 @@ import {
   saveAndAnnounce,
   transferAndRefresh,
 } from "./GroupEditorView.tsx"
+import { type ChoicePorts, runChoice } from "./palette-choice.ts"
 
 const known = {
   id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001",
@@ -221,6 +223,8 @@ describe("GroupEditorView", () => {
       period: null,
       gift: null,
       referralCode: null,
+      products: [],
+      purchases: [],
       notesUsed: null,
     }
     const blocked = "group-transfer-why"
@@ -363,13 +367,102 @@ describe("GroupEditorView move-all fallback", () => {
     await window.happyDOM.close()
   })
 
-  afterEach(() => {
+  let newGroupRoot: HTMLElement | undefined
+  afterEach(async () => {
+    if (newGroupRoot) await act(() => mountDom(null, newGroupRoot!))
+    newGroupRoot = undefined
     globalThis.fetch = own.fetch
     groupsStore.reset()
     membersStore.reset()
     billingStore.reset()
     invitationsStore.reset()
     document.body.innerHTML = ""
+  })
+
+  async function mountNewGroup() {
+    const location = memoryLocation({ path: `/groups/new`, record: true })
+    const root = document.createElement(`div`)
+    newGroupRoot = root
+    document.body.append(root)
+    await act(() =>
+      mountDom(
+        <Router hook={location.hook}>
+          <GroupEditorView />
+        </Router>,
+        root,
+      )
+    )
+    return { location, root }
+  }
+
+  function pickGroup(visits: string[], reply?: Promise<void>) {
+    const ports: Partial<ChoicePorts> = {
+      leave: leaveGuard.navigate,
+      navigate: (to) => visits.push(to),
+      fillForm: (_, name) => groupsStore.startCreate(name),
+      createFromForm: async () => {
+        await reply
+        groupsStore.editorErrors.value = { form: { text: `Create refused` } }
+        return null
+      },
+    }
+    return runChoice(
+      { kind: `quick-create`, entity: `group`, title: `Groceries`, now: !!reply },
+      ports as ChoicePorts,
+    )
+  }
+
+  for (const stay of [true, false]) {
+    it(`Create group ${stay ? "keeps the draft on Stay" : "opens the filled form once on Leave"}`, async () => {
+      await mountNewGroup()
+      await act(() => groupsStore.edit(null, { ...groupsStore.draft(null), name: `Draft` }))
+      const visits: string[] = []
+      await act(() => pickGroup(visits))
+      expect(visits).toEqual([])
+      const button = stay ? `cancel` : `confirm`
+      await act(() =>
+        document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-${button}]`)!.click()
+      )
+      expect(groupsStore.draft(null).name).toBe(stay ? `Draft` : `Groceries`)
+      expect(visits).toEqual(stay ? [] : [`/groups/new`])
+    })
+  }
+
+  it(`keeps a refused Ctrl Enter group and its error without asking to discard`, async () => {
+    const { root } = await mountNewGroup()
+    const visits: string[] = []
+    const reply = Promise.withResolvers<void>()
+    await act(() => {
+      void pickGroup(visits, reply.promise)
+    })
+    await act(() => {
+      reply.resolve()
+      return reply.promise
+    })
+    expect(document.querySelectorAll(`dialog[open]`).length).toBe(0)
+    expect(visits).toEqual([`/groups/new`])
+    expect(groupsStore.draft(null).name).toBe(`Groceries`)
+    expect(root.textContent).toContain(`Create refused`)
+  })
+
+  it(`asks before a shortcut or the palette leaves an unsaved group`, async () => {
+    const { location } = await mountNewGroup()
+    await act(() => groupsStore.edit(null, { ...groupsStore.draft(null), name: `Trip` }))
+    const leave = () => act(() => leaveGuard.navigate(() => location.navigate(`/profile`)))
+    await leave()
+    expect(location.history).toEqual([`/groups/new`])
+
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()
+    )
+    expect(location.history).toEqual([`/groups/new`])
+    expect(groupsStore.draft(null).name).toBe(`Trip`)
+
+    await leave()
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-confirm]`)!.click()
+    )
+    expect(location.history).toEqual([`/groups/new`, `/profile`])
   })
 
   it("uses the unnamed move-all sentence in English, German and Russian when the target group is no longer in the list", async () => {
@@ -408,6 +501,61 @@ describe("GroupEditorView move-all fallback", () => {
       await act(() => mountDom(null, root))
       root.remove()
     }
+  })
+
+  // https://github.com/spy4x/seed/issues/2611
+  it("sends both invitation revokes confirmed one after the other, before the first is answered", async () => {
+    const invitation = (id: string) => ({
+      id,
+      email: `${id}@example.com`,
+      role: GroupRole.VIEWER,
+      uses: 0,
+      maxUses: 1,
+      expiresAt: "2026-10-09T00:00:00.000Z",
+      createdBy: { id: 1, name: "Olga" },
+    })
+    const sent: string[] = []
+    // The app's store took `fetch` when it was made, so the page gets one of its kind.
+    const own = { ...invitationsStore }
+    const fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        sent.push(String(input).split("/").at(-1)!)
+        return new Promise<Response>(() => {})
+      }
+      return Promise.resolve(
+        Response.json({ members: [], invitations: [invitation("i-1"), invitation("i-2")] }),
+      )
+    }
+    Object.assign(invitationsStore, createInvitationsStore({ fetch }))
+    groupsStore.groups.value = [known]
+    const root = document.createElement("div")
+    document.body.append(root)
+    const location = memoryLocation({ path: `/groups/${known.id}/members` })
+    await act(() =>
+      mountDom(
+        <Router hook={location.hook}>
+          <GroupEditorView groupId={known.id} tab={GroupTab.MEMBERS} />
+        </Router>,
+        root,
+      )
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    const press = (selector: string, label?: string) =>
+      act(() => {
+        const button = [...document.querySelectorAll<HTMLElement>(selector)]
+          .find((one) => label === undefined || one.textContent?.trim() === label)
+        button!.click()
+      })
+    for (const id of ["i-1", "i-2"]) {
+      await press(`[data-invitation-id=${id}] [data-e2e=invitation-revoke-open]`)
+      await press("[data-e2e=invitation-revoke-dialog] button", "Revoke")
+      await press("[data-e2e=invitation-revoke-dialog] button", "Cancel")
+    }
+    await act(() => mountDom(null, root))
+    root.remove()
+    Object.assign(invitationsStore, own)
+    expect(sent).toEqual(["i-1", "i-2"])
   })
 
   // https://github.com/spy4x/seed/issues/1723

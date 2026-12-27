@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { canWrite } from "@domain/groups"
-import { TagsScreen } from "@ui/tags-screen.tsx"
+import { TagsScreen } from "@ui/notes/tags-screen.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { notesStore } from "../state/notes.ts"
@@ -10,7 +10,7 @@ import { tagsStore } from "../state/tags.ts"
 import { toasts } from "../state/toasts.ts"
 import { notesOn, OfflineStatus } from "../modules.ts"
 import { deleteAndAnnounce } from "./tag-delete.ts"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 
 /**
  * Wires the tags page to the tags store for `/tags`. The tags are those of the person's selected

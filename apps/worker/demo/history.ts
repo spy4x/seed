@@ -56,13 +56,13 @@ interface AuditRow {
   updatedAt: Date
 }
 
-async function insertAudits(sql: postgres.Sql, rows: AuditRow[]): Promise<void> {
+export async function insertAudits(sql: postgres.Sql, rows: AuditRow[]): Promise<void> {
   for (let i = 0; i < rows.length; i += CHUNK) {
     await sql`INSERT INTO auth_audits ${sql(rows.slice(i, i + CHUNK))}`
   }
 }
 
-function audit(
+export function audit(
   userId: number,
   eventType: number,
   createdAt: Date,
@@ -413,9 +413,10 @@ async function writePasskeys(
   `
 }
 
-/** The provider ids of one seeded subscription, for the operator's audit rows. */
+/** The provider ids of one seeded subscription, for the referrals and the operator's audit rows. */
 export interface SeededSubscription {
   groupId: string
+  customerId: string
   subscriptionId: string
 }
 
@@ -495,7 +496,7 @@ export async function writeBilling(
         WHERE id = (SELECT owner_user_id FROM groups WHERE id = ${groupId})
       `
     }
-    seeded.push({ groupId, subscriptionId })
+    seeded.push({ groupId, customerId, subscriptionId })
   }
   if (events.length > 0) await sql`INSERT INTO billing_events ${sql(events)}`
   return seeded
@@ -536,25 +537,25 @@ export async function writeNewsletter(
       ON CONFLICT DO NOTHING
     `
   }
-  const marks = new Map<string, string>()
-  for (const { email } of [...data.subscribers, ...data.unsubscribed]) {
-    marks.set(email, await crypto.unsubscribeMark(email))
-  }
   for (const issue of data.issues) {
     // Everyone on the list that day, those who left later included.
-    const audience = [
+    const audience = await Promise.all([
       ...data.subscribers.filter((s) => s.ago > issue.sentAgo),
       ...data.unsubscribed.filter((s) => s.ago < issue.sentAgo),
-    ].map((s) => marks.get(s.email)!)
+    ].map((s) => crypto.sentMark(s.email, issue.issue)))
     const recipients = audience.slice(issue.failed)
     await sql`
-      INSERT INTO subscriber_sends (
-        list_id, issue, subject, started_at, audience, recipients, sent, failed, completed_at
-      ) VALUES (
-        ${list}, ${issue.issue}, ${issue.subject}, ${at(issue.sentAgo)}, ${audience},
-        ${recipients}, ${recipients.length}, ${issue.failed}, ${at(issue.sentAgo - 4)}
+      WITH seeded AS (
+        INSERT INTO subscriber_sends (
+          list_id, issue, subject, started_at, audience, recipients, sent, failed, completed_at
+        ) VALUES (
+          ${list}, ${issue.issue}, ${issue.subject}, ${at(issue.sentAgo)}, ${audience},
+          '{}', ${recipients.length}, ${issue.failed}, ${at(issue.sentAgo - 4)}
+        )
+        ON CONFLICT DO NOTHING RETURNING list_id, issue
       )
-      ON CONFLICT DO NOTHING
+      INSERT INTO subscriber_send_recipients (list_id, issue, mark)
+      SELECT list_id, issue, unnest(${recipients}::text[]) FROM seeded
     `
   }
 }
@@ -576,7 +577,7 @@ export async function writeOperator(
   at: At,
   notes: NotesSetup,
 ): Promise<void> {
-  const desk = { userAgent: DESK_BROWSER, ip: `198.51.100.24` }
+  const desk = OPERATOR_DESK
   if (created) {
     await backdateAccounts(sql, [{
       userId: operatorId,
@@ -752,9 +753,12 @@ export async function lastId(
   return Number(id ?? 0)
 }
 
-/** The operator's desk browser. */
-const DESK_BROWSER =
-  `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36`
+/** The operator's browser at the desk, as the audit rows name it. */
+export const OPERATOR_DESK = {
+  userAgent:
+    `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36`,
+  ip: `198.51.100.24`,
+}
 
 /**
  * A finished backup for the development database, which has no backup service, so the admin's

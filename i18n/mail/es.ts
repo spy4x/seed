@@ -145,6 +145,9 @@ export default {
     "El plan {plan} de «{group}» es un regalo, sin coste, y termina el <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "Después, el grupo vuelve a su propio plan: el gratuito, salvo que te suscribas en la página del grupo.",
+  "FeedbackReplyMail.subject": "Respuesta a tu comentario sobre {host}",
+  "FeedbackReplyMail.intro": "Esta es nuestra respuesta al comentario que enviaste desde {host}:",
+  "FeedbackReplyMail.yours": "Escribiste:",
   "SubscriberConfirmMail.subject": "Confirma tu suscripción a {host}",
   "SubscriberConfirmMail.asked":
     "Alguien suscribió este correo electrónico a las novedades de {host}.",

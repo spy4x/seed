@@ -27,9 +27,6 @@ services:
       - 'traefik.http.routers.api-${PROJECT}.entrypoints=websecure'
       - 'traefik.http.routers.api-${PROJECT}.tls=true'
       - 'traefik.http.routers.api-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
-      # Keep the CF-Connecting-IP strip from compose.shared.yml's api-${PROJECT} router; see the
-      # comment there for why it is required.
-      - 'traefik.http.routers.api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}'
       # The Android app's assetlinks.json router, HTTPS only too; plain HTTP redirects below.
       - 'traefik.http.routers.assetlinks-${PROJECT}.entrypoints=websecure'
       - 'traefik.http.routers.assetlinks-${PROJECT}.tls=true'
@@ -151,7 +148,6 @@ services:
       - "traefik.http.routers.admin-api-${PROJECT}.entrypoints=websecure"
       - "traefik.http.routers.admin-api-${PROJECT}.tls=true"
       - "traefik.http.routers.admin-api-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}"
-      - "traefik.http.routers.admin-api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}"
       - "traefik.http.routers.admin-oauth-${PROJECT}.entrypoints=websecure"
       - "traefik.http.routers.admin-oauth-${PROJECT}.tls=true"
       - "traefik.http.routers.admin-oauth-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}"

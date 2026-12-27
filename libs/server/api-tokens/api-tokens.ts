@@ -552,7 +552,9 @@ export function auditRequest(request?: ApiTokenAuditRequest): ApiTokenAuditReque
   }
 }
 
+/** The row as its owner sees it: an app's Client ID is added here and never in the admin's list. */
 function toApiToken(row: ApiTokenRow): ApiToken {
+  const { app } = approvedApp(row)
   return {
     id: row.id,
     name: row.name,
@@ -562,6 +564,6 @@ function toApiToken(row: ApiTokenRow): ApiToken {
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt?.toISOString() ?? null,
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
-    ...approvedApp(row),
+    ...(app && row.oauthClientId !== null && { app: { ...app, clientId: row.oauthClientId } }),
   }
 }

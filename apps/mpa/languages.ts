@@ -6,12 +6,18 @@
  *
  * A product whose main language is not English, or that adds one, changes `LANGUAGES` and
  * `DEFAULT_LANGUAGE` in `libs/domain/identity/preferences.ts`, and gives each language a catalog
- * set in {@link CATALOGS} here.
+ * set in {@link CATALOGS} here. One whose website serves fewer cuts `SITE_LANGUAGES` there.
  *
  * @module
  */
 import { type Catalog, createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
-import { DEFAULT_LANGUAGE, intlLanguageTag, type Language, LANGUAGES } from "@domain/identity"
+import {
+  DEFAULT_LANGUAGE,
+  intlLanguageTag,
+  isSiteLanguage,
+  type Language,
+  SITE_LANGUAGES,
+} from "@domain/identity"
 import uiEn from "@spy4x/preact-ui/i18n/en"
 import uiRu from "@spy4x/preact-ui/i18n/ru"
 import uiEs from "@spy4x/preact-ui/i18n/es"
@@ -41,14 +47,14 @@ import siteJa from "@i18n/site/ja.ts"
 import siteZhCn from "@i18n/site/zh-CN.ts"
 import { figureMessages } from "./post-figures.tsx"
 
-/** The languages the website is served in, the default first. */
-export const SITE_LANGUAGES: readonly Language[] = LANGUAGES
-
 /**
  * The language served without a prefix, and the one `x-default` points at: the product's main
  * language, set in `libs/domain/identity/preferences.ts`.
  */
 export { DEFAULT_LANGUAGE }
+
+/** The languages the website is served in, set beside it. */
+export { isSiteLanguage, SITE_LANGUAGES }
 
 /** The website's own catalogs per language: the components' words, then the site's. */
 const CATALOGS: Record<Language, readonly [Catalog, Catalog, Catalog]> = {
@@ -74,11 +80,6 @@ const OG_LOCALES: Record<Language, string> = {
   fr: `fr_FR`,
   ja: `ja_JP`,
   "zh-CN": `zh_CN`,
-}
-
-/** True for a language the website serves, compared exactly: `PT-br` is not `pt-BR`. */
-export function isSiteLanguage(value: unknown): value is Language {
-  return typeof value === `string` && (SITE_LANGUAGES as readonly string[]).includes(value)
 }
 
 /**

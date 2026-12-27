@@ -29,7 +29,6 @@ export default {
     "one": "A note can hold up to {max} files. {count} wasn't attached: {names}.",
     "other": "A note can hold up to {max} files. {count} weren't attached: {names}.",
   },
-  "AttachmentMessages.uploaded": "{name} uploaded",
   "AttachmentMessages.notReallyPdf": "{name} isn't really a PDF, so it wasn't attached.",
   "AttachmentMessages.notReallyJpeg": "{name} isn't really a JPEG image, so it wasn't attached.",
   "AttachmentMessages.notReallyPng": "{name} isn't really a PNG image, so it wasn't attached.",
@@ -733,7 +732,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "The card Stripe charges for this plan.",
   "GroupBillingPanel.changeCard": "Change card",
   "GroupBillingPanel.invoices": "Invoices",
-  "GroupBillingPanel.invoicesText": "Every invoice and receipt, to read or download.",
+  "GroupBillingPanel.invoicesText": "Invoices and receipts for the plan, to read or download.",
   "GroupBillingPanel.viewInvoices": "View invoices",
   "GroupBillingPanel.cancelTitle": "Cancel {plan}",
   "GroupBillingPanel.cancelFree": "You won't be charged if you cancel before {date}.",
@@ -799,6 +798,25 @@ export default {
   "ReferralLink.label": "Your referral link",
   "ReferralLink.copy": "Copy link",
   "ReferralLink.copied": "Link copied",
+  "GroupPurchases.title": "One-time purchases",
+  "GroupPurchases.description": "Each is a single payment. It doesn't renew or change the plan.",
+  "GroupPurchases.bought": "What <group>{group}</group> has bought.",
+  "GroupPurchases.boughtMember":
+    "What <group>{group}</group> has bought. Only the group's owner can buy.",
+  "GroupPurchases.buy": "Buy",
+  "GroupPurchases.buyLabel": "Buy {product} (opens Stripe)",
+  "GroupPurchases.total": "Stripe shows the total before you pay.",
+  "GroupPurchases.history": "Purchase history",
+  "GroupPurchases.confirming":
+    "If you paid, your purchase will appear here once Stripe confirms it. This can take a few days. Check your purchase history before paying again.",
+  "GroupPurchases.checkHistory": "Check the latest purchases for “{group}”.",
+  "PurchaseList.credits": "Credit pack",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "Quantity: {count}",
+  "PurchaseList.limit": {
+    "one": "The newest {count} purchase is shown.",
+    "other": "The newest {count} purchases are shown.",
+  },
   "HomeView.opening": "Opening the app…",
   "GroupBillingView.trialStarted": {
     "one": "Your {count}-day {plan} trial has started",
@@ -999,9 +1017,9 @@ export default {
     "A token opens this account from outside the browser. Add a sign-in method first.",
   "GuestProfile.uploadTitle": "Importing needs a sign-in method",
   "GuestProfile.uploadText": "Add one to your account first, then import the file.",
-  "GuestProfile.billingTitle": "Paid plans need a sign-in method",
+  "GuestProfile.billingTitle": "Paying needs a sign-in method",
   "GuestProfile.billingText":
-    "Plans are billed to an account you can always sign back in to. Add a sign-in method first.",
+    "Payments belong to an account you can always sign back in to. Add a sign-in method first.",
   "GuestProfile.telegramTitle": "Telegram needs a sign-in method",
   "GuestProfile.telegramText":
     "A linked chat acts as you from outside the browser. Add a sign-in method first.",
@@ -1169,6 +1187,9 @@ export default {
   "Feedback.rating": "Rating (optional)",
   "Feedback.noRating": "No rating",
   "Feedback.mayQuote": "You may quote me on the website",
+  "Feedback.quoteName": "Name to show (optional)",
+  "Feedback.quoteNameHint": "Shown with your quote. Leave empty to be quoted without a name.",
+  "Feedback.showPicture": "Show my profile picture",
   "Feedback.cancel": "Cancel",
   "Feedback.send": "Send",
   "Feedback.sending": "Sending…",
@@ -1242,6 +1263,10 @@ export default {
   "NoteEditorView.duplicateFailed": "Could not duplicate the note",
   "NoteEditorView.savedTitle": "Note saved",
   "NoteEditorView.saved": '"{title}" was saved.',
+  "NoteEditor.lostAccess":
+    "You no longer have access to this group. Copy your draft before leaving.",
+  "NoteEditorView.groupChanged":
+    "Your group changed elsewhere. Save or discard this draft to switch.",
   "NoteEditorView.unsaved": "You have unsaved changes. If you leave now, you'll lose them.",
   "NoteMessages.titleRequired": "Enter a title.",
   "NoteMessages.conflict": "Someone changed this note since you opened it.",
@@ -2075,6 +2100,9 @@ export default {
   "ApiTokens.emptyText":
     "Create a token for a script, or connect an app such as Claude or Gemini. Each works in one group.",
   "ApiTokens.revokeFailed": "Could not revoke “{name}”. {reason}",
+  "ApiTokens.stillApproved":
+    "The app was approved more than once and still has access. Revoke it in the list.",
+  "ApiTokens.alreadyEnded": "“{name}” has no access any more. There is nothing left to revoke.",
   "ApiTokens.revokeNamed": "Revoke <name>{name}</name>",
   "ApiTokens.appBadge": "App",
   "ApiTokens.selfNamed": "Calls itself “<name>{selfName}</name>”",
@@ -2098,6 +2126,8 @@ export default {
   "AppCredentials.text": "Each Client ID and Client secret you created for an app.",
   "AppCredentials.redirect": "Sends you back to <host>{redirectHost}</host>",
   "AppCredentials.created": "Created <date>{date}</date>",
+  "AppCredentials.deleteFailed": "Could not delete “{name}”. {reason}",
+  "AppCredentials.alreadyDeleted": "The credentials “{name}” are already deleted.",
   "AppCredentials.deleteNamed": "Delete <name>{name}</name>",
   "AppCredentials.deleteTitle": "Delete the credentials “<name>{name}</name>”?",
   "AppCredentials.deleteMessage":
@@ -2113,6 +2143,7 @@ export default {
   "AppNewScreen.noGroupText": "An app works in one group, and you're not in any.",
   "AppNewScreen.addressTitle": "1. Copy the server address",
   "AppNewScreen.addressText": "Paste it into the app where it asks for a server address or URL.",
+  "AppNewScreen.address": "Server address",
   "AppNewScreen.copyAddress": "Copy address",
   "AppNewScreen.addressEnough":
     "If the app asks for nothing else, you're done here. It will send you to a page where you approve it.",
@@ -2149,7 +2180,7 @@ export default {
   "AppNewScreen.copied": "Copied",
   "AppNewScreen.copyFailed": "Could not copy. Select the text and copy it yourself.",
   "AppNewScreen.next":
-    "Paste both into the app and connect. It will send you to a page where you approve it.",
+    "Paste all three into the app and connect. It will send you to a page where you approve it.",
   "AppNewScreen.lostSecret": "Lost the secret later? Delete these credentials and create new ones.",
   "AppNewScreen.done": "Done",
   "AppNewView.leaveMessage":

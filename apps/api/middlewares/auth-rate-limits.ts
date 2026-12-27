@@ -12,12 +12,11 @@ import {
   createRateLimitMiddleware,
   type RateLimitContext,
   serveRemoteAddr,
-  userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
 import { GUEST_STARTS_PER_HOUR } from "@domain/identity"
 import type { APIContext } from "../_types.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
-import { requestClientIp } from "../services/client-ip.ts"
+import { requestClientIp, userThenVisitor } from "../services/client-ip.ts"
 
 /**
  * Password reset mails one client, as {@link signUpClient} counts it, may have sent to one address
@@ -133,8 +132,7 @@ export const SIGN_UP_CLIENT_IPV6_PREFIX = 48
 
 /**
  * The client a request counts as for {@link SIGN_UP_CODE_MAILS_PER_CLIENT}: its IPv4 address, or its
- * IPv6 /48 ({@link SIGN_UP_CLIENT_IPV6_PREFIX}), read the same way as for the per-IP limits
- * (`X-Real-IP`, else the connection).
+ * IPv6 /48 ({@link SIGN_UP_CLIENT_IPV6_PREFIX}), read the same way as for the per-IP limits.
  */
 export function signUpClient(c: Context<APIContext>): string {
   return clientIpBucket(requestClientIp(c), {
@@ -396,17 +394,14 @@ export interface AuthRateLimitSettings {
  * never refused. The failure counter in `services/totp-failures.ts` lives in Postgres and is what
  * limits guesses over days and years.
  *
- * Client address: the client IP comes from `X-Real-IP`, which Traefik overwrites on every request.
- * The connection's own address, which `serve` hands Hono as `env.remoteAddr`, is the
- * fallback. `CF-Connecting-IP` and `X-Forwarded-For` are not read here. Only a trusted proxy may
- * send `X-Real-IP`: `requireProxyForForwardedHeaders` (`@spy4x/server/http/trusted-proxy`), in
- * front of every route, refuses a request that carries it, or either other header, from any other
- * peer, so a container on the shared `proxy` network that calls the API directly is counted under
- * its own address. The trusted proxies are `PROXY_HOSTS`: Traefik and this project's website in
- * the compose stack. Two setups still break this. Behind Cloudflare's proxy, Traefik sets
- * `X-Real-IP` to a Cloudflare address, so users share budgets per Cloudflare edge instead of per
- * client. Behind a tunnel or proxy that passes no client address on, every visitor shares one
- * budget; the device cookie keeps the owner's own browser out of it (spy4x/seed#1071).
+ * Client address: `visitorIp` (`services/client-ip.ts`) reads it from the proxy's headers, else from
+ * the connection. Only a trusted proxy may send those headers: `requireProxyForForwardedHeaders`
+ * (`@spy4x/server/http/trusted-proxy`), in front of every route, refuses a request that carries one
+ * from any other peer, so a container on the shared `proxy` network that calls the API directly is
+ * counted under its own address. The trusted proxies are `PROXY_HOSTS`: Traefik and this project's
+ * website in the compose stack. One setup still breaks this: behind a tunnel or proxy that passes
+ * no client address on, every visitor shares one budget; the device cookie keeps the owner's own
+ * browser out of it (spy4x/seed#1071).
  */
 export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateLimits {
   const { windowMs, clock, store } = settings
@@ -506,8 +501,8 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
   const userId = (_: Request, context: RateLimitContext<APIContext>) =>
     (context.get?.("auth") as AppAuthState | null | undefined)?.user.id?.toString()
   const noUser = () => undefined
-  const byIp = userThenIp<APIContext>(noUser, { trustedProxy: "x-real-ip" })
-  const byUser = userThenIp<APIContext>(userId, { trustedProxy: "x-real-ip" })
+  const byIp = userThenVisitor<APIContext>(noUser)
+  const byUser = userThenVisitor<APIContext>(userId)
   return {
     strictByIp: createRateLimitMiddleware(strict, {
       remoteAddr: serveRemoteAddr,

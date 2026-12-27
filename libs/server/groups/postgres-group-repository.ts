@@ -244,7 +244,7 @@ export class PostgresGroupRepository implements GroupRepository {
 
   async updateDetails(
     groupId: string,
-    details: GroupDetails,
+    details: Partial<GroupDetails>,
     actorId: number,
     requestId?: string,
   ): Promise<GroupSummary | null> {

@@ -138,6 +138,9 @@ export default {
     "「{group}」の{plan}プランは無料のギフトとして提供されており、<strong>{date}</strong>に終了します。",
   "GiftEndingMail.next":
     "その後、グループは元のプランに戻ります。グループのページで購読しない限り、無料プランになります。",
+  "FeedbackReplyMail.subject": "{host}へのフィードバックに返信しました",
+  "FeedbackReplyMail.intro": "{host}からお送りいただいたフィードバックへの返信です。",
+  "FeedbackReplyMail.yours": "お送りいただいた内容：",
   "SubscriberConfirmMail.subject": "{host}の購読を確認してください",
   "SubscriberConfirmMail.asked":
     "このメールアドレスで、{host}からのお知らせの購読が申し込まれました。",

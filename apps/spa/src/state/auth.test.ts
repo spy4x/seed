@@ -590,6 +590,17 @@ describe("a sign-up from an invitation link", () => {
     expect(sent).toEqual([{ path: "/api/auth/sign-up/confirm", body: { invitation: "AbC_9" } }])
   })
 
+  it("says when the new account already joined the invitation's group, and keeps that out of the profile", async () => {
+    recording(200, { ...user, invitationAccepted: true })
+    expect(await verifySignUp("aB3x_Q9k", "AbC_9")).toEqual({ ok: true, invitationAccepted: true })
+    expect(sessionState.value.user).toEqual(user)
+
+    recording(201, { ...user, invitationAccepted: true })
+    expect(await confirmProviderSignUp("AbC_9"))
+      .toEqual({ ok: true, mfaRequired: false, invitationAccepted: true })
+    expect(sessionState.value.user).toEqual(user)
+  })
+
   it("sends the bot check's token with each request that mails a code, once", async () => {
     const stop = startPassedBotCheck("token-1")
     try {

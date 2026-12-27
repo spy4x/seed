@@ -13,6 +13,7 @@
 import {
   BLOG_AUDIT_KINDS,
   BLOG_COMMENT_AUDIT_KINDS,
+  BLOG_IMAGE_AUDIT_KINDS,
   BLOG_SHARING_AUDIT_KINDS,
   BLOG_VIDEO_AUDIT_KINDS,
 } from "@domain/blog"
@@ -75,6 +76,7 @@ export const ADMIN_OPERATOR_ACTIVITY_KINDS: readonly string[] = [
   ...ADMIN_FILE_AUDIT_KINDS,
   ADMIN_AUDIT_EXPORTED_KIND,
   ...Object.values(BLOG_AUDIT_KINDS),
+  ...Object.values(BLOG_IMAGE_AUDIT_KINDS),
   ...Object.values(BLOG_COMMENT_AUDIT_KINDS),
   ...Object.values(BLOG_SHARING_AUDIT_KINDS),
   ...Object.values(BLOG_VIDEO_AUDIT_KINDS),

@@ -4,8 +4,8 @@
  * (spy4x/template#353): the proxy serves no dashboard or API of its own and is published on this
  * machine only by default (spy4x/seed#386), Grafana has no router
  * and is published on this machine only, as Postgres and Valkey are, Valkey
- * needs its password, the API's router drops a forged `CF-Connecting-IP` header, and in production
- * plain HTTP redirects to HTTPS.
+ * needs its password, no proxy rule touches the `CF-Connecting-IP` header the API reads, and in
+ * production plain HTTP redirects to HTTPS.
  *
  * It also holds what lets two projects share one host (spy4x/template#354): every published port
  * can be moved through a variable, every container and built image is named after the project,
@@ -180,14 +180,14 @@ Deno.test("Valkey does not start without a password and asks for it on every con
   expect(kv.command?.join(" ")).toContain('--requirepass "$$KV_PASSWORD"')
 })
 
-Deno.test("the API's router drops a client's CF-Connecting-IP header, in production too", async () => {
-  const middleware = "strip-cf-ip-${PROJECT}"
-  const header =
-    `traefik.http.middlewares.${middleware}.headers.customrequestheaders.CF-Connecting-IP`
-  const shared = (await services("shared")).api
-  expect(label(shared, header), "an empty value removes the header").toBe("")
-  for (const api of [shared, (await services("prod")).api]) {
-    expect(label(api, "traefik.http.routers.api-${PROJECT}.middlewares")).toBe(middleware)
+Deno.test("no proxy rule touches CF-Connecting-IP, which the API reads behind Cloudflare", async () => {
+  for (const file of ["shared", "dev", "prod", "proxy"]) {
+    for (const [name, service] of Object.entries(await services(file))) {
+      expect(
+        service.labels?.filter((entry) => /cf-connecting-ip|strip-cf/i.test(entry)) ?? [],
+        `compose.${file}.yml's ${name} must pass CF-Connecting-IP on; remove the label (apps/api/services/client-ip.ts decides when it counts)`,
+      ).toEqual([])
+    }
   }
 })
 

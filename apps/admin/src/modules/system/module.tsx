@@ -1,7 +1,7 @@
 import type { JSX } from "preact"
 import { useEffect } from "preact/hooks"
 import { IconServer } from "@spy4x/preact-icons"
-import { AdminSystemScreen } from "@ui/admin-system-screen.tsx"
+import { AdminSystemScreen } from "@ui/admin/system-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createSystemState, type SystemState } from "./state.ts"
 

@@ -240,6 +240,25 @@ describe("auth routes prove the address before a sign-up creates anything (#142)
     expect(await response.json()).toHaveProperty("id")
   })
 
+  it("marks the answer of a new account that already joined its invitation's group, and no other", async () => {
+    for (const invitationAccepted of [true, false]) {
+      const { app } = buildApp(null, {
+        signIn: {
+          completeSignUp: () =>
+            Promise.resolve({
+              outcome: SignUpOutcome.Created,
+              signedIn: buildAuthData({ user: { id: 7 } }),
+              invitationAccepted,
+            }),
+        },
+      })
+      const answer = await (await send(app, verify, sameOriginWithoutCookieHeaders)).json()
+
+      expect(answer.id).toBe(7)
+      expect(answer.invitationAccepted).toBe(invitationAccepted ? true : undefined)
+    }
+  })
+
   it("closes the guest's other sockets when a right code keeps the guest's account", async () => {
     const { app, emitted } = buildApp(null, {
       signIn: {

@@ -1,6 +1,6 @@
 import type { ThemePreference } from "@domain/identity"
-import { GROUP_PATHS, NOTE_PATHS, TAG_PATHS } from "@ui/progressive.tsx"
-import type { SearchChoice } from "@ui/search-palette.tsx"
+import { GROUP_PATHS, NOTE_PATHS, TAG_PATHS } from "@ui/shell/progressive.tsx"
+import type { SearchChoice } from "@ui/shell/search-palette.tsx"
 
 /** What {@link runChoice} drives: the shell's own functions, the ones its buttons and keys call. */
 export interface ChoicePorts {
@@ -88,12 +88,13 @@ async function quickCreate(
     if (noteId !== null) go(ports, NOTE_PATHS.note(noteId))
     return
   }
-  ports.fillForm(entity, title)
-  const id = now ? await ports.createFromForm(entity) : null
-  if (id === null) return go(ports, entity === "tag" ? TAG_PATHS.new : GROUP_PATHS.new)
-  if (entity === "tag") return go(ports, TAG_PATHS.tag(id))
-  // The group is in the list before the address changes, so its page draws at once.
+  // Filling the form can replace the open draft. Ask before that, while it is still intact.
   ports.leave(async () => {
+    ports.fillForm(entity, title)
+    const id = now ? await ports.createFromForm(entity) : null
+    if (id === null) return ports.navigate(entity === "tag" ? TAG_PATHS.new : GROUP_PATHS.new)
+    if (entity === "tag") return ports.navigate(TAG_PATHS.tag(id))
+    // The group is in the list before the address changes, so its page draws at once.
     ports.navigate(GROUP_PATHS.settings(id))
     await ports.selectGroup(id)
   })

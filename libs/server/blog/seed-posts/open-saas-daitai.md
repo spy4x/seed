@@ -11,7 +11,7 @@ tldr:
   - チームが買うプロダクトなら、Seed（無料・MIT）か、有料の Makerkit・Supastarter を検討しましょう。
   - 個人が買うプロダクト、コマンド一つのデプロイ、Polar や Paddle が必要なら Open SaaS のままで十分です。
 topic: 質問
-intro: "Open SaaS は無料の SaaS テンプレートの中でも本当に優れたものです。ただし、1 人に 1 サブスクリプションという設計と Wasp フレームワークという二つを、最初から決めてしまいます。どちらかが合わないときに何を選ぶかをまとめました。"
+intro: "Open SaaS は無料の SaaS テンプレートの中でも特に優れています。ただし、1 人に 1 サブスクリプションという設計と Wasp フレームワークの二つは、最初から決まっています。どちらかが合わないときに何を選ぶかをまとめました。"
 relatedFeature: groups
 coverAlt: "扉の開いたガラスの温室。中には紫の植物が育つ大きな共用プランターがあり、扉の横には小さな鉢が五つ並んでいる。"
 author: Anton Shubin
@@ -20,9 +20,9 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: false
 ---
 
-Open SaaS は無料の SaaS テンプレートの中でも特に充実したものです。MIT ライセンスで GitHub のスターは約 16,250、決済・管理ダッシュボード・ファイルアップロードが最初から入っています。代替が必要になるのは三つの場合です。チームに売る（Open SaaS には組織機能がない）、Wasp フレームワークの上に作りたくない、自分のサーバーで動かしたい。そのときは Seed（無料・MIT、チームとメンバー単位の課金付き）か、有料の Makerkit と Supastarter を見てください。
+Open SaaS は無料の SaaS テンプレートの中でも特に充実しています。それでも代替を探す一番の理由はチームです。Open SaaS のサブスクリプションは、どれも 1 人のユーザーに属します。Wasp フレームワークを使いたくない、Docker Compose で全部を自分のサーバーに置きたい、という理由もあるでしょう。
 
-私は Seed の開発者なので中立ではありません。ほかの製品についての事実はすべて出典にリンクし、2026 年 11 月 4 日に確認しました。古くなった情報があれば [issue で教えてください](https://github.com/spy4x/seed/issues)。すぐ直します。
+チームが買うプロダクトなら、Seed を見てください。無料・MIT ライセンスで、チーム機能とメンバー単位の課金が付いています。開発しているのは私自身なので、その分は割り引いて読んでください。有料なら Makerkit と Supastarter が比較の候補です。
 
 ## Open SaaS には何が入っているのか
 
@@ -34,17 +34,21 @@ Open SaaS は無料の SaaS テンプレートの中でも特に充実したも�
 - Plausible または Google Analytics、OpenAI のデモアプリ、Astro のドキュメントサイトとブログ、Playwright の E2E テスト。
 - AI コーディングエージェント向けのルール、スキル、Claude Code プラグイン。
 
-開発も活発で、最新のコミットは 2026 年 10 月 28 日です。
+開発も活発で、確認した時点の最新コミットは 2026 年 10 月 28 日でした。
 
-ないのはチーム機能です。[データベーススキーマ](https://github.com/wasp-lang/open-saas/blob/main/template/app/schema.prisma)には `isAdmin` フラグを持つ `User` があるだけで、チームや組織のモデルはありません。つまりサブスクリプションは 1 人に属します。個人が自分のために買うツールならこれで正解です。B2B プロダクトなら、チーム、招待、ロール、席数課金を作るのが最初の数週間の仕事になります。
+チーム機能はありません。[データベーススキーマ](https://github.com/wasp-lang/open-saas/blob/main/template/app/schema.prisma)には `isAdmin` フラグを持つ `User` があるだけで、チームや組織のモデルが見当たらないので、サブスクリプションは 1 人に属します。
+
+個人が自分のために買うツールなら、これで正解です。B2B プロダクトだと、最初の数週間はチーム、招待、ロール、席数課金を作って終わります。
 
 ## Wasp の上に作るとはどういうことか
 
-Wasp はフルスタックフレームワークです。ページ、ルート、ログイン、ジョブ、サーバー処理を `main.wasp.ts` という一つのファイルに書くと、Wasp が React・Node.js・Prisma のアプリを組み立てます（[Wasp のドキュメント](https://wasp.sh/docs)）。配線のコードを大幅に減らせるのが最大の利点です。
+Wasp はフルスタックフレームワークです。ページ、ルート、ログイン、ジョブ、サーバー処理を `main.wasp.ts` という一つのファイルに書くと、Wasp が React・Node.js・Prisma のアプリを組み立てます（[Wasp のドキュメント](https://wasp.sh/docs)）。配線のコードはかなり減ります。
 
-その代わり、アプリはフレームワークの形に沿います。独自の仕様を覚え、フレームワークの更新に合わせて自分も更新します。また Wasp はまだ 1.0 前で、最新リリースは [2026 年 10 月 23 日の 0.26.1](https://github.com/wasp-lang/wasp/releases) です。それで満足しているチームはたくさんあります。ただ、なんとなくではなく、意識して選んでください。
+その代わり、アプリはフレームワークの形に沿います。独自の仕様を覚え、フレームワークの更新に合わせて自分も更新します。Wasp はまだ 1.0 前で、確認時の最新リリースは [2026 年 10 月 23 日の 0.26.1](https://github.com/wasp-lang/wasp/releases) でした。
 
-デプロイは簡単です。`wasp deploy` を一回実行すれば、データベース・サーバー・クライアントが Fly.io か Railway に載ります。手動なら任意のホスティングにも置けます（[デプロイガイド](https://docs.opensaas.sh/guides/deploying/)）。ガイドには Docker の記載はありません。
+それで満足しているチームはたくさんあります。私なら、最初の機能を書く前に決めます。アプリ全体がこのファイルを中心に組み上がるからです。
+
+デプロイは簡単です。`wasp deploy` を一回実行すれば、データベース・サーバー・クライアントが Fly.io か Railway に載ります。手動なら任意のホスティングにも置けます（[デプロイガイド](https://docs.opensaas.sh/guides/deploying/)）。ガイドに Docker の記載はありません。
 
 ## 代替を並べて比較
 
@@ -58,13 +62,17 @@ Wasp はフルスタックフレームワークです。ページ、ルート、
 | 管理画面       | 管理ダッシュボード               | 専用ホストの管理アプリ、監査ログ | Lite キットにはなし              | 未確認                          |
 | ホスティング   | Fly.io か Railway にコマンド一つ | 自分のサーバーで Docker Compose  | 未確認                           | Vercel、サーバーレス、Docker    |
 
-出典：[Open SaaS の README](https://github.com/wasp-lang/open-saas)、[Makerkit の価格](https://makerkit.dev/pricing)、[Supastarter](https://supastarter.dev/)、[Seed の README](https://github.com/spy4x/seed)。Makerkit の価格は割引後のもので、定価は 349 ドルと 649 ドルです。「未確認」は、私が読んだページに記載が見つからなかったという意味で、機能がないという意味ではありません。
+出典：[Open SaaS の README](https://github.com/wasp-lang/open-saas)、[Makerkit の価格](https://makerkit.dev/pricing)、[Supastarter](https://supastarter.dev/)、[Seed の README](https://github.com/spy4x/seed)。Makerkit の価格は割引後のもので、定価は 349 ドルと 649 ドルです。「未確認」は、私が読んだページに記載が見つからなかったという意味です。
+
+ほかの製品についての事実は、すべて 2026 年 11 月 4 日に確認しました。古くなった情報があれば [issue で教えてください](https://github.com/spy4x/seed/issues)。直します。
 
 [完全な比較表](/ja/compare)では、Open SaaS を含む 6 つのスターターを並べて比べています。
 
 ## チーム向けプロダクトに合う代替は？
 
-まさにこのために Seed を作りました。登録すると全員にグループができ、グループには閲覧者からオーナーまでのロールとメールでの招待があります。Stripe の課金はメンバー単位で、数量はメンバー数に合わせて変わります。無料プラン、14 日間のトライアル、支払い失敗後の猶予期間もあります（[課金のドキュメント](https://github.com/spy4x/seed/blob/main/docs/billing.md)）。無料プランでは、招待で追加できるのは閲覧者だけで、ほかのロールは有料プランで使えます。仕組みは[グループのページ](/ja/features/groups)で見られます。
+まさにこのために Seed を作りました。登録すると全員にグループができ、グループには閲覧者からオーナーまでのロールとメールでの招待があります。仕組みは[グループのページ](/ja/features/groups)で見られます。
+
+Stripe の課金はメンバー単位なので、請求額はメンバー数に合わせて変わります。無料プラン、14 日間のトライアル、支払い失敗後の猶予期間もあります（[課金のドキュメント](https://github.com/spy4x/seed/blob/main/docs/billing.md)）。無料プランの招待で追加できるのは閲覧者だけで、ほかのロールは有料プランで使えます。
 
 ほかの土台もできています。
 
@@ -73,24 +81,26 @@ Wasp はフルスタックフレームワークです。ページ、ルート、
 - WebSocket によるリアルタイム更新と、オフラインでも開いて変更を保存できるアプリ。
 - ファイルストレージ、右から左に書くアラビア語を含む 9 言語、Compose ファイルに入ったバックアップと監視。
 
-コードは Hono と Preact の素の TypeScript で、あなたとコードの間に仕様ファイルやコード生成はありません。借りた 1 台のサーバーで Docker Compose で動くので、費用は毎月の固定額です。
+コードは Hono と Preact の素の TypeScript で、あなたとコードの間に仕様ファイルやコード生成はありません。借りたサーバーの上で Docker Compose で動くので、費用は毎月の固定額です。
 
-有料キットでは、**Makerkit** と **Supastarter** のどちらにも招待とロール付きの組織機能があり、Supastarter は席数で課金できます。無料版の Makerkit Lite にはチームも課金もありません。
+サーバーは Deno、Node、Bun のどれでも起動し、env ファイルの 1 行で選べます（[ランタイムについて](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)）。Seed 自身のタスクとテストだけは、いつも Deno で動きます。
+
+弱いところもあります。Seed はまだ若く、メンテナーは私 1 人です。[Android](https://github.com/spy4x/seed/blob/main/docs/android.md) と [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) のアプリは公開中の Web アプリを包んだもので、デスクトップアプリは[まだありません](https://github.com/spy4x/seed/issues/203)。
+
+お金を払ってキットを買うなら、Makerkit にも Supastarter にも招待とロール付きの組織機能があり、Supastarter は席数で課金できます。無料版の Makerkit Lite にはチームも課金もありません。
 
 ## Open SaaS のほうが良いのはどんなとき？
 
 - 個人に売るプロダクトで、決済・管理ダッシュボード・ファイルアップロードを今日、無料で使いたい。
-- Wasp の考え方が好き：仕様ファイル一つで、配線のコードがずっと少ない。
-- Polar、Lemon Squeezy、Paddle を使いたい。Seed の決済は Stripe だけで、Merchant of Record 型の決済代行は検討中のアイデア（[#584](https://github.com/spy4x/seed/issues/584)）であり、計画ではありません。
-- 自分でサーバーを管理せず、Fly.io や Railway にコマンド一つでデプロイしたい。
-- 大きなコミュニティが欲しい：Wasp には [Discord](https://discord.gg/rzdnErX) があり、Open SaaS は GitHub のスター数で Seed をはるかに上回ります。
-
-Seed のリスクも正直に書いておきます。まだ若いプロジェクトで、メンテナーは 1 人です。API とワーカーは env ファイルの 1 行で Node や Bun でも動きます（[ランタイムについて](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)）が、Web サイトとツール類にはまだ Deno が必要です。Android アプリとデスクトップアプリは[まだありません](https://github.com/spy4x/seed/issues/202)。
+- Wasp の考え方が好き。仕様ファイル一つで、配線のコードがずっと少なくて済みます。
+- Polar、Lemon Squeezy、Paddle を使いたい。Seed の決済は Stripe だけです。Stripe の審査に通れば、Stripe 自身が販売者（Merchant of Record）になり、税の申告まで引き受けます（[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)）。
+- サーバーの面倒を見ずに、Fly.io や Railway にコマンド一つでデプロイしたい。
+- 大きなコミュニティが欲しい。Wasp には [Discord](https://discord.gg/rzdnErX) があり、Open SaaS の GitHub スターは約 16,250 で、Seed よりはるかに多いです。
 
 ## 半日で比べるには？
 
 1. README のとおり `wasp new -t saas` で Open SaaS のアプリを作る。
-2. Seed の[ライブデモ](https://app.seedsaas.com)を開く。ワンクリックでサンプルデータ入りのゲストアカウントに入れます。
+2. Seed の[ライブデモ](https://app.seedsaas.com)を開く。ワンクリックでサンプルデータ入りのゲストアカウントに入れます。コードは[リポジトリ](https://github.com/spy4x/seed)にあります。
 3. どちらでも、顧客が初日にやることを試す。顧客がチームで来るなら、同僚を招待して課金画面を開いてみてください。
 
-ほかの比較記事もあります。[ShipFast の代替](/ja/blog/shipfast-daitai)では 7 つのボイラープレートを一つの表にまとめ、[無料の SaaS ボイラープレートのガイド](/ja/blog/saas-boilerplate-muryo)では無料のスターターに最初から入っているべきものを説明しています。Seed が合いそうなら、[リポジトリ](https://github.com/spy4x/seed)をクローンするだけです。
+ShipFast も候補なら、[ShipFast の代替](/ja/blog/shipfast-daitai)で 7 つのボイラープレートを一つの表にまとめています。無料のスターターに最初から入っているべきものは、[無料の SaaS ボイラープレートのガイド](/ja/blog/saas-boilerplate-muryo)で説明しています。

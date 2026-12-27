@@ -24,7 +24,7 @@ export const DEMO_REFUSED = `Not available in the public demo`
  *   the demo. A view would let a visitor read another person's account;
  * - an operator token would let an agent into the operator area from anywhere;
  * - feedback marked done or new is every visitor's shared list: one visitor would empty it for the
- *   next.
+ *   next. A reply mails the visitor's text to someone.
  */
 const REFUSED_PATHS: readonly RegExp[] = [
   /^\/blog(\/|$)/,

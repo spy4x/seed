@@ -36,7 +36,6 @@ export default {
     "many": "يمكن إرفاق {max} ملفات كحدّ أقصى بالملاحظة. لم نُرفق {count} ملفًا: {names}.",
     "other": "يمكن إرفاق {max} ملفات كحدّ أقصى بالملاحظة. لم نُرفق {count} ملف: {names}.",
   },
-  "AttachmentMessages.uploaded": "تم رفع {name}",
   "AttachmentMessages.notReallyPdf": "الملف {name} ليس PDF فعلًا، لذا لم نُرفقه.",
   "AttachmentMessages.notReallyJpeg": "الملف {name} ليس صورة JPEG فعلًا، لذا لم نُرفقه.",
   "AttachmentMessages.notReallyPng": "الملف {name} ليس صورة PNG فعلًا، لذا لم نُرفقه.",
@@ -922,7 +921,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "البطاقة التي تخصم منها Stripe قيمة هذه الخطة.",
   "GroupBillingPanel.changeCard": "تغيير البطاقة",
   "GroupBillingPanel.invoices": "الفواتير",
-  "GroupBillingPanel.invoicesText": "كل الفواتير والإيصالات، للاطلاع عليها أو تنزيلها.",
+  "GroupBillingPanel.invoicesText": "فواتير الخطة وإيصالاتها، للاطلاع عليها أو تنزيلها.",
   "GroupBillingPanel.viewInvoices": "عرض الفواتير",
   "GroupBillingPanel.cancelTitle": "إلغاء خطة {plan}",
   "GroupBillingPanel.cancelFree": "لن تُحاسَب إن ألغيت قبل {date}.",
@@ -1009,6 +1008,29 @@ export default {
   "ReferralLink.label": "رابط الإحالة الخاص بك",
   "ReferralLink.copy": "نسخ الرابط",
   "ReferralLink.copied": "تم نسخ الرابط",
+  "GroupPurchases.title": "مشتريات لمرة واحدة",
+  "GroupPurchases.description": "كل عملية شراء دفعة واحدة، لا تتجدد ولا تغيّر الخطة.",
+  "GroupPurchases.bought": "ما اشترته <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "ما اشترته <group>{group}</group>. لا يستطيع الشراء إلا مالك المجموعة.",
+  "GroupPurchases.buy": "شراء",
+  "GroupPurchases.buyLabel": "شراء {product} (يفتح Stripe)",
+  "GroupPurchases.total": "تعرض Stripe المبلغ الإجمالي قبل أن تدفع.",
+  "GroupPurchases.history": "سجل المشتريات",
+  "GroupPurchases.confirming":
+    "إذا دفعت، فستظهر عملية الشراء هنا بعد أن تؤكد Stripe الدفع. قد يستغرق ذلك بضعة أيام. راجع سجل المشتريات قبل الدفع مرة أخرى.",
+  "GroupPurchases.checkHistory": "راجع أحدث مشتريات «{group}».",
+  "PurchaseList.credits": "حزمة أرصدة",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.quantity": "الكمية: {count}",
+  "PurchaseList.limit": {
+    "zero": "لا تظهر أي عمليات شراء.",
+    "one": "تظهر أحدث عملية شراء فقط.",
+    "two": "تظهر أحدث عمليتَي شراء فقط.",
+    "few": "تظهر أحدث {count} عمليات شراء فقط.",
+    "many": "تظهر أحدث {count} عملية شراء فقط.",
+    "other": "تظهر أحدث {count} عملية شراء فقط.",
+  },
   "HomeView.opening": "جارٍ فتح التطبيق…",
   "GroupBillingView.trialStarted": {
     "zero": "بدأت فترتك التجريبية لخطة {plan}",
@@ -1222,9 +1244,9 @@ export default {
     "الرمز المميز يفتح هذا الحساب من خارج المتصفح. أضف طريقة تسجيل دخول أولًا.",
   "GuestProfile.uploadTitle": "الاستيراد يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.uploadText": "أضف طريقة إلى حسابك أولًا، ثم استورد الملف.",
-  "GuestProfile.billingTitle": "الخطط المدفوعة تحتاج إلى طريقة تسجيل دخول",
+  "GuestProfile.billingTitle": "الدفع يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.billingText":
-    "تُحتسب الخطط على حساب يمكنك دائمًا العودة إليه. أضف طريقة تسجيل دخول أولًا.",
+    "ترتبط المدفوعات بحساب يمكنك دائمًا العودة إليه.أضف طريقة تسجيل دخول أولًا.",
   "GuestProfile.telegramTitle": "Telegram يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.telegramText":
     "المحادثة المرتبطة تتصرف باسمك من خارج المتصفح. أضف طريقة تسجيل دخول أولًا.",
@@ -1401,6 +1423,9 @@ export default {
   "Feedback.rating": "التقييم (اختياري)",
   "Feedback.noRating": "بلا تقييم",
   "Feedback.mayQuote": "أوافق على اقتباس كلامي على الموقع",
+  "Feedback.quoteName": "الاسم المعروض (اختياري)",
+  "Feedback.quoteNameHint": "يظهر مع اقتباسك. اتركه فارغًا ليُقتبس كلامك بلا اسم.",
+  "Feedback.showPicture": "إظهار صورة ملفي الشخصي",
   "Feedback.cancel": "إلغاء",
   "Feedback.send": "إرسال",
   "Feedback.sending": "جارٍ الإرسال…",
@@ -1502,6 +1527,9 @@ export default {
   "NoteEditorView.duplicateFailed": "تعذّر تكرار الملاحظة",
   "NoteEditorView.savedTitle": "تم حفظ الملاحظة",
   "NoteEditorView.saved": "حُفظت «{title}».",
+  "NoteEditor.lostAccess": "لم يعد بإمكانك الوصول إلى هذه المجموعة. انسخ مسودتك قبل المغادرة.",
+  "NoteEditorView.groupChanged":
+    "تغيّرت مجموعتك في مكان آخر. احفظ هذه المسودة أو تجاهلها للانتقال إلى المجموعة الأخرى.",
   "NoteEditorView.unsaved": "لديك تغييرات غير محفوظة. إن غادرت الآن فستفقدها.",
   "NoteMessages.titleRequired": "أدخل عنوانًا.",
   "NoteMessages.conflict": "عدّل أحدهم هذه الملاحظة منذ أن فتحتها.",
@@ -2423,7 +2451,10 @@ export default {
   "ApiTokens.emptyText":
     "أنشئ رمزًا مميزًا لبرنامج نصي، أو وصّل تطبيقًا مثل Claude أو Gemini. يعمل كل منهما في مجموعة واحدة.",
   "ApiTokens.revokeFailed": "تعذّر إلغاء «{name}». {reason}",
-  "ApiTokens.revokeNamed": "إلغاء <name>{name}</name>",
+  "ApiTokens.stillApproved":
+    "تمت الموافقة على التطبيق أكثر من مرة وما زال لديه وصول. ألغِ وصوله من القائمة.",
+  "ApiTokens.alreadyEnded": "لم يعد لدى «{name}» أي وصول. لم يبقَ شيء لإلغائه.",
+  "ApiTokens.revokeNamed": "إلغاء الوصول<name>: {name}</name>",
   "ApiTokens.appBadge": "تطبيق",
   "ApiTokens.selfNamed": "يسمّي نفسه «<name>{selfName}</name>»",
   "ApiTokens.passwordRevokes":
@@ -2446,6 +2477,8 @@ export default {
   "AppCredentials.text": "كل Client ID وClient secret أنشأتهما لتطبيق.",
   "AppCredentials.redirect": "يعيدك إلى <host>{redirectHost}</host>",
   "AppCredentials.created": "أُنشئت <date>{date}</date>",
+  "AppCredentials.deleteFailed": "تعذّر حذف «{name}». {reason}",
+  "AppCredentials.alreadyDeleted": "بيانات الاعتماد «{name}» محذوفة بالفعل.",
   "AppCredentials.deleteNamed": "حذف <name>{name}</name>",
   "AppCredentials.deleteTitle": "حذف بيانات الاعتماد «<name>{name}</name>»؟",
   "AppCredentials.deleteMessage":
@@ -2461,6 +2494,7 @@ export default {
   "AppNewScreen.noGroupText": "يعمل التطبيق في مجموعة واحدة، ولست عضوًا في أي مجموعة.",
   "AppNewScreen.addressTitle": "1. انسخ عنوان الخادم",
   "AppNewScreen.addressText": "ألصقه في التطبيق حيث يطلب عنوان الخادم أو عنوان URL.",
+  "AppNewScreen.address": "عنوان الخادم",
   "AppNewScreen.copyAddress": "نسخ العنوان",
   "AppNewScreen.addressEnough":
     "إذا لم يطلب التطبيق شيئًا آخر، فقد انتهيت هنا. سينقلك إلى صفحة توافق فيها عليه.",
@@ -2494,7 +2528,7 @@ export default {
   "AppNewScreen.copySecret": "نسخ Client secret",
   "AppNewScreen.copied": "تم النسخ",
   "AppNewScreen.copyFailed": "تعذّر النسخ. حدّد النص وانسخه بنفسك.",
-  "AppNewScreen.next": "ألصق كليهما في التطبيق ثم وصّله. سينقلك إلى صفحة توافق فيها عليه.",
+  "AppNewScreen.next": "ألصق القيم الثلاث في التطبيق ثم وصّله. سينقلك إلى صفحة توافق فيها عليه.",
   "AppNewScreen.lostSecret": "فقدت Client secret لاحقًا؟ احذف بيانات الاعتماد هذه وأنشئ بيانات جديدة.",
   "AppNewScreen.done": "تم",
   "AppNewView.leaveMessage":

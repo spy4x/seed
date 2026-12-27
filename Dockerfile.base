@@ -5,6 +5,9 @@
 
 ARG DENO_VERSION=2.9.7
 FROM docker.io/denoland/deno:alpine-${DENO_VERSION}
+RUN timeout 300 apk upgrade --no-cache \
+  || { sleep 10; timeout 300 apk upgrade --no-cache; } \
+  || { sleep 30; timeout 300 apk upgrade --no-cache; }
 
 WORKDIR /app
 
@@ -62,6 +65,7 @@ COPY libs/server/subscribers/deno.json ./libs/server/subscribers/deno.json
 COPY libs/server/signals/deno.json ./libs/server/signals/deno.json
 COPY libs/server/telegram/deno.json ./libs/server/telegram/deno.json
 COPY libs/server/push/deno.json ./libs/server/push/deno.json
+COPY libs/server/cursors/deno.json ./libs/server/cursors/deno.json
 COPY libs/platform/deno.json ./libs/platform/deno.json
 COPY libs/ui/deno.json ./libs/ui/deno.json
 

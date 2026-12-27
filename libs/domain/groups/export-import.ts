@@ -80,7 +80,7 @@ export interface GroupExportSettings {
   timeZone?: string
 }
 
-/** Why a file cannot be imported. The app words each one; see `libs/ui/group-import-screen.tsx`. */
+/** Why a file cannot be imported. The app words each one; see `libs/ui/groups/group-import-screen.tsx`. */
 export type GroupImportProblem =
   /** Not JSON, or JSON that is not a group export. */
   | { kind: "not_export" }

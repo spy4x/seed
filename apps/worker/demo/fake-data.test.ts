@@ -16,6 +16,7 @@ import {
   VIDEO_PERSON_INDEX,
   withStandIns,
 } from "./fake-data.ts"
+import { SMALL_THEMES } from "./fake-content.ts"
 
 /** A Tuesday noon: the weekdays below count back from it. */
 const NOW = new Date("2026-10-20T12:00:00Z")
@@ -207,7 +208,8 @@ Deno.test("about half the people keep notes of their own, written after they joi
 
 Deno.test("recent sign-ups share small groups, and the video's person edits in one", () => {
   const { users, groups } = fakeDemoData(1, NOW)
-  const small = groups.filter((group) => group.createdAgo < 12 * DAY)
+  const names = new Set(SMALL_THEMES.map((theme) => theme.name))
+  const small = groups.filter((group) => names.has(group.name))
   expect(small.length).toBeGreaterThanOrEqual(16)
   for (const group of small) {
     expect(group.members.length).toBeGreaterThan(0)

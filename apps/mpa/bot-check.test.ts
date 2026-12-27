@@ -29,7 +29,11 @@ const REFUSED = "Confirm you are a person and try again."
 function subscribePage(answer = () => Response.json({}, { status: 202 })) {
   const bodies: unknown[] = []
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
-    bodies.push(await new Request(input, init).json())
+    const request = new Request(input, init)
+    if (new URL(request.url).pathname === "/api/subscribers/ticket") {
+      return Response.json({ ticket: "page-ticket" })
+    }
+    bodies.push(await request.json())
     return answer()
   }
   const app = new App<State>()
@@ -37,7 +41,13 @@ function subscribePage(answer = () => Response.json({}, { status: 202 })) {
     .get("{/:lang}?/subscribe", subscribe.GET!)
     .post("{/:lang}?/subscribe", subscribe.POST!)
     .handler()
-  return { bodies, app: (request: Request) => app(request, info) }
+  return {
+    bodies,
+    app: (request: Request) => {
+      request.headers.set("accept", "text/html")
+      return app(request, info)
+    },
+  }
 }
 
 function formPost(fields: Record<string, string>, path = "/subscribe"): Request {

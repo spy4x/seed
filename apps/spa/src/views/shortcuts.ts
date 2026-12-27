@@ -4,11 +4,11 @@ import {
   OVERVIEW_PATHS,
   SCREEN_PATHS,
   TAG_PATHS,
-} from "@ui/progressive.tsx"
-import { generalRows, SHORTCUT_GROUPS, type ShortcutRow } from "@ui/shortcuts.tsx"
-import type { PageCommand } from "@ui/search-palette.tsx"
-import type { GroupAction } from "@ui/group-editor-screen.tsx"
-import { englishText } from "@ui/message.ts"
+} from "@ui/shell/progressive.tsx"
+import { generalRows, SHORTCUT_GROUPS, type ShortcutRow } from "@ui/shell/shortcuts.tsx"
+import type { PageCommand } from "@ui/shell/search-palette.tsx"
+import type { GroupAction } from "@ui/groups/group-editor-screen.tsx"
+import { englishText } from "@ui/shell/message.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** What the SPA's shortcuts act on. */

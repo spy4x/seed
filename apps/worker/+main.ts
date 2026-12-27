@@ -39,6 +39,7 @@ import {
 } from "@server/subscribers/subscribers.ts"
 // The API's own reading of the billing variables, so both processes run one provider.
 import { readBillingSetup } from "@server/billing/setup.ts"
+import { postgresFakeFirstPayments } from "@server/billing/fake-payments.ts"
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
 import { AppDbBase } from "../api/services/db-base.ts"
 import { demoDataSeed, startDemoReset } from "./demo/reset.ts"
@@ -96,6 +97,8 @@ const billingSetup = readBillingSetup(
   processEnv.get("ENV") === "dev" ? "dev" : "prod",
   {
     webhooks: false,
+    // Only the development provider reads it: the referral rewards then follow the app's own rows.
+    fakeFirstPayments: postgresFakeFirstPayments(sql),
   },
 )
 
@@ -274,6 +277,7 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     kinds,
     log,
     videoSenders,
+    billingSetup.referrals,
   )
 
 // Each lane runs one row at a time, so image processing (about ten seconds a photo) and bulk work
@@ -342,8 +346,8 @@ try {
     onError: reportSweepFailure,
     intervalMs: SWEEP_INTERVAL_MS,
   })
-  // A lane that fails stops the other one, and the connection closes only once both have finished
-  // their row, so no row is cut off mid-run.
+  // On shutdown or a lane failure, wait for each lane to finish its current job and release
+  // unstarted claims before closing the connection. Compose can still kill longer jobs after 60s.
   const stopLanes = new AbortController()
   const lanesSignal = AbortSignal.any([signal, stopLanes.signal])
   const ends = await Promise.allSettled(

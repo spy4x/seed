@@ -3,15 +3,20 @@ import { supportsPasskeyAutofill, supportsPasskeys } from "@spy4x/platform/brows
 import { useLocation } from "wouter-preact"
 import { useQuery } from "../state/query.ts"
 import type { AuthCredentials } from "@spy4x/preact-system/auth-form"
-import { AUTH_PATHS, authFailureKey, AuthScreen, type AuthScreenKind } from "@ui/auth-screen.tsx"
+import {
+  AUTH_PATHS,
+  authFailureKey,
+  AuthScreen,
+  type AuthScreenKind,
+} from "@ui/auth/auth-screen.tsx"
 import {
   type ErrorAnswer,
   type KeyedMessage,
   type Message,
   messageText,
   OAUTH_NOTICE_KEYS,
-} from "@ui/message.ts"
-import { useAppText } from "@ui/i18n.ts"
+} from "@ui/shell/message.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import {
   afterSignIn,
   homePath,
@@ -19,9 +24,9 @@ import {
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import { useApprovalReturn } from "../state/approval-return.ts"
-import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
+import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"
 import {
   BOT_CHECK_ACTIONS,
   OAUTH_NOTICE_PARAM,

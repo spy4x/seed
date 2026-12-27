@@ -39,9 +39,15 @@ Each collector is optional and runs only when its settings are there
 Set only the sources you want. A partial setup or a refused read names the source under
 `failed`. The others still run. Use read-only credentials in the collection step alone.
 
-- **VictoriaLogs** counts log lines containing the word error or fatal, ignoring case. A JSON line
-  with another `level`, such as `info` or `warn`, does not count, and one with a `msg` is grouped
-  by it. `signals.json` keeps the ten most frequent messages after scrubbing and grouping.
+- **VictoriaLogs** counts log lines containing the word error or fatal, ignoring case, and JSON
+  lines whose `level` is one of them. Copies of one line stored at the same nanosecond count once.
+  A JSON line with another `level`, such as `info` or `warn`, does not count, and one with a `msg`
+  is grouped by it. A plain-text line that starts with a time and then a lower level, such as
+  `INFO`, `LOG` or `WARNING`, does not count either. Other plain-text lines are grouped without
+  their colours, time and process number. At most 10,000 rows are read per period, and each
+  plain-text line with its own time is one row, so on a very noisy period the total and the order
+  can be too low or wrong. `signals.json` keeps the ten most frequent messages after scrubbing and
+  grouping.
   Messages over 4,096 characters or containing a source URL or token count under `[omitted]`. Use
   a feed without customer content. The scrubber cannot recognize arbitrary names or private text.
 - **VictoriaMetrics** estimates requests over one second from the difference between the

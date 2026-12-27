@@ -64,7 +64,7 @@ A module is a handful of files with fixed homes:
 
 1. `apps/admin/src/modules/<id>/module.tsx`: its rail entry, its pages and any tabs it adds to a
    person's page.
-2. `libs/ui/admin-<id>-screen.tsx`: the screens. They take data in and hand clicks back, and know
+2. `libs/ui/admin/<id>-screen.tsx`: the screens. They take data in and hand clicks back, and know
    nothing about the network.
 3. `apps/api/routes/admin/<id>.ts`: the API routes under `/api/admin`.
 4. `libs/server/<area>/admin-<id>.ts`: the SQL, when the module reads anything.

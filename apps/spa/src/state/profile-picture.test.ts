@@ -1,6 +1,6 @@
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
-import { type Message, say } from "@ui/message.ts"
+import { type Message, say } from "@ui/shell/message.ts"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"

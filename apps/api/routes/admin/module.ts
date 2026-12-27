@@ -61,6 +61,8 @@ export interface AdminModuleContext {
   build: { version: string | null; commit: string | null }
   /** Who may make an account (`SIGN_UP`), for the System page. */
   signUp: SignUpMode
+  /** Whether this is a demo (`DEMO_MODE=true`), which sends no operator's text to anyone. */
+  demo: boolean
   /** Whether the bot check is on (both `TURNSTILE_*` keys set), for the System page. */
   botCheck: boolean
   /**

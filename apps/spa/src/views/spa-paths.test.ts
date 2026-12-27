@@ -7,7 +7,7 @@ import { OAUTH_PAGES } from "@domain/identity"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
 import site from "@i18n/site/en.ts"
-import { PRODUCT_NAME } from "@ui/brand.ts"
+import { PRODUCT_NAME } from "@ui/shell/brand.ts"
 import {
   announcedPage,
   isMembersOnlyPath,

@@ -1,7 +1,7 @@
 /**
  * The parts `createSignIn` (`sign-in.ts`) builds once and hands every flow file beside it, such as
  * `sign-up.ts` and `totp.ts`: the database, the hasher, the session cookie and managers, and the
- * checks more than one flow runs.
+ * checks more than one flow runs. Beside them, a step that more than one flow file takes.
  *
  * @module
  */
@@ -22,6 +22,15 @@ import type { AppDbBase } from "./db-base.ts"
 import type { GuestOperations } from "./guest-sign-in.ts"
 import type { OAuthOperations } from "./oauth-sign-in.ts"
 import type { AppAuthState, SignInOptions } from "./sign-in.ts"
+import type { SignUpLink } from "./sign-up-gate.ts"
+
+/**
+ * Ends an authenticator set-up of `userId` that is not finished, inside `tx`, which holds the
+ * user's row (`lockUser`). A new password calls it; a finished set-up stays as it is.
+ */
+export async function dropUnfinishedTotp(tx: AppDbBase, userId: number): Promise<void> {
+  if (await tx.userTotp.removePending(userId)) await tx.user.clearSecondFactor(userId)
+}
 
 /** What `createSignIn` hands each flow file of its own parts. */
 export interface SignInParts {
@@ -48,10 +57,10 @@ export interface SignInParts {
   hasSecondFactor(user: User): boolean
   /** Records that a session was used, without making the caller wait. */
   touchSession(sessionId: number, userId: number): void
-  /** What `secondFactorFor` answers for the auth user's `users` row. */
+  /** What `secondFactorFor` answers for the auth user's `users` row, read over `over`. */
   secondFactorFrom(
     decide: (user: User | null) => SecondFactorStatus,
-  ): (authUser: { id: number }) => Promise<SecondFactorStatus>
+  ): (over: AppDbBase, authUser: { id: number }) => Promise<SecondFactorStatus>
   /** The package's password provider, by address, with the sign-in's hasher. */
   passwordsOver(
     options: Pick<PasswordSignInOptions, "store" | "sessions"> & Partial<PasswordSignInOptions>,
@@ -69,7 +78,10 @@ export interface SignInParts {
   /**
    * The profile, first group, starter data and `SIGNED_UP` audit row of a new auth user. The
    * group is named in `language`, the asking page's as the request stored it, else in the
-   * browser's (`sign-up-language.ts`). A valid link records the group's referral.
+   * browser's (`sign-up-language.ts`). `link` joins its invitation's group too, or instead while
+   * the free plan allows nothing, as `invitationAccepted` answers, and records the first group's
+   * referral. Where sign-up is by invitation, a refused one throws `SignUpClosedError`. `null` is
+   * an account the operator makes: a first group and no gate.
    */
   createProfile(
     c: Context,
@@ -78,24 +90,13 @@ export interface SignInParts {
     email: string | null,
     firstGroupId: string,
     language: string | null | undefined,
-    referral?: string | null,
-  ): Promise<User>
-  /** Records `firstGroupId` as referred by the link `referral` names, when referrals are on. */
-  recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
+    link: SignUpLink | null,
+  ): Promise<{ user: User; invitationAccepted: boolean }>
   /**
    * Throws `SignUpClosedError` unless a new account for `email` may be made: always on an open
    * server, else only with an `invitation` that admits the address (`sign-up-gate.ts`).
    */
   assertSignUpAllowed(invitation: string | null | undefined, email: string | null): Promise<void>
-  /**
-   * Accepts `invitation` for the new account `userId` inside `tx`, the transaction that wrote its
-   * `users` row, or throws `SignUpClosedError`; nothing on an open server (`joinInvitedGroup`).
-   */
-  joinInvitedGroup(
-    tx: AppDbBase,
-    invitation: string | null | undefined,
-    userId: number,
-  ): Promise<void>
   /** Sets the cookie of a new session and ends the one the browser held before, if any. */
   replaceSession(
     c: Context,

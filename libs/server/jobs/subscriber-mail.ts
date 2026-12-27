@@ -9,7 +9,13 @@ import {
 } from "@spy4x/server/subscribers/postgres"
 import { isSubscriberList, type SubscriberList } from "@domain/subscribers"
 import { isExampleAddress } from "@spy4x/email/address"
-import { DEFAULT_LANGUAGE, isLanguage, type Language, sitePath } from "@domain/identity"
+import {
+  DEFAULT_LANGUAGE,
+  isLanguage,
+  type Language,
+  siteLanguage,
+  sitePath,
+} from "@domain/identity"
 import {
   createListCrypto,
   subscriberConfirmLink,
@@ -103,9 +109,10 @@ interface ListRequest {
 
 /**
  * The confirm mail job: signs a confirm token here, next to the send, so the API never holds one
- * and no token is stored. The mail and, on the public website, the page its link opens are in the
- * request's language, so the address confirms in the language it signed up in. A failed send
- * throws, so the job is retried with a fresh token.
+ * and no token is stored. The mail is in the request's language. On the public website its link
+ * opens that language's page, or the main language's when the website does not serve it, and the
+ * address then confirms in the main language. A failed send throws, so the job is retried with a
+ * fresh token.
  */
 export function subscriberConfirmMailJob(deps: SubscriberMailDeps): JobHandler {
   return requestJob(deps, async (request, setup) => {
@@ -113,7 +120,7 @@ export function subscriberConfirmMailJob(deps: SubscriberMailDeps): JobHandler {
     // The app's own confirm page has no address per language; the website's has.
     const pagesUrl = setup.siteUrl === undefined
       ? subscriberPagesUrl(setup, deps.brand.webAppUrl)
-      : `${setup.siteUrl}${sitePath(request.language, ``)}`
+      : `${setup.siteUrl}${sitePath(siteLanguage(request.language), ``)}`
     const link = subscriberConfirmLink(
       pagesUrl,
       request.listId,

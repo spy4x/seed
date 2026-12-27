@@ -5,8 +5,8 @@ import {
   type WeeklyDigestState,
 } from "@domain/notifications"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import type { Message } from "@ui/message.ts"
-import type { UnsubscribeText } from "@ui/unsubscribe-screen.tsx"
+import type { Message } from "@ui/shell/message.ts"
+import type { UnsubscribeText } from "@ui/newsletter/unsubscribe-screen.tsx"
 import { failureMessage } from "../i18n.ts"
 import { callCommand, callQuery } from "../modules.ts"
 import { createUnsubscribeApi } from "./unsubscribe.ts"

@@ -1,8 +1,8 @@
 import type { ComponentChildren, JSX } from "preact"
 import type { Context } from "@spy4x/preact-server"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
-import { SUBSCRIBE_FAILURES, SubscribeForm } from "@ui/subscribe-screen.tsx"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
+import { SUBSCRIBE_FAILURES, SubscribeForm } from "@ui/newsletter/subscribe-screen.tsx"
 import { turnstileField } from "@spy4x/preact-ui/turnstile"
 import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD } from "@domain/identity"
 import { readApiError } from "@domain/errors"
@@ -33,7 +33,7 @@ import {
 } from "./token-pages.tsx"
 import { define, type State } from "./utils.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /** The pages a mailed link opens: no search engine lists them. */
 function tokenPageHead(t: Translator<string>): SitePageHead {
@@ -90,9 +90,11 @@ function speech(ctx: Context<State>) {
  */
 export const subscribeHandlers = define.handlers({
   GET(ctx) {
-    if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const sent = ctx.url.searchParams.get("state") === "sent"
     const ticket = ctx.state.formTicket
+    if (!ctx.state.newsletter || (!sent && !ticket)) {
+      return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
+    }
     return renderSubscribe(ctx, { email: "", sent, error: null, status: 200, ticket })
   },
   async POST(ctx) {
@@ -299,7 +301,7 @@ const NEWSLETTER_PROMISES = [
 ] as const
 
 /**
- * What every newsletter page answers while the API takes no subscriptions (`State.newsletter`):
+ * Shown when the newsletter is off or the signup form could not get a ticket:
  * status 503 as the API's own, and no form, but the other ways to follow the project, so the page
  * does not end the visit.
  */
@@ -319,7 +321,13 @@ function renderOff(
             <h1 class="text-3xl font-semibold tracking-tight">
               {t.t(`NewsletterOff.title`, { site: SITE_NAME })}
             </h1>
-            <Notice title={t.t(`NewsletterOff.noticeTitle`)}>{t.t(`NewsletterOff.notice`)}</Notice>
+            {ctx.state.newsletter
+              ? <Notice>{t.t(`NewsletterOff.signupUnavailable`)}</Notice>
+              : (
+                <Notice title={t.t(`NewsletterOff.noticeTitle`)}>
+                  {t.t(`NewsletterOff.notice`)}
+                </Notice>
+              )}
             {/* Seed's own site: see docs/start-a-product.md */}
             <p class="text-muted text-pretty">
               {t.t(`NewsletterOff.lead`, { site: SITE_NAME })}

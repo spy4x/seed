@@ -6,6 +6,86 @@ rule_files:
 evaluation_interval: 1h
 
 tests:
+  - interval: 1m
+    input_series:
+      - series: 'billing_webhook_failures_total{project="first",status="500"}'
+        values: '_x60 1'
+      - series: 'billing_webhook_failures_total{project="busy",status="500"}'
+        values: '7x59 8'
+      - series: 'billing_webhook_failures_total{project="reset",status="500"}'
+        values: '7x59 1'
+      - series: 'billing_webhook_failures_total{project="quiet",status="500"}'
+        values: '_x55 1x5'
+      - series: 'billing_webhook_failures_total{project="once",status="400"}'
+        values: '_x60 1'
+      - series: 'billing_webhook_failures_total{project="another",status="400"}'
+        values: '2x59 3'
+      - series: 'billing_webhook_failures_total{project="twice",status="400"}'
+        values: '_x59 1 2'
+      - series: 'billing_webhook_failures_total{status="500"}'
+        values: '0x59 1'
+      - series: 'billing_webhook_failures_total{status="400"}'
+        values: '0x59 2'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: api
+        alertname: BillingWebhookFailures
+        exp_alerts:
+          - exp_labels: { project: first, severity: critical, status: '500' }
+            exp_annotations:
+              summary: 'first: billing webhook returned HTTP 500'
+              description: &billing_description 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
+          - exp_labels: { project: busy, severity: critical, status: '500' }
+            exp_annotations:
+              summary: 'busy: billing webhook returned HTTP 500'
+              description: *billing_description
+          - exp_labels: { project: reset, severity: critical, status: '500' }
+            exp_annotations:
+              summary: 'reset: billing webhook returned HTTP 500'
+              description: *billing_description
+          - exp_labels: { project: twice, severity: critical, status: '400' }
+            exp_annotations:
+              summary: 'twice: billing webhook returned HTTP 400'
+              description: *billing_description
+
+  # At the hourly evaluation only the last five minutes count. The two quiet projects
+  # have five failures between them, and one had another failure six minutes ago.
+  - interval: 1m
+    input_series:
+      - series: 'api_requests_total{project="mixed",status="5xx"}'
+        values: '0x59 2'
+      - series: 'api_requests_total{project="mixed",status="socket_error"}'
+        values: '0x59 3'
+      - series: 'api_requests_total{project="socket",status="socket_error"}'
+        values: '0x59 5'
+      - series: 'api_requests_total{project="http",status="5xx"}'
+        values: '0x59 5'
+      - series: 'api_requests_total{project="below",status="5xx"}'
+        values: '0x53 1x5 5'
+      - series: 'api_requests_total{project="below",status="4xx"}'
+        values: '0x59 10'
+      - series: 'api_requests_total{project="other",status="socket_error"}'
+        values: '0x59 1'
+      - series: 'api_requests_total{status="socket_error"}'
+        values: '0x59 5'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: api
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: { project: mixed, severity: critical }
+            exp_annotations:
+              summary: 'mixed: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: &api_description 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
+          - exp_labels: { project: socket, severity: critical }
+            exp_annotations:
+              summary: 'socket: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: *api_description
+          - exp_labels: { project: http, severity: critical }
+            exp_annotations:
+              summary: 'http: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: *api_description
+
   # The backup service completes a run every 24 hours. Vector keeps the gauge while it runs.
   - interval: 1h
     input_series:

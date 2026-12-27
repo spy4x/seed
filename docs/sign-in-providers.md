@@ -95,7 +95,8 @@ sign-in page with "That sign-in did not work. Try again.", and linking it on the
   only when the provider has verified that address; a link invitation admits any. Without one, the
   answer is `SIGN_UP_CLOSED` and nothing is created. A known person still signs in. The SPA
   shows the provider buttons on sign-up only on an invitation link, and the invitation comes back
-  from the provider in the question page's `next`, so that page sends it.
+  from the provider in the question page's `next`, so that page sends it. An open server uses it
+  too while the free plan allows nothing, and makes the account even when it is refused.
 - **The page a sign-in was started for** (`next`) travels in the flow's state cookie and is checked
   when it is stored and again when it is read. It comes back whether the person is signed in, is
   asked the new-account question, owes a second factor or cancelled. A `next` too long for the

@@ -306,7 +306,12 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
       `echo run >> "${dir}/whisper-calls"\nwhile [ $# -gt 0 ]; do [ "$1" = -of ] && of=$2; shift; done\ncp "${dir}/whisper.json" "$of.json"`,
     )
     await fakeBinary(bin, `claude`, `echo run >> "${dir}/claude-calls"\ncat "${dir}/reply.txt"`)
-    const env = { PATH: `${bin}:${Deno.env.get(`PATH`)}`, WHISPER_MODEL: join(dir, `model.bin`) }
+    // The empty token keeps a developer's exported one from sending a run to a real server.
+    const env = {
+      PATH: `${bin}:${Deno.env.get(`PATH`)}`,
+      WHISPER_MODEL: join(dir, `model.bin`),
+      SEED_UPLOAD_TOKEN: ``,
+    }
     const cut = () =>
       run([`deno`, `task`, `--quiet`, `video:cut`, clip, `demo`], { cwd: ROOT, env })
     const lines = async (name: string) =>
@@ -506,6 +511,58 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
           pad: [`black`, `black`],
         })
         expect(await Deno.readTextFile(join(out, `short.ass`))).toContain(`,60,60,1122,1`)
+      },
+    )
+
+    await t.step(
+      `with an upload token, the changes requested on the server are fetched and rendered`,
+      async () => {
+        const token = `tpu_flow-test-token`
+        const list = JSON.parse(await Deno.readTextFile(join(out, `edit-list.json`)))
+        const review = JSON.parse(await Deno.readTextFile(join(out, `review.json`)))
+        // 70–71 s restored (one second more), and the Short ends at 70 s instead of 75.
+        const answer = {
+          cutVersion: 1,
+          recordingSeconds: review.recordingSeconds,
+          editList: {
+            cuts: list.cuts.filter((c: { start: number }) => c.start !== 70),
+            chapters: list.chapters,
+            shorts: [{ start: 36, end: 70, title: `The short` }],
+          },
+        }
+        const answers: Record<string, unknown> = {
+          "/api/admin/blog/posts/by-slug/demo/videos": { postId: `p1` },
+          "/api/admin/blog/posts/p1/videos/video/edit-list": answer,
+        }
+        const server = Deno.serve(
+          { hostname: `127.0.0.1`, port: 0, onListen: () => {} },
+          (request) => {
+            const found = answers[new URL(request.url).pathname]
+            const known = request.headers.get(`authorization`) === `Bearer ${token}`
+            return found && known ? Response.json(found) : new Response(`no`, { status: 401 })
+          },
+        )
+        try {
+          const before = await probe(join(out, `long.mp4`))
+          const shortBefore = await probe(join(out, `short.mp4`))
+          const fetched = await run([`deno`, `task`, `--quiet`, `video:cut`, clip, `demo`], {
+            cwd: ROOT,
+            env: {
+              ...env,
+              SEED_UPLOAD_TOKEN: token,
+              SEED_ADMIN_URL: `http://127.0.0.1:${server.addr.port}`,
+            },
+          })
+          expect({ code: fetched.code, err: fetched.err }).toEqual({ code: 0, err: `` })
+          expect(fetched.out).not.toContain(token)
+          const longer = (await probe(join(out, `long.mp4`))).seconds - before.seconds
+          expect(Math.abs(longer - 1)).toBeLessThan(0.15)
+          // The Short loses 71–75 s (3.9 s after the joints' frames).
+          const shorter = shortBefore.seconds - (await probe(join(out, `short.mp4`))).seconds
+          expect(shorter).toBeGreaterThan(3)
+        } finally {
+          await server.shutdown()
+        }
       },
     )
   } finally {

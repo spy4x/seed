@@ -1,4 +1,4 @@
-import { isInvitationPath, NEXT_PARAM, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
+import { isInvitationPath, NEXT_PARAM, SCREEN_PATHS, withNext } from "@ui/shell/progressive.tsx"
 import type { SessionState } from "../state/session.ts"
 import { isMembersOnlyPath } from "./spa-paths.ts"
 

@@ -613,11 +613,12 @@ scope has `write`. Every other route answers it as an unknown token.
 
 The profile and the admin panel list approvals among the tokens, each with an `app` field. Its
 `host` is that of the client's metadata address, or the one a person's own credentials send people
-back to. Its `selfName` is the name a client gave itself in its metadata document
-(`api_tokens.oauth_client_name`). Nobody has checked that name, so it is kept only when it differs
-from the row's name, and no mail or audit row shows it. An approval waiting to replace an earlier
-one stays out of both lists until the app uses it, so one app is one row. Revoking that row also
-ends the waiting approval, its code included.
+back to. The person's own list also gives its `clientId`, so the profile can tell two apps of one
+name apart; the admin panel's list leaves it out. Its `selfName` is the name a client gave itself in
+its metadata document (`api_tokens.oauth_client_name`). Nobody has checked that name, so it is kept
+only when it differs from the row's name, and no mail or audit row shows it. An approval waiting to
+replace an earlier one stays out of both lists until the app uses it, so one app is one row.
+Revoking that row also ends the waiting approval, its code included.
 
 An app's approval also ends from the app's side. `ApprovalOAuthStore`
 (`apps/api/services/mcp-oauth-store.ts`), the store of the authorization server below,
@@ -738,6 +739,6 @@ routes in this page's sections above.
 
 This file is the text of the website's page `/docs/api` (`apps/mpa/routes/[[lang]]/docs/api.tsx`),
 the page a product extends. Once its sections document the product's routes, make `apiDocsOn` in
-`libs/ui/progressive.tsx` return true for them: that shows the page, its docs-index link,
+`libs/ui/shell/progressive.tsx` return true for them: that shows the page, its docs-index link,
 and the token screens' link to it. Until then, with the notes off, the page answers 404 and the
 token screens show no docs link.

@@ -39,6 +39,18 @@ const POST_ID = `0190f5a1-0000-7000-8000-000000000001`
 const TOKEN_ID = `0190f5a1-0000-7000-8000-0000000000aa`
 const START = `/admin/blog/posts/${POST_ID}/videos/video/uploads`
 const BODY = JSON.stringify({ contentType: `video/mp4`, size: 1000 })
+const EDIT_LIST_PATH = `/admin/blog/posts/${POST_ID}/videos/video/edit-list`
+/** A post whose cut has no requested changes: the fake service refuses it. */
+const NOTHING_REQUESTED = `0190f5a1-0000-7000-8000-000000000002`
+const REQUESTED = {
+  cutVersion: 2,
+  recordingSeconds: 104,
+  editList: {
+    cuts: [],
+    chapters: [{ start: 0, title: `Start` }],
+    shorts: [{ start: 20, end: 60, title: `The short` }],
+  },
+}
 
 const BLOG_VIDEO_CODES = [
   `INVALID_REQUEST`,
@@ -142,6 +154,12 @@ function buildApp(session: APIContext["Variables"]["auth"] = null) {
       ])
       return Promise.resolve({ video: {} as PostVideo })
     },
+    requestedEditList: (target) => {
+      calls.push([`requestedEditList`, target])
+      return target.postId === NOTHING_REQUESTED
+        ? Promise.reject(new BlogVideoError(`VIDEO_NOT_FOUND`, `No changes are requested`))
+        : Promise.resolve(REQUESTED)
+    },
   }
   const limit = (name: string): MiddlewareHandler => async (_c, next) => {
     limits.push(name)
@@ -172,7 +190,13 @@ function buildApp(session: APIContext["Variables"]["auth"] = null) {
       ...args: unknown[]
     ) => (calls.push([`replaceAsset`, ...args.slice(0, 3)]),
       Promise.resolve({ video: {} as PostVideo })),
-  } as BlogVideoApproval
+    requestChanges: (
+      postId: string,
+    ) => (calls.push([`requestChanges`, postId]), Promise.resolve({ video: {} })),
+    cancelChanges: (
+      postId: string,
+    ) => (calls.push([`cancelChanges`, postId]), Promise.resolve({ video: {} })),
+  } as unknown as BlogVideoApproval
   app.route(
     `/admin`,
     createAdminRoute({
@@ -221,20 +245,23 @@ describe(`blog video upload routes: who may call them`, () => {
     { name: `an expired upload token`, token: expired.secret, looksUp: true },
   ]
   for (const row of REFUSED) {
-    it(`refuses ${row.name} with 401 TOKEN_INVALID and never reaches the upload`, async () => {
-      const { app, calls, finds, limits } = buildApp(row.session ? operator() : null)
-      const response = await send(app, START, {
-        token: row.token,
-        headers: row.session ? { cookie: `sessionIdToken=1:token` } : {},
-      })
+    it(`refuses ${row.name} with 401 TOKEN_INVALID before an upload or the edit list`, async () => {
+      for (const [method, path] of [[`POST`, START], [`GET`, EDIT_LIST_PATH]]) {
+        const { app, calls, finds, limits } = buildApp(row.session ? operator() : null)
+        const response = await send(app, path, {
+          method,
+          token: row.token,
+          headers: row.session ? { cookie: `sessionIdToken=1:token` } : {},
+        })
 
-      expect(response.status).toBe(401)
-      expect((await apiError(response)).reason).toBe(`TOKEN_INVALID`)
-      expect(response.headers.get(`www-authenticate`)).toContain(`Bearer`)
-      expect(calls).toEqual([])
-      expect(finds.length).toBe(row.looksUp ? 1 : 0)
-      // A refusal spends the address's budget, never a token's.
-      expect(limits).toEqual([`ip`])
+        expect({ path, status: response.status }).toEqual({ path, status: 401 })
+        expect((await apiError(response)).reason).toBe(`TOKEN_INVALID`)
+        expect(response.headers.get(`www-authenticate`)).toContain(`Bearer`)
+        expect(calls).toEqual([])
+        expect(finds.length).toBe(row.looksUp ? 1 : 0)
+        // A refusal spends the address's budget, never a token's.
+        expect(limits).toEqual([`ip`])
+      }
     })
   }
 
@@ -317,6 +344,58 @@ describe(`blog video upload routes: who may call them`, () => {
     expect(calls).toEqual([[`replaceAsset`, POST_ID, PostVideoKind.VIDEO, `captions`]])
     expect(finds).toEqual([])
     expect(limits).toEqual([`operator`])
+  })
+})
+
+describe(`blog video upload routes: the requested edit list`, () => {
+  const get = (app: Hono<APIContext>, path = EDIT_LIST_PATH, token = live.secret) =>
+    send(app, path, { method: `GET`, token })
+
+  it(`gives a live upload token the list, uncached, spending the token's budget`, async () => {
+    const { app, calls, limits } = buildApp()
+    const response = await get(app)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`cache-control`)).toBe(`no-store`)
+    expect(await response.json()).toEqual(REQUESTED)
+    expect(calls).toEqual([[`requestedEditList`, {
+      postId: POST_ID,
+      kind: PostVideoKind.VIDEO,
+      tokenId: TOKEN_ID,
+    }]])
+    expect(limits).toEqual([`token`])
+  })
+
+  for (
+    const [name, part, instead, status, reason] of [
+      [`a cut with nothing requested`, POST_ID, NOTHING_REQUESTED, 404, `VIDEO_NOT_FOUND`],
+      [`a post id that is no UUID`, POST_ID, `42`, 404, `POST_NOT_FOUND`],
+      [`a kind other than video or short`, `/video/`, `/long/`, 400, `INVALID_REQUEST`],
+    ] as const
+  ) {
+    it(`answers ${name} ${status} ${reason}`, async () => {
+      const { app } = buildApp()
+      const response = await get(app, EDIT_LIST_PATH.replace(part, instead))
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(reason)
+    })
+  }
+
+  it(`leaves an operator's request and cancel of changes to the operator area`, async () => {
+    const session = buildAuthData({ user: { id: 7, role: UserRole.OPERATOR } })
+    for (const [method, call] of [[`PUT`, `requestChanges`], [`DELETE`, `cancelChanges`]]) {
+      const { app, calls, finds } = buildApp(session)
+      const response = await send(app, `/admin/blog/posts/${POST_ID}/videos/video/changes`, {
+        method,
+        body: `{}`,
+        headers: sameOriginHeaders,
+      })
+
+      expect({ method, status: response.status }).toEqual({ method, status: 200 })
+      expect(calls).toEqual([[call, POST_ID]])
+      expect(finds).toEqual([])
+    }
   })
 })
 

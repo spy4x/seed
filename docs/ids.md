@@ -60,12 +60,6 @@ may need `randomBase64Url()` from `@spy4x/platform/tokens` instead.
 That choice is the owner's. If you find a secret made as a UUID, leave the call as it is and ask.
 Name the value and what a correct guess would give.
 
-One value still waits on that decision. It is a version 4 UUID from Web Crypto:
-
-| File                       | Value                                                      |
-| -------------------------- | ---------------------------------------------------------- |
-| `apps/worker/demo/seed.ts` | The cookie secret of the seed script's own session manager |
-
 Code that already makes a value that is no id stays as it is. That covers a password hash, a
 salt, a nonce, a key, a code and a `randomBase64Url()` token such as an invitation link's.
 
@@ -90,8 +84,7 @@ its extension, and fails on any of these:
 - a pattern or helper that accepts only version 4.
 
 Two old migrations are allowed by their exact names, because applied migrations are history. A new
-migration is checked. The two secrets above are allowed by their exact line, so a second call in
-either file fails.
+migration is checked.
 
 ## Next
 

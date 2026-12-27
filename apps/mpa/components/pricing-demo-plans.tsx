@@ -45,7 +45,7 @@ const PLAN_TEXT: Readonly<Record<string, { description: string; features: readon
 /**
  * The demo app's plans, read from its catalog (`catalog`, `PLANS` unless a test passes another): a
  * product that changes `PLANS` changes this list. Only group plans are listed: a plan a person pays
- * for is not sold yet. A plan with a trial says so first. A plan sold yearly too gets a second
+ * for has no screen to buy it on yet. A plan with a trial says so first. A plan sold yearly too gets a second
  * entry, `<id>-yearly`, which turns on the table's own Monthly/Yearly toggle; a free plan then
  * carries no interval, so it shows under both.
  */

@@ -11,6 +11,9 @@ You need:
 Seed's repository is also the home of seedsaas.com. A product that goes live with that content
 would carry someone else's offer and prices, and claims about competitors it never checked.
 
+Keep `.github/workflows/seed-sync.yml` and the browser workflow. Add the product's
+[`SEED_SYNC_TOKEN` secret](products.md#take-seeds-changes) for nightly updates.
+
 ## Find what is left
 
 Every file that can hold a comment marks such a place with `Seed's own site: see
@@ -67,7 +70,7 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
 | Set     | The licence line of `llms.txt`         | "Source code" in `routes/llms.txt.ts`                    |
 | Replace | The privacy policy and terms           | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`             |
-| Set     | Name, icon and repository              | `SITE_NAME`, `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
+| Set     | Icon and repository (the name is `PRODUCT_NAME` in `libs/domain/brand.ts`) | `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
 | Set     | App Store and Google Play links, once listed | `STORE_LINKS` in `brand.ts`; `/app` shows them    |
 | Set     | The product's name in the translators' guide | "Seed" in `i18n/TRANSLATING.md`: its opening lines and "Terms kept in English" |
 | Replace | The newsletter's voice                 | Three keys in `i18n/site/` (below)                       |
@@ -136,7 +139,8 @@ Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
 nothing else:
 
-- each guide's import, file, address and line on the index, in groups;
+- each guide's import, file, address and line on the index, in groups, and, optionally, the
+  `pictures` it draws;
 - `DOCS_INDEX`, the index's title, description and intro.
 
 The index puts the list's first guide above the groups. `docs-site.ts`, the index page and the
@@ -151,11 +155,13 @@ tests read everything from that list and stay Seed's, so the product keeps takin
    `docs/…` lines in `/infra/deploy/include.txt`. Keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
    since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
-   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes
-   these two lists may conflict; keep the product's lines.
+   fails when a file `.dockerignore` lets in is missing from `include.txt`. A picture needs the
+   same two lines as its guide. A sync that changes these two lists may conflict; keep the
+   product's lines.
 4. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the
    Lighthouse step's `path` list. Put it next to `docs/*.md`, so a pull request that changes a guide
-   measures the site.
+   measures the site. A picture must sit directly in `docs/`, not in a subfolder, since the site
+   serves it at `/docs/<name>`; `docs/*.svg` is already in that list.
 
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import
 and its lines in both deploy lists.
@@ -211,15 +217,15 @@ draws them on the website: replace both with the product's own clips, or delete 
 
 | File                      | What says "Seed"                                                       |
 | ------------------------- | ---------------------------------------------------------------------- |
-| `libs/ui/brand.ts`        | `PRODUCT_NAME`: the brand marks, the manifest and both apps' tab titles |
+| `libs/domain/brand.ts`    | `PRODUCT_NAME`, the one place: the brand marks, the manifest, both apps' tab titles, the website's `SITE_NAME` and the newsletter's letters |
 | `apps/spa/index.html`     | `<title>` and `apple-mobile-web-app-title`                             |
 | `apps/admin/index.html`   | `<title>`                                                              |
-| `libs/ui/frame.tsx`       | The `Icon` of the `BrandMark`                                          |
+| `libs/ui/shell/frame.tsx`       | The `Icon` of the `BrandMark`                                          |
 | `apps/android/`           | The Android app's name and app id ([The Android app](android.md#make-it-the-products-app)) |
 | `apps/ios/`               | The iOS app's name and bundle id ([The iOS app](ios.md#make-it-the-products-app)) |
 
 The browser specs read `PRODUCT_NAME`, so they pass unchanged after a rename. These unit tests
-check the name: `libs/ui/admin-frame.test.tsx` and `libs/ui/account.test.tsx`.
+check the name: `libs/ui/admin/frame.test.tsx` and `libs/ui/profile/account.test.tsx`.
 
 The pictures carry no mark. Replace each with the product's own, at the same size and name:
 
@@ -243,6 +249,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Do     | What                                     | Where                                                   |
 | ------ | ---------------------------------------- | ------------------------------------------------------- |
 | Set    | The crawler policy                       | `ROBOTS_POLICY` in `apps/mpa/config.ts`                 |
+| Set    | The languages the website serves         | `SITE_LANGUAGES` in `libs/domain/identity/preferences.ts` |
 | Set    | Analytics ids ([Analytics](analytics.md)) | `MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID` in the env file |
 | Set    | Domains and the demo ([demo](demo.md))   | `MPA_DOMAIN`, `DOMAIN`, `DEMO_MODE` in the env file     |
 | Set    | The address the Android app opens        | `server.url` in `apps/android/capacitor.config.json`: `https://` and `DOMAIN` |
@@ -250,8 +257,9 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | A website with no customers              | `SPA=false` ([Without the SPA](apps.md#without-the-spa)) |
 | Set    | A product without the notes example      | `NOTES=false` and `SPA_NOTES=false` (below)             |
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
-| Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin-billing-list.tsx` |
-| Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin-stats-screen.tsx` |
+| Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin/billing-list.tsx` |
+| Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
+| Set    | The app events guide link                | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx` |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
 merge cleanly. The API then answers 404 to every note and note attachment route, including the
@@ -311,6 +319,8 @@ deno task operator:create <address>
   each sync still brings Seed's changes to the rest of the file.
 - **Edit or delete** `.claude/skills/recapture-shots`, the skill for Seed's own pictures, as
   [Seed's agent skills](products.md#seeds-agent-skills) says. Keep the other skills.
+- **Set** the product's own repository in the GitHub links of `CONTRIBUTING.md`, and create the
+  `good first agent task` label there: a copy of the repository does not bring labels.
 
 ## Next
 

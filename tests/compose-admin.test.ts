@@ -39,13 +39,13 @@ Deno.test("the admin app is in the admin profile only", async () => {
   expect(admin?.profiles).toEqual(["admin"])
 })
 
-Deno.test("the admin host serves the admin app, and its /api reaches the API with the header strip", async () => {
+Deno.test("the admin host serves the admin app, and its /api reaches the API", async () => {
   const { admin } = await services("compose.shared.yml")
   expect(label(admin, `${PAGE}.rule`)).toBe("Host(`${ADMIN_DOMAIN:-}`) && !PathPrefix(`/api`)")
   expect(label(admin, `${PAGE}.service`)).toBe("admin-${PROJECT}")
   expect(label(admin, `${API}.rule`)).toBe("Host(`${ADMIN_DOMAIN:-}`) && PathPrefix(`/api`)")
   expect(label(admin, `${API}.service`)).toBe("api-${PROJECT}")
-  expect(label(admin, `${API}.middlewares`)).toBe("strip-cf-ip-${PROJECT}")
+  expect(label(admin, `${API}.middlewares`)).toBeUndefined()
 })
 
 Deno.test("the api container learns the admin host, or it would serve the operator area nowhere", async () => {
@@ -60,7 +60,7 @@ Deno.test("in production both admin routers are HTTPS only, and plain HTTP redir
     expect(label(admin, `${router}.tls`), router).toBe("true")
     expect(label(admin, `${router}.tls.certresolver`), router).toContain("TRAEFIK_CERT_RESOLVER")
   }
-  expect(label(admin, `${API}.middlewares`)).toBe("strip-cf-ip-${PROJECT}")
+  expect(label(admin, `${API}.middlewares`)).toBeUndefined()
   const redirect = "traefik.http.routers.http-admin-${PROJECT}"
   expect(label(admin, `${redirect}.rule`)).toBe("Host(`${ADMIN_DOMAIN:-}`)")
   expect(label(admin, `${redirect}.entrypoints`)).toBe("web")

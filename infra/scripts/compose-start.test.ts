@@ -57,15 +57,14 @@ function engine(scenario: Scenario = {}) {
   const fail = () => ++failures === 1 ? 7 : 1
   const set = (name: string, container: Container) => containers.set(name, { ...container })
 
-  const up = (words: string[]): number => {
-    const off = words.flatMap((word, i) => words[i - 1] === "--scale" ? [word.split("=")[0]] : [])
-    const named = words.filter((word, i) =>
-      i > 0 && !word.startsWith("-") && words[i - 1] !== "--scale"
-    )
+  /** `off` is the services the command's Compose files set to no container. */
+  const up = (words: string[], off: string[]): number => {
+    const named = words.filter((word, i) => i > 0 && !word.startsWith("-"))
     const wanted = services.filter((name) =>
       (named.length === 0 || named.includes(name)) && !off.includes(name)
     )
-    for (const name of off) containers.delete(name)
+    // Compose removes the container of a service at no container only when no service is named.
+    for (const name of named.length === 0 ? off : []) containers.delete(name)
     if (words.includes("--no-deps")) {
       if (scenario.fallbackFails) return 1
       for (const name of wanted) set(name, UP)
@@ -121,7 +120,8 @@ function engine(scenario: Scenario = {}) {
       const words = tail(args)
       const line = words.join(" ")
       ran.push(line)
-      if (words[0] === "up") return Promise.resolve(up(words))
+      const off = args.includes("./infra/compose/compose.spa-off.yml") ? ["spa"] : []
+      if (words[0] === "up") return Promise.resolve(up(words, off))
       if (words.includes("down")) containers.clear()
       const built = words[0] !== "build" || words[1] === "deno-base" || !scenario.buildFails
       return Promise.resolve(built ? 0 : 1)
@@ -316,10 +316,7 @@ Deno.test("with SPA=false the fallback keeps the SPA off", async () => {
   const e = engine({ apiStops: DEAD, env: { SPA: "false" } })
   expect(await deploy(e)).toBe(7)
   expect(e.running()).toEqual(["admin", "db", "mpa"])
-  expect(e.fallbacks()).toEqual([
-    "up --scale spa=0 --scale sourcemaps=0 -d --no-deps --no-build --no-recreate mpa admin " +
-    "spa sourcemaps",
-  ])
+  expect(e.fallbacks()).toEqual([`${FALLBACK} mpa admin`])
 })
 
 Deno.test("an API that stays down beside a running website, SPA and admin app starts no fallback", async () => {

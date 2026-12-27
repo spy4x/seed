@@ -94,6 +94,9 @@ async function serverNotes(page: Page, groupId: string): Promise<{ title: string
   return (await response.json()).notes
 }
 
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
+
 test.describe("offline notes", () => {
   // Each spec signs in up to twice, loads the app three times so the service worker holds it, and
   // goes offline and back. That takes 15 s on an idle machine, up to 29 s on a loaded one, and one run

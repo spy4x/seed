@@ -1,6 +1,6 @@
 /** Test helper: turns the app's bot check on with a widget that has passed. */
 import { BOT_CHECK_ACTIONS } from "@domain/identity"
-import { ENGLISH } from "@ui/i18n-testing.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { botCheckProps, startBotCheck } from "./bot-check.ts"
 
 /**

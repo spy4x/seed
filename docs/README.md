@@ -57,6 +57,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Search insights](search-insights.md): the daily counts of what people search for in the palette,
   what is never stored, the `SEARCH_INSIGHTS` switch and the 90-day retention.
 - [Background jobs](jobs.md): add a job, queue a run, repeat it, and what happens when it fails.
+- [Find a failing request](find-a-failing-request.md): every log line of a request, from its id.
 - [The self-improving review](self-improving.md): a daily agent reads the product's scrubbed
   signals and files issues that would improve it.
 - [The review agent's brief](../infra/agents/self-improve.md): the rules the daily review follows.
@@ -90,8 +91,9 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 
 ## Concepts
 
+- [Architecture](architecture.md): how the apps, services and libraries fit together, and what each
+  owns.
 - [The three apps](apps.md): the SPA, the admin app and the public website, and how to deploy each.
-- [Architecture](architecture.md) and [the diagram](architecture.svg)
 - [Ids](ids.md): every id is a UUID version 7.
 - [Capacity](capacity.md): how many users one server carries.
 - [Trials, failed payments and cancelling](billing-lifecycle.md): a group's plan from checkout to

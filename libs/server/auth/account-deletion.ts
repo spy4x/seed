@@ -20,6 +20,7 @@
  *   at the person either goes with the auth user (keys, sessions, profile, settings, push devices,
  *   audit rows) or is emptied (authors of notes, who added a member, who acted in a group's audit
  *   log), so content in shared groups stays, by "Deleted user".
+ *   The dashboard's sign-up weeks keep counting the removed groups, as numbers without an id.
  * - **Lock order.** Every path that meets account deletion takes its row locks in one order:
  *   the password key (`auth_keys`), then the deletion request (`account_deletions`), then the
  *   `users` row, then `groups` (in id order). The delete for good and a password reset take the
@@ -27,6 +28,7 @@
  *   (`lockActorRole` — notes, attachments, tags, group edits) and membership changes take `users`
  *   before `groups`, matching this order so concurrent writes and deletions wait instead of
  *   deadlocking. A new path that takes these locks in a different order deadlocks against deletion.
+ *   The week counts (`departed_group_cohorts`) come last, after every delete.
  *
  * Reads no environment and imports no singleton: the API and the worker both use it.
  *
@@ -49,6 +51,7 @@ import { notifyOwnershipReceived } from "../groups/group-notifications.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { handOverBilling } from "../billing/handover.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { departingGroupWeeks, keepDepartedGroupWeeks } from "./admin-group-stats.ts"
 import { expireAccountDataExports } from "./data-export.ts"
 
 /** One waiting request, as {@link recordAccountDeletion} wrote it. */
@@ -253,10 +256,13 @@ export async function hardDeleteAccount(
     // go with those groups.
     await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
     await handOverBinnedGroups(tx, userId)
+    const owned = await tx<{ id: string }[]>`SELECT id FROM groups WHERE owner_user_id = ${userId}`
+    const weeks = await departingGroupWeeks(tx, owned.map((group) => group.id))
     await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
     await expireAccountDataExports(tx, userId)
     await stampAuthoredRows(tx, userId)
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
+    await keepDepartedGroupWeeks(tx, weeks)
     return HardDeleteOutcome.Deleted
   })
 }

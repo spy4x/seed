@@ -78,7 +78,10 @@ describe("deleting one's own account", () => {
     const response = await send(app, deleteRoute, sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual(["accountDeletionBlockers", "checkPassword"])
     expect(emitted).toEqual([])
   })
@@ -116,7 +119,10 @@ describe("deleting one's own account", () => {
     const response = await send(app, { ...deleteRoute, body: {} }, sameOriginHeaders)
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).message).toBe("Invalid password")
+    expect(await apiError(response)).toMatchObject({
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
     expect(calls).toEqual(["accountDeletionBlockers"])
   })
 
@@ -136,6 +142,7 @@ describe("deleting one's own account", () => {
     const response = await send(app, withCode, sameOriginHeaders)
 
     expect(response.status).toBe(400)
+    expect((await apiError(response)).reason).toBe(`CODE_INCORRECT`)
     expect(failureCalls).toEqual(["begin", "fail"])
     expect(calls).not.toContain("deleteAccount")
   })

@@ -71,6 +71,8 @@ export const BLOG_VIDEO_STATUS: Record<BlogVideoErrorCode, ContentfulStatusCode>
   VIDEO_NOT_DRAFT: 409,
   VIDEO_NOT_APPROVED: 409,
   VIDEO_CUT_CHANGED: 409,
+  VIDEO_CHANGES_REQUESTED: 409,
+  VIDEO_NO_REVIEW: 409,
   VIDEO_ALREADY_SENT: 409,
   TOKEN_ALREADY_REVOKED: 409,
   FILE_TOO_LARGE: 413,
@@ -108,6 +110,10 @@ export function blogVideoErrorResponse(c: Context, error: unknown): Response {
  * - `DELETE …/uploads/:uploadId` drops the upload → 204.
  * - `GET /posts/by-slug/:slug/videos` finds a post by its slug for `video:send` → `{ postId,
  *   videos, uploads }`: its cuts, and only the uploads in progress this token started.
+ * - `GET /posts/:postId/videos/:kind/edit-list` answers the change requested to the cut, for
+ *   `video:cut` → `{ cutVersion, recordingSeconds, editList }`; nothing requested (the Short never
+ *   has any) is 404 `VIDEO_NOT_FOUND`. It is not named `changes`: these routes answer first, and
+ *   `…/changes` is the operator's.
  * - `PUT /posts/:postId/videos/:kind/draft` writes a draft cut's `{ title, description, chapters }`
  *   → `{ video }`; an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
  * - `PUT /posts/:postId/videos/:kind/review` writes what `video:cut` knows about the long video's
@@ -160,6 +166,10 @@ export function createBlogVideosRoute(
       }
       c.header(`Cache-Control`, `no-store`)
       return c.json(await dependencies.videos.sendState(slug, c.get(`uploadToken`).id))
+    })
+    .get(`/posts/:postId/videos/:kind/edit-list`, gate, async (c) => {
+      c.header(`Cache-Control`, `no-store`)
+      return c.json(await dependencies.videos.requestedEditList(targetOf(c)))
     })
     .put(`/posts/:postId/videos/:kind/draft`, gate, async (c) => {
       const body = await readVideoBody(c, BLOG_VIDEO_DRAFT_BODY_MAX_BYTES)

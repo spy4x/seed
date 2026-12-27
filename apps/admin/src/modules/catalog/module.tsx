@@ -8,13 +8,13 @@ import {
   AdminCatalogCategoriesScreen,
   AdminCatalogCategoryEditorScreen,
   AdminCatalogScreen,
-} from "@ui/admin-catalog.tsx"
-import { AdminCatalogItemScreen } from "@ui/admin-catalog-item.tsx"
+} from "@ui/admin/catalog.tsx"
+import { AdminCatalogItemScreen } from "@ui/admin/catalog-item.tsx"
 import {
   AdminCatalogSourceEditorScreen,
   AdminCatalogSourcesScreen,
-} from "@ui/admin-catalog-sources.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/catalog-sources.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type CatalogState, createCatalogState } from "./state.ts"
 

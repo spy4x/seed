@@ -9,7 +9,7 @@ import {
   type AdminJobRetryAllResponse,
   type AdminRepeatingJob,
 } from "@domain/identity"
-import type { AdminJobAction, AdminJobsConfirm } from "@ui/admin-jobs-screen.tsx"
+import type { AdminJobAction, AdminJobsConfirm } from "@ui/admin/jobs-screen.tsx"
 import { type AdminFetch, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 
@@ -155,7 +155,12 @@ export function createJobsState(request: AdminFetch, toasts: ToastStore) {
         confirm.value = NO_CONFIRM
         return
       }
-      const result = await request<AdminJobRetryAllResponse>(`/api/admin/jobs/retry-failed`, post())
+      const params = new URLSearchParams({ limit: String(open.count) })
+      if (open.query) params.set(`q`, open.query)
+      const result = await request<AdminJobRetryAllResponse>(
+        `/api/admin/jobs/retry-failed?${params}`,
+        post(),
+      )
       if (!result.ok) {
         confirm.value = { confirm: open, pending: false, error: actionFailed() }
         return

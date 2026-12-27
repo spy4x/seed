@@ -1868,7 +1868,10 @@ Deno.test("unlinking asks an account with a password for it, and a refusal leave
 
     for (const refused of [without, wrong]) {
       expect(refused.status).toBe(400)
-      expect(checkedError(await refused.json()).message).toBe("Invalid password")
+      expect(checkedError(await refused.json())).toMatchObject({
+        message: "Invalid password",
+        reason: `PASSWORD_INVALID`,
+      })
     }
     expect((await app.db.authStore.listKeys(ownerId)).map((key) => key.method))
       .toEqual(["password", "oauth:google"])

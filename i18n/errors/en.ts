@@ -118,6 +118,9 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
   "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
+  "Reason.FEEDBACK_NO_ADDRESS": "This person has no confirmed email address to reply to.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Couldn't send the reply. Copy your text, reload the page and try again.",
   "Reason.FEEDBACK_NOT_FOUND": "This feedback no longer exists.",
   "Reason.FEEDBACK_RATE_LIMITED": "You've sent a lot of feedback today. Try again tomorrow.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
@@ -174,10 +177,19 @@ export default {
   "Reason.NO_SUBSCRIPTION": "This group has no subscription.",
   "Reason.ORDER_STALE": "The list changed after this page loaded. Reload and try again.",
   "Reason.PARTS_MISSING": "Some parts of this upload are missing. Send them and try again.",
+  "Reason.INVALID_CREDENTIALS": "The email address, username or password is incorrect.",
+  "Reason.CODE_INCORRECT": "The code is incorrect. Try again.",
+  "Reason.EMAIL_TAKEN": "Another account uses this email address. Try another one.",
+  "Reason.METHOD_IS_LAST": "Add another way to sign in before removing this one.",
+  "Reason.PASSWORD_ALREADY_SET": "You already have a password. Change it instead.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "This account never confirmed its email address. Reset the password to sign in.",
   "Reason.PASSWORD_INVALID": "Wrong password. Try again.",
   "Reason.PASSWORD_LOCKED": "Too many wrong passwords. Wait a while and try again.",
   "Reason.PERIOD_NOT_OFFERED":
     "This plan isn't sold for that billing period. Choose the other one.",
+  "Reason.PERSONAL_PLAN_EXISTS": "You already have a personal plan.",
+  "Reason.PERSONAL_PLAN_MISSING": "You have no personal plan.",
   "Reason.PHOTO_CONTENT": "This file's contents don't match its image type.",
   "Reason.PHOTO_NOT_FOUND": "This photo no longer exists.",
   "Reason.PHOTO_TOO_LARGE": "This photo is too large.",
@@ -226,7 +238,8 @@ export default {
   "Reason.AI_BUDGET_SPENT": "This month's tokens for writing posts are spent. Try again later.",
   "Reason.AI_FAILED": "The model didn't write the post. Try again later.",
   "Reason.UNKNOWN_PLAN": "This plan doesn't exist.",
-  "Reason.UNKNOWN_PRODUCT": "This product doesn't exist.",
+  "Reason.UNKNOWN_PRODUCT":
+    "This product is no longer for sale. Reload the page to see what you can buy.",
   "Reason.UPLOADS_PENDING": "Wait for the current uploads to finish first.",
   "Reason.UPLOAD_BUDGET": "You've reached the hourly upload limit. Try again later.",
   "Reason.UPLOAD_NOT_FOUND": "This upload no longer exists.",
@@ -234,11 +247,15 @@ export default {
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
   "Reason.VIDEO_ALREADY_SENT": "A channel already sent this video, so it can't be withdrawn.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Changes to this post's video are requested. Send a new cut or cancel the request, then approve.",
   "Reason.VIDEO_CUT_CHANGED":
     "A new cut arrived since you watched this one. Watch the new cut, then approve it.",
   "Reason.VIDEO_NOT_APPROVED": "This video is a draft, so there is no approval to withdraw.",
   "Reason.VIDEO_NOT_DRAFT":
     "This video is approved or published. Upload a new cut to change its text.",
+  "Reason.VIDEO_NO_REVIEW":
+    "This cut has no review, so its cuts can't be changed here. Send the video again with its review.",
   "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",
   "Reason.expired": "This link has expired.",
   "Reason.invalid": "This link isn't valid.",

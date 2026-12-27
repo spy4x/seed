@@ -12,6 +12,8 @@ import {
   PLANS,
   priceOf,
 } from "./plans.ts"
+import type { Product } from "./products.ts"
+import { type GroupPurchase, readProducts, readPurchases } from "./purchases.ts"
 import {
   type BillingNotice,
   BillingNoticeKind,
@@ -19,6 +21,7 @@ import {
   BillingStatus,
   effectivePlanId,
   giftIsActive,
+  handoverTrialDays,
   hasLiveSubscription,
   isSeatBilled,
   type SeatPrice,
@@ -61,6 +64,8 @@ export interface GroupBilling {
   subscribed: boolean
   /** The group has a provider customer, so its portal (invoices, card, plan) can be opened. */
   hasCustomer: boolean
+  /** After a handover, the manager's checkout trial length. Zero means no trial. */
+  handoverTrialDays?: number
   /** What the group pays per member, while it is billed per member (see {@link isSeatBilled}). */
   seatPrice: SeatPrice | null
   /**
@@ -70,6 +75,10 @@ export interface GroupBilling {
   gift: GroupGift | null
   /** Only for billing managers with referrals enabled. */
   referralCode: string | null
+  /** The products on sale; empty for anyone who may not manage the billing. */
+  products: readonly Product[]
+  /** The newest `PURCHASE_LIST_LIMIT` purchases, newest first. Every member reads them. */
+  purchases: readonly GroupPurchase[]
   /**
    * How many live notes the group holds, or `null` when its plan has no note cap or billing is off:
    * they are counted only where there is a cap to compare them with.
@@ -104,6 +113,7 @@ export function toGroupBilling(
   plans: readonly Plan[] = PLANS,
   gift: StoredGift | null = null,
 ): GroupBilling {
+  const canManage = enabled && canManageBilling(role)
   const live = enabled && hasLiveSubscription(subscription) ? subscription : null
   const seatPlan = enabled && isSeatBilled(subscription, plans)
     ? findPlan(subscription!.planId!, plans)
@@ -121,18 +131,23 @@ export function toGroupBilling(
     cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
     trialEnd: enabled ? subscription?.trialEnd ?? null : null,
     period: live?.period ?? null,
-    notice: enabled && canManageBilling(role) && !handedOver
-      ? billingNoticeOf(subscription, now, graceDays)
-      : null,
-    canManage: enabled && canManageBilling(role),
+    notice: canManage && !handedOver ? billingNoticeOf(subscription, now, graceDays) : null,
+    canManage,
     subscribed: enabled && hasLiveSubscription(subscription) && !handedOver,
     hasCustomer: enabled && hasCustomer,
+    ...(canManage && handedOver && {
+      handoverTrialDays: hasCustomer
+        ? 0
+        : handoverTrialDays(subscription, now, graceDays, plans) ?? 0,
+    }),
     // A period the plan no longer sells has no price to show.
     seatPrice: seatPlan && seatAmount !== null
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
     referralCode: null,
+    products: [],
+    purchases: [],
     notesUsed: null,
   }
 }
@@ -270,6 +285,8 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
   const seatPrice = readSeatPrice(billing.seatPrice)
   const gift = readGift(billing.gift)
   const period = billing.period
+  const days = billing.handoverTrialDays
+  if ("handoverTrialDays" in billing && (!whole(days) || !Number.isSafeInteger(days))) return null
   if (
     typeof enabled !== "boolean" || typeof planId !== "string" ||
     typeof cancelAtPeriodEnd !== "boolean" || typeof canManage !== "boolean" ||
@@ -292,9 +309,12 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     canManage,
     subscribed,
     hasCustomer,
+    ...(typeof days === "number" && { handoverTrialDays: days }),
     seatPrice,
     gift,
     referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
+    products: readProducts(billing.products),
+    purchases: readPurchases(billing.purchases),
     notesUsed: whole(billing.notesUsed) ? billing.notesUsed : null,
   }
 }

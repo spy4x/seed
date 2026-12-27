@@ -9,7 +9,7 @@ import { REPOSITORY_URL } from "../brand.ts"
 import { SITE_AUTHOR } from "../site.tsx"
 import { TEST_FILE_COUNT } from "../repo-facts.ts"
 import { TerminalText, useSite } from "../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { Band } from "./band.tsx"
 import { SectionIntro } from "./section-intro.tsx"
 

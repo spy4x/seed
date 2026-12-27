@@ -8,7 +8,7 @@ import { readApiError } from "@domain/errors"
 import { isGuestRefusal } from "@domain/identity"
 import { ONE_MINUTE_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { type } from "arktype"
-import { fieldMessage, type Message } from "@ui/message.ts"
+import { fieldMessage, type Message } from "@ui/shell/message.ts"
 import { fetchAsUser } from "./realtime-call.ts"
 
 /** The post a comment is written under, at its current address. */

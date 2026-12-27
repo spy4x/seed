@@ -17,7 +17,8 @@
 # repository by mistake do not delete or load each other's. VAPID_FILE, when set, names the web
 # push keys (infra/configs/vapid.json), saved with the database in every run. FILES_DIR, when set,
 # names the bundled file store's directory (Garage's, .volumes/garage, docs/files.md): its data and
-# its metadata snapshots are saved too, when the store has written any.
+# its metadata snapshots are required. Compose mounts it unconditionally, so there the files
+# profile decides whether to save it.
 set -euo pipefail
 
 # The dump's name inside every snapshot.
@@ -30,7 +31,8 @@ INTERVAL_SECONDS=86400
 LOCKED=11
 # A run that met a lock tries again after an hour: restic takes a lock of another host for stale 30
 # minutes after its last refresh, so the next try can remove it.
-LOCKED_RETRY_SECONDS=3600
+RETRY_SECONDS=3600
+FILES_NOT_READY=75
 # libpq waits forever for a database that takes the connection and never answers; psql and pg_dump
 # give up after this many seconds instead, so a stuck database fails the run rather than hangs it.
 export PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}"
@@ -97,10 +99,29 @@ backup_once() {
   fi
   # The files: Garage's blocks, and the snapshots of its metadata it writes every hour. The live
   # metadata database changes under a copy, so it is left out; a restore takes the newest snapshot.
-  if [ -n "${FILES_DIR:-}" ] && [ -d "$FILES_DIR/data" ] && [ -d "$FILES_DIR/meta/snapshots" ]; then
+  if [[ ${COMPOSE_PROFILES:-} =~ (^|,)[[:space:]]*(files|\*)[[:space:]]*(,|$) ]] ||
+    [[ ! -v COMPOSE_PROFILES && -n ${FILES_DIR:-} ]]; then
+    if [[ -z ${FILES_DIR:-} || ! -d $FILES_DIR/data || -L $FILES_DIR/data ]]; then
+      log "Garage data directory missing. Check the file store mount and permissions."
+      return "$FILES_NOT_READY"
+    fi
+    local snapshots=("$FILES_DIR"/meta/snapshots/*) latest db
+    latest=${snapshots[-1]}
+    db=$latest/db.sqlite
+    if [[ ! -f $db || ! -s $db || -L $db || -L $latest || -L $FILES_DIR/meta/snapshots ]]; then
+      log "Garage needs a nonempty db.sqlite in the newest metadata snapshot." \
+        "Allow an hour for the first snapshot, then check Garage's logs and permissions."
+      return "$FILES_NOT_READY"
+    fi
     log "Saving the file store."
     restic backup --host "$PROJECT" --tag files -- "$FILES_DIR/data" "$FILES_DIR/meta/snapshots" ||
       explain_lock || return
+    # A new snapshot could have been only partly written when restic read it.
+    snapshots=("$FILES_DIR"/meta/snapshots/*)
+    if [[ ${snapshots[-1]} != "$latest" || ! -s $db ]]; then
+      log "Garage rotated its metadata snapshots during the backup. Retry after rotation."
+      return "$FILES_NOT_READY"
+    fi
   fi
   # Grouped by the project and the file, so this project's database, its keys and every other
   # host's snapshots are thinned apart. Every snapshot of the last two days stays (a restart makes
@@ -130,8 +151,8 @@ schedule() {
     code=0
     wait_seconds=$INTERVAL_SECONDS
     backup_once || code=$?
-    if [ "$code" = "$LOCKED" ]; then
-      wait_seconds=$LOCKED_RETRY_SECONDS
+    if [ "$code" = "$LOCKED" ] || [ "$code" = "$FILES_NOT_READY" ]; then
+      wait_seconds=$RETRY_SECONDS
       log "BACKUP FAILED. The next try is in an hour."
     elif [ "$code" != 0 ]; then
       log "BACKUP FAILED. The next try is in $((INTERVAL_SECONDS / 3600)) hours."

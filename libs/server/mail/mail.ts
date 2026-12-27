@@ -215,6 +215,32 @@ export type Block =
   | { button: string; label: string }
   /** A code to type: alone on its line, large in the HTML. */
   | { code: string }
+  /** Text a person wrote, over several lines; `quote` draws it as a quotation. */
+  | { userText: string; quote?: boolean }
+
+/**
+ * A person's text over several lines, in the two parts of a mail. It stays plain text: the HTML is
+ * escaped, nothing in it becomes a link or an element, and each line break is a `<br>`. `dir="auto"`
+ * gives it its own direction, and its embeddings, overrides and isolates ({@link BIDI_CONTROLS}) are
+ * removed, so it cannot reorder the mail around it. The direction marks (LRM, RLM, ALM) stay: right
+ * to left text uses them, and they reach no further than their neighbours.
+ */
+function userTextParts(
+  { userText, quote = false }: { userText: string; quote?: boolean },
+): { text: string; html: string } {
+  const lines = userText.replace(BIDI_CONTROLS, ``).split(/\r\n|[\n\r\u2028\u2029]/)
+  const html = lines.map(escapeHtml).join(`<br>`)
+  return {
+    text: (quote ? lines.map((line) => `> ${line}`) : lines).join(`\n`),
+    html: quote
+      ? `<blockquote dir="auto" style="${QUOTE_STYLE}">${html}</blockquote>`
+      : `<p dir="auto">${html}</p>`,
+  }
+}
+
+/** A quotation's bar and indent, on the side its own text starts. */
+const QUOTE_STYLE =
+  `margin:16px 0;padding-inline-start:12px;border-inline-start:3px solid #d4d4d8;color:#52525b`
 
 /** How a code is drawn in the HTML part: a monospace box that selects whole. */
 const CODE_STYLE = [
@@ -273,6 +299,8 @@ export function compose(
       ? oneStop(t.t(block.key, block.values))
       : `code` in block
       ? block.code
+      : `userText` in block
+      ? userTextParts(block).text
       : `link` in block
       ? block.link
       : block.button
@@ -284,6 +312,7 @@ export function compose(
       // monospace box tells `l` from `I` and `0` from `O`, and one click or tap selects it whole.
       return `<p><span dir="ltr" style="${CODE_STYLE}">${escapeHtml(block.code)}</span></p>`
     }
+    if (`userText` in block) return userTextParts(block).html
     if (`link` in block) {
       return `<p><a href="${escapeHtml(block.link)}">${escapeHtml(block.label)}</a></p>`
     }
@@ -675,77 +704,4 @@ export function billingNoticeMail(
     { key: next, values: { ...values, date: kept || values.date } },
     { link, label: w.t.t(`Mail.openGroup`) },
   ])
-}
-
-/** One group of a weekly digest: what others changed in it during the digest's window. */
-export interface WeeklyDigestGroup {
-  id: string
-  name: string
-  /** Notes others created. */
-  created: number
-  /** Notes made before the window that others edited in it. */
-  edited: number
-  /** People who joined. */
-  joined: number
-}
-
-/** What a weekly digest mail names. */
-export interface WeeklyDigestMailInput {
-  to: string
-  /** The groups it lists, each with at least one change. */
-  groups: readonly WeeklyDigestGroup[]
-  /** Groups with changes left out past the cap, counted at the end. */
-  moreGroups: number
-  /** The signed one-click link that turns the digest off, also sent as `List-Unsubscribe`. */
-  unsubscribeLink: string
-  reader: MailReader
-}
-
-/**
- * The weekly digest: per group, how many notes others created and edited and how many people
- * joined, each count a plural of its own joined as a list in the reader's language, with a link to
- * the group. It ends with the one-click unsubscribe, in the body and as `List-Unsubscribe`; a
- * plain-HTTP development address keeps it in the body only, since the header takes `https:`.
- */
-export function weeklyDigestMail(
-  brand: MailBrand,
-  { to, groups, moreGroups, unsubscribeLink, reader }: WeeklyDigestMailInput,
-): EmailMessage {
-  const w = writerFor(reader)
-  const list = new Intl.ListFormat(reader.language, { type: `conjunction` })
-  const blocks: Block[] = [{ key: `WeeklyDigestMail.intro`, values: { host: hostOf(brand) } }]
-  for (const group of groups) {
-    const counts = [
-      [`WeeklyDigestMail.created`, group.created],
-      [`WeeklyDigestMail.edited`, group.edited],
-      [`WeeklyDigestMail.joined`, group.joined],
-    ] as const
-    const changes = list.format(
-      counts.filter(([, count]) => count > 0).map(([key, count]) => w.t.t(key, { count })),
-    )
-    blocks.push(
-      { key: `WeeklyDigestMail.group`, values: { group: isolate(group.name), changes } },
-      {
-        link: new URL(`/groups/${encodeURIComponent(group.id)}`, brand.webAppUrl).href,
-        label: w.t.t(`Mail.openGroup`),
-      },
-    )
-  }
-  if (moreGroups > 0) {
-    blocks.push(
-      { key: `WeeklyDigestMail.more`, values: { count: moreGroups } },
-      {
-        link: new URL(`/groups`, brand.webAppUrl).href,
-        label: w.t.t(`WeeklyDigestMail.allGroups`),
-      },
-    )
-  }
-  blocks.push(
-    { key: `WeeklyDigestMail.why` },
-    { link: unsubscribeLink, label: w.t.t(`WeeklyDigestMail.unsubscribe`) },
-  )
-  const mail = compose(brand, w.t, to, w.t.t(`WeeklyDigestMail.subject`), blocks)
-  return unsubscribeLink.startsWith(`https:`)
-    ? { ...mail, listUnsubscribe: { url: unsubscribeLink, oneClick: true } }
-    : mail
 }

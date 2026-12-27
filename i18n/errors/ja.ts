@@ -114,6 +114,10 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "これはデモ用の管理者アカウントです。管理画面からログインしてください。",
   "Reason.DEMO_REFUSED": "公開デモの管理者アカウントではこの操作はできません。",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "このユーザーには、返信先となる確認済みのメールアドレスがありません。",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "返信を送信できませんでした。本文をコピーし、ページを再読み込みしてから、もう一度お試しください。",
   "Reason.FEEDBACK_NOT_FOUND": "このフィードバックはもう存在しません。",
   "Reason.FEEDBACK_RATE_LIMITED":
     "今日はたくさんのフィードバックを送信しました。明日もう一度お試しください。",
@@ -173,11 +177,22 @@ export default {
   "Reason.ORDER_STALE":
     "ページを読み込んだ後にリストが変更されました。再読み込みしてから、もう一度お試しください。",
   "Reason.PARTS_MISSING": "このアップロードの一部が足りません。送ってからもう一度お試しください。",
+  "Reason.INVALID_CREDENTIALS": "メールアドレス、ユーザー名、パスワードのいずれかが違います。",
+  "Reason.CODE_INCORRECT": "コードが違います。もう一度お試しください。",
+  "Reason.EMAIL_TAKEN":
+    "このメールアドレスは別のアカウントで使われています。別のアドレスをお試しください。",
+  "Reason.METHOD_IS_LAST": "このログイン方法を削除する前に、別のログイン方法を追加してください。",
+  "Reason.PASSWORD_ALREADY_SET":
+    "パスワードはすでに設定されています。既存のパスワードを変更してください。",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "このアカウントのメールアドレスは未確認です。パスワードをリセットしてログインしてください。",
   "Reason.PASSWORD_INVALID": "パスワードが違います。もう一度お試しください。",
   "Reason.PASSWORD_LOCKED":
     "パスワードを何度も間違えました。しばらく待ってから、もう一度お試しください。",
   "Reason.PERIOD_NOT_OFFERED":
     "このプランはその請求期間では購入できません。もう一方を選んでください。",
+  "Reason.PERSONAL_PLAN_EXISTS": "すでに個人プランに加入しています。",
+  "Reason.PERSONAL_PLAN_MISSING": "個人プランには加入していません。",
   "Reason.PHOTO_CONTENT": "ファイルの中身が画像の種類と一致しません。",
   "Reason.PHOTO_NOT_FOUND": "この写真はもう存在しません。",
   "Reason.PHOTO_TOO_LARGE": "写真が大きすぎます。",
@@ -230,7 +245,8 @@ export default {
     "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
-  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
+  "Reason.UNKNOWN_PRODUCT":
+    "この商品の販売は終了しました。ページを再読み込みして、購入できる商品を確認してください。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",
@@ -240,11 +256,15 @@ export default {
   "Reason.VERSION_CONFLICT":
     "ほかの人がこの内容を変更しました。再読み込みすると変更内容を確認できます。",
   "Reason.VIDEO_ALREADY_SENT": "すでにチャンネルがこの動画を送信したため、取り下げできません。",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "この投稿の動画には変更が依頼されています。新しい版を送るか依頼を取り消してから、承認してください。",
   "Reason.VIDEO_CUT_CHANGED":
     "この版を見た後に新しい版が届きました。新しい版を見てから承認してください。",
   "Reason.VIDEO_NOT_APPROVED": "この動画は下書きなので、取り下げる承認がありません。",
   "Reason.VIDEO_NOT_DRAFT":
     "この動画は承認済みか公開済みです。テキストを変えるには新しい版をアップロードしてください。",
+  "Reason.VIDEO_NO_REVIEW":
+    "この版にはレビュー情報がないため、ここでカットを変更できません。レビュー情報を付けて動画を送り直してください。",
   "Reason.VIDEO_NOT_FOUND":
     "この投稿にはまだこの種類の動画がありません。先にアップロードしてください。",
   "Reason.expired": "このリンクは期限切れです。",

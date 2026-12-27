@@ -1,7 +1,8 @@
 /**
  * The way back to an app's approval page (`/authorize?…`) through each view that signs a person in,
  * in a browser DOM (happy-dom) over a fake API: the address comes out as it went in, as a page load
- * and never an in-app route, and a person the app already takes for signed in is sent on once.
+ * and never an in-app route, and a person the app already takes for signed in is sent on once. Also
+ * where a sign-up by code lands when it was started from an invitation link.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
@@ -12,11 +13,12 @@ import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import appEn from "@i18n/app/en.ts"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
-import { withNext } from "@ui/progressive.tsx"
-import { ResetPasswordScreen } from "@ui/password-reset-screen.tsx"
+import { withNext } from "@ui/shell/progressive.tsx"
+import { ResetPasswordScreen } from "@ui/auth/password-reset-screen.tsx"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { forgetSentCode } from "../state/sign-in-code.ts"
 import { rememberKeep } from "../state/guest.ts"
+import { takeHandedOffAddress } from "../state/address-handoff.ts"
 import { forgetApprovalSignIn } from "../state/approval-return.ts"
 import { AuthView } from "./AuthView.tsx"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
@@ -372,6 +374,53 @@ describe(`signing in on the way to an app's approval`, () => {
   })
 })
 
+describe(`signing up by code from an invitation link`, () => {
+  const invite = `/invite/abc`
+  /** Where the new account lands, by whether the sign-up accepted the invitation. */
+  const landings = [[true, `/`], [false, invite]] as const
+
+  it(`loads the home after a sign-in code's sign-up joined the group, else the invitation`, async () => {
+    for (const [invitationAccepted, lands] of landings) {
+      loads = []
+      await open(<SignInCodeView />, withNext(`/sign-in/code`, invite), {
+        "GET /api/auth/code": waiting(`ada@example.com`),
+        "POST /api/auth/code/verify": () =>
+          Response.json({
+            email: `ada@example.com`,
+            next: invite,
+            created: true,
+            secondFactorPending: false,
+            invitationAccepted,
+          }),
+      })
+      await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
+
+      expect(loads).toEqual([lands])
+      await act(() => render(null, root))
+      root.remove()
+      forgetSentCode()
+    }
+  })
+
+  it(`loads the home after a password sign-up joined the group, else the invitation`, async () => {
+    for (const [invitationAccepted, lands] of landings) {
+      loads = []
+      sessionState.value = { ...sessionState.value, user: null }
+      await open(<SignUpCodeView />, withNext(`/sign-up/code`, invite), {
+        "GET /api/auth/password/sign-up": pendingSignUp,
+        "POST /api/auth/password/sign-up/verify": () =>
+          Response.json(invitationAccepted ? { ...ACCOUNT, invitationAccepted } : ACCOUNT),
+      })
+      await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
+
+      expect(loads).toEqual([lands])
+      await act(() => render(null, root))
+      root.remove()
+      forgetSentCode(`sign-up`)
+    }
+  })
+})
+
 describe(`opening a sign-in page for an approval while signed in`, () => {
   const views: [string, () => VNode][] = [
     [`/sign-in`, () => <AuthView screen="sign-in" />],
@@ -467,6 +516,48 @@ describe(`opening a sign-in page for an approval while signed in`, () => {
     await submit(`input[name=login]`)
     expect(loads).toEqual([`/`])
   })
+})
+
+describe(`returning to the address form from a sign-up code`, () => {
+  for (
+    const [name, guest, next, back] of [
+      [
+        `a guest keeping an account for approval`,
+        true,
+        withKept(APPROVAL),
+        withNext(`/keep`, APPROVAL),
+      ],
+      [`a guest with no return page`, true, withKept(null), `/keep`],
+      [`a guest with a direct return page`, true, `/notes/abc`, withNext(`/keep`, `/notes/abc`)],
+      [
+        `a guest with an unsafe nested page`,
+        true,
+        withKept(`//evil.example`),
+        withNext(`/keep`, `/notes`),
+      ],
+      [`a new account`, false, APPROVAL, withNext(`/sign-up`, APPROVAL)],
+    ] as const
+  ) {
+    it(`changes the address for ${name}`, async () => {
+      if (guest) signedInAs(GUEST)
+      const history = await open(<SignUpCodeView />, withNext(`/sign-up/code`, next), {
+        "GET /api/auth/password/sign-up": pendingSignUp,
+      })
+      await press(`[data-e2e=mailed-code-step-change-email]`)
+      const handed = takeHandedOffAddress()
+      expect(history.at(-1)).toBe(back)
+      expect(posted).toHaveProperty(`/api/auth/password/sign-up/cancel`)
+      expect(handed).toBe(guest ? null : `ada@example.com`)
+    })
+
+    it(`starts again after expiry for ${name}`, async () => {
+      if (guest) signedInAs(GUEST)
+      await open(<SignUpCodeView />, withNext(`/sign-up/code`, next), {
+        "GET /api/auth/password/sign-up": () => Response.json({ pending: null }),
+      })
+      expect(find(`[data-e2e=sign-up-expired] a`).getAttribute(`href`)).toBe(back)
+    })
+  }
 })
 
 describe(`a guest on the way to an app's approval`, () => {

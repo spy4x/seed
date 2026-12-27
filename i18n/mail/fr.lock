@@ -42,6 +42,9 @@ EmailCodeMail.ignore	78c303facc5a3afa
 EmailCodeMail.label	0c194f63655fbc51
 EmailCodeMail.subject	b847765bed49b42f
 EmailCodeMail.valid	22e888067cce47b9
+FeedbackReplyMail.intro	6639b0e5a733f84c
+FeedbackReplyMail.subject	2fb66c4af9370db5
+FeedbackReplyMail.yours	d69f01e44e123938
 GiftEndingMail.next	7a5454099e3249a2
 GiftEndingMail.subject	b8448f6c78f2ff8c
 GiftEndingMail.what	d318a23489f62346

@@ -27,6 +27,7 @@ import { PostgresAttachmentRepository } from "@server/attachments/postgres-attac
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { PostgresNoteOverview } from "@server/notes/note-overview.ts"
+import { PostgresPersonalBillingRepository } from "@server/billing/personal-billing.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
@@ -268,6 +269,11 @@ export class AppDbBase extends DbServiceBase {
     return new PostgresBillingRepository(this.sql)
   }
 
+  /** Each person's own subscription and customer. Built per access, like `group`. */
+  get personalBilling(): PostgresPersonalBillingRepository {
+    return new PostgresPersonalBillingRepository(this.sql)
+  }
+
   /**
    * The `@spy4x/server` auth store over `auth_users` and `auth_keys`. Built per access, like
    * `group`, so inside `begin()` it writes through the transaction: given a transaction handle, the
@@ -484,7 +490,7 @@ export class AppDbBase extends DbServiceBase {
    * Profile pictures (`@server/auth/profile-pictures.ts`) and their signed uploads in the
    * ledger every feature shares (`@server/files/upload-ledger.ts`). Built per access, like `group`,
    * so inside `begin()` every write joins the transaction. A change of picture also drops the
-   * cached `users` row, which the session and the profile show.
+   * cached `users` row.
    */
   get pictures() {
     return picturesAccess(this.sql, this.userCache)

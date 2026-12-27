@@ -222,11 +222,17 @@ Deno.test("jobs: runs a waiting job now by moving its time, writing no second ro
     const runNow = (id: string) => db.begin((tx) => tx.adminJobs.runNow(id, op, null))
     const waiting = await outbox(sql, { kind: "outbox.cleanup", available: "1 day" })
     const busy = await outbox(sql, running)
+    const processed = await outbox(sql, { processed: "-1 hour" })
+    const exhausted = await outbox(sql, { attempts: 20 })
 
     expect(await runNow(waiting)).toBe(AdminJobActionOutcome.Done)
     expect(await state(sql, waiting)).toBe(AdminJobState.Due)
-    expect(await runNow(busy)).toBe(AdminJobActionOutcome.NotFound)
-    expect(await sql`SELECT 1 FROM outbox_events`).toHaveLength(2)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE id = ${waiting} AND aggregate_version = 1`)
+      .toHaveLength(0)
+    for (const id of [busy, processed, exhausted, uuidV7()]) {
+      expect(await runNow(id)).toBe(AdminJobActionOutcome.NotFound)
+    }
+    expect(await sql`SELECT 1 FROM outbox_events`).toHaveLength(4)
     expect((await audits(sql)).map((row) => row.eventKind)).toEqual([ADMIN_JOB_RUN_NOW_KIND])
   })
 })
@@ -392,6 +398,29 @@ Deno.test("jobs: a second run again while the first is uncommitted waits, then f
 
     expect(await second).toBe(AdminJobActionOutcome.NotFound)
     expect(await audits(sql)).toHaveLength(1)
+  })
+})
+
+Deno.test("jobs: bulk retry searches failures before limiting the batch", async () => {
+  await withSchema(async (sql) => {
+    const op = await operator(sql)
+    const db = new AppDbBase({ sql })
+    const mail = await outbox(sql, failed)
+    const kind = "outbox.cleanup"
+    await outbox(sql, { ...failed, kind })
+    await outbox(sql, { ...failed, kind })
+    const active = await outbox(sql, { ...running, kind })
+
+    const match = { kinds: [kind], text: "nightly" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 1, match))).toBe(1)
+    expect(await state(sql, mail)).toBe(AdminJobState.Failed)
+    expect(await audits(sql)).toHaveLength(1)
+    const literal = { kinds: [], text: "%" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 500, literal))).toBe(0)
+    const text = { kinds: [], text: "CLEAN" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 500, text))).toBe(1)
+    expect(await state(sql, active)).toBe(AdminJobState.Running)
+    expect(await audits(sql)).toHaveLength(2)
   })
 })
 

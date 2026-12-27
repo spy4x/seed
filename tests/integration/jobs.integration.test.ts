@@ -27,6 +27,7 @@ import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-imp
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
 import { SIGN_IN_CODE_MAIL_JOB } from "@server/jobs/sign-in-code-mail.ts"
 import { SUBSCRIBER_SEND_ISSUE_JOB } from "@server/jobs/subscriber-mail.ts"
+import { WEEKLY_DIGEST_MAIL_JOB } from "@server/jobs/weekly-digest-mail.ts"
 import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import { passwordResetExpiry, passwordResetRequests } from "@server/auth/password-reset.ts"
 import {
@@ -37,6 +38,7 @@ import {
 } from "@server/jobs/password-reset-mail.ts"
 import { enqueueEmailCodeMail, removeStaleEmailCodeRequests } from "@server/jobs/email-code-mail.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
+import { REFERRAL_REWARDS_JOB } from "@server/billing/referral-rewards.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -107,6 +109,15 @@ async function skipWait(sql: postgres.Sql): Promise<number> {
     RETURNING (extract(epoch FROM waiting.available_at - now()) * 1000)::float8 AS "waitMs"
   `
   return Math.max(0, ...rows.map((row) => row.waitMs))
+}
+
+/** Move the request clock by the same wait as its queued mail. */
+async function ageResetRequests(sql: postgres.Sql, ms: number): Promise<void> {
+  await sql`
+    UPDATE password_reset_requests
+    SET created_at = created_at - ${ms} * interval '1 millisecond',
+        expires_at = expires_at - ${ms} * interval '1 millisecond'
+  `
 }
 
 const BRAND = { webAppUrl: "http://app.localhost" }
@@ -229,6 +240,32 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
         expect(await count("password_reset_requests")).toBe(0)
       },
     )
+
+    await t.step("a browser request ten minutes old issues and mails no code", async () => {
+      const sender = recordingSender()
+      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      await askForCode("ann@example.com")
+      await ageResetRequests(sql, 10 * 60_000)
+
+      expect((await processor.drainOnce()).published).toBe(1)
+      expect(sender.sent).toHaveLength(0)
+      expect(await count("auth_challenges")).toBe(0)
+      await sql`DELETE FROM password_reset_requests`
+    })
+
+    await t.step("an expired or missing operator request sends nothing", async () => {
+      const sender = recordingSender()
+      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      await enqueuePasswordResetMail(sql, "ann@example.com")
+      await sql`DELETE FROM password_reset_requests`
+      await enqueuePasswordResetMail(sql, "ann@example.com")
+      await ageResetRequests(sql, 24 * 60 * 60_000)
+
+      expect((await processor.drainOnce()).published).toBe(2)
+      expect(sender.sent).toHaveLength(0)
+      expect(await count("auth_challenges")).toBe(0)
+      await sql`DELETE FROM password_reset_requests`
+    })
 
     await t.step("a failed send keeps the request and is retried", async () => {
       const sender = recordingSender()
@@ -800,7 +837,7 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
         FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB} ORDER BY created_at, id
       `
 
-    await t.step("a mail job survives a mail server that is down for an hour", async () => {
+    await t.step("an operator reset notice survives a mail server down for an hour", async () => {
       const sender = recordingSender()
       sender.failing = true
       const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
@@ -810,15 +847,21 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
       let downMs = 0
       while (downMs < HOUR_MS) {
         expect((await processor.drainOnce()).failed).toBe(1)
-        downMs += await skipWait(sql)
+        const waitMs = await skipWait(sql)
+        await ageResetRequests(sql, waitMs)
+        downMs += waitMs
       }
       sender.failing = false
 
       expect((await processor.drainOnce()).published).toBe(1)
       expect(sender.sent.map((mail) => mail.to)).toEqual(["ann@example.com"])
+      expect(sender.sent[0].text).toContain("http://app.localhost/")
+      expect(await sql`SELECT purpose FROM auth_challenges`).toHaveLength(0)
+      expect(await sql`SELECT id FROM password_reset_requests`).toHaveLength(0)
     })
 
     await sql`DELETE FROM outbox_events`
+    await sql`DELETE FROM password_reset_requests`
 
     await t.step("a job that is given up writes a log line that names its kind", async () => {
       const sender = recordingSender()
@@ -996,12 +1039,14 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
 /** The kinds the bulk lane must claim, listed here so a kind dropped from the registry fails. */
 const BULK_KINDS = [
   SUBSCRIBER_SEND_ISSUE_JOB,
+  WEEKLY_DIGEST_MAIL_JOB,
   DATA_EXPORT_BUILD_JOB,
   IMPORT_READ_JOB,
   IMPORT_COMMIT_JOB,
   BLOG_SHARE_RESULTS_JOB,
   BLOG_SHARE_READ_JOB,
   BLOG_VIDEO_SEND_JOB,
+  REFERRAL_REWARDS_JOB,
   OUTBOX_CLEANUP_JOB,
 ]
 
@@ -1009,7 +1054,7 @@ const BULK_KINDS = [
  * Every kind of {@link JOBS} with a handler that records the kind it ran. An image or bulk kind
  * waits for `slow` before it returns, as an image does for `vips`.
  */
-function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) {
+function recordingJobs(seen: string[], slow?: () => Promise<void>) {
   return JOBS.map((job) =>
     defineJob({
       kind: job.kind,
@@ -1017,7 +1062,7 @@ function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) 
       handler: () => async (event) => {
         seen.push(event.eventKind)
         if (SLOW_JOB_KINDS.includes(event.eventKind) || BULK_KINDS.includes(event.eventKind)) {
-          await slow
+          await slow?.()
         }
       },
     })
@@ -1066,39 +1111,41 @@ Deno.test("the worker's lanes", async (t) => {
       },
     )
 
-    await t.step(
-      "a sign-in code queued during a newsletter send is sent while the send runs",
-      async () => {
-        let release = () => {}
-        const slow = new Promise<void>((resolve) => release = resolve)
+    for (
+      const [kind, count] of [
+        [SUBSCRIBER_SEND_ISSUE_JOB, 1],
+        [WEEKLY_DIGEST_MAIL_JOB, 10],
+      ] as const
+    ) {
+      await t.step(`a sign-in code is sent while ${kind} is blocked`, async () => {
+        const started = Promise.withResolvers<void>()
+        const release = Promise.withResolvers<void>()
         const seen: string[] = []
-        const jobs = recordingJobs(seen, slow)
-        await enqueueJob(sql, SUBSCRIBER_SEND_ISSUE_JOB, uuidV7(), { inMs: 0 })
-        await enqueueJob(sql, SIGN_IN_CODE_MAIL_JOB, uuidV7(), { inMs: 0 })
-        const stop = new AbortController()
-        const runs = OUTBOX_LANES.map((_, index) => lane(sql, jobs, index).run(stop.signal, 20))
+        const jobs = recordingJobs(seen, () => {
+          started.resolve()
+          return release.promise
+        })
+        for (let i = 0; i < count; i++) await enqueueJob(sql, kind, uuidV7(), { inMs: 0 })
+        const bulk = lane(sql, jobs, 1).drainOnce()
         try {
-          const deadline = Date.now() + 3_000
-          while (seen.length < 2 && Date.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 20))
-          }
-          // The send is still blocked, so the code did not wait for it.
-          expect([...seen].sort()).toEqual(
-            [SIGN_IN_CODE_MAIL_JOB, SUBSCRIBER_SEND_ISSUE_JOB].sort(),
-          )
+          await Promise.race([started.promise, bulk])
+          expect(seen).toEqual([kind])
+          await enqueueJob(sql, SIGN_IN_CODE_MAIL_JOB, uuidV7(), { inMs: 0 })
+          await lane(sql, recordingJobs(seen), 2).drainOnce()
+          expect(seen).toEqual([kind, SIGN_IN_CODE_MAIL_JOB])
         } finally {
-          release()
-          stop.abort()
-          await Promise.all(runs)
+          release.resolve()
+          await bulk
+          await sql`DELETE FROM outbox_events`
         }
-      },
-    )
+      })
+    }
 
     await t.step("a mail queued after ten photos is sent while they are processing", async () => {
       let release = () => {}
       const slow = new Promise<void>((resolve) => release = resolve)
       const seen: string[] = []
-      const jobs = recordingJobs(seen, slow)
+      const jobs = recordingJobs(seen, () => slow)
       for (let photo = 0; photo < 10; photo++) {
         await enqueueJob(sql, SLOW_JOB_KINDS[0], uuidV7(), { inMs: 0 })
       }

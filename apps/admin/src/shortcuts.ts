@@ -1,10 +1,10 @@
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { generalRows, SHORTCUT_GROUPS, type ShortcutRow } from "@ui/shortcuts.tsx"
+import { generalRows, SHORTCUT_GROUPS, type ShortcutRow } from "@ui/shell/shortcuts.tsx"
 import {
   type AdminGoTo,
   type AdminPageCommand,
   adminPageCommand,
-} from "@ui/admin-palette-commands.ts"
+} from "@ui/admin/palette-commands.ts"
 import type { AdminModule } from "./modules/types.ts"
 
 /** The second key of each module's "Go to" sequence, by module id: `g u` opens Users. */

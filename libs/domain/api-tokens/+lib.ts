@@ -69,6 +69,12 @@ export interface ApprovedApp {
   selfName: string | null
 }
 
+/** An approved app as the person who approved it sees it. */
+export interface OwnApprovedApp extends ApprovedApp {
+  /** The Client ID it was approved with; left out by older saved copies. */
+  clientId?: string
+}
+
 /** One token as its owner's list shows it. The secret is never part of it. */
 export interface ApiToken {
   /** A UUID. */
@@ -76,7 +82,7 @@ export interface ApiToken {
   /** The name the person gave the token, or an app's verified host or its credentials' name. */
   name: string
   /** Set when this is an approved app; left out for a personal token, and by older saved copies. */
-  app?: ApprovedApp
+  app?: OwnApprovedApp
   groupId: string
   /** The group's name, for the list. */
   groupName: string

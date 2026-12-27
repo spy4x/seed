@@ -3,6 +3,7 @@ import { attachmentKinds } from "@server/attachments/registry.ts"
 import type { AttachmentHandlerDependencies } from "../features/attachments/attachments.ts"
 import { createPlanOf } from "../features/billing/config.ts"
 import { billingSetup } from "../services/billing.ts"
+import { memberRole } from "@server/groups/member-role.ts"
 import { db } from "../services/db.ts"
 import { files } from "../services/files.ts"
 import { config } from "../services/config.ts"
@@ -24,7 +25,7 @@ export const attachmentDependencies: AttachmentHandlerDependencies = {
   files,
   budget: config.attachmentUploadBudget,
   groups: {
-    roleOf: async (groupId, userId) => (await db.group.getForMember(groupId, userId))?.role ?? null,
+    roleOf: memberRole(db.group),
   },
   plans: {
     of: async (groupId) => {
