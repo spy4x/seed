@@ -204,7 +204,7 @@ owner. At a cap of 0 it says the group's plan does not include the thing, never 
 no paid plan, since a paid plan may set that cap too.
 
 The billing read includes `membersUsed` for every member when the effective plan caps members.
-It counts the owner and excludes pending invitations. With no member cap or billing off it is `null`.
+It counts the owner and excludes pending invitations. With no cap or billing off it is `null`.
 
 **A full note cap shows before typing.** The New note dialog and `/notes/new` show the same notice
 as they open, once the group holds as many notes as its plan allows. The billing read of a group on
