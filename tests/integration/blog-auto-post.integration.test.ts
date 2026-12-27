@@ -495,6 +495,39 @@ Deno.test(`auto-post: after a Telegram or LinkedIn failure that may have posted,
   }
 })
 
+Deno.test(`auto-post: after a Hashnode failure and a refused retry, the next retry finds the original copy`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, channelId, shareId } = await queued(sql, `hashnode`, `hashnode-refused`)
+    const fake = posters()
+    const copy = `https://seed.hashnode.dev/hashnode-refused`
+    fake.script[`hashnode.post`] = [
+      failed(`Hashnode answered 502; the article may exist`),
+      failed(`Hashnode answered 400`),
+    ]
+    fake.script[`hashnode.find`] = [ok(null), ok({ url: copy })]
+    const job = jobOf(sql, `hashnode`, fake.made.hashnode)
+    const event = eventOf(`hashnode`, shareId)
+
+    await expect(job(event)).rejects.toThrow(AutoPostError)
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({ status: `todo`, attempted: true })
+    await expect(job(event)).rejects.toThrow(AutoPostError)
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({
+      status: `todo`,
+      attempted: true,
+      error: `Hashnode answered 400`,
+    })
+    await job(event)
+
+    expect(fake.calls.map((call) => call.method)).toEqual([`post`, `find`, `post`, `find`])
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: copy,
+      attempted: false,
+      error: null,
+    })
+  })
+})
+
 Deno.test(`auto-post: a Telegram refusal fails the run for a retry, which posts`, async () => {
   await withSchema(async (sql) => {
     const { postId, channelId, shareId } = await queued(sql, `telegram`, `telegram-refused`)
