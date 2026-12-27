@@ -89,7 +89,8 @@ passing. They do not read `PLANS`:
     so a new account has no welcome note, every run the same;
   - a paid group bills per seat, so a spec that invites through the API sends
     `acceptSeatPrice: true`;
-  - an imported group starts on the free plan, so the import is refused.
+  - an imported group starts on the free plan: it opens and reads, and a spec pays for it before
+    adding to it.
 
 Keep the ids `free` and `pro` (`FREE_PLAN_ID` and `PRO_PLAN_ID`): the code names the free plan and
 the development provider maps its prices to `pro`. To rename the paid plan, change its `name`.
@@ -166,6 +167,14 @@ its group and gets no "Personal" group; no referral is recorded either, since a 
 that group. Anyone else who signs up still gets one. On an open server so does a person whose
 invitation is refused; with `SIGN_UP=invite` a refused invitation makes no account
 ([who may sign up](deploy.md#who-may-sign-up)).
+
+An import from a file always makes a new group on Free, so there the caps would refuse every file,
+a paying owner's own export included. Instead the import skips the plan's caps on the file's rows
+(`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
+paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
+uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
+(`GROUP_IMPORT_MAX_BYTES`) and the free groups per person. A free plan with any cap above 0 refuses
+a file over its caps, and the import page names the cap.
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
