@@ -376,6 +376,24 @@ export default {
     "other":
       "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} membro. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de membros. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} membros. Este arquivo tem mais.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} arquivo. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de arquivos. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} arquivos. Este arquivo tem mais.",
+  },
+  "GroupImport.planStorage":
+    "Todo grupo novo começa no plano gratuito, que aceita até {size} MB de arquivos. Este arquivo tem mais.",
   "GroupImport.failed": "A importação parou e nada foi salvo. Tente de novo.",
   "GroupImport.name": "Nome",
   "GroupImport.importing": "Importando…",

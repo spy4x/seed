@@ -327,6 +327,16 @@ export default {
     "other":
       "新しいグループは無料プランから始まり、メモは{count}件まで保存できます。このファイルには{notes}が含まれています。",
   },
+  "GroupImport.planMembers": {
+    "other":
+      "新しいグループは無料プランから始まり、メンバーは{count}人までです。このファイルはその上限を超えています。",
+  },
+  "GroupImport.planFiles": {
+    "other":
+      "新しいグループは無料プランから始まり、ファイルは{count}件までです。このファイルはその上限を超えています。",
+  },
+  "GroupImport.planStorage":
+    "新しいグループは無料プランから始まり、添付ファイルは合計{size} MBまでです。このファイルはその上限を超えています。",
   "GroupImport.failed": "インポートが中断され、何も保存されませんでした。もう一度お試しください。",
   "GroupImport.name": "名前",
   "GroupImport.importing": "インポートしています…",

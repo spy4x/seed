@@ -294,6 +294,14 @@ export default {
   "GroupImport.plan": {
     "other": "新群组默认使用免费版，最多容纳 {count} 条笔记，而这个文件包含 {notes}。",
   },
+  "GroupImport.planMembers": {
+    "other": "新群组默认使用免费版，最多容纳 {count} 位成员，而这个文件超出了这一限制。",
+  },
+  "GroupImport.planFiles": {
+    "other": "新群组默认使用免费版，最多容纳 {count} 个文件，而这个文件超出了这一限制。",
+  },
+  "GroupImport.planStorage":
+    "新群组默认使用免费版，最多容纳 {size} MB 的文件，而这个文件超出了这一限制。",
   "GroupImport.failed": "导入已中止，没有保存任何内容。请重试。",
   "GroupImport.name": "名称",
   "GroupImport.importing": "正在导入…",
