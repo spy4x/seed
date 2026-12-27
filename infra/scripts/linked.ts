@@ -198,7 +198,12 @@ async function releasedLock(dir: string, current: string) {
   try {
     Deno.writeTextFileSync(temp, released)
     const lock = Deno.realPathSync(temp)
-    await install(dir, false, [`--lock=${lock}`, `--lockfile-only`])
+    try {
+      await install(dir, false, [`--lock=${lock}`, `--lockfile-only`])
+    } catch {
+      // A merged pin can already be newer than the link. Only the released install must succeed.
+      return current
+    }
     return Deno.readTextFileSync(temp) === current ? released : current
   } finally {
     Deno.removeSync(temp)

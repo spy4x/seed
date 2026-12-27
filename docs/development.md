@@ -246,8 +246,8 @@ The script keeps the workspace packages, aligns their dependencies with Seed’s
 type checking inside the library to its own checks. Browser tests still use released npm copies
 under `@jsr/spy4x__*`, so this cannot test a change to preact-playwright itself.
 
-The required release check fails while `linked.txt` or the root `links` key remains. After
-publication, give `unlink` the released versions, for example:
+The required release check fails while `linked.txt` or a root `links` or `patch` key remains.
+After publication, pass the released versions to `unlink`. This example updates ts-libs.
 
 ```sh
 deno task unlink ts-libs=1.163.0

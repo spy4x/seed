@@ -199,20 +199,47 @@ Deno.test(`a branch switch cannot strand the next link`, () =>
     expect(await Deno.readTextFile(`${dir}/linked.txt`)).toBe(`ts-libs ${SHA}\n`)
   }))
 
-Deno.test(`unlink keeps a newer lock merged from main during the link`, () =>
-  fixture(async (dir) => {
-    await mainLock(dir, BASE)
-    await linked(dir, [`link`, `ts-libs`, SHA], () => Promise.resolve(archive()))
-    // Deno preserves an unrelated resolution from the incoming lock.
-    const updated =
-      `{\n  "version": "5",\n  "specifiers": {},\n  "remote": {\n    "https://example.com/mod.ts": "${
-        "a".repeat(64)
-      }"\n  }\n}\n`
-    await mainLock(dir, updated)
-    await Deno.writeTextFile(
-      `${dir}/deno.jsonc`,
-      `{\n  "links": ["./vendor/ts-libs"],\n  "imports": {}\n}\n`,
-    )
-    await linked(dir, [`unlink`])
-    expect(await Deno.readTextFile(`${dir}/deno.lock`)).toContain(`https://example.com/mod.ts`)
-  }))
+for (const source of [`main`, `this branch`]) {
+  Deno.test(`unlink keeps a newer lock from ${source} during the link`, () =>
+    fixture(async (dir) => {
+      await mainLock(dir, BASE)
+      await linked(dir, [`link`, `ts-libs`, SHA], () => Promise.resolve(archive()))
+      // Deno preserves an unrelated resolution from the incoming lock.
+      const updated =
+        `{\n  "version": "5",\n  "specifiers": {},\n  "remote": {\n    "https://example.com/mod.ts": "${
+          "a".repeat(64)
+        }"\n  }\n}\n`
+      if (source === `main`) await mainLock(dir, updated)
+      else await Deno.writeTextFile(`${dir}/deno.lock`, updated)
+      await Deno.writeTextFile(
+        `${dir}/deno.jsonc`,
+        `{\n  "links": ["./vendor/ts-libs"],\n  "imports": {}\n}\n`,
+      )
+      await linked(dir, [`unlink`])
+      expect(await Deno.readTextFile(`${dir}/deno.lock`)).toContain(`https://example.com/mod.ts`)
+    }))
+}
+
+for (const args of [[], [`ts-libs=1.163.0`]]) {
+  Deno.test(`${[`unlink`, ...args].join(` `)} succeeds when main raises the pin past the link`, () =>
+    fixture(async (dir) => {
+      await mainLock(dir, BASE)
+      const file = `${dir}/deno.jsonc`
+      const app = CONFIG.replaceAll(`@spy4x/platform`, `@std/assert`).replace(`1.2.3`, `0.222.1`)
+      await Deno.writeTextFile(file, app)
+      await linked(
+        dir,
+        [`link`, `ts-libs`, SHA],
+        () => Promise.resolve(archive(`0.222.1`, undefined, `@std/assert`)),
+      )
+      const bump = (s: string) =>
+        s.replace(`0.222.1`, `1.0.19`).replace(
+          `"imports": {`,
+          `"imports": {"@std/expect":"jsr:@std/expect@1.0.17",`,
+        )
+      await Deno.writeTextFile(file, bump(await Deno.readTextFile(file)))
+      await linked(dir, [`unlink`, ...args])
+      expect(await Deno.readTextFile(file)).toBe(bump(app))
+      await linked(dir, [`gate`])
+    }))
+}
