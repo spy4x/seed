@@ -118,7 +118,7 @@ describe("MyInvitationsView", () => {
   it("hides an empty list after a successful first read", async () => {
     const { held } = await page([])
     expect(held.reads).toEqual(["/api/invitations/mine"])
-    expect(document.querySelector("[data-e2e=my-invitations]")).toBeNull()
+    expect(document.querySelectorAll("[data-e2e=my-invitations]")).toHaveLength(0)
   })
 
   it("keeps focus on Try again after another failure and allows another retry", async () => {
@@ -127,12 +127,12 @@ describe("MyInvitationsView", () => {
     retry.focus()
     retry.click()
     await settle()
-    expect(document.activeElement).toBe(retry)
+    expect(focused()).toBe("my-invitations-retry")
     held.readStatus = 200
     retry.click()
     await settle()
     expect(held.reads).toHaveLength(3)
-    expect(document.querySelector("[data-e2e=my-invitations]")).toBeNull()
+    expect(document.querySelectorAll("[data-e2e=my-invitations]")).toHaveLength(0)
   })
 
   for (const rows of [[], [invitation("i-1", "Team")]]) {
@@ -150,12 +150,12 @@ describe("MyInvitationsView", () => {
       retry.click()
       await settle()
       expect(held.reads).toEqual(["/api/invitations/mine", "/api/invitations/mine"])
-      expect(document.querySelector(`${section} [role=alert]`)).toBeNull()
+      expect(document.querySelectorAll(`${section} [role=alert]`)).toHaveLength(0)
       if (rows.length) {
         expect(document.querySelector(section)?.textContent).toContain("Team")
         expect(focused()).toBe("Decline the invitation to Team")
       } else {
-        expect(document.querySelector(section)).toBeNull()
+        expect(document.querySelectorAll(section)).toHaveLength(0)
         expect(focused()).toBe("page-action")
       }
     })
@@ -170,7 +170,7 @@ describe("MyInvitationsView", () => {
     expect(focused()).toBe("invitation-answer-error")
     held.readStatus = 200
     await act(() => store.loadMine())
-    expect(document.querySelector("[data-e2e=my-invitations-retry]")).toBeNull()
+    expect(document.querySelectorAll("[data-e2e=my-invitations-retry]")).toHaveLength(0)
     expect(document.querySelector("[data-e2e=invitation-answer-error]")).not.toBeNull()
   })
 
