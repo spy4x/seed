@@ -119,8 +119,8 @@ Only `retry_job` changes anything. Every other action is done in the admin app. 
 3. A job is there? Something else broke. The tools do not say which import it is for. Follow
    [A job keeps failing](#a-job-keeps-failing).
 4. Retrying "Save an import" never saves twice: a saved import is left alone.
-5. An import that was never saved is deleted by the nightly cleanup once it is a day old. A retry
-   then does nothing, so the person uploads the file again.
+5. Nightly cleanup deletes unsaved imports more than a day after the save request, or the upload
+   if no save was requested. A retry then does nothing, so the person uploads the file again.
 
 ## Next
 
