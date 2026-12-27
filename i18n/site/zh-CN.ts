@@ -353,7 +353,7 @@ export default {
   "BuiltOnSeed.eyebrow": "基于 Seed 开发",
   "BuiltOnSeed.title": "我自己的两款产品就是基于它开发的",
   "BuiltOnSeed.pursekin":
-    "面向个人或家庭的记账应用，可以随意混用多种货币。演示已开放，目前注册需要邀请。",
+    "面向个人或家庭的记账应用，可以随意混用多种货币。无需账号即可打开演示，任何人都可以注册。",
   "BuiltOnSeed.pursekinDemo": "打开 Pursekin 演示",
   "BuiltOnSeed.issuemill":
     "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。我每天都在用，目前暂不接受新用户。",
@@ -375,7 +375,7 @@ export default {
   "BuiltWith.code": "在 GitHub 上查看源码",
   "BuiltWith.end": "想做你自己的产品？<link>用 Seed 开始一个产品</link>",
   "BuiltWith.pursekin": "面向个人或家庭的记账应用，可以随意混用多种货币。",
-  "BuiltWith.pursekinStatus": "无需账号即可打开演示。在付费云版本上线前，注册需要邀请。",
+  "BuiltWith.pursekinStatus": "无需账号即可打开演示。任何人都可以注册其付费云版本。",
   "BuiltWith.pursekinGave":
     "登录、以群组和角色管理的家庭、所有设备实时同步、离线应用、九种语言、管理后台，以及部署到一台服务器。",
   "BuiltWith.pursekinAdded":

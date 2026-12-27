@@ -389,7 +389,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Construits avec Seed",
   "BuiltOnSeed.title": "Deux de mes propres produits sont construits dessus",
   "BuiltOnSeed.pursekin":
-    "Une application de suivi des finances pour une personne ou une famille, même avec plusieurs devises à la fois. Sa démo est ouverte, et l’inscription se fait sur invitation pour l’instant.",
+    "Une application de suivi des finances pour une personne ou une famille, même avec plusieurs devises à la fois. Sa démo s’ouvre sans compte, et tout le monde peut s’inscrire.",
   "BuiltOnSeed.pursekinDemo": "Ouvrir la démo de Pursekin",
   "BuiltOnSeed.issuemill":
     "Il fait travailler mes agents de code IA sur des issues GitHub, avec une revue avant que chaque modification soit intégrée. Je l’utilise tous les jours, et il n’accepte pas encore de nouveaux utilisateurs.",
@@ -413,7 +413,7 @@ export default {
   "BuiltWith.pursekin":
     "Une application de suivi des finances pour une personne ou une famille, même avec plusieurs devises à la fois.",
   "BuiltWith.pursekinStatus":
-    "La démo s’ouvre sans compte. L’inscription se fait sur invitation jusqu’à l’ouverture de sa version cloud payante.",
+    "La démo s’ouvre sans compte. Tout le monde peut s’inscrire à sa version cloud payante.",
   "BuiltWith.pursekinGave":
     "La connexion, les foyers sous forme de groupes avec des rôles, la synchronisation en direct sur chaque appareil, l’application hors ligne, neuf langues, l’espace d’administration et le déploiement sur un seul serveur.",
   "BuiltWith.pursekinAdded":

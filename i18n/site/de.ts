@@ -391,7 +391,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Gebaut mit Seed",
   "BuiltOnSeed.title": "Zwei meiner eigenen Produkte bauen darauf auf",
   "BuiltOnSeed.pursekin":
-    "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen. Die Demo ist offen, registrieren kann man sich vorerst nur mit Einladung.",
+    "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen. Die Demo öffnet sich ohne Konto, und registrieren kann sich jeder.",
   "BuiltOnSeed.pursekinDemo": "Demo von Pursekin öffnen",
   "BuiltOnSeed.issuemill":
     "Es lässt meine KI-Coding-Agenten an GitHub-Issues arbeiten, mit einer Prüfung, bevor eine Änderung übernommen wird. Ich nutze es jeden Tag, neue Nutzer nimmt es noch nicht auf.",
@@ -415,7 +415,7 @@ export default {
   "BuiltWith.pursekin":
     "Ein Finanz-Tracker für eine Person oder eine Familie, in beliebig gemischten Währungen.",
   "BuiltWith.pursekinStatus":
-    "Die Demo öffnet sich ohne Konto. Registrieren kann man sich nur mit Einladung, bis die bezahlte Cloud-Version startet.",
+    "Die Demo öffnet sich ohne Konto. Für die bezahlte Cloud-Version kann sich jeder registrieren.",
   "BuiltWith.pursekinGave":
     "Anmeldung, Haushalte als Gruppen mit Rollen, Live-Synchronisierung auf jedem Gerät, die Offline-App, neun Sprachen, der Adminbereich und das Deployment auf einen Server.",
   "BuiltWith.pursekinAdded":
