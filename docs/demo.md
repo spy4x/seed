@@ -284,9 +284,10 @@ language, named `<slug>.md`, with YAML front matter; the folder's `README.md` sh
 They are reviewed in pull requests like code, and a product built on Seed deletes them
 ([start-a-product.md](start-a-product.md)).
 
-- **Loaded only in demo mode.** The worker loads them at every start when `DEMO_MODE=true`
-  (`loadDemoBlogPosts` in `libs/server/blog/seed-posts.ts`), so a deploy brings their latest
-  version; with demo mode off it reads no file. `deno task db:seed` loads them too, in
+- **Loaded in demo mode.** The worker loads them at every start when `DEMO_MODE=true`
+  (`loadBlogPostFiles` in `libs/server/blog/seed-posts.ts`), so a deploy brings their latest
+  version. With demo mode off it reads no file, unless a product
+  [keeps its own posts there](blog.md#posts-kept-as-files). `deno task db:seed` loads them too, in
   development and in the demo. A broken file is logged and loads nothing; `deno task check`
   refuses one first (`seed-posts.test.ts`).
 - **Matched by slug.** A file matches only a post that a file created: the one at its slug, or

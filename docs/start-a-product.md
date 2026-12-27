@@ -102,8 +102,10 @@ plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `fe
 back at `/pricing`. In every language, change that message to name the pricing page instead of
 "the plans table below".
 
-**The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
-in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
+**The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
+and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
+[keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
+the script that draw their cards.
 The Lighthouse run measures fixture posts of its own (`lighthouse/posts/`), so the posts it reads
 needs no change.
 
