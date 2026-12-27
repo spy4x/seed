@@ -21,10 +21,8 @@ deno task test libs/ui/notes/notes.test.tsx # one test file, with its group's gr
 [docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
 merge of `main`, before review.
 
-To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
-and run the task, such as `deno task mpa:build`:
-[Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release)
-gives the steps and what to undo before you commit.
+To try a `ts-libs` or `preact-components` commit locally or in CI, follow
+[Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release).
 
 ## Three layers of UI
 
