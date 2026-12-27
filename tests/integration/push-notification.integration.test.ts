@@ -13,7 +13,18 @@ import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { createPushTokenStore, removeAllPushTokensOf } from "@server/push/push-token-store.ts"
 import { createWebPushService } from "@server/push/web-push-service.ts"
 import { browserKeys, fakePushService } from "@server/push/testing.ts"
-import { insertUser, withSchema } from "./group-team.ts"
+import { sha256Hex } from "@spy4x/platform/tokens"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { GroupRole, GroupTransferCommand } from "@domain/groups"
+import { UserMFAStatus, UserRole } from "@domain/identity"
+import { handOverBinnedGroups } from "@server/auth/account-deletion.ts"
+import { AdminGroupActOutcome, adminGroupRows } from "@server/groups/admin-groups.ts"
+import {
+  newInvitationToken,
+  PostgresInvitationRepository,
+} from "@server/groups/postgres-invitation-repository.ts"
+import { createGroupTransferHandler } from "../../apps/api/features/groups/handlers.ts"
+import { insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
  * A notification written with `{ push: true }` against a real Postgres built from
@@ -249,5 +260,120 @@ Deno.test(`push notification: a device the push service refuses is logged withou
     expect(lines[0]).not.toContain(`push.example`)
     expect(lines[0]).not.toContain(`Team`)
     expect(await pushRows(sql)).toHaveLength(0)
+  })
+})
+
+// https://github.com/spy4x/seed/issues/2671
+for (
+  const action of [
+    `invitation`,
+    `role change`,
+    `app transfer`,
+    `admin transfer`,
+    `account deletion transfer`,
+  ]
+) {
+  Deno.test(`group push: ${action} queues one localized message for every device of the recipient`, async () => {
+    await withSchema(async (sql) => {
+      const { repository, groupId, owner, admin, editor, stranger, viewer } = await team(sql)
+      const recipient = action === `invitation`
+        ? stranger
+        : action === `role change`
+        ? editor
+        : admin
+      await sql`INSERT INTO user_preferences (user_id, value) VALUES (${recipient}, ${
+        sql.json({ language: `de` })
+      })`
+      const devices = [await addDevice(sql, recipient), await addDevice(sql, recipient)]
+      await addDevice(sql, owner)
+      let title = `„Team“ gehört jetzt dir.`
+      let url = `/groups/${groupId}`
+      if (action === `invitation`) {
+        await addDevice(sql, viewer)
+        await sql`INSERT INTO auth_email_owners (email, user_id) VALUES
+          ('sam@example.com', ${stranger}), ('vi@example.com', ${viewer})`
+        const invitations = new PostgresInvitationRepository(sql)
+        for (const email of [null, `vi@example.com`, `nobody@example.com`, `sam@example.com`]) {
+          expect(await queuedPushJobs(sql)).toHaveLength(0)
+          await invitations.create(
+            {
+              groupId,
+              role: GroupRole.EDITOR,
+              expiresInDays: 7,
+              maxUses: 1,
+              email,
+              tokenHash: await sha256Hex(newInvitationToken()),
+            },
+            admin,
+            { maxMembers: null, memberRoles: true },
+          )
+        }
+        title = `Du wurdest als Bearbeiter in „Team“ eingeladen.`
+        url = `/groups`
+      } else if (action === `role change`) {
+        await repository.changeMemberRole(groupId, editor, GroupRole.EDITOR, owner)
+        expect(await queuedPushJobs(sql)).toHaveLength(0)
+        await repository.changeMemberRole(groupId, editor, GroupRole.VIEWER, owner)
+        title = `Du bist jetzt Betrachter in „Team“.`
+      } else if (action === `app transfer`) {
+        const auth = {
+          hasPassword: () => Promise.resolve(true),
+          checkPassword: () => Promise.resolve(true),
+          emit: () => {
+            throw new Error(`unexpected immediate transfer event`)
+          },
+        }
+        const handle = createGroupTransferHandler(repository, auth)
+        await handle(
+          new GroupTransferCommand({
+            actor: {
+              userId: owner,
+              userMfa: UserMFAStatus.NOT_CONFIGURED,
+              sessionSecondFactor: SecondFactorStatus.NotRequired,
+            },
+            groupId,
+            userId: admin,
+            name: `Team`,
+            password: `password`,
+            providerProof: false,
+          }),
+        )
+      } else if (action === `admin transfer`) {
+        const supervisor = {
+          id: await operatorUser(sql, UserRole.SUPERVISOR),
+          role: UserRole.SUPERVISOR,
+        }
+        expect(await adminGroupRows(sql).transferOwnership(supervisor, groupId, admin)).toBe(
+          AdminGroupActOutcome.Done,
+        )
+      } else {
+        await sql`UPDATE groups SET deleted_at = now() WHERE id = ${groupId}`
+        await expect(sql.begin(async (tx) => {
+          await handOverBinnedGroups(tx, owner)
+          throw new Error(`roll back handover`)
+        })).rejects.toThrow(`roll back handover`)
+        expect(await queuedPushJobs(sql)).toHaveLength(0)
+        await sql.begin((tx) => handOverBinnedGroups(tx, owner))
+      }
+      expect(await queuedPushJobs(sql)).toHaveLength(1)
+      const { push, requests, messages } = await pushVia(sql)
+      await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
+      expect(messages).toEqual([{ title, body: null, url }])
+      expect(requests.map((request) => request.endpoint).sort()).toEqual(devices.sort())
+    })
+  })
+}
+
+Deno.test(`group push: neither removal path queues a push`, async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, editor, admin } = await team(sql)
+    await addDevice(sql, editor)
+    await addDevice(sql, admin)
+    await repository.removeMember(groupId, editor, owner)
+    const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
+    expect(await adminGroupRows(sql).removeMember(operator, groupId, admin)).toBe(
+      AdminGroupActOutcome.Done,
+    )
+    expect(await queuedPushJobs(sql)).toHaveLength(0)
   })
 })
