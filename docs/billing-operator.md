@@ -191,9 +191,11 @@ The app cannot reach these cases. Fix each one in the Stripe dashboard:
   cannot tell whose it is: a group with no subscription takes it, and its new owner can open the old
   owner's portal. Stripe closes an open checkout after 24 hours, so after the deploy look at the
   groups transferred that day.
-- **A subscription for a deleted group.** The owner paid, then deleted the group before the webhook
-  arrived. The purge keeps such a group and the worker logs it. Cancel the subscription, and the
-  next purge removes the group.
+- **A subscription for a deleted group.** The worker cancels a new subscription reported after
+  deletion and refunds its latest payment if there is one. A subscription already on the group
+  still receives updates. If it renews or an older installation stored a late subscription,
+  the purge keeps the group and the worker logs it. Cancel that subscription in Stripe so the
+  next purge can remove the group.
 - **A renewal after a transfer.** The old owner renewed outside the app. The group keeps the
   subscription, and the new owner's checkout answers 409 `ALREADY_SUBSCRIBED`. Cancel it.
 
