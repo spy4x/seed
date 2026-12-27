@@ -10,7 +10,13 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createFormatters } from "@spy4x/time/format"
-import type { GroupBilling, ProductOffer } from "@domain/billing"
+import {
+  BillingStatus,
+  FREE_PLAN_ID,
+  type GroupBilling,
+  PLANS,
+  type ProductOffer,
+} from "@domain/billing"
 import { FREE_OWNER, PRO_OWNER } from "./billing-fixtures.ts"
 import { GroupBillingPanel, type GroupBillingPanelProps } from "./billing-screen.tsx"
 import { GroupPurchases } from "./group-purchases.tsx"
@@ -85,10 +91,12 @@ describe("a plan sold for one payment on the billing tab", () => {
     await panel({ billing: OFFERED, onBuy: (id) => bought.push(id) })
 
     const offer = find("plan-offer")!.textContent
-    expect(offer).toContain("€99")
-    expect(offer).toContain("One payment. No renewal.")
-    expect(offer).toContain("until 10 January 2027 (UTC), then €149")
-    expect(offer).not.toContain("subscription")
+    expect(find("plan-offer")!.querySelector("h3")!.textContent).toBe("\u2068Pro\u2069, paid once")
+    expect(offer).toContain(
+      "Everything in the subscription, for the whole group, up to 50 members. Pay once and keep it.",
+    )
+    expect(offer).toContain("€99 until 10 January 2027 (UTC), then €149.")
+    expect(find("plan-offer-subscription")).toBeNull()
     await act(() => find("plan-offer-buy")!.click())
     expect(bought).toEqual(["plan_launch"])
   })
@@ -96,16 +104,117 @@ describe("a plan sold for one payment on the billing tab", () => {
   it("names only the end when no price follows", async () => {
     await panel({ billing: { ...OFFERED, products: [{ ...OFFER, then: undefined }] } })
 
-    expect(find("plan-offer")!.textContent).toContain("On sale until 10 January 2027 (UTC).")
+    expect(find("plan-offer")!.textContent).toContain("€99 until 10 January 2027 (UTC).")
     expect(find("plan-offer")!.textContent).not.toContain("then")
   })
 
-  it("tells a subscriber the subscription ends and is not charged again", async () => {
-    await panel({ billing: { ...PRO_OWNER, products: [OFFER] } })
+  const said = async (billing: Partial<GroupBilling>) => {
+    await panel({
+      billing: {
+        ...PRO_OWNER,
+        currentPeriodEnd: new Date("2027-01-20T00:00:00Z"),
+        products: [OFFER],
+        ...billing,
+      },
+    })
+    return find("plan-offer-subscription")!.textContent
+  }
 
-    expect(find("plan-offer")!.textContent).toContain(
-      "Your subscription ends at the end of the current period and is not charged again.",
+  it("tells a subscriber what buying would do to the subscription", async () => {
+    expect(await said({})).toBe(
+      "If you buy this, your subscription ends on 20 January 2027 and is not charged again.",
     )
+  })
+
+  it("says a cancelled subscription is already ending, bought or not", async () => {
+    expect(await said({ cancelAtPeriodEnd: true })).toBe(
+      "Your subscription is already cancelled and ends on 20 January 2027. It is not charged again.",
+    )
+  })
+
+  it("says a failed payment may still be collected after a purchase", async () => {
+    expect(await said({ status: BillingStatus.PastDue })).toBe(
+      "If you buy this, your subscription ends on 20 January 2027 and does not renew. Until then, Stripe may still try to collect the payment that failed.",
+    )
+  })
+
+  it("names no date for a subscription whose period end is unknown", async () => {
+    expect(await said({ currentPeriodEnd: null })).toBe(
+      "If you buy this, your subscription ends at the end of the current period and is not charged again.",
+    )
+  })
+
+  it("says nothing of ending a subscription to a plan the purchase would not replace", async () => {
+    const team = { ...PLANS.find((plan) => plan.id === "pro")!, id: "team", name: "Team" }
+    await panel({
+      billing: { ...PRO_OWNER, planId: "team", products: [OFFER] },
+      plans: [...PLANS, team],
+    })
+
+    expect(find("plan-offer")).not.toBeNull()
+    expect(find("plan-offer-subscription")).toBeNull()
+  })
+
+  it("fills the offer's button only beside a subscription that still renews and is paid", async () => {
+    const outlined = async (billing: GroupBilling) => {
+      if (root) await act(() => render(null, root!))
+      document.body.innerHTML = ""
+      await panel({ billing: { ...billing, products: [OFFER] } })
+      // The outline button is the only one of the two with a border.
+      return find("plan-offer-buy")!.className.split(" ").includes("border")
+    }
+
+    expect([
+      await outlined(FREE_OWNER),
+      await outlined(PRO_OWNER),
+      await outlined({ ...PRO_OWNER, cancelAtPeriodEnd: true }),
+      await outlined({ ...PRO_OWNER, status: BillingStatus.PastDue }),
+    ]).toEqual([true, false, true, true])
+  })
+
+  it("promises the granted plan's refund, and none for a plan without one", async () => {
+    const pro = PLANS.find((plan) => plan.id === "pro")!
+    await panel({ billing: OFFERED, plans: [{ ...pro, refundDays: 30 }] })
+    expect(find("plan-offer")!.textContent).toContain(
+      "Changed your mind? Ask within 30 days for a full refund.",
+    )
+
+    await act(() => render(null, root!))
+    document.body.innerHTML = ""
+    await panel({ billing: OFFERED, plans: [{ ...pro, refundDays: undefined }] })
+    expect(find("plan-offer")!.textContent).not.toContain("refund")
+  })
+
+  it("shows the confirmation in place of the subscription card while a plan is paid for", async () => {
+    await panel({ billing: OFFERED, planConfirming: true })
+
+    expect(find("billing-purchase-confirming")!.textContent).toBe(
+      "If you paid, this page updates on its own once Stripe confirms it. This can take a few days, so don't pay again.",
+    )
+    expect(document.activeElement).toBe(find("billing-purchase-confirming"))
+    expect(find("billing-checkout")).toBeNull()
+    expect(root!.querySelector("h3")).toBeNull()
+    expect(find("plan-offer")).toBeNull()
+  })
+
+  it("puts the line about joining someone else's group below both options", async () => {
+    const free = PLANS.find((plan) => plan.id === FREE_PLAN_ID)!
+    const none = {
+      ...free,
+      entitlements: {
+        ...free.entitlements,
+        limits: { maxMembers: 1, maxNotes: 0, maxAttachments: 0, storageBytes: 0 },
+      },
+    }
+    await panel({
+      billing: OFFERED,
+      plans: [none, PLANS.find((plan) => plan.id === "pro")!],
+    })
+
+    const join = find("billing-join-instead")!
+    const after = find("plan-offer")!.compareDocumentPosition(join) &
+      window.Node.DOCUMENT_POSITION_FOLLOWING
+    expect(after).toBeTruthy()
   })
 
   it("offers nothing and starts no subscription while a payment is being confirmed", async () => {
@@ -133,7 +242,7 @@ describe("a plan sold for one payment on the billing tab", () => {
     await panel({ billing: { ...OWNED, products: [] } })
 
     expect(find("billing-plan")!.dataset.state).toBe("owned")
-    expect(find("billing-owned")!.textContent).toBe("Bought with one payment. It doesn't renew.")
+    expect(find("billing-owned")!.textContent).toBe("Paid once, and yours to keep.")
     expect(find("billing-checkout")).toBeNull()
     expect(find("plan-offer")).toBeNull()
   })

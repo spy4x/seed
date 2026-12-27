@@ -1777,6 +1777,7 @@ export default {
   "AdminGroup.none": "无",
   "AdminGroup.renews": "续订时间",
   "AdminGroup.ends": "结束时间",
+  "AdminGroup.subscriptionEnds": "订阅结束时间",
   "AdminGroup.noSubscription": "无订阅",
   "AdminGroup.billing": "账单",
   "AdminGroup.openCustomer": "打开客户详情",

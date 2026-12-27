@@ -799,7 +799,7 @@ export default {
   "ReferralLink.copy": "Copy link",
   "ReferralLink.copied": "Link copied",
   "GroupPurchases.title": "One-time purchases",
-  "GroupPurchases.description": "Each is a single payment. It doesn't renew or change the plan.",
+  "GroupPurchases.description": "Each is a single payment, with nothing charged again.",
   "GroupPurchases.bought": "What <group>{group}</group> has bought.",
   "GroupPurchases.boughtMember":
     "What <group>{group}</group> has bought. Only the group's owner can buy.",
@@ -813,13 +813,31 @@ export default {
   "PurchaseList.credits": "Credit pack",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Refunded {date}",
-  "PlanOffer.once": "One payment. No renewal.",
-  "PlanOffer.until": "On sale until {date} (UTC), then {price}.",
-  "PlanOffer.onSaleUntil": "On sale until {date} (UTC).",
+  "PlanOffer.heading": "{name}, paid once",
+  "PlanOffer.covers": {
+    "one":
+      "Everything in the subscription, for the whole group, up to {count} member. Pay once and keep it.",
+    "other":
+      "Everything in the subscription, for the whole group, up to {count} members. Pay once and keep it.",
+  },
+  "PlanOffer.coversNoCap":
+    "Everything in the subscription, for the whole group. Pay once and keep it.",
+  "PlanOffer.until": "{now} until {date} (UTC), then {price}.",
+  "PlanOffer.onSaleUntil": "{now} until {date} (UTC).",
   "PlanOffer.subscribed":
-    "Your subscription ends at the end of the current period and is not charged again.",
+    "If you buy this, your subscription ends at the end of the current period and is not charged again.",
+  "PlanOffer.subscribedUntil":
+    "If you buy this, your subscription ends on {date} and is not charged again.",
+  "PlanOffer.alreadyCancelled":
+    "Your subscription is already cancelled and ends on {date}. It is not charged again.",
+  "PlanOffer.pastDue":
+    "If you buy this, your subscription ends on {date} and does not renew. Until then, Stripe may still try to collect the payment that failed.",
+  "PlanOffer.confirming":
+    "If you paid, this page updates on its own once Stripe confirms it. This can take a few days, so don't pay again.",
+  "PlanOffer.done": "Payment confirmed",
+  "PlanOffer.doneText": "“{group}” now has the {plan} plan.",
   "PlanOffer.buy": "Buy {product}",
-  "OwnedPlan.text": "Bought with one payment. It doesn't renew.",
+  "OwnedPlan.text": "Paid once, and yours to keep.",
   "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
   "OwnedPlan.cancel": "You own {plan}, so cancelling loses nothing.",
   "PurchaseList.quantity": "Quantity: {count}",

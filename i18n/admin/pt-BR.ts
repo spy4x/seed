@@ -2029,6 +2029,7 @@ export default {
   "AdminGroup.none": "Nenhuma",
   "AdminGroup.renews": "Renovação",
   "AdminGroup.ends": "Término",
+  "AdminGroup.subscriptionEnds": "Assinatura termina",
   "AdminGroup.noSubscription": "Sem assinatura",
   "AdminGroup.billing": "Cobrança",
   "AdminGroup.openCustomer": "Abrir o cliente",

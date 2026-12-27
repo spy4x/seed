@@ -2084,6 +2084,7 @@ export default {
   "AdminGroup.none": "Нет",
   "AdminGroup.renews": "Продление",
   "AdminGroup.ends": "Окончание",
+  "AdminGroup.subscriptionEnds": "Подписка закончится",
   "AdminGroup.noSubscription": "Подписки нет",
   "AdminGroup.billing": "Оплата",
   "AdminGroup.openCustomer": "Открыть клиента",

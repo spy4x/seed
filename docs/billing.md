@@ -167,7 +167,10 @@ A launch offer, such as a founding price, is a Stripe promotion code:
 3. Add a promotion code to it, the text a customer types, with the limits you want: first-time
    customers only, a maximum number of redemptions, an expiry date.
 
-Codes live only in Stripe: the app stores none and has no screen for them.
+Codes live only in Stripe: the app stores none and has no screen for them. A checkout for a plan
+[sold for one payment](#a-plan-for-one-payment) takes no code, since a code for the whole price
+would give the plan away for good with no payment to refund. A coupon made for the subscription
+could be for any product, so also limit each coupon to its products in Stripe.
 
 ## Referrals
 
@@ -290,9 +293,12 @@ A product with `grantsPlan` sells a group plan for good: one payment, no renewal
 **Who owns the plan.** A group owns it while it has a purchase of such a product that was not
 refunded in full. The product is looked up in the whole catalog, not only among those on sale, so
 **never remove a product someone bought**: its buyers would lose the plan. A bought product the
-catalog no longer names grants nothing, and is logged. An owned plan outranks a gift, which
-outranks the subscription; a group that owns a lower plan than the one it is given or subscribes to
-keeps the higher one. The plan belongs to the group, so a transfer of ownership keeps it.
+catalog no longer names grants nothing, and is logged. A group is on the highest-ranked of the plan
+it owns, the plan it is given and the plan it subscribes to; on a tie the owned plan is the reason
+shown. The plan belongs to the group, so a transfer of ownership keeps it.
+
+**What ends it.** Only a full refund. A chargeback (a dispute the buyer opens with their bank) does
+not end an owned plan, so decide by hand what to do about one.
 
 **Add one.** Add the product to `PRODUCTS`, its price variable to the settings, and its price id
 in `productRefs` (`libs/server/billing/setup.ts`), as `credits` does. Name it in the message
@@ -301,18 +307,20 @@ the plan it sells.
 
 **Sell it for a time.** `availableFrom` is the first moment the product can be bought and
 `availableUntil` the first moment it cannot, both UTC. The server decides with its own clock. A
-Stripe checkout page opened before the end and paid after it is accepted. For a launch price, give
-the first product an `availableUntil` and a second product with the same `grantsPlan` that
-`availableFrom`: the offer then reads "On sale until 10 January 2027 (UTC), then €149.", with the
-last day a buyer can buy. Two products that sell one plan at the same moment stop the API and the
-worker from starting.
+Stripe checkout page opened before the end can still be paid for up to 24 hours, and that purchase
+counts. For a launch price, give the first product an `availableUntil` and a second product with the
+same `grantsPlan` that `availableFrom`: the offer then reads "€99 until 10 January 2027 (UTC), then
+€149.", with the last day a buyer can buy. Two products that sell one plan at the same moment stop
+the API and the worker from starting.
 
 **What happens around it.**
 
 - The offer is shown to the group's owner only, and not for a plan the group owns, is given or
-  outranks. Checkout for such a product is refused with 409 `PLAN_OWNED`, a product outside its
-  dates with 409 `PRODUCT_NOT_ON_SALE`, and a quantity above one with 400 `SINGLE_PURCHASE`. An
-  owner of a plan cannot start a subscription either (`PLAN_OWNED`).
+  outranks. It states the plan's [refund](#promise-a-refund) days when it has them. Checkout for
+  such a product is refused with 409 `PLAN_OWNED`, a product outside its dates with 409
+  `PRODUCT_NOT_ON_SALE`, and a quantity above one with 400 `SINGLE_PURCHASE`. An owner of a plan
+  cannot subscribe to it or a lower one either (`PLAN_OWNED`); a higher one they can, and it is
+  billed per member as for anyone.
 - A group that subscribes when it buys has its subscription set to cancel at the end of its paid
   period, by the worker's job `billing.owned-plan-cancel`, which retries while Stripe fails. A
   subscription that already ends is left alone. Turned back on in the portal, it is set to cancel

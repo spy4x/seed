@@ -336,7 +336,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               : <Badge text={t.t(`AdminGroup.active`)} tone="success" />}
           </span>
           <Badge
-            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId) })}
+            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId, plans) })}
             tone={planId === `free` ? `neutral` : `primary`}
             variant="outline"
           />
@@ -457,7 +457,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               },
               {
                 label: detail.billing?.currentPeriodEnd && detail.billing.cancelAtPeriodEnd
-                  ? t.t(`AdminGroup.ends`)
+                  // Beside a bought plan the group's plan goes on; only the subscription ends.
+                  ? t.t(group.planOwned ? `AdminGroup.subscriptionEnds` : `AdminGroup.ends`)
                   : t.t(`AdminGroup.renews`),
                 value: detail.billing?.currentPeriodEnd
                   ? format.date(detail.billing.currentPeriodEnd)

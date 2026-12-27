@@ -37,7 +37,7 @@ import {
 } from "@domain/billing"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
-import { OwnedPlanText, type PlanOfferActions, PlanOffers } from "./plan-offer.tsx"
+import { OwnedPlanText, PlanConfirming, type PlanOfferActions, PlanOffers } from "./plan-offer.tsx"
 
 /**
  * The paid plan the tab offers: `plan` when a test passes one, else the first paid group plan of
@@ -211,6 +211,9 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
   useEffect(() => {
     if (error && billing) message.current?.focus()
   }, [error, errorId])
+  /** A new owner under a free plan that allows nothing: the likeliest to have meant to join. */
+  const start = billing !== null && billingState(billing) === BillingState.FREE &&
+    needsFirstPlan(billing, props.plans)
   return (
     <SettingGroup
       title={t.t(`GroupBillingPanel.title`)}
@@ -237,9 +240,17 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
             data-plan={billing.planId}
             data-state={billingState(billing)}
           >
-            <PlanSummary {...props} error={error} billing={billing} />
-            {!props.confirming && !props.purchaseConfirming && (
+            {props.planConfirming
+              ? <PlanConfirming />
+              : <PlanSummary {...props} error={error} billing={billing} />}
+            {!props.confirming && !props.purchaseConfirming && !props.planConfirming && (
               <PlanOffers {...props} billing={billing} />
+            )}
+            {/* The likeliest wrong turn in a household: signing up instead of opening the link. */}
+            {start && !props.planConfirming && (
+              <p class="text-sm text-muted" data-e2e="billing-join-instead">
+                {t.t(`GroupBillingPanel.joinInstead`)}
+              </p>
             )}
             {billing.canManage && <PortalRows {...props} billing={billing} />}
             <div ref={message} tabIndex={-1} data-e2e="billing-error">
@@ -610,16 +621,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
       </div>
     </Card>
   )
-  if (!start) return card
-  // The likeliest wrong turn in a household: a partner who signed up instead of opening the link.
-  return (
-    <>
-      {card}
-      <p class="text-sm text-muted" data-e2e="billing-join-instead">
-        {t.t(`GroupBillingPanel.joinInstead`)}
-      </p>
-    </>
-  )
+  return card
 }
 
 /**

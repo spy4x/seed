@@ -1865,6 +1865,7 @@ export default {
   "AdminGroup.none": "なし",
   "AdminGroup.renews": "更新日",
   "AdminGroup.ends": "終了日",
+  "AdminGroup.subscriptionEnds": "サブスクリプション終了日",
   "AdminGroup.noSubscription": "サブスクリプションなし",
   "AdminGroup.billing": "請求",
   "AdminGroup.openCustomer": "顧客を開く",

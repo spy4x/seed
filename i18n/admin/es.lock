@@ -1515,6 +1515,7 @@ AdminGroup.statusPaused	e159b06187d369a0
 AdminGroup.statusTrialing	98a66e9745c9cb5e
 AdminGroup.statusUnknown	b764cdc0eab71374
 AdminGroup.subscription	9a3bea7770f7ad99
+AdminGroup.subscriptionEnds	94fa30bfbcba9291
 AdminGroup.tags	1331275bc537b4c2
 AdminGroup.theGroup	3e56466042cf9bf7
 AdminGroup.theMember	b7f9c38752f607b1

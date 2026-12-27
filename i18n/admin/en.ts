@@ -1914,6 +1914,7 @@ export default {
   "AdminGroup.none": "None",
   "AdminGroup.renews": "Renews",
   "AdminGroup.ends": "Ends",
+  "AdminGroup.subscriptionEnds": "Subscription ends",
   "AdminGroup.noSubscription": "No subscription",
   "AdminGroup.billing": "Billing",
   "AdminGroup.openCustomer": "Open the customer",

@@ -2156,6 +2156,7 @@ export default {
   "AdminGroup.none": "لا يوجد",
   "AdminGroup.renews": "يتجدد",
   "AdminGroup.ends": "ينتهي",
+  "AdminGroup.subscriptionEnds": "ينتهي الاشتراك",
   "AdminGroup.noSubscription": "لا اشتراك",
   "AdminGroup.billing": "الفوترة",
   "AdminGroup.openCustomer": "فتح صفحة العميل",

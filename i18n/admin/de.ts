@@ -1993,6 +1993,7 @@ export default {
   "AdminGroup.none": "Keine",
   "AdminGroup.renews": "Verlängert sich",
   "AdminGroup.ends": "Endet",
+  "AdminGroup.subscriptionEnds": "Abo endet",
   "AdminGroup.noSubscription": "Kein Abo",
   "AdminGroup.billing": "Abrechnung",
   "AdminGroup.openCustomer": "Kunden öffnen",

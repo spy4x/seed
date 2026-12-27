@@ -5,12 +5,20 @@
  * @module
  */
 import type { JSX } from "preact"
+import { useEffect, useRef } from "preact/hooks"
 import { IconArrowUpRight } from "@spy4x/preact-icons"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { useFormat } from "@spy4x/preact-ui/format"
-import type { GroupBilling, Plan } from "@domain/billing"
+import {
+  BillingStatus,
+  findPlan,
+  type GroupBilling,
+  ownedCovers,
+  type Plan,
+  PLANS,
+} from "@domain/billing"
 import { useAppText } from "../shell/i18n.ts"
 import { planName, price } from "./billing-screen.tsx"
 import { productName } from "./purchase-list.tsx"
@@ -22,14 +30,35 @@ export interface PlanOfferActions {
   onBuy?: (productId: string) => void
   /** Back from a purchase's checkout, not yet in the history: a second one could be paid twice. */
   purchaseConfirming?: boolean
+  /** The purchase being confirmed is of a plan: the plan card gives way to saying so. */
+  planConfirming?: boolean
+}
+
+/** What stands where the plan card stood until a plan's purchase arrives; it takes focus. */
+export function PlanConfirming(): JSX.Element {
+  const t = useAppText()
+  const line = useRef<HTMLParagraphElement>(null)
+  useEffect(() => line.current?.focus(), [])
+  return (
+    <p
+      ref={line}
+      role="status"
+      tabIndex={-1}
+      class="text-sm"
+      data-e2e="billing-purchase-confirming"
+    >
+      {t.t(`PlanOffer.confirming`)}
+    </p>
+  )
 }
 
 /**
- * A card for each plan the group can buy, which the API sends to a billing manager only: the price,
- * the last day it holds (in UTC, as the server ends it) and the price that follows.
+ * A card for each plan the group can buy, which the API sends to a billing manager only: what it
+ * gives, the price, the last day it holds (in UTC, as the server ends it), the price that follows,
+ * the plan's refund, and what buying does to a subscription.
  */
 export function PlanOffers(
-  { billing, plans, buying, onBuy }: PlanOfferActions & {
+  { billing, plans = PLANS, buying, onBuy }: PlanOfferActions & {
     billing: GroupBilling
     plans?: readonly Plan[]
   },
@@ -37,6 +66,18 @@ export function PlanOffers(
   const t = useAppText()
   const format = useFormat()
   const money = (amount: number, currency: string) => price(amount, currency, format.locale)
+  const pastDue = billing.status === BillingStatus.PastDue
+  const end = billing.currentPeriodEnd && format.utc().date(billing.currentPeriodEnd, `long`)
+  const subscriptionText = !end
+    ? t.t(`PlanOffer.subscribed`)
+    : pastDue
+    ? t.t(`PlanOffer.pastDue`, { date: end })
+    : billing.cancelAtPeriodEnd
+    ? t.t(`PlanOffer.alreadyCancelled`, { date: end })
+    : t.t(`PlanOffer.subscribedUntil`, { date: end })
+  // One filled button per view: no subscription leaves it to Subscribe, a cancelled or past-due
+  // one to the action that keeps the subscription.
+  const primary = billing.subscribed && !billing.cancelAtPeriodEnd && !pastDue
   return (
     <>
       {billing.products.filter((product) => product.grantsPlan).map((product) => {
@@ -44,35 +85,43 @@ export function PlanOffers(
         // The end is exclusive: the last day a person can buy is the one before it.
         const last = product.availableUntil &&
           format.utc().date(new Date(Date.parse(product.availableUntil) - 1), `long`)
+        const plan = findPlan(product.grantsPlan!, plans)
+        const cap = plan?.entitlements.limits.maxMembers ?? null
+        const now = money(product.amount, product.currency)
         return (
           <Card key={product.id}>
             <div class="flex flex-col gap-3 px-4 py-4 sm:px-6" data-e2e="plan-offer">
               <h3 class="text-base font-medium text-foreground">
-                <bdi>{name}</bdi>
+                {t.t(`PlanOffer.heading`, { name: isolate(name) })}
               </h3>
               <div class="text-sm text-muted">
-                <p class="text-2xl font-semibold tabular-nums text-foreground">
-                  {money(product.amount, product.currency)}
+                <p class="text-2xl font-semibold tabular-nums text-foreground">{now}</p>
+                <p>
+                  {cap === null
+                    ? t.t(`PlanOffer.coversNoCap`)
+                    : t.t(`PlanOffer.covers`, { count: cap })}
                 </p>
-                <p>{t.t(`PlanOffer.once`)}</p>
                 {last && (
                   <p data-e2e="plan-offer-until">
                     {product.then
                       ? t.t(`PlanOffer.until`, {
+                        now,
                         date: last,
                         price: money(product.then.amount, product.then.currency),
                       })
-                      : t.t(`PlanOffer.onSaleUntil`, { date: last })}
+                      : t.t(`PlanOffer.onSaleUntil`, { now, date: last })}
                   </p>
                 )}
-                {billing.subscribed && <p>{t.t(`PlanOffer.subscribed`)}</p>}
+                {plan?.refundDays !== undefined && plan.refundDays > 0 && (
+                  <p>{t.t(`GroupBillingPanel.refund`, { count: plan.refundDays })}</p>
+                )}
+                {billing.subscribed && ownedCovers(product.grantsPlan!, billing.planId, plans) && (
+                  <p data-e2e="plan-offer-subscription">{subscriptionText}</p>
+                )}
               </div>
               <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
                 <Button
-                  {
-                    // A group with no subscription has the subscribe button as its primary action.
-                    ...(billing.subscribed ? {} : { variant: "outline" as const })
-                  }
+                  {...(primary ? {} : { variant: "outline" as const })}
                   class="min-h-11 w-full sm:min-h-9 sm:w-auto"
                   busy={buying === product.id}
                   busyLabel={t.t(`GroupBillingPanel.opening`)}
