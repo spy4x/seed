@@ -203,6 +203,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/test-capture.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
       `infra/scripts/check.test.ts`,
+      `infra/scripts/linked.test.ts`,
       `infra/scripts/e2e-switched.test.ts`,
     ],
   },
@@ -347,7 +348,7 @@ export const GROUPS: TestGroup[] = [
       `--allow-run=git,deno`,
       `--allow-env=PATH,HOME,DENO_DIR,XDG_CACHE_HOME`,
     ],
-    paths: [`tests/pre-push-hook-types.test.ts`],
+    paths: [`tests/pre-push-hook-types.test.ts`, `infra/scripts/linked.test.ts`],
   },
   // Runs e2e-local.sh and ci-browser.yml's installs in a temp folder, with fakes first on PATH.
   {
