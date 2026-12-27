@@ -1163,6 +1163,7 @@ services:
   # with the API's (docs/stack.md, "Database connections").
   worker:
     container_name: ${PROJECT}-worker
+    stop_grace_period: 60s
     restart: unless-stopped
     build:
       context: ../..

@@ -139,6 +139,12 @@ Deno.test(`the database gets longer than the default 10 seconds to shut down`, a
   expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
 })
 
+Deno.test(`the worker gets at least 60 seconds to finish current jobs on shutdown`, async () => {
+  const grace = (await services()).worker?.stop_grace_period
+  expect(grace).toMatch(/^\d+s$/)
+  expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
+})
+
 const SOURCE_SERVICES = [`migrate`, `api`, `worker`, `spa`]
 const SOURCE_TARGETS = [`/app/apps`, `/app/libs`, `/app/i18n`, `/app/deno.jsonc`, `/app/deno.lock`]
 
