@@ -491,7 +491,9 @@ function Figures(
       <KpiGrid minWidth="9rem">
         <Kpi
           class={`col-span-full whitespace-pre-line xl:col-span-2 ${
-            longAmount ? `@container [&_.tabular-nums]:text-[length:min(1.5rem,6cqi)]` : ``
+            longAmount
+              ? `@container [&_.tabular-nums]:text-base @xs:[&_.tabular-nums]:text-xl @sm:[&_.tabular-nums]:text-2xl`
+              : ``
           }`}
           label={t.t(`AdminBilling.mrr`)}
           value={revenue}
