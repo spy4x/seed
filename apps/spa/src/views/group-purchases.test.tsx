@@ -121,33 +121,44 @@ async function arrives(...purchases: GroupPurchase[]) {
 }
 
 const waits = () => root!.querySelector("[data-e2e=purchase-confirming]") !== null
-const confirmed = () =>
+const historyToasts = () =>
   toasts.list.value.filter((toast) => toast.dataE2E === "purchase-confirmed").length
 
 describe("the Billing tab after a one-time purchase", () => {
-  it("waits, over a reload too, until the purchase arrives, then says so once", async () => {
+  it("points to history without confirming payment when a forged marker matches an old purchase", async () => {
+    served = { ...OWNER, purchases: [OLD] }
+
+    const history = await visit(`${PAGE}?purchase=done&after=0`)
+
+    expect([waits(), history.at(-1)]).toEqual([false, PAGE])
+    expect(toasts.list.value.map(({ type, title, body }) => [type, title, body])).toEqual([
+      ["info", "Purchase history", "Check the latest purchases for “\u2068Home\u2069”."],
+    ])
+  })
+
+  it("waits across reloads until a newer purchase arrives, then points to history once", async () => {
     served = { ...OWNER, purchases: [OLD] }
     const address = `${PAGE}?purchase=done&after=${OLD.id}`
     const first = await visit(address)
-    expect([waits(), confirmed(), first.at(-1)]).toEqual([true, 0, address])
+    expect([waits(), historyToasts(), first.at(-1)]).toEqual([true, 0, address])
 
     await leave()
     billingStore.reset()
     const history = await visit(first.at(-1)!)
-    expect([waits(), confirmed()]).toEqual([true, 0])
+    expect([waits(), historyToasts()]).toEqual([true, 0])
 
     await arrives(NEW, OLD)
-    expect([waits(), confirmed(), history.at(-1)]).toEqual([false, 1, PAGE])
+    expect([waits(), historyToasts(), history.at(-1)]).toEqual([false, 1, PAGE])
     await arrives(NEW, OLD)
-    expect(confirmed()).toBe(1)
+    expect(historyToasts()).toBe(1)
   })
 
-  it("says so at once for a purchase that arrived before the owner came back", async () => {
+  it("points to history immediately if a newer purchase arrived before the owner returned", async () => {
     served = { ...OWNER, purchases: [NEW, OLD] }
 
     const history = await visit(`${PAGE}?purchase=done&after=${OLD.id}`)
 
-    expect([waits(), confirmed(), history.at(-1)]).toEqual([false, 1, PAGE])
+    expect([waits(), historyToasts(), history.at(-1)]).toEqual([false, 1, PAGE])
   })
 
   it("takes any purchase for a group whose first one it is", async () => {
@@ -156,7 +167,7 @@ describe("the Billing tab after a one-time purchase", () => {
 
     await arrives(NEW)
 
-    expect([waits(), confirmed()]).toEqual([false, 1])
+    expect([waits(), historyToasts()]).toEqual([false, 1])
   })
 
   it("keeps waiting on a forged address that no purchase follows, and opens nothing from it", async () => {
@@ -164,7 +175,7 @@ describe("the Billing tab after a one-time purchase", () => {
 
     const history = await visit(`${PAGE}?purchase=done&after=zzz%3Cscript%3E`)
 
-    expect([waits(), confirmed(), history.length]).toEqual([true, 0, 1])
+    expect([waits(), historyToasts(), history.length]).toEqual([true, 0, 1])
     expect(root!.innerHTML).not.toContain("script")
   })
 
@@ -172,7 +183,7 @@ describe("the Billing tab after a one-time purchase", () => {
     served = { ...OWNER, canManage: false, products: [], purchases: [OLD] }
 
     await visit(`${PAGE}?purchase=done`)
-    expect([waits(), confirmed()]).toEqual([false, 0])
+    expect([waits(), historyToasts()]).toEqual([false, 0])
   })
 
   it("says nothing on a plain visit, as after a payment that was not made", async () => {
@@ -180,7 +191,7 @@ describe("the Billing tab after a one-time purchase", () => {
 
     await visit(PAGE)
 
-    expect([waits(), confirmed()]).toEqual([false, 0])
+    expect([waits(), historyToasts()]).toEqual([false, 0])
   })
 
   it("marks only the pressed Buy button as busy, not the plan's", async () => {

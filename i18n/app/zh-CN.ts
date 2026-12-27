@@ -703,8 +703,8 @@ export default {
   "GroupPurchases.total": "付款前，Stripe 会显示总金额。",
   "GroupPurchases.history": "购买记录",
   "GroupPurchases.confirming":
-    "正在等待 Stripe 确认你的付款。通常只需几秒，但有些付款方式需要几天。确认后，你购买的商品会显示在这里。无需再次付款。",
-  "GroupPurchases.confirmed": "购买已确认",
+    "如果你已付款，Stripe 确认付款后，购买记录就会显示在这里。确认可能需要几天时间。再次付款前，请先查看购买记录。",
+  "GroupPurchases.checkHistory": "请查看“{group}”的最新购买记录。",
   "PurchaseList.credits": "点数包",
   "PurchaseList.times": "× {count}",
   "PurchaseList.quantity": "数量：{count}",

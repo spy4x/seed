@@ -65,9 +65,8 @@ function entries(value: unknown): unknown[] {
 }
 
 /**
- * Whether the purchase a person comes back from paying for is in the list: one with an id greater
- * than `after`, the newest purchase when they pressed Buy, or any purchase when there was none.
- * `after` comes from the address, so it is only compared as text.
+ * Whether any purchase follows the marker in the address, or any exists if there is no marker.
+ * The marker is untrusted text and cannot identify which checkout a purchase came from.
  */
 export function purchaseLanded(purchases: readonly GroupPurchase[], after: string | null): boolean {
   return purchases.some((purchase) => after === null || purchase.id > after)

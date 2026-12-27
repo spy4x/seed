@@ -1018,8 +1018,8 @@ export default {
   "GroupPurchases.total": "تعرض Stripe المبلغ الإجمالي قبل أن تدفع.",
   "GroupPurchases.history": "سجل المشتريات",
   "GroupPurchases.confirming":
-    "في انتظار تأكيد Stripe لدفعتك. يستغرق ذلك ثوانيَ عادةً، لكن بعض طرق الدفع تستغرق أيامًا. ستظهر مشترياتك هنا بعد تأكيدها. لا حاجة إلى الدفع مرة أخرى.",
-  "GroupPurchases.confirmed": "تم تأكيد الشراء",
+    "إذا دفعت، فستظهر عملية الشراء هنا بعد أن تؤكد Stripe الدفع. قد يستغرق ذلك بضعة أيام. راجع سجل المشتريات قبل الدفع مرة أخرى.",
+  "GroupPurchases.checkHistory": "راجع أحدث مشتريات «{group}».",
   "PurchaseList.credits": "حزمة أرصدة",
   "PurchaseList.times": "× {count}",
   "PurchaseList.quantity": "الكمية: {count}",

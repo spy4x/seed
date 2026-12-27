@@ -767,8 +767,8 @@ export default {
   "GroupPurchases.total": "お支払いの前に、Stripeで合計金額を確認できます。",
   "GroupPurchases.history": "購入履歴",
   "GroupPurchases.confirming":
-    "Stripeによるお支払いの確認を待っています。通常は数秒で終わりますが、お支払い方法によっては数日かかります。確認が取れると、購入した商品がここに表示されます。もう一度支払う必要はありません。",
-  "GroupPurchases.confirmed": "購入を確認しました",
+    "お支払い済みの場合、Stripe が支払いを確認すると、購入内容がここに表示されます。確認には数日かかることがあります。再度支払う前に購入履歴をご確認ください。",
+  "GroupPurchases.checkHistory": "「{group}」の最近の購入内容をご確認ください。",
   "PurchaseList.credits": "クレジットパック",
   "PurchaseList.times": "× {count}",
   "PurchaseList.quantity": "数量：{count}",

@@ -885,8 +885,8 @@ export default {
   "GroupPurchases.total": "Stripe muestra el total antes de que pagues.",
   "GroupPurchases.history": "Historial de compras",
   "GroupPurchases.confirming":
-    "Esperando a que Stripe confirme tu pago. Suele tardar segundos, pero algunos métodos de pago tardan días. Tu compra aparecerá aquí cuando se confirme. No hace falta que pagues otra vez.",
-  "GroupPurchases.confirmed": "Compra confirmada",
+    "Si pagaste, tu compra aparecerá aquí cuando Stripe confirme el pago. Esto puede tardar unos días. Revisa tu historial de compras antes de volver a pagar.",
+  "GroupPurchases.checkHistory": "Revisa las últimas compras de «{group}».",
   "PurchaseList.credits": "Paquete de créditos",
   "PurchaseList.times": "× {count}",
   "PurchaseList.quantity": "Cantidad: {count}",

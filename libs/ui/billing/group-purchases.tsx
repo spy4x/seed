@@ -20,7 +20,7 @@ import { productName, PurchaseList } from "./purchase-list.tsx"
 export interface GroupPurchasesProps {
   billing: GroupBilling
   groupName: string
-  /** The owner came back from paying and the purchase has not arrived yet. */
+  /** On return, no purchase in the group's history follows the marker yet. */
   confirming: boolean
   /** The product whose Stripe page is opening. */
   buying: string | null
@@ -98,7 +98,7 @@ export function GroupPurchases(props: GroupPurchasesProps): JSX.Element | null {
   )
 }
 
-/** Takes the focus on return, so a keyboard or screen reader starts at what the payment waits on. */
+/** Focuses the payment guidance on return for keyboard and screen reader users. */
 function Confirming(): JSX.Element {
   const t = useAppText()
   const line = useRef<HTMLParagraphElement>(null)

@@ -253,8 +253,9 @@ The group's **Billing** tab shows its owner every product that has a price id, w
 that opens Stripe's checkout for one of it. Every member sees what the group has bought, the newest
 20 purchases first. The API takes a quantity from 1 to 100: the owner sends
 `POST /api/groups/<id>/billing/purchase` with the product id and the quantity, and gets Stripe's
-checkout page. An owner who comes back from Stripe sees that the payment is being confirmed until
-the purchase arrives. The admin panel lists the same purchases
+checkout page. On return, the owner sees how long confirmation can take. Once a purchase newer
+than the one in the return address appears, a message points to the group's history. The address
+cannot tell which checkout produced that purchase. The admin panel lists the same purchases
 ([Billing for operators](billing-operator.md#the-admin-panels-billing-pages)). The Android and iOS
 apps show no Billing tab.
 

@@ -175,14 +175,14 @@ describe("GroupPurchases", () => {
     expect(bought).toEqual([])
   })
 
-  it("waits for the payment in a line that takes the focus, with Buy still working", async () => {
+  it("focuses guidance that allows for an unpaid return and keeps Buy working", async () => {
     const bought: string[] = []
     await mount({ confirming: true, onBuy: (productId) => bought.push(productId) })
 
     const line = root!.querySelector("[data-e2e=purchase-confirming]")!
     expect(line.getAttribute("role")).toBe("status")
     expect(line.textContent).toBe(
-      "Waiting for Stripe to confirm your payment. This usually takes seconds, but some payment methods take days. Your purchase will appear here once it's confirmed. You don't need to pay again.",
+      "If you paid, your purchase will appear here once Stripe confirms it. This can take a few days. Check your purchase history before paying again.",
     )
     expect(document.activeElement === line).toBe(true)
     await act(() => buyButton()!.click())

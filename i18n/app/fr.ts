@@ -917,8 +917,8 @@ export default {
   "GroupPurchases.total": "Stripe affiche le total avant le paiement.",
   "GroupPurchases.history": "Historique des achats",
   "GroupPurchases.confirming":
-    "En attente de la confirmation de votre paiement par Stripe. Cela prend en général quelques secondes, mais certains moyens de paiement demandent plusieurs jours. Votre achat apparaîtra ici une fois confirmé. Inutile de payer à nouveau.",
-  "GroupPurchases.confirmed": "Achat confirmé",
+    "Si vous avez payé, votre achat apparaîtra ici dès que Stripe aura confirmé le paiement. Cela peut prendre quelques jours. Consultez votre historique d’achats avant de payer à nouveau.",
+  "GroupPurchases.checkHistory": "Consultez les derniers achats de « {group} ».",
   "PurchaseList.credits": "Pack de crédits",
   "PurchaseList.times": "× {count}",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",

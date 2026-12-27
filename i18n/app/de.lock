@@ -809,8 +809,8 @@ GroupPurchases.bought	84c89dac967ae3cb
 GroupPurchases.boughtMember	8ee522808315d0b8
 GroupPurchases.buy	64e3cb0e4960ba69
 GroupPurchases.buyLabel	c18cce1e7b41dce6
-GroupPurchases.confirmed	00e2858a95ab0031
-GroupPurchases.confirming	1c22a40c36745ee3
+GroupPurchases.checkHistory	3ecb67fa111f0de8
+GroupPurchases.confirming	f30185c8abbc86b0
 GroupPurchases.description	0c12105ac012b12d
 GroupPurchases.history	3cbb5966fdfa8ebd
 GroupPurchases.title	f890dbfcc356a77c

@@ -124,8 +124,8 @@ export function checkoutLanded(billing: GroupBilling | null): boolean {
  * checkout (`?checkout=done`), the address loses its query at once, so a reload does not say it
  * again, and a toast says "You're on Pro" as soon as the provider's webhook has landed the
  * checkout (`checkoutLanded`). Back from a one-time purchase (`?purchase=done`), the address keeps
- * its query until the purchase arrives, since some payment methods take days and a reload must
- * still say so; then one toast says it is confirmed.
+ * its query across reloads until a purchase newer than the marker appears. The marker cannot
+ * identify a checkout, so the toast only points to the group's history.
  */
 export function GroupBillingView(
   { groupId, groupName, memberCount, ownerName }: {
@@ -148,17 +148,17 @@ export function GroupBillingView(
   const choose = (next: BillingPeriod) =>
     navigate(billingAddress(groupId, next, search), { replace: true })
   const query = new URLSearchParams(search)
-  const paidOnce = query.get("purchase") === "done" && billing?.canManage === true
-  const purchased = paidOnce && purchaseLanded(billing.purchases, query.get("after"))
+  const purchaseReturn = query.get("purchase") === "done" && billing?.canManage === true
+  const newerPurchase = purchaseReturn && purchaseLanded(billing.purchases, query.get("after"))
   useEffect(() => {
-    if (!purchased) return
-    toasts.success({
-      title: t.t(`GroupPurchases.confirmed`),
-      body: t.t(`GroupBillingView.paidText`, { group: isolate(groupName) }),
+    if (!newerPurchase) return
+    toasts.info({
+      title: t.t(`GroupPurchases.history`),
+      body: t.t(`GroupPurchases.checkHistory`, { group: isolate(groupName) }),
       dataE2E: "purchase-confirmed",
     })
     navigate(billingAddress(groupId, period), { replace: true })
-  }, [purchased])
+  }, [newerPurchase])
   const landed = checkoutLanded(billing)
   useEffect(() => {
     if (!waiting.current || !landed || billing === null) return
@@ -192,7 +192,7 @@ export function GroupBillingView(
         <GroupPurchases
           billing={billing}
           groupName={groupName}
-          confirming={paidOnce && !purchased}
+          confirming={purchaseReturn && !newerPurchase}
           buying={buying}
           onBuy={(productId) => void billingStore.purchase(groupId, productId)}
         />
