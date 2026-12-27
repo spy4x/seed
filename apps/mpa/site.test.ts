@@ -2576,7 +2576,7 @@ describe("the public website", () => {
     }
   })
 
-  it("loads Umami's tracker, counting only on its own host and honouring Do Not Track, then its own events", async () => {
+  it("loads Umami's tracker for its own host without URL fragments, honours Do Not Track, then loads its own events", async () => {
     const { html } = await page("/", withAnalytics)
 
     const tracker = html.match(/<script[^>]*src="https:\/\/stats\.example\.com\/script\.js"[^>]*>/)
@@ -2584,6 +2584,7 @@ describe("the public website", () => {
     expect(tracker).toContain(`data-website-id="${UMAMI.websiteId}"`)
     expect(tracker).toContain(`data-domains="www.example.com"`)
     expect(tracker).toContain(`data-do-not-track="true"`)
+    expect(tracker).toContain(`data-exclude-hash="true"`)
     expect(tracker).toContain("defer")
     const own = html.match(/<script[^>]*src="\/analytics\.js"[^>]*>/)?.[0]
     expect(own).toContain(`data-spa-origin="${spa}"`)
