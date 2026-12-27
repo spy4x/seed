@@ -8,7 +8,14 @@ import { Card } from "@spy4x/preact-ui/card"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
-import { CREDITS_PRODUCT_ID, type GroupPurchase, PURCHASE_LIST_LIMIT } from "@domain/billing"
+import {
+  CREDITS_PRODUCT_ID,
+  findPlan,
+  type GroupPurchase,
+  type Product,
+  PRODUCTS,
+  PURCHASE_LIST_LIMIT,
+} from "@domain/billing"
 
 /** Each product's name in both catalogs: a new product of `PRODUCTS` gets its key here. */
 const PRODUCT_NAMES = new Map([[CREDITS_PRODUCT_ID, `PurchaseList.credits`]])
@@ -23,11 +30,21 @@ export function productName(
   return key ? t.t(key) : unnamed
 }
 
-/** The rows, and a line saying so when only the newest are shown. `t` is the app's or the admin's. */
+/**
+ * The rows, and a line saying so when only the newest are shown. `t` is the app's or the admin's.
+ * A product with no name of its own reads as the plan it sells, looked up in `products`
+ * (`PRODUCTS` unless a test passes its own).
+ */
 export function PurchaseList(
-  { purchases, t }: { purchases: readonly GroupPurchase[]; t: Translator<string> },
+  { purchases, t, products = PRODUCTS }: {
+    purchases: readonly GroupPurchase[]
+    t: Translator<string>
+    products?: readonly Product[]
+  },
 ): JSX.Element {
   const format = useFormat()
+  const planOf = (id: string) =>
+    findPlan(products.find((product) => product.id === id)?.grantsPlan ?? ``)?.name
   return (
     <>
       <Card>
@@ -42,7 +59,7 @@ export function PurchaseList(
             >
               <div class="min-w-0">
                 <p class="font-medium wrap-anywhere">
-                  <bdi>{productName(t, productId)}</bdi>
+                  <bdi>{productName(t, productId, planOf(productId) ?? productId)}</bdi>
                   {quantity > 1 && (
                     <>
                       {" "}

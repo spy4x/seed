@@ -14,6 +14,7 @@ import type { GroupBilling, ProductOffer } from "@domain/billing"
 import { FREE_OWNER, PRO_OWNER } from "./billing-fixtures.ts"
 import { GroupBillingPanel, type GroupBillingPanelProps } from "./billing-screen.tsx"
 import { GroupPurchases } from "./group-purchases.tsx"
+import { PurchaseList } from "./purchase-list.tsx"
 import { ENGLISH, englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
 
 const OFFER: ProductOffer = {
@@ -164,6 +165,25 @@ describe("a plan sold for one payment on the billing tab", () => {
       "You own Pro, so cancelling loses nothing.",
     )
     expect(find("billing-row-period")).toBeNull()
+  })
+
+  it("names a plan bought once by its plan in the purchase history, not by its product id", async () => {
+    const view = await draw(
+      <PurchaseList
+        products={[{ id: "plan-once", amount: 9900, currency: "EUR", grantsPlan: "pro" }]}
+        purchases={[{
+          id: "p1",
+          productId: "plan-once",
+          quantity: 1,
+          amount: 9900,
+          currency: "EUR",
+          purchasedAt: "2026-12-01T00:00:00.000Z",
+          refundedAt: null,
+        }]}
+        t={ENGLISH}
+      />,
+    )
+    expect(view.querySelector("[data-e2e=purchase] bdi")!.textContent).toBe("Pro")
   })
 
   it("shows a refunded purchase as refunded", async () => {
