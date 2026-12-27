@@ -10,8 +10,15 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createKvStore } from "@spy4x/platform/rate-limit"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { sha256Hex } from "@spy4x/platform/tokens"
 import { UserMFAStatus } from "@domain/identity"
-import { GROUP_RESTORE_DAYS } from "@domain/groups"
+import { GROUP_RESTORE_DAYS, GroupRole } from "@domain/groups"
+import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
+import {
+  invitationLookup,
+  newInvitationToken,
+  PostgresInvitationRepository,
+} from "@server/groups/postgres-invitation-repository.ts"
 import { guestHoldings, moveGuestGroups } from "@server/auth/guests.ts"
 import { restoreGroup } from "@server/groups/group-lifecycle.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -290,6 +297,83 @@ async function ownedGroups(sql: postgres.Sql, userId: number): Promise<string[]>
 function memberships(sql: postgres.Sql) {
   return sql`SELECT * FROM group_members ORDER BY group_id, user_id`
 }
+
+// https://github.com/spy4x/seed/issues/2856
+Deno.test(`a move keeps access to a group joined by link without taking ownership`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const owner = await target(false)
+    const other = await target(false)
+    const waiting = await guest(other)
+    const groupId = await addGroup(sql, owner.id)
+    const invitations = new PostgresInvitationRepository(sql)
+    const plan = { maxMembers: null, memberRoles: true }
+    const token = newInvitationToken()
+    await invitations.create(
+      {
+        groupId,
+        role: GroupRole.EDITOR,
+        expiresInDays: 7,
+        maxUses: 1,
+        email: null,
+        tokenHash: await sha256Hex(token),
+      },
+      owner.id,
+      plan,
+    )
+    await invitations.accept(await invitationLookup({ token }), waiting.id, plan)
+
+    expect((await waiting.switchTo({ choice: `move` })).status).toBe(200)
+
+    const groups = new PostgresGroupRepository(sql)
+    expect((await groups.getForMember(groupId, other.id))?.role).toBe(GroupRole.EDITOR)
+    expect(await ownedGroups(sql, owner.id)).toEqual([groupId])
+  })
+})
+
+for (const role of [GroupRole.VIEWER, GroupRole.OWNER]) {
+  Deno.test(`a move keeps the account's existing ${GroupRole[role]} role exactly once`, async () => {
+    await withFixture(async ({ sql, target, guest }) => {
+      const other = await target(false)
+      const waiting = await guest(other)
+      const owner = role === GroupRole.OWNER ? other : await target(false)
+      const id = await addGroup(sql, owner.id)
+      if (owner !== other) await join(sql, id, other.id, role)
+      await join(sql, id, waiting.id, GroupRole.ADMIN)
+      const [{ authorizationRevision }] = await sql`
+        SELECT authorization_revision FROM groups WHERE id = ${id}
+      `
+
+      expect((await waiting.switchTo({ choice: `move` })).status).toBe(200)
+
+      expect(
+        await sql`
+        SELECT role FROM group_members WHERE group_id = ${id} AND user_id = ${other.id}
+      `,
+      ).toEqual([{ role }])
+      const [after] = await sql`SELECT authorization_revision FROM groups WHERE id = ${id}`
+      expect(Number(after.authorizationRevision)).toBe(Number(authorizationRevision) + 1)
+    })
+  })
+}
+
+Deno.test(`a move rolls back joined and owned memberships if the new session fails`, async () => {
+  await withFixture(async ({ sql, target, guest }) => {
+    const other = await target(false)
+    const waiting = await guest(other)
+    await join(sql, await addGroup(sql, other.id), waiting.id)
+    const before = await memberships(sql)
+    await sql`ALTER TABLE auth_sessions ADD CONSTRAINT refuse_new CHECK (false) NOT VALID`
+
+    expect((await waiting.switchTo({ choice: `move` })).status).toBe(500)
+
+    expect(await memberships(sql)).toEqual(before)
+    expect(await state(sql, waiting.id, other.id)).toMatchObject({
+      guest: 1,
+      groups: 1,
+      sessions: 0,
+    })
+  })
+})
 
 Deno.test(`a move into an account already in a later group is refused and changes nothing`, async () => {
   await withFixture(async ({ sql, target, guest }) => {
