@@ -125,7 +125,6 @@ export function toGroupBilling(
   ownedPlan: string | null = null,
 ): GroupBilling {
   const canManage = enabled && canManageBilling(role)
-  const planId = enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID
   const live = enabled && hasLiveSubscription(subscription) ? subscription : null
   const planId = enabled
     ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
