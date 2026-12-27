@@ -647,6 +647,7 @@ export function failuresOf(output: string): string {
  * into `en-US`. The image lacks this locale, so a shell a test starts may warn about it on stderr.
  */
 export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
+const UNIT_ENV = { ...LOCALE_ENV, DENO_JOBS: `4` }
 
 /**
  * Runs `deno <args>`, kills it at `deadline` milliseconds and returns how it ended and what it
@@ -661,7 +662,7 @@ export async function capture(args: string[], deadline = DEADLINE_MS): Promise<R
   )
   const abort = AbortSignal.timeout(deadline)
   const { success, code, signal = null, stdout, stderr } = await runCommand([`deno`, ...args], {
-    env: LOCALE_ENV,
+    env: UNIT_ENV,
     signal: abort,
   })
   clearTimeout(slow)
@@ -683,8 +684,8 @@ export function reportOf(run: Run, paths: string[], args: string[], verbose: boo
 }
 
 /**
- * Groups run at once. Each already runs its files on every core (`--parallel`); two at a time
- * hides the small groups' start-up behind the large one without starving it.
+ * Two groups overlap so small groups can start while a large one runs.
+ * Each runs at most four files in parallel to limit peak memory in CI.
  */
 const JOBS = 2
 
@@ -718,7 +719,7 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
   for (const [group, groupPaths] of runs) {
     const { success, signal } = await new Deno.Command(`deno`, {
       args: testArgs(group, groupPaths, extra),
-      env: LOCALE_ENV,
+      env: UNIT_ENV,
     }).spawn().status
     if (signal) console.log(`Stopped: ${groupPaths.join(` `)}: killed by ${signal}`)
     if (!success) {

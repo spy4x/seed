@@ -15,6 +15,11 @@ const stopped = async (code: string) => stoppedOf(await fake(code), [`eval`], [`
 
 const PASSED_LINE = `./a.test.ts => first ok ... ok (3ms)`
 
+Deno.test(`unit groups limit parallel test files to four`, async () => {
+  const run = await fake(`console.log(Deno.env.get("DENO_JOBS"))`)
+  expect(run.output.trim()).toBe(`4`)
+})
+
 Deno.test(`a group that kills itself is named with its signal and last test line`, async () => {
   const run = await fake(`console.log("${PASSED_LINE}"); Deno.kill(Deno.pid, "SIGKILL")`)
   expect(run.success).toBe(false)
