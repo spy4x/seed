@@ -1058,6 +1058,7 @@ export default {
   "OnboardingCard.goTo": "Aller à {place}",
   "OnboardingCard.goToHighlighted": "Aller à l’élément mis en évidence",
   "OnboardingCard.title": "Bien démarrer",
+  "OnboardingCard.firstSteps": "Premiers pas",
   "OnboardingCard.tourOffer": "Nouveau ici ? Faites une visite rapide.",
   "OnboardingCard.tourStart": "Faire la visite",
   "OnboardingCard.tourSkip": "Passer la visite",
@@ -1215,8 +1216,8 @@ export default {
   "GuestScreens.tryFromSignIn": "Vous obtiendrez un nouveau compte vide dans ce navigateur.",
   "GuestScreens.tryFromSignInDemo":
     "Vous obtiendrez un nouveau compte avec des données d’exemple pour tester.",
-  "GuestScreens.demoWipe":
-    "Vous utilisez un compte invité sur une démo publique. Tout est réinitialisé chaque nuit à {time}, même avec une méthode de connexion. Ajoutez-en une quand même pour voir comment fonctionne la conservation d’un compte.",
+  "GuestScreens.demoWipe": "Démo publique, effacée chaque nuit à {time}.",
+  "GuestScreens.createRealAccount": "Créez votre vrai compte",
   "GuestScreens.banner":
     "Ce compte n’existe que dans ce navigateur. Si les données du navigateur sont effacées, il disparaît. Ajoutez une méthode de connexion pour le garder.",
   "GuestScreens.hide": "Masquer ce message",

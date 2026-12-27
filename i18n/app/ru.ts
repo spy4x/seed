@@ -1088,6 +1088,7 @@ export default {
   "OnboardingCard.goTo": "Перейти: {place}",
   "OnboardingCard.goToHighlighted": "Перейти к выделенному",
   "OnboardingCard.title": "С чего начать",
+  "OnboardingCard.firstSteps": "Первые шаги",
   "OnboardingCard.tourOffer": "Впервые здесь? Пройдите короткую экскурсию.",
   "OnboardingCard.tourStart": "Начать экскурсию",
   "OnboardingCard.tourSkip": "Пропустить",
@@ -1250,8 +1251,8 @@ export default {
   "GuestScreens.tryFromSignIn": "В этом браузере появится новый пустой аккаунт.",
   "GuestScreens.tryFromSignInDemo":
     "Вы получите новый аккаунт с демо-данными, чтобы всё попробовать.",
-  "GuestScreens.demoWipe":
-    "Вы в гостевом аккаунте публичного демо. Всё здесь сбрасывается каждую ночь в {time}, даже если добавить способ входа. И всё же добавьте его — посмотрите, как работает сохранение аккаунта.",
+  "GuestScreens.demoWipe": "Открытое демо, очистка каждую ночь в {time}.",
+  "GuestScreens.createRealAccount": "Создать настоящий аккаунт",
   "GuestScreens.banner":
     "Этот аккаунт хранится только в этом браузере и пропадёт, если очистить данные браузера. Добавьте способ входа, чтобы его сохранить.",
   "GuestScreens.hide": "Скрыть сообщение",
