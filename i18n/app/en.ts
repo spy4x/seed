@@ -344,6 +344,20 @@ export default {
     "other":
       "A new group starts on the free plan, which holds up to {count} notes. This file has {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "A new group starts on the free plan, which allows up to {count} member. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which allows up to {count} members. This file holds more.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "A new group starts on the free plan, which allows up to {count} file. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which allows up to {count} files. This file holds more.",
+  },
+  "GroupImport.planStorage":
+    "A new group starts on the free plan, which allows up to {size} MB of files. This file holds more.",
   "GroupImport.failed": "The import stopped and nothing was saved. Try again.",
   "GroupImport.name": "Name",
   "GroupImport.importing": "Importing…",
@@ -940,6 +954,7 @@ export default {
   "OnboardingCard.goTo": "Go to {place}",
   "OnboardingCard.goToHighlighted": "Go to the highlighted control",
   "OnboardingCard.title": "Get started",
+  "OnboardingCard.firstSteps": "First steps",
   "OnboardingCard.tourOffer": "New here? Take a quick tour.",
   "OnboardingCard.tourStart": "Take the tour",
   "OnboardingCard.tourSkip": "Skip the tour",
@@ -1081,8 +1096,8 @@ export default {
   "GuestScreens.tryWithout": "Try it without an account",
   "GuestScreens.tryFromSignIn": "You'll get a fresh, empty account in this browser.",
   "GuestScreens.tryFromSignInDemo": "You'll get a fresh account with demo data to play with.",
-  "GuestScreens.demoWipe":
-    "You're using a guest account on a public demo. Everything here resets every night at {time}, even with a sign-in method. Add one anyway to see how keeping an account works.",
+  "GuestScreens.demoWipe": "Public demo, wiped nightly at {time}.",
+  "GuestScreens.createRealAccount": "Create your real account",
   "GuestScreens.banner":
     "This account lives only in this browser. If the browser's data is cleared, it's gone. Add a sign-in method to keep it.",
   "GuestScreens.hide": "Hide this message",

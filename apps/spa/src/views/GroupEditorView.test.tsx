@@ -56,6 +56,7 @@ const subscribed: GroupBilling = {
   products: [],
   purchases: [],
   notesUsed: null,
+  membersUsed: null,
 }
 const notice =
   "Your subscription ends at the end of the current billing period, and the new owner chooses a plan."

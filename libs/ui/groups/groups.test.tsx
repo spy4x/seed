@@ -2963,7 +2963,12 @@ describe("the group screens in the en-XA pseudo-language", () => {
       },
       {
         step: `plan`,
-        refusal: { entitlement: `notes`, limit: 100 } as unknown as PlanRefusal,
+        refusal: {
+          code: `PLAN_LIMIT_REACHED`,
+          entitlement: `maxNotes`,
+          limit: 100,
+          canUpgrade: true,
+        },
         notes: 300,
       },
       { step: `unchecked` },

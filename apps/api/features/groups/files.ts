@@ -15,7 +15,7 @@ export interface GroupFileHandlerDependencies {
   /** The actor's role in the group, from Postgres; `null` for a stranger. */
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   porter: GroupFilePorter
-  /** The caps of the plan a new group starts on: the free plan's, or none while billing is off. */
+  /** The caps an imported file must fit (`importLimitsOf` of `@domain/billing`). */
   newGroupAllowances(): MoveAllAllowances
   /** An imported group starts on the free plan, so the importer must have room for one more. */
   freeGroupCap: FreeGroupCap

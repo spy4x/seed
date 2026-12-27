@@ -135,6 +135,7 @@ describe("InvitationNewView", () => {
       products: [],
       purchases: [],
       notesUsed: null,
+      membersUsed: null,
     })
     const hint = appEn["GroupInvitations.viewersOnly"]
 
@@ -170,6 +171,7 @@ describe("InvitationNewView", () => {
         products: [],
         purchases: [],
         notesUsed: null,
+        membersUsed: null,
       },
     }
     const box = (html: string) => html.match(/<input[^>]*name="acceptSeatPrice"[^>]*>/)?.[0] ?? ""
@@ -291,6 +293,7 @@ describe("InvitationNewView", () => {
           products: [],
           purchases: [],
           notesUsed: null,
+          membersUsed: null,
         },
       }
     }
@@ -466,6 +469,7 @@ describe("InvitationNewView in the browser", () => {
         products: [],
         purchases: [],
         notesUsed: null,
+        membersUsed: null,
       },
     }
     await mount()

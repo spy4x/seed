@@ -98,6 +98,12 @@ describe("the SPA's runtime configuration", () => {
     }
   })
 
+  it("keeps the real product's sign-up address of the demo", async () => {
+    const demoSignUpUrl = "https://app.example.com/sign-up"
+    const config = await loadRuntimeConfig(serving(JSON.stringify({ demoSignUpUrl })).fetcher)
+    expect(config).toEqual({ demoSignUpUrl })
+  })
+
   it("turns the demo flag on for true only, and keeps the rest of the file for any value", async () => {
     for (
       const [value, demo] of [[`"true"`, true], [`true`, true], [`"1"`, false], [`"no"`, false]]

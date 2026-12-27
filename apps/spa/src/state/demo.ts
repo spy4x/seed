@@ -8,6 +8,9 @@ import type { RuntimeConfig, SignUpMode } from "../runtime-config.ts"
  */
 export const demoMode = signal(false)
 
+/** The real product's sign-up page, from `/config.json`, which the demo's guest banner links to. */
+export const demoSignUpUrl = signal<string | null>(null)
+
 /** Whether this is a development build (Vite's `import.meta.env.DEV`); `main.tsx` sets it. */
 export const devBuild = signal(false)
 
