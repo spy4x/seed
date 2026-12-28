@@ -12,12 +12,13 @@ import {
   runAllReason,
   runsAll,
   selectable,
+  summaryOf,
   testArgs,
   testFiles,
   totalsOf,
   ungrouped,
 } from "./test.ts"
-import { stoppedOf } from "./test-stopped.ts"
+import { type Run, stoppedOf } from "./test-stopped.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
@@ -338,6 +339,37 @@ Deno.test("adds up the tests, steps and failures of every group's summary", () =
     ignored: 1,
     steps: 4745,
   })
+})
+
+Deno.test("the summary line says when a stopped group's tests are missing from its counts", () => {
+  const ran = (output: string, more: Partial<Run> = {}): Run => ({
+    success: true,
+    output,
+    code: 0,
+    signal: null,
+    timedOut: false,
+    ...more,
+  })
+  const passed = ran(`ok | 3 passed (2 steps) | 0 failed (1s)`)
+  const failed = ran(`FAILED | 1 passed | 1 failed (1s)`, { success: false, code: 1 })
+  const silent = ran(`first ... ok (1ms)`, { success: false, code: 137, signal: `SIGKILL` })
+  const unloaded = ran(`error: Type checking failed.`, { success: false, code: 1 })
+  const late = ran(`ok | 4 passed | 0 failed (1s)`, { success: false, code: 143, timedOut: true })
+
+  expect(summaryOf([passed, passed], 5)).toBe(
+    `test: ok | 6 passed (4 steps) | 0 failed | 2 groups | 5s`,
+  )
+  expect(summaryOf([passed, failed], 5)).toBe(
+    `test: FAILED | 4 passed (2 steps) | 1 failed | 1 of 2 groups failed | 5s`,
+  )
+  expect(summaryOf([passed, late], 5)).toBe(
+    `test: FAILED | 7 passed (2 steps) | 0 failed | 1 of 2 groups failed | 5s`,
+  )
+  expect(summaryOf([passed, failed, silent, unloaded, late], 5)).toBe(
+    `test: FAILED | 8 passed (2 steps) | 1 failed | 4 of 5 groups failed | 5s | ` +
+      `INCOMPLETE: no counts from 2 stopped groups`,
+  )
+  expect(summaryOf([silent], 5)).toMatch(/ INCOMPLETE: no counts from 1 stopped group$/)
 })
 
 Deno.test("prints a failed test with its output, and drops the tests that passed", () => {

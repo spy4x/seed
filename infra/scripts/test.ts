@@ -7,6 +7,7 @@
  *   with the output of the failed tests, and the command that runs it again.
  * - A failed full run lists each failure under `Failed tests:`, above its summary line. A run of
  *   given paths that spans several groups ends with a line for each failed group.
+ * - The summary line of a full run says `INCOMPLETE` when a stopped group printed no counts.
  * - `CI=true` or `--verbose`: every group's whole output, as `deno test` prints it.
  * - A group is killed after 25 minutes (`DEADLINE_MS`). One that was killed, or ended without
  *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. With
@@ -25,7 +26,7 @@
  */
 
 import { capture, LOCALE_ENV } from "./test-capture.ts"
-import { ANSI, BLOCK_START, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
+import { ANSI, BLOCK_START, type Run, stoppedOf, SUMMARY, summed } from "./test-stopped.ts"
 import { failuresIn } from "./test-failures.ts"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
@@ -609,6 +610,21 @@ export function totalsOf(output: string): Totals {
   return totals
 }
 
+/**
+ * The line that ends a full run of the groups `runs`: their counts added up, and a warning when a
+ * stopped group printed none, because its tests are missing from them.
+ */
+export function summaryOf(runs: Run[], seconds: number): string {
+  const totals = totalsOf(runs.map((run) => run.output).join(`\n`))
+  const counts = `${totals.passed} passed (${totals.steps} steps) | ${totals.failed} failed` +
+    (totals.ignored ? ` | ${totals.ignored} ignored` : ``)
+  const failed = runs.filter((run) => !run.success)
+  if (!failed.length) return `test: ok | ${counts} | ${runs.length} groups | ${seconds}s`
+  const silent = failed.filter((run) => !summed(run)).length
+  return `test: FAILED | ${counts} | ${failed.length} of ${runs.length} groups failed | ${seconds}s` +
+    (silent ? ` | INCOMPLETE: no counts from ${silent} stopped group${silent > 1 ? `s` : ``}` : ``)
+}
+
 const PASSED = / \.\.\. ok \(/
 const BLOCK_END = /^----- (post-test )?output end -----$/
 
@@ -738,17 +754,9 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
   if (related.length) {
     console.log(filesLine(`test`, filesRun(output), files.filter((file) => groupOf(file)).length))
   }
-  const totals = totalsOf(output)
-  const seconds = Math.round((performance.now() - started) / 1000)
-  const counts = `${totals.passed} passed (${totals.steps} steps) | ${totals.failed} failed` +
-    (totals.ignored ? ` | ${totals.ignored} ignored` : ``)
   const failures = results.flatMap((result, index) => failuresIn(result, order[index].paths))
   if (failures.length) console.log([`Failed tests:`, ...failures].join(`\n  `))
-  console.log(
-    failed
-      ? `test: FAILED | ${counts} | ${failed} of ${GROUPS.length} groups failed | ${seconds}s`
-      : `test: ok | ${counts} | ${GROUPS.length} groups | ${seconds}s`,
-  )
+  console.log(summaryOf(results, Math.round((performance.now() - started) / 1000)))
   if (failed) console.log(`One file with all its output: deno task test <file>`)
   return failed ? 1 : 0
 }

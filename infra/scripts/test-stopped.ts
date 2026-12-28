@@ -92,14 +92,18 @@ export function killedBy(run: Run): string | undefined {
   if (run.signal) return `killed by ${run.signal}`
 }
 
+/** Whether `deno test` printed the line with the run's counts. */
+export function summed(run: Run): boolean {
+  return run.output.replace(ANSI, ``).split(`\n`).some((line) => SUMMARY.test(line))
+}
+
 /**
  * The `Stopped:` lines for a group that was killed, hung or ended without a summary, or undefined
  * when it passed or failed as `deno test` does. `.githooks/pre-push` shows lines starting so.
  */
 export function stoppedOf(run: Run, args: string[], paths: string[]): string | undefined {
-  const summed = run.output.replace(ANSI, ``).split(`\n`).some((line) => SUMMARY.test(line))
   let cause = killedBy(run)
-  if (!cause && !run.success && !summed) cause = `exit code ${run.code} without a summary`
+  if (!cause && !run.success && !summed(run)) cause = `exit code ${run.code} without a summary`
   if (!cause) return
   const { last, slow } = lastTests(run.output)
   const lines = [
