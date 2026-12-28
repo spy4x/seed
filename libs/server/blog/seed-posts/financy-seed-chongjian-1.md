@@ -7,11 +7,11 @@ seoTitle: "用 Seed 重建 Pursekin：在 SaaS 模板上做真实产品"
 description: "真实的产品能不能从 SaaS 模板起步，之后还一直收到模板的更新？我正拿自己的开源记账应用 Pursekin 来试。"
 tldr:
   - "可以。产品能从 Seed 的副本起步，之后继续接收 Seed 的更新。我的开源记账应用 Pursekin 就是这么做的。"
-  - "第一次同步带来 616 个改动过的文件，没有一处冲突，而那时 Pursekin 已经换了名字和颜色。"
+  - "到第一次同步时，Seed 已经改了 616 个文件，同步没有一处冲突，而那时 Pursekin 已经换了名字和颜色。"
   - "任何产品都用得上的东西，先在 Seed 里做。Pursekin 只留和钱有关的部分。"
-  - "11 月时它一分钱都记不了。现在能用了，演示也开放了。"
+  - "11 月 9 日时，它还没有地方录入一笔开支。现在能用了，演示也开放了。"
 topic: 公开构建
-intro: "我扔掉了开源记账应用 Pursekin 的代码，从一份 Seed 的副本重新开始。第二天我把 Seed 的最新改动拉了过来，616 个文件，没有一处冲突。这里写副本是怎么来的，哪些东西改放进了 Seed，还有我在自己的教程里发现的两个坑。"
+intro: "我扔掉了开源记账应用 Pursekin 的代码，从一份 Seed 的副本重新开始。到第二天，Seed 已经改了 616 个文件。我同步了一次，没有一处冲突。这里写副本是怎么来的，哪些东西改放进了 Seed，还有我在自己的教程里发现的两个坑。"
 coverAlt: "一株年轻的紫色植物从开裂的灰色花盆移进新的紫色花盆，旁边一株大的紫色植物在给它浇水。"
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -22,13 +22,13 @@ devto: false
 
 在 SaaS 模板上可以做出真实的产品，之后还能一直收到模板的更新。我正在用 [Pursekin](https://github.com/spy4x/pursekin) 这么做，它是我免费开源（AGPL-3.0）的记账应用，给个人或家庭用。2026 年 12 月 1 日之前，它叫 Financy。
 
-2026 年 11 月 3 日，Pursekin 以 Seed 副本的身份重新开始。第二天它接收了第一批 Seed 的改动，616 个文件，一处冲突都没有。
+2026 年 11 月 3 日，Pursekin 以 Seed 副本的身份重新开始。到第二天，Seed 已经改了 616 个文件。第一次同步，一处冲突都没有。
 
 两个仓库都是公开的，数字对不对，你可以用 git 自己查。
 
 ## 为什么重建 Pursekin，而不是修修补补？
 
-第一版 Pursekin 始于 2025 年 4 月，长到了 157 个提交。它能管多种货币的账户，能在货币之间换算，也有端到端测试。
+我从 2025 年 4 月开始开发第一版 Pursekin，前后一共提交了 157 次。它能管多种货币的账户，能在货币之间换算，也有端到端测试。
 
 它也有很多我不再信任的代码。不少是用当时的 AI 模型赶出来的，一看就知道。结构、状态管理和同步，全都得改。
 
@@ -55,10 +55,10 @@ git diff --stat "$(git show 3d267c6f:.seed/commit)" 3d267c6f
 
 成功了，而且那时 Pursekin 已经不是一份没动过的副本。[pursekin#123](https://github.com/spy4x/pursekin/pull/123) 给了它名字、钱包图标，还把 Seed 的紫色换成蓝色，一共改了 32 个文件。只有在你什么都没改时才管用的同步，说明不了什么。
 
-接着 [pursekin#127](https://github.com/spy4x/pursekin/pull/127) 拿来了复制之后 Seed 合并的全部内容，`git apply --3way` 一句怨言都没有。Pursekin 得到了：
+接着 [pursekin#127](https://github.com/spy4x/pursekin/pull/127) 拿来了复制之后 Seed 合并的内容，`git apply --3way` 一句怨言都没有。Pursekin 得到了：
 
 - 用邮件里的验证码登录；
-- 月价旁边的年价；
+- 可以在月价旁边再提供年价；
 - 整个群组共用的时区；
 - API 和后台任务除了 Deno，也能在 Node 和 Bun 上运行；
 - 一个设置，决定产品的更新日志从哪里开始。
@@ -81,9 +81,9 @@ git diff --stat "$(git show 3d267c6f:.seed/commit)" 3d267c6f
 
 ## 还有什么没做完？
 
-11 月 9 日时，几乎全部。Pursekin 就是换了名字、许可证和颜色的 Seed，连录入一笔交易的页面都没有。
+11 月 9 日时，大部分都没做完。Pursekin 有账户，也有全家的总额，却没有地方录入一笔交易。这个功能 11 月 13 日才在 [pursekin#214](https://github.com/spy4x/pursekin/pull/214) 里加上。
 
-连名字都没定。[pursekin#126](https://github.com/spy4x/pursekin/issues/126) 问上线前要不要保留 Financy，答案是不要。
+名字也得换。[pursekin#126](https://github.com/spy4x/pursekin/issues/126) 问要不要保留 Financy。11 月 8 日我说不要，12 月 1 日起它就叫 Pursekin。
 
 到 12 月 28 日，它能用了，你可以到[演示](https://demo.pursekin.com)里随便点。正式上线的版本还在前面，挡路的东西都列在[未关闭的 issue](https://github.com/spy4x/pursekin/issues) 里。
 

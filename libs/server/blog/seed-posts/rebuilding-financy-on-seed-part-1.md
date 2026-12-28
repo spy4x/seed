@@ -6,11 +6,11 @@ seoTitle: "Rebuilding Pursekin on Seed: a real product on a SaaS starter"
 description: "Can a real product start from a SaaS starter and keep taking its updates? I'm trying it with Pursekin, my open-source finance tracker."
 tldr:
   - "Yes, a product can start as a copy of Seed and keep taking its updates. Pursekin, my open-source finance tracker, does."
-  - "The first sync brought in 616 changed files without a conflict, after Pursekin already had its own name and colour."
+  - "The first sync applied without a conflict, though Seed had changed 616 files by then and Pursekin had its own name and colour."
   - "What any product would need is built in Seed first. Pursekin keeps the money parts."
-  - "In November it couldn't track a cent. Now it runs, and the demo is open."
+  - "On 9 November there was nowhere to enter an expense. Now it runs, and the demo is open."
 topic: Building in public
-intro: "I threw away the code of Pursekin, my open-source finance tracker, and started again from a copy of Seed. A day later I pulled in Seed's newest changes, 616 files of them, and nothing conflicted. Here is how the copy began, what went to Seed instead, and the two holes I found in my own recipe."
+intro: "I threw away the code of Pursekin, my open-source finance tracker, and started again from a copy of Seed. A day later Seed had already changed 616 files. I synced, and nothing conflicted. Here is how the copy began, what went to Seed instead, and the two holes I found in my own recipe."
 cover: covers/rebuilding-financy-on-seed-part-1.svg
 coverAlt: "A young violet plant moved from a cracked grey pot into a new violet pot, watered by a big violet plant."
 author: Anton Shubin
@@ -24,8 +24,8 @@ You can build a real product on a SaaS starter and keep taking the starter's upd
 with [Pursekin](https://github.com/spy4x/pursekin), my free, open-source (AGPL-3.0) finance tracker
 for a person or a family. Until 1 December 2026 it was called Financy.
 
-Pursekin started over as a copy of Seed on 3 November 2026. The next day it took its first batch of
-Seed's changes, 616 files of them, without a single conflict.
+Pursekin started over as a copy of Seed on 3 November 2026. By the next day Seed had changed 616
+files. The first sync applied without a single conflict.
 
 Both repositories are public, so you can check my counting with git.
 
@@ -74,11 +74,11 @@ Yes, and Pursekin was no longer an untouched copy by then.
 blue in place of Seed's violet, across 32 files. A sync that only works before you change anything
 proves nothing.
 
-Then [pursekin#127](https://github.com/spy4x/pursekin/pull/127) took everything Seed had merged
-since the copy, and `git apply --3way` had no complaints. Pursekin got:
+Then [pursekin#127](https://github.com/spy4x/pursekin/pull/127) took what Seed had merged since the
+copy, and `git apply --3way` had no complaints. Pursekin got:
 
 - signing in with a code sent by e-mail;
-- a yearly price next to the monthly one;
+- the option to offer a yearly price next to the monthly one;
 - a time zone for the whole group;
 - the API and the worker running on Node and Bun as well as Deno;
 - a setting for where a product's changelog starts.
@@ -111,11 +111,12 @@ how to find the commit your copy really matches.
 
 ## What is not done yet?
 
-On 9 November, nearly everything. Pursekin was Seed with another name, licence and colour, and there
-was no screen to enter a transaction on.
+On 9 November, most of it. Pursekin had accounts and a total for the household, but nowhere to enter
+a transaction. That came on 13 November, in
+[pursekin#214](https://github.com/spy4x/pursekin/pull/214).
 
-Even the name was open. [pursekin#126](https://github.com/spy4x/pursekin/issues/126) asked whether
-to keep Financy before launch, and the answer was no.
+The name had to go too. [pursekin#126](https://github.com/spy4x/pursekin/issues/126) asked whether
+to keep Financy. I said no on 8 November, and it became Pursekin on 1 December.
 
 By 28 December it works, and you can click through [the demo](https://demo.pursekin.com). The launch
 release is still ahead of me, and [the open issues](https://github.com/spy4x/pursekin/issues) show
@@ -127,5 +128,5 @@ what is in the way.
 come by e-mail if you subscribe to the blog.
 
 Starting a product of your own? [The guide](/docs/products) is the one Pursekin follows. If a step
-fails for you, [open an issue](https://github.com/spy4x/seed/issues). I found two holes in it by
-falling in, and would rather share the next one.
+fails for you, [open an issue](https://github.com/spy4x/seed/issues). I fell into two holes in that
+guide. Let's spare the next person.

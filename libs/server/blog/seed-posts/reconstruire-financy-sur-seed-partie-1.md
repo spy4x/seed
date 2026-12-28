@@ -7,11 +7,11 @@ seoTitle: "Reconstruire Pursekin sur Seed : un vrai produit"
 description: "Un vrai produit peut-il partir d'un SaaS starter et continuer à recevoir ses mises à jour ? J'essaie avec Pursekin, mon suivi de finances open source."
 tldr:
   - "Oui, un produit peut partir d'une copie de Seed et continuer à recevoir ses mises à jour. C'est le cas de Pursekin, mon outil open source de suivi des finances."
-  - "La première synchronisation a apporté 616 fichiers modifiés sans un conflit, alors que Pursekin avait déjà son nom et sa couleur."
+  - "Seed avait modifié 616 fichiers avant la première synchronisation, et elle est passée sans un conflit. Pursekin avait déjà son nom et sa couleur."
   - "Ce dont tout produit aurait besoin se fait d'abord dans Seed. Pursekin garde ce qui touche à l'argent."
-  - "En novembre, il ne savait pas noter un centime. Aujourd'hui il tourne, et la démo est ouverte."
+  - "Le 9 novembre, on ne pouvait y noter aucune dépense. Aujourd'hui il tourne, et la démo est ouverte."
 topic: Construire en public
-intro: "J'ai jeté le code de Pursekin, mon outil open source de suivi des finances, et je suis reparti d'une copie de Seed. Le lendemain, j'ai récupéré les dernières modifications de Seed, 616 fichiers, sans aucun conflit. Voici comment la copie est née, ce qui est parti dans Seed et les deux trous que j'ai trouvés dans mon propre guide."
+intro: "J'ai jeté le code de Pursekin, mon outil open source de suivi des finances, et je suis reparti d'une copie de Seed. Le lendemain, Seed avait déjà modifié 616 fichiers. J'ai synchronisé, sans aucun conflit. Voici comment la copie est née, ce qui est parti dans Seed et les deux trous que j'ai trouvés dans mon propre guide."
 coverAlt: "Une jeune plante violette passe d'un pot gris fendu à un pot violet neuf, arrosée par une grande plante violette à côté."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -25,8 +25,8 @@ starter. Je le fais avec [Pursekin](https://github.com/spy4x/pursekin), mon outi
 source (AGPL-3.0) de suivi des finances pour une personne ou une famille. Jusqu'au 1er décembre
 2026, il s'appelait Financy.
 
-Pursekin est reparti de zéro le 3 novembre 2026, comme copie de Seed. Le lendemain, il a reçu le
-premier lot de modifications de Seed, 616 fichiers, sans un seul conflit.
+Pursekin est reparti de zéro le 3 novembre 2026, comme copie de Seed. Le lendemain, Seed avait déjà
+modifié 616 fichiers. La première synchronisation est passée sans un seul conflit.
 
 Les deux dépôts sont publics, vous pouvez donc vérifier mes comptes avec git.
 
@@ -81,11 +81,11 @@ Oui, et Pursekin n'était déjà plus une copie intacte.
 portefeuille et du bleu à la place du violet de Seed, dans 32 fichiers. Une synchronisation qui ne
 marche qu'avant votre première modification ne prouve rien.
 
-Ensuite, [pursekin#127](https://github.com/spy4x/pursekin/pull/127) a pris tout ce que Seed avait
+Ensuite, [pursekin#127](https://github.com/spy4x/pursekin/pull/127) a pris ce que Seed avait
 fusionné depuis la copie, et `git apply --3way` n'a rien trouvé à redire. Pursekin a reçu :
 
 - la connexion avec un code envoyé par e-mail ;
-- un prix annuel à côté du prix mensuel ;
+- la possibilité de proposer un prix annuel à côté du prix mensuel ;
 - un fuseau horaire pour tout le groupe ;
 - l'API et le worker sur Node et Bun, en plus de Deno ;
 - un réglage pour choisir où commence le journal des modifications d'un produit.
@@ -94,7 +94,7 @@ Une étape restait à faire à la main. Seed venait d'ajouter `AGENTS.seed.md`, 
 propre dépôt. Pursekin l'a supprimé et inscrit dans `.seed/skip`, pour qu'aucune synchronisation ne
 le ramène.
 
-Depuis, tout n'a pas toujours été aussi lisse.
+Les synchronisations suivantes ne se sont pas toutes aussi bien passées.
 [Celle du 28 décembre](https://github.com/spy4x/pursekin/pull/1109) a rencontré un conflit dans un
 test de navigateur, où Pursekin a gardé sa version.
 
@@ -122,11 +122,13 @@ explique maintenant comment trouver le commit auquel votre copie correspond vrai
 
 ## Qu'est-ce qui n'est pas encore fait ?
 
-Le 9 novembre, presque tout. Pursekin était Seed avec un autre nom, une autre licence et une autre
-couleur, sans aucun écran pour saisir une opération.
+Le 9 novembre, l'essentiel. Pursekin avait des comptes et un total pour le foyer, mais nulle part où
+saisir une opération. C'est arrivé le 13 novembre avec
+[pursekin#214](https://github.com/spy4x/pursekin/pull/214).
 
-Même le nom restait à décider. [pursekin#126](https://github.com/spy4x/pursekin/issues/126)
-demandait s'il fallait garder Financy jusqu'au lancement, et la réponse a été non.
+Le nom aussi devait partir. [pursekin#126](https://github.com/spy4x/pursekin/issues/126) demandait
+s'il fallait garder Financy. J'ai dit non le 8 novembre, et il s'appelle Pursekin depuis le 1er
+décembre.
 
 Au 28 décembre, il fonctionne, et vous pouvez cliquer partout dans
 [la démo](https://demo.pursekin.com). La version de lancement reste à venir, et

@@ -7,11 +7,11 @@ seoTitle: "Pursekin auf Seed neu bauen: ein Produkt auf einem SaaS-Starter"
 description: "Kann ein echtes Produkt mit einem SaaS-Starter beginnen und dessen Updates weiter übernehmen? Ich probiere es mit meinem Finanztracker Pursekin aus."
 tldr:
   - "Ja, ein Produkt kann als Kopie von Seed beginnen und weiter dessen Updates übernehmen. Mein Open-Source-Finanztracker Pursekin tut es."
-  - "Der erste Abgleich brachte 616 geänderte Dateien ohne einen Konflikt, obwohl Pursekin schon Namen und Farbe gewechselt hatte."
+  - "Bis zum ersten Abgleich hatten sich in Seed 616 Dateien geändert, und er lief ohne Konflikt durch. Namen und Farbe hatte Pursekin da schon gewechselt."
   - "Was jedes Produkt braucht, entsteht zuerst in Seed. In Pursekin bleibt, was mit Geld zu tun hat."
-  - "Im November konnte Pursekin noch keinen Cent verbuchen. Heute läuft es, und die Demo ist offen."
+  - "Am 9. November konnte man in Pursekin noch keine Ausgabe eintragen. Heute läuft es, und die Demo ist offen."
 topic: Öffentlich gebaut
-intro: "Ich habe den Code von Pursekin, meinem Open-Source-Finanztracker, weggeworfen und mit einer Kopie von Seed neu angefangen. Einen Tag später holte ich die neuesten Änderungen von Seed dazu, 616 Dateien, ganz ohne Konflikt. Hier steht, wie die Kopie entstand, was stattdessen in Seed landete und welche zwei Löcher ich in meiner eigenen Anleitung fand."
+intro: "Ich habe den Code von Pursekin, meinem Open-Source-Finanztracker, weggeworfen und mit einer Kopie von Seed neu angefangen. Einen Tag später hatten sich in Seed schon 616 Dateien geändert. Ich glich ab, ganz ohne Konflikt. Hier steht, wie die Kopie entstand, was stattdessen in Seed landete und welche zwei Lücken ich in meiner eigenen Anleitung fand."
 coverAlt: "Eine junge violette Pflanze wird aus einem gesprungenen grauen Topf in einen neuen violetten Topf gesetzt und von einer großen violetten Pflanze daneben mit Wasser versorgt."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -25,8 +25,8 @@ mache das gerade mit [Pursekin](https://github.com/spy4x/pursekin), meinem koste
 Open-Source-Finanztracker (AGPL-3.0) für eine Person oder eine Familie. Bis zum 1. Dezember 2026
 hieß er Financy.
 
-Am 3. November 2026 fing Pursekin als Kopie von Seed neu an. Am Tag darauf übernahm es die ersten
-Änderungen von Seed, 616 Dateien, ohne einen einzigen Konflikt.
+Am 3. November 2026 fing Pursekin als Kopie von Seed neu an. Bis zum nächsten Tag hatten sich in
+Seed 616 Dateien geändert. Der erste Abgleich lief ohne einen einzigen Konflikt durch.
 
 Beide Repositorys sind öffentlich, Sie können also mit git nachzählen.
 
@@ -82,11 +82,11 @@ Ja, und Pursekin war da schon keine unberührte Kopie mehr.
 Portemonnaie als Icon und Blau statt des Violetts von Seed gegeben. Ein Abgleich, der nur vor der
 ersten eigenen Änderung klappt, beweist nichts.
 
-Dann holte [pursekin#127](https://github.com/spy4x/pursekin/pull/127) alles, was Seed seit der Kopie
+Dann holte [pursekin#127](https://github.com/spy4x/pursekin/pull/127) was Seed seit der Kopie
 gemergt hatte, und `git apply --3way` hatte nichts zu beanstanden. Pursekin bekam:
 
 - die Anmeldung mit einem Code per E-Mail;
-- einen Jahrespreis neben dem Monatspreis;
+- die Möglichkeit, neben dem Monatspreis einen Jahrespreis anzubieten;
 - eine Zeitzone für die ganze Gruppe;
 - API und Worker auf Node und Bun, zusätzlich zu Deno;
 - eine Einstellung, ab wo das Changelog eines Produkts beginnt.
@@ -112,21 +112,22 @@ Drei Punkte aus der Liste oben sind so entstanden. Pursekin brauchte eine jährl
 Haushalt braucht eine gemeinsame Zeitzone, damit der Monat für alle im selben Moment endet. Und ein
 Changelog sollte nicht mit den Commits einer App beginnen, die ich gerade weggeworfen habe.
 
-Der Neubau fand auch zwei Löcher in meiner eigenen Anleitung. Sie ließ Sie den neuesten Commit von
-Seed eintragen, der neuer sein kann als Ihre Kopie. Der erste Abgleich hätte die Commits dazwischen
-stillschweigend übersprungen. Und in meiner Liste, was von der Website von Seed wegmuss, fehlten
-mehrere Dateien.
+Beim Neubau sind mir auch zwei Lücken in meiner eigenen Anleitung aufgefallen. Sie ließ Sie den
+neuesten Commit von Seed eintragen, der neuer sein kann als Ihre Kopie. Der erste Abgleich hätte die
+Commits dazwischen stillschweigend übersprungen. Und in meiner Liste, was von der Website von Seed
+wegmuss, fehlten mehrere Dateien.
 
 Beides ist [behoben](https://github.com/spy4x/seed/pull/811), und die [Anleitung](/de/docs/products)
 erklärt jetzt, wie Sie den Commit finden, dem Ihre Kopie wirklich entspricht.
 
 ## Was ist noch nicht fertig?
 
-Am 9. November: fast alles. Pursekin war Seed mit anderem Namen, anderer Lizenz und anderer Farbe,
-und es gab keine Seite, auf der man eine Buchung eintragen konnte.
+Am 9. November: das meiste. Pursekin hatte Konten und eine Gesamtsumme für den Haushalt, aber eine
+Buchung ließ sich nirgends eintragen. Das kam am 13. November mit
+[pursekin#214](https://github.com/spy4x/pursekin/pull/214).
 
-Sogar der Name war offen. [pursekin#126](https://github.com/spy4x/pursekin/issues/126) fragte, ob
-Financy bis zum Start bleibt, und die Antwort war nein.
+Auch der Name musste weg. [pursekin#126](https://github.com/spy4x/pursekin/issues/126) fragte, ob es
+bei Financy bleibt. Am 8. November sagte ich nein, seit dem 1. Dezember heißt es Pursekin.
 
 Am 28. Dezember läuft es, und Sie können sich durch [die Demo](https://demo.pursekin.com) klicken.
 Das Release zum Start liegt noch vor mir, und
@@ -138,5 +139,5 @@ Das Release zum Start liegt noch vor mir, und
 Request. Teil 2 kommt per E-Mail, wenn Sie den Blog abonnieren.
 
 Sie fangen selbst ein Produkt an? Pursekin folgt [derselben Anleitung](/de/docs/products). Scheitert
-ein Schritt bei Ihnen, [öffnen Sie ein Issue](https://github.com/spy4x/seed/issues). Zwei Löcher
-darin habe ich gefunden, indem ich hineingefallen bin, das nächste teile ich gern.
+ein Schritt bei Ihnen, [öffnen Sie ein Issue](https://github.com/spy4x/seed/issues). Über zwei
+Lücken darin bin ich selbst gestolpert, die nächste teile ich gern.
