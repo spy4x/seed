@@ -110,15 +110,19 @@ export function OverviewView(
   }, [groupId, membership?.role, choice.range.from, choice.range.to, timeZone, shownKey])
 
   // The page of the selected group follows the selection (the picker, another device, a guest's
-  // sample group); a group opened by its address while another is selected stays open.
+  // sample group); a group opened by its address while another is selected stays open. A group this
+  // page has not read yet would say "This group does not exist.", so the move waits for the list.
   const selected = selectionStore.groupId.value
+  const unread = selected !== null &&
+    !groupsStore.groups.value.some((group) => group.id === selected)
   const lastSelected = useRef(selected)
   useEffect(() => {
+    if (unread) return
     const wasSelected = lastSelected.current === groupId
     lastSelected.current = selected
     if (!wasSelected || selected === null || selected === groupId) return
     navigate(OVERVIEW_PATHS.group(selected) + (search ? `?${search}` : ""), { replace: true })
-  }, [selected])
+  }, [selected, unread])
 
   // Leaving forgets the answers, so coming back reads every widget again, never the old numbers.
   useEffect(() => () => overviewStore.reset(), [])

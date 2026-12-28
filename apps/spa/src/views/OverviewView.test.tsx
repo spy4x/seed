@@ -124,6 +124,16 @@ describe("an open overview when the selected group changes", () => {
     expect(history).toEqual([`/overview/${SAMPLE}`])
   })
 
+  it("waits for the list of groups to name a group it has not read yet", async () => {
+    const groups = groupsStore.groups.value
+    groupsStore.groups.value = groups.filter(({ id }) => id !== SAMPLE)
+    const history = await open(`/overview/${PERSONAL}`, PERSONAL)
+    await select(SAMPLE)
+    expect(history).toEqual([`/overview/${PERSONAL}`])
+    await act(() => void (groupsStore.groups.value = groups))
+    expect(history).toEqual([`/overview/${SAMPLE}`])
+  })
+
   it("stays when the selection is forgotten, as on sign-out", async () => {
     const history = await open(`/overview/${PERSONAL}`, PERSONAL)
     await select(null)
