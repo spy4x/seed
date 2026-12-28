@@ -38,6 +38,8 @@ them to the API and the worker.
 | `STRIPE_WEBHOOK_SECRET`       | The signing secret of the webhook endpoint, `whsec_…`.         | none                         |
 | `STRIPE_PRICE_PRO`            | The id of the Pro plan's price in Stripe, `price_…`.           | none                         |
 | `STRIPE_PRICE_PRO_YEARLY`     | Pro's yearly price id; only when Pro has a `yearlyAmount`.     | none                         |
+| `STRIPE_PRICE_PRO_FOUNDING`   | Founding monthly price id ([founding rate](#sell-a-founding-rate)). | none                    |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Founding yearly price id; only with a yearly founding amount. | none                    |
 | `BILLING_GRACE_DAYS`          | Days a group keeps its plan after a failed payment. 0 to 90.   | `7`                          |
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
@@ -421,3 +423,29 @@ webhook (`e2e/fixtures/billing.ts`).
 - [Plans and limits](billing-plans.md): change the price or add a plan.
 - [Trials, failed payments and cancelling](billing-lifecycle.md).
 - [Billing for operators](billing-operator.md).
+
+## Sell a founding rate
+
+A cheaper price for the first paying groups, with a true count of the places left. Only Pro can
+have one.
+
+1. In `libs/domain/billing/plans.ts`, give Pro `founding`: `places`, `amount` below the regular
+   one, and `yearlyAmount`, set exactly when Pro has a yearly price:
+   `founding: { places: 100, amount: 300, yearlyAmount: 3000 }`.
+2. In Stripe, add the two prices to Pro's product, with the same tax behaviour as the regular ones.
+   Copy their ids into `STRIPE_PRICE_PRO_FOUNDING` and `STRIPE_PRICE_PRO_FOUNDING_YEARLY`.
+3. **Keep the founding prices out of the Stripe customer portal**: anyone who sees them there could
+   switch to them. A subscriber who switches period in the portal moves to a regular price and
+   loses the rate.
+
+A checkout holds a place for 40 minutes. The worker's job `billing.founding-releases` frees a
+place nobody paid for. A place whose subscription was ever active stays used for good: **the count
+never goes back up for a group that left**, and that group pays the regular price if it returns.
+A trial that ends unpaid frees its place.
+
+To stop selling early, lower `places`, to 0 if need be. **Keep the `founding` object and both
+price settings while anyone pays the rate**, or their price maps to no plan.
+
+`GET /api/billing/offers` answers each rate's `places` and `remaining` without a session. The
+billing figures of the admin API list each rate's taken, reserved and remaining places.
+
