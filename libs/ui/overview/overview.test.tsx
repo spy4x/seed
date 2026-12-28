@@ -319,17 +319,22 @@ describe("the group overview", () => {
     expect(text(card(total))).toContain("No change vs previous 30 days")
   })
 
-  it("names the time of a saved copy shown offline", async () => {
-    await mount({
-      ...READY,
-      [total]: {
-        status: "ready",
-        data: { current: 31, previous: 27 },
-        savedAt: Date.parse("2026-10-21T14:02:00Z"),
-      },
-    })
+  const savedAt = Date.parse("2026-10-21T14:02:00Z")
+  const SAVED = { status: "ready" as const, data: { current: 31, previous: 27 }, savedAt }
+
+  it("names the time of a saved copy shown offline after the widget's own caption", async () => {
+    await mount({ ...READY, [total]: SAVED })
+
+    expect(text(card(total))).toContain("In the group now · As of 14:02")
+  })
+
+  it("shows only the time of a saved copy whose widget has no caption", async () => {
+    const draw: WidgetView["draw"] = () => ({ status: "ready", content: <p>31</p> })
+    const views = { ...OVERVIEW_VIEWS, [total]: { ...OVERVIEW_VIEWS[total], draw } }
+    await mount({ ...READY, [total]: SAVED }, { views })
 
     expect(text(card(total))).toContain("As of 14:02")
+    expect(text(card(total))).not.toContain("·")
   })
 
   it("lets one widget fail on its own and reads it again with Try again, keeping focus on it", async () => {

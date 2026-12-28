@@ -55,7 +55,13 @@ async function deno(cwd: string, args: string[]) {
 }
 
 Deno.test(`a red test run ends by naming what failed, in full and by path`, async () => {
-  const scripts = [`test.ts`, `test-stopped.ts`, `test-failures.ts`, `test-locks.ts`]
+  const scripts = [
+    `test.ts`,
+    `test-capture.ts`,
+    `test-stopped.ts`,
+    `test-failures.ts`,
+    `test-locks.ts`,
+  ]
   await inCopy({ init: `git init -q` }, scripts, async (cwd) => {
     for (const path of GROUPS.flatMap((group) => group.paths)) {
       const file = /\.tsx?$/.test(path) ? path : `${path}/empty.test.ts`

@@ -1,6 +1,5 @@
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
-import { signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 
@@ -38,6 +37,15 @@ async function signUp(request: APIRequestContext, email: string) {
   expect(signedOut.ok(), await signedOut.text()).toBe(true)
 }
 
+/**
+ * Picks an action of the person's "More actions" menu with the keyboard: the message of the action
+ * before covers the button until it fades, and a click would wait for that.
+ */
+async function openAction(ops: Page, action: string): Promise<void> {
+  await ops.locator("[data-e2e=admin-user-menu]").press("Enter")
+  await ops.locator(`[data-e2e=${action}]`).press("Enter")
+}
+
 /** Signs `email` in on the admin host and opens the people. */
 async function openAdmin(admin: BrowserContext, email: string): Promise<Page> {
   const ops = await admin.newPage()
@@ -46,7 +54,7 @@ async function openAdmin(admin: BrowserContext, email: string): Promise<Page> {
   await ops.locator("[data-e2e=auth-form-password]").fill(password)
   await ops.locator("[data-e2e=auth-form-submit]").click()
   await expect(ops).toHaveURL(`${adminBase}/`)
-  await ops.goto(`${adminBase}/users`)
+  await ops.locator("[data-e2e=rail-shell-rail] a[href='/users']").click()
   await expect(ops.locator("[data-e2e=admin-users-title]")).toBeVisible()
   return ops
 }
@@ -58,11 +66,10 @@ async function search(ops: Page, query: string): Promise<void> {
 }
 
 test.describe("the people actions of the admin app", () => {
-  test("an administrator exports, ends one session, changes a role and sends a reset email", async ({ browser, page, request }) => {
+  test("an administrator exports, ends one session, changes a role and sends a reset email", async ({ browser, playwright, request }) => {
     const adminEmail = address("admin")
     const targetEmail = address("ada")
     let admin: BrowserContext | null = null
-    let laptop: BrowserContext | null = null
     try {
       await signUp(request, adminEmail)
       await signUp(request, targetEmail)
@@ -71,10 +78,17 @@ test.describe("the people actions of the admin app", () => {
       })
       expect(promoted.ok(), await promoted.text()).toBe(true)
 
-      // The person is signed in on two devices.
-      await signIn(page, targetEmail, password)
-      laptop = await browser.newContext()
-      await signIn(await laptop.newPage(), targetEmail, password)
+      // The person is signed in on two devices. Only their sessions matter here, so no page opens.
+      for (let count = 0; count < 2; count++) {
+        const device = await playwright.request.newContext()
+        const signedIn = await device.post(`${appBase}/api/auth/password/check`, {
+          headers,
+          data: { login: targetEmail, password },
+        })
+        const answer = await signedIn.text()
+        await device.dispose()
+        expect(signedIn.ok(), answer).toBe(true)
+      }
 
       admin = await browser.newContext({ baseURL: adminBase, acceptDownloads: true })
       const ops = await openAdmin(admin, adminEmail)
@@ -114,8 +128,7 @@ test.describe("the people actions of the admin app", () => {
       await expect(sessions).toHaveCount(1)
 
       // Changes the role in the dialog's picker.
-      await ops.locator("[data-e2e=admin-user-menu]").click()
-      await ops.locator("[data-e2e=admin-change-role-open]").click()
+      await openAction(ops, "admin-change-role-open")
       const dialog = ops.locator("[data-e2e=admin-action-dialog]")
       await expect(dialog.getByRole("radio")).toHaveCount(3)
       // A choice chip hides its radio, so the chip's label takes the click. The inner locator of
@@ -128,8 +141,7 @@ test.describe("the people actions of the admin app", () => {
       await expect(ops.locator("[data-e2e=admin-user-card]")).toContainText("Supervisor")
 
       // Mails the way to "Forgot password".
-      await ops.locator("[data-e2e=admin-user-menu]").click()
-      await ops.locator("[data-e2e=admin-password-reset-open]").click()
+      await openAction(ops, "admin-password-reset-open")
       await expect(dialog).toContainText(targetEmail)
       await ops.locator("[data-e2e=admin-action-submit]").click()
       await expect(ops.locator("[data-e2e=toasts]")).toContainText("password-reset email")
@@ -171,7 +183,6 @@ test.describe("the people actions of the admin app", () => {
       })
       expect(overflow).toEqual({ page: 0, rows: [] })
     } finally {
-      await laptop?.close()
       await admin?.close()
       await cleanup(request, targetEmail)
       await cleanup(request, adminEmail)
