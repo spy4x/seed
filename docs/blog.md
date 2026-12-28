@@ -156,11 +156,12 @@ queued with `subscribers:send` in the worker container
 ([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole
 list.
 
-A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
-confirmed subscribers of its language at that moment) in the same transaction that queues the issue,
-and never queues one for a post where it is set: not on a retried job, not after unpublishing and
-publishing again, not when two runs race (the post is locked). The send itself is the newsletter's
-`subscribers.send-issue` job, whose send log mails each address at most once.
+A post enters the newsletter queue **at most once**. The editor shows when the job queued the
+issue and how many confirmed subscribers matched the list and language then. The count does
+not confirm delivery. The job records `newsletter_sent_at` and `newsletter_recipients` in the
+same transaction that queues the issue. It locks the post and checks the timestamp so retries,
+concurrent runs and republishing never queue a second issue. The newsletter's
+`subscribers.send-issue` job uses its send log to mail each address at most once.
 
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
 with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false`.
@@ -172,7 +173,7 @@ has. The job publishes it and settles it as never emailed: it clears `newsletter
 timestamp but leaves the flag false. Older posts keep the default false because the timestamp
 alone cannot tell those cases apart. Turning the
 newsletter on later emails only the posts that go live after that, never one that went live while
-it was off. The editor shows no "Emailed" line for such a post.
+it was off. The editor shows no "Email queued" line for such a post.
 
 The publish call's `newsletterList` names the list to email, or `null` for none. Left out, the post
 keeps the list it has, so an API client that publishes a scheduled post now without naming the
