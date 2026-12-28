@@ -12,7 +12,14 @@ import { render as draw } from "preact"
 import { act } from "preact/test-utils"
 import { renderToString } from "preact-render-to-string"
 import { Router } from "wouter-preact"
-import { BillingPeriod, FREE_PLAN_ID, type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
+import {
+  BillingPeriod,
+  entitlementsOf,
+  FREE_PLAN_ID,
+  type GroupBilling,
+  PRO_PLAN_ID,
+  toGroupBilling,
+} from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import type { User } from "@domain/identity"
 import appEn from "@i18n/app/en.ts"
@@ -33,6 +40,7 @@ const known = {
   updatedAt: "2026-10-02T00:00:00.000Z",
 }
 const strangerId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111999"
+const memberCap = entitlementsOf(FREE_PLAN_ID, true).limits.maxMembers!
 
 /** The page on the server for `groupId`: the router needs a path, because there is no `location`. */
 const render = (groupId: string) =>
@@ -112,6 +120,35 @@ describe("InvitationNewView", () => {
     expect(html).toContain("http://app.localhost/invite/shown-once")
     expect(html).not.toContain("invitation-form")
     expect(html).not.toContain("page-back")
+  })
+
+  it("warns before typing only for this group's known count at or above its member limit", () => {
+    const billing = toGroupBilling(null, GroupRole.OWNER, true, false, new Date(0), 0, memberCap)
+    const notice = 'data-e2e="plan-refusal"'
+    expect(renderInvite(GroupRole.OWNER)).not.toContain(notice)
+    billingStore.current.value = { groupId: known.id, billing }
+    const full = renderInvite(GroupRole.OWNER)
+    expect(full).toContain(notice)
+    expect(full.indexOf(notice)).toBeLessThan(full.indexOf('data-e2e="invitation-role"'))
+    expect(full).toContain(`/groups/${known.id}/billing`)
+    billingStore.current.value = { groupId: strangerId, billing }
+    expect(renderInvite(GroupRole.OWNER)).not.toContain(notice)
+    for (
+      const change of [
+        { membersUsed: memberCap - 1 },
+        { membersUsed: null },
+        { enabled: false },
+        { planId: PRO_PLAN_ID },
+      ]
+    ) {
+      billingStore.current.value = { groupId: known.id, billing: { ...billing, ...change } }
+      expect(renderInvite(GroupRole.OWNER)).not.toContain(notice)
+    }
+    billingStore.current.value = {
+      groupId: known.id,
+      billing: { ...billing, membersUsed: memberCap + 1 },
+    }
+    expect(renderInvite(GroupRole.OWNER)).toContain(notice)
   })
 
   it("offers invitations for viewers only while the group's plan lacks roles, and every role until the plan is read", () => {
@@ -353,7 +390,7 @@ describe("InvitationNewView", () => {
 
 describe("InvitationNewView in the browser", () => {
   const window = new Window({ url: `http://app.localhost/groups/${known.id}/invitations/new` })
-  const NAMES = ["document", "location", "history", "getComputedStyle"] as const
+  const NAMES = ["document", "location", "history", "getComputedStyle", "FormData"] as const
   const own = Object.fromEntries(
     NAMES.map((name) => [name, (globalThis as Record<string, unknown>)[name]]),
   )
@@ -367,6 +404,7 @@ describe("InvitationNewView in the browser", () => {
     // the page's style.
     Object.assign(globalThis, {
       document: window.document,
+      FormData: window.FormData,
       location: window.location,
       history: window.history,
       getComputedStyle: window.getComputedStyle.bind(window),
@@ -405,6 +443,51 @@ describe("InvitationNewView in the browser", () => {
     window.document.body.appendChild(root as never)
     await act(() => draw(<InvitationNewView groupId={known.id} />, root!))
   }
+
+  it("keeps the draft and focus when the group fills, then focuses only the server refusal", async () => {
+    await mount()
+    const email = document.querySelector<HTMLInputElement>("[data-e2e=invitation-email]")!
+    email.focus()
+    await act(() => {
+      invitationsStore.draft.value = { ...invitationsStore.draft.value, email: "ann@example.com" }
+    })
+    await act(() => {
+      billingStore.current.value = {
+        groupId: known.id,
+        billing: toGroupBilling(null, GroupRole.ADMIN, true, false, new Date(0), 0, memberCap),
+      }
+    })
+    const notice = "[data-e2e=plan-refusal]"
+    expect(root!.querySelector(`[role=status] ${notice} [data-e2e=plan-refusal-ask-owner]`))
+      .not.toBeNull()
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("invitation-email")
+    expect(email.value).toBe("ann@example.com")
+    const create = invitationsStore.create
+    invitationsStore.create = () => {
+      invitationsStore.createError.value = {
+        code: "PLAN_LIMIT_REACHED",
+        message: "Full.",
+        plan: {
+          code: "PLAN_LIMIT_REACHED",
+          entitlement: "maxMembers",
+          limit: 2,
+          canUpgrade: false,
+        },
+      }
+      return Promise.resolve(false)
+    }
+    try {
+      await act(async () => {
+        root!.querySelector<HTMLButtonElement>("[data-e2e=invitation-create]")!.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    } finally {
+      invitationsStore.create = create
+    }
+    expect(root!.querySelectorAll(notice)).toHaveLength(1)
+    expect(root!.querySelector(notice)!.textContent).toContain("2 members")
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("plan-refusal")
+  })
 
   it(`asks before a shortcut or the palette leaves an unsaved invitation`, async () => {
     await mount()

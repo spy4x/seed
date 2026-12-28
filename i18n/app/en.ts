@@ -609,6 +609,8 @@ export default {
   "GroupPicker.sheetHeading": "Group",
   "GroupTransfer.explanation":
     "They become the owner and you become an admin. Only the owner can delete the group, manage its plan or transfer it again. Before you can delete your account, transfer every group you share with others.",
+  "GroupTransfer.subscription":
+    "Your subscription ends at the end of the current billing period, and the new owner chooses a plan.",
   "GroupTransfer.newOwner": "New owner",
   "GroupTransfer.typeName": 'Type "{name}" to confirm',
   "GroupTransfer.password": "Your password",

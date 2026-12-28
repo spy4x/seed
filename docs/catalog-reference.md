@@ -27,9 +27,13 @@ change, sends the `version` it read: a stale one answers 409 with the current ve
 | ------------------------------------------------ | -------------------------------------------------------------------- |
 | `POST /catalog/items/:id/photos?id=<UUID>`       | Adds a photo: the image bytes as the body (201).                     |
 | `POST /catalog/items/:id/photos/order`           | Sets the order of the item's photos.                                 |
-| `POST /catalog/items/:id/photos/:photoId`        | Changes a photo's alt text and colour.                               |
+| `POST /catalog/items/:id/photos/:photoId`        | Changes a photo's alt text, colour or both.                          |
 | `POST /catalog/items/:id/photos/:photoId/delete` | Removes a photo.                                                     |
 | `GET /catalog/photos/:photoId/:size`             | A photo's bytes, `size` being `thumbnail` or `full`; 404 until made. |
+
+Send only the fields you want to change. Use `colourId` with a colour UUID or `null` to remove
+the colour. Use `alt` with a map of language codes to descriptions (up to 300 characters each)
+or `{}` to clear all descriptions. An empty request object or an unknown field returns 400.
 
 ## Categories and sources
 

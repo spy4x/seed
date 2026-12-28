@@ -430,6 +430,10 @@ CREATE TABLE notes (
 CREATE INDEX idx_notes_group_updated_id_active
     ON notes (group_id, updated_at DESC, id)
     WHERE deleted_at IS NULL;
+-- The weekly digest counts new notes by creation time, independent of later edits.
+CREATE INDEX idx_notes_group_created_active
+    ON notes (group_id, created_at)
+    WHERE deleted_at IS NULL;
 -- The "Show deleted" list and the nightly purge. See migration 2026_10_23_0001.
 CREATE INDEX idx_notes_group_updated_id_deleted
     ON notes (group_id, updated_at DESC, id)
@@ -2249,6 +2253,8 @@ CREATE TABLE feedback (
     seeded BOOLEAN NOT NULL DEFAULT false,
     quote_name TEXT,
     quote_picture_id UUID,
+    testimonial_approved BOOLEAN NOT NULL DEFAULT false,
+    CONSTRAINT feedback_testimonial_consent_check CHECK (NOT testimonial_approved OR may_quote),
     CONSTRAINT feedback_message_check CHECK (
         message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
     ),
