@@ -1,4 +1,3 @@
-import "./app.css"
 import type { JSX } from "preact"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import { computed, signal } from "@preact/signals"
