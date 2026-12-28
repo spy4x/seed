@@ -143,5 +143,5 @@ Auf deinem Rechner brauchst du Deno 2 und Docker, dann vier Befehle. Die Anleitu
 
 Ich würde mit der Demo anfangen. [Öffne sie](https://app.seedsaas.com) und klick auf „Ohne Konto
 ausprobieren“: Du bekommst ein Gastkonto voller Beispieldaten, mit einer Gruppe, die dir gehört, und
-zwei Teams erfundener Leute. Die Demo wird jede Nacht gelöscht, also stöber ruhig in einem fremden
+zwei Teams erfundener Leute. Die Demo wird jeden Tag gelöscht, also stöber ruhig in einem fremden
 Team herum und mach etwas kaputt.

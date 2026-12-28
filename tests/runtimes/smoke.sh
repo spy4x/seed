@@ -27,18 +27,17 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   # them, and other steps read the checkout's), so the install below extracts no npm package again.
   if [ -d node_modules ]; then cp -a node_modules "$COPY"/; fi
   cd "$COPY"
-  # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
-  # connection failed two nightly runs in a row, so it gets three tries.
-  for try in 1 2 3; do
-    if [ -f linked.txt ]; then
-      sh infra/scripts/linked.sh install && break
-    else
+  if [ -f linked.txt ]; then
+    # linked.sh already retries the install.
+    sh infra/scripts/linked.sh install
+  else
+    for try in 1 2 3; do
       deno install --frozen && break
-    fi
-    [ "$try" = 3 ] && exit 1
-    echo "deno install failed (try $try of 3); retrying in 10 s"
-    sleep 10
-  done
+      [ "$try" = 3 ] && exit 1
+      echo "deno install failed (try $try of 3); retrying in 10 s"
+      sleep 10
+    done
+  fi
   RUNTIMES_SMOKE_COPY=1 bash tests/runtimes/smoke.sh
   exit
 fi

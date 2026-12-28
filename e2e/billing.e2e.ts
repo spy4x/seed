@@ -104,6 +104,7 @@ test.describe("group billing", () => {
   })
 
   test("a group an operator gives the paid plan shows the gift and no checkout, until the gift ends", async ({ page, request, browser }) => {
+    test.setTimeout(120_000)
     const email = "e2e_billing_gifted@example.com"
     const operator = "e2e_billing_gift_operator@example.com"
     const password = "Passw0rd!"

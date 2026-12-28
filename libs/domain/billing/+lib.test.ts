@@ -203,6 +203,7 @@ describe("billing domain", () => {
         products: [],
         purchases: [],
         notesUsed: null,
+        membersUsed: null,
       })
   })
 

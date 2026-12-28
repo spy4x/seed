@@ -163,9 +163,13 @@ export async function seedDemo(
  * population's fake people of `dataSeed`, found by address: one without an account is left out,
  * and a group whose owner has none is skipped.
  *
+ * Everything is written in one transaction. A guest waits for this, and hundreds of small writes
+ * that each wait for the disk take seconds; and a failed try leaves no rows behind, so the next
+ * one writes it all.
+ *
  * Runs once per account: one that is in any group besides its first has its sample groups
- * already and gets nothing more. A fake person gets none. With
- * `notes` off, the groups get no notes, tags or attachments, and `files` stores nothing.
+ * already and gets nothing more. A fake person gets none. With `notes` off, the groups get no
+ * notes, tags or attachments, and `files` stores nothing.
  */
 export async function seedWorkspace(
   pool: postgres.Sql,

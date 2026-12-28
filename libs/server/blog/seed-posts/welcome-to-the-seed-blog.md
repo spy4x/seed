@@ -133,4 +133,4 @@ snags.
 
 I would start with the demo. [Open it](https://app.seedsaas.com) and press "Try it without an
 account": you get a guest account full of sample data, with a group you own and two teams of
-made-up people. It is wiped every night, so go ahead and break things in a team that is not yours.
+made-up people. It is wiped every day, so go ahead and break things in a team that is not yours.
