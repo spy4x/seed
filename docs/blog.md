@@ -253,8 +253,9 @@ The video list shows each send's address or failure.
   they have no lookup, so it keeps "Couldn't post: {reason}" and the operator checks the channel.
 - **A clear refusal is retried** by the job system and the row shows the reason meanwhile.
   "Try again" on the row asks once more (`POST /api/admin/blog/posts/:id/shares/:channelId/retry`,
-  operators only, written to the audit log) and clears the mark, so use it only once the channel
-  shows no copy.
+  operators only, written to the audit log). The API clears the mark even while the job is
+  running. A retry can then post a second copy. Wait for the job to finish and check the
+  channel for a copy before using "Try again". If you find one, mark the row posted instead.
 - **Without its keys** a kind stays manual: the row names each key the server's env lacks,
   `MPA_DOMAIN` included, and the worker logs one line. Setting the keys later posts nothing by
   itself; "Try again" does. Keys stay in the
