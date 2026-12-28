@@ -304,7 +304,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
 
     await importCommitJob(sql, NO_BILLING)(job(id))
     // Asking again once saved answers the import as it is and queues nothing.
-    await handlers(sql).commit(
+    const again = await handlers(sql).commit(
       new ImportCommitCommand({
         actor: actor(editor),
         groupId,
@@ -312,6 +312,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
         mapping: { title: 0 },
       }),
     )
+    expect(again).toMatchObject({ status: ImportStatus.COMMITTED, preview: null })
     await importCommitJob(sql, NO_BILLING)(job(id))
     expect(await liveTitles(sql, groupId)).toEqual([`Alpha`, `Beta`])
     const kinds = await sql<{ eventKind: string }[]>`
@@ -435,7 +436,7 @@ Deno.test("imports: undo moves only its own batch to the trash, and a second und
     const api = handlers(sql)
     const undo = new ImportUndoCommand({ actor: actor(editor), groupId, importId: first })
 
-    expect((await api.undo(undo)).status).toBe(ImportStatus.UNDONE)
+    expect(await api.undo(undo)).toMatchObject({ status: ImportStatus.UNDONE, preview: null })
     expect(await liveTitles(sql, groupId)).toEqual([`Second A`, `Typed by hand`])
     const trashed = await sql<{ title: string }[]>`
       SELECT title FROM notes WHERE group_id = ${groupId} AND deleted_at IS NOT NULL ORDER BY title

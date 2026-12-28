@@ -37,19 +37,61 @@ export const OPEN_READS: Readonly<OpenReadsSettings> = {
 /** The operations whose answer can pass 1 MiB. Add a new list of long texts here. */
 export const LARGE_OPERATIONS: readonly string[] = [`group.changes`, `note.list`, `note.move`]
 
+/** One post's videos in the admin area. Each answer carries a video's review, up to 4 MiB. */
+const POST_VIDEOS = `/admin/blog/posts/:id/videos`
+
+/** Where every operation is called over HTTP. */
+const CALL = `/call/`
+
+interface LargeRoute {
+  method: string
+  path: string
+  time: `pageMs` | `fileMs`
+  /** Which of the route's requests count; every one when it is left out. */
+  isLarge?(url: string): boolean
+}
+
 /** The routes whose answer can pass 1 MiB, under `/api` and `/api/v1` alike. */
-const LARGE_ROUTES: { method: string; path: string; time: `pageMs` | `fileMs` }[] = [
+const LARGE_ROUTES: LargeRoute[] = [
   { method: `GET`, path: `/groups/:groupId/changes`, time: `pageMs` },
   { method: `GET`, path: `/groups/:groupId/notes`, time: `pageMs` },
   { method: `POST`, path: `/groups/:groupId/notes/move`, time: `pageMs` },
+  { method: `GET`, path: `/groups/:groupId/imports/:importId`, time: `pageMs` },
   { method: `POST`, path: `/groups/:groupId/imports/:importId/check`, time: `pageMs` },
   { method: `GET`, path: `/groups/:groupId/export`, time: `fileMs` },
-  ...LARGE_OPERATIONS.map((name) => ({
+  { method: `POST`, path: `${CALL}*`, time: `pageMs`, isLarge: isLargeCall },
+  { method: `GET`, path: `/admin/audit/export.csv`, time: `fileMs` },
+  { method: `GET`, path: `/admin/users/export.csv`, time: `fileMs` },
+  { method: `POST`, path: `/admin/newsletter/subscribers/export`, time: `fileMs` },
+  { method: `GET`, path: `/admin/feedback`, time: `pageMs` },
+  { method: `GET`, path: `/admin/catalog`, time: `pageMs` },
+  { method: `GET`, path: `/admin/blog/posts`, time: `pageMs` },
+  { method: `POST`, path: `/admin/blog/preview`, time: `pageMs` },
+  { method: `GET`, path: `/admin/blog/comments`, time: `pageMs` },
+  { method: `GET`, path: POST_VIDEOS, time: `pageMs` },
+  { method: `PUT`, path: `${POST_VIDEOS}/:kind`, time: `pageMs` },
+  { method: `POST`, path: `${POST_VIDEOS}/:kind/approve`, time: `pageMs` },
+  { method: `POST`, path: `${POST_VIDEOS}/:kind/withdraw`, time: `pageMs` },
+  { method: `PUT`, path: `${POST_VIDEOS}/:kind/:part{changes|captions|thumbnail}`, time: `pageMs` },
+  { method: `DELETE`, path: `${POST_VIDEOS}/:kind/changes`, time: `pageMs` },
+  {
     method: `POST`,
-    path: `/call/${name}`,
-    time: `pageMs` as const,
-  })),
+    path: `${POST_VIDEOS}/:kind/thumbnail-candidates/:name/choose`,
+    time: `pageMs`,
+  },
 ]
+
+/** Whether `url` calls a large operation. The name is read as the call route reads it. */
+function isLargeCall(url: string): boolean {
+  const { pathname } = new URL(url)
+  try {
+    const name = decodeURIComponent(pathname.slice(pathname.indexOf(CALL) + CALL.length))
+    return LARGE_OPERATIONS.includes(name)
+  } catch {
+    // Badly encoded: the call route finds no operation by that name.
+    return false
+  }
+}
 
 const REFUSAL_MESSAGE = `Too many large reads are open. Wait a moment`
 
@@ -111,10 +153,10 @@ export class OpenReads {
    * the route refuses it.
    */
   guard<E extends Env>(app: Hono<E>, readerOf: (c: Context<E>) => Reader | null): void {
-    for (const { method, path, time } of LARGE_ROUTES) {
+    for (const { method, path, time, isLarge } of LARGE_ROUTES) {
       const limit: MiddlewareHandler<E> = async (c, next) => {
         const reader = readerOf(c)
-        if (!reader) return await next()
+        if (!reader || isLarge?.(c.req.url) === false) return await next()
         const refusal = this.open(c, reader)
         if (refusal) return refusal
         c.res = await this.serve(c, async () => {

@@ -174,10 +174,12 @@ again quietly ([Offline data](offline-data.md#which-answers-count-as-unreachable
 | Every guest together                      | 12           |
 | Everybody                                 | 24           |
 
-- **What counts.** A group's changes, its notes list, its export, a move of notes and the check of
-  an import, on `/api` and `/api/v1`; the same calls on `/api/call` and the socket; and the MCP tool
-  `list_notes`. A new answer that can pass 1 MiB goes into `LARGE_ROUTES`, and into
-  `LARGE_OPERATIONS` when it is an operation. An MCP tool sets `large`.
+- **What counts.** A group's changes, its notes list, its export, a move of notes, the preview of an
+  import and its check, on `/api` and `/api/v1`; the same calls on `/api/call` and the socket; and
+  the MCP tool `list_notes`. In the operator area: the three exports, feedback, the catalog, the
+  blog's posts, comments and preview, and a post's videos. A new answer that can pass 1 MiB goes
+  into `LARGE_ROUTES`, and into `LARGE_OPERATIONS` when it is an operation. An MCP tool sets
+  `large`.
 - **When the count ends.** When the last piece was handed to the client, when the client leaves, or
   after 60 seconds (10 minutes for an export). The API then drops the rest and breaks the answer
   off, so the client sees a failure and not a short answer.

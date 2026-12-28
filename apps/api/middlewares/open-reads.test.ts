@@ -14,6 +14,35 @@ import { OpenReads, type OpenReadsSettings, sessionReader } from "./open-reads.t
 
 const GROUP = `/api/groups/019c0000-0000-7000-8000-000000000001`
 const CHANGES = `${GROUP}/changes`
+const IMPORT = `${GROUP}/imports/019c0000-0000-7000-8000-000000000002`
+const POSTS = `/api/admin/blog/posts`
+const VIDEOS = `${POSTS}/019c0000-0000-7000-8000-000000000003/videos`
+
+/** Every large route but the operations, with ids filled in. */
+const LARGE: [method: string, path: string][] = [
+  [`GET`, CHANGES],
+  [`GET`, `${GROUP}/notes`],
+  [`GET`, `${GROUP}/export`],
+  [`POST`, `${GROUP}/notes/move`],
+  [`GET`, IMPORT],
+  [`POST`, `${IMPORT}/check`],
+  [`GET`, `/api/admin/audit/export.csv`],
+  [`GET`, `/api/admin/users/export.csv`],
+  [`POST`, `/api/admin/newsletter/subscribers/export`],
+  [`GET`, `/api/admin/feedback`],
+  [`GET`, `/api/admin/catalog`],
+  [`GET`, POSTS],
+  [`POST`, `/api/admin/blog/preview`],
+  [`GET`, `/api/admin/blog/comments`],
+  [`GET`, VIDEOS],
+  [`PUT`, `${VIDEOS}/video`],
+  [`POST`, `${VIDEOS}/video/approve`],
+  [`POST`, `${VIDEOS}/video/withdraw`],
+  [`PUT`, `${VIDEOS}/video/changes`],
+  [`DELETE`, `${VIDEOS}/video/changes`],
+  [`PUT`, `${VIDEOS}/video/captions`],
+  [`POST`, `${VIDEOS}/video/thumbnail-candidates/one.jpg/choose`],
+]
 
 interface Who {
   userId: number
@@ -53,11 +82,9 @@ function stack(settings: Partial<OpenReadsSettings> = {}) {
   app.get(`/groups/broken/changes`, () => {
     throw new Error(`the database is down`)
   })
+  app.get(`/groups/long/changes`, () => new Response(new Uint8Array(150_000)))
   app.get(`/groups/:groupId/changes`, large)
-  app.get(`/groups/:groupId/notes`, large)
-  app.get(`/groups/:groupId/export`, large)
-  app.post(`/groups/:groupId/notes/move`, large)
-  app.post(`/groups/:groupId/imports/:importId/check`, large)
+  for (const [method, path] of LARGE) app.on(method, path.replace(`/api`, ``), large)
   app.get(`/groups/:groupId/members`, large)
   app.onError((_error, c) => c.json({ error: { code: `internal`, message: `Failed` } }, 500))
   app.route(
@@ -72,7 +99,8 @@ function stack(settings: Partial<OpenReadsSettings> = {}) {
   )
   const ask = async (who: Who | null, path = CHANGES, method = `GET`): Promise<Response> => {
     if (who) people.set(String(who.userId), who)
-    return await app.request(`http://app.example.com${path}`, {
+    const url = `http://app.example.com${path}`
+    const request = new Request(url, {
       method,
       headers: {
         ...sameOriginHeaders,
@@ -82,6 +110,8 @@ function stack(settings: Partial<OpenReadsSettings> = {}) {
       },
       body: method === `POST` ? `{}` : undefined,
     })
+    // The server hands the path on as the client sent it; `Request` has tidied it.
+    return await app.fetch(Object.defineProperty(request, `url`, { value: url }))
   }
   /** Asks `count` times, reads no answer, and returns the statuses. */
   const statuses = async (count: number, who: Who) => {
@@ -179,15 +209,10 @@ describe(`the open large reads of a person`, () => {
   })
 
   it(`counts every large route and call together, and no small one`, async () => {
-    const large = [
-      [`GET`, `${GROUP}/changes`],
-      [`GET`, `${GROUP}/notes`],
-      [`GET`, `${GROUP}/export`],
-      [`POST`, `${GROUP}/notes/move`],
-      [`POST`, `${GROUP}/imports/019c0000-0000-7000-8000-000000000002/check`],
-      [`POST`, `/api/call/group.changes`],
-    ]
-    for (const [method, path] of large) {
+    const calls = [`group.changes`, `group%2Echanges`, `x/../group.changes`]
+    for (
+      const [method, path] of [...LARGE, ...calls.map((name) => [`POST`, `/api/call/${name}`])]
+    ) {
       const s = stack({ perPerson: 1 })
       expect([path, (await s.ask(ANN, path, method)).status]).toEqual([path, 200])
       expect([path, (await s.ask(ANN, path, method)).status]).toEqual([path, 429])
@@ -195,6 +220,24 @@ describe(`the open large reads of a person`, () => {
       expect((await s.ask(ANN, `${GROUP}/members`)).status).toBe(200)
       expect((await s.ask(ANN, `/api/call/note.get`, `POST`)).status).toBe(200)
     }
+  })
+
+  it(`refuses a person's fifth open import preview, and says when to retry`, async () => {
+    const s = stack()
+    for (let open = 0; open < 4; open++) expect((await s.ask(ANN, IMPORT)).status).toBe(200)
+
+    const refused = await s.ask(ANN, IMPORT)
+
+    expect([refused.status, refused.headers.get(`retry-after`)]).toEqual([429, `1`])
+    expect(s.ran()).toBe(4)
+  })
+
+  it(`hands a long answer over in pieces of 64 KiB, so a slow reader holds the rest here`, async () => {
+    const body = (await stack().ask(ANN, `/api/groups/long/changes`)).body!
+    const pieces: number[] = []
+    for await (const piece of body) pieces.push(piece.byteLength)
+
+    expect(pieces).toEqual([65_536, 65_536, 18_928])
   })
 
   it(`leaves the next person behind the same address their own places`, async () => {
@@ -235,6 +278,25 @@ describe(`the open large reads of a person`, () => {
 
       expect(s.openReads.size).toBe(0)
       await expect(slow.text()).rejects.toThrow(`did not read the answer within 1000 ms`)
+    } finally {
+      time.restore()
+    }
+  })
+
+  it(`gives an export its own, longer time`, async () => {
+    const time = new FakeTime()
+    try {
+      const s = stack({ pageMs: 1_000, fileMs: 5_000 })
+      for (const [method, path] of LARGE.filter(([, path]) => /export(\.csv)?$/.test(path))) {
+        const file = await s.ask(ANN, path, method)
+        await time.tickAsync(4_999)
+        expect([path, s.openReads.size]).toEqual([path, 1])
+
+        await time.tickAsync(1)
+
+        expect([path, s.openReads.size]).toEqual([path, 0])
+        await expect(file.text()).rejects.toThrow(`within 5000 ms`)
+      }
     } finally {
       time.restore()
     }

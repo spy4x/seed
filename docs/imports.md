@@ -89,9 +89,9 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 | `GET /`                                              | The person's own imports in the group, newest first, up to 50. |
 | `GET /:importId`                                     | One import, with its preview.                                  |
 | `POST /:importId/check`, `{ mapping }`               | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs. |
-| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
+| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import, without its preview. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
 | `POST /:importId/options`, `{ options }`             | 202 with the import, reading again. Only from `NEEDS_INPUT`.   |
-| `POST /:importId/undo`                               | The import, undone, in the same request.                       |
+| `POST /:importId/undo`                               | The import, undone, in the same request, without its preview.  |
 | `DELETE /:importId`                                  | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file. |
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
