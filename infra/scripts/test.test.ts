@@ -341,35 +341,67 @@ Deno.test("adds up the tests, steps and failures of every group's summary", () =
   })
 })
 
-Deno.test("the summary line says when a stopped group's tests are missing from its counts", () => {
-  const ran = (output: string, more: Partial<Run> = {}): Run => ({
-    success: true,
-    output,
-    code: 0,
-    signal: null,
-    timedOut: false,
-    ...more,
-  })
-  const passed = ran(`ok | 3 passed (2 steps) | 0 failed (1s)`)
-  const failed = ran(`FAILED | 1 passed | 1 failed (1s)`, { success: false, code: 1 })
-  const silent = ran(`first ... ok (1ms)`, { success: false, code: 137, signal: `SIGKILL` })
-  const unloaded = ran(`error: Type checking failed.`, { success: false, code: 1 })
-  const late = ran(`ok | 4 passed | 0 failed (1s)`, { success: false, code: 143, timedOut: true })
+const ran = (output: string, more: Partial<Run> = {}): Run => ({
+  success: true,
+  output,
+  code: 0,
+  signal: null,
+  timedOut: false,
+  ...more,
+})
+const passed = ran(`\x1b[32mok\x1b[0m | 3 passed (2 steps) | 0 failed | 1 ignored (1s)`)
+const failed = ran(`FAILED | 1 passed | 1 failed (1s)`, { success: false, code: 1 })
+const silent = ran(`first ... ok (1ms)`, { success: false, code: 137, signal: `SIGKILL` })
+const unloaded = ran(`error: Type checking failed.`, { success: false, code: 1 })
+const late = ran(`ok | 4 passed | 0 failed (1s)`, { success: false, code: 143, timedOut: true })
 
-  expect(summaryOf([passed, passed], 5)).toBe(
-    `test: ok | 6 passed (4 steps) | 0 failed | 2 groups | 5s`,
+for (
+  const [name, runs, expected] of [
+    [
+      `keeps steps and ignored counts`,
+      [passed],
+      `ok | 3 passed (2 steps) | 0 failed | 1 ignored | 1 groups | 5s`,
+    ],
+    [
+      `counts a failed group`,
+      [failed],
+      `FAILED | 1 passed (0 steps) | 1 failed | 1 of 1 groups failed | 5s`,
+    ],
+    [
+      `counts a group killed after its summary`,
+      [late],
+      `FAILED | 4 passed (0 steps) | 0 failed | 1 of 1 groups failed | 5s`,
+    ],
+    [
+      `warns about a killed group`,
+      [silent],
+      `FAILED | 0 passed (0 steps) | 0 failed | 1 of 1 groups failed | 5s | INCOMPLETE: no counts from 1 stopped group`,
+    ],
+    [
+      `warns about both killed and unloaded groups`,
+      [passed, silent, unloaded],
+      `FAILED | 3 passed (2 steps) | 0 failed | 1 ignored | 2 of 3 groups failed | 5s | INCOMPLETE: no counts from 2 stopped groups`,
+    ],
+    [
+      `accepts empty related groups`,
+      [ran(``), ran(`running 0 tests from ./a.test.ts`)],
+      `ok | 0 passed (0 steps) | 0 failed | 2 groups | 5s`,
+    ],
+  ] as const
+) {
+  Deno.test(`group summary ${name}`, () => {
+    expect(summaryOf(runs, 5).line).toBe(`test: ${expected}`)
+  })
+}
+
+Deno.test(`group summary fails a zero exit after a test starts without counts`, () => {
+  const cut = ran(`running 1 test from ./a.test.ts\nfirst ...`)
+  const { line, results, failed } = summaryOf([cut], 5)
+  expect(failed).toBe(1)
+  expect(line).toContain(`INCOMPLETE: no counts from 1 stopped group`)
+  expect(reportOf(results[0], [`apps/a`], [`test`], false)).toContain(
+    `Stopped: apps/a: exit code 0 without a summary`,
   )
-  expect(summaryOf([passed, failed], 5)).toBe(
-    `test: FAILED | 4 passed (2 steps) | 1 failed | 1 of 2 groups failed | 5s`,
-  )
-  expect(summaryOf([passed, late], 5)).toBe(
-    `test: FAILED | 7 passed (2 steps) | 0 failed | 1 of 2 groups failed | 5s`,
-  )
-  expect(summaryOf([passed, failed, silent, unloaded, late], 5)).toBe(
-    `test: FAILED | 8 passed (2 steps) | 1 failed | 4 of 5 groups failed | 5s | ` +
-      `INCOMPLETE: no counts from 2 stopped groups`,
-  )
-  expect(summaryOf([silent], 5)).toMatch(/ INCOMPLETE: no counts from 1 stopped group$/)
 })
 
 Deno.test("prints a failed test with its output, and drops the tests that passed", () => {
@@ -424,6 +456,10 @@ function namedIn(...lines: string[]): { last: string; slow: string[] } {
 }
 
 const SLOW = `has been running for over (1m0s)`
+
+Deno.test(`group summary detects a test named only in a slow notice`, () => {
+  expect(summaryOf([ran(`'first' ${SLOW}`)], 5).failed).toBe(1)
+})
 const OUTPUT = `------- output -------`
 const OUTPUT_END = `----- output end -----`
 

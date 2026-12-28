@@ -93,8 +93,16 @@ export function killedBy(run: Run): string | undefined {
 }
 
 /** Whether `deno test` printed the line with the run's counts. */
-export function summed(run: Run): boolean {
+function summed(run: Run): boolean {
   return run.output.replace(ANSI, ``).split(`\n`).some((line) => SUMMARY.test(line))
+}
+
+/** A successful related group may have had no tests to run. */
+export function missingCounts(run: Run): boolean {
+  if (summed(run)) return false
+  if (!run.success) return true
+  const { last, slow } = lastTests(run.output)
+  return !!last || slow.length > 0
 }
 
 /**
