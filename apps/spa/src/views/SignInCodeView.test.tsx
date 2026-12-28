@@ -12,7 +12,7 @@ import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
-import { forgetSentCode } from "../state/sign-in-code.ts"
+import { forgetSentCode, rememberSentCode } from "../state/sign-in-code.ts"
 import { sessionState } from "../state/session.ts"
 import { SignInCodeView } from "./SignInCodeView.tsx"
 
@@ -62,9 +62,8 @@ afterEach(async () => {
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
-async function open(view: VNode, path = "/sign-in/code") {
-  globalThis.fetch =
-    (() => Promise.resolve(Response.json({ email: null }, { status: 200 }))) as typeof fetch
+async function open(view: VNode, path = "/sign-in/code", email: string | null = null) {
+  globalThis.fetch = (() => Promise.resolve(Response.json({ email }))) as typeof fetch
   const { hook, history } = memoryLocation({ path, record: true })
   root = document.createElement("div")
   document.body.append(root)
@@ -82,6 +81,16 @@ async function typeEmail(value: string): Promise<void> {
 }
 
 describe("SignInCodeView address handoff (#1606)", () => {
+  it(`keeps a newly entered address editable even when another code waits`, async () => {
+    rememberSentCode({ email: `old@example.com`, sentAt: Date.now() })
+    handOffAddress(`ada@example.com`)
+    await open(<SignInCodeView />, `/sign-in/code`, `old@example.com`)
+    const field = root!.querySelector<HTMLInputElement>(`[data-e2e=sign-in-code-email]`)
+    expect(field?.value).toBe(`ada@example.com`)
+    await typeEmail(`new@example.com`)
+    expect(field?.value).toBe(`new@example.com`)
+  })
+
   it("leaves no handoff behind when Back to sign in is ctrl-clicked into a new tab", async () => {
     const history = await open(<SignInCodeView />)
     await typeEmail("ada@example.com")

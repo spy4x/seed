@@ -51,9 +51,10 @@ A token counts only when it was solved on `DOMAIN` or `MPA_DOMAIN`. Each token w
 ## What a visitor sees
 
 The widget sits right above the button that sends the mail, in the page's language and, in the web
-app, its light or dark theme. On sign-in it sits above "Email me a sign-in code", since signing in
-with a password mails nothing. Most visitors only see it tick. When the widget fails or expires, a
-line under it says so.
+app, its light or dark theme. Password sign-in loads no Turnstile script. With the check on,
+"Email me a sign-in code" opens the code form with the typed email ready to edit. With it off,
+the button sends a code directly to a typed address. Most visitors only see the widget tick.
+When it fails or expires, a line under it says so.
 
 Both apps draw it with `Turnstile` and `turnstileField` from `@spy4x/preact-ui/turnstile`; the API
 checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`.
