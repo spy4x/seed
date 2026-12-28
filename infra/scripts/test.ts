@@ -211,6 +211,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/check.test.ts`,
       `infra/scripts/linked.test.ts`,
       `infra/scripts/e2e-switched.test.ts`,
+      `infra/scripts/signals-tools.test.ts`,
     ],
   },
   // Reads from a real server on a loopback port with a client that stops reading.
@@ -234,10 +235,15 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-run=bash,deno,git`],
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
-  // Runs the task's script with a fake `deno` first on PATH.
+  // Run a task's script with a fake `deno`, or fake `gh` and `gitleaks`, first on PATH.
+  // The last runs a shell script with a fake `claude`.
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno`],
-    paths: [`infra/scripts/e2e-switched.test.ts`],
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno,sh`],
+    paths: [
+      `infra/scripts/e2e-switched.test.ts`,
+      `infra/scripts/signals-tools.test.ts`,
+      `tests/self-improve-run.test.ts`,
+    ],
   },
   // Runs the notice's script from its workflow file against a server of its own.
   {
