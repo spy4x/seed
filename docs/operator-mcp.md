@@ -13,9 +13,9 @@ production database.
 3. Pick a name, a role up to your own, read or write access, and a lifetime.
 4. Type your password, then copy the secret. It starts with `tpo_` and is shown once.
 
-A read token runs every tool except `retry_job`. A write token runs that one too, unless it
-belongs to the public demo account. See [Operator tokens](operator-access.md#operator-tokens) for
-what stops a token.
+A read token runs every tool except `retry_job` and `send_password_reset`. A write token runs both
+unless it belongs to the public demo account. See
+[Operator tokens](operator-access.md#operator-tokens) for what stops a token.
 
 ## Connect
 
@@ -42,6 +42,7 @@ The token stays in your shell history, so clear that line. Run `claude mcp list`
 | `recent_audit` | `userId` (required, from `find_users`)      | at most 50: `event`, `at`, `personId`, `actorId`, `identifier`            |
 | `get_stats`    | none                                        | counts of people, blocked accounts, groups and notes                      |
 | `retry_job`    | `id` (required, from `list_jobs`)           | `{ retried: true, id }`, or why not                                       |
+| `send_password_reset` | `userId` (required, from `find_users`) | `{ queued: true }`, or why not |
 
 `recent_audit` answers the newest entries first, about the person or by them.
 
@@ -51,14 +52,14 @@ The token stays in your shell history, so clear that line. Run `claude mcp list`
 - **Audited.** Each call writes a row on the token's maker, naming the token and the tool, before
   the tool runs, even when its arguments are refused. When the row cannot be written, the call
   answers 500 and nothing runs. Listing the tools writes no row.
-- **Retries are traced.** A retry's row also names the request id. A successful retry's Jobs audit
-  row carries the same id.
+- **Writes are traced.** The call and the successful Jobs or Users action share a request id.
 - **Refused tokens.** A missing, unknown, revoked or expired token gets 401 `TOKEN_INVALID`. So
   does one whose maker is blocked or demoted. Refusals count against the caller's address, and
   each token has its own request budget.
 
-Only `retry_job` changes anything. Every other action is done in the admin app. Mail resend is
-[#2446](https://github.com/spy4x/seed/issues/2446).
+`send_password_reset` queues mail only to the account's password address and never returns the
+link. The account must belong to someone else with a role below the token's. Users and Forgot
+password share the same address limit. When it is reached, wait `retryAfterMs` milliseconds.
 
 ## A user cannot sign in
 
