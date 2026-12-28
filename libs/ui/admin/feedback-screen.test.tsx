@@ -71,6 +71,7 @@ const item = (id: string, more: Partial<AdminFeedbackItem> = {}): AdminFeedbackI
   message: `Message ${id}`,
   rating: null,
   mayQuote: false,
+  testimonialApproved: false,
   quoteName: null,
   quotePictureId: null,
   page: `/notes`,
