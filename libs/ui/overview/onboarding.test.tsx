@@ -66,7 +66,17 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   root?.remove()
   root = null
+  Reflect.deleteProperty(document, `elementsFromPoint`) // set by `layOut`
 })
+
+/**
+ * Gives a target a box with nothing in front of it. happy-dom lays nothing out and has no
+ * `elementsFromPoint`, and the tour names only a target that has a box a person can reach.
+ */
+function layOut(target: HTMLElement): void {
+  target.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48) as unknown as DOMRect
+  document.elementsFromPoint = () => [target]
+}
 
 const NONE: OnboardingSteps = {
   emailVerified: false,
@@ -340,9 +350,7 @@ describe("first-steps tour", () => {
     bottom.innerHTML =
       `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button>`
     window.document.body.appendChild(bottom)
-    // happy-dom lays nothing out; the tour names only a target that has a box.
-    const account = bottom.firstElementChild as unknown as HTMLElement
-    account.getBoundingClientRect = () => ({ width: 48, height: 48 }) as DOMRect
+    layOut(bottom.firstElementChild as unknown as HTMLElement)
     try {
       await mount({ tourOpen: true, tourIndex: TOUR_STEPS.length - 1 })
       expect(control("Go to Account").textContent).not.toContain("@")
@@ -367,8 +375,7 @@ describe("first-steps tour", () => {
         `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button></div>`
       window.document.body.appendChild(shell as never)
       const target = shell.querySelector<HTMLElement>(TOUR_STEPS[index].target as string)!
-      // happy-dom lays nothing out; the tour names only a target that has a box.
-      target.getBoundingClientRect = () => ({ width: 48, height: 48 }) as DOMRect
+      layOut(target)
       let clicks = 0
       target.addEventListener("click", (event) => {
         clicks++
