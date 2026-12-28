@@ -24,6 +24,10 @@ import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import app from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
+import errors from "@i18n/errors/en.ts"
+
+/** The catalogs the SPA's own translator holds, in English. */
+const EN = createTranslator({ language: `en`, catalogs: [{ source: app }, { source: errors }] })
 
 /** The `app` catalog in Russian, as the SPA reads it for a person who chose Russian. */
 const RU = createTranslator({ language: `ru`, catalogs: [{ source: app, translation: appRu }] })
@@ -95,7 +99,11 @@ async function mount(
   )
   await act(() =>
     render(
-      format ? <FormatContext.Provider value={format}>{palette}</FormatContext.Provider> : palette,
+      <I18nContext.Provider value={EN}>
+        {format
+          ? <FormatContext.Provider value={format}>{palette}</FormatContext.Provider>
+          : palette}
+      </I18nContext.Provider>,
       root!,
     )
   )
@@ -897,6 +905,30 @@ describe("SearchPalette", () => {
     await type("plan")
     expect(listed()).toContain("Weekly plan | Home · …call the bank…")
     expect(said()).toBe("")
+  })
+
+  it("says why the server refused a note search, in the row and in the live region", async () => {
+    const refusals = {
+      SEARCH_TOO_SLOW: "The search took too long. Try fewer or different words.",
+      SEARCH_RATE_LIMITED: "Too many searches. Wait a minute and try again.",
+      A_REASON_NOBODY_KNOWS: "Could not search. Change your search to try again.",
+    }
+    let reason = ""
+    await mount(
+      {},
+      (query) =>
+        query === ""
+          ? { notes: [], onDevice: false }
+          : Promise.reject(Object.assign(new Error("refused"), { reason })),
+    )
+    await open()
+
+    for (const [refusal, said] of Object.entries(refusals)) {
+      reason = refusal
+      await type(`plan ${refusal}`)
+      expect(listed().slice(-2)).toEqual(["# Notes", said])
+      expect(find("[data-e2e=search-notes-status]").textContent).toBe(said)
+    }
   })
 
   it("draws the app's shortcut keys, a g sequence among them, without failing", async () => {
