@@ -18,6 +18,7 @@ import {
   ADMIN_INTEGRATIONS,
   ADMIN_QUEUE_LATE_WARNING_MINUTES,
   AdminHealth,
+  type AdminIntegrationSettings,
   type AdminSystemSnapshot,
 } from "@domain/identity"
 import { useFormat, When } from "@spy4x/preact-ui/format"
@@ -38,6 +39,45 @@ const HEALTH: Record<
   [AdminHealth.WARNING]: { name: "warning", key: `AdminSystem.warning`, color: "warning" },
   [AdminHealth.ERROR]: { name: "error", key: `AdminSystem.error`, color: "danger" },
 }
+
+type Integration = keyof AdminIntegrationSettings
+type Reason = NonNullable<AdminIntegrationSettings[Integration]> | `unavailable`
+
+const INTEGRATION_NAMES = {
+  billing: `AdminSystem.integration.billing`,
+  mail: `AdminSystem.integration.mail`,
+  turnstile: `AdminSystem.integration.turnstile`,
+  webStats: `AdminSystem.integration.webStats`,
+  appStats: `AdminSystem.integration.appStats`,
+  catalogAi: `AdminSystem.integration.catalogAi`,
+  telegram: `AdminSystem.integration.telegram`,
+  google: `AdminSystem.integration.google`,
+  github: `AdminSystem.integration.github`,
+} satisfies { [K in Integration]: `AdminSystem.integration.${K}` }
+
+const INTEGRATION_REASONS = {
+  stripe: `AdminSystem.reason.stripe`,
+  fakeBilling: `AdminSystem.reason.fakeBilling`,
+  noBilling: `AdminSystem.reason.noBilling`,
+  smtp: `AdminSystem.reason.smtp`,
+  consoleMail: `AdminSystem.reason.consoleMail`,
+  noMail: `AdminSystem.reason.noMail`,
+  partialMail: `AdminSystem.reason.partialMail`,
+  turnstile: `AdminSystem.reason.turnstile`,
+  noTurnstile: `AdminSystem.reason.noTurnstile`,
+  umami: `AdminSystem.reason.umami`,
+  noStats: `AdminSystem.reason.noStats`,
+  partialStats: `AdminSystem.reason.partialStats`,
+  catalogOff: `AdminSystem.reason.catalogOff`,
+  noAiKey: `AdminSystem.reason.noAiKey`,
+  ai: `AdminSystem.reason.ai`,
+  telegram: `AdminSystem.reason.telegram`,
+  noTelegram: `AdminSystem.reason.noTelegram`,
+  oauth: `AdminSystem.reason.oauth`,
+  noOauth: `AdminSystem.reason.noOauth`,
+  partialOauth: `AdminSystem.reason.partialOauth`,
+  unavailable: `AdminSystem.reason.unavailable`,
+} satisfies { [K in Reason]: `AdminSystem.reason.${K}` }
 
 /** The banner above the cards: the worst state of the stack in one sentence. */
 const SUMMARY: Record<AdminHealth, { tone: "success" | "warning" | "danger"; key: string }> = {
@@ -350,7 +390,7 @@ function SystemBody(
           <p class="mb-2 text-sm text-muted">{t.t(`AdminSystem.integrationsHint`)}</p>
           <dl class="divide-y divide-subtle text-sm wrap-anywhere">
             {Object.entries(ADMIN_INTEGRATIONS).map(([name, reasons]) => {
-              const reason = snapshot.integrations?.[name as keyof typeof ADMIN_INTEGRATIONS]
+              const reason = snapshot.integrations?.[name as Integration]
               const state = Object.entries(reasons).find(([key]) => key === reason)?.[1]
               const label = state === `on`
                 ? t.t(`AdminSystem.botCheckOn`)
@@ -365,13 +405,13 @@ function SystemBody(
                   class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-3 last:pb-0 sm:grid-cols-[minmax(0,2fr)_8rem_minmax(0,4fr)]"
                 >
                   <dt class="col-span-2 font-medium sm:col-span-1">
-                    {t.t(`AdminSystem.integration.${name}`)}
+                    {t.t(INTEGRATION_NAMES[name as Integration])}
                   </dt>
                   <dd>
                     <Badge text={label} tone={state === `incomplete` ? `warning` : `neutral`} />
                   </dd>
                   <dd class="text-muted">
-                    {t.t(`AdminSystem.reason.${state ? reason : `unavailable`}`)}
+                    {t.t(INTEGRATION_REASONS[state && reason ? reason : `unavailable`])}
                   </dd>
                 </div>
               )
