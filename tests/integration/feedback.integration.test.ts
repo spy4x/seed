@@ -158,6 +158,32 @@ Deno.test(`lists new or done items only, newest first, with the sender's name an
   })
 })
 
+Deno.test(`testimonial pages count approved new and done feedback together`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const repository = new PostgresFeedback(sql)
+    const done = await add(sql, maya, `Done`, 3)
+    const fresh = await add(sql, maya, `Fresh`, 2)
+    const pending = await add(sql, maya, `Pending`, 1)
+    await sql`UPDATE feedback SET may_quote = true`
+    await repository.mark(done, true, actor)
+    expect(await repository.list(`approved`, 1)).toMatchObject({ items: [], total: 0 })
+    await repository.setTestimonialApproval(done, true, actor)
+    await repository.setTestimonialApproval(fresh, true, actor)
+    const page = await repository.list(`approved`, 1)
+    expect(page.status).toBe(`approved`)
+    expect(page.total).toBe(2)
+    expect(page.items.map((item) => item.id)).toEqual([fresh, done])
+    expect(await repository.list(`approved`, 2)).toMatchObject({ items: [], total: 2 })
+    expect(
+      (await repository.list(`new`, 1)).items.map((item) => [item.id, item.testimonialApproved]),
+    )
+      .toEqual([[pending, false], [fresh, true]])
+    expect((await repository.list(`done`, 1)).items[0].testimonialApproved).toBe(true)
+  })
+})
+
 Deno.test(`lists and counts only seeded feedback for the public demo administrator`, async () => {
   await withSchema(async (sql) => {
     const fake = await person(sql, `Maya`, `maya@example.com`)
@@ -176,6 +202,11 @@ Deno.test(`lists and counts only seeded feedback for the public demo administrat
     expect(shown.total).toBe(1)
     expect((await repository.list(`new`, 2, true)).total).toBe(1)
     expect((await repository.list(`new`, 1)).items).toHaveLength(5)
+    await sql`UPDATE feedback SET may_quote = true, testimonial_approved = true WHERE NOT seeded`
+    const approved = await repository.list(`approved`, 1, true)
+    expect(approved.items.map((item) => item.message)).toEqual([FAKE_FEEDBACK[0].message])
+    expect(approved.total).toBe(1)
+    expect((await repository.list(`approved`, 2, true)).total).toBe(1)
   })
 })
 
@@ -325,7 +356,13 @@ Deno.test(`keeps the agreed picture only while it is the sender's own ready pict
     expect(await stored(await send(preparing))).toBeNull()
     const agreed = await send(own)
     expect([await stored(agreed), await listed(agreed)]).toEqual([own, own])
+    await feedback.setTestimonialApproval(agreed, true, { userId: li, requestId: null })
+    const approvedPicture = async () => (await feedback.list(`approved`, 1)).items[0].quotePictureId
+    expect(await approvedPicture()).toBe(own)
+    await sql`UPDATE users SET picture_state = 1 WHERE id = ${maya}`
+    expect(await approvedPicture()).toBeNull()
     await picture(sql, maya)
+    expect(await approvedPicture()).toBeNull()
     expect([await stored(agreed), await listed(agreed)]).toEqual([own, null])
     await sql`
       UPDATE users SET picture_id = NULL, picture_type = NULL, picture_state = NULL
