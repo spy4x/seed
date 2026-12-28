@@ -43,7 +43,7 @@ function harness(
 
 describe("profile store", () => {
   afterEach(() => {
-    sessionState.value = { ...sessionState.value, user: null }
+    sessionState.value = { ...sessionState.value, user: null, viewAs: undefined }
   })
 
   it("reads the profile and the push devices again, as a hint from another tab asks", async () => {
@@ -70,6 +70,8 @@ describe("profile store", () => {
   it("saves the profile as a profile.update command and shows the saved name", async () => {
     const { store, commands } = harness()
 
+    const viewAs = { operatorId: 7, operatorName: "Ada" }
+    sessionState.value = { ...sessionState.value, user: user("Ada"), viewAs }
     const result = await store.saveProfile("Grace", "Lovelace")
 
     expect(result).toEqual({ ok: true })
@@ -77,6 +79,7 @@ describe("profile store", () => {
       { name: "profile.update", payload: { firstName: "Grace", lastName: "Lovelace" } },
     ])
     expect(sessionState.value.user?.firstName).toBe("Grace")
+    expect(sessionState.value.viewAs).toEqual(viewAs)
   })
 
   it("passes on the server's message when saving is refused, and leaves the name alone", async () => {

@@ -172,8 +172,10 @@ signing in again over its own session) moves its subscription to it.
     **Audit.** Rename, delete and restore each write an `audit_events` row (kind `group.renamed`,
     `group.deleted`, `group.restored`, with the actor and request id) in the same transaction as
     the change. Migration `2026_10_08_0001_audit_outlives_group.sql` makes `audit_events.group_id`
-    nullable with `ON DELETE SET NULL`, so the purge leaves the rows behind with the group id
-    emptied; they are the record of who deleted what.
+    nullable with `ON DELETE SET NULL`. Purging a group clears the group id and details on its
+    audit rows. For rows with an operator marker and for operator file opens and downloads, only
+    `name` and `title` are removed from the details. Handing a group in the bin to an active admin
+    when its owner’s account is deleted keeps the group and its audit history.
 
     **A note and a delete racing.** A delete can land while a note write is on its way.
     `recordGroupChange` refuses a deleted group inside the write's transaction

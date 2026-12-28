@@ -394,6 +394,38 @@ describe("ProfileView", () => {
     }
   })
 
+  it("names the unlinked provider and explains what happened to its devices", async () => {
+    const linked: SignInMethodsResponse = {
+      ...PASSKEY_ONLY,
+      methods: [
+        ...PASSKEY_ONLY.methods,
+        { id: 8, kind: "google", email: "ada@example.com", current: false, canUnlink: true },
+      ],
+    }
+    let methods = linked
+    const refuse = answer({
+      "/api/auth/methods": () => Response.json(methods),
+      "/api/auth/methods/8": () => {
+        methods = PASSKEY_ONLY
+        return Response.json({ signedOut: false })
+      },
+    })
+    try {
+      await open("/profile/security", ROUTED)
+      await settle()
+      await act(() =>
+        root!.querySelector<HTMLElement>("[data-e2e=sign-in-method-unlink-google]")!.click()
+      )
+      await submitAt("sign-in-method-unlink-submit")
+      await settle()
+      const toast = toasts.list.value.find((entry) => entry.dataE2E === "sign-in-method-unlinked")
+      expect(toast?.title).toBe("Google unlinked")
+      expect(toast?.body).toBe("The devices that signed in with it were signed out.")
+    } finally {
+      globalThis.fetch = refuse
+    }
+  })
+
   it("ends the wait and says the server is out of reach when the password change cannot be sent", async () => {
     const methods: SignInMethodsResponse = {
       methods: [{
@@ -1028,7 +1060,7 @@ describe("ProfileView", () => {
           sent,
           busy,
           rows: apps.filter((app) => revokeOf(app.id)).map((app) => app.name),
-          said: toasts.list.value.map((toast) => toast.body),
+          said: toasts.list.value.map(({ title, body }) => [title, body]),
           alerts: Array.from(
             root!.querySelectorAll("[data-e2e=api-tokens] [role=alert]"),
             (alert) => alert.textContent,
@@ -1045,9 +1077,9 @@ describe("ProfileView", () => {
         busy: ["true", "true", "true"],
         rows: [],
         said: [
-          `${one.name} can no longer use your group.`,
-          `${two.name} can no longer use your group.`,
-          `“${script.name}” no longer works.`,
+          ["Access revoked", `${one.name} can no longer use your group.`],
+          ["Access revoked", `${two.name} can no longer use your group.`],
+          ["Token revoked", `“${script.name}” no longer works.`],
         ],
         alerts: [],
       })
@@ -1061,8 +1093,8 @@ describe("ProfileView", () => {
         busy: ["true", "true", "true"],
         rows: [one.name],
         said: [
-          `${two.name} can no longer use your group.`,
-          `“${script.name}” no longer works.`,
+          ["Access revoked", `${two.name} can no longer use your group.`],
+          ["Token revoked", `“${script.name}” no longer works.`],
         ],
         alerts: [`Could not revoke “${one.name}”. Not now.`],
       })

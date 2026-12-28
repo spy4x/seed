@@ -42,6 +42,8 @@ const config: LighthouseConfig = {
 interface Run {
   code: number
   results?: unknown
+  reports?: Record<string, string | Error> | Error
+  configError?: boolean
   /** The load when the run starts, at each 5 s sample, and last when it ends. */
   loads: number[]
 }
@@ -51,6 +53,8 @@ async function measured(...runs: Run[]) {
   using time = new FakeTime()
   let load = runs[0].loads[0]
   let results: string | null = null
+  let files: Record<string, string | Error> | Error = {}
+  let configError = false
   const calls: string[] = []
   const lines: string[] = []
   const written: LighthouseConfig[] = []
@@ -60,6 +64,8 @@ async function measured(...runs: Run[]) {
       // A run no test asked for passes, so the assertion on `calls` is what fails.
       const run = runs.shift() ?? { code: 0, loads: [0, 0] }
       calls.push(`run ${file} ${reports}`)
+      files = run.reports ?? {}
+      configError = !!run.configError
       for (const next of run.loads.slice(1, -1)) {
         load = next
         time.tick(5000)
@@ -73,7 +79,16 @@ async function measured(...runs: Run[]) {
       return Promise.resolve(run.code)
     },
     readResults: () => Promise.resolve(results),
-    readConfig: () => Promise.resolve(config),
+    listReports: () =>
+      files instanceof Error ? Promise.reject(files) : Promise.resolve(Object.keys(files)),
+    readReport: (name: string) => {
+      const value = files instanceof Error ? files : files[name]
+      return value instanceof Error ? Promise.reject(value) : Promise.resolve(value)
+    },
+    readConfig: (path: string) =>
+      configError
+        ? Promise.reject(new Error(`private config`))
+        : Promise.resolve(path === `full.json` ? config : written[0]),
     writeConfig: (_, again) => {
       written.push(again)
       // The host is busy when the second wait starts, and the next run sets its own load.
@@ -106,6 +121,108 @@ const SECOND = `run again.json out/reports-again`
 const BUSY = [CPUS + 1, CPUS + 1]
 const QUIET = [3, 3]
 const slow = [entry(`/app`)]
+
+function report(path: string, score = 0.94) {
+  return JSON.stringify({
+    requestedUrl: ORIGIN + path,
+    title: `private`,
+    categories: { performance: { score } },
+    audits: {
+      "first-contentful-paint": { numericValue: 101.5 },
+      "largest-contentful-paint": { numericValue: 212 },
+      "speed-index": { numericValue: 303 },
+      "total-blocking-time": { numericValue: 0 },
+      "cumulative-layout-shift": { numericValue: 0.012 },
+    },
+  })
+}
+
+const metrics = `FCP=101.5ms LCP=212ms SI=303ms TBT=0ms CLS=0.012`
+const firstSample = `Lighthouse /app sample=1 performance=0.94 ${metrics}`
+
+describe(`Lighthouse performance samples (#3005)`, () => {
+  for (const status of [0, 3]) {
+    it(`logs ordered samples per page with exit code ${status}`, async () => {
+      const reports = {
+        "lhr-11.json": report(`/app`, 1),
+        "lhr-9.json": report(`/app`),
+        "lhr-10.json": report(`/`, 0.98),
+        "lhr-11.html": report(`/`),
+      }
+      const { lines, code } = await measured({ code: status, loads: QUIET, reports })
+      expect(code).toBe(status)
+      expect(lines.slice(1, 4)).toEqual([
+        firstSample,
+        `Lighthouse / sample=1 performance=0.98 ${metrics}`,
+        `Lighthouse /app sample=2 performance=1 ${metrics}`,
+      ])
+      expect(lines.join()).not.toContain(`private`)
+    })
+  }
+
+  const bad = new Error(`private`)
+  const valid = report(`/app`)
+  for (
+    const [name, value] of Object.entries({
+      unreadable: bad,
+      truncated: `{"private":`,
+      incomplete: `{"audits":"private"}`,
+      nonfinite: valid.replace(`101.5`, `1e999`),
+      text: valid.replace(`101.5`, `"private"`),
+      unconfigured: report(`/private`),
+      injected: report(`/app\nprivate`),
+      query: report(`/app?private`),
+      origin: valid.replace(ORIGIN, `https://private.example.org`),
+    })
+  ) {
+    it(`omits the ${name} report and keeps the next sample`, async () => {
+      const { lines, code } = await measured({
+        code: 3,
+        loads: QUIET,
+        reports: { "lhr-1.json": value, "lhr-2.json": valid },
+      })
+      expect(code).toBe(3)
+      expect(lines.slice(1)).toEqual([firstSample, `failure is final: no results to read`])
+    })
+  }
+
+  for (
+    const [name, inputs] of Object.entries<Partial<Run>>({
+      "no reports": { reports: {} },
+      "an unreadable directory": { reports: bad },
+      "an unreadable config": { configError: true, reports: { "lhr-1.json": valid } },
+    })
+  ) {
+    it(`preserves success without diagnostics given ${name}`, async () => {
+      const { lines, code } = await measured({ code: 0, loads: QUIET, ...inputs })
+      expect(code).toBe(0)
+      expect(lines.slice(1)).toEqual([])
+    })
+  }
+
+  it(`labels retry samples and skips stale or excluded pages`, async () => {
+    const reports = { "lhr-1.json": valid }
+    const { lines, code, calls } = await measured(
+      { code: 1, results: slow, loads: BUSY, reports },
+      {
+        code: 2,
+        loads: QUIET,
+        reports: {
+          ...reports,
+          "lhr-2.json": report(`/`),
+          "lhr-3.json": bad,
+          "lhr-4.json": valid,
+        },
+      },
+    )
+    expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
+    expect(lines.filter((line) => line.startsWith(`Lighthouse`))).toEqual([
+      firstSample,
+      `Lighthouse retry /app sample=1 performance=0.94 ${metrics}`,
+    ])
+    expect(lines.join()).not.toContain(`private`)
+  })
+})
 
 describe(`a Lighthouse run that fails on a busy host`, () => {
   for (const loads of [QUIET, BUSY]) {

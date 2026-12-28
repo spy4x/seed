@@ -244,7 +244,10 @@ export function NewNoteLayer(
       onClose={store.close}
       groups={writable.map(({ id, name }) => ({ id, name }))}
       groupId={target?.id ?? null}
-      onGroupChange={(groupId) => store.groupId.value = groupId}
+      onGroupChange={(groupId) => {
+        if (store.errors.value.plan) store.errors.value = { ...store.errors.value, plan: null }
+        store.groupId.value = groupId
+      }}
       title={store.title.value}
       onTitleChange={(title) => store.title.value = title}
       pending={store.pending.value}

@@ -45,7 +45,7 @@ export enum GroupEditorDialog {
  * An action the menu shows maps to `null` when it can be picked, or to why it is disabled; one it
  * hides is left out. Transfer is the owner's while someone can take the group, both Exports the
  * owner's, Leave everyone's but the owner's, and Delete the owner's. The last group cannot be left
- * or deleted, and a live subscription blocks Transfer and Delete. The page's menu and the app's
+ * or deleted, and a live subscription blocks Delete. The page's menu and the app's
  * palette both read this, so they never disagree.
  *
  * @param page.hasTransfer The app passes the transfer dialog's body (`transfer`).
@@ -66,7 +66,7 @@ export function groupMenuActions(page: {
   const actions: Partial<Record<GroupAction, GroupActionBlock | null>> = {}
   // Only the owner has candidates: `transferCandidates` asks `canTransfer`, which needs the owner.
   if (page.hasTransfer && transferCandidates(page.role, page.members).length > 0) {
-    actions.transfer = subscription
+    actions.transfer = null
   }
   if (page.hasExport && canExportGroup(page.role)) {
     actions.export = page.offline ? "offline" : page.exporting ? "exporting" : null

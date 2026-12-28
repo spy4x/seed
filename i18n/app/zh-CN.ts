@@ -531,6 +531,7 @@ export default {
   "GroupPicker.sheetHeading": "群组",
   "GroupTransfer.explanation":
     "对方会成为所有者，你会成为管理员。只有所有者可以删除群组、管理套餐或再次转让。在删除你的账号之前，你需要先转让所有与他人共享的群组。",
+  "GroupTransfer.subscription": "你的订阅将在当前计费周期结束时到期，新所有者将选择套餐。",
   "GroupTransfer.newOwner": "新所有者",
   "GroupTransfer.typeName": "输入“{name}”以确认",
   "GroupTransfer.password": "你的密码",

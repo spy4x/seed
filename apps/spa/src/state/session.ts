@@ -8,6 +8,8 @@ export type PendingSecondFactor = { secondFactor: "Pending" }
 export type SessionState = {
   isReady: boolean
   user: SessionUser | null
+  /** Only a live /auth/me response can confirm who opened this view. */
+  viewAs?: { operatorId: number; operatorName: string | null }
   isMfaRequired: boolean
   wsStatus: "idle" | "connecting" | "open" | "closed"
   /**
@@ -25,6 +27,15 @@ export const sessionState = signal<SessionState>({
   wsStatus: "idle",
   wsResume: "none",
 })
+
+export function clearSession(): void {
+  sessionState.value = {
+    ...sessionState.value,
+    user: null,
+    viewAs: undefined,
+    isMfaRequired: false,
+  }
+}
 
 /**
  * Whether the person ended the last session themselves: a sign-out (also one still owed to the

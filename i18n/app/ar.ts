@@ -786,6 +786,8 @@ export default {
   "GroupPicker.sheetHeading": "المجموعة",
   "GroupTransfer.explanation":
     "سيصبح هو المالك وتصبح أنت مسؤولًا. المالك وحده يستطيع حذف المجموعة أو إدارة خطتها أو نقل ملكيتها مجددًا. قبل أن تتمكن من حذف حسابك، انقل ملكية كل مجموعة تشاركها مع آخرين.",
+  "GroupTransfer.subscription":
+    "ينتهي اشتراكك في نهاية فترة الفوترة الحالية، ويختار المالك الجديد خطة.",
   "GroupTransfer.newOwner": "المالك الجديد",
   "GroupTransfer.typeName": "اكتب «{name}» للتأكيد",
   "GroupTransfer.password": "كلمة المرور",
