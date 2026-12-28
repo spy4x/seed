@@ -115,6 +115,21 @@ export default {
   "AppCredentialsMail.sendsBackTo": "アプリは{host}に戻ります。",
   "AppCredentialsMail.notYou":
     "ご自身でない場合は、パスワードを変更し、プロフィールで認証情報を削除してください。",
+  "PersonalBillingMail.trialWhat":
+    "{plan}プランの無料トライアルは<strong>{date}</strong>に終了します。",
+  "PersonalBillingMail.trialWithCard":
+    "終了後はサブスクリプションが始まり、カードに請求されます。止めるには、それまでにプロフィールで解約してください。",
+  "PersonalBillingMail.trialWithoutCard":
+    "プランを続けるには、それまでにプロフィールでカードを登録してください。カードを登録した場合、無料トライアルの終了時にサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、無料プランに切り替わります。",
+  "PersonalBillingMail.paymentWhat": "{plan}プランのお支払いに失敗しました。",
+  "PersonalBillingMail.paymentKept":
+    "お支払いを再試行している間、<strong>{date}</strong>まではプランをそのままご利用いただけます。その後も続けるには、プロフィールでカード情報を更新してください。",
+  "PersonalBillingMail.paymentFree":
+    "無料プランに切り替わりました。プランを元に戻すには、プロフィールでカード情報を更新してください。",
+  "PersonalBillingMail.planWhat":
+    "{plan}プランは解約され、<strong>{date}</strong>に終了します。その後、無料プランに切り替わります。",
+  "PersonalBillingMail.planNext": "気が変わりましたか？それまでにプロフィールで更新できます。",
+
   "BillingNoticeMail.paidPlan": "有料",
   "BillingNoticeMail.trialSubject": "{plan}プランの無料トライアルは{date}に終了します",
   "BillingNoticeMail.trialWhat":

@@ -45,9 +45,9 @@ interface Stack {
   ran: { command: number; query: number }
 }
 
-function stack(store: (name: string) => RateLimitStore = memoryStore): Stack {
+function stack(store: (name: string) => RateLimitStore = memoryStore, clock = () => 0): Stack {
   const ran = { command: 0, query: 0 }
-  const limits = createOperationRateLimits({ budget: BUDGET, store, onStoreError: () => {} })
+  const limits = createOperationRateLimits({ budget: BUDGET, store, clock, onStoreError: () => {} })
   const operations = limits.limit({
     "note.create": { kind: "command", handle: () => ({ created: ++ran.command }) },
     "note.list": { kind: "query", handle: () => ({ listed: ++ran.query }) },
@@ -210,6 +210,7 @@ for (const [via, open] of TRANSPORTS) {
       expect(await times(BUDGET.commands + 1, as.command)).toEqual(
         Array(BUDGET.commands + 1).fill(`ok`),
       )
+      expect(await outcome(await restApp(s, { userId: 1 }).read())).toBe(`ok`)
     })
   })
 }
@@ -222,7 +223,7 @@ const GROUP_ID = `01900000-0000-7000-8000-000000000001`
  * comes from `who`, at its address.
  */
 function restApp(s: Stack, who: Who | null) {
-  const ran = { notes: 0, groups: 0 }
+  const ran = { notes: 0, groups: 0, lists: 0 }
   const app = new Hono<APIContext>().basePath(`/api`)
   app.use(`*`, async (c, next) => {
     c.set(`requestId`, `req-test-1`)
@@ -247,6 +248,10 @@ function restApp(s: Stack, who: Who | null) {
   app.route(
     `/groups/:groupId/notes`,
     createNotesRoute({
+      list: () => {
+        ran.lists++
+        return Promise.resolve({ notes: [] })
+      },
       create: (command: NoteCreateCommand) => {
         ran.notes++
         return Promise.resolve({ note: { id: command.data.id }, created: true })
@@ -282,6 +287,12 @@ function restApp(s: Stack, who: Who | null) {
     note: () => send(`/groups/${GROUP_ID}/notes`, { id: id(), title: `Plan`, body: `` }),
     group: () => send(`/groups`, { id: id(), name: `Team` }),
     call: () => send(`/call/note.create`, {}),
+    query: () => send(`/call/note.list`, {}),
+    read: (path = `/groups/${GROUP_ID}/notes`, method = `GET`) =>
+      app.request(`${API_URL}${path}`, {
+        method,
+        headers: { "x-real-ip": who?.client ?? `192.0.2.1` },
+      }),
     signOut: () => send(`/auth/sign-out`, {}),
     post: (path: string) => send(path, {}),
   }
@@ -295,6 +306,74 @@ async function outcome(response: Response): Promise<string> {
 }
 
 describe(`operation budget over the REST routes`, () => {
+  it(`sends the remaining seconds only on refused /api/call commands and queries`, async () => {
+    let now = 0
+    const s = stack(memoryStore, () => now)
+    const api = restApp(s, { userId: 1 })
+    await times(BUDGET.commands, socket(s, { userId: 1 }).command)
+    now = 12_500
+    const [command, allowed] = await Promise.all([api.call(), api.query()])
+    expect(await outcome(command)).toBe(`429 rate_limited`)
+    expect(command.headers.get(`Retry-After`)).toBe(`48`)
+    expect(await outcome(allowed)).toBe(`ok`)
+    expect(allowed.headers.has(`Retry-After`)).toBe(false)
+    await times(BUDGET.queries - 1, socket(s, { userId: 1 }).query)
+    now = 20_000
+    const query = await api.query()
+    expect(await outcome(query)).toBe(`429 rate_limited`)
+    expect(query.headers.get(`Retry-After`)).toBe(`53`)
+    expect(s.ran).toEqual({ command: BUDGET.commands, query: BUDGET.queries })
+  })
+
+  it(`shares the query budget across REST lists, the socket and /api/call`, async () => {
+    const s = stack()
+    const api = restApp(s, { userId: 1 })
+    expect(await outcome(await api.read())).toBe(`ok`)
+    await times(BUDGET.queries - 2, socket(s, { userId: 1 }).query)
+    expect(await outcome(await api.query())).toBe(`ok`)
+    const refused = await api.read()
+    expect(await outcome(refused)).toBe(`429 rate_limited`)
+    expect(refused.headers.get(`Retry-After`)).toBe(`60`)
+    expect(api.ran.lists).toBe(1)
+    expect(await outcome(await api.note())).toBe(`ok`)
+    expect(await outcome(await restApp(s, null).read())).toBe(`401 unauthorized`)
+  })
+
+  it(`charges list GET and HEAD requests to the guest address and leaves other reads alone`, async () => {
+    const s = stack()
+    await times(BUDGET.guestQueries, socket(s, { userId: 1, guest: true }).query)
+    const api = restApp(s, { userId: 2, guest: true })
+    const group = `/groups/${GROUP_ID}`
+    for (
+      const path of [
+        `${group}/notes?deleted=true`,
+        `/groups`,
+        `/groups/deleted`,
+        `/notifications`,
+        `/invitations/mine`,
+        `/push/devices`,
+        `/tokens`,
+        `/app-credentials`,
+        `${group}/invitations`,
+        `${group}/imports`,
+        `${group}/activity`,
+        `${group}/tags`,
+        `${group}/members`,
+        `${group}/changes`,
+      ]
+    ) {
+      expect((await api.read(path)).status, path).toBe(429)
+    }
+    expect((await api.read(`${group}/notes`, `HEAD`)).status).toBe(429)
+    for (
+      const path of [`/admin/users`, `/auth/me`, `/notifications/unread-count`, `${group}/other`]
+    ) {
+      expect((await api.read(path)).status, path).toBe(404)
+    }
+    const other = restApp(s, { userId: 3, guest: true, client: `192.0.2.2` })
+    expect(await outcome(await other.read())).toBe(`ok`)
+  })
+
   it(`spends one budget for REST writes and /api/call commands`, async () => {
     const s = stack()
     const api = restApp(s, { userId: 1 })

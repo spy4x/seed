@@ -109,7 +109,7 @@ export function PlanRefusalNotice(
     if (!advance) box.current?.focus()
   }, [refusal, advance])
   const t = useAppText()
-  // A cap of 0 is no limit reached: the plan allows none of it, so the notice asks for a plan.
+  // A cap of 0 means the plan allows none of it. Only the owner can choose another plan.
   const none = refusal.limit === 0 ? NONE_KEYS[refusal.entitlement] : undefined
   const keys = none ?? REFUSAL_KEYS[refusal.entitlement]
   const title = groupName === undefined
@@ -143,7 +143,8 @@ export function PlanRefusalNotice(
       >
         {refusal.canUpgrade || !selling ? message : (
           <span data-e2e="plan-refusal-ask-owner">
-            {message} {t.t(`PlanRefusalNotice.askOwner`)}
+            {!none && `${message} `}
+            {t.t(`PlanRefusalNotice.askOwner`)}
           </span>
         )}
       </Notice>

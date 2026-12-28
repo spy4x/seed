@@ -73,6 +73,14 @@ five `DB_SHARED_BUFFERS`-style variables listed under it in `infra/envs/.env.exa
    deno task db:upgrade
    ```
 
+   Use the actual app directory as `PATH_ON_SERVER`. A symlink to it gives the deploy and upgrade
+   different locks. The task takes both server locks before reading the app configuration.
+   If either is busy, the upgrade exits without touching the database. Wait for the deployment
+   or upgrade to finish, check that the intended version is still in place, then repeat step 2.
+   If locking still fails, check `flock` and write access to the app's parent directory.
+   Leave the lock files in place. A deployment waits up to 30 minutes for the upgrade, including
+   any automatic recovery. If it times out, check the upgrade result before retrying the deploy.
+
 3. Check it: the database answers as 19, every container is up, and you can sign in.
 
    ```bash

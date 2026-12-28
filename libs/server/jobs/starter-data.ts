@@ -1,5 +1,6 @@
 import type postgres from "postgres"
 import { entitlementsOf, groupPlanId, type Plan, PlanError } from "@domain/billing"
+import type { Language } from "@domain/identity"
 import { NoteError } from "@domain/notes"
 import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
 import { PostgresNoteRepository } from "../notes/postgres-note-repository.ts"
@@ -30,9 +31,11 @@ export const WELCOME_NOTE_BODY = [
 export async function scheduleStarterData(
   tx: postgres.Sql | postgres.TransactionSql,
   userId: number,
+  language?: Language,
 ): Promise<void> {
   const id = uuidV7()
-  await tx`INSERT INTO starter_data_requests (id, user_id) VALUES (${id}, ${userId})`
+  await tx`INSERT INTO starter_data_requests (id, user_id, language)
+    VALUES (${id}, ${userId}, ${language ?? null})`
   await enqueueJob(tx, STARTER_DATA_JOB, id, { inMs: 0 })
 }
 

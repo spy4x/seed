@@ -89,6 +89,7 @@ export function ForgotPasswordView() {
   }
 
   const resend = async () => {
+    setError(null)
     setResending(true)
     // A dead code's request may be gone: a new request for the same address starts again.
     const answer = step === "dead"
@@ -161,6 +162,7 @@ export function ForgotPasswordView() {
     return (
       <DeadCode
         minutes={PASSWORD_RESET_CODE_MINUTES}
+        error={error}
         resending={resending}
         onResend={() => void resend()}
         onDifferentAddress={differentAddress}

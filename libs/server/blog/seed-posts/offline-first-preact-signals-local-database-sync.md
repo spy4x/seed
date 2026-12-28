@@ -143,6 +143,9 @@ I could have picked "last write wins" and saved a week. I would also have lost s
 first time two people edited the same note on a train. Conflicts that a person settles are boring,
 and boring is what I want from data.
 
+Here’s [how I test offline sync conflicts with Playwright](/blog/test-offline-sync-conflicts-playwright)
+and check what the server saved before anyone chose a version.
+
 ## Can I turn it off?
 
 Yes, two ways. Set `SPA_OFFLINE=false` for the app's container and it writes nothing to IndexedDB.

@@ -10,6 +10,7 @@ import {
   CATALOG_AUDIT_KINDS,
   CATALOG_INDEXNOW_JOB,
   CATALOG_PHOTOS_MAX,
+  CATALOG_SOURCE_ENTITY,
   CatalogError,
   type CatalogItemFields,
   catalogPhotoObjectKey,
@@ -956,6 +957,7 @@ Deno.test(`sources keep their order and utm_source, and a deleted one takes its 
     const actor = await operator(sql)
     const catalog = new PostgresCatalog(sql)
     const [zalo, insta] = [uuidV7(), uuidV7()]
+    await catalog.reorderSources([], actor)
     await catalog.createSource(zalo, { name: `Zalo group A`, slug: `zalo-a` }, actor)
     // A retried create answers the first; another source with the same utm_source is refused.
     await catalog.createSource(zalo, { name: `Zalo group A`, slug: `zalo-a` }, actor)
@@ -984,12 +986,26 @@ Deno.test(`sources keep their order and utm_source, and a deleted one takes its 
       [`instagram`, 0],
     ])
     expect(await catalog.itemLinks(item.id)).toEqual([])
-    expect((await auditKinds(sql)).filter((kind) => kind.includes(`source`))).toEqual([
+    const events = await sql<{ eventKind: string; details: unknown }[]>`
+      SELECT event_kind, details FROM audit_events WHERE entity_type = ${CATALOG_SOURCE_ENTITY}
+      ORDER BY id
+    `
+    expect(events.map((event) => event.eventKind)).toEqual([
+      CATALOG_AUDIT_KINDS.sourcesReordered,
       CATALOG_AUDIT_KINDS.sourceCreated,
       CATALOG_AUDIT_KINDS.sourceCreated,
       CATALOG_AUDIT_KINDS.sourcesReordered,
       CATALOG_AUDIT_KINDS.sourceUpdated,
       CATALOG_AUDIT_KINDS.sourceDeleted,
+    ])
+    // The names at the time of each change survive the rename and deletion.
+    expect(events.map((event) => event.details)).toEqual([
+      { ids: [], names: [] },
+      { slug: `zalo-a`, name: `Zalo group A` },
+      { slug: `instagram`, name: `Instagram` },
+      { ids: [insta, zalo], names: [`Instagram`, `Zalo group A`] },
+      { slug: `zalo-b`, name: `Zalo group B` },
+      { slug: `zalo-b`, name: `Zalo group B`, links: `1` },
     ])
   })
 })

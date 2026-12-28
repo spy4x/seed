@@ -27,7 +27,7 @@ import {
   catalogText,
 } from "@domain/catalog"
 import { ADMIN_CATALOG_PATHS, CatalogThumbnail } from "./catalog.tsx"
-import type { AdminCatalogItemScreenProps } from "./catalog-item-draft.ts"
+import type { AdminCatalogItemScreenProps, CatalogPhotoChange } from "./catalog-item-draft.ts"
 import { MENU_ITEM_CLASS } from "./catalog-item-variants.tsx"
 import { MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
 import { useAdminText } from "../shell/i18n.ts"
@@ -318,12 +318,19 @@ function PhotoDialog(
     languages: readonly string[]
     title: ComponentChildren
     onClose: () => void
-    onSave: (change: { alt: CatalogText; colourId: string | null }) => void
+    onSave: (change: CatalogPhotoChange) => void
   },
 ): JSX.Element {
   const t = useAdminText()
   const [alt, setAlt] = useState<CatalogText>({ ...photo.alt })
   const [colourId, setColourId] = useState(photo.colourId ?? ``)
+  function save() {
+    const change: CatalogPhotoChange = {}
+    if (Object.keys(alt).some((key) => alt[key] !== (photo.alt[key] ?? ``))) change.alt = alt
+    if ((colourId || null) !== photo.colourId) change.colourId = colourId || null
+    if (change.alt === undefined && change.colourId === undefined) return onClose()
+    onSave(change)
+  }
   return (
     <Modal
       open
@@ -333,10 +340,7 @@ function PhotoDialog(
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>{t.t(`AdminCatalogItem.cancel`)}</Button>
-          <Button
-            data-e2e="catalog-item-photo-save"
-            onClick={() => onSave({ alt, colourId: colourId || null })}
-          >
+          <Button data-e2e="catalog-item-photo-save" onClick={save}>
             {t.t(`AdminCatalogItem.savePhoto`)}
           </Button>
         </>

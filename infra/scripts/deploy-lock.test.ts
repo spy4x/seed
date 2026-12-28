@@ -217,6 +217,118 @@ exec step
   })
 }
 
+/** Run the shipped upgrade task against a fake engine in the sandbox's server directory. */
+async function prepareUpgrade(server: string, name = "app") {
+  const app = join(server, name)
+  await Deno.mkdir(join(app, "infra/envs"), { recursive: true })
+  await Deno.mkdir(join(app, ".volumes/postgres18"), { recursive: true })
+  await Deno.writeTextFile(
+    join(app, "infra/envs/.env"),
+    "PROJECT=test\nDB_NAME=db\nDB_USER=user\nENV=prod\n",
+  )
+  const config = parse(await Deno.readTextFile(join(ROOT, "deno.jsonc"))) as {
+    tasks: Record<string, { command: string }>
+  }
+  const command = config.tasks["db:upgrade"].command.replace(
+    "deno run ",
+    `deno run --config="${ROOT}deno.jsonc" `,
+  ).replaceAll("./infra/scripts/", `"${ROOT}infra/scripts/"`)
+  await Deno.writeTextFile(
+    join(app, "deno.json"),
+    JSON.stringify({ tasks: { "db:upgrade": command } }),
+  )
+  await Deno.writeTextFile(
+    join(app, "docker"),
+    `#!/bin/sh
+set -eu
+touch engine
+for lock in deploy step; do
+  if flock -n "$PWD.$lock.lock" true; then echo "$lock $*" >> unlocked; fi
+done
+case "$FAIL:$*" in
+  *server_version_num) if test -e new; then echo 190000; else echo 180000; fi;;
+  *pg_dumpall*) if test "$FAIL" = ""; then echo '-- PostgreSQL database cluster dump complete'; fi;;
+  *"up -d --no-deps db") touch new;;
+  *"start api worker"|:*"stop api worker")
+    touch paused
+    timeout 30 sh -c 'until test -e resume; do sleep 0.05; done'
+    if test "$FAIL" = restart; then exit 7; fi;;
+esac
+`,
+    { mode: 0o755 },
+  )
+  return (fail = "") =>
+    new Deno.Command(Deno.execPath(), {
+      args: ["task", "db:upgrade"],
+      cwd: app,
+      env: { PATH: `${app}:${Deno.env.get("PATH")}`, FAIL: fail },
+    }).output()
+}
+
+for (
+  const [fail, phase] of [
+    ["", "after build"],
+    ["dump", "during recovery"],
+    ["restart", "during failed recovery"],
+  ]
+) {
+  Deno.test(`deploy waits for upgrade ${phase} then proceeds`, async () => {
+    await inSandbox(async (sandbox) => {
+      const upgrade = await prepareUpgrade(sandbox.server)
+      const app = join(sandbox.server, "app")
+      const running = upgrade(fail)
+      try {
+        let exited = false
+        running.then(() => exited = true)
+        await waitFor(
+          "upgrade to pause",
+          () => exited || Deno.stat(join(app, "paused")).then(() => true, () => false),
+        )
+        if (exited) throw new Error(new TextDecoder().decode((await running).stderr))
+        const next = sandbox.deploy("next", { env: { TIMEOUT: "1" } })
+        expect(await next.done, next.output()).toBe(1)
+        expect(next.output()).toContain("Waiting for the server")
+        expect(await sandbox.log()).toEqual([])
+        const duplicate = await upgrade()
+        expect(new TextDecoder().decode(duplicate.stderr)).toContain("Cannot lock this app")
+        expect(duplicate.success).toBe(false)
+      } finally {
+        await Deno.writeTextFile(join(app, "resume"), "")
+        await running
+      }
+      const result = await running
+      await expect(Deno.stat(join(app, "unlocked"))).rejects.toBeInstanceOf(Deno.errors.NotFound)
+      const output = new TextDecoder().decode(result.stderr)
+      expect(result.code, output).toBe(fail ? 1 : 0)
+      if (fail) {
+        expect(output).toContain(
+          fail === "restart" ? "could not be started again" : "were started again",
+        )
+      }
+      expect(await sandbox.deploy("after", { env: { TIMEOUT: "1" } }).done).toBe(0)
+    })
+  })
+}
+
+for (const lock of ["deploy", "step", "unwritable"]) {
+  Deno.test(`upgrade refuses before engine access when ${lock} lock is unavailable`, async () => {
+    await inScratch(async (dir) => {
+      const name = "Joe's app"
+      const upgrade = await prepareUpgrade(dir, name)
+      const app = join(dir, name)
+      if (lock === "unwritable") await Deno.mkdir(app + ".step.lock")
+      using file = lock === "unwritable"
+        ? undefined
+        : await Deno.open(app + "." + lock + ".lock", { create: true, write: true })
+      await file?.lock(true)
+      await Deno.writeTextFile(join(app, "resume"), "")
+      const result = await upgrade()
+      expect(result.success, new TextDecoder().decode(result.stderr)).toBe(false)
+      await expect(Deno.stat(join(app, "engine"))).rejects.toBeInstanceOf(Deno.errors.NotFound)
+    })
+  })
+}
+
 /** A deploy that holds the lock: its fake first step runs until the release. */
 async function startHolding(sandbox: Sandbox): Promise<Running> {
   const first = sandbox.deploy("first", { hold: true })

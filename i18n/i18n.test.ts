@@ -158,6 +158,14 @@ Deno.test(`i18n admin: every confirm-only dialog's title is a question`, async (
   expect(statements).toEqual([])
 })
 
+Deno.test(`i18n: invitation Revoke and Cancel have distinct labels (#2719)`, async () => {
+  for (const [language, catalog] of Object.entries(await allCatalogs(`app`))) {
+    const revoke = String(catalog[`GroupInvitations.revoke`]).trim()
+    const cancel = String(catalog[`GroupInvitations.cancel`]).trim()
+    expect({ language, revoke }).not.toEqual({ language, revoke: cancel })
+  }
+})
+
 Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor starts mid-sentence`, async () => {
   const { source, languages } = await readCatalogs(new URL(`app/`, import.meta.url))
   const shown = (text: string) => text.replace(/<name>.*<\/name>/, ``).trim()

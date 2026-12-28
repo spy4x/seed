@@ -29,6 +29,9 @@ allows that origin in `script-src` and `connect-src`, and nowhere else
 (`data-domains`), so a local copy run with production values sends nothing. Umami drops known bots
 on its server. Pages work the same without either script.
 
+The tracker omits URL fragments from new visits (`data-exclude-hash`), so Umami counts
+`/for-founders#main` and `/for-founders` as the same page. Past records stay unchanged.
+
 A page whose address carries a `token` (a newsletter mail's confirm or unsubscribe link) loads
 neither script, so the token never reaches Umami. The page it redirects to after the click has no
 token, and is counted.

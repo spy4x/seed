@@ -368,6 +368,132 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
   })
 })
 
+for (const job of [SUBSCRIBER_CONFIRM_MAIL_JOB, SUBSCRIBER_WELCOME_MAIL_JOB] as const) {
+  Deno.test(`a failed ${job} enqueue rolls back the request`, async () => {
+    await withSchema(async (sql) => {
+      await sql`ALTER TABLE outbox_events ADD CONSTRAINT refuse_job CHECK (false) NOT VALID`
+      await expect(enqueueSubscriberMail(sql, job, `news`, `ann@example.com`, `es`, {
+        requestId: `req-mail`,
+      })).rejects.toThrow(`refuse_job`)
+      expect(await sql`SELECT id FROM subscription_requests`).toHaveLength(0)
+    })
+  })
+}
+
+/** Each run fits three attempts. Give the relay a reply for each attempt in order. */
+async function slowIssue(
+  sql: postgres.Sql,
+  size: number,
+  replies: (`permanent` | `temporary` | `ok`)[],
+) {
+  const store = createPostgresSubscriberStore(sql, { listId: `news` })
+  const crypto = await createListCrypto(SETUP, `news`)
+  const emails = Array.from({ length: size }, (_, i) => `s${i}@seed.test`)
+  for (const email of emails) {
+    await store.add({
+      email,
+      key: await crypto.subscriberKey(email),
+      mark: await crypto.unsubscribeMark(email),
+      issuedAt: Date.now(),
+      at: new Date(),
+    })
+  }
+  const attempts: string[] = []
+  const lines: string[] = []
+  const handler = subscriberSendIssueJob({
+    sql,
+    sender: {
+      send(message) {
+        const to = String(message.to)
+        const kind = replies[attempts.length]
+        attempts.push(to)
+        return Promise.resolve(
+          kind === `ok`
+            ? { ok: true, accepted: [to], duplicates: [] }
+            : { ok: false, kind, error: kind, accepted: [], rejected: [to], duplicates: [] },
+        )
+      },
+    },
+    brand: BRAND,
+    setup: SETUP,
+    log: (line) => lines.push(line),
+    now: () => attempts.length * 15_000,
+  })
+  await queueSubscriberIssue(
+    sql,
+    `news`,
+    renderSubscriberIssue(BRAND, {
+      id: `refusals`,
+      subject: `Refusals`,
+      blocks: [{ paragraph: `Hello` }],
+    }),
+  )
+  const jobs = () =>
+    sql<{ id: string; aggregateId: string }[]>`
+    SELECT id, aggregate_id FROM outbox_events
+    WHERE event_kind = ${SUBSCRIBER_SEND_ISSUE_JOB} ORDER BY id
+  `
+  const run = async () => {
+    const event = (await jobs()).at(-1)!
+    await handler({
+      ...event,
+      eventKind: SUBSCRIBER_SEND_ISSUE_JOB,
+      aggregateType: `subscriber_issue_content`,
+      aggregateVersion: `1`,
+      attemptCount: 1,
+    })
+  }
+  return { run, jobs, attempts, emails, lines }
+}
+
+Deno.test(`permanent refusals let later subscribers through before temporary retries`, async () => {
+  await withSchema(async (sql) => {
+    const { run, jobs, attempts, emails, lines } = await slowIssue(sql, 7, [
+      `permanent`,
+      `permanent`,
+      `permanent`,
+      `temporary`,
+      `permanent`,
+      `permanent`,
+      `ok`,
+      `temporary`,
+      `ok`,
+    ])
+    await expect(run()).resolves.toBeUndefined()
+    expect(await jobs()).toHaveLength(2)
+    expect(lines.at(-1)).toContain(`0 sent, 3 refused, 0 failed`)
+    await run()
+    expect(await jobs()).toHaveLength(3)
+    expect(lines.at(-1)).toContain(`0 sent, 2 refused, 1 failed`)
+    await expect(run()).rejects.toThrow(`1 mail(s) not sent`)
+    expect(lines.at(-1)).toContain(`1 sent, 0 refused, 1 failed`)
+    await run()
+    expect(attempts.slice(0, 7).sort()).toEqual(emails)
+    expect(attempts.slice(7)).toEqual([attempts[3], attempts[3]])
+    expect(await jobs()).toHaveLength(3)
+  })
+})
+
+Deno.test(`a delivery alongside temporary refusals queues one continuation`, async () => {
+  await withSchema(async (sql) => {
+    const { run, jobs, lines } = await slowIssue(sql, 4, [`temporary`, `ok`, `temporary`])
+    await run()
+    expect(await jobs()).toHaveLength(2)
+    expect(lines.at(-1)).toContain(`1 sent, 0 refused, 2 failed`)
+  })
+})
+
+Deno.test(`a final run with only permanent refusals finishes and reports them`, async () => {
+  await withSchema(async (sql) => {
+    const { run, jobs, attempts, lines } = await slowIssue(sql, 2, [`permanent`, `permanent`])
+    await run()
+    expect(lines.at(-1)).toContain(`0 sent, 2 refused, 0 failed`)
+    await run()
+    expect(attempts).toHaveLength(2)
+    expect(await jobs()).toHaveLength(1)
+  })
+})
+
 Deno.test(`a send that reaches its deadline queues the next run and mails everyone once`, async () => {
   await withSchema(async (sql) => {
     const store = createPostgresSubscriberStore(sql, { listId: `news` })
