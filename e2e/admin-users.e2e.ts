@@ -37,11 +37,13 @@ async function signUp(request: APIRequestContext, email: string) {
   expect(signedOut.ok(), await signedOut.text()).toBe(true)
 }
 
-/** Closes the message on screen: until it fades, it covers the person's "More actions" button. */
-async function dismissToast(ops: Page): Promise<void> {
-  const toasts = ops.locator("[data-e2e=toasts]")
-  await toasts.getByRole("button", { name: "Dismiss" }).click()
-  await expect(toasts).toBeEmpty()
+/**
+ * Picks an action of the person's "More actions" menu with the keyboard: the message of the action
+ * before covers the button until it fades, and a click would wait for that.
+ */
+async function openAction(ops: Page, action: string): Promise<void> {
+  await ops.locator("[data-e2e=admin-user-menu]").press("Enter")
+  await ops.locator(`[data-e2e=${action}]`).press("Enter")
 }
 
 /** Signs `email` in on the admin host and opens the people. */
@@ -83,8 +85,9 @@ test.describe("the people actions of the admin app", () => {
           headers,
           data: { login: targetEmail, password },
         })
-        expect(signedIn.ok(), await signedIn.text()).toBe(true)
+        const answer = await signedIn.text()
         await device.dispose()
+        expect(signedIn.ok(), answer).toBe(true)
       }
 
       admin = await browser.newContext({ baseURL: adminBase, acceptDownloads: true })
@@ -123,11 +126,9 @@ test.describe("the people actions of the admin app", () => {
       await ops.locator("[data-e2e=admin-action-submit]").click()
       await expect(ops.locator("[data-e2e=toasts]")).toContainText("Ended one of")
       await expect(sessions).toHaveCount(1)
-      await dismissToast(ops)
 
       // Changes the role in the dialog's picker.
-      await ops.locator("[data-e2e=admin-user-menu]").click()
-      await ops.locator("[data-e2e=admin-change-role-open]").click()
+      await openAction(ops, "admin-change-role-open")
       const dialog = ops.locator("[data-e2e=admin-action-dialog]")
       await expect(dialog.getByRole("radio")).toHaveCount(3)
       // A choice chip hides its radio, so the chip's label takes the click. The inner locator of
@@ -138,11 +139,9 @@ test.describe("the people actions of the admin app", () => {
       await ops.locator("[data-e2e=admin-action-submit]").click()
       await expect(ops.locator("[data-e2e=toasts]")).toContainText("is now a supervisor")
       await expect(ops.locator("[data-e2e=admin-user-card]")).toContainText("Supervisor")
-      await dismissToast(ops)
 
       // Mails the way to "Forgot password".
-      await ops.locator("[data-e2e=admin-user-menu]").click()
-      await ops.locator("[data-e2e=admin-password-reset-open]").click()
+      await openAction(ops, "admin-password-reset-open")
       await expect(dialog).toContainText(targetEmail)
       await ops.locator("[data-e2e=admin-action-submit]").click()
       await expect(ops.locator("[data-e2e=toasts]")).toContainText("password-reset email")
