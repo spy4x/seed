@@ -30,11 +30,11 @@ validation, authorization and error mapping, and the application does not work
 when the socket is down. Its client also sends a hardcoded `0` as the sync
 floor, so every connect re-downloads every model.
 
-**SmartLite (`gb`)** keeps mutations on REST and uses the socket for
+**An earlier project** keeps mutations on REST and uses the socket for
 sync-on-connect and change broadcast - closer to what we want - but its
 checkpoint is a timestamp, and that produces two silent failure modes:
 
-- The client discards the server's `SYNC_FINISHED` timestamp and sends its own
+- The client discards the server's end-of-sync timestamp and sends its own
   `Date.now()` as the next sync floor. A client clock running fast means every
   row the server changed inside that skew window is never delivered again, not
   late but never, until something else touches the row.
