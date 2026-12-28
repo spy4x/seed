@@ -135,6 +135,7 @@ export function createEmailChangeOperations(own: SignInParts): EmailChangeOperat
       const result = await db.begin(async (tx) => {
         // Taken before the password hash is read, so a reset in flight lands first and its new
         // hash is the one that moves, or waits until the move is done.
+        await tx.lockAuthUser(user.id)
         await tx.lockPasswordKey({ userId: user.id })
         // An account without a password has no key to lock there: a first password takes this
         // lock, so it lands before the address is read or waits until the move is done.

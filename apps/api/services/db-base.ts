@@ -42,6 +42,7 @@ import {
   type SignInMethodChange,
 } from "@server/jobs/sign-in-method-mail.ts"
 import { touchUserSeen } from "@server/auth/sessions.ts"
+import { lockAuthUserRow } from "@server/auth/lock-auth-user.ts"
 import { type ViewAsRows, viewAsRows } from "@server/auth/view-as.ts"
 import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
@@ -404,12 +405,13 @@ export class AppDbBase extends DbServiceBase {
     return lockUserRow(this.sql, userId)
   }
 
-  /**
-   * Locks a password key until the transaction ends: the user's, or the one whose subject is the
-   * address. A password reset and an address move both take this lock first, so one waits for the
-   * other and neither copies a password hash the other is replacing. Inside `begin()` only.
-   */
-  lockPasswordKey(where: { userId: number } | { subject: string }): Promise<void> {
+  /** Before taking key, address or profile locks in an account change. Inside `begin()` only. */
+  lockAuthUser(userId: number): Promise<void> {
+    return lockAuthUserRow(this.sql, userId)
+  }
+
+  /** Lock the password key after the auth user. Inside `begin()` only. */
+  lockPasswordKey(where: { userId: number } | { keyId: number }): Promise<void> {
     return lockPasswordKeyRow(this.sql, where)
   }
 
