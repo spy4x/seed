@@ -42,10 +42,11 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    loses its Postgres connection, a group change can stay invisible until the next hint, page
    reconnect or refresh. The page's socket can stay open through the database outage.
 
-## How the inbox catches up
+## How the inbox and profile picture catch up
 
-An inbox change sends a hint to the user's open tabs. Each tab reads the unread count again.
-Postgres does not replay changes missed while the API was disconnected. When the inbox listener
+The API sends a hint to the user's open tabs when their inbox changes or the worker marks their
+picture ready or refused. Each tab reads the unread count and profile again without a reload.
+Postgres does not replay changes missed while the API was disconnected. When either listener
 subscribes again, the API sends each connected user their own hint in batches over up to three
 seconds. The first subscription sends no hints.
 

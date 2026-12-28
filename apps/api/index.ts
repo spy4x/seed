@@ -104,6 +104,7 @@ import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
 import { traceJobsFrom } from "@server/jobs/jobs.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
+import { integrationSettings } from "./routes/admin/integrations.ts"
 import { createSubscribersRoute } from "./routes/subscribers.ts"
 import { createWeeklyDigestRoute } from "./routes/weekly-digest.ts"
 import { createWeeklyDigestTokens } from "@server/notifications/weekly-digest.ts"
@@ -132,7 +133,8 @@ import {
   subscribersOffWarning,
 } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
-import { createTurnstileCheck, readTurnstileSetup } from "@spy4x/server/http/turnstile"
+import { createTurnstileCheck } from "@spy4x/server/http/turnstile"
+import { readBotCheckSetup } from "./services/bot-check.ts"
 import { createErrorReporter } from "@spy4x/platform"
 import { processEnv } from "@spy4x/platform/server/process"
 import { readTelegramSetup, telegramOffNote } from "@server/telegram/setup.ts"
@@ -144,7 +146,8 @@ import "./cqrs/+init.ts"
 const REALTIME_REVALIDATE_INTERVAL_MS = 15_000
 
 // The worker sends the mail; the API only says once, at start-up, when production has no SMTP.
-const mailWarning = mailOffWarning(readMailSetup(processEnv))
+const mailSetup = readMailSetup(processEnv)
+const mailWarning = mailOffWarning(mailSetup)
 if (mailWarning) log(mailWarning)
 
 // Every job a request queues records that request's id, so the worker's lines for it lead back.
@@ -237,7 +240,7 @@ const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
 // The bot check on the forms that mail an address (docs/bot-check.md): off until both Turnstile
 // keys are set. A token counts only when solved on the web app or the website.
 const botCheck = createTurnstileCheck({
-  setup: readTurnstileSetup(processEnv),
+  setup: readBotCheckSetup(processEnv, config.isProd, log),
   hostnames: [config.webAppUrl, siteUrl].flatMap((url) => url ? [new URL(url).hostname] : []),
 })
 const totpFailures = createTotpFailures({ sql })
@@ -349,6 +352,7 @@ const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 // One for every route that reads a file, so its limits hold across them.
 const uploads = new OpenUploads()
 const isGuest = (userId: number) => db.guests.isGuest(userId)
+const telegramSetup = readTelegramSetup(processEnv, config.isDev ? "dev" : "prod")
 // Mounts every `/admin` route. A new one goes there, where a test finds routes that hide others.
 mountAdminArea(app, {
   context: {
@@ -365,6 +369,15 @@ mountAdminArea(app, {
     build: config.build,
     signUp: config.signUp,
     botCheck: botCheck.enabled,
+    integrations: integrationSettings({
+      billing: billingSetup.mode,
+      mail: mailSetup,
+      botCheck: botCheck.enabled,
+      catalog: catalogSetup,
+      websiteStats,
+      telegram: telegramSetup !== null,
+      oauth: config.oauth,
+    }),
     subscribers: subscribersSetup,
     siteUrl,
     linkedinExpiresAt: readLinkedinExpiry(processEnv),
@@ -532,7 +545,6 @@ app.route(
 )
 // The Telegram bot (docs/telegram.md): off without TELEGRAM_BOT_TOKEN, and then nothing here
 // calls Telegram. A setting that cannot work stops the API now, not at the first message.
-const telegramSetup = readTelegramSetup(processEnv, config.isDev ? "dev" : "prod")
 const telegramNote = telegramOffNote(telegramSetup)
 if (telegramNote) log(telegramNote)
 const telegram = telegramSetup
@@ -730,7 +742,8 @@ await listenForGroupNews(listenSql, realtime, log)
 // A change to a person's inbox becomes a hint on their sockets; the page reads the count.
 await listenForInboxNews(listenSql, realtime)
 // A picture the worker made ready or refused becomes a hint; the page reads the profile.
-await listenForPictureStates(listenSql, (userId) => realtime.notifyUserChange(userId))
+const notifyUser = (userId: number) => realtime.notifyUserChange(userId)
+await listenForPictureStates(listenSql, notifyUser, () => realtime.refreshInboxes())
 // Sockets whose session was signed out, expired or lost its second factor while open are closed
 // within this interval; the per-request check already refuses their frames.
 realtime.startRevalidation(REALTIME_REVALIDATE_INTERVAL_MS)

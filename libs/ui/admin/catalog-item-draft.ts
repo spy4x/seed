@@ -172,6 +172,11 @@ export interface CatalogPhotosState {
   error: string | null
 }
 
+export interface CatalogPhotoChange {
+  alt?: CatalogText
+  colourId?: string | null
+}
+
 export interface AdminCatalogItemScreenProps {
   /** The item as saved, or `null` on the create page. */
   item: CatalogItem | null
@@ -195,7 +200,7 @@ export interface AdminCatalogItemScreenProps {
    */
   onUpload?: (files: File[]) => void
   onPhotoMove: (from: number, to: number) => void
-  onPhotoSave: (photoId: string, change: { alt: CatalogText; colourId: string | null }) => void
+  onPhotoSave: (photoId: string, change: CatalogPhotoChange) => void
   onPhotoRemove: (photoId: string) => void
   /** The item's tracking links; left out while items get none. */
   shareLinks?: CatalogShareLinksState

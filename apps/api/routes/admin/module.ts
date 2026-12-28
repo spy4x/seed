@@ -15,7 +15,7 @@ import type {
 } from "@api/cqrs/events.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
-import type { SignUpMode } from "@domain/identity"
+import type { AdminIntegrationSettings, SignUpMode } from "@domain/identity"
 import type { BlogChannelKind } from "@domain/blog"
 import type { APIContext } from "../../_types.ts"
 import type { OpenUploads } from "../../middlewares/open-uploads.ts"
@@ -68,6 +68,7 @@ export interface AdminModuleContext {
   demo: boolean
   /** Whether the bot check is on (both `TURNSTILE_*` keys set), for the System page. */
   botCheck: boolean
+  integrations: AdminIntegrationSettings
   /**
    * The public website's address from `MPA_DOMAIN` (`readSiteUrl`), or `null` while it is not
    * deployed. Read on its own, so it holds while the newsletter is off.
