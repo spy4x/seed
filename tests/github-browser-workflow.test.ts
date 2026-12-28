@@ -59,7 +59,7 @@ const PULL_REQUEST = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANC
 /** A pull request that changes many specs runs them all here, so this job gets longer. */
 const E2E_SMOKE_MINUTES = 45
 
-/** A job with no Woodpecker step: it runs the shell tests of Seed's scripts. */
+/** A job with no Woodpecker step: it runs the shell tests of Seed's own scripts. */
 const SHELL_TESTS = `shell-tests`
 
 /** The other one: it runs the file store suite, and the planner skips it. */
@@ -296,10 +296,7 @@ for (const [name, files, passes] of SHELL_RUNS) {
     const { steps, container } = github.jobs[SHELL_TESTS]
     expect(container).toBeUndefined()
     const runs = steps.flatMap(({ run }) => run ? [run] : [])
-    expect(runs).toEqual([
-      `if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi`,
-      `bash infra/scripts/shell-tests.sh`,
-    ])
+    expect(runs).toEqual([`bash infra/scripts/shell-tests.sh`])
     const dir = await Deno.makeTempDir()
     try {
       await Deno.mkdir(`${dir}/infra/scripts`, { recursive: true })
@@ -311,7 +308,7 @@ for (const [name, files, passes] of SHELL_RUNS) {
         await Deno.writeTextFile(`${dir}/infra/scripts/${file}`, `echo ran ${file}\n${body}\n`)
       }
       const { success, stdout } = await new Deno.Command(`bash`, {
-        args: [`-e`, `-c`, runs.join(`\n`)],
+        args: [`-e`, `-c`, runs[0]],
         cwd: dir,
       }).output()
       const output = new TextDecoder().decode(stdout)
