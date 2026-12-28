@@ -1105,10 +1105,10 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Liste de partage",
   "AdminBlogEditor.videoLink": "Vidéo et Short",
   "AdminBlogEditor.publishedUpdated": "Publié le {date} · Mis à jour le {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Envoyé par e-mail à {count} le {date}",
-    "many": "Envoyé par e-mail à {count} le {date}",
-    "other": "Envoyé par e-mail à {count} le {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "E-mail mis en file d’attente le {date} pour {count} abonné.",
+    "many": "E-mail mis en file d’attente le {date} pour {count} abonnés.",
+    "other": "E-mail mis en file d’attente le {date} pour {count} abonnés.",
   },
   "AdminBlogEditor.willEmail":
     "Sera envoyé par e-mail à la liste <list>{list}</list> à sa mise en ligne.",

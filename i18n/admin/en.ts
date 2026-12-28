@@ -1033,9 +1033,9 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Sharing checklist",
   "AdminBlogEditor.videoLink": "Video and Short",
   "AdminBlogEditor.publishedUpdated": "Published {date} · Updated {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Emailed to {count} on {date}",
-    "other": "Emailed to {count} on {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "Email queued on {date} for {count} subscriber.",
+    "other": "Email queued on {date} for {count} subscribers.",
   },
   "AdminBlogEditor.willEmail": "Emailed to the <list>{list}</list> list when it goes live.",
   "AdminBlogEditor.significant":
