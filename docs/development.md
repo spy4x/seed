@@ -72,6 +72,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `user:role`                  | Gives a person a role by their address ([apps](apps.md#the-admin-app))                          |
 | `operator:create`            | Creates an administrator without mail ([access](operator-access.md#the-first-operator))         |
 | `signals`                    | Writes the day's scrubbed signals to `.signals/<date>/` ([guide](self-improving.md))            |
+| `signals:github`             | Reads issues and merged pull requests, or posts a scanned issue or comment ([guide](self-improving.md#reach-github)) |
 | `signals:notify`             | Sends one notice, `--title` and `--body`, through `SIGNALS_NOTIFY` ([guide](self-improving.md#tell-the-owner)) |
 | `linkedin:sign-in` | Signs in to LinkedIn and prints the env lines the worker posts with ([blog](blog.md#linkedin)) |
 | `youtube:sign-in` | Signs in to YouTube and prints the env lines the video upload will need ([blog](blog.md#youtube)) |
