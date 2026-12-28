@@ -16,6 +16,8 @@ import {
   FeatureTier,
 } from "../../components/features-section.tsx"
 import { FeatureDemoPlans } from "../../components/pricing-demo-plans.tsx"
+import { readFoundingOffers, type SaleOffer } from "../../founding.ts"
+import { page } from "@spy4x/preact-server"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import { ShotViewer } from "../../components/shot-viewer.tsx"
 import { StatusLists } from "../../components/status-lists.tsx"
@@ -195,11 +197,21 @@ function Status(): JSX.Element {
   )
 }
 
+interface Data {
+  offers: SaleOffer[]
+}
+
+export const handler = define.handlers<Data>({
+  async GET(ctx) {
+    return page<Data>({ offers: await readFoundingOffers(ctx.state.api) })
+  },
+})
+
 /**
  * `/features`: every capability, grouped by what it is for, each with what people notice, what a
  * developer gets, what is not built yet and a link to the code. One ask: try the demo.
  */
-export default define.page(function Features({ state }) {
+export default define.page<Data | undefined>(function Features({ state, data }) {
   const site = useSite()
   const { t, href } = site
   const spa = spaLinks(state)
@@ -233,7 +245,9 @@ export default define.page(function Features({ state }) {
                   {...feature}
                   // The demo's plans sit under billing: here they read as an example, never as
                   // Seed's own price. They join here, not in `feature-tiers.tsx`.
-                  below={feature.id === `billing` ? <FeatureDemoPlans /> : feature.below}
+                  below={feature.id === `billing`
+                    ? <FeatureDemoPlans offers={data?.offers} />
+                    : feature.below}
                   more={pageLink(site, feature.id)}
                   flip={index % 2 === 1}
                 />

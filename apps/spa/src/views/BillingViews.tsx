@@ -101,10 +101,14 @@ function useGroupBilling(groupId: string) {
   useEffect(() => {
     void billingStore.load(groupId)
   }, [groupId, sequence])
+  useEffect(() => () => billingStore.dismissSoldOut(), [groupId])
   const current = billingStore.current.value
   const failure = billingStore.error.value
+  const lost = billingStore.soldOut.value
   return {
     billing: current?.groupId === groupId ? current.billing : null,
+    stale: current?.groupId === groupId && current.stale === true,
+    soldOut: lost?.groupId === groupId ? lost.id : undefined,
     error: failure?.groupId === groupId ? failure.message : null,
     errorId: failure?.groupId === groupId ? failure.id : undefined,
   }
@@ -137,7 +141,7 @@ export function GroupBillingView(
 ) {
   const [, navigate] = useLocation()
   const search = useSearch()
-  const { billing, error, errorId } = useGroupBilling(groupId)
+  const { billing, stale, soldOut, error, errorId } = useGroupBilling(groupId)
   const t = useAppText()
   useEffect(() => void billingStore.loadTrial(), [])
   const waiting = useRef(new URLSearchParams(search).get("checkout") === "done")
@@ -188,6 +192,8 @@ export function GroupBillingView(
         groupId={groupId}
         groupName={groupName}
         billing={billing}
+        stale={stale}
+        soldOut={soldOut}
         memberCount={memberCount}
         ownerName={ownerName}
         trial={billingStore.trial.value}
@@ -197,7 +203,8 @@ export function GroupBillingView(
         pending={billingStore.pending.value && buying === null}
         period={period}
         onPeriod={choose}
-        onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
+        onCheckout={(planId, chosen, founding) =>
+          void billingStore.checkout(groupId, planId, chosen, founding)}
         onPortal={() => void billingStore.portal(groupId)}
         buying={buying}
         onBuy={(productId) => void billingStore.purchase(groupId, productId)}

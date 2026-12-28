@@ -256,7 +256,7 @@ describe("GroupBillingPanel", () => {
     expect(find("h3").textContent?.trim()).toBe("Start with Pro")
     expect(find("[data-e2e=billing-amount]").textContent).toBe("€4")
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "€4a monthFor the whole group, up to 6 members.",
+      "€4 a monthFor the whole group, up to 6 members.",
     )
     expect(find("[data-e2e=billing-checkout]").textContent).toBe(
       "Continue to payment (opens Stripe)",

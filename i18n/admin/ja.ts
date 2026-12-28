@@ -439,6 +439,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "記録はありません。",
   "AdminBillingCustomer.historyNote":
     "オペレーターの操作のみを表示します。請求書、支払い、プランの変更はStripeで確認できます。",
+  "AdminBillingCustomer.founding": "{plan}・創業メンバー価格",
   "AdminBillingCustomer.planLine": {
     "other": "{plan}、メンバー{count}人",
   },
