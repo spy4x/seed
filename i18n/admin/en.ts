@@ -442,6 +442,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Nothing recorded.",
   "AdminBillingCustomer.historyNote":
     "Operator actions only. Invoices, payments and plan changes are in Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · founding rate",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} member",
     "other": "{plan}, {count} members",

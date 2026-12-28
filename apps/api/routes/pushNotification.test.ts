@@ -15,9 +15,14 @@ import {
 import { MALFORMED_JSON, oversizedJson } from "../_testing/json-bodies.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { createPushNotificationRoute } from "./pushNotification.ts"
+import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
+import { toRequestError } from "../services/realtime.ts"
 import { PUSH_SUBSCRIPTION_LIMITS } from "@spy4x/platform/model"
 
-function buildApp(auth: APIContext["Variables"]["auth"] = buildAuthData()) {
+function buildApp(
+  auth: APIContext["Variables"]["auth"] = buildAuthData(),
+  refusal: Error | null = null,
+) {
   const calls: string[] = []
   const actors: number[] = []
   const route = createPushNotificationRoute({
@@ -26,6 +31,7 @@ function buildApp(auth: APIContext["Variables"]["auth"] = buildAuthData()) {
     getPublicKey: () => "public-key",
     list: ({ data }) => (actors.push(data.actor.userId), Promise.resolve({ devices: [] })),
     register: ({ data }) => {
+      if (refusal) return Promise.reject(refusal)
       actors.push(data.actor.userId)
       calls.push("subscribe")
       const now = new Date("2026-09-26T10:00:00.000Z")
@@ -123,6 +129,23 @@ describe("push routes act for the signed-in user", () => {
 
     expect(response.status).toBe(200)
     expect(actors).toEqual([42])
+  })
+})
+
+describe("push routes past the hourly limit on new devices", () => {
+  const limited = new PushRegistrationLimitError()
+
+  it("answers 429 with when to try again", async () => {
+    const { app } = buildApp(undefined, limited)
+    const response = await send(app, routes[0], sameOriginHeaders)
+
+    expect(response.status).toBe(429)
+    expect(response.headers.get("retry-after")).toBe("3600")
+    expect((await apiError(response)).code).toBe("rate_limited")
+  })
+
+  it("answers the same code over the socket and an operation call", () => {
+    expect(toRequestError(limited)?.code).toBe("rate_limited")
   })
 })
 

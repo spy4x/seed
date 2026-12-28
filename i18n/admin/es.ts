@@ -456,6 +456,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "No hay nada registrado.",
   "AdminBillingCustomer.historyNote":
     "Solo acciones de operadores. Las facturas, los pagos y los cambios de plan están en Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · precio fundador",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} miembro",
     "many": "{plan}, {count} miembros",

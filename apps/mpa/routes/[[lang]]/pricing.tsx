@@ -4,10 +4,13 @@ import { Button } from "@spy4x/preact-ui/button"
 import { FaqList } from "@spy4x/preact-ui/faq-list"
 import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import { PageHero } from "@spy4x/preact-ui/page-hero"
+import { page } from "@spy4x/preact-server"
 import { Band } from "../../components/band.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
+import { foundingFaq } from "../../components/founding-words.ts"
 import { PricingWays } from "../../components/pricing-ways.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
+import { readFoundingOffers, type SaleOffer } from "../../founding.ts"
 import { HIRE_PRICES, hirePrice } from "../../hire.ts"
 import {
   PERSON_JSON_LD,
@@ -81,12 +84,19 @@ function pricingJsonLd(
   ]
 }
 
+interface Data {
+  offers: SaleOffer[]
+}
+
 /**
  * `GET` shows what Seed costs. `POST` is where a demo plan's "Try in the demo" form goes without
  * JavaScript, in every language, from the plans on `/features#demo-plans`: plans are chosen inside
  * the app, so it sends the visitor to the app's `/try`, which opens the demo as a guest account.
  */
-export const handler = define.handlers({
+export const handler = define.handlers<Data>({
+  async GET(ctx) {
+    return page<Data>({ offers: await readFoundingOffers(ctx.state.api) })
+  },
   POST(ctx) {
     return ctx.redirect(spaLinks(ctx.state).try, 303)
   },
@@ -97,8 +107,10 @@ export const handler = define.handlers({
  * Anton's price. The demo's plans are on `/features`, so no visitor reads them as Seed's prices; a
  * product draws `<PricingDemoPlans />` here to sell its own (docs/start-a-product.md).
  */
-export default define.page(function Pricing({ state }) {
+export default define.page<Data | undefined>(function Pricing({ state, data }) {
   const { t, language, href } = useSite()
+  // Outside the structured data, which keeps the regular prices.
+  const founding = data?.offers[0] && foundingFaq(t, data.offers[0])
   const spa = spaLinks(state)
   const head: SitePageHead = {
     ...pricingHead(t),
@@ -146,7 +158,9 @@ export default define.page(function Pricing({ state }) {
             title={t.t(`PricingFaq.title`)}
           />
           <FaqList
-            items={faqItems(t, state.referrals).map((item) => ({
+            items={[...faqItems(t, state.referrals), ...(founding ? [founding] : [])].map((
+              item,
+            ) => ({
               id: item.id,
               question: item.question,
               answer: item.id === `faq-mvp-price`

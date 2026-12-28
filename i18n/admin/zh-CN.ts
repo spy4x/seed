@@ -427,6 +427,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "暂无记录。",
   "AdminBillingCustomer.historyNote":
     "这里只显示运营人员的操作。发票、付款和套餐变更请在 Stripe 中查看。",
+  "AdminBillingCustomer.founding": "{plan} · 创始价",
   "AdminBillingCustomer.planLine": {
     "other": "{plan}，{count} 位成员",
   },

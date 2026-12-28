@@ -27,6 +27,26 @@ export interface PushTokenInput {
 }
 
 /**
+ * The most devices of one person that get their notifications. Every notification is sent to each,
+ * so this bounds what one costs; more browsers than a person uses.
+ */
+export const PUSH_DEVICES_MAX = 20
+
+/**
+ * New devices one person may add in an hour. Each is sent a welcome push at once; nobody signs in
+ * on this many browsers in an hour.
+ */
+export const PUSH_REGISTRATIONS_PER_HOUR = 20
+
+/** Thrown when a person adds more than {@link PUSH_REGISTRATIONS_PER_HOUR} devices. */
+export class PushRegistrationLimitError extends Error {
+  constructor() {
+    super("Too many devices were added in the last hour. Try again later.")
+    this.name = "PushRegistrationLimitError"
+  }
+}
+
+/**
  * What `WebPushService` needs from storage. `deleteByEndpoint` is the half of the library's
  * `PushSubscriptionStore` the sender calls for a subscription the push service reports gone.
  */
@@ -42,6 +62,10 @@ export interface PushTokenStore extends Pick<PushSubscriptionStore, "deleteByEnd
    * {@link upsert}, but only while session `sessionId` of the user is live; `null`, and nothing
    * stored, when it has ended. A request that authenticated before a password reset and stores
    * after it is refused here.
+   *
+   * A device past {@link PUSH_DEVICES_MAX} replaces the one that registered longest ago. A new
+   * device past the hourly limit throws {@link PushRegistrationLimitError} and stores nothing;
+   * one that is already there may register again at any time.
    */
   upsertForSession(input: PushTokenInput & { sessionId: number }): Promise<PushTokenRecord | null>
   /** Marks the user's subscription for this device deleted. Other users' rows are never touched. */
@@ -74,6 +98,37 @@ async function upsertWith(
 }
 
 /**
+ * Throws when the device is a new one and the person added the hour's last already. Removed devices
+ * count too, so removing one makes no room.
+ */
+async function refusePastHourlyLimit(
+  sql: Sql,
+  { userId, deviceId }: Pick<PushTokenInput, "userId" | "deviceId">,
+): Promise<void> {
+  const [{ known, added }] = await sql<{ known: boolean; added: number }[]>`
+    SELECT COALESCE(bool_or(deleted_at IS NULL AND device_id = ${deviceId}), false) AS known,
+      (count(*) FILTER (WHERE created_at > NOW() - INTERVAL '1 hour'))::int AS added
+    FROM user_push_tokens WHERE user_id = ${userId}`
+  if (!known && added >= PUSH_REGISTRATIONS_PER_HOUR) throw new PushRegistrationLimitError()
+}
+
+/** Marks deleted the person's devices past {@link PUSH_DEVICES_MAX}, never the one just stored. */
+async function removeOldestPastMax(
+  sql: Sql,
+  { id, userId }: Pick<PushTokenRecord, "id" | "userId">,
+): Promise<void> {
+  await sql`
+    UPDATE user_push_tokens
+    SET deleted_at = NOW(), updated_at = NOW()
+    WHERE id IN (
+      SELECT id FROM user_push_tokens
+      WHERE deleted_at IS NULL AND user_id = ${userId} AND id <> ${id}
+      ORDER BY updated_at DESC, id DESC
+      OFFSET ${PUSH_DEVICES_MAX - 1}
+    )`
+}
+
+/**
  * The store over `user_push_tokens`. Needs a client built with `postgres.camel` (as `db.ts` does),
  * so columns come back as `userId`, `deviceId` and so on. Reads and writes go straight to
  * Postgres, never through a cache: a subscription that was removed must not be sent to.
@@ -98,7 +153,12 @@ export function createPushTokenStore(sql: Sql): PushTokenStore {
         const session = await createPostgresSessionStore(tx as unknown as Sql).findById(sessionId)
         const live = session !== null && session.userId === input.userId &&
           session.status === SessionStatus.Active && session.expiresAt.getTime() > Date.now()
-        return live ? await upsertWith(tx as unknown as Sql, input, sessionId) : null
+        if (!live) return null
+        // The same lock makes registrations of one person take turns, so both counts are exact.
+        await refusePastHourlyLimit(tx as unknown as Sql, input)
+        const stored = await upsertWith(tx as unknown as Sql, input, sessionId)
+        await removeOldestPastMax(tx as unknown as Sql, stored)
+        return stored
       })
     },
     async remove({ userId, deviceId }) {

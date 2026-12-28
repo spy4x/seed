@@ -186,7 +186,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "هذا الرابط لم يعد موجودًا.",
   "Reason.MEMBER_NOT_FOUND": "هذا الشخص ليس عضوًا في المجموعة.",
   "Reason.MFA_REQUIRED": "أدخل الرمز لمرة واحدة أولًا.",
-  "Reason.FOUNDING_SOLD_OUT": "نفد السعر التأسيسي. أعد تحميل الصفحة لمعرفة السعر الحالي.",
+  "Reason.FOUNDING_SOLD_OUT": "لم تبقَ أماكن تأسيسية. يسري الآن السعر العادي.",
   "Reason.PLAN_OWNED": "هذه المجموعة تملك خطتها بالفعل، فلا شيء آخر للدفع.",
   "Reason.PRODUCT_NOT_ON_SALE": "هذا السعر غير متاح للبيع الآن. أعد تحميل الصفحة لترى السعر الحالي.",
   "Reason.SINGLE_PURCHASE": "تُشترى الخطة مرة واحدة، وواحدة فقط.",

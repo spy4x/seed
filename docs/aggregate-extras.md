@@ -82,7 +82,6 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
        key: `GroupActivity.baseCurrencyChanged`,
        values: { from: details.from, to: details.to },
      }),
-     describe: (who, { from, to }) => `${who} changed the main currency from ${from} to ${to}`,
    }]
    ```
 
@@ -96,7 +95,7 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    `decimals`. The admin app's group page receives no number of a product kind unless the entry
    lists its key in `adminNumbers`, such as `from` and `to`, so a private amount stays out of it.
 
-The panel, `describeActivity` and the admin audit log, with its event filter, then name the event.
+The panel, the admin audit log and its event filter then name the event.
 A kind Seed already has keeps Seed's sentence, and a kind nobody registered reads "changed something
 in the group".
 
