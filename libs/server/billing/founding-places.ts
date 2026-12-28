@@ -142,11 +142,16 @@ export async function recordFoundingSubscription(
   if (!keepRate) {
     await tx`UPDATE subscriptions SET founding = ${founding} WHERE group_id = ${groupId}`
   }
-  // An unpaid trial that ends frees its place; a settled place never comes back.
+  // A refreshed webhook can show cancellation even for the first payment. Keep the hold
+  // until the worker checks payment history and every other checkout sharing this place.
   if (status === SubscriptionStatus.Canceled) {
-    await tx`
-      DELETE FROM billing_founding_places WHERE subscription_id = ${id} AND settled_at IS NULL
-    `
+    if (founding && planId !== null) {
+      await tx`
+        UPDATE billing_founding_places SET subscription_id = ${id}
+        WHERE group_id = ${groupId} AND plan_id = ${planId}
+          AND subscription_id IS NULL AND settled_at IS NULL
+      `
+    }
     return false
   }
   if (!founding || planId === null) return false

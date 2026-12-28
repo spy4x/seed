@@ -33,6 +33,7 @@ import {
   type Product,
   productOffers,
   PRODUCTS,
+  type StoredGift,
   type StoredSubscription,
   toGroupBilling,
   unknownProductIds,
@@ -125,25 +126,28 @@ export function createBillingGetHandler(
     const referralCode = provider && referrals && canManageBilling(role)
       ? await billing.referralCodeOf(data.groupId)
       : null
+    const owned = ownedPlanId(bought, plans, catalog)
+    const at = now()
     const view = toGroupBilling(
       subscription,
       role,
       provider !== null,
       customerId !== null,
-      now(),
+      at,
       graceDays,
       members,
       handedOver,
       plans,
       gift,
-      ownedPlanId(bought, plans, catalog),
+      owned,
     )
     // A group with no note cap may hold any number of notes, so they are not counted.
     const capped = entitlementsOf(view.planId, view.enabled, plans).limits.maxNotes !== null
     const notesUsed = capped ? await countNotes(data.groupId) : null
     // Only a group that could check out now has an offer to take.
     const sold = (plans ?? PLANS).find((plan) => plan.founding)
-    const foundingOffer = provider && sold && !view.subscribed
+    const foundingOffer = view.canManage && sold &&
+        !checkoutBlock(sold.id, owned, gift, subscription, handedOver, at, plans)
       ? await founding!.offerFor(sold.id, sold.founding!.places, data.groupId)
       : null
     return {
@@ -153,8 +157,8 @@ export function createBillingGetHandler(
         referralCode,
         notesUsed,
         products: provider && canManageBilling(role)
-          ? productOffers(products, now(), {
-            ownedPlan: ownedPlanId(bought, plans, catalog),
+          ? productOffers(products, at, {
+            ownedPlan: owned,
             giftPlan: view.gift?.planId ?? null,
             subscribedPlan: view.subscribed ? subscription!.planId : null,
             plans,
@@ -164,6 +168,29 @@ export function createBillingGetHandler(
       },
     }
   }
+}
+
+/** The same plan restrictions apply when showing an offer and when opening checkout. */
+function checkoutBlock(
+  planId: string,
+  owned: string | null,
+  gift: StoredGift | null,
+  current: StoredSubscription | null,
+  handedOver: boolean,
+  now: Date,
+  plans: readonly Plan[] = PLANS,
+): BillingError | null {
+  // A plan above the bought one is still for sale by subscription.
+  if (ownedCovers(owned, planId, plans)) {
+    return new BillingError("PLAN_OWNED", "The group owns its plan")
+  }
+  if (giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))) {
+    return new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
+  }
+  if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
+    return new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
+  }
+  return null
 }
 
 export function createBillingCheckoutHandler(
@@ -192,22 +219,16 @@ export function createBillingCheckoutHandler(
       dependencies.billing.giftOf(data.groupId),
       ownedBy(dependencies, data.groupId),
     ])
-    // A plan above the bought one is still for sale by subscription.
-    if (ownedCovers(owned, data.planId, dependencies.plans)) {
-      throw new BillingError("PLAN_OWNED", "The group owns its plan")
-    }
-    // A gifted group would pay for a plan it has free. As in `effectivePlanId`, a gift of a plan
-    // no longer in the catalog, or of a plan a person pays for, gives nothing, so it does not block
-    // checkout.
-    if (
-      giftIsActive(gift, dependencies.now()) &&
-      isGroupPlan(findPlan(gift.planId, dependencies.plans))
-    ) {
-      throw new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
-    }
-    if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
-      throw new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
-    }
+    const blocked = checkoutBlock(
+      data.planId,
+      owned,
+      gift,
+      current,
+      handedOver,
+      dependencies.now(),
+      dependencies.plans,
+    )
+    if (blocked) throw blocked
     // The client's key is scoped to the group and the person, so one person's key can never
     // replay a checkout the provider made for another group or person.
     const key = data.idempotencyKey

@@ -1,5 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type postgres from "postgres"
 import {
   BillingEventType,
@@ -53,6 +54,9 @@ function scripted() {
     refuse: false,
     checkout: CheckoutStatus.Expired as CheckoutStatus,
     subscription: Active as SubscriptionStatus,
+    subscriptionId: "sub_paid",
+    checkouts: new Map<string, CheckoutStatus>(),
+    payment: null as null | "paid" | "refunded" | "unavailable",
     /** Runs while the job asks the provider. */
     whileReading: async () => {},
   }
@@ -67,17 +71,24 @@ function scripted() {
     },
     async readCheckout({ checkoutId }: { checkoutId: string }) {
       await state.whileReading()
-      const complete = state.checkout === CheckoutStatus.Complete
+      const status = state.checkouts.get(checkoutId) ?? state.checkout
       return {
         ok: true,
         value: {
           id: checkoutId,
-          status: state.checkout,
-          subscriptionId: complete ? "sub_paid" : null,
+          status,
+          subscriptionId: status === CheckoutStatus.Complete ? state.subscriptionId : null,
         },
       }
     },
     readSubscription: () => Promise.resolve({ ok: true, value: { status: state.subscription } }),
+    readLastPayment: () =>
+      Promise.resolve(
+        state.payment === "unavailable" ? { ok: false, error: { message: "unavailable" } } : {
+          ok: true,
+          value: state.payment && { paidAt: NOW, refunded: state.payment === "refunded" },
+        },
+      ),
   } as unknown as BillingProvider
   return { provider, requests, state }
 }
@@ -235,7 +246,7 @@ Deno.test("the release job frees only a place nobody paid or can still pay", asy
 Deno.test("a checkout renewed while the job asks the provider keeps its place", async () => {
   await withSchema(async (sql) => {
     let at = NOW
-    const { state, group, taken, release } = await scene(sql, 1, () => at)
+    const { state, group, taken, release, founding } = await scene(sql, 1, () => at)
     const a = await group()
     await a.checkout()
     state.whileReading = async () => {
@@ -245,18 +256,105 @@ Deno.test("a checkout renewed while the job asks the provider keeps its place", 
     }
     await release()
     expect(await taken()).toBe(1)
+    expect(await founding.offerFor(PRO_PLAN_ID, 1, a.groupId)).not.toBeNull()
+  })
+})
+
+Deno.test("canceling a trial cannot release its sibling checkout's place", async () => {
+  await withSchema(async (sql) => {
+    const { billing, group, state, release } = await scene(sql, 1)
+    const a = await group()
+    const b = await group()
+    await a.checkout()
+    await a.checkout()
+    state.checkout = CheckoutStatus.Complete
+    state.subscriptionId = `sub_${a.groupId}`
+    state.subscription = Canceled
+    state.checkouts.set("cs_2", CheckoutStatus.Open)
+    await billing.applyEvent(a.event({ status: Trialing }))
+    await billing.applyEvent(a.event({ status: Canceled }))
+    await expect(b.checkout({ founding: true })).rejects.toThrow(BillingError)
+    await release()
+    await expect(b.checkout({ founding: true })).rejects.toThrow(BillingError)
+    state.checkouts.set("cs_2", CheckoutStatus.Expired)
+    await release()
+    await b.checkout({ founding: true })
+  })
+})
+
+for (const snapshot of ["missing", "trial", "canceled"]) {
+  Deno.test(`payment before cancellation permanently takes a place with a ${snapshot} snapshot`, async () => {
+    await withSchema(async (sql) => {
+      const { billing, founding, group, state, release } = await scene(sql, 1)
+      const a = await group()
+      await a.checkout()
+      state.checkout = CheckoutStatus.Complete
+      state.subscriptionId = `sub_${a.groupId}`
+      state.subscription = Canceled
+      if (snapshot === "trial") await billing.applyEvent(a.event({ status: Trialing }))
+      if (snapshot !== "missing") {
+        const refreshed = a.event({ status: Canceled })
+        expect(await billing.applyEvent(refreshed)).toBe("applied")
+        expect(await billing.applyEvent(refreshed)).toBe("duplicate")
+        await expect(a.checkout({ founding: true })).rejects.toThrow(BillingError)
+      }
+      state.payment = "unavailable"
+      await release()
+      const b = await group()
+      await expect(b.checkout({ founding: true })).rejects.toThrow(BillingError)
+      // Even a full refund does not give the place back unless this was a refused duplicate.
+      state.payment = snapshot === "trial" ? "refunded" : "paid"
+      await release()
+      expect((await founding.counts()).get(PRO_PLAN_ID)).toEqual({ taken: 1, reserved: 0 })
+      state.payment = null
+      await release()
+      await expect(b.checkout({ founding: true })).rejects.toThrow(BillingError)
+      await expect(a.checkout({ founding: true })).rejects.toThrow(BillingError)
+    })
+  })
+}
+
+Deno.test("a paid duplicate holds its place until its refund is confirmed", async () => {
+  await withSchema(async (sql) => {
+    const { group, state, release, taken } = await scene(sql, 1)
+    const a = await group()
+    await a.checkout()
+    state.checkout = CheckoutStatus.Complete
+    state.subscription = Canceled
+    state.payment = "paid"
+    await sql`
+      INSERT INTO billing_duplicate_subscriptions
+        (id, group_id, provider_subscription_id, provider_customer_id, canceled_at)
+      VALUES (${uuidV7()}, ${a.groupId}, ${state.subscriptionId}, 'cus_duplicate', ${NOW})
+    `
+    await release()
+    expect(await taken()).toBe(1)
+    await sql`
+      UPDATE billing_duplicate_subscriptions SET refund_id = 're_duplicate', refunded_at = ${NOW}
+      WHERE provider_subscription_id = ${state.subscriptionId}
+    `
+    await release()
+    expect(await taken()).toBe(1)
+    state.payment = "refunded"
+    await release()
+    expect(await taken()).toBe(0)
   })
 })
 
 Deno.test("an unpaid trial that ends frees its place; a paid one keeps it for good", async () => {
   await withSchema(async (sql) => {
-    const { billing, group, taken, release } = await scene(sql, 5)
+    const { billing, group, taken, release, state } = await scene(sql, 5)
     const trial = await group()
     await trial.checkout()
     await billing.applyEvent(trial.event({ status: Trialing }))
+    state.checkout = CheckoutStatus.Complete
+    state.subscriptionId = `sub_${trial.groupId}`
+    state.subscription = Trialing
     await release()
     expect(await taken()).toBe(1)
     await billing.applyEvent(trial.event({ status: Canceled }))
+    state.subscription = Canceled
+    await release()
     expect(await taken()).toBe(0)
 
     const paid = await group()
