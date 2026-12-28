@@ -137,6 +137,10 @@ errors carry no reason, so with a saved copy, those show the copy too. Without o
 says the server cannot be reached for each of these answers, as it does offline (`failureMessage`
 in `apps/spa/src/i18n.ts`).
 
+The pull of changes and the notes list first ask again after 1, 2 and 4 seconds when the server
+answers 429, so a [short wait for a place](architecture.md#open-large-reads) never shows
+(`whileBusy` in `apps/spa/src/offline/while-busy.ts`).
+
 ## Next
 
 - [How offline writes sync](offline-writes.md).
