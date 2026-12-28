@@ -151,7 +151,7 @@ describe("OnboardingView", () => {
     expect(cardShown()).toBe(false)
   })
 
-  it("ticks the invitation step in the public demo, where every account's group has members", async () => {
+  it("ticks the invitation step in the public demo and explains why", async () => {
     const invite = () =>
       [...root!.querySelectorAll("li")].find((item) =>
         item.textContent?.includes("Invite someone to your group")
@@ -165,6 +165,7 @@ describe("OnboardingView", () => {
     try {
       await mount(storeOver(fresh).store)
       expect(invite()).toContain("Done")
+      expect(invite()).toContain("Your sample group already has members.")
     } finally {
       demoMode.value = false
     }
