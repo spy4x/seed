@@ -130,7 +130,26 @@ export interface Plan {
    * checkout button. Leave it out unless the product honours it: the page then promises nothing.
    */
   refundDays?: number
+  /**
+   * A cheaper rate for the first {@link FoundingRate.places} paying groups. Only Pro, a plan a
+   * group pays for, can have one. To stop selling it, lower `places`, to 0 if need be, and keep
+   * the object for as long as anyone pays the rate: without it their price maps to no plan.
+   */
+  founding?: FoundingRate
 }
+
+/** A limited founding rate: see {@link Plan.founding}. */
+export interface FoundingRate {
+  /** How many groups may have the rate. A group that left does not give its place back. */
+  places: number
+  /** The monthly price, below the plan's own and per member when the plan is. */
+  amount: number
+  /** The yearly price; `null` exactly when the plan has no yearly price. */
+  yearlyAmount: number | null
+}
+
+/** The provider offer under which a founding price is listed, sold and reported. */
+export const FOUNDING_OFFER = "founding"
 
 /** Every plan, free first. The paid ones are the ones a checkout may name. */
 export const PLANS: readonly Plan[] = [
@@ -218,16 +237,18 @@ export function periodsOf(plan: Plan): BillingPeriod[] {
 }
 
 /** What the plan costs for one period (per member for a per-member plan), or `null` when not sold. */
-export function priceOf(plan: Plan, period: BillingPeriod): number | null {
-  return period === BillingPeriod.Monthly ? plan.amount : plan.yearlyAmount
+export function priceOf(plan: Plan, period: BillingPeriod, founding = false): number | null {
+  const rate = (founding ? plan.founding : undefined) ?? plan
+  return period === BillingPeriod.Monthly ? rate.amount : rate.yearlyAmount
 }
 
 /**
  * What paying yearly saves over twelve monthly payments, in the currency's smallest unit; `0` when
  * the plan has no yearly price or the yearly price saves nothing.
  */
-export function yearlySavingOf(plan: Plan): number {
-  return plan.yearlyAmount === null ? 0 : Math.max(0, plan.amount * 12 - plan.yearlyAmount)
+export function yearlySavingOf(plan: Plan, founding = false): number {
+  const rate = (founding ? plan.founding : undefined) ?? plan
+  return rate.yearlyAmount === null ? 0 : Math.max(0, rate.amount * 12 - rate.yearlyAmount)
 }
 
 /**
