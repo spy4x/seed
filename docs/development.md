@@ -130,8 +130,9 @@ A group of a full run is killed after 25 minutes. A group that was killed, or en
 test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno
 named. With `--parallel` Deno may not name the test that was running; run the printed command
 without it to see which one it was. A group that exits by itself while a process it started holds
-its output is waited on until the deadline and keeps its own exit status. A run of given files or
-folders has no deadline and prints a `Stopped:` line only when a signal ends it.
+its output is waited on until the deadline and keeps its own exit status. At the deadline every
+process the group started is stopped, on a system that has `/proc`. A run of given files or folders
+has no deadline and prints a `Stopped:` line only when a signal ends it.
 
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
