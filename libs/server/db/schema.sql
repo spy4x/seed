@@ -2316,3 +2316,23 @@ CREATE TABLE departed_group_cohorts (
     CONSTRAINT departed_group_cohorts_week_check CHECK (week >= 0),
     CONSTRAINT departed_group_cohorts_groups_check CHECK (groups > 0)
 );
+
+-- #2056: the parts of a large group import and its result, kept at most a day. See migration
+-- 2027_02_10_0001_group_import_uploads.sql.
+CREATE TABLE group_import_uploads (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    byte_size BIGINT NOT NULL,
+    result JSONB,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
+);
+
+CREATE INDEX idx_group_import_uploads_user_id ON group_import_uploads (user_id);
+
+CREATE TABLE group_import_upload_parts (
+    upload_id UUID NOT NULL REFERENCES group_import_uploads(id) ON DELETE CASCADE,
+    part INT4 NOT NULL,
+    data BYTEA NOT NULL,
+    PRIMARY KEY (upload_id, part)
+);
