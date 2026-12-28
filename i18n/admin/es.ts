@@ -1095,10 +1095,10 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Lista para compartir",
   "AdminBlogEditor.videoLink": "Video y Short",
   "AdminBlogEditor.publishedUpdated": "Publicada el {date} · Actualizada el {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Enviada por correo a {count} persona el {date}",
-    "many": "Enviada por correo a {count} personas el {date}",
-    "other": "Enviada por correo a {count} personas el {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "Correo en cola el {date} para {count} suscriptor.",
+    "many": "Correo en cola el {date} para {count} suscriptores.",
+    "other": "Correo en cola el {date} para {count} suscriptores.",
   },
   "AdminBlogEditor.willEmail":
     "Se enviará por correo a la lista <list>{list}</list> cuando se publique.",
