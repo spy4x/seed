@@ -8,6 +8,8 @@ export interface MeasureDeps extends Pick<QuietHostDeps, "readLoad" | "cpus" | "
   run(config: string, reports: string): Promise<number>
   /** The last run's assertion results file, or null when it wrote none. */
   readResults(): Promise<string | null>
+  listReports(): Promise<string[]>
+  readReport(name: string): Promise<string>
   readConfig(path: string): Promise<LighthouseConfig>
   writeConfig(path: string, config: LighthouseConfig): Promise<void>
   now(): number
@@ -39,8 +41,60 @@ function failuresIn(text: string | null) {
   return results.filter((result) => !result.passed && result.level === `error`)
 }
 
-/** One Lighthouse run, with the host's highest 1-minute load while it ran. Logs both loads. */
-async function sampled(deps: MeasureDeps, config: string, reports: string) {
+const metric = type({ numericValue: "number.safe" })
+const Report = type({
+  requestedUrl: "string",
+  categories: { performance: { score: "0 <= number <= 1" } },
+  audits: {
+    "first-contentful-paint": metric,
+    "largest-contentful-paint": metric,
+    "speed-index": metric,
+    "total-blocking-time": metric,
+    "cumulative-layout-shift": metric,
+  },
+})
+
+/** LHCI saves lhr-<timestamp>.json before assertions. A retry can fail before clearing them. */
+async function logSamples(deps: MeasureDeps, config: string, seen: Set<string>, retry: boolean) {
+  const names = (await deps.listReports()).filter((name) => /^lhr-\d+\.json$/.test(name))
+  const urls = (await deps.readConfig(config)).ci.collect.url
+  const paths = new Map(urls.map((url) => [url, new URL(url).pathname]))
+  const samples = new Map<string, number>()
+  for (const name of names.sort((a, b) => a.length - b.length || a.localeCompare(b))) {
+    if (seen.has(name)) continue
+    seen.add(name)
+    try {
+      const report = Report(JSON.parse(await deps.readReport(name)))
+      if (report instanceof type.errors) continue
+      const path = paths.get(report.requestedUrl)
+      if (!path) continue
+      const sample = (samples.get(path) ?? 0) + 1
+      samples.set(path, sample)
+      const { audits, categories } = report
+      deps.log(
+        `Lighthouse${
+          retry ? ` retry` : ``
+        } ${path} sample=${sample} performance=${categories.performance.score} ` +
+          `FCP=${audits[`first-contentful-paint`].numericValue}ms ` +
+          `LCP=${audits[`largest-contentful-paint`].numericValue}ms ` +
+          `SI=${audits[`speed-index`].numericValue}ms ` +
+          `TBT=${audits[`total-blocking-time`].numericValue}ms ` +
+          `CLS=${audits[`cumulative-layout-shift`].numericValue}`,
+      )
+    } catch {
+      // A missing or truncated report must not hide the remaining samples.
+    }
+  }
+}
+
+/** Capture load before reading any diagnostics so logging cannot trigger a retry. */
+async function sampled(
+  deps: MeasureDeps,
+  config: string,
+  reports: string,
+  seen: Set<string>,
+  retry: boolean,
+) {
   let peak = deps.readLoad()
   const timer = setInterval(() => peak = Math.max(peak, deps.readLoad()), 5000)
   let code: number
@@ -54,6 +108,11 @@ async function sampled(deps: MeasureDeps, config: string, reports: string) {
   deps.log(
     `host load ${round(load)} on ${deps.cpus} threads after Lighthouse, peak ${round(peak)}`,
   )
+  try {
+    await logSamples(deps, config, seen, retry)
+  } catch {
+    // Missing reports or configuration must not change the result or leak file contents.
+  }
   return { code, peak }
 }
 
@@ -70,7 +129,8 @@ export async function measure(
   reportsDir: string,
   deps: MeasureDeps,
 ): Promise<number> {
-  const first = await sampled(deps, config, `${reportsDir}/reports`)
+  const seen = new Set<string>()
+  const first = await sampled(deps, config, `${reportsDir}/reports`, seen, false)
   if (first.code === 0) return 0
   const final = (why: string, code: number) => {
     deps.log(`failure is final: ${why}`)
@@ -98,7 +158,7 @@ export async function measure(
     ci: { ...full.ci, collect: { ...full.ci.collect, url, numberOfRuns: 3 } },
   })
   await waitForQuietHost({ ...deps, deadlineMs: 480_000, pollMs: 15_000 })
-  const second = await sampled(deps, againConfig, `${reportsDir}/reports-again`)
+  const second = await sampled(deps, againConfig, `${reportsDir}/reports-again`, seen, true)
   return second.code === 0 ? 0 : final(`it is the second measurement`, second.code)
 }
 
@@ -110,6 +170,7 @@ if (import.meta.main) {
   if (separator !== `--` || !program) {
     throw new Error(`measure.ts needs <config> <folder> <reports> -- <command>`)
   }
+  const scratch = `${directory}/.lighthouseci`
   const code = await measure(config, `${directory}/again.json`, reportsDir, {
     run: async (file, reports) => {
       const child = new Deno.Command(program, {
@@ -121,9 +182,13 @@ if (import.meta.main) {
       }).spawn()
       return (await child.status).code
     },
+    listReports: async () =>
+      (await Array.fromAsync(Deno.readDir(scratch)))
+        .filter((entry) => entry.isFile).map((entry) => entry.name),
+    readReport: (name) => Deno.readTextFile(`${scratch}/${name}`),
     readResults: async () => {
       try {
-        return await Deno.readTextFile(`${directory}/.lighthouseci/assertion-results.json`)
+        return await Deno.readTextFile(`${scratch}/assertion-results.json`)
       } catch (error) {
         if (error instanceof Deno.errors.NotFound) return null
         throw error

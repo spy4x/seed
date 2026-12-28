@@ -457,13 +457,39 @@ Deno.test("imports: the cleanup deletes imports left unsaved for a day, with the
     const stale = await uploaded(sql, groupId, editor, csv(`Stale`))
     const fresh = await uploaded(sql, groupId, editor, csv(`Fresh`))
     const kept = await saved(sql, groupId, editor, `Kept`)
+    const undone = await saved(sql, groupId, editor, `Undone`)
+    const imports = new PostgresImportRepository(sql, KINDS)
+    await imports.undo(groupId, undone, editor)
     const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
-    await sql`UPDATE imports SET created_at = ${old} WHERE id IN (${stale.id}, ${kept})`
+    await sql`UPDATE imports SET created_at = ${old} WHERE id = ${stale.id}`
+    await sql`
+      UPDATE imports SET created_at = ${old}, commit_requested_at = ${old}
+      WHERE id IN (${kept}, ${undone})
+    `
 
     expect(await deleteStaleImports(sql)).toBe(1)
     const left = await sql<{ id: string }[]>`SELECT id FROM imports ORDER BY created_at`
-    expect(left.map((row) => row.id).sort()).toEqual([fresh.id, kept].sort())
+    expect(left.map((row) => row.id).sort()).toEqual([fresh.id, kept, undone].sort())
     expect(await liveTitles(sql, groupId)).toEqual([`Kept`])
+  })
+})
+
+Deno.test("imports: cleanup gives an accepted save a full day even on an old upload", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const { id } = await uploaded(sql, groupId, editor, csv(`Pending`))
+    const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
+    await sql`UPDATE imports SET created_at = ${old} WHERE id = ${id}`
+    const imports = new PostgresImportRepository(sql, KINDS)
+    const { commitRequestedAt } = await imports.requestCommit(groupId, id, editor, { title: 0 })
+    if (!commitRequestedAt) throw new Error(`Missing save request time`)
+
+    expect(await deleteStaleImports(sql, commitRequestedAt)).toBe(0)
+    const deadline = commitRequestedAt.getTime() + IMPORT_STALE_MS
+    expect(await deleteStaleImports(sql, new Date(deadline))).toBe(0)
+    expect(await stored(sql, id)).toMatchObject({ status: ImportStatus.COMMITTING, hasFile: true })
+    expect(await deleteStaleImports(sql, new Date(deadline + 1))).toBe(1)
+    expect(await deleteStaleImports(sql, new Date(deadline + 1))).toBe(0)
   })
 })
 

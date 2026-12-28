@@ -39,7 +39,8 @@ Defined in `infra/compose/`:
   command. It drains `outbox_events`, announces committed group changes with `pg_notify` (the API
   turns each into a live hint for other tabs) and sweeps expired idempotency keys hourly. No
   published port. It queries through PgBouncer ("Database connections" below). `WORKER_CPU_LIMIT`
-  and `WORKER_MEM_LIMIT` default to 0.5 CPU and 256M.
+  and `WORKER_MEM_LIMIT` default to 0.5 CPU and 1G. The memory must cover the worker and one
+  uploaded picture being decoded: [Memory](file-uploads.md#memory).
 - **Traefik** - reverse proxy, in `infra/compose/compose.proxy.yml`, started by
   `deno task proxy:start` in production and by `deno task dev` locally, unless a container named
   `traefik` already runs (another project's, or a shared one).
@@ -56,8 +57,7 @@ Defined in `infra/compose/`:
   `monitoring` or `telemetry`; alone it starts exporters nothing reads.
 - Images are pinned to a version tag, and PgBouncer's to a digest too, since every query passes
   through it, as is GlitchTip's, which runs its own migrations on start; change a pin on purpose,
-  not by a moving `latest`. The one moving tag is the nginx base of the SPA and admin images
-  (`nginx-unprivileged:stable-alpine`).
+  not by a moving `latest`. The SPA and admin app pin the same nginx version and digest.
 - Traefik router, service and middleware names all end in `-${PROJECT}`.
 
 ## Optional parts

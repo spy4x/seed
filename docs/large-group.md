@@ -51,7 +51,10 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    ranks only the newest 2,000 matches (`SEARCH_CANDIDATES`): Postgres walks the group's notes
    newest first, as the list does, and stops at 2,000 matches, so "budget" takes 13 ms at XL. The
    trade-off: a note older than the newest 2,000 notes with a word is never found by that word
-   alone, even when the word is in its title; a second or rarer word finds it.
+   alone, even when the word is in its title; a second or rarer word finds it. Since then the
+   search ranks by its words joined with OR and cuts the snippets in the API; 2,000 notes of full
+   length took 0.13 to 0.27 s on a loaded 16-core host. Postgres stops a search after 3 s
+   (`SEARCH_TIMEOUT_MS`).
 3. **A million-note first read is 780 MB.** Even with item 1 fixed, a phone joining an XL group
    downloads every note body. A group past L needs its first read to bring the recent notes first,
    which is a product decision as much as a query. The server now answers a full read for only the
@@ -108,7 +111,9 @@ the times move with the cache, the plans do not. The two page-boundary rows were
 after #595 (each tier on a fresh Postgres 19 database, on a host with a load above its core count);
 the three search rows were measured again after #2189 on 2026-12-20 (each tier built fresh on
 Postgres 19.0 held to 2 CPUs and 2 GB, the second of two runs, on a 16-core host with a load average
-of 40 to 64); the other rows are from the run above.
+of 40 to 64); the other rows are from the run above. Those three rows and the two search plans below
+were taken while Postgres still cut the snippets and ranked by AND: today's plan reads the same
+notes, without the outer `Subquery Scan on notes`.
 
 | Query                                      | S   | M   | L   | XL    |
 | ------------------------------------------ | --- | --- | --- | ----- |

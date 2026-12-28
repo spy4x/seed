@@ -20,7 +20,8 @@ export interface NoteSearchLimitSettings {
  *
  * It fails open: when the store is down the search runs. A search reads only the person's own
  * notes, so a missing limit costs database time, never someone else's data, and an outage of the
- * store must not take search away from everyone.
+ * store must not take search away from everyone. The budget counts searches, not their cost: the
+ * search itself bounds that (`SEARCH_TIMEOUT_MS` in `libs/server/notes/note-search.ts`).
  */
 export function createNoteSearchLimit(
   settings: NoteSearchLimitSettings,

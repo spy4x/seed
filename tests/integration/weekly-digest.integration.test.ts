@@ -79,7 +79,7 @@ function fixtures(sql: postgres.Sql) {
     `
   }
   let sequence = 0
-  /** A note `by` created at `created`; `edited` is a later edit by `editor` (`by` by default). */
+  /** Imported notes can have an update time earlier than their creation time. */
   const note = async (
     groupId: string,
     by: number,
@@ -201,13 +201,13 @@ Deno.test(`weekly digest`, async (t) => {
     })
 
     await t.step(
-      `a week with no changes by others sends nothing and starts the next window after it`,
+      `a quiet week sends nothing, then an imported note counts by creation time`,
       async () => {
         const { queued, mails } = await tick(at(`2027-03-29T07:05:00Z`))
         expect([queued, mails.length]).toEqual([1, 0])
         expect((await f.digestRow(ann)).windowFrom).toEqual(at(`2027-03-29T07:05:00Z`))
 
-        await f.note(annTeam, bob, at(`2027-04-01T10:00:00Z`))
+        await f.note(annTeam, bob, at(`2027-04-01T10:00:00Z`), { at: LONG_AGO })
         const next = await tick(at(`2027-04-05T07:05:00Z`))
         expect(next.mails.length).toBe(1)
         expect(next.mails[0].text).toContain(`1 new note.`)

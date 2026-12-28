@@ -2,7 +2,9 @@ import { Hono } from "hono"
 import { deadline } from "@std/async/deadline"
 import type { MiddlewareHandler } from "hono"
 import {
+  ADMIN_INTEGRATIONS,
   AdminHealth,
+  type AdminIntegrationSettings,
   type AdminSystemSnapshot,
   backupHealth,
   queueHealth,
@@ -43,6 +45,7 @@ export interface AdminSystemRouteDependencies {
   signUp: SignUpMode
   /** Whether the bot check is on (both `TURNSTILE_*` keys set). */
   botCheck: boolean
+  integrations?: AdminIntegrationSettings
   now(): Date
   /** The runtime's name and version; `navigator.userAgent` by default, such as `Deno/2.9.7`. */
   runtime?: string
@@ -138,6 +141,14 @@ export async function readSystemSnapshot(
     latestAt: migrations?.latestAt?.toISOString() ?? null,
   }
   return {
+    // Select both keys and values from the closed catalog, never copy a configuration object.
+    integrations: Object.fromEntries(
+      Object.entries(ADMIN_INTEGRATIONS).flatMap(([name, reasons]) => {
+        const reading = dependencies.integrations?.[name as keyof AdminIntegrationSettings]
+        const reason = Object.keys(reasons).find((key) => key === reading)
+        return reason ? [[name, reason]] : []
+      }),
+    ),
     health: worstHealth(
       database.health,
       cacheCard.health,
@@ -183,7 +194,9 @@ export function createAdminSystemRoutes(
 /** The System module: the health of the stack and the job queue. */
 export const systemAdminModule: AdminApiModule = {
   id: `system`,
-  routes: ({ db, limit, now, cacheConnected, fileStoreReachable, build, signUp, botCheck }) =>
+  routes: (
+    { db, limit, now, cacheConnected, fileStoreReachable, build, signUp, botCheck, integrations },
+  ) =>
     createAdminSystemRoutes({
       limit,
       now,
@@ -192,6 +205,7 @@ export const systemAdminModule: AdminApiModule = {
       build,
       signUp,
       botCheck,
+      integrations,
       // Read at call time: the routes are built before any request, and with no database in tests.
       system: {
         databaseConnected: () => db.isConnected(),

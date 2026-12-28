@@ -341,8 +341,8 @@ not share the agent). It builds the images with kaniko, scans each with
 cron starts it: no pull request or push does, so they take no longer.
 
 The scan covers the base image (`Dockerfile.base`) and both API images (`api-node` and `api-bun`).
-It also covers `mpa-node` and `mpa-bun`. Kaniko builds all five without a registry.
-The scan also covers the final nginx image for the SPA and the admin app, which crane pulls.
+It also covers `mpa-node` and `mpa-bun`. Kaniko builds all five and the SPA's `nginx-runtime`
+stage, which includes the same Alpine package upgrades as the admin app.
 The `api` and `mpa` images add only app files to the base, so the base's OS packages
 are theirs, and `deno audit` covers their JS dependencies.
 
