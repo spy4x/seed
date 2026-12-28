@@ -968,8 +968,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "分享清单",
   "AdminBlogEditor.videoLink": "视频和短视频",
   "AdminBlogEditor.publishedUpdated": "发布于{date} · 更新于{updated}。",
-  "AdminBlogEditor.emailedTo": {
-    "other": "已于{date}发送给 {count} 人",
+  "AdminBlogEditor.emailQueued": {
+    "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },
   "AdminBlogEditor.willEmail": "发布时将发送给<list>{list}</list>邮件列表。",
   "AdminBlogEditor.significant": "重大更新：下次保存时，文章的更新日期会改为今天",

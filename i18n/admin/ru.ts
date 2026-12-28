@@ -1112,11 +1112,11 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Чек-лист размещения",
   "AdminBlogEditor.videoLink": "Видео и Short",
   "AdminBlogEditor.publishedUpdated": "Опубликован: {date} · Обновлён: {updated}",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Разослан {date}: {count} подписчику",
-    "few": "Разослан {date}: {count} подписчикам",
-    "many": "Разослан {date}: {count} подписчикам",
-    "other": "Разослан {date}: {count} подписчика",
+  "AdminBlogEditor.emailQueued": {
+    "one": "Письмо поставлено в очередь {date} для {count} подписчика.",
+    "few": "Письмо поставлено в очередь {date} для {count} подписчиков.",
+    "many": "Письмо поставлено в очередь {date} для {count} подписчиков.",
+    "other": "Письмо поставлено в очередь {date} для {count} подписчика.",
   },
   "AdminBlogEditor.willEmail": "Уйдёт подписчикам списка <list>{list}</list>, когда выйдет.",
   "AdminBlogEditor.significant":

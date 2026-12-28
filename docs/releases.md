@@ -1,8 +1,9 @@
 # Publish a release
 
-How a version tag publishes your product's images to Docker Hub.
+How a version tag publishes your product's images to Docker Hub and downloads to GitHub.
 
-**You need** the release pipeline set up as [the CI guide](woodpecker-ci-setup.md#releases) says,
+**You need** the release pipeline and its repository secret `github_release_token` set up as
+[the CI guide](woodpecker-ci-setup.md#releases) says,
 and `IMAGE_PREFIX` set in [`.woodpecker/release.yml`](../.woodpecker/release.yml).
 
 ## Before the first release
@@ -39,7 +40,10 @@ The pipeline publishes `<IMAGE_PREFIX>-base`, `-api`, `-api-node`, `-api-bun`, `
 runs the API image of its runtime. It
 refuses a tag whose commit is not on `main`.
 
-A tag such as `v1.2.3-rc.1` publishes that tag only, never `latest`.
+After all images are pushed, the GitHub release offers `compose.images.yml` and
+`images.env.example`. Both use the product's Docker Hub prefix and the exact tag.
+Generate your own secrets before using the example. A tag such as `v1.2.3-rc.1` creates a
+pre-release and leaves `latest` unchanged on both GitHub and Docker Hub.
 
 ## Next
 

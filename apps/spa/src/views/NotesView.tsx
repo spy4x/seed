@@ -206,6 +206,7 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
       }))}
       youId={youId === null ? null : String(youId)}
       loading={store.loading.value || groupsStore.loading.value || groupId === null}
+      offlineUnavailable={store.offlineUnavailable.value}
       listError={store.listError.value}
       moveTargets={moveTargets}
       onMove={async ({ toGroupId, noteIds }) => {

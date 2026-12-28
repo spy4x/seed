@@ -20,6 +20,7 @@ import { BLOG_SEARCH_MAX_LENGTH, BLOG_SLUG_MAX_LENGTH } from "@domain/blog"
 import { useState } from "preact/hooks"
 import { type Language, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { languageName } from "@spy4x/preact-ui/language-picker"
+import { createFormatters } from "@spy4x/time/format"
 import {
   ADMIN_BLOG_NO_FILTER,
   AdminBlogListScreen,
@@ -1065,24 +1066,27 @@ describe("the blog editor", () => {
     expect(document.body.textContent).toContain("Pick a time in the future.")
   })
 
-  it("offers no email once the post was sent, and says when it went", async () => {
-    const sent: BlogPost = {
+  it("shows the queue time and subscriber count and offers no resend (#2843)", async () => {
+    const queuedAt = "2026-10-01T09:17:00.000Z"
+    const queued: BlogPost = {
       ...saved,
       status: "published",
       publishAt: "2026-10-01T09:00:00.000Z",
       publishedAt: "2026-10-01T09:00:00.000Z",
       newsletterList: "news",
-      newsletterSentAt: "2026-10-01T09:00:05.000Z",
+      newsletterSentAt: queuedAt,
       newsletterRecipients: 312,
       crosspostedAt: null,
       devtoUrl: null,
     }
-    await mount(<AdminBlogEditorScreen {...editorProps([], { post: sent })} />)
-    expect(find("[data-e2e=admin-blog-emailed]").textContent).toContain("Emailed to 312 on")
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: queued })} />)
+    expect(find("[data-e2e=admin-blog-emailed]").textContent).toBe(
+      `Email queued on ${createFormatters().dateTime(queuedAt)} for 312 subscribers.`,
+    )
     expect(find<HTMLInputElement>("[data-e2e=admin-blog-slug]").readOnly).toBe(true)
     await mount(
       <AdminBlogEditorScreen
-        {...editorProps([], { post: { ...sent, status: "scheduled" }, dialog: "publish-now" })}
+        {...editorProps([], { post: { ...queued, status: "scheduled" }, dialog: "publish-now" })}
       />,
     )
     expect(has("[data-e2e=admin-blog-email]")).toBe(false)

@@ -1681,6 +1681,8 @@ export default {
   "Notes.deletedLoading": "جارٍ تحميل الملاحظات المحذوفة…",
   "Notes.deletedEmpty": "لا ملاحظات محذوفة",
   "Notes.loading": "جارٍ تحميل الملاحظات…",
+  "Notes.offlineUnavailable": "الملاحظات غير متاحة بلا اتصال بعد",
+  "Notes.offlineHint": "اتصل بالإنترنت لتحميل ملاحظات هذه المجموعة على هذا الجهاز.",
   "Notes.empty": "لا ملاحظات بعد",
   "Notes.emptyHint": "الملاحظات التي تكتبها هنا يراها كل أعضاء {group}.",
   "Notes.tickToMove": "حدّد الملاحظات التي تريد نقلها",

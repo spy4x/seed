@@ -1514,6 +1514,9 @@ export default {
   "Notes.deletedLoading": "Carregando as notas excluídas…",
   "Notes.deletedEmpty": "Nenhuma nota excluída",
   "Notes.loading": "Carregando as notas…",
+  "Notes.offlineUnavailable": "As notas ainda não estão disponíveis offline",
+  "Notes.offlineHint":
+    "Conecte-se à internet para carregar as notas deste grupo neste dispositivo.",
   "Notes.empty": "Nenhuma nota ainda",
   "Notes.emptyHint": "As notas que você escreve aqui são compartilhadas com todos em {group}.",
   "Notes.tickToMove": "Selecione as notas que quer mover",

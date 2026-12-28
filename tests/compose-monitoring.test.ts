@@ -244,6 +244,18 @@ async function runVectorEntrypoint(
   return { success, stdout: decoder.decode(stdout).trimEnd(), stderr: decoder.decode(stderr) }
 }
 
+Deno.test("Vector drops new log copies when the VictoriaLogs buffer fills (#2907)", async () => {
+  expect(parse(await Deno.readTextFile(VECTOR_LOGS_CONFIG))).toMatchObject({
+    transforms: { logs: { inputs: [`containers`] } },
+    sinks: {
+      victorialogs: {
+        inputs: [`logs`],
+        buffer: { type: `memory`, max_events: 500, when_full: `drop_newest` },
+      },
+    },
+  })
+})
+
 Deno.test("Vector loads the log shipping file unless VLOGS_SHIP is false", async () => {
   const main = [`--config`, `/etc/vector/vector.yaml`]
   const logs = [`--config`, `/etc/vector/vector-logs.yaml`]
