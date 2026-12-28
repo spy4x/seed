@@ -127,11 +127,13 @@ describe("group import store", () => {
     expect(store.name.value).toBe("Family")
   })
 
-  it("refuses a file over the size limit without sending it", async () => {
-    const { ports, sent } = harness({})
+  it("refuses a file over the server's limit without sending it", async () => {
+    const { ports, sent } = harness({
+      "GET /api/groups/import/limits": [200, { maxBytes: GROUP_IMPORT_MAX_BYTES }],
+    })
     const store = createGroupImportStore(ports)
     await store.choose(file(" ".repeat(GROUP_IMPORT_MAX_BYTES + 1)))
-    expect(sent).toEqual([])
+    expect(sent.map((request) => request.method)).toEqual(["GET"])
     expect(store.state.value).toEqual({
       step: "refused",
       problems: [{ kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES }],
@@ -243,6 +245,126 @@ describe("group import store", () => {
     expect(store.name.value).toBe("")
     expect(store.attempt.value).toBe(1)
     expect(await store.importNow()).toBe(null)
+  })
+
+  describe("a file over 5 MiB where the server takes any size", () => {
+    const PART = 2 * 1024 * 1024
+    const UPLOADS = "/api/groups/import/uploads"
+    const created = { group: { id: "g-2", name: "Ours" }, parts: summary.parts }
+    type Answer = [number, unknown, Record<string, string>?] | "offline"
+
+    /** A server that keeps the parts; `script` gives the first answers of a "METHOD url". */
+    function server(script: Record<string, Answer[]> = {}) {
+      const sent: string[] = []
+      const parts = new Map<string, Blob>()
+      const waits: number[] = []
+      const usual: Record<string, Answer> = {
+        "GET /api/groups/import/limits": [200, { maxBytes: null }],
+        [`POST ${UPLOADS}`]: [201, { id: "u-1", partBytes: PART }],
+        [`POST ${UPLOADS}/u-1/check`]: [200, summary],
+        [`POST ${UPLOADS}/u-1/import`]: [201, created],
+      }
+      const store = createGroupImportStore({
+        fetch: (url, init) => {
+          const route = `${init?.method ?? "GET"} ${url}`
+          sent.push(route)
+          const answer = script[route]?.shift() ?? usual[route] ?? [204, null]
+          if (answer === "offline") return Promise.reject(new TypeError("Failed to fetch"))
+          const [status, body, headers] = answer
+          if (status === 204 && init?.method === "PUT") parts.set(url, init.body as Blob)
+          return Promise.resolve(
+            new Response(body === null ? null : JSON.stringify(body), { status, headers }),
+          )
+        },
+        save: () => Promise.resolve(),
+        wait: (ms) => Promise.resolve(void waits.push(ms)),
+      })
+      const count = (route: string) => sent.filter((one) => one === route).length
+      return { store, sent, parts, waits, count }
+    }
+    /** Five and a half MiB that differ from place to place, and that nobody may read whole. */
+    function bigFile(): File {
+      const big = file("0123456789a".repeat(PART / 4))
+      big.text = () => Promise.reject(new Error("the whole file was read"))
+      return big
+    }
+    const busy: Answer = [409, {
+      error: { code: "CONFLICT", reason: "IMPORT_BUSY", message: "Busy" },
+    }]
+
+    it("sends the file in parts that make it up, then shows the check", async () => {
+      const { store, sent, parts } = server()
+      const big = bigFile()
+      await store.choose(big)
+      expect(store.maxBytes.value).toBe(null)
+      expect(store.state.value).toEqual({ step: "checked", summary })
+      expect(sent.slice(1)).toEqual([
+        `POST ${UPLOADS}`,
+        ...[0, 1, 2].map((part) => `PUT ${UPLOADS}/u-1/parts/${part}`),
+        `POST ${UPLOADS}/u-1/check`,
+      ])
+      expect(await new Blob([...parts.values()]).text()).toBe(await big.slice().text())
+      expect(await store.importNow()).toEqual(created)
+    })
+
+    it("sends a part again after a lost connection, and carries on from it on Try again", async () => {
+      const part = `PUT ${UPLOADS}/u-1/parts/1`
+      const { store, count } = server({ [part]: ["offline", "offline", "offline"] })
+      await store.choose(bigFile())
+      expect(count(part)).toBe(3)
+      expect(store.state.value).toEqual({ step: "unchecked" })
+      await store.retry()
+      expect(store.state.value).toEqual({ step: "checked", summary })
+      expect(count(`PUT ${UPLOADS}/u-1/parts/0`)).toBe(1)
+      expect(count(`POST ${UPLOADS}`)).toBe(1)
+    })
+
+    it("starts again when the server no longer has the upload", async () => {
+      const gone: Answer = [404, {
+        error: { code: "NOT_FOUND", reason: "UPLOAD_NOT_FOUND", message: "Gone" },
+      }]
+      const { store, count } = server({ [`POST ${UPLOADS}/u-1/check`]: [gone] })
+      await store.choose(bigFile())
+      expect(store.state.value).toEqual({ step: "unchecked" })
+      await store.retry()
+      expect(store.state.value).toEqual({ step: "checked", summary })
+      expect(count(`POST ${UPLOADS}`)).toBe(2)
+    })
+
+    it("waits out the write limit and a busy server", async () => {
+      const { store, waits } = server({
+        [`PUT ${UPLOADS}/u-1/parts/0`]: [[429, null, { "retry-after": "40" }]],
+        [`POST ${UPLOADS}/u-1/check`]: [busy],
+      })
+      await store.choose(bigFile())
+      expect(store.state.value).toEqual({ step: "checked", summary })
+      expect(waits).toEqual([40_000, 5000])
+    })
+
+    it("asks again for an import whose answer was lost, and gets the group", async () => {
+      const route = `POST ${UPLOADS}/u-1/import`
+      const { store, count } = server({ [route]: ["offline", [504, null], busy] })
+      await store.choose(bigFile())
+      expect(await store.importNow()).toEqual(created)
+      expect(count(route)).toBe(4)
+      expect(store.importFailed.value).toBe(false)
+    })
+
+    it("does not wait an hour for the import limit", async () => {
+      const { store, waits } = server({
+        [`POST ${UPLOADS}`]: [[429, null, { "retry-after": "3000" }]],
+      })
+      await store.choose(bigFile())
+      expect(store.state.value).toEqual({ step: "unchecked" })
+      expect(waits).toEqual([])
+    })
+
+    it("has the server delete the parts on Choose another file", async () => {
+      const { store, sent } = server()
+      await store.choose(bigFile())
+      store.reset()
+      expect(sent.at(-1)).toBe(`DELETE ${UPLOADS}/u-1`)
+    })
   })
 
   describe("an import answered after the person left the page", () => {

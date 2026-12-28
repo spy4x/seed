@@ -37,9 +37,15 @@ interface Upload {
 /** The chosen file: a small one's text, or a big one sent in parts and never read whole. */
 type ChosenFile = { text: string } | { blob: File; upload: Upload | null }
 
-/** How long to wait before asking again, and how often: a busy server for ten minutes at most. */
+/**
+ * How long to wait before asking again, longer each time up to the second, and how often: a busy
+ * server for about ten minutes, inside the 60 checks and imports an hour it answers.
+ */
 const RETRY_MS = 5000
-const BUSY_TRIES = 120
+const RETRY_MAX_MS = 15_000
+const BUSY_TRIES = 40
+/** The longest `Retry-After`, in seconds, worth waiting out: the general limit is per minute. */
+const RATE_WAIT_MAX_S = 60
 /** How many times in a row a request may get no answer before the page says so. */
 const LOST_TRIES = 3
 
@@ -174,19 +180,26 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
    * answer came or the page moved on.
    */
   async function send(url: string, init: RequestInit, mine: number) {
+    let pause = 0
     for (let busy = 0, lost = 0; busy < BUSY_TRIES && lost < LOST_TRIES;) {
-      if (busy + lost > 0) await wait(RETRY_MS)
+      if (pause > 0) await wait(pause)
       if (mine !== ticket) return null
       try {
         const response = await fetchAsUser(url, init, ports.fetch)
         const body = await bodyOf(response)
+        const limited = response.status === 429 ? Number(response.headers.get("retry-after")) : 0
         if (response.status >= 502 && response.status <= 504) lost++
-        else if (readApiError(body)?.reason === "IMPORT_BUSY") {
+        else if (
+          (limited > 0 && limited <= RATE_WAIT_MAX_S) ||
+          readApiError(body)?.reason === "IMPORT_BUSY"
+        ) {
           busy++
           lost = 0
         } else return { response, body }
+        pause = Math.max(limited * 1000, Math.min(RETRY_MS * (busy + lost), RETRY_MAX_MS))
       } catch {
         lost++
+        pause = RETRY_MS
       }
     }
     return null

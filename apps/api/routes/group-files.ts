@@ -150,7 +150,8 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/uploads",
       requireAuthentication,
       requireSameOrigin,
-      dependencies.rateLimits.checkByUser,
+      // An upload makes at most one group, so starting one is what counts as an import.
+      dependencies.rateLimits.importByUser,
       async (c) => {
         const { byteSize } = await readFields(c, ["byteSize"])
         if (!Number.isSafeInteger(byteSize) || (byteSize as number) < 1) {
@@ -205,7 +206,8 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/uploads/:id/import",
       requireAuthentication,
       requireSameOrigin,
-      dependencies.rateLimits.importByUser,
+      // The app asks again while a long import runs, so asking spends the larger budget.
+      dependencies.rateLimits.checkByUser,
       async (c) => {
         const { name } = await readFields(c, ["name"])
         if (name !== undefined && typeof name !== "string") {
