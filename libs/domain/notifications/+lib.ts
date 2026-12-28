@@ -1,6 +1,6 @@
 import type { Command, Query } from "@spy4x/platform/cqrs"
 import { parseBoundedInteger } from "@spy4x/platform/universal/bounded-integer"
-import type { Actor } from "@domain/identity"
+import { type Actor, GuestReminderKind } from "@domain/identity"
 
 /** The most notifications one page holds, and the default. */
 export const NOTIFICATION_PAGE_MAX = 50
@@ -29,8 +29,8 @@ export const NotificationKind = {
   /** The group's owner handed the group to the person. */
   OwnershipReceived: "group.ownership_received",
   /**
-   * A guest account's reminder to add a sign-in method. Its payload carries the reminder's
-   * `title` and `text`, both fixed sentences of the app, never anything the person wrote.
+   * A guest account's reminder to add a sign-in method. Older payloads carry only the app's
+   * `title` and `text`, without a numeric `kind`.
    */
   GuestReminder: "guest.reminder",
   /** The person's data export is ready. Its payload carries `expiresAt`, an ISO date. */
@@ -172,15 +172,18 @@ const ROLE_SENTENCES: Record<string, { invited: string; role: string }> = {
   member: { invited: `NotificationsScreen.invitedMember`, role: `NotificationsScreen.roleMember` },
 }
 
-/**
- * A guest reminder's sentence, by the English title the server stored in its payload: the
- * payload names no reminder kind, so its fixed title picks the translation.
- */
-const GUEST_REMINDER_KEYS: Record<string, string> = {
-  "Keep the note you just wrote": `NotificationsScreen.reminderFirstNote`,
-  "Open this account on your other devices": `NotificationsScreen.reminderThirdVisit`,
-  "Add a sign-in method to invite people": `NotificationsScreen.reminderInvite`,
-}
+const GUEST_REMINDER_KEYS = new Map<unknown, string>([
+  [GuestReminderKind.FirstNote, `NotificationsScreen.reminderFirstNote`],
+  [GuestReminderKind.ThirdVisit, `NotificationsScreen.reminderThirdVisit`],
+  [GuestReminderKind.Invite, `NotificationsScreen.reminderInvite`],
+])
+
+/** Keep the titles stored in old rows even when the server's wording changes. */
+const LEGACY_REMINDER_KINDS = new Map([
+  [`Keep the note you just wrote`, GuestReminderKind.FirstNote],
+  [`Open this account on your other devices`, GuestReminderKind.ThirdVisit],
+  [`Add a sign-in method to invite people`, GuestReminderKind.Invite],
+])
 
 /**
  * One notification's sentence: its key in the `app` catalog, and the facts the sentence fills in.
@@ -223,10 +226,11 @@ export function notificationMessage(
       return group
         ? { key: `NotificationsScreen.owned`, group }
         : { key: `NotificationsScreen.ownedUnnamed` }
-    case NotificationKind.GuestReminder:
-      return {
-        key: GUEST_REMINDER_KEYS[text(payload.title) ?? ``] ?? `NotificationsScreen.reminderKeep`,
-      }
+    case NotificationKind.GuestReminder: {
+      const key = GUEST_REMINDER_KEYS.get(payload.kind) ??
+        GUEST_REMINDER_KEYS.get(LEGACY_REMINDER_KINDS.get(text(payload.title) ?? ``))
+      return { key: key ?? `NotificationsScreen.reminderKeep` }
+    }
     case NotificationKind.DataExportReady: {
       const until = new Date(text(payload.expiresAt) ?? ``)
       return Number.isNaN(until.getTime())
