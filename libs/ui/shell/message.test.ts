@@ -67,6 +67,7 @@ const REASONS: Record<ErrorReason, true> = {
   FILES_OFF: true,
   FREE_GROUP_LIMIT_REACHED: true,
   GIFTED_PLAN: true,
+  FOUNDING_SOLD_OUT: true,
   PLAN_OWNED: true,
   PRODUCT_NOT_ON_SALE: true,
   SINGLE_PURCHASE: true,

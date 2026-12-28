@@ -171,6 +171,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "Diesen Link gibt es nicht mehr.",
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "Der Gründerpreis ist ausverkauft. Lade die Seite neu, um den aktuellen Preis zu sehen.",
   "Reason.PLAN_OWNED": "Dieser Gruppe gehört ihr Tarif schon, es gibt nichts mehr zu bezahlen.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Dieser Preis gilt gerade nicht. Lade die Seite neu, um den aktuellen zu sehen.",
