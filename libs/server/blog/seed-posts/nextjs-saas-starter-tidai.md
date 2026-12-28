@@ -46,19 +46,19 @@ Seed 是我做的，看我的建议时请把这一点算进去。这个模板自
 
 它也停了一年。最后一次提交在 2025 年 12 月，是一个安全修复，把 Next.js 升到了预览版 `15.6.0-canary.59`。动手开发之前先把它升级。
 
-作为学习资源，这些都没问题。可付了钱的团队，第一周就会来问缺的那些。
+作为学习资源，这些都没问题。但在向团队收费之前，缺的部分得你自己写完。
 
 ## 替代方案对比
 
-| 功能       | Next.js SaaS Starter | Seed                            | Open SaaS                    | Makerkit                                    | Supastarter                                 |
-| ---------- | -------------------- | ------------------------------- | ---------------------------- | ------------------------------------------- | ------------------------------------------- |
-| 价格       | 免费                 | 免费                            | 免费                         | 一次性 349 或 649 美元                      | 一次性 349、799 或 1,499 美元               |
-| 许可证     | MIT                  | MIT                             | MIT                          | 付费；Lite 套件为 MIT                       | 付费                                        |
-| 技术栈     | Next.js、Drizzle     | Hono、Preact；Postgres          | Wasp（React、Node.js）       | Next.js、React Router 或 TanStack Start     | Next.js 或 TanStack Start                   |
-| 团队和角色 | 所有者和成员         | 从查看者到所有者                | 无                           | 有，带邀请                                  | 有，带邀请                                  |
-| 邀请邮件   | 不发送               | 有                              | 没有团队                     | 有                                          | 没找到说明                                  |
-| 计费       | Stripe，每团队一个   | Stripe，按成员                  | Stripe、Polar、Lemon Squeezy | Stripe 或 Polar；固定、按席位或按用量       | Stripe、Polar、Creem、Dodo Payments；按席位 |
-| 托管       | Vercel               | 在你的服务器上用 Docker Compose | Fly.io 或 Railway            | 推荐 Vercel；也可用 Cloudflare、Docker、VPS | Vercel、Docker、Coolify 等                  |
+| 功能       | Next.js SaaS Starter | Seed                            | Open SaaS                    | Makerkit                                    | Supastarter                                                  |
+| ---------- | -------------------- | ------------------------------- | ---------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| 价格       | 免费                 | 免费                            | 免费                         | 一次性 349 或 649 美元                      | 一次性 349、799 或 1,499 美元                                |
+| 许可证     | MIT                  | MIT                             | MIT                          | 付费；Lite 套件为 MIT                       | 付费                                                         |
+| 技术栈     | Next.js、Drizzle     | Hono、Preact；Postgres          | Wasp（React、Node.js）       | Next.js、React Router 或 TanStack Start     | Next.js 或 TanStack Start                                    |
+| 团队和角色 | 所有者和成员         | 从查看者到所有者                | 无                           | 有，带邀请                                  | 有，带邀请                                                   |
+| 邀请邮件   | 不发送               | 有                              | 没有团队                     | 有                                          | [有](https://supastarter.dev/best-shipfast-alternative-2026) |
+| 计费       | Stripe，每团队一个   | Stripe，按成员                  | Stripe、Polar、Lemon Squeezy | Stripe 或 Polar；固定、按席位或按用量       | Stripe、Polar、Creem、Dodo Payments；按席位                  |
+| 托管       | Vercel               | 在你的服务器上用 Docker Compose | Fly.io 或 Railway            | 推荐 Vercel；也可用 Cloudflare、Docker、VPS | Vercel、Docker、Coolify 等                                   |
 
 资料来自 [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) 和 [Open SaaS](https://github.com/wasp-lang/open-saas) 的仓库、[Makerkit 的价格页](https://makerkit.dev/pricing)和[邮件文档](https://makerkit.dev/docs/next-supabase-turbo/emails/email-configuration)、[Supastarter](https://supastarter.dev/) 和它的[支付文档](https://supastarter.dev/docs/nextjs/payments/overview)，以及 [Seed 的 README](https://github.com/spy4x/seed)。我在 2026 年 12 月 28 日读过这些页面，价格都是标价。有内容过时了？[提一个 issue](https://github.com/spy4x/seed/issues)，我来改。
 
@@ -82,9 +82,9 @@ Seed 是我做的，看我的建议时请把这一点算进去。这个模板自
 
 <HostingCost server="cx23" developers={1} />
 
-只有一位开发者时，Seed 用最小的服务器每月花 12.48 欧元，托管的那一对要 45 美元。服务器价格取自 2026 年 11 月 3 日的 Hetzner。
+只有一位开发者时，Seed 用最小的服务器每月花 12.48 欧元，Vercel Pro 加 Supabase Pro 要 45 美元。服务器价格取自 2026 年 11 月 3 日的 Hetzner。
 
-托管的那一对会自己更新、自己备份。用自己的服务器，这活儿就归你了。具体要做什么，连同每个价格的出处，都在[把 SaaS 部署到一台 Hetzner 服务器](/blog/deploy-saas-to-one-hetzner-server)（英文）里。
+用托管的那一对，服务器有别人管，Supabase Pro 还会每天备份数据库。用自己的服务器，这两件事都归你。具体要做什么，连同每个价格的出处，都在[把 SaaS 部署到一台 Hetzner 服务器](/blog/deploy-saas-to-one-hetzner-server)（英文）里。
 
 ## 什么时候 Next.js SaaS Starter 仍是更好的选择？
 
@@ -100,4 +100,4 @@ Seed 也有自己的风险。它还年轻，维护的人只有我一个。API、
 
 觉得合适，就克隆[仓库](https://github.com/spy4x/seed)。想看更多选择，还有 [ShipFast 替代方案](/zh-CN/blog/shipfast-tidai)。
 
-还在犹豫？把那个 Next.js 模板跑起来，邀请自己加入团队，然后等那封邮件。
+还在犹豫？把那个 Next.js 模板跑起来，邀请你的另一个邮箱加入团队，然后等那封邮件。

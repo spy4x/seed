@@ -59,20 +59,20 @@ Además lleva un año parado. El último commit, de diciembre de 2025, fue un ar
 lo pasó a `15.6.0-canary.59`, una versión preliminar de Next.js. Actualízala antes de construir
 encima.
 
-Para un recurso de aprendizaje todo esto está bien. Un equipo que te paga preguntará por lo que
-falta en la primera semana.
+Para un recurso de aprendizaje todo esto está bien. Antes de cobrarle a un equipo, te toca escribir
+lo que falta.
 
 ## Las alternativas, lado a lado
 
-| Función              | Next.js SaaS Starter   | Seed                          | Open SaaS                    | Makerkit                                       | Supastarter                                     |
-| -------------------- | ---------------------- | ----------------------------- | ---------------------------- | ---------------------------------------------- | ----------------------------------------------- |
-| Precio               | Gratis                 | Gratis                        | Gratis                       | $349 o $649, pago único                        | $349, $799 o $1.499, pago único                 |
-| Licencia             | MIT                    | MIT                           | MIT                          | De pago; el kit Lite es MIT                    | De pago                                         |
-| Stack                | Next.js, Drizzle       | Hono, Preact; Postgres        | Wasp (React, Node.js)        | Next.js, React Router o TanStack Start         | Next.js o TanStack Start                        |
-| Equipos y roles      | Propietario y miembro  | De lector a propietario       | No                           | Sí, con invitaciones                           | Sí, con invitaciones                            |
-| Correo de invitación | No se envía            | Sí                            | Sin equipos                  | Sí                                             | No encontré el dato                             |
-| Cobros               | Stripe, uno por equipo | Stripe, por miembro           | Stripe, Polar, Lemon Squeezy | Stripe o Polar; fijo, por puesto o por consumo | Stripe, Polar, Creem, Dodo Payments; por puesto |
-| Hosting              | Vercel                 | Docker Compose en tu servidor | Fly.io o Railway             | Recomienda Vercel; Cloudflare, Docker, VPS     | Vercel, Docker, Coolify y otros                 |
+| Función              | Next.js SaaS Starter   | Seed                          | Open SaaS                    | Makerkit                                       | Supastarter                                                  |
+| -------------------- | ---------------------- | ----------------------------- | ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| Precio               | Gratis                 | Gratis                        | Gratis                       | $349 o $649, pago único                        | $349, $799 o $1.499, pago único                              |
+| Licencia             | MIT                    | MIT                           | MIT                          | De pago; el kit Lite es MIT                    | De pago                                                      |
+| Stack                | Next.js, Drizzle       | Hono, Preact; Postgres        | Wasp (React, Node.js)        | Next.js, React Router o TanStack Start         | Next.js o TanStack Start                                     |
+| Equipos y roles      | Propietario y miembro  | De lector a propietario       | No                           | Sí, con invitaciones                           | Sí, con invitaciones                                         |
+| Correo de invitación | No se envía            | Sí                            | Sin equipos                  | Sí                                             | [Sí](https://supastarter.dev/best-shipfast-alternative-2026) |
+| Cobros               | Stripe, uno por equipo | Stripe, por miembro           | Stripe, Polar, Lemon Squeezy | Stripe o Polar; fijo, por puesto o por consumo | Stripe, Polar, Creem, Dodo Payments; por puesto              |
+| Hosting              | Vercel                 | Docker Compose en tu servidor | Fly.io o Railway             | Recomienda Vercel; Cloudflare, Docker, VPS     | Vercel, Docker, Coolify y otros                              |
 
 Los datos salen de los repositorios de
 [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) y
@@ -103,8 +103,8 @@ funcionando sin conexión.
 
 A cambio renuncias a Next.js. Seed es Hono y Preact, y mi entusiasmo no va a cambiar eso.
 
-Si vendes a personas sueltas y te gusta que un framework escriba las conexiones por ti, mira Open
-SaaS. No tiene equipos. También lo comparé con
+Si cada cliente usa la aplicación por su cuenta y quieres que un framework se encargue de la
+configuración, mira Open SaaS. No tiene equipos. También lo comparé con
 [sus alternativas](/es/blog/alternativas-a-open-saas).
 
 ## ¿Cuánto cuesta el hosting: Vercel o un servidor?
@@ -118,9 +118,10 @@ tu equipo:
 Con un desarrollador, Seed en el servidor más pequeño cuesta 12,48 € al mes, frente a los 45 dólares
 del par gestionado. Los precios del servidor son los de Hetzner del 3 de noviembre de 2026.
 
-El par gestionado se actualiza y hace sus copias de seguridad solo. En tu servidor ese trabajo es
-tuyo. Lo que supone, con la fuente de cada precio, está en
-[desplegar un SaaS en un servidor de Hetzner](/blog/deploy-saas-to-one-hetzner-server) (en inglés).
+Con el par gestionado, los servidores son problema de otros y Supabase Pro copia la base de datos
+cada día. En tu servidor, las dos cosas te tocan a ti. Lo que supone, con la fuente de cada precio,
+está en [desplegar un SaaS en un servidor de Hetzner](/blog/deploy-saas-to-one-hetzner-server) (en
+inglés).
 
 ## ¿Cuándo sigue siendo mejor Next.js SaaS Starter?
 
@@ -142,4 +143,5 @@ invitar a alguien hace falta una cuenta con correo; como invitado no se puede.
 Si encaja, clona [el repositorio](https://github.com/spy4x/seed). Para ver más opciones están las
 [alternativas a ShipFast](/es/blog/alternativas-a-shipfast).
 
-¿Sigues dudando? Arranca el starter de Next.js, invítate a un equipo y espera el correo.
+¿Sigues dudando? Arranca el starter de Next.js, invita al equipo a tu segunda dirección de
+correo y espera el mensaje.

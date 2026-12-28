@@ -58,20 +58,20 @@ Portal.
 It has also stood still for a year. The last commit, in December 2025, was a security fix that moved
 it to `15.6.0-canary.59`, a preview build of Next.js. Update that before you build on it.
 
-For a learning resource all of this is fine. A team that pays you will ask for the missing parts in
-its first week.
+For a learning resource all of this is fine. Before you charge a team, you have to write the missing
+parts.
 
 ## The alternatives side by side
 
-| Feature         | Next.js SaaS Starter | Seed                          | Open SaaS                    | Makerkit                                    | Supastarter                                   |
-| --------------- | -------------------- | ----------------------------- | ---------------------------- | ------------------------------------------- | --------------------------------------------- |
-| Price           | Free                 | Free                          | Free                         | $349 or $649 once                           | $349, $799 or $1,499 once                     |
-| Licence         | MIT                  | MIT                           | MIT                          | Paid; the Lite kit is MIT                   | Paid                                          |
-| Stack           | Next.js, Drizzle     | Hono, Preact; Postgres        | Wasp (React, Node.js)        | Next.js, React Router or TanStack Start     | Next.js or TanStack Start                     |
-| Teams and roles | Owner and member     | Viewer to owner               | No                           | Yes, with invitations                       | Yes, with invitations                         |
-| Invitation mail | Not sent             | Yes                           | No teams                     | Yes                                         | I found no answer                             |
-| Billing         | Stripe, one per team | Stripe, per member            | Stripe, Polar, Lemon Squeezy | Stripe or Polar; flat, per seat or metered  | Stripe, Polar, Creem, Dodo Payments; per seat |
-| Hosting         | Vercel               | Docker Compose on your server | Fly.io or Railway            | Vercel recommended; Cloudflare, Docker, VPS | Vercel, Docker, Coolify and others            |
+| Feature         | Next.js SaaS Starter | Seed                          | Open SaaS                    | Makerkit                                    | Supastarter                                                   |
+| --------------- | -------------------- | ----------------------------- | ---------------------------- | ------------------------------------------- | ------------------------------------------------------------- |
+| Price           | Free                 | Free                          | Free                         | $349 or $649 once                           | $349, $799 or $1,499 once                                     |
+| Licence         | MIT                  | MIT                           | MIT                          | Paid; the Lite kit is MIT                   | Paid                                                          |
+| Stack           | Next.js, Drizzle     | Hono, Preact; Postgres        | Wasp (React, Node.js)        | Next.js, React Router or TanStack Start     | Next.js or TanStack Start                                     |
+| Teams and roles | Owner and member     | Viewer to owner               | No                           | Yes, with invitations                       | Yes, with invitations                                         |
+| Invitation mail | Not sent             | Yes                           | No teams                     | Yes                                         | [Yes](https://supastarter.dev/best-shipfast-alternative-2026) |
+| Billing         | Stripe, one per team | Stripe, per member            | Stripe, Polar, Lemon Squeezy | Stripe or Polar; flat, per seat or metered  | Stripe, Polar, Creem, Dodo Payments; per seat                 |
+| Hosting         | Vercel               | Docker Compose on your server | Fly.io or Railway            | Vercel recommended; Cloudflare, Docker, VPS | Vercel, Docker, Coolify and others                            |
 
 The facts come from the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) and
 [Open SaaS](https://github.com/wasp-lang/open-saas) repositories,
@@ -102,8 +102,8 @@ next to the password. There is an admin app, and the main app keeps working offl
 
 What you give up is Next.js. Seed is Hono and Preact, and no enthusiasm of mine will change that.
 
-If you sell to single people and like a framework that writes the wiring for you, look at Open SaaS.
-It has no teams. I compared it with [its alternatives](/blog/open-saas-alternatives) too.
+If your customers use the app on their own and you want a framework to do the setup, look at Open
+SaaS. It has no teams. I compared it with [its alternatives](/blog/open-saas-alternatives) too.
 
 ## What does hosting cost: Vercel or one server?
 
@@ -115,7 +115,8 @@ Here is that server next to Vercel Pro with Supabase Pro. Pick a size and your t
 For one developer, Seed on the smallest server costs €12.48 a month, against $45 for the managed
 pair. The server prices are Hetzner's from 3 November 2026.
 
-The managed pair patches itself and backs itself up. On your own server that job is yours.
+With the managed pair the servers are somebody else's problem, and Supabase Pro backs up the
+database every day. On your own server both jobs are yours.
 [Deploying a SaaS to one Hetzner server](/blog/deploy-saas-to-one-hetzner-server) shows what it
 takes, with the source of every price.
 
@@ -139,4 +140,5 @@ invite someone you need an account with an e-mail address; a guest can't.
 If it fits, clone [the repository](https://github.com/spy4x/seed). For a wider choice, see
 [ShipFast alternatives](/blog/shipfast-alternatives).
 
-Still torn? Run the Next.js starter, invite yourself to a team and wait for the e-mail.
+Still torn? Run the Next.js starter, invite your second e-mail address to the team and wait for the
+message.

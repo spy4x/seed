@@ -46,19 +46,19 @@ Next.js、Postgres と Drizzle、shadcn/ui でできています。半日あれ�
 
 それに、1 年間止まっています。最後のコミットは 2025 年 12 月のセキュリティ修正で、Next.js のプレビュー版 `15.6.0-canary.59` に上げたものです。この上に作るなら、先に更新してください。
 
-学習用としてはどれも問題ありません。でもお金を払うチームは、最初の週に足りないものを聞いてきます。
+学習用としてはどれも問題ありません。ただ、チームから料金を取る前に、足りない部分を自分で書く必要があります。
 
 ## 代替を並べて比較
 
-| 機能           | Next.js SaaS Starter     | Seed                            | Open SaaS                    | Makerkit                                    | Supastarter                               |
-| -------------- | ------------------------ | ------------------------------- | ---------------------------- | ------------------------------------------- | ----------------------------------------- |
-| 価格           | 無料                     | 無料                            | 無料                         | 買い切り 349 ドルまたは 649 ドル            | 買い切り 349、799、1,499 ドル             |
-| ライセンス     | MIT                      | MIT                             | MIT                          | 有料。Lite キットは MIT                     | 有料                                      |
-| 技術スタック   | Next.js、Drizzle         | Hono、Preact、Postgres          | Wasp（React、Node.js）       | Next.js、React Router、TanStack Start       | Next.js、TanStack Start                   |
-| チームとロール | オーナーとメンバー       | 閲覧者からオーナーまで          | なし                         | あり（招待付き）                            | あり（招待付き）                          |
-| 招待メール     | 送信されない             | あり                            | チーム機能なし               | あり                                        | 記載が見つからず                          |
-| 課金           | Stripe、チームごとに一つ | Stripe、メンバー単位            | Stripe、Polar、Lemon Squeezy | Stripe か Polar。定額、席数、従量           | Stripe、Polar、Creem、Dodo Payments。席数 |
-| ホスティング   | Vercel                   | 自分のサーバーで Docker Compose | Fly.io か Railway            | Vercel を推奨。Cloudflare、Docker、VPS も可 | Vercel、Docker、Coolify など              |
+| 機能           | Next.js SaaS Starter     | Seed                            | Open SaaS                    | Makerkit                                    | Supastarter                                                    |
+| -------------- | ------------------------ | ------------------------------- | ---------------------------- | ------------------------------------------- | -------------------------------------------------------------- |
+| 価格           | 無料                     | 無料                            | 無料                         | 買い切り 349 ドルまたは 649 ドル            | 買い切り 349、799、1,499 ドル                                  |
+| ライセンス     | MIT                      | MIT                             | MIT                          | 有料。Lite キットは MIT                     | 有料                                                           |
+| 技術スタック   | Next.js、Drizzle         | Hono、Preact、Postgres          | Wasp（React、Node.js）       | Next.js、React Router、TanStack Start       | Next.js、TanStack Start                                        |
+| チームとロール | オーナーとメンバー       | 閲覧者からオーナーまで          | なし                         | あり（招待付き）                            | あり（招待付き）                                               |
+| 招待メール     | 送信されない             | あり                            | チーム機能なし               | あり                                        | [あり](https://supastarter.dev/best-shipfast-alternative-2026) |
+| 課金           | Stripe、チームごとに一つ | Stripe、メンバー単位            | Stripe、Polar、Lemon Squeezy | Stripe か Polar。定額、席数、従量           | Stripe、Polar、Creem、Dodo Payments。席数                      |
+| ホスティング   | Vercel                   | 自分のサーバーで Docker Compose | Fly.io か Railway            | Vercel を推奨。Cloudflare、Docker、VPS も可 | Vercel、Docker、Coolify など                                   |
 
 出典は、[Next.js SaaS Starter](https://github.com/nextjs/saas-starter) と [Open SaaS](https://github.com/wasp-lang/open-saas) のリポジトリ、[Makerkit の料金ページ](https://makerkit.dev/pricing)と[メールのドキュメント](https://makerkit.dev/docs/next-supabase-turbo/emails/email-configuration)、[Supastarter](https://supastarter.dev/) とその[決済のドキュメント](https://supastarter.dev/docs/nextjs/payments/overview)、[Seed の README](https://github.com/spy4x/seed) です。2026 年 12 月 28 日に読みました。価格は定価です。古くなっていたら [issue を立ててください](https://github.com/spy4x/seed/issues)。直します。
 
@@ -66,7 +66,7 @@ Next.js、Postgres と Drizzle、shadcn/ui でできています。半日あれ�
 
 ## どの代替を選ぶべきか
 
-Next.js のままなら、Makerkit か Supastarter を買いましょう。Supabase で作るなら Makerkit、決済サービスを選びたいなら Supastarter にします。Makerkit の無料キット Lite にはチームも課金もないので、穴がもっと大きな穴に変わるだけです。
+Next.js のままなら、Makerkit か Supastarter を買いましょう。Supabase で作るなら Makerkit、決済サービスを選びたいなら Supastarter にします。Makerkit の無料キット Lite にはチームも課金もないので、自分で作る部分はかえって増えます。
 
 無料がいいなら Seed です。どのアカウントにもグループがあり、招待はメールで届き、Stripe の課金はメンバー単位です。10 人目もちゃんと請求に載ります。無料プランで招待した人は閲覧者にしかなれず、ほかのロールは有料プランからです。
 
@@ -74,7 +74,7 @@ Next.js のままなら、Makerkit か Supastarter を買いましょう。Supab
 
 その代わり、Next.js は手放すことになります。Seed は Hono と Preact で、私がどれだけ熱く語ってもそこは変わりません。
 
-個人向けに売っていて、つなぎ込みをフレームワークに書いてほしいなら、Open SaaS を見てください。チーム機能はありません。[Open SaaS の代替](/ja/blog/open-saas-daitai)も比べています。
+ユーザーがそれぞれ一人で使うアプリで、設定をフレームワークに任せたいなら、Open SaaS を見てください。チーム機能はありません。[Open SaaS の代替](/ja/blog/open-saas-daitai)も比べています。
 
 ## ホスティング費用は？ Vercel か、サーバー 1 台か
 
@@ -84,7 +84,7 @@ Next.js のままなら、Makerkit か Supastarter を買いましょう。Supab
 
 開発者 1 人なら、いちばん小さいサーバーの Seed は月 12.48 ユーロ、マネージドの組み合わせは 45 ドルです。サーバーの価格は 2026 年 11 月 3 日時点の Hetzner のものです。
 
-マネージドの組み合わせは、更新もバックアップも自動です。自分のサーバーでは、それがあなたの仕事になります。何をするのかは、すべての価格の出典と一緒に [Hetzner のサーバー 1 台に SaaS をデプロイする](/blog/deploy-saas-to-one-hetzner-server)（英語）に書きました。
+マネージドの組み合わせなら、サーバーの面倒は先方が見てくれて、Supabase Pro がデータベースを毎日バックアップします。自分のサーバーでは、どちらもあなたの仕事です。何をするのかは、すべての価格の出典と一緒に [Hetzner のサーバー 1 台に SaaS をデプロイする](/blog/deploy-saas-to-one-hetzner-server)（英語）に書きました。
 
 ## それでも Next.js SaaS Starter が良いのはどんなとき？
 
@@ -100,4 +100,4 @@ Seed にもリスクはあります。まだ若く、保守しているのは私
 
 合いそうなら[リポジトリ](https://github.com/spy4x/seed)を clone してください。ほかの候補は [ShipFast の代替](/ja/blog/shipfast-daitai)にあります。
 
-まだ迷っていますか？ Next.js のスターターを動かして、自分をチームに招待して、メールを待ってみてください。
+まだ迷っていますか？ Next.js のスターターを動かして、自分の 2 つ目のメールアドレスをチームに招待して、メールを待ってみてください。

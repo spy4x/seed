@@ -60,20 +60,20 @@ Außerdem steht er seit einem Jahr still. Der letzte Commit vom Dezember 2025 wa
 Sicherheitsupdate auf `15.6.0-canary.59`, eine Vorabversion von Next.js. Aktualisieren Sie die,
 bevor Sie darauf aufbauen.
 
-Für eine Lernressource ist das alles in Ordnung. Ein zahlendes Team fragt in der ersten Woche nach
-den fehlenden Teilen.
+Für eine Lernressource ist das alles in Ordnung. Bevor ein Team Ihnen Geld zahlt, müssen Sie die
+fehlenden Teile schreiben.
 
 ## Die Alternativen im Vergleich
 
-| Funktion         | Next.js SaaS Starter  | Seed                            | Open SaaS                    | Makerkit                                                   | Supastarter                                    |
-| ---------------- | --------------------- | ------------------------------- | ---------------------------- | ---------------------------------------------------------- | ---------------------------------------------- |
-| Preis            | Kostenlos             | Kostenlos                       | Kostenlos                    | 349 $ oder 649 $, einmalig                                 | 349 $, 799 $ oder 1.499 $, einmalig            |
-| Lizenz           | MIT                   | MIT                             | MIT                          | Kostenpflichtig; das Lite-Kit ist MIT                      | Kostenpflichtig                                |
-| Stack            | Next.js, Drizzle      | Hono, Preact; Postgres          | Wasp (React, Node.js)        | Next.js, React Router oder TanStack Start                  | Next.js oder TanStack Start                    |
-| Teams und Rollen | Inhaber und Mitglied  | Vom Betrachter bis zum Inhaber  | Nein                         | Ja, mit Einladungen                                        | Ja, mit Einladungen                            |
-| Einladungs-Mail  | Wird nicht verschickt | Ja                              | Keine Teams                  | Ja                                                         | Keine Angabe gefunden                          |
-| Abrechnung       | Stripe, eins pro Team | Stripe, pro Mitglied            | Stripe, Polar, Lemon Squeezy | Stripe oder Polar; pauschal, pro Platz oder nach Verbrauch | Stripe, Polar, Creem, Dodo Payments; pro Platz |
-| Hosting          | Vercel                | Docker Compose auf Ihrem Server | Fly.io oder Railway          | Vercel empfohlen; Cloudflare, Docker, VPS                  | Vercel, Docker, Coolify und andere             |
+| Funktion         | Next.js SaaS Starter  | Seed                            | Open SaaS                    | Makerkit                                                   | Supastarter                                                  |
+| ---------------- | --------------------- | ------------------------------- | ---------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| Preis            | Kostenlos             | Kostenlos                       | Kostenlos                    | 349 $ oder 649 $, einmalig                                 | 349 $, 799 $ oder 1.499 $, einmalig                          |
+| Lizenz           | MIT                   | MIT                             | MIT                          | Kostenpflichtig; das Lite-Kit ist MIT                      | Kostenpflichtig                                              |
+| Stack            | Next.js, Drizzle      | Hono, Preact; Postgres          | Wasp (React, Node.js)        | Next.js, React Router oder TanStack Start                  | Next.js oder TanStack Start                                  |
+| Teams und Rollen | Inhaber und Mitglied  | Vom Betrachter bis zum Inhaber  | Nein                         | Ja, mit Einladungen                                        | Ja, mit Einladungen                                          |
+| Einladungs-Mail  | Wird nicht verschickt | Ja                              | Keine Teams                  | Ja                                                         | [Ja](https://supastarter.dev/best-shipfast-alternative-2026) |
+| Abrechnung       | Stripe, eins pro Team | Stripe, pro Mitglied            | Stripe, Polar, Lemon Squeezy | Stripe oder Polar; pauschal, pro Platz oder nach Verbrauch | Stripe, Polar, Creem, Dodo Payments; pro Platz               |
+| Hosting          | Vercel                | Docker Compose auf Ihrem Server | Fly.io oder Railway          | Vercel empfohlen; Cloudflare, Docker, VPS                  | Vercel, Docker, Coolify und andere                           |
 
 Die Angaben stammen aus den Repositorys von
 [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) und
@@ -118,11 +118,12 @@ und Ihr Team:
 
 <HostingCost server="cx23" developers={1} />
 
-Mit einem Entwickler kostet Seed auf dem kleinsten Server 12,48 € im Monat, das verwaltete Paar
-45 $. Die Serverpreise sind die von Hetzner am 3. November 2026.
+Mit einem Entwickler kostet Seed auf dem kleinsten Server 12,48 € im Monat, Vercel Pro und Supabase
+Pro zusammen 45 $. Die Serverpreise sind die von Hetzner am 3. November 2026.
 
-Das verwaltete Paar aktualisiert und sichert sich selbst. Auf dem eigenen Server ist das Ihre
-Arbeit. Was dazugehört, zeigt mit der Quelle jedes Preises
+Beim verwalteten Paar kümmert sich jemand anderes um die Server, und Supabase Pro sichert die
+Datenbank täglich. Auf dem eigenen Server ist beides Ihre Arbeit. Was dazugehört, zeigt mit der
+Quelle jedes Preises
 [Ein SaaS auf einem Hetzner-Server deployen](/blog/deploy-saas-to-one-hetzner-server) (auf
 Englisch).
 
@@ -146,5 +147,5 @@ die Abrechnung. Zum Einladen brauchen Sie ein Konto mit E-Mail-Adresse, als Gast
 Passt es, klonen Sie [das Repository](https://github.com/spy4x/seed). Mehr Auswahl finden Sie unter
 [ShipFast-Alternativen](/de/blog/shipfast-alternative).
 
-Noch unentschlossen? Starten Sie den Next.js-Starter, laden Sie sich selbst in ein Team ein und
-warten Sie auf die E-Mail.
+Noch unentschlossen? Starten Sie den Next.js-Starter, laden Sie Ihre zweite E-Mail-Adresse ins
+Team ein und warten Sie auf die Nachricht.
