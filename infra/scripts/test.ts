@@ -99,6 +99,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [
       `--allow-read=apps,libs,e2e,docs,deno.jsonc,Dockerfile.base,.dockerignore,.gitignore,` +
+      `infra/backup/end-access.sql,` +
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
@@ -144,6 +145,7 @@ export const GROUPS: TestGroup[] = [
       `tests/realtime-listeners.test.ts`,
       `tests/realtime-removal.test.ts`,
       `tests/release-images.test.ts`,
+      `tests/restore-access.test.ts`,
       `tests/self-improve-brief.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,

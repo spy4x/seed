@@ -85,6 +85,8 @@ deno task screens /groups/:group --state member        # a group the account is 
   purchases; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
+- `marks`: the account also owns three groups: one with a colour and an emoji, one with a colour
+  only, and one with neither and a very long name.
 - `referral`: a new group with a pending referral, whose link another new account signed up with, to
   look at an operator's actions with `deno task screens /groups/:group --admin --state referral`;
   `:group` is the group that owns the link.

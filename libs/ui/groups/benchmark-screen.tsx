@@ -30,6 +30,7 @@ export const BENCHMARK_STEPS = [
   "save",
   "startOffline",
   "firstNotes",
+  `steadyScroll`,
   "scroll",
   "search",
   "filter",
@@ -42,14 +43,14 @@ export const BENCHMARK_STEPS = [
 export type BenchmarkStepId = typeof BENCHMARK_STEPS[number]
 
 /**
- * The budget of each measure that has one: milliseconds, except `scroll`, a percentage of frames
+ * Budgets are milliseconds, except `steadyScroll`, a percentage of frames
  * dropped. A value under its budget is within it.
  */
 export const BENCHMARK_BUDGETS: Partial<Record<BenchmarkStepId, number>> = {
   download: 10_000,
   startOffline: 1_000,
   firstNotes: 1_000,
-  scroll: 5,
+  steadyScroll: 5,
   search: 100,
   filter: 100,
 }
@@ -67,7 +68,7 @@ export type BenchmarkFailReason = "offline" | "storage" | "server" | "browser" |
 export interface BenchmarkStep {
   id: BenchmarkStepId
   state: RunStepState
-  /** Milliseconds, a percentage for `scroll`, bytes for `memory` and `storage`. */
+  /** Milliseconds, a percentage for both scrolls, bytes for `memory` and `storage`. */
   value?: number
   /** The storage quota in bytes, beside `storage`'s usage. */
   quota?: number
@@ -152,6 +153,7 @@ const STEP_LABELS: Record<BenchmarkStepId, string> = {
   save: `Benchmark.stepSave`,
   startOffline: `Benchmark.stepStartOffline`,
   firstNotes: `Benchmark.stepFirstNotes`,
+  steadyScroll: `Benchmark.stepSteadyScroll`,
   scroll: `Benchmark.stepScroll`,
   search: `Benchmark.stepSearch`,
   filter: `Benchmark.stepFilter`,
@@ -165,7 +167,8 @@ const HINTS: Record<BenchmarkStepId, string> = {
   save: `Benchmark.noBudget`,
   startOffline: `Benchmark.budgetSecond`,
   firstNotes: `Benchmark.budgetSecond`,
-  scroll: `Benchmark.budgetScroll`,
+  steadyScroll: `Benchmark.budgetScroll`,
+  scroll: `Benchmark.stressTest`,
   search: `Benchmark.budgetFast`,
   filter: `Benchmark.budgetFast`,
   memory: `Benchmark.noBudget`,
@@ -222,7 +225,7 @@ function shownValue(
 ): string | undefined {
   if (step.id === "clear") return t.t(step.kept ? `Benchmark.kept` : `Benchmark.cleared`)
   if (step.value === undefined) return undefined
-  if (step.id === "scroll") {
+  if (step.id === `steadyScroll` || step.id === "scroll") {
     return t.t(`Benchmark.framesDropped`, {
       percent: format.number(step.value, { maximumFractionDigits: 1 }),
     })

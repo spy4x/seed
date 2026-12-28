@@ -94,8 +94,13 @@ Nothing is ever merged without that choice. By e-mail address, the move asks for
 password first, and for its two-factor code when it has one.
 The preview and the move include groups the guest owns that are active or still within the
 30-day restore window. Deleted groups stay deleted. The new owner can restore them until the
-original deadline. The move is refused, and nothing changes, when that account is already a
-member of one of the groups to be moved.
+original deadline. If the other account already belongs to any of these groups, the move is
+refused and nothing changes.
+
+The move also keeps the guest's place in active and restorable groups they joined by link.
+If the other account already belongs to one, it keeps its own role. In either case the guest's
+notes, tags, files and activity now name the other account. A move never restores a membership
+the guest lost.
 
 ## Reminders
 

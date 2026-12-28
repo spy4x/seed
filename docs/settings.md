@@ -166,7 +166,7 @@ since that is Grafana's built-in password.
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
 | `API_WS_PORT`                            | The port the API's WebSocket, `/api/ws`, listens on inside its container.                         | `8001`           | [Products](products.md)                   |
-| `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit.                                                                | `0.5`, `256M`    |                                           |
+| `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit. The memory must cover the worker and one picture being decoded. | `0.5`, `1G`      | [Memory](file-uploads.md#memory)          |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
 | `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |
 | `ADMIN_CPU_LIMIT`, `ADMIN_MEM_LIMIT`     | The admin app's CPU and memory limit, with the `admin` profile.                                   | `0.5`, `128M`    |                                           |

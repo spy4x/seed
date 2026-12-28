@@ -102,6 +102,21 @@ plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `fe
 back at `/pricing`. In every language, change that message to name the pricing page instead of
 "the plans table below".
 
+**The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
+It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
+([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
+(`components/cta-band.tsx`):
+
+- With guests or a demo,
+  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows the demo first and
+  the sign-up second.
+- With neither, leave `demoHref` out: the sign-up is then the only button. For the other try
+  buttons, make `try` in `spaLinks` (`site.tsx`) the sign-up address, and change the words of
+  `TryEntry.label`, `SiteFrame.tryDemo` and `SiteFrame.tryDemoShort` in `i18n/site/`.
+
+The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
+promises a guest account with sample data: drop it, or pass your own `lead`.
+
 **The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
 and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
 [keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
@@ -259,7 +274,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | A website with no customers              | `SPA=false` ([Without the SPA](apps.md#without-the-spa)) |
 | Set    | A product without the notes example      | `NOTES=false` and `SPA_NOTES=false` (below)             |
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
-| Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin/billing-list.tsx` |
+| Set    | The optional billing guide link          | `ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` |
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
 | Set    | The app events guide link                | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx` |
 

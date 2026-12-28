@@ -71,16 +71,21 @@ stop_all() {
   PIDS=()
 }
 cleanup() {
+  local status=$?
   set +e
   trap - EXIT
   trap '' INT TERM
   stop_all
   if [ -n "$STACK_DB" ]; then
-    DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
-      drop "$STACK_DB" >/dev/null 2>&1
+    if ! DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
+      drop "$STACK_DB" >/dev/null 2>&1; then
+      echo "Failed to drop the runtime smoke database. Check for a leftover database." >&2
+      if [ "$status" -eq 0 ]; then status=1; fi
+    fi
   fi
   find "$SCRATCH" -delete
   find vapid.json -delete 2>/dev/null
+  exit "$status"
 }
 # `deno task` forwards a signal the script also gets from its process group, so it arrives twice:
 # the first one switches both off, and `exit` runs `cleanup` once.
