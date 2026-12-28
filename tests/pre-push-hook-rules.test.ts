@@ -150,3 +150,46 @@ Deno.test(`an internal Markdown push asks the runner nothing and runs no rules`,
     expect(await repo.runnerCalls()).toEqual([])
     expect(await repo.calls()).toEqual([FORMAT_CHECK])
   }))
+
+for (const path of [`docs/nested/new.md`, `src/changed.ts`, `deno.lock`]) {
+  Deno.test(`a failed early check stops the push of ${path} before any other check`, () =>
+    withRepo(async (repo) => {
+      repo.red(`early-guards`, `docs/nested/new.md:2`)
+      const push = await pushFiles(repo, [path])
+      expect(push.code).not.toBe(0)
+      expect(push.output).toContain(`docs/nested/new.md:2`)
+      expect(await repo.installs()).toEqual([])
+      expect(await repo.calls()).toEqual([])
+    }))
+}
+
+Deno.test(`a previous full pass cannot hide an early failure after a fetch`, () =>
+  withRepo(async (repo) => {
+    expect((await pushFiles(repo, [`deno.lock`])).code).toBe(0)
+    await repo.git([`update-ref`, `refs/remotes/origin/main`, `HEAD`])
+    repo.red(`early-guards`, `sorts before`)
+    const push = await repo.git([`push`, `origin`, `HEAD:again`], 0)
+    expect(push.code).not.toBe(0)
+    expect(push.output).toContain(`sorts before`)
+    expect(await repo.calls()).toEqual(FULL_CHECK)
+  }))
+
+Deno.test(`the real early check refuses a push and prints the migration move and guide line`, () =>
+  withRepo(async (repo) => {
+    for (const name of [`early-guards.ts`, `git-at.ts`]) {
+      const path = `infra/scripts/${name}`
+      await Deno.copyFile(new URL(`../${path}`, import.meta.url), `${repo.work}/${path}`)
+    }
+    const migrations = `libs/server/db/migrations`
+    await onMain(repo, [`${migrations}/2026_10_28_0001_latest.sql`])
+    await repo.git([`switch`, `-qc`, `feature`])
+    await commitFiles(repo, [`${migrations}/2026_10_27_0001_new.sql`, `docs/sub/guide.md`])
+    await Deno.writeTextFile(`${repo.work}/docs/sub/guide.md`, `# Title\n${"a ".repeat(50)}b`)
+    const push = await repo.git([`push`, `origin`, `feature`])
+    expect(push.code).not.toBe(0)
+    expect(push.output).toContain(
+      `mv ${migrations}/2026_10_27_0001_new.sql ${migrations}/2026_10_28_0002_new.sql`,
+    )
+    expect(push.output).toContain(`docs/sub/guide.md:2`)
+    expect(await repo.installs()).toEqual([])
+  }))

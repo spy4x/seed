@@ -53,6 +53,10 @@ export const envSchema = type({
   "GUEST_MODE?": "string",
   /** The public demo (docs/demo.md): on only when `true`. */
   "DEMO_MODE?": "string",
+  /** The real product's sign-up page, which the demo's guest banner links to; empty: no link. */
+  "DEMO_SIGN_UP_URL?": type(HTTP_URL).narrow((url, ctx) =>
+    URL.canParse(url) || ctx.mustBe("an http(s) address")
+  ),
   /**
    * Who may make an account (docs/deploy.md, "Who may sign up"): `open`, anyone, or `invite`, only
    * people a member invited. Unset or empty: `open`. Anything else stops the API at start.

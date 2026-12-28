@@ -1975,7 +1975,7 @@ export default {
   "AdminFrame.signInTitle": "Entrada de operadores",
   "AdminFrame.signInText": "Para quem administra este produto. Entre com sua conta de operador.",
   "AdminFrame.demoNote":
-    "Esta é a demo pública. Entre com a conta de administrador da demo para dar uma olhada. Tudo é zerado toda noite.",
+    "Esta é a demo pública. Entre com a conta de administrador da demo para dar uma olhada. Tudo é apagado todo dia.",
   "AdminFrame.demoEmail": "E-mail",
   "AdminFrame.demoPassword": "Senha",
   "AdminFrame.demoSignIn": "Entrar como administrador da demo",

@@ -43,10 +43,9 @@ when:
   - event: tag
     ref: refs/tags/v[0-9]*
 
-# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
-# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+# The reserved agent lane, so a release never waits behind the queue of pull requests.
 labels:
-  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+  lane: "now/"
 
 variables:
   # The one place the image names come from: `<IMAGE_PREFIX>-base`, `-api`, `-api-node`,

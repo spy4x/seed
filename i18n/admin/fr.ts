@@ -2006,7 +2006,7 @@ export default {
   "AdminFrame.signInText":
     "Pour les personnes qui gèrent ce produit. Connectez-vous avec votre compte opérateur.",
   "AdminFrame.demoNote":
-    "Ceci est la démo publique. Connectez-vous avec le compte administrateur de la démo pour faire le tour. Tout est réinitialisé chaque nuit.",
+    "Ceci est la démo publique. Connectez-vous avec le compte administrateur de la démo pour faire le tour. Tout est effacé chaque jour.",
   "AdminFrame.demoEmail": "Adresse e-mail",
   "AdminFrame.demoPassword": "Mot de passe",
   "AdminFrame.demoSignIn": "Se connecter comme administrateur de la démo",

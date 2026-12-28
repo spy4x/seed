@@ -8,6 +8,8 @@ const COMMIT = /^[0-9a-f]{40}$/
 const PACKAGE = /"((?:npm|jsr):(?:@[^/"]+\/)?[^@/"]+)@([^/"]+)(\/[^"]*)?"/g
 const RELEASE = `Release the library, then run deno task unlink.`
 
+class InvalidLink extends Error {}
+
 interface Manifest {
   workspace?: string[]
   links?: string[]
@@ -34,7 +36,9 @@ function commit(line: string): [string, string] {
   const parts = line.split(/\s+/)
   const library = LIBRARIES.find((name) => name === parts[0])
   if (!library || parts.length !== 2 || !COMMIT.test(parts[1])) {
-    throw Error(`Use ts-libs or preact-components and a full 40-character hexadecimal commit.`)
+    throw new InvalidLink(
+      `Use ts-libs or preact-components and a full 40-character hexadecimal commit.`,
+    )
   }
   return [library, parts[1]]
 }
@@ -94,13 +98,13 @@ function extract(
     const pin = imports[name!]
     if (!pin) continue
     if (pin !== `jsr:${name}@${version}`) {
-      throw Error(
+      throw new InvalidLink(
         `Linked package ${name}@${version} does not match ${pin}. Choose a matching commit.`,
       )
     }
     used++
   }
-  if (!used) throw Error(`No linked package matches an app pin`)
+  if (!used) throw new InvalidLink(`No linked package matches an app pin`)
   root.workspace = Array.from(packages.keys(), (name) => `./${name}`)
   const align = (text: string) =>
     text.replace(
@@ -221,7 +225,7 @@ async function install(dir: string, frozen: boolean, extra: string[] = []) {
   const stderr = new TextDecoder().decode(result.stderr)
   if (stderr) console.error(stderr.trimEnd())
   if (/Linked package .*was not used/.test(stderr)) {
-    throw Error(`Linked version does not match the app pin.`)
+    throw new InvalidLink(`Linked version does not match the app pin.`)
   }
   if (!result.success) throw Error(`deno install failed`)
 }
@@ -240,12 +244,12 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
   const links = new Map<string, string>()
   for (const line of text?.trimEnd().split(/\r?\n/) ?? []) {
     const [library, sha] = commit(line)
-    if (links.has(library)) throw Error(`Duplicate library in linked.txt: ${library}`)
+    if (links.has(library)) throw new InvalidLink(`Duplicate library in linked.txt: ${library}`)
     links.set(library, sha)
   }
   const paths = () => Array.from(links.keys(), (name) => `./vendor/${name}`)
   if (JSON.stringify(app.links ?? []) !== JSON.stringify(paths())) {
-    throw Error(`Make deno.jsonc links match linked.txt. ${RELEASE}`)
+    throw new InvalidLink(`Make deno.jsonc links match linked.txt. ${RELEASE}`)
   }
   const configs = new Map([[`deno.jsonc`, original]])
   for (const member of app.workspace ?? []) {
@@ -309,4 +313,12 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
   }
 }
 
-if (import.meta.main) await linked(`.`, Deno.args)
+if (import.meta.main) {
+  try {
+    await linked(`.`, Deno.args)
+  } catch (error) {
+    if (!(error instanceof InvalidLink)) throw error
+    console.error(error.message)
+    Deno.exitCode = 65
+  }
+}

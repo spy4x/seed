@@ -316,6 +316,15 @@ describe("TryItNow", () => {
     expect(find("[data-e2e=try-it-now]").querySelectorAll("a[href*=terms]").length).toBe(0)
     expect(find("[data-e2e=try-it-now]").textContent).toContain("terms and privacy notice")
   })
+
+  it("names and links only the privacy notice when the website has no terms page", async () => {
+    await mount(<TryItNow legal={{ terms: null, privacy: "https://www.example.com/privacy" }} />)
+    const line = find("[data-e2e=try-terms]")
+    expect(line.textContent).not.toMatch(/terms/i)
+    expect(
+      [...line.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([["privacy notice", "https://www.example.com/privacy"]])
+  })
 })
 
 describe("GuestBanner", () => {
@@ -325,16 +334,50 @@ describe("GuestBanner", () => {
       <FormatContext.Provider
         value={createFormatters({ locale: "en-GB", timeZone: "Europe/Berlin" })}
       >
-        <GuestBanner wipeAt={new Date("2026-01-16T08:00:00Z")} onDismiss={() => {}} />
+        <GuestBanner
+          wipeAt={new Date("2026-01-16T08:00:00Z")}
+          signUpUrl={null}
+          onDismiss={() => {}}
+        />
       </FormatContext.Provider>,
     )
-    expect(find("[data-e2e=guest-banner]").textContent).toContain("every night at 09:00,")
+    expect(find("[data-e2e=guest-banner]").textContent).toContain("every day at 09:00.")
   })
+  const signUpUrl = "https://app.example.com/sign-up"
+  const banner = async (wipeAt: Date | null, address: string | null) => {
+    await mount(<GuestBanner wipeAt={wipeAt} signUpUrl={address} onDismiss={() => {}} />)
+    const box = find("[data-e2e=guest-banner]")
+    return {
+      links: [...box.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]),
+      target: box.querySelector("a[target]"),
+    }
+  }
+
+  it("ends the demo's line with a same-tab link to the real sign-up page, and no Keep", async () => {
+    const { links, target } = await banner(new Date("2026-01-16T08:00:00Z"), signUpUrl)
+    expect(links).toEqual([["Create your real account", signUpUrl]])
+    expect(target === null).toBe(true)
+  })
+
+  it("draws no link in the demo without the real product's address", async () => {
+    expect((await banner(new Date("2026-01-16T08:00:00Z"), null)).links).toEqual([])
+  })
+
+  it("keeps Keep your account and no demo link outside the demo, address or not", async () => {
+    expect((await banner(null, signUpUrl)).links).toEqual([["Keep your account", "/keep"]])
+  })
+
   it("moves focus to the page's heading after Hide this message", async () => {
     let hidden = false
     await mount(
       <>
-        {!hidden && <GuestBanner wipeAt={null} onDismiss={() => (hidden = true)} />}
+        {!hidden && (
+          <GuestBanner
+            wipeAt={null}
+            signUpUrl={null}
+            onDismiss={() => (hidden = true)}
+          />
+        )}
         <main>
           <h1>Notes</h1>
         </main>
@@ -349,7 +392,7 @@ describe("GuestBanner", () => {
 
 describe("demoWipeLine", () => {
   it("keeps the wipe time on one line", () => {
-    expect(demoWipeLine(EN, "2:00 PM")).toContain("at 2:00\u00a0PM,")
+    expect(demoWipeLine(EN, "2:00 PM")).toContain("at 2:00\u00a0PM.")
   })
 })
 

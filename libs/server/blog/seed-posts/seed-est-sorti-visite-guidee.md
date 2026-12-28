@@ -145,5 +145,5 @@ pièges habituels (tous deux en anglais).
 
 Moi, je commencerais par la démo. [Ouvrez-la](https://app.seedsaas.com) et cliquez sur « Essayer
 sans compte » : vous arrivez dans un compte invité rempli de données d’exemple, avec un groupe à vous
-et deux équipes de personnes inventées. Elle est effacée chaque nuit, alors fouillez dans une équipe
+et deux équipes de personnes inventées. Elle est effacée chaque jour, alors fouillez dans une équipe
 qui n’est pas la vôtre et cassez ce que vous voulez.

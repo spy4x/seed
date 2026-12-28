@@ -391,7 +391,8 @@ export function SiteFrame(
         }))}
         actions={
           <>
-            <div data-e2e="site-header-languages">
+            {/* A phone narrower than 375 px has no room for it; the footer lists every language. */}
+            <div class="max-[374px]:hidden" data-e2e="site-header-languages">
               <LanguagePicker
                 mode="menu"
                 languages={SITE_LANGUAGES}
@@ -428,7 +429,9 @@ export function SiteFrame(
                 data-umami-event="try-demo"
                 data-umami-event-from="header"
               >
-                {t.t(`SiteFrame.tryDemo`)}
+                {/* The full label breaks into two lines on a phone. */}
+                <span class="whitespace-nowrap sm:hidden">{t.t(`SiteFrame.tryDemoShort`)}</span>
+                <span class="max-sm:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
               </Button>
             </div>
           </>

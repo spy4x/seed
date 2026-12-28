@@ -142,7 +142,8 @@ export function focusPageHeading(page: Document): void {
 
 /** The website's legal pages, as full addresses: the website is on a host of its own. */
 export interface TryLegalLinks {
-  terms: string
+  /** `null` when the website has no terms page: the line then names the privacy notice alone. */
+  terms: string | null
   privacy: string
 }
 
@@ -161,10 +162,19 @@ function TryTermsLine({ legal }: { legal: TryLegalLinks | null }): JSX.Element {
   )
   return (
     <p class="text-xs text-muted" data-e2e="try-terms">
-      <Rich
-        parts={t.parts(`GuestScreens.terms`)}
-        tags={{ terms: link(legal.terms), privacy: link(legal.privacy) }}
-      />
+      {legal.terms === null
+        ? (
+          <Rich
+            parts={t.parts(`GuestScreens.privacyOnly`)}
+            tags={{ privacy: link(legal.privacy) }}
+          />
+        )
+        : (
+          <Rich
+            parts={t.parts(`GuestScreens.terms`)}
+            tags={{ terms: link(legal.terms), privacy: link(legal.privacy) }}
+          />
+        )}
     </p>
   )
 }
@@ -233,11 +243,13 @@ export function demoWipeLine(t: Translator<string>, wipeTime: string): string {
 /**
  * The guest banner, in the frame's banner slot: what a guest account is, and the way to
  * keep it. `wipeAt` is the demo's next nightly wipe, on the demo only; the banner shows it in the
- * person's own time and clock.
+ * person's own time and clock. The demo's banner offers no way to keep an account that the night
+ * deletes: it links to the real product's sign-up page (`signUpUrl`) instead, when there is one.
  */
 export function GuestBanner(
-  { wipeAt, onDismiss, navigate }: {
+  { wipeAt, signUpUrl, onDismiss, navigate }: {
     wipeAt: Date | null
+    signUpUrl: string | null
     onDismiss: () => void
     navigate?: Navigate
   },
@@ -258,7 +270,7 @@ export function GuestBanner(
         data-e2e="guest-banner"
         onDismiss={dismiss}
         dismissLabel={t.t(`GuestScreens.hide`)}
-        action={
+        action={wipeAt ? undefined : (
           <Button
             href={GUEST_PATHS.keep}
             navigate={navigate}
@@ -268,9 +280,21 @@ export function GuestBanner(
           >
             {t.t(`GuestScreens.keep`)}
           </Button>
-        }
+        )}
       >
         {wipeAt ? demoWipeLine(t, format.time(wipeAt)) : t.t(`GuestScreens.banner`)}
+        {wipeAt && signUpUrl && (
+          <>
+            {" "}
+            {/* On a phone: 44 px tall to tap, while the focus ring hugs the text. */}
+            <a
+              href={signUpUrl}
+              class="rounded-sm max-sm:relative max-sm:inline-block max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-3 max-sm:after:content-[''] font-medium text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              {t.t(`GuestScreens.createRealAccount`)}
+            </a>
+          </>
+        )}
       </Notice>
     </div>
   )

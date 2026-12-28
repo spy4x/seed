@@ -58,7 +58,7 @@ AdminTour.transcriptEnglish	e0499ba0c745261e
 AdminTour.transcriptJump	f9c432d465c01a31
 AdminTour.transcriptTitle	e8a9d2dc6405499c
 AdminTour.tryEmail	969ccbd3cf6300ec
-AdminTour.tryLead	b67e3bf96f0cbf21
+AdminTour.tryLead	4e60562b621c3fbb
 AdminTour.tryOpen	9440f52ba62d80ba
 AdminTour.tryPassword	e7cf3ef4f17c3999
 AdminTour.tryTitle	defcacda2570d86a
@@ -781,7 +781,7 @@ HomeFaq.productionQuestion	67ed4f2aa097c9fb
 HomeFaq.stackAnswer	f27216af0a026e2e
 HomeFaq.stackQuestion	ee238bd90892511d
 HomeFaq.title	74e492d5d0df0bab
-HomeFaq.tryAnswer	65a2fc4186f8dd85
+HomeFaq.tryAnswer	54405aad3d4cde09
 HomeFaq.tryQuestion	e1bc977d73a05b64
 HomeFeatures.adminLink	bfbce21a9241f88a
 HomeFeatures.adminText	f38f98a2779232d5
@@ -1145,6 +1145,7 @@ SiteFooter.source	11506c59ef233e41
 SiteFooter.terms	ede5489964834a51
 SiteFrame.skip	ac576a66d4563e60
 SiteFrame.tryDemo	271c3b95f099b2c7
+SiteFrame.tryDemoShort	afc7558dcf398fb4
 SiteIndex.in	a8df32eef8245cad
 SiteIndex.pages	9046da16aea909ba
 SiteIndex.sections	9bae918add9affa5

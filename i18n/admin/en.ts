@@ -1860,7 +1860,7 @@ export default {
   "AdminFrame.signInText":
     "For the people who run this product. Sign in with your operator account.",
   "AdminFrame.demoNote":
-    "This is the public demo. Sign in with the demo's admin account to look around. Everything resets every night.",
+    "This is the public demo. Sign in with the demo's admin account to look around. Everything is wiped every day.",
   "AdminFrame.demoEmail": "Email",
   "AdminFrame.demoPassword": "Password",
   "AdminFrame.demoSignIn": "Sign in as the demo admin",

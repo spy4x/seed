@@ -51,6 +51,7 @@ const OWNER: GroupBilling = {
   products: [{ id: "credits", amount: 500, currency: "EUR" }],
   purchases: [],
   notesUsed: null,
+  membersUsed: null,
 }
 
 let root: HTMLElement | null = null

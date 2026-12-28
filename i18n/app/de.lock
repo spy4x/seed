@@ -234,8 +234,10 @@ AuthScreen.connectSignUp	b87c7766f7e888e5
 AuthScreen.continue	31fbef162594de01
 AuthScreen.continueWith	9fa94be7fa6aace0
 AuthScreen.createAccount	798ca2ce18bf2038
-AuthScreen.demoGuestNote	a7abd61675187f3c
-AuthScreen.demoNote	cd3e6ed6dd9c492d
+AuthScreen.demoDetails	541a8ff7b2d37b41
+AuthScreen.demoGuestDetails	ec453ace2a21d8ff
+AuthScreen.demoMore	6acbffbbfaa6881d
+AuthScreen.demoNote	42b14953116714be
 AuthScreen.email	969ccbd3cf6300ec
 AuthScreen.emailSignInCode	d6687d2b32178d9e
 AuthScreen.emailSignUpCode	58bd5a1e69ade1ae
@@ -704,6 +706,9 @@ GroupImport.notes	5919666aa1168829
 GroupImport.offline	fc4ac53b170cc3d8
 GroupImport.offlineTitle	050be7950a638d06
 GroupImport.plan	5a19de113f520955
+GroupImport.planFiles	06452b249eda9944
+GroupImport.planMembers	3f2571bc81c117aa
+GroupImport.planStorage	1cd62d9c168d6d10
 GroupImport.planTitle	3190cf89a969135a
 GroupImport.refused	9a463f9fdafe1faf
 GroupImport.retry	d8b8392e2c542950
@@ -890,10 +895,11 @@ GuestScreens.confirmAccount	deeff8f7cf87e617
 GuestScreens.confirmEmail	32871d69d18c7078
 GuestScreens.createAccount	86033f75a4c0876a
 GuestScreens.createInstead	3e813e794177914d
+GuestScreens.createRealAccount	a3e5827cc558d85c
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
-GuestScreens.demoWipe	e8d4da922f797384
+GuestScreens.demoWipe	77743f54105d2179
 GuestScreens.didNotWork	d010a8621f3358d1
 GuestScreens.done	11a6767d5674c7e4
 GuestScreens.email	969ccbd3cf6300ec
@@ -932,6 +938,7 @@ GuestScreens.otp	6407f903a17e05ac
 GuestScreens.passwordHint	0a50b47bb5a99b81
 GuestScreens.passwordOf	f51e788360965ae4
 GuestScreens.passwordOfThat	bf2253d676599acc
+GuestScreens.privacyOnly	5d7fb2a2215606a0
 GuestScreens.providerFailed	dceff7211df7c15c
 GuestScreens.rateLimited	ab98a5196b019baf
 GuestScreens.saving	23e39291d6135814
@@ -1323,6 +1330,7 @@ OnboardingCard.emailAction	e89a77e7fe58a6d1
 OnboardingCard.emailText	e59f9f4aa797d7d8
 OnboardingCard.emailTitle	bb265946234feb98
 OnboardingCard.failed	e0a91d4247fc0205
+OnboardingCard.firstSteps	ba8770cfc02c053e
 OnboardingCard.goTo	2745d2702385bcbb
 OnboardingCard.goToHighlighted	dd4e9b3b30b69a80
 OnboardingCard.inviteAction	9b7639e8de286c00
