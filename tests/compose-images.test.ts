@@ -15,6 +15,7 @@ interface Service {
   container_name?: string
   environment?: Record<string, string>
   image?: string
+  labels?: string[]
   profiles?: string[]
   volumes?: (string | { type: string })[]
   depends_on?: Record<string, { condition: string }>
@@ -66,6 +67,36 @@ Deno.test("the published API and MPA reach only their own project on the shared 
     expect(services[name].container_name, `Set container_name in compose.images.yml (${name}).`)
       .toBe(`\${PROJECT}-${name}`)
   }
+})
+
+Deno.test("the published API has every route of production's API, all over HTTPS", async () => {
+  const api = async (file: string) =>
+    (parse(await Deno.readTextFile(`${DIRECTORY}compose.${file}.yml`)) as ComposeFile).services!.api
+  const images = await api(`images`)
+  const routes = (...services: Service[]) =>
+    services.flatMap(({ labels = [] }) => labels)
+      .filter((label) => /^traefik\.http\.routers\.[^.]+\.(rule|priority|service)=/.test(label))
+      .sort()
+  expect(
+    routes(images),
+    `Give the api of compose.images.yml the routers of compose.shared.yml and compose.prod.yml.`,
+  ).toEqual(routes(await api(`shared`), await api(`prod`)))
+  for (const rule of images.labels!.filter((label) => label.includes(`.rule=`))) {
+    const router = rule.slice(0, rule.indexOf(`.rule=`))
+    // This one answers http:// and only sends the visitor to https://.
+    if (router === `traefik.http.routers.http-\${PROJECT}`) continue
+    expect(images.labels, `Serve ${router} over HTTPS in compose.images.yml.`).toEqual(
+      expect.arrayContaining([
+        `${router}.entrypoints=websecure`,
+        `${router}.tls=true`,
+        `${router}.tls.certresolver=\${TRAEFIK_CERT_RESOLVER:-myresolver}`,
+      ]),
+    )
+  }
+  const port = (name: string) =>
+    `traefik.http.services.${name}-\${PROJECT}.loadbalancer.server.port=`
+  expect(images.labels).toContain(`${port(`api`)}${images.environment!.API_PORT}`)
+  expect(images.labels).toContain(`${port(`api-ws`)}${images.environment!.API_WS_PORT}`)
 })
 
 Deno.test("the published stack runs from images without builds or host files", async () => {
