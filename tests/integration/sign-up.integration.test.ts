@@ -443,6 +443,7 @@ Deno.test("an account with no group and German saved gets a German first group a
 for (
   const [stored, header, expected] of [
     ["de", undefined, GERMAN_FIRST_GROUP],
+    ["de", "en", GERMAN_FIRST_GROUP],
     ["en", "de", "Personal"],
   ] as const
 ) {
@@ -461,16 +462,19 @@ for (
 
       const { userId } = JSON.parse(verified.text)
       expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+      const requests = await fixture.sql`
+        SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+      expect(requests.map((r) => r.language)).toEqual([stored])
     })
   })
 }
 
 for (
-  const [header, expected] of [
-    ["de-DE,de;q=0.9,en;q=0.8", GERMAN_FIRST_GROUP],
-    [undefined, "Personal"],
-    ["xx,zz", "Personal"],
-    [";;=*,", "Personal"],
+  const [header, expected, language] of [
+    ["de-DE,de;q=0.9,en;q=0.8", GERMAN_FIRST_GROUP, `de`],
+    [undefined, "Personal", `en`],
+    ["xx,zz", "Personal", `en`],
+    [";;=*,", "Personal", `en`],
   ] as const
 ) {
   Deno.test(`a direct sign-up from a browser asking ${header ?? "nothing"} names the first group ${expected}`, async () => {
@@ -484,6 +488,9 @@ for (
 
       const { userId } = JSON.parse(signedUp.text)
       expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+      const requests = await fixture.sql`
+        SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+      expect(requests.map((r) => r.language)).toEqual([language])
     })
   })
 }
