@@ -448,4 +448,3 @@ price settings while anyone pays the rate**, or their price maps to no plan.
 
 `GET /api/billing/offers` answers each rate's `places` and `remaining` without a session. The
 billing figures of the admin API list each rate's taken, reserved and remaining places.
-

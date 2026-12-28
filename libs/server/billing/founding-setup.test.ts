@@ -15,7 +15,7 @@ const PRO: Plan = {
 }
 const KEYS = {
   BILLING_PROVIDER: "stripe",
-  STRIPE_SECRET_KEY: "sk_test_placeholder",
+  STRIPE_SECRET_KEY: "placeholder",
   STRIPE_WEBHOOK_SECRET: "whsec_placeholder",
   STRIPE_PRICE_PRO: "price_month",
   STRIPE_PRICE_PRO_YEARLY: "price_year",
