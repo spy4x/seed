@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { NOTE_SEARCH_LIMIT } from "@domain/notes"
-import { SEARCH_CANDIDATES } from "@server/notes/note-search.ts"
+import { SEARCH_CANDIDATES, SEARCH_TIMEOUT_MS } from "@server/notes/note-search.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { team, withSchema } from "./group-team.ts"
@@ -248,6 +248,124 @@ Deno.test("the note search against Postgres", async (t) => {
 
       expect(all).not.toContain("Kayak")
       expect(home).toEqual(["Kayak"])
+    })
+
+    await t.step("a note with more matches ranks above a newer one with fewer", async () => {
+      const { groupId, owner } = await team(sql)
+      await write(groupId, owner, "Many", "kayak trip, kayak shed, kayak paint")
+      await write(groupId, owner, "One", "a kayak trip with friends")
+
+      expect(await titles(owner, "kayak")).toEqual(["Many", "One"])
+      expect(await titles(owner, "kayak trip")).toEqual(["Many", "One"])
+    })
+
+    await t.step("a title that holds every word ranks above a body that does", async () => {
+      const { groupId, owner } = await team(sql)
+      await write(groupId, owner, "Kayak trip", "")
+      await write(groupId, owner, "Notes", "the kayak trip is due")
+
+      expect(await titles(owner, "kayak trip")).toEqual(["Kayak trip", "Notes"])
+    })
+
+    await t.step("a note needs every word of the search, wherever each one is", async () => {
+      const { groupId, owner } = await team(sql)
+      await write(groupId, owner, "Kayak", "a trip")
+      await write(groupId, owner, "Kayak", "a shed")
+
+      expect((await notes.searchForMember(owner, "kayak trip", NOTE_SEARCH_LIMIT)).length).toBe(1)
+    })
+
+    await t.step("a body in any script gives a snippet around its match", async () => {
+      const { groupId, owner } = await team(sql)
+      const snippetOf = async (body: string, text: string) => {
+        await write(groupId, owner, "Scripts", body)
+        return (await notes.searchForMember(owner, text, NOTE_SEARCH_LIMIT))[0]?.snippet
+      }
+
+      expect(await snippetOf("ประชุม งบประมาณ วันจันทร์", "งบ")).toBe("ประชุม งบประมาณ วันจันทร์")
+      expect(await snippetOf("会议记录 预算 星期一", "预算")).toBe("会议记录 预算 星期一")
+      expect(await snippetOf("Le résumé du café", "CAFÉ")).toBe("Le résumé du café")
+    })
+
+    /** Runs a search and checks that it ended within the time a search may take. */
+    const quickly = async (userId: number, text: string) => {
+      const started = performance.now()
+      const hits = await notes.searchForMember(userId, text, NOTE_SEARCH_LIMIT)
+      expect(performance.now() - started).toBeLessThan(SEARCH_TIMEOUT_MS)
+      return hits
+    }
+
+    /** `count` notes of `groupId` whose body is `words`, repeated up to a body's full length. */
+    const repeat = (groupId: string, count: number, words: string) =>
+      sql`
+        INSERT INTO notes (id, group_id, title, body, change_sequence)
+        SELECT uuidv7(), ${groupId}::uuid, 'Note ' || i,
+          left(repeat(${`${words} `}, 5000), 10000), i
+        FROM generate_series(1, ${count}::int) AS i
+      `
+
+    await t.step("notes of one repeated letter are found quickly by one word", async () => {
+      const { groupId, owner } = await team(sql)
+      await repeat(groupId, NOTE_SEARCH_LIMIT, "a")
+
+      const hits = await quickly(owner, "a")
+
+      expect(hits.length).toBe(NOTE_SEARCH_LIMIT)
+      expect(hits[0].snippet).toBe("a a a a a a a a a a a a a a…")
+    })
+
+    await t.step("notes of one repeated letter are found quickly by eight words", async () => {
+      const { groupId, owner } = await team(sql)
+      await repeat(groupId, NOTE_SEARCH_LIMIT, "a")
+
+      expect((await quickly(owner, "a a a a a a a a")).length).toBe(NOTE_SEARCH_LIMIT)
+    })
+
+    await t.step("many long notes of eight repeated words are found quickly", async () => {
+      const { groupId, owner } = await team(sql)
+      const words = "ab cd ef gh ij kl mn op"
+      await repeat(groupId, SEARCH_CANDIDATES, words)
+
+      expect((await quickly(owner, words)).length).toBe(NOTE_SEARCH_LIMIT)
+    })
+
+    await t.step(
+      "a search the database cannot finish in time fails without the searched text",
+      async () => {
+        const { owner } = await team(sql)
+        const release = Promise.withResolvers<void>()
+        const locked = Promise.withResolvers<void>()
+        // The search waits for this lock, so only its time limit can end it before the release.
+        const lock = sql.begin(async (tx) => {
+          await tx`LOCK TABLE notes`
+          locked.resolve()
+          await release.promise
+        })
+        const timer = setTimeout(release.resolve, SEARCH_TIMEOUT_MS * 3)
+        try {
+          await locked.promise
+          const failure = await notes.searchForMember(owner, "harpsichord", NOTE_SEARCH_LIMIT)
+            .then(() => null, (error: Error) => error)
+
+          expect(failure?.message).toBe("The note search failed")
+          expect(Deno.inspect(failure)).not.toContain("harpsichord")
+        } finally {
+          clearTimeout(timer)
+          release.resolve()
+          await lock
+        }
+      },
+    )
+
+    await t.step("the time limit ends with the search", async () => {
+      const { owner } = await team(sql)
+      await titles(owner, "kayak")
+
+      // As many at once as the pool has connections, so the one the search used answers too.
+      const limits = await Promise.all(
+        Array.from({ length: 10 }, () => sql`SHOW statement_timeout`),
+      )
+      expect(new Set(limits.map(([row]) => row.statementTimeout))).toEqual(new Set(["0"]))
     })
   })
 })

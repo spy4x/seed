@@ -14,133 +14,133 @@ const MAX_WORDS = 8
 export const SEARCH_CANDIDATES = 2000
 
 /**
- * `ts_headline`'s options: one short fragment around the first match, as plain text. Without
- * `StartSel` and `StopSel` set to nothing it would wrap each match in `<b>`, which a screen shows as
- * text.
+ * How long Postgres may work on one search before it gives up. The slowest search measured takes a
+ * small part of it; the limit keeps a search nobody measured from holding its connection.
  */
-const HEADLINE_OPTIONS = `MaxFragments=1, MaxWords=14, MinWords=6, ShortWord=1, StartSel="", ` +
-  `StopSel="", FragmentDelimiter=" "`
+export const SEARCH_TIMEOUT_MS = 3000
+
+/** How many words a snippet holds, and how many of them at most come before the match. */
+const SNIPPET_WORDS = 14
+const WORDS_BEFORE = 6
+/** How many words of the body's start a note shows when only its title matched. */
+const WORDS_WITHOUT_MATCH = 6
+/** How far before the match a snippet may start, so that long words cannot push the match out. */
+const LENGTH_BEFORE = 60
 
 /**
- * The text of a search as a prefix query in Postgres' `to_tsquery` syntax, every word required:
- * `weekly plan` becomes `weekly:* & plan:*`, so "plan" finds "planning" too. Only letters and
- * digits pass, so nothing a person types can add an operator; at most {@link MAX_WORDS} words.
- * `null` when no word is left, as for "!!".
+ * The words of a search, each the start of a word to find, lower-cased: at most {@link MAX_WORDS}.
+ * Only letters and digits pass, so nothing a person types can add an operator to the query. A
+ * repeated word is dropped, and so is one that another word starts with: a note with "planning"
+ * always has "plan" too.
  */
-export function prefixQuery(text: string): string | null {
-  const words = (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, MAX_WORDS)
-  return words.length === 0 ? null : words.map((word) => `${word}:*`).join(" & ")
+export function searchWords(text: string): string[] {
+  const words = [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])]
+  return words
+    .filter((word) => !words.some((other) => other !== word && other.startsWith(word)))
+    .slice(0, MAX_WORDS)
 }
 
 /**
- * A row of the search query: the hit, and where its snippet sits in the body. `ts_headline` drops
- * the punctuation before the first word and after the last, so `lead` and `tail` carry the body's
- * own, and the snippet starts or ends the body when it does with them. A token such as the path
- * `/usr/bin` keeps its punctuation, so `lead` and `tail` are empty when the snippet already starts
- * or ends the body without them.
+ * The part of `body` a hit shows: a few words around the first word that starts with one of
+ * `words` ({@link searchWords}), or the body's start when none does. It is cut at whitespace, so a
+ * link, a time or an accented letter stays whole. The body is read once, so the time grows only
+ * with its length.
  */
-interface SearchRow {
-  id: string
-  groupId: string
-  title: string
-  updatedAt: Date
-  snippet: string
-  lead: string
-  tail: string
-  startsBody: boolean
-  endsBody: boolean
+export function noteSnippet(body: string, words: string[]): string {
+  const text = body.trim()
+  // The words hold only letters and digits, so none can change the pattern.
+  const match = text.search(new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])(?:${words.join("|")})`, "iu"))
+  const start = Math.max(match, 0)
+  const before = text.slice(Math.max(start - LENGTH_BEFORE, 0), start).split(/\s+/)
+  // The first piece may be the end of a longer word. The last is what touches the match, as "(".
+  if (start > LENGTH_BEFORE) before.shift()
+  const startsBody = start <= LENGTH_BEFORE && before.length <= WORDS_BEFORE + 1
+  const lead = before.slice(-WORDS_BEFORE - 1)
+  const count = match === -1 ? WORDS_WITHOUT_MATCH : SNIPPET_WORDS - Math.max(lead.length - 1, 0)
+  const after = text.slice(start).split(/\s+/, count + 1)
+  return trimNoteSnippet(
+    lead.join(" ") + after.slice(0, count).join(" "),
+    startsBody,
+    after.length <= count,
+  )
+}
+
+/** A row of the search query: the hit with its whole body, which the snippet is cut from. */
+interface SearchRow extends Omit<NoteSearchHit, "snippet"> {
+  body: string
 }
 
 /**
  * The live notes matching `text` in the groups `userId` is an active member of: the best of the
  * newest {@link SEARCH_CANDIDATES} matches, best first. The membership join, the live-group and
  * live-user checks and the deleted-note check are in the same statement as the match and the
- * candidate limit, so a note of another group can never be counted, ranked or returned. The
- * snippet is built for the returned rows only. With `groupId` the membership join keeps that one
- * group, so a group the user is not in still gives nothing.
+ * candidate limit, so a note of another group can never be counted, ranked or returned. Only the
+ * returned rows' bodies are read. With `groupId` the membership join keeps that one group, so a
+ * group the user is not in still gives nothing.
+ *
+ * A note must hold every word, but it is ranked by the same words joined with OR: `ts_rank` then
+ * reads each word's places once, where AND makes it compare the places of every pair of words.
+ *
+ * The search runs in a transaction of its own, because the time limit is set for that transaction
+ * alone: PgBouncer hands the connection to someone else after it.
  *
  * A failure is rethrown without the database's error, which can carry the query's parameters,
  * the searched text among them: whatever logs it must not log what a person searched for.
  */
 export async function searchNotesForMember(
-  sql: postgres.Sql | postgres.TransactionSql,
+  sql: postgres.Sql,
   userId: number,
   text: string,
   limit: number,
   groupId?: string,
 ): Promise<NoteSearchHit[]> {
-  const query = prefixQuery(text)
-  if (query === null) return []
+  const words = searchWords(text)
+  if (words.length === 0) return []
+  const prefixes = words.map((word) => `${word}:*`)
   let rows: SearchRow[]
   try {
-    rows = await sql<SearchRow[]>`
-      SELECT
-        found.id,
-        found.group_id,
-        found.title,
-        found.updated_at,
-        found.snippet,
-        CASE WHEN starts_with(found.body, found.snippet) THEN '' ELSE found.lead END AS lead,
-        CASE WHEN right(found.body, length(found.snippet)) = found.snippet THEN '' ELSE found.tail
-          END AS tail,
-        starts_with(found.body, found.snippet) OR
-          starts_with(found.body, found.lead || found.snippet) AS starts_body,
-        right(found.body, length(found.snippet)) = found.snippet OR
-          right(found.body, length(found.snippet || found.tail)) = found.snippet || found.tail
-          AS ends_body
-      FROM (
+    rows = await sql.begin(async (tx) => {
+      await tx.unsafe(`SET LOCAL statement_timeout = ${SEARCH_TIMEOUT_MS}`)
+      return await tx<SearchRow[]>`
         SELECT
-          matched.*,
-          ts_headline('simple', matched.body, matched.query, ${HEADLINE_OPTIONS}) AS snippet,
-          substring(matched.body from '^[^[:alnum:]]*') AS lead,
-          substring(matched.body from '[^[:alnum:]]*$') AS tail
+          candidates.id,
+          candidates.group_id,
+          candidates.title,
+          candidates.updated_at,
+          candidates.body
         FROM (
-          SELECT
-            candidates.*,
-            ts_rank(candidates.search_vector, candidates.query) AS rank
-          FROM (
-            SELECT newest.*
-            FROM to_tsquery('simple', ${query}) AS search(query)
-            INNER JOIN group_members ON group_members.user_id = ${userId}
-              ${groupId === undefined ? sql`` : sql`AND group_members.group_id = ${groupId}`}
-            INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
-            INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
-            CROSS JOIN LATERAL (
-              SELECT
-                notes.id,
-                notes.group_id,
-                notes.title,
-                notes.body,
-                notes.updated_at,
-                notes.search_vector,
-                search.query
-              FROM notes
-              WHERE notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
-                AND notes.search_vector @@ search.query
-              ORDER BY notes.updated_at DESC, notes.id
-              LIMIT ${SEARCH_CANDIDATES}
-            ) AS newest
-            ORDER BY newest.updated_at DESC, newest.id
+          SELECT newest.*
+          FROM to_tsquery('simple', ${prefixes.join(" & ")}) AS search(query)
+          INNER JOIN group_members ON group_members.user_id = ${userId}
+            ${groupId === undefined ? tx`` : tx`AND group_members.group_id = ${groupId}`}
+          INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
+          INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
+          CROSS JOIN LATERAL (
+            SELECT
+              notes.id,
+              notes.group_id,
+              notes.title,
+              notes.body,
+              notes.updated_at,
+              notes.search_vector
+            FROM notes
+            WHERE notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
+              AND notes.search_vector @@ search.query
+            ORDER BY notes.updated_at DESC, notes.id
             LIMIT ${SEARCH_CANDIDATES}
-          ) AS candidates
-          ORDER BY rank DESC, candidates.updated_at DESC, candidates.id
-          LIMIT ${limit}
-        ) AS matched
-      ) AS found
-      ORDER BY found.rank DESC, found.updated_at DESC, found.id
-    `
+          ) AS newest
+          ORDER BY newest.updated_at DESC, newest.id
+          LIMIT ${SEARCH_CANDIDATES}
+        ) AS candidates
+        ORDER BY
+          ts_rank(candidates.search_vector, to_tsquery('simple', ${prefixes.join(" | ")})) DESC,
+          candidates.updated_at DESC,
+          candidates.id
+        LIMIT ${limit}
+      `
+    })
   } catch {
     throw new Error("The note search failed")
   }
-  return rows.map((row) => ({
-    id: row.id,
-    groupId: row.groupId,
-    title: row.title,
-    updatedAt: row.updatedAt,
-    snippet: trimNoteSnippet(
-      `${row.startsBody ? row.lead : ""}${row.snippet}${row.endsBody ? row.tail : ""}`,
-      row.startsBody,
-      row.endsBody,
-    ),
-  }))
+  return rows.map(({ body, ...hit }) => ({ ...hit, snippet: noteSnippet(body, words) }))
 }
