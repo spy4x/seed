@@ -1088,13 +1088,15 @@ export default {
   "GuestScreens.offText": "Trying the app without an account isn't available here.",
   "GuestScreens.terms":
     "By continuing you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
+  "GuestScreens.privacyOnly":
+    "Read the <privacy>privacy notice</privacy> to see how your data is used.",
   "GuestScreens.tryNow": "Try it now",
   "GuestScreens.tryLine": "No account needed. Add a sign-in method later to keep your work.",
   "GuestScreens.noAccount": "No account yet?",
   "GuestScreens.tryWithout": "Try it without an account",
   "GuestScreens.tryFromSignIn": "You'll get a fresh, empty account in this browser.",
   "GuestScreens.tryFromSignInDemo": "You'll get a fresh account with demo data to play with.",
-  "GuestScreens.demoWipe": "Public demo, wiped nightly at {time}.",
+  "GuestScreens.demoWipe": "Public demo, wiped every day at {time}.",
   "GuestScreens.createRealAccount": "Create your real account",
   "GuestScreens.banner":
     "This account lives only in this browser. If the browser's data is cleared, it's gone. Add a sign-in method to keep it.",
@@ -2329,9 +2331,12 @@ export default {
   "ApprovalPage.openCredentials": "Open app credentials",
   "ApprovalPage.openProduct": "Open {product}",
   "AuthScreen.demoNote":
-    "This is a public demo that resets every night. New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
-  "AuthScreen.demoGuestNote":
-    "This is a public demo that resets every night. Every new account, guest or not, comes with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
+    "This public demo is wiped every day, and other visitors can see your email address.",
+  "AuthScreen.demoMore": "More about the demo",
+  "AuthScreen.demoDetails":
+    "New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the next wipe.",
+  "AuthScreen.demoGuestDetails":
+    "Every new account, guest or not, comes with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the next wipe.",
   "AuthScreen.tryFirst": "Try the app first, or sign up with your email.",
   "AuthScreen.invitedTitle": "You're invited to a group",
   "AuthScreen.invitedSignIn": "Sign in to see the invitation and join.",

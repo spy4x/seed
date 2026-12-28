@@ -181,7 +181,8 @@ function DocPage({ doc }: { doc: SiteDoc }): JSX.Element {
         <DocsNav
           groups={docsNavGroups(href)}
           current={current}
-          labels={DOCS_NAV_LABELS}
+          // The heading above names this guide; a long title here broke into two cramped lines.
+          labels={{ ...DOCS_NAV_LABELS, summary: () => `All guides` }}
           class="lg:col-start-1 lg:row-span-4 lg:row-start-1"
         />
         {sections.length > 0 && (

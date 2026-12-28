@@ -1937,7 +1937,7 @@ export default {
   "AdminFrame.signInText":
     "Für alle, die dieses Produkt betreiben. Melde dich mit deinem Operator-Konto an.",
   "AdminFrame.demoNote":
-    "Das ist die öffentliche Demo. Melde dich mit dem Admin-Konto der Demo an und sieh dich um. Jede Nacht wird alles zurückgesetzt.",
+    "Das ist die öffentliche Demo. Melde dich mit dem Admin-Konto der Demo an und sieh dich um. Jeden Tag wird alles gelöscht.",
   "AdminFrame.demoEmail": "E-Mail-Adresse",
   "AdminFrame.demoPassword": "Passwort",
   "AdminFrame.demoSignIn": "Als Demo-Admin anmelden",

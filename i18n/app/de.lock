@@ -234,8 +234,10 @@ AuthScreen.connectSignUp	b87c7766f7e888e5
 AuthScreen.continue	31fbef162594de01
 AuthScreen.continueWith	9fa94be7fa6aace0
 AuthScreen.createAccount	798ca2ce18bf2038
-AuthScreen.demoGuestNote	a7abd61675187f3c
-AuthScreen.demoNote	cd3e6ed6dd9c492d
+AuthScreen.demoDetails	541a8ff7b2d37b41
+AuthScreen.demoGuestDetails	ec453ace2a21d8ff
+AuthScreen.demoMore	6acbffbbfaa6881d
+AuthScreen.demoNote	42b14953116714be
 AuthScreen.email	969ccbd3cf6300ec
 AuthScreen.emailSignInCode	d6687d2b32178d9e
 AuthScreen.emailSignUpCode	58bd5a1e69ade1ae
@@ -897,7 +899,7 @@ GuestScreens.createRealAccount	a3e5827cc558d85c
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
-GuestScreens.demoWipe	bcd80342637ad88f
+GuestScreens.demoWipe	77743f54105d2179
 GuestScreens.didNotWork	d010a8621f3358d1
 GuestScreens.done	11a6767d5674c7e4
 GuestScreens.email	969ccbd3cf6300ec
@@ -936,6 +938,7 @@ GuestScreens.otp	6407f903a17e05ac
 GuestScreens.passwordHint	0a50b47bb5a99b81
 GuestScreens.passwordOf	f51e788360965ae4
 GuestScreens.passwordOfThat	bf2253d676599acc
+GuestScreens.privacyOnly	5d7fb2a2215606a0
 GuestScreens.providerFailed	dceff7211df7c15c
 GuestScreens.rateLimited	ab98a5196b019baf
 GuestScreens.saving	23e39291d6135814

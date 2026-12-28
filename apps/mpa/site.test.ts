@@ -689,7 +689,8 @@ describe("the public website", () => {
       ["For founders", "/for-founders"],
       ["GitHub", REPOSITORY_URL],
     ]
-    expect(sections).toEqual([...links, ["Try the live demo", `${spa}/try`], ...links])
+    // The demo link holds a short label for phones and the full one; only one is ever displayed.
+    expect(sections).toEqual([...links, ["Try demo Try the live demo", `${spa}/try`], ...links])
     const hrefs = [
       ...new Set(nav.map(([, href]) => href).filter((href): href is string => href !== undefined)),
     ].sort()

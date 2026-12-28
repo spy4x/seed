@@ -316,6 +316,15 @@ describe("TryItNow", () => {
     expect(find("[data-e2e=try-it-now]").querySelectorAll("a[href*=terms]").length).toBe(0)
     expect(find("[data-e2e=try-it-now]").textContent).toContain("terms and privacy notice")
   })
+
+  it("names and links only the privacy notice when the website has no terms page", async () => {
+    await mount(<TryItNow legal={{ terms: null, privacy: "https://www.example.com/privacy" }} />)
+    const line = find("[data-e2e=try-terms]")
+    expect(line.textContent).not.toMatch(/terms/i)
+    expect(
+      [...line.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([["privacy notice", "https://www.example.com/privacy"]])
+  })
 })
 
 describe("GuestBanner", () => {
@@ -332,7 +341,7 @@ describe("GuestBanner", () => {
         />
       </FormatContext.Provider>,
     )
-    expect(find("[data-e2e=guest-banner]").textContent).toContain("nightly at 09:00.")
+    expect(find("[data-e2e=guest-banner]").textContent).toContain("every day at 09:00.")
   })
   const signUpUrl = "https://app.example.com/sign-up"
   const banner = async (wipeAt: Date | null, address: string | null) => {
