@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import { type NoteSearchHit, trimNoteSnippet } from "@domain/notes"
+import { NoteError, type NoteSearchHit, trimNoteSnippet } from "@domain/notes"
 
 /** The most words of a search that reach the query; the rest are dropped. */
 const MAX_WORDS = 8
@@ -18,6 +18,9 @@ export const SEARCH_CANDIDATES = 2000
  * small part of it; the limit keeps a search nobody measured from holding its connection.
  */
 export const SEARCH_TIMEOUT_MS = 3000
+
+/** Postgres' code for a statement that its time limit ended. */
+const QUERY_CANCELED = "57014"
 
 /** How many words a snippet holds, and how many of them at most come before the match. */
 const SNIPPET_WORDS = 14
@@ -84,8 +87,9 @@ interface SearchRow extends Omit<NoteSearchHit, "snippet"> {
  * The search runs in a transaction of its own, because the time limit is set for that transaction
  * alone: PgBouncer hands the connection to someone else after it.
  *
- * A failure is rethrown without the database's error, which can carry the query's parameters,
- * the searched text among them: whatever logs it must not log what a person searched for.
+ * A search past the time limit fails with `SEARCH_TOO_SLOW`. Any other failure is rethrown without
+ * the database's error, which can carry the query's parameters, the searched text among them:
+ * whatever logs it must not log what a person searched for.
  */
 export async function searchNotesForMember(
   sql: postgres.Sql,
@@ -139,7 +143,13 @@ export async function searchNotesForMember(
         LIMIT ${limit}
       `
     })
-  } catch {
+  } catch (error) {
+    if ((error as { code?: string }).code === QUERY_CANCELED) {
+      throw new NoteError(
+        "SEARCH_TOO_SLOW",
+        "The search took too long. Try fewer or different words",
+      )
+    }
     throw new Error("The note search failed")
   }
   return rows.map(({ body, ...hit }) => ({ ...hit, snippet: noteSnippet(body, words) }))

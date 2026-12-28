@@ -197,21 +197,28 @@ export interface NoteSearchHandlerDependencies {
  * alone. Membership is decided by the search query itself, so there is no group to check first: a
  * group the person is not in gives no notes. A person past the search budget
  * gets `SEARCH_RATE_LIMITED`.
+ *
+ * A person's searches run one after another, so one person never holds more than one database
+ * connection of this process for them; other people's searches do not wait.
  */
 export function createNoteSearchHandler(
   { notes, searchAllowed }: NoteSearchHandlerDependencies,
 ): QueryHandler<NoteSearchQuery> {
+  /** The last search of each person who has one running or waiting. */
+  const last = new Map<number, Promise<unknown>>()
   return async ({ data }) => {
-    if (!await searchAllowed(data.actor.userId)) {
+    const { userId } = data.actor
+    if (!await searchAllowed(userId)) {
       throw new NoteError("SEARCH_RATE_LIMITED", "Too many searches. Wait a minute")
     }
-    return {
-      notes: await notes.searchForMember(
-        data.actor.userId,
-        data.q,
-        NOTE_SEARCH_LIMIT,
-        data.groupId,
-      ),
+    const run = () => notes.searchForMember(userId, data.q, NOTE_SEARCH_LIMIT, data.groupId)
+    // The next search runs whether the one before it was answered or failed.
+    const search = (last.get(userId) ?? Promise.resolve()).then(run, run)
+    last.set(userId, search)
+    try {
+      return { notes: await search }
+    } finally {
+      if (last.get(userId) === search) last.delete(userId)
     }
   }
 }

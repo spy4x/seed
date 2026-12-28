@@ -234,6 +234,8 @@ export default {
   "Reason.ROLE_TOO_HIGH": "Le rôle d’un jeton ne peut pas dépasser le vôtre.",
   "Reason.SAME_GROUP": "C’est déjà dans ce groupe.",
   "Reason.SEARCH_RATE_LIMITED": "Trop de recherches. Patientez une minute et réessayez.",
+  "Reason.SEARCH_TOO_SLOW":
+    "La recherche a pris trop de temps. Essayez avec moins de mots ou d’autres mots.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
     "Confirmez que chaque nouveau membre s’ajoute à la facture du groupe.",
   "Reason.SHARE_NOT_FOUND": "Ce partage n’existe plus.",

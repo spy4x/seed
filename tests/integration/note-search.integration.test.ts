@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { NOTE_SEARCH_LIMIT } from "@domain/notes"
+import { NOTE_SEARCH_LIMIT, type NoteError } from "@domain/notes"
 import { SEARCH_CANDIDATES, SEARCH_TIMEOUT_MS } from "@server/notes/note-search.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -330,7 +330,7 @@ Deno.test("the note search against Postgres", async (t) => {
     })
 
     await t.step(
-      "a search the database cannot finish in time fails without the searched text",
+      "a search the database cannot finish in time is refused as too slow, without its text",
       async () => {
         const { owner } = await team(sql)
         const release = Promise.withResolvers<void>()
@@ -345,9 +345,9 @@ Deno.test("the note search against Postgres", async (t) => {
         try {
           await locked.promise
           const failure = await notes.searchForMember(owner, "harpsichord", NOTE_SEARCH_LIMIT)
-            .then(() => null, (error: Error) => error)
+            .then(() => null, (error: NoteError) => error)
 
-          expect(failure?.message).toBe("The note search failed")
+          expect(failure?.code).toBe("SEARCH_TOO_SLOW")
           expect(Deno.inspect(failure)).not.toContain("harpsichord")
         } finally {
           clearTimeout(timer)
