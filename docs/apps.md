@@ -24,8 +24,9 @@ no session and never touches the database. It asks the API over HTTP for the blo
 contact links, a few settings flags and the newsletter's sign-ups.
 
 Every page of the MPA has a search in its header: Ctrl/⌘+K or `/` opens it, and it finds pages and
-the sections of Features, Pricing, Compare and the admin panel page. Without JavaScript its button
-leads to `/search?q=`, which lists the same results. A product changes what it finds in
+the sections of Features, Pricing, Compare and the admin panel page. Without JavaScript or if the
+palette fails to load, search opens in the page's language, such as `/de/search?q=` in German.
+A product changes what it finds in
 `apps/mpa/search.ts`: its list of pages with sections, and the extra words people search by.
 
 The website's end-to-end test runs in CI on every pull request. To run it locally, run

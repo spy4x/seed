@@ -15,9 +15,20 @@ import { createSyncRunner, type SyncRunner } from "@spy4x/realtime/sync-runner"
 import type { NoteItem } from "../state/notes.ts"
 import type { ChangesCopy } from "@spy4x/realtime/changes"
 import { type ChangesRows, type DeviceCopy, deviceCopy, openChangesCopy } from "./device-copy.ts"
-import { databasePrefix, type NoteEntry, type NotePayload, type NotesCache } from "./notes-cache.ts"
+import {
+  createMemoryNotesCache,
+  databasePrefix,
+  type NoteEntry,
+  type NotePayload,
+  type NotesCache,
+} from "./notes-cache.ts"
 import { type NotesCollection, notesCollection } from "./notes-collection.ts"
-import type { TagEntry, TagPayload, TagsCache } from "./tags-cache.ts"
+import {
+  createMemoryTagsCache,
+  type TagEntry,
+  type TagPayload,
+  type TagsCache,
+} from "./tags-cache.ts"
 import { type TagsCollection, tagsCollection } from "./tags-collection.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { TagItem } from "../state/tags.ts"
@@ -200,18 +211,43 @@ function closedPostsDropped(channel: OutboxChannel): OutboxChannel {
   }
 }
 
-/** The browser's storage: IndexedDB databases named for the user. */
-export const browserStorage: OfflineStorage = {
-  openReads(userId) {
-    const reads = createReadCache({ name: readsDatabase(userId) })
-    return after(retireGroupsDatabase(userId, reads), reads)
-  },
-  openCopy(userId) {
-    retireCopyDatabases(userId)
-    return openChangesCopy(userId)
-  },
-  openChannel: browserChannels(),
+/**
+ * Register writable collections here, parents first (ADR 003, section 5). Without a layer the
+ * definitions use memory caches, so reading their database names never opens IndexedDB.
+ */
+function writableCollections(
+  userId: number,
+  storage: Pick<OfflineStorage, `openQueue` | `openTagsQueue`> = {},
+  copy?: Pick<DeviceCopy, `notes` | `tags`>,
+) {
+  return {
+    tags: tagsCollection({
+      userId,
+      cache: copy?.tags ?? createMemoryTagsCache(),
+      store: storage.openTagsQueue?.(userId),
+    }),
+    notes: notesCollection({
+      userId,
+      cache: copy?.notes ?? createMemoryNotesCache(),
+      store: storage.openQueue?.(userId),
+    }),
+  }
 }
+
+/** The browser's storage: IndexedDB databases named for the user. */
+export const browserStorage: OfflineStorage & { writableCollections: typeof writableCollections } =
+  {
+    writableCollections,
+    openReads(userId) {
+      const reads = createReadCache({ name: readsDatabase(userId) })
+      return after(retireGroupsDatabase(userId, reads), reads)
+    },
+    openCopy(userId) {
+      retireCopyDatabases(userId)
+      return openChangesCopy(userId)
+    },
+    openChannel: browserChannels(),
+  }
 
 let layer: OfflineLayer | null = null
 
@@ -317,16 +353,10 @@ export function startOffline(
   const cache = copy.notes
   const tagsCache = copy.tags
   const notices = signal<readonly OfflineNotice[]>([])
-  const tagsDefinition = tagsCollection({
-    userId,
-    cache: tagsCache,
-    store: storage.openTagsQueue?.(userId),
-  })
-  const definition = notesCollection({ userId, cache, store: storage.openQueue?.(userId) })
+  const definitions = browserStorage.writableCollections(userId, storage, copy)
   const openChannel = storage.openChannel
   const collections = createCollections({
-    // Parents first (ADR 003, section 5): a note names tags, so tags go out before notes.
-    collections: [tagsDefinition, definition],
+    collections: Object.values(definitions),
     calls: transport.calls,
     canSend: () => transport.canSend(),
     lock: withBrowserLock(userId),
@@ -345,8 +375,8 @@ export function startOffline(
       ]
     },
   })
-  const tags = collections.get(tagsDefinition)
-  const notes = collections.get(definition)
+  const tags = collections.get(definitions.tags)
+  const notes = collections.get(definitions.notes)
   const entries = signal<readonly NoteEntry[]>([])
   const tagEntries = signal<readonly TagEntry[]>([])
   notes.outbox.subscribe((all) => {

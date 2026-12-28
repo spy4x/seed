@@ -186,7 +186,8 @@ Removing a member does not send a web push.
 ## Give a new account starter data
 
 A new account should not open onto an empty app. Sign-up queues one worker job per account with
-`tx.starterData.queue(user.id)`. The job, `starterDataJob` in `libs/server/jobs/starter-data.ts`,
+`tx.starterData.queue(user.id, language)`, using the same language as the first group.
+The job, `starterDataJob` in `libs/server/jobs/starter-data.ts`,
 creates one welcome note. Sign-up never waits for it and never fails because of it. With the notes
 off (`NOTES=false`) the job still runs and skips only the welcome note.
 

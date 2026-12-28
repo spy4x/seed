@@ -132,7 +132,8 @@ import {
   subscribersOffWarning,
 } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
-import { createTurnstileCheck, readTurnstileSetup } from "@spy4x/server/http/turnstile"
+import { createTurnstileCheck } from "@spy4x/server/http/turnstile"
+import { readBotCheckSetup } from "./services/bot-check.ts"
 import { createErrorReporter } from "@spy4x/platform"
 import { processEnv } from "@spy4x/platform/server/process"
 import { readTelegramSetup, telegramOffNote } from "@server/telegram/setup.ts"
@@ -238,7 +239,7 @@ const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
 // The bot check on the forms that mail an address (docs/bot-check.md): off until both Turnstile
 // keys are set. A token counts only when solved on the web app or the website.
 const botCheck = createTurnstileCheck({
-  setup: readTurnstileSetup(processEnv),
+  setup: readBotCheckSetup(processEnv, config.isProd, log),
   hostnames: [config.webAppUrl, siteUrl].flatMap((url) => url ? [new URL(url).hostname] : []),
 })
 const totpFailures = createTotpFailures({ sql })
@@ -731,7 +732,8 @@ await listenForGroupNews(listenSql, realtime, log)
 // A change to a person's inbox becomes a hint on their sockets; the page reads the count.
 await listenForInboxNews(listenSql, realtime)
 // A picture the worker made ready or refused becomes a hint; the page reads the profile.
-await listenForPictureStates(listenSql, (userId) => realtime.notifyUserChange(userId))
+const notifyUser = (userId: number) => realtime.notifyUserChange(userId)
+await listenForPictureStates(listenSql, notifyUser, () => realtime.refreshInboxes())
 // Sockets whose session was signed out, expired or lost its second factor while open are closed
 // within this interval; the per-request check already refuses their frames.
 realtime.startRevalidation(REALTIME_REVALIDATE_INTERVAL_MS)
