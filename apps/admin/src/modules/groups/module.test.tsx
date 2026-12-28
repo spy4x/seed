@@ -18,11 +18,12 @@ import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
 import { type AdminGroupDetail, GroupRole } from "@domain/groups"
 import { type User, UserRole } from "@domain/identity"
-import { BillingStatus, PLANS } from "@domain/billing"
+import { BillingStatus } from "@domain/billing"
 import { planLabel } from "@ui/admin/groups-list.tsx"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import type { AdminContext } from "../types.ts"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../../../../libs/domain/billing/test-plans.ts"
 import { groupsModule } from "./module.tsx"
 import { pageCommands } from "../../page-commands.ts"
 
@@ -294,9 +295,9 @@ describe(`one group's page in the admin app`, () => {
   })
 
   it(`names a plan as the catalog does, not by its id`, () => {
-    const team = { ...PLANS.find((plan) => plan.id === `pro`)!, id: `team_plus`, name: `Team Plus` }
+    const team = { ...TEST_PRO_PLAN, id: `team_plus`, name: `Team Plus` }
 
-    expect(planLabel(ENGLISH, `team_plus`, [...PLANS, team])).toBe(`Team Plus`)
+    expect(planLabel(ENGLISH, `team_plus`, [...TEST_PLANS, team])).toBe(`Team Plus`)
   })
 
   it(`reads the gift with billing listed, shows it, and offers an operator its end`, async () => {

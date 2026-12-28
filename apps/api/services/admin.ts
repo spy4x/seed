@@ -99,7 +99,7 @@ export interface AdminService {
    */
   act(
     c: Context,
-    actor: AppAuthState,
+    actor: { user: Pick<User, `id` | `role`>; tokenId?: string },
     targetId: number,
     action: AdminActionKind,
     input?: AdminActInput,
@@ -209,6 +209,8 @@ export function createAdmin(
         )
         if (!target) return AdminActOutcome.NotFound
         if (target.role >= actorRole) return AdminActOutcome.Outranked
+        // An operator may give a token less authority than the locked account has.
+        if (actor.tokenId && target.role >= actor.user.role) return AdminActOutcome.Outranked
         if (action === AdminActionKind.ChangeRole) {
           if (!canChangeRoles(actorRole)) return AdminActOutcome.NotAdministrator
           if (input.role! >= actorRole) return AdminActOutcome.RoleTooHigh
@@ -286,7 +288,14 @@ export function createAdmin(
             // The same request "Forgot password" queues: the worker issues the code and mails it.
             await tx.admin.queuePasswordReset(email)
             await tx.authAudit.insert(
-              auditRow(c, targetId, AuthAuditEventType.PASSWORD_RESET_SENT, identifier),
+              auditRow(
+                c,
+                targetId,
+                AuthAuditEventType.PASSWORD_RESET_SENT,
+                actor.tokenId
+                  ? `${identifier} token=${actor.tokenId} request=${c.get(`requestId`)}`
+                  : identifier,
+              ),
             )
             break
           }

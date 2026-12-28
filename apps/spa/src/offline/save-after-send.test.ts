@@ -302,6 +302,268 @@ describe("saving a note after its offline write was sent", () => {
   })
 })
 
+/**
+ * A note's page over the real offline adapter, whose server reads of one note each wait until the
+ * test answers them.
+ */
+async function slowReads(
+  listed: NoteItem[] = [note],
+  locate?: NotesDependencies["locate"],
+) {
+  const dev = device({ notes: listed })
+  const reads: PromiseWithResolvers<{ note: NoteItem }>[] = []
+  const get = () => {
+    const read = Promise.withResolvers<{ note: NoteItem }>()
+    reads.push(read)
+    return read.promise
+  }
+  const online = { ...dev.onlineNotes, get, locate }
+  const page = await notesPage(dev, offlineNotes(online, () => dev.layer))
+  return { dev, reads, ...page }
+}
+
+/** The page after another person's change refused the save of "mine". */
+async function inConflict(locate?: NotesDependencies["locate"]) {
+  const page = await slowReads([note], locate)
+  await page.store.open(groupId, note.id)
+  page.type("mine")
+  page.dev.others()
+  await page.store.save()
+  expect(page.store.editing.value?.conflict).toBe(true)
+  return { ...page, latest: { note: page.dev.server.notes[0] } }
+}
+
+describe("loading the latest note after a conflict (spy4x/seed#3023)", () => {
+  it("keeps the draft when the server cannot be reached, though the device holds a copy", async () => {
+    const { store, reads, latest } = await inConflict()
+
+    const failed = store.reloadLatest()
+    reads[0].reject(new TypeError("Failed to fetch"))
+    await failed
+    expect(store.editing.value).toMatchObject({ body: "mine", version: 1, conflict: true })
+    expect(store.unsaved.value).toBe(true)
+    expect(store.editErrors.value.form).toBe(NOTE_MESSAGES.load)
+
+    const retried = store.reloadLatest()
+    reads[1].resolve(latest)
+    await retried
+    expect(store.editing.value).toMatchObject({ body: "theirs", version: 2, conflict: false })
+    expect(store.unsaved.value).toBe(false)
+  })
+
+  it("keeps what was typed while the read ran, and replaces it when asked again", async () => {
+    const { store, type, reads, latest } = await inConflict()
+
+    const held = store.reloadLatest()
+    type("mine, and more")
+    reads[0].resolve(latest)
+    await held
+    expect(store.editing.value).toMatchObject({
+      body: "mine, and more",
+      version: 1,
+      conflict: true,
+    })
+    expect(store.unsaved.value).toBe(true)
+    expect(store.editErrors.value.form).toBe(NOTE_MESSAGES.conflict)
+
+    const again = store.reloadLatest()
+    reads[1].resolve(latest)
+    await again
+    expect(store.editing.value).toMatchObject({ body: "theirs", version: 2, conflict: false })
+  })
+
+  for (const outcome of ["answers", "fails"]) {
+    it(`leaves the note as opened again when the earlier read ${outcome} late`, async () => {
+      const { store, reads, latest } = await inConflict()
+      const reload = store.reloadLatest()
+      await store.open(groupId, null)
+      await store.open(groupId, note.id)
+
+      if (outcome === "answers") reads[0].resolve(latest)
+      else reads[0].reject(new TypeError("Failed to fetch"))
+      await reload
+      expect(store.editing.value?.conflict).toBe(false)
+      expect(store.editErrors.value.form).toBeNull()
+    })
+  }
+
+  for (const second of ["answers", "fails"]) {
+    it(`keeps what was typed when a second press ${second} late`, async () => {
+      const { store, type, reads, latest } = await inConflict()
+      const first = store.reloadLatest()
+      const again = store.reloadLatest()
+      reads[0].resolve(latest)
+      await first
+      type("typed")
+
+      if (second === "answers") reads[1].resolve(latest)
+      else reads[1].reject(new RealtimeRequestError("internal", "Failed"))
+      await again
+      expect(store.editing.value?.body).toBe("typed")
+      expect(store.editErrors.value.form).toBeNull()
+    })
+  }
+
+  it("shows the server's text while another edit of the note waits on the device", async () => {
+    const { dev, store, reads, latest } = await inConflict()
+
+    const reload = store.reloadLatest()
+    dev.net.up = false
+    await dev.notesDependencies.update({
+      groupId,
+      id: note.id,
+      title: "Title",
+      body: "queued elsewhere",
+      tagIds: [],
+      version: 1,
+    })
+    reads[0].resolve(latest)
+    await reload
+    expect(store.editing.value).toMatchObject({ body: "theirs", version: 2 })
+  })
+
+  for (
+    const [page, opened] of [
+      ["the note opened again", [[groupId, null], [groupId, note.id]]],
+      ["the note opened twice", [[groupId, note.id]]],
+      ["another group's list", [["g-2", null]]],
+    ] as [string, [string, string | null][]][]
+  ) {
+    it(`keeps ${page} when the search for a missing note ends late`, async () => {
+      const located = Promise.withResolvers<{ groupId: string }>()
+      const asked = Promise.withResolvers<void>()
+      const { store, reads } = await inConflict(() => {
+        asked.resolve()
+        return located.promise
+      })
+      const reload = store.reloadLatest()
+      reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+      await asked.promise
+      for (const [group, id] of opened) await store.open(group, id)
+
+      located.resolve({ groupId: "g-3" })
+      await reload
+      expect(store.missing.value).toBe(false)
+      expect(store.elsewhere.value).toBeNull()
+      expect(store.editing.value?.id ?? null).toBe(opened.at(-1)![1])
+    })
+  }
+
+  it("keeps what was typed while the server said the note is gone", async () => {
+    const { store, type, reads } = await inConflict()
+
+    const reload = store.reloadLatest()
+    type("mine, and more")
+    reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+    await reload
+    expect(store.editing.value?.body).toBe("mine, and more")
+    expect(store.missing.value).toBe(false)
+    expect(store.editErrors.value.form).toBe(NOTE_MESSAGES.gone)
+  })
+})
+
+describe("opening a note that is not in the list (spy4x/seed#3023)", () => {
+  it("shows the device's copy when the server cannot be reached", async () => {
+    const { dev, store, reads } = await slowReads([])
+    await dev.layer.cache.put(note)
+
+    const opened = store.open(groupId, note.id)
+    reads[0].reject(new TypeError("Failed to fetch"))
+    await opened
+    expect(store.editing.value?.title).toBe(note.title)
+  })
+
+  it("shows the note opened again when its earlier read found none", async () => {
+    const { store, reads } = await slowReads([])
+    const first = store.open(groupId, note.id)
+    await store.open(groupId, null)
+    const again = store.open(groupId, note.id)
+    reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+    await first
+    expect(store.missing.value).toBe(false)
+
+    reads[1].resolve({ note })
+    await again
+    expect(store.missing.value).toBe(false)
+    expect(store.editing.value?.id).toBe(note.id)
+  })
+
+  it("shows the note a second read finds after the first found none", async () => {
+    const located = Promise.withResolvers<{ groupId: string }>()
+    const asked = Promise.withResolvers<void>()
+    const { store, reads } = await slowReads([], () => {
+      asked.resolve()
+      return located.promise
+    })
+    const first = store.open(groupId, note.id)
+    reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+    await asked.promise
+    const again = store.open(groupId, note.id)
+    located.resolve({ groupId: "g-2" })
+    await first
+
+    reads[1].resolve({ note })
+    await again
+    expect(store.missing.value).toBe(false)
+    expect(store.elsewhere.value).toBeNull()
+    expect(store.editing.value?.id).toBe(note.id)
+  })
+
+  it("leaves no other note to type into while the read runs", async () => {
+    const { store, reads } = await slowReads()
+    await store.open(groupId, note.id)
+
+    const opened = store.open(groupId, "late")
+    expect(store.editing.value).toBeNull()
+    reads[0].resolve({ note: { ...note, id: "late" } })
+    await opened
+    expect(store.editing.value?.id).toBe("late")
+  })
+})
+
+describe("a create that finishes after its form was left (spy4x/seed#3023)", () => {
+  /** Starts a create, then discards its form as "Leave" does. */
+  async function leftBehind() {
+    const dev = device({ notes: [note] })
+    const created = Promise.withResolvers<{ note: NoteItem }>()
+    const page = await notesPage(dev, {
+      ...dev.notesDependencies,
+      create: () => created.promise,
+    })
+    page.store.draft.value = { title: "First", body: "", tagIds: [] }
+    const creating = page.store.create()
+    page.store.discardDraft()
+    return { ...page, created, creating }
+  }
+
+  it("keeps the edit of another note", async () => {
+    const { store, type, created, creating } = await leftBehind()
+    await store.open(groupId, note.id)
+    type("second")
+
+    created.resolve({ note: { ...note, id: "first", title: "First" } })
+    await creating
+    expect(store.editing.value).toMatchObject({ id: note.id, body: "second" })
+    expect(store.notes.value.map((n) => n.id)).toEqual(["first", note.id])
+  })
+
+  for (const outcome of ["made", "refused"]) {
+    it(`keeps a second new note when the first is ${outcome}`, async () => {
+      const { store, created, creating } = await leftBehind()
+      const second = { title: "Second", body: "text", tagIds: [] }
+      store.draft.value = second
+      const id = store.draftId.value
+
+      if (outcome === "made") created.resolve({ note: { ...note, id: "first" } })
+      else created.reject(new RealtimeRequestError("internal", "Failed"))
+      await creating
+      expect([store.draft.value, store.draftId.value]).toEqual([second, id])
+      expect(store.createErrors.value.form).toBeNull()
+      expect(store.creating.value).toBe(false)
+    })
+  }
+})
+
 /** The tag pages of a device: `type` writes a name into the open form. */
 async function tagsPage(dev: ReturnType<typeof device>) {
   const store = createTagsStore(dev.tagsDependencies)

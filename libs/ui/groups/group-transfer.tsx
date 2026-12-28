@@ -40,6 +40,7 @@ export function transferErrorField(code: string | undefined): TransferError["fie
 
 export interface GroupTransferFormProps {
   groupName: string
+  hasSubscription?: boolean
   /** The role of the person looking. Only the owner can hand the group over. */
   role: GroupRole
   /** The members, oldest first; `null` while they are read. The owner is left out of the picker. */
@@ -71,6 +72,7 @@ export interface GroupTransferFormProps {
 export function GroupTransferForm(
   {
     groupName,
+    hasSubscription,
     role,
     members,
     draft,
@@ -128,6 +130,7 @@ export function GroupTransferForm(
         <p class="text-sm text-muted" data-e2e="group-transfer-explanation">
           {t.t(`GroupTransfer.explanation`)}
         </p>
+        {hasSubscription && <p class="text-sm text-muted">{t.t(`GroupTransfer.subscription`)}</p>}
         <Field id="group-transfer-member" label={t.t(`GroupTransfer.newOwner`)}>
           <Select
             name="userId"

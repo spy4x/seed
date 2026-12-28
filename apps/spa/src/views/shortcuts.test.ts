@@ -234,6 +234,19 @@ describe("the tag and group pages' commands in the search palette", () => {
       "delete",
     ])
     expect(readyActions(groupMenuActions({ ...facts, offline: true }))).toEqual(["delete"])
+    expect(readyActions(groupMenuActions({
+      ...facts,
+      hasTransfer: true,
+      hasSubscription: true,
+      members: [{
+        userId: 2,
+        name: "Vera Viewer",
+        email: null,
+        role: GroupRole.VIEWER,
+        joinedAt: "2026-01-02T00:00:00.000Z",
+        isYou: false,
+      }],
+    }))).toEqual(["transfer", "export", "exportSpreadsheets"])
     expect(pageCommands(RU, { ...closed, groupEditor: { leave: noop } }, [])?.map((c) => c.id))
       .toEqual(["group-leave"])
     const leave = pageCommands(RU, { ...closed, groupEditor: { leave: noop } }, [])?.[0]
@@ -273,8 +286,8 @@ const all = { attach: noop, duplicate: noop, move: noop, copyLink: noop, delete:
 
 describe("readyActions", () => {
   it("keeps the menu items the person can pick now and leaves out the disabled ones", () => {
-    expect(readyActions({ transfer: "subscription", export: null, delete: "lastGroup" }))
-      .toEqual(["export"])
+    expect(readyActions({ transfer: null, export: "offline", delete: "lastGroup" }))
+      .toEqual(["transfer"])
     expect(readyActions({ leave: null })).toEqual(["leave"])
     expect(readyActions({ delete: "deleting" })).toEqual([])
     expect(readyActions({})).toEqual([])

@@ -12,14 +12,9 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createFormatters } from "@spy4x/time/format"
-import {
-  type AdminBillingGift,
-  BillingStatus,
-  type Plan,
-  PLANS,
-  PlanSubject,
-} from "@domain/billing"
+import { type AdminBillingGift, BillingStatus, type Plan, PlanSubject } from "@domain/billing"
 import { type AdminGroupDetail, type AdminGroupMember, GroupRole } from "@domain/groups"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../domain/billing/test-plans.ts"
 import { UserRole } from "@domain/identity"
 import { AdminGroupScreen, type AdminGroupScreenProps } from "./groups-detail.tsx"
 import { ADMIN_PSEUDO, englishLeft, ZONE_LABEL } from "../shell/i18n-testing.ts"
@@ -181,6 +176,7 @@ function props(calls: unknown[][], extra: Partial<AdminGroupScreenProps> = {}) {
     onAction: (action) => void calls.push([`action`, action]),
     gift: null,
     demoAdmin: false,
+    plans: TEST_PLANS,
     ...extra,
   } satisfies AdminGroupScreenProps
 }
@@ -212,7 +208,7 @@ describe(`the gift on the admin group page`, () => {
   })
 
   it(`keeps the group's plan badge when a gift plan left the group catalog`, async () => {
-    for (const plans of [[], [{ ...PLANS[1], subject: PlanSubject.User }]]) {
+    for (const plans of [[], [{ ...TEST_PRO_PLAN, subject: PlanSubject.User }]]) {
       await mount(<AdminGroupScreen {...props([], { gift, plans })} />)
       expect(find(`[data-e2e=admin-group-card]`).textContent).toContain(`Free plan`)
       expect(has(FACT)).toBe(true)
@@ -236,7 +232,7 @@ describe(`the gift on the admin group page`, () => {
     // A gift given before the purchase can still be ended, and does not rename the plan.
     await mount(
       <AdminGroupScreen
-        {...props([], { detail: owned, gift: { ...gift, planId: `team` }, plans: PLANS })}
+        {...props([], { detail: owned, gift: { ...gift, planId: `team` }, plans: TEST_PLANS })}
       />,
     )
     expect(find(`[data-e2e=admin-group-card]`).textContent).toContain(`Pro plan`)
@@ -273,7 +269,7 @@ describe(`the gift on the admin group page`, () => {
   })
 
   it(`offers no gift when the only paid plan is for a person`, async () => {
-    const plans = [{ ...PLANS[1], subject: PlanSubject.User }]
+    const plans = [{ ...TEST_PRO_PLAN, subject: PlanSubject.User }]
     await mount(<AdminGroupScreen {...props([], { plans })} />)
     expect(has(GIVE)).toBe(false)
   })
@@ -379,11 +375,11 @@ describe(`the gift dialogs`, () => {
   })
 
   it(`asks which paid plan to give when the catalog has several, and sends the picked one`, async () => {
-    const team: Plan = { ...PLANS.find((plan) => plan.id === `pro`)!, id: `team`, name: `Team` }
+    const team: Plan = { ...TEST_PRO_PLAN, id: `team`, name: `Team` }
     const calls: unknown[][] = []
     await mount(
       <AdminGroupScreen
-        {...props(calls, { dialog: { kind: `gift` }, plans: [...PLANS, team] })}
+        {...props(calls, { dialog: { kind: `gift` }, plans: [...TEST_PLANS, team] })}
       />,
     )
     const choices = [...document.querySelectorAll(`[data-e2e=admin-group-gift-plan] input`)]
