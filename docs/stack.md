@@ -56,8 +56,7 @@ Defined in `infra/compose/`:
   `monitoring` or `telemetry`; alone it starts exporters nothing reads.
 - Images are pinned to a version tag, and PgBouncer's to a digest too, since every query passes
   through it, as is GlitchTip's, which runs its own migrations on start; change a pin on purpose,
-  not by a moving `latest`. The one moving tag is the nginx base of the SPA and admin images
-  (`nginx-unprivileged:stable-alpine`).
+  not by a moving `latest`. The SPA and admin app pin the same nginx version and digest.
 - Traefik router, service and middleware names all end in `-${PROJECT}`.
 
 ## Optional parts

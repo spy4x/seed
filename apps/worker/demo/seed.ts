@@ -42,6 +42,7 @@ import {
 import { writeReferrals } from "./referrals.ts"
 import { writePurchases } from "./purchases.ts"
 import { seedSampleCatalog } from "@server/catalog/sample-catalog.ts"
+import { fakeApiCalls, writeApiCalls } from "./api-calls.ts"
 
 /** Who the audit rows of the seeded roles name. */
 export const SEED_ACTOR = `development seed`
@@ -139,6 +140,7 @@ export async function seedDemo(
     true,
     notes,
   )
+  await writeApiCalls(sql, fakeApiCalls(options.dataSeed, data.groups.length), groupIds, now)
   const subscriptions = await writeBilling(sql, data, groupIds, at)
   await writeReferrals(sql, data, groupIds, subscriptions, admin?.id ?? null, at)
   await writePurchases(sql, data, groupIds, at)
