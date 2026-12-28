@@ -74,6 +74,8 @@ const REASONS: Record<ErrorReason, true> = {
   IDEMPOTENCY_KEY_REUSED: true,
   IMPORT_BUSY: true,
   IMPORT_REFUSED: true,
+  IMPORT_UPLOAD_FINISHED: true,
+  IMPORT_UPLOAD_INCOMPLETE: true,
   INTERNAL_ERROR: true,
   invalid: true,
   INVALID_CURSOR: true,

@@ -137,6 +137,10 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "すでに存在します。ページを再読み込みして、もう一度お試しください。",
   "Reason.IMPORT_BUSY": "このインポートはまだ処理中です。少し待ってから、もう一度お試しください。",
   "Reason.IMPORT_REFUSED": "このファイルはインポートできません。何も変更されていません。",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "このファイルはすでにインポート済みです。一覧でグループを確認してください。",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "ファイルが最後まで届きませんでした。もう一度選択してください。",
   "Reason.INTERNAL_ERROR": "サーバー側で問題が発生しました。もう一度お試しください。",
   "Reason.INVALID_CURSOR": "リストが変更されました。ページを再読み込みしてください。",
   "Reason.INVALID_REQUEST": "正しくない内容があります。確認して、もう一度お試しください。",

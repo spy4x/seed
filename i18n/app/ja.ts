@@ -301,6 +301,7 @@ export default {
     "このファイルは新しいバージョンのアプリで作られています。アプリを更新するか、同じバージョンからもう一度エクスポートしてください。",
   "GroupImport.notExport": "これはグループのエクスポートファイルではありません。",
   "GroupImport.tooLarge": "ファイルが{size} MBを超えています。",
+  "GroupImport.uploading": "ファイルをアップロードしています…",
   "GroupImport.checking": "ファイルを確認しています…",
   "GroupImport.contains": "内容：{contents}。",
   "GroupImport.skipped": "このアプリではオフになっているため、インポートされません：{contents}。",
@@ -315,6 +316,7 @@ export default {
     "ファイルの確認とインポートにはインターネット接続が必要です。選んだファイルはそのまま残ります。",
   "GroupImport.file": "エクスポートファイル",
   "GroupImport.fileHint": "グループからエクスポートした.jsonファイル（{size} MBまで）。",
+  "GroupImport.fileHintAnySize": "グループからエクスポートした.jsonファイル（サイズの制限なし）。",
   "GroupImport.browse": "ファイルを選択",
   "GroupImport.chooseAnother": "別のファイルを選択",
   "GroupImport.retry": "再試行",
@@ -326,6 +328,10 @@ export default {
   "GroupImport.plan": {
     "other":
       "新しいグループは無料プランから始まり、メモは{count}件まで保存できます。このファイルには{notes}が含まれています。",
+  },
+  "GroupImport.planNotes": {
+    "other":
+      "新しいグループは無料プランから始まり、メモは{count}件まで保存できます。このファイルはその上限を超えています。",
   },
   "GroupImport.planMembers": {
     "other":

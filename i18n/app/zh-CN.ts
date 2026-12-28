@@ -271,6 +271,7 @@ export default {
   "GroupImport.newerVersion": "这个文件来自更新版本的应用。请更新应用，或用相同版本重新导出。",
   "GroupImport.notExport": "这不是群组导出文件。",
   "GroupImport.tooLarge": "文件超过了 {size} MB。",
+  "GroupImport.uploading": "正在上传文件…",
   "GroupImport.checking": "正在检查文件…",
   "GroupImport.contains": "包含：{contents}。",
   "GroupImport.skipped": "以下内容不会导入，因为此应用已关闭该功能：{contents}。",
@@ -283,6 +284,7 @@ export default {
   "GroupImport.offline": "检查和导入文件需要联网。你选择的文件会保留。",
   "GroupImport.file": "导出文件",
   "GroupImport.fileHint": "从群组导出的 .json 文件，最大 {size} MB。",
+  "GroupImport.fileHintAnySize": "从群组导出的 .json 文件，大小不限。",
   "GroupImport.browse": "选择文件",
   "GroupImport.chooseAnother": "选择其他文件",
   "GroupImport.retry": "重试",
@@ -293,6 +295,9 @@ export default {
   "GroupImport.planTitle": "这个文件超出了新群组套餐的容量",
   "GroupImport.plan": {
     "other": "新群组默认使用免费版，最多容纳 {count} 条笔记，而这个文件包含 {notes}。",
+  },
+  "GroupImport.planNotes": {
+    "other": "新群组默认使用免费版，最多容纳 {count} 条笔记，而这个文件超出了这一限制。",
   },
   "GroupImport.planMembers": {
     "other": "新群组默认使用免费版，最多容纳 {count} 位成员，而这个文件超出了这一限制。",

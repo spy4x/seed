@@ -693,6 +693,7 @@ GroupImport.contains	d2e66dfa48c50aeb
 GroupImport.failed	b4d57654d96b5f7e
 GroupImport.file	d9d979c63132b44e
 GroupImport.fileHint	832f14b3d3a25c3a
+GroupImport.fileHintAnySize	76851e09bc6b7581
 GroupImport.imported	a82ec193d2251a20
 GroupImport.importedBody	0849f72e2f1bd747
 GroupImport.importing	c01c4324f1fa14fc
@@ -708,6 +709,7 @@ GroupImport.offlineTitle	050be7950a638d06
 GroupImport.plan	5a19de113f520955
 GroupImport.planFiles	06452b249eda9944
 GroupImport.planMembers	3f2571bc81c117aa
+GroupImport.planNotes	566b149375767ded
 GroupImport.planStorage	1cd62d9c168d6d10
 GroupImport.planTitle	3190cf89a969135a
 GroupImport.refused	9a463f9fdafe1faf
@@ -720,6 +722,7 @@ GroupImport.title	45a975796dd81277
 GroupImport.tooLarge	acdcb46e3120582e
 GroupImport.unchecked	e8668d07ac7dcb1c
 GroupImport.uncheckedHint	d6d1d9b8e73ab448
+GroupImport.uploading	4d96ce0c4cb37159
 GroupInvitations.accept	7e17aadc3039da77
 GroupInvitations.acceptNamed	f505e75c62e3ca9b
 GroupInvitations.acceptShort	89713b9c9c1b8f65

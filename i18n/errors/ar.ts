@@ -168,6 +168,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "هذا موجود بالفعل. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.IMPORT_BUSY": "ما زلنا نعمل على هذا الاستيراد. حاول مرة أخرى بعد قليل.",
   "Reason.IMPORT_REFUSED": "لا يمكننا استيراد هذا الملف. لم يتغير شيء.",
+  "Reason.IMPORT_UPLOAD_FINISHED": "سبق استيراد هذا الملف. ابحث عن المجموعة في قائمتك.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "لم يصل الملف كاملًا. اختره مرة أخرى.",
   "Reason.INTERNAL_ERROR": "حدث خطأ من جهتنا. حاول مرة أخرى.",
   "Reason.INVALID_CURSOR": "تغيّرت القائمة. أعد تحميل الصفحة.",
   "Reason.INVALID_REQUEST": "هناك شيء غير صالح هنا. راجعه وحاول مرة أخرى.",

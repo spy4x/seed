@@ -140,6 +140,9 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "This already exists. Reload the page and try again.",
   "Reason.IMPORT_BUSY": "We're still working on this import. Try again in a moment.",
   "Reason.IMPORT_REFUSED": "We can't import this file. Nothing was changed.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "This file was already imported. Look for the group in your list.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "The file didn't arrive whole. Choose it again.",
   "Reason.INTERNAL_ERROR": "Something went wrong on our side. Try again.",
   "Reason.INVALID_CURSOR": "The list changed. Reload the page.",
   "Reason.INVALID_REQUEST": "Something here isn't valid. Check it and try again.",

@@ -369,6 +369,7 @@ export default {
     "Ce fichier provient d’une version plus récente de l’application. Mettez l’application à jour, ou exportez à nouveau depuis une version correspondante.",
   "GroupImport.notExport": "Ce n’est pas un fichier d’export de groupe.",
   "GroupImport.tooLarge": "Le fichier dépasse {size} Mo.",
+  "GroupImport.uploading": "Envoi du fichier…",
   "GroupImport.checking": "Vérification du fichier…",
   "GroupImport.contains": "Contenu : {contents}.",
   "GroupImport.skipped": "Non importé, car désactivé dans cette application : {contents}.",
@@ -383,6 +384,8 @@ export default {
     "Il vous faut une connexion pour vérifier et importer un fichier. Votre fichier reste sélectionné.",
   "GroupImport.file": "Fichier d’export",
   "GroupImport.fileHint": "Un fichier .json exporté depuis un groupe, jusqu’à {size} Mo.",
+  "GroupImport.fileHintAnySize":
+    "Un fichier .json exporté depuis un groupe, de n’importe quelle taille.",
   "GroupImport.browse": "Choisir un fichier",
   "GroupImport.chooseAnother": "Choisir un autre fichier",
   "GroupImport.retry": "Réessayer",
@@ -400,6 +403,14 @@ export default {
       "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient {notes}.",
     "other":
       "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} note. Ce fichier en contient plus.",
+    "many":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient plus.",
+    "other":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient plus.",
   },
   "GroupImport.planMembers": {
     "one":
