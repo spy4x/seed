@@ -6,7 +6,7 @@ import { apiAsUser } from "./realtime-call.ts"
 import { sentVersion } from "./sent-version.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { callCommand, currentLayer, offlineTags } from "../modules.ts"
+import { callCommand, callQuery, currentLayer, offlineTags, socketAvailable } from "../modules.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** A tag as the API sends it: dates are ISO strings, the sequence a decimal string. */
@@ -388,9 +388,13 @@ function sorted(all: TagItem[]): TagItem[] {
   )
 }
 
-/** The tags as the server serves them: reads over REST, writes through the calls port. */
+/** Read over the open socket or REST. Writes always use the calls port. */
 export const onlineTags: TagsDependencies = {
   async fetchList(groupId) {
+    if (socketAvailable()) {
+      const { tags } = await callQuery<{ tags: TagItem[] }>(`tag.list`, { groupId })
+      return tags
+    }
     const result = await apiAsUser<{ tags: TagItem[] }>(`/api/groups/${groupId}/tags`)
     if (!result.ok) throw new ReadRefused(result.error.message, result.status, result.error.reason)
     return result.data.tags

@@ -10,7 +10,7 @@ import {
 import { apiFetch as send } from "@spy4x/platform/api"
 import { errorText, translatedError } from "@ui/shell/message.ts"
 import { languages } from "../i18n.ts"
-import { sessionState } from "./session.ts"
+import { clearSession, sessionState } from "./session.ts"
 
 /**
  * What is this app's about the calls port (ADR 003): where the call route is, which user a call is
@@ -27,7 +27,7 @@ export const CALL_BASE_URL = "/api/call"
  */
 export function signOutPage(): void {
   if (sessionState.value.user === null && !sessionState.value.isMfaRequired) return
-  sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  clearSession()
 }
 
 /** What {@link createAppCallPort} is built from. */

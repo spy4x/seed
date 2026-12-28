@@ -31,6 +31,10 @@ To try it locally, use Cloudflare's testing keys from its
 [Turnstile testing page](https://developers.cloudflare.com/turnstile/troubleshooting/testing/): a
 site key that always passes and a secret key that always passes.
 
+In production (`ENV=prod`), the API refuses to start with either testing key and names the
+variable to replace. If both keys are missing or blank, the API starts with the bot check off
+and logs a warning once at startup. In development, leaving both keys unset is silent.
+
 ## What it guards
 
 | Form                     | API route                          |

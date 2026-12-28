@@ -19,6 +19,7 @@ const FIXTURE_POSTS_DIR = fromFileUrl(new URL(`./posts/`, import.meta.url))
 const now = new Date()
 const published = (await readSeedPosts(denoFileSystem, FIXTURE_POSTS_DIR))
   .filter((post) => post.publishAt <= now)
+  .sort((a, b) => b.publishAt.getTime() - a.publishAt.getTime())
 const posts: PublicBlogPost[] = published
   .map((seed) => {
     const { fields } = seed
@@ -99,10 +100,10 @@ const blog = createPublicBlogRoute({
 })
 
 let ticket = 0
-Deno.serve(
-  { port: Number(Deno.args[0]), hostname: `127.0.0.1` },
-  new Hono()
-    .route(`/api/blog`, blog)
-    .get(`/api/subscribers/ticket`, (ctx) => ctx.json({ ticket: `fixture-${++ticket}` }))
-    .fetch,
-)
+export const app = new Hono()
+  .route(`/api/blog`, blog)
+  .get(`/api/subscribers/ticket`, (ctx) => ctx.json({ ticket: `fixture-${++ticket}` }))
+
+if (import.meta.main) {
+  Deno.serve({ port: Number(Deno.args[0]), hostname: `127.0.0.1` }, app.fetch)
+}

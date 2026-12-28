@@ -72,12 +72,14 @@ describe("the app's calls port", () => {
 
   it("signs the page out when a call over HTTP is answered unauthorized", async () => {
     signedInAs(7)
+    sessionState.value = { ...sessionState.value, viewAs: { operatorId: 7, operatorName: "Ada" } }
     const { fetch } = server([[401, UNAUTHORIZED]])
     const port = createAppCallPort({ userId: 7, fetch })
 
     await expect(port.query("group.list")).rejects.toBeInstanceOf(RealtimeRequestError)
 
     expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.viewAs).toBeUndefined()
   })
 
   it("signs the page out when a call over the socket is answered unauthorized, and does not ask HTTP", async () => {

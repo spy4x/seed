@@ -51,7 +51,10 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    ranks only the newest 2,000 matches (`SEARCH_CANDIDATES`): Postgres walks the group's notes
    newest first, as the list does, and stops at 2,000 matches, so "budget" takes 13 ms at XL. The
    trade-off: a note older than the newest 2,000 notes with a word is never found by that word
-   alone, even when the word is in its title; a second or rarer word finds it.
+   alone, even when the word is in its title; a second or rarer word finds it. Since then the
+   search ranks by its words joined with OR and cuts the snippets in the API; 2,000 notes of full
+   length took 0.13 to 0.27 s on a loaded 16-core host. Postgres stops a search after 3 s
+   (`SEARCH_TIMEOUT_MS`).
 3. **A million-note first read is 780 MB.** Even with item 1 fixed, a phone joining an XL group
    downloads every note body. A group past L needs its first read to bring the recent notes first,
    which is a product decision as much as a query. The server now answers a full read for only the
@@ -108,7 +111,9 @@ the times move with the cache, the plans do not. The two page-boundary rows were
 after #595 (each tier on a fresh Postgres 19 database, on a host with a load above its core count);
 the three search rows were measured again after #2189 on 2026-12-20 (each tier built fresh on
 Postgres 19.0 held to 2 CPUs and 2 GB, the second of two runs, on a 16-core host with a load average
-of 40 to 64); the other rows are from the run above.
+of 40 to 64); the other rows are from the run above. Those three rows and the two search plans below
+were taken while Postgres still cut the snippets and ranked by AND: today's plan reads the same
+notes, without the outer `Subquery Scan on notes`.
 
 | Query                                      | S   | M   | L   | XL    |
 | ------------------------------------------ | --- | --- | --- | ----- |
@@ -235,10 +240,31 @@ slowed 6 times.
 | Storage used on this device   | 17.9 MB    | 26.3 MB                |
 
 Bold is over budget. These numbers predate the windowed list: the notes list then drew every note
-at once, so the first notes, scrolling and search broke first on every device. It now draws only the
-rows in view, and the measures are to be taken again
-([#596](https://github.com/spy4x/seed/issues/596)). Real phones, tablets and laptops are not
-measured yet.
+at once, so the first notes, scrolling and search broke first on every device.
+
+### Windowed list, 2026-12-27
+
+The production build now draws only the rows in view. We ran the benchmark three times on the
+same tier M group (9,984 notes) in headless Chromium 143. The two desktop runs used 1440 × 900.
+The third run emulated a phone at 390 × 844 with touch and a 6× CPU slowdown.
+
+| Measure (budget)            | Desktop 1 | Desktop 2 | Emulated phone |
+| --------------------------- | --------- | --------- | -------------- |
+| First notes (1 s)           | 81 ms     | 74 ms     | 595 ms         |
+| Steady scroll (under 5%)    | **10.4%** | **19.3%** | **93.9%**      |
+| Full sweep (stress test)    | 54.1%     | 65.8%     | 95.4%          |
+| Search (100 ms)             | 5.2 ms    | 23.2 ms   | 42 ms          |
+| Filter (100 ms)             | 1.7 ms    | 6.9 ms    | 29.9 ms        |
+| Host load (one-minute mean) | 44.3      | 58.5      | 58.5           |
+
+Both scroll rows show the percentage of frames dropped over two seconds. Steady scrolling moves
+at 3,000 px/s. The full sweep crosses the entire list in the same time, so it gets faster as the
+list grows. Only the steady run counts toward the scroll budget.
+
+All three steady runs missed the budget. The host was busy throughout (16 logical CPUs), so repeat
+on an idle host before drawing conclusions about the windowed list
+([#596](https://github.com/spy4x/seed/issues/596)). We have yet to test real phones, tablets
+and laptops.
 
 ## Next
 

@@ -3,13 +3,20 @@ import { expect } from "@std/expect"
 import type postgres from "postgres"
 import type { JobHandler } from "@spy4x/server/outbox"
 import type { PushNotificationMessage } from "@spy4x/platform/model"
-import { generateVapidKeyPair } from "@spy4x/integrations/push"
+import type { EmailSender } from "@spy4x/email/sender"
+import { generateVapidKeyPair, type PushSendResult } from "@spy4x/integrations/push"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { NotificationKind } from "@domain/notifications"
 import { createNotification } from "@server/notifications/create-notification.ts"
-import { PUSH_NOTIFICATION_JOB, pushNotificationJob } from "@server/jobs/push-notification.ts"
-import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import {
+  MAX_WAITING_PUSHES,
+  PUSH_NOTIFICATION_JOB,
+  pushNotificationJob,
+} from "@server/jobs/push-notification.ts"
+import { enqueueSignInCodeMail } from "@server/jobs/sign-in-code-mail.ts"
+import { createOutboxProcessor, OUTBOX_LANES } from "@server/jobs/wiring.ts"
+import { signInCodeRequests } from "@server/auth/sign-in-codes.ts"
 import { createPushTokenStore, removeAllPushTokensOf } from "@server/push/push-token-store.ts"
 import { createWebPushService } from "@server/push/web-push-service.ts"
 import { browserKeys, fakePushService } from "@server/push/testing.ts"
@@ -32,6 +39,7 @@ import { insertUser, operatorUser, team, withSchema } from "./group-team.ts"
  * notification and only when it commits and the person has a live device, naming its
  * `push_messages` row, and it pushes the inbox's sentence, in the person's saved
  * language, to each of their devices, or to nobody when the person or the notification is gone.
+ * Pushes run in a lane of their own, each within a deadline, and few wait per person at once.
  * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails
  * when they are missing.
  */
@@ -44,21 +52,61 @@ function mailOff(sql: postgres.Sql) {
 }
 
 /** A web push service over a fake push service, which also records each message it is given. */
-async function pushVia(sql: postgres.Sql, failures: Record<string, number> = {}) {
-  const fake = fakePushService(failures)
+async function pushVia(
+  sql: postgres.Sql,
+  failures: Record<string, number> = {},
+  silent: readonly string[] = [],
+) {
+  const fake = fakePushService(failures, silent)
   const service = await createWebPushService(
     JSON.stringify(VAPID.keys),
     fake.options,
     createPushTokenStore(sql),
   )
   const messages: PushNotificationMessage[] = []
+  const results: PushSendResult[] = []
   const push = {
-    send: (...args: Parameters<typeof service.send>) => {
+    send: async (...args: Parameters<typeof service.send>) => {
       messages.push(args[1])
-      return service.send(...args)
+      const result = await service.send(...args)
+      results.push(result)
+      return result
     },
   }
-  return { push, requests: fake.requests, messages }
+  return { push, requests: fake.requests, messages, results }
+}
+
+type Push = Awaited<ReturnType<typeof pushVia>>[`push`]
+
+/** The worker's processor for one of {@link OUTBOX_LANES}, or for every row without `lane`. */
+function processorWith(
+  sql: postgres.Sql,
+  push: Push,
+  lane?: (typeof OUTBOX_LANES)[number],
+  sender: EmailSender | null = null,
+) {
+  return createOutboxProcessor(
+    sql,
+    { ...mailOff(sql), sender },
+    null,
+    null,
+    0,
+    true,
+    null,
+    undefined,
+    null,
+    null,
+    null,
+    null,
+    null,
+    globalThis.fetch,
+    null,
+    undefined,
+    undefined,
+    undefined,
+    push,
+    lane,
+  )
 }
 
 async function addDevice(sql: postgres.Sql, userId: number): Promise<string> {
@@ -161,28 +209,7 @@ Deno.test(`push notification: the worker pushes the sentence in the saved langua
     await notify(sql, ada, { push: true })
     const { push, requests, messages } = await pushVia(sql)
 
-    const processor = createOutboxProcessor(
-      sql,
-      mailOff(sql),
-      null,
-      null,
-      0,
-      true,
-      null,
-      undefined,
-      null,
-      null,
-      null,
-      null,
-      null,
-      globalThis.fetch,
-      null,
-      undefined,
-      undefined,
-      undefined,
-      push,
-    )
-    expect((await processor.drainOnce()).published).toBe(1)
+    expect((await processorWith(sql, push).drainOnce()).published).toBe(1)
 
     expect(requests.map((request) => request.endpoint).sort()).toEqual(devices.sort())
     expect(messages).toEqual([{
@@ -191,6 +218,18 @@ Deno.test(`push notification: the worker pushes the sentence in the saved langua
       url: `/groups`,
     }])
     expect(await pushRows(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: Automatic follows the first device's language`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    await sql`INSERT INTO user_preferences (user_id, first_locale) VALUES (${ada}, 'de-DE')`
+    await addDevice(sql, ada)
+    await notify(sql, ada, { push: true })
+    const { push, messages } = await pushVia(sql)
+    await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
+    expect(messages[0].title).toBe(`Du bist jetzt Betrachter in „Team“.`)
   })
 })
 
@@ -260,6 +299,134 @@ Deno.test(`push notification: a device the push service refuses is logged withou
     expect(lines[0]).not.toContain(`push.example`)
     expect(lines[0]).not.toContain(`Team`)
     expect(await pushRows(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: a sign-in code queued after several pushes is mailed while the first push is still being sent`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    const silent = await addDevice(sql, ada)
+    for (let i = 0; i < 3; i++) await notify(sql, ada, { push: true })
+    const id = uuidV7()
+    await signInCodeRequests(sql).create({
+      id,
+      email: `eve@example.com`,
+      next: null,
+      requestedBy: null,
+      language: null,
+      expiresAt: new Date(Date.now() + 600_000),
+    })
+    await enqueueSignInCodeMail(sql, id)
+
+    const { push, results } = await pushVia(sql, {}, [silent])
+    const pushing = Promise.withResolvers<void>()
+    const watchedPush: Push = {
+      send: (...args) => {
+        pushing.resolve()
+        return push.send(...args)
+      },
+    }
+    const mailed = Promise.withResolvers<{ to: string; endedPushes: number }>()
+    const sender = {
+      send: async ({ to }: { to: string }) => {
+        await pushing.promise
+        mailed.resolve({ to, endedPushes: results.length })
+        return { ok: true as const, id: `1` }
+      },
+    } as unknown as EmailSender
+    const stop = new AbortController()
+    const runs = OUTBOX_LANES.map((lane) =>
+      processorWith(sql, watchedPush, lane, sender).run(stop.signal, 20)
+    )
+    try {
+      expect(await mailed.promise).toEqual({ to: `eve@example.com`, endedPushes: 0 })
+    } finally {
+      stop.abort()
+      await Promise.all(runs)
+    }
+  })
+})
+
+Deno.test(`push notification: a push not answered in time ends at the job's deadline, and the person's other device and the next person get theirs`, async () => {
+  await withSchema(async (sql) => {
+    const [ada, bob] = [await insertUser(sql), await insertUser(sql)]
+    const silent = await addDevice(sql, ada)
+    const answering = await addDevice(sql, ada)
+    const next = await addDevice(sql, bob)
+    await notify(sql, ada, { push: true })
+    await notify(sql, bob, { push: true })
+    const { push, results } = await pushVia(sql, {}, [silent])
+
+    // One attempt each: the push that was given up is not retried.
+    const drained = await processorWith(sql, push).drainOnce()
+    expect(drained).toEqual({ claimed: 2, published: 2, failed: 0 })
+    const statuses = results.map(({ deliveries }) =>
+      Object.fromEntries(deliveries.map(({ endpoint, status }) => [endpoint, status]))
+    )
+    expect(statuses).toEqual([{ [silent]: `failed`, [answering]: `sent` }, { [next]: `sent` }])
+    // The job's own deadline ended it, not the library's longer limit for one request.
+    expect(results[0].error).toBe(`request cancelled by the caller`)
+    expect(await pushRows(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: a person's pushes past the limit are not queued, their notifications stay, and other people's pushes are queued`, async () => {
+  await withSchema(async (sql) => {
+    const [ada, bob] = [await insertUser(sql), await insertUser(sql)]
+    await addDevice(sql, ada)
+    await addDevice(sql, bob)
+    for (let i = 0; i < MAX_WAITING_PUSHES + 2; i++) await notify(sql, ada, { push: true })
+    await notify(sql, bob, { push: true })
+    const waiting = await sql`
+      SELECT user_id, count(*)::int AS pushes FROM push_messages GROUP BY user_id ORDER BY user_id
+    `
+    expect([...waiting]).toEqual([
+      { userId: ada, pushes: MAX_WAITING_PUSHES },
+      { userId: bob, pushes: 1 },
+    ])
+    expect(await queuedPushJobs(sql)).toHaveLength(MAX_WAITING_PUSHES + 1)
+    expect(await sql`SELECT 1 FROM notifications WHERE user_id = ${ada}`)
+      .toHaveLength(MAX_WAITING_PUSHES + 2)
+  })
+})
+
+Deno.test(`push notification: pushes whose jobs were given up do not count against the limit`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    await addDevice(sql, ada)
+    for (let i = 0; i < MAX_WAITING_PUSHES; i++) await notify(sql, ada, { push: true })
+    // What giving a row up leaves: the job closed, its push row kept until the nightly cleanup.
+    await sql`UPDATE outbox_events SET processed_at = now()`
+    await notify(sql, ada, { push: true })
+    expect(await queuedPushJobs(sql)).toHaveLength(MAX_WAITING_PUSHES + 1)
+  })
+})
+
+Deno.test(`push notification: two writers at once stay within a person's limit, neither waits, and both notifications are kept`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    await addDevice(sql, ada)
+    for (let i = 0; i < MAX_WAITING_PUSHES - 1; i++) await notify(sql, ada, { push: true })
+    await sql.begin(async (tx) => {
+      await createNotification(tx, {
+        userId: ada,
+        kind: NotificationKind.RoleChanged,
+        payload: { groupName: `Team`, from: `editor`, to: `viewer` },
+        link: `/groups`,
+      }, { push: true })
+      // Commits while the first is open; a wait for it would be cut off here as an error.
+      await sql.begin(async (second) => {
+        await second`SET LOCAL lock_timeout = '2s'`
+        await createNotification(second, {
+          userId: ada,
+          kind: NotificationKind.RoleChanged,
+          payload: { groupName: `Other`, from: `editor`, to: `viewer` },
+          link: `/groups`,
+        }, { push: true })
+      })
+    })
+    expect(await queuedPushJobs(sql)).toHaveLength(MAX_WAITING_PUSHES)
+    expect(await sql`SELECT 1 FROM notifications`).toHaveLength(MAX_WAITING_PUSHES + 1)
   })
 })
 

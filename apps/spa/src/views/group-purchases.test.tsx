@@ -7,7 +7,14 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
-import { BillingPeriod, FREE_PLAN_ID, type GroupBilling, type GroupPurchase } from "@domain/billing"
+import {
+  BillingPeriod,
+  findPlan,
+  FREE_PLAN_ID,
+  type GroupBilling,
+  type GroupPurchase,
+  PRO_PLAN_ID,
+} from "@domain/billing"
 import { billingStore } from "../state/billing.ts"
 import { toasts } from "../state/toasts.ts"
 import { billingAddress, GroupBillingView } from "./BillingViews.tsx"
@@ -45,6 +52,8 @@ const OWNER: GroupBilling = {
   subscribed: false,
   hasCustomer: false,
   seatPrice: null,
+  founding: false,
+  foundingOffer: null,
   period: null,
   gift: null,
   referralCode: null,
@@ -213,7 +222,11 @@ describe("the Billing tab after a one-time purchase", () => {
     await arrives({ ...NEW, productId: "plan_launch" })
 
     expect(toasts.list.value.map(({ type, title, body }) => [type, title, body])).toEqual([
-      ["success", "Payment confirmed", "“\u2068Home\u2069” now has the Pro plan."],
+      [
+        "success",
+        "Payment confirmed",
+        `“\u2068Home\u2069” now has the ${findPlan(PRO_PLAN_ID)!.name} plan.`,
+      ],
     ])
   })
 

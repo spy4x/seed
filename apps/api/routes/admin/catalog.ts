@@ -124,7 +124,7 @@ export interface AdminCatalogService {
   updatePhoto(
     itemId: string,
     photoId: string,
-    change: { alt: CatalogText; colourId: string | null },
+    change: { alt?: CatalogText; colourId?: string | null },
     actor: CatalogActor,
   ): Promise<CatalogPhoto>
   reorderPhotos(
@@ -260,7 +260,7 @@ const TOO_LARGE = `A photo can be up to ${CATALOG_PHOTO_MAX_BYTES / 1024 / 1024}
  *   cannot upload to the file store itself. They are checked against the type, stored, and
  *   processed by the worker. The same photo id again answers the first photo. 201.
  * - `POST /catalog/items/:id/photos/order` takes `{ ids }`; `.../photos/:photoId` saves
- *   `{ alt, colourId }`; `.../photos/:photoId/delete` removes it.
+ *   `alt`, `colourId` or both; `.../photos/:photoId/delete` removes it.
  * - `GET /catalog/photos/:photoId/thumbnail` answers the photo's narrowest width, for the admin's
  *   lists, and `.../full` its widest, for the lightbox: this host's `img-src 'self'` cannot
  *   load the file store. While the wider widths are made, `full` is the narrowest and not cached.
@@ -416,11 +416,8 @@ export function createAdminCatalogRoutes(
     .post(`/catalog/items/:id/photos/:photoId`, limit, async (c) => {
       const id = itemId(c)
       const photo = photoId(c)
-      const input = await readBody(c, catalogPhotoUpdateSchema)
-      const change = {
-        alt: parseCatalogPhotoAlt(input.alt, languages),
-        colourId: input.colourId?.toLowerCase() ?? null,
-      }
+      const change = await readBody(c, catalogPhotoUpdateSchema)
+      if (change.alt !== undefined) change.alt = parseCatalogPhotoAlt(change.alt, languages)
       return c.json({ photo: await catalog.updatePhoto(id, photo, change, actorOf(c)) })
     })
     .post(`/catalog/items/:id/photos/:photoId/delete`, limit, async (c) => {

@@ -8,6 +8,7 @@ import {
   GroupRole,
 } from "@domain/groups"
 import { UserRole } from "@domain/identity"
+import { findPlan, PRO_PLAN_ID } from "@domain/billing"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { createGroupsState, type GroupsFilePorts } from "./state.ts"
 
@@ -404,7 +405,7 @@ it(`gives a gift with the dialog's key, kept for a retry and fresh for the next 
   expect(state.gift.value).toEqual({ groupId: GROUP_ID, gift: GIFT })
   expect(state.dialog.value).toEqual({ dialog: null, error: null, pending: false })
   expect(toasts.list.value.map((toast) => toast.body)).toContain(
-    `⁨Family⁩ has the Pro plan free now.`,
+    `⁨Family⁩ has the ${findPlan(PRO_PLAN_ID)!.name} plan free now.`,
   )
 })
 

@@ -4,7 +4,8 @@
  * process behind.
  */
 import { expect } from "@std/expect"
-import { capture } from "./test.ts"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { capture } from "./test-capture.ts"
 import { stoppedOf } from "./test-stopped.ts"
 
 /** `capture()` of a child that runs `code`. */
@@ -13,7 +14,38 @@ const fake = (code: string, deadline?: number) => capture([`eval`, code], deadli
 /** The "Stopped:" text for a fake group that runs `code`. */
 const stopped = async (code: string) => stoppedOf(await fake(code), [`eval`], [`apps/a`])
 
+/** Which of `pids` still run, by asking the kernel. It then kills them, so no fixture outlives it. */
+async function leftOf(pids: number[]): Promise<number[]> {
+  const code = `console.log(JSON.stringify(${JSON.stringify(pids)}.filter((pid) => {
+    try {
+      if (/\\) Z /.test(Deno.readTextFileSync("/proc/" + pid + "/stat"))) return false
+      Deno.kill(pid, "SIGKILL")
+      return true
+    } catch { return false }
+  })))`
+  const { stdout } = await new Deno.Command(`deno`, { args: [`eval`, code] }).output()
+  return JSON.parse(new TextDecoder().decode(stdout))
+}
+
+/** The process ids a fake group printed as `pid <n>`. */
+const pidsIn = (output: string) =>
+  Array.from(output.matchAll(/^pid (\d+)$/gm), ([, pid]) => Number(pid))
+
+/** Code that starts `code` as a process of its own, which holds this one's output. */
+const spawns = (code: string, options = ``) =>
+  `new Deno.Command("deno", { args: ["eval", ${
+    JSON.stringify(code)
+  }], ${options} }).spawn().unref()\n`
+
+/** Code that prints its process id and ends by itself after 40 s, should nothing stop it. */
+const LIVES_ON = `console.log("pid " + Deno.pid); await new Promise((r) => setTimeout(r, 40_000))`
+
 const PASSED_LINE = `./a.test.ts => first ok ... ok (3ms)`
+
+Deno.test(`unit groups limit parallel test files to four`, async () => {
+  const run = await fake(`console.log(Deno.env.get("DENO_JOBS"))`)
+  expect(run.output.trim()).toBe(`4`)
+})
 
 Deno.test(`a group that kills itself is named with its signal and last test line`, async () => {
   const run = await fake(`console.log("${PASSED_LINE}"); Deno.kill(Deno.pid, "SIGKILL")`)
@@ -55,15 +87,53 @@ Deno.test(`a group still running at its deadline is killed and keeps what it pri
   expect(stoppedOf(run, [`eval`], [`apps/a`])).toContain(`Stopped: apps/a: hit the 25 min deadline`)
 })
 
-Deno.test(`a process holding an ended group's pipe is waited on only to the deadline`, async () => {
-  // The grandchild prints `late` after 40 s and ends; output without it was returned before that.
-  const late = `await new Promise((r) => setTimeout(r, 40_000)); console.log("late")`
+Deno.test(`a group that hits its deadline leaves none of its processes running`, async () => {
+  // A stranger that no group started, and a worker that ignores the polite signal.
+  const stranger = new Deno.Command(`deno`, {
+    args: [`eval`, `await new Promise((r) => setTimeout(r, 60_000))`],
+  }).spawn()
+  const grandchild = spawns(`Deno.addSignalListener("SIGTERM", () => {}); ${LIVES_ON}`)
+  const run = await fake(spawns(grandchild + LIVES_ON) + LIVES_ON, 10_000)
+  const pids = pidsIn(run.output)
+  const left = await leftOf(pids)
+  const strangers = await leftOf([stranger.pid])
+  await stranger.status
+  expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGTERM` })
+  expect(pids).toHaveLength(3)
+  expect(left).toEqual([])
+  expect(strangers).toEqual([stranger.pid])
+})
+
+Deno.test(`a process holding an ended group's pipe is stopped at the deadline`, async () => {
+  // In a session of its own, which a signal to the group's process group would miss.
   const run = await fake(
-    `new Deno.Command("deno", { args: ["eval", ${JSON.stringify(late)}] }).spawn().unref()\n` +
-      `console.log("parent")`,
+    `${spawns(LIVES_ON, `detached: true`)}console.log("parent")`,
     10_000,
   )
-  expect(run).toMatchObject({ success: true, code: 0, timedOut: false, output: `parent\n` })
+  const pids = pidsIn(run.output)
+  const left = await leftOf(pids)
+  expect(run).toMatchObject({ success: true, code: 0, timedOut: false })
+  expect(run.output).toContain(`parent\n`)
+  expect(pids).toHaveLength(1)
+  expect(left).toEqual([])
+})
+
+Deno.test(`the stop helper refuses a name that is no test group's`, async () => {
+  // A name of this test's own, so a helper that accepts it stops only the stranger.
+  const other = `SEED_OTHER_${uuidV7().replaceAll(`-`, `_`)}`
+  const stranger = new Deno.Command(`deno`, {
+    args: [`eval`, `await new Promise((r) => setTimeout(r, 60_000))`],
+    env: { [other]: `1` },
+  }).spawn()
+  const helper = import.meta.resolve(`./test-capture.ts`)
+  const { success, stderr } = await new Deno.Command(`deno`, {
+    args: [`run`, `--quiet`, `-A`, helper, other],
+  }).output()
+  const strangers = await leftOf([stranger.pid])
+  await stranger.status
+  expect(success).toBe(false)
+  expect(new TextDecoder().decode(stderr)).toContain(`not a test group's variable: ${other}`)
+  expect(strangers).toEqual([stranger.pid])
 })
 
 Deno.test(`a character split across two writes survives`, async () => {
