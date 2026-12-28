@@ -30,6 +30,7 @@ const NAMES = [
   "cancelAnimationFrame",
   "HTMLElement",
   "Element",
+  "MutationObserver",
   "innerWidth",
   "innerHeight",
 ] as const
@@ -41,7 +42,7 @@ beforeAll(() => {
   // Preact draws into `document`. A link is routed only when it points at the page's own origin
   // (`location`). The library's tour reads its target's style, lays itself out in an animation
   // frame and asks `instanceof HTMLElement` when it puts focus back; it places itself in the window
-  // (`innerWidth`, `innerHeight`).
+  // (`innerWidth`, `innerHeight`) and watches for a target that appears later (`MutationObserver`).
   Object.assign(
     globalThis,
     Object.fromEntries(NAMES.map((name) => {
