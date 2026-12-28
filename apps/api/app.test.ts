@@ -315,6 +315,8 @@ describe("the API's app", () => {
         groups: unused,
         recentAudit: unused,
         stats: unused,
+        reports: unused,
+        linkIssue: unused,
         limitByIp: pass,
         limitByToken: pass,
         reportError: () => {},
