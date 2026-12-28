@@ -92,6 +92,7 @@ const JOBS: Mirror[] = [
     // wip.yml's `check` is ci.yml's without the reuse lookup, which asks Woodpecker.
     workflow: wip,
     step: `check`,
+    minutes: 40,
     env: PULL_REQUEST,
     first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
   },
