@@ -17,7 +17,7 @@ import { enabledOAuthProviders } from "./oauth-providers.ts"
 import { createSignIn } from "./sign-in.ts"
 
 /** In the demo, how long a new guest's start waits for its sample groups (docs/demo.md). */
-const DEMO_GUEST_STARTER_DATA_WAIT_MS = 3_000
+const DEMO_GUEST_STARTER_DATA_WAIT_MS = 10_000
 
 /** The app's sign-in, configured from the environment. */
 export const signIn = createSignIn({

@@ -855,6 +855,27 @@ describe("the blog editor", () => {
     expect([body.selectionStart, body.selectionEnd]).toEqual([5, 5])
   })
 
+  it("keeps focus on the slug when a save from the body is refused for a taken slug", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogEditorScreen {...editorProps(calls)} />)
+    const body = find<HTMLTextAreaElement>("[data-e2e=admin-blog-body]")
+    body.focus()
+    await submit("[data-e2e=admin-blog-body]")
+    expect(calls.at(-1)).toEqual(["save"])
+    await mount(<AdminBlogEditorScreen {...editorProps(calls, { saveStatus: "saving" })} />)
+    body.blur()
+    await mount(
+      <AdminBlogEditorScreen
+        {...editorProps(calls, {
+          saveStatus: "unsaved",
+          errors: { slug: "AdminBlogEditor.slugTaken" },
+        })}
+      />,
+    )
+    await settle()
+    expect(document.activeElement?.id).toBe("blog-slug")
+  })
+
   it("moves focus to the page title once publishing closes the dialog", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogEditorScreen {...editorProps(calls, { dialog: "publish" })} />)
