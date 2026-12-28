@@ -71,6 +71,8 @@ export interface StoredSubscription {
    * then does a failed payment keep the plan for the grace period.
    */
   everActive: boolean
+  /** Whether the provider reports it on the founding rate; absent reads as `false`. */
+  founding?: boolean
 }
 
 /**
