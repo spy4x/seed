@@ -658,8 +658,8 @@ export function reportOf(run: Run, paths: string[], args: string[], verbose: boo
 }
 
 /**
- * Groups run at once. Each already runs its files on every core (`--parallel`); two at a time
- * hides the small groups' start-up behind the large one without starving it.
+ * Two groups at a time hide the small groups' start-up behind the large one.
+ * UNIT_ENV limits each parallel group to four workers.
  */
 const JOBS = 2
 
