@@ -8,12 +8,13 @@
  * - A failed full run lists each failure under `Failed tests:`, above its summary line. A run of
  *   given paths that spans several groups ends with a line for each failed group.
  * - `CI=true` or `--verbose`: every group's whole output, as `deno test` prints it.
- * - A group is killed after 15 minutes (`DEADLINE_MS`). One that was killed, or ended without
+ * - A group is killed after 25 minutes (`DEADLINE_MS`). One that was killed, or ended without
  *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. With
  *   `--parallel` Deno may not name the test that was running; run the printed command without it
  *   to see which one it was. A group that exits by itself while a process it started holds its
- *   output is waited on until the deadline and keeps its own exit status. A run of given paths has
- *   no deadline and names only a signal.
+ *   output is waited on until the deadline and keeps its own exit status. At the deadline every
+ *   process the group started is stopped. A run of given paths has no deadline and names only a
+ *   signal.
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
@@ -23,9 +24,9 @@
  *   imports reach a change (`relatedFlags` below).
  */
 
-import { ANSI, BLOCK_START, DEADLINE_MS, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
+import { capture, UNIT_ENV } from "./test-capture.ts"
+import { ANSI, BLOCK_START, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
 import { failuresIn } from "./test-failures.ts"
-import { runCommand } from "@spy4x/platform/server/run-command"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
 export interface TestGroup {
@@ -93,6 +94,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [
       `--allow-read=apps,libs,e2e,docs,deno.jsonc,Dockerfile.base,.dockerignore,.gitignore,` +
+      `infra/backup/end-access.sql,` +
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
@@ -138,6 +140,7 @@ export const GROUPS: TestGroup[] = [
       `tests/realtime-listeners.test.ts`,
       `tests/realtime-removal.test.ts`,
       `tests/release-images.test.ts`,
+      `tests/restore-access.test.ts`,
       `tests/self-improve-brief.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
@@ -158,6 +161,7 @@ export const GROUPS: TestGroup[] = [
     paths: [
       `tests/dependency-age.test.ts`,
       `tests/ci-images.test.ts`,
+      `tests/ci-lane.test.ts`,
     ],
   },
   {
@@ -431,6 +435,7 @@ export const RUN_ALL = [
   `apps/mpa/testdata`,
   `infra/scripts/db-migrate.ts`, // The migration test launches this in a subprocess.
   `infra/scripts/test.ts`,
+  `infra/scripts/test-capture.ts`,
   `infra/scripts/test-integration.ts`,
   `infra/scripts/test-locks.ts`,
 ]
@@ -641,37 +646,6 @@ export function failuresOf(output: string): string {
 }
 
 /**
- * The locale every test run gets, whatever the machine's, so a test that formats through the
- * default locale sees the same result everywhere. CI's image sets no locale: `Intl` formats as
- * `en-US` there already, and this only turns its `navigator.language` from `en-US-u-va-posix`
- * into `en-US`. The image lacks this locale, so a shell a test starts may warn about it on stderr.
- */
-export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
-const UNIT_ENV = { ...LOCALE_ENV, DENO_JOBS: `4` }
-
-/**
- * Runs `deno <args>`, kills it at `deadline` milliseconds and returns how it ended and what it
- * printed, which a killed run keeps. A run that ended while a process it started holds its output
- * is returned at the deadline too, with its own exit status. A run still going after two minutes
- * is named once.
- */
-export async function capture(args: string[], deadline = DEADLINE_MS): Promise<Run> {
-  const slow = setTimeout(
-    () => console.log(`Still running after 2 min: deno ${args.join(` `)}`),
-    120_000,
-  )
-  const abort = AbortSignal.timeout(deadline)
-  const { success, code, signal = null, stdout, stderr } = await runCommand([`deno`, ...args], {
-    env: UNIT_ENV,
-    signal: abort,
-  })
-  clearTimeout(slow)
-  // A killed run can end in the middle of a line, which stderr must not continue.
-  const output = (stdout && !stdout.endsWith(`\n`) ? `${stdout}\n` : stdout) + stderr
-  return { success, output, code, signal, timedOut: abort.aborted && !success }
-}
-
-/**
  * Everything printed for a failed group: its failures, why it stopped and the command that runs it
  * again. A verbose run has printed the group's output already.
  */
@@ -684,8 +658,8 @@ export function reportOf(run: Run, paths: string[], args: string[], verbose: boo
 }
 
 /**
- * Two groups overlap so small groups can start while a large one runs.
- * Each runs at most four files in parallel to limit peak memory in CI.
+ * Groups run at once. Each already runs its files on every core (`--parallel`); two at a time
+ * hides the small groups' start-up behind the large one without starving it.
  */
 const JOBS = 2
 

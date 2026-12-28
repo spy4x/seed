@@ -97,6 +97,7 @@ Deno.test("limits only the groups whose files depend on nothing but their import
     ...groupOf(`apps/spa/src/offline/index.test.ts`)!.paths,
     `tests/dependency-age.test.ts`,
     `tests/ci-images.test.ts`,
+    `tests/ci-lane.test.ts`,
     `tests/ci-stage-install.test.ts`,
     `tests/stack-database.test.ts`,
     `tests/load/group-plan.test.ts`,

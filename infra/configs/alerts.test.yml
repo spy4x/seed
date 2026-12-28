@@ -6,6 +6,74 @@ rule_files:
 evaluation_interval: 1h
 
 tests:
+  # A stopped worker leaves due jobs behind. The exporter still reports their age.
+  - interval: 1h
+    input_series:
+      - series: 'pg_queue_oldest_due_seconds{project="stopped",job="postgres"}'
+        values: '300 301 0'
+      - series: 'pg_queue_oldest_due_seconds{project="healthy",job="postgres"}'
+        values: '0 300 0'
+      - series: 'pg_queue_oldest_due_seconds{job="postgres"}'
+        values: '600x2'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: queue
+        alertname: QueueStalled
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: queue
+        alertname: QueueStalled
+        exp_alerts:
+          - exp_labels: { project: stopped, severity: critical }
+            exp_annotations:
+              summary: 'stopped: a job has been due for over 5 minutes'
+              description: 'Check the worker logs and the oldest due job on the System page.'
+      - eval_time: 2h
+        groupname: queue
+        alertname: QueueStalled
+        exp_alerts: []
+
+  # Both a failed query and a failed scrape lose the gauge. Both recover.
+  - interval: 1h
+    input_series:
+      - series: 'up{project="query",job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '1x2'
+      - series: 'up{project="down",job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '0 0 1'
+      - series: 'up{project="empty",job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '1x2'
+      - series: 'up{job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '0x2'
+      - series: 'up{project="other",job="postgres",instance="other:9187"}'
+        values: '1x2'
+      - series: 'pg_queue_oldest_due_seconds{project="empty",job="postgres"}'
+        values: '0x2'
+      - series: 'pg_queue_oldest_due_seconds{project="query",job="postgres"}'
+        values: '_ _ 0'
+      - series: 'pg_queue_oldest_due_seconds{project="down",job="postgres"}'
+        values: '_ _ 0'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: queue
+        alertname: QueueUnreadable
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: queue
+        alertname: QueueUnreadable
+        exp_alerts:
+          - exp_labels: { project: query, severity: critical }
+            exp_annotations:
+              summary: 'query: cannot read the job queue'
+              description: &queue_description 'Check Postgres and the postgres-prometheus-exporter logs.'
+          - exp_labels: { project: down, severity: critical }
+            exp_annotations:
+              summary: 'down: cannot read the job queue'
+              description: *queue_description
+      - eval_time: 2h
+        groupname: queue
+        alertname: QueueUnreadable
+        exp_alerts: []
+
   - interval: 1m
     input_series:
       - series: 'billing_webhook_failures_total{project="first",status="500"}'

@@ -117,7 +117,7 @@ export async function readBlogImageFile(
 
 /**
  * Queues the processing of every blog image the worker has not finished, unless a job for it waits
- * already. The public demo's nightly wipe empties the job table but keeps the blog's images
+ * already. The public demo's nightly wipe clears image jobs but keeps the blog's images
  * (docs/demo.md), so the worker calls this after it. Answers how many it queued; a second run
  * queues nothing more.
  */

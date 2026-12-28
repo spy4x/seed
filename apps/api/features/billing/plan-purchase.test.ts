@@ -11,11 +11,11 @@ import {
   type BillingRepository,
   BillingStatus,
   type Plan,
-  PLANS,
   type Product,
   type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 import { roles } from "../../_testing/memory-notes.ts"
 import {
   type BillingHandlerDependencies,
@@ -68,12 +68,19 @@ const subscription = (planId: string, status = BillingStatus.Active): StoredSubs
 })
 /** A catalog with a plan above Pro, billed per group. */
 const TIERS: readonly Plan[] = [
-  ...PLANS,
-  { ...PLANS.find((plan) => plan.id === "pro")!, id: "business" },
+  ...TEST_PLANS,
+  { ...TEST_PRO_PLAN, id: "business" },
 ]
 
 function stack(
-  { bought = [], gift = null, current = null, now = NOW, plans, promotionCodes = false }: {
+  {
+    bought = [],
+    gift = null,
+    current = null,
+    now = NOW,
+    plans = TEST_PLANS,
+    promotionCodes = false,
+  }: {
     bought?: string[]
     gift?: StoredGift | null
     current?: StoredSubscription | null
@@ -266,7 +273,9 @@ describe("a plan sold for one payment", () => {
   })
 
   it("asks an owner for no price per member when inviting", async () => {
-    const perMember = PLANS.map((plan) => plan.id === "pro" ? { ...plan, perSeat: true } : plan)
+    const perMember = TEST_PLANS.map((plan) =>
+      plan.id === "pro" ? { ...plan, perSeat: true } : plan
+    )
     const priced = (bought: string[]) =>
       createSeatPriced(
         stack({ bought, current: subscription("pro") }).billing,

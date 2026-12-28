@@ -17,6 +17,7 @@ export type NoteErrorCode =
   | "SAME_GROUP"
   | "ROLE_INSUFFICIENT"
   | "SEARCH_RATE_LIMITED"
+  | "SEARCH_TOO_SLOW"
   | "VERSION_CONFLICT"
 
 export class NoteError extends Error {

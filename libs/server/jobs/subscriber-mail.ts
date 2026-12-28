@@ -48,8 +48,7 @@ export type SubscriberMailJob =
 /**
  * Queues one mail to `email` for `list`, written in `language` (`null`: the product's main
  * language). A subscribe request writes the same row and job for a listed address and a new one, so
- * neither the answer nor the writes tell which. The row is written before its job, as for a
- * password reset: the worker never runs a job whose row is not there yet.
+ * neither the answer nor the writes tell which. The request and its job commit together.
  */
 export async function enqueueSubscriberMail(
   sql: postgres.Sql,
@@ -60,11 +59,13 @@ export async function enqueueSubscriberMail(
   trace?: EmailTrace,
 ): Promise<void> {
   const id = uuidV7()
-  await sql`
-    INSERT INTO subscription_requests (id, list_id, email, language)
-    VALUES (${id}, ${list}, ${email}, ${isLanguage(language) ? language : null})
-  `
-  await enqueueJob(sql, job, id, { inMs: 0 }, trace)
+  await sql.begin(async (tx) => {
+    await tx`
+      INSERT INTO subscription_requests (id, list_id, email, language)
+      VALUES (${id}, ${list}, ${email}, ${isLanguage(language) ? language : null})
+    `
+    await enqueueJob(tx, job, id, { inMs: 0 }, trace)
+  })
 }
 
 /**
@@ -227,10 +228,10 @@ const SEND_RUN_MS = SEND_LEASE_MS - 20_000
  * The send-issue job: mails the stored issue to everyone on its list, or, for an issue with a
  * language, to the subscribers of that language only, except addresses on domains reserved
  * for examples (`isExampleAddress`), through `sendIssue`, which records
- * each recipient in the Postgres send log. A rerun mails only the audience members the log
- * does not list as reached. A run stops at {@link SEND_RUN_MS} and queues the next run at once,
- * which is not a failed attempt, unless it sent no mail by then (a slow relay): that run throws, so
- * the worker backs off. Throws when any mail failed or another run holds the send lock
+ * each recipient in the Postgres send log. Reruns skip deliveries and permanent refusals.
+ * A run that reaches {@link SEND_RUN_MS} queues the next run at once if it recorded any new
+ * deliveries or permanent refusals. Otherwise it throws so the worker backs off.
+ * Throws when a finished pass has retryable failures or another run holds the send lock
  * (which frees after one lease if its holder died), so the job is retried; the issue row stays for
  * that rerun.
  */
@@ -273,10 +274,11 @@ export function subscriberSendIssueJob(deps: SubscriberMailDeps): JobHandler {
       now,
     }, createPostgresSendLog(sql, { listId: issue.listId, lockTtlMs: SEND_LEASE_MS }))
     if (result.status === `partial`) {
+      const refused = result.refused ?? 0
       deps.log(
-        `Issue ${issue.issueId}: deadline reached, ${result.sent} sent, ${result.failed} failed, ${result.skipped} skipped, ${result.remaining} remaining`,
+        `Issue ${issue.issueId}: deadline reached, ${result.sent} sent, ${refused} refused, ${result.failed} failed, ${result.skipped} skipped, ${result.remaining} remaining`,
       )
-      if (result.sent === 0) {
+      if (result.sent === 0 && refused === 0) {
         throw new Error(
           `issue ${issue.issueId}: deadline reached with no mail sent, ${result.failed} failed`,
         )
@@ -291,8 +293,9 @@ export function subscriberSendIssueJob(deps: SubscriberMailDeps): JobHandler {
       return
     }
     if (result.status === `sent`) {
+      const refused = result.refused ?? 0
       deps.log(
-        `Issue ${issue.issueId}: ${result.sent} sent, ${result.failed} failed, ${result.skipped} skipped`,
+        `Issue ${issue.issueId}: ${result.sent} sent, ${refused} refused, ${result.failed} failed, ${result.skipped} skipped`,
       )
       if (result.failed > 0) {
         throw new Error(`issue ${issue.issueId}: ${result.failed} mail(s) not sent`)

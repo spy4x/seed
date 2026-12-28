@@ -67,6 +67,9 @@ export function MyInvitationsView({ store = invitationsStore }: { store?: Invita
   return (
     <MyInvitationsSection
       invitations={store.mine.value}
+      loadError={store.mineError.value}
+      loading={store.mineLoading.value}
+      onRetry={() => void store.loadMine()}
       answeringId={store.answering.value}
       answerError={failed &&
         { invitationId: failed.ref, message: failed.message, plan: failed.plan }}

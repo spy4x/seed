@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Zum Inhalt springen",
   "SiteFrame.tryDemo": "Live-Demo testen",
+  "SiteFrame.tryDemoShort": "Zur Demo",
   "SiteFooter.pitch": "Das Fundament für dein SaaS, Open Source unter der MIT-Lizenz.",
   "SiteFooter.builtBy": "Öffentlich entwickelt von <author>{name}</author>. MIT-Lizenz.",
   "SiteFooter.contact": "Kontakt",
@@ -127,7 +128,8 @@ export default {
     "Wenn du wissen willst, was sich bei {site} tut, folge den Releases auf GitHub. Oder schau dir an, was es heute schon kann.",
   "NewsletterOff.releases": "Releases auf GitHub",
   "CtaBand.title": "In einer Minute in Aktion sehen",
-  "CtaBand.lead":
+  "CtaBand.lead": "Schau dich um und finde heraus, ob es zu dir passt.",
+  "CtaBand.seedLead":
     "Die Demo ist genau die App, die du am ersten Tag bekommst. Öffne sie ohne Registrierung: Dein Gastkonto startet mit Beispieldaten.",
   "CtaBand.signUp": "Konto erstellen",
   "Architecture.webApp": "Web-App",
@@ -181,7 +183,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "Eine Desktop-App für Windows, macOS und Linux",
   "HomeFaq.tryQuestion": "Kann ich es ohne Konto ausprobieren?",
   "HomeFaq.tryAnswer":
-    "Ja. „Live-Demo testen“ öffnet die App in einem Gastkonto mit Beispieldaten, ganz ohne E-Mail-Adresse oder Passwort. Du kannst eine Anmeldemethode hinzufügen, die Demo wird aber trotzdem jede Nacht zurückgesetzt. Seed selbst braucht überhaupt kein Konto: Klone es einfach von GitHub.",
+    "Ja. „Live-Demo testen“ öffnet die App in einem Gastkonto mit Beispieldaten, ganz ohne E-Mail-Adresse oder Passwort. Du kannst eine Anmeldemethode hinzufügen, die Demo wird aber trotzdem jeden Tag gelöscht. Seed selbst braucht überhaupt kein Konto: Klone es einfach von GitHub.",
   "HomeFaq.fastQuestion": "Warum fühlt sich eine Seed-App so schnell an?",
   "HomeFaq.fastAnswer":
     "Ist sie einmal offen, wartet sie nicht auf den Server, um dir zu zeigen, was du schon gesehen hast. Die App behält eine Kopie jeder Liste auf dem Gerät, zeigt eine Ansicht sofort daraus und tauscht die Kopie gegen die Antwort des Servers, sobald sie da ist. Suche und Filter der Notizliste laufen auf dem Gerät. Beim Öffnen prüft die App zuerst deine Anmeldung beim Server, beim ersten Besuch werden die Daten geladen, und Speichern wartet auf den Server.",
@@ -904,7 +906,7 @@ export default {
     "Die Admin-App liegt im selben Repository wie das Produkt, läuft auf einem eigenen Host und ist kostenlos unter der MIT-Lizenz.",
   "AdminTour.tryTitle": "Probier den Adminbereich selbst aus",
   "AdminTour.tryLead":
-    "Melde dich mit diesem Konto im Adminbereich der Live-Demo an. Du siehst die erfundenen Personen und alle, die sich in der Demo registriert haben, mit ihren E-Mail-Adressen und IP-Adressen. Jede Nacht wird alles zurückgesetzt. Änderungen an der Website und E-Mails an echte Abonnenten sind ausgeschaltet.",
+    "Melde dich mit diesem Konto im Adminbereich der Live-Demo an. Du siehst die erfundenen Personen und alle, die sich in der Demo registriert haben, mit ihren E-Mail-Adressen und IP-Adressen. Jeden Tag wird alles gelöscht. Änderungen an der Website und E-Mails an echte Abonnenten sind ausgeschaltet.",
   "AdminTour.tryEmail": "E-Mail-Adresse",
   "AdminTour.tryPassword": "Passwort",
   "AdminTour.tryOpen": "Adminbereich öffnen",
