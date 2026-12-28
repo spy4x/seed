@@ -296,8 +296,8 @@ as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 
    deno task compose exec backup stat -c '%d:%i' /run/files/data
    ```
 
-   The backup runs on startup and can skip files until Garage writes its first hourly metadata
-   snapshot. Only after the checks pass, delete the old directory with
+   The backup runs on startup. Until Garage writes its first hourly metadata snapshot, the run
+   fails and is retried every hour. Only after the checks pass, delete the old directory with
    `as_root rm -r .volumes/garage-before-restore`.
 
 Nothing else of `meta` is needed: Garage starts a fresh layout and finds the blocks by their hash.
