@@ -221,7 +221,9 @@ Each lock waits up to 30 minutes. After the local lock, an SSH session holds the
 from before staging through image cleanup. If the client dies, the session releases its lock
 when it detects the disconnect. A surviving remote command holds the step lock until it exits.
 Check server state before retrying an interrupted deploy. The locks do not undo changes, enforce
-commit order or cover old deploy scripts and manual commands.
+commit order or cover old deploy scripts. Of the manual commands, only `deno task db:upgrade`
+takes both server locks. Set `PATH_ON_SERVER` to the actual app directory. A symlink in place
+of that directory puts the deploy locks beside the link and the upgrade locks beside its target.
 
 The proxy asks Let's Encrypt for each host's certificate as soon as it starts. When a host still
 shows a self-signed certificate after a few minutes, see [HTTPS certificates](certificates.md).
