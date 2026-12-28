@@ -20,6 +20,7 @@ import {
   type SessionCookie,
   type SessionDevice,
   type SessionManager,
+  SessionStatus,
   type SessionStore,
 } from "@spy4x/server/sign-in"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -253,6 +254,11 @@ export function createPasskeyOperations(
         const added = await db.begin(async (tx) => {
           // Two adds at once would both pick the same default name; the lock orders them.
           await tx.lockUser(user.id)
+          // As when a provider is linked: the session is read again once the lock is held.
+          const current = await tx.sessionStore.findById(session.id)
+          if (current?.status !== SessionStatus.Active) {
+            return { outcome: PasskeyAddOutcome.Expired }
+          }
           const existing = await tx.authStore.findKey(PASSKEY_METHOD, credential.id)
           if (existing) {
             return {
