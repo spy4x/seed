@@ -59,6 +59,44 @@ const product: Collector = {
   },
 }
 
+Deno.test(`the review reads the archived dates, comparison, issue and supported action`, async () => {
+  const run = harness({}, [{
+    name: "product",
+    read: () =>
+      Promise.resolve({
+        strategy: [{
+          start: "2026-12-01",
+          end: "2026-12-01",
+          cadence: "daily",
+          signUps: 1,
+          started: null,
+          ended: null,
+          action: "drop",
+          issues: [42],
+          previous: {
+            start: "2026-11-30",
+            end: "2026-11-30",
+            signUps: 3,
+            started: null,
+            ended: null,
+          },
+        }],
+      }),
+  }])
+  expect(await runSignals([], run.deps)).toBe(0)
+  const summary = run.files.get(".signals/2026-12-02/signals.md")!
+  for (
+    const part of [
+      "2026-12-01",
+      "2026-11-30",
+      "Sign-ups: 1 (was 3)",
+      "Check for errors during registration.",
+      "#42",
+      "unavailable",
+    ]
+  ) expect(summary).toContain(part)
+})
+
 const broken: Collector = {
   name: `web`,
   read: () => Promise.reject(new Error(`connect refused by 203.0.113.9\nwith ${SECRET}`)),

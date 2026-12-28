@@ -23,6 +23,8 @@ import {
   setUserRoleByAddress,
 } from "@server/auth/admin-users.ts"
 import { readAdminStats } from "@server/auth/admin-stats.ts"
+import { linkStrategyIssue, readStrategyReports } from "@server/signals/strategy.ts"
+import type { StrategyReport } from "@domain/identity"
 import {
   type AdminAuditPageKey,
   listAdminAudit,
@@ -101,6 +103,9 @@ export function adminUsersAccess(sql: Sql) {
       exportAdminUsers(sql, filter, batchSize),
     /** The dashboard's counts and 30-day series as of `now`. */
     stats: (now: Date) => readAdminStats(sql, now),
+    reports: () => readStrategyReports(sql),
+    linkIssue: (cadence: StrategyReport["cadence"], start: string, issue: number) =>
+      linkStrategyIssue(sql, cadence, start, issue),
   }
 }
 

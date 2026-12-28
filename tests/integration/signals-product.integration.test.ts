@@ -7,6 +7,11 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { periodsEnding } from "@server/signals/bundle.ts"
+import {
+  linkStrategyIssue,
+  readStrategyReports,
+  saveStrategyReports,
+} from "@server/signals/strategy.ts"
 import { readProductSignals } from "@server/signals/product.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
@@ -45,6 +50,71 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     await admin.end({ timeout: 5 })
   }
 }
+
+Deno.test(`archives only completed UTC periods, preserving gaps, links and counts on retry`, async () => {
+  await withSchema(async (sql) => {
+    await person(sql, BEFORE, [IN_PERIOD])
+    const [{ id }] = await sql`SELECT id FROM users`
+    const registered = (at: string) =>
+      sql`
+      INSERT INTO auth_audits(user_id,event_type,created_at)
+      VALUES (${id},${AuthAuditEventType.SIGNED_UP},${at})
+    `
+    await registered("2026-11-29T23:59:59Z")
+    await registered("2026-11-30T00:00:00Z")
+    await registered("2026-12-01T00:00:00Z")
+    await billingEvent(sql, BillingEventType.SubscriptionCreated, BEFORE)
+    await billingEvent(sql, BillingEventType.SubscriptionCanceled, BEFORE)
+    await billingEvent(sql, BillingEventType.PaymentSucceeded, BEFORE)
+    await saveStrategyReports(sql, new Date("2026-12-01T05:00:00Z"), true)
+    expect(await linkStrategyIssue(sql, "daily", "2026-11-30", 42)).toBe(true)
+    expect(await linkStrategyIssue(sql, "daily", "2026-11-30", 42)).toBe(true)
+    expect(await linkStrategyIssue(sql, "daily", "2026-12-01", 42)).toBe(false)
+    await registered(BEFORE)
+    await saveStrategyReports(sql, new Date("2026-12-01T23:00:00Z"), true)
+    await saveStrategyReports(sql, new Date("2026-12-03T00:00:00Z"), true)
+    const reports = await readStrategyReports(sql)
+    expect(reports.map((r) => [r.cadence, r.start, r.end, r.signUps, r.started, r.ended, r.issues]))
+      .toEqual([
+        ["daily", "2026-12-02", "2026-12-02", 0, 0, 0, []],
+        ["daily", "2026-11-30", "2026-11-30", 1, 1, 1, [42]],
+        ["weekly", "2026-11-23", "2026-11-29", 1, 0, 0, []],
+      ])
+    expect(reports[0].previous).toBeNull()
+    await saveStrategyReports(sql, new Date("2026-12-04T00:00:00Z"), true)
+    expect((await readStrategyReports(sql))[0].previous?.signUps).toBe(0)
+    const signals = await readProductSignals(sql, period, previous, null, () => {})
+    expect(signals.strategy?.map((r) => r.start)).toEqual(["2026-12-03", "2026-11-23"])
+  })
+})
+
+Deno.test(`suggests one supported action and treats disabled billing as unavailable`, async () => {
+  await withSchema(async (sql) => {
+    await person(sql, BEFORE)
+    const [{ id }] = await sql`SELECT id FROM users`
+    for (const day of [1, 2, 3, 4]) {
+      const date = `2026-12-0${day}`
+      if (day < 4) {
+        await sql`INSERT INTO auth_audits(user_id,event_type,created_at)
+        VALUES (${id},${AuthAuditEventType.SIGNED_UP},${date})`
+      }
+      if (day === 4) await billingEvent(sql, BillingEventType.SubscriptionCanceled, date)
+      await saveStrategyReports(sql, new Date(`2026-12-0${day + 1}T00:00:00Z`), day !== 1)
+    }
+    const rows = await readStrategyReports(sql)
+    expect(rows.filter((r) => r.cadence === "daily").map((r) => [r.started, r.ended, r.action]))
+      .toEqual([
+        [0, 1, "lost"],
+        [0, 0, "stalled"],
+        [0, 0, "none"],
+        [null, null, "none"],
+      ])
+    for (const issue of [1, 2, 3, 3]) {
+      expect(await linkStrategyIssue(sql, "daily", "2026-12-03", issue)).toBe(true)
+    }
+    expect(await linkStrategyIssue(sql, "daily", "2026-12-03", 4)).toBe(false)
+  })
+})
 
 /** A person created at `at`, with a sign-in at each of `signIns`. */
 async function person(sql: postgres.Sql, at: string, signIns: string[] = []): Promise<void> {

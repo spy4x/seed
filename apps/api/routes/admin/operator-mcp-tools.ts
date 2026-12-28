@@ -1,13 +1,14 @@
 /**
  * The tools of the operator MCP server (`operator-mcp.ts`, docs/operator-mcp.md). Each reads
  * through the store the admin app's route reads, so an agent sees what an operator sees on that
- * page. Only retry_job writes, through the same Jobs action.
+ * page. Writes require an operator write token outside the public demo.
  *
  * @module
  */
 
 import type { Context } from "hono"
 import { type } from "arktype"
+import { normalizeCalendarDate } from "@spy4x/platform/universal/time"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import type { ArkErrors } from "arktype"
 import type { McpToolDefinition } from "@spy4x/server/mcp"
@@ -29,6 +30,7 @@ import {
   type AdminSystemSnapshot,
   AuthAuditEventType,
   canOpenAdmin,
+  type StrategyReport,
   USER_ROLE_NAMES,
   userRoleNamed,
   userRoleValues,
@@ -70,6 +72,8 @@ export interface OperatorMcpToolStores {
   ): Promise<{ groups: AdminGroupRow[]; total: number }>
   recentAudit(filter: AdminAuditFilter, size: number): Promise<{ entries: AdminAuditEntry[] }>
   stats(): Promise<AdminStats>
+  reports(): Promise<StrategyReport[]>
+  linkIssue(cadence: StrategyReport["cadence"], start: string, issue: number): Promise<boolean>
 }
 
 /** Wire the same stores as the admin modules, reading each database accessor at call time. */
@@ -89,6 +93,8 @@ export function operatorMcpStores(
     groups: (filter, size) => db.adminGroups.list(filter, size, billing.graceDays),
     recentAudit: (filter, size) => db.adminAudit.list(filter, size, null),
     stats: () => db.admin.stats(system.now()),
+    reports: () => db.admin.reports(),
+    linkIssue: (...args) => db.admin.linkIssue(...args),
   }
 }
 
@@ -127,6 +133,12 @@ const userArguments = type({
 const PAGE_PROPERTY = { type: `integer`, minimum: 1, maximum: 100_000, default: 1 }
 
 const retryArguments = type({ id: `string.uuid`, "+": `reject` })
+const linkArguments = type({
+  cadence: type.enumerated("daily", "weekly"),
+  start: type("string").narrow((value) => normalizeCalendarDate(value) === value),
+  issue: "1 <= number.integer <= 2147483647",
+  "+": "reject",
+})
 const noArguments = type({ "+": `reject` })
 const emptySchema = { type: `object`, properties: {}, additionalProperties: false } as const
 const groupArguments = type({
@@ -139,9 +151,29 @@ const auditArguments = type({ userId: `1 <= number.integer <= 2147483647`, "+": 
 
 /** The tools exposed to operator tokens. */
 export function createOperatorMcpTools(
-  { jobs, users, audit, isPublicDemoAdmin, system, groups, recentAudit, stats }:
+  { jobs, users, audit, isPublicDemoAdmin, system, groups, recentAudit, stats, reports, linkIssue }:
     OperatorMcpToolStores,
 ): OperatorMcpTool[] {
+  /** Check the maker and access at the point of use and record every refusal. */
+  async function writeAccess(c: Context<OperatorMcpContext>, tool: string) {
+    const token = c.get(`operatorToken`)
+    const reason = token.access !== ApiTokenAccess.WRITE
+      ? `access`
+      : !canOpenAdmin(token.role)
+      ? `role`
+      : await isPublicDemoAdmin?.(token.createdBy)
+      ? `demo`
+      : null
+    if (!reason) return token
+    await audit(
+      token.id,
+      AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
+      `tool=${tool} reason=${reason}`,
+      requestOf(c),
+    )
+    return null
+  }
+  const denied = { error: `Use an operator write token outside the public demo account.` }
   return [
     {
       definition: {
@@ -355,6 +387,46 @@ export function createOperatorMcpTools(
     },
     {
       definition: {
+        name: `get_strategy_reports`,
+        title: `Read strategy reports`,
+        description:
+          `Completed UTC days and weeks, sign-ups, subscription starts including trials and ends, suggested action and related issue numbers.`,
+        inputSchema: emptySchema,
+        annotations: { readOnlyHint: true },
+      },
+      run: async (args) => {
+        const input = noArguments(args)
+        if (input instanceof type.errors) throw new ToolArgumentsError(input)
+        return await reports()
+      },
+    },
+    {
+      definition: {
+        name: `link_strategy_issue`,
+        title: `Link a strategy issue`,
+        description:
+          `Attach an existing product issue number to a saved report. Up to three per report. Requires write access.`,
+        inputSchema: {
+          type: `object`,
+          properties: {
+            cadence: { type: "string", enum: ["daily", "weekly"] },
+            start: { type: "string", format: "date" },
+            issue: { type: "integer", minimum: 1, maximum: 2147483647 },
+          },
+          required: ["cadence", "start", "issue"],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false },
+      },
+      run: async (args, c) => {
+        if (!await writeAccess(c, "link_strategy_issue")) return denied
+        const input = linkArguments(args)
+        if (input instanceof type.errors) throw new ToolArgumentsError(input)
+        return { linked: await linkIssue(input.cadence, input.start, input.issue) }
+      },
+    },
+    {
+      definition: {
         name: `retry_job`,
         title: `Retry a failed job`,
         description: `Queues one failed job again by its list_jobs id. Requires write access. ` +
@@ -368,23 +440,8 @@ export function createOperatorMcpTools(
         annotations: { readOnlyHint: false },
       },
       run: async (args, c) => {
-        const token = c.get(`operatorToken`)
-        const reason = token.access !== ApiTokenAccess.WRITE
-          ? `access`
-          : !canOpenAdmin(token.role)
-          ? `role`
-          : await isPublicDemoAdmin?.(token.createdBy)
-          ? `demo`
-          : null
-        if (reason) {
-          await audit(
-            token.id,
-            AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
-            `tool=retry_job reason=${reason}`,
-            requestOf(c),
-          )
-          return { error: `Use an operator write token outside the public demo account.` }
-        }
+        const token = await writeAccess(c, "retry_job")
+        if (!token) return denied
         const input = retryArguments(args)
         if (input instanceof type.errors) throw new ToolArgumentsError(input)
         const id = input.id.toLowerCase()

@@ -18,6 +18,7 @@ import {
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { RetentionSection } from "./dashboard-retention.tsx"
+import { StrategyCard, type StrategyCardProps } from "./strategy-card.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 
 /**
@@ -62,6 +63,7 @@ export function changeTone(change: AdminStatChange): KpiTone {
 }
 
 export interface AdminDashboardScreenProps {
+  strategy?: StrategyCardProps
   /** The numbers, or `null` while they load or when they could not be read. */
   stats: AdminStats | null
   /** Why the numbers could not be read, or `null`. */
@@ -77,16 +79,19 @@ export interface AdminDashboardScreenProps {
  * two 30-day charts, sign-ups and active people per day. Counts only: nobody's name or content.
  */
 export function AdminDashboardScreen(
-  { stats, error, onRetry, notes }: AdminDashboardScreenProps,
+  { stats, error, onRetry, notes, strategy }: AdminDashboardScreenProps,
 ): JSX.Element {
   const t = useAdminText()
   return (
     <Stack>
       <PageHeader
         title={t.t(`AdminDashboard.title`)}
-        subtitle={t.t(`AdminDashboard.subtitle`, { count: ADMIN_STATS_DAYS })}
         titleDataE2E="admin-dashboard-title"
       />
+      {strategy && <StrategyCard {...strategy} />}
+      <h2 class="text-lg font-semibold">
+        {t.t(`AdminDashboard.subtitle`, { count: ADMIN_STATS_DAYS })}
+      </h2>
       {stats === null
         ? error
           ? (

@@ -14,6 +14,25 @@ Woodpecker CI cron, the agent runs in a step that has none of those secrets. In 
 a background agent runner and the dry run, the agent may not read the env files, and `gh` may not
 post a file from disk ([What the agent may do](#run-it-daily)).
 
+## Strategy reports
+
+Open **Dashboard → Strategy report** on the admin host for the archive. The worker checks at
+startup and hourly. It saves the last completed UTC day and Monday–Sunday week once per product
+database. A longer outage leaves a gap. Only adjacent reports are compared. The chart and its
+data table end at the selected report.
+
+Sign-ups are completed registrations in the authentication audit. Subscription starts (including
+trials) and ends count provider events by receipt time. Gifts and lifetime payments do not count.
+With billing off, both figures are unavailable. A net loss of subscriptions takes priority, then
+a fall in sign-ups, then two periods with sign-ups but no new subscriptions. These counts cannot
+show whether the same people subscribed.
+
+The product collector includes the latest saved day and week when its database role can read
+`strategy_reports`. Use those dates, counts and suggested action for chat and private updates.
+The rolling signals window is separate. An operator can use [operator MCP](operator-mcp.md)
+to attach up to three verified issue numbers to a report. Links use the product repository in
+`libs/domain/brand.ts`. They do not check issue status or send any report data to GitHub.
+
 ## What it reads
 
 Each collector is optional and runs only when its settings are there

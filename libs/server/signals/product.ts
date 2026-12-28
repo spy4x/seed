@@ -1,6 +1,6 @@
 /**
  * The product collector: counts from the product's own Postgres, for the period and the one
- * before. It reads only: every query is a `count(*)` in a read-only transaction, so no person's
+ * before. It reads only aggregates and the strategy archive in a read-only transaction, so no person's
  * row, address or id ever leaves the database. A count whose table this database does not have
  * is left out, not an error. `SIGNALS_DATABASE_URL` names a read-only role when set; otherwise the
  * app's own `DB_*` settings connect.
@@ -11,7 +11,8 @@ import postgres from "postgres"
 import { createSqlFromEnv, PostgresEnvName } from "@spy4x/server/db"
 import { type EnvReader, readEnvRecord } from "@spy4x/platform/server/process"
 import { BillingEventType } from "@spy4x/billing"
-import { AuthAuditEventType } from "@domain/identity"
+import { AuthAuditEventType, type StrategyReport } from "@domain/identity"
+import { readStrategyReports } from "./strategy.ts"
 import type { SignalsPeriod } from "./bundle.ts"
 
 /** The optional setting naming the product's main table, whose new rows are counted. */
@@ -46,6 +47,8 @@ export interface ProductCounts {
 
 /** The product collector's section of a bundle. A count whose table is missing is left out. */
 export interface ProductSignals extends Partial<ProductCounts> {
+  /** Latest saved reports, with their own UTC dates independent of the rolling window. */
+  strategy?: StrategyReport[]
   /** Rows created in `SIGNALS_MAIN_TABLE`, when it is set and valid. */
   mainTable?: { name: string; created: PeriodCount }
 }
@@ -153,6 +156,10 @@ export async function readProductSignals(
       return { current: Number(row.current), previous: Number(row.previous) }
     }
     const signals: ProductSignals = {}
+    if (has("strategy_reports", "first_day")) {
+      const strategy = await readStrategyReports(tx, true)
+      if (strategy.length) signals.strategy = strategy
+    }
     for (const [name, query] of Object.entries(COUNTS) as [keyof ProductCounts, CountQuery][]) {
       if (has(query.table, query.column)) signals[name] = await count(query)
     }

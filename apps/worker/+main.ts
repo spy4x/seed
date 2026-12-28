@@ -29,6 +29,8 @@ import { readLinkedinPoster } from "@server/blog/blog-post-linkedin-job.ts"
 import { loadBlogPostFiles, loadsBlogPostFiles } from "@server/blog/seed-posts.ts"
 import { PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { startIdempotencySweep } from "./idempotency-sweep.ts"
+import { startIntervalRunner } from "@spy4x/platform/server/interval-runner"
+import { saveStrategyReports } from "@server/signals/strategy.ts"
 import { shutdownSignal, ShutdownSignalError } from "@spy4x/platform/server/shutdown-signal"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { createMailSender, mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
@@ -342,6 +344,13 @@ if (demo) {
 }
 
 try {
+  const stopReports = startIntervalRunner({
+    task: () => saveStrategyReports(sql, new Date(), billingSetup.provider !== null || demo),
+    runFirstTickNow: !demo,
+    intervalMs: SWEEP_INTERVAL_MS,
+    onError: (error) => log.error("Strategy report failed, retrying next hour", { error }),
+  })
+  signal.addEventListener("abort", stopReports, { once: true })
   startIdempotencySweep({
     signal,
     sweep: sweepIdempotencyKeys,

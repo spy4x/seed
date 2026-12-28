@@ -13,7 +13,7 @@ production database.
 3. Pick a name, a role up to your own, read or write access, and a lifetime.
 4. Type your password, then copy the secret. It starts with `tpo_` and is shown once.
 
-A read token runs every tool except `retry_job`. A write token runs that one too, unless it
+A read token runs every tool except `retry_job` and `link_strategy_issue`. A write token runs both, unless it
 belongs to the public demo account. See [Operator tokens](operator-access.md#operator-tokens) for
 what stops a token.
 
@@ -41,6 +41,8 @@ The token stays in your shell history, so clear that line. Run `claude mcp list`
 | `find_groups`  | `query` (id, name or owner), `page`         | groups with owner ids, member and note counts                             |
 | `recent_audit` | `userId` (required, from `find_users`)      | at most 50: `event`, `at`, `personId`, `actorId`, `identifier`            |
 | `get_stats`    | none                                        | counts of people, blocked accounts, groups and notes                      |
+| `get_strategy_reports` | none | completed UTC daily and weekly reports with their comparisons, actions and issue numbers |
+| `link_strategy_issue` | `cadence` (daily or weekly), `start` (YYYY-MM-DD), `issue` (positive integer) | `linked` is false if the report is missing or already has three other issues |
 | `retry_job`    | `id` (required, from `list_jobs`)           | `{ retried: true, id }`, or why not                                       |
 
 `recent_audit` answers the newest entries first, about the person or by them.
@@ -57,7 +59,7 @@ The token stays in your shell history, so clear that line. Run `claude mcp list`
   does one whose maker is blocked or demoted. Refusals count against the caller's address, and
   each token has its own request budget.
 
-Only `retry_job` changes anything. Every other action is done in the admin app. Mail resend is
+Link only a verified issue in the product repository. Repeating a link is safe. Mail resend is
 [#2446](https://github.com/spy4x/seed/issues/2446).
 
 ## A user cannot sign in

@@ -100,6 +100,29 @@ export function summarize(bundle: SignalsBundle): string {
       )
     }
   }
+  for (const report of bundle.product?.strategy ?? []) {
+    const { previous, started, ended, issues } = report
+    const action = {
+      lost: "More subscriptions ended than started. Review recent cancellations.",
+      drop: "Sign-ups fell. Check for errors during registration.",
+      stalled: "Sign-ups in both periods but no new subscriptions. Check the upgrade flow.",
+      none: "No action suggested.",
+    }[report.action]
+    lines.push(
+      "",
+      `## Strategy, ${report.cadence} · ${report.start} – ${report.end} UTC`,
+      "",
+      `Sign-ups: ${report.signUps}` +
+        (previous ? ` (was ${previous.signUps}) · ${previous.start} – ${previous.end}` : ""),
+      `Subscriptions started (including trials): ${started ?? "unavailable"}. Ended: ${
+        ended ?? "unavailable"
+      }.`,
+      action,
+    )
+    if (issues.length) {
+      lines.push(`Related issues: ${issues.map((issue) => `#${issue}`).join(", ")}`)
+    }
+  }
   if (bundle.ops) {
     const {
       errors,
