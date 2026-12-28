@@ -5,6 +5,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { Actor } from "@domain/identity"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import type { APIContext } from "../_types.ts"
+import { OPEN_READS } from "../middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import type { TokenApiContext, TokenApiResource } from "./token-api.ts"
 import { TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
@@ -362,6 +363,53 @@ describe("token API resources", () => {
     })
     expect(response.status).toBe(418)
     expect(await response.json()).toEqual({ ping: `refused` })
+  })
+})
+
+describe("large answers of the token API", () => {
+  const get = async (app: Hono<APIContext>, token: string, path: string) =>
+    await app.request(`${API}/groups/${groupId}/${path}`, { headers: headers(token) })
+  const statusOf = async (app: Hono<APIContext>, token: string, path: string) =>
+    (await get(app, token, path)).status
+  /** Opens one answer less than the owner may have open, and reads none of them. */
+  const openAllButOne = async (app: Hono<APIContext>) => {
+    for (let i = 1; i < OPEN_READS.perPerson; i++) {
+      expect(await statusOf(app, READER, "notes")).toBe(200)
+    }
+  }
+
+  it("count for the token's owner, whichever token asks, until they were read", async () => {
+    for (const path of ["changes?after=0", "notes", "export"]) {
+      const { app } = buildApp()
+      await openAllButOne(app)
+      const last = await get(app, READER, path)
+      expect([path, last.status]).toEqual([path, 200])
+      expect([path, await statusOf(app, WRITER, path)]).toEqual([path, 429])
+      expect([path, await statusOf(app, WRITER, "members")]).toEqual([path, 200])
+
+      await last.text()
+
+      expect([path, await statusOf(app, WRITER, path)]).toEqual([path, 200])
+    }
+  })
+
+  it("count a list of notes that an assistant asks for, and no single note", async () => {
+    const { app } = buildApp()
+    await openAllButOne(app)
+    const last = await mcp(app, READER, call("list_notes"))
+
+    const refused = await toolResult(await mcp(app, WRITER, call("list_notes")))
+    expect(refused.isError).toBe(true)
+    expect(refused.value).toMatchObject({
+      error: "Too many large reads are open. Wait a moment",
+      code: "rate_limited",
+    })
+    expect(await statusOf(app, WRITER, "notes")).toBe(429)
+    const one = await toolResult(await mcp(app, WRITER, call("get_note", { id: noteId })))
+    expect(one.value).toMatchObject({ reason: "NOTE_NOT_FOUND" })
+
+    expect((await toolResult(last)).isError).toBe(false)
+    expect((await toolResult(await mcp(app, WRITER, call("list_notes")))).isError).toBe(false)
   })
 })
 

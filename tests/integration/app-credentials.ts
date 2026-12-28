@@ -13,6 +13,7 @@ import { createApiApp } from "../../apps/api/app.ts"
 import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "../../apps/api/middlewares/guest-limits.ts"
+import { OpenReads } from "../../apps/api/middlewares/open-reads.ts"
 import { refuseViewWrites } from "../../apps/api/middlewares/view-only.ts"
 import { createAppCredentialsRoute } from "../../apps/api/routes/app-credentials.ts"
 import { createMcpOAuth } from "../../apps/api/routes/mcp-oauth.ts"
@@ -126,6 +127,7 @@ export async function buildApp(sql: postgres.Sql) {
       queryBus: new QueryBus(),
       limitByIp: passThrough,
       limitByToken: passThrough,
+      openReads: new OpenReads(),
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
       reportError,
     }, []),

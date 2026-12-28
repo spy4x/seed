@@ -84,7 +84,8 @@ import { queryBus } from "./services/queryBus.ts"
 import { listenForInboxNews } from "./services/inbox-news.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
 import { listenForGroupNews } from "./services/group-news.ts"
-import { operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
+import { openReads, operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
+import { sessionReader } from "./middlewares/open-reads.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
@@ -184,8 +185,10 @@ app.use("*", refuseViewWrites)
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
   app.on("POST", [...paths], refuseGuests(action as GuestLimitedAction))
 }
-// Before every route too: a REST write spends the same budget as an operation.
-app.use("*", operationRateLimits.restWrites)
+// Before every route too: a REST request spends the same budget as an operation.
+app.use("*", operationRateLimits.rest)
+// Before every route too: a large answer counts as open until the client has it.
+openReads.guard(app, sessionReader)
 
 app.route(
   "/health",
@@ -434,6 +437,7 @@ mountTokenApi(app, {
   tokens: apiTokens,
   totpFailures,
   rateLimits,
+  openReads,
   notes: config.notes,
   ...mcpOptions,
 })

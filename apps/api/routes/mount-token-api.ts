@@ -12,6 +12,7 @@ export interface TokenApiMount
   extends
     Omit<McpOAuthOptions, "clients" | "tokens">,
     Pick<TokenApiDependencies, "commandBus" | "queryBus" | "limitByIp" | "limitByToken"> {
+  openReads: TokenApiDependencies["openReads"]
   tokens: ApiTokens
   reportError: TokenApiDependencies["reportError"]
 }
@@ -36,6 +37,7 @@ export function mountTokenApi(app: Hono<APIContext>, options: TokenApiMount): vo
       queryBus: options.queryBus,
       limitByIp: options.limitByIp,
       limitByToken: options.limitByToken,
+      openReads: options.openReads,
       reportError: options.reportError,
       authenticate: (c, presented) => tokens.authenticate(c, presented),
       authenticateGrant: createMcpGrants({ sql, tokens, webAppUrl }),

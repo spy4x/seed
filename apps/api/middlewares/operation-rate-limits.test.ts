@@ -217,7 +217,7 @@ for (const [via, open] of TRANSPORTS) {
 const GROUP_ID = `01900000-0000-7000-8000-000000000001`
 
 /**
- * The API as `index.ts` wires it, cut to what the budget touches: the app-wide `restWrites`
+ * The API as `index.ts` wires it, cut to what the budget touches: the app-wide `rest`
  * middleware before the notes, groups and call routes, and a stand-in sign-in route. Every request
  * comes from `who`, at its address.
  */
@@ -229,11 +229,12 @@ function restApp(s: Stack, who: Who | null) {
     c.set(`auth`, who ? authOf(who) : null)
     await next()
   })
-  app.use(`*`, s.limits.restWrites)
+  app.use(`*`, s.limits.rest)
   app.post(`/auth/sign-out`, (c) => c.json({ signedOut: true }))
   for (const path of [`/admin`, `/admin/users`, `/adminx`, `/callx`]) {
     app.post(path, (c) => c.json({ reached: true }))
   }
+  for (const path of [`/read`, `/pictures/a`]) app.get(path, (c) => c.json({ reached: true }))
   app.route(
     `/call`,
     createCallRoute({
@@ -284,6 +285,11 @@ function restApp(s: Stack, who: Who | null) {
     call: () => send(`/call/note.create`, {}),
     signOut: () => send(`/auth/sign-out`, {}),
     post: (path: string) => send(path, {}),
+    list: () => send(`/call/note.list`, {}),
+    get: async (path: string) =>
+      await app.request(`${API_URL}${path}`, {
+        headers: { "x-real-ip": who?.client ?? `192.0.2.1` },
+      }),
   }
 }
 
@@ -346,5 +352,34 @@ describe(`operation budget over the REST routes`, () => {
 
     expect(await outcome(await api.post(`/callx`))).toBe(`429 rate_limited`)
     expect(await outcome(await api.post(`/adminx`))).toBe(`429 rate_limited`)
+  })
+
+  it(`spends one budget for REST reads and /api/call queries, apart from the writes`, async () => {
+    const s = stack()
+    const api = restApp(s, { userId: 1 })
+    for (let i = 0; i < BUDGET.queries - 1; i++) await api.get(`/read`)
+
+    expect(await outcome(await api.list())).toBe(`ok`)
+    const refused = await api.get(`/read`)
+    expect(Number(refused.headers.get(`retry-after`))).toBeGreaterThan(0)
+    expect(await outcome(refused)).toBe(`429 rate_limited`)
+    expect(await outcome(await api.list())).toBe(`429 rate_limited`)
+    expect(await outcome(await api.note())).toBe(`ok`)
+  })
+
+  it(`counts a guest's REST reads by address`, async () => {
+    const s = stack()
+    const guest = (userId: number) => restApp(s, { userId, guest: true, client: `192.0.2.7` })
+    for (let i = 0; i < BUDGET.guestQueries; i++) await guest(1).get(`/read`)
+
+    expect(await outcome(await guest(2).get(`/read`))).toBe(`429 rate_limited`)
+  })
+
+  it(`leaves pictures out of the reads, since one page shows many`, async () => {
+    const api = restApp(stack(), { userId: 1 })
+    for (let i = 0; i < BUDGET.queries; i++) await api.get(`/read`)
+
+    expect(await outcome(await api.get(`/pictures/a`))).toBe(`ok`)
+    expect(await outcome(await api.get(`/read`))).toBe(`429 rate_limited`)
   })
 })

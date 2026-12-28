@@ -22,6 +22,7 @@ import { type AppAuthState, createSignIn } from "../../apps/api/services/sign-in
 import { createApiTokens } from "../../apps/api/services/api-tokens.ts"
 import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
+import { OpenReads } from "../../apps/api/middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../../apps/api/middlewares/token-rate-limits.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
 import { tokenMessagesOf } from "../../apps/api/cqrs/token-scope.ts"
@@ -186,6 +187,7 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
       queryBus: queries,
       limitByIp: passThrough,
       limitByToken: passThrough,
+      openReads: new OpenReads(),
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
       reportError: (_c, error) => void reported.push(error),
     }, resources),

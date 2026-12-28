@@ -134,12 +134,12 @@ In development the mail lands in `dev_mail`, without the
 
 Every operation spends one unit of its caller's budget before it runs
 (`apps/api/middlewares/operation-rate-limits.ts`). That covers `POST /api/call/<name>`, the socket
-and every signed-in REST write. Without it, anyone could fill the disk with notes in a loop, since
-plan caps are lifted when billing is off.
+and every signed-in REST request: a read spends a query, any other method a command. Without it,
+anyone could fill the disk with notes in a loop, since plan caps are lifted when billing is off.
 
-The REST writes left out are those under `/api/auth`, `/api/admin` and `/api/call`, which is
-already counted. REST reads are not budgeted. The budget lives in Valkey, so it holds across API
-processes.
+The REST requests left out are those under `/api/auth`, `/api/admin` and `/api/call`, which is
+already counted, and reads of pictures, since one screen may show many. The budget lives in Valkey,
+so it holds across API processes.
 
 | Who                        | Counted by                          | Commands a minute | Queries a minute |
 | -------------------------- | ----------------------------------- | ----------------- | ---------------- |
@@ -156,9 +156,35 @@ processes.
 - **Guests by address.** A guest account costs a click, so more guest accounts give no more
   writes. The address is read as the guest-start limit reads it (`signUpClient`).
 - **The refusal.** A call past the budget gets `rate_limited` (429), "Too many requests. Wait a
-  minute", and its handler does not run. A refused REST write also carries `Retry-After`. The SPA's
-  offline queue keeps the write and sends it again later.
+  minute", and its handler does not run. A refused REST request also carries `Retry-After`. The
+  SPA's offline queue keeps the write and sends it again later.
 - **Store outage.** When Valkey cannot be reached, calls pass and the failure is logged.
+
+## Open large reads
+
+An answer that can pass 1 MiB stays in the API's memory until the client has read it, so only a few
+may be open at once (`apps/api/middlewares/open-reads.ts`). Past a limit the request gets
+`rate_limited` (429) with `Retry-After: 1`, before anything is read from the database. The SPA asks
+again quietly ([Offline data](offline-data.md#which-answers-count-as-unreachable)).
+
+| Who                                       | Open at once |
+| ----------------------------------------- | ------------ |
+| A person, every device and token together | 4            |
+| Every guest on an address                 | 8            |
+| Every guest together                      | 12           |
+| Everybody                                 | 24           |
+
+- **What counts.** A group's changes, its notes list, its export, a move of notes and the check of
+  an import, on `/api` and `/api/v1`; the same calls on `/api/call` and the socket; and the MCP tool
+  `list_notes`. A new answer that can pass 1 MiB goes into `LARGE_ROUTES`, and into
+  `LARGE_OPERATIONS` when it is an operation. An MCP tool sets `large`.
+- **When the count ends.** When the last piece was handed to the client, when the client leaves, or
+  after 60 seconds (10 minutes for an export). The API then drops the rest and breaks the answer
+  off, so the client sees a failure and not a short answer.
+- **On a socket** an answer counts until the socket has nothing left to send. It has no deadline,
+  because closing a socket frees its frame only once the client is gone.
+- **One process.** The count lives in memory, because one process serves the API and the limit
+  guards that process's memory.
 
 ## Next
 

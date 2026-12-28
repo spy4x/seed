@@ -89,6 +89,7 @@ import {
   createGroupMembersHandler,
 } from "../features/groups/handlers.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
+import { OpenReads } from "../middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import {
   createTokenApiRoute,
@@ -437,6 +438,7 @@ function buildApp(
     queryBus: queries,
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
+    openReads: new OpenReads(),
     auditRefusal: (_c, tokenId, reason) => (
       refusals.push(`${tokenId} ${reason}`), Promise.resolve()
     ),

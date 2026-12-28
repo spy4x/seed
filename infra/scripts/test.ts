@@ -69,7 +69,7 @@ export const GROUPS: TestGroup[] = [
       `e2e/fixtures`,
       `docs/screenshots`,
     ],
-    ignore: TIMING_SENSITIVE,
+    ignore: [...TIMING_SENSITIVE, `apps/api/middlewares/open-reads-server.test.ts`],
   },
   // Starts processes and stops them with `Deno.kill`.
   {
@@ -208,6 +208,11 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/linked.test.ts`,
       `infra/scripts/e2e-switched.test.ts`,
     ],
+  },
+  // Reads from a real server on a loopback port with a client that stops reading.
+  {
+    flags: [`--allow-net=127.0.0.1`],
+    paths: [`apps/api/middlewares/open-reads-server.test.ts`],
   },
   // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
   {
