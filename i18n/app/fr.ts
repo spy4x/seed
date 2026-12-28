@@ -1226,6 +1226,8 @@ export default {
   "GuestScreens.offText": "Il n’est pas possible d’essayer l’application sans compte ici.",
   "GuestScreens.terms":
     "En continuant, vous acceptez les <terms>conditions d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>.",
+  "GuestScreens.privacyOnly":
+    "Lisez la <privacy>politique de confidentialité</privacy> pour savoir comment vos données sont utilisées.",
   "GuestScreens.tryNow": "Essayer maintenant",
   "GuestScreens.tryLine":
     "Aucun compte nécessaire. Ajoutez une méthode de connexion plus tard pour garder votre travail.",
@@ -1234,7 +1236,7 @@ export default {
   "GuestScreens.tryFromSignIn": "Vous obtiendrez un nouveau compte vide dans ce navigateur.",
   "GuestScreens.tryFromSignInDemo":
     "Vous obtiendrez un nouveau compte avec des données d’exemple pour tester.",
-  "GuestScreens.demoWipe": "Démo publique, effacée chaque nuit à {time}.",
+  "GuestScreens.demoWipe": "Démo publique, effacée chaque jour à {time}.",
   "GuestScreens.createRealAccount": "Créez votre vrai compte",
   "GuestScreens.banner":
     "Ce compte n’existe que dans ce navigateur. Si les données du navigateur sont effacées, il disparaît. Ajoutez une méthode de connexion pour le garder.",
@@ -2602,9 +2604,12 @@ export default {
   "ApprovalPage.openCredentials": "Ouvrir les identifiants d’application",
   "ApprovalPage.openProduct": "Ouvrir {product}",
   "AuthScreen.demoNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
-  "AuthScreen.demoGuestNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
+    "Cette démo publique est effacée chaque jour. Les visiteurs y voient votre e-mail.",
+  "AuthScreen.demoMore": "En savoir plus sur la démo",
+  "AuthScreen.demoDetails":
+    "Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’au prochain effacement, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
+  "AuthScreen.demoGuestDetails":
+    "Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’au prochain effacement, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.tryFirst":
     "Essayez d’abord l’application, ou créez un compte avec votre adresse e-mail.",
   "AuthScreen.invitedTitle": "Vous êtes invité dans un groupe",

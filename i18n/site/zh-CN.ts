@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "跳到正文",
   "SiteFrame.tryDemo": "体验在线演示",
+  "SiteFrame.tryDemoShort": "体验演示",
   "SiteFooter.pitch": "你的 SaaS 地基，基于 MIT 许可证开源。",
   "SiteFooter.builtBy": "由 <author>{name}</author> 公开构建。MIT 许可证。",
   "SiteFooter.contact": "联系",
@@ -154,7 +155,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "适用于 Windows、macOS 和 Linux 的桌面应用",
   "HomeFaq.tryQuestion": "不注册账号能试用吗？",
   "HomeFaq.tryAnswer":
-    "可以。点击“体验在线演示”，就会用一个带示例数据的访客账号打开应用，不需要邮箱或密码。你可以添加登录方式，但演示数据仍然每晚清空。使用 Seed 本身完全不需要账号：直接从 GitHub 克隆即可。",
+    "可以。点击“体验在线演示”，就会用一个带示例数据的访客账号打开应用，不需要邮箱或密码。你可以添加登录方式，但演示数据仍然每天清空。使用 Seed 本身完全不需要账号：直接从 GitHub 克隆即可。",
   "HomeFaq.fastQuestion": "为什么基于 Seed 的应用用起来这么快？",
   "HomeFaq.fastAnswer":
     "因为应用打开之后，显示你已经看过的内容不必等服务器。应用会在设备上保存每个列表的副本，立即用它显示页面，等服务器的回应到达后再替换。笔记列表的搜索和筛选都在设备上进行。打开应用时会先向服务器确认登录状态，首次访问会下载数据，保存更改也要等服务器。",
@@ -795,7 +796,7 @@ export default {
     "管理后台与产品放在同一个仓库中，运行在独立的域名上，基于 MIT 许可证免费提供。",
   "AdminTour.tryTitle": "亲自试试管理后台",
   "AdminTour.tryLead":
-    "用这个账号登录在线演示的管理后台。你会看到虚构的用户，以及所有在演示中注册过的人，包括他们的邮箱和 IP 地址。所有内容每晚都会重置。修改网站和给真实订阅者发邮件的功能已关闭。",
+    "用这个账号登录在线演示的管理后台。你会看到虚构的用户，以及所有在演示中注册过的人，包括他们的邮箱和 IP 地址。所有内容每天都会清空。修改网站和给真实订阅者发邮件的功能已关闭。",
   "AdminTour.tryEmail": "邮箱",
   "AdminTour.tryPassword": "密码",
   "AdminTour.tryOpen": "打开管理后台",

@@ -1811,7 +1811,7 @@ export default {
   "AdminFrame.signInText":
     "このプロダクトを運営する人向けです。オペレーターのアカウントでログインしてください。",
   "AdminFrame.demoNote":
-    "ここは公開デモです。デモ用の管理者アカウントでログインして、自由に見てみてください。内容は毎晩すべてリセットされます。",
+    "ここは公開デモです。デモ用の管理者アカウントでログインして、自由に見てみてください。内容は毎日すべて消去されます。",
   "AdminFrame.demoEmail": "メールアドレス",
   "AdminFrame.demoPassword": "パスワード",
   "AdminFrame.demoSignIn": "デモ管理者としてログイン",

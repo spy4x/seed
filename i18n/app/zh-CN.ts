@@ -943,13 +943,14 @@ export default {
   "GuestScreens.off": "创建账号即可开始",
   "GuestScreens.offText": "这里不支持免账号试用。",
   "GuestScreens.terms": "继续即表示你同意<terms>服务条款</terms>和<privacy>隐私声明</privacy>。",
+  "GuestScreens.privacyOnly": "请阅读<privacy>隐私声明</privacy>，了解你的数据会如何使用。",
   "GuestScreens.tryNow": "立即试用",
   "GuestScreens.tryLine": "无需账号。之后添加一种登录方式，即可保留你的内容。",
   "GuestScreens.noAccount": "还没有账号？",
   "GuestScreens.tryWithout": "免账号试用",
   "GuestScreens.tryFromSignIn": "你会在这个浏览器中得到一个全新的空账号。",
   "GuestScreens.tryFromSignInDemo": "你会得到一个带示例数据的新账号，随便体验。",
-  "GuestScreens.demoWipe": "公开演示，每晚{time}清空。",
+  "GuestScreens.demoWipe": "公开演示，每天{time}清空。",
   "GuestScreens.createRealAccount": "创建正式账号",
   "GuestScreens.banner":
     "这个账号只存在于这个浏览器中。一旦清除浏览器数据，它就没了。添加一种登录方式来保留它。",
@@ -2063,10 +2064,12 @@ export default {
   "ApprovalPage.openTokens": "打开 API 令牌和应用",
   "ApprovalPage.openCredentials": "打开应用凭据",
   "ApprovalPage.openProduct": "打开 {product}",
-  "AuthScreen.demoNote":
-    "这是一个每晚重置的公开演示。新账号自带示例数据，可以随意探索。演示的管理后台也是公开的，在每晚重置之前，其他访客都能看到你的邮箱和 IP 地址。",
-  "AuthScreen.demoGuestNote":
-    "这是一个每晚重置的公开演示。每个新账号（无论是否为访客账号）都自带示例数据，可以随意探索。演示的管理后台也是公开的，在每晚重置之前，其他访客都能看到你的邮箱和 IP 地址。",
+  "AuthScreen.demoNote": "这个公开演示每天清空，其他访客可以看到你的邮箱。",
+  "AuthScreen.demoMore": "进一步了解演示",
+  "AuthScreen.demoDetails":
+    "新账号自带示例数据，可以随意探索。演示的管理后台也是公开的，在下次清空之前，其他访客都能看到你的邮箱和 IP 地址。",
+  "AuthScreen.demoGuestDetails":
+    "每个新账号（无论是否为访客账号）都自带示例数据，可以随意探索。演示的管理后台也是公开的，在下次清空之前，其他访客都能看到你的邮箱和 IP 地址。",
   "AuthScreen.tryFirst": "先试用一下，或者用邮箱注册。",
   "AuthScreen.invitedTitle": "你收到了群组邀请",
   "AuthScreen.invitedSignIn": "登录后即可查看邀请并加入。",
