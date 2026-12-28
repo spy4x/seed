@@ -11,7 +11,7 @@ case ${1:-} in
   fetch|install)
     for delay in 10 30; do
       if run "$@"; then exit 0; else status=$?; fi
-      # linked.ts reserves 65 for invalid links and pins.
+      # linked.ts reserves 65 for links, pins and archives it rejects.
       [ "$status" -ne 65 ] || exit "$status"
       sleep "$delay"
     done
