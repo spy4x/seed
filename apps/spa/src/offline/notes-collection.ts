@@ -102,7 +102,7 @@ export function notesCollection(
 /** What the notes dependencies need of the running layer. */
 export interface NotesLayer {
   /** The pull that brings a group's copy up to date, and the drop for a group refused. */
-  copy: Pick<DeviceCopy, "pull" | "drop">
+  copy: Pick<DeviceCopy, "pull" | "drop" | "cursor">
   /** The device's copy of the notes. */
   cache: NotesCache
   /** The queue of note writes and its overlay. */
@@ -148,8 +148,11 @@ export function offlineNotes(
       if (!layer || deleted) {
         return await whileBusy(() => online.fetchPage(groupId, _cursor, deleted))
       }
-      await pullOrKeep(layer, groupId, allowCached)
-      return { notes: await ops.list(layer, groupId), nextCursor: null }
+      const pulled = await pullOrKeep(layer, groupId, allowCached)
+      const notes = await ops.list(layer, groupId)
+      const offlineUnavailable = !pulled && notes.length === 0 &&
+        await layer.copy.cursor(groupId) === undefined
+      return { notes, nextCursor: null, offlineUnavailable }
     },
     async get(groupId, id, allowCached = true) {
       const layer = current()
