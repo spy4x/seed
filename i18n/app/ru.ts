@@ -1205,7 +1205,7 @@ export default {
   "PlanRefusalNotice.rolesText":
     "На тарифе этой группы можно понизить роль участника или исключить его, но не повысить.",
   "PlanRefusalNotice.openBilling": "Открыть вкладку «Оплата»",
-  "PlanRefusalNotice.askOwner": "Попросите владельца группы перейти на платный тариф.",
+  "PlanRefusalNotice.askOwner": "Попросите владельца группы сменить тариф.",
   "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
   "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
   "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
