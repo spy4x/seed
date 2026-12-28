@@ -139,6 +139,9 @@ keeps both actions hidden until it can rule out that account. The panel calls th
 ## Who may do what in the product
 
 - Every member sees the group's plan and its one-time purchases on the Billing tab.
+- Only the owner can read the subscription status, dates, billing period, cancellation,
+  founding rate and customer flags. Owners and admins also get the seat price, including its
+  period and seat count, to confirm the cost of inviting a member.
 - Only the owner may open a checkout, for the plan or a one-time purchase, or the Stripe customer
   portal. Another member gets 403
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.

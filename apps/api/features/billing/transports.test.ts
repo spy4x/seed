@@ -413,7 +413,7 @@ describe("billing over REST", () => {
       trialEnd: trialEnd.toISOString(),
       notice: { kind: BillingNoticeKind.TrialEnding, at: trialEnd.toISOString(), daysLeft: 2 },
     })
-    expect(admin.billing).toMatchObject({ trialEnd: trialEnd.toISOString(), notice: null })
+    expect(admin.billing).toMatchObject({ trialEnd: null, notice: null })
   })
 
   it("refuses a checkout for the free plan or an unknown one", async () => {
@@ -683,28 +683,26 @@ describe("billing over REST", () => {
     expect([response.status, await code(response)]).toEqual([409, "NO_SUBSCRIPTION"])
   })
 
-  it("shows every member the plan, and only the owner may manage it", async () => {
-    const { call } = stack({ subscription: PRO })
-
-    const owner = await (await call(OWNER, "GET", "")).json()
-    const viewer = await (await call(VIEWER, "GET", "")).json()
-
-    expect(owner.billing).toMatchObject({ enabled: true, planId: "pro", canManage: true })
-    expect(viewer.billing).toMatchObject({ enabled: true, planId: "pro", canManage: false })
-  })
-
-  it("tells every member the per-member price and how many members the group pays for", async () => {
-    const { call } = stack({ subscription: PRO, members: 4 })
-
-    const viewer = await (await call(VIEWER, "GET", "")).json()
-
-    expect(viewer.billing.seatPrice).toEqual({
-      seats: 4,
-      amount: 900,
-      currency: "EUR",
-      period: BillingPeriod.Monthly,
+  const members = { owner: OWNER, admin: ADMIN, editor: EDITOR, viewer: VIEWER }
+  for (const [name, userId] of Object.entries(members)) {
+    it(`shows the ${name} the plan and restricts subscription details and seat prices by role`, async () => {
+      const subscription = { ...PRO, cancelAtPeriodEnd: true }
+      const { call } = stack({ subscription, members: 4 })
+      const price = { seats: 4, amount: 900, currency: "EUR", period: BillingPeriod.Monthly }
+      const { billing } = await (await call(userId, "GET", "")).json()
+      const owner = userId === OWNER
+      expect(billing).toMatchObject({
+        enabled: true,
+        planId: "pro",
+        membersUsed: 4,
+        canManage: owner,
+        status: owner ? BillingStatus.Active : null,
+        currentPeriodEnd: owner ? "2026-11-01T00:00:00.000Z" : null,
+        cancelAtPeriodEnd: owner,
+        seatPrice: owner || userId === ADMIN ? price : null,
+      })
     })
-  })
+  }
 
   it("shows a past-due group its plan through the seven-day grace period, then the free plan", async () => {
     const pastDue = { ...PRO, status: BillingStatus.PastDue, pastDueSince: NOW }
