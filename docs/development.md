@@ -145,6 +145,11 @@ The push hook and CI keep their usual checks.
 shares, so run it once. The hook picks one of three checks from the files the push changes against
 `origin/main`.
 
+Before any of those checks, even for a tree that passed before, the hook checks migration order
+against the current `origin/main` and prose width in changed and new guides under `docs/`, including
+subfolders. `deno task guards` starts with the same checks. Fetch main to compare against its latest
+migrations. Wrap guide prose at 100 columns.
+
 Every check runs on CI's Deno, the version `DENO_VERSION` in `infra/envs/.env.example` pins, since
 another version formats some Markdown differently. On a host with another version the hook
 downloads the pinned one once into `${XDG_CACHE_HOME:-~/.cache}/deno-pinned/<version>/`, which
@@ -183,12 +188,11 @@ integration tests, which need services.
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
-`deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does not cover
-it: a push that changes only `docs/` Markdown passes whatever that Markdown's wrapping. Their
-recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and type-checked
-like any other code. The hook skips a branch deletion, a branch with no change against
-`origin/main`, and a commit whose tree already passed the full check. It records such a tree only
-when the working tree matched the commit before and after the check, in `pre-push-passed/` inside
+`deno fmt` leaves out the Markdown of `docs/` and `media/demo/`. Their recording scripts
+(`docs/screenshots`, `media/demo/recipe`) get the usual code checks.
+The hook skips branch deletions and branches with no change against `origin/main`. A tree that
+passed the full check runs only the two early checks. The hook records a tree only when the
+working tree matched the commit before and after the check, in `pre-push-passed/` inside
 the git directory, and a later green full check deletes records older than 14 days. A green scoped
 or format check records nothing. CI still runs `check` on every pull request.
 
