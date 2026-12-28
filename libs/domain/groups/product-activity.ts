@@ -11,7 +11,7 @@
 
 import type { ProductActivityKind } from "./activity.ts"
 
-/** The kinds the group activity panel, `describeActivity` and the admin audit log know besides Seed's. */
+/** The kinds the group activity panel and the admin audit log know besides Seed's. */
 export const PRODUCT_ACTIVITY_KINDS: readonly ProductActivityKind[] = []
 
 /**
