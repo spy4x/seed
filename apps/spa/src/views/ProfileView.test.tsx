@@ -160,9 +160,19 @@ const submitAt = (hook: string) =>
     )
   })
 
+/** When the accounts here got their way in. */
+const ADDED = "2026-10-12T09:00:00.000Z"
+
 /** The sign-in methods of an account kept with a passkey, signed in with it a moment ago. */
 const PASSKEY_ONLY: SignInMethodsResponse = {
-  methods: [{ id: 7, kind: "passkey", email: null, current: true, canUnlink: false }],
+  methods: [{
+    id: 7,
+    kind: "passkey",
+    email: null,
+    current: true,
+    canUnlink: false,
+    createdAt: ADDED,
+  }],
   available: [],
   providerProofUntil: new Date(Date.now() + 4 * 60_000).toISOString(),
   emailLink: false,
@@ -389,7 +399,14 @@ describe("ProfileView", () => {
       ...PASSKEY_ONLY,
       methods: [
         ...PASSKEY_ONLY.methods,
-        { id: 8, kind: "google", email: "ada@example.com", current: false, canUnlink: true },
+        {
+          id: 8,
+          kind: "google",
+          email: "ada@example.com",
+          current: false,
+          canUnlink: true,
+          createdAt: ADDED,
+        },
       ],
     }
     let methods = linked
@@ -424,6 +441,7 @@ describe("ProfileView", () => {
         email: "ada@example.com",
         current: true,
         canUnlink: false,
+        createdAt: ADDED,
       }],
       available: [],
       providerProofUntil: null,
@@ -466,7 +484,14 @@ describe("ProfileView", () => {
     }
     const refuse = globalThis.fetch
     const methods: SignInMethodsResponse = {
-      methods: [{ id: 7, kind: "passkey", email: null, current: true, canUnlink: false }],
+      methods: [{
+        id: 7,
+        kind: "passkey",
+        email: null,
+        current: true,
+        canUnlink: false,
+        createdAt: ADDED,
+      }],
       available: [],
       providerProofUntil: new Date(Date.now() + 4 * 60_000).toISOString(),
       emailLink: false,
@@ -528,7 +553,14 @@ describe("ProfileView", () => {
     emailStore.status.value = { email: null, proven: false, pending: null }
     const refuse = globalThis.fetch
     const methods: SignInMethodsResponse = {
-      methods: [{ id: 7, kind: "passkey", email: null, current: true, canUnlink: false }],
+      methods: [{
+        id: 7,
+        kind: "passkey",
+        email: null,
+        current: true,
+        canUnlink: false,
+        createdAt: ADDED,
+      }],
       available: [],
       providerProofUntil: new Date(Date.now() + 4 * 60_000).toISOString(),
       emailLink: false,
