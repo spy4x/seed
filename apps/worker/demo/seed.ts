@@ -164,7 +164,7 @@ export async function seedDemo(
  * and a group whose owner has none is skipped.
  *
  * Everything is written in one transaction. A guest waits for this, and hundreds of small writes
- * that each wait for the disk take seconds; and a failed try leaves nothing behind, so the next
+ * that each wait for the disk take seconds; and a failed try leaves no rows behind, so the next
  * one writes it all.
  *
  * Runs once per account: one that is in any group besides its first has its sample groups
