@@ -12,6 +12,7 @@ import {
   BLOG_READ_KINDS,
   BLOG_SHARE_READ_JOB,
   BLOG_SHARING_AUDIT_KINDS,
+  blogAutoPostTargets,
   type BlogChannel,
   type BlogChannelFields,
   type BlogChannelKind,
@@ -227,13 +228,19 @@ export class PostgresSharingRepository {
         results.set(shareId, { ...result, readAt: readAt.toISOString() })
       }
     }
+    const record = { ...post, tldr: post.tldr ?? [], publishedAt: iso(post.publishedAt) }
+    const targets = blogAutoPostTargets(
+      record,
+      channels,
+      (postId, channelId) => (postId === post.id ? own : original).get(channelId),
+    )
     return {
-      post: { ...post, tldr: post.tldr ?? [], publishedAt: iso(post.publishedAt) },
+      post: record,
       channels,
       own,
       original,
       results,
-      posting: await this.posting(post.id, ownIds),
+      posting: await this.posting(post.id, ownIds, targets.map((channel) => channel.id)),
       reading: await this.reading(ownIds),
     }
   }
@@ -585,11 +592,14 @@ export class PostgresSharingRepository {
   }
 
   /**
-   * The channels of post `postId` whose automatic post is waiting or running. While the post's
-   * `blog.publish` job still waits (it queues the automatic posts once the website shows the
-   * post), every automatic channel counts, so its row says posting rather than offering Post now.
+   * Channels with a waiting or running job, including the channels a pending `blog.publish`
+   * would queue once the website shows the post.
    */
-  private async posting(postId: string, shareIds: readonly string[]): Promise<Set<string>> {
+  private async posting(
+    postId: string,
+    shareIds: readonly string[],
+    publishTargets: string[],
+  ): Promise<Set<string>> {
     const rows = await this.sql<{ channelId: string }[]>`
       SELECT share.channel_id FROM blog_post_shares share
       JOIN outbox_events job ON job.aggregate_id = share.id
@@ -602,9 +612,8 @@ export class PostgresSharingRepository {
       WHERE channel.kind = 'devto' AND job.aggregate_type = ${JOB_AGGREGATE}
         AND job.processed_at IS NULL AND job.event_kind = ${BLOG_CROSSPOST_JOB}
       UNION
-      SELECT channel.id FROM blog_channels channel
-      JOIN outbox_events job ON job.aggregate_id = ${postId}
-      WHERE channel.auto_post AND channel.archived_at IS NULL
+      SELECT unnest(${publishTargets}::uuid[]) FROM outbox_events job
+      WHERE job.aggregate_id = ${postId}
         AND job.aggregate_type = ${JOB_AGGREGATE} AND job.processed_at IS NULL
         AND job.event_kind = ${BLOG_PUBLISH_JOB}
     `
