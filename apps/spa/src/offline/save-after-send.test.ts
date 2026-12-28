@@ -423,10 +423,11 @@ describe("loading the latest note after a conflict (spy4x/seed#3023)", () => {
   })
 
   for (
-    const [page, group, id] of [
-      ["the note opened again", groupId, note.id],
-      ["another group's list", "g-2", null],
-    ] as const
+    const [page, opened] of [
+      ["the note opened again", [[groupId, null], [groupId, note.id]]],
+      ["the note opened twice", [[groupId, note.id]]],
+      ["another group's list", [["g-2", null]]],
+    ] as [string, [string, string | null][]][]
   ) {
     it(`keeps ${page} when the search for a missing note ends late`, async () => {
       const located = Promise.withResolvers<{ groupId: string }>()
@@ -438,14 +439,13 @@ describe("loading the latest note after a conflict (spy4x/seed#3023)", () => {
       const reload = store.reloadLatest()
       reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
       await asked.promise
-      if (group === groupId) await store.open(groupId, null)
-      await store.open(group, id)
+      for (const [group, id] of opened) await store.open(group, id)
 
       located.resolve({ groupId: "g-3" })
       await reload
       expect(store.missing.value).toBe(false)
       expect(store.elsewhere.value).toBeNull()
-      expect(store.editing.value?.id ?? null).toBe(id)
+      expect(store.editing.value?.id ?? null).toBe(opened.at(-1)![1])
     })
   }
 
@@ -485,6 +485,27 @@ describe("opening a note that is not in the list (spy4x/seed#3023)", () => {
     reads[1].resolve({ note })
     await again
     expect(store.missing.value).toBe(false)
+    expect(store.editing.value?.id).toBe(note.id)
+  })
+
+  it("shows the note a second read finds after the first found none", async () => {
+    const located = Promise.withResolvers<{ groupId: string }>()
+    const asked = Promise.withResolvers<void>()
+    const { store, reads } = await slowReads([], () => {
+      asked.resolve()
+      return located.promise
+    })
+    const first = store.open(groupId, note.id)
+    reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+    await asked.promise
+    const again = store.open(groupId, note.id)
+    located.resolve({ groupId: "g-2" })
+    await first
+
+    reads[1].resolve({ note })
+    await again
+    expect(store.missing.value).toBe(false)
+    expect(store.elsewhere.value).toBeNull()
     expect(store.editing.value?.id).toBe(note.id)
   })
 

@@ -364,6 +364,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
         return
       }
       editing.value = toEdit(note)
+      missing.value = false
+      elsewhere.value = null
       editErrors.value = NO_ERRORS
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
     } catch (cause) {
@@ -372,7 +374,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
       if (gone && editing.value === before) {
         editing.value = null
         const other = await locateElsewhere(noteId)
-        if (leftNote()) return
+        // Opened again while the search ran: the note is not missing any more.
+        if (leftNote() || editing.value) return
         elsewhere.value = other
         missing.value = true
       } else if (before) {
