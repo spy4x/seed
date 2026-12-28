@@ -122,7 +122,7 @@ export function StrategyCard({ reports, failed, onRetry }: StrategyCardProps): J
               <div class="min-w-0 space-y-2 break-words">
                 <div role="status" aria-atomic="true" class="space-y-2">
                   <p class="text-sm text-muted">
-                    {period(report)} <span translate="no">UTC</span>
+                    {period(report)} {utc.timeZone}
                   </p>
                   <p class="text-xl font-semibold">
                     {previous
@@ -201,7 +201,7 @@ export function StrategyCard({ reports, failed, onRetry }: StrategyCardProps): J
                     <thead>
                       <tr>
                         <th scope="col" class="text-start">
-                          {t.t("AdminStrategy.period")} <span translate="no">UTC</span>
+                          {t.t("AdminStrategy.period")} {utc.timeZone}
                         </th>
                         <th scope="col" class="text-end">{series}</th>
                       </tr>
