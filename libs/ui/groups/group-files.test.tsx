@@ -386,6 +386,14 @@ describe("group file wording", () => {
       .toBe("124 notes, 1 tag, and 2 xs")
   })
 
+  it("joins the file contents in the person's language", () => {
+    const RU = createTranslator({
+      language: `ru`,
+      catalogs: [{ source: appEn, translation: appRu }],
+    })
+    expect(fileContents(RU, parts, "list", true)).toBe("124 заметки, 1 метка и настройки")
+  })
+
   it("leaves out a kind the file has none of, unless it has nothing at all", () => {
     const empty = { kind: "x", count: 0, one: "x", other: "xs" }
     expect(fileContents(EN, [empty, ...parts], "unit", true)).toBe("124 notes, 1 tag, settings")
