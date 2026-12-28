@@ -15,6 +15,8 @@ import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.t
 import { forgetSentCode, rememberSentCode } from "../state/sign-in-code.ts"
 import { sessionState } from "../state/session.ts"
 import { SignInCodeView } from "./SignInCodeView.tsx"
+import { AuthView } from "./AuthView.tsx"
+import { startBotCheck } from "../state/bot-check.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -57,6 +59,7 @@ afterEach(async () => {
   globalThis.fetch = own.fetch
   tabKept = memoryStorage()
   forgetSentCode()
+  startBotCheck(undefined)
   takeHandedOffAddress()
 })
 
@@ -79,6 +82,37 @@ async function typeEmail(value: string): Promise<void> {
     field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
   })
 }
+
+describe(`requesting a code from password sign-in`, () => {
+  for (
+    const [name, key, login, sent] of [
+      [`sends an email directly without a site key`, undefined, `ada@example.com`, true],
+      [`opens the address form without handing over a username`, `test-key`, `ada`, false],
+    ] as const
+  ) {
+    it(name, async () => {
+      startBotCheck(key)
+      const history = await open(<AuthView screen="sign-in" />, `/sign-in`)
+      const posted: unknown[] = []
+      globalThis.fetch = ((input: string, init?: RequestInit) => {
+        if (init?.method === `POST` && input.endsWith(`/api/auth/code`)) {
+          posted.push(JSON.parse(String(init.body)).email)
+        }
+        return Promise.resolve(Response.json({ ok: true }))
+      }) as typeof fetch
+      const field = root!.querySelector<HTMLInputElement>(`input[name=login]`)!
+      field.value = login
+      await act(async () => {
+        field.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
+        root!.querySelector<HTMLElement>(`[data-e2e=link-sign-in]`)!.click()
+        await settle()
+      })
+      expect(posted).toEqual(sent ? [login] : [])
+      expect(takeHandedOffAddress()).toBeNull()
+      expect(history.at(-1)).toBe(`/sign-in/code`)
+    })
+  }
+})
 
 describe("SignInCodeView address handoff (#1606)", () => {
   it(`keeps a newly entered address editable even when another code waits`, async () => {
