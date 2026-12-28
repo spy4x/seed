@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
  * Runs `tests/runtimes/smoke.sh` against fake `deno`, `node`, `curl`, `openssl` and `sleep`: a
- * failed run prints the whole log of the process that failed, and a passing run prints no log.
+ * failed run prints the whole log of the process that failed, a passing run prints no log, and
+ * a failed database drop fails the run without hiding an earlier failure.
  */
 
 import { expect } from "@std/expect"
@@ -104,6 +105,7 @@ async function smoke({
       ],
       cwd: dir,
       env: {
+        LC_ALL: `C`, // Keep unavailable host locales from adding Bash warnings to stderr.
         RUNTIMES_SMOKE_COPY: `1`,
         RUNTIMES: `node`,
         API_PORT: `8000`,
