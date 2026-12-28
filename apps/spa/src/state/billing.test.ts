@@ -99,6 +99,8 @@ const billingJson = {
   subscribed: true,
   hasCustomer: true,
   seatPrice: { seats: 3, amount: 900, currency: "EUR", period: 1 },
+  founding: false,
+  foundingOffer: null,
   period: 1,
   gift: null,
   referralCode: null,

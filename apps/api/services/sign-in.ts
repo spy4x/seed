@@ -139,7 +139,7 @@ export interface SignInOptions {
   guests?: boolean
   /**
    * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
-   * passes 3 000 while the demo is on (docs/demo.md).
+   * passes 10 000 while the demo is on (docs/demo.md).
    */
   guestStarterDataWaitMs?: number
   /**

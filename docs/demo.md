@@ -42,6 +42,10 @@ start. Sign-in and sign-up links stay on the production app.
 guest's banner there with a link, "Create your real account". Unset means no link. Anything but an
 http(s) address stops the API at start.
 
+The demo's banner also gives a guest one thing to try, "Try it: Open a sample note" (from
+`apps/spa/src/guest-task.ts`), once the group's notes are loaded. Opening a note hides that line in
+that browser for good.
+
 ## What it does
 
 | Part | Where | What |
@@ -65,8 +69,9 @@ queues the starter-data job in its own transaction, and the worker runs it withi
 the demo is on, that job writes the sample groups before the welcome note, all in one transaction:
 one wait for the disk instead of hundreds, and a failed try leaves nothing behind in the database.
 A slow or failing write never fails a sign-up, and a failed job is retried. In the demo, a guest's
-start waits up to 3 seconds for this job, so `/try` opens on a sample group, not on an empty first
-group; a slower job still lands later. Sign-up and guest start outside the demo never wait for it.
+start waits up to 10 seconds for this job, so `/try` opens on a sample group, not on an empty first
+group; a slower job still lands later, and its commit tells the open page, which then moves to the
+sample group. Sign-up and guest start outside the demo never wait for it.
 An account that is in any group besides its first one has its sample groups already and gets
 nothing more, so a retry or a second sign-in adds nothing. The population's fake people get none.
 
@@ -160,6 +165,8 @@ updates the demo in the same PR:
   none: a secret is shown once, so seeded ones could connect nothing.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
   The seed gives nobody a previous subscription.
+- **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes
+  none, because Seed's plans have no founding rate.
 - **Personal plans** (`user_subscriptions`, `user_billing_customers`) are wiped like the rest, and
   the seed writes none, because Seed ships no plan a person pays for.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the

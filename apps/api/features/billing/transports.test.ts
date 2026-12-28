@@ -752,6 +752,7 @@ describe("billing over REST", () => {
       subscribed: false,
       hasCustomer: false,
       seatPrice: null,
+      ...{ founding: false, foundingOffer: null },
       period: null,
       gift: null,
       referralCode: null,
