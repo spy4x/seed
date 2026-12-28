@@ -322,6 +322,14 @@ Deno.test("PgBouncer runs as its image's unprivileged user, from an image pinned
   )
 })
 
+Deno.test(`PgBouncer requires SCRAM-SHA-256 authentication`, async () => {
+  const { pgbouncer } = await services(`shared`)
+  expect(
+    environment(pgbouncer).filter((entry) => /^AUTH_TYPE(=|$)/.test(entry)),
+    `In infra/compose/compose.shared.yml, set AUTH_TYPE=scram-sha-256 exactly once in the PgBouncer environment.`,
+  ).toEqual([`AUTH_TYPE=scram-sha-256`])
+})
+
 Deno.test(`PgBouncer restarts when Compose recreates db, after db is healthy`, async () => {
   // Recreating `db` can leave a running PgBouncer stuck on a cached failed DNS lookup
   // (`server DNS lookup failed`), leaving the API unhealthy until PgBouncer restarts

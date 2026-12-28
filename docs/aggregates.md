@@ -203,6 +203,7 @@ keeps it out of the address, the history and the device cache.
 | File                          | What it holds                                                          |
 | ----------------------------- | ---------------------------------------------------------------------- |
 | `state/notes.ts`              | The store: reads with `apiAsUser`, writes with `callCommand`, shows conflicts |
+| `state/note-edit.ts`          | What the store keeps of an open note: the typed text and its start     |
 | `state/notes.test.ts`         | The store against fake calls                                           |
 | `views/NotesView.tsx`         | Passes the store and the role to `NotesScreen`                         |
 | `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                    |
@@ -259,6 +260,9 @@ example of a whole field change.
 6. **SPA.** The store (`apps/spa/src/state/notes.ts`) and the device's copy and queue.
    They are in `apps/spa/src/offline/notes-collection.ts`, `notes-cache.ts` and `device-copy.ts`,
    over the shared `aggregate-collection.ts` and `aggregate-cache.ts`.
+   Register writable collections in `writableCollections` in `offline/index.ts`, parents first.
+   Use a database name under `offline:user:<id>:`. Sign-out reads these definitions to protect
+   discarded writes until the browser deletes their queues.
 7. **Screens and words.** `libs/ui/notes/note-editor-screen.tsx` and
    `libs/ui/notes/notes-screen.tsx`; each new message in `i18n/app/en.ts`
    ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").

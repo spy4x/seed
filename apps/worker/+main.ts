@@ -41,7 +41,6 @@ import {
 import { readBillingSetup } from "@server/billing/setup.ts"
 import { postgresFakeFirstPayments } from "@server/billing/fake-payments.ts"
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
-import { AppDbBase } from "../api/services/db-base.ts"
 import { demoDataSeed, startDemoReset } from "./demo/reset.ts"
 import { isDemoSeeded, resetDemo } from "./demo/run.ts"
 import { DEMO_ADMIN_ENV_NAMES, type DemoAdmins, readDemoAdmins } from "./demo/options.ts"
@@ -251,7 +250,6 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     demo
       ? (userId) =>
         seedWorkspace(
-          new AppDbBase({ sql }),
           sql,
           userId,
           demoDataSeed(new Date()),
@@ -280,9 +278,9 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     billingSetup.referrals,
   )
 
-// Each lane runs one row at a time, so image processing (about ten seconds a photo) and bulk work
-// (a newsletter send, a data export) get a lane each, beside every other job and group change: a
-// batch of photos or a long send never holds a sign-in code back.
+// Each lane runs one row at a time, so image processing (about ten seconds a photo), bulk work (a
+// newsletter send, a data export) and web pushes get a lane each, beside every other job and group
+// change: a batch of photos, a long send or a slow push service never holds a sign-in code back.
 const lanes = OUTBOX_LANES.map(outboxLane)
 
 // Starts the nightly chain the first time; a restart finds the waiting row and adds nothing. A run

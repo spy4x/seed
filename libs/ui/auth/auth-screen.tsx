@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { type AuthCredentials, AuthForm, type AuthMode } from "@spy4x/preact-system/auth-form"
+import { IconChevronDown } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { Link } from "@spy4x/preact-ui/link"
@@ -19,11 +20,29 @@ import { useAppText } from "../shell/i18n.ts"
 import { useHoneypot } from "../shell/honeypot.tsx"
 import { NoAccountYet, TryItNow, type TryLegalLinks, WordDivider } from "./guest-screens.tsx"
 
-/** The public demo's one line on sign-in and sign-up (docs/demo.md), by its key in `app`. */
-const DEMO_NOTE = `AuthScreen.demoNote`
-
-/** The same line while guest accounts are on: it names both ways in. */
-const DEMO_GUEST_NOTE = `AuthScreen.demoGuestNote`
+/**
+ * The public demo's note on sign-in and sign-up (docs/demo.md): one short sentence, so the form
+ * stays on a phone's first screen, and the rest folded under it. While guest accounts are on the
+ * rest names both ways in. Read before the form, so no live region announces it.
+ */
+function DemoNotice({ guest }: { guest: boolean }): JSX.Element {
+  const t = useAppText()
+  return (
+    <Notice live={false} data-e2e="demo-notice">
+      <p>{t.t(`AuthScreen.demoNote`)}</p>
+      <details class="group/demo">
+        <summary class="-ms-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-md px-2 font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
+          {t.t(`AuthScreen.demoMore`)}
+          <IconChevronDown
+            aria-hidden="true"
+            class="size-4 shrink-0 transition-transform group-open/demo:rotate-180"
+          />
+        </summary>
+        <p>{t.t(guest ? `AuthScreen.demoGuestDetails` : `AuthScreen.demoDetails`)}</p>
+      </details>
+    </Notice>
+  )
+}
 
 /** The three screens `AuthScreen` draws: the two credential modes, and the second factor. */
 export type AuthScreenKind = AuthMode | "one-time-code"
@@ -431,7 +450,7 @@ export function AuthScreen(
     // No form and no provider: an account made here, or at a provider, would only be refused.
     return (
       <div class="flex w-full flex-col gap-6">
-        {demo && <Notice live={false} data-e2e="demo-notice">{t.t(DEMO_NOTE)}</Notice>}
+        {demo && <DemoNotice guest={false} />}
         <AuthCard
           title={t.t(`AuthScreen.inviteOnlyTitle`)}
           description={<span data-e2e="invite-only">{t.t(`AuthScreen.inviteOnly`)}</span>}
@@ -575,12 +594,7 @@ export function AuthScreen(
   )
   return (
     <div class="flex w-full flex-col gap-6">
-      {demo && screen !== "one-time-code" && (
-        // Standing information, read before the form: no live region announces it.
-        <Notice live={false} data-e2e="demo-notice">
-          {t.t(guest ? DEMO_GUEST_NOTE : DEMO_NOTE)}
-        </Notice>
-      )}
+      {demo && screen !== "one-time-code" && <DemoNotice guest={guest} />}
       {card}
     </div>
   )

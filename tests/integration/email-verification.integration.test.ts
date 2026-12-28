@@ -501,8 +501,8 @@ Deno.test("a password reset and an address move of one account", async (t) => {
     }
 
     /**
-     * Holds the password key of `email` while `first` and then `second` start, so both wait on it
-     * in that order, then lets them go. Returns what each answered.
+     * Holds the password key of `email` so `first` waits on it and `second` queues behind
+     * `first` on the auth user. Returns what each answered.
      */
     async function inFlight<A, B>(
       email: string,

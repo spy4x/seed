@@ -3,6 +3,7 @@ import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
+import { type Draft, type Edit, sameContent, sameIds, toEdit } from "./note-edit.ts"
 import { sentVersion } from "./sent-version.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
@@ -52,8 +53,11 @@ export interface NotesDependencies {
     deleted?: boolean,
     allowCached?: boolean,
   ): Promise<NotePage>
-  /** Reads one note over the socket. */
-  get(groupId: string, id: string): Promise<{ note: NoteItem }>
+  /**
+   * Reads one note over the socket. With `allowCached` false it answers only the server's text: no
+   * write that waits on the device, and no copy of it when the server cannot be reached.
+   */
+  get(groupId: string, id: string, allowCached?: boolean): Promise<{ note: NoteItem }>
   /**
    * The group of a note, found by its id alone. Rejects with `NOTE_NOT_FOUND` for a note that does
    * not exist and for one in a group the person is not in. Reads only: it never changes the
@@ -92,25 +96,11 @@ export interface NotesDependencies {
   readSent?(groupId: string, id: string): Promise<NoteItem | undefined>
 }
 
-interface Draft {
-  title: string
-  body: string
-  tagIds: string[]
-}
-
 export interface FormErrors {
   title: Message | null
   form: Message | null
   /** The group's plan refused the write: the screen shows an upgrade prompt for it. */
   plan?: PlanRefusal | null
-}
-
-interface Edit extends Draft {
-  id: string
-  version: number
-  conflict: boolean
-  /** The note as the edit started from it, to tell what the person changed. */
-  base: Draft
 }
 
 const NO_ERRORS: FormErrors = { title: null, form: null }
@@ -204,6 +194,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
   const elsewhere = signal<string | null>(null)
   /** The note the page was last asked to open: a late answer about another note is dropped. */
   let openId: string | null = null
+  /** Counts the pages opened, so an answer for an earlier one, of the same note too, is told apart. */
+  let visit = 0
   /** The person typed text that no save or create has taken yet. */
   const unsaved = computed(() => {
     const edit = editing.value
@@ -321,7 +313,10 @@ export function createNotesStore(dependencies: NotesDependencies) {
       }
       // A later open (a note's page after its list) took over while the read ran.
       if (openId !== noteId) return
-    } else openId = noteId
+    } else if (openId !== noteId) {
+      openId = noteId
+      visit++
+    }
     if (noteId === null) {
       editing.value = null
       editErrors.value = NO_ERRORS
@@ -335,8 +330,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
     missing.value = false
     elsewhere.value = null
     const known = notes.value.find((note) => note.id === noteId)
-    if (known) editing.value = toEdit(known)
-    else await reloadLatest(noteId)
+    editing.value = known ? toEdit(known) : null
+    if (!known) await reloadLatest(noteId)
   }
 
   /** The person's other group that holds the note, or `null` when there is none or it cannot be told. */
@@ -349,31 +344,44 @@ export function createNotesStore(dependencies: NotesDependencies) {
     }
   }
 
-  /** Starts over from the latest note, keeping the current draft if the read fails temporarily. */
+  /**
+   * Starts over from the latest note. A draft is replaced only by the server's own answer, and only
+   * while it is as it was when the read began: newer typing stays, still in conflict.
+   */
   async function reloadLatest(noteId = editing.value?.id): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup || !noteId) return
-    const stale = () => groupId.value !== forGroup || openId !== noteId
+    const before = editing.value
+    const mine = visit
+    const leftNote = () => visit !== mine
+    // Typing keeps the edit's base. A save, or another reload, starts a new one.
+    const stale = () => leftNote() || editing.value?.base !== before?.base
     try {
-      const { note } = await dependencies.get(forGroup, noteId)
+      const { note } = await dependencies.get(forGroup, noteId, before === null)
       if (stale()) return
+      if (editing.value !== before) {
+        editErrors.value = { title: null, form: NOTE_MESSAGES.conflict }
+        return
+      }
       editing.value = toEdit(note)
+      missing.value = false
+      elsewhere.value = null
       editErrors.value = NO_ERRORS
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
     } catch (cause) {
       if (stale()) return
-      if (noteCode(cause) === "NOTE_NOT_FOUND") {
+      const gone = noteCode(cause) === "NOTE_NOT_FOUND"
+      if (gone && editing.value === before) {
         editing.value = null
         const other = await locateElsewhere(noteId)
-        if (stale()) return
+        // Opened again while the search ran: the note is not missing any more.
+        if (leftNote() || editing.value) return
         elsewhere.value = other
         missing.value = true
-      } else if (editing.value?.id === noteId) {
-        editErrors.value = { title: null, form: describeMessage(cause, NOTE_MESSAGES.load) }
-      } else {
-        editing.value = null
-        listError.value = describeMessage(cause, NOTE_MESSAGES.load)
-      }
+      } else if (before) {
+        const form = gone ? NOTE_MESSAGES.gone : describeMessage(cause, NOTE_MESSAGES.load)
+        editErrors.value = { title: null, form }
+      } else listError.value = describeMessage(cause, NOTE_MESSAGES.load)
     }
   }
 
@@ -389,21 +397,22 @@ export function createNotesStore(dependencies: NotesDependencies) {
     creating.value = true
     createErrors.value = NO_ERRORS
     const mine = session
+    const id = draftId.value
     try {
       const { note } = await dependencies.create({
         groupId: forGroup,
-        id: draftId.value,
+        id,
         title,
         body: draft.value.body,
         tagIds: draft.value.tagIds,
       })
       if (mine !== session) return null
       notes.value = [note, ...notes.value.filter((existing) => existing.id !== note.id)]
-      draft.value = EMPTY_DRAFT
-      draftId.value = dependencies.newId()
+      // The person may have discarded this draft and begun another while the create ran.
+      if (draftId.value === id) discardDraft()
       return note
     } catch (cause) {
-      if (mine !== session) return null
+      if (mine !== session || draftId.value !== id) return null
       const title = refusedField(cause, "title")
       createErrors.value = {
         title,
@@ -679,6 +688,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     missing.value = false
     elsewhere.value = null
     openId = null
+    visit++
     inFlight = null
     queued = null
   }
@@ -725,28 +735,6 @@ export function createNotesStore(dependencies: NotesDependencies) {
     move,
     reset,
   }
-}
-
-function toEdit(note: NoteItem): Edit {
-  return {
-    id: note.id,
-    title: note.title,
-    body: note.body,
-    tagIds: note.tagIds,
-    version: note.version,
-    conflict: false,
-    base: { title: note.title, body: note.body, tagIds: note.tagIds },
-  }
-}
-
-/** Whether a note still says what an edit of it started from. */
-function sameContent(note: Draft, base: Draft): boolean {
-  return note.title === base.title && note.body === base.body && sameIds(note.tagIds, base.tagIds)
-}
-
-/** Whether two tag lists hold the same ids, whatever their order. */
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id) => b.includes(id))
 }
 
 /**

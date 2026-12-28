@@ -137,4 +137,4 @@ tropiezos habituales (ambos en inglés).
 
 Yo empezaría por la demo. [Ábrela](https://app.seedsaas.com) y pulsa «Pruébala sin cuenta»: entras
 en una cuenta de invitado llena de datos de ejemplo, con un grupo tuyo y dos equipos de gente
-inventada. Se borra cada noche, así que cotillea un equipo que no es el tuyo y rompe lo que quieras.
+inventada. Se borra cada día, así que cotillea un equipo que no es el tuyo y rompe lo que quieras.

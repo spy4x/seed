@@ -420,7 +420,13 @@ const screens: Record<string, VNode> = {
     />
   ),
   "dead code": (
-    <DeadCode minutes={15} resending={false} onResend={nothing} onDifferentAddress={nothing} />
+    <DeadCode
+      minutes={15}
+      error={null}
+      resending={false}
+      onResend={nothing}
+      onDifferentAddress={nothing}
+    />
   ),
   "forgot password": (
     <ForgotPasswordScreen email="" onEmailChange={nothing} error={null} pending={false} />
@@ -475,8 +481,12 @@ const screens: Record<string, VNode> = {
   "keep, nothing waits": (
     <GuestTakenScreen state={null} busy={false} error={null} onSwitch={nothing} onKeep={nothing} />
   ),
-  "guest banner": <GuestBanner wipeAt={NOW} onDismiss={nothing} />,
-  "guest banner, outside the demo": <GuestBanner wipeAt={null} onDismiss={nothing} />,
+  "guest banner": (
+    <GuestBanner wipeAt={NOW} signUpUrl="https://app.example.com/sign-up" onDismiss={nothing} />
+  ),
+  "guest banner, outside the demo": (
+    <GuestBanner wipeAt={null} signUpUrl={null} onDismiss={nothing} />
+  ),
   "guest sign-out": <GuestSignOutDialog onKeep={nothing} onSignOut={nothing} onCancel={nothing} />,
   "guest refusal": <GuestRefusalDialog action="invite" onClose={nothing} />,
   "guest profile": (

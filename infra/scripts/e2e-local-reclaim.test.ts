@@ -10,15 +10,18 @@ const SCRIPTS = new URL(`.`, import.meta.url).pathname
 const RUN = `template-e2e-local-run`
 const OWNER = `template-e2e-local-owner`
 
+const VERB = `verb=$1
+[ "$1" != image ] || verb="image-$2"
+[ "$1" != network ] || verb="network-$2"`
+
 /** A fake `podman`/`docker`: a container, image or network is a file of `label=value` lines. */
 const ENGINE = `#!/usr/bin/env bash
 cd "\${0%/*}"
 echo "$*" >>calls
-verb=$1
-[ "$1" != image ] || verb="image-$2"
-[ "$1" != network ] || verb="network-$2"
+${VERB}
 [ ! -e "fail-$verb" ] || exit 1
 [ ! -e "hang-$verb" ] || exec sleep 60
+[ ! -e "slow-$verb" ] || sleep 1.2
 value() { sed -n "s|^$2=||p" "$1"; }
 render() { # <file> <format> <where that kind keeps its labels>
   local out=\${2//'{{.Id}}'/\${1##*/}}
@@ -59,11 +62,21 @@ case "$verb" in
 esac
 `
 
-/** A fake \`timeout\` that notes the deadline asked for and waits one second at most. */
+/** Keep the requested deadline except for the deliberate hang. Reclaim can discard stderr. */
 const TIMEOUT = `#!/usr/bin/env bash
-echo "$1" >>"\${0%/*}/deadlines"
-shift
-exec "$REAL_TIMEOUT" 1 "$@"
+[ -z "$IN_FAKE_TIMEOUT" ] || exit 1
+export IN_FAKE_TIMEOUT=1
+deadline=$1
+echo "$deadline" >>"$DIR/bin/deadlines"
+engine=$2
+shift 2
+${VERB}
+if [ "$verb" = ps ] && [ -e "$DIR/bin/hang-ps" ]; then deadline=1; fi
+"$REAL_TIMEOUT" "$deadline" "$engine" "$@" || {
+  status=$?
+  echo "$verb $status" >>"$DIR/failures"
+  exit "$status"
+}
 `
 
 /**
@@ -88,7 +101,7 @@ container() { # <folder> <id> <run id, or empty> <owner, or empty> [name]
 `
 
 /** Runs `body` after the prelude in a temp dir with the fakes, and gives what it printed. */
-async function scenario(body: string): Promise<string> {
+async function scenario(body: string, expectedFailures = ``): Promise<string> {
   const dir = await Deno.makeTempDir()
   try {
     for (const sub of [`bin/containers`, `bin/images`, `bin/networks`, `tmp`, `results`]) {
@@ -98,12 +111,15 @@ async function scenario(body: string): Promise<string> {
       await Deno.writeTextFile(`${dir}/bin/${name}`, text)
       await Deno.chmod(`${dir}/bin/${name}`, 0o755)
     }
+    await Deno.writeTextFile(`${dir}/failures`, ``)
     await Deno.writeTextFile(`${dir}/scenario.sh`, PRELUDE + body)
     const { code, stdout, stderr } = await new Deno.Command(`bash`, {
       args: [`${dir}/scenario.sh`],
       env: { DIR: dir, SCRIPTS },
     }).output()
     const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+    const failures = await Deno.readTextFile(`${dir}/failures`)
+    expect(failures, decode(stderr)).toBe(expectedFailures)
     // Not asserted empty: bash itself reports a background job that was killed.
     expect(code, decode(stderr)).toBe(0)
     return decode(stdout)
@@ -264,7 +280,8 @@ fate
 
 for (const failure of [`fail`, `hang`]) {
   Deno.test(`an engine whose ps ${failure}s still leaves processes and folders reclaimed`, async () => {
-    const out = await scenario(`${PROCESS}
+    const out = await scenario(
+      `${PROCESS}
 start_marked "$E2E_RUN_MARK=$dead-1"
 mkdir "$TMPDIR/template-e2e-local.abc"
 e2e_local_own "$TMPDIR/template-e2e-local.abc" "$dead-1"
@@ -273,7 +290,9 @@ e2e_local_reclaim "$DIR/bin/engine" "$DIR/results" && echo ok || echo failed
 fate
 ls "$TMPDIR"
 cat "$DIR/bin/deadlines"
-`)
+`,
+      `ps ${failure === `hang` ? 124 : 1}\n`,
+    )
     expect(out, rule(`an engine that does not answer is reported and stops nothing else.`)).toBe(
       `failed\nkilled\n30\n`,
     )
@@ -281,13 +300,16 @@ cat "$DIR/bin/deadlines"
 }
 
 Deno.test(`a container gone between list and remove fails nothing, and the rest go`, async () => {
-  const out = await scenario(`
+  const out = await scenario(
+    `
 container containers c1 "$dead-1" "$E2E_OWNER"
 container containers c2 "$dead-1" "$E2E_OWNER"
 touch "$DIR/bin/fail-rm"
 e2e_local_reclaim "$DIR/bin/engine" "$DIR/results" && echo ok || echo failed
 grep -c "^rm " "$DIR/bin/calls"
-`)
+`,
+    `rm 1\nrm 1\n`,
+  )
   expect(out, rule(`a failed remove must not stop or fail the reclaim.`)).toBe(`ok\n2\n`)
 })
 
@@ -302,8 +324,9 @@ ls "$DIR/bin/images"
   expect(out, rule(`prune by the finished run's label only.`)).toBe(`live\nunlabelled\n`)
 })
 
-Deno.test(`a finished run's network goes after its container, and the others stay`, async () => {
+Deno.test(`a slow prune removes a finished run's network after its container and keeps others`, async () => {
   const out = await scenario(`
+touch "$DIR/bin/slow-network-prune"
 container containers c1 "$dead-1" "$E2E_OWNER"
 container networks finished "$dead-1" "$E2E_OWNER"
 container networks live "$$-1" "$E2E_OWNER"
@@ -317,13 +340,16 @@ ls "$DIR/bin/networks"
 })
 
 Deno.test(`an engine whose network ls fails is reported and still leaves folders reclaimed`, async () => {
-  const out = await scenario(`
+  const out = await scenario(
+    `
 mkdir "$TMPDIR/template-e2e-local.abc"
 e2e_local_own "$TMPDIR/template-e2e-local.abc" "$dead-1"
 touch "$DIR/bin/fail-network-ls"
 e2e_local_reclaim "$DIR/bin/engine" "$DIR/results" && echo ok || echo failed
 ls "$TMPDIR"
-`)
+`,
+    `network-ls 1\n`,
+  )
   expect(out, rule(`a network list that fails is reported and stops nothing else.`)).toBe(
     `failed\n`,
   )

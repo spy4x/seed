@@ -87,7 +87,7 @@ export async function mayWipeForDemo(sql: postgres.Sql): Promise<boolean> {
  * day looks a little different. With `admins`, the visitors' administrator ({@link PUBLIC_DEMO_ADMIN})
  * is created first, and the owner's private one when its password is set, each hashed with the
  * API's pepper so it signs in; the seed adds no operator history or backup for them, so the admin
- * panel shows the demo as it is. The wipe empties the outbox too, so
+ * panel shows the demo as it is. The wipe drops recurring jobs, so
  * the nightly cleanup is scheduled again. A failure part-way is tried again on the next check. The
  * last step writes the `demo_seeds` row of the date's data seed, so a worker that restarts in
  * between finds no row and seeds again at once ({@link isDemoSeeded}). With `notes` off
@@ -133,9 +133,9 @@ export async function resetDemo(
   })
   if (options.files && options.fs) await seedDemoVideos(sql, options.files, options.fs)
   await startRepeatingJobs(sql, now)
-  // The wipe keeps the blog but empties the job table: scheduled posts get their jobs back.
+  // Fill gaps without duplicating the publishing jobs the wipe preserved.
   await queueDueBlogJobs(sql)
-  // ...and a blog image the worker had not finished gets its processing job back.
+  // Image processing jobs are shared with demo data and need to be queued again.
   await queueUnfinishedBlogImages(sql)
   await sql`INSERT INTO demo_seeds (data_seed) VALUES (${demoDataSeed(now)}) ON CONFLICT DO NOTHING`
 }

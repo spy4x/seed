@@ -57,3 +57,8 @@ export interface State {
 }
 
 export const define = createDefine<State>()
+
+/** A browser opening a page, the only request whose newsletter forms need a ticket. */
+export function isPageView(request: Request): boolean {
+  return request.method === `GET` && (request.headers.get(`accept`) ?? ``).includes(`text/html`)
+}

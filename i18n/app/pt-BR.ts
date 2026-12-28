@@ -376,6 +376,24 @@ export default {
     "other":
       "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} membro. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de membros. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} membros. Este arquivo tem mais.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} arquivo. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de arquivos. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} arquivos. Este arquivo tem mais.",
+  },
+  "GroupImport.planStorage":
+    "Todo grupo novo começa no plano gratuito, que aceita até {size} MB de arquivos. Este arquivo tem mais.",
   "GroupImport.failed": "A importação parou e nada foi salvo. Tente de novo.",
   "GroupImport.name": "Nome",
   "GroupImport.importing": "Importando…",
@@ -648,6 +666,8 @@ export default {
   "GroupPicker.sheetHeading": "Grupo",
   "GroupTransfer.explanation":
     "A pessoa passa a ser a dona do grupo, e você vira administrador. Só o dono pode excluir o grupo, gerenciar o plano ou transferi-lo de novo. Antes de excluir sua conta, transfira todos os grupos que você divide com outras pessoas.",
+  "GroupTransfer.subscription":
+    "Sua assinatura termina no fim do período de cobrança atual, e o novo dono escolhe um plano.",
   "GroupTransfer.newOwner": "Novo dono",
   "GroupTransfer.typeName": "Digite “{name}” para confirmar",
   "GroupTransfer.password": "Sua senha",
@@ -1016,6 +1036,7 @@ export default {
   "OnboardingCard.goTo": "Ir para {place}",
   "OnboardingCard.goToHighlighted": "Ir para o item destacado",
   "OnboardingCard.title": "Primeiros passos",
+  "OnboardingCard.firstSteps": "Primeiros passos",
   "OnboardingCard.tourOffer": "Chegou agora? Faça um tour rápido.",
   "OnboardingCard.tourStart": "Fazer o tour",
   "OnboardingCard.tourSkip": "Pular o tour",
@@ -1163,6 +1184,8 @@ export default {
   "GuestScreens.offText": "Aqui não dá para experimentar o app sem conta.",
   "GuestScreens.terms":
     "Ao continuar, você aceita os <terms>termos de uso</terms> e o <privacy>aviso de privacidade</privacy>.",
+  "GuestScreens.privacyOnly":
+    "Leia o <privacy>aviso de privacidade</privacy> para saber como seus dados são usados.",
   "GuestScreens.tryNow": "Experimentar agora",
   "GuestScreens.tryLine":
     "Não precisa de conta. Depois, adicione uma forma de entrar para não perder o que fez.",
@@ -1171,8 +1194,8 @@ export default {
   "GuestScreens.tryFromSignIn": "Você recebe uma conta nova e vazia neste navegador.",
   "GuestScreens.tryFromSignInDemo":
     "Você recebe uma conta nova com dados de exemplo para explorar.",
-  "GuestScreens.demoWipe":
-    "Você está usando uma conta de visitante em uma demonstração pública. Tudo aqui é apagado toda noite às {time}, mesmo com uma forma de entrar. Adicione uma assim mesmo para ver como funciona manter a conta.",
+  "GuestScreens.demoWipe": "Demo pública, apagada todo dia às {time}.",
+  "GuestScreens.createRealAccount": "Crie sua conta de verdade",
   "GuestScreens.banner":
     "Esta conta só existe neste navegador. Se os dados do navegador forem apagados, ela some. Adicione uma forma de entrar para não perdê-la.",
   "GuestScreens.hide": "Ocultar esta mensagem",
@@ -1332,6 +1355,8 @@ export default {
   "NoGroup.title": "Este grupo não existe.",
   "NoGroup.back": "Voltar para os grupos",
   "NoteAttachments.title": "Anexos",
+  "NoteAttachments.retry": "Tentar de novo",
+  "NoteAttachments.loading": "Carregando…",
   "NoteAttachments.count": "{count} de {max}",
   "NoteAttachments.attach": "Anexar arquivos",
   "NoteAttachments.empty": "Arraste imagens ou PDFs para cá, ou escolha os arquivos.",
@@ -2488,9 +2513,12 @@ export default {
   "ApprovalPage.openCredentials": "Abrir credenciais de apps",
   "ApprovalPage.openProduct": "Abrir {product}",
   "AuthScreen.demoNote":
-    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
-  "AuthScreen.demoGuestNote":
-    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
+    "Esta demo pública é apagada todo dia, e outros visitantes podem ver seu e-mail.",
+  "AuthScreen.demoMore": "Mais sobre a demo",
+  "AuthScreen.demoDetails":
+    "Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demo também é público, então até a próxima limpeza outros visitantes podem ver seu e-mail e seu endereço IP.",
+  "AuthScreen.demoGuestDetails":
+    "Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demo também é público, então até a próxima limpeza outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.tryFirst": "Experimente o app primeiro ou crie uma conta com seu e-mail.",
   "AuthScreen.invitedTitle": "Você foi convidado para um grupo",
   "AuthScreen.invitedSignIn": "Entre para ver o convite e participar.",
@@ -2626,7 +2654,8 @@ export default {
   "Benchmark.stepSave": "Salvar neste dispositivo",
   "Benchmark.stepStartOffline": "Abrir offline a partir da cópia salva",
   "Benchmark.stepFirstNotes": "Mostrar as primeiras notas",
-  "Benchmark.stepScroll": "Rolar a lista",
+  "Benchmark.stepSteadyScroll": "Rolar a 3.000 px/s",
+  "Benchmark.stepScroll": "Percorrer toda a lista em 2 s",
   "Benchmark.stepSearch": "Buscar neste dispositivo",
   "Benchmark.stepFilter": "Filtrar a lista",
   "Benchmark.stepMemory": "Memória usada pela página",
@@ -2635,6 +2664,7 @@ export default {
   "Benchmark.budgetDownload": "Orçamento: menos de 10 s no 4G",
   "Benchmark.budgetSecond": "Orçamento: menos de 1 s",
   "Benchmark.budgetScroll": "Orçamento: menos de 5% de quadros perdidos",
+  "Benchmark.stressTest": "Teste de estresse · Sem meta de desempenho",
   "Benchmark.budgetFast": "Orçamento: menos de 100 ms",
   "Benchmark.noBudget": "Sem orçamento",
   "Benchmark.within": "Dentro do orçamento",

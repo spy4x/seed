@@ -25,6 +25,7 @@ const realFetch = globalThis.fetch
 const globals = globalThis as { document?: unknown; location?: unknown; WebSocket?: unknown }
 const realWebSocket = globals.WebSocket
 const signedOut = sessionState.value
+const user = (id: number) => ({ id }) as SessionUser
 
 /** The page as the sync runner reads it: visible, and able to hide and show itself. */
 function visiblePage() {
@@ -265,7 +266,6 @@ describe("a page with no socket", () => {
 })
 
 describe("the queue of writes", () => {
-  const user = (id: number) => ({ id }) as SessionUser
   const port = { command: () => Promise.resolve(), query: () => Promise.resolve() }
 
   it("may be sent only while its user is the one signed in on a started page", () => {
@@ -386,6 +386,7 @@ describe("the start-up reads of a page whose socket module is on", () => {
   beforeEach(() => {
     pageWithSockets()
     configureModules({ realtime: true, offline: false })
+    sessionState.value = { ...signedOut, user: user(7) }
     globalThis.fetch = (() => Promise.resolve(Response.json({ id: 7 }))) as typeof fetch
   })
 

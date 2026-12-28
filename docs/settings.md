@@ -165,7 +165,7 @@ since that is Grafana's built-in password.
 | `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `deno` (the default), `node` or `bun`. | `deno`            | [The three apps](apps.md#runtime)         |
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
-| `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit.                                                                | `0.5`, `256M`    |                                           |
+| `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit. The memory must cover the worker and one picture being decoded. | `0.5`, `1G`      | [Memory](file-uploads.md#memory)          |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
 | `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |
 | `ADMIN_CPU_LIMIT`, `ADMIN_MEM_LIMIT`     | The admin app's CPU and memory limit, with the `admin` profile.                                   | `0.5`, `128M`    |                                           |
@@ -174,6 +174,7 @@ since that is Grafana's built-in password.
 | `SEED_PASSWORD`                          | The development administrator's password for `db:seed` and `db:reset`, 8 to 50 characters.        | secret           | [Development](development.md)             |
 | `DEMO_MODE`                              | `true` runs the public demo: a nightly wipe and sample data. Never with real users.               | empty            | [The public demo](demo.md)                |
 | `DEMO_ADMIN_PASSWORD`                    | With `DEMO_MODE=true`, the password of `admin@example.com` after every reset. Unset: no operator. | empty            | [The public demo](demo.md)                |
+| `DEMO_SIGN_UP_URL`                       | With `DEMO_MODE=true`, the real sign-up page the guest banner links to. Unset: no link.           | empty            | [The public demo](demo.md)                |
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |

@@ -57,15 +57,26 @@ export function createCallRoute(dependencies: CallRouteDependencies): Hono<APICo
     requireSessionCookie: false,
     onReject: (c) => errorResponse(c, `forbidden`, { message: "Request origin is invalid" }),
   })
-  return new Hono<APIContext>().all("*", requireSameOrigin, (c) => {
+  return new Hono<APIContext>().all("*", requireSameOrigin, async (c) => {
     const auth = c.get("auth")
+    let retryAfterMs: number | undefined
     if (!auth) {
       actors.set(c.req.raw, null)
     } else {
       const actor = actorFromAuth(auth)
-      const caller = { guest: Boolean(auth.user.guestSince), client: signUpClient(c) }
+      const caller: OperationCaller = {
+        guest: Boolean(auth.user.guestSince),
+        client: signUpClient(c),
+        onRefusal: (ms) => {
+          retryAfterMs = ms
+        },
+      }
       actors.set(c.req.raw, dependencies.identify?.(actor, caller) ?? actor)
     }
-    return handle(c.req.raw)
+    const response = await handle(c.req.raw)
+    if (retryAfterMs !== undefined) {
+      response.headers.set(`Retry-After`, String(Math.ceil(retryAfterMs / 1000)))
+    }
+    return response
   })
 }

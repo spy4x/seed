@@ -4,6 +4,8 @@ import { Hono } from "hono"
 import postgres from "postgres"
 import { AuthAuditEventType, TELEGRAM_METHOD } from "@domain/identity"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { UnlinkOutcome } from "../../apps/api/services/oauth-methods.ts"
+import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import {
   createTelegramAccounts,
@@ -16,6 +18,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
 
 /**
  * A password reset that proves an unproven address another user owns
@@ -66,6 +69,12 @@ function buildApp(sql: postgres.Sql) {
     secureCookie: false,
     sessionMinutes: 60,
     totpIssuer: `example.test`,
+    oauth: {
+      origin: "https://example.com",
+      providers: enabledOAuthProviders({
+        google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
+      }),
+    },
   })
   const app = new Hono<APIContext>()
   app.use(signIn.auth.parseAuth)
@@ -78,6 +87,10 @@ function buildApp(sql: postgres.Sql) {
     return (await signIn.signIn(c, login, password)) ? c.json({}) : c.json({}, 401)
   })
   app.post(`/delete`, async (c) => c.json(await signIn.deleteAccount(c, c.get(`auth`)!)))
+  app.post(
+    "/unlink",
+    async (c) => c.json(await signIn.oauth.unlink(c, c.get("auth")!, await c.req.json())),
+  )
   const request = (path: string, body: unknown, cookie?: string) =>
     app.request(`http://local${path}`, {
       method: `POST`,
@@ -146,7 +159,65 @@ Deno.test(
       expect(await sql`SELECT id FROM auth_audits WHERE user_id = ${uma.id}`).toEqual(audits)
       // The password is unchanged, and the token stays spent.
       expect(await signsIn(UMA, NEW_PASSWORD)).toBe(false)
+      await sql`DELETE FROM auth_email_owners WHERE email = ${UMA}`
       expect(await signIn.resetPassword(UMA, issued.code, NEW_PASSWORD)).toBe(false)
     })
   },
 )
+
+Deno.test("a reset loses to an in-flight claim that deletes its unproven key", async () => {
+  await withDatabase(async (sql) => {
+    const { db, signIn, signUp } = buildApp(sql)
+    const uma = await signUp(UMA)
+    const zed = await signUp("zed@example.com")
+    const issued = (await issuePasswordReset(db.authStore, UMA))!
+    let reset: Promise<boolean> | null = null
+    await sql.begin(async (claim) => {
+      await claim`INSERT INTO auth_email_owners (email, user_id) VALUES (${UMA}, ${zed.id})`
+      const [{ pid }] = await claim<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      reset = signIn.resetPassword(UMA, issued.code, NEW_PASSWORD)
+      await waitUntilBlockedBy(sql, pid, reset)
+      const removed = await claim`
+        DELETE FROM auth_keys WHERE email = ${UMA} AND user_id <> ${zed.id} AND proven_at IS NULL
+        RETURNING user_id
+      `
+      expect(removed).toEqual([{ userId: uma.id }])
+    })
+    expect(await reset!).toBe(false)
+    expect(await db.authStore.findUserIdByProvenEmail(UMA)).toBe(zed.id)
+  })
+})
+
+Deno.test("a reset waits for an unlink releasing the same address and then claims it", async () => {
+  await withDatabase(async (sql) => {
+    const { db, signIn, request, signUp } = buildApp(sql)
+    const uma = await signUp(UMA)
+    const google = await db.authStore.addKey(uma.id, {
+      method: "oauth:google",
+      subject: "123",
+      email: UMA,
+      provenAt: new Date(),
+      secret: null,
+    })
+    const issued = (await issuePasswordReset(db.authStore, UMA))!
+    let reset: Promise<boolean> | null = null
+    let unlink: Promise<Response> | null = null
+    await sql.begin(async (hold) => {
+      // Stop unlink after it locks the profile, before deletion releases the address.
+      await hold`SELECT 1 FROM auth_keys WHERE id = ${google.id} FOR UPDATE`
+      const [{ pid }] = await hold<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      unlink = Promise.resolve(request("/unlink", google.id, uma.cookie))
+      const unlinkPid = await waitUntilBlockedBy(sql, pid, unlink)
+      reset = signIn.resetPassword(UMA, issued.code, NEW_PASSWORD)
+      await waitUntilBlockedBy(sql, unlinkPid, reset)
+      // Unlink must be free to release the address while the reset waits for it.
+      const owners = await hold`
+        SELECT user_id FROM auth_email_owners WHERE email = ${UMA} FOR UPDATE NOWAIT
+      `
+      expect(owners).toEqual([{ userId: uma.id }])
+    })
+    expect(await (await unlink!).json()).toBe(UnlinkOutcome.Unlinked)
+    expect(await reset!).toBe(true)
+    expect(await db.authStore.findUserIdByProvenEmail(UMA)).toBe(uma.id)
+  })
+})

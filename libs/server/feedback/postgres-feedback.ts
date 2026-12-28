@@ -232,6 +232,35 @@ export class PostgresFeedback {
     })
   }
 
+  /** Serialize decisions on this item so only a change of approval writes an audit row. */
+  async setTestimonialApproval(
+    id: string,
+    approved: boolean,
+    actor: FeedbackActor,
+  ): Promise<{ changed: boolean }> {
+    return await this.sql.begin(async (tx) => {
+      const [item] = await tx<{ mayQuote: boolean; testimonialApproved: boolean }[]>`
+        SELECT may_quote, testimonial_approved FROM feedback WHERE id = ${id} FOR UPDATE
+      `
+      if (!item) throw new FeedbackError(`FEEDBACK_NOT_FOUND`, `This feedback does not exist.`)
+      if (approved && !item.mayQuote) {
+        throw new FeedbackError(
+          `INVALID_REQUEST`,
+          `The sender did not agree to be quoted.`,
+          `mayQuote`,
+        )
+      }
+      if (item.testimonialApproved === approved) return { changed: false }
+      await tx`UPDATE feedback SET testimonial_approved = ${approved} WHERE id = ${id}`
+      const kind = approved ? `feedback.testimonial_approved` : `feedback.testimonial_withdrawn`
+      await tx`
+        INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id)
+        VALUES (${kind}, ${actor.userId}, ${actor.requestId}, ${FEEDBACK_ENTITY}, ${id})
+      `
+      return { changed: true }
+    }) as { changed: boolean }
+  }
+
   /**
    * Marks the item done (`done`) or new again. Answers whether it changed: marking a done item done
    * again changes nothing and writes no audit row. Throws `FEEDBACK_NOT_FOUND` for an unknown id.

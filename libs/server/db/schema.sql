@@ -430,6 +430,10 @@ CREATE TABLE notes (
 CREATE INDEX idx_notes_group_updated_id_active
     ON notes (group_id, updated_at DESC, id)
     WHERE deleted_at IS NULL;
+-- The weekly digest counts new notes by creation time, independent of later edits.
+CREATE INDEX idx_notes_group_created_active
+    ON notes (group_id, created_at)
+    WHERE deleted_at IS NULL;
 -- The "Show deleted" list and the nightly purge. See migration 2026_10_23_0001.
 CREATE INDEX idx_notes_group_updated_id_deleted
     ON notes (group_id, updated_at DESC, id)
@@ -904,6 +908,17 @@ CREATE INDEX idx_api_tokens_user_id ON api_tokens (user_id, created_at DESC);
 -- The cascade from a deleted group.
 CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 
+-- How many requests each group's API tokens sent to the token API, per UTC day. Counts only: no
+-- path, body or token. The token API adds one per request with an upsert on the key; the worker's
+-- nightly cleanup deletes the days past the overview's longest range and the period before it.
+-- See migration 2027_02_10_0002_api_calls_daily.sql.
+CREATE TABLE api_calls_daily (
+    group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    day DATE NOT NULL,
+    calls INT4 NOT NULL,
+    PRIMARY KEY (group_id, day)
+);
+
 -- #2570: credentials a person makes for an app that asks for a Client ID (`id`) and a Client secret,
 -- of which only the SHA-256 is kept. See migration 2027_01_28_0003_app_credentials.sql. They let the app ask
 -- for access; `api_tokens` holds what the person approved, naming the client in `oauth_client_id`.
@@ -959,7 +974,8 @@ CREATE TABLE starter_data_requests (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL UNIQUE REFERENCES auth_users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    done_at TIMESTAMPTZ
+    done_at TIMESTAMPTZ,
+    language TEXT
 );
 
 -- Tags: the second offline-writable aggregate and the parent of notes (docs/aggregates.md,
@@ -2235,6 +2251,8 @@ CREATE TABLE feedback (
     seeded BOOLEAN NOT NULL DEFAULT false,
     quote_name TEXT,
     quote_picture_id UUID,
+    testimonial_approved BOOLEAN NOT NULL DEFAULT false,
+    CONSTRAINT feedback_testimonial_consent_check CHECK (NOT testimonial_approved OR may_quote),
     CONSTRAINT feedback_message_check CHECK (
         message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
     ),

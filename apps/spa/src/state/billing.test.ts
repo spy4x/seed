@@ -105,6 +105,7 @@ const billingJson = {
   products: [],
   purchases: [],
   notesUsed: null,
+  membersUsed: null,
 }
 
 describe("billing store", () => {

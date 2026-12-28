@@ -83,6 +83,7 @@ export async function createSource(
       VALUES (${id}, ${fields.slug}, ${fields.name}, ${tone}, ${count})
     `
     await audit(tx, actor, CATALOG_AUDIT_KINDS.sourceCreated, CATALOG_SOURCE_ENTITY, id, {
+      name: fields.name,
       slug: fields.slug,
     })
     return (await readSources(tx, id))[0]
@@ -108,6 +109,7 @@ export async function updateSource(
       WHERE id = ${id}
     `
     await audit(tx, actor, CATALOG_AUDIT_KINDS.sourceUpdated, CATALOG_SOURCE_ENTITY, id, {
+      name: fields.name,
       slug: fields.slug,
     })
     return (await readSources(tx, id))[0]
@@ -131,6 +133,7 @@ export async function deleteSource(
       UPDATE catalog_link_sources SET position = position - 1 WHERE position > ${row.position}
     `
     await audit(tx, actor, CATALOG_AUDIT_KINDS.sourceDeleted, CATALOG_SOURCE_ENTITY, id, {
+      name: row.name,
       slug: row.slug,
       links: String(links),
     })
@@ -144,8 +147,10 @@ export async function reorderSources(
   actor: CatalogActor,
 ): Promise<CatalogLinkSource[]> {
   await writeSources(sql, async (tx) => {
-    const rows = await tx<{ id: string }[]>`SELECT id FROM catalog_link_sources`
-    assertSameSet(rows.map((row) => row.id), ids, `sources`)
+    const rows = await tx<{ id: string; name: string }[]>`SELECT id, name FROM catalog_link_sources`
+    const byId = new Map(rows.map((row) => [row.id, row.name]))
+    assertSameSet([...byId.keys()], ids, `sources`)
+    const names = ids.map((id) => byId.get(id)!)
     await tx`
       UPDATE catalog_link_sources AS source SET position = ordered.position - 1
       FROM unnest(${[...ids]}::uuid[]) WITH ORDINALITY AS ordered(id, position)
@@ -155,7 +160,7 @@ export async function reorderSources(
       INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, details)
       VALUES (
         ${CATALOG_AUDIT_KINDS.sourcesReordered}, ${actor.userId}, ${actor.requestId},
-        ${CATALOG_SOURCE_ENTITY}, ${tx.json({ ids: [...ids] })}
+        ${CATALOG_SOURCE_ENTITY}, ${tx.json({ ids: [...ids], names })}
       )
     `
   })
@@ -265,9 +270,9 @@ async function currentSource(
   tx: Tx,
   id: string,
   version: number,
-): Promise<{ slug: string; position: number }> {
-  const [row] = await tx<{ slug: string; position: number; version: number }[]>`
-    SELECT slug, position, version FROM catalog_link_sources WHERE id = ${id} FOR UPDATE
+): Promise<{ name: string; slug: string; position: number }> {
+  const [row] = await tx<{ name: string; slug: string; position: number; version: number }[]>`
+    SELECT name, slug, position, version FROM catalog_link_sources WHERE id = ${id} FOR UPDATE
   `
   if (!row) throw new CatalogError(`SOURCE_NOT_FOUND`, `This source does not exist any more.`)
   if (row.version !== version) throw new CatalogVersionConflictError(row.version)
