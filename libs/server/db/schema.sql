@@ -907,6 +907,17 @@ CREATE INDEX idx_api_tokens_user_id ON api_tokens (user_id, created_at DESC);
 -- The cascade from a deleted group.
 CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 
+-- How many requests each group's API tokens sent to the token API, per UTC day. Counts only: no
+-- path, body or token. The token API adds one per request with an upsert on the key; the worker's
+-- nightly cleanup deletes the days past the overview's longest range and the period before it.
+-- See migration 2027_02_10_0002_api_calls_daily.sql.
+CREATE TABLE api_calls_daily (
+    group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    day DATE NOT NULL,
+    calls INT4 NOT NULL,
+    PRIMARY KEY (group_id, day)
+);
+
 -- #2570: credentials a person makes for an app that asks for a Client ID (`id`) and a Client secret,
 -- of which only the SHA-256 is kept. See migration 2027_01_28_0003_app_credentials.sql. They let the app ask
 -- for access; `api_tokens` holds what the person approved, naming the client in `oauth_client_id`.
