@@ -292,7 +292,7 @@ function FeaturePageBody(
           )}
         </div>
       </article>
-      <CtaBand demoHref={demo} />
+      <CtaBand demoHref={demo} lead={t.t(`CtaBand.seedLead`)} />
       <OtherFeatures current={page.slug} />
       {drawn.has(`how`) && feature.shots && <ShotViewer />}
     </>

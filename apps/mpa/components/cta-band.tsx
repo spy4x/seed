@@ -31,7 +31,8 @@ interface CodeAsk extends CtaBandText {
 /** The demo first, an account second: for a product that sells to people who read no code. */
 interface AccountAsk extends CtaBandText {
   ask: "account"
-  demoHref: string
+  /** Left out by a product without a demo: the account is then the one, primary button. */
+  demoHref?: string
   /** The app's sign-up page (`spaLinks`). */
   signUpHref: string
 }
@@ -75,20 +76,22 @@ export function CtaBand(props: CtaBandProps): JSX.Element {
           )
           : (
             <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
-              <Button
-                href={props.demoHref}
-                rel={TRY_REL}
-                size="lg"
-                data-umami-event="try-demo"
-                data-umami-event-from={from}
-              >
-                {t.t(TRY_ENTRY.label)}
-              </Button>
+              {props.demoHref && (
+                <Button
+                  href={props.demoHref}
+                  rel={TRY_REL}
+                  size="lg"
+                  data-umami-event="try-demo"
+                  data-umami-event-from={from}
+                >
+                  {t.t(TRY_ENTRY.label)}
+                </Button>
+              )}
               {props.ask === "account"
                 ? (
                   <Button
                     href={props.signUpHref}
-                    variant="outline"
+                    variant={props.demoHref ? "outline" : "primary"}
                     size="lg"
                     data-umami-event="sign-up"
                     data-umami-event-from={from}
