@@ -17,13 +17,19 @@ export async function announcePictureState(
   await announceJson(sql, PICTURE_STATE_CHANNEL, { userId })
 }
 
-/** Calls `onChange` for every announcement on {@link PICTURE_STATE_CHANNEL}; answers the stop. */
+/** Reports picture changes and, after a gap, asks the caller to recover missed announcements. */
 export async function listenForPictureStates(
   sql: postgres.Sql,
   onChange: (userId: number) => void,
+  onReconnect: () => void,
 ): Promise<() => Promise<void>> {
+  let subscribed = false
   return await listenJson(sql, PICTURE_STATE_CHANNEL, {
     schema: type({ userId: `number.integer & number.safe >= 1` }),
     onMessage: ({ userId }) => onChange(userId),
+    onListen() {
+      if (subscribed) onReconnect()
+      subscribed = true
+    },
   })
 }

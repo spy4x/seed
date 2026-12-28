@@ -4,7 +4,8 @@ import { ImportStatus } from "@domain/imports"
 import { GroupRole } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
-import { WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import { STARTER_DATA_JOB, starterDataJob, WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import type { OutboxEvent } from "@spy4x/server/outbox"
 import { readOnboarding } from "@server/auth/onboarding.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import {
@@ -14,7 +15,8 @@ import {
   fakePeople,
   fakeWorkspace,
 } from "../../apps/worker/demo/fake-data.ts"
-import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
+import { seedDemo, SeedRefusedError, seedWorkspace } from "../../apps/worker/demo/seed.ts"
+import { apiCallRows, fakeApiCalls } from "../../apps/worker/demo/api-calls.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
 import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
 import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
@@ -210,6 +212,19 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // A few themed groups' token API calls over the last days, for the admin's chart.
+    const calls = fakeApiCalls(OPTIONS.dataSeed, data.groups.length)
+    const written = await sql<{ name: string; day: string; calls: number }[]>`
+      SELECT g.name, a.day::text AS day, a.calls FROM api_calls_daily a
+      JOIN groups g ON g.id = a.group_id ORDER BY g.name, a.day
+    `
+    const names = data.groups.map((group) => group.name)
+    expect(counts.apiCallDays).toBe(calls.length)
+    expect([...written]).toEqual(
+      apiCallRows(calls, names, NOW)
+        .map(({ groupId, day, calls }) => ({ name: groupId, day, calls }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.day.localeCompare(b.day)),
+    )
     // A paying group's link, and its referrals in every status, which the admin app lists on its
     // billing page. The customer that paid is the referred group's own.
     const referrals = await sql<
@@ -305,6 +320,69 @@ Deno.test("the demo seed run again writes nothing but the administrator's role",
     const admin = await accountOf(sql, DEV_ADMIN_EMAIL)
     expect(admin.role).toBe(UserRole.ADMIN)
     expect(admin.provenAt).not.toBeNull()
+  })
+})
+
+Deno.test("a failed starter upload leaves no sample files and a retry seeds the visitor", async () => {
+  await withDemo(async (sql) => {
+    const userId = await signUpVisitor(sql, "retry@example.net")
+    const files = fakeFiles()
+    const broken = {
+      ...files,
+      async put(key: string, bytes: Uint8Array) {
+        await files.put(key, bytes)
+        throw new Error("Upload failed")
+      },
+    }
+    await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, NOW, broken))
+      .rejects.toThrow("Upload failed")
+    expect(files.stored.size).toBe(0)
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(1)
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, NOW, files)
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(
+      1 + fakeWorkspace(OPTIONS.dataSeed).length,
+    )
+  })
+})
+
+Deno.test("two starter jobs give a visitor one set of sample groups", async () => {
+  await withDemo(async (sql) => {
+    const userId = await signUpVisitor(sql, "race@example.net")
+    const [request] = await sql`SELECT id FROM starter_data_requests WHERE user_id = ${userId}`
+    const event = {
+      aggregateType: JOB_AGGREGATE,
+      aggregateId: request.id,
+      eventKind: STARTER_DATA_JOB,
+    } as OutboxEvent
+    const job = starterDataJob(sql, {
+      sampleData: (id) => seedWorkspace(sql, id, OPTIONS.dataSeed, NOW),
+    })
+    // Hold the first group insert until both jobs are blocked. Without serialization both
+    // have now counted the same single membership and will write the entire workspace.
+    const jobs: Promise<void>[] = []
+    try {
+      await sql.begin(async (tx) => {
+        await tx`LOCK TABLE groups IN SHARE MODE`
+        jobs.push(job(event), job(event))
+        const deadline = Date.now() + 15000
+        while (Date.now() < deadline) {
+          const waiting = await tx`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+          `
+          if (waiting.length === 2) return
+          await tx`SELECT pg_stat_clear_snapshot(), pg_sleep(0.05)`
+        }
+        throw new Error("Both starter jobs must reach the lock before releasing the inserts")
+      })
+    } finally {
+      await Promise.all(jobs)
+    }
+    const workspace = await workspaceOf(sql, userId)
+    expect(workspace.groups.map((g) => g.name)).toEqual([
+      "Personal",
+      ...fakeWorkspace(OPTIONS.dataSeed).map((g) => g.name),
+    ])
   })
 })
 
@@ -449,6 +527,8 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+    expect(await sql`SELECT may_quote AS consent FROM feedback WHERE testimonial_approved`)
+      .toEqual([{ consent: true }])
     // The quotable one is shown under its sender's own name.
     const names = await sql`
       SELECT f.quote_name AS "quoteName", u.first_name || ' ' || u.last_name AS name

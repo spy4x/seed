@@ -8,6 +8,7 @@ import {
   type RecordStore,
   runBenchmark,
   type RunOptions,
+  scrollPosition,
   StepFailure,
   stoppedRun,
   tierOf,
@@ -146,7 +147,46 @@ describe("failReason", () => {
   })
 })
 
+describe("benchmark scrolling", () => {
+  for (
+    const [available, steady, sweep] of [
+      [-1, 0, 0],
+      [0, 0, 0],
+      [400, 400, 400],
+      [6_000, 6_000, 6_000],
+      [80_000, 6_000, 80_000],
+    ]
+  ) {
+    it(`starts at the top and stops after two seconds with ${available} px available`, () => {
+      for (const id of [`steadyScroll`, `scroll`] as const) {
+        const end = id === `steadyScroll` ? steady : sweep
+        expect(scrollPosition(id, available, 0)).toBe(0)
+        expect(scrollPosition(id, available, 1_000)).toBe(end / 2)
+        expect(scrollPosition(id, available, 2_000)).toBe(end)
+        expect(scrollPosition(id, available, 2_100)).toBe(end)
+      }
+    })
+  }
+
+  it("runs the steady scroll before the full sweep and search", () => {
+    const start = BENCHMARK_STEPS.indexOf(`firstNotes`)
+    expect(BENCHMARK_STEPS.slice(start, start + 4)).toEqual([
+      `firstNotes`,
+      `steadyScroll`,
+      `scroll`,
+      `search`,
+    ])
+  })
+})
+
 describe("the results line", () => {
+  it("rejects exactly 5% dropped frames during steady scrolling", async () => {
+    const run = await runBenchmark(options({
+      measures: measures({ steadyScroll: () => Promise.resolve({ value: 5 }) }),
+    }))
+    expect(JSON.parse(run.json).measures.steadyScroll?.withinBudget).toBe(false)
+  })
+
   it("carries the group's name and size, the measures and the device, and nothing about the person", async () => {
     const run = await runBenchmark(options())
     const line = JSON.parse(run.json)
@@ -162,7 +202,12 @@ describe("the results line", () => {
     ])
     expect(run.json).not.toContain(group.id)
     expect(line.measures.download).toEqual({ state: `done`, ms: 1, withinBudget: true })
-    expect(line.measures.scroll).toEqual({ state: `done`, droppedPercent: 1, withinBudget: true })
+    expect(line.measures.steadyScroll).toEqual({
+      state: `done`,
+      droppedPercent: 1,
+      withinBudget: true,
+    })
+    expect(line.measures.scroll).toEqual({ state: `done`, droppedPercent: 1 })
     expect(line.build).toBe(`production`)
   })
 
@@ -222,6 +267,15 @@ describe("stoppedRun", () => {
     change(record)
     return memoryStore(JSON.stringify(record))
   }
+
+  it("keeps an older sweep without reporting a steady scroll", async () => {
+    const store = await leftOn(`search`, (record) => {
+      record.steps = [{ id: `scroll`, state: `done`, value: 17 }]
+    })
+    expect(JSON.parse(stoppedRun(store)!.json).measures).toEqual({
+      scroll: { state: `done`, droppedPercent: 17 },
+    })
+  })
 
   it("gives the build of the run it shows", async () => {
     const left = stoppedRun(await leftOn(`save`, () => {}))

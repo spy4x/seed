@@ -42,6 +42,7 @@ const NAMES = [
   "cancelAnimationFrame",
   "HTMLElement",
   "Element",
+  "Event",
   "HTMLInputElement",
   "HTMLTextAreaElement",
   "FormData",
@@ -325,6 +326,42 @@ describe("the New note page of a group at its note cap", () => {
 })
 
 describe("the New note dialog of a group at its note cap", () => {
+  /** Switches groups through the dialog after Home refused the draft. */
+  async function switchAfterRefusal() {
+    const { answer } = await draw(dialog)
+    await act(() => newNoteStore.show("Draft"))
+    await answer(0, holding(CAP))
+    await act(() => {
+      newNoteStore.errors.value = { plan: REFUSED }
+    })
+    expect(notices()[0]).toContain("Home")
+    const group = document.querySelector<HTMLSelectElement>("[data-e2e=new-note-group]")!
+    await act(() => {
+      group.focus()
+      group.value = WORK
+      group.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    return { answer, group }
+  }
+
+  it("drops a refused add when choosing a group with room and keeps the draft", async () => {
+    const { answer, group } = await switchAfterRefusal()
+    expect(notices()).toEqual([])
+    await answer(1, holding(CAP - 1))
+    expect(notices()).toEqual([])
+    const title = document.querySelector<HTMLInputElement>("[data-e2e=new-note-title]")!
+    expect(title.value).toBe("Draft")
+    expect(document.activeElement === group).toBe(true)
+  })
+
+  it("shows only the new group's advance notice when both groups are full", async () => {
+    const { answer, group } = await switchAfterRefusal()
+    await answer(1, holding(CAP))
+    expect(notices()).toHaveLength(1)
+    expect(document.querySelector("[data-e2e=new-note-full]")!.textContent).toContain("Work")
+    expect(document.activeElement === group).toBe(true)
+  })
+
   it("reads nothing until it opens, then says so and names the group", async () => {
     const { groups, answer } = await draw(dialog)
     expect(groups).toEqual([])

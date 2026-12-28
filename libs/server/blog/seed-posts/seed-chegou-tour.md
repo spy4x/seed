@@ -140,4 +140,4 @@ comuns (ambos em inglês).
 
 Eu começaria pela demo. [Abra](https://app.seedsaas.com) e clique em "Experimentar sem conta": você
 entra numa conta de convidado cheia de dados de exemplo, com um grupo seu e duas equipes de pessoas
-inventadas. Ela é apagada toda noite, então fuce numa equipe que não é a sua e quebre o que quiser.
+inventadas. Ela é apagada todo dia, então fuce numa equipe que não é a sua e quebre o que quiser.

@@ -639,16 +639,17 @@ export function apiTokenCreatedMail(
 export interface BillingNoticeMailInput {
   to: string
   kind: BillingNoticeKind
-  groupName: string
+  /** null for a personal plan. */
+  groupName: string | null
   /** The plan's id; its name is the one the app's billing screen shows. */
   planId: string | null
   /** When the trial or the cancelled plan ends; unused for a failed payment. */
   at: Date
-  /** The group's Billing tab, where the owner opens the provider's portal. */
+  /** The group's Billing tab or the person's profile. */
   link: string
   /**
    * For a failed payment: until when the plan is kept while the payment is retried. `null` when it
-   * is not kept and the group is already on the free plan: a trial whose first charge failed, or a
+   * is not kept and the free plan already applies: a trial whose first charge failed, or a
    * grace period of zero days. Unused for the other notices.
    */
   planKeptUntil: Date | null
@@ -664,10 +665,8 @@ export interface BillingNoticeMailInput {
 }
 
 /**
- * The mail that tells a group's owner its trial ends soon, a payment failed, or its cancelled plan
- * ends. Each one says what happens next and where to change it: the provider's portal, reached from
- * the group's page. Its days are UTC days in the reader's region format, as the billing screen
- * writes them, so the mail and the screen name the same day.
+ * Tell the payer what happens next and where to manage the plan. Use UTC dates in the reader's
+ * region format so the mail and the billing screen name the same day.
  */
 export function billingNoticeMail(
   brand: MailBrand,
@@ -680,28 +679,35 @@ export function billingNoticeMail(
   const plan = planId === FREE_PLAN_ID
     ? w.t.t(`GroupBillingPanel.planFree`)
     : findPlan(planId ?? ``, plans)?.name ?? w.t.t(`BillingNoticeMail.paidPlan`)
-  const values = { plan, group: isolate(groupName), date: utc.date(at, `long`) }
+  const personal = groupName === null
+  const values = { plan, group: personal ? `` : isolate(groupName), date: utc.date(at, `long`) }
+  const [withCard, withoutCard] = personal
+    ? [`PersonalBillingMail.trialWithCard`, `PersonalBillingMail.trialWithoutCard`]
+    : [`BillingNoticeMail.trialWithCard`, `BillingNoticeMail.trialWithoutCard`]
+  const [paymentKept, paymentFree] = personal
+    ? [`PersonalBillingMail.paymentKept`, `PersonalBillingMail.paymentFree`]
+    : [`BillingNoticeMail.paymentKept`, `BillingNoticeMail.paymentFree`]
   const [subject, what, next] = {
     [BillingNoticeKind.TrialEnding]: [
       `BillingNoticeMail.trialSubject`,
-      `BillingNoticeMail.trialWhat`,
-      trialHasCard ? `BillingNoticeMail.trialWithCard` : `BillingNoticeMail.trialWithoutCard`,
+      personal ? `PersonalBillingMail.trialWhat` : `BillingNoticeMail.trialWhat`,
+      trialHasCard ? withCard : withoutCard,
     ],
     [BillingNoticeKind.PaymentFailed]: [
       `BillingNoticeMail.paymentSubject`,
-      `BillingNoticeMail.paymentWhat`,
-      planKeptUntil ? `BillingNoticeMail.paymentKept` : `BillingNoticeMail.paymentFree`,
+      personal ? `PersonalBillingMail.paymentWhat` : `BillingNoticeMail.paymentWhat`,
+      planKeptUntil ? paymentKept : paymentFree,
     ],
     [BillingNoticeKind.PlanEnding]: [
       `BillingNoticeMail.planSubject`,
-      `BillingNoticeMail.planWhat`,
-      `BillingNoticeMail.planNext`,
+      personal ? `PersonalBillingMail.planWhat` : `BillingNoticeMail.planWhat`,
+      personal ? `PersonalBillingMail.planNext` : `BillingNoticeMail.planNext`,
     ],
   }[kind]
   const kept = planKeptUntil ? utc.date(planKeptUntil, `long`) : ``
   return compose(brand, w.t, to, w.t.t(subject, values), [
     { key: what, values },
     { key: next, values: { ...values, date: kept || values.date } },
-    { link, label: w.t.t(`Mail.openGroup`) },
+    { link, label: w.t.t(personal ? `Mail.openProfile` : `Mail.openGroup`) },
   ])
 }

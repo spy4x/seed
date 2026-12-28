@@ -121,8 +121,9 @@ describe(`stopRun`, () => {
     const dir = await Deno.makeTempDir({ prefix: `seed-bench-test-` })
     const children: Deno.ChildProcess[] = []
     try {
-      children.push(await start(dir, `trap "" TERM; echo ready; sleep 60`, true))
-      children.push(await start(`${dir}x`, `echo ready; sleep 60`))
+      // On busy hosts the process scans can take over a minute. Keep both PIDs alive until killed.
+      children.push(await start(dir, `trap "" TERM; echo ready; exec sleep 600`, true))
+      children.push(await start(`${dir}x`, `echo ready; exec sleep 600`))
       const [mine, other] = children
       await stopRun(dir)
       expect(await goneWithin(mine, 5000)).toBe(true)
@@ -134,6 +135,7 @@ describe(`stopRun`, () => {
         try {
           child.kill(`SIGKILL`)
         } catch { /* already stopped */ }
+        await child.status
       }
       await Deno.remove(dir)
     }

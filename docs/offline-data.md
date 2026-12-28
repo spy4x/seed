@@ -33,9 +33,14 @@ the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has 
 
 | Level               | What works with no network                         | Which lists                                                                                                                                              |
 | ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Online only      | Nothing: the screen says the server is unreachable | Deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                                                |
+| 1. Online only      | Nothing: the screen says the server is unreachable | Note attachment lists, deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                         |
 | 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
 | 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
+
+Reading a note's attachments needs a network connection. If the list fails to load, the open
+page retries on reconnect. You can also choose **Try again**. Unlike saved note text, files
+chosen offline wait for upload only in the open page. If the tab closes, crashes or the browser
+evicts it before upload, you must choose the files again.
 
 The selected group can be switched offline only among groups already on the device.
 

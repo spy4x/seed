@@ -138,6 +138,8 @@ export interface Counts extends postgres.Row {
   subscribers: number
   activeSessions: number
   passkeys: number
+  /** Rows of `api_calls_daily`: one per group and day with token API calls. */
+  apiCallDays: number
 }
 
 export async function count(sql: postgres.Sql): Promise<Counts> {
@@ -152,7 +154,8 @@ export async function count(sql: postgres.Sql): Promise<Counts> {
       (SELECT COUNT(*)::int FROM subscribers) AS subscribers,
       (SELECT COUNT(*)::int FROM auth_sessions WHERE status = ${SessionStatus.Active})
         AS active_sessions,
-      (SELECT COUNT(*)::int FROM auth_passkeys) AS passkeys
+      (SELECT COUNT(*)::int FROM auth_passkeys) AS passkeys,
+      (SELECT COUNT(*)::int FROM api_calls_daily) AS api_call_days
   `
   return row
 }
@@ -209,6 +212,10 @@ export function fakeFiles() {
   const stored = new Map<string, string>()
   return {
     stored,
+    delete(key: string) {
+      stored.delete(key)
+      return Promise.resolve()
+    },
     put: (key: string, bytes: Uint8Array) => {
       stored.set(key, String(bytes.length))
       return Promise.resolve()
@@ -222,7 +229,6 @@ export async function drainJobs(
   dataSeed = OPTIONS.dataSeed,
   files = fakeFiles(),
 ): Promise<void> {
-  const db = new AppDbBase({ sql })
   const mail = {
     store: createPostgresAuthStore(sql),
     sender: null,
@@ -236,7 +242,7 @@ export async function drainJobs(
     null,
     0,
     true,
-    (userId) => seedWorkspace(db, sql, userId, dataSeed, new Date(), files),
+    (userId) => seedWorkspace(sql, userId, dataSeed, new Date(), files),
   )
   // One batch at a time, until every queued job ran: the population queues theirs too.
   for (;;) {

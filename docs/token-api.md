@@ -215,7 +215,9 @@ group's live notes whose title or body hold every word of `q`, best match first 
 - `q`: 2 to 200 characters. A word also finds longer words that start with it.
 
 Each person can search up to 120 times a minute, from the app and every token together. Past
-that, the answer is `429` `SEARCH_RATE_LIMITED`: wait a minute.
+that, the answer is `429` `SEARCH_RATE_LIMITED`: wait a minute. One person's searches run one after
+another, and a search asked while 16 are unanswered gets the same `429`. A search that takes the
+database over 3 seconds answers `422` `SEARCH_TOO_SLOW`.
 
 ```sh
 curl -H "Authorization: Bearer $API_TOKEN" \
@@ -563,6 +565,7 @@ failed field's path with its code and rule.
   moment, then retry.
 - **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key
   for each new write.
+- **422** `SEARCH_TOO_SLOW`: The search took too long. Try fewer or different words.
 - **429** `SEARCH_RATE_LIMITED`: Too many searches. Wait a minute.
 - **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing,
   report the error.
@@ -679,6 +682,13 @@ The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a r
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
 row may live up to a day longer. A token that never expires stays until it is revoked.
 
+Every request authenticated by a personal token or an MCP grant adds one to its group's row in
+`api_calls_daily` for the UTC day by the database clock (`countApiCall`), even on 403, 404 or 429.
+An unknown token or a grant presented outside MCP counts nowhere. No path, body or token is kept.
+A failed count is reported and the request is answered as usual. The same nightly job runs
+`purgeOldApiCallCounts`, which deletes days more than `API_CALL_RETENTION_DAYS` (732 days, the
+overview's longest range and the period before it) before today.
+
 Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12; an app's
 approval is 51 when it is given and 52 when it ends, and shares the others) names the
 token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>] name=<name>`,
@@ -696,8 +706,8 @@ and 54 when they are deleted, as `<id> reason=<owner|operator:id> name=<name>`.
 ## Adding routes for a product
 
 For whoever builds a product on Seed. `/api/v1` is mounted whatever `NOTES` says: the token lookup,
-the two rate limits, `WWW-Authenticate`, the refusal audit and the error body are the shell
-(`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
+the two rate limits, `WWW-Authenticate`, the refusal audit, the call count and the error body are
+the shell (`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
 are on; the notes' files are another, listed only while the notes and the files are on
 (`features/attachments/token-resource.ts`); the tags are a third, listed always, since tags stay on

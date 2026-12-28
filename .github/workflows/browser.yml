@@ -287,8 +287,8 @@ jobs:
       - run: git config --global --add safe.directory "$PWD"
       - run: tests/runtimes/smoke.sh
 
-  # The tests of Seed's own merge scripts, which need jq: GitHub's machine has it and the CI image
-  # does not.
+  # The tests of Seed's own merge scripts, which need jq, and of the deploy's copies, which need
+  # rsync and Deno: GitHub's machine has jq and rsync, and the CI image does not.
   shell-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -296,6 +296,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - run: bash infra/scripts/shell-tests.sh
 
   # The file store against a real Garage, which tests/files/run.sh starts in a container: GitHub's

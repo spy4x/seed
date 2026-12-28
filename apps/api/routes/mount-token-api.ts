@@ -1,4 +1,5 @@
 import type { Hono } from "hono"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { createClientMetadataFetcher } from "@spy4x/server/mcp-oauth"
 import type { APIContext } from "../_types.ts"
 import type { ApiTokens } from "../services/api-tokens.ts"
@@ -40,6 +41,7 @@ export function mountTokenApi(app: Hono<APIContext>, options: TokenApiMount): vo
       authenticate: (c, presented) => tokens.authenticate(c, presented),
       authenticateGrant: createMcpGrants({ sql, tokens, webAppUrl }),
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
+      countCall: (_c, groupId) => countApiCall(sql, groupId),
       resourceMetadataUrl: oauth.resourceMetadataUrl,
     }, tokenApiResources),
   )

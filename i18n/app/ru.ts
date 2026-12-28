@@ -721,6 +721,8 @@ export default {
   "GroupPicker.sheetHeading": "Группа",
   "GroupTransfer.explanation":
     "Участник станет владельцем, а вы — администратором. Только владелец может удалить группу, управлять её тарифом или снова передать её. Чтобы удалить свой аккаунт, сначала передайте все группы, которыми пользуетесь вместе с другими.",
+  "GroupTransfer.subscription":
+    "Ваша подписка закончится в конце текущего расчётного периода, а новый владелец выберет тариф.",
   "GroupTransfer.newOwner": "Новый владелец",
   "GroupTransfer.typeName": "Чтобы подтвердить, введите «{name}»",
   "GroupTransfer.password": "Ваш пароль",
@@ -1203,7 +1205,7 @@ export default {
   "PlanRefusalNotice.rolesText":
     "На тарифе этой группы можно понизить роль участника или исключить его, но не повысить.",
   "PlanRefusalNotice.openBilling": "Открыть вкладку «Оплата»",
-  "PlanRefusalNotice.askOwner": "Попросите владельца группы перейти на платный тариф.",
+  "PlanRefusalNotice.askOwner": "Попросите владельца группы сменить тариф.",
   "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
   "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
   "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
@@ -1265,6 +1267,8 @@ export default {
   "GuestScreens.offText": "Здесь нельзя попробовать приложение без аккаунта.",
   "GuestScreens.terms":
     "Продолжая, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
+  "GuestScreens.privacyOnly":
+    "О том, как используются ваши данные, читайте в <privacy>политике конфиденциальности</privacy>.",
   "GuestScreens.tryNow": "Попробовать",
   "GuestScreens.tryLine":
     "Аккаунт не нужен. Чтобы не потерять свою работу, позже добавьте способ входа.",
@@ -1273,7 +1277,7 @@ export default {
   "GuestScreens.tryFromSignIn": "В этом браузере появится новый пустой аккаунт.",
   "GuestScreens.tryFromSignInDemo":
     "Вы получите новый аккаунт с демо-данными, чтобы всё попробовать.",
-  "GuestScreens.demoWipe": "Открытое демо, очистка каждую ночь в {time}.",
+  "GuestScreens.demoWipe": "Открытое демо, очистка каждый день в {time}.",
   "GuestScreens.createRealAccount": "Создать настоящий аккаунт",
   "GuestScreens.banner":
     "Этот аккаунт хранится только в этом браузере и пропадёт, если очистить данные браузера. Добавьте способ входа, чтобы его сохранить.",
@@ -1437,6 +1441,8 @@ export default {
   "NoGroup.title": "Такой группы нет.",
   "NoGroup.back": "К группам",
   "NoteAttachments.title": "Файлы",
+  "NoteAttachments.retry": "Повторить",
+  "NoteAttachments.loading": "Загрузка…",
   "NoteAttachments.count": "{count} из {max}",
   "NoteAttachments.attach": "Прикрепить файлы",
   "NoteAttachments.empty": "Перетащите сюда изображения или PDF либо выберите файлы.",
@@ -2641,9 +2647,12 @@ export default {
   "ApprovalPage.openCredentials": "Открыть учётные данные приложений",
   "ApprovalPage.openProduct": "Открыть {product}",
   "AuthScreen.demoNote":
-    "Это публичное демо, оно сбрасывается каждую ночь. В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
-  "AuthScreen.demoGuestNote":
-    "Это публичное демо, оно сбрасывается каждую ночь. В каждом новом аккаунте, гостевом или обычном, уже есть демо-данные. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
+    "Это публичное демо очищается каждый день, и другие посетители видят ваш e-mail.",
+  "AuthScreen.demoMore": "Подробнее о демо",
+  "AuthScreen.demoDetails":
+    "В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до следующей очистки другие посетители видят ваш e-mail и IP-адрес.",
+  "AuthScreen.demoGuestDetails":
+    "В каждом новом аккаунте, гостевом или обычном, уже есть демо-данные. Панель администратора демо тоже открыта всем, так что до следующей очистки другие посетители видят ваш e-mail и IP-адрес.",
   "AuthScreen.tryFirst": "Сначала попробуйте приложение или зарегистрируйтесь по почте.",
   "AuthScreen.invitedTitle": "Вас пригласили в группу",
   "AuthScreen.invitedSignIn": "Войдите, чтобы увидеть приглашение и вступить в группу.",
@@ -2781,7 +2790,8 @@ export default {
   "Benchmark.stepSave": "Сохранить на устройство",
   "Benchmark.stepStartOffline": "Открыть офлайн из сохранённой копии",
   "Benchmark.stepFirstNotes": "Показать первые заметки",
-  "Benchmark.stepScroll": "Прокрутить список",
+  "Benchmark.stepSteadyScroll": "Прокрутка со скоростью 3 000 пикс/с",
+  "Benchmark.stepScroll": "Прокрутка всего списка за 2 с",
   "Benchmark.stepSearch": "Поиск на устройстве",
   "Benchmark.stepFilter": "Фильтр списка",
   "Benchmark.stepMemory": "Память страницы",
@@ -2790,6 +2800,7 @@ export default {
   "Benchmark.budgetDownload": "Бюджет: меньше 10 с на 4G",
   "Benchmark.budgetSecond": "Бюджет: меньше 1 с",
   "Benchmark.budgetScroll": "Бюджет: меньше 5% пропущенных кадров",
+  "Benchmark.stressTest": "Стресс-тест · Целевой показатель не задан",
   "Benchmark.budgetFast": "Бюджет: меньше 100 мс",
   "Benchmark.noBudget": "Без бюджета",
   "Benchmark.within": "В бюджете",

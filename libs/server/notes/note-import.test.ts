@@ -19,7 +19,7 @@ function utf16le(text: string): Uint8Array {
   return bytes
 }
 
-/** What the flow hands a read; the notes kind reads only the bytes, so no transaction is needed. */
+/** The notes reader needs no transaction. */
 const CONTEXT: ImportReadContext = {
   tx: null as unknown as ImportReadContext[`tx`],
   importId: `0199a000-0000-7000-8000-000000000001`,
@@ -28,8 +28,12 @@ const CONTEXT: ImportReadContext = {
   options: null,
 }
 
-async function read(bytes: Uint8Array) {
-  const result = await readRows(noteImportKind, bytes, CONTEXT)
+async function settings(raw: Record<string, string>) {
+  return await noteImportKind.readOptions!(CONTEXT.tx, raw, { ...CONTEXT, role: GroupRole.EDITOR })
+}
+
+async function read(bytes: Uint8Array, options: unknown = null) {
+  const result = await readRows(noteImportKind, bytes, { ...CONTEXT, options })
   if (!result.ok) throw new Error(`not read: ${result.error}`)
   return result.value
 }
@@ -41,6 +45,49 @@ describe("the notes kind's limits", () => {
     expect(noteImportKind.maxBytes).toBe(NOTE_IMPORT_KIND.maxBytes)
     expect(NOTE_IMPORT_MAX_ROWS).toBe(NOTE_IMPORT_KIND.maxRows)
   })
+})
+
+describe("notes CSV settings", () => {
+  const hello = new Uint8Array([207, 240, 232, 226, 229, 242])
+  const encoding = `windows-1251`
+  const name = utf8(`Name\nJane`)
+  const titel = utf8(`Titel\nJane`)
+  const cases = [
+    [`keeps Name with no header`, name, { header: `false` }, null, [[`Name`], [`Jane`]]],
+    [`skips Titel with a header`, titel, { header: `true` }, [`Titel`], [[`Jane`]]],
+    [`guesses Name is a header`, name, {}, [`Name`], [[`Jane`]]],
+    [`guesses Titel is data`, titel, {}, null, [[`Titel`], [`Jane`]]],
+    [`defaults to Windows-1252`, hello, {}, null, [[`Ïðèâåò`]]],
+    [`reads Windows-1251`, hello, { encoding }, null, [[`Привет`]]],
+    [`prefers UTF-8`, utf8(`你好`), { encoding }, null, [[`你好`]]],
+    [`prefers a byte-order mark`, utf16le(`你好`), { encoding }, null, [[`你好`]]],
+  ] as const
+  for (const [what, bytes, raw, columns, rows] of cases) {
+    it(what, async () => {
+      const options = await settings(raw)
+      expect(options).toEqual(Object.keys(raw).length ? raw : null)
+      expect(await read(bytes, options)).toEqual({ columns, rows, mapping: { title: 0 } })
+    })
+  }
+
+  it("uses both settings on every read with the same column mapping", async () => {
+    const bytes = new Uint8Array([...utf8(`Body,Name\nx,`), ...hello])
+    const options = await settings({ header: `false`, encoding })
+    const first = await read(bytes, options)
+    expect(first).toEqual({
+      columns: null,
+      rows: [[`Body`, `Name`], [`x`, `Привет`]],
+      mapping: { title: 0, body: 1 },
+    })
+    expect(await read(bytes, options)).toEqual(first)
+  })
+
+  for (const [key, value] of [[`header`, `yes`], [`encoding`, `utf-8`], [`account`, `Main`]]) {
+    const raw = { [key]: value }
+    it(`refuses ${JSON.stringify(raw)}`, async () => {
+      await expect(settings(raw)).rejects.toMatchObject({ code: `INVALID_REQUEST` })
+    })
+  }
 })
 
 describe("reading a notes file", () => {
@@ -85,6 +132,14 @@ describe("reading a notes file", () => {
     expect(wide).toEqual({ ok: false, error: expect.stringContaining(`columns`) })
   })
 
+  it("refuses an empty file or one with only a forced header", async () => {
+    const options = await settings({ header: `true` })
+    for (const text of [``, `Titel\n`]) {
+      expect(await noteImportKind.read(utf8(text), { ...CONTEXT, options }))
+        .toEqual({ ok: false, error: `The file has no rows to import.` })
+    }
+  })
+
   it("refuses a file with only a header, and one whose quote never closes", async () => {
     expect(await noteImportKind.read(utf8(`title,body\n`), CONTEXT))
       .toEqual({ ok: false, error: `The file has no rows to import.` })
@@ -97,7 +152,7 @@ describe("reading a notes file", () => {
       .toEqual({ ok: false, error: `The file is not a text file.` })
   })
 
-  it("reads the same rows whatever import, group or options the context names", async () => {
+  it("ignores the group and unrelated options of another kind", async () => {
     const file = utf8(`title,body\nFirst,One\n`)
     const other = { ...CONTEXT, groupId: `0199a000-0000-7000-8000-000000000003`, options: { a: 1 } }
     expect(await noteImportKind.read(file, other)).toEqual(await noteImportKind.read(file, CONTEXT))

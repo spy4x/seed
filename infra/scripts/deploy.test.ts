@@ -37,6 +37,7 @@ Deno.test("planDeploy sends files and the env file to the host and a staging sib
     "-e",
     "ssh",
     "-p",
+    "--checksum",
     "--chmod=F600",
     ENV_FILE,
     "deploy@home.example.net:/srv/app.next/infra/envs/.env",

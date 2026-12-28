@@ -27,6 +27,15 @@ function setup(...answers: (() => Promise<unknown>)[]) {
 }
 
 describe("the feedback store", () => {
+  it("omits a replacement picture even before the dialog sees the change", async () => {
+    const { store, sent } = setup()
+    store.message.value = `Hi`
+    store.mayQuote.value = true
+    store.quotePictureId.value = `pic-1`
+    await store.send(`/notes`, { ...PROFILE, pictureId: `pic-2` })
+    expect(sent[0].payload.quotePictureId).toBeNull()
+  })
+
   it("removes invitation credentials, queries and fragments before sending", async () => {
     const { store, sent } = setup()
     for (const path of [`/invite/abc`, `/Invite/abc/?q=1#x`, `/notes?q=1#x`]) {
@@ -96,31 +105,75 @@ describe("the feedback store", () => {
   it("sends the edited or cleared name, and the picture only when ticked and still shown", async () => {
     expect(await quoted((s) => s.quoteName.value = `M.`)).toEqual([`M.`, null])
     expect(await quoted((s) => s.quoteName.value = ``)).toEqual([``, null])
-    expect(await quoted((s) => s.quotePicture.value = true)).toEqual([`Maria Lopez`, `pic-1`])
+    expect(await quoted((s) => s.quotePictureId.value = `pic-1`)).toEqual([`Maria Lopez`, `pic-1`])
     const noPicture = { name: ``, pictureId: null }
-    expect(await quoted((s) => s.quotePicture.value = true, noPicture)).toEqual([``, null])
+    expect(await quoted((s) => s.quotePictureId.value = `pic-1`, noPicture)).toEqual([``, null])
   })
 
   it("sends no name and no picture without the consent, whatever was chosen", async () => {
     expect(
       await quoted((s) => {
         s.quoteName.value = `M.`
-        s.quotePicture.value = true
+        s.quotePictureId.value = `pic-1`
         s.mayQuote.value = false
       }),
     ).toEqual([null, null])
   })
 
-  it("keeps the edited name and the picture tick across close and reopen, until sent", async () => {
+  it("forgets a replaced or removed picture while closed, even if it returns", () => {
     const { store } = setup()
-    store.quoteName.value = `M.`
-    store.quotePicture.value = true
-    store.close()
+    for (const id of [`pic-2`, null]) {
+      store.show()
+      store.quotePictureId.value = `pic-1`
+      store.close()
+      expect(store.pictureSelected(id)).toBe(false)
+      store.pictureChanged(id)
+      store.pictureChanged(PROFILE.pictureId)
+      store.show()
+      expect(store.pictureSelected(PROFILE.pictureId)).toBe(false)
+      expect(store.pictureSelected(null)).toBe(false)
+    }
+  })
+
+  it("keeps the draft and retries without a replacement picture until it is chosen", async () => {
+    const lost = () => Promise.reject(new ConnectionLostError(`lost response`))
+    const { store, sent } = setup(lost, lost, lost)
+    const next = { ...PROFILE, pictureId: `pic-2` }
     store.show()
-    expect([store.quoteName.value, store.quotePicture.value]).toEqual([`M.`, true])
+    store.message.value = `Hi`
+    store.rating.value = 4
+    store.mayQuote.value = true
+    store.quoteName.value = `M.`
+    store.quotePictureId.value = `pic-1`
+    await store.send(`/`, PROFILE)
+    store.close()
+    store.pictureChanged(next.pictureId)
+    store.show()
+    expect(store.pictureSelected(next.pictureId)).toBe(false)
+    await store.send(`/`, next)
+    expect(sent[1].payload).toEqual({ ...sent[0].payload, quotePictureId: null })
+    await store.send(`/`, next)
+    store.quotePictureId.value = next.pictureId
+    expect(store.pictureSelected(next.pictureId)).toBe(true)
+    await store.send(`/`, next)
+    expect(sent[3].payload.quotePictureId).toBe(`pic-2`)
+    expect(sent.map((s) => s.key)).toEqual([`k1`, `k2`, `k2`, `k3`])
+  })
+
+  it("keeps the edited name and the picture tick across close and reopen, until sent", async () => {
+    const { store, sent } = setup()
+    store.show()
+    store.mayQuote.value = true
+    store.quoteName.value = `M.`
+    store.quotePictureId.value = `pic-1`
+    store.close()
+    store.pictureChanged(PROFILE.pictureId)
+    store.show()
+    expect([store.quoteName.value, store.quotePictureId.value]).toEqual([`M.`, `pic-1`])
     store.message.value = `Hi`
     await store.send(`/`, PROFILE)
-    expect([store.quoteName.value, store.quotePicture.value]).toEqual([null, false])
+    expect(sent[0].payload.quotePictureId).toBe(`pic-1`)
+    expect([store.quoteName.value, store.quotePictureId.value]).toEqual([null, null])
   })
 
   it("takes a new key when only the name or the picture changes", async () => {
@@ -131,7 +184,7 @@ describe("the feedback store", () => {
     await store.send(`/`, PROFILE)
     store.quoteName.value = `M.`
     await store.send(`/`, PROFILE)
-    store.quotePicture.value = true
+    store.quotePictureId.value = `pic-1`
     await store.send(`/`, PROFILE)
     expect(sent.map((s) => s.key)).toEqual([`k1`, `k2`, `k3`])
   })
@@ -193,9 +246,9 @@ describe("the feedback store", () => {
     store.message.value = `Mine`
     store.rating.value = 2
     store.quoteName.value = `Mine`
-    store.quotePicture.value = true
+    store.quotePictureId.value = `pic-1`
     store.reset()
     expect([store.open.value, store.message.value, store.rating.value]).toEqual([false, ``, null])
-    expect([store.quoteName.value, store.quotePicture.value]).toEqual([null, false])
+    expect([store.quoteName.value, store.quotePictureId.value]).toEqual([null, null])
   })
 })

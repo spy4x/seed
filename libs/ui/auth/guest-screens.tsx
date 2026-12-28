@@ -142,7 +142,8 @@ function focusPageHeading(page: Document): void {
 
 /** The website's legal pages, as full addresses: the website is on a host of its own. */
 export interface TryLegalLinks {
-  terms: string
+  /** `null` when the website has no terms page: the line then names the privacy notice alone. */
+  terms: string | null
   privacy: string
 }
 
@@ -161,10 +162,19 @@ function TryTermsLine({ legal }: { legal: TryLegalLinks | null }): JSX.Element {
   )
   return (
     <p class="text-xs text-muted" data-e2e="try-terms">
-      <Rich
-        parts={t.parts(`GuestScreens.terms`)}
-        tags={{ terms: link(legal.terms), privacy: link(legal.privacy) }}
-      />
+      {legal.terms === null
+        ? (
+          <Rich
+            parts={t.parts(`GuestScreens.privacyOnly`)}
+            tags={{ privacy: link(legal.privacy) }}
+          />
+        )
+        : (
+          <Rich
+            parts={t.parts(`GuestScreens.terms`)}
+            tags={{ terms: link(legal.terms), privacy: link(legal.privacy) }}
+          />
+        )}
     </p>
   )
 }

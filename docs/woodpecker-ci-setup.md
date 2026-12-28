@@ -341,8 +341,8 @@ not share the agent). It builds the images with kaniko, scans each with
 cron starts it: no pull request or push does, so they take no longer.
 
 The scan covers the base image (`Dockerfile.base`) and both API images (`api-node` and `api-bun`).
-It also covers `mpa-node` and `mpa-bun`. Kaniko builds all five without a registry.
-The scan also covers the final nginx image for the SPA and the admin app, which crane pulls.
+It also covers `mpa-node` and `mpa-bun`. Kaniko builds all five and the SPA's `nginx-runtime`
+stage, which includes the same Alpine package upgrades as the admin app.
 The `api` and `mpa` images add only app files to the base, so the base's OS packages
 are theirs, and `deno audit` covers their JS dependencies.
 
@@ -439,10 +439,10 @@ planner runs them all. The planner also names the changed specs, which `e2e-smok
 
 Two jobs have no Woodpecker step, and neither the nightly run nor a tag runs them. `shell-tests`
 runs `bash infra/scripts/shell-tests.sh`, every `infra/scripts/*.test.sh`, on every pull request.
-These test Seed's own merge scripts and need `jq`, which GitHub's machine has and the CI image
-does not. `file-store` runs `deno task test:files`, the [file store suite](files.md#check-it-works),
-which needs Docker. The planner runs it for a pull request that changes a path in its
-`FILE_STORE_PATHS`, the workflow or the planner.
+These test Seed's own merge scripts, which need `jq`, and the deploy's copies, which need `rsync`:
+GitHub's machine has both and the CI image has neither. `file-store` runs `deno task test:files`,
+the [file store suite](files.md#check-it-works), which needs Docker. The planner runs it for a pull
+request that changes a path in its `FILE_STORE_PATHS`, the workflow or the planner.
 
 The job `browser` stands for every job and fails unless each one passed or was not needed: require
 it in branch protection beside the two Woodpecker statuses. The workflow runs on a `[WIP]` pull
