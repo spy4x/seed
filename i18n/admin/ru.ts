@@ -464,6 +464,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Записей нет.",
   "AdminBillingCustomer.historyNote":
     "Здесь только действия операторов. Счета, платежи и смена тарифа — в Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · цена для первых клиентов",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} участник",
     "few": "{plan}, {count} участника",

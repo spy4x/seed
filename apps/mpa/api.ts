@@ -106,8 +106,9 @@ export function createApi(
     if (!headers.has("x-real-ip") && remoteAddress) headers.set("x-real-ip", remoteAddress)
     if (json !== undefined) headers.set("content-type", "application/json")
     const abort = new AbortController()
-    // An optional signup must not hold up every public page for the full API timeout.
-    const budget = path === "/api/subscribers/ticket" ? Math.min(timeoutMs, 300) : timeoutMs
+    // An optional signup or founding price must not hold up a public page for the full API timeout.
+    const optional = path === "/api/subscribers/ticket" || path === "/api/billing/offers"
+    const budget = optional ? Math.min(timeoutMs, 300) : timeoutMs
     const timer = setTimeout(() => abort.abort(), budget)
     try {
       const response = await fetch(new URL(path, apiUrl), {

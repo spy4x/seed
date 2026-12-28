@@ -468,6 +468,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "لم يُسجَّل شيء.",
   "AdminBillingCustomer.historyNote":
     "إجراءات المشغّلين فقط. الفواتير والدفعات وتغييرات الخطة موجودة في Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · السعر التأسيسي",
   "AdminBillingCustomer.planLine": {
     "zero": "{plan}، بلا أعضاء",
     "one": "{plan}، عضو واحد",

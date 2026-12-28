@@ -102,6 +102,10 @@ plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `fe
 back at `/pricing`. In every language, change that message to name the pricing page instead of
 "the plans table below".
 
+A product that sells a [founding rate](billing.md#sell-a-founding-rate) passes the offers its
+`/pricing` handler already reads, `<PricingDemoPlans offers={data?.offers} />`, and removes the
+`GET` handler from `features.tsx`, which then shows no price.
+
 **The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
 It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
 ([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
