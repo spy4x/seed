@@ -151,7 +151,7 @@ removes them through the aggregate's own delete. An id already gone is skipped.
 
 Three optional parts of a kind, for files that land in one parent record or repeat what the group
 has already, such as a bank statement: it belongs to one account, and a second import of it must
-not save its rows twice. The notes kind uses only the review ("The notes kind" below).
+not save its rows twice. The notes kind uses options and review ("The notes kind" below).
 
 - **Options at the upload.** `options` is a JSON object of text, at most 2048 bytes and 20 keys,
   each key a field key such as `accountId`. A kind with `readOptions` reads them inside the
@@ -198,7 +198,7 @@ A kind's `read(bytes, context)` gets the import it reads: `context.groupId`, `co
 number to an account. In the read job and the save job `tx` is the job's transaction; when a
 person checks or saves a file, the read runs inside that request in a read-only transaction. So a
 read only looks up data and never writes. The jobs build the context from the import's own row,
-so a kind only ever sees its own import's group. The notes kind ignores it.
+so a kind only ever sees its own import's group. The notes kind uses only `context.options`.
 
 A read that cannot go on without the person answers `needsInput(reason, payload)` instead of a
 `Result`. `reason` is a short code (`^[a-z][a-z0-9_-]{0,63}$`, such as `pick-account`) and
@@ -270,10 +270,20 @@ aggregate's table. Its rows go when the import goes; the records stay.
 ## The notes kind
 
 Notes from a `.csv` or `.txt` file of at most 2 MiB, 5,000 rows and 50 columns. The file may be
-UTF-8, UTF-16 with its byte-order mark, or a single-byte encoding (read as Windows-1252). The
-delimiter is guessed. A first row that names a field (`title`, `name`, `subject`, `heading`) is the
-header. A file that is not text, such as a picture renamed `.csv`, fails with "The file is not a
-text file." A row needs a title; its body is optional. Undo moves the batch's notes to the trash.
+UTF-8, UTF-16 with its byte-order mark, or a single-byte encoding. The reader guesses the delimiter
+and header. It also treats a first row naming `title`, `name`, `subject` or `heading` as a header.
+
+The upload accepts either or both settings, for example
+`options={"header":"false","encoding":"windows-1251"}`. Omit a setting to keep its default.
+
+- `header` set to `"false"` keeps the first row as data, even a note titled "Name". Set it to
+  `"true"` to use the first row as column names.
+- `encoding` chooses the fallback when the file has no byte-order mark and is not valid UTF-8.
+  It accepts `windows-1252` (default), `windows-1251`, `windows-1250`, `iso-8859-2`, `koi8-r`
+  or `ibm866`.
+
+A file that is not text, such as a picture renamed `.csv`, fails with "The file is not a text file."
+A row needs a title. Its body is optional. Undo moves the batch's notes to the trash.
 
 Its review skips a row whose title a live note of the same group already has, as "A note with
 this title exists". Two notes may share a title, so the skip is overridable: "Import anyway" saves
