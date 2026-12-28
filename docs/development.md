@@ -134,6 +134,9 @@ its output is waited on until the deadline and keeps its own exit status. At the
 process the group started is stopped, on a system that has `/proc`. A run of given files or folders
 has no deadline and prints a `Stopped:` line only when a signal ends it.
 
+A group that starts a test but prints no summary fails even if it exits with code zero.
+The final line says `INCOMPLETE` and gives the number of stopped groups missing from the totals.
+
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
 test paths still run as given. Groups with broad read or process permissions always run in full.
