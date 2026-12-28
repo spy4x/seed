@@ -188,6 +188,11 @@ Apply the suggested moves to the incoming files as one batch, in the order print
 the first file can put a table change before the file that creates the table. Update any tests
 that name the moved files and rerun the check.
 
+An incoming migration may add a column or table that the product already added in a migration of its
+own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. Keep the
+product's column when it has the same name, type and default as Seed's; otherwise write a new
+migration that brings it in line, because Seed's code now reads that column.
+
 ## When the patch does not apply
 
 | What you see                     | What to do                                                         |
@@ -195,6 +200,10 @@ that name the moved files and rerun the check.
 | Conflicts                        | Resolve them (below), then record the commit yourself              |
 | "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun    |
 | "No valid patches in input"      | Every Seed change is in a skipped path: record the commit yourself |
+
+One missing file stops the whole patch: Git may print "Applied patch to …" for many others and still
+change nothing. After adding the paths, rerun the block and check that `git status` lists the
+changes.
 
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
@@ -208,6 +217,9 @@ git rev-parse refs/seed/main > .seed/commit
 
 When the product deletes one of Seed's files, or takes it over completely, the same pull request
 adds its path to `.seed/skip`.
+
+Skip the file's own test with it. Before skipping a file, run `git grep` for its name: when a file
+that Seed still updates imports it, keep a file at that path with the exports Seed's code uses.
 
 Some files are slots that Seed ships empty for the product to replace, such as the product's own
 kinds of group activity, `libs/domain/groups/product-activity.ts`
