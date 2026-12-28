@@ -139,8 +139,9 @@ Every operation spends one unit of its caller's budget before it runs
 and signed-in REST writes and list reads. Without it, anyone could fill the disk with notes in a
 loop, since plan caps are lifted when billing is off.
 
-The REST writes left out are those under `/api/auth`, `/api/admin` and `/api/call`, which is
-already counted. REST list reads (`GET` and `HEAD`) spend the same query budget as the socket and
+The REST write budget skips `/api/auth`, `/api/admin`, `/api/search-events` and `/api/call`, which
+is already counted. Search events have their own limit of 30 per person per minute.
+REST list reads (`GET` and `HEAD`) spend the same query budget as the socket and
 `/api/call`. This covers groups (including deleted groups), group members, changes, notes, tags,
 invitations (including `/api/invitations/mine`), imports, activity, notifications, push devices,
 tokens and app credentials. Other REST reads spend no operation budget. Valkey shares the budget

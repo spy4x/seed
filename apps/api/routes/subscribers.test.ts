@@ -384,11 +384,13 @@ describe(`POST /api/subscribers`, () => {
     for (let asked = 0; asked < 3; asked++) {
       const on = await app.request(`${API_URL}/subscribers`)
       expect(on.status).toBe(200)
+      expect(on.headers.get(`cache-control`)).toBe(`no-store`)
       expect(await on.json()).toEqual({ enabled: true })
     }
 
     const off = await buildApp({ setup: null }).app.request(`${API_URL}/subscribers`)
     expect(off.status).toBe(200)
+    expect(off.headers.get(`cache-control`)).toBe(`no-store`)
     expect(await off.json()).toEqual({ enabled: false })
   })
 })

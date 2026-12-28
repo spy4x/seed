@@ -49,14 +49,15 @@ export interface OperationCaller {
 }
 
 /**
- * The paths whose writes {@link OperationRateLimits.restWrites} lets pass unbudgeted: sign-in has
- * limits of its own, the operator area is for operators, and `/call` spends the budget through the
+ * The paths whose writes {@link OperationRateLimits.restWrites} lets pass unbudgeted: sign-in and
+ * search events have their own limits, the operator area is for operators, and `/call` uses the
  * operations table already.
  */
 export const OPERATION_BUDGET_SKIPPED_PATHS: readonly string[] = [
   `/api/auth`,
   `/api/admin`,
   `/api/call`,
+  `/api/search-events`,
 ]
 
 const WRITE_METHODS = new Set([`POST`, `PUT`, `PATCH`, `DELETE`])
