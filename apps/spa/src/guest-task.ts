@@ -15,7 +15,7 @@ import { notesStore } from "./state/notes.ts"
 import { selectionStore } from "./state/selection.ts"
 
 export const guestTask: GuestTask = {
-  isPage: (path) => path.startsWith(`${NOTE_PATHS.list}/`),
+  isPage: (path) => path.startsWith(`${NOTE_PATHS.list}/`) && path !== NOTE_PATHS.new,
   read() {
     const groupId = selectionStore.groupId.value
     // Only what the notes pages already loaded: the banner starts no read of its own.

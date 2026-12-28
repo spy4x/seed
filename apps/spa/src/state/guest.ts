@@ -14,10 +14,10 @@ import { clearSession, sessionState, signOutChosen } from "./session.ts"
 import { addDays, isoDateInTz, resolveWallClock } from "@spy4x/time/tz"
 
 /**
- * Guest accounts in the SPA: starting one from `/try`, the choice after a sign-in method
- * turned out to be another account's, deleting a guest account, and what the banner remembers on
- * this browser: its "hide" and its task. Keeping an account goes through the sign-up and sign-in method paths, which the API
- * ties to the guest's session.
+ * Guest accounts in the SPA: starting one from `/try`, the choice after a sign-in method turned out
+ * to be another account's, deleting a guest account, and what the banner remembers on this browser:
+ * its "hide" and its task. Keeping an account goes through the sign-up and sign-in method paths,
+ * which the API ties to the guest's session.
  */
 
 /** Whether the signed-in person is a guest who has not kept the account. */

@@ -49,6 +49,11 @@ describe("the demo guest's task", () => {
     expect(on("/overview")).toBeNull()
   })
 
+  it("is not done by the page that writes a new note", () => {
+    on("/notes/new")
+    expect(on("/notes")).toEqual({ href: "/notes/first", message: "GuestScreens.demoTask" })
+  })
+
   it("is gone on a note's page and stays gone after it", () => {
     expect(on("/notes/second")).toBeNull()
     expect(on("/notes")).toBeNull()
