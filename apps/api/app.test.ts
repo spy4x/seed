@@ -445,6 +445,7 @@ describe("the API's app", () => {
           authenticateGrant: () => Promise.resolve(null),
           resourceMetadataUrl: "https://app.example.com/.well-known/oauth-protected-resource",
           auditRefusal: () => Promise.resolve(),
+          countCall: () => Promise.resolve(),
           commandBus: new CommandBus(),
           queryBus,
           limitByIp: pass,

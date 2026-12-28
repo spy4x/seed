@@ -6,6 +6,7 @@ import { pkceChallenge } from "@spy4x/server/auth/oauth"
 import { randomBase64Url } from "@spy4x/platform/tokens"
 import { ApiTokenAccess, type AppCredentialsCreateResponse } from "@domain/api-tokens"
 import { AuthAuditEventType } from "@domain/identity"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { APPROVAL_FIELDS } from "@ui/auth/approval-screen.tsx"
 import { generousLimits } from "../../apps/api/_testing/auth-routes.ts"
@@ -129,6 +130,7 @@ export async function buildApp(sql: postgres.Sql) {
       limitByToken: passThrough,
       openReads: new OpenReads(),
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
+      countCall: (_c, groupId) => countApiCall(sql, groupId),
       reportError,
     }, []),
   )
