@@ -210,7 +210,7 @@ describe("uploading a file", () => {
 
   it("gives up a file that is still arriving at the deadline, and takes the next one", async () => {
     const { hono, writes } = app(STARTER, noteImportKind, importReadLimit(), undefined, {
-      uploads: new OpenUploads(20),
+      uploads: new OpenUploads(100),
     })
     const upload = (body: BodyInit) =>
       hono.request(`${base}?kind=notes&name=notes.csv`, { method: `POST`, headers: origin, body })

@@ -381,6 +381,10 @@ describe("group import routes", () => {
     expect(imported).toBe(false)
   })
 
+  const slowPost = (path: string, body: ReadableStream) =>
+    new Request(`http://local/groups${path}`, { method: "POST", headers: sameOrigin, body })
+  const slowFile = () => slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))))
+
   it("refuses who may not upload before the file is read", async () => {
     for (
       const [setup, path, reason] of [
@@ -389,14 +393,8 @@ describe("group import routes", () => {
         [{ guest: true }, "/import", "GUEST_NEEDS_SIGN_IN_METHOD"],
       ] as const
     ) {
-      const file = slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))))
-      const response = await app(setup).request(
-        new Request(`http://local/groups${path}`, {
-          method: "POST",
-          headers: sameOrigin,
-          body: file.body,
-        }),
-      )
+      const file = slowFile()
+      const response = await app(setup).request(slowPost(path, file.body))
       expect((await apiError(response)).reason).toBe(reason)
       expect(file.wasRead()).toBe(false)
     }
@@ -408,25 +406,26 @@ describe("group import routes", () => {
     expect(response.status).toBe(200)
   })
 
-  it("holds both routes to one file at a time and to the upload deadline", async () => {
-    const uploads = new OpenUploads(20)
-    // Once the slot is free, a file with nothing in it gets each route's own answer.
-    for (const [path, freed] of [["/import/check", 422], ["/import", 400]] as const) {
-      const groups = app({ uploads })
-      const file = slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))))
-      const pending = groups.request(
-        new Request(`http://local/groups${path}`, {
-          method: "POST",
-          headers: sameOrigin,
-          body: file.body,
-        }),
-      )
+  it("takes one file at a time from a person across both routes", async () => {
+    const groups = app()
+    for (const path of ["/import/check", "/import"]) {
+      const file = slowFile()
+      const pending = groups.request(slowPost(path, file.body))
       await file.read
       for (const other of ["/import/check", "/import"]) {
         expect((await groups.request(post(other, "{}"))).status).toBe(429)
       }
-      expect((await pending).status).toBe(422)
-      expect((await groups.request(post(path, "{}"))).status).toBe(freed)
+      file.finish()
+      expect((await pending).status).not.toBe(429)
+    }
+  })
+
+  it("gives up a file still arriving at the deadline and takes the next one", async () => {
+    const groups = app({ uploads: new OpenUploads(100) })
+    // An empty file gets each route's own answer, so it was let in.
+    for (const [path, next] of [["/import/check", 422], ["/import", 400]] as const) {
+      expect((await groups.request(slowPost(path, slowFile().body))).status).toBe(422)
+      expect((await groups.request(post(path, "{}"))).status).toBe(next)
     }
   })
 

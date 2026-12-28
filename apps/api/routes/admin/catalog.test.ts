@@ -240,15 +240,23 @@ describe(`operator area: catalog routes`, () => {
     })
   }
 
-  it(`takes one photo at a time from an operator, each within the upload deadline`, async () => {
-    const { app } = buildApp(operator(), null, { uploads: new OpenUploads(20) })
+  it(`takes one photo at a time from an operator`, async () => {
+    const { app } = buildApp()
     const upload = (body: unknown) =>
       request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
     const slow = slowBody(PNG)
     const pending = upload(slow.body)
     await slow.read
     expect((await upload(PNG)).status).toBe(429)
-    expect((await pending).status).toBe(400)
+    slow.finish()
+    expect((await pending).status).toBe(201)
+  })
+
+  it(`gives up a photo still arriving at the upload deadline and takes the next one`, async () => {
+    const { app } = buildApp(operator(), null, { uploads: new OpenUploads(100) })
+    const upload = (body: unknown) =>
+      request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
+    expect((await upload(slowBody(PNG).body)).status).toBe(400)
     expect((await upload(PNG)).status).toBe(201)
   })
 

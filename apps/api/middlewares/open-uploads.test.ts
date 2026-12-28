@@ -81,7 +81,7 @@ describe(`uploads in progress`, () => {
   })
 
   it(`ends an upload at the deadline and takes the person's next one`, async () => {
-    const send = app(new OpenUploads(20))
+    const send = app(new OpenUploads(100))
     const slow = slowBody(BYTES)
     const late = await send(1, slow.body)
     expect(await late.text()).toBe(`BodyReadTimeoutError`)

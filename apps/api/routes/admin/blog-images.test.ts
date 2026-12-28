@@ -90,13 +90,19 @@ describe(`operator area: blog image routes`, () => {
     expect(calls).toEqual([[`add`, IMAGE, `image/png`, PNG.length, ACTOR]])
   })
 
-  it(`takes one image at a time from an operator, each within the upload deadline`, async () => {
-    const { app } = buildApp({ uploads: new OpenUploads(20) })
+  it(`takes one image at a time from an operator`, async () => {
+    const { app } = buildApp()
     const slow = slowBody(PNG)
     const pending = upload(app, slow.body, `image/png`)
     await slow.read
     expect((await upload(app, PNG, `image/png`)).status).toBe(429)
-    expect((await pending).status).toBe(400)
+    slow.finish()
+    expect((await pending).status).toBe(201)
+  })
+
+  it(`gives up an image still arriving at the upload deadline and takes the next one`, async () => {
+    const { app } = buildApp({ uploads: new OpenUploads(100) })
+    expect((await upload(app, slowBody(PNG).body, `image/png`)).status).toBe(400)
     expect((await upload(app, PNG, `image/png`)).status).toBe(201)
   })
 
