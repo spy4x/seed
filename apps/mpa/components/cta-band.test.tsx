@@ -3,6 +3,18 @@ import { describe, it } from "@std/testing/bdd"
 import { renderToString } from "preact-render-to-string"
 import { CtaBand } from "./cta-band.tsx"
 
+/** The links of `html` as a visitor meets them, with what each click is counted as. */
+function linksOf(html: string) {
+  return [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([, tag, text]) => ({
+    text: text.replace(/<[^>]+>/g, ``).trim(),
+    href: /href="([^"]*)"/.exec(tag)?.[1],
+    rel: /rel="([^"]*)"/.exec(tag)?.[1],
+    primary: /class="[^"]*\bbg-primary\b/.test(tag),
+    event: /data-umami-event="([^"]*)"/.exec(tag)?.[1],
+    from: /data-umami-event-from="([^"]*)"/.exec(tag)?.[1],
+  }))
+}
+
 describe("CtaBand asking for an account", () => {
   it("offers the demo first as the primary button, then an account, each counted", () => {
     const html = renderToString(
@@ -13,16 +25,7 @@ describe("CtaBand asking for an account", () => {
         from="home"
       />,
     )
-    const links = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([, tag, text]) => ({
-      text: text.replace(/<[^>]+>/g, ``).trim(),
-      href: /href="([^"]*)"/.exec(tag)?.[1],
-      rel: /rel="([^"]*)"/.exec(tag)?.[1],
-      primary: /class="[^"]*\bbg-primary\b/.test(tag),
-      event: /data-umami-event="([^"]*)"/.exec(tag)?.[1],
-      from: /data-umami-event-from="([^"]*)"/.exec(tag)?.[1],
-    }))
-
-    expect(links).toEqual([
+    expect(linksOf(html)).toEqual([
       {
         text: `Try the live demo`,
         href: `https://app.example.com/try`,
@@ -40,5 +43,43 @@ describe("CtaBand asking for an account", () => {
         from: `home`,
       },
     ])
+  })
+
+  it("offers only the account, as the primary button, for a product without a demo", () => {
+    const html = renderToString(
+      <CtaBand ask="account" signUpHref="https://app.example.com/sign-up" from="home" />,
+    )
+
+    expect(linksOf(html)).toEqual([{
+      text: `Create an account`,
+      href: `https://app.example.com/sign-up`,
+      rel: undefined,
+      primary: true,
+      event: `sign-up`,
+      from: `home`,
+    }])
+  })
+})
+
+describe("the lead of CtaBand", () => {
+  const promise = /guest|sample|sign(ing)? up|day one|demo|starter/i
+  const leadOf = (html: string) => /<\/h2>\s*<p\b[^>]*>([^<]*)</.exec(html)?.[1]
+
+  it("promises nothing by default that a product's own demo may lack", () => {
+    const lead = leadOf(renderToString(<CtaBand demoHref="https://demo.example.com" />))
+
+    expect(lead).toMatch(/\w/)
+    expect(lead).not.toMatch(promise)
+  })
+
+  it("is the page's own when the page gives one", () => {
+    const html = renderToString(
+      <CtaBand
+        demoHref="https://demo.example.com"
+        lead="Open the shared budget of a sample family."
+      />,
+    )
+
+    expect(leadOf(html)).toBe("Open the shared budget of a sample family.")
   })
 })

@@ -111,7 +111,9 @@ export default {
     "想了解 {site} 的更新，可以在 GitHub 上关注它的版本发布，或者看看它现在能做什么。",
   "NewsletterOff.releases": "GitHub 上的版本发布",
   "CtaBand.title": "一分钟看它跑起来",
-  "CtaBand.lead": "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
+  "CtaBand.lead": "随意逛逛，看看它适不适合你。",
+  "CtaBand.seedLead":
+    "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
   "CtaBand.signUp": "创建账号",
   "Architecture.webApp": "Web 应用",
   "Architecture.website": "网站",
