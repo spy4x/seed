@@ -174,50 +174,65 @@ export async function seedDemo(
  * notes, tags or attachments, and `files` stores nothing.
  */
 export async function seedWorkspace(
-  sql: postgres.Sql,
+  pool: postgres.Sql,
   userId: number,
   dataSeed: number,
   now = new Date(),
-  files: Pick<ServerFiles, "put"> | null = null,
+  files: Pick<ServerFiles, "put" | "delete"> | null = null,
   notes: NotesSetup = NOTES_ON,
 ): Promise<void> {
-  const [{ groups }] = await sql<{ groups: number }[]>`
-    SELECT COUNT(*)::int AS groups FROM group_members WHERE user_id = ${userId}
-  `
-  if (groups > 1) return
-  const people = fakePeople(dataSeed).map((user) => user.email)
-  const keys = await sql<{ userId: number; subject: string }[]>`
-    SELECT user_id, subject FROM auth_keys
-    WHERE method = ${PASSWORD_METHOD} AND subject IN ${sql(people)}
-  `
-  const ids = new Map(keys.map((key) => [key.subject, key.userId]))
-  // The population signs up like anyone else, but a fake person gets no sample groups.
-  if ([...ids.values()].includes(userId)) return
-  const idOf = (member: FakeMember) => member === `you` ? userId : ids.get(people[member]) ?? null
-  const at: At = (ago) => new Date(now.getTime() - ago * 60_000)
-  await sql.begin(async (handle) => {
-    const tx = asPool(handle)
-    const db = new AppDbBase({ sql: tx })
-    const firstAudit = await lastId(tx, `audit_events`)
-    const groupIds = await seedGroups(
-      db,
-      tx,
-      fakeWorkspace(dataSeed),
-      idOf,
-      at,
-      false,
-      notes,
-      files,
-    )
-    await orderIdsByTime(
-      tx,
-      `audit_events`,
-      firstAudit,
-      groupIds.filter((id): id is string => id !== null),
-    )
-    const owned = fakeWorkspace(dataSeed).findIndex((group) => group.owner === `you`)
-    const ownedId = groupIds[owned]
-    if (ownedId) await db.group.select(userId, ownedId)
+  await pool.begin(async (tx) => {
+    // Keep every repository and nested savepoint on this connection, even when other
+    // deliveries are waiting on the same visitor and occupy the rest of the pool.
+    const sql = asPool(tx)
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`demo/workspace/${userId}`}, 0))`
+    const [{ groups }] = await sql<{ groups: number }[]>`
+      SELECT COUNT(*)::int AS groups FROM group_members WHERE user_id = ${userId}
+    `
+    if (groups > 1) return
+    const people = fakePeople(dataSeed).map((user) => user.email)
+    const keys = await sql<{ userId: number; subject: string }[]>`
+      SELECT user_id, subject FROM auth_keys
+      WHERE method = ${PASSWORD_METHOD} AND subject IN ${sql(people)}
+    `
+    const ids = new Map(keys.map((key) => [key.subject, key.userId]))
+    // The population signs up like anyone else, but a fake person gets no sample groups.
+    if ([...ids.values()].includes(userId)) return
+    const idOf = (member: FakeMember) => member === `you` ? userId : ids.get(people[member]) ?? null
+    const at: At = (ago) => new Date(now.getTime() - ago * 60_000)
+    const db = new AppDbBase({ sql, notes })
+    const firstAudit = await lastId(sql, `audit_events`)
+    const uploads: string[] = []
+    try {
+      const groupIds = await seedGroups(
+        db,
+        sql,
+        fakeWorkspace(dataSeed),
+        idOf,
+        at,
+        false,
+        notes,
+        files && {
+          put(key, bytes) {
+            uploads.push(key)
+            return files.put(key, bytes)
+          },
+        },
+      )
+      await orderIdsByTime(
+        sql,
+        `audit_events`,
+        firstAudit,
+        groupIds.filter((id): id is string => id !== null),
+      )
+      const owned = fakeWorkspace(dataSeed).findIndex((group) => group.owner === `you`)
+      const ownedId = groupIds[owned]
+      if (ownedId) await db.group.select(userId, ownedId)
+    } catch (error) {
+      // Only a known rollback is safe to clean up. A lost commit response may mean success.
+      if (files) await Promise.allSettled(uploads.map((key) => files.delete(key)))
+      throw error
+    }
   })
 }
 
