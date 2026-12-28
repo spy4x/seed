@@ -84,7 +84,6 @@ const EXCEPTIONS: Exception[] = [
     reason: `the Lighthouse helper serves the real blog route, so the budget measures what ships`,
   },
   { file: `apps/worker/+main.ts`, specifier: `../api/services/config-env.ts` },
-  { file: `apps/worker/+main.ts`, specifier: `../api/services/db-base.ts` },
   { file: `apps/worker/demo/history.ts`, specifier: `../../api/services/admin.ts` },
   { file: `apps/worker/demo/run.ts`, specifier: `../../api/services/db-base.ts` },
   { file: `apps/worker/demo/seed.ts`, specifier: `../../api/services/db-base.ts` },

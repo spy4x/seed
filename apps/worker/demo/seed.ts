@@ -9,7 +9,8 @@ import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
 import { type AuditEventInput, writeAuditEvent } from "@server/groups/audit.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
-import type { AppDbBase } from "../../api/services/db-base.ts"
+import { asPool } from "../../../libs/server/db/as-pool.ts"
+import { AppDbBase } from "../../api/services/db-base.ts"
 import type { ServerFiles } from "@server/files/files.ts"
 import { attachmentObjectKey } from "@domain/attachments"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
@@ -162,12 +163,15 @@ export async function seedDemo(
  * population's fake people of `dataSeed`, found by address: one without an account is left out,
  * and a group whose owner has none is skipped.
  *
+ * Everything is written in one transaction. A guest waits for this, and hundreds of small writes
+ * that each wait for the disk take seconds; and a failed try leaves no rows behind, so the next
+ * one writes it all.
+ *
  * Runs once per account: one that is in any group besides its first has its sample groups
- * already, or the part a failed try wrote, and gets nothing more. A fake person gets none. With
- * `notes` off, the groups get no notes, tags or attachments, and `files` stores nothing.
+ * already and gets nothing more. A fake person gets none. With `notes` off, the groups get no
+ * notes, tags or attachments, and `files` stores nothing.
  */
 export async function seedWorkspace(
-  db: AppDbBase,
   sql: postgres.Sql,
   userId: number,
   dataSeed: number,
@@ -189,26 +193,30 @@ export async function seedWorkspace(
   if ([...ids.values()].includes(userId)) return
   const idOf = (member: FakeMember) => member === `you` ? userId : ids.get(people[member]) ?? null
   const at: At = (ago) => new Date(now.getTime() - ago * 60_000)
-  const firstAudit = await lastId(sql, `audit_events`)
-  const groupIds = await seedGroups(
-    db,
-    sql,
-    fakeWorkspace(dataSeed),
-    idOf,
-    at,
-    false,
-    notes,
-    files,
-  )
-  await orderIdsByTime(
-    sql,
-    `audit_events`,
-    firstAudit,
-    groupIds.filter((id): id is string => id !== null),
-  )
-  const owned = fakeWorkspace(dataSeed).findIndex((group) => group.owner === `you`)
-  const ownedId = groupIds[owned]
-  if (ownedId) await db.group.select(userId, ownedId)
+  await sql.begin(async (handle) => {
+    const tx = asPool(handle)
+    const db = new AppDbBase({ sql: tx })
+    const firstAudit = await lastId(tx, `audit_events`)
+    const groupIds = await seedGroups(
+      db,
+      tx,
+      fakeWorkspace(dataSeed),
+      idOf,
+      at,
+      false,
+      notes,
+      files,
+    )
+    await orderIdsByTime(
+      tx,
+      `audit_events`,
+      firstAudit,
+      groupIds.filter((id): id is string => id !== null),
+    )
+    const owned = fakeWorkspace(dataSeed).findIndex((group) => group.owner === `you`)
+    const ownedId = groupIds[owned]
+    if (ownedId) await db.group.select(userId, ownedId)
+  })
 }
 
 /** Creates {@link DEV_ADMIN_EMAIL} when it has no account yet, proves it and makes it an admin. */
