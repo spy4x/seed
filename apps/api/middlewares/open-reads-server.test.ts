@@ -11,7 +11,7 @@ const PATH = `/groups/one/changes`
 /** The limit on a real server on a loopback port, with one large route whose source is watched. */
 function serve(settings: Partial<OpenReadsSettings>) {
   const openReads = new OpenReads({ perPerson: 1, ...settings })
-  const cancelled = Promise.withResolvers<void>()
+  let dropped = false
   const app = new Hono()
   openReads.guard(app, () => ({ userId: 1 }))
   app.get(PATH, () => {
@@ -24,15 +24,16 @@ function serve(settings: Partial<OpenReadsSettings>) {
           left -= piece
           controller.enqueue(new Uint8Array(piece))
         },
-        cancel: () => cancelled.resolve(),
+        cancel: () => void (dropped = true),
       }),
     )
   })
   const server = Deno.serve({ port: 0, hostname: `127.0.0.1`, onListen() {} }, app.fetch)
   const { port } = server.addr
   return {
-    openReads,
-    cancelled: cancelled.promise,
+    /** Waits until the rest of the answer was dropped, and until nothing counts as open. */
+    answerDropped: () => until(() => dropped, `The answer is still held in memory`),
+    nothingOpen: () => until(() => openReads.size === 0, `A large read still counts as open`),
     /** A client that asks for the answer and then reads only its first bytes. */
     async stuckClient() {
       const connection = await Deno.connect({ port, hostname: `127.0.0.1` })
@@ -52,10 +53,10 @@ async function statusOf(response: Response): Promise<number> {
   return response.status
 }
 
-/** Resolves once nothing is open, and fails after five seconds. */
-async function nothingOpen(openReads: OpenReads): Promise<void> {
-  for (let tries = 0; openReads.size > 0; tries++) {
-    if (tries === 500) throw new Error(`A large read is still counted as open`)
+/** Resolves once `done`, and fails with `otherwise` after about five seconds. */
+async function until(done: () => boolean, otherwise: string): Promise<void> {
+  for (let tries = 0; !done(); tries++) {
+    if (tries === 500) throw new Error(otherwise)
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
 }
@@ -71,10 +72,10 @@ describe(`an answer whose client stops reading`, () => {
       client.close()
     }
 
-    await server.cancelled
-    await nothingOpen(server.openReads)
+    await server.answerDropped()
+    await server.nothingOpen()
     expect((await (await server.ask()).arrayBuffer()).byteLength).toBe(ANSWER_BYTES)
-    await nothingOpen(server.openReads)
+    await server.nothingOpen()
     await server.stop()
   })
 
@@ -84,9 +85,9 @@ describe(`an answer whose client stops reading`, () => {
     try {
       expect(await statusOf(await server.ask())).toBe(429)
 
-      await server.cancelled
+      await server.answerDropped()
 
-      await nothingOpen(server.openReads)
+      await server.nothingOpen()
       expect(await statusOf(await server.ask())).toBe(200)
     } finally {
       client.close()
