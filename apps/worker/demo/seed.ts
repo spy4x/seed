@@ -14,6 +14,7 @@ import { AppDbBase } from "../../api/services/db-base.ts"
 import type { ServerFiles } from "@server/files/files.ts"
 import { attachmentObjectKey } from "@domain/attachments"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
+import { announceNotificationChange } from "@server/notifications/notification-hint.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { ImportStatus } from "@domain/imports"
 import { seedBlogComments } from "./blog-comments.ts"
@@ -167,7 +168,8 @@ export async function seedDemo(
  *
  * Everything is written in one transaction. A guest waits for this, and hundreds of small writes
  * that each wait for the disk take seconds; and a failed try leaves no rows behind, so the next
- * one writes it all.
+ * one writes it all. The commit also tells the person's open pages to read their selected group
+ * again, so one that opened before the groups were there moves to them.
  *
  * Runs once per account: one that is in any group besides its first has its sample groups
  * already and gets nothing more. A fake person gets none. With `notes` off, the groups get no
@@ -228,6 +230,9 @@ export async function seedWorkspace(
       const owned = fakeWorkspace(dataSeed).findIndex((group) => group.owner === `you`)
       const ownedId = groupIds[owned]
       if (ownedId) await db.group.select(userId, ownedId)
+      // A page the person opened meanwhile hears of it on commit. The groups' own hints wait in the
+      // job queue behind this job's other events, which takes seconds.
+      await announceNotificationChange(sql, userId)
     } catch (error) {
       // Only a known rollback is safe to clean up. A lost commit response may mean success.
       if (files) await Promise.allSettled(uploads.map((key) => files.delete(key)))
