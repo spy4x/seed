@@ -24,11 +24,7 @@ import {
   PRO_PLAN_ID,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
-import {
-  ADMIN_BILLING_SETUP_URL,
-  AdminBillingListScreen,
-  type AdminBillingListScreenProps,
-} from "./billing-list.tsx"
+import { AdminBillingListScreen, type AdminBillingListScreenProps } from "./billing-list.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
 import {
   AdminBillingCustomerScreen,
@@ -180,7 +176,7 @@ const YEARLY_PLANS = TEST_PLANS.map((plan) =>
 )
 
 const figures: AdminBillingFigures = {
-  monthlyRevenue: [{ amount: 122400, currency: `EUR` }, { amount: 1800, currency: `USD` }],
+  monthlyRevenue: [{ amount: 123456789, currency: `EUR` }, { amount: 987654321, currency: `USD` }],
   paying: 31,
   pastDue: 3,
   trials: 7,
@@ -231,10 +227,10 @@ describe(`the admin billing list`, () => {
     expect(document.querySelector(`[data-e2e=data-table-status]`) === null).toBe(true)
   })
 
-  it(`shows revenue per currency, never added up, and where the figures come from`, async () => {
+  it(`shows each long revenue amount on its own line and names the source`, async () => {
     await mount(<AdminBillingListScreen {...listProps([])} />)
     const text = find(`[data-e2e=admin-billing-figures]`).textContent
-    expect(text).toContain(`€1,224.00 · $18.00`)
+    expect(text).toContain(`€1,234,567.89\n$9,876,543.21`)
     expect(text).toContain(`3 past due`)
     expect(text).toContain(`2 end in the next 7 days`)
     expect(find(`[data-e2e=admin-billing-source]`).textContent).toContain(
@@ -401,10 +397,23 @@ describe(`the admin billing list`, () => {
     ])
     expect(has(`[data-e2e=admin-billing-off] h2`)).toBe(true)
     const setup = find(`[data-e2e=admin-billing-setup]`)
-    expect(setup.getAttribute(`href`)).toBe(ADMIN_BILLING_SETUP_URL)
-    expect(setup.getAttribute(`target`)).toBe(`_blank`)
+    expect(setup.getAttribute(`href`)).toBeNull()
+    expect(setup.textContent).toContain(`docs/billing.md`)
     expect(has(`[data-e2e=admin-billing-filters]`)).toBe(false)
     expect(has(`[data-e2e=admin-billing-figures]`)).toBe(false)
+  })
+
+  it(`opens the product's configured setup guide in a new tab when billing is off`, async () => {
+    const setupUrl = `https://example.com/setup`
+    await mount(
+      <AdminBillingListScreen
+        {...listProps([], { list: { enabled: false } })}
+        setupUrl={setupUrl}
+      />,
+    )
+    const setup = find(`[data-e2e=admin-billing-setup]`)
+    expect(setup.getAttribute(`href`)).toBe(setupUrl)
+    expect(setup.getAttribute(`target`)).toBe(`_blank`)
   })
 
   it(`says no group pays yet, with nothing to search, before the first customer`, async () => {
