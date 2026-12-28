@@ -67,9 +67,12 @@ describe("checkGroupStream", () => {
     ["aggregates that are a list", file([], { aggregates: [] })],
     ["an unknown kind", file([], { aggregates: { notes: [], other: [1] } })],
     ["a kind that is an object", file({ a: 1 })],
-    ["bad entries of both kinds", file([1, note({ title: 3 })], {
-      aggregates: { notes: [1, {}], tags: [tag("a"), tag("a"), 2] },
-    })],
+    [
+      "bad entries of both kinds",
+      file([1, note({ title: 3 })], {
+        aggregates: { notes: [1, {}], tags: [tag("a"), tag("a"), 2] },
+      }),
+    ],
     ["tags with the same name", file([], { aggregates: { tags: [tag("a"), tag("a")] } })],
     ["the same id twice", file([twice, twice])],
     ["over twenty problems", file(Array.from({ length: 30 }, () => ({})), { extra: 1 })],

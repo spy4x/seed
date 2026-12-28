@@ -155,7 +155,10 @@ export class PostgresGroupUploads implements GroupUploadPorter {
         const file = await this.read(sql, userId, uploadId, upload, allowances)
         const parts = this.parts(file)
         const { group, changeSequence } = await new PostgresGroupRepository(sql)
-          .createImported({ ...file.settings, id: uuidV7(), name: given ?? file.settings.name }, userId)
+          .createImported(
+            { ...file.settings, id: uuidV7(), name: given ?? file.settings.name },
+            userId,
+          )
         await this.write(sql, userId, uploadId, Number(upload.byteSize), file, {
           groupId: group.id,
           actorId: userId,
@@ -277,7 +280,6 @@ export class PostgresGroupUploads implements GroupUploadPorter {
     for (const [position, aggregate] of this.aggregates.entries()) {
       // Only a later aggregate can ask for these ids, so the last one's are not kept.
       const ids = position < this.aggregates.length - 1 ? new Map<string, string>() : null
-      const batched = writtenInBatches(aggregate)
       const list = file.lists.get(aggregate.kind)
       const batches = list
         ? readGroupBatches(

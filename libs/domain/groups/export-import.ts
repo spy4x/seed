@@ -427,8 +427,7 @@ export interface GroupImportUploadPartPayload {
 }
 
 /** Stores one part of an upload; sending it again replaces it. */
-export class GroupImportUploadPartCommand
-  implements Command<GroupImportUploadPartPayload, void> {
+export class GroupImportUploadPartCommand implements Command<GroupImportUploadPartPayload, void> {
   __resultType?: void
   constructor(public data: GroupImportUploadPartPayload) {}
 }
@@ -469,7 +468,11 @@ export class GroupImportUploadDeleteCommand
 export interface GroupUploadPorter {
   start(userId: number, byteSize: number): Promise<GroupImportUpload>
   putPart(userId: number, uploadId: string, part: number, bytes: Uint8Array): Promise<void>
-  check(userId: number, uploadId: string, allowances: MoveAllAllowances): Promise<GroupImportSummary>
+  check(
+    userId: number,
+    uploadId: string,
+    allowances: MoveAllAllowances,
+  ): Promise<GroupImportSummary>
   /** The result of an upload already imported, else `null`. */
   finished(userId: number, uploadId: string): Promise<GroupImportResult | null>
   importUpload(
