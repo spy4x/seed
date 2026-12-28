@@ -305,7 +305,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const holding = sellsFounding && props.stale === true
   const founding = sellsFounding && !holding ? billing.foundingOffer : null
   /** The group subscribes on the founding rate. */
-  const kept = owner && billing.founding && billing.planId === paid.id &&
+  const kept = billing.founding && billing.planId === paid.id &&
     paid.founding !== undefined && (
     <FoundingMemberPrice plan={paid} period={billing.period ?? BillingPeriod.Monthly} />
   )

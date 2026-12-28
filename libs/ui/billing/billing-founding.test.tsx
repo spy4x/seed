@@ -198,6 +198,12 @@ describe("a founding place lost at checkout", () => {
     expect(text(`[data-e2e="billing-sold-out"]`)).toContain(`We couldn't hold a place. Try again.`)
     expect(text(`[data-e2e="billing-sold-out"]`)).not.toContain(`No founding places left`)
   })
+
+  it("tells nothing of a lost place to a member, who cannot subscribe", async () => {
+    await mount(panel(asMember(FREE_OWNER), { soldOut: 1 }))
+
+    expect(has(`[data-e2e="billing-sold-out"]`)).toBe(false)
+  })
 })
 
 describe("a founding member", () => {
@@ -239,6 +245,12 @@ describe("a founding member", () => {
     expect(text(`[data-e2e="billing-founding-renew"]`)).toMatch(
       /^Renew before .+ to keep \$3 a month\.$/,
     )
+  })
+
+  it("is the owner alone: a member reads no founding price", async () => {
+    await mount(panel(asMember(MEMBER)))
+
+    expect(root?.textContent).not.toContain(`ounding price`)
   })
 
   it("is not warned when the subscription is at the regular price", async () => {
